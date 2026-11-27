@@ -131,6 +131,11 @@
                 "import": "./dist/mapping.js",
                 "module": "./dist/mapping.js"
             },
+            "./management-protocol": {
+                "types": "./dist/management-protocol.d.ts",
+                "import": "./dist/management-protocol.js",
+                "module": "./dist/management-protocol.js"
+            },
             "./minecraft": {
                 "types": "./dist/minecraft.d.ts",
                 "import": "./dist/minecraft.js",
@@ -370,6 +375,10 @@
         "./mapping": {
             "jsprismarine:dist": "./dist/mapping.js",
             "default": "./src/mapping.ts"
+        },
+        "./management-protocol": {
+            "jsprismarine:dist": "./dist/management-protocol.js",
+            "default": "./src/management-protocol.ts"
         },
         "./minecraft": {
             "jsprismarine:dist": "./dist/minecraft.js",
