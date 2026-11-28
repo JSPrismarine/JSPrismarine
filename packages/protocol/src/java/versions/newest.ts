@@ -18,7 +18,8 @@ import {
     SOUND_EVENTS as RELEASE_SOUND_EVENTS,
     MOB_EFFECTS as RELEASE_MOB_EFFECTS,
     CONSUME_EFFECT_TYPES as RELEASE_CONSUME_EFFECT_TYPES,
-    COMMAND_ARGUMENT_TYPES as RELEASE_COMMAND_ARGUMENT_TYPES
+    COMMAND_ARGUMENT_TYPES as RELEASE_COMMAND_ARGUMENT_TYPES,
+    ATTRIBUTES as RELEASE_ATTRIBUTES
 } from './26.3/registries';
 
 /** Every block state's id, by block and property values. */
@@ -59,6 +60,9 @@ export const CONSUME_EFFECT_TYPES = RELEASE_CONSUME_EFFECT_TYPES;
 
 /** Command argument parsers, which a `Commands` argument node names by id. */
 export const COMMAND_ARGUMENT_TYPES = RELEASE_COMMAND_ARGUMENT_TYPES;
+
+/** Entity attributes, which `Update Attributes` names by id. */
+export const ATTRIBUTES = RELEASE_ATTRIBUTES;
 
 /** The packet ids, by phase, direction and Mojang's name, which the packet paths are checked against. */
 export type NewestPackets = typeof PACKETS;
