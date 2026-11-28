@@ -289,6 +289,15 @@ const writeStack = (
     }
     varInt.write(s, stack.count);
     varInt.write(s, stack.item);
+    writePatch(s, stack, value);
+};
+
+/** Writes a stack's data component patch: the set components with their values, then the removed. */
+const writePatch = (
+    s: BinaryStream,
+    stack: JavaItemStack,
+    value: (s: BinaryStream, type: JavaItemComponentType, components: JavaItemComponents) => void
+): void => {
     const set = setComponents(stack.components);
     const removed = stack.removed ?? [];
     varInt.write(s, set.length);
@@ -308,6 +317,16 @@ const readStack = (
     const count = varInt.read(s);
     if (count <= 0) return null;
     const item = varInt.read(s);
+    return readPatch(s, item, count, value);
+};
+
+/** Reads a stack's data component patch, through `value` for each component's value. */
+const readPatch = (
+    s: BinaryStream,
+    item: number,
+    count: number,
+    value: (s: BinaryStream, id: number, components: Record<string, unknown>) => void
+): JavaItemStack => {
     const added = varInt.read(s);
     const removedCount = varInt.read(s);
     const components: Record<string, unknown> = {};
@@ -334,6 +353,28 @@ export const itemStack: WireType<JavaItemStack | null> = custom<JavaItemStack | 
             const type = componentType(id);
             components[type] = CODECS[type].read(input);
         })
+);
+
+/**
+ * `Item Stack Template`: a stack that is never empty, as an advancement's icon carries it: the
+ * item's id first, then the count, then the data component patch as the server writes it.
+ * @javaSource ItemStackTemplate.STREAM_CODEC
+ */
+export const itemStackTemplate: WireType<JavaItemStack> = custom<JavaItemStack>(
+    'Item Stack Template',
+    (s, stack) => {
+        varInt.write(s, stack.item);
+        varInt.write(s, stack.count);
+        writePatch(s, stack, writeComponent);
+    },
+    (s) => {
+        const item = varInt.read(s);
+        const count = varInt.read(s);
+        return readPatch(s, item, count, (input, id, components) => {
+            const type = componentType(id);
+            components[type] = CODECS[type].read(input);
+        });
+    }
 );
 
 /**
