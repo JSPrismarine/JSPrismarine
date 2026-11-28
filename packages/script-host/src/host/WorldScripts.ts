@@ -1995,7 +1995,7 @@ export class WorldScripts {
             });
         } else if (event.type === 'playerInteractWithBlock') {
             const { dimension, x, y, z } = event.block;
-            this.dispatchWith('PlayerInteractWithBlockAfterEventSignal', 'PlayerInteractWithBlockAfterEvent', {
+            const data: EventData = {
                 kind: 'blockInteract',
                 cancel: false,
                 player: event.player,
@@ -2004,7 +2004,10 @@ export class WorldScripts {
                 faceLocation: event.faceLocation,
                 ...(event.item === undefined ? {} : { item: event.item }),
                 ...(event.itemAfter === undefined ? {} : { itemAfter: event.itemAfter })
-            });
+            };
+            this.dispatchWith('PlayerInteractWithBlockAfterEventSignal', 'PlayerInteractWithBlockAfterEvent', data);
+            // The older `itemUseOn` is the same click, raised only when something was in hand.
+            if (event.item !== undefined) this.dispatchWith('ItemUseOnAfterEventSignal', 'ItemUseOnAfterEvent', data);
         } else if (event.type === 'game') {
             this.dispatchGameEvent(event, 'default');
         } else if (event.type === 'playerInteractWithEntity') {
@@ -2156,22 +2159,32 @@ export class WorldScripts {
         return { veto: this.dispatchBefore(signal, 'ItemUseBeforeEvent', data) };
     }
 
-    /** The block click action's scripting guard: `world.beforeEvents.playerInteractWithBlock`. */
+    /**
+     * The block click action's scripting guard: `world.beforeEvents.playerInteractWithBlock`, then,
+     * for a click with an item in hand, the older `world.beforeEvents.itemUseOn`. Either cancels it.
+     */
     private blockInteractGuard(intent: BlockInteractIntent): VetoVerdict {
-        const signal = 'PlayerInteractWithBlockBeforeEventSignal';
-        if (this.stopped || !this.subscriptions.some((each) => each.signal === signal)) return { veto: false };
-        this.refreshClock();
+        if (this.stopped) return { veto: false };
+        const signals = [
+            ['PlayerInteractWithBlockBeforeEventSignal', 'PlayerInteractWithBlockBeforeEvent'],
+            ...(intent.item === undefined ? [] : [['ItemUseOnBeforeEventSignal', 'ItemUseOnBeforeEvent'] as const])
+        ] as const;
         const { dimension, x, y, z } = intent.block;
-        const data: EventData = {
-            kind: 'blockInteract',
-            cancel: false,
-            player: intent.player,
-            block: { dimension, x, y, z },
-            face: intent.face,
-            faceLocation: intent.faceLocation,
-            ...(intent.item === undefined ? {} : { item: intent.item })
-        };
-        return { veto: this.dispatchBefore(signal, 'PlayerInteractWithBlockBeforeEvent', data) };
+        for (const [signal, className] of signals) {
+            if (!this.subscriptions.some((each) => each.signal === signal)) continue;
+            this.refreshClock();
+            const data: EventData = {
+                kind: 'blockInteract',
+                cancel: false,
+                player: intent.player,
+                block: { dimension, x, y, z },
+                face: intent.face,
+                faceLocation: intent.faceLocation,
+                ...(intent.item === undefined ? {} : { item: intent.item })
+            };
+            if (this.dispatchBefore(signal, className, data)) return { veto: true };
+        }
+        return { veto: false };
     }
 
     /** The entity click action's scripting guard: `world.beforeEvents.playerInteractWithEntity`. */

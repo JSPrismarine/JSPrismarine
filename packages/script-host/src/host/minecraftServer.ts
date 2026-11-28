@@ -100,6 +100,8 @@ export const SIGNALS = [
     'PlayerInteractWithBlockAfterEventSignal',
     'PlayerInteractWithEntityBeforeEventSignal',
     'PlayerInteractWithEntityAfterEventSignal',
+    'ItemUseOnBeforeEventSignal',
+    'ItemUseOnAfterEventSignal',
     ...WORLD_EVENT_SIGNALS
 ] as const;
 
@@ -260,7 +262,9 @@ export interface BlockBreakAfterData {
 
 /**
  * A player's click on a block, as `PlayerInteractWithBlockBeforeEvent` reads and writes it and
- * `PlayerInteractWithBlockAfterEvent` reads it.
+ * `PlayerInteractWithBlockAfterEvent` reads it. A click with an item in hand is also the
+ * `ItemUseOnBeforeEvent` and `ItemUseOnAfterEvent` that `@minecraft/server` 1.19.0 and earlier
+ * name, which carry the same block, face and stack.
  */
 export interface BlockInteractData {
     readonly kind: 'blockInteract';
@@ -820,6 +824,36 @@ const implementPlayerActions = (
         })
         .implement(SERVER, 'PlayerInteractWithBlockAfterEvent', 'itemStack', {
             get: (call) => stackObject(data(call, 'blockInteract').itemAfter)
+        });
+    // `itemUseOn` is the item half of a block click, which versions after 1.19.0 fold into
+    // `playerInteractWithBlock`. `ItemUseOnBeforeEvent` extends the after-event, so it inherits
+    // every member but `cancel`.
+    implementations
+        .implement(SERVER, 'WorldBeforeEvents', 'itemUseOn', signal('ItemUseOnBeforeEventSignal'))
+        .implement(SERVER, 'WorldAfterEvents', 'itemUseOn', signal('ItemUseOnAfterEventSignal'))
+        .implement(SERVER, 'ItemUseOnAfterEvent', 'source', {
+            get: (call) => player(data(call, 'blockInteract').player)
+        })
+        .implement(SERVER, 'ItemUseOnAfterEvent', 'block', { get: (call) => block(data(call, 'blockInteract').block) })
+        .implement(SERVER, 'ItemUseOnAfterEvent', 'blockFace', { get: (call) => data(call, 'blockInteract').face })
+        .implement(SERVER, 'ItemUseOnAfterEvent', 'faceLocation', {
+            get: (call) => JSON.stringify(data(call, 'blockInteract').faceLocation)
+        })
+        .implement(SERVER, 'ItemUseOnAfterEvent', 'itemStack', {
+            get: (call) => stackObject(data(call, 'blockInteract').item)
+        })
+        // A click raises one event; holding the button does not raise more on JSPrismarine.
+        .implement(SERVER, 'ItemUseOnAfterEvent', 'isFirstEvent', {
+            get: (call) => {
+                data(call, 'blockInteract');
+                return true;
+            }
+        })
+        .implement(SERVER, 'ItemUseOnBeforeEvent', 'cancel', {
+            get: (call) => data(call, 'blockInteract').cancel,
+            set: (call) => {
+                data(call, 'blockInteract').cancel = call.args[0] === true;
+            }
         });
     for (const className of ['PlayerInteractWithEntityBeforeEvent', 'PlayerInteractWithEntityAfterEvent'] as const) {
         implementations
