@@ -468,6 +468,31 @@ export const RotateHead = defineJavaPacket('Set Head Rotation', 'play/clientboun
     headYaw: angle
 });
 
+/**
+ * `Entity Event`: something that happened to an entity, which the client plays as an animation,
+ * a sound or particles. The entity id is a plain int here, not a VarInt.
+ * @javaSource ClientboundEntityEventPacket.write
+ */
+export const EntityEvent = defineJavaPacket('Entity Event', 'play/clientbound/entity_event', {
+    entityId: int,
+    event: int8
+});
+
+/** The entity events this server sends, by the ids vanilla's `EntityEvent` gives them. */
+export enum JavaEntityEvent {
+    /**
+     * A living entity died: a mob falls over in its death animation, and every one plays its
+     * death sound. A player falls over when its health, in its entity data, reaches 0.
+     * @javaSee EntityEvent.DEATH
+     */
+    Death = 3,
+    /**
+     * A dead entity's body vanishes in a puff of smoke, at the end of its death animation.
+     * @javaSee EntityEvent.POOF
+     */
+    Poof = 60
+}
+
 /** `Player Info Update` actions, as bits of the set the packet opens with. */
 export enum PlayerInfoAction {
     AddPlayer = 0x01,
@@ -973,6 +998,7 @@ export const SetEquipment = defineJavaPacket('Set Equipment', 'play/clientbound/
 export enum JavaEntityDataSerializer {
     Byte = 0,
     Int = 1,
+    Float = 3,
     ItemStack = 7,
     Pose = 20
 }
@@ -985,7 +1011,10 @@ export type JavaEntityDataEntry =
     | {
           readonly index: number;
           readonly serializer:
-              JavaEntityDataSerializer.Byte | JavaEntityDataSerializer.Int | JavaEntityDataSerializer.Pose;
+              | JavaEntityDataSerializer.Byte
+              | JavaEntityDataSerializer.Int
+              | JavaEntityDataSerializer.Float
+              | JavaEntityDataSerializer.Pose;
           readonly value: number;
       }
     | {
@@ -1006,6 +1035,7 @@ const entityData = custom<JavaEntityDataEntry[]>(
             varInt.write(s, entry.serializer);
             if (entry.serializer === JavaEntityDataSerializer.ItemStack) itemStack.write(s, entry.value);
             else if (entry.serializer === JavaEntityDataSerializer.Byte) s.writeByte(entry.value);
+            else if (entry.serializer === JavaEntityDataSerializer.Float) float.write(s, entry.value);
             else varInt.write(s, entry.value);
         }
         s.writeByte(END_OF_ENTITY_DATA);
@@ -1015,6 +1045,8 @@ const entityData = custom<JavaEntityDataEntry[]>(
         for (let index = s.readByte(); index !== END_OF_ENTITY_DATA; index = s.readByte()) {
             const serializer = varInt.read(s);
             if (serializer === JavaEntityDataSerializer.Byte) entries.push({ index, serializer, value: s.readByte() });
+            else if (serializer === JavaEntityDataSerializer.Float)
+                entries.push({ index, serializer, value: float.read(s) });
             else if (serializer === JavaEntityDataSerializer.ItemStack)
                 entries.push({ index, serializer, value: itemStack.read(s) });
             else if (serializer === JavaEntityDataSerializer.Int || serializer === JavaEntityDataSerializer.Pose) {
@@ -1077,8 +1109,9 @@ export enum JavaPose {
 
 /**
  * The entity data indices this server writes: two every entity has, the first of an item's and
- * an orb's own, right after `Entity`'s eight, and a player's skin parts, after `LivingEntity`'s
- * seven and `Avatar`'s main hand.
+ * an orb's own, right after `Entity`'s eight, a living entity's health, the second of
+ * `LivingEntity`'s, and a player's skin parts, after `LivingEntity`'s seven and `Avatar`'s main
+ * hand.
  */
 export enum JavaEntityDataIndex {
     SharedFlags = 0,
@@ -1093,6 +1126,11 @@ export enum JavaEntityDataIndex {
      * @javaSee ExperienceOrb.DATA_VALUE
      */
     ExperienceOrbValue = 8,
+    /**
+     * A living entity's health, which a client draws a player dying from when it reaches 0.
+     * @javaSee LivingEntity.DATA_HEALTH_ID
+     */
+    LivingEntityHealth = 9,
     /**
      * Which parts of a player's skin are shown, one bit each: the cape, then the jacket, the
      * sleeves, the trouser legs and the hat. A client draws none of them until it is set.
