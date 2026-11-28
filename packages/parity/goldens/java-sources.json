@@ -6,6 +6,7 @@
         "AbstractArrow.tick": "net/minecraft/world/entity/projectile/arrow/AbstractArrow.tick()V",
         "AbstractBedBlock.getStateForPlacement": "net/minecraft/world/level/block/AbstractBedBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;",
         "AbstractBoat.getDefaultGravity": "net/minecraft/world/entity/vehicle/boat/AbstractBoat.getDefaultGravity()D",
+        "AbstractContainerMenu.moveItemStackTo": "net/minecraft/world/inventory/AbstractContainerMenu.moveItemStackTo(Lnet/minecraft/world/item/ItemStack;IIZ)Z",
         "AbstractFurnaceBlockEntity.awardUsedRecipesAndPopExperience": "net/minecraft/world/level/block/entity/AbstractFurnaceBlockEntity.awardUsedRecipesAndPopExperience(Lnet/minecraft/server/level/ServerPlayer;)V",
         "AbstractFurnaceBlockEntity.createExperience": "net/minecraft/world/level/block/entity/AbstractFurnaceBlockEntity.createExperience(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/phys/Vec3;IF)V",
         "AbstractFurnaceBlockEntity.getRecipesToAwardAndPopExperience": "net/minecraft/world/level/block/entity/AbstractFurnaceBlockEntity.getRecipesToAwardAndPopExperience(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/phys/Vec3;)Ljava/util/List;",
@@ -434,6 +435,7 @@
         "HopperBlock.getStateForPlacement": "net/minecraft/world/level/block/HopperBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;",
         "Identifier.bySeparator": "net/minecraft/resources/Identifier.bySeparator(Ljava/lang/String;C)Lnet/minecraft/resources/Identifier;",
         "Identifier.read(Ljava/lang/String;)Lcom/mojang/serialization/DataResult;": "net/minecraft/resources/Identifier.read(Ljava/lang/String;)Lcom/mojang/serialization/DataResult;",
+        "InventoryMenu.quickMoveStack": "net/minecraft/world/inventory/InventoryMenu.quickMoveStack(Lnet/minecraft/world/entity/player/Player;I)Lnet/minecraft/world/item/ItemStack;",
         "IronGolem.doHurtTarget": "net/minecraft/world/entity/animal/golem/IronGolem.doHurtTarget(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/Entity;)Z",
         "Item.DEFAULT_MAX_STACK_SIZE": "net/minecraft/world/item/Item.DEFAULT_MAX_STACK_SIZE",
         "Item.getDestroySpeed": "net/minecraft/world/item/Item.getDestroySpeed(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/level/block/state/BlockState;)F",
@@ -3282,6 +3284,12 @@
         },
         "net/minecraft/world/food/FoodProperties.DIRECT_STREAM_CODEC": {
             "26.3": "sha256:e83d1c412800651a609c8e167a41b2684dcd9a202f70c752d57b71520d682584"
+        },
+        "net/minecraft/world/inventory/AbstractContainerMenu.moveItemStackTo(Lnet/minecraft/world/item/ItemStack;IIZ)Z": {
+            "26.3": "sha256:5589573ca700aa5ed56980f46bc966e346ec4bff2bad34b1b0d53de1a888be47"
+        },
+        "net/minecraft/world/inventory/InventoryMenu.quickMoveStack(Lnet/minecraft/world/entity/player/Player;I)Lnet/minecraft/world/item/ItemStack;": {
+            "26.3": "sha256:946e08ac92e480b222b0a6529985301e261b2ca78f1e64cb0c47d50ae5f0a867"
         },
         "net/minecraft/world/item/alchemy/Potions.SWIFTNESS": {
             "26.3": "sha256:917b66727f6dcb436961047a3b8b8b494bf9c83ddaa64ea36eb099e81ab1a7cc"

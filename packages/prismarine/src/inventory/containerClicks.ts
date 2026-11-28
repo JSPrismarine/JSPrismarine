@@ -1,0 +1,224 @@
+/**
+ * A click on a window's slot, as vanilla's container menu carries it out.
+ *
+ * A Java client names a slot, a button and how the click moves stacks, and the server works out
+ * the moves: a left click picks up or puts down a whole stack, a right click half of one or a
+ * single item, a shift-click moves a stack to the other part of the window, a number key swaps
+ * with a hotbar slot, Q throws, and a double-click gathers every matching stack onto the cursor.
+ * Each comes down to the moves of `stackMoves`, over a window the caller lays out.
+ *
+ * Not yet: a drag across slots, which takes three clicks the server has to remember
+ * (`quickCraft`), and a slot the window does not apply clicks to, such as the crafting grid. A
+ * click the window does not apply changes nothing, and the caller shows the window back as it
+ * stands.
+ * @javaSee AbstractContainerMenu.doClick
+ */
+import type { Item } from '../item/Item';
+import { moveStack, sameItem, splitOff, swapStacks, takeStack } from './stackMoves';
+import type { StackSlots } from './stackMoves';
+
+/** How a click moves stacks, as Java's `ContainerInput` names it. */
+export type ContainerClickInput = 'pickup' | 'quickMove' | 'swap' | 'clone' | 'throw' | 'quickCraft' | 'pickupAll';
+
+/** A click: the window slot, or {@link OUTSIDE_WINDOW}, the button and how it moves stacks. */
+export interface ContainerClick {
+    readonly slot: number;
+    readonly button: number;
+    readonly input: ContainerClickInput;
+}
+
+/** The slot a click outside the window names, which throws what the cursor carries. */
+export const OUTSIDE_WINDOW = -999;
+
+/** The number key `swap` button that names the off hand rather than a hotbar slot. */
+const OFFHAND_BUTTON = 40;
+
+/** How many hotbar slots a number key names, 0 to 8. */
+const HOTBAR_BUTTONS = 9;
+
+/** A range of window slots a shift-click moves a stack into, end exclusive, filled from the end with `reverse`. */
+export interface QuickMoveRange {
+    readonly start: number;
+    readonly end: number;
+    readonly reverse: boolean;
+}
+
+/** A window a click is carried out in: its slots in the order a click numbers them, and its rules. */
+export interface ClickWindow<S> extends StackSlots<S> {
+    /** Every slot, by the index a click names it with. */
+    readonly slots: readonly S[];
+    /** The cursor, which a click picks a stack up onto. */
+    readonly cursor: S;
+    /** Whether the window applies a click on this slot. */
+    clickable(index: number): boolean;
+    /** How many of `item` the slot holds at most: 0 for a slot that does not take it. */
+    capacity(slot: S, item: Item): number;
+    /** The slot a number key's `swap` trades with: a hotbar slot, or the off hand for 40. */
+    swapSlot(button: number): S | undefined;
+    /** Where a shift-click moves the stack in a slot, in the order vanilla tries them. */
+    quickMove(index: number, item: Item): readonly QuickMoveRange[];
+    /** Whether a double-click gathers from the slot. */
+    gathersFrom(index: number): boolean;
+}
+
+/** What a click did: whether the window applied it, and what it threw out of the window. */
+export interface ClickOutcome {
+    readonly applied: boolean;
+    readonly thrown: readonly Item[];
+}
+
+const NOT_APPLIED: ClickOutcome = { applied: false, thrown: [] };
+
+/** How many of `item` fit on top of what the slot holds, by its capacity. */
+const roomFor = <S>(window: ClickWindow<S>, slot: S, item: Item): number =>
+    Math.max(0, window.capacity(slot, item) - (window.read(slot)?.getAmount() ?? 0));
+
+/**
+ * Moves the stack in a slot into a range of the window: first onto the stacks of the same item
+ * there, then whatever is left into the first empty slot that takes it.
+ * @javaSource AbstractContainerMenu.moveItemStackTo
+ */
+const moveIntoRange = <S>(window: ClickWindow<S>, from: S, { start, end, reverse }: QuickMoveRange): void => {
+    const order = Array.from({ length: Math.max(0, end - start) }, (_, step) =>
+        reverse ? end - 1 - step : start + step
+    );
+    const targets = order
+        .map((index) => window.slots[index])
+        .filter((slot): slot is S => slot !== undefined && slot !== from);
+    for (const pass of ['merge', 'empty'] as const) {
+        for (const to of targets) {
+            const moving = window.read(from);
+            if (moving === null) return;
+            const held = window.read(to);
+            if (pass === 'merge' ? held === null || !sameItem(held, moving) : held !== null) continue;
+            const room = roomFor(window, to, moving);
+            if (room <= 0) continue;
+            moveStack(window, from, to, Math.min(room, moving.getAmount()));
+            // One empty slot takes what it can, as vanilla fills only the first it finds.
+            if (pass === 'empty') return;
+        }
+    }
+};
+
+/** A left or right click on a slot, or outside the window. */
+const pickup = <S>(window: ClickWindow<S>, { slot: index, button }: ContainerClick): ClickOutcome => {
+    const { cursor } = window;
+    const carried = window.read(cursor);
+    const whole = button === 0;
+    if (index === OUTSIDE_WINDOW) {
+        if (carried === null) return NOT_APPLIED;
+        const thrown = takeStack(window, cursor, whole ? undefined : 1);
+        return { applied: true, thrown: thrown === null ? [] : [thrown] };
+    }
+    const slot = window.slots[index];
+    if (slot === undefined) return NOT_APPLIED;
+    const held = window.read(slot);
+
+    if (held === null) {
+        // Down onto an empty slot: the whole stack, or one item.
+        if (carried === null) return NOT_APPLIED;
+        const room = roomFor(window, slot, carried);
+        if (room <= 0) return NOT_APPLIED;
+        moveStack(window, cursor, slot, Math.min(room, whole ? carried.getAmount() : 1));
+        return { applied: true, thrown: [] };
+    }
+    if (carried === null) {
+        // Up off a slot: the whole stack, or the larger half of it.
+        moveStack(window, slot, cursor, whole ? held.getAmount() : Math.ceil(held.getAmount() / 2));
+        return { applied: true, thrown: [] };
+    }
+    if (sameItem(held, carried)) {
+        const room = roomFor(window, slot, carried);
+        if (room > 0) {
+            moveStack(window, cursor, slot, Math.min(room, whole ? carried.getAmount() : 1));
+        } else if (window.capacity(slot, carried) === 0) {
+            // A slot that takes nothing, such as a result, gives onto the stack being carried.
+            moveStack(window, slot, cursor);
+        }
+        return { applied: true, thrown: [] };
+    }
+    // Two different stacks trade places, when the slot takes the carried one whole.
+    if (window.capacity(slot, carried) < carried.getAmount()) return NOT_APPLIED;
+    return { applied: swapStacks(window, slot, cursor), thrown: [] };
+};
+
+/** A number key over a slot: its stack trades places with a hotbar slot's, or the off hand's. */
+const swap = <S>(window: ClickWindow<S>, slot: S, button: number): ClickOutcome => {
+    if (!((button >= 0 && button < HOTBAR_BUTTONS) || button === OFFHAND_BUTTON)) return NOT_APPLIED;
+    const other = window.swapSlot(button);
+    if (other === undefined || other === slot) return NOT_APPLIED;
+    const held = window.read(slot);
+    const incoming = window.read(other);
+    if (incoming !== null && window.capacity(slot, incoming) < incoming.getAmount()) return NOT_APPLIED;
+    if (held !== null && window.capacity(other, held) < held.getAmount()) return NOT_APPLIED;
+    return { applied: swapStacks(window, slot, other), thrown: [] };
+};
+
+/** A double-click: every stack of the carried item comes onto the cursor, the short ones first. */
+const gather = <S>(window: ClickWindow<S>, index: number, button: number): ClickOutcome => {
+    const { cursor } = window;
+    const carried = window.read(cursor);
+    const slot = window.slots[index];
+    if (carried === null || slot === undefined || window.read(slot) !== null) return NOT_APPLIED;
+    const order = window.slots.map((_, at) => (button === 0 ? at : window.slots.length - 1 - at));
+    for (const pass of ['short', 'full'] as const) {
+        for (const at of order) {
+            const now = window.read(cursor);
+            if (now === null || now.getAmount() >= now.getMaxAmount()) return { applied: true, thrown: [] };
+            const from = window.slots[at];
+            const held = from === undefined ? null : window.read(from);
+            if (from === undefined || held === null || !window.gathersFrom(at) || !sameItem(held, now)) continue;
+            // A full stack waits for the second pass, so the short ones are gathered first.
+            if (pass === 'short' && held.getAmount() === held.getMaxAmount()) continue;
+            moveStack(window, from, cursor, Math.min(held.getAmount(), now.getMaxAmount() - now.getAmount()));
+        }
+    }
+    return { applied: true, thrown: [] };
+};
+
+/**
+ * Carries out a click in a window.
+ * @param window - The window.
+ * @param click - The click.
+ * @param creative - Whether the player has infinite materials, which a middle click copies with.
+ * @returns What it did. A click the window does not apply changes nothing.
+ */
+export const clickWindow = <S>(window: ClickWindow<S>, click: ContainerClick, creative: boolean): ClickOutcome => {
+    const { slot: index, button, input } = click;
+    if (input === 'pickup' && (button === 0 || button === 1)) {
+        if (index !== OUTSIDE_WINDOW && !window.clickable(index)) return NOT_APPLIED;
+        return pickup(window, click);
+    }
+    const slot = window.slots[index];
+    if (slot === undefined || !window.clickable(index)) return NOT_APPLIED;
+    switch (input) {
+        case 'quickMove': {
+            const held = window.read(slot);
+            if (held === null) return NOT_APPLIED;
+            for (const range of window.quickMove(index, held)) {
+                moveIntoRange(window, slot, range);
+                if (window.read(slot) === null) break;
+            }
+            return { applied: true, thrown: [] };
+        }
+        case 'swap':
+            return swap(window, slot, button);
+        case 'throw': {
+            // Q throws one item, and Ctrl+Q the whole stack, when nothing is being carried.
+            if (window.read(window.cursor) !== null || window.read(slot) === null) return NOT_APPLIED;
+            const thrown = takeStack(window, slot, button === 0 ? 1 : undefined);
+            return { applied: true, thrown: thrown === null ? [] : [thrown] };
+        }
+        case 'clone': {
+            // A middle click copies a full stack onto an empty cursor, for a player with infinite materials.
+            const held = window.read(slot);
+            if (!creative || held === null || window.read(window.cursor) !== null) return NOT_APPLIED;
+            window.write(window.cursor, splitOff(held, held.getMaxAmount()));
+            return { applied: true, thrown: [] };
+        }
+        case 'pickupAll':
+            return gather(window, index, button);
+        default:
+            return NOT_APPLIED;
+    }
+};
