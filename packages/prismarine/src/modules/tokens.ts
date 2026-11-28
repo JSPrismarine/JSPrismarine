@@ -61,5 +61,14 @@ export const commandsToken = createToken<CommandManager>('prismarine:commands');
  */
 export const statsToken = createToken<StatsRegistry>('prismarine:stats');
 
+/** The Server Management Protocol listener, provided by the `prismarine:management` module. */
+export interface ManagementService {
+    /** The port management clients connect to, or undefined while the listener is not running. */
+    port(): number | undefined;
+}
+
+/** The management listener, provided by the `prismarine:management` module. */
+export const managementToken = createToken<ManagementService>('prismarine:management');
+
 /** The server's update checks, provided by the `prismarine:updates` module. */
 export const updatesToken = createToken<Updates>('prismarine:updates');

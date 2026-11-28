@@ -1973,6 +1973,9 @@
         "./testing/storePlayer.test.helper": {
             "default": "./src/testing/storePlayer.test.helper.ts"
         },
+        "./management/managementServer.test-utils": {
+            "default": "./src/management/managementServer.test-utils.ts"
+        },
         "./about": {
             "jsprismarine:dist": "./dist/about.js",
             "default": "./src/about.ts"
@@ -3121,6 +3124,7 @@
     "devDependencies": {
         "@types/node": "26.6.11",
         "@types/terminal-kit": "2.5.7",
+        "@types/ws": "8.18.2",
         "ajv": "8.20.0",
         "glob": "14.0.6",
         "rimraf": "6.1.4",
@@ -3129,7 +3133,8 @@
         "tsx": "4.23.15",
         "typescript": "7.0.2",
         "vite": "8.4.0",
-        "vitest": "5.1.2"
+        "vitest": "5.1.2",
+        "ws": "8.23.0"
     },
     "dependencies": {
         "@jsprismarine/addon-tools": "workspace:*",
@@ -3160,6 +3165,7 @@
         "@jsprismarine/lighting": "workspace:*",
         "@jsprismarine/logger": "workspace:*",
         "@jsprismarine/loot": "workspace:*",
+        "@jsprismarine/management-protocol": "workspace:*",
         "@jsprismarine/mapping": "workspace:*",
         "@jsprismarine/math": "workspace:*",
         "@jsprismarine/mcfunction": "workspace:*",

@@ -133,6 +133,21 @@ const COMMENTS = {
     'java-port': 'The TCP port Java Edition clients connect to. They look for 25565.',
     'java-secure-chat':
         "Whether Java Edition players' signed chat reaches other Java players with its signature, so their clients can verify it. With online-mode on, Java clients are also told the server enforces secure chat, and a client without a profile key cannot chat. Off, every line reaches a Java client as a system message.",
+    'management-server-enabled':
+        "Whether to accept clients of Java Edition's Server Management Protocol, JSON-RPC over a WebSocket, which can list players, edit the allow list, bans and operators, and change settings.",
+    'management-server-host': 'The address the management server listens on. Keep it on localhost unless TLS is on.',
+    'management-server-port': 'The TCP port the management server listens on; 0 picks a free port at every start.',
+    'management-server-secret':
+        'The secret management clients send as a bearer token: 40 letters and digits. Empty, the server generates one and writes it here.',
+    'management-server-allowed-origins':
+        'The Origin values a browser may connect to the management server from, such as https://panel.example. A browser with any other origin is refused.',
+    'management-server-tls-enabled':
+        'Whether the management server serves wss:// with the keystore in management-server-tls-keystore. Off, it serves plain ws://.',
+    'management-server-tls-keystore': 'The PKCS12 keystore the management server serves TLS with.',
+    'status-heartbeat-interval':
+        'How often, in seconds, the management server sends every client the server status; 0 sends none.',
+    'management-server-tls-keystore-password':
+        'The keystore password. The MINECRAFT_MANAGEMENT_TLS_KEYSTORE_PASSWORD environment variable takes its place when set.',
     'account-linking':
         'Whether a player can link their Java Edition and Xbox accounts with /link, so both play as one player with one record. Off, each account is its own player and links already made are kept but ignored.',
     'server-udp-ports':
@@ -187,6 +202,25 @@ const COMMENTS = {
     'script-debugger-passcode':
         'The passcode the script debugger must send. VS Code asks the person attaching for it. Empty asks for none.'
 } as const satisfies Record<Exclude<keyof ConfigFile, ContentConfigKey>, string>;
+
+/** The environment variable that takes the place of `management-server-tls-keystore-password`, as on Java Edition. */
+export const MANAGEMENT_KEYSTORE_PASSWORD_ENV = 'MINECRAFT_MANAGEMENT_TLS_KEYSTORE_PASSWORD';
+
+/** The management server's settings, as `config.json`'s `management-server-*` keys set them. */
+export interface ManagementServerSettings {
+    readonly enabled: boolean;
+    readonly host: string;
+    readonly port: number;
+    /** The secret, or empty when the server is to generate one. */
+    readonly secret: string;
+    readonly allowedOrigins: readonly string[];
+    readonly tlsEnabled: boolean;
+    /** The keystore's path, relative to the server's directory, or empty for none. */
+    readonly tlsKeystore: string;
+    readonly tlsKeystorePassword: string;
+    /** `status-heartbeat-interval`: seconds between status notifications, or 0 for none. */
+    readonly statusHeartbeatInterval: number;
+}
 
 /** The script watchdog's settings, as `config.json`'s `script-watchdog-*` keys set them. */
 export interface ScriptWatchdogConfig {
@@ -314,6 +348,15 @@ const DEFAULTS = {
     'java-enabled': true,
     'java-port': 25565,
     'java-secure-chat': true,
+    'management-server-enabled': false,
+    'management-server-host': 'localhost',
+    'management-server-port': 0,
+    'management-server-secret': '',
+    'management-server-allowed-origins': [],
+    'management-server-tls-enabled': true,
+    'management-server-tls-keystore': '',
+    'management-server-tls-keystore-password': '',
+    'status-heartbeat-interval': 0,
     'account-linking': true,
     'server-udp-ports': '',
     'server-public-ip': '',
@@ -512,6 +555,17 @@ export class Config {
     private javaEnabled: boolean = DEFAULTS['java-enabled'];
     private javaPort: number = DEFAULTS['java-port'];
     private javaSecureChat: boolean = DEFAULTS['java-secure-chat'];
+    private managementServer: ManagementServerSettings = {
+        enabled: DEFAULTS['management-server-enabled'],
+        host: DEFAULTS['management-server-host'],
+        port: DEFAULTS['management-server-port'],
+        secret: DEFAULTS['management-server-secret'],
+        allowedOrigins: DEFAULTS['management-server-allowed-origins'],
+        tlsEnabled: DEFAULTS['management-server-tls-enabled'],
+        tlsKeystore: DEFAULTS['management-server-tls-keystore'],
+        tlsKeystorePassword: DEFAULTS['management-server-tls-keystore-password'],
+        statusHeartbeatInterval: DEFAULTS['status-heartbeat-interval']
+    };
     private accountLinking: boolean = DEFAULTS['account-linking'];
     private serverUdpPorts: string = DEFAULTS['server-udp-ports'];
     private serverPublicIp: string = DEFAULTS['server-public-ip'];
@@ -685,6 +739,19 @@ export class Config {
         const fileJavaPort = read('java-port', DEFAULTS['java-port']);
         this.javaPort = javaPortFromEnv() ?? fileJavaPort;
         this.javaSecureChat = read('java-secure-chat', DEFAULTS['java-secure-chat']);
+        this.managementServer = {
+            enabled: read('management-server-enabled', DEFAULTS['management-server-enabled']),
+            host: read('management-server-host', DEFAULTS['management-server-host']),
+            port: read('management-server-port', DEFAULTS['management-server-port']),
+            secret: read('management-server-secret', DEFAULTS['management-server-secret']),
+            allowedOrigins: read('management-server-allowed-origins', DEFAULTS['management-server-allowed-origins']),
+            tlsEnabled: read('management-server-tls-enabled', DEFAULTS['management-server-tls-enabled']),
+            tlsKeystore: read('management-server-tls-keystore', DEFAULTS['management-server-tls-keystore']),
+            tlsKeystorePassword:
+                process.env[MANAGEMENT_KEYSTORE_PASSWORD_ENV] ??
+                read('management-server-tls-keystore-password', DEFAULTS['management-server-tls-keystore-password']),
+            statusHeartbeatInterval: read('status-heartbeat-interval', DEFAULTS['status-heartbeat-interval'])
+        };
         this.accountLinking = read('account-linking', DEFAULTS['account-linking']);
         // Written with server-port's value, so the file shows where NetherNet's UDP goes and a file
         // from before the key keeps it on its own server-port. A value equal to the file's
@@ -1296,6 +1363,33 @@ export class Config {
     /** Whether Java Edition players' signed chat reaches other Java players signed. */
     public getJavaSecureChat(): boolean {
         return this.javaSecureChat;
+    }
+
+    /** The `management-server-*` settings, which say whether and how management clients connect. */
+    public getManagementServer(): ManagementServerSettings {
+        return this.managementServer;
+    }
+
+    /**
+     * Sets the management secret, as the server does on a start that finds none, and writes it to
+     * the file so clients keep working across restarts.
+     * @param secret - The new secret.
+     * @returns Settles once the secret is in the file.
+     * @throws Error, through the promise, when the file could not be written.
+     */
+    public setManagementServerSecret(secret: string): Promise<void> {
+        this.managementServer = { ...this.managementServer, secret };
+        return this.writeLater('management-server-secret', secret);
+    }
+
+    /**
+     * Sets how often the management server sends its status, and writes it to the file.
+     * @param seconds - Seconds between status notifications, or 0 for none.
+     * @returns Settles once the value is in the file.
+     */
+    public setStatusHeartbeatInterval(seconds: number): Promise<void> {
+        this.managementServer = { ...this.managementServer, statusHeartbeatInterval: seconds };
+        return this.writeLater('status-heartbeat-interval', seconds);
     }
 
     /** Whether players can link a Java Edition account and an Xbox account into one player. */

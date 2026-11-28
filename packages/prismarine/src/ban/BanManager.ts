@@ -176,6 +176,16 @@ export default class BanManager {
         return true;
     }
 
+    /** Every ban, by the name it matches and its reason, in the file's order. */
+    public getBans(): readonly { readonly name: string; readonly reason: string }[] {
+        return this.banned.map(({ name, reason }) => ({ name, reason }));
+    }
+
+    /** Whether a ban of this name exists, whatever account it also matches. */
+    public isNamedBanned(name: string): boolean {
+        return this.banned.some((entry) => entry.name === name);
+    }
+
     /**
      * Check if player is banned.
      * @param player - Who logged in.
