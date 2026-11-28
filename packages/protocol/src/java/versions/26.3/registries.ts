@@ -29,3 +29,6 @@ export const MOB_EFFECTS = new JavaRegistry(registries.mob_effect);
 
 /** Consume effect types, which a consumable's effects name by id. */
 export const CONSUME_EFFECT_TYPES = new JavaRegistry(registries.consume_effect_type);
+
+/** Command argument parsers, which a `Commands` argument node names by id. */
+export const COMMAND_ARGUMENT_TYPES = new JavaRegistry(registries.command_argument_type);

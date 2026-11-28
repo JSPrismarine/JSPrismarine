@@ -54,6 +54,11 @@ import {
     ClientCommand,
     ClientCommandAction,
     ClientboundKeepAlive,
+    CommandSuggestion,
+    CommandSuggestions,
+    Commands,
+    CustomChatCompletions,
+    JavaChatCompletionsAction,
     ConfirmTeleportation,
     ContainerSetContent,
     ContainerSetSlot,
@@ -477,6 +482,102 @@ const SAMPLES: readonly Sample[] = [
     sample(SetHealth, { health: 20, food: 20, saturation: 5 }),
     sample(PlayerCombatKill, { playerId: 7, message: { translate: 'death.attack.fall', with: ['Steve'] } }),
     sample(ClientCommand, { action: ClientCommandAction.PerformRespawn }),
+    sample(Commands, {
+        nodes: [
+            {
+                kind: 'root',
+                name: '',
+                children: [1, 4],
+                redirect: null,
+                executable: false,
+                restricted: false,
+                argument: null,
+                suggestions: null
+            },
+            {
+                kind: 'literal',
+                name: 'give',
+                children: [2],
+                redirect: null,
+                executable: false,
+                restricted: false,
+                argument: null,
+                suggestions: null
+            },
+            {
+                kind: 'argument',
+                name: 'targets',
+                children: [3],
+                redirect: null,
+                executable: false,
+                restricted: false,
+                argument: { parser: 'minecraft:entity', properties: { amount: 'multiple', type: 'players' } },
+                suggestions: null
+            },
+            {
+                kind: 'argument',
+                name: 'count',
+                children: [],
+                redirect: null,
+                executable: true,
+                restricted: true,
+                argument: { parser: 'brigadier:integer', properties: { min: 1, max: 64 } },
+                suggestions: null
+            },
+            {
+                kind: 'literal',
+                name: 'g',
+                children: [],
+                redirect: 1,
+                executable: false,
+                restricted: false,
+                argument: null,
+                suggestions: null
+            },
+            {
+                kind: 'argument',
+                name: 'name',
+                children: [6],
+                redirect: null,
+                executable: true,
+                restricted: false,
+                argument: { parser: 'brigadier:string', properties: { type: 'greedy' } },
+                suggestions: 'minecraft:ask_server'
+            },
+            {
+                kind: 'argument',
+                name: 'biome',
+                children: [7],
+                redirect: null,
+                executable: false,
+                restricted: false,
+                argument: { parser: 'minecraft:resource_or_tag', properties: { registry: 'minecraft:worldgen/biome' } },
+                suggestions: null
+            },
+            {
+                kind: 'argument',
+                name: 'delay',
+                children: [],
+                redirect: null,
+                executable: true,
+                restricted: false,
+                argument: { parser: 'minecraft:time', properties: { min: 0 } },
+                suggestions: null
+            }
+        ],
+        rootIndex: 0
+    }),
+    sample(CommandSuggestion, { id: 3, command: '/give @p ' }),
+    sample(CommandSuggestions, {
+        id: 3,
+        start: 9,
+        length: 0,
+        suggestions: [
+            { text: 'minecraft:stone', tooltip: null },
+            { text: 'diamond', tooltip: { translate: 'item.minecraft.diamond' } }
+        ]
+    }),
+    sample(CustomChatCompletions, { action: JavaChatCompletionsAction.Set, entries: ['#general', 'Alex'] }),
     sample(Respawn, { ...SPAWN_INFO, previousGameMode: 1, deathLocation: null, dataToKeep: 3 }),
     sample(SetEquipment, {
         entityId: 8,
