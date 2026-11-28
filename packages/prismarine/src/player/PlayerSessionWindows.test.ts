@@ -1,5 +1,5 @@
 import { Vector3 } from '@jsprismarine/math';
-import { ContainerUiId, WindowIds, WindowTypes } from '@jsprismarine/minecraft';
+import { WindowIds, WindowTypes } from '@jsprismarine/minecraft';
 import { describe, expect, it } from 'vitest';
 
 import HumanInventory from '../inventory/HumanInventory';
@@ -148,7 +148,8 @@ describe('network', () => {
                 expect(packets).toHaveLength(1);
                 expect(packets[0]).toMatchObject({
                     windowId: WindowIds.FIRST,
-                    containerId: ContainerUiId.LEVEL_ENTITY_CONTAINER
+                    // No container name, as the pinned servers send a block's contents.
+                    containerId: 0
                 });
                 expect(
                     packets[0]?.items.map((item) => Item.fromStackDescriptor({ protocolVersion: 2193 }, item).getName())
