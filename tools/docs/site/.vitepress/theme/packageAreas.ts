@@ -16,8 +16,17 @@ export const packageAreas = [
     {
         id: 'network',
         title: 'Network and protocol',
-        description: 'Packets, transports and sign-in, for a server or a client.',
-        packages: ['protocol', 'raknet', 'nethernet', 'native-network', 'auth', 'client', 'binaryutils']
+        description: 'Packets, transports, sign-in and server management, for a server or a client.',
+        packages: [
+            'protocol',
+            'raknet',
+            'nethernet',
+            'native-network',
+            'auth',
+            'client',
+            'management-protocol',
+            'binaryutils'
+        ]
     },
     {
         id: 'world',
