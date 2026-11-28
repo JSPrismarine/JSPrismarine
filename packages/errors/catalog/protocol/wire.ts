@@ -456,6 +456,16 @@ export const ProtocolWireErrors = defineErrors('protocol/wire', {
      */
     JavaRegistryEntryUnknown: 'The {registry} registry has no entry {entry}',
     /**
+     * A Java Edition byte array, such as a chat session's public key or its signature, is longer
+     * than the field allows. The packet is corrupt, or the client is not one this server speaks to.
+     */
+    JavaByteArrayTooLong: 'A byte array of {length} bytes is longer than the {max} its field allows',
+    /**
+     * A Java Edition chat type is written out in full rather than named by its registry id. This
+     * server names every chat type it sends; seen when reading another server's chat.
+     */
+    JavaChatTypeInline: 'A chat names its chat type in full, which this server does not read',
+    /**
      * A Java Edition entity data entry uses a serializer this server's reader does not read: it
      * sends the shared flags and the pose only. Seen when reading another server's entity data.
      */

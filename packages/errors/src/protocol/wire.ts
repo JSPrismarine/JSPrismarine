@@ -2786,6 +2786,80 @@ class JavaRegistryEntryUnknown extends JSPrismarineError {
 }
 
 /**
+ * A Java Edition byte array, such as a chat session's public key or its signature, is longer
+ * than the field allows. The packet is corrupt, or the client is not one this server speaks to.
+ */
+class JavaByteArrayTooLong extends JSPrismarineError {
+    public static get code(): 'PROTOCOL_JAVA_BYTE_ARRAY_TOO_LONG' {
+        return 'PROTOCOL_JAVA_BYTE_ARRAY_TOO_LONG';
+    }
+    public static get domain(): 'protocol' {
+        return 'protocol';
+    }
+    public static get module(): 'wire' {
+        return 'wire';
+    }
+    public static get template(): 'A byte array of {length} bytes is longer than the {max} its field allows' {
+        return 'A byte array of {length} bytes is longer than the {max} its field allows';
+    }
+    public static get docs(): 'https://jsprismarine.dev/errors/protocol/wire#protocol-java-byte-array-too-long' {
+        return 'https://jsprismarine.dev/errors/protocol/wire#protocol-java-byte-array-too-long';
+    }
+
+    public override readonly code = 'PROTOCOL_JAVA_BYTE_ARRAY_TOO_LONG';
+    public override readonly docs = 'https://jsprismarine.dev/errors/protocol/wire#protocol-java-byte-array-too-long';
+    readonly #params: { readonly length: unknown; readonly max: unknown } & Readonly<Record<string, unknown>>;
+
+    public constructor(params: { readonly length: unknown; readonly max: unknown }, options?: ErrorOptions) {
+        super(
+            `A byte array of ${String(params?.length)} bytes is longer than the ${String(params?.max)} its field allows`,
+            options
+        );
+        this.#params = params ?? { length: undefined, max: undefined };
+    }
+
+    /** The placeholder values the message was built from. */
+    public override get params() {
+        return this.#params;
+    }
+}
+
+/**
+ * A Java Edition chat type is written out in full rather than named by its registry id. This
+ * server names every chat type it sends; seen when reading another server's chat.
+ */
+class JavaChatTypeInline extends JSPrismarineError {
+    public static get code(): 'PROTOCOL_JAVA_CHAT_TYPE_INLINE' {
+        return 'PROTOCOL_JAVA_CHAT_TYPE_INLINE';
+    }
+    public static get domain(): 'protocol' {
+        return 'protocol';
+    }
+    public static get module(): 'wire' {
+        return 'wire';
+    }
+    public static get template(): 'A chat names its chat type in full, which this server does not read' {
+        return 'A chat names its chat type in full, which this server does not read';
+    }
+    public static get docs(): 'https://jsprismarine.dev/errors/protocol/wire#protocol-java-chat-type-inline' {
+        return 'https://jsprismarine.dev/errors/protocol/wire#protocol-java-chat-type-inline';
+    }
+
+    public override readonly code = 'PROTOCOL_JAVA_CHAT_TYPE_INLINE';
+    public override readonly docs = 'https://jsprismarine.dev/errors/protocol/wire#protocol-java-chat-type-inline';
+    readonly #params: Readonly<Record<string, unknown>> = {};
+
+    public constructor(options?: ErrorOptions) {
+        super('A chat names its chat type in full, which this server does not read', options);
+    }
+
+    /** The placeholder values the message was built from. */
+    public override get params() {
+        return this.#params;
+    }
+}
+
+/**
  * A Java Edition entity data entry uses a serializer this server's reader does not read: it
  * sends the shared flags and the pose only. Seen when reading another server's entity data.
  */
@@ -3012,6 +3086,8 @@ export const ProtocolWireErrors = Object.freeze({
     JavaVelocityNotAtRest,
     JavaItemComponentUnread,
     JavaRegistryEntryUnknown,
+    JavaByteArrayTooLong,
+    JavaChatTypeInline,
     JavaEntityDataSerializerUnread,
     JavaBossEventOperationUnknown,
     JavaObjectiveMethodUnknown,
