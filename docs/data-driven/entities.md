@@ -635,8 +635,14 @@ definitions, because Mojang ships no entity file for `minecraft:item` or
 `minecraft:eye_of_ender_signal`. Both live in the entity overlay,
 [`item.json`](../../packages/entities/vanilla_overlay/entities/item.json) and
 [`eye_of_ender_signal.json`](../../packages/entities/vanilla_overlay/entities/eye_of_ender_signal.json),
-and a pack later in the stack that ships its own replaces them. Each carries a host component,
-`jsprismarine:item` or `jsprismarine:eye_of_ender_signal`, with the numbers the server runs it by.
+Each carries a host component, `jsprismarine:item` or `jsprismarine:eye_of_ender_signal`, with the
+numbers the server runs it by.
+
+A pack later in the stack can ship its own file for any type the overlay defines. Bedrock keeps
+these types working whatever a pack's file says, so the server keeps every component of the
+overlay's file that the pack's file leaves out, and the pack's own components win where both
+declare one. A furniture pack's `minecraft:item` that only adds a name tag and a seat still drops
+stacks with the overlay's box, health and `jsprismarine:item`.
 
 The painting, the leash knot and the ominous item spawner work the same way. Mojang ships no file
 for the first two and an empty one for the third, so the overlay's

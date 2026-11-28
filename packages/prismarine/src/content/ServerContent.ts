@@ -50,7 +50,7 @@ import { parseTradeTable } from '@jsprismarine/trading';
 import type { TradeTable } from '@jsprismarine/trading';
 
 import type { ContentOptions } from './ContentOptions';
-import { resolvePackStack } from './packStack';
+import { entityOverlayPackPath, resolvePackStack } from './packStack';
 import type { ResolvedPackStack } from './packStack';
 import { DEFAULT_JAVA_DATA_TARGET } from '@jsprismarine/packs/javaDataTarget';
 import type { JavaDataTarget } from '@jsprismarine/packs/javaDataTarget';
@@ -81,6 +81,7 @@ import { withJavaComponentTuning } from '../entity/javaComponentTuning';
 import { withJavaLlamaStrength } from '../entity/javaLlamaStrength';
 import { withJavaSkeletonHorseSaddle } from '../entity/javaSkeletonHorseSaddle';
 import { withJavaCamelHuskLead } from '../entity/javaCamelHuskLead';
+import { withBuiltInComponents } from '../entity/builtInComponents';
 import { FALLBACK_PLAYER_FILE, PLAYER_IDENTIFIER, withPlayerOverlay } from '../entity/playerOverlay';
 import { PrismarineContentErrors } from '@jsprismarine/errors/prismarine/content';
 import { NOTHING_WITHHELD } from './withheldContent';
@@ -467,10 +468,22 @@ export const buildServerContent = (options: ContentOptions = {}): ServerContent 
     );
     const brainGoals = brainGoalsOf(brains.all);
 
+    // The entity overlay's own files, read apart from the stack, because a later pack's file for
+    // the same type replaced the overlay's in it and the type's host component went with it.
+    const entityOverlay = entityOverlayPackPath();
+    const builtInEntities = new Map(
+        resolved.stack.some((source) => source.kind === 'directory' && source.path === entityOverlay)
+            ? [
+                  ...loadPacks([{ kind: 'directory', path: entityOverlay }], { java: javaTarget }).definitions.entities
+              ].map(([identifier, definition]) => [identifier, definition.data] as const)
+            : []
+    );
+
     const spawnRulings = javaSpawnRulings();
     // Java's rules written over each vanilla entity file as it loads, applied in this order: each
     // overlay sees the file the ones before it wrote, so a later, more specific ruling wins.
     const overlays: readonly ((data: unknown) => unknown)[] = [
+        withBuiltInComponents(builtInEntities),
         withPlayerOverlay,
         withJavaSkeletonHorseSaddle,
         withJavaCamelHuskLead,
