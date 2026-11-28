@@ -60,12 +60,13 @@ export const itemDropPickup: Scenario = {
         }
 
         // Both stacks have left the hand. A thrown stack flies off with a random spread, as in
-        // Java, so the two can land too far apart to merge. Put them on one spot two blocks
-        // ahead, past the player's reach, so walking onto them is what picks them up. Once the
-        // second has been drawn into the first the client is left drawing one item actor.
-        await waitTicks(server, 10);
+        // Java, so the two can land too far apart to merge. Put them on one spot four blocks
+        // ahead, well past the server's pickup range of 1.5, and at once, before the forty-tick
+        // pickup delay of the first runs out, so walking onto them is what picks them up. Half a
+        // block up, so they fall onto the floor rather than start inside it. Once the second has
+        // been drawn into the first the client is left drawing one item actor.
         const [feetX, feetY, feetZ] = vec3(await client.state(), 'feet');
-        server.command(`teleport @e[type=item] ${feetX} ${feetY} ${feetZ + 2}`);
+        server.command(`teleport @e[type=item] ${feetX} ${feetY + 0.5} ${feetZ + 4}`);
         deadline = Date.now() + 20_000;
         let seen = itemActorCount(await client.state());
         while (seen !== 1) {
@@ -75,7 +76,7 @@ export const itemDropPickup: Scenario = {
         }
         // Still one a moment later: a merged survivor is not taken back apart.
         await waitTicks(server, 20);
-        assert.equal(itemActorCount(await client.state()), 1, 'the merged stack split back into two actors');
+        assert.equal(itemActorCount(await client.state()), 1, 'the merged stack did not stay one item actor');
         log('the two dropped stacks merged into one item actor');
 
         // The forty-tick pickup delay of a thrown stack has passed. Walk onto it.
