@@ -129,6 +129,7 @@
         "CeilingHangingSignBlock.getStateForPlacement": "net/minecraft/world/level/block/CeilingHangingSignBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;",
         "ChatType$Bound.STREAM_CODEC": "net/minecraft/network/chat/ChatType$Bound.STREAM_CODEC",
         "ChestBlock.getStateForPlacement": "net/minecraft/world/level/block/ChestBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;",
+        "ChestMenu.quickMoveStack": "net/minecraft/world/inventory/ChestMenu.quickMoveStack(Lnet/minecraft/world/entity/player/Player;I)Lnet/minecraft/world/item/ItemStack;",
         "ChiseledBookShelfBlock.getStateForPlacement": "net/minecraft/world/level/block/ChiseledBookShelfBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;",
         "ChunkAccess.isOldNoiseGeneration": "net/minecraft/world/level/chunk/ChunkAccess.isOldNoiseGeneration()Z",
         "ChunkAccess.markPosForPostProcessing": "net/minecraft/world/level/chunk/ChunkAccess.markPosForPostProcessing(Lnet/minecraft/core/BlockPos;)V",
@@ -3287,6 +3288,9 @@
         },
         "net/minecraft/world/inventory/AbstractContainerMenu.moveItemStackTo(Lnet/minecraft/world/item/ItemStack;IIZ)Z": {
             "26.3": "sha256:5589573ca700aa5ed56980f46bc966e346ec4bff2bad34b1b0d53de1a888be47"
+        },
+        "net/minecraft/world/inventory/ChestMenu.quickMoveStack(Lnet/minecraft/world/entity/player/Player;I)Lnet/minecraft/world/item/ItemStack;": {
+            "26.3": "sha256:0e78f2b8d721cc8aca8a203111503d23e999fa21321c0b084eb928c6ba6387cb"
         },
         "net/minecraft/world/inventory/InventoryMenu.quickMoveStack(Lnet/minecraft/world/entity/player/Player;I)Lnet/minecraft/world/item/ItemStack;": {
             "26.3": "sha256:946e08ac92e480b222b0a6529985301e261b2ca78f1e64cb0c47d50ae5f0a867"

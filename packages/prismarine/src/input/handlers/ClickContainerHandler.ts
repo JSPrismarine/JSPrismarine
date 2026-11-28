@@ -1,9 +1,15 @@
 import { Gametype } from '@jsprismarine/minecraft';
 
 import { clickWindow } from '../../inventory/containerClicks';
-import { openContainerContents } from '../../inventory/containerStore';
+import type { ContainerClick } from '../../inventory/containerClicks';
+import { openContainerContents, openContainerSlots } from '../../inventory/containerStore';
+import { otherViewersOf, windowBlockOf } from '../../inventory/containerViewers';
 import { inventoryWindow } from '../../inventory/inventoryWindow';
+import { isStorageScreen, storageWindow } from '../../inventory/storageWindow';
+import type { Item } from '../../item/Item';
 import type { InputContext } from '../../player/context/HandlerContext';
+import type PlayerSession from '../../player/PlayerSession';
+import type { OpenBlockContainer } from '../../player/PlayerSession';
 import type { Intent } from '../Intent';
 import type { IntentHandler } from '../IntentHandler';
 
@@ -13,9 +19,10 @@ const INVENTORY_WINDOW = 0;
 /**
  * The player clicked a slot of a window.
  *
- * A click in the player's own inventory moves its stacks as vanilla's inventory menu does
- * (`containerClicks`), and throws what it throws into the world. A click in a block's window moves
- * nothing yet ([#3769](https://github.com/JSPrismarine/JSPrismarine/issues/3769)), and nor does a
+ * A click in the player's own inventory, or in a storage block's screen, moves stacks as vanilla's
+ * menus do (`containerClicks`), and throws what it throws into the world. A move in a block's
+ * slots reaches every other player with the block open. A click in any other screen moves nothing
+ * yet ([#3769](https://github.com/JSPrismarine/JSPrismarine/issues/3769)), and nor does a
  * spectator's, as vanilla's does not.
  *
  * Whatever the click did, the window is shown back as the server holds it, cursor included: the
@@ -26,39 +33,77 @@ const INVENTORY_WINDOW = 0;
 export default class ClickContainerHandler implements IntentHandler<'clickContainer'> {
     public static readonly Kind = 'clickContainer';
 
-    /** Carries the click out in the player's own inventory, then shows the window back. */
+    /** Carries the click out, then shows the window back. */
     public handle(
         { window, slot, button, input }: Intent<'clickContainer'>,
         { session, step }: InputContext
     ): undefined {
         const player = session.getPlayer();
-        const inventory = player.getInventory();
-        if (window === INVENTORY_WINDOW && player.gamemode !== Gametype.SPECTATOR) {
-            const { thrown } = clickWindow(
-                inventoryWindow(inventory),
-                { slot, button, input },
-                player.gamemode === Gametype.CREATIVE
-            );
+        const open = session.getOpenBlockContainer();
+        const blockWindow = window !== INVENTORY_WINDOW && open?.windowId === window ? open : undefined;
+        if (player.gamemode !== Gametype.SPECTATOR) {
+            const click = { slot, button, input };
+            const creative = player.gamemode === Gametype.CREATIVE;
+            const thrown =
+                window === INVENTORY_WINDOW
+                    ? clickWindow(inventoryWindow(player.getInventory()), click, creative).thrown
+                    : blockWindow === undefined
+                      ? []
+                      : this.clickStorage(session, blockWindow, click, creative, step);
             if (thrown.length > 0)
                 step.output(session.getWorld().dropFromPlayer(player, [...thrown], session.runtimeId));
         }
 
         step.output(session.sendInventory());
         step.output(session.sendOwnSlot('cursor', 0));
-        const open = session.getOpenBlockContainer();
-        if (window !== INVENTORY_WINDOW && open?.windowId === window) {
-            const at = {
-                x: Math.floor(open.position.getX()),
-                y: Math.floor(open.position.getY()),
-                z: Math.floor(open.position.getZ())
-            };
-            const contents = openContainerContents(session, at, open.identifier);
+        if (blockWindow !== undefined) {
+            const contents = openContainerContents(session, windowBlockOf(blockWindow), blockWindow.identifier);
             step.output(
                 session.presenter.showContainerSlots(
-                    open,
+                    blockWindow,
                     contents.map((item, at) => ({ slot: at, item }))
                 )
             );
         }
+    }
+
+    /**
+     * Carries a click out in a storage block's screen, keeps what it moved in the block and shows
+     * every other player at the block the slots that changed.
+     * @returns What the click threw.
+     */
+    private clickStorage(
+        session: PlayerSession,
+        open: OpenBlockContainer,
+        click: ContainerClick,
+        creative: boolean,
+        step: InputContext['step']
+    ): readonly Item[] {
+        if (!isStorageScreen(open.screen)) return [];
+        const block = openContainerSlots(session, windowBlockOf(open), open.identifier);
+        if (block === undefined) return [];
+        const before = Array.from({ length: block.size }, (_, at) => block.get(at));
+        const outcome = clickWindow(
+            storageWindow(open.identifier, block, session.getPlayer().getInventory()),
+            click,
+            creative
+        );
+        if (!outcome.applied) {
+            block.rollBack();
+            return [];
+        }
+        block.commit();
+        const changed = before.flatMap((held, at) => (block.get(at) === held ? [] : [at]));
+        if (changed.length > 0) {
+            for (const other of otherViewersOf(session, open)) {
+                step.output(
+                    other.viewer.presenter.showContainerSlots(
+                        other.window,
+                        changed.map((at) => ({ slot: at, item: other.slots.get(at) }))
+                    )
+                );
+            }
+        }
+        return outcome.thrown;
     }
 }
