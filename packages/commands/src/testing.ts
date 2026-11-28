@@ -93,6 +93,7 @@ const scoreboard = (): ScoreboardCommandHost => ({
     addObjective: () => false,
     removeObjective: () => false,
     listObjectives: () => [],
+    displayNameOf: () => undefined,
     criterionOf: () => undefined,
     setDisplayName: () => false,
     setDisplay: () => false,
@@ -102,7 +103,7 @@ const scoreboard = (): ScoreboardCommandHost => ({
     addScore: () => 0,
     resetScore: () => false,
     listScores: () => ({}),
-    operation: () => undefined,
+    operation: () => 0,
     enableTrigger: () => false
 });
 

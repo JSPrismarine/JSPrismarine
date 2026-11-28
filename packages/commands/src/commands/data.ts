@@ -1,6 +1,6 @@
 /**
  * The data-driven commands: `/data`, `/item`, `/loot`, `/function`,
- * `/schedule`, `/scoreboard` and `/random`.
+ * `/schedule`, `/scoreboard` (built in `./scoreboard.ts`) and `/random`.
  *
  * These are the ones a Java datapack leans on and the ones Bedrock has the
  * least of. `/data` needs an NBT path, `/item` needs a loot modifier and
@@ -24,10 +24,7 @@ import {
     nbtCompoundArgument,
     nbtPathArgument,
     nbtTagArgument,
-    operationArgument,
     resourceArgument,
-    scoreHolderArgument,
-    softEnumArgument,
     stringArgument,
     timeArgument
 } from '../argumentTypes';
@@ -40,23 +37,10 @@ import type {
     LootSource,
     SlotTarget
 } from '../host';
-import { criterionByName } from '../criteria';
 import type { CommandRegistry, ContentRegistryIds } from '../tree';
+import { buildScoreboard } from './scoreboard';
 import type { Context } from './support';
-import {
-    arg,
-    command,
-    lit,
-    refuse,
-    report,
-    resolvePosition,
-    scoreHolderOne,
-    scoreHolders,
-    select,
-    selectOne,
-    source,
-    value
-} from './support';
+import { arg, command, lit, refuse, report, resolvePosition, select, selectOne, source, value } from './support';
 
 const CHEATS = {
     permissionLevel: CommandPermissionLevel.GAME_DIRECTORS,
@@ -718,237 +702,6 @@ const buildLoot = () => {
     node.then(lit('replace').then(replaceInto('entity')).then(replaceInto('block')));
 
     return node;
-};
-
-const buildScoreboard = () => {
-    const node = lit('scoreboard');
-
-    const objectives = lit('objectives');
-    objectives.then(
-        lit('add').then(
-            arg('objective', stringArgument()).then(
-                arg('criterion', enumArgument('ScoreboardCriteria', ['dummy'] as const))
-                    .executes(command((context) => addObjective(context, undefined)))
-                    .then(
-                        arg('displayName', stringArgument()).executes(
-                            command((context) => addObjective(context, value<string>(context, 'displayName')))
-                        )
-                    )
-            )
-        )
-    );
-    objectives.then(
-        lit('remove').then(
-            arg('objective', softEnumArgument('ScoreboardObjectives')).executes(
-                command((context) => {
-                    const current = source(context);
-                    const removed = current.host.scoreboard.removeObjective(value(context, 'objective'));
-                    return report(current, removed ? 1 : 0, 'Removed the objective');
-                })
-            )
-        )
-    );
-    objectives.then(
-        lit('list').executes(
-            command((context) => {
-                const current = source(context);
-                const names = current.host.scoreboard.listObjectives();
-                return report(current, names.length, `There are ${names.length} objectives`);
-            })
-        )
-    );
-    objectives.then(
-        lit('modify').then(
-            arg('objective', softEnumArgument('ScoreboardObjectives')).then(
-                lit('displayname').then(
-                    arg('displayName', stringArgument()).executes(
-                        command((context) => {
-                            const current = source(context);
-                            const objective = value<string>(context, 'objective');
-                            if (current.host.scoreboard.criterionOf(objective) === undefined)
-                                refuse(`Unknown scoreboard objective '${objective}'`);
-                            const changed = current.host.scoreboard.setDisplayName(
-                                objective,
-                                value(context, 'displayName')
-                            );
-                            return report(current, changed ? 1 : 0, `Changed the display name of ${objective}`);
-                        })
-                    )
-                )
-            )
-        )
-    );
-    objectives.then(
-        lit('setdisplay').then(
-            arg('slot', enumArgument('DisplaySlot', ['list', 'sidebar', 'belowname'] as const))
-                .executes(
-                    command((context) => {
-                        const current = source(context);
-                        const set = current.host.scoreboard.setDisplay(value(context, 'slot'));
-                        return report(current, set ? 1 : 0, 'Cleared the display slot');
-                    })
-                )
-                .then(
-                    arg('objective', softEnumArgument('ScoreboardObjectives')).executes(
-                        command((context) => {
-                            const current = source(context);
-                            const set = current.host.scoreboard.setDisplay(
-                                value(context, 'slot'),
-                                value(context, 'objective')
-                            );
-                            return report(current, set ? 1 : 0, 'Set the display slot');
-                        })
-                    )
-                )
-        )
-    );
-    node.then(objectives);
-
-    const players = lit('players');
-    for (const action of ['set', 'add', 'remove'] as const) {
-        players.then(
-            lit(action).then(
-                arg('targets', scoreHolderArgument()).then(
-                    arg('objective', softEnumArgument('ScoreboardObjectives')).then(
-                        arg('score', integerArgument()).executes(command((context) => changeScore(context, action)))
-                    )
-                )
-            )
-        );
-    }
-    players.then(
-        lit('get').then(
-            arg('target', scoreHolderArgument()).then(
-                arg('objective', softEnumArgument('ScoreboardObjectives')).executes(
-                    command((context) => {
-                        const current = source(context);
-                        const holder = scoreHolderOne(current, value(context, 'target'));
-                        const score = current.host.scoreboard.getScore(holder, value(context, 'objective'));
-                        if (score === undefined) return report(current, 0, 'There is no such score');
-                        current.sendFeedback(`${holder} has ${score}`);
-                        return score;
-                    })
-                )
-            )
-        )
-    );
-    players.then(
-        lit('reset').then(
-            arg('targets', scoreHolderArgument())
-                .executes(command((context) => resetScore(context, undefined)))
-                .then(
-                    arg('objective', softEnumArgument('ScoreboardObjectives')).executes(
-                        command((context) => resetScore(context, value<string>(context, 'objective')))
-                    )
-                )
-        )
-    );
-    players.then(
-        lit('list').then(
-            arg('target', scoreHolderArgument()).executes(
-                command((context) => {
-                    const current = source(context);
-                    const holder = scoreHolderOne(current, value(context, 'target'));
-                    const scores = current.host.scoreboard.listScores(holder);
-                    const count = Object.keys(scores).length;
-                    return report(current, count, `${holder} has ${count} scores`);
-                })
-            )
-        )
-    );
-    players.then(
-        lit('enable').then(
-            arg('targets', scoreHolderArgument()).then(
-                arg('objective', softEnumArgument('ScoreboardObjectives')).executes(
-                    command((context) => {
-                        const current = source(context);
-                        const objective = value<string>(context, 'objective');
-                        const enabled = scoreHolders(current, value(context, 'targets')).filter((holder) =>
-                            current.host.scoreboard.enableTrigger(holder, objective)
-                        ).length;
-                        return report(current, enabled, `Enabled the trigger for ${enabled} players`);
-                    })
-                )
-            )
-        )
-    );
-    players.then(
-        lit('operation').then(
-            arg('target', scoreHolderArgument()).then(
-                arg('targetObjective', softEnumArgument('ScoreboardObjectives')).then(
-                    arg('operation', operationArgument()).then(
-                        arg('source', scoreHolderArgument()).then(
-                            arg('sourceObjective', softEnumArgument('ScoreboardObjectives')).executes(
-                                command((context) => {
-                                    const current = source(context);
-                                    const result = current.host.scoreboard.operation(
-                                        scoreHolderOne(current, value(context, 'target')),
-                                        requireWritable(current, value(context, 'targetObjective')),
-                                        value(context, 'operation'),
-                                        scoreHolderOne(current, value(context, 'source')),
-                                        value(context, 'sourceObjective')
-                                    );
-                                    if (result === undefined) return report(current, 0, 'The operation did not apply');
-                                    current.sendFeedback(`The score is now ${result}`);
-                                    return result;
-                                })
-                            )
-                        )
-                    )
-                )
-            )
-        )
-    );
-    node.then(players);
-
-    return node;
-};
-
-const addObjective = (context: Context, displayName: string | undefined): number => {
-    const current = source(context);
-    const added = current.host.scoreboard.addObjective(
-        value(context, 'objective'),
-        value(context, 'criterion'),
-        displayName
-    );
-    return report(current, added ? 1 : 0, 'Added the objective');
-};
-
-/**
- * Refuses an objective whose criterion only the game raises, such as `health`, as Java's
- * `ObjectiveArgument.getWritableObjective` does for the commands that write a score. `execute
- * store` is not one of them: Java lets it write any objective.
- *
- * @javaSee ObjectiveArgument.getWritableObjective
- */
-const requireWritable = (current: CommandSource, objective: string): string => {
-    const criterion = current.host.scoreboard.criterionOf(objective);
-    if (criterion !== undefined && criterionByName(criterion)?.readOnly === true)
-        refuse(`Scoreboard objective '${objective}' is read-only`);
-    return objective;
-};
-
-const changeScore = (context: Context, action: 'set' | 'add' | 'remove'): number => {
-    const current = source(context);
-    const objective = requireWritable(current, value<string>(context, 'objective'));
-    const score = value<number>(context, 'score');
-    let last = 0;
-    for (const holder of scoreHolders(current, value(context, 'targets'))) {
-        last =
-            action === 'set'
-                ? current.host.scoreboard.setScore(holder, objective, score)
-                : current.host.scoreboard.addScore(holder, objective, action === 'add' ? score : -score);
-    }
-    current.sendFeedback(`The score is now ${last}`);
-    return last;
-};
-
-const resetScore = (context: Context, objective: string | undefined): number => {
-    const current = source(context);
-    const reset = scoreHolders(current, value(context, 'targets')).filter((holder) =>
-        current.host.scoreboard.resetScore(holder, objective)
-    ).length;
-    return report(current, reset, `Reset ${reset} scores`);
 };
 
 const schedule = (context: Context, mode: 'append' | 'replace'): number => {

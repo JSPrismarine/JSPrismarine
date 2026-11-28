@@ -92,4 +92,11 @@ describe('scoreboard-play-time', () => {
         const { messages: listed } = await jsp.command('scoreboard objectives list');
         expect(listed.join('\n')).not.toContain('nonsense');
     });
+
+    it('lists every objective by its display name, as Java does', async () => {
+        await jsp.command('scoreboard objectives add listed dummy "Listed Kills"');
+        const { messages } = await jsp.command('scoreboard objectives list');
+
+        expect(messages.join('\n')).toMatch(/^There are \d+ objective\(s\): (\[[^\]]+\], )*\[Listed Kills\]/m);
+    });
 });

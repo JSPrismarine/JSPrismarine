@@ -349,6 +349,12 @@ export interface ScoreboardCommandHost {
     addObjective(name: string, criterion: string, displayName?: string): boolean;
     removeObjective(name: string): boolean;
     listObjectives(): readonly string[];
+    /**
+     * The text an objective's display name shows, which Java's feedback names it by.
+     *
+     * @returns Undefined when there is no such objective.
+     */
+    displayNameOf(objective: string): string | undefined;
     /** The criterion an objective counts, or undefined when there is no such objective. */
     criterionOf(objective: string): string | undefined;
     /**
@@ -370,14 +376,17 @@ export interface ScoreboardCommandHost {
     addScore(holder: string, objective: string, value: number): number;
     resetScore(holder: string, objective?: string): boolean;
     listScores(holder: string): Readonly<Record<string, number>>;
-    /** @returns The target's score after the operation, or undefined when it did not apply. */
+    /**
+     * @returns The target's score after the operation.
+     * @throws {CommandSyntaxException} On a division or remainder by zero, as Java's does.
+     */
     operation(
         target: string,
         targetObjective: string,
         operation: string,
         source: string,
         sourceObjective: string
-    ): number | undefined;
+    ): number;
     enableTrigger(holder: string, objective: string): boolean;
 }
 

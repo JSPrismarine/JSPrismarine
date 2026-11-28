@@ -109,7 +109,9 @@ describe('the command set', () => {
         // `execute if slots` then took Java's block and entity forms, and `minecraft:slot_source`,
         // a string to Bedrock, read SNBT with spaces in it.
         // `/fill … replace` then took Bedrock's `Replace` enum and the filter block after it.
-        expect(digest).toBe('e6e5d0b30474098e575e4c987331dc7c6315a7d4');
+        // `/scoreboard players list` then ran without a target, and `players operation` named its
+        // first holder `targets`, as Java's command data has them.
+        expect(digest).toBe('128d51f4da29874b6b254ad8281d76eaca8ce08a');
     });
 });
 
@@ -1395,13 +1397,129 @@ describe('the data-driven commands', () => {
         expect(seen).toEqual([4]);
     });
 
-    it('/scoreboard players operation returns the new score', () => {
-        const { results } = run('scoreboard players operation A obj += B obj', {
-            entities: { select: () => [testEntity({ name: 'A' })] },
-            scoreboard: { operation: () => 11 }
+    it('/scoreboard players operation applies every source to every target and sums the results', () => {
+        const feedback: string[] = [];
+        const applied: unknown[][] = [];
+        const holders: Record<string, EntityRef[]> = {
+            '@a': [testEntity({ name: 'A' }), testEntity({ name: 'C' })],
+            '@s': [testEntity({ name: 'B' })]
+        };
+        const host = (select: TestCommandHostOverrides['entities']): TestCommandHostOverrides => ({
+            ...(select === undefined ? {} : { entities: select }),
+            scoreboard: {
+                criterionOf: () => 'dummy',
+                displayNameOf: () => 'Score',
+                operation: (...call: unknown[]) => {
+                    applied.push(call);
+                    return 11;
+                }
+            }
         });
 
-        expect(results).toEqual([11]);
+        expect(run('scoreboard players operation A obj += B obj', host(undefined), { feedback }).results).toEqual([11]);
+        expect(feedback).toEqual(['Set [Score] for A to 11']);
+
+        feedback.length = 0;
+        const selected = run('scoreboard players operation @a obj += B obj', host({ select: () => holders['@a']! }), {
+            feedback
+        });
+        expect(selected.results).toEqual([22]);
+        expect(feedback).toEqual(['Updated [Score] for 2 entities']);
+        expect(applied.map(([target]) => target)).toEqual(['A', 'A', 'C']);
+    });
+
+    it('/scoreboard objectives list names every objective by its display name, as Java does', () => {
+        const feedback: string[] = [];
+        const names: Record<string, string> = { kills: 'Kills', deaths: 'deaths' };
+        const scoreboard = {
+            listObjectives: () => Object.keys(names),
+            displayNameOf: (objective: string) => names[objective]
+        };
+
+        expect(run('scoreboard objectives list', { scoreboard }, { feedback }).results).toEqual([2]);
+        expect(feedback).toEqual(['There are 2 objective(s): [Kills], [deaths]']);
+
+        feedback.length = 0;
+        expect(run('scoreboard objectives list', {}, { feedback }).results).toEqual([0]);
+        expect(feedback).toEqual(['There are no objectives']);
+    });
+
+    it('/scoreboard players list names the tracked holders, or one holder’s scores line by line', () => {
+        const feedback: string[] = [];
+        const scoreboard = {
+            holders: () => ['Steve', 'Alex'],
+            listScores: (holder: string): Record<string, number> => (holder === 'Steve' ? { kills: 3, hp: 20 } : {}),
+            displayNameOf: (objective: string) => (objective === 'kills' ? 'Kills' : objective)
+        };
+
+        expect(run('scoreboard players list', { scoreboard }, { feedback }).results).toEqual([2]);
+        expect(run('scoreboard players list Steve', { scoreboard }, { feedback }).results).toEqual([2]);
+        expect(run('scoreboard players list Alex', { scoreboard }, { feedback }).results).toEqual([0]);
+        expect(run('scoreboard players list', {}, { feedback }).results).toEqual([0]);
+        expect(feedback).toEqual([
+            'There are 2 tracked entity/entities: Steve, Alex',
+            'Steve has 2 score(s):',
+            '[Kills]: 3',
+            '[hp]: 20',
+            'Alex has no scores to show',
+            'There are no tracked entities'
+        ]);
+    });
+
+    it('/scoreboard players set, add, remove, get and reset answer with Java’s text and results', () => {
+        const feedback: string[] = [];
+        const scores = new Map<string, number>();
+        const both = [testEntity({ name: 'Steve' }), testEntity({ name: 'Alex' })];
+        const host: TestCommandHostOverrides = {
+            entities: { select: () => both },
+            scoreboard: {
+                criterionOf: () => 'dummy',
+                displayNameOf: () => 'Kills',
+                setScore: (holder, _objective, score) => {
+                    scores.set(holder, score);
+                    return score;
+                },
+                addScore: (holder, _objective, amount) => {
+                    const now = (scores.get(holder) ?? 0) + amount;
+                    scores.set(holder, now);
+                    return now;
+                },
+                getScore: (holder) => scores.get(holder),
+                resetScore: (holder) => scores.delete(holder)
+            }
+        };
+        const results = (line: string) => run(line, host, { feedback }).results;
+
+        expect(results('scoreboard players set Steve kills 5')).toEqual([5]);
+        expect(results('scoreboard players set @a kills 2')).toEqual([4]);
+        expect(results('scoreboard players add Steve kills 3')).toEqual([5]);
+        expect(results('scoreboard players remove @a kills 1')).toEqual([5]);
+        expect(results('scoreboard players get Steve kills')).toEqual([4]);
+        expect(results('scoreboard players reset Steve kills')).toEqual([1]);
+        expect(results('scoreboard players reset @a')).toEqual([2]);
+        expect(() => results('scoreboard players get Steve kills')).toThrow(
+            "Can't get value of kills for Steve; none is set"
+        );
+        expect(feedback).toEqual([
+            'Set [Kills] for Steve to 5',
+            'Set [Kills] for 2 entities to 2',
+            'Added 3 to [Kills] for Steve (now 5)',
+            'Removed 1 from [Kills] for 2 entities',
+            'Steve has 4 [Kills]',
+            'Reset [Kills] for Steve',
+            'Reset all scores for 2 entities'
+        ]);
+    });
+
+    it('/scoreboard refuses an objective the board does not hold, with Java’s message', () => {
+        for (const line of [
+            'scoreboard objectives remove gone',
+            'scoreboard objectives setdisplay sidebar gone',
+            'scoreboard players set Steve gone 1',
+            'scoreboard players get Steve gone',
+            'scoreboard players reset Steve gone'
+        ])
+            expect(() => run(line), line).toThrow("Unknown scoreboard objective 'gone'");
     });
 
     it('/scoreboard objectives add hands the host a criterion’s full name and refuses one Java does not know', () => {
@@ -1413,10 +1531,19 @@ describe('the data-driven commands', () => {
             }
         };
 
-        run('scoreboard objectives add play_time minecraft.custom:minecraft.play_time', { scoreboard });
+        const feedback: string[] = [];
+        expect(
+            run(
+                'scoreboard objectives add play_time minecraft.custom:minecraft.play_time',
+                { scoreboard },
+                { feedback }
+            ).results
+        ).toEqual([0]);
         run('scoreboard objectives add jumps custom:jump', { scoreboard });
         run('scoreboard objectives add deaths deathCount "Deaths"', { scoreboard });
 
+        expect(feedback).toEqual(['Created new objective [play_time]']);
+        expect(() => run('scoreboard objectives add taken dummy')).toThrow('An objective already exists by that name');
         expect(added).toEqual([
             ['play_time', 'minecraft.custom:minecraft.play_time', undefined],
             ['jumps', 'minecraft.custom:minecraft.jump', undefined],
@@ -1428,7 +1555,7 @@ describe('the data-driven commands', () => {
     });
 
     it('/scoreboard objectives add checks a statistic against the host’s statistics', () => {
-        const scoreboard = { addObjective: () => true };
+        const scoreboard = { addObjective: () => true, listObjectives: () => ['t'] };
         const content = { statistics: { 'minecraft:custom': ['minecraft:play_time'] } };
 
         expect(
@@ -1444,22 +1571,41 @@ describe('the data-driven commands', () => {
 
     it('/scoreboard objectives setdisplay names below_name the Bedrock way and refuses an unknown slot', () => {
         const slots: unknown[] = [];
+        const feedback: string[] = [];
         const scoreboard = {
+            criterionOf: () => 'dummy',
+            displayNameOf: (objective: string) => (objective === 'hp' ? 'Health' : objective),
             setDisplay: (slot: string, objective?: string) => {
                 slots.push([slot, objective]);
                 return true;
             }
         };
 
-        run('scoreboard objectives setdisplay sidebar play_time', { scoreboard });
-        run('scoreboard objectives setdisplay below_name hp', { scoreboard });
+        expect(run('scoreboard objectives setdisplay sidebar play_time', { scoreboard }, { feedback }).results).toEqual(
+            [0]
+        );
+        run('scoreboard objectives setdisplay below_name hp', { scoreboard }, { feedback });
         run('scoreboard objectives setdisplay belowname hp', { scoreboard });
+        run('scoreboard objectives setdisplay sidebar', { scoreboard }, { feedback });
 
         expect(slots).toEqual([
             ['sidebar', 'play_time'],
             ['belowname', 'hp'],
-            ['belowname', 'hp']
+            ['belowname', 'hp'],
+            ['sidebar', undefined]
         ]);
+        expect(feedback).toEqual([
+            'Set display slot sidebar to show objective play_time',
+            'Set display slot below_name to show objective Health',
+            'Cleared any objectives in display slot sidebar'
+        ]);
+        const unchanged = { scoreboard: { criterionOf: () => 'dummy', setDisplay: () => false } };
+        expect(() => run('scoreboard objectives setdisplay sidebar hp', unchanged)).toThrow(
+            'Nothing changed. That display slot is already showing that objective'
+        );
+        expect(() => run('scoreboard objectives setdisplay sidebar', unchanged)).toThrow(
+            'Nothing changed. That display slot is already empty'
+        );
         expect(() => run('scoreboard objectives setdisplay corner hp', { scoreboard })).toThrow(
             "Unknown display slot 'corner'"
         );
@@ -1467,16 +1613,22 @@ describe('the data-driven commands', () => {
 
     it('/scoreboard objectives modify … displayname renames an objective', () => {
         const renamed: unknown[] = [];
+        const feedback: string[] = [];
         const scoreboard = {
             criterionOf: () => 'dummy',
+            displayNameOf: () => 'Kills',
             setDisplayName: (objective: string, displayName: string) => {
                 renamed.push([objective, displayName]);
                 return true;
             }
         };
 
-        expect(run('scoreboard objectives modify kills displayname "Kills"', { scoreboard }).results).toEqual([1]);
+        // Java's command returns 0 whether or not the name changed.
+        expect(
+            run('scoreboard objectives modify kills displayname "Kills"', { scoreboard }, { feedback }).results
+        ).toEqual([0]);
         expect(renamed).toEqual([['kills', '"Kills"']]);
+        expect(feedback).toEqual(['Changed the display name of kills to [Kills]']);
         expect(() =>
             run('scoreboard objectives modify gone displayname "Gone"', {
                 scoreboard: { criterionOf: () => undefined }
@@ -1490,6 +1642,7 @@ describe('the data-driven commands', () => {
             entities: { select: () => [testEntity({ name: 'Steve' })] },
             scoreboard: {
                 criterionOf: () => 'health',
+                getScore: () => 7,
                 setScore: (_holder, _objective, value) => {
                     written.push(value);
                     return value;
@@ -1504,7 +1657,7 @@ describe('the data-driven commands', () => {
         expect(() => run('scoreboard players operation Steve hp = Steve other', host)).toThrow('is read-only');
         run('execute store result score Steve hp run scoreboard players get Steve other', host);
 
-        expect(written).toEqual([0]);
+        expect(written).toEqual([7]);
     });
 
     it('/random value draws from the named sequence', () => {

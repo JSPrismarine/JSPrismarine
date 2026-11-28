@@ -1698,20 +1698,31 @@ describe('the server command host', () => {
             await expect(fixture.run('scoreboard players get @s kills', fixture.players[0])).resolves.toBe(7);
 
             await expect(fixture.run('scoreboard players reset Steve kills')).resolves.toBe(1);
-            await fixture.run('scoreboard players get Steve kills');
-            expect(fixture.errors.at(-1)).toContain('no such score');
+            await expect(fixture.run('scoreboard players get Steve kills')).rejects.toThrow(
+                "Can't get value of kills for Steve; none is set"
+            );
+        });
+
+        it('lists the objectives by display name, as Java does', async () => {
+            await fixture.run('scoreboard objectives add kills dummy Kills');
+            await fixture.run('scoreboard objectives add deaths deathCount');
+
+            await expect(fixture.run('scoreboard objectives list')).resolves.toBe(2);
+            expect(fixture.feedback.at(-1)).toBe('There are 2 objective(s): [Kills], [deaths]');
         });
 
         it('refuses a second objective of the same name, as Java does', async () => {
             await expect(fixture.run('scoreboard objectives add kills dummy')).resolves.toBe(1);
-            await expect(fixture.run('scoreboard objectives add kills dummy')).resolves.toBe(0);
+            await expect(fixture.run('scoreboard objectives add kills dummy')).rejects.toThrow(
+                'An objective already exists by that name'
+            );
         });
 
         it('names the objective nobody created rather than failing quietly', async () => {
             playerAt(fixture, 1n, 'Steve', new Vector3(0, 64, 0));
 
             await expect(fixture.run('scoreboard players set @a nothing 1')).rejects.toThrow(
-                /no scoreboard objective called nothing/
+                "Unknown scoreboard objective 'nothing'"
             );
         });
 
@@ -1720,7 +1731,7 @@ describe('the server command host', () => {
                 // Each fixture's level has its own board, so this one is as
                 // empty as a server where nobody ran `/scoreboard objectives add`.
                 expect(() => serverCommandHost(fixture.server).scoreboard.getScore('Steve', 'kills')).toThrow(
-                    'There is no scoreboard objective called kills'
+                    "Unknown scoreboard objective 'kills'"
                 );
             });
 
@@ -1769,12 +1780,17 @@ describe('the server command host', () => {
             expect(fixture.feedback.at(-1)).toContain('right has 14');
         });
 
-        it('leaves the target alone when a division has nothing to divide by', async () => {
+        it('refuses a division by zero and leaves the target alone, as Java does', async () => {
             await fixture.run('scoreboard objectives add a dummy');
             await fixture.run('scoreboard players set left a 7');
             await fixture.run('scoreboard players set right a 0');
 
-            await expect(fixture.run('scoreboard players operation left a /= right a')).resolves.toBe(0);
+            await expect(fixture.run('scoreboard players operation left a /= right a')).rejects.toThrow(
+                'Cannot divide by zero'
+            );
+            await expect(fixture.run('scoreboard players operation left a %= right a')).rejects.toThrow(
+                'Cannot divide by zero'
+            );
             await fixture.run('scoreboard players get left a');
             expect(fixture.feedback.at(-1)).toContain('left has 7');
         });
@@ -1799,7 +1815,7 @@ describe('the server command host', () => {
             await fixture.run('scoreboard objectives add kills dummy Kills');
             await fixture.run('scoreboard players set Steve kills 3');
 
-            await expect(fixture.run('scoreboard objectives setdisplay sidebar kills')).resolves.toBe(1);
+            await expect(fixture.run('scoreboard objectives setdisplay sidebar kills')).resolves.toBe(0);
 
             const display = fixture.sent.filter((packet) => packet instanceof SetDisplayObjectivePacket).at(-1);
             expect(display?.objectiveName).toBe('kills');
@@ -1823,7 +1839,7 @@ describe('the server command host', () => {
             await fixture.run('scoreboard objectives add kills dummy');
             await fixture.run('scoreboard objectives setdisplay sidebar kills');
 
-            await expect(fixture.run('scoreboard objectives modify kills displayname "Kills"')).resolves.toBe(1);
+            await expect(fixture.run('scoreboard objectives modify kills displayname "Kills"')).resolves.toBe(0);
 
             const display = fixture.sent.filter((packet) => packet instanceof SetDisplayObjectivePacket).at(-1);
             expect(display?.objectiveDisplayName).toBe('Kills');
@@ -1843,7 +1859,8 @@ describe('the server command host', () => {
             await fixture.run('scoreboard players set Steve kills 3');
             await fixture.run('scoreboard objectives setdisplay sidebar kills');
 
-            await expect(fixture.run('scoreboard objectives remove kills')).resolves.toBe(1);
+            // Java answers with the objectives left.
+            await expect(fixture.run('scoreboard objectives remove kills')).resolves.toBe(0);
 
             expect(fixture.sent.some((packet) => packet instanceof RemoveObjectivePacket)).toBe(true);
             await expect(fixture.run('scoreboard objectives list')).resolves.toBe(0);
