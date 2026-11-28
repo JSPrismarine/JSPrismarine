@@ -29,6 +29,7 @@ import PressRespawnHandler from './handlers/PressRespawnHandler';
 import QueryBossBarHandler from './handlers/QueryBossBarHandler';
 import ReleaseItemHandler from './handlers/ReleaseItemHandler';
 import RequestAbilityHandler from './handlers/RequestAbilityHandler';
+import RequestGameRulesHandler from './handlers/RequestGameRulesHandler';
 import RespawnHandler from './handlers/RespawnHandler';
 import RunCommandHandler from './handlers/RunCommandHandler';
 import ScriptMessageHandler from './handlers/ScriptMessageHandler';
@@ -36,6 +37,7 @@ import SelectHotbarSlotHandler from './handlers/SelectHotbarSlotHandler';
 import SetCreativeSlotHandler from './handlers/SetCreativeSlotHandler';
 import SetDefaultGameModeHandler from './handlers/SetDefaultGameModeHandler';
 import SetFlyingHandler from './handlers/SetFlyingHandler';
+import SetGameRulesHandler from './handlers/SetGameRulesHandler';
 import SetPlayerPermissionHandler from './handlers/SetPlayerPermissionHandler';
 import SetRecipeBookHandler from './handlers/SetRecipeBookHandler';
 import SetSleepingHandler from './handlers/SetSleepingHandler';
@@ -85,6 +87,7 @@ export {
     QueryBossBarHandler,
     ReleaseItemHandler,
     RequestAbilityHandler,
+    RequestGameRulesHandler,
     RespawnHandler,
     RunCommandHandler,
     ScriptMessageHandler,
@@ -92,6 +95,7 @@ export {
     SetCreativeSlotHandler,
     SetDefaultGameModeHandler,
     SetFlyingHandler,
+    SetGameRulesHandler,
     SetPlayerPermissionHandler,
     SetRecipeBookHandler,
     SetSleepingHandler,

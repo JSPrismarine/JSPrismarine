@@ -49,6 +49,7 @@ import {
     SetCommandMinecart,
     SetStructureBlock,
     SetCreativeModeSlot,
+    SetGameRule,
     UseItem,
     UseItemOn
 } from '@jsprismarine/protocol/java/packet/play';
@@ -61,6 +62,7 @@ import type { JavaWorldHost } from '../JavaConnections';
 import { hearPluginMessage } from '../javaPlay';
 import { javaCreativeSlotIntentOf, javaHotbarIntentOf } from '../javaInventory';
 import { isBlockStatus, javaDropIntentOf, javaMiningIntentOf, javaReleaseIntentOf } from '../javaMining';
+import { javaGameRuleOf } from '../javaGameRules';
 import { javaUseItemOnIntentOf } from '../javaUseItemOn';
 import { outOfTurn } from './loginHandlers';
 import type { JavaContext, JavaPacketHandler } from './JavaPacketHandler';
@@ -252,10 +254,26 @@ export const PLAY_HANDLERS: readonly JavaPacketHandler[] = [
     intentHandler(SetCreativeModeSlot, (stack, { services }) =>
         javaCreativeSlotIntentOf(stack, services.items, services.options.customItems)
     ),
-    // The death screen's button; statistics are not kept.
-    intentHandler(ClientCommand, ({ action }) =>
-        action === ClientCommandAction.PerformRespawn ? { kind: 'pressRespawn' } : undefined
-    ),
+    // The death screen's button, and the requests of the game rules screen.
+    intentHandler(ClientCommand, ({ action }) => {
+        switch (action) {
+            case ClientCommandAction.PerformRespawn:
+                return { kind: 'pressRespawn' };
+            case ClientCommandAction.RequestGameRuleValues:
+                return { kind: 'requestGameRules' };
+            default:
+                return undefined;
+        }
+    }),
+    // The rules the game rules screen changed. A value the rule's type does not read is no
+    // change, as vanilla drops it.
+    intentHandler(SetGameRule, ({ entries }) => ({
+        kind: 'setGameRules',
+        rules: entries.flatMap(({ rule, value }) => {
+            const read = javaGameRuleOf(rule, value);
+            return read === undefined ? [] : [read];
+        })
+    })),
     // Sprinting starts and stops by command; getting out of bed is one too. The rest, a riding
     // jump, a ridden inventory and a glide, wait for riding and elytra.
     intentHandler(PlayerCommand, ({ action }) => {

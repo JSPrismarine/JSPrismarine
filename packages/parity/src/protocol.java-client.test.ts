@@ -816,8 +816,12 @@ const BEHAVIORS: readonly Behavior[] = [
         area: 'commands',
         java: "An operator's client reads and edits the game rules from its game rules screen.",
         needs: [
-            clientCommand(ClientCommandAction.RequestGameRuleValues, 'request game rules'),
-            sent('play/clientbound/game_rule_values'),
+            clientCommand(ClientCommandAction.RequestGameRuleValues, 'request game rules', {
+                kind: 'requestGameRules'
+            }),
+            shown('play/clientbound/game_rule_values', "the world's rules", (presenter) =>
+                presenter.showGameRuleValues([{ rule: 'minecraft:keep_inventory', value: true }])
+            ),
             read('play/serverbound/set_game_rule')
         ]
     },

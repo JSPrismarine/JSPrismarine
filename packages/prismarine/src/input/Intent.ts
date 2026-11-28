@@ -13,6 +13,7 @@
  */
 import type { Lane } from '@jsprismarine/protocol/handler/Lane';
 import { strictestLane } from '@jsprismarine/protocol/handler/Lane';
+import type { ShownGameRule } from '../content/world/gameRules';
 import type { ShownStack } from '../player/presenter/SessionPresenter';
 
 /**
@@ -150,6 +151,13 @@ export interface IntentPayloads {
      * the request so the answer can name it. The line has its slash.
      */
     readonly completeCommand: { readonly request: number; readonly line: string };
+    /** An operator's client opened its game rules screen, which lists the world's rules. */
+    readonly requestGameRules: Record<never, never>;
+    /**
+     * An operator changed game rules from its game rules screen, each by its 1.21.11 id with the
+     * value it chose, already read as the rule's type.
+     */
+    readonly setGameRules: { readonly rules: readonly ShownGameRule[] };
     /** The client's scripts sent the server's scripts a message. */
     readonly scriptMessage: { readonly id: string; readonly value: string };
     /**
@@ -380,6 +388,10 @@ export const Intents = {
     runCommand: { lane: 'input' },
     // Reads the command tree and the world a selector names, and answers only the asking player.
     completeCommand: { lane: 'read' },
+    // Reads the player's world's rules and answers only the asking player.
+    requestGameRules: { lane: 'read' },
+    // Writes the world's rules, which every player in it is shown.
+    setGameRules: { lane: 'input' },
     // Raised on the input lane so the scripts hear it in the tick it arrived in.
     scriptMessage: { lane: 'input' },
     respawn: { lane: 'input' },
