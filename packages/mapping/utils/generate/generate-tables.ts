@@ -897,6 +897,41 @@ writeTable('registries.json', {
 });
 
 // ---------------------------------------------------------------------------
+// Sounds: Java sound events onto Bedrock's named sounds
+// ---------------------------------------------------------------------------
+
+/**
+ * GeyserMC `sounds.json`, keyed by Java sound event without its namespace. `playsound_mapping`
+ * is the Bedrock sound definition a `PlaySound` packet names. The level sound event Geyser
+ * lists beside it is not read: a level sound event is per edition behavior, such as a block's
+ * material, which the server decides where it plays the sound.
+ */
+const geyserSounds = readJson(join(geyserDir, 'sounds.json')) as Record<string, { playsound_mapping?: string }>;
+const soundDefinitionsPath = join(samplesDir, '../../resource_pack/sounds/sound_definitions.json');
+// Parsed JSON boundary: bedrock-samples' resource pack sound definitions.
+const bedrockSoundDefinitions = readJson(soundDefinitionsPath) as { sound_definitions: Record<string, unknown> };
+const bedrockSoundNames = new Set(Object.keys(bedrockSoundDefinitions.sound_definitions));
+const javaSounds = Object.keys(javaRegistries['minecraft:sound_event']?.entries ?? {}).sort();
+const soundsTable: Record<string, string> = {};
+for (const javaId of javaSounds) {
+    const bedrockName = geyserSounds[javaId.replace(/^minecraft:/, '')]?.playsound_mapping;
+    // A Java sound Geyser names no Bedrock definition for, or one the pinned resource pack
+    // does not define, has nothing a Bedrock client can play by name, so it is left out.
+    if (bedrockName === undefined || !bedrockSoundNames.has(bedrockName)) continue;
+    soundsTable[javaId] = bedrockName;
+}
+
+writeTable('sounds.json', {
+    $notice: notice(
+        `Java ${javaVersion} sound events to the Bedrock ${bedrockVersion} sound definitions a PlaySound packet names: GeyserMC sounds.json's playsound mappings, kept where the bedrock-samples resource pack defines the sound. A Java sound event missing here has no Bedrock sound by name.`
+    ),
+    javaVersion,
+    bedrockVersion,
+    geyserMappingsCommit: geyserCommit,
+    sounds: soundsTable
+});
+
+// ---------------------------------------------------------------------------
 // The Java identifier census: the registries no Bedrock table answers
 // ---------------------------------------------------------------------------
 
@@ -951,7 +986,7 @@ writeTable('javaIdentifiers.json', {
 });
 
 console.log(
-    `Tables generated: ${Object.keys(blocksTable).length} blocks (${canonicalByStateId.length} states onto ${targetStates.size} Bedrock states), ${Object.keys(itemsTable).length} items, ${Object.keys(entitiesTable).length} entities, ${Object.keys(biomesTable).length} biomes (inverted onto ${javaByBedrockBiome.size} of ${Object.keys(bedrockBiomeTable).length} Bedrock biomes), ${Object.keys(enchantmentsTable).length} enchantments, ${Object.keys(mobEffectsTable).length} mob effects, ${Object.keys(potionsTable).length} potions, and a census of ${Object.values(census).reduce((total, ids) => total + ids.length, 0)} identifiers over ${censusRegistries.length} registries with no Bedrock table.`
+    `Tables generated: ${Object.keys(blocksTable).length} blocks (${canonicalByStateId.length} states onto ${targetStates.size} Bedrock states), ${Object.keys(itemsTable).length} items, ${Object.keys(entitiesTable).length} entities, ${Object.keys(biomesTable).length} biomes (inverted onto ${javaByBedrockBiome.size} of ${Object.keys(bedrockBiomeTable).length} Bedrock biomes), ${Object.keys(enchantmentsTable).length} enchantments, ${Object.keys(mobEffectsTable).length} mob effects, ${Object.keys(potionsTable).length} potions, ${Object.keys(soundsTable).length} sounds, and a census of ${Object.values(census).reduce((total, ids) => total + ids.length, 0)} identifiers over ${censusRegistries.length} registries with no Bedrock table.`
 );
 
 mkdirSync(tablesDir, { recursive: true });

@@ -16,6 +16,7 @@ import entitiesTableJson from './tables/26.3/entities.json';
 import itemsTableJson from './tables/26.3/items.json';
 import javaIdentifiersTableJson from './tables/26.3/javaIdentifiers.json';
 import registriesTableJson from './tables/26.3/registries.json';
+import soundsTableJson from './tables/26.3/sounds.json';
 
 /** The generated block table: the target palette and one entry per Java block. */
 export interface BlocksTable {
@@ -53,6 +54,11 @@ export interface BlockStatesTable {
 /** The generated item table. */
 export interface ItemsTable {
     items: Record<string, { bedrockIdentifier: string; bedrockData?: number }>;
+}
+
+/** The generated sound table: each Java sound event Bedrock defines a sound for, by its Bedrock name. */
+export interface SoundsTable {
+    sounds: Record<string, string>;
 }
 
 /** The generated entity table, with the pinned Bedrock identifier list beside it. */
@@ -129,6 +135,9 @@ export const itemsTable = itemsTableJson as unknown as ItemsTable;
 export const entitiesTable = entitiesTableJson as unknown as EntitiesTable;
 /** The biome, enchantment, mob effect and potion table instance. */
 export const registriesTable = registriesTableJson as unknown as RegistriesTable;
+
+/** The generated sound table, read once. */
+export const soundsTable = soundsTableJson as unknown as SoundsTable;
 /** The Java identifier census instance. */
 export const javaIdentifiersTable = javaIdentifiersTableJson as unknown as JavaIdentifiersTable;
 /** The Bedrock dimension overlay instance. */
