@@ -27,11 +27,13 @@ import { itemTypesTable } from '@jsprismarine/items/tables';
 import { javaBlockStateToBedrock, javaEntityTypeToBedrock, javaItemToBedrock } from '@jsprismarine/mapping';
 import { bedrockEntityIdentifierOf } from '@jsprismarine/prismarine/entity/identifierMapping';
 import { holderSetIncludes } from '@jsprismarine/prismarine/item/holderSets';
+import { javaSoundToBedrock } from '@jsprismarine/mapping/soundMapping';
 import { blocksTable, itemsTable } from '@jsprismarine/mapping/tables';
 import { blockFromContent } from '@jsprismarine/prismarine/block/Block';
 import { anvilPreview } from '@jsprismarine/prismarine/enchantment/anvil';
 import { enchantingRows } from '@jsprismarine/prismarine/enchantment/enchantingTable';
 import { Item } from '@jsprismarine/prismarine/item/Item';
+import { instrumentSoundOf } from '@jsprismarine/prismarine/item/instruments';
 import { BlockRuntimeIds } from '@jsprismarine/prismarine/block/state/BlockRuntimeIds';
 import { expect, it } from 'vitest';
 
@@ -135,6 +137,8 @@ const world: WorldActions = {
     effectsOf: (potion) => current.effectsOf(potion),
     random: () => current.random(),
     locate: (destination, origin) => current.locate?.(destination, origin),
+    // The instruments are data, so the real registry answers rather than the test world.
+    instrumentSound: (instrument) => instrumentSoundOf(serverContent().definitions, instrument),
     supports: (action) => current.supports?.(action) ?? true,
     placeEndCrystal: (base) => current.placeEndCrystal?.(base) ?? false,
     perform: (action) => current.perform(action)
@@ -647,6 +651,46 @@ const scenarios: readonly BehaviorScenario<ItemSubject>[] = [
             return started.ticks === Math.round(Number(seconds) * 20)
                 ? undefined
                 : `the cooldown is ${started.ticks} ticks, Java says ${String(seconds)} seconds`;
+        }
+    },
+    {
+        name: 'item-sounds-play-on-bedrock',
+        guard: true,
+        java: 'Every sound an item plays is one the client has: a Java sound event Bedrock defines a sound for.',
+        reference: 'Java 26.3 SoundEvents against the bedrock-samples sound definitions',
+        subjects: javaItems,
+        idOf: (subject) => subject.javaId,
+        run: (subject) => {
+            const target = testSource('minecraft:sheep', 7);
+            const played: string[] = [];
+            const hook = (drive: (stack: ItemStack) => void): void => {
+                current = createTestWorld({ target, state: { fallDistance: 6, inWaterOrRain: true } });
+                try {
+                    drive(stackOf(subject.bedrock));
+                } catch {
+                    // What a hook does with the bare test world is not what this guard checks.
+                }
+                played.push(...current.performed('play-sound').map((action) => action.sound));
+            };
+            const block = testBlock('minecraft:stone');
+            const at = { block, blockFace: 'up' as const, faceLocation: { x: 0.5, y: 1, z: 0.5 } };
+            hook((stack) => stack.type.hooks.dispatch('onUse', { itemStack: stack, source: player, useDuration: 0 }));
+            hook((stack) =>
+                stack.type.hooks.dispatch('onUseOn', { itemStack: stack, source: player, useDuration: 0, ...at })
+            );
+            hook((stack) =>
+                stack.type.hooks.dispatch('onCompleteUse', { itemStack: stack, source: player, useDuration: 72_000 })
+            );
+            hook((stack) =>
+                stack.type.hooks.dispatch('onHitEntity', {
+                    itemStack: stack,
+                    source: player,
+                    hitEntity: target,
+                    hadEffect: true
+                })
+            );
+            const silent = [...new Set(played)].filter((sound) => javaSoundToBedrock(sound) === undefined);
+            return silent.length === 0 ? undefined : `plays ${silent.join(', ')}, which Bedrock has no sound for`;
         }
     },
     {
