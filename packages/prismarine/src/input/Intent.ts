@@ -145,6 +145,11 @@ export interface IntentPayloads {
     readonly setPlayerPermission: { readonly target: bigint; readonly level: number; readonly customFlags: number };
     /** The player issued a command line, with or without its leading slash. */
     readonly runCommand: { readonly command: string };
+    /**
+     * The player's client asked what the command line it is typing could go on with, numbering
+     * the request so the answer can name it. The line has its slash.
+     */
+    readonly completeCommand: { readonly request: number; readonly line: string };
     /** The client's scripts sent the server's scripts a message. */
     readonly scriptMessage: { readonly id: string; readonly value: string };
     /**
@@ -373,6 +378,8 @@ export const Intents = {
     setDefaultGameMode: { lane: 'input' },
     setPlayerPermission: { lane: 'input' },
     runCommand: { lane: 'input' },
+    // Reads the command tree and the world a selector names, and answers only the asking player.
+    completeCommand: { lane: 'read' },
     // Raised on the input lane so the scripts hear it in the tick it arrived in.
     scriptMessage: { lane: 'input' },
     respawn: { lane: 'input' },

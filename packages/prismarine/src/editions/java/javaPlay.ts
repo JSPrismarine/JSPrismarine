@@ -72,6 +72,9 @@ export const beginPlay = async ({ connection, services }: JavaContext, world: Ja
     });
     // The description a client lists the server by once it has played there; the server has no icon.
     connection.send(ServerData, { motd: services.options.status.getMotd(), icon: null });
+    // The commands the player may run, which vanilla sends as it places a new player.
+    // @javaSee PlayerList.placeNewPlayer
+    connection.queue(session.sendAvailableCommands());
     connection.send(SynchronizePlayerPosition, {
         teleportId: 1,
         x: feet.x,

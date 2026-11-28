@@ -16,6 +16,7 @@ import {
     ChatMessage,
     ClientCommand,
     ClientCommandAction,
+    CommandSuggestion,
     ConfirmTeleportation,
     EditBook,
     Interact,
@@ -238,6 +239,7 @@ export const PLAY_HANDLERS: readonly JavaPacketHandler[] = [
     }),
     intentHandler(ChatMessage, ({ message }) => ({ kind: 'chat', message })),
     intentHandler(ChatCommand, ({ command }) => ({ kind: 'runCommand', command })),
+    intentHandler(CommandSuggestion, ({ id, command }) => ({ kind: 'completeCommand', request: id, line: command })),
     moveHandler(MovePlayerPos, ({ x, y, z, flags }) => ({ position: { x, y, z }, flags })),
     moveHandler(MovePlayerPosRot, ({ x, y, z, yaw, pitch, flags }) => ({
         position: { x, y, z },

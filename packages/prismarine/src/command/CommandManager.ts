@@ -1,5 +1,7 @@
 import type { ParseResults, RootCommandNode } from '@jsprismarine/brigadier';
-import { ArgumentCommandNode, CommandSyntaxException } from '@jsprismarine/brigadier';
+import { ArgumentCommandNode, CommandSyntaxException, StringReader } from '@jsprismarine/brigadier';
+import type { CommandGraph } from '@jsprismarine/commands/commandGraph';
+import { commandGraph } from '@jsprismarine/commands/commandGraph';
 import type {
     ArgumentWords,
     CommandHost,
@@ -85,6 +87,13 @@ const syntaxErrorMessage = (error: CommandSyntaxException): string => bedrockSyn
  * player: no other executor is an entity.
  */
 const isPlayerSender = (sender: CommandExecutor): sender is PlayerCommandSender => 'getRuntimeId' in sender;
+
+/** What a command line could go on with: the span of the line the suggestions replace, and each one. */
+export interface CommandSuggestions {
+    readonly start: number;
+    readonly length: number;
+    readonly matches: readonly { readonly text: string; readonly tooltip: string | null }[];
+}
 
 type VanillaCommandTreeNode = NonNullable<ReturnType<RootCommandNode<CommandSource>['getChild']>>;
 
@@ -591,6 +600,63 @@ export class CommandManager implements Service {
     public getVanillaCommandList(): readonly FlattenedCommand[] {
         this.flattenedVanillaCommands ??= flattenCommandTree(this.vanillaRegistry()).commands;
         return this.flattenedVanillaCommands;
+    }
+
+    /**
+     * The command tree a player's client is sent, as plain data: the commands named, and in each of
+     * them only the nodes the player may use, as the dispatcher checks them before it runs one. A
+     * command that needs a permission level is marked restricted, as vanilla marks a node a player
+     * without permissions could not use.
+     *
+     * @param player - The player.
+     * @param commands - The commands at the root to keep, by name and alias.
+     * @returns The graph.
+     */
+    public commandGraphFor(player: PlayerCommandSender, commands: Iterable<string>): CommandGraph {
+        const source = this.vanillaSource(player, player);
+        const registry = this.vanillaRegistry();
+        const root = registry.getRoot();
+        // A command a player of no level may not run, which is where vanilla's requirement sits.
+        const needsLevel = (name: string): boolean => {
+            const owner = registry.getAliasOwner(name) ?? name;
+            return (
+                (registry.getMetadata(owner)?.permissionLevel ?? CommandPermissionLevel.ANY) >
+                CommandPermissionLevel.ANY
+            );
+        };
+        return commandGraph(
+            root,
+            new Set(commands),
+            (node) => node.canUse(source),
+            (node) => root.getChild(node.getName()) === node && needsLevel(node.getName())
+        );
+    }
+
+    /**
+     * What a player's command line could go on with where its cursor is, at its end, as a client
+     * that completes a command asks: the span of the line the suggestions replace, and each
+     * suggestion's text and tooltip. A leading slash is read past, and the span counts it.
+     *
+     * @param player - The player typing.
+     * @param line - The command line, with or without its slash.
+     * @returns The span and the suggestions, none for a line nothing completes.
+     * @javaSee ServerGamePacketListenerImpl.handleCustomCommandSuggestions
+     */
+    public async suggest(player: PlayerCommandSender, line: string): Promise<CommandSuggestions> {
+        const reader = new StringReader(line);
+        if (reader.canRead() && reader.peek() === '/') reader.skip();
+        const source = this.vanillaSource(player, player);
+        const dispatcher = this.vanillaRegistry().getDispatcher();
+        const suggestions = await dispatcher.getCompletionSuggestions(dispatcher.parse(reader, source));
+        const range = suggestions.getRange();
+        return {
+            start: range.getStart(),
+            length: range.getLength(),
+            matches: suggestions.getList().map((suggestion) => {
+                const tooltip = suggestion.getTooltip();
+                return { text: suggestion.getText(), tooltip: tooltip === null ? null : tooltip.getString() };
+            })
+        };
     }
 
     /**

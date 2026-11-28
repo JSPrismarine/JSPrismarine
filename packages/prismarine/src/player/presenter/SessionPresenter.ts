@@ -30,6 +30,8 @@ import type { Attribute } from '@jsprismarine/protocol/bedrock/wire/structures/A
 import type { GameRule } from '@jsprismarine/protocol/bedrock/wire/structures/GameRule';
 import type { Metadata } from '@jsprismarine/protocol/bedrock/wire/structures/Metadata';
 import type { FlattenedCommand } from '@jsprismarine/commands';
+import type { CommandGraph } from '@jsprismarine/commands/commandGraph';
+import type { CommandSuggestions } from '../../command/CommandManager';
 
 /**
  * How a message is shown.
@@ -169,6 +171,11 @@ export interface ShownCommands {
     readonly commands: readonly ShownCommand[];
     /** Every connected player's name, which `/ban` and `/pardon` complete from. */
     readonly players: readonly string[];
+    /**
+     * The same commands as the tree itself, with only the nodes the player may use, built when a
+     * presenter that sends the tree asks.
+     */
+    readonly graph: () => CommandGraph;
 }
 
 /**
@@ -635,6 +642,14 @@ export interface SessionPresenter {
      * @param commands - The commands, each at the level to show, and the players' names.
      */
     showCommands(commands: ShownCommands): Promise<void>;
+
+    /**
+     * Answers a client's request for what the command line it is typing could go on with.
+     *
+     * @param request - The number the client gave the request.
+     * @param suggestions - The span of the line they replace, and each suggestion.
+     */
+    showCommandSuggestions(request: number, suggestions: CommandSuggestions): Promise<void>;
 
     /**
      * Gives a joining client the whole player list.

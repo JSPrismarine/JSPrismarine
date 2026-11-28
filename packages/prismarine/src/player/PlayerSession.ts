@@ -1770,7 +1770,12 @@ export default class PlayerSession {
         // operator command by name would otherwise see.
         await this.presenter.showCommands({
             commands: sent.map((command) => ({ command, level: Math.min(command.permissionLevel, own) })),
-            players
+            players,
+            graph: () =>
+                commandManager.commandGraphFor(
+                    this,
+                    sent.flatMap(({ name, aliases }) => [name, ...aliases])
+                )
         });
     }
 

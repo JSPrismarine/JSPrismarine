@@ -4011,11 +4011,6 @@
             "reason": "In Java: A client is shown its advancements, with toasts, and opens their tabs. For a Java client here: play/clientbound/update_advancements is never sent; play/clientbound/select_advancements_tab is never sent; play/serverbound/seen_advancements is not read.",
             "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3773"
         },
-        "commands:command-tree": {
-            "kind": "deferred",
-            "reason": "In Java: A client is sent the command tree, which it completes and checks commands against as they are typed. For a Java client here: play/clientbound/commands is never sent; play/serverbound/command_suggestion is not read; play/clientbound/command_suggestions is never sent; play/clientbound/custom_chat_completions is never sent.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3773"
-        },
         "commands:game-rules": {
             "kind": "deferred",
             "reason": "In Java: An operator's client reads and edits the game rules from its game rules screen. For a Java client here: play/serverbound/client_command (request game rules) decodes into nothing; play/clientbound/game_rule_values is never sent; play/serverbound/set_game_rule is not read.",
