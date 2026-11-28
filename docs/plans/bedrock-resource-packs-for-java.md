@@ -105,7 +105,11 @@ What custom content needs from more than one addon goes in one more pack, the co
 last: the `blockstates/` file of each borrowed vanilla block, which lists the custom states of every
 addon, and the item definitions and models of custom items and blocks. Its models name textures
 from the addons' packs, which Java resolves across every loaded pack. It has no icon of its own and
-says it draws the addons' custom content.
+says it draws the addons' custom content. It also holds every addon's translations (added
+2026-11-28), since the server sends an addon's keys whatever pack they came from, so an addon's own
+pack is offered only when it changes what a Java client shows: a vanilla texture or the font
+replaced, or a texture the content pack's models draw. The rest stay converted in the cache and are
+left out of the offer, and so is the content pack when it holds nothing.
 
 `java-resource-pack-merge` in `config.json` merges addons into one Java pack, for a server whose
 owner would rather show players one pack than twenty. It is a list of merges, each of which names
