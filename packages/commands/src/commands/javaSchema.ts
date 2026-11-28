@@ -48,6 +48,7 @@ import {
 import type { BedrockParameterShape } from '../parameterTypes';
 import type { CommandSource, Rotation, Vector3 } from '../host';
 import { gameRule } from '../gamerules';
+import { describeJavaParser } from '../javaParsers';
 import {
     anchorArgument,
     command,
@@ -818,9 +819,11 @@ const buildDataNode = (
     if (data.type !== 'argument' || data.parser === undefined) {
         throw new CommandsErrors.JavaCommandNodeHasNoArgumentParser({ name });
     }
+    const properties = data.properties ?? {};
     const builder = argument<CommandSource, unknown>(
         name,
-        javaArgumentType(data.parser, data.properties ?? {}, registry)
+        // A Java client is told the report's own parser, whatever this server reads it with.
+        describeJavaParser(javaArgumentType(data.parser, properties, registry), { parser: data.parser, properties })
     );
     if (redirect !== undefined) builder.redirect(redirect);
     else
