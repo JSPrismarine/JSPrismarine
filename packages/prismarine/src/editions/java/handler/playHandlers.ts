@@ -318,11 +318,15 @@ export const PLAY_HANDLERS: readonly JavaPacketHandler[] = [
     intentHandler(SetCreativeModeSlot, (stack, { services }) =>
         javaCreativeSlotIntentOf(stack, services.items, services.options.customItems)
     ),
-    // The death screen's button, and the requests of the statistics and game rules screens.
-    intentHandler(ClientCommand, ({ action }) => {
+    // The death screen's button, the end of the credits, and the requests of the statistics and
+    // game rules screens. The client sends the same respawn for the credits' end as for the death
+    // screen's button, and vanilla tells them apart by whether the player has just won the game.
+    intentHandler(ClientCommand, ({ action }, context) => {
         switch (action) {
             case ClientCommandAction.PerformRespawn:
-                return { kind: 'pressRespawn' };
+                return inWorld(context, ClientCommand).session.pendingCreditsArrival() === undefined
+                    ? { kind: 'pressRespawn' }
+                    : { kind: 'finishCredits' };
             case ClientCommandAction.RequestStats:
                 return { kind: 'requestStatistics' };
             case ClientCommandAction.RequestGameRuleValues:

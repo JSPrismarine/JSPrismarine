@@ -4283,7 +4283,7 @@
         },
         "world:game-events": {
             "kind": "deferred",
-            "reason": "In Java: A client is told the game events with no packet of their own: no respawn block, the end credits, arrow hits, the pufferfish sting, the elder guardian curse, immediate respawn and limited crafting. For a Java client here: play/clientbound/game_event (every event other than the game mode and waiting for chunks) has no presenter call that sends it.",
+            "reason": "In Java: A client is told the game events with no packet of their own: no respawn block, arrow hits, the pufferfish sting, the elder guardian curse, immediate respawn and limited crafting. For a Java client here: play/clientbound/game_event (every event other than the game mode, waiting for chunks and the end credits) has no presenter call that sends it.",
             "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3813"
         },
         "world:level-events": {
