@@ -41,12 +41,13 @@ import type { JavaPayload } from '@jsprismarine/protocol/java/packet/JavaPacket'
 import { CUSTOM_STATS, ENTITY_TYPES, ITEMS, STAT_TYPES } from '@jsprismarine/protocol/java/versions/newest';
 import type { JavaText } from '@jsprismarine/protocol/java/wire/javaTypes';
 import { Vector3 } from '@jsprismarine/math';
+import InventorySlotPacket from '@jsprismarine/protocol/bedrock/packet/InventorySlotPacket';
 import { FACINGS, hangingState } from '@jsprismarine/prismarine/entity/data/hangingEntities';
 import { paintingState } from '@jsprismarine/prismarine/entity/data/paintings';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import type { JavaClient } from '../java/JavaClient';
-import type { LoopbackServer } from '../testing/loopbackServer.test-utils';
+import type { LoopbackPlayer, LoopbackServer } from '../testing/loopbackServer.test-utils';
 import { startLoopbackServer } from '../testing/loopbackServer.test-utils';
 import { shownText } from './scenarioSupport.test-utils';
 
@@ -60,6 +61,17 @@ describe('a Java Edition client', () => {
     const chat: string[] = [];
     /** The entity ids the client was shown, which it names an entity by. */
     const shownEntities: number[] = [];
+    /** Steve, a Bedrock player, once he joins to chat. */
+    let steveClient: LoopbackPlayer;
+    /** A player's session on the server, by name. */
+    const sessionNamed = (name: string) => {
+        const found = loopback.server
+            .getSessionManager()
+            .getSessions()
+            .find((entry) => entry.getName() === name);
+        if (found === undefined) throw new Error(`${name} should be on`);
+        return found;
+    };
 
     beforeAll(async () => {
         loopback = await startLoopbackServer({
@@ -121,6 +133,7 @@ describe('a Java Edition client', () => {
 
     it('chats with a Bedrock player, both ways', async () => {
         const steve = await loopback.join('Steve');
+        steveClient = steve;
 
         java.chat('hello from Java');
         await loopback.untilJava(
@@ -239,7 +252,7 @@ describe('a Java Edition client', () => {
         expect(inventory.container('cursor').get(0)).toBeNull();
     });
 
-    it('opens a chest, is answered a click with the chest as the server holds it, and closes it', async () => {
+    it('opens a chest, takes its sticks out by click and puts them in its inventory, and closes it', async () => {
         const alex = loopback.server
             .getSessionManager()
             .getSessions()
@@ -270,22 +283,46 @@ describe('a Java Edition client', () => {
         expect(items).toHaveLength(27 + 36);
         expect(items[0]?.count).toBe(3);
 
-        // The client takes the sticks onto its cursor; the server moves nothing in a chest yet,
-        // and shows the slot and the cursor back.
-        const slotShown = java.next(ContainerSetSlot, (shown) => shown.window === window && shown.slot === 0);
-        const cursorShown = java.next(SetCursorItem);
-        java.send(ContainerClick, {
-            window,
-            stateId: 1,
-            slot: 0,
-            button: 0,
-            input: 'pickup',
-            changed: [{ slot: 0, stack: null }],
-            carried: { item: 'minecraft:stick', count: 3, added: [], removed: [] }
+        // The sticks onto the cursor, then down in the main inventory's second slot, window slot 28.
+        const click = (slot: number, carried: { item: string; count: number } | null) =>
+            java.send(ContainerClick, {
+                window,
+                stateId: 1,
+                slot,
+                button: 0,
+                input: 'pickup',
+                changed: [],
+                carried: carried === null ? null : { ...carried, added: [], removed: [] }
+            });
+        // Steve, a Bedrock player, has the same chest open, and is told when its first slot changes.
+        const steve = sessionNamed('Steve');
+        const steveWindow = await steve.openBlockContainer(
+            new Vector3(chest.x, chest.y, chest.z),
+            'minecraft:chest',
+            Array.from({ length: 27 }, () => null)
+        );
+        if (steveWindow === undefined) throw new Error("Steve's chest never opened");
+        const toldSteve: (number | undefined)[] = [];
+        steveClient.client.on('packet', ({ packet }) => {
+            if (packet instanceof InventorySlotPacket && packet.windowId === steveWindow.windowId) {
+                toldSteve.push(packet.inventorySlot);
+            }
         });
-        const slot = await untilReceived(slotShown, "the chest's slot was never shown back");
-        const cursor = await untilReceived(cursorShown, 'the cursor was never shown back');
-        expect([slot.item?.count, cursor.item]).toEqual([3, null]);
+        const emptied = java.next(ContainerSetSlot, (shown) => shown.window === window && shown.slot === 0);
+        const carried = java.next(SetCursorItem, ({ item }) => item?.count === 3);
+        click(0, { item: 'minecraft:stick', count: 3 });
+        expect((await untilReceived(emptied, "the chest's slot was never shown emptied")).item).toBeNull();
+        await untilReceived(carried, 'the sticks never came onto the cursor');
+
+        const inventory = alex.getPlayer().getInventory();
+        click(28, null);
+        await loopback.untilJava(
+            () => inventory.container('inventory').get(10)?.getAmount() === 3,
+            'the sticks never went down in the inventory'
+        );
+        expect(inventory.container('cursor').get(0)).toBeNull();
+        await loopback.untilJava(() => toldSteve.includes(0), 'Steve was never told the sticks went');
+        steve.closeWindow(steveWindow.windowId);
 
         java.send(ContainerCloseServerbound, { window });
         await loopback.untilJava(() => alex.getOpenBlockContainer() === undefined, 'the chest never closed');

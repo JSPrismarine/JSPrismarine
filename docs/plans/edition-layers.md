@@ -120,7 +120,8 @@ Progress:
   its slots, with the rules `ItemStackRequestHandler` had: when two stacks merge, when they trade
   places, which keeps the stack's network id, and that a furnace's result takes nothing. Bedrock's
   take, place, swap, drop and destroy run through it, unchanged. Java's clicks decode into it next.
-- Slice 5.3, Java's clicks, part 1: under review. `Click Container` decodes into the
+- Slice 5.3, Java's clicks, part 1: merged in
+  [#3939](https://github.com/JSPrismarine/JSPrismarine/pull/3939). `Click Container` decodes into the
   `clickContainer` intent, which `containerClicks` carries out as vanilla's menu does, over the
   moves of `stackMoves`: a left or right click picks up, puts down, splits, merges or trades a
   stack, a click outside the window throws, a shift-click moves to the other part of the window,
@@ -128,6 +129,13 @@ Progress:
   creative middle click copies. It applies in the player's own inventory window, and an armor
   slot takes only its own piece. A block's window, a drag and the crafting grid apply nothing
   yet, and every click is shown back as the server holds the window, with `Set Cursor Item`.
+- Slice 5.3, Java's clicks, part 2: under review. A click in a storage block's screen, a chest's,
+  a barrel's, an ender chest's, a shulker box's, a hopper's, a dispenser's or a dropper's, applies
+  over `storageWindow`, which numbers the block's slots above the player's own as vanilla's menus
+  do, shift-clicks between the two, and keeps a shulker box out of a shulker box. What it moves
+  in the block is kept there, and every other player with the block open is shown the slots that
+  changed through their own presenter. `otherViewersOf` finds them for Bedrock's
+  `ItemStackRequest` too.
 
 ## Problem
 

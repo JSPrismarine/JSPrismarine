@@ -35,6 +35,13 @@ const OFFHAND_BUTTON = 40;
 /** How many items an armor slot holds: one, whatever the item stacks to. */
 const ARMOR_SLOT_CAPACITY = 1;
 
+/**
+ * The slot of the player's own a number key's `swap` trades with: the hotbar slot it names, or the
+ * off hand for 40.
+ */
+export const ownSwapSlot = (button: number): OwnSlot =>
+    button === OFFHAND_BUTTON ? { container: 'offhand', slot: 0 } : { container: 'inventory', slot: button };
+
 /** The slot a window index names, or undefined for the crafting grid and its result. */
 const ownSlotAt = (index: number): OwnSlot | undefined => {
     if (index >= FIRST_ARMOR && index < FIRST_MAIN) return { container: 'armor', slot: index - FIRST_ARMOR };
@@ -117,8 +124,7 @@ export const inventoryWindow = (
             if (container !== 'armor') return item.getMaxAmount();
             return armorSlotOf(wornIn, item) === slot ? ARMOR_SLOT_CAPACITY : 0;
         },
-        swapSlot: (button) =>
-            button === OFFHAND_BUTTON ? { container: 'offhand', slot: 0 } : { container: 'inventory', slot: button },
+        swapSlot: ownSwapSlot,
         quickMove: quickMoveOf(read, wornIn),
         gathersFrom: (index) => ownSlotAt(index) !== undefined
     };
