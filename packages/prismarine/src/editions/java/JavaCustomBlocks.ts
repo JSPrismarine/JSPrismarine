@@ -118,6 +118,26 @@ const blockModelKey = (identifier: string): string => {
 const turns = (rotation: readonly number[] | undefined): rotation is readonly [number, number, number] =>
     rotation !== undefined && rotation.some((angle) => angle !== 0);
 
+/** What a Java client draws of a custom block state. */
+type Look = Omit<JavaCustomBlockState, 'variant' | 'model'>;
+
+/** A state's look: its textures, its geometry and the bones it hides, and its rotation. */
+const lookOf = (state: BedrockBlockState): Look => ({
+    materials: materialTextures(state.materials),
+    ...(isFullCube(state.geometry) ? {} : { geometry: state.geometry }),
+    ...(state.hiddenBones === undefined || state.hiddenBones.length === 0
+        ? {}
+        : { hiddenBones: [...state.hiddenBones].sort() }),
+    ...(turns(state.rotation) ? { rotation: state.rotation } : {}),
+    ...(turns(state.rotation) && turns(state.rotationPivot) ? { rotationPivot: state.rotationPivot } : {})
+});
+
+/** The Java state id a borrowed state's key spells. */
+const javaStateIdOf = (borrowed: string): number | undefined => {
+    const { block, variant } = borrowedOf(borrowed);
+    return BLOCK_STATES.idOf(block, propertiesOf(variant));
+};
+
 /** The content's custom block states, each with the borrowed state it is sent as. */
 export class JavaCustomBlocks {
     /** Each custom state's Java state id, by its network runtime id. */
@@ -128,17 +148,25 @@ export class JavaCustomBlocks {
     private readonly firstModels = new Map<string, string>();
     /** How many custom states found no borrowed state, which then take their substitutes. */
     private unplaced = 0;
+    /** How many custom blocks had a look no pool had room for. */
+    private unplacedBlockCount = 0;
     private readonly pools = BORROWED_BLOCKS.map((pool) => ({ pool, states: borrowedPoolOf(pool) }));
 
-    /** @param assignments - The assignments, which a new custom block state is added to. */
+    /** @param assignments - The assignments, which a new custom block look is added to. */
     public constructor(private readonly assignments: JavaContentAssignments) {}
 
     /**
-     * Gives every custom block state the content has a borrowed state, keeping the ones it already
-     * has, and writes the file when any was new: from the pool of its shape, or the other one when
-     * that is full. A state no pool has room for keeps the substitute the block translation gives it.
-     * So does a state that gives light: a Java client lights the world from the states it is sent,
-     * and no borrowed state gives any, where its substitute, Java's `minecraft:light`, does.
+     * Gives every look of the content's custom blocks a borrowed state, keeping the ones it already
+     * has, and writes the file when any was new. A look is what a Java client draws: the geometry,
+     * the textures, the hidden bones and the rotation, so states that differ only in what a client
+     * never sees, such as a stove's fuel or a blender's stage, share one borrowed state.
+     *
+     * A look takes a state from the pool of its shape, or the other one when that is full. The
+     * blocks of the fewest looks go first, so the pools draw as many blocks as they hold, and a
+     * block whose new looks do not all fit takes none of them, so no block draws only some of its
+     * states; its states keep the substitute the block translation gives them. So does a state
+     * that gives light: a Java client lights the world from the states it is sent, and no borrowed
+     * state gives any, where its substitute, Java's `minecraft:light`, does.
      * @param states - The content's custom block states.
      */
     public async update(states: Iterable<BedrockBlockState>): Promise<void> {
@@ -146,53 +174,66 @@ export class JavaCustomBlocks {
         this.drawn.clear();
         this.firstModels.clear();
         this.unplaced = 0;
+        this.unplacedBlockCount = 0;
+        // Each block's states with their looks, the blocks in identifier order.
+        const blocks = new Map<string, { state: BedrockBlockState; look: Look; key: string }[]>();
+        for (const state of [...states].sort((a, b) => (blockStateKey(a) < blockStateKey(b) ? -1 : 1))) {
+            if ((state.light ?? 0) > 0) continue;
+            const look = lookOf(state);
+            const collides = state.collides ?? true;
+            const key = `${state.identifier}${collides ? '' : '~'}${JSON.stringify(look)}`;
+            const entries = blocks.get(state.identifier) ?? [];
+            entries.push({ state, look, key });
+            blocks.set(state.identifier, entries);
+        }
         // One model per distinct look of a block, named after the block, then numbered.
         const modelsByLook = new Map<string, string>();
         const modelCounts = new Map<string, number>();
-        const sorted = [...states].sort((a, b) => (blockStateKey(a) < blockStateKey(b) ? -1 : 1));
-        for (const state of sorted) {
-            if ((state.light ?? 0) > 0) continue;
-            const key = blockStateKey(state);
-            const collides = state.collides ?? true;
-            const order = [
-                ...this.pools.filter(({ pool }) => pool.collides === collides),
-                ...this.pools.filter(({ pool }) => pool.collides !== collides)
-            ];
-            let borrowed: string | undefined;
-            for (const { states: pool } of order) {
-                borrowed = this.assignments.assignBlock(key, pool);
-                if (borrowed !== undefined) break;
-            }
-            if (borrowed === undefined) {
-                this.unplaced++;
+        // The blocks of the fewest looks first, so the pools draw as many blocks as they can hold.
+        const looksOf = (entries: readonly { key: string }[]) => new Set(entries.map(({ key }) => key)).size;
+        const ordered = [...blocks].sort(
+            ([a, first], [b, second]) => looksOf(first) - looksOf(second) || (a < b ? -1 : a > b ? 1 : 0)
+        );
+        /** The pools a look tries, the one of its own shape first. */
+        const poolsFor = (collides: boolean) => [
+            ...this.pools.filter(({ pool }) => pool.collides === collides),
+            ...this.pools.filter(({ pool }) => pool.collides !== collides)
+        ];
+        const room = () => this.pools.reduce((free, { states: pool }) => free + this.assignments.freeIn(pool), 0);
+        for (const [identifier, entries] of ordered) {
+            // Each new look with whether its own state collides, which picks the pool it tries first.
+            const missing = new Map<string, boolean>();
+            for (const { state, key } of entries)
+                if (this.assignments.block(key) === undefined) missing.set(key, state.collides ?? true);
+            if (missing.size > room()) {
+                // None of the block is drawn, its saved looks included, which stay saved for later.
+                this.unplacedBlockCount++;
+                this.unplaced += entries.length;
                 continue;
             }
-            const { block, variant } = borrowedOf(borrowed);
-            const javaId = BLOCK_STATES.idOf(block, propertiesOf(variant));
-            if (javaId === undefined) continue;
-            this.javaIds.set(state.runtimeId, javaId);
-            const look: Omit<JavaCustomBlockState, 'variant' | 'model'> = {
-                materials: materialTextures(state.materials),
-                ...(isFullCube(state.geometry) ? {} : { geometry: state.geometry }),
-                ...(state.hiddenBones === undefined || state.hiddenBones.length === 0
-                    ? {}
-                    : { hiddenBones: [...state.hiddenBones].sort() }),
-                ...(turns(state.rotation) ? { rotation: state.rotation } : {}),
-                ...(turns(state.rotation) && turns(state.rotationPivot) ? { rotationPivot: state.rotationPivot } : {})
-            };
-            const lookKey = `${state.identifier} ${JSON.stringify(look)}`;
-            let model = modelsByLook.get(lookKey);
-            if (model === undefined) {
-                const base = blockModelKey(state.identifier);
+            for (const [key, collides] of missing)
+                for (const { states: pool } of poolsFor(collides))
+                    if (this.assignments.assignBlock(key, pool) !== undefined) break;
+            for (const { state, look, key } of entries) {
+                const borrowed = this.assignments.block(key);
+                const javaId = borrowed === undefined ? undefined : javaStateIdOf(borrowed);
+                if (borrowed === undefined || javaId === undefined) {
+                    this.unplaced++;
+                    continue;
+                }
+                this.javaIds.set(state.runtimeId, javaId);
+                if (modelsByLook.has(key)) continue;
+                const base = blockModelKey(identifier);
                 const count = (modelCounts.get(base) ?? 0) + 1;
                 modelCounts.set(base, count);
-                model = count === 1 ? base : `${base}_${count}`;
-                modelsByLook.set(lookKey, model);
+                const model = count === 1 ? base : `${base}_${count}`;
+                modelsByLook.set(key, model);
+                if (!this.firstModels.has(identifier)) this.firstModels.set(identifier, model);
+                const { block, variant } = borrowedOf(borrowed);
+                const drawn = this.drawn.get(block) ?? [];
+                drawn.push({ variant, model, ...look });
+                this.drawn.set(block, drawn);
             }
-            if (!this.firstModels.has(state.identifier)) this.firstModels.set(state.identifier, model);
-            const drawn = this.drawn.get(block) ?? [];
-            drawn.push({ variant, model, ...look });
-            this.drawn.set(block, drawn);
         }
         await this.assignments.save();
     }
@@ -210,6 +251,11 @@ export class JavaCustomBlocks {
     /** How many custom states the last update found no borrowed state for. */
     public get unplacedStates(): number {
         return this.unplaced;
+    }
+
+    /** How many custom blocks the last update had no room for, whose states then took their substitutes. */
+    public get unplacedBlocks(): number {
+        return this.unplacedBlockCount;
     }
 
     /** The borrowed blocks the converted pack draws, only those a custom state borrows, by block. */

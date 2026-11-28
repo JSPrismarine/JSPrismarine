@@ -58,13 +58,30 @@ describe('JavaContentAssignments', () => {
 
         const written = JSON.parse(fs.readFileSync(file, 'utf8'));
         expect(written).toEqual({
-            schemaVersion: 1,
+            schemaVersion: 2,
             items: {
                 'loopback:gone': { model: 'loopback:gone', base: 'minecraft:bow' },
                 'loopback:new': { model: 'loopback:new', base: 'minecraft:paper' }
             },
             blocks: {}
         });
+    });
+
+    it("drops a version 1 file's blocks, which named states rather than looks, and keeps its items", async () => {
+        const file = path.join(scratch, 'java-content.json');
+        fs.writeFileSync(
+            file,
+            JSON.stringify({
+                schemaVersion: 1,
+                items: { 'loopback:kept': { model: 'loopback:kept', base: 'minecraft:paper' } },
+                blocks: { 'loopback:lamp[]': 'minecraft:note_block[instrument=harp,note=0,powered=true]' }
+            })
+        );
+        const assignments = new JavaContentAssignments(file, { info: () => {} });
+        await assignments.load();
+        expect(assignments.item('loopback:kept')).toEqual({ model: 'loopback:kept', base: 'minecraft:paper' });
+        expect(assignments.block('loopback:lamp[]')).toBeUndefined();
+        expect(assignments.freeIn(['minecraft:note_block[instrument=harp,note=0,powered=true]'])).toBe(1);
     });
 
     it('writes nothing when no assignment was made', async () => {

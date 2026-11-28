@@ -17,14 +17,26 @@ import { isRecord } from '../../utils/isRecord';
 export const JAVA_CONTENT_FILE_NAME = 'java-content.json';
 
 /** The layout this server writes. */
-export const JAVA_CONTENT_SCHEMA_VERSION = 1;
+export const JAVA_CONTENT_SCHEMA_VERSION = 2;
 
-/** How `java-content.json` upgrades. It has had one layout so far. */
+/**
+ * How `java-content.json` upgrades. Version 2 keys `blocks` by a custom block's look rather than
+ * by its state, so the states that look the same share one borrowed state; the step drops the
+ * version 1 entries, and the next start lends the looks again.
+ */
 export const JAVA_CONTENT_MIGRATIONS: FileMigrations = {
     fileName: JAVA_CONTENT_FILE_NAME,
-    unversioned: JAVA_CONTENT_SCHEMA_VERSION,
+    unversioned: 1,
     current: JAVA_CONTENT_SCHEMA_VERSION,
-    steps: [],
+    steps: [
+        {
+            to: 2,
+            migrate: (document) => {
+                document.delete(['blocks']);
+                return undefined;
+            }
+        }
+    ],
     keyOrder: ['schemaVersion', 'items', 'blocks']
 };
 
@@ -80,7 +92,7 @@ export class JavaContentAssignments {
     private readonly logger: MigrationLogger;
     private readonly items = new Map<string, JavaItemAssignment>();
     private readonly models = new Set<string>();
-    /** Each custom block state's borrowed state, by the custom state's key. */
+    /** Each custom block look's borrowed state, by the look's key. */
     private readonly blocks = new Map<string, string>();
     /** The borrowed states taken, as `<block>[<variant>]`. */
     private readonly borrowed = new Set<string>();
@@ -145,10 +157,20 @@ export class JavaContentAssignments {
         return assignment;
     }
 
+    /** A custom block look's borrowed state, or undefined for one never lent one. */
+    public block(key: string): string | undefined {
+        return this.blocks.get(key);
+    }
+
+    /** How many states of `pool` no custom block look holds. */
+    public freeIn(pool: readonly string[]): number {
+        return pool.reduce((free, state) => (this.borrowed.has(state) ? free : free + 1), 0);
+    }
+
     /**
-     * A custom block state's borrowed state, taken now if it has none: the first state of `pool`
-     * no other custom state holds.
-     * @param key - The custom state, as `<identifier>[<state>=<value>,...]`.
+     * A custom block look's borrowed state, taken now if it has none: the first state of `pool`
+     * no other look holds.
+     * @param key - The look, as its block's identifier and what a Java client draws of it.
      * @param pool - The borrowed states its shape may take, in the order they are lent, each as
      *   `<block>[<variant>]`.
      * @returns The borrowed state, or undefined when the pool has none left.
