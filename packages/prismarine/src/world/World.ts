@@ -114,7 +114,7 @@ import type { ProviderSavePass } from './providers/SavePass';
 import { createChunkSaveContext } from './providers/ChunkSaveContext';
 import type { Level } from './Level';
 import type { EntityStore } from '../entity/data/EntityStore';
-import type { OccurrenceEntry, OccurrenceKinds, StateEntry } from './changelog/ChangeEntry';
+import type { DeathStage, OccurrenceEntry, OccurrenceKinds, StateEntry } from './changelog/ChangeEntry';
 import { Position } from './Position';
 import type { SealedTick } from './changelog/ChangeLog';
 import type { TickHeader } from './changelog/TickHeader';
@@ -2601,6 +2601,17 @@ export class World implements Service {
             occurrence: 'actor-event',
             data: { entity: entity.getRuntimeId(), event, data }
         });
+    }
+
+    /**
+     * Shows a step of an entity's death to the players that see it: its death animation, the
+     * body vanishing at its end, or a dead player standing again. It is a `death` occurrence in
+     * the change log, which replication shows through each viewer's edition.
+     * @param entity - The entity that died, or the player that came back.
+     * @param stage - Which step of the death it is.
+     */
+    public showEntityDeath(entity: Pick<ShownActor, 'getRuntimeId'>, stage: DeathStage): void {
+        this.occurred({ kind: 'occurrence', occurrence: 'death', data: { entity: entity.getRuntimeId(), stage } });
     }
 
     /**

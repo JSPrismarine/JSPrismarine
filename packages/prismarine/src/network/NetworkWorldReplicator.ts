@@ -61,8 +61,14 @@ import type { BlockTranslation } from './codec/blockTranslation';
 import { CRACK_PARTICLES } from '../entity/playerMining';
 import { allSent } from './allSent';
 import { PrismarineNetworkErrors } from '@jsprismarine/errors/prismarine/network';
-import type { ShownBlockChange, ShownBlockCracks, ShownEntityMove } from '../player/presenter/SessionPresenter';
+import type {
+    SessionPresenter,
+    ShownBlockChange,
+    ShownBlockCracks,
+    ShownEntityMove
+} from '../player/presenter/SessionPresenter';
 import { BlockCracks } from './BlockCracks';
+import { deathAnimationPacket } from '../editions/bedrock/deathAnimation';
 import { BlockRuntimeIds } from '../block/state/BlockRuntimeIds';
 import { isWaterIdentifier } from '../entity/data/navigationView';
 
@@ -284,18 +290,7 @@ export class NetworkWorldReplicator implements WorldChangeSink {
             content: () => server.getContent(),
             compressionLevel: () => server.getConfig().getPacketCompressionLevel(),
             sendToTracked: (runtimeId, packetsForCodec) => this.sendToTrackedEntity(runtimeId, packetsForCodec),
-            presentToTracked: (runtimeId, present) =>
-                allSent(
-                    this.world
-                        .getViewers()
-                        .filter(
-                            (session) =>
-                                session.presenter.edition !== 'bedrock' &&
-                                session.runtimeId !== runtimeId &&
-                                session.tracks(runtimeId)
-                        )
-                        .map((session) => present(session.presenter))
-                ),
+            presentToTracked: (runtimeId, present) => this.presentToTrackers(runtimeId, present),
             queueMove: (packet) => this.queueMove(packet)
         });
     }
@@ -493,6 +488,8 @@ export class NetworkWorldReplicator implements WorldChangeSink {
                 return undefined;
             case 'actor-event':
                 return this.sendActorEvent(entry.data);
+            case 'death':
+                return this.sendDeath(entry.data);
             case 'animate':
                 return this.sendToTrackedEntity(entry.data.entity, () => [animatePacketOf(entry.data)]);
             case 'impulse':
@@ -1013,6 +1010,59 @@ export class NetworkWorldReplicator implements WorldChangeSink {
         const own = this.world.viewerOf(entity);
         if (own !== undefined) sends.push(own.send(packetForViewer(own.getConnection().codec)));
         return allSent(sends);
+    }
+
+    /**
+     * A step of an entity's death, to the players tracking it in each one's edition. The dying
+     * reaches the entity's own client too, which plays its own player's death; the vanishing does
+     * not, since a client never holds its own player as an entity it was shown.
+     *
+     * A revival shows the player to its trackers again, as vanilla does when it puts a new player
+     * entity in the dead one's place: hidden and shown from the replica, which already holds the
+     * player alive. A client that saw the death has no other way to stand the body up again.
+     */
+    private sendDeath({ entity, stage }: OccurrenceKinds['death']): Promise<void> {
+        if (stage === 'revived') {
+            const sight = this.entities.shownEntities().find((shown) => shown.getRuntimeId() === entity);
+            if (sight === undefined) return allSent([]);
+            // Both queued before either is awaited, so nothing about the player goes between them.
+            return allSent(
+                this.world
+                    .getViewers()
+                    .filter((session) => session.runtimeId !== entity && session.tracks(entity))
+                    .flatMap((session) => [session.dropEntity(sight), session.considerEntity(sight)])
+            );
+        }
+
+        const sends = [
+            this.presentToTrackers(entity, (presenter) =>
+                stage === 'dying' ? presenter.showEntityDying(entity) : presenter.showEntityGone(entity)
+            )
+        ];
+        if (stage === 'dying') {
+            sends.push(this.sendToTrackedEntity(entity, () => [deathAnimationPacket(entity)]));
+            const own = this.world.viewerOf(entity);
+            if (own !== undefined) sends.push(own.presenter.showEntityDying(entity));
+        }
+        return allSent(sends);
+    }
+
+    /** Shows a change through the presenter of every client of another edition that tracks an entity, but its own. */
+    private presentToTrackers(
+        runtimeId: bigint,
+        present: (presenter: SessionPresenter) => Promise<void>
+    ): Promise<void> {
+        return allSent(
+            this.world
+                .getViewers()
+                .filter(
+                    (session) =>
+                        session.presenter.edition !== 'bedrock' &&
+                        session.runtimeId !== runtimeId &&
+                        session.tracks(runtimeId)
+                )
+                .map((session) => present(session.presenter))
+        );
     }
 
     /** @inheritdoc */

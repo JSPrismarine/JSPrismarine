@@ -91,7 +91,6 @@ import { recipeBookEntriesOf } from '../editions/bedrock/contentPayloads';
 import { knownOverworldSpawnOf, overworldSpawnOf, playerSpawnPositionPacket } from '../editions/bedrock/spawnPosition';
 import { playerListAddOf, playerListRemoveOf } from '../editions/bedrock/presenter/bedrockPlayerList';
 import { listedPlayerOf, setPlayerListName } from '../network/playerListEntry';
-import { ActorEvent } from '@jsprismarine/protocol/bedrock/packet/ActorEventPacket';
 import { BedrockPresenter } from '../editions/bedrock/presenter/BedrockPresenter';
 import type { MoveMode, SessionPresenter, ShownDimension, ShownMessage } from './presenter/SessionPresenter';
 import { shownInventoryOf, shownStackOf } from './presenter/shownInventory';
@@ -3224,9 +3223,10 @@ export default class PlayerSession {
             this.released(this.dropOnDeath(actor));
         }
 
+        // The death animation is the store's to show, to the player and everyone who sees it:
+        // `EntityRuntime.kill` records it with the blow.
         this.showOwnHealth();
         await this.sendAttributes();
-        this.world.sendActorEvent(actor, ActorEvent.DEATH_ANIMATION);
 
         await this.server.getChatManager().send(
             new Chat({

@@ -721,40 +721,70 @@ const javaDeathTicks = (javaId: string): number => {
     return limit;
 };
 
+/** How long a server entity stayed after its death, and the steps of the death it showed, each at the tick it did. */
+type ServerDeath = { readonly stayed: number; readonly shown: readonly string[] };
+
 /**
- * How many ticks a server entity stays after a blow kills it, or a reason it cannot be measured.
- * The ender dragon's death is its own sequence, which the `dragon-death` rows compare.
+ * How many ticks a server entity stays after a blow kills it, and when it shows its viewers the
+ * death, or a reason it cannot be measured. The ender dragon's death is its own sequence, which
+ * the `dragon-death` rows compare.
  */
-const deathTicksOnServer = (bedrock: string, limit: number): number | string =>
+const deathOnServer = (bedrock: string, limit: number): ServerDeath | string =>
     inSandbox(bedrock, 'air', ({ stack, entity, tick }) => {
+        const shown: string[] = [];
+        let ticked = 0;
+        const shownBefore = stack.world.deaths.length;
+        const record = () => {
+            for (const { id, stage } of stack.world.deaths.splice(shownBefore))
+                if (id === entity.id) shown.push(`${stage} at ${ticked}`);
+        };
         const outcome = stack.runtime.damage({
             target: entity.id,
             cause: 'void',
             amount: 100_000,
             source: { route: 'component', feedback: false, remembered: false }
         });
+        record();
         if (!outcome.committed || !outcome.died) return 'a lethal void blow does not kill it';
-        if (entity.removed !== undefined) return 0;
+        if (entity.removed !== undefined) return { stayed: 0, shown };
         let stayed: number | undefined;
-        tick(limit + 5, (ticked) => {
-            if (stayed === undefined && entity.removed !== undefined) stayed = ticked;
+        tick(limit + 5, (at) => {
+            ticked = at;
+            record();
+            if (stayed === undefined && entity.removed !== undefined) stayed = at;
         });
-        return stayed ?? `it is still in the world ${limit + 5} ticks after its death`;
+        return stayed === undefined ? `it is still in the world ${limit + 5} ticks after its death` : { stayed, shown };
     });
+
+/**
+ * The steps of a death Java shows the entity's viewers: `LivingEntity.die` broadcasts entity
+ * event 3 with the killing blow, and `tickDeath` event 60 on the tick it removes the entity. An
+ * entity removed at once shows neither.
+ */
+const javaDeathShown = (ticks: number): readonly string[] => (ticks === 0 ? [] : ['dying at 0', `gone at ${ticks}`]);
 
 /** The scenarios of the damage, environment and senses theme. */
 export const damageScenarios: readonly BehaviorScenario<EntitySubject>[] = [
     {
         name: 'death-animation',
-        java: "A dead living entity stays in the world through its death animation, LivingEntity.tickDeath's 20 ticks, and only then leaves; an armor stand leaves at once.",
-        reference: 'Java LivingEntity.tickDeath and ArmorStand.kill, read from the pinned jar; issue #3263',
+        java: "A dead living entity stays in the world through its death animation, LivingEntity.tickDeath's 20 ticks, and only then leaves; an armor stand leaves at once. Its viewers are shown it dying with the killing blow and its body vanishing as it leaves.",
+        reference:
+            'Java LivingEntity.tickDeath, LivingEntity.die (entity event 3) and ArmorStand.kill, read from the pinned jar; issue #3263',
         subjects: () => livingSubjects().filter((subject) => subject.javaId !== 'minecraft:ender_dragon'),
         idOf: (subject) => subject.javaId,
         run: (subject) => {
             const java = javaDeathTicks(subject.javaId);
-            const server = deathTicksOnServer(subject.bedrock, java);
+            const server = deathOnServer(subject.bedrock, java);
             if (typeof server === 'string') return server;
-            return server === java ? undefined : `it leaves ${server} ticks after its death, where Java takes ${java}`;
+            const differences: string[] = [];
+            if (server.stayed !== java)
+                differences.push(`it leaves ${server.stayed} ticks after its death, where Java takes ${java}`);
+            const shown = javaDeathShown(java);
+            if (server.shown.join(', ') !== shown.join(', '))
+                differences.push(
+                    `its viewers are shown [${server.shown.join(', ')}], where Java shows [${shown.join(', ')}]`
+                );
+            return differences.length === 0 ? undefined : differences.join('; ');
         }
     },
     {

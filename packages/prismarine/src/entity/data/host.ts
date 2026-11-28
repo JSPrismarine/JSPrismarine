@@ -17,6 +17,7 @@ import type { LevelView } from '@jsprismarine/predicates';
 import type { VillagerRaidEffect, VillagerRaidState } from '@jsprismarine/entity-brains';
 import type { StatusEffectInput } from '../StatusEffect';
 import type { PlayerMining } from '../playerComponents';
+import type { DeathStage } from '../../world/changelog/ChangeEntry';
 import type { DataEntity } from './DataEntity';
 import type { DamageIntent } from './damagePipeline';
 import type { DamageMitigation } from './damageStages';
@@ -235,6 +236,13 @@ export interface EntityHostFacts {
      * @javaSee ItemCooldowns.addCooldown(Lnet/minecraft/resources/Identifier;I)V
      */
     itemCooldown?(id: number, category: string, ticks: number): void;
+    /**
+     * Shows a step of a living entity's death to the players that see it: the death animation
+     * starting, the body vanishing at its end, or a dead player standing again.
+     * @param id - The runtime id of the entity that died, or of the player that came back.
+     * @param stage - Which step it is.
+     */
+    showDeath?(id: number, stage: DeathStage): void;
     /**
      * Announces that an entity's data-defined death hold began, so clients play the long
      * death animation. Only the ender dragon's `minecraft:behavior.dragondeath` starts one.

@@ -595,7 +595,7 @@ describe("PlayerSession's player", () => {
 
     describe('death', () => {
         it('announces it, and says how', async () => {
-            const { session, player, events } = fakePlayer({ underwater: true });
+            const { session, player, events, deaths } = fakePlayer({ underwater: true });
             // Fed enough not to starve, not enough to heal back through the drowning.
             player.setFood(10);
             await session.getActor()?.setHealth(1);
@@ -603,6 +603,7 @@ describe("PlayerSession's player", () => {
             await tick(session, MAX_AIR_TICKS + 20);
 
             expect(player.getHealth() > 0).toBe(false);
+            expect(deaths[0]).toBe('dying');
             // The message goes out after the death's sends, which nothing here awaits.
             await expect
                 .poll(() =>

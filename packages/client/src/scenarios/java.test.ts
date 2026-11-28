@@ -3,7 +3,8 @@
 /**
  * A Java Edition client on the server: `@jsprismarine/client`'s `JavaClient` joins a stepped
  * flat-world server over TCP, beside a Bedrock client on a loopback pipe, and each sees what the
- * other does.
+ * other does. The pig's death needs the Bedrock pack's entity types, so that test is tagged
+ * `real-data`.
  */
 import {
     AddEntity,
@@ -16,10 +17,13 @@ import {
     Commands,
     ContainerSetContent,
     ContainerSetSlot,
+    EntityEvent,
     GameEvent,
     JavaEntityDataIndex,
+    JavaEntityEvent,
     JavaEntityDataSerializer,
     PlayClientInformation,
+    RemoveEntities,
     SetCarriedItem,
     SetCreativeModeSlot,
     SetCenterChunk,
@@ -389,6 +393,53 @@ describe('a Java Edition client', () => {
         // Java's 3D data value for south. A client throws on a painting that faces up or down.
         expect(spawn?.data).toBe(3);
     });
+
+    it(
+        'sees a killed pig fall over, vanish in a puff and go, as vanilla shows a death',
+        { tags: ['real-data'] },
+        async () => {
+            const pigType = ENTITY_TYPES.idOf('minecraft:pig');
+            const spawned = java.next(AddEntity, ({ type }) => type === pigType);
+            const pose = java.getPose()!;
+            await loopback.command(`summon minecraft:pig ${pose.x + 2} ${pose.y} ${pose.z}`);
+            let pigId: number | undefined;
+            void spawned.then(({ entityId }) => {
+                pigId = entityId;
+            });
+            await loopback.untilJava(() => pigId !== undefined, 'Alex was never shown the pig');
+
+            // What Alex is sent about the pig from the kill on, in the order it arrives.
+            const seen: string[] = [];
+            const id = pigId!;
+            const shownEvent = (event: JavaEntityEvent) =>
+                java
+                    .next(EntityEvent, (payload) => payload.entityId === id && payload.event === event)
+                    .then(() => void seen.push(`event ${event}`));
+            const shown = [shownEvent(JavaEntityEvent.Death), shownEvent(JavaEntityEvent.Poof)];
+            // Every removal that names the pig, not only the first: the body vanishing at the end
+            // of the animation and the mob leaving the world must take it off the client once.
+            const watchRemovals = (): void =>
+                void java
+                    .next(RemoveEntities, ({ entityIds }) => entityIds.includes(id))
+                    .then(
+                        () => {
+                            seen.push('removed');
+                            watchRemovals();
+                        },
+                        () => {}
+                    );
+            watchRemovals();
+            await loopback.command('kill @e[type=minecraft:pig]');
+            await loopback.untilJava(() => seen.includes('removed'), 'the pig was never taken away');
+            await Promise.all(shown);
+            // At least 20 ticks past the removal, for a second one to arrive in if the server sent
+            // it. `untilJava` checks its condition twice a tick.
+            let checks = 0;
+            await loopback.untilJava(() => ++checks > 40, 'the ticks after the removal never ran');
+
+            expect(seen).toEqual([`event ${JavaEntityEvent.Death}`, `event ${JavaEntityEvent.Poof}`, 'removed']);
+        }
+    );
 
     it("draws the cape and outer layers each Java player's settings show, and again when they change", async () => {
         /** The next skin parts a client is shown for a player, by the value they carry. */

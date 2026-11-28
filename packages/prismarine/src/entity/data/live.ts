@@ -628,6 +628,7 @@ const liveHost = (
             pitch: entity.body.pitch
         });
     },
+    showDeath: (id, stage) => options.liveWorld()?.showEntityDeath({ getRuntimeId: () => BigInt(id) }, stage),
     startDeathAnimation: (id) => {
         const world = options.liveWorld();
         const target = actors.actorOf(id);

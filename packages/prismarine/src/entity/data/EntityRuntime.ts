@@ -2540,9 +2540,12 @@ export class EntityRuntime implements EntityScene {
             this.experienceOrbs.update(entity);
             if (entity.removed !== undefined) return;
         }
-        if (this.dying.has(entity.id) && !clientOwnsMovement(entity.identifier)) {
-            this.tickDeath(entity);
-            return;
+        if (this.dying.has(entity.id)) {
+            if (!clientOwnsMovement(entity.identifier)) {
+                this.tickDeath(entity);
+                return;
+            }
+            this.tickPlayerDeath(entity);
         }
         this.tickHitGrace(entity.id);
         this.tickVehicleDamage(entity.id);
@@ -3889,8 +3892,10 @@ export class EntityRuntime implements EntityScene {
 
         this.setDying(id, false);
         this.setHitGrace(id, undefined);
+        entity.body.deathTime = 0;
         entity.instance.attributes.set('health', health.max);
         this.playerSystems.revived(entity);
+        this.host.showDeath?.(id, 'revived');
         return true;
     }
 
@@ -6370,7 +6375,10 @@ export class EntityRuntime implements EntityScene {
     public kill(entity: DataEntity): void {
         // A player stays in the store while its death screen is up, dead and with its id, until
         // `revive` brings it back (ADR 0008). It drops nothing here: its loot table is empty.
-        if (clientOwnsMovement(entity.identifier)) return;
+        if (clientOwnsMovement(entity.identifier)) {
+            this.host.showDeath?.(entity.id, 'dying');
+            return;
+        }
         // Live, which puts the active component first. Of the 128 vanilla entity files, 29
         // declare `minecraft:loot` only inside a component group: the cow carries it in
         // `minecraft:cow_adult`, so a type-level read finds nothing and a grown cow drops
@@ -6396,6 +6404,7 @@ export class EntityRuntime implements EntityScene {
         // does, which would read as full health on a body that is dying. Java's stays at 0.
         if ((entity.instance.attributes.get('health')?.current ?? 0) > 0) entity.instance.attributes.set('health', 0);
         this.setDying(entity.id, true);
+        this.host.showDeath?.(entity.id, 'dying');
     }
 
     /**
@@ -6406,7 +6415,23 @@ export class EntityRuntime implements EntityScene {
      */
     private tickDeath(entity: DataEntity): void {
         entity.body.deathTime += 1;
-        if (entity.body.deathTime >= DEATH_DURATION_TICKS) this.remove(entity.id, 'death');
+        if (entity.body.deathTime < DEATH_DURATION_TICKS) return;
+        this.host.showDeath?.(entity.id, 'gone');
+        this.remove(entity.id, 'death');
+    }
+
+    /**
+     * One tick of a dead player's death. Its client owns it and its death screen is up, so the
+     * player systems go on ticking it; the body vanishes from its viewers at
+     * {@link DEATH_DURATION_TICKS}, as Java's `tickDeath` removes a dead player, but the entity
+     * stays in the store until {@link EntityRuntime.revive}.
+     *
+     * @javaSee LivingEntity.tickDeath
+     */
+    private tickPlayerDeath(entity: DataEntity): void {
+        if (entity.body.deathTime >= DEATH_DURATION_TICKS) return;
+        entity.body.deathTime += 1;
+        if (entity.body.deathTime === DEATH_DURATION_TICKS) this.host.showDeath?.(entity.id, 'gone');
     }
 
     /**

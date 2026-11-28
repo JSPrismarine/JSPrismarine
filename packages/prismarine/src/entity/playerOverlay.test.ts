@@ -143,4 +143,28 @@ describe('a store player', () => {
         expect(respawn.filter((entry) => entry.kind === 'membership')).toHaveLength(0);
         expect(runtime.revive(player.id)).toBe(false);
     });
+
+    it('shows its death: dying, gone once after 20 ticks while it stays dead, and revived', () => {
+        const { runtime, world } = fixture();
+        const player = runtime.spawn(PLAYER_IDENTIFIER, { x: 0.5, y: FLOOR_Y + 1, z: 0.5 })!;
+
+        runtime.hurt(player, undefined, 'entity_attack', 50);
+        expect(world.deaths).toEqual([{ id: player.id, stage: 'dying' }]);
+
+        for (let tick = 1; tick < 20; tick++) runtime.tick(tick);
+        expect(world.deaths).toHaveLength(1);
+        for (let tick = 20; tick <= 60; tick++) runtime.tick(tick);
+        expect(world.deaths.map(({ stage }) => stage)).toEqual(['dying', 'gone']);
+        expect(runtime.store.get(player.id)).toBe(player);
+
+        expect(runtime.revive(player.id)).toBe(true);
+        expect(world.deaths.map(({ stage }) => stage)).toEqual(['dying', 'gone', 'revived']);
+
+        // A second death runs its own animation from the start.
+        runtime.hurt(player, undefined, 'entity_attack', 50);
+        for (let tick = 61; tick < 80; tick++) runtime.tick(tick);
+        expect(world.deaths.map(({ stage }) => stage)).toEqual(['dying', 'gone', 'revived', 'dying']);
+        runtime.tick(80);
+        expect(world.deaths.map(({ stage }) => stage)).toEqual(['dying', 'gone', 'revived', 'dying', 'gone']);
+    });
 });

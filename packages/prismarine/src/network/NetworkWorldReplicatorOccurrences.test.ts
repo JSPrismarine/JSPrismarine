@@ -354,6 +354,70 @@ describe('network', () => {
             });
         });
 
+        describe('death', () => {
+            /** A viewer of another edition, recording what its presenter is asked to show and the entities it drops and considers. */
+            const javaViewer = (runtimeId: bigint, tracked: bigint[] = []) => {
+                const shown: string[] = [];
+                const session = stub<PlayerSession>({
+                    presenter: stub<SessionPresenter>({
+                        edition: 'java',
+                        showEntityDying: async (id) => void shown.push(`dying ${id}`),
+                        showEntityGone: async (id) => void shown.push(`gone ${id}`)
+                    }),
+                    runtimeId,
+                    tracks: (id: bigint) => tracked.includes(id),
+                    dropEntity: async (entity) => void shown.push(`drop ${entity.getRuntimeId()}`),
+                    considerEntity: async (entity) => void shown.push(`consider ${entity.getRuntimeId()}`)
+                });
+                return { session, shown };
+            };
+            const death = (stage: 'dying' | 'gone' | 'revived'): OccurrenceEntry => ({
+                kind: 'occurrence',
+                occurrence: 'death',
+                data: { entity: 1n, stage }
+            });
+
+            it("plays the dying to every client that tracks the entity in its own edition, and to the entity's own client", async () => {
+                const ownShown: bigint[] = [];
+                const own = viewer(1n);
+                const ownSession = stub<PlayerSession>({
+                    ...own.session,
+                    runtimeId: 1n,
+                    // Untracked, so only the path to the entity's own client can reach it.
+                    tracks: () => false,
+                    presenter: stub<SessionPresenter>({
+                        edition: 'bedrock',
+                        showEntityDying: async (id) => void ownShown.push(id)
+                    })
+                });
+                const bedrock = viewer(2n, { tracked: [1n] });
+                const java = javaViewer(3n, [1n]);
+                const elsewhere = javaViewer(4n);
+                const replicator = replicatorOver([ownSession, bedrock.session, java.session, elsewhere.session]);
+
+                sealOccurrences(replicator, death('dying'));
+                await replicator.flushOccurrences();
+
+                expect(ownShown).toEqual([1n]);
+                expect(bedrock.frames).toHaveLength(1);
+                expect(java.shown).toEqual(['dying 1']);
+                expect(elsewhere.shown).toEqual([]);
+            });
+
+            it('shows the body gone to the trackers that are not the Bedrock clients, which end the animation themselves', async () => {
+                const bedrock = viewer(2n, { tracked: [1n] });
+                const java = javaViewer(3n, [1n]);
+                const replicator = replicatorOver([bedrock.session, java.session]);
+
+                sealOccurrences(replicator, death('gone'));
+                await replicator.flushOccurrences();
+
+                expect(bedrock.frames).toHaveLength(0);
+                expect(bedrock.sent).toHaveLength(0);
+                expect(java.shown).toEqual(['gone 1']);
+            });
+        });
+
         describe('animate', () => {
             it('reaches the players tracking the animated player once each, and not the player', async () => {
                 const own = viewer(1n, { tracked: [1n] });

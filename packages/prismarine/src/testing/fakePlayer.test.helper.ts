@@ -41,6 +41,7 @@ import { stub } from './stub.test.helper';
 import type { JavaSend } from '../editions/java/JavaPresenter';
 import { JavaPresenter } from '../editions/java/JavaPresenter';
 import { replicateEntities } from './changeTicks.test.helper';
+import type { DeathStage } from '../world/changelog/ChangeEntry';
 
 /** What a test says about the player's surroundings. */
 export interface FakePlayerOptions {
@@ -94,6 +95,8 @@ export const fakePlayer = ({
     const mined = { stays: true };
     const events: any[] = [];
     const actorEvents: number[] = [];
+    /** The steps of the player's deaths the world was asked to show, in order. */
+    const deaths: DeathStage[] = [];
     const actorSounds: number[] = [];
     /** Every sound played by name rather than by level sound event. */
     const namedSounds: string[] = [];
@@ -238,6 +241,7 @@ export const fakePlayer = ({
         loadedBlock: () => stub<Block>({ getName: () => blockName, isSolid: () => false }),
         getChunk: async (x, z) => new Chunk(x, z),
         sendActorEvent: async (_entity, event) => void actorEvents.push(event),
+        showEntityDeath: (_entity, stage) => void deaths.push(stage),
         sendStatusEffect: async () => {},
         sendActorSound: async (_entity, sound) => void actorSounds.push(sound),
         playNamedSoundAt: (_position, sound) => void namedSounds.push(sound),
@@ -332,6 +336,7 @@ export const fakePlayer = ({
         sent,
         events,
         actorEvents,
+        deaths,
         actorSounds,
         namedSounds,
         logged,

@@ -467,6 +467,23 @@ export interface SessionPresenter {
     hideEntity(runtimeId: bigint): Promise<void>;
 
     /**
+     * Shows an entity the client sees, its own player included, dying: it falls over in its
+     * death animation.
+     *
+     * @param runtimeId - The entity.
+     */
+    showEntityDying(runtimeId: bigint): Promise<void>;
+
+    /**
+     * Shows a dead entity's death animation ending: the body vanishes. The client keeps tracking
+     * the entity, which a mob's removal or a player's revival ends. Never sent for the client's own
+     * player.
+     *
+     * @param runtimeId - The entity.
+     */
+    showEntityGone(runtimeId: bigint): Promise<void>;
+
+    /**
      * Moves entities the client sees, for a client the shared Bedrock batches do not reach.
      *
      * @param moves - This tick's moves of entities the client tracks.
