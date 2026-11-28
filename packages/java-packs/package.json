@@ -6,6 +6,11 @@
     "publishConfig": {
         "access": "public",
         "exports": {
+            "./borrowedBlocks": {
+                "types": "./dist/borrowedBlocks.d.ts",
+                "import": "./dist/borrowedBlocks.js",
+                "module": "./dist/borrowedBlocks.js"
+            },
             "./convert": {
                 "types": "./dist/convert.d.ts",
                 "import": "./dist/convert.js",
@@ -41,6 +46,10 @@
         "README.md"
     ],
     "exports": {
+        "./borrowedBlocks": {
+            "jsprismarine:dist": "./dist/borrowedBlocks.js",
+            "default": "./src/borrowedBlocks.ts"
+        },
         "./convert": {
             "jsprismarine:dist": "./dist/convert.js",
             "default": "./src/convert.ts"

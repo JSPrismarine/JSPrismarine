@@ -38,6 +38,7 @@ What converts:
 | `font/glyph_XX.png`                                                                      | Bitmap providers in the default font over code points `0xXX00` to `0xXXFF`                                    |
 | A custom item's icon, through `textures/item_texture.json`                               | `assets/<namespace>/items/<path>.json` and a flat item model over the icon's texture                          |
 | A custom block's `minecraft:material_instances`, through `textures/terrain_texture.json` | A cube model, drawn on a borrowed vanilla state by a `blockstates/` override                                  |
+| A custom block's `minecraft:geometry`, from `models/`                                    | A block model of elements, drawn on a borrowed vanilla state the same way                                     |
 
 Which Java textures a vanilla Bedrock texture is comes from `src/generated/vanillaTextures.json`,
 which `pnpm --filter @jsprismarine/bedrock-data run dump:java-textures` generates from the pinned
@@ -53,10 +54,19 @@ from the texture the highest pack's `item_texture.json` gives the icon's short n
 stack does not hold is reported, and the client draws that item as a missing model. An item with no
 icon can name a block model with `block` instead.
 
-A custom block converts the same way: `{ blocks: [{ block: 'minecraft:note_block', vanilla,
-vanillaModel, states }] }` overrides the vanilla block's `blockstates/` file. The `vanilla` variant,
-the state real blocks are sent as, keeps `vanillaModel`, and each of `states` draws its own cube
-model over the six face textures it names in `terrain_texture.json`.
+A custom block converts the same way: `{ blocks: [{ block: 'minecraft:note_block', states }] }`
+overrides the vanilla block's `blockstates/` file. `BORROWED_BLOCKS` from
+`@jsprismarine/java-packs/borrowedBlocks` lists the blocks a server can lend, a note block and a
+tripwire, each with the property values its real blocks are sent with; the file keeps vanilla's
+models for those states, from `src/generated/vanillaBlockstates.json`, which `pnpm --filter
+@jsprismarine/bedrock-data run dump:java-blockstates` generates from the pinned client jar. Each of
+`states` names the texture short name of each material instance in `terrain_texture.json`, by
+name with `*` for the rest, and draws a cube over its faces' textures, or with `geometry` the
+cubes of that Bedrock geometry from the stack's `models/`. A geometry converts to block model
+elements: Bedrock's model space mirrors x, and each cube's rotation, its bones' and the state's
+`rotation` combine into one Euler rotation per element, which Java applies exactly. A cube reaching
+more than a block past the block's space and a face with an automatic UV are left out and
+reported.
 
 A server that sends one Java pack per addon converts each addon's packs on their own, with the
 `description` and `icon` the fourth argument gives, and draws the custom items and blocks of every
