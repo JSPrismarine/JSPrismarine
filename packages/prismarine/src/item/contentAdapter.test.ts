@@ -65,7 +65,8 @@ const harness = (initial: Record<string, ContentBlock> = {}, placeEndCrystal?: (
     const unwired = unwiredWorld();
     const effects: ContentEffectSink = {
         ...unwired.effects,
-        playSound: (at, sound) => void sounds.push(`${key(at)} ${sound}`)
+        playSound: (at, sound) => void sounds.push(`${key(at)} ${sound}`),
+        playBlockSound: (at, sound) => void sounds.push(`${key(at)} block ${sound}`)
     };
     const entities: ContentEntityAccess = {
         ...unwired.entities,
@@ -141,9 +142,10 @@ describe('item', () => {
             const { items, sounds, spawned } = harness();
 
             items.perform({ kind: 'play-sound', sound: 'random.fizz', position: { x: 1, y: 1, z: 1 } });
+            items.perform({ kind: 'play-block-sound', sound: 'item-use-on', position: { x: 3, y: 3, z: 3 } });
             items.perform({ kind: 'spawn-entity', identifier: 'minecraft:cow', position: { x: 2, y: 2, z: 2 } });
 
-            expect(sounds).toEqual(['1,1,1 random.fizz']);
+            expect(sounds).toEqual(['1,1,1 random.fizz', '3,3,3 block item-use-on']);
             expect(spawned).toEqual(['minecraft:cow 2,2,2']);
         });
 

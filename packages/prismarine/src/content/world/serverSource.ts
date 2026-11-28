@@ -13,7 +13,10 @@
  * the default dimension's `level` while it is still building the registries. So every member
  * resolves its world at call time; see `src/world/contentAdapter.ts`.
  */
+import type { BlockSound } from '@jsprismarine/item-behaviors';
 import { javaBlockStates } from '@jsprismarine/mapping';
+import { Vector3 } from '@jsprismarine/math';
+import { LevelSoundEvent } from '@jsprismarine/minecraft';
 import type { RandomSource, SeededRandomState } from '@jsprismarine/predicates';
 import { isStatefulRandomSource, seededRandom } from '@jsprismarine/predicates';
 
@@ -81,7 +84,12 @@ export interface ServerWorldSourceOptions {
     defaultLevel?(): string | undefined;
 }
 
-/** The `effects` group, which is three broadcasts and nothing read back. */
+/** The level sound event each block sound is, which the client plays in the block's material. */
+const BLOCK_SOUND_EVENTS: Readonly<Record<BlockSound, LevelSoundEvent>> = {
+    'item-use-on': LevelSoundEvent.ITEM_USE_ON
+};
+
+/** The `effects` group, which is broadcasts and nothing read back. */
 const worldEffectSink = (world: () => World | undefined, dimension: string): ContentEffectSink => {
     const live = (): World => {
         const loaded = world();
@@ -91,6 +99,7 @@ const worldEffectSink = (world: () => World | undefined, dimension: string): Con
 
     return {
         playSound: (at, sound) => live().playNamedSound(at.x, at.y, at.z, sound),
+        playBlockSound: (at, sound) => live().playBlockSound(new Vector3(at.x, at.y, at.z), BLOCK_SOUND_EVENTS[sound]),
         spawnParticle: (at, particle) => live().spawnNamedParticle(at.x, at.y, at.z, particle),
         emitGameEvent: (event, at, sourceId) => world()?.emitGameEvent(event, at, sourceId),
         redstoneActivated: (activation) => {

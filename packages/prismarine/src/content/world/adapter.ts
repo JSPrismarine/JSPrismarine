@@ -37,6 +37,7 @@ import type { SpawnSiteFlag } from '@jsprismarine/spawning';
 import type {
     BlockPlacement,
     BlockPosition,
+    BlockSound,
     EffectApplication,
     EnvironmentState,
     HolderSet,
@@ -258,6 +259,8 @@ export interface ContentEntityAccess {
 export interface ContentEffectSink {
     /** Plays a sound event, such as `block.door.open`. */
     playSound(at: ContentPosition, sound: string): void;
+    /** Plays the sound of the block standing at a position, which its material decides. */
+    playBlockSound?(at: ContentPosition, sound: BlockSound): void;
     /** Emits a particle effect, such as `minecraft:crop_growth_emitter`. */
     spawnParticle(at: ContentPosition, particle: string): void;
     /** Emits a game event, which is what a warden's vibration listener hears. */

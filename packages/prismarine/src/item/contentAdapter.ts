@@ -2,7 +2,7 @@
  * The optional `items` group of `ServerWorldAdapter`, which only
  * `@jsprismarine/item-behaviors` asks for.
  *
- * Seven members and one {@link ContentItemAccess.perform} over a 28-variant
+ * Seven members and one {@link ContentItemAccess.perform} over a
  * tagged union. The union is the reason this group is worth a module of its
  * own: the variants split cleanly in two, and the split is what decides which
  * subsystem owes which half.
@@ -57,6 +57,7 @@ export const WORLD_ITEM_ACTION_KINDS = [
     'fertilize',
     'ignite',
     'play-sound',
+    'play-block-sound',
     'spawn-entity'
 ] as const satisfies readonly ItemWorldAction['kind'][];
 
@@ -219,6 +220,9 @@ export const createContentItemGroup = (options: ContentItemGroupOptions): Conten
             }
             case 'play-sound':
                 effects.playSound(action.position, action.sound);
+                return;
+            case 'play-block-sound':
+                effects.playBlockSound?.(action.position, action.sound);
                 return;
             case 'spawn-entity': {
                 const built = content();

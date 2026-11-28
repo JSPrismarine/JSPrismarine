@@ -104,6 +104,7 @@ const ITEMS = [
     'minecraft:stick',
     'minecraft:black_shulker_box',
     'minecraft:diamond_pickaxe',
+    'minecraft:diamond_hoe',
     'minecraft:end_portal_frame',
     'minecraft:ender_eye',
     'minecraft:oak_stairs',
@@ -174,6 +175,30 @@ const replaceableTag = () =>
             definitionOf('tags', 'block/minecraft:replaceable', {
                 values: ['minecraft:air', 'minecraft:leaf_litter', 'minecraft:snow', 'minecraft:short_grass']
             })
+        ]
+    ]);
+
+/** Java's hoe transformer, cut to the rule the tests reach: dirt tills into dry farmland. */
+const hoeTransformer = () =>
+    new Map([
+        [
+            'minecraft:hoe',
+            definitionOf('blockTransformers', 'minecraft:hoe', [
+                {
+                    block_state_provider: {
+                        type: 'minecraft:rule_based',
+                        rules: [
+                            {
+                                if_true: { type: 'minecraft:matching_blocks', blocks: 'minecraft:dirt' },
+                                then: { id: 'minecraft:farmland', properties: { moisture: '0' } }
+                            }
+                        ]
+                    },
+                    disallowed_faces: ['down'],
+                    item_damage_per_use: 1,
+                    sound: 'minecraft:item.hoe.till'
+                }
+            ])
         ]
     ]);
 
@@ -474,6 +499,7 @@ describe('useItemOnBlock', () => {
                     blocks: new Map(BLOCKS.map((id) => [id, overlayBlock(id)])),
                     advancements: blockUseAdvancements(),
                     tags: replaceableTag(),
+                    blockTransformers: hoeTransformer(),
                     lootTablesJava: new Map([[IGLOO_TABLE, definitionOf('lootTablesJava', IGLOO_TABLE, IGLOO_LOOT)]])
                 }),
                 diagnostics: []
@@ -616,6 +642,18 @@ describe('useItemOnBlock', () => {
         expect(click(playerHolding(world, 'minecraft:bone_meal'), { x: 6, y: 64, z: 6 })).toBe('handled');
 
         expect(world.loadedBlockAt(6, 64, 6)?.states['growth']).toBe(1);
+    });
+
+    it('tills dirt with a hoe and plays the farmland sound to everyone near, the tiller too', () => {
+        // Bedrock has no `item.hoe.till`: BDS sends the `item.use.on` level sound event with the farmland's runtime
+        // id, and the client plays the farmland's material. The tiller's client plays nothing
+        // of its own, so nobody is left out.
+        place(chunk, { x: 5, y: 63, z: 5 }, 'minecraft:dirt');
+
+        expect(click(playerHolding(world, 'minecraft:diamond_hoe'), { x: 5, y: 63, z: 5 })).toBe('handled');
+
+        expect(world.loadedBlockAt(5, 63, 5)?.name).toBe('minecraft:farmland');
+        expect(sounds()).toEqual(['item.use.on minecraft:farmland']);
     });
 
     it('takes the bone meal a survival use spends out of the hand', () => {
