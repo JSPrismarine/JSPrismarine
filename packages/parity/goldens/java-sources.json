@@ -159,6 +159,7 @@
         "ClientboundDeleteChatPacket.STREAM_CODEC": "net/minecraft/network/protocol/game/ClientboundDeleteChatPacket.STREAM_CODEC",
         "ClientboundDisconnectPacket.STREAM_CODEC": "net/minecraft/network/protocol/common/ClientboundDisconnectPacket.STREAM_CODEC",
         "ClientboundDisguisedChatPacket.STREAM_CODEC": "net/minecraft/network/protocol/game/ClientboundDisguisedChatPacket.STREAM_CODEC",
+        "ClientboundEntityEventPacket.write": "net/minecraft/network/protocol/game/ClientboundEntityEventPacket.write(Lnet/minecraft/network/FriendlyByteBuf;)V",
         "ClientboundFinishConfigurationPacket.STREAM_CODEC": "net/minecraft/network/protocol/configuration/ClientboundFinishConfigurationPacket.STREAM_CODEC",
         "ClientboundForgetLevelChunkPacket.STREAM_CODEC": "net/minecraft/network/protocol/game/ClientboundForgetLevelChunkPacket.STREAM_CODEC",
         "ClientboundGameEventPacket.STREAM_CODEC": "net/minecraft/network/protocol/game/ClientboundGameEventPacket.STREAM_CODEC",
@@ -1242,6 +1243,9 @@
         },
         "net/minecraft/network/protocol/game/ClientboundDisguisedChatPacket.STREAM_CODEC": {
             "26.3": "sha256:2d8a8d88a8437dd7ce0f6702a9bc8b8933368297f42adc33cd428970a7480775"
+        },
+        "net/minecraft/network/protocol/game/ClientboundEntityEventPacket.write(Lnet/minecraft/network/FriendlyByteBuf;)V": {
+            "26.3": "sha256:e3878637629fc3365c60ae19f42c5397dfd8179dd924c31365451bd685a44f53"
         },
         "net/minecraft/network/protocol/game/ClientboundForgetLevelChunkPacket.STREAM_CODEC": {
             "26.3": "sha256:f8cbb9b740c4163a44bd5023cfed20200726bbc1fe7ea0af40def4c0df4e38e6",

@@ -131,6 +131,8 @@ import {
     ResetScore,
     Respawn,
     RotateHead,
+    EntityEvent,
+    JavaEntityEvent,
     START_WAITING_FOR_LEVEL_CHUNKS,
     SectionBlocksUpdate,
     ServerboundKeepAlive,
@@ -399,6 +401,7 @@ const SAMPLES: readonly Sample[] = [
         onGround: true
     }),
     sample(RotateHead, { entityId: 8, headYaw: 270 }),
+    sample(EntityEvent, { entityId: 8, event: JavaEntityEvent.Poof }),
     sample(PlayerInfoAdd, {
         actions: PlayerInfoAction.AddPlayer | PlayerInfoAction.UpdateListed,
         players: [{ uuid: STEVE, name: 'Steve', properties: [], listed: true }]
@@ -751,6 +754,7 @@ const SAMPLES: readonly Sample[] = [
             { index: 0, serializer: JavaEntityDataSerializer.Byte, value: 0x02 },
             { index: 6, serializer: JavaEntityDataSerializer.Pose, value: 5 },
             { index: 17, serializer: JavaEntityDataSerializer.Int, value: 300 },
+            { index: 9, serializer: JavaEntityDataSerializer.Float, value: 0.5 },
             { index: 8, serializer: JavaEntityDataSerializer.ItemStack, value: { item: 1, count: 64 } },
             { index: 8, serializer: JavaEntityDataSerializer.ItemStack, value: null }
         ]
