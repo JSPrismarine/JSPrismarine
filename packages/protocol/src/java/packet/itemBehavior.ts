@@ -11,31 +11,10 @@ import { bool, custom, list, optional } from '../../wire/fieldTypes';
 import type { JavaRegistry } from '../versions/javaRegistry';
 import { BLOCKS, CONSUME_EFFECT_TYPES, ENTITY_TYPES, MOB_EFFECTS, SOUND_EVENTS } from '../versions/newest';
 import { float, javaString, varInt } from '../wire/javaTypes';
+import { entryIn, enumOf, idIn, registryEntry } from './registryCodecs';
 
 /** `Identifier`: a namespaced id as a string. */
 const identifier = javaString(32_767);
-
-/** An entry's network id, or a throw naming the registry that lacks it. */
-const idIn = (registry: JavaRegistry, name: string, entry: string): number => {
-    const id = registry.idOf(entry);
-    if (id === undefined) throw new ProtocolWireErrors.JavaRegistryEntryUnknown({ registry: name, entry });
-    return id;
-};
-
-/** The entry a network id names, or a throw for an id past the registry's end. */
-const entryIn = (registry: JavaRegistry, name: string, id: number): string => {
-    const entry = registry.nameOf(id);
-    if (entry === undefined) throw new ProtocolWireErrors.JavaRegistryEntryUnknown({ registry: name, entry: `#${id}` });
-    return entry;
-};
-
-/** A registry entry by its network id. */
-const registryEntry = (registry: JavaRegistry, name: string): WireType<string> =>
-    custom<string>(
-        name,
-        (s, entry) => varInt.write(s, idIn(registry, name, entry)),
-        (s) => entryIn(registry, name, varInt.read(s))
-    );
 
 /** A set of registry entries: a tag, as `{ tag }` without its `#`, or the entries themselves. */
 export type JavaHolderSet = { readonly tag: string } | readonly string[];
@@ -99,20 +78,6 @@ const soundEvent = custom<JavaSoundEvent>(
         return range === null ? { id } : { id, range };
     }
 );
-
-/** An enum Java writes as its id, by the names in id order. */
-const enumOf = <T extends string>(wire: string, names: readonly T[]): WireType<T> =>
-    custom<T>(
-        wire,
-        (s, name) => varInt.write(s, names.indexOf(name)),
-        (s) => {
-            const id = varInt.read(s);
-            const name = names[id];
-            if (name === undefined)
-                throw new ProtocolWireErrors.JavaRegistryEntryUnknown({ registry: wire, entry: `#${id}` });
-            return name;
-        }
-    );
 
 /**
  * How the player holds the item while using it, by `ItemUseAnimation`'s ids.

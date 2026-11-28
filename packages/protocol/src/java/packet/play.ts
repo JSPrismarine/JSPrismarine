@@ -36,6 +36,8 @@ import { commandNode } from './commandNodes';
 import { itemStack, itemStackTemplate, untrustedItemStack } from './itemStack';
 import type { JavaItemStack } from './itemStack';
 import { defineJavaPacket } from './JavaPacket';
+import { enumOf, registryEntry } from './registryCodecs';
+import { ATTRIBUTES } from '../versions/newest';
 
 /**
  * `Disconnect (play)` (clientbound): ends the connection, with the reason as a text component.
@@ -512,6 +514,19 @@ export const BlockUpdate = defineJavaPacket('Block Update', 'play/clientbound/bl
     state: varInt
 });
 
+/**
+ * `Set Block Destroy Stage` (clientbound): the cracks one breaker has made in a block, by the
+ * breaker's id. A stage from 0 to 9 draws that many tenths of the cracks, and any other clears
+ * them. The client keeps one stage per breaker, so its own player's id is the one it overwrites
+ * as it mines.
+ * @javaSource ClientboundBlockDestructionPacket.write
+ */
+export const BlockDestruction = defineJavaPacket('Set Block Destroy Stage', 'play/clientbound/block_destruction', {
+    breaker: varInt,
+    position: blockPosition,
+    stage: uint8
+});
+
 /** One block of a section's update: its state id, and its place within the section. */
 export interface SectionBlock {
     readonly state: number;
@@ -813,6 +828,58 @@ export const SetHealth = defineJavaPacket('Set Health', 'play/clientbound/set_he
     health: float,
     food: varInt,
     saturation: float
+});
+
+/** How an attribute modifier changes its attribute, by `AttributeModifier.Operation`'s ids. */
+export const JAVA_ATTRIBUTE_OPERATIONS = ['add_value', 'add_multiplied_base', 'add_multiplied_total'] as const;
+
+/** One of {@link JAVA_ATTRIBUTE_OPERATIONS}. */
+export type JavaAttributeOperation = (typeof JAVA_ATTRIBUTE_OPERATIONS)[number];
+
+/** A modifier on an attribute, which the client applies over the attribute's base. */
+export interface JavaAttributeModifier {
+    /** The modifier's id, which a later update replaces it by. */
+    readonly id: string;
+    readonly amount: number;
+    readonly operation: JavaAttributeOperation;
+}
+
+/** An attribute's base value and modifiers, as `Update Attributes` sets them. */
+export interface JavaAttributeSnapshot {
+    /** The attribute's id in the `minecraft:attribute` registry. */
+    readonly attribute: string;
+    readonly base: number;
+    readonly modifiers: readonly JavaAttributeModifier[];
+}
+
+/**
+ * An attribute modifier: its id, amount and operation.
+ * @javaSource ClientboundUpdateAttributesPacket$AttributeSnapshot.MODIFIER_STREAM_CODEC
+ */
+const attributeModifier = record({
+    id: identifier,
+    amount: double,
+    operation: enumOf('Attribute Operation', JAVA_ATTRIBUTE_OPERATIONS)
+});
+
+/**
+ * An attribute's snapshot: the attribute by its registry id, its base and its modifiers.
+ * @javaSource ClientboundUpdateAttributesPacket$AttributeSnapshot.STREAM_CODEC
+ */
+const attributeSnapshot = record({
+    attribute: registryEntry(ATTRIBUTES, 'minecraft:attribute'),
+    base: double,
+    modifiers: list(attributeModifier)
+});
+
+/**
+ * `Update Attributes` (clientbound): the base and modifiers of some of an entity's attributes,
+ * which replace what the client held for each attribute named and leave the rest.
+ * @javaSource ClientboundUpdateAttributesPacket.STREAM_CODEC
+ */
+export const UpdateAttributes = defineJavaPacket('Update Attributes', 'play/clientbound/update_attributes', {
+    entityId: varInt,
+    attributes: list(attributeSnapshot)
 });
 
 /**
