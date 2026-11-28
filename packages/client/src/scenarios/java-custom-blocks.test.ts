@@ -10,12 +10,11 @@ import path from 'node:path';
 
 import { BlockUpdate } from '@jsprismarine/protocol/java/packet/play';
 import { BLOCK_STATES } from '@jsprismarine/protocol/java/versions/newest';
-import { readZip } from '@jsprismarine/packs/zip';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import type { LoopbackServer } from '../testing/loopbackServer.test-utils';
 import { startLoopbackServer } from '../testing/loopbackServer.test-utils';
-import { json, mcpack, tga } from './scenarioSupport.test-utils';
+import { javaPackFiles, json, mcpack, tga } from './scenarioSupport.test-utils';
 
 describe("a Java Edition client and an addon's custom block", () => {
     let loopback: LoopbackServer;
@@ -74,8 +73,8 @@ describe("a Java Edition client and an addon's custom block", () => {
             .join(',');
         expect(variant).not.toBe('instrument=harp,note=0,powered=false');
 
-        const [pack] = java.getResourcePacks().values();
-        const files = readZip(pack!.bytes);
+        // The addon's pack holds the textures and the names, the content pack the models.
+        const files = javaPackFiles(java);
         const text = (file: string): unknown => JSON.parse(new TextDecoder().decode(files.get(file)));
         expect(text('assets/minecraft/blockstates/note_block.json')).toEqual({
             variants: {

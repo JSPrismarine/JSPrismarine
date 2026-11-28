@@ -469,7 +469,7 @@ export class JavaClient extends EventEmitter<JavaClientEvents> {
         return this.brand;
     }
 
-    /** The resource packs the client loaded from the server and still has, by id. */
+    /** The resource packs the client loaded from the server and still has, by id, bottom first: the last loaded is on top. */
     public getResourcePacks(): ReadonlyMap<string, JavaLoadedResourcePack> {
         return this.resourcePacks;
     }
@@ -643,6 +643,8 @@ export class JavaClient extends EventEmitter<JavaClientEvents> {
             return;
         }
         answer(JavaResourcePackAction.Accepted);
+        // A pack pushed again replaces the one of that id, and goes on top once it loads.
+        this.resourcePacks.delete(push.id);
         const removals = { one: this.packRemovals.get(push.id) ?? 0, all: this.allPackRemovals };
         const removed = (): boolean =>
             (this.packRemovals.get(push.id) ?? 0) !== removals.one || this.allPackRemovals !== removals.all;

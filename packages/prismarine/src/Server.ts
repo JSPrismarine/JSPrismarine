@@ -1,4 +1,5 @@
 import { randomInt as cryptoRandomInt } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import type { EventListener } from '@jsprismarine/kernel';
@@ -1251,12 +1252,18 @@ export default class Server {
             bedrock: () => this.getResourcePacks().packs(),
             items: () => this.getJavaCustomItems().models(),
             blocks: () => this.getJavaCustomBlocks().borrowedBlocks(),
+            merges: () => this.config.getJavaResourcePackMerge(),
+            readIcon: async (file) => new Uint8Array(await readFile(path.resolve(cwd(), file))),
             target: {
                 release: NEWEST_JAVA_RELEASE.minecraftVersion,
                 format: NEWEST_JAVA_RELEASE.resourcePackFormat
             },
             cacheDirectory: path.join(cwd(), ...JAVA_PACK_CACHE_DIRECTORY.split('/')),
-            log: { info: (message) => this.logger.info(message), debug: (message) => this.logger.debug(message) }
+            log: {
+                info: (message) => this.logger.info(message),
+                debug: (message) => this.logger.debug(message),
+                warn: (message) => this.logger.warn(message)
+            }
         });
         return this.javaResourcePacks;
     }

@@ -250,6 +250,13 @@ export interface ConfigFile {
     'disable-client-vibrant-visuals'?: boolean;
     /** The base URL Java clients download the converted resource pack from; empty for the server's own Java port. */
     'java-resource-pack-url'?: string;
+    /** Addons merged into one Java pack each, by glob patterns over their keys, with the pack's name, description and icon. */
+    'java-resource-pack-merge'?: readonly {
+        readonly addons: readonly string[];
+        readonly name?: string;
+        readonly description?: string;
+        readonly icon?: string;
+    }[];
     /** The services the server reports pseudonymous usage statistics to. */
     stats?: StatsConfig;
     /** Whether and how the server checks for a newer JSPrismarine. */
@@ -362,6 +369,7 @@ export const CONFIG_KEY_ORDER = [
     'texturepack-required',
     'disable-client-vibrant-visuals',
     'java-resource-pack-url',
+    'java-resource-pack-merge',
     'stats',
     'updates',
     'script-watchdog-enable-shutdown',

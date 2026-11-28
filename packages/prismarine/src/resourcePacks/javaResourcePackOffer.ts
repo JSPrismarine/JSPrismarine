@@ -42,17 +42,18 @@ const hostOf = (host: string): string => (host.includes(':') && !host.startsWith
 const publishedUrl = (base: string, pack: JavaResourcePack): string => `${base.replace(/\/+$/, '')}/${pack.sha1}.zip`;
 
 /**
- * The offer a Java client is pushed. Served from the server's own port, the current pack goes out
+ * The offer a Java client is pushed. Served from the server's own port, the current packs go out
  * at once. Under a base URL, a pack goes out only once that URL serves bytes with its SHA-1, since
- * the owner uploads it there; until then the last pack it did serve goes out, and the log says
- * which file to upload under which name.
+ * the owner uploads it there; until then the last pack of the same addon or merge it did serve
+ * goes out in its place, or none, and the log says which file to upload under which name.
  */
 export const javaResourcePackOffer = (options: JavaResourcePackOfferOptions): JavaResourcePackOffer => {
     const fetcher = options.fetch ?? fetch;
     const now = options.now ?? Date.now;
     const published = new Set<string>();
     const checkedAt = new Map<string, number>();
-    let lastPublished: JavaResourcePack | undefined;
+    /** The last published pack of each slot, which stands in for a newer one not yet uploaded. */
+    const lastPublished = new Map<string, JavaResourcePack>();
 
     const isPublished = async (base: string, pack: JavaResourcePack): Promise<boolean> => {
         if (published.has(pack.sha1)) return true;
@@ -82,11 +83,16 @@ export const javaResourcePackOffer = (options: JavaResourcePackOfferOptions): Ja
 
     return {
         async current() {
-            const pack = await options.packs.current();
+            const packs = await options.packs.current();
             const base = options.baseUrl();
-            if (base === '' || pack === undefined) return pack;
-            if (await isPublished(base, pack)) lastPublished = pack;
-            return lastPublished;
+            if (base === '') return packs;
+            const offered: JavaResourcePack[] = [];
+            for (const pack of packs) {
+                if (await isPublished(base, pack)) lastPublished.set(pack.slot, pack);
+                const published = lastPublished.get(pack.slot);
+                if (published !== undefined) offered.push(published);
+            }
+            return offered;
         },
         urlOf(pack: JavaResourcePack, address: JavaServerAddress | undefined) {
             const base = options.baseUrl();

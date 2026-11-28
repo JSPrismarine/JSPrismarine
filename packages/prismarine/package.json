@@ -3177,7 +3177,8 @@
         "@jsprismarine/trading": "workspace:*",
         "@jsprismarine/worldgen": "workspace:*",
         "jose": "6.2.18",
-        "jsonc-parser": "3.3.1"
+        "jsonc-parser": "3.3.1",
+        "minimatch": "10.2.6"
     },
     "optionalDependencies": {
         "@jsprismarine/script-host": "workspace:*"

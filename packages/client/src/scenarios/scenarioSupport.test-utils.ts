@@ -2,7 +2,9 @@
  * Small readers the loopback scenario files share: the text a player was shown, a wait for a
  * player who left to be gone from the server, and the addon packs a scenario installs.
  */
-import { writeZip } from '@jsprismarine/packs/zip';
+import { readZip, writeZip } from '@jsprismarine/packs/zip';
+
+import type { JavaClient } from '../java/JavaClient';
 
 import type { LoopbackPlayer, LoopbackServer } from '../testing/loopbackServer.test-utils';
 
@@ -92,3 +94,15 @@ export const mcpack = (type: 'data' | 'resources', uuid: string, files: Record<s
             ...Object.entries(files)
         ])
     );
+
+/**
+ * The files of every pack a Java client loaded, as the client stacks them: a path a higher pack
+ * holds comes from it.
+ * @param java - The client.
+ */
+export const javaPackFiles = (java: JavaClient): Map<string, Uint8Array> => {
+    const files = new Map<string, Uint8Array>();
+    for (const pack of java.getResourcePacks().values())
+        for (const [path, bytes] of readZip(pack.bytes)) files.set(path, bytes);
+    return files;
+};
