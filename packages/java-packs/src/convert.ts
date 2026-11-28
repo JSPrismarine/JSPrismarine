@@ -10,6 +10,11 @@
  */
 import { parseLenientJson } from '@jsprismarine/packs/lenientJson';
 
+import type { BlockGeometry } from './blockGeometry';
+import { blockGeometriesIn, javaElementsOf, textureVariableOf } from './blockGeometry';
+import { BORROWED_BLOCKS, propertiesOf, variantSpelling } from './borrowedBlocks';
+import type { BorrowedBlockPool } from './borrowedBlocks';
+import { VANILLA_BLOCKSTATES } from './generated/vanillaBlockstates';
 import { UNMATCHED_VANILLA_TEXTURES, VANILLA_TEXTURES } from './generated/vanillaTextures';
 import { decodeTga, encodePng, isPng } from './image';
 import { isRecord } from './isRecord';
@@ -65,24 +70,32 @@ export type CubeFace = (typeof CUBE_FACES)[number];
 export interface JavaCustomBlockState {
     /** The borrowed state, as a blockstates variant spells it: `instrument=bass,note=3,powered=true`. */
     readonly variant: string;
-    /** The block model it draws, such as `loopback:block/lamp`, a cube over its face textures. */
+    /** The block model it draws, such as `loopback:block/lamp`. */
     readonly model: string;
-    /** Each face's texture short name in `textures/terrain_texture.json`. */
-    readonly textures: Readonly<Record<CubeFace, string>>;
+    /**
+     * The texture short name in `textures/terrain_texture.json` each material instance draws, by
+     * its name, with `*` for every instance the state does not name. A cube's faces are the
+     * instances named after them; a geometry's faces name their own.
+     */
+    readonly materials: Readonly<Record<string, string>>;
+    /** The Bedrock geometry it draws, such as `geometry.lamp`; a full cube when absent. */
+    readonly geometry?: string;
+    /** The geometry's bones the state hides, as its `bone_visibility` says. */
+    readonly hiddenBones?: readonly string[];
+    /** The rotation its `minecraft:transformation` turns it by, in degrees about x, y and z. */
+    readonly rotation?: readonly [number, number, number];
+    /** Where that rotation turns about, from the block's center, in blocks. */
+    readonly rotationPivot?: readonly [number, number, number];
 }
 
 /**
- * A vanilla block whose states custom blocks borrow: the pack's `blockstates/` file for it draws
- * each borrowed state as its custom block, and the one state real blocks are sent as with the
- * block's own model.
+ * A vanilla block whose states custom blocks borrow, one of {@link BORROWED_BLOCKS}: the pack's
+ * `blockstates/` file for it draws each borrowed state as its custom block, and the states real
+ * blocks are sent as with vanilla's models.
  */
 export interface JavaBorrowedBlock {
     /** The vanilla block, such as `minecraft:note_block`. */
     readonly block: string;
-    /** The state real blocks of it are sent as, as a variant spells it. */
-    readonly vanilla: string;
-    /** The model that state draws, such as `minecraft:block/note_block`. */
-    readonly vanillaModel: string;
     readonly states: readonly JavaCustomBlockState[];
 }
 
@@ -777,11 +790,51 @@ const convertCustomItems = (
 };
 
 /**
- * Writes each borrowed block's `blockstates/` file and the cube model of each custom block state
- * on it. The file lists the vanilla state real blocks are sent as with its own model, and each
- * borrowed state with its custom model; the server sends no other state of the block. A face whose
- * texture the stack does not name or hold is noted against the top pack and draws as a missing
- * texture.
+ * The variants a borrowed block's real blocks draw with: vanilla's own, each spelled out with the
+ * values {@link BorrowedBlockPool.real} fixes, so no lent state matches one.
+ * @param pool - The borrowed block.
+ * @returns Each variant's vanilla model entry, by its full spelling.
+ */
+export const realVariantsOf = (pool: BorrowedBlockPool): Record<string, unknown> => {
+    const blockstates = VANILLA_BLOCKSTATES[pool.block];
+    const variants = isRecord(blockstates) && isRecord(blockstates.variants) ? blockstates.variants : {};
+    const real: Record<string, unknown> = {};
+    for (const [variant, model] of Object.entries(variants))
+        real[variantSpelling({ ...propertiesOf(variant), ...pool.real })] = model;
+    return real;
+};
+
+/** Every block geometry the stack defines under `models/`, the highest pack's for an identifier. */
+const blockGeometriesOf = (
+    stack: readonly BedrockResourcePack[]
+): Map<string, { geometry: BlockGeometry; pack: number }> => {
+    const geometries = new Map<string, { geometry: BlockGeometry; pack: number }>();
+    for (const [pack, { files }] of [...stack.entries()].reverse()) {
+        for (const [path, bytes] of files) {
+            if (!path.startsWith('models/') || !path.endsWith('.json')) continue;
+            for (const [identifier, geometry] of blockGeometriesIn(readJson(bytes)))
+                geometries.set(identifier, { geometry, pack });
+        }
+    }
+    return geometries;
+};
+
+/** A turn of a whole number of quarter turns about y alone, which a variant's `y` draws, in Java's degrees. */
+const quarterTurnOf = (rotation: readonly [number, number, number] | undefined): number | undefined => {
+    if (rotation === undefined) return 0;
+    const [x, y, z] = rotation;
+    if (x !== 0 || z !== 0 || y % 90 !== 0) return undefined;
+    // Bedrock turns counterclockwise seen from above, as a right-handed turn about y does, and a
+    // variant's `y` clockwise.
+    return ((-y % 360) + 360) % 360;
+};
+
+/**
+ * Writes each borrowed block's `blockstates/` file and the model of each custom block state on
+ * it: a cube over its faces' textures, or its geometry's cubes as elements. The file lists the
+ * states real blocks are sent as with vanilla's models, and each borrowed state with its custom
+ * model; the server sends no other state of the block. A texture or a geometry the stack does not
+ * name or hold is noted against the top pack, and draws as a missing texture or a plain cube.
  * @returns The textures the models draw.
  */
 const convertCustomBlocks = (
@@ -794,49 +847,159 @@ const convertCustomBlocks = (
 ): string[] => {
     const used: string[] = [];
     const written = new Set<string>();
-    for (const { block, vanilla, vanillaModel, states } of [...blocks].sort((a, b) =>
-        a.block < b.block ? -1 : a.block > b.block ? 1 : 0
-    )) {
-        const variants: Record<string, { readonly model: string }> = { [vanilla]: { model: vanillaModel } };
+    // Indexed on the first state that names a geometry, so a conversion that draws none reads no model.
+    let geometries: ReturnType<typeof blockGeometriesOf> | undefined;
+    const geometryNamed = (identifier: string) => (geometries ??= blockGeometriesOf(stack)).get(identifier);
+    const top = reports[0];
+    /** The texture short name a state gives a material instance: its own, or the state's `*`. */
+    const materialOf = (state: JavaCustomBlockState, material: string): string | undefined =>
+        Object.hasOwn(state.materials, material)
+            ? state.materials[material]
+            : Object.hasOwn(state.materials, '*')
+              ? state.materials['*']
+              : undefined;
+    /** The Java texture a material instance draws, noted against the pack that lacks it. */
+    const textureOf = (state: JavaCustomBlockState, material: string): string | undefined => {
+        const name = materialOf(state, material) ?? '';
+        const found = textureNamed(stack, TERRAIN_TEXTURES, name);
+        const texture = found === undefined ? undefined : textures.get(found.texture);
+        if (found === undefined || texture === undefined) {
+            const report = reports[found?.pack ?? 0];
+            if (report !== undefined)
+                note(
+                    report,
+                    found?.texture ?? TERRAIN_TEXTURES,
+                    'unreadable',
+                    found === undefined
+                        ? `no block texture is named ${name}, the ${material} material of ${state.model}`
+                        : `${found.texture}, the ${material} material of ${state.model}, is not a texture the stack holds`
+                );
+            return undefined;
+        }
+        used.push(texture);
+        return texture;
+    };
+    for (const { block, states } of [...blocks].sort((a, b) => (a.block < b.block ? -1 : a.block > b.block ? 1 : 0))) {
+        const pool = BORROWED_BLOCKS.find((borrowed) => borrowed.block === block);
+        const variants: Record<string, unknown> = pool === undefined ? {} : realVariantsOf(pool);
         for (const state of [...states].sort((a, b) => (a.variant < b.variant ? -1 : a.variant > b.variant ? 1 : 0))) {
-            variants[state.variant] = { model: state.model };
+            // Bedrock's built-in cross, two crossed planes like a flower, is Java's own.
+            if (state.geometry === CROSS_GEOMETRY) {
+                variants[state.variant] = { model: state.model };
+                if (written.has(state.model)) continue;
+                written.add(state.model);
+                const { namespace, path } = modelLocation(state.model);
+                const cross = textureOf(state, 'cross');
+                files.set(
+                    `assets/${namespace}/models/${path}.json`,
+                    json({
+                        parent: 'minecraft:block/cross',
+                        textures: cross === undefined ? {} : { particle: cross, cross }
+                    })
+                );
+                if (cross !== undefined) reports[0]!.converted.blocks++;
+                continue;
+            }
+            const geometry = state.geometry === undefined ? undefined : geometryNamed(state.geometry);
+            if (state.geometry !== undefined && geometry === undefined && top !== undefined)
+                note(top, 'models', 'unreadable', `no geometry is named ${state.geometry}, which ${state.model} draws`);
+            // A cube turned a quarter at a time about its center turns in its variant; anything else,
+            // a turn about another pivot included, turns in its model.
+            const quarter =
+                geometry === undefined && state.rotationPivot === undefined ? quarterTurnOf(state.rotation) : undefined;
+            variants[state.variant] = {
+                model: state.model,
+                ...(quarter === undefined || quarter === 0 ? {} : { y: quarter })
+            };
             if (written.has(state.model)) continue;
             written.add(state.model);
-            const faces: Partial<Record<CubeFace, string>> = {};
-            let drawnFrom: number | undefined;
-            for (const face of CUBE_FACES) {
-                const name = state.textures[face];
-                const found = textureNamed(stack, TERRAIN_TEXTURES, name);
-                const texture = found === undefined ? undefined : textures.get(found.texture);
-                if (found === undefined || texture === undefined) {
-                    const top = reports[found?.pack ?? 0];
-                    if (top !== undefined)
-                        note(
-                            top,
-                            found?.texture ?? TERRAIN_TEXTURES,
-                            'unreadable',
-                            found === undefined
-                                ? `no block texture is named ${name}, the ${face} face of ${state.model}`
-                                : `${found.texture}, the ${face} face of ${state.model}, is not a texture the stack holds`
-                        );
-                    continue;
-                }
-                faces[face] = texture;
-                used.push(texture);
-                drawnFrom ??= found.pack;
-            }
             const { namespace, path } = modelLocation(state.model);
+            const modelFile = `assets/${namespace}/models/${path}.json`;
+            if (geometry === undefined && quarter !== undefined) {
+                const faces: Partial<Record<CubeFace, string>> = {};
+                for (const face of CUBE_FACES) {
+                    const texture = textureOf(state, face);
+                    if (texture !== undefined) faces[face] = texture;
+                }
+                files.set(
+                    modelFile,
+                    json({
+                        parent: 'minecraft:block/cube',
+                        textures: { ...(faces.north === undefined ? {} : { particle: faces.north }), ...faces }
+                    })
+                );
+                if (Object.keys(faces).length > 0) reports[0]!.converted.blocks++;
+                continue;
+            }
+            const converted = javaElementsOf(geometry?.geometry ?? FULL_CUBE, {
+                hiddenBones: new Set(state.hiddenBones ?? []),
+                ...(state.rotation === undefined ? {} : { rotation: state.rotation }),
+                ...(state.rotationPivot === undefined ? {} : { rotationPivot: state.rotationPivot })
+            });
+            const report = reports[geometry?.pack ?? 0];
+            if (report !== undefined && converted.outside > 0)
+                note(
+                    report,
+                    'models',
+                    'lossy',
+                    `${converted.outside} cubes of ${state.geometry} reach past what a Java model holds`
+                );
+            if (report !== undefined && converted.unmapped > 0)
+                note(report, 'models', 'lossy', `${converted.unmapped} faces of ${state.geometry} give no UV corner`);
+            const modelTextures: Record<string, string> = {};
+            for (const material of [...converted.materials].sort()) {
+                const texture = textureOf(state, material);
+                if (texture !== undefined) modelTextures[textureVariableOf(material)] = texture;
+            }
+            // The state's `*` texture, when it names one, else the first its faces draw.
+            const particle =
+                (Object.hasOwn(state.materials, '*') ? textureOf(state, '*') : undefined) ??
+                Object.values(modelTextures)[0];
             files.set(
-                `assets/${namespace}/models/${path}.json`,
+                modelFile,
                 json({
-                    parent: 'minecraft:block/cube',
-                    textures: { ...(faces.north === undefined ? {} : { particle: faces.north }), ...faces }
+                    textures: { ...(particle === undefined ? {} : { particle }), ...modelTextures },
+                    elements: converted.elements
                 })
             );
-            if (drawnFrom !== undefined) reports[drawnFrom]!.converted.blocks++;
+            if (report !== undefined) report.converted.blocks++;
         }
         const { namespace, path } = modelLocation(block);
         files.set(`assets/${namespace}/blockstates/${path}.json`, json({ variants }));
     }
     return used;
+};
+
+/** Bedrock's built-in cross geometry, which Java's `block/cross` draws. */
+const CROSS_GEOMETRY = 'minecraft:geometry.cross';
+
+/** A full cube as a geometry, whose faces are the instances named after them. */
+const FULL_CUBE: BlockGeometry = {
+    textureWidth: 16,
+    textureHeight: 16,
+    bones: [
+        {
+            name: 'block',
+            parent: undefined,
+            pivot: [0, 0, 0],
+            rotation: [0, 0, 0],
+            mirror: false,
+            inflate: undefined,
+            cubes: [
+                {
+                    origin: [-8, 0, -8],
+                    size: [16, 16, 16],
+                    uv: Object.fromEntries(
+                        CUBE_FACES.map((face) => [
+                            face,
+                            {
+                                uv: face === 'up' || face === 'down' ? [16, 16] : [0, 0],
+                                uv_size: face === 'up' || face === 'down' ? [-16, -16] : [16, 16]
+                            }
+                        ])
+                    )
+                }
+            ]
+        }
+    ]
 };

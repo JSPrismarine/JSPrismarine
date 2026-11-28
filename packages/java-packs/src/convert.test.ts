@@ -6,8 +6,10 @@ import { beforeAll, describe, expect, it } from 'vitest';
 
 import { convertCustomContent, convertResourcePacks, javaTexturesOf } from './convert';
 import type { BedrockResourcePack, JavaPackTarget } from './convert';
+import { VANILLA_BLOCKSTATES } from './generated/vanillaBlockstates';
 import { UNMATCHED_VANILLA_TEXTURES, VANILLA_TEXTURES } from './generated/vanillaTextures';
 import { encodePng, isPng } from './image';
+import { isRecord } from './isRecord';
 
 const encoder = new TextEncoder();
 const target: JavaPackTarget = { release: RELEASE.minecraftVersion, format: RELEASE.resourcePackFormat };
@@ -362,34 +364,25 @@ describe('custom blocks', () => {
             }
         }
     });
-    const sides = (side: string, top: string) => ({
-        up: top,
-        down: top,
-        north: side,
-        south: side,
-        east: side,
-        west: side
-    });
+    const sides = (side: string, top: string) => ({ '*': side, up: top, down: top });
     const blocks = [
         {
             block: 'minecraft:note_block',
-            vanilla: 'instrument=harp,note=0,powered=false',
-            vanillaModel: 'minecraft:block/note_block',
             states: [
                 {
                     variant: 'instrument=harp,note=0,powered=true',
                     model: 'furniture:block/lamp',
-                    textures: sides('lamp_side', 'lamp_top')
+                    materials: sides('lamp_side', 'lamp_top')
                 },
                 {
                     variant: 'instrument=harp,note=1,powered=false',
                     model: 'furniture:block/lamp',
-                    textures: sides('lamp_side', 'lamp_top')
+                    materials: sides('lamp_side', 'lamp_top')
                 },
                 {
                     variant: 'instrument=harp,note=1,powered=true',
                     model: 'furniture:block/crate',
-                    textures: sides('crate', 'missing')
+                    materials: sides('crate', 'missing')
                 }
             ]
         }
@@ -426,7 +419,7 @@ describe('custom blocks', () => {
         expect(converted.report[0]?.converted.blocks).toBe(2);
     });
 
-    it('stitches a texture outside the blocks folder into the block atlas, and notes a face it cannot find', () => {
+    it('stitches a texture outside the blocks folder into the block atlas, and notes a texture it cannot find', () => {
         expect(text(converted.files.get('assets/minecraft/atlases/blocks.json'))).toEqual({
             sources: [
                 { type: 'directory', source: 'blocks', prefix: 'blocks/' },
@@ -441,7 +434,7 @@ describe('custom blocks', () => {
                 {
                     path: 'textures/terrain_texture.json',
                     outcome: 'unreadable',
-                    reason: 'no block texture is named missing, the up face of furniture:block/crate'
+                    reason: 'no block texture is named missing, the up material of furniture:block/crate'
                 }
             ])
         );
@@ -450,6 +443,158 @@ describe('custom blocks', () => {
     it("draws a block's item with no icon as its block model", () => {
         expect(text(converted.files.get('assets/furniture/items/lamp.json'))).toEqual({
             model: { type: 'minecraft:model', model: 'furniture:block/lamp' }
+        });
+    });
+});
+
+describe('custom blocks of their own geometry', () => {
+    const rug = pack('Rugs', {
+        'manifest.json': {},
+        'textures/blocks/rug.png': png(),
+        'textures/terrain_texture.json': { texture_data: { rug: { textures: 'textures/blocks/rug' } } },
+        'models/blocks/rug.geo.json': {
+            format_version: '1.21.0',
+            'minecraft:geometry': [
+                {
+                    description: { identifier: 'geometry.rug', texture_width: 16, texture_height: 16 },
+                    bones: [
+                        {
+                            name: 'rug',
+                            cubes: [
+                                {
+                                    origin: [-8, 0, -8],
+                                    size: [16, 1, 16],
+                                    uv: { up: { uv: [0, 0], uv_size: [16, 16], material_instance: 'top' } }
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ]
+        }
+    });
+    const converted = convertCustomContent([rug], target, {
+        blocks: [
+            {
+                block: 'minecraft:tripwire',
+                states: [
+                    {
+                        variant:
+                            'attached=false,disarmed=true,east=false,north=false,powered=false,south=false,west=false',
+                        model: 'rugs:block/rug',
+                        materials: { '*': 'missing', top: 'rug' },
+                        geometry: 'geometry.rug'
+                    },
+                    {
+                        variant:
+                            'attached=false,disarmed=true,east=false,north=true,powered=false,south=false,west=false',
+                        model: 'rugs:block/fern',
+                        materials: { '*': 'rug' },
+                        geometry: 'minecraft:geometry.cross'
+                    },
+                    {
+                        variant:
+                            'attached=false,disarmed=true,east=false,north=false,powered=false,south=false,west=true',
+                        model: 'rugs:block/hall',
+                        materials: { top: 'rug' },
+                        geometry: 'geometry.hall'
+                    },
+                    {
+                        variant:
+                            'attached=false,disarmed=true,east=false,north=false,powered=false,south=true,west=false',
+                        model: 'rugs:block/runner',
+                        materials: { top: 'rug' },
+                        geometry: 'geometry.rug'
+                    },
+                    {
+                        variant:
+                            'attached=false,disarmed=true,east=true,north=false,powered=false,south=false,west=false',
+                        model: 'rugs:block/mat',
+                        materials: { '*': 'rug' },
+                        rotation: [0, 90, 0],
+                        rotationPivot: [0.5, 0, 0]
+                    }
+                ]
+            }
+        ]
+    });
+
+    it("draws a geometry's cubes as elements over the textures its faces name", () => {
+        expect(text(converted.files.get('assets/rugs/models/block/rug.json'))).toEqual({
+            textures: { particle: 'bedrock:blocks/rug', m_top: 'bedrock:blocks/rug' },
+            elements: [{ from: [0, 0, 0], to: [16, 1, 16], faces: { up: { uv: [16, 16, 0, 0], texture: '#m_top' } } }]
+        });
+    });
+
+    it("draws Bedrock's built-in cross as Java's", () => {
+        expect(text(converted.files.get('assets/rugs/models/block/fern.json'))).toEqual({
+            parent: 'minecraft:block/cross',
+            textures: { particle: 'bedrock:blocks/rug', cross: 'bedrock:blocks/rug' }
+        });
+    });
+
+    it("keeps vanilla's models for the states real tripwires are sent as, beside the borrowed ones", () => {
+        const blockstates = text(converted.files.get('assets/minecraft/blockstates/tripwire.json'));
+        const vanilla = VANILLA_BLOCKSTATES['minecraft:tripwire'];
+        if (
+            !isRecord(blockstates) ||
+            !isRecord(blockstates.variants) ||
+            !isRecord(vanilla) ||
+            !isRecord(vanilla.variants)
+        )
+            return expect.unreachable('a blockstates file without variants');
+        const { variants } = blockstates;
+        const real = Object.keys(variants).filter((variant) => variant.includes('disarmed=false'));
+        expect(real).toHaveLength(32);
+        expect(real.every((variant) => variant.includes('powered=false'))).toBe(true);
+        // Each keeps vanilla's model entry, attached or not.
+        for (const [variant, model] of Object.entries(vanilla.variants)) {
+            const props = Object.fromEntries(
+                [...variant.split(','), 'disarmed=false', 'powered=false'].map((pair) => pair.split('='))
+            );
+            const spelled = Object.keys(props)
+                .sort()
+                .map((name) => `${name}=${props[name]}`)
+                .join(',');
+            expect(variants[spelled]).toEqual(model);
+        }
+        expect(
+            variants['attached=false,disarmed=true,east=false,north=false,powered=false,south=false,west=false']
+        ).toEqual({ model: 'rugs:block/rug' });
+    });
+
+    it('names no missing texture for a state that gives no `*`, whose faces name their own', () => {
+        expect(JSON.stringify(converted.report[0]?.notes)).not.toContain('rugs:block/runner');
+        expect(text(converted.files.get('assets/rugs/models/block/runner.json'))).toMatchObject({
+            textures: { particle: 'bedrock:blocks/rug', m_top: 'bedrock:blocks/rug' }
+        });
+    });
+
+    it('turns a cube about an offset pivot in its model, not its variant, which turns about the center', () => {
+        const blockstates = text(converted.files.get('assets/minecraft/blockstates/tripwire.json'));
+        const variants = isRecord(blockstates) && isRecord(blockstates.variants) ? blockstates.variants : {};
+        expect(
+            variants['attached=false,disarmed=true,east=true,north=false,powered=false,south=false,west=false']
+        ).toEqual({
+            model: 'rugs:block/mat'
+        });
+        expect(text(converted.files.get('assets/rugs/models/block/mat.json'))).toMatchObject({
+            elements: [{ rotation: { y: 90 } }]
+        });
+    });
+
+    it('notes a geometry the stack does not define, and draws its state as a plain cube', () => {
+        expect(converted.report[0]?.notes).toEqual(
+            expect.arrayContaining([
+                {
+                    path: 'models',
+                    outcome: 'unreadable',
+                    reason: 'no geometry is named geometry.hall, which rugs:block/hall draws'
+                }
+            ])
+        );
+        expect(text(converted.files.get('assets/rugs/models/block/hall.json'))).toMatchObject({
+            parent: 'minecraft:block/cube'
         });
     });
 });
@@ -484,20 +629,11 @@ describe('the custom content pack', () => {
         blocks: [
             {
                 block: 'minecraft:note_block',
-                vanilla: 'instrument=harp,note=0,powered=false',
-                vanillaModel: 'minecraft:block/note_block',
                 states: [
                     {
                         variant: 'instrument=harp,note=0,powered=true',
                         model: 'lamps:block/shade',
-                        textures: {
-                            up: 'shade',
-                            down: 'shade',
-                            north: 'shade',
-                            south: 'shade',
-                            east: 'shade',
-                            west: 'shade'
-                        }
+                        materials: { '*': 'shade' }
                     }
                 ]
             }
