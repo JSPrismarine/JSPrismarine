@@ -136,7 +136,8 @@ export const STATIC_REGISTRIES = [
     'minecraft:sound_event',
     'minecraft:mob_effect',
     'minecraft:consume_effect_type',
-    'minecraft:command_argument_type'
+    'minecraft:command_argument_type',
+    'minecraft:attribute'
 ] as const;
 
 /**
@@ -219,7 +220,8 @@ export const STATIC_REGISTRY_CONSTANTS: Readonly<
     'minecraft:command_argument_type': {
         constant: 'COMMAND_ARGUMENT_TYPES',
         doc: 'Command argument parsers, which a `Commands` argument node names by id.'
-    }
+    },
+    'minecraft:attribute': { constant: 'ATTRIBUTES', doc: 'Entity attributes, which `Update Attributes` names by id.' }
 };
 
 /**

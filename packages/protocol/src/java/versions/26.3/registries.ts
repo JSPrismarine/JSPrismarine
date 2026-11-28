@@ -32,3 +32,6 @@ export const CONSUME_EFFECT_TYPES = new JavaRegistry(registries.consume_effect_t
 
 /** Command argument parsers, which a `Commands` argument node names by id. */
 export const COMMAND_ARGUMENT_TYPES = new JavaRegistry(registries.command_argument_type);
+
+/** Entity attributes, which `Update Attributes` names by id. */
+export const ATTRIBUTES = new JavaRegistry(registries.attribute);
