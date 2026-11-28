@@ -1802,6 +1802,10 @@
             "jsprismarine:dist": "./dist/item/holderSets.js",
             "default": "./src/item/holderSets.ts"
         },
+        "./item/instruments": {
+            "jsprismarine:dist": "./dist/item/instruments.js",
+            "default": "./src/item/instruments.ts"
+        },
         "./item/Item": {
             "jsprismarine:dist": "./dist/item/Item.js",
             "default": "./src/item/Item.ts"

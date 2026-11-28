@@ -395,6 +395,8 @@ export interface ContentItemAccess {
     hangPainting?(position: BlockPosition, face: BlockFace): boolean;
     /** The nearest structure in a structure tag, when the world has a structure search. */
     locate?(destination: string, origin: BlockPosition): BlockPosition | undefined;
+    /** The sound event an instrument plays, from its registry entry. */
+    instrumentSound?(instrument: string): string | undefined;
     /** Whether an action of this kind is performed, so a behavior can keep its item when not. */
     supports?(action: ItemWorldActionKind): boolean;
     /** Does one thing to the world. */

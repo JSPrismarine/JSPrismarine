@@ -32,6 +32,7 @@ import type {
 } from '@jsprismarine/item-behaviors';
 
 import { holderSetIncludes } from './holderSets';
+import { instrumentSoundOf } from './instruments';
 import { bedrockEntityIdentifierOf } from '../entity/identifierMapping';
 
 import type {
@@ -244,6 +245,7 @@ export const createContentItemGroup = (options: ContentItemGroupOptions): Conten
         canDyeEntity: (target, color) => actors.canDyeEntity?.(target, color) ?? true,
         canNameEntity: (target) => actors.canNameEntity?.(target) ?? true,
         locate: (destination, origin) => actors.locate?.(destination, origin),
+        instrumentSound: (instrument) => instrumentSoundOf(content().definitions, instrument),
         // The six world kinds are performed here, so the only kinds in question are the
         // port's; a port that cannot say is taken to perform them all.
         supports: (action) => WORLD_ITEM_ACTION_KIND_SET.has(action) || (actors.supports?.(action) ?? true),

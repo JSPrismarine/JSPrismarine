@@ -382,6 +382,7 @@ const itemActionsOf = (adapter: () => ServerWorldAdapter, content: ContentLookup
         placeEndCrystal: (base) => items().placeEndCrystal?.(base) ?? false,
         hangPainting: (position, face) => items().hangPainting?.(position, face) ?? false,
         locate: (destination, origin) => items().locate?.(destination, origin),
+        instrumentSound: (instrument) => items().instrumentSound?.(instrument),
         supports: (action) => items().supports?.(action) ?? true,
         includes: (set, member) => items().includes(set, member),
         transform: (transformer, block, face) => items().transform(transformer, block, face),

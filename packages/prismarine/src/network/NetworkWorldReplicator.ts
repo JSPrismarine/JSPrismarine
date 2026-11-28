@@ -1,3 +1,4 @@
+import { javaSoundToBedrock } from '@jsprismarine/mapping/soundMapping';
 import { Vector3 } from '@jsprismarine/math';
 import type NetworkPacket from '@jsprismarine/protocol/NetworkPacket';
 import type { ProtocolCodec } from '@jsprismarine/protocol';
@@ -876,11 +877,18 @@ export class NetworkWorldReplicator implements WorldChangeSink {
         });
     }
 
-    /** A sound by name, to the players near it. */
+    /**
+     * A sound by name, to the players near it.
+     *
+     * Content names most of its sounds by Java's sound events, such as `minecraft:item.bottle.fill`,
+     * and Bedrock defines none of those names: the client plays nothing for a name it has no
+     * definition for. A Java sound event goes out as the Bedrock definition it plays as, and a
+     * name that is none, such as Bedrock's own `random.fizz`, goes out as it is.
+     */
     private sendNamedSound({ x, y, z, name, volume, pitch }: OccurrenceKinds['named-sound']): void {
         const position = new Vector3(x, y, z);
         const packet = new PlaySoundPacket();
-        packet.name = name;
+        packet.name = javaSoundToBedrock(name) ?? name;
         packet.position = position;
         packet.volume = volume;
         packet.pitch = pitch;
