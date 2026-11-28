@@ -2,7 +2,8 @@
  * The Java resource packs the server offers Java clients: each installed addon's Bedrock resource
  * packs converted into a Java pack of its own by `@jsprismarine/java-packs`, or into one pack per
  * `java-resource-pack-merge` entry, and one more pack for the custom items and blocks every addon
- * draws. Each is kept on disk by a key of what went into it and served by the SHA-1 a client
+ * draws and the translations every addon holds. Only a pack that changes what a Java client shows
+ * is offered. Each is kept on disk by a key of what went into it and served by the SHA-1 a client
  * downloads it by.
  */
 import { createHash } from 'node:crypto';
@@ -24,6 +25,7 @@ import {
     JAVA_PACK_CONVERTER_VERSION
 } from '@jsprismarine/java-packs/convert';
 import { isPng } from '@jsprismarine/java-packs/image';
+import { changesJavaClients, texturesDrawnBy } from '@jsprismarine/java-packs/usage';
 import { readZip, writeZip } from '@jsprismarine/packs/zip';
 
 import { SerialQueue } from '../utils/serialQueue';
@@ -150,7 +152,9 @@ const groupsOf = (served: readonly ServedResourcePack[], merges: readonly JavaPa
  * packs did not change keeps its pack when another one is installed.
  *
  * Every pack built while the server runs stays to be served, for a client that was offered it and
- * is still downloading it; every other file in the folder goes when a build finishes.
+ * is still downloading it, and so does every pack a build left out for changing nothing, so the next
+ * build reads it rather than converting it again; every other file in the folder goes when a
+ * build finishes.
  */
 export class JavaResourcePacks {
     private readonly options: JavaResourcePacksOptions;
@@ -164,6 +168,8 @@ export class JavaResourcePacks {
     private readonly bySha1 = new Map<string, JavaResourcePack>();
     /** How many packs builds converted, rather than finding them in the cache. */
     private conversionCount = 0;
+    /** The cache files of the packs builds gave that change nothing, which no client is offered. */
+    private readonly unused = new Set<string>();
     private readonly builds = new SerialQueue();
 
     public constructor(options: JavaResourcePacksOptions) {
@@ -236,17 +242,17 @@ export class JavaResourcePacks {
                     )
             });
         }
-        if ((content.items?.length ?? 0) > 0 || (content.blocks?.length ?? 0) > 0)
-            plans.push({
-                slot: 'content',
-                key: javaPackKey(target, bedrock, ['content', content]),
-                convert: (files) =>
-                    convertCustomContent(
-                        bedrock.map((pack) => files.get(pack)!),
-                        target,
-                        content
-                    )
-            });
+        // Always planned, for the translations it carries; a build drops it when it holds none.
+        plans.push({
+            slot: 'content',
+            key: javaPackKey(target, bedrock, ['content', content]),
+            convert: (files) =>
+                convertCustomContent(
+                    bedrock.map((pack) => files.get(pack)!),
+                    target,
+                    content
+                )
+        });
         return plans;
     }
 
@@ -270,7 +276,7 @@ export class JavaResourcePacks {
         for (const { name, contentKey } of served)
             if (contentKey !== '') log.info(`${name} is encrypted, so Java clients do not get it`);
         const bedrock = served.filter(({ contentKey }) => contentKey === '');
-        const packs: JavaResourcePack[] = [];
+        const built: { readonly plan: PackPlan; readonly bytes: Uint8Array }[] = [];
         // Read once, by the first pack that has to convert.
         let files: Map<ServedResourcePack, BedrockResourcePack> | undefined;
         for (const plan of bedrock.length === 0 ? [] : await this.plan(bedrock, content, merges)) {
@@ -297,6 +303,29 @@ export class JavaResourcePacks {
                 await rename(partial, file);
                 this.conversionCount++;
             }
+            built.push({ plan, bytes });
+        }
+        // Only the packs that change what a Java client shows are offered: the content pack when it
+        // holds anything, and an addon's when it replaces a vanilla texture or font, or holds a
+        // texture the content draws. The rest stay in the cache, so the next build reads them.
+        const filesOf = built.map(({ bytes }) => readZip(bytes));
+        const contentAt = built.findIndex(({ plan }) => plan.slot === 'content');
+        const drawn = contentAt === -1 ? new Set<string>() : texturesDrawnBy(filesOf[contentAt]!);
+        const packs: JavaResourcePack[] = [];
+        for (const [index, { plan, bytes }] of built.entries()) {
+            const files = filesOf[index]!;
+            const used =
+                plan.slot === 'content'
+                    ? [...files.keys()].some((file) => file !== 'pack.mcmeta')
+                    : changesJavaClients(files, drawn);
+            if (!used) {
+                this.unused.add(`${plan.key}.zip`);
+                if (plan.slot !== 'content')
+                    log.info(
+                        `Java clients get no pack for ${plan.slot.slice(plan.slot.indexOf(':') + 1)}: it changes nothing they show`
+                    );
+                continue;
+            }
             const pack: JavaResourcePack = {
                 id: uuidOf(plan.key),
                 key: plan.key,
@@ -316,7 +345,7 @@ export class JavaResourcePacks {
      * partial file a crashed run left. It runs inside a build, which no other build runs beside.
      */
     private async prune(): Promise<void> {
-        const kept = new Set([...this.bySha1.values()].map(({ key }) => `${key}.zip`));
+        const kept = new Set([...[...this.bySha1.values()].map(({ key }) => `${key}.zip`), ...this.unused]);
         const entries = await readdir(this.options.cacheDirectory).catch(() => []);
         for (const entry of entries) {
             if (!kept.has(entry)) await rm(path.join(this.options.cacheDirectory, entry), { force: true });
