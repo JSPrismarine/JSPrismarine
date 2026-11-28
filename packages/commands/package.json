@@ -16,6 +16,11 @@
                 "import": "./dist/argumentTypes.js",
                 "module": "./dist/argumentTypes.js"
             },
+            "./commandGraph": {
+                "types": "./dist/commandGraph.d.ts",
+                "import": "./dist/commandGraph.js",
+                "module": "./dist/commandGraph.js"
+            },
             "./commands/support": {
                 "types": "./dist/commands/support.d.ts",
                 "import": "./dist/commands/support.js",
@@ -40,6 +45,11 @@
                 "types": "./dist/host.d.ts",
                 "import": "./dist/host.js",
                 "module": "./dist/host.js"
+            },
+            "./javaParsers": {
+                "types": "./dist/javaParsers.d.ts",
+                "import": "./dist/javaParsers.js",
+                "module": "./dist/javaParsers.js"
             },
             "./selector": {
                 "types": "./dist/selector.d.ts",
@@ -81,6 +91,10 @@
             "jsprismarine:dist": "./dist/argumentTypes.js",
             "default": "./src/argumentTypes.ts"
         },
+        "./commandGraph": {
+            "jsprismarine:dist": "./dist/commandGraph.js",
+            "default": "./src/commandGraph.ts"
+        },
         "./commands/support": {
             "jsprismarine:dist": "./dist/commands/support.js",
             "default": "./src/commands/support.ts"
@@ -100,6 +114,10 @@
         "./host": {
             "jsprismarine:dist": "./dist/host.js",
             "default": "./src/host.ts"
+        },
+        "./javaParsers": {
+            "jsprismarine:dist": "./dist/javaParsers.js",
+            "default": "./src/javaParsers.ts"
         },
         "./selector": {
             "jsprismarine:dist": "./dist/selector.js",

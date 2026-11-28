@@ -8,7 +8,7 @@
  * parsers Bedrock has no type for, and the flattener turns that into a string
  * parameter plus a report entry rather than dropping the node.
  */
-import type { ArgumentType, StringReader } from '@jsprismarine/brigadier';
+import type { ArgumentType, CommandContext, StringReader, SuggestionsBuilder } from '@jsprismarine/brigadier';
 import { CommandSyntaxException } from '@jsprismarine/brigadier';
 
 import { bedrockCommandEnum } from './bedrockTable';
@@ -17,6 +17,7 @@ import { criterionByName } from './criteria';
 import type { BedrockParameterShape, BedrockParameterTypeName } from './parameterTypes';
 import type { SelectorDialect, SelectorModel } from './selector';
 import { parseSelector } from './selector';
+import { suggestFromData } from './suggestions';
 
 /** An argument type that can describe itself to a Bedrock client. */
 export interface BedrockDescribedType<T> extends ArgumentType<T> {
@@ -58,6 +59,15 @@ export const describesBedrock = (type: unknown): type is BedrockDescribedType<un
     type !== null &&
     'describeBedrock' in type &&
     typeof type.describeBedrock === 'function';
+
+/**
+ * The suggestions of an argument that takes one of a fixed list of values: each value the typed
+ * prefix starts, as a client that completes the argument is offered them.
+ */
+const suggestValues =
+    (values: readonly string[]): NonNullable<ArgumentType<unknown>['listSuggestions']> =>
+    <S>(context: CommandContext<S>, builder: SuggestionsBuilder) =>
+        suggestFromData<S>(values).getSuggestions(context, builder);
 
 // The annotation is on the constant, not just the arrow, so TypeScript treats
 // a call as unreachable-after and narrows the value that preceded it.
@@ -422,6 +432,7 @@ export const enumArgument = <const T extends string>(name: string, values: reado
         if (value === undefined) fail(reader, `'${token}' is not one of ${values.join(', ')}`);
         return value;
     },
+    listSuggestions: suggestValues(values),
     describeBedrock: () => ({ kind: 'enum', name, values })
 });
 
@@ -680,6 +691,7 @@ export const resourceArgument = (registry: string, values?: readonly string[]): 
 
             fail(reader, `'${token}' is not in the ${registry} registry`);
         },
+        listSuggestions: suggestValues([...enumValues]),
         describeBedrock: () => ({
             kind: 'enum',
             name: table?.name ?? registry.replace(/[^\w]/g, '_'),
