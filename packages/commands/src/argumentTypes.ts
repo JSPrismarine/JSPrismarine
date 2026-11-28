@@ -137,6 +137,25 @@ const readToken = (reader: StringReader): string => {
     return reader.getString().slice(start, reader.getCursor());
 };
 
+/**
+ * Reads a target selector at the cursor. A selector is read from the rest of the input rather
+ * than from a space-delimited token, because a quoted argument such as `name="Click to turn on"`
+ * holds spaces of its own.
+ */
+const readSelector = (reader: StringReader, dialect: SelectorDialect): SelectorModel => {
+    const start = reader.getCursor();
+    if (reader.peek() !== '@') {
+        const token = readToken(reader);
+        reader.setCursor(start);
+        const { selector } = parseSelector(token, dialect);
+        reader.setCursor(start + token.length);
+        return selector;
+    }
+    const { selector, length } = parseSelector(reader.getString().slice(start), dialect);
+    reader.setCursor(start + length);
+    return selector;
+};
+
 const readCoordinate = (reader: StringReader): Coordinate => {
     const token = readToken(reader);
     if (token.length === 0) fail(reader, 'Expected a coordinate');
@@ -175,13 +194,8 @@ export const entityArgument = (
     options: { wildcard?: boolean; dialect?: SelectorDialect } = {}
 ): BedrockDescribedType<SelectorModel> => ({
     parse: (reader) => {
-        const start = reader.getCursor();
-        const token = readToken(reader);
-        if (token.length === 0) fail(reader, 'Expected a target selector');
-        reader.setCursor(start);
-        const { selector } = parseSelector(token, options.dialect ?? 'java');
-        reader.setCursor(start + token.length);
-        return selector;
+        if (!reader.canRead() || reader.peek() === ' ') fail(reader, 'Expected a target selector');
+        return readSelector(reader, options.dialect ?? 'java');
     },
     describeBedrock: () => ({ kind: 'basic', type: options.wildcard === true ? 'WILDCARDSELECTION' : 'SELECTION' })
 });
@@ -208,16 +222,13 @@ export const scoreHolderArgument = (
     options: { dialect?: SelectorDialect } = {}
 ): BedrockDescribedType<ScoreHolderModel> => ({
     parse: (reader) => {
-        const start = reader.getCursor();
+        if (reader.canRead() && reader.peek() === '@') {
+            return { kind: 'selector', selector: readSelector(reader, options.dialect ?? 'java') };
+        }
         const token = readToken(reader);
         if (token.length === 0) fail(reader, 'Expected a score holder');
         if (token === '*') return { kind: 'all' };
-        if (!token.startsWith('@')) return { kind: 'name', name: token };
-
-        reader.setCursor(start);
-        const { selector } = parseSelector(token, options.dialect ?? 'java');
-        reader.setCursor(start + token.length);
-        return { kind: 'selector', selector };
+        return { kind: 'name', name: token };
     },
     // Bedrock's own `/scoreboard players` parameter is the wildcard selection,
     // which is the type that lets `*` through.

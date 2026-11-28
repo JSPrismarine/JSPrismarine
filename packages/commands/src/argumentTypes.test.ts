@@ -77,3 +77,25 @@ describe('nbtPathArgument', () => {
         });
     });
 });
+
+describe('entityArgument', () => {
+    const read = (line: string) => {
+        const reader = new StringReader(line);
+        const selector = entityArgument({ dialect: 'bedrock' }).parse(reader, NO_SOURCE);
+        return { selector, rest: reader.getRemaining() };
+    };
+
+    it('reads a quoted argument with spaces in it as part of the selector', () => {
+        const { selector, rest } = read('@e[type=item,name="§cClick to turn on"] 2');
+        expect(selector.name).toEqual([{ value: '§cClick to turn on', negated: false }]);
+        expect(rest).toBe(' 2');
+    });
+
+    it('stops a selector without arguments at the next space', () => {
+        expect(read('@a 1 2 3').rest).toBe(' 1 2 3');
+    });
+
+    it('reads a player name as one word', () => {
+        expect(read('Steve 1').selector.literal).toBe('Steve');
+    });
+});
