@@ -991,6 +991,11 @@
                 "import": "./dist/java/versions/26.3/packets.js",
                 "module": "./dist/java/versions/26.3/packets.js"
             },
+            "./java/packet/commandNodes": {
+                "types": "./dist/java/packet/commandNodes.d.ts",
+                "import": "./dist/java/packet/commandNodes.js",
+                "module": "./dist/java/packet/commandNodes.js"
+            },
             "./java/packet/configuration": {
                 "types": "./dist/java/packet/configuration.d.ts",
                 "import": "./dist/java/packet/configuration.js",
@@ -1961,6 +1966,10 @@
         "./java/versions/26.3/packets": {
             "jsprismarine:dist": "./dist/java/versions/26.3/packets.js",
             "default": "./src/java/versions/26.3/packets.ts"
+        },
+        "./java/packet/commandNodes": {
+            "jsprismarine:dist": "./dist/java/packet/commandNodes.js",
+            "default": "./src/java/packet/commandNodes.ts"
         },
         "./java/packet/configuration": {
             "jsprismarine:dist": "./dist/java/packet/configuration.js",

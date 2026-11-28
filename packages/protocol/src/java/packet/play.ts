@@ -32,6 +32,7 @@ import {
     RESOURCE_PACK_PUSH,
     RESOURCE_PACK_RESPONSE
 } from './configuration';
+import { commandNode } from './commandNodes';
 import { itemStack, untrustedItemStack } from './itemStack';
 import type { JavaItemStack } from './itemStack';
 import { defineJavaPacket } from './JavaPacket';
@@ -1467,4 +1468,65 @@ export const PlayResourcePackResponse = defineJavaPacket(
     'Resource Pack Response (play)',
     'play/serverbound/resource_pack',
     RESOURCE_PACK_RESPONSE
+);
+
+/**
+ * `Commands` (clientbound): the command tree the client completes and checks command lines
+ * against, every node it may use numbered, and the root's number.
+ * @javaSource ClientboundCommandsPacket.STREAM_CODEC
+ */
+export const Commands = defineJavaPacket('Commands', 'play/clientbound/commands', {
+    nodes: list(commandNode),
+    rootIndex: varInt
+});
+
+/**
+ * `Command Suggestions Request` (serverbound): the client asks what the command line it is typing
+ * could go on with, numbering the request. The line has its slash.
+ * @javaSource ServerboundCommandSuggestionPacket.STREAM_CODEC
+ */
+export const CommandSuggestion = defineJavaPacket(
+    'Command Suggestions Request',
+    'play/serverbound/command_suggestion',
+    {
+        id: varInt,
+        command: javaString(32_500)
+    }
+);
+
+/**
+ * `Command Suggestions Response` (clientbound): the answer to a request, by its number: the span of
+ * the line the suggestions replace, and each one's text and tooltip.
+ * @javaSource ClientboundCommandSuggestionsPacket.STREAM_CODEC
+ */
+export const CommandSuggestions = defineJavaPacket(
+    'Command Suggestions Response',
+    'play/clientbound/command_suggestions',
+    {
+        id: varInt,
+        start: varInt,
+        length: varInt,
+        suggestions: list(record({ text: javaString(32_767), tooltip: optional(textComponent) }))
+    }
+);
+
+/** `Custom Chat Completions` actions, by vanilla's `ClientboundCustomChatCompletionsPacket.Action` order. */
+export enum JavaChatCompletionsAction {
+    Add = 0,
+    Remove = 1,
+    Set = 2
+}
+
+/**
+ * `Custom Chat Completions` (clientbound): words the chat box completes besides the players' names,
+ * added to, taken from or replacing the ones it has.
+ * @javaSource ClientboundCustomChatCompletionsPacket.STREAM_CODEC
+ */
+export const CustomChatCompletions = defineJavaPacket(
+    'Custom Chat Completions',
+    'play/clientbound/custom_chat_completions',
+    {
+        action: varInt,
+        entries: list(javaString(32_767))
+    }
 );

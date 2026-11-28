@@ -135,7 +135,8 @@ export const STATIC_REGISTRIES = [
     'minecraft:block',
     'minecraft:sound_event',
     'minecraft:mob_effect',
-    'minecraft:consume_effect_type'
+    'minecraft:consume_effect_type',
+    'minecraft:command_argument_type'
 ] as const;
 
 /**
@@ -214,6 +215,10 @@ export const STATIC_REGISTRY_CONSTANTS: Readonly<
     'minecraft:consume_effect_type': {
         constant: 'CONSUME_EFFECT_TYPES',
         doc: "Consume effect types, which a consumable's effects name by id."
+    },
+    'minecraft:command_argument_type': {
+        constant: 'COMMAND_ARGUMENT_TYPES',
+        doc: 'Command argument parsers, which a `Commands` argument node names by id.'
     }
 };
 
