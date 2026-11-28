@@ -41,7 +41,6 @@ import { damageCauseOf, DamageCause } from '../DamageCause';
 import { DamageSource } from '../DamageSource';
 import { entityIds } from '../entityIds';
 import AnimatePacket, { AnimateAction } from '@jsprismarine/protocol/bedrock/packet/AnimatePacket';
-import PlayerStartItemCooldownPacket from '@jsprismarine/protocol/bedrock/packet/PlayerStartItemCooldownPacket';
 import { actorHealthIn, actorMotionIn, dataEntityRecordOf, writeDataEntityRecord } from './persistence';
 import { lookVector } from '../Archery';
 import { dispatchStepOn } from '../../world/blockStepOn';
@@ -607,11 +606,7 @@ const liveHost = (
     itemCooldown: (id, category, ticks) => {
         const session = options.liveWorld()?.viewerOf(BigInt(id));
         if (session === undefined) return;
-        session.released(
-            session
-                .getConnection()
-                .sendDataPacket(new PlayerStartItemCooldownPacket({ itemCategory: category, durationTicks: ticks }))
-        );
+        session.released(session.presenter.showItemCooldown(category, ticks));
     },
     stepOn: (at, entity) => {
         const world = options.liveWorld();

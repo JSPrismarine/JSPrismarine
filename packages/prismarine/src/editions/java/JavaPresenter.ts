@@ -44,6 +44,7 @@ import {
     BlockDestruction,
     BlockUpdate,
     CHANGE_GAME_MODE,
+    Cooldown,
     ContainerSetContent,
     ContainerSetSlot,
     PlayerCombatKill,
@@ -992,6 +993,20 @@ export class JavaPresenter implements SessionPresenter {
 
     /** Sends nothing: a Java client opens its own inventory without the server. */
     public async openOwnInventory(): Promise<void> {}
+
+    /**
+     * Sends `Set Cooldown`. A Java client names a cooldown by group, which is the item's own
+     * identifier unless its `minecraft:use_cooldown` names another, so a category goes out as the
+     * item it names: `shield` as `minecraft:shield`. A category that names no Java item, such as
+     * Bedrock's `chorusfruit`, draws over nothing.
+     * @javaSee ItemCooldowns.getCooldownGroup
+     */
+    public async showItemCooldown(category: string, ticks: number): Promise<void> {
+        this.send(Cooldown, {
+            cooldownGroup: category.includes(':') ? category : `minecraft:${category}`,
+            duration: ticks
+        });
+    }
 
     /** Sends `Set Health`: Java's food level is a whole number, as the hunger bar's halves are. */
     public async showVitals({ health, food, saturation }: ShownVitals): Promise<void> {

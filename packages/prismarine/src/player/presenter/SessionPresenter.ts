@@ -585,6 +585,15 @@ export interface SessionPresenter {
     showVitals(vitals: ShownVitals): Promise<void>;
 
     /**
+     * Shows the player that the items of a cooldown category cannot be used for `ticks` ticks,
+     * which the client draws over them.
+     *
+     * @param category - The category, as an item's `minecraft:cooldown` component names it, such as `shield`.
+     * @param ticks - How long the cooldown lasts.
+     */
+    showItemCooldown(category: string, ticks: number): Promise<void>;
+
+    /**
      * Shows the player its own experience bar and level, for a client the session's Bedrock
      * attribute sends do not reach.
      *

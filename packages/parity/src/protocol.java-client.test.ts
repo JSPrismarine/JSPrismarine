@@ -1151,7 +1151,12 @@ const BEHAVIORS: readonly Behavior[] = [
             ),
             playerAction(PlayerActionStatus.ReleaseUseItem, 'release a used item', { kind: 'releaseItem' }),
             playerAction(PlayerActionStatus.Stab, 'stab'),
-            sent('play/clientbound/cooldown')
+            shown(
+                'play/clientbound/cooldown',
+                "a shield's cooldown",
+                (presenter) => presenter.showItemCooldown('shield', 100),
+                (payload) => isRecord(payload) && payload.cooldownGroup === 'minecraft:shield'
+            )
         ]
     },
     {

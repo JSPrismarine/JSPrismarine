@@ -256,6 +256,18 @@ describe('JavaPresenter', () => {
         ]);
     });
 
+    it('names a cooldown by the item its category names, keeping a group that is already an identifier', async () => {
+        const { sent, java } = presenter();
+
+        await java.showItemCooldown('shield', 100);
+        await java.showItemCooldown('example:wand', 20);
+
+        expect(sent.map(({ name, value }) => [name, value])).toEqual([
+            ['Set Cooldown', { cooldownGroup: 'minecraft:shield', duration: 100 }],
+            ['Set Cooldown', { cooldownGroup: 'example:wand', duration: 20 }]
+        ]);
+    });
+
     it('shows the vitals with a whole food level, a death on its own screen, and a respawn that waits for chunks', async () => {
         const { sent, java } = presenter();
 

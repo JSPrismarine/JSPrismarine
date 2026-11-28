@@ -1,5 +1,6 @@
 import type { Weather } from '@jsprismarine/engine-systems';
 import ContainerSetDataPacket from '@jsprismarine/protocol/bedrock/packet/ContainerSetDataPacket';
+import PlayerStartItemCooldownPacket from '@jsprismarine/protocol/bedrock/packet/PlayerStartItemCooldownPacket';
 import UpdateTradePacket from '@jsprismarine/protocol/bedrock/packet/UpdateTradePacket';
 import { blockSlotName } from '../../../inventory/containerSlots';
 import type { OpenBlockContainer } from '../../../player/PlayerSession';
@@ -712,6 +713,13 @@ export class BedrockPresenter implements SessionPresenter {
 
     /** Sends nothing: a Bedrock client's vitals are attributes, which {@link showAttributes} sends. */
     public async showVitals(): Promise<void> {}
+
+    /** Sends `PlayerStartItemCooldown`, which names the category itself. */
+    public async showItemCooldown(category: string, ticks: number): Promise<void> {
+        await this.connection.sendDataPacket(
+            new PlayerStartItemCooldownPacket({ itemCategory: category, durationTicks: ticks })
+        );
+    }
 
     /** Sends nothing: a Bedrock client's experience is two attributes, which {@link showAttributes} sends. */
     public async showExperience(): Promise<void> {}

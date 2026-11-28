@@ -4068,7 +4068,7 @@
         },
         "containers:use-items": {
             "kind": "deferred",
-            "reason": "In Java: A client uses the item in its hand in the air, eats, drinks, draws a bow and lets it go, and stabs with a spear. For a Java client here: play/serverbound/player_action (stab) decodes into nothing; play/clientbound/cooldown has no layout.",
+            "reason": "In Java: A client uses the item in its hand in the air, eats, drinks, draws a bow and lets it go, and stabs with a spear. For a Java client here: play/serverbound/player_action (stab) decodes into nothing.",
             "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3769"
         },
         "hud:tab-list-game-modes": {
