@@ -138,6 +138,8 @@ export interface JavaPlayers {
      * @param address - Where the client connected from.
      * @param locale - The language the client's settings name, as a Bedrock locale, or undefined
      *   when it sent none, which leaves the default.
+     * @param skinParts - The parts of its skin the client's settings show, or undefined when it
+     *   sent none, which shows them all.
      * @param hangUp - Tells the client why it is disconnected and closes its connection.
      * @returns The session, where the player's feet are, and the dimension they are in; undefined
      *   when the join ended before the player was in the world, because a later login of the same
@@ -149,6 +151,7 @@ export interface JavaPlayers {
         connection: ConnectionId,
         address: InetAddress,
         locale: string | undefined,
+        skinParts: number | undefined,
         send: JavaSend,
         hangUp: (reason: JavaText) => Promise<void>
     ): Promise<
@@ -167,6 +170,11 @@ export interface JavaPlayers {
     showWorld(session: PlayerSession, viewDistance: number): Promise<void>;
     /** Tells everyone the player joined, once its client has the world to show the message in. */
     announce(session: PlayerSession): Promise<void>;
+    /**
+     * Keeps the parts of its skin the player's client now shows, and shows them to every client
+     * that sees the player, its own included.
+     */
+    showSkinParts(session: PlayerSession, parts: number): Promise<void>;
     /** Runs an intent the client's packet decoded into, by its lane. */
     intent<K extends IntentKind>(session: PlayerSession, intent: Intent<K>): Promise<void>;
     /** Takes the player out of the world when the connection ends, saving their record. */
@@ -244,7 +252,7 @@ export const javaPlayersOf = (
                 server.getConfig().getMaxPlayers()
             ),
 
-        join: async (profile, verified, id, address, locale, send, hangUp) => {
+        join: async (profile, verified, id, address, locale, skinParts, send, hangUp) => {
             const connection = new JavaClientConnection(id, address, server.getLogger(), hangUp);
             connection.codec = latestCodec;
             connection.phase = 'play';
@@ -269,6 +277,7 @@ export const javaPlayersOf = (
                     dress: async (player) => {
                         if (locale !== undefined) player.locale = locale;
                         player.javaTextures = textures;
+                        player.javaSkinParts = skinParts;
                         player.skin =
                             (textures === undefined ? undefined : await fetchSkin(textures)) ?? javaPlayerSkin();
                     },
@@ -325,6 +334,16 @@ export const javaPlayersOf = (
             inputs.hold(session.getConnection(), () => {
                 session.released(showLevelState(server, session));
                 session.released(session.setViewDistance(viewDistance));
+            }),
+
+        // Held under the connection, as an input is, so it applies in the order the client sent it.
+        showSkinParts: (session, parts) =>
+            inputs.hold(session.getConnection(), () => {
+                session.getPlayer().javaSkinParts = parts;
+                const { runtimeId } = session;
+                for (const viewer of session.getWorld().getViewers()) {
+                    if (viewer.tracks(runtimeId)) session.released(viewer.presenter.showSkinParts(runtimeId, parts));
+                }
             }),
 
         announce: (session) =>

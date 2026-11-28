@@ -511,6 +511,12 @@ export interface SessionPresenter {
     showEntityState(runtimeId: bigint, state: ShownEntityState): Promise<void>;
 
     /**
+     * Shows which parts of a player's skin are drawn, the cape first, one bit each, when its
+     * client's settings change them.
+     */
+    showSkinParts(runtimeId: bigint, parts: number): Promise<void>;
+
+    /**
      * Shows the player its own health, food and saturation, for a client the session's Bedrock
      * attribute sends do not reach.
      *

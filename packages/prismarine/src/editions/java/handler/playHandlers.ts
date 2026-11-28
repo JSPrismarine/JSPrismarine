@@ -205,14 +205,19 @@ export const PLAY_HANDLERS: readonly JavaPacketHandler[] = [
     // The ping chart on the client's debug screen times this round trip.
     javaHandler(PlayPingRequest, (ping, { connection }) => connection.send(PlayPongResponse, ping)),
     javaHandler(PlayServerboundPluginMessage, (message, context) => hearPluginMessage(message, context)),
-    // A changed setting: the language a script reads, and the view distance, which the session
-    // grants as it grants a Bedrock client's radius request. One changed while the player is
-    // still joining is kept for the join, which reads it once the player is in the world.
+    // A changed setting: the language a script reads, the parts of the skin everyone sees, and
+    // the view distance, which the session grants as it grants a Bedrock client's radius request.
+    // One changed while the player is still joining is kept for the join, which reads it once the
+    // player is in the world.
     javaHandler(PlayClientInformation, (information, context) => {
+        const before = context.connection.information;
         context.connection.information = information;
         if (context.connection.session === undefined) return;
         const { session, world } = inWorld(context, PlayClientInformation);
         session.getPlayer().locale = javaLocaleOf(information.language);
+        if (information.modelCustomisation !== before?.modelCustomisation) {
+            context.connection.queue(world.players.showSkinParts(session, information.modelCustomisation));
+        }
         // Against the last radius asked for rather than the session's, which an earlier request
         // still waiting for the input step has yet to change.
         const radius = javaViewDistanceOf(information.viewDistance, world.viewDistance());

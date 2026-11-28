@@ -658,6 +658,9 @@ export class BedrockPresenter implements SessionPresenter {
     /** Sends nothing: a Bedrock client's entity data goes in the replicator's shared batches. */
     public async showEntityState(): Promise<void> {}
 
+    /** Sends nothing: a Bedrock client draws every part a skin has, and has no setting that hides one. */
+    public async showSkinParts(): Promise<void> {}
+
     /** Sends nothing: a Bedrock client's equipment goes in the replicator's shared batches. */
     public async showEquipment(): Promise<void> {}
 
