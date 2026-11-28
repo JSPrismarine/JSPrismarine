@@ -1,0 +1,25 @@
+{
+    "scenario": "open-trade",
+    "protocolVersion": 2193,
+    "server": "1.26.51.1",
+    "packets": [
+        {
+            "name": "UpdateTradePacket",
+            "fields": {
+                "containerId": 4,
+                "type": 15,
+                "traderTier": 0,
+                "useNewTradeScreen": true,
+                "usingEconomyTrade": true
+            }
+        },
+        {
+            "name": "InventoryContentPacket",
+            "fields": {
+                "windowId": 4,
+                "containerId": 0,
+                "items.length": 3
+            }
+        }
+    ]
+}

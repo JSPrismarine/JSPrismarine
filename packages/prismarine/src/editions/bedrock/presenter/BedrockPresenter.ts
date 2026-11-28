@@ -374,7 +374,7 @@ export class BedrockPresenter implements SessionPresenter {
     }
 
     /**
-     * Sends `ContainerOpen` for a block's screen or a trader's, and what the block holds.
+     * Sends `ContainerOpen` for a block's screen, and what the block holds.
      *
      * The contents follow the open because a window whose contents never arrive is one the client
      * has no reason to keep. A furnace's or a brewing stand's go out as one complete primary
@@ -391,8 +391,8 @@ export class BedrockPresenter implements SessionPresenter {
         open.windowId = window.windowId;
         open.containerType = window.screen;
         open.containerPos = window.position;
-        // A trader's screen is open on the actor; -1 for a block's, which is no actor.
-        open.containerEntityId = window.trade?.trader.getRuntimeId() ?? -1n;
+        // A block is not an actor, which is what -1 means here.
+        open.containerEntityId = -1n;
         await this.connection.sendDataPacket(open);
 
         const sendContents = async (): Promise<void> => {
@@ -482,6 +482,21 @@ export class BedrockPresenter implements SessionPresenter {
             ),
             window(WindowIds.OFFHAND, NO_CONTAINER_NAME, inventory.container('offhand').items(), 1)
         ]);
+    }
+
+    /**
+     * Sends `UpdateTrade`, which opens the screen, then the window's slots: the two payments and
+     * the result. No `ContainerOpen` comes first and none of the player's own windows follow, as
+     * the pinned servers open it.
+     * @bdsSee open-trade
+     */
+    public async openTrade(window: OpenBlockContainer): Promise<void> {
+        await this.showTradeOffers(window);
+        const contents = new InventoryContentPacket();
+        contents.windowId = window.windowId;
+        contents.containerId = NO_CONTAINER_NAME;
+        contents.items = windowContents([...window.inputs, null], 0, this.inventoryState().codecContext());
+        await this.connection.sendDataPacket(contents);
     }
 
     /** Sends `UpdateTrade`, the offers the client draws a trade screen from. */

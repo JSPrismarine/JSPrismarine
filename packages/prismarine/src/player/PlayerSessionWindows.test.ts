@@ -66,7 +66,7 @@ const sessionFor = () => {
         containerData: new Map<number, number>(),
         blockContainer: undefined,
         // A server whose bus no one listens on, so opening a screen raises nothing.
-        server: stub<Server>({ getKernel: () => testKernel() }),
+        server: stub<Server>({ getKernel: () => testKernel(), getTick: () => 0 }),
         // The world the lid is counted in is not part of this double.
         showLid: (container: { identifier: string }) =>
             void lids.push({ identifier: container.identifier, open: session.getOpenBlockContainer() === container })
@@ -317,16 +317,16 @@ describe('network', () => {
                     release: () => void released.push('released')
                 });
 
-                const [open] = sent;
-                const offers = sent.find((packet) => packet instanceof UpdateTradePacket);
-                expect(open).toBeInstanceOf(ContainerOpenPacket);
-                expect(open).toMatchObject({
-                    windowId: WindowIds.FIRST,
-                    containerType: WindowTypes.TRADE,
-                    containerEntityId: 42n
-                });
-                expect(offers).toBeInstanceOf(UpdateTradePacket);
-                expect((offers as UpdateTradePacket).getPacketData()).toMatchObject({
+                // The `open-trade` capture at every protocol: the offers open the screen, and the
+                // payments and the result follow, with no `ContainerOpen` and none of the
+                // player's own windows.
+                const [offers, slots, ...rest] = sent;
+                if (!(offers instanceof UpdateTradePacket)) throw new Error('the offers were not sent first');
+                if (!(slots instanceof InventoryContentPacket)) throw new Error("the trade's slots did not follow");
+                expect(slots).toMatchObject({ windowId: WindowIds.FIRST, containerId: 0 });
+                expect(slots.items).toHaveLength(3);
+                expect(rest).toEqual([]);
+                expect(offers.getPacketData()).toMatchObject({
                     containerId: WindowIds.FIRST,
                     size: 1,
                     traderTier: 0,

@@ -1,13 +1,19 @@
 # Bedrock versions: each protocol checked against its own server
 
 Status: accepted direction, 2026-11-28. Built in one pull request, which delivers every slice
-below; the trade exchange waits on [#3884](https://github.com/JSPrismarine/JSPrismarine/issues/3884).
+below. The trade exchange came after it
+([#3884](https://github.com/JSPrismarine/JSPrismarine/issues/3884)).
 
 Progress:
 
 - The capture pass, `dump:bedrock --pass exchanges`, and the `protocol.bedrock-exchanges` family
-  are in. Five scenarios are captured at all three protocols: a chest's screen, a crafting table's,
-  a death, the respawn after it and a command's trip to the Nether. Every capture reproduces.
+  are in. Six scenarios are captured at all three protocols: a chest's screen, a crafting table's,
+  a wandering trader's, a death, the respawn after it and a command's trip to the Nether. Every
+  capture reproduces.
+- The trade capture waited on the capture's client, which decoded no `UpdateTrade`, so it never
+  saw the screen open. It shows a trade screen opening with `UpdateTrade` and then the window's
+  three slots, with no `ContainerOpen` and none of the player's own windows. JSPrismarine opens it
+  that way now, and sends the offers once.
 - The first captures changed JSPrismarine in two places: it sends `DeathInfo` before `Respawn`, as
   every pinned server does, and opens a client's first window as 2. Two differences stay open as
   `deferred` rows: a `PlayStatus` after a dimension change

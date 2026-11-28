@@ -20,6 +20,7 @@ import {
     TransactionType
 } from '@jsprismarine/protocol';
 import ContainerClosePacket from '@jsprismarine/protocol/bedrock/packet/ContainerClosePacket';
+import InteractPacket, { InteractAction } from '@jsprismarine/protocol/bedrock/packet/InteractPacket';
 import InventoryTransactionPacket from '@jsprismarine/protocol/bedrock/packet/InventoryTransactionPacket';
 
 import type { ExchangeDriver, ExchangeScenario } from './exchange';
@@ -150,6 +151,74 @@ const openChest: ExchangeScenario = {
     }
 };
 
+/** The `Action Type` of an entity transaction that interacts with the entity, rather than attacks it. */
+const INTERACT_WITH_ENTITY = 0;
+
+/**
+ * Clicks an actor with the empty hotbar slot 0, as a retail client does: the `InteractUpdate`
+ * its cursor sends on reaching the actor, then the item use transaction. The click lands on the
+ * actor's chest height, as a position relative to its feet.
+ */
+const clickActor = async (driver: ExchangeDriver, runtimeId: bigint): Promise<void> => {
+    const interact = new InteractPacket();
+    interact.action = InteractAction.InteractUpdate;
+    interact.target = runtimeId;
+    interact.position = new Vector3(0, 1.2, -0.3);
+    await driver.client.getSession().send(interact);
+    await driver.client.getSession().send(
+        new InventoryTransactionPacket({
+            legacyRequest: { legacyRequestId: 0, legacySlotChanges: [] },
+            transactionType: TransactionType.USE_ITEM_ON_ENTITY,
+            inventoryActions: [],
+            hand: HandSlot.MAINHAND,
+            transactionData: {
+                kind: 'useItemOnEntity',
+                entityRuntimeId: runtimeId,
+                actionType: INTERACT_WITH_ENTITY,
+                hotbarSlot: 0,
+                itemInHand: emptyItemStackDescriptor(),
+                playerPosition: playerPosition(driver),
+                clickPosition: new Vector3(0, 1.2, -0.3)
+            }
+        })
+    );
+};
+
+/** A wandering trader's screen: its offers, and what follows them. */
+const openTrade: ExchangeScenario = {
+    id: 'open-trade',
+    description: 'A player right-clicks a wandering trader.',
+    subjects: {
+        ...OPENED,
+        UpdateTradePacket: ['containerId', 'type', 'traderTier', 'useNewTradeScreen', 'usingEconomyTrade'],
+        InventoryContentPacket: ['windowId', 'containerId', 'items.length']
+    },
+    settleTicks: 10,
+    run: async (driver) => {
+        // In front of the player, whose input always faces south, close enough to click before
+        // it wanders off.
+        const feet = besideFeet(driver, 0);
+        const at = { x: feet.x + 0.5, y: feet.y, z: feet.z + 2.5 };
+        await driver.command(`summon minecraft:wandering_trader ${at.x} ${at.y} ${at.z}`);
+        await driver.until(
+            () => driver.world.actorsOfType('minecraft:wandering_trader').length > 0,
+            'the wandering trader never reached the client'
+        );
+        const [trader] = driver.world.actorsOfType('minecraft:wandering_trader');
+        driver.record();
+        await clickActor(driver, trader!.runtimeId);
+        await driver.until(() => driver.world.getOpenContainer() !== undefined, "the trader's screen never opened");
+        await driver.wait(5);
+        await closeScreen(driver);
+        // Killed out of the player's reach, so nothing they drop is picked up while the
+        // recording settles.
+        for (const type of ['wandering_trader', 'trader_llama']) {
+            await driver.command(`teleport @e[type=${type}] ${at.x} ${at.y} ${at.z + 64}`);
+            await driver.command(`kill @e[type=${type}]`);
+        }
+    }
+};
+
 /** A death: what the server sends the player who died. */
 const death: ExchangeScenario = {
     id: 'death-screen',
@@ -250,6 +319,7 @@ export const EXCHANGE_SETUP: readonly string[] = [
 export const EXCHANGE_SCENARIOS: readonly ExchangeScenario[] = [
     openChest,
     openCraftingTable,
+    openTrade,
     death,
     respawn,
     toTheNether
