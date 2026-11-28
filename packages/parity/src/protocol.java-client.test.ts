@@ -3,13 +3,13 @@ import { isDeepStrictEqual } from 'node:util';
 
 import type { CommandGraph } from '@jsprismarine/commands/commandGraph';
 import { commandGraph } from '@jsprismarine/commands/commandGraph';
-import { Difficulty, Gametype } from '@jsprismarine/minecraft';
+import { Difficulty, Gametype, WindowTypes } from '@jsprismarine/minecraft';
 import { buildVanillaCommands } from '@jsprismarine/prismarine/command/vanillaCommands';
 import { JAVA_HANDLERS } from '@jsprismarine/prismarine/editions/java/JavaConnections';
 import { JavaPresenter } from '@jsprismarine/prismarine/editions/java/JavaPresenter';
 import { javaBlockTranslation, javaItemTranslation } from '@jsprismarine/prismarine/editions/java/editionTranslation';
 import { JavaChunkTranslator } from '@jsprismarine/prismarine/editions/java/javaChunk';
-import type { Arrival } from '@jsprismarine/prismarine/player/PlayerSession';
+import type { Arrival, OpenBlockContainer } from '@jsprismarine/prismarine/player/PlayerSession';
 import type PlayerSession from '@jsprismarine/prismarine/player/PlayerSession';
 import type { SessionPresenter } from '@jsprismarine/prismarine/player/presenter/SessionPresenter';
 import type { ShownEntityFacts } from '@jsprismarine/prismarine/world/ShownActor';
@@ -26,6 +26,8 @@ import {
     CHANGE_GAME_MODE,
     WIN_GAME,
     ClientCommand,
+    ContainerClick,
+    ContainerCloseServerbound,
     ClientCommandAction,
     JavaEntityDataSerializer,
     PlayerAction,
@@ -224,7 +226,10 @@ const handledOf = async <D extends JavaPacketDefinition>(
     const queued: Promise<void>[] = [];
     const session = stub<PlayerSession>({
         getPlayer: () => stub<ReturnType<PlayerSession['getPlayer']>>({ gamemode: Gametype.SURVIVAL }),
-        pendingCreditsArrival: () => (rollingCredits ? stub<Arrival>({}) : undefined)
+        pendingCreditsArrival: () => (rollingCredits ? stub<Arrival>({}) : undefined),
+        getOpenBlockContainer: () => undefined,
+        sendInventory: async () => {},
+        released: (sent) => void sent
     });
     const context: Context = {
         connection: stub<Context['connection']>({
@@ -1112,8 +1117,18 @@ const BEHAVIORS: readonly Behavior[] = [
         area: 'containers',
         java: 'A survival client moves, splits, drags and crafts stacks by clicking slots, and closes the window.',
         needs: [
-            read('play/serverbound/container_click'),
-            read('play/serverbound/container_close'),
+            // Read, and answered with the window as the server holds it: a click moves nothing
+            // until the server applies it.
+            decoded(ContainerClick, 'pick up a stack', {
+                window: 0,
+                stateId: 1,
+                slot: 36,
+                button: 0,
+                input: 'pickup',
+                changed: [{ slot: 36, stack: null }],
+                carried: { item: 'minecraft:stone', count: 1, added: [], removed: [] }
+            }),
+            decoded(ContainerCloseServerbound, 'close a window', { window: 2 }, { kind: 'closeContainer', window: 2 }),
             sent('play/clientbound/set_cursor_item'),
             sent('play/clientbound/set_player_inventory')
         ]
@@ -1123,7 +1138,21 @@ const BEHAVIORS: readonly Behavior[] = [
         area: 'containers',
         java: "A client opens a block's or an entity's container, sees its progress bars and is told when it closes.",
         needs: [
-            sent('play/clientbound/open_screen'),
+            shown('play/clientbound/open_screen', "a chest's screen", (presenter) =>
+                presenter.openContainer(
+                    {
+                        windowId: 2,
+                        // The Java screen reads no position.
+                        position: stub<OpenBlockContainer['position']>({}),
+                        identifier: 'minecraft:chest',
+                        screen: WindowTypes.CONTAINER,
+                        inputs: [],
+                        bookshelfPower: 0
+                    },
+                    Array.from({ length: 27 }, () => null),
+                    { inventory: Array.from({ length: 36 }, () => null), armor: [], offhand: null, handSlot: 0 }
+                )
+            ),
             sent('play/clientbound/container_set_data'),
             sent('play/clientbound/container_close'),
             read('play/serverbound/container_button_click'),

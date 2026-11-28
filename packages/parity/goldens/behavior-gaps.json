@@ -4043,12 +4043,12 @@
         },
         "containers:inventory-clicks": {
             "kind": "deferred",
-            "reason": "In Java: A survival client moves, splits, drags and crafts stacks by clicking slots, and closes the window. For a Java client here: play/serverbound/container_click is not read; play/serverbound/container_close is not read; play/clientbound/set_cursor_item is never sent; play/clientbound/set_player_inventory is never sent.",
+            "reason": "In Java: A survival client moves, splits, drags and crafts stacks by clicking slots, and closes the window. For a Java client here: play/serverbound/container_click (pick up a stack) decodes into nothing; play/clientbound/set_player_inventory has no layout.",
             "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3769"
         },
         "containers:open-containers": {
             "kind": "deferred",
-            "reason": "In Java: A client opens a block's or an entity's container, sees its progress bars and is told when it closes. For a Java client here: play/clientbound/open_screen is never sent; play/clientbound/container_set_data is never sent; play/clientbound/container_close is never sent; play/serverbound/container_button_click is not read; play/serverbound/container_slot_state_changed is not read.",
+            "reason": "In Java: A client opens a block's or an entity's container, sees its progress bars and is told when it closes. For a Java client here: play/clientbound/container_set_data has no layout; play/serverbound/container_button_click is not read; play/serverbound/container_slot_state_changed is not read.",
             "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3769"
         },
         "containers:pick-block": {

@@ -16,9 +16,12 @@ import {
     CommandSuggestions,
     Commands,
     ContainerSetContent,
+    ContainerClick,
+    ContainerCloseServerbound,
     ContainerSetSlot,
     EntityEvent,
     GameEvent,
+    OpenScreen,
     JavaEntityDataIndex,
     JavaEntityEvent,
     JavaEntityDataSerializer,
@@ -28,6 +31,7 @@ import {
     SetCreativeModeSlot,
     SetCenterChunk,
     SetEntityData,
+    UseItemOn,
     WIN_GAME
 } from '@jsprismarine/protocol/java/packet/play';
 import { JavaChatVisibility, JavaMainHand, JavaParticleStatus } from '@jsprismarine/protocol/java/packet/configuration';
@@ -200,6 +204,56 @@ describe('a Java Edition client', () => {
 
         await untilReceived(moved, "Alex's client never saw the stone in its off hand");
         await untilReceived(emptied, "Alex's client still shows the stone in its hand");
+    });
+
+    it('opens a chest, is answered a click with the chest as the server holds it, and closes it', async () => {
+        const alex = loopback.server
+            .getSessionManager()
+            .getSessions()
+            .find((entry) => entry.getName() === 'Alex')!;
+        const pose = java.getPose()!;
+        const chest = { x: Math.floor(pose.x) + 2, y: Math.floor(pose.y), z: Math.floor(pose.z) };
+        expect((await loopback.command(`setblock ${chest.x} ${chest.y} ${chest.z} chest`)).ran).toBe(true);
+        expect(
+            (await loopback.command(`replaceitem block ${chest.x} ${chest.y} ${chest.z} slot.container 0 stick 3`)).ran
+        ).toBe(true);
+
+        const opened = java.next(OpenScreen);
+        const shown = java.next(ContainerSetContent, ({ window }) => window !== 0);
+        java.send(UseItemOn, {
+            hand: 0,
+            position: chest,
+            face: 1,
+            cursorX: 0.5,
+            cursorY: 1,
+            cursorZ: 0.5,
+            inside: false,
+            worldBorderHit: false,
+            sequence: 1
+        });
+        const { window, menu } = await untilReceived(opened, 'the chest never opened');
+        expect(menu).toBe('minecraft:generic_9x3');
+        const { items } = await untilReceived(shown, "the chest's slots never came");
+        expect(items).toHaveLength(27 + 36);
+        expect(items[0]?.count).toBe(3);
+
+        // The client takes the sticks onto its cursor; the server moves nothing and says so.
+        const answered = java.next(ContainerSetContent, (content) => content.window === window);
+        java.send(ContainerClick, {
+            window,
+            stateId: 1,
+            slot: 0,
+            button: 0,
+            input: 'pickup',
+            changed: [{ slot: 0, stack: null }],
+            carried: { item: 'minecraft:stick', count: 3, added: [], removed: [] }
+        });
+        const answer = await untilReceived(answered, 'the click was never answered');
+        expect([answer.items[0]?.count, answer.carried]).toEqual([3, null]);
+
+        java.send(ContainerCloseServerbound, { window });
+        await loopback.untilJava(() => alex.getOpenBlockContainer() === undefined, 'the chest never closed');
+        expect((await loopback.command(`setblock ${chest.x} ${chest.y} ${chest.z} air`)).ran).toBe(true);
     });
 
     it('is shown the name, lore, damage and enchantments of the stack in its hand', async () => {

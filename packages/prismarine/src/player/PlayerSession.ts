@@ -1437,7 +1437,7 @@ export default class PlayerSession {
             // What the caller read out of the block rather than what the block type says it holds:
             // a double chest is 54 entries from two block entities, which `blockContainerOf` does
             // not know about and the caller does.
-            await this.presenter.openContainer(opened, contents);
+            await this.presenter.openContainer(opened, contents, shownInventoryOf(this.own().getInventory()));
         } catch (error) {
             this.openWindows.delete(windowId);
             if (this.blockContainer === opened) this.blockContainer = current;
