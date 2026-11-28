@@ -354,6 +354,7 @@ export const javaPlayersOf = (
         // As a Bedrock client's `RequestChunkRadius` is, in the input step, after the level's state.
         showWorld: (session, viewDistance) =>
             inputs.hold(session.getConnection(), () => {
+                if (!session.hasPlayer()) return;
                 session.released(showLevelState(server, session));
                 session.released(session.setViewDistance(viewDistance));
             }),
@@ -361,6 +362,7 @@ export const javaPlayersOf = (
         // Held under the connection, as an input is, so it applies in the order the client sent it.
         showSkinParts: (session, parts) =>
             inputs.hold(session.getConnection(), () => {
+                if (!session.hasPlayer()) return;
                 session.getPlayer().javaSkinParts = parts;
                 const { runtimeId } = session;
                 for (const viewer of session.getWorld().getViewers()) {

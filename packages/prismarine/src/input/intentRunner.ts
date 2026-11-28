@@ -16,7 +16,8 @@ export type IntentRunner = (session: PlayerSession, intent: Intent<IntentKind>) 
 /**
  * The runner of a server's intents. An input-lane intent is held under the session's connection,
  * as the client's own inputs are, so it applies in the next input step behind every input the
- * client sent first; any other runs at once.
+ * client sent first; any other runs at once. An intent whose player has left by the time it
+ * would apply, such as one held just before its client disconnected, is dropped.
  * @param server - The server, whose intent handlers run.
  * @param inputs - The input queue the session's inputs are held in.
  * @param report - Where a failed output goes.
@@ -27,23 +28,23 @@ export const intentRunnerOf = (server: Server, inputs: InputQueue, report: (erro
     const intents = () => server.getPacketHandlerRegistry().getIntentHandlers();
     return (session, intent) => {
         if (laneOfIntents([intent.kind]) === 'input') {
-            return inputs.hold(
-                session.getConnection(),
-                () =>
-                    void contexts.runInput(
-                        {
-                            lane: 'input',
-                            phases: ['play'],
-                            handle: (value: typeof intent, context) => {
-                                const result = intents().handle(value, context);
-                                if (result instanceof Promise) context.step.output(result);
-                            }
-                        },
-                        intent,
-                        session,
-                        report
-                    )
-            );
+            return inputs.hold(session.getConnection(), () => {
+                // The leave is not held behind the inputs, so it can come between the hold and the step.
+                if (!session.hasPlayer()) return;
+                void contexts.runInput(
+                    {
+                        lane: 'input',
+                        phases: ['play'],
+                        handle: (value: typeof intent, context) => {
+                            const result = intents().handle(value, context);
+                            if (result instanceof Promise) context.step.output(result);
+                        }
+                    },
+                    intent,
+                    session,
+                    report
+                );
+            });
         }
         return contexts.run(
             {
