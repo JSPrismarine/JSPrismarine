@@ -27,17 +27,17 @@ const zip = writeZip(files);
 
 What converts:
 
-| Bedrock                                                    | Java                                                                                                          |
-| ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| The manifest's name, `pack_icon.png`                       | `pack.mcmeta` with the release's `min_format` and `max_format`, `pack.png`                                    |
-| PNG and TGA textures under `textures/`                     | PNG under `assets/bedrock/textures/`, at the same path made a Java path, added to the block and item atlases  |
-| A vanilla texture, such as `textures/blocks/stone.png`     | Also the Java texture it is, such as `assets/minecraft/textures/block/stone.png`, with its flipbook animation |
-| `textures/flipbook_textures.json`                          | Each animated texture's `.png.mcmeta`                                                                         |
-| `texts/<locale>.lang`                                      | `assets/bedrock/lang/<locale>.json`, with Bedrock's keys                                                      |
-| `sounds/sound_definitions.json` and its Ogg Vorbis files   | `assets/bedrock/sounds.json` and `assets/bedrock/sounds/`                                                     |
-| `font/glyph_XX.png`                                        | Bitmap providers in the default font over code points `0xXX00` to `0xXXFF`                                    |
-| A custom item's icon, through `textures/item_texture.json` | `assets/<namespace>/items/<path>.json` and a flat item model over the icon's texture                          |
-| A custom block's `minecraft:material_instances`, through `textures/terrain_texture.json` | A cube model, drawn on a borrowed vanilla state by a `blockstates/` override |
+| Bedrock                                                                                  | Java                                                                                                          |
+| ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| The top pack's manifest name and description, `pack_icon.png`                            | `pack.mcmeta` with the release's `min_format` and `max_format`, `pack.png`                                    |
+| PNG and TGA textures under `textures/`                                                   | PNG under `assets/bedrock/textures/`, at the same path made a Java path, added to the block and item atlases  |
+| A vanilla texture, such as `textures/blocks/stone.png`                                   | Also the Java texture it is, such as `assets/minecraft/textures/block/stone.png`, with its flipbook animation |
+| `textures/flipbook_textures.json`                                                        | Each animated texture's `.png.mcmeta`                                                                         |
+| `texts/<locale>.lang`                                                                    | `assets/bedrock/lang/<locale>.json`, with Bedrock's keys                                                      |
+| `sounds/sound_definitions.json` and its Ogg Vorbis files                                 | `assets/bedrock/sounds.json` and `assets/bedrock/sounds/`                                                     |
+| `font/glyph_XX.png`                                                                      | Bitmap providers in the default font over code points `0xXX00` to `0xXXFF`                                    |
+| A custom item's icon, through `textures/item_texture.json`                               | `assets/<namespace>/items/<path>.json` and a flat item model over the icon's texture                          |
+| A custom block's `minecraft:material_instances`, through `textures/terrain_texture.json` | A cube model, drawn on a borrowed vanilla state by a `blockstates/` override                                  |
 
 Which Java textures a vanilla Bedrock texture is comes from `src/generated/vanillaTextures.json`,
 which `pnpm --filter @jsprismarine/bedrock-data run dump:java-textures` generates from the pinned
@@ -57,6 +57,13 @@ A custom block converts the same way: `{ blocks: [{ block: 'minecraft:note_block
 vanillaModel, states }] }` overrides the vanilla block's `blockstates/` file. The `vanilla` variant,
 the state real blocks are sent as, keeps `vanillaModel`, and each of `states` draws its own cube
 model over the six face textures it names in `terrain_texture.json`.
+
+A server that sends one Java pack per addon converts each addon's packs on their own, with the
+`description` and `icon` the fourth argument gives, and draws the custom items and blocks of every
+addon in one more pack with `convertCustomContent(stack, target, content)`. That pack's models name
+the textures the addons' packs hold, which Java resolves across every pack it has loaded, and
+`javaTexturesOf(stack)` names those textures from the packs' file names alone, as the conversion
+names them.
 
 `textures` maps each Bedrock texture path to the Java texture it became, so a model written later
 can name it. `report` lists, per Bedrock pack, how many assets of each kind converted and a note for

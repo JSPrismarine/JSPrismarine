@@ -4,7 +4,7 @@ import { join, relative, sep } from 'node:path';
 import { NEWEST_JAVA_RELEASE as RELEASE } from '@jsprismarine/protocol/java/versions/javaReleases';
 import { beforeAll, describe, expect, it } from 'vitest';
 
-import { convertResourcePacks } from './convert';
+import { convertCustomContent, convertResourcePacks, javaTexturesOf } from './convert';
 import type { BedrockResourcePack, JavaPackTarget } from './convert';
 import { UNMATCHED_VANILLA_TEXTURES, VANILLA_TEXTURES } from './generated/vanillaTextures';
 import { encodePng, isPng } from './image';
@@ -78,10 +78,10 @@ describe('convertResourcePacks', () => {
 
     const converted = convertResourcePacks([overrides, furniture], target);
 
-    it('declares the release format and takes the highest icon in the stack', () => {
+    it('declares the release format, names itself after the top pack and takes the highest icon in the stack', () => {
         expect(text(converted.files.get('pack.mcmeta'))).toEqual({
             pack: {
-                description: 'Converted from Overrides, Furniture',
+                description: 'Overrides',
                 min_format: [...RELEASE.resourcePackFormat],
                 max_format: [...RELEASE.resourcePackFormat]
             }
@@ -451,5 +451,81 @@ describe('custom blocks', () => {
         expect(text(converted.files.get('assets/furniture/items/lamp.json'))).toEqual({
             model: { type: 'minecraft:model', model: 'furniture:block/lamp' }
         });
+    });
+});
+
+describe('pack metadata', () => {
+    const described = pack('Lamps', {
+        'manifest.json': { header: { name: 'Lamps', description: 'Lamps for every room' } },
+        'pack_icon.png': png(2, 2)
+    });
+
+    it("gives the top pack's manifest name and description, or the description and icon it is given", () => {
+        expect(text(convertResourcePacks([described], target).files.get('pack.mcmeta'))).toMatchObject({
+            pack: { description: 'Lamps\nLamps for every room' }
+        });
+        const icon = png(3, 3);
+        const merged = convertResourcePacks([described], target, {}, { description: 'Furniture', icon });
+        expect(text(merged.files.get('pack.mcmeta'))).toMatchObject({ pack: { description: 'Furniture' } });
+        expect(merged.files.get('pack.png')).toEqual(icon);
+    });
+});
+
+describe('the custom content pack', () => {
+    const lamps = pack('Lamps', {
+        'manifest.json': {},
+        'textures/items/lamp.png': png(),
+        'textures/lamps/shade.tga': tga(),
+        'textures/item_texture.json': { texture_data: { lamp: { textures: 'textures/items/lamp' } } },
+        'textures/terrain_texture.json': { texture_data: { shade: { textures: 'textures/lamps/shade' } } }
+    });
+    const content = {
+        items: [{ model: 'lamps:lamp', icon: 'lamp' }],
+        blocks: [
+            {
+                block: 'minecraft:note_block',
+                vanilla: 'instrument=harp,note=0,powered=false',
+                vanillaModel: 'minecraft:block/note_block',
+                states: [
+                    {
+                        variant: 'instrument=harp,note=0,powered=true',
+                        model: 'lamps:block/shade',
+                        textures: {
+                            up: 'shade',
+                            down: 'shade',
+                            north: 'shade',
+                            south: 'shade',
+                            east: 'shade',
+                            west: 'shade'
+                        }
+                    }
+                ]
+            }
+        ]
+    };
+
+    it('names every texture as the conversion writes it, from the file names alone', () => {
+        expect(javaTexturesOf([lamps])).toEqual(
+            new Map([
+                ['textures/items/lamp', 'bedrock:items/lamp'],
+                ['textures/lamps/shade', 'bedrock:lamps/shade']
+            ])
+        );
+    });
+
+    it("holds the custom items' and blocks' files, drawn from textures the addons' packs hold", () => {
+        const converted = convertCustomContent([lamps], target, content);
+        expect([...converted.files.keys()]).toEqual([
+            'assets/lamps/items/lamp.json',
+            'assets/lamps/models/block/shade.json',
+            'assets/lamps/models/item/lamp.json',
+            'assets/minecraft/atlases/blocks.json',
+            'assets/minecraft/blockstates/note_block.json',
+            'pack.mcmeta'
+        ]);
+        expect(text(converted.files.get('assets/minecraft/atlases/blocks.json'))).toEqual({
+            sources: [{ type: 'single', resource: 'bedrock:lamps/shade' }]
+        });
+        expect(converted.report[0]?.converted).toMatchObject({ items: 1, blocks: 1, textures: 0 });
     });
 });
