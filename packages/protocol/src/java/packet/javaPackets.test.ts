@@ -43,6 +43,7 @@ import {
     AddEntity,
     AwardStats,
     BlockChangedAck,
+    BlockDestruction,
     BlockUpdate,
     BossEvent,
     ChangeDifficulty,
@@ -76,6 +77,7 @@ import {
     SelectAdvancementsTab,
     SeenAdvancements,
     UpdateAdvancements,
+    UpdateAttributes,
     ConfirmTeleportation,
     ContainerSetContent,
     ContainerSetSlot,
@@ -421,6 +423,18 @@ const SAMPLES: readonly Sample[] = [
         sequence: 4
     }),
     sample(BlockChangedAck, { sequence: 4 }),
+    sample(BlockDestruction, { breaker: -7, position: { x: 3, y: -60, z: -2 }, stage: 255 }),
+    sample(UpdateAttributes, {
+        entityId: 1,
+        attributes: [
+            { attribute: 'minecraft:block_break_speed', base: 1, modifiers: [] },
+            {
+                attribute: 'minecraft:movement_speed',
+                base: 0.1,
+                modifiers: [{ id: 'minecraft:sprinting', amount: 0.3, operation: 'add_multiplied_total' }]
+            }
+        ]
+    }),
     sample(ContainerSetContent, {
         window: 0,
         stateId: 1,
