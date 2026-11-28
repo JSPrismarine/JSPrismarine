@@ -10,6 +10,7 @@ import {
     PlayDisconnect,
     PlayLogin,
     ServerData,
+    SetEntityData,
     START_WAITING_FOR_LEVEL_CHUNKS,
     SynchronizePlayerPosition
 } from '@jsprismarine/protocol/java/packet/play';
@@ -18,7 +19,7 @@ import type { TranslationKey } from '../../chat/ConsoleText';
 import { KeepAlive } from '../../player/KeepAlive';
 import { javaLocaleOf, javaViewDistanceOf } from './javaClientInformation';
 import type { JavaWorldHost } from './JavaConnections';
-import { javaSpawnInfoOf } from './JavaPresenter';
+import { ALL_SKIN_PARTS, javaSkinPartsOf, javaSpawnInfoOf } from './JavaPresenter';
 import type { JavaContext } from './handler/JavaPacketHandler';
 
 /**
@@ -37,6 +38,7 @@ export const beginPlay = async ({ connection, services }: JavaContext, world: Ja
         connection.transport.id,
         connection.transport.address,
         connection.information === undefined ? undefined : javaLocaleOf(connection.information.language),
+        connection.information?.modelCustomisation,
         (definition, value) => connection.send(definition, value),
         async (reason) => {
             connection.send(PlayDisconnect, { reason });
@@ -83,6 +85,11 @@ export const beginPlay = async ({ connection, services }: JavaContext, world: Ja
         flags: 0
     });
     connection.send(GameEvent, { event: START_WAITING_FOR_LEVEL_CHUNKS, value: 0 });
+    // The client draws its own player's cape and outer layers only once it is told to.
+    connection.send(
+        SetEntityData,
+        javaSkinPartsOf(Number(session.runtimeId), connection.information?.modelCustomisation ?? ALL_SKIN_PARTS)
+    );
     const requested = connection.information?.viewDistance;
     connection.viewDistance = requested === undefined ? radius : javaViewDistanceOf(requested, radius);
     connection.queue(world.players.showWorld(session, connection.viewDistance));

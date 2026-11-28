@@ -55,6 +55,8 @@ export interface SightIdentity {
     readonly commandLevel: CommandPermissionLevel;
     /** A Java player's signed `textures` property. */
     readonly textures?: ShownProfile['textures'];
+    /** The parts of its skin a Java player shows. */
+    readonly skinParts?: ShownProfile['skinParts'];
 }
 
 /** What a client is shown when an entity first comes into its view. */

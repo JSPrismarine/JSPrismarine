@@ -27,6 +27,7 @@ import {
     ChatMessage,
     ConfirmTeleportation,
     GameEvent,
+    JavaEntityDataIndex,
     MOVE_ON_GROUND,
     MovePlayerPos,
     MovePlayerRot,
@@ -58,6 +59,7 @@ import {
     PlayPingRequest,
     PlayPongResponse,
     ServerData,
+    SetEntityData,
     START_WAITING_FOR_LEVEL_CHUNKS,
     SynchronizePlayerPosition
 } from '@jsprismarine/protocol/java/packet/play';
@@ -394,6 +396,7 @@ describe('JavaConnections', () => {
                     },
                     showWorld: async (_session, viewDistance) => void did.push(`show world ${viewDistance}`),
                     announce: async () => void did.push('announce'),
+                    showSkinParts: async () => {},
                     intent: async (_session, intent) =>
                         void did.push(
                             intent.kind === 'move'
@@ -428,6 +431,7 @@ describe('JavaConnections', () => {
         const data = await java.receive(ServerData);
         const position = await java.receive(SynchronizePlayerPosition);
         const event = await java.receive(GameEvent);
+        const skinParts = await java.receive(SetEntityData);
         expect(data).toEqual({ motd: 'A JSPrismarine server', icon: null });
         expect(login).toMatchObject({
             entityId: 7,
@@ -441,6 +445,11 @@ describe('JavaConnections', () => {
         expect(position).toMatchObject({ teleportId: 1, x: 8.5, y: -60, z: 8.5, yaw: 90 });
         expect(position.velocityY).toBeCloseTo(-0.0784);
         expect(event).toEqual({ event: START_WAITING_FOR_LEVEL_CHUNKS, value: 0 });
+        // The client's own cape and outer layers, as its settings show them.
+        expect(skinParts).toEqual({
+            entityId: 7,
+            entries: [{ index: JavaEntityDataIndex.PlayerModeCustomisation, serializer: 0, value: 0x7f }]
+        });
 
         // The debug screen's ping, answered with the number it carried.
         java.send(PlayPingRequest, { timestamp: 9n });
@@ -598,6 +607,7 @@ describe('JavaConnections', () => {
                     join: async () => ({ session, feet: { x: 8.5, y: -60, z: 8.5 }, dimension: OVERWORLD }),
                     showWorld: async () => {},
                     announce: async () => {},
+                    showSkinParts: async () => {},
                     intent: async (_session, intent) => held(intent.kind),
                     leave: async () => {}
                 },
@@ -615,7 +625,7 @@ describe('JavaConnections', () => {
         await java.receive(UpdateTags);
         await java.receive(FinishConfiguration);
         java.send(AcknowledgeFinishConfiguration, {});
-        for (const opening of [PlayLogin, ServerData, SynchronizePlayerPosition, GameEvent]) {
+        for (const opening of [PlayLogin, ServerData, SynchronizePlayerPosition, GameEvent, SetEntityData]) {
             await java.receive(opening);
         }
 
@@ -632,6 +642,75 @@ describe('JavaConnections', () => {
 
         for (const step of apply) step();
         expect(await java.receive(BlockChangedAck)).toEqual({ sequence: 3 });
+        java.destroy();
+    });
+
+    it('shows everyone the skin parts a client changes while its player joins, once it is in the world', async () => {
+        transport = new TcpTransport(new ConnectionIds(), quiet);
+        const session = stub<PlayerSession>({
+            runtimeId: 7n,
+            getPlayer: () =>
+                stub<SessionPlayer>({
+                    yaw: 0,
+                    pitch: 0,
+                    getVelocity: () => ({ x: 0, y: 0, z: 0 }),
+                    gamemode: Gametype.CREATIVE,
+                    getPosition: () => new Vector3(8.5, -60 + EYE_HEIGHT, 8.5)
+                })
+        });
+        const joining: number[] = [];
+        const shown: number[] = [];
+        let finishJoin: () => void = () => {};
+        const joinHeld = new Promise<void>((resolve) => (finishJoin = resolve));
+        new JavaConnections(transport, {
+            status,
+            brand: 'JSPrismarine',
+            onlineMode: () => false,
+            compressionThreshold: () => 256,
+            keepAliveIntervalMs: () => 15_000,
+            enforcesSecureChat: () => false,
+            log: quiet,
+            world: {
+                players: {
+                    refusalOf: async () => undefined,
+                    join: async (_profile, _verified, _id, _address, _locale, skinParts) => {
+                        joining.push(skinParts ?? -1);
+                        await joinHeld;
+                        return { session, feet: { x: 8.5, y: -60, z: 8.5 }, dimension: OVERWORLD };
+                    },
+                    showWorld: async () => {},
+                    announce: async () => {},
+                    showSkinParts: async (_session, parts) => void shown.push(parts),
+                    intent: async () => {},
+                    leave: async () => {}
+                },
+                viewDistance: () => 0,
+                maxPlayers: () => 20,
+                joinSettings: () => JOIN_SETTINGS
+            }
+        });
+        await transport.listen('127.0.0.1', 0);
+        const java = await configuring(transport.port()!);
+        await java.receive(ClientboundPluginMessage);
+        await java.receive(FeatureFlags);
+        java.send(ConfigurationClientInformation, SETTINGS);
+        java.send(ServerboundKnownPacks, await java.receive(ClientboundKnownPacks));
+        for (const _ of CONFIGURATION.registries) await java.receive(RegistryData);
+        await java.receive(UpdateTags);
+        await java.receive(FinishConfiguration);
+        java.send(AcknowledgeFinishConfiguration, {});
+        await expect.poll(() => joining).toEqual([0x7f]);
+
+        // Only the cape, set while the player is still being built. The connection reads its
+        // frames in order, so the change is read once the join is done, and applies then.
+        java.send(PlayClientInformation, { ...SETTINGS, modelCustomisation: 0x01 });
+        finishJoin();
+        for (const opening of [PlayLogin, ServerData, SynchronizePlayerPosition, GameEvent]) {
+            await java.receive(opening);
+        }
+
+        expect((await java.receive(SetEntityData)).entries[0]?.value).toBe(0x7f);
+        await expect.poll(() => shown).toEqual([0x01]);
         java.destroy();
     });
 
@@ -662,12 +741,13 @@ describe('JavaConnections', () => {
             world: {
                 players: {
                     refusalOf: async () => undefined,
-                    join: async (_profile, _verified, _id, _address, _locale, _send, close) => {
+                    join: async (_profile, _verified, _id, _address, _locale, _skinParts, _send, close) => {
                         hangUp = close;
                         return { session, feet: { x: 8.5, y: -60, z: 8.5 }, dimension: OVERWORLD };
                     },
                     showWorld: async () => {},
                     announce: async () => {},
+                    showSkinParts: async () => {},
                     intent: async () => {},
                     leave: async () => left()
                 },
@@ -689,7 +769,7 @@ describe('JavaConnections', () => {
 
         await hangUp({ translate: 'multiplayer.disconnect.duplicate_login' });
 
-        for (const opening of [ServerData, SynchronizePlayerPosition, GameEvent]) {
+        for (const opening of [ServerData, SynchronizePlayerPosition, GameEvent, SetEntityData]) {
             await java.receive(opening);
         }
         expect(await java.receive(PlayDisconnect)).toEqual({
@@ -774,6 +854,7 @@ describe('JavaConnections', () => {
                     },
                     showWorld: async () => {},
                     announce: async () => {},
+                    showSkinParts: async () => {},
                     intent: async () => {},
                     leave: async () => {}
                 },

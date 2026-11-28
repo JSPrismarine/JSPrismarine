@@ -274,7 +274,8 @@ export class NetworkWorldReplicator implements WorldChangeSink {
                     device: player.device,
                     op: server.getPermissionManager().isOp(player.getSubject()),
                     commandLevel: server.getPermissionManager().commandLevelOf({ subject: player.getSubject() }),
-                    ...(player.javaTextures === undefined ? {} : { textures: player.javaTextures })
+                    ...(player.javaTextures === undefined ? {} : { textures: player.javaTextures }),
+                    ...(player.javaSkinParts === undefined ? {} : { skinParts: player.javaSkinParts })
                 };
             },
             content: () => server.getContent(),

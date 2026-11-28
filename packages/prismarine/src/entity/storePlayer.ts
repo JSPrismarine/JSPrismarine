@@ -101,6 +101,8 @@ export class StorePlayer implements PlayerRecordSource, PlayerRecordTarget {
     public skin: Skin | null = null;
     /** A Java player's signed `textures` property, which Java clients draw the skin from. */
     public javaTextures: ShownProfile['textures'] = undefined;
+    /** The parts of its skin a Java player shows, from its client's settings. */
+    public javaSkinParts: ShownProfile['skinParts'] = undefined;
     /** {@link StorePlayer.getTimeSinceRest}'s count. */
     private timeSinceRest = 0;
     /** The device the login named, or null when it said nothing. */

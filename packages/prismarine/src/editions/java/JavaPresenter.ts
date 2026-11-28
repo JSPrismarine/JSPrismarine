@@ -268,6 +268,26 @@ export const javaEntityDataOf = (state: ShownEntityState): JavaEntityDataEntry[]
     ];
 };
 
+/** Every part of a skin shown: the cape, the jacket, both sleeves, both trouser legs and the hat. */
+export const ALL_SKIN_PARTS = 0x7f;
+
+/**
+ * `Set Entity Metadata` with the parts of a player's skin a client draws. A Java client draws no
+ * cape, jacket, sleeves, trouser legs or hat on a player, its own included, until it is told.
+ * @param entityId - The player's entity id.
+ * @param parts - One bit a part, as a Java client's settings name them.
+ */
+export const javaSkinPartsOf = (entityId: number, parts: number): JavaPayload<typeof SetEntityData> => ({
+    entityId,
+    entries: [
+        {
+            index: JavaEntityDataIndex.PlayerModeCustomisation,
+            serializer: JavaEntityDataSerializer.Byte,
+            value: parts
+        }
+    ]
+});
+
 /** Sends one Java packet to the session's client. */
 export type JavaSend = <D extends JavaPacketDefinition>(definition: D, value: JavaPayload<D>) => void;
 
@@ -652,6 +672,7 @@ export class JavaPresenter implements SessionPresenter {
             data: 0
         });
         this.send(RotateHead, { entityId: Number(runtimeId), headYaw: facts.headYaw });
+        if (facts.player !== undefined) await this.showSkinParts(runtimeId, facts.player.skinParts ?? ALL_SKIN_PARTS);
         // Only what it has: a client shows an entity it was just told of with empty hands.
         const equipment = this.javaEquipmentOf(facts.equipment ?? {}).filter(({ item }) => item !== null);
         if (equipment.length > 0) this.send(SetEquipment, { entityId: Number(runtimeId), equipment });
@@ -688,6 +709,15 @@ export class JavaPresenter implements SessionPresenter {
         if ((this.entityData.get(runtimeId) ?? '0,0') === shown) return;
         this.entityData.set(runtimeId, shown);
         this.send(SetEntityData, { entityId: Number(runtimeId), entries });
+    }
+
+    /**
+     * Sends the parts of a player's skin the client draws, its own player's included.
+     * @param runtimeId - The player.
+     * @param parts - One bit a part, the cape first.
+     */
+    public async showSkinParts(runtimeId: bigint, parts: number): Promise<void> {
+        this.send(SetEntityData, javaSkinPartsOf(Number(runtimeId), parts));
     }
 
     /** Every slot, so one emptied since the last send is cleared, in Java's slots and items. */

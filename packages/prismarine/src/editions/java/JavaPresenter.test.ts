@@ -393,6 +393,7 @@ describe('JavaPresenter', () => {
             'Player Info Update',
             'Spawn Entity',
             'Set Head Rotation',
+            'Set Entity Metadata',
             'Teleport Entity',
             'Set Head Rotation',
             'Remove Entities',
@@ -405,7 +406,41 @@ describe('JavaPresenter', () => {
             y: 64
         });
         // The move came in Bedrock's terms, at the eyes; the client is sent the feet.
-        expect(sent[3]?.value).toMatchObject({ x: 3, y: 64, onGround: true });
+        expect(sent[4]?.value).toMatchObject({ x: 3, y: 64, onGround: true });
+    });
+
+    it("shows a player's cape and outer layers as its client's settings name them, and all of another edition's", async () => {
+        const { sent, java } = presenter();
+        const player = (runtimeId: bigint, skinParts?: number) => ({
+            getRuntimeId: () => runtimeId,
+            getPosition: () => ({ getX: () => 1, getY: () => 65.62, getZ: () => 2 }),
+            getTrackingRange: () => 8,
+            spawnTo: async () => {},
+            describe: () => ({
+                type: 'minecraft:player',
+                feet: { x: 1, y: 64, z: 2 },
+                yaw: 0,
+                pitch: 0,
+                headYaw: 0,
+                player: {
+                    uuid: `0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f${runtimeId}`,
+                    name: 'Steve',
+                    ...(skinParts === undefined ? {} : { skinParts })
+                }
+            })
+        });
+
+        await java.showEntity(player(1n, 0x7e));
+        await java.showEntity(player(2n));
+        await java.showSkinParts(1n, 0x01);
+
+        expect(sent.filter(({ name }) => name === 'Set Entity Metadata').map(({ value }) => value)).toEqual(
+            [
+                [1, 0x7e],
+                [2, 0x7f],
+                [1, 0x01]
+            ].map(([entityId, value]) => ({ entityId, entries: [{ index: 16, serializer: 0, value }] }))
+        );
     });
 
     it('lists a player with the signed textures its skin is drawn from, and one without as the default skin', async () => {

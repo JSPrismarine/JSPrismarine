@@ -58,6 +58,11 @@ export interface ShownProfile {
     readonly textures?: { readonly value: string; readonly signature: string | null };
     /** The player's game mode, which a Java client's tab list shows. */
     readonly gamemode?: Gametype;
+    /**
+     * The parts of its skin a Java player shows, as its client's settings name them, the cape
+     * first. A player of another edition, which has no such setting, shows them all.
+     */
+    readonly skinParts?: number;
 }
 
 /**
