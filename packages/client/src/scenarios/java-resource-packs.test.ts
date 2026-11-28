@@ -14,13 +14,19 @@ import { PlayResourcePackPop } from '@jsprismarine/protocol/java/packet/play';
 import { readZip, writeZip } from '@jsprismarine/packs/zip';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import type { JavaClient } from '../java/JavaClient';
 import type { LoopbackServer } from '../testing/loopbackServer.test-utils';
 import { startLoopbackServer } from '../testing/loopbackServer.test-utils';
+import { tga } from './scenarioSupport.test-utils';
 
 const encoder = new TextEncoder();
 
-/** A Bedrock resource pack with one language file, as an addon's `.mcpack` holds it. */
-const mcpack = (uuid: string, lang: string): Uint8Array =>
+/**
+ * A Bedrock resource pack with one language file and a stone texture, as an addon's `.mcpack`
+ * holds it. The texture retextures Java's stone, so the pack changes what a Java client shows and
+ * is offered; a pack of translations alone is not, since they reach the client in the content pack.
+ */
+const mcpack = (uuid: string, lang: string, retextures = true): Uint8Array =>
     writeZip(
         new Map([
             [
@@ -40,8 +46,20 @@ const mcpack = (uuid: string, lang: string): Uint8Array =>
                     })
                 )
             ],
-            ['texts/en_US.lang', encoder.encode(lang)]
+            ['texts/en_US.lang', encoder.encode(lang)],
+            ...(retextures ? [['textures/blocks/stone.tga', tga()] as const] : [])
         ])
+    );
+
+/** The description of the pack that carries custom content and every addon's translations. */
+const CONTENT_DESCRIPTION = "Custom items, blocks and translations from the server's addons";
+
+/** The packs a client loaded for the addons themselves, leaving out the content pack. */
+const addonPacks = (java: JavaClient) =>
+    [...java.getResourcePacks().values()].filter(
+        ({ bytes }) =>
+            JSON.parse(new TextDecoder().decode(readZip(bytes).get('pack.mcmeta'))).pack.description !==
+            CONTENT_DESCRIPTION
     );
 
 describe("a Java Edition client and an addon's resource pack", () => {
@@ -66,9 +84,10 @@ describe("a Java Edition client and an addon's resource pack", () => {
 
     it("downloads the addon's converted pack from the server's Java port as it configures, and joins with it", async () => {
         const java = await loopback.joinJava('Alex');
-        const [pack, ...others] = java.getResourcePacks().values();
+        const [pack, ...others] = addonPacks(java);
 
         expect(others).toEqual([]);
+        expect(java.getResourcePacks().size).toBe(2);
         expect(pack!.url).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/resource-packs\/[0-9a-f]{40}\.zip$/);
         expect(pack!.url).toContain(pack!.sha1);
         const files = readZip(pack!.bytes);
@@ -91,11 +110,11 @@ describe("a Java Edition client and an addon's resource pack", () => {
 
         await loopback.command('addon sync');
         await loopback.untilJava(
-            () => java.getResourcePacks().size === 2 && java.getResourcePacks().has(before!),
+            () => addonPacks(java).length === 2 && java.getResourcePacks().has(before!),
             "the client never took the new addon's pack beside the first"
         );
 
-        const langs = [...java.getResourcePacks().values()].map((pack) =>
+        const langs = addonPacks(java).map((pack) =>
             JSON.parse(new TextDecoder().decode(readZip(pack.bytes).get('assets/bedrock/lang/en_us.json')))
         );
         expect(langs).toEqual(
@@ -191,7 +210,7 @@ describe('a Java Edition client and addons merged into one pack', () => {
 
     it('takes the addons the merge names as one pack, named as it says, and the others as their own', async () => {
         const java = await loopback.joinJava('Alex');
-        const packs = [...java.getResourcePacks().values()].map((pack) => {
+        const packs = addonPacks(java).map((pack) => {
             const files = readZip(pack.bytes);
             const text = (file: string): unknown => JSON.parse(new TextDecoder().decode(files.get(file)));
             return { meta: text('pack.mcmeta'), lang: text('assets/bedrock/lang/en_us.json') };
@@ -209,5 +228,37 @@ describe('a Java Edition client and addons merged into one pack', () => {
                 expect.objectContaining({ lang: { 'tile.loopback:vase.name': 'Vase' } })
             ])
         );
+    });
+});
+
+describe('a Java Edition client and an addon that changes nothing it shows', () => {
+    let loopback: LoopbackServer;
+
+    beforeAll(async () => {
+        loopback = await startLoopbackServer({
+            name: 'java-resource-packs-unused',
+            config: { 'java-enabled': true, 'java-port': 0 },
+            files: {
+                'addons/loopback-lights.mcpack': mcpack(
+                    '5d7c1e2a-4b3f-4a6e-9c8d-1e2f3a4b5c80',
+                    'tile.loopback:light.name=Loopback Light',
+                    false
+                )
+            }
+        });
+    }, 120_000);
+
+    afterAll(async () => {
+        await loopback?.close();
+    });
+
+    it("gets no pack of the addon's own, and its translations in the content pack", async () => {
+        const java = await loopback.joinJava('Alex');
+        expect(addonPacks(java)).toEqual([]);
+        const [content] = java.getResourcePacks().values();
+        expect(java.getResourcePacks().size).toBe(1);
+        expect(
+            JSON.parse(new TextDecoder().decode(readZip(content!.bytes).get('assets/bedrock/lang/en_us.json')))
+        ).toEqual({ 'tile.loopback:light.name': 'Loopback Light' });
     });
 });
