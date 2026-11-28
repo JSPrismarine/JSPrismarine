@@ -120,7 +120,9 @@ const pick = (
     if (implementation === undefined) return undefined;
     if (typeof implementation === 'function')
         return access === 'call' || access === 'construct' ? implementation : undefined;
-    if (access === 'get') return implementation.get;
+    // Members such as `Block.isValid` and `Entity.isValid` were methods with no arguments before
+    // version 2.0.0 and are read-only properties since, so a version 1 call runs the getter.
+    if (access === 'get' || access === 'call') return implementation.get;
     if (access === 'set' && 'set' in implementation) {
         const { set } = implementation;
         return set === undefined
