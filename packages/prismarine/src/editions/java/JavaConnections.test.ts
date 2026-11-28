@@ -264,12 +264,13 @@ describe('JavaConnections', () => {
         const pack: JavaResourcePack = {
             id: '00000000-0000-4000-8000-0000000000aa',
             key: 'k'.repeat(64),
+            slot: 'addon:furniture',
             sha1: createHash('sha1').update(bytes).digest('hex'),
             bytes
         };
         const offering = (required: boolean) =>
             javaResourcePackOffer({
-                packs: { current: async () => pack },
+                packs: { current: async () => [pack] },
                 baseUrl: () => '',
                 required: () => required,
                 log: quiet

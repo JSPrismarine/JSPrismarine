@@ -87,6 +87,7 @@ describe('the config file a boot generates', () => {
         'texturepack-required',
         'disable-client-vibrant-visuals',
         'java-resource-pack-url',
+        'java-resource-pack-merge',
         'stats',
         'updates',
         'content-strict',

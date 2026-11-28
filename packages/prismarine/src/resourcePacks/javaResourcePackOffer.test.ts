@@ -7,11 +7,12 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { JavaResourcePack } from './JavaResourcePacks';
 import { javaResourcePackHttp, javaResourcePackOffer, PUBLICATION_RECHECK_MS } from './javaResourcePackOffer';
 
-const packOf = (text: string): JavaResourcePack => {
+const packOf = (text: string, slot = 'addon:furniture'): JavaResourcePack => {
     const bytes = new TextEncoder().encode(text);
     return {
         id: '00000000-0000-4000-8000-000000000001',
         key: 'k'.repeat(64),
+        slot,
         sha1: createHash('sha1').update(bytes).digest('hex'),
         bytes
     };
@@ -37,13 +38,13 @@ describe('javaResourcePackOffer', () => {
 
     it("points a client at the server's own Java port, as the address it dialed", async () => {
         const offer = javaResourcePackOffer({
-            packs: { current: async () => pack },
+            packs: { current: async () => [pack] },
             baseUrl: () => '',
             required: () => true,
             log: { warn: () => {} }
         });
 
-        expect(await offer.current()).toBe(pack);
+        expect(await offer.current()).toEqual([pack]);
         expect(offer.urlOf(pack, { host: 'mc.example.com', port: 25565 })).toBe(
             `http://mc.example.com:25565/resource-packs/${pack.sha1}.zip`
         );
@@ -54,7 +55,7 @@ describe('javaResourcePackOffer', () => {
     });
 
     it('offers a pack under a base URL only once that URL serves it, checking again after a while', async () => {
-        let current = pack;
+        let current: readonly JavaResourcePack[] = [pack];
         const published = new Map<string, Uint8Array>();
         const requested: string[] = [];
         const base = await listen((incoming, response) => {
@@ -75,18 +76,21 @@ describe('javaResourcePackOffer', () => {
         const path = `/packs/${pack.sha1}.zip`;
 
         expect(offer.urlOf(pack, undefined)).toBe(`${base}${path}`);
-        expect(await offer.current()).toBeUndefined();
-        expect(await offer.current()).toBeUndefined();
+        expect(await offer.current()).toEqual([]);
+        expect(await offer.current()).toEqual([]);
         expect(requested).toEqual([path]);
         expect(warnings[0]).toContain(`upload cache/java-packs/${pack.key}.zip`);
 
         published.set(path, pack.bytes);
         clock += PUBLICATION_RECHECK_MS;
-        expect(await offer.current()).toBe(pack);
+        expect(await offer.current()).toEqual([pack]);
 
-        // A new pack nobody uploaded yet leaves the published one on offer.
-        current = packOf('newer');
-        expect(await offer.current()).toBe(pack);
+        // A new pack of the same addon nobody uploaded yet leaves the published one on offer, and a
+        // pack of another addon goes out once it is published, beside it.
+        const other = packOf('other addon', 'addon:decor');
+        published.set(`/packs/${other.sha1}.zip`, other.bytes);
+        current = [packOf('newer'), other];
+        expect(await offer.current()).toEqual([pack, other]);
     });
 });
 

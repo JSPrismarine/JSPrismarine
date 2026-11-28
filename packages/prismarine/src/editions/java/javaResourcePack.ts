@@ -32,19 +32,29 @@ export interface JavaServerAddress {
 
 /** The converted resource pack a server offers its Java clients. */
 export interface JavaResourcePackOffer {
-    /** The pack to offer now, or undefined for none. */
-    current(): Promise<JavaResourcePack | undefined>;
+    /** The packs to offer now, in push order: bottom first. */
+    current(): Promise<readonly JavaResourcePack[]>;
     /** The URL a client that reached the server at an address downloads a pack from. */
     urlOf(pack: JavaResourcePack, address: JavaServerAddress | undefined): string;
     /** Whether a player must take the pack, which `texturepack-required` says for both editions. */
     required(): boolean;
 }
 
-/** What a connection's client has of the server's pack: the one it loaded, and the one it is answering. */
+/**
+ * What a connection's client has of the server's packs: the ones it was pushed, in push order,
+ * which it loads in that order, the ones it has not answered yet, and the ones it loaded.
+ */
 export interface JavaResourcePackState {
-    loaded?: JavaResourcePack;
-    pending?: JavaResourcePack;
+    pushed: readonly JavaResourcePack[];
+    readonly pending: Map<string, JavaResourcePack>;
+    readonly loaded: Map<string, JavaResourcePack>;
 }
+
+/** A connection's pack state, made empty the first time. */
+const stateOf = (connection: JavaConnection): JavaResourcePackState => {
+    connection.resourcePack ??= { pushed: [], pending: new Map(), loaded: new Map() };
+    return connection.resourcePack;
+};
 
 /** The key the vanilla client words a declined required pack with. */
 const DECLINED_REQUIRED = { translate: 'multiplayer.requiredTexturePrompt.disconnect' } as const;
@@ -55,33 +65,48 @@ const finishConfiguration = (connection: JavaConnection): void => {
     connection.configured = true;
 };
 
-/**
- * Ends configuration, pushing the server's pack first when it has one, so the client downloads it
- * before it joins. The answer then finishes the configuration.
- */
-export const offerResourcePackOrFinish = async ({ connection, services }: JavaContext): Promise<void> => {
-    const offer = services.options.resourcePacks;
-    const pack = await offer?.current().catch((error: unknown) => {
-        services.options.log.warn(`No Java resource pack to offer: ${String(error)}`);
-        return undefined;
-    });
-    if (offer === undefined || pack === undefined) {
-        finishConfiguration(connection);
-        return;
+/** Pushes packs in order, each waiting for the client's answer. */
+const push = (
+    connection: JavaConnection,
+    offer: JavaResourcePackOffer,
+    packs: readonly JavaResourcePack[],
+    definition: typeof ConfigurationResourcePackPush | typeof PlayResourcePackPush
+): void => {
+    const state = stateOf(connection);
+    for (const pack of packs) {
+        state.pending.set(pack.id, pack);
+        connection.send(definition, {
+            id: pack.id,
+            url: offer.urlOf(pack, connection.address),
+            hash: pack.sha1,
+            required: offer.required(),
+            prompt: null
+        });
     }
-    connection.resourcePack = { ...connection.resourcePack, pending: pack };
-    connection.send(ConfigurationResourcePackPush, {
-        id: pack.id,
-        url: offer.urlOf(pack, connection.address),
-        hash: pack.sha1,
-        required: offer.required(),
-        prompt: null
-    });
 };
 
 /**
- * Applies the client's final answer about the pack it was pushed: a loaded pack becomes the one it
- * has. A declined pack the server requires ends the connection, as vanilla's server does; any other
+ * Ends configuration, pushing the server's packs first when it has any, bottom first, so the
+ * client downloads them before it joins. The last answer then finishes the configuration.
+ */
+export const offerResourcePackOrFinish = async ({ connection, services }: JavaContext): Promise<void> => {
+    const offer = services.options.resourcePacks;
+    const packs =
+        (await offer?.current().catch((error: unknown) => {
+            services.options.log.warn(`No Java resource pack to offer: ${String(error)}`);
+            return undefined;
+        })) ?? [];
+    if (offer === undefined || packs.length === 0) {
+        finishConfiguration(connection);
+        return;
+    }
+    stateOf(connection).pushed = packs;
+    push(connection, offer, packs, ConfigurationResourcePackPush);
+};
+
+/**
+ * Applies the client's final answer about a pack it was pushed: a loaded pack is one it has. A
+ * declined pack the server requires ends the connection, as vanilla's server does; any other
  * answer, a failed download included, lets the player go on without it.
  *
  * @returns Whether the connection stays open.
@@ -92,11 +117,10 @@ const answered = (
     action: JavaResourcePackAction,
     { services }: JavaContext
 ): boolean => {
-    const state = connection.resourcePack ?? {};
-    state.pending = undefined;
-    connection.resourcePack = state;
+    const state = stateOf(connection);
+    state.pending.delete(pack.id);
     if (action === JavaResourcePackAction.SuccessfullyLoaded) {
-        state.loaded = pack;
+        state.loaded.set(pack.id, pack);
         return true;
     }
     services.options.log.debug(
@@ -105,60 +129,74 @@ const answered = (
     return !(action === JavaResourcePackAction.Declined && services.options.resourcePacks?.required() === true);
 };
 
-/** The answers to the pushed pack, in both phases. */
+/** The pending pack an answer is about, when it is a final answer. */
+const answeredPack = (
+    connection: JavaConnection,
+    id: string,
+    action: JavaResourcePackAction
+): JavaResourcePack | undefined =>
+    isTerminalResourcePackAction(action) ? connection.resourcePack?.pending.get(id) : undefined;
+
+/**
+ * Removes the packs the client loaded that the server no longer pushes, once every pack it was
+ * pushed has its answer: until then the old packs draw what the new ones do not yet.
+ */
+const popStale = (connection: JavaConnection): void => {
+    const state = stateOf(connection);
+    if (state.pending.size > 0) return;
+    const kept = new Set(state.pushed.map(({ id }) => id));
+    for (const id of [...state.loaded.keys()]) {
+        if (kept.has(id)) continue;
+        state.loaded.delete(id);
+        connection.send(PlayResourcePackPop, { id });
+    }
+};
+
+/** The answers to the pushed packs, in both phases. */
 export const RESOURCE_PACK_HANDLERS: readonly JavaPacketHandler[] = [
     javaHandler(ConfigurationResourcePackResponse, async ({ id, action }, context) => {
         const { connection } = context;
-        const pack = connection.resourcePack?.pending;
-        if (pack === undefined || pack.id !== id || !isTerminalResourcePackAction(action)) return;
+        const pack = answeredPack(connection, id, action);
+        if (pack === undefined) return;
         if (!answered(connection, pack, action, context)) {
             connection.send(ConfigurationDisconnect, { reason: DECLINED_REQUIRED });
             return connection.close();
         }
-        finishConfiguration(connection);
+        if (stateOf(connection).pending.size === 0) finishConfiguration(connection);
     }),
     javaHandler(PlayResourcePackResponse, async ({ id, action }, context) => {
         const { connection } = context;
-        const pack = connection.resourcePack?.pending;
-        if (pack === undefined || pack.id !== id || !isTerminalResourcePackAction(action)) return;
-        const before = connection.resourcePack?.loaded;
+        const pack = answeredPack(connection, id, action);
+        if (pack === undefined) return;
         if (!answered(connection, pack, action, context)) {
             connection.send(PlayDisconnect, { reason: DECLINED_REQUIRED });
             return connection.close();
         }
-        // The old pack drew what the player saw while the new one loaded; only now does it go.
-        if (action === JavaResourcePackAction.SuccessfullyLoaded && before !== undefined && before.id !== pack.id)
-            connection.send(PlayResourcePackPop, { id: before.id });
+        popStale(connection);
     })
 ];
 
 /**
- * Brings a client in play up to the server's current pack: pushes the new one, keeping the old one
- * loaded until the client answers, or removes the old one when the server has none left.
+ * Brings a client in play up to the server's current packs. The packs that did not change and sit
+ * below every one that did stay as they are; from the first that changed, every pack is pushed
+ * again in order, since the client puts the last push on top. The packs the server no longer has
+ * go once the client has answered every push, and a pack still downloading that the server no
+ * longer wants goes at once.
  */
 export const updateResourcePack = async (connection: JavaConnection, offer: JavaResourcePackOffer): Promise<void> => {
-    const pack = await offer.current();
-    const state = connection.resourcePack ?? {};
-    connection.resourcePack = state;
-    // A pack the client is still downloading that the server no longer wants goes now, before the
-    // reference to it is replaced: its answer would match nothing, and nothing would remove it.
-    const pending = state.pending;
-    if (pending !== undefined && pending.id !== pack?.id && pending.id !== state.loaded?.id) {
-        connection.send(PlayResourcePackPop, { id: pending.id });
-        state.pending = undefined;
+    const packs = await offer.current();
+    const state = stateOf(connection);
+    const wanted = new Set(packs.map(({ id }) => id));
+    // A pack still downloading that the server no longer wants goes now: its answer would load it.
+    for (const id of [...state.pending.keys()]) {
+        if (wanted.has(id)) continue;
+        state.pending.delete(id);
+        connection.send(PlayResourcePackPop, { id });
     }
-    if (pack === undefined) {
-        if (state.loaded !== undefined) connection.send(PlayResourcePackPop, { id: state.loaded.id });
-        state.loaded = undefined;
-        return;
-    }
-    if (state.loaded?.id === pack.id || state.pending?.id === pack.id) return;
-    state.pending = pack;
-    connection.send(PlayResourcePackPush, {
-        id: pack.id,
-        url: offer.urlOf(pack, connection.address),
-        hash: pack.sha1,
-        required: offer.required(),
-        prompt: null
-    });
+    let unchanged = 0;
+    while (unchanged < packs.length && state.pushed[unchanged]?.id === packs[unchanged]?.id) unchanged++;
+    state.pushed = packs;
+    const changed = packs.slice(unchanged).filter(({ id }) => !state.pending.has(id));
+    if (changed.length > 0) push(connection, offer, changed, PlayResourcePackPush);
+    popStale(connection);
 };

@@ -1,22 +1,34 @@
 /**
- * The Java resource pack the server offers Java clients: the installed addons' Bedrock resource
- * packs, converted into one Java pack by `@jsprismarine/java-packs`, kept on disk by a key of what
- * went into it, and served by the SHA-1 a client downloads it by.
+ * The Java resource packs the server offers Java clients: each installed addon's Bedrock resource
+ * packs converted into a Java pack of its own by `@jsprismarine/java-packs`, or into one pack per
+ * `java-resource-pack-merge` entry, and one more pack for the custom items and blocks every addon
+ * draws. Each is kept on disk by a key of what went into it and served by the SHA-1 a client
+ * downloads it by.
  */
 import { createHash } from 'node:crypto';
 import { mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import type {
+    BedrockResourcePack,
+    ConvertedJavaPack,
     JavaBorrowedBlock,
     JavaCustomItem,
     JavaPackContent,
+    JavaPackMetadata,
     JavaPackTarget
 } from '@jsprismarine/java-packs/convert';
-import { convertResourcePacks, JAVA_PACK_CONVERTER_VERSION } from '@jsprismarine/java-packs/convert';
+import {
+    convertCustomContent,
+    convertResourcePacks,
+    JAVA_PACK_CONVERTER_VERSION
+} from '@jsprismarine/java-packs/convert';
+import { isPng } from '@jsprismarine/java-packs/image';
 import { readZip, writeZip } from '@jsprismarine/packs/zip';
 
 import { SerialQueue } from '../utils/serialQueue';
+import type { JavaPackMerge } from './javaPackMerges';
+import { mergeIndexOf } from './javaPackMerges';
 import type { ServedResourcePack } from './ServedResourcePacks';
 
 /** One converted pack, as a Java client is offered it. */
@@ -25,6 +37,12 @@ export interface JavaResourcePack {
     readonly id: string;
     /** The key of what went into it, which names its file in the cache. */
     readonly key: string;
+    /**
+     * What the pack holds, which stays the same as its addons change: `addon:<key>` for an addon's
+     * own pack, `merge:<n>` for the nth `java-resource-pack-merge` entry, and `content` for the
+     * custom content pack.
+     */
+    readonly slot: string;
     /** Its SHA-1 in lowercase hexadecimal, which the client checks the download against. */
     readonly sha1: string;
     readonly bytes: Uint8Array;
@@ -34,59 +52,102 @@ export interface JavaResourcePack {
 export interface JavaResourcePacksOptions {
     /** The Bedrock packs the server offers, top first; a new list means they changed. */
     readonly bedrock: () => Promise<readonly ServedResourcePack[]>;
-    /** The custom items the pack draws; none when absent. */
+    /** The custom items the content pack draws; none when absent. */
     readonly items?: () => readonly JavaCustomItem[];
     /** The vanilla blocks custom blocks borrow states of; none when absent. */
     readonly blocks?: () => readonly JavaBorrowedBlock[];
-    /** The Java release the pack is for. */
+    /** The `java-resource-pack-merge` setting; no merges when absent. */
+    readonly merges?: () => readonly JavaPackMerge[];
+    /** Reads a merge's icon, by its path as the setting gives it; undefined for one it cannot. */
+    readonly readIcon?: (file: string) => Promise<Uint8Array | undefined>;
+    /** The Java release the packs are for. */
     readonly target: JavaPackTarget;
     /** The folder converted packs are kept in. */
     readonly cacheDirectory: string;
-    readonly log: { info(message: string): void; debug(message: string): void };
+    readonly log: { info(message: string): void; debug(message: string): void; warn?(message: string): void };
 }
 
 /** A UUID's spelling of the first 128 bits of a hexadecimal key. */
 const uuidOf = (hex: string): string =>
     `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20, 32)}`;
 
-/** What the pack draws besides the Bedrock packs, in a fixed order, as the key and the build read it. */
+const byString =
+    <T>(of: (value: T) => string) =>
+    (a: T, b: T): number =>
+        of(a) < of(b) ? -1 : of(a) > of(b) ? 1 : 0;
+
+/** What the content pack draws, in a fixed order, as the key and the build read it. */
 const sortedContent = (items: readonly JavaCustomItem[], blocks: readonly JavaBorrowedBlock[]): JavaPackContent => ({
-    items: [...items].sort((a, b) => (a.model < b.model ? -1 : a.model > b.model ? 1 : 0)),
+    items: [...items].sort(byString(({ model }) => model)),
     blocks: [...blocks]
-        .sort((a, b) => (a.block < b.block ? -1 : a.block > b.block ? 1 : 0))
-        .map((block) => ({
-            ...block,
-            states: [...block.states].sort((a, b) => (a.variant < b.variant ? -1 : a.variant > b.variant ? 1 : 0))
-        }))
+        .sort(byString(({ block }) => block))
+        .map((block) => ({ ...block, states: [...block.states].sort(byString(({ variant }) => variant)) }))
 });
 
+const sha256 = (value: string | Uint8Array): string => createHash('sha256').update(value).digest('hex');
+
 /**
- * The key of a conversion: what the converted bytes follow from, which is the converter's
- * version, the target pack format, each Bedrock pack's own hash, in stack order, and the custom
- * items and borrowed blocks the pack draws.
+ * The key of one pack's conversion: what its bytes follow from. That is the converter's version,
+ * the target pack format and the SHA-256 of each Bedrock pack it holds, in stack order, then its
+ * name and icon for a merged pack, or the custom content for the content pack.
  */
 export const javaPackKey = (
     target: JavaPackTarget,
-    bedrock: readonly ServedResourcePack[],
-    content: JavaPackContent = {}
-): string => {
-    const { items = [], blocks = [] } = sortedContent(content.items ?? [], content.blocks ?? []);
-    return createHash('sha256')
-        .update(
-            JSON.stringify([
-                JAVA_PACK_CONVERTER_VERSION,
-                target.format,
-                bedrock.map(({ sha256 }) => sha256.toString('hex')),
-                ...(items.length === 0 && blocks.length === 0 ? [] : [items, blocks])
-            ])
-        )
-        .digest('hex');
+    bedrock: readonly Pick<ServedResourcePack, 'sha256'>[],
+    extra: unknown = null
+): string =>
+    sha256(
+        JSON.stringify([
+            JAVA_PACK_CONVERTER_VERSION,
+            target.format,
+            bedrock.map(({ sha256: hash }) => hash.toString('hex')),
+            ...(extra === null ? [] : [extra])
+        ])
+    );
+
+/** One pack to build: what it holds, how it names itself, and how it converts. */
+interface PackPlan {
+    readonly slot: string;
+    readonly key: string;
+    /** Converts the pack, from the stack's files. */
+    convert(files: ReadonlyMap<ServedResourcePack, BedrockResourcePack>): ConvertedJavaPack;
+}
+
+/** The Bedrock packs of an addon or a merge, top first, and the merge that holds them, if any. */
+interface PackGroup {
+    readonly slot: string;
+    readonly packs: ServedResourcePack[];
+    readonly merge?: { readonly index: number; readonly settings: JavaPackMerge };
+}
+
+/**
+ * The served packs in groups, one per addon or merge, ordered as their highest pack is in the
+ * stack: a merged pack takes the place of its highest addon.
+ */
+const groupsOf = (served: readonly ServedResourcePack[], merges: readonly JavaPackMerge[]): PackGroup[] => {
+    const groups = new Map<string, PackGroup>();
+    for (const pack of served) {
+        const index = mergeIndexOf(merges, pack.key);
+        const slot = index === undefined ? `addon:${pack.key}` : `merge:${index}`;
+        let group = groups.get(slot);
+        if (group === undefined) {
+            const settings = index === undefined ? undefined : merges[index];
+            group =
+                index === undefined || settings === undefined
+                    ? { slot, packs: [] }
+                    : { slot, packs: [], merge: { index, settings } };
+            groups.set(slot, group);
+        }
+        group.packs.push(pack);
+    }
+    return [...groups.values()];
 };
 
 /**
- * The converted pack for the current Bedrock packs, built when they change. A build first looks for
- * the pack in the cache folder, so a restart with the same addons converts nothing and serves the
- * same bytes, whose SHA-1 a returning client already has.
+ * The converted packs for the current Bedrock packs and custom content, built when either changes.
+ * A build first looks for each pack in the cache folder, so a restart with the same addons converts
+ * nothing and serves the same bytes, whose SHA-1 a returning client already has, and an addon whose
+ * packs did not change keeps its pack when another one is installed.
  *
  * Every pack built while the server runs stays to be served, for a client that was offered it and
  * is still downloading it; every other file in the folder goes when a build finishes.
@@ -95,13 +156,13 @@ export class JavaResourcePacks {
     private readonly options: JavaResourcePacksOptions;
     private built?: {
         readonly from: readonly ServedResourcePack[];
-        /** The custom items and blocks, as JSON. */
-        readonly content: string;
-        readonly pack: Promise<JavaResourcePack | undefined>;
+        /** The custom content and the merges, as JSON. */
+        readonly settings: string;
+        readonly packs: Promise<readonly JavaResourcePack[]>;
     };
     /** Every pack a build gave, by SHA-1. */
     private readonly bySha1 = new Map<string, JavaResourcePack>();
-    /** How many builds converted a stack, rather than finding it in the cache. */
+    /** How many packs builds converted, rather than finding them in the cache. */
     private conversionCount = 0;
     private readonly builds = new SerialQueue();
 
@@ -109,29 +170,32 @@ export class JavaResourcePacks {
         this.options = options;
     }
 
-    /** How many stacks this converted, rather than reading their pack from the cache. */
+    /** How many packs this converted, rather than reading them from the cache. */
     public get conversions(): number {
         return this.conversionCount;
     }
 
     /**
-     * The pack to offer now, or undefined when no addon has a resource pack. A build that failed,
-     * such as one whose cache write the disk refused, is not kept, so the next call builds again.
+     * The packs to offer now, in the order a client is pushed them: bottom first, so the top of
+     * the Bedrock stack goes last, and the custom content pack after them all. Empty when no addon
+     * has a resource pack. A build that failed, such as one whose cache write the disk refused, is
+     * not kept, so the next call builds again.
      */
-    public async current(): Promise<JavaResourcePack | undefined> {
+    public async current(): Promise<readonly JavaResourcePack[]> {
         const from = await this.options.bedrock();
         const content = sortedContent(this.options.items?.() ?? [], this.options.blocks?.() ?? []);
-        const contentKey = JSON.stringify(content);
-        if (this.built?.from !== from || this.built.content !== contentKey) {
+        const merges = this.options.merges?.() ?? [];
+        const settings = JSON.stringify([content, merges]);
+        if (this.built?.from !== from || this.built.settings !== settings) {
             // One build at a time, so one build's pruning never deletes the file another is writing.
-            const pack = this.builds.run(() => this.build(from, content));
-            const built = { from, content: contentKey, pack };
+            const packs = this.builds.run(() => this.build(from, content, merges));
+            const built = { from, settings, packs };
             this.built = built;
-            pack.catch(() => {
+            packs.catch(() => {
                 if (this.built === built) this.built = undefined;
             });
         }
-        return this.built.pack;
+        return this.built.packs;
     }
 
     /** A pack a build gave, by its SHA-1. */
@@ -139,55 +203,112 @@ export class JavaResourcePacks {
         return this.bySha1.get(sha1.toLowerCase());
     }
 
+    /** What each pack holds and how it converts, in push order. */
+    private async plan(
+        bedrock: readonly ServedResourcePack[],
+        content: JavaPackContent,
+        merges: readonly JavaPackMerge[]
+    ): Promise<PackPlan[]> {
+        const { target } = this.options;
+        const plans: PackPlan[] = [];
+        for (const group of groupsOf(bedrock, merges).reverse()) {
+            let metadata: JavaPackMetadata = {};
+            let extra: unknown = null;
+            if (group.merge !== undefined) {
+                const { name, description, icon: iconFile } = group.merge.settings;
+                const title = name ?? [...new Set(group.packs.map(({ key }) => key))].join(', ');
+                const icon = iconFile === undefined ? undefined : await this.icon(iconFile);
+                metadata = {
+                    description: description === undefined ? title : `${title}\n${description}`,
+                    ...(icon === undefined ? {} : { icon })
+                };
+                extra = [metadata.description, icon === undefined ? null : sha256(icon)];
+            }
+            plans.push({
+                slot: group.slot,
+                key: javaPackKey(target, group.packs, extra),
+                convert: (files) =>
+                    convertResourcePacks(
+                        group.packs.map((pack) => files.get(pack)!),
+                        target,
+                        {},
+                        metadata
+                    )
+            });
+        }
+        if ((content.items?.length ?? 0) > 0 || (content.blocks?.length ?? 0) > 0)
+            plans.push({
+                slot: 'content',
+                key: javaPackKey(target, bedrock, ['content', content]),
+                convert: (files) =>
+                    convertCustomContent(
+                        bedrock.map((pack) => files.get(pack)!),
+                        target,
+                        content
+                    )
+            });
+        return plans;
+    }
+
+    /** A merge's icon, or undefined, with a warning, for one that does not read as a PNG. */
+    private async icon(file: string): Promise<Uint8Array | undefined> {
+        const read = await (this.options.readIcon ?? (async (at: string) => new Uint8Array(await readFile(at))))(
+            file
+        ).catch(() => undefined);
+        const png = read !== undefined && isPng(read);
+        if (!png) this.options.log.warn?.(`${file}, a java-resource-pack-merge icon, is not a PNG the server can read`);
+        return png ? read : undefined;
+    }
+
     private async build(
         served: readonly ServedResourcePack[],
-        content: JavaPackContent
-    ): Promise<JavaResourcePack | undefined> {
+        content: JavaPackContent,
+        merges: readonly JavaPackMerge[]
+    ): Promise<readonly JavaResourcePack[]> {
         const { cacheDirectory, target, log } = this.options;
         // An encrypted pack's files are ciphertext, which only a Bedrock client holding its key reads.
         for (const { name, contentKey } of served)
             if (contentKey !== '') log.info(`${name} is encrypted, so Java clients do not get it`);
         const bedrock = served.filter(({ contentKey }) => contentKey === '');
-        if (bedrock.length === 0) {
-            await this.prune();
-            return undefined;
-        }
-        const key = javaPackKey(target, bedrock, content);
-        const file = path.join(cacheDirectory, `${key}.zip`);
-        let bytes: Uint8Array | undefined = await readFile(file).then(
-            (read) => new Uint8Array(read),
-            () => undefined
-        );
-        if (bytes === undefined) {
-            const converted = convertResourcePacks(
-                bedrock.map(({ name, bytes: zip }) => ({ name, files: readZip(zip) })),
-                target,
-                content
+        const packs: JavaResourcePack[] = [];
+        // Read once, by the first pack that has to convert.
+        let files: Map<ServedResourcePack, BedrockResourcePack> | undefined;
+        for (const plan of bedrock.length === 0 ? [] : await this.plan(bedrock, content, merges)) {
+            const file = path.join(cacheDirectory, `${plan.key}.zip`);
+            let bytes: Uint8Array | undefined = await readFile(file).then(
+                (read) => new Uint8Array(read),
+                () => undefined
             );
-            for (const { pack, converted: counts, notes } of converted.report) {
-                log.info(
-                    `Converted ${pack} for Java ${target.release}: ${counts.textures} textures, ${counts.vanillaOverrides} of Java's retextured, ${counts.languages} languages, ${counts.sounds} sounds, ${counts.items} custom items, ${counts.blocks} custom block models; ${notes.length} things left out or changed`
-                );
-                for (const { path: where, outcome, reason } of notes)
-                    log.debug(`${pack}: ${outcome} ${where}: ${reason}`);
+            if (bytes === undefined) {
+                files ??= new Map(bedrock.map((pack) => [pack, { name: pack.name, files: readZip(pack.bytes) }]));
+                const converted = plan.convert(files);
+                for (const { pack, converted: counts, notes } of converted.report) {
+                    log.info(
+                        `Converted ${pack} for Java ${target.release}: ${counts.textures} textures, ${counts.vanillaOverrides} of Java's retextured, ${counts.languages} languages, ${counts.sounds} sounds, ${counts.items} custom items, ${counts.blocks} custom block models; ${notes.length} things left out or changed`
+                    );
+                    for (const { path: where, outcome, reason } of notes)
+                        log.debug(`${pack}: ${outcome} ${where}: ${reason}`);
+                }
+                bytes = writeZip(converted.files);
+                await mkdir(cacheDirectory, { recursive: true });
+                // Through a file beside it, so a reader never sees half a pack.
+                const partial = `${file}.partial`;
+                await writeFile(partial, bytes);
+                await rename(partial, file);
+                this.conversionCount++;
             }
-            bytes = writeZip(converted.files);
-            await mkdir(cacheDirectory, { recursive: true });
-            // Through a file beside it, so a reader never sees half a pack.
-            const partial = `${file}.partial`;
-            await writeFile(partial, bytes);
-            await rename(partial, file);
-            this.conversionCount++;
+            const pack: JavaResourcePack = {
+                id: uuidOf(plan.key),
+                key: plan.key,
+                slot: plan.slot,
+                sha1: createHash('sha1').update(bytes).digest('hex'),
+                bytes
+            };
+            this.bySha1.set(pack.sha1, pack);
+            packs.push(pack);
         }
-        const pack: JavaResourcePack = {
-            id: uuidOf(key),
-            key,
-            sha1: createHash('sha1').update(bytes).digest('hex'),
-            bytes
-        };
-        this.bySha1.set(pack.sha1, pack);
         await this.prune();
-        return pack;
+        return packs;
     }
 
     /**

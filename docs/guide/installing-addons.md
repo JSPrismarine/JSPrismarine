@@ -335,8 +335,10 @@ resource pack installs gets it the next time they join.
 
 ### On Java Edition
 
-Java Edition players get the same packs converted into one Java resource pack, which they
-download as they join, from the server's own Java port. The converted pack holds what a vanilla
+Java Edition players get the same packs converted into Java resource packs, one per addon, which
+they download as they join, from the server's own Java port. Each shows in the game's pack list
+with its addon's name, description and icon, so a player can turn one off without the rest. The
+custom items and blocks of every addon draw from one more pack, pushed last. The converted pack holds what a vanilla
 Java client can draw: the textures, with a pack's retextured vanilla blocks and items applied to
 Java's own, their animations, the translations, the sounds that ship as Ogg Vorbis and the glyph
 fonts. [`@jsprismarine/java-packs`](../../packages/java-packs/README.md) lists what converts and
@@ -358,12 +360,27 @@ other shape is sent as stone, or as air when nothing collides with it. The serve
 note block state each block state borrows in the same file, so a placed block keeps its look from
 one start to the next.
 
-The server converts the packs once each time they change and keeps the result in
+To show players fewer packs, set `java-resource-pack-merge` to merge addons into one pack each.
+Each entry names the addons it takes by glob patterns over their keys in `addons.json`, and may give
+the merged pack a `name`, a `description` and an `icon`, a PNG path relative to the server's folder:
+
+```json
+"java-resource-pack-merge": [
+    { "addons": ["furniture-*", "lamps"], "name": "Furniture", "description": "Chairs, tables and lamps", "icon": "icons/furniture.png" }
+]
+```
+
+An addon joins the first entry that matches it, and a merged pack sits in the stack where its
+highest addon would. Without a name it is named after its addons, and without an icon it takes its
+highest addon's.
+
+The server converts each pack once each time its addons change and keeps the result in
 <!-- fact:javaPacks.cacheDirectory -->`cache/java-packs/`<!-- /fact --> in the server's folder, so a
 restart with the same addons converts nothing and a returning player's game skips the download.
 The folder can be deleted at any time. `texturepack-required` applies to Java players too: one who
-declines the pack is disconnected. A Java player online when the packs change gets the new pack at
-once, and keeps the old one until the new one has loaded.
+declines the pack is disconnected. A Java player online when the packs change gets each changed pack at
+once, keeps the old one until the new one has loaded, and keeps every pack whose addons did not
+change.
 
 A server behind a CDN, or behind a proxy that passes no HTTP, sets `java-resource-pack-url` to a
 base URL instead. Each pack is then `<base>/<sha1>.zip`, named by the SHA-1 of its zip. The file

@@ -2,6 +2,8 @@ import type { LogLevel } from '@jsprismarine/logger';
 import { isLogLevel } from '@jsprismarine/logger/levels';
 
 import { JAVA_PACK_CACHE_DIRECTORY } from '../resourcePacks/javaPackCache';
+import type { JavaPackMerge } from '../resourcePacks/javaPackMerges';
+import { javaPackMergesOf } from '../resourcePacks/javaPackMerges';
 import { isRecord } from '../utils/isRecord';
 import { SeedGenerator } from '../utils/Seed';
 import { withCwd } from '../utils/cwd';
@@ -143,6 +145,8 @@ const COMMENTS = {
     'disable-client-vibrant-visuals':
         "Whether to tell joining Bedrock players to use the next best graphics setting instead of Vibrant Visuals, as Bedrock Dedicated Server's disable-client-vibrant-visuals.",
     'java-resource-pack-url': `The base URL Java Edition clients download the converted resource pack from, for a server behind a CDN or a proxy that does not pass HTTP. Each pack is <base>/<sha1>.zip, named by the SHA-1 of its zip rather than by its file in ${JAVA_PACK_CACHE_DIRECTORY}/, which is named by what it was converted from; the console names each file and the name to upload it under, beside the older ones. The server checks the URL when a player joins and when the packs change, at most once a minute, and offers a new pack once it serves it. Empty, the server serves the pack from its own Java port.`,
+    'java-resource-pack-merge':
+        'Addons to merge into one Java Edition resource pack each, rather than one pack per addon: a list of entries, each with addons, the glob patterns of the addon keys it takes, and optionally name, description and icon, a PNG path relative to the server folder, which the merged pack shows in the pack list. An addon joins the first entry that matches it.',
     'packet-compression-level': "The zlib level for outgoing batches, from -1 (zlib's default) to 9.",
     'packet-compression-algorithm':
         'The batch algorithm advertised to clients: zlib (default), snappy, or none. Other choices may use more bandwidth or differ in client support.',
@@ -315,6 +319,7 @@ const DEFAULTS = {
     'texturepack-required': false,
     'disable-client-vibrant-visuals': false,
     'java-resource-pack-url': '',
+    'java-resource-pack-merge': [],
     'packet-compression-level': DEFAULT_PACKET_COMPRESSION_LEVEL,
     'packet-compression-algorithm': DEFAULT_PACKET_COMPRESSION_ALGORITHM,
     'packet-compression-threshold': DEFAULT_PACKET_COMPRESSION_THRESHOLD,
@@ -511,6 +516,7 @@ export class Config {
     private texturepackRequired: boolean = DEFAULTS['texturepack-required'];
     private disableClientVibrantVisuals: boolean = DEFAULTS['disable-client-vibrant-visuals'];
     private javaResourcePackUrl: string = DEFAULTS['java-resource-pack-url'];
+    private javaResourcePackMerge: readonly JavaPackMerge[] = [];
     private packetCompressionLevel: number = DEFAULTS['packet-compression-level'];
     private packetCompressionAlgorithm: ConfigFile['packet-compression-algorithm'] =
         DEFAULTS['packet-compression-algorithm'];
@@ -698,6 +704,9 @@ export class Config {
             DEFAULTS['disable-client-vibrant-visuals']
         );
         this.javaResourcePackUrl = read('java-resource-pack-url', DEFAULTS['java-resource-pack-url']);
+        this.javaResourcePackMerge = javaPackMergesOf(
+            read<unknown>('java-resource-pack-merge', DEFAULTS['java-resource-pack-merge'])
+        );
         this.packetCompressionLevel = read('packet-compression-level', DEFAULTS['packet-compression-level']);
         this.packetCompressionAlgorithm = read(
             'packet-compression-algorithm',
@@ -1320,6 +1329,11 @@ export class Config {
     /** The base URL Java clients download the converted resource pack from, or empty for the server's own Java port. */
     public getJavaResourcePackUrl(): string {
         return this.javaResourcePackUrl;
+    }
+
+    /** The addons merged into one Java pack each, by the patterns that name them. */
+    public getJavaResourcePackMerge(): readonly JavaPackMerge[] {
+        return this.javaResourcePackMerge;
     }
 
     /**
