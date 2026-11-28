@@ -27,6 +27,7 @@ import {
     UpdateBlockPacket
 } from '@jsprismarine/protocol';
 
+import UpdateTradePacket from '@jsprismarine/protocol/bedrock/packet/UpdateTradePacket';
 import type { Attribute, ItemStackDescriptorData, NetworkPacket, Text } from '@jsprismarine/protocol';
 import type Client from './Client';
 import type { DecodedPacket, PacketConstructor } from './net/ClientPacketRegistry';
@@ -118,6 +119,7 @@ export default class ClientWorld {
         SetTitlePacket,
         TextPacket,
         UpdateAttributesPacket,
+        UpdateTradePacket,
         UpdateBlockPacket
     ];
 
@@ -399,6 +401,18 @@ export default class ClientWorld {
                 type: packet.containerType,
                 position: vector(packet.containerPos)
             };
+        } else if (packet instanceof UpdateTradePacket) {
+            // A trade screen opens with its offers alone: no `ContainerOpen` comes before them.
+            const trade = packet.getPacketData();
+            if (trade !== null) {
+                const runtimeId = this.runtimeIds.get(trade.entityUniqueId);
+                const trader = runtimeId === undefined ? undefined : this.actorsByRuntimeId.get(runtimeId);
+                this.openContainer = {
+                    windowId: trade.containerId,
+                    type: trade.type,
+                    position: trader === undefined ? { x: 0, y: 0, z: 0 } : vector(trader.position)
+                };
+            }
         } else if (packet instanceof ContainerClosePacket) {
             if (this.openContainer?.windowId === packet.containerId) this.openContainer = undefined;
         } else if (packet instanceof TextPacket) {
