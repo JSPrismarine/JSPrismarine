@@ -151,6 +151,10 @@ export interface IntentPayloads {
      * the request so the answer can name it. The line has its slash.
      */
     readonly completeCommand: { readonly request: number; readonly line: string };
+    /** The player's advancements screen opened a tab, by its root's id. */
+    readonly selectAdvancementsTab: { readonly tab: string };
+    /** The player opened its statistics screen, which lists its statistics. */
+    readonly requestStatistics: Record<never, never>;
     /** An operator's client opened its game rules screen, which lists the world's rules. */
     readonly requestGameRules: Record<never, never>;
     /**
@@ -388,6 +392,10 @@ export const Intents = {
     runCommand: { lane: 'input' },
     // Reads the command tree and the world a selector names, and answers only the asking player.
     completeCommand: { lane: 'read' },
+    // Keeps the tab the player's screen is on, which only the asking player is told of.
+    selectAdvancementsTab: { lane: 'read' },
+    // Reads the player's own statistics and answers only the asking player.
+    requestStatistics: { lane: 'read' },
     // Reads the player's world's rules and answers only the asking player.
     requestGameRules: { lane: 'read' },
     // Writes the world's rules, which every player in it is shown.

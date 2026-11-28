@@ -33,6 +33,8 @@ import type { FlattenedCommand } from '@jsprismarine/commands';
 import type { CommandGraph } from '@jsprismarine/commands/commandGraph';
 import type { CommandSuggestions } from '../../command/CommandManager';
 import type { ShownGameRule } from '../../content/world/gameRules';
+import type { ShownStatistic } from '../statistics';
+import type { ShownAdvancements } from '../../advancement/shown';
 
 /**
  * How a message is shown.
@@ -593,6 +595,29 @@ export interface SessionPresenter {
      * @param rules - Each rule by its 1.21.11 id, with its value.
      */
     showGameRuleValues(rules: readonly ShownGameRule[]): Promise<void>;
+
+    /**
+     * Fills the client's statistics screen with the player's statistics, which it asked for.
+     *
+     * @param statistics - Each statistic by its type and entry, with its total.
+     */
+    showStatistics(statistics: readonly ShownStatistic[]): Promise<void>;
+
+    /**
+     * Shows the client what changed of the advancements the player may see: the ones added, each
+     * placed in its tab, the ones taken away, and the player's progress on them, which a client
+     * that has advancements toasts once an advancement is done.
+     *
+     * @param change - The change; the first of a join replaces whatever the client had.
+     */
+    showAdvancements(change: ShownAdvancements): Promise<void>;
+
+    /**
+     * Opens the client's advancements screen on a tab, by its root's id, or on none.
+     *
+     * @param tab - The root, or null.
+     */
+    showAdvancementsTab(tab: string | null): Promise<void>;
 
     /**
      * Tells the client of a kill its player took part in, for an edition whose client counts

@@ -3477,6 +3477,16 @@
             "reason": "ClientboundChangeDifficultyPacket.STREAM_CODEC changed its bytecode in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/protocol/src/java/packet/play.ts then.",
             "reference": "Java 26.4-pre-1"
         },
+        "preview:ClientboundCommandsPacket.readNode": {
+            "kind": "deferred",
+            "reason": "ClientboundCommandsPacket.readNode resolves to net/minecraft/network/protocol/game/ClientboundCommandsPacket.readNode(Lnet/minecraft/network/RegistryFriendlyByteBuf;)Lnet/minecraft/network/protocol/game/ClientboundCommandsPacket$Entry;, the golden says net/minecraft/network/protocol/game/ClientboundCommandsPacket.readNode(Lnet/minecraft/network/FriendlyByteBuf;)Lnet/minecraft/network/protocol/game/ClientboundCommandsPacket$Entry; in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/protocol/src/java/packet/commandNodes.ts then.",
+            "reference": "Java 26.4-pre-1"
+        },
+        "preview:ClientboundCommandsPacket.STREAM_CODEC": {
+            "kind": "deferred",
+            "reason": "ClientboundCommandsPacket.STREAM_CODEC changed its bytecode in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/protocol/src/java/packet/play.ts then.",
+            "reference": "Java 26.4-pre-1"
+        },
         "preview:ClientboundCustomPayloadPacket.CONFIG_STREAM_CODEC": {
             "kind": "deferred",
             "reason": "ClientboundCustomPayloadPacket.CONFIG_STREAM_CODEC changed its bytecode in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/protocol/src/java/packet/configuration.ts then.",
@@ -3515,6 +3525,11 @@
         "preview:ClientboundTransferPacket.STREAM_CODEC": {
             "kind": "deferred",
             "reason": "ClientboundTransferPacket.STREAM_CODEC changed its bytecode in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/protocol/src/java/packet/play.ts then.",
+            "reference": "Java 26.4-pre-1"
+        },
+        "preview:ClientboundUpdateAdvancementsPacket.STREAM_CODEC": {
+            "kind": "deferred",
+            "reason": "ClientboundUpdateAdvancementsPacket.STREAM_CODEC changed its bytecode in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/protocol/src/java/packet/play.ts then.",
             "reference": "Java 26.4-pre-1"
         },
         "preview:ClientIntentionPacket.STREAM_CODEC": {
@@ -3927,6 +3942,11 @@
             "reason": "TrapDoorBlock.getStateForPlacement changed its bytecode in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/block-behaviors/src/families/openable.ts then.",
             "reference": "Java 26.4-pre-1"
         },
+        "preview:TreeNodePosition.<init>": {
+            "kind": "deferred",
+            "reason": "TreeNodePosition.<init> changed its bytecode in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/advancements/src/layout.ts then.",
+            "reference": "Java 26.4-pre-1"
+        },
         "preview:WallHangingSignBlock.getStateForPlacement": {
             "kind": "deferred",
             "reason": "WallHangingSignBlock.getStateForPlacement changed its bytecode in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/block-behaviors/src/rules/javaPlacement.ts then.",
@@ -4006,19 +4026,9 @@
             "reason": "In Java: A client sees an entity hurt, the direction it was hurt from, and the arm swings and critical hits of others. For a Java client here: play/clientbound/hurt_animation is never sent; play/clientbound/damage_event is never sent; play/clientbound/animate is never sent; play/clientbound/swing_animation is never sent.",
             "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3767"
         },
-        "commands:advancements": {
-            "kind": "deferred",
-            "reason": "In Java: A client is shown its advancements, with toasts, and opens their tabs. For a Java client here: play/clientbound/update_advancements is never sent; play/clientbound/select_advancements_tab is never sent; play/serverbound/seen_advancements is not read.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3773"
-        },
         "commands:signed-chat": {
             "kind": "deferred",
             "reason": "In Java: A client's chat is signed, acknowledged and shown to others as player chat, which can be deleted. For a Java client here: play/serverbound/chat_session_update is not read; play/serverbound/chat_ack is not read; play/serverbound/chat_command_signed is not read; play/clientbound/player_chat is never sent; play/clientbound/disguised_chat is never sent; play/clientbound/delete_chat is never sent.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3773"
-        },
-        "commands:statistics": {
-            "kind": "deferred",
-            "reason": "In Java: A client opens its statistics screen and is sent its statistics. For a Java client here: play/serverbound/client_command (request statistics) decodes into nothing; play/clientbound/award_stats is never sent.",
             "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3773"
         },
         "containers:anvil": {

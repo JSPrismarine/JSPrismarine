@@ -81,6 +81,7 @@ import type { PlayerSpawn } from '../world/SpawnPlacement';
 import type Chunk from '../world/chunk/Chunk';
 import type ClientConnection from '../network/ClientConnection';
 import { forgetAdvancements } from '../advancement/progress';
+import { advancementChanges, forgetShownAdvancements } from '../advancement/shown';
 import { forgetRecipeBook, loadRecipeBook, rewardedRecipesOf } from '../crafting/recipeBook';
 import { forgetEnchantmentSeed } from '../enchantment/enchantingTable';
 import { BossBar } from './BossBar';
@@ -101,6 +102,7 @@ import type { CenteredView } from './ChunkView';
 import { ChunkView, insideView } from './ChunkView';
 import type { ChunkCoord, WireChunk } from './ChunkView';
 import { tickPlayerScores } from './playerScores';
+import { forgetStatistics, loadStatistics } from './statistics';
 import { BedrockChunkWire } from '../editions/bedrock/BedrockChunkWire';
 import type { CachedChunkDelivery } from '../world/ChunkScheduler';
 import { PrismarineNetworkErrors } from '@jsprismarine/errors/prismarine/network';
@@ -589,6 +591,8 @@ export default class PlayerSession {
         BossBar.releasePlayer(this.runtimeId);
         const key = playerKeyOf(this.identity);
         forgetAdvancements(key);
+        forgetShownAdvancements(key);
+        forgetStatistics(key);
         forgetRecipeBook(key);
         forgetEnchantmentSeed(key);
     }
@@ -650,6 +654,7 @@ export default class PlayerSession {
         // had rather than earning their first advancement twice.
         const keyed = this.keyed();
         loadAdvancements(keyed, playerData.advancements);
+        loadStatistics(keyed, playerData.statistics);
         // After the progress, which a record from before the book was saved fills the book from.
         loadRecipeBook(keyed, playerData.recipeBook, this.presenter, () => rewardedRecipesOf(keyed));
         enchantmentSeedOf(keyed, playerData.enchantmentSeed);
@@ -3045,6 +3050,11 @@ export default class PlayerSession {
 
         // The statistics Java awards each tick, such as the play time, and the vitals criteria.
         tickPlayerScores(this);
+
+        // What changed of the advancements the player may see, at most once a tick, as Java's
+        // player tick flushes them.
+        const advancements = advancementChanges(this.keyed());
+        if (advancements !== undefined) this.released(this.presenter.showAdvancements(advancements));
 
         // Every five minutes of ticks.
         if (tick % (20 * 5 * 60 * 1) === 0) this.released(this.sendTime());

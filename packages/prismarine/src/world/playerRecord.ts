@@ -19,6 +19,7 @@ import type { Attributes } from '@jsprismarine/protocol/bedrock/wire/structures/
 
 import { storedAdvancements } from '../advancement/progress';
 import { recipeBookOf } from '../crafting/recipeBook';
+import { storedStatistics } from '../player/statistics';
 import type { WorldPlayerData } from '../config/JsonConfigTypes';
 import type { ServerContent } from '../content/ServerContent';
 import { enchantmentSeedOf } from '../enchantment/enchantingTable';
@@ -91,6 +92,8 @@ export interface PlayerRecordTarget {
  */
 export interface PlayerServiceState {
     readonly advancements: PlayerProgressJson;
+    /** The statistics' totals by criterion name, which a caller that has none leaves out of the record. */
+    readonly statistics?: Readonly<Record<string, number>>;
     /** The recipe book, which a caller that has none leaves out of the record. */
     readonly recipeBook?: readonly string[];
     readonly enchantmentSeed: number;
@@ -132,6 +135,10 @@ export const playerRecordFrom = (
         },
         dimension: dimension.id,
         advancements: services.advancements,
+        // Left out when empty, so a record of a player who has done nothing keeps its old bytes.
+        ...(services.statistics === undefined || Object.keys(services.statistics).length === 0
+            ? {}
+            : { statistics: { ...services.statistics } }),
         ...(services.recipeBook === undefined ? {} : { recipeBook: services.recipeBook }),
         enchantmentSeed: services.enchantmentSeed,
         inventory: storedInventory(player.getInventory()),
@@ -189,6 +196,7 @@ export const playerRecordOf = (
         player,
         {
             advancements: storedAdvancements(keyed),
+            statistics: storedStatistics(keyed),
             recipeBook: recipeBookOf(keyed),
             enchantmentSeed: enchantmentSeedOf(keyed)
         },

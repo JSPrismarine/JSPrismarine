@@ -1,7 +1,8 @@
 /**
  * The scores a player's play raises on their level's scoreboard: the objectives counting one of
  * the statistics Java awards each tick, such as `minecraft.custom:minecraft.play_time`, the
- * vitals criteria such as `health`, and the deaths and kills.
+ * vitals criteria such as `health`, and the deaths and kills. A statistic also adds to the
+ * player's own total (`statistics.ts`), whether or not an objective counts it.
  *
  * A player scores under their name, the fake player a command's `@s` names on this server (see
  * `command/host/scoreboard.ts`). As in Java, a statistic adds to the score rather than setting it
@@ -13,6 +14,7 @@ import { statisticCriterionName } from '@jsprismarine/commands/criteria';
 import { showScoreChange } from '../command/host/scoreboard';
 import type { StoreActor } from '../entity/data/storeActors';
 import type PlayerSession from './PlayerSession';
+import { awardStatistic, resetStatistic } from './statistics';
 
 /** A `minecraft:custom` statistic's criterion. */
 const custom = (stat: string): string => statisticCriterionName('minecraft:custom', `minecraft:${stat}`);
@@ -71,6 +73,23 @@ const add = (session: PlayerSession, criterion: string, amount = 1): void => {
         write(objective, (board.score(holder, objective) ?? 0) + amount);
 };
 
+/**
+ * Awards a statistic: the player's total, and every objective that counts it, as Java's
+ * `awardStat` adds to both.
+ *
+ * @javaSee ServerPlayer.awardStat
+ */
+const award = (session: PlayerSession, criterion: string, amount = 1): void => {
+    awardStatistic(session.keyed(), criterion, amount);
+    add(session, criterion, amount);
+};
+
+/** Sets a statistic back to 0: the player's total, and its score off every objective counting it. */
+const resetStat = (session: PlayerSession, criterion: string): void => {
+    resetStatistic(session.keyed(), criterion);
+    reset(session, criterion);
+};
+
 /** Takes the player's score off every objective that counts a criterion, as Java's `resetStat` does. */
 const reset = (session: PlayerSession, criterion: string): void => {
     const { board, write } = boardOf(session);
@@ -90,14 +109,24 @@ const reset = (session: PlayerSession, criterion: string): void => {
  * @javaSee ServerPlayer.doTick
  */
 export const tickPlayerScores = (session: PlayerSession): void => {
-    const { board, holder, write } = boardOf(session);
-    const objectives = board.objectives();
-    if (objectives.length === 0) return;
-
     const player = session.getPlayer();
     const alive = player.getHealth() > 0;
     const sneaking = player.isSneaking();
     const sleeping = player.isSleeping();
+
+    // The totals count whether or not an objective does.
+    const keyed = session.keyed();
+    awardStatistic(keyed, PLAY_TIME);
+    awardStatistic(keyed, TOTAL_WORLD_TIME);
+    if (alive) awardStatistic(keyed, TIME_SINCE_DEATH);
+    if (sneaking) awardStatistic(keyed, SNEAK_TIME);
+    if (sleeping) resetStatistic(keyed, TIME_SINCE_REST);
+    else awardStatistic(keyed, TIME_SINCE_REST);
+
+    const { board, holder, write } = boardOf(session);
+    const objectives = board.objectives();
+    if (objectives.length === 0) return;
+
     const readings = new Map<string, number>();
 
     for (const { name, criterion } of objectives) {
@@ -138,19 +167,19 @@ export const scoreDeath = (victim: StoreActor, killer: StoreActor | null): void 
 
     if (dead !== undefined) {
         add(dead, 'deathCount');
-        add(dead, DEATHS);
-        reset(dead, TIME_SINCE_DEATH);
-        reset(dead, TIME_SINCE_REST);
-        if (killer !== null) add(dead, statisticCriterionName('minecraft:killed_by', killer.getType()));
+        award(dead, DEATHS);
+        resetStat(dead, TIME_SINCE_DEATH);
+        resetStat(dead, TIME_SINCE_REST);
+        if (killer !== null) award(dead, statisticCriterionName('minecraft:killed_by', killer.getType()));
     }
 
     if (credited !== undefined && credited !== dead) {
         add(credited, 'totalKillCount');
-        add(credited, statisticCriterionName('minecraft:killed', victim.getType()));
-        if (dead === undefined) add(credited, MOB_KILLS);
+        award(credited, statisticCriterionName('minecraft:killed', victim.getType()));
+        if (dead === undefined) award(credited, MOB_KILLS);
         else {
             add(credited, 'playerKillCount');
-            add(credited, PLAYER_KILLS);
+            award(credited, PLAYER_KILLS);
         }
     }
 };
