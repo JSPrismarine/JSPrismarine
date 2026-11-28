@@ -176,6 +176,9 @@ export interface BedrockInventoryState {
     openWindow(containerType: number): number;
 }
 
+/** The `Full Container Name` the pinned servers write in every window's contents. */
+const NO_CONTAINER_NAME = 0;
+
 /** The block position a `PlayerActionPacket` carries when the action has no block. */
 const NO_BLOCK = { x: 0, y: 0, z: 0 };
 
@@ -212,6 +215,24 @@ const OWN_SLOT_WINDOWS: Readonly<Record<ShownContainer, { readonly windowId: num
         offhand: { windowId: WindowIds.OFFHAND, containerId: ContainerUiId.OFFHAND },
         cursor: { windowId: WindowIds.PLAYER_ONLY_UI, containerId: ContainerUiId.CURSOR }
     };
+
+/**
+ * How many slots window 120, the player's armor, holds when a screen opens: the four armor pieces
+ * and one more, at every protocol.
+ * @bdsSee open-chest
+ */
+const ARMOR_WINDOW_SLOTS = 5;
+
+/**
+ * How many slots window 124, the player's own UI with the cursor at slot 0, holds when a screen
+ * opens: 54 at protocol 2193, and 57 from protocol 2225 on.
+ * @bdsSee open-crafting-table
+ */
+const playerUiSlotsAt = (protocolVersion: number): number => (protocolVersion >= 2225 ? 57 : 54);
+
+/** `items` written as a window's contents, padded with empty slots to `slots`. */
+const windowContents = (items: readonly (Item | null)[], slots: number, context: StackContext) =>
+    Array.from({ length: Math.max(slots, items.length) }, (_, slot) => ownSlotDescriptor(items[slot] ?? null, context));
 
 /** The outbound contract in Bedrock packets, over one client's connection. */
 export class BedrockPresenter implements SessionPresenter {
@@ -356,9 +377,8 @@ export class BedrockPresenter implements SessionPresenter {
      * inventory: one packet per named slot left the client without the window's whole storage
      * model, and it refused moves into those slots before it sent a request. Every other screen
      * names each slot list under the container the client uses for requests to that part of it.
-     * A crafting table is followed by the player's inventory under window 0 and its armor. The
-     * pinned servers follow every screen with all four of the player's windows, at every protocol
-     * ([#3890](https://github.com/JSPrismarine/JSPrismarine/issues/3890)).
+     * Every screen is followed by the four windows the player always has, as the pinned servers
+     * follow it: see {@link sendOwnWindows}.
      * @bdsSee open-crafting-table
      */
     public async openContainer(window: OpenBlockContainer, contents: readonly (Item | null)[]): Promise<void> {
@@ -400,7 +420,51 @@ export class BedrockPresenter implements SessionPresenter {
             }
         }
 
-        if (window.screen === WindowTypes.WORKBENCH) await this.sendOwnInventory(WindowIds.INVENTORY);
+        await this.sendOwnWindows();
+    }
+
+    /**
+     * Sends the four windows the player always has, after a screen opened: the inventory under
+     * window 0, the armor under 120, the player's UI under 124 and the off hand under 119, in that
+     * order, which is what the pinned servers send after any screen, at every protocol. The UI's
+     * size is the one per-protocol difference ({@link playerUiSlotsAt}). The inventory and the
+     * armor keep their container names (#3883); the other two go out with none, as the pinned
+     * servers send all four.
+     * @bdsSee open-chest
+     */
+    private async sendOwnWindows(): Promise<void> {
+        const state = this.inventoryState();
+        const inventory = state.inventory();
+        const context = state.codecContext();
+        inventory.assignStackNetworkIds();
+        const window = (windowId: number, containerId: number, items: readonly (Item | null)[], slots: number) => {
+            const contents = new InventoryContentPacket();
+            contents.windowId = windowId;
+            contents.containerId = containerId;
+            contents.items = windowContents(items, slots, context);
+            return this.connection.sendDataPacket(contents);
+        };
+        await Promise.all([
+            window(
+                WindowIds.INVENTORY,
+                ContainerUiId.COMBINED_HOTBAR_AND_INVENTORY,
+                inventory.container('inventory').items(),
+                0
+            ),
+            window(
+                WindowIds.ARMOR,
+                ContainerUiId.ARMOR_CONTAINER,
+                inventory.container('armor').items(),
+                ARMOR_WINDOW_SLOTS
+            ),
+            window(
+                WindowIds.PLAYER_ONLY_UI,
+                NO_CONTAINER_NAME,
+                inventory.container('cursor').items(),
+                playerUiSlotsAt(context.protocolVersion)
+            ),
+            window(WindowIds.OFFHAND, NO_CONTAINER_NAME, inventory.container('offhand').items(), 1)
+        ]);
     }
 
     /** Sends `UpdateTrade`, the offers the client draws a trade screen from. */

@@ -140,8 +140,10 @@ describe('network', () => {
 
                 await session.openBlockContainer(new Vector3(0, 64, 0), identifier, contents);
 
+                // The furnace's own window: the player's four follow it.
                 const packets = sent.filter(
-                    (packet): packet is InventoryContentPacket => packet instanceof InventoryContentPacket
+                    (packet): packet is InventoryContentPacket =>
+                        packet instanceof InventoryContentPacket && packet.windowId === WindowIds.FIRST
                 );
                 expect(packets).toHaveLength(1);
                 expect(packets[0]).toMatchObject({
@@ -180,21 +182,30 @@ describe('network', () => {
             const opened = await session.openBlockContainer(new Vector3(0, 64, 0), 'minecraft:enchanting_table');
 
             expect(opened).toMatchObject({ screen: WindowTypes.ENCHANTMENT, inputs: [null, null, null] });
-            // The open alone: not measured against BDS, unlike the crafting table, so nothing more
-            // is sent, the player's own inventory included.
-            expect(sent).toHaveLength(1);
+            // The open, and no contents of its own: only the player's four windows follow it.
+            expect(
+                sent.slice(1).map((packet) => (packet instanceof InventoryContentPacket ? packet.windowId : -1))
+            ).toEqual([WindowIds.INVENTORY, WindowIds.ARMOR, WindowIds.PLAYER_ONLY_UI, WindowIds.OFFHAND]);
         });
 
-        it("follows a crafting table's open with the player's inventory under window 0, as BDS did", async () => {
+        it("follows a crafting table's open with the player's four windows, as the pinned servers do", async () => {
             const { session, sent } = sessionFor();
 
             await session.openBlockContainer(new Vector3(3, 64, 3), 'minecraft:crafting_table');
 
-            // The open, then the inventory's contents under window 0 rather than the table's.
-            const [open, contents] = sent;
+            // The open, then the inventory, the armor, the player's UI and the off hand, which is
+            // the `open-crafting-table` capture at every protocol. The UI's size is per protocol.
+            const [open, ...windows] = sent;
             expect(open).toMatchObject({ containerType: WindowTypes.WORKBENCH, containerEntityId: -1n });
-            expect(contents).toBeInstanceOf(InventoryContentPacket);
-            expect(contents).toMatchObject({ windowId: WindowIds.INVENTORY });
+            const shown = windows.map((packet) =>
+                packet instanceof InventoryContentPacket ? [packet.windowId, packet.items.length] : undefined
+            );
+            expect(shown).toEqual([
+                [WindowIds.INVENTORY, 36],
+                [WindowIds.ARMOR, 5],
+                [WindowIds.PLAYER_ONLY_UI, protocolCodec.context.protocolVersion >= 2225 ? 57 : 54],
+                [WindowIds.OFFHAND, 1]
+            ]);
         });
 
         it.each(['minecraft:anvil', 'minecraft:chipped_anvil', 'minecraft:damaged_anvil'])(
@@ -284,7 +295,8 @@ describe('network', () => {
                     release: () => void released.push('released')
                 });
 
-                const [open, offers] = sent;
+                const [open] = sent;
+                const offers = sent.find((packet) => packet instanceof UpdateTradePacket);
                 expect(open).toBeInstanceOf(ContainerOpenPacket);
                 expect(open).toMatchObject({
                     windowId: WindowIds.FIRST,
