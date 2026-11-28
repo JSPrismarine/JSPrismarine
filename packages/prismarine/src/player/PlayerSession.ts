@@ -2785,6 +2785,15 @@ export default class PlayerSession {
     }
 
     /**
+     * Whether the player this session speaks for is still on the server, so
+     * {@link PlayerSession.getPlayer} returns it. False once {@link PlayerSession.disable} has
+     * forgotten the player, which an input held before the leave and applied after it checks.
+     */
+    public hasPlayer(): boolean {
+        return this.players.of(Number(this.runtimeId)) !== undefined;
+    }
+
+    /**
      * The player this session speaks for, found by its entity id.
      *
      * The one way from a session to its player's state, the store player the server's
