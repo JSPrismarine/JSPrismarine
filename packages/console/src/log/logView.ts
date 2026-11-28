@@ -59,6 +59,12 @@ export interface LogView {
 
 const WHEEL_ROWS = 3;
 
+interface PaintedRow {
+    record: StoredRecord;
+    line: FormattedLogLine;
+    text: string;
+}
+
 interface DisplayGroup {
     record: StoredRecord;
     records: StoredRecord[];
@@ -122,10 +128,11 @@ export function createLogView(ctx: Pick<ConsoleContext, 'renderer' | 'theme'>, p
     let listReset = false;
     let visibleEvictions = 0;
     let displayGroups = groupRecords(store.visible(), repeatBoundary);
-    let paintedRows: { record: StoredRecord; line: FormattedLogLine; text: string }[] = [];
+    let paintedRows: PaintedRow[] = [];
+    /** Formatted rows per group under the layout named by `layoutKey`; replaced when the layout changes. */
+    let formatted = new WeakMap<DisplayGroup, PaintedRow[]>();
+    let layoutKey = '';
 
-    const window = new LogWindow(1);
-    window.onReset(displayGroups.length);
     const rows: { box: BoxRenderable; text: TextRenderable }[] = [];
     let scheduledFrame: number | undefined;
 
@@ -164,6 +171,39 @@ export function createLogView(ctx: Pick<ConsoleContext, 'renderer' | 'theme'>, p
     renderable.add(badge);
 
     const paneWidth = () => (renderable.width > 0 ? renderable.width : renderer.width);
+
+    /** Formats a group under the current layout. The window measures with it and paint draws with it. */
+    function formatGroup(group: DisplayGroup): PaintedRow[] {
+        const width = Math.max(1, paneWidth() - 1);
+        const key = `${width}|${wrap}|${showNamespace}|${levelStyle}|${highlight ?? ''}`;
+        if (key !== layoutKey) {
+            layoutKey = key;
+            formatted = new WeakMap();
+        }
+        let lines = formatted.get(group);
+        if (lines === undefined) {
+            const options = {
+                width,
+                wrap,
+                showNamespace,
+                levelStyle,
+                theme,
+                highlight,
+                repeatCount: group.records.length
+            };
+            lines = formatLogLine(group.record, options).map((line) => ({
+                record: group.record,
+                line,
+                text: line.chunks.map((chunk) => chunk.text).join('')
+            }));
+            formatted.set(group, lines);
+        }
+        return lines;
+    }
+
+    // Scrolling moves by painted rows, so a wrapped or multi-line record scrolls through row by row.
+    const window = new LogWindow(1, (index) => formatGroup(displayGroups[index]!).length);
+    window.onReset(displayGroups.length);
 
     function syncPool(): void {
         const height = Math.max(0, renderable.height);
@@ -223,8 +263,9 @@ export function createLogView(ctx: Pick<ConsoleContext, 'renderer' | 'theme'>, p
                 (group) => !group.records.some((record) => surviving.has(record))
             ).length;
             const appendedGroups = Math.max(0, nextGroups.length - (displayGroups.length - evictedGroups));
-            window.onAppended(appendedGroups, evictedGroups);
+            // The window measures the new list while it re-anchors, so swap it in first.
             displayGroups = nextGroups;
+            window.onAppended(appendedGroups, evictedGroups);
         }
         dataChanged = false;
         listReset = false;
@@ -234,17 +275,10 @@ export function createLogView(ctx: Pick<ConsoleContext, 'renderer' | 'theme'>, p
     function paint(): void {
         if (rows.length === 0) return;
         updateDisplayGroups();
-        const options = { width: Math.max(1, paneWidth() - 1), wrap, showNamespace, levelStyle, theme, highlight };
-        const lines = window.slice(displayGroups).flatMap(({ record, records }) =>
-            formatLogLine(record, { ...options, repeatCount: records.length }).map((line) => ({
-                record,
-                line,
-                text: line.chunks.map((chunk) => chunk.text).join('')
-            }))
-        );
-        const painted = window.follow
-            ? lines.slice(Math.max(0, lines.length - rows.length))
-            : lines.slice(0, rows.length);
+        // Wrap, width or column changes alter how many rows each group paints.
+        window.onRemeasure();
+        const lines = window.slice(displayGroups).flatMap(formatGroup);
+        const painted = lines.slice(window.rowOffset, window.rowOffset + rows.length);
         paintedRows = painted;
         rows.forEach((row, index) => {
             const record = painted[index]?.record;

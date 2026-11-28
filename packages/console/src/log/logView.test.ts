@@ -184,6 +184,44 @@ describe('createLogView', () => {
         }
     });
 
+    it('scrolls through records that take several rows one row at a time', async () => {
+        const t = await setup(60, 10);
+        try {
+            for (let i = 0; i < 20; i += 1) t.store.append(entry(`record ${i} a\nrecord ${i} b\nrecord ${i} c`));
+            const following = await t.frame();
+            expect(following.at(-1)).toContain('record 19 c');
+
+            await t.mockMouse.scroll(10, 5, 'up');
+            const scrolled = await t.frame();
+            expect(scrolled.slice(3)).toEqual(following.slice(0, 7));
+            expect(scrolled.at(-1)).toContain('record 18 c');
+
+            t.view.scrollBy(-1);
+            expect((await t.frame()).slice(1)).toEqual(scrolled.slice(0, 9));
+
+            await t.mockMouse.scroll(10, 5, 'down');
+            await t.mockMouse.scroll(10, 5, 'down');
+            expect(await t.frame()).toEqual(following);
+        } finally {
+            await t.dispose();
+        }
+    });
+
+    it('scrolls through wrapped records one row at a time', async () => {
+        const t = await setup(60, 4);
+        try {
+            for (let i = 0; i < 6; i += 1) {
+                t.store.append(entry(`message ${i} that is far too long to fit on one row`));
+            }
+            t.view.setWrap(true);
+            const following = await t.frame();
+            t.view.scrollBy(-1);
+            expect((await t.frame()).slice(1)).toEqual(following.slice(0, 3));
+        } finally {
+            await t.dispose();
+        }
+    });
+
     it('counts newly visible groups instead of repeated records while follow is paused', async () => {
         const t = await setup();
         try {

@@ -174,6 +174,103 @@ describe('LogWindow', () => {
         expect(resized.unread).toBe(1);
     });
 
+    describe('items taller than one row', () => {
+        /** A window over `total` items that each paint `rows` rows. */
+        function tallWindow(height: number, total: number, rows: number | ((index: number) => number)): LogWindow {
+            const window = new LogWindow(height, typeof rows === 'number' ? () => rows : rows);
+            window.onReset(total);
+            return window;
+        }
+
+        it("follows with the newest item's last row on the bottom edge", () => {
+            const window = tallWindow(10, 20, 3);
+            expect(window.follow).toBe(true);
+            expect(window.offset).toBe(16);
+            expect(window.rowOffset).toBe(2);
+            expect(window.slice(list(20))).toEqual([16, 17, 18, 19]);
+        });
+
+        it('scrolls by painted rows, not by items', () => {
+            const window = tallWindow(10, 20, 3);
+            window.scrollBy(-3);
+            expect(window.follow).toBe(false);
+            expect(window.offset).toBe(15);
+            expect(window.rowOffset).toBe(2);
+            window.scrollBy(-1);
+            expect(window.offset).toBe(15);
+            expect(window.rowOffset).toBe(1);
+            window.scrollBy(4);
+            expect(window.follow).toBe(true);
+            expect(window.offset).toBe(16);
+            expect(window.rowOffset).toBe(2);
+        });
+
+        it('reaches every row from the bottom to the top one row at a time', () => {
+            const window = tallWindow(4, 6, (index) => index + 1);
+            const seen: string[] = [];
+            for (let step = 0; step < 30; step += 1) {
+                seen.push(`${window.offset}:${window.rowOffset}`);
+                window.scrollBy(-1);
+            }
+            const tops = [...new Set(seen)];
+            // 21 rows in all, four painted: the top edge visits rows 17 down to 0, each exactly once.
+            expect(tops).toHaveLength(18);
+            expect(tops.at(-1)).toBe('0:0');
+        });
+
+        it('pages by one screen minus one row of overlap', () => {
+            const window = tallWindow(5, 10, 3);
+            // 30 rows, five painted: the top edge moves from row 25 to row 21, the first row of item 7.
+            window.pageUp();
+            expect(window.offset).toBe(7);
+            expect(window.rowOffset).toBe(0);
+            window.pageDown();
+            expect(window.follow).toBe(true);
+        });
+
+        it('scrolls an item into view with its last row on the bottom edge', () => {
+            const window = tallWindow(10, 20, 3);
+            window.toTop();
+            window.scrollTo(6);
+            expect(window.offset).toBe(3);
+            expect(window.rowOffset).toBe(2);
+            window.scrollTo(2);
+            expect(window.offset).toBe(2);
+            expect(window.rowOffset).toBe(0);
+        });
+
+        it('shows the first rows of an item taller than the window', () => {
+            const window = tallWindow(4, 5, 10);
+            window.toTop();
+            window.scrollTo(3);
+            expect(window.offset).toBe(3);
+            expect(window.rowOffset).toBe(0);
+        });
+
+        it('keeps the bottom edge on the newest row when the items grow', () => {
+            let rows = 1;
+            const window = tallWindow(5, 12, () => rows);
+            rows = 2;
+            window.onRemeasure();
+            expect(window.follow).toBe(true);
+            expect(window.offset).toBe(9);
+            expect(window.rowOffset).toBe(1);
+        });
+
+        it('keeps a paused window on the same item when the items shrink', () => {
+            let rows = 3;
+            const window = tallWindow(5, 12, () => rows);
+            window.scrollBy(-11);
+            expect(window.offset).toBe(6);
+            expect(window.rowOffset).toBe(2);
+            rows = 1;
+            window.onRemeasure();
+            expect(window.follow).toBe(false);
+            expect(window.offset).toBe(6);
+            expect(window.rowOffset).toBe(0);
+        });
+    });
+
     describe('clear', () => {
         it('hides every current row and shows later rows from the top', () => {
             const window = windowOf(5, 12);
