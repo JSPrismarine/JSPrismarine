@@ -84,6 +84,7 @@
         "dump:java": "node utils/java-dump/run.mjs",
         "dump:java-management": "node utils/java-management/run.ts",
         "dump:java-protocol": "node utils/java-protocol/run.ts",
+        "dump:java-blockstates": "node utils/java-blockstates/run.ts",
         "dump:java-textures": "node utils/java-textures/run.ts",
         "dump:java-goals": "node utils/java-goals/run.ts",
         "java:sources": "node utils/java-sources/run.ts",
