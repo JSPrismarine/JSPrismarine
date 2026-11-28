@@ -380,6 +380,12 @@ export const ChatCommand = defineJavaPacket('Chat Command', 'play/serverbound/ch
 export const CHANGE_GAME_MODE = 3;
 
 /**
+ * `Game Event` 4: the player left the End through its exit portal and is shown the credits. The
+ * client sends `Client Command` 0 once they end.
+ */
+export const WIN_GAME = 4;
+
+/**
  * `Player Loaded` (serverbound): the client has the world around it and shows the player.
  * @javaSource ServerboundPlayerLoadedPacket.STREAM_CODEC
  */
