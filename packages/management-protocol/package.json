@@ -1,0 +1,101 @@
+{
+    "name": "@jsprismarine/management-protocol",
+    "version": "0.26.0",
+    "description": "Minecraft Server Management Protocol: JSON-RPC 2.0 over WebSocket, with Mojang's method catalog",
+    "sideEffects": false,
+    "publishConfig": {
+        "access": "public",
+        "exports": {
+            "./ManagementServer": {
+                "types": "./dist/ManagementServer.d.ts",
+                "import": "./dist/ManagementServer.js",
+                "module": "./dist/ManagementServer.js"
+            },
+            "./jsonRpc": {
+                "types": "./dist/jsonRpc.d.ts",
+                "import": "./dist/jsonRpc.js",
+                "module": "./dist/jsonRpc.js"
+            },
+            "./mojangApi": {
+                "types": "./dist/mojangApi.d.ts",
+                "import": "./dist/mojangApi.js",
+                "module": "./dist/mojangApi.js"
+            },
+            "./schemaCheck": {
+                "types": "./dist/schemaCheck.d.ts",
+                "import": "./dist/schemaCheck.js",
+                "module": "./dist/schemaCheck.js"
+            },
+            "./secret": {
+                "types": "./dist/secret.d.ts",
+                "import": "./dist/secret.js",
+                "module": "./dist/secret.js"
+            },
+            "./package.json": "./package.json"
+        }
+    },
+    "type": "module",
+    "files": [
+        "dist",
+        "CHANGELOG.md",
+        "README.md"
+    ],
+    "exports": {
+        "./ManagementServer": {
+            "jsprismarine:dist": "./dist/ManagementServer.js",
+            "default": "./src/ManagementServer.ts"
+        },
+        "./jsonRpc": {
+            "jsprismarine:dist": "./dist/jsonRpc.js",
+            "default": "./src/jsonRpc.ts"
+        },
+        "./mojangApi": {
+            "jsprismarine:dist": "./dist/mojangApi.js",
+            "default": "./src/mojangApi.ts"
+        },
+        "./schemaCheck": {
+            "jsprismarine:dist": "./dist/schemaCheck.js",
+            "default": "./src/schemaCheck.ts"
+        },
+        "./secret": {
+            "jsprismarine:dist": "./dist/secret.js",
+            "default": "./src/secret.ts"
+        },
+        "./package.json": "./package.json"
+    },
+    "scripts": {
+        "clean": "rimraf dist jsp *.tsbuildinfo vite.config.ts.timestamp-* .tsup .turbo",
+        "build": "vite build && node ../../scripts/emit-dts.mts",
+        "build:watch": "vite build --watch",
+        "test": "vitest run",
+        "typecheck": "tsc-ts --noEmit && tsc-ts --noEmit -p tsconfig.test.json"
+    },
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/JSPrismarine/JSPrismarine.git"
+    },
+    "keywords": [
+        "jsprismarine",
+        "minecraft",
+        "bedrock"
+    ],
+    "author": "JSPrismarine",
+    "license": "(MIT OR MPL-2.0)",
+    "bugs": {
+        "url": "https://github.com/JSPrismarine/JSPrismarine/issues"
+    },
+    "homepage": "https://github.com/JSPrismarine/JSPrismarine/tree/master/packages/management-protocol",
+    "devDependencies": {
+        "@types/node": "26.6.11",
+        "@types/ws": "8.18.2",
+        "glob": "14.0.6",
+        "rimraf": "6.1.4",
+        "typescript": "7.0.2",
+        "vite": "8.4.0",
+        "vitest": "5.1.2"
+    },
+    "dependencies": {
+        "@jsprismarine/errors": "workspace:*",
+        "ws": "8.23.0"
+    }
+}
