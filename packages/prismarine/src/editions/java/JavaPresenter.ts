@@ -545,6 +545,12 @@ export class JavaPresenter implements SessionPresenter {
         private readonly chatSessionOf: (uuid: string) => JavaChatSession | undefined = () => undefined
     ) {}
 
+    /**
+     * The parts of its own skin the client was last told to draw, which a respawn after a death
+     * sends again.
+     */
+    private ownSkinParts = ALL_SKIN_PARTS;
+
     /** The chunk the client's view was last centered on, which a center only moves. */
     private center: { readonly x: number; readonly z: number } | undefined;
 
@@ -811,6 +817,7 @@ export class JavaPresenter implements SessionPresenter {
      * @param parts - One bit a part, the cape first.
      */
     public async showSkinParts(runtimeId: bigint, parts: number): Promise<void> {
+        if (runtimeId === this.ownRuntimeId) this.ownSkinParts = parts;
         this.send(SetEntityData, javaSkinPartsOf(Number(runtimeId), parts));
     }
 
@@ -1133,6 +1140,11 @@ export class JavaPresenter implements SessionPresenter {
      *
      * The client keeps the chunks it holds when `Respawn` names the dimension it is already in,
      * so a move between two worlds of one dimension goes through another dimension first.
+     *
+     * A respawn that keeps no data makes the client a new player with default entity data, which
+     * draws no cape, jacket, sleeves, trouser legs or hat, so the parts it was shown go out again,
+     * as vanilla's restored player sends its entity data.
+     * @javaSee ServerPlayer.restoreFrom
      */
     public async showRespawn({ gamemode, dimension, keepData, replacesWorld }: ShownRespawn): Promise<void> {
         const dataToKeep = keepData ? KEEP_ALL_DATA : 0;
@@ -1142,6 +1154,11 @@ export class JavaPresenter implements SessionPresenter {
         }
         this.send(Respawn, { ...javaSpawnInfoOf(dimension, gamemode), dataToKeep });
         this.send(GameEvent, { event: START_WAITING_FOR_LEVEL_CHUNKS, value: 0 });
+        if (!keepData) {
+            await this.showSkinParts(this.ownRuntimeId, this.ownSkinParts);
+            // Its flags and pose start over too, so the next state goes out whatever it is.
+            this.entityData.delete(this.ownRuntimeId);
+        }
         // A client spawned again holds no chunks, so the next center is sent whatever it is.
         this.center = undefined;
         // Nor its weather, which the world's resend of the current weather shows it again.
