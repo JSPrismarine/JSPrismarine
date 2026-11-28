@@ -394,10 +394,26 @@ export class CommandManager implements Service {
             this.functionParseCache.set(commandLine, parsed);
         }
 
+        // A line that did not parse throws out of `execute` below, and the runtime warns about it
+        // with its function and line.
+        if (parsed.getReader().canRead()) {
+            dispatcher.execute(parsed);
+            return {};
+        }
+
         // Vanilla argument parsers do not read the source; copy the cached context so each
         // execution and redirect modifier sees its current source, not the source from the miss.
-        const results = dispatcher.execute(parsed.copyFor(source));
-        return Array.isArray(results) ? summed(results) : {};
+        try {
+            const results = dispatcher.execute(parsed.copyFor(source));
+            return Array.isArray(results) ? summed(results) : {};
+        } catch (error: unknown) {
+            // A line that parsed and then refused, such as `data get entity @p` with nobody
+            // online, failed as a command, as Java's `sendFailure` reports it: to the source,
+            // which for a tick function is the debug log. It runs nothing, as a thrown line does.
+            if (!(error instanceof CommandSyntaxException)) throw error;
+            source.sendError(error.getMessage());
+            return {};
+        }
     }
 
     /**
@@ -505,6 +521,12 @@ export class CommandManager implements Service {
      * The source `#minecraft:tick` and `#minecraft:load` run with: the server
      * itself, in the default world, with every permission and nobody to talk
      * to. Java's is the same stack the console runs with, silenced.
+     *
+     * A command that fails here, such as `/clear` with nothing to clear or `/kill` with nobody to
+     * kill, is routine for a tick function and repeats twenty times a second, so it goes to the
+     * debug log, as Java drops it. So does a parsed line that refuses as it runs, which
+     * {@link CommandManager.runFunctionLine} reports to this source. A line that does not parse
+     * still warns, through the runtime's diagnostics.
      */
     private internalSource(): CommandSource {
         return createCommandSource({
@@ -512,7 +534,7 @@ export class CommandManager implements Service {
             dimension: dimensionIdOf(this.server.getWorldManager().getEntryWorld()),
             permissionLevel: CommandPermissionLevel.INTERNAL,
             silent: true,
-            onError: (message) => this.server.getLogger().warn(`§cfunction:§r ${message}`)
+            onError: (message) => this.server.getLogger().debug(`function: ${message}`)
         });
     }
 
