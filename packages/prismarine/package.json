@@ -3178,7 +3178,7 @@
         "@jsprismarine/worldgen": "workspace:*",
         "jose": "6.2.18",
         "jsonc-parser": "3.3.1",
-        "minimatch": "10.2.6"
+        "minimatch": "11.0.1"
     },
     "optionalDependencies": {
         "@jsprismarine/script-host": "workspace:*"
