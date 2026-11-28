@@ -154,6 +154,7 @@
         "ClientboundCommandSuggestionsPacket.STREAM_CODEC": "net/minecraft/network/protocol/game/ClientboundCommandSuggestionsPacket.STREAM_CODEC",
         "ClientboundContainerSetContentPacket.STREAM_CODEC": "net/minecraft/network/protocol/game/ClientboundContainerSetContentPacket.STREAM_CODEC",
         "ClientboundContainerSetSlotPacket.STREAM_CODEC": "net/minecraft/network/protocol/game/ClientboundContainerSetSlotPacket.STREAM_CODEC",
+        "ClientboundCooldownPacket.STREAM_CODEC": "net/minecraft/network/protocol/game/ClientboundCooldownPacket.STREAM_CODEC",
         "ClientboundCustomChatCompletionsPacket.STREAM_CODEC": "net/minecraft/network/protocol/game/ClientboundCustomChatCompletionsPacket.STREAM_CODEC",
         "ClientboundCustomPayloadPacket.CONFIG_STREAM_CODEC": "net/minecraft/network/protocol/common/ClientboundCustomPayloadPacket.CONFIG_STREAM_CODEC",
         "ClientboundDeleteChatPacket.STREAM_CODEC": "net/minecraft/network/protocol/game/ClientboundDeleteChatPacket.STREAM_CODEC",
@@ -1234,6 +1235,9 @@
         "net/minecraft/network/protocol/game/ClientboundContainerSetSlotPacket.STREAM_CODEC": {
             "26.3": "sha256:8fc445c0a902d93a9c37fd1b96e7aae3baf4db26b815ab90e02757a08a9c5504",
             "26.4-pre-1": "sha256:8fc445c0a902d93a9c37fd1b96e7aae3baf4db26b815ab90e02757a08a9c5504"
+        },
+        "net/minecraft/network/protocol/game/ClientboundCooldownPacket.STREAM_CODEC": {
+            "26.3": "sha256:3cb3ae6b3e2cad50c8d7737c6b11060dbfa9571e7a60fa51d66cb67dc66edb76"
         },
         "net/minecraft/network/protocol/game/ClientboundCustomChatCompletionsPacket.STREAM_CODEC": {
             "26.3": "sha256:b96e8b4d061550dccaf44bb91c046f4a2de70898b0b57b3d3511bd4b6c0d75b3"
