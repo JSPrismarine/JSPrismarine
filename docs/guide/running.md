@@ -591,11 +591,12 @@ to `view-distance`, nearest first and paced as a Bedrock player's chunks are, wi
 biomes a Java client knows and the light the server's light engine keeps. As they walk, the chunks
 they come into view of follow. Their chat reaches every player and the console, and other
 players' chat, the server's messages and command output reach them; their commands run as any
-player's do. Players of both editions see a Java player's own skin: Java players from the signed
-profile Mojang's session server returned, and Bedrock players from the skin image the server
-fetches from Mojang's texture server as the player joins. A player in offline mode has no signed
-skin and is shown with a default one, and so is a player whose skin the texture server does not
-return in time, to Bedrock players. Java players see the players and mobs around them,
+player's do. Players of both editions see a Java player's own skin and cape: Java players from
+the signed profile Mojang's session server returned, with the cape and outer layers that player's
+skin settings show, and Bedrock players from the skin and cape images the server fetches from
+Mojang's texture server as the player joins. A player in offline mode has no signed skin and is
+shown with a default one, and so is a player whose skin the texture server does not return in
+time, to Bedrock players. Java players see the players and mobs around them,
 which come and go from their tab list and screen as Bedrock players' do, and move as
 the server moves them, with their equipment and whether they crouch, sprint, swim, glide, sleep or
 burn. A Java player's own sprinting, sneaking and jumps count as a Bedrock player's do: other

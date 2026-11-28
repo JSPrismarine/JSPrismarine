@@ -1,6 +1,8 @@
 import { deflateSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 
+import { createDefaultSkinImage } from '@jsprismarine/auth/DefaultSkin';
+
 import { decodePng, fetchJavaSkin, skinSheetOf, skinTextureOf, texturesPropertyOf } from './javaSkin';
 
 const chunk = (type: string, body: Buffer): Buffer => {
@@ -38,13 +40,19 @@ const png = (
     ]);
 };
 
-/** A `textures` property value naming `url`, with the slim model when asked. */
-const texturesValue = (url: string, slim = false): string =>
+/** A `textures` property value naming `url`, with the slim model when asked, and a cape when given one. */
+const texturesValue = (url: string, slim = false, cape?: string): string =>
     Buffer.from(
-        JSON.stringify({ textures: { SKIN: { url, ...(slim ? { metadata: { model: 'slim' } } : {}) } } })
+        JSON.stringify({
+            textures: {
+                SKIN: { url, ...(slim ? { metadata: { model: 'slim' } } : {}) },
+                ...(cape === undefined ? {} : { CAPE: { url: cape } })
+            }
+        })
     ).toString('base64');
 
 const SKIN_URL = 'http://textures.minecraft.net/texture/abc123';
+const CAPE_URL = 'http://textures.minecraft.net/texture/cape456';
 
 describe('skinTextureOf', () => {
     it("reads the skin's address over HTTPS, and its arms", () => {
@@ -53,6 +61,16 @@ describe('skinTextureOf', () => {
             slim: false
         });
         expect(skinTextureOf(texturesValue(SKIN_URL, true))?.slim).toBe(true);
+    });
+
+    it("reads the cape's address over HTTPS, and leaves out one off Mojang's texture server", () => {
+        expect(skinTextureOf(texturesValue(SKIN_URL, false, CAPE_URL))?.cape).toBe(
+            'https://textures.minecraft.net/texture/cape456'
+        );
+        expect(skinTextureOf(texturesValue(SKIN_URL, false, 'https://example.com/cape'))).toStrictEqual({
+            url: 'https://textures.minecraft.net/texture/abc123',
+            slim: false
+        });
     });
 
     it("names no skin off Mojang's texture server, or for a property that is not one", () => {
@@ -176,6 +194,56 @@ describe('fetchJavaSkin', () => {
         expect(JSON.parse(skin!.getResourcePatch())).toStrictEqual({
             geometry: { default: 'geometry.humanoid.customSlim' }
         });
+    });
+
+    const capePng = png(
+        64,
+        32,
+        8,
+        6,
+        Array.from({ length: 32 }, () => Buffer.alloc(64 * 4, 0x40))
+    );
+
+    it('fetches the cape beside the skin, as the Bedrock cape on the classic skin', async () => {
+        const property = { value: texturesValue(SKIN_URL, false, CAPE_URL), signature: 'c2ln' };
+        const skin = await fetchJavaSkin(
+            property,
+            async (url) => new Response(url.endsWith('cape456') ? capePng : skinPng)
+        );
+        const cape = skin?.getCape();
+
+        expect(cape?.getId()).toBe('jsprismarine:java_cape_cape456');
+        expect([cape?.getImage().width, cape?.getImage().height]).toStrictEqual([64, 32]);
+        expect(cape?.getImage().data).toStrictEqual(Buffer.alloc(64 * 32 * 4, 0x40));
+        expect(skin?.isCapeOnClassicSkin()).toBe(true);
+    });
+
+    it('puts the cape of a profile on the default skin over that skin', async () => {
+        const capeOnly = Buffer.from(JSON.stringify({ textures: { CAPE: { url: CAPE_URL } } })).toString('base64');
+        const asked: string[] = [];
+        const skin = await fetchJavaSkin({ value: capeOnly, signature: 'c2ln' }, async (url) => {
+            asked.push(url);
+            return new Response(capePng);
+        });
+
+        expect(asked).toStrictEqual(['https://textures.minecraft.net/texture/cape456']);
+        expect(skin?.getId()).toBe('jsprismarine:java_player');
+        expect(skin?.getImage().data).toStrictEqual(createDefaultSkinImage());
+        expect(skin?.getCape().getId()).toBe('jsprismarine:java_cape_cape456');
+    });
+
+    it('keeps the skin without a cape when the cape cannot be read, or is not 64 by 32', async () => {
+        const property = { value: texturesValue(SKIN_URL, false, CAPE_URL), signature: null };
+        const failing = await fetchJavaSkin(property, async (url) =>
+            url.endsWith('cape456') ? new Response('', { status: 500 }) : new Response(skinPng)
+        );
+        const oversized = await fetchJavaSkin(property, async () => new Response(skinPng));
+
+        for (const skin of [failing, oversized]) {
+            expect(skin?.getImage().width).toBe(64);
+            expect(skin?.getCape().getId()).toBe('');
+            expect(skin?.isCapeOnClassicSkin()).toBe(false);
+        }
     });
 
     it('gives nothing when the texture server fails or answers with something else', async () => {

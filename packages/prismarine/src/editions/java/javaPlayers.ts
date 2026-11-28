@@ -42,7 +42,7 @@ import type { TransportConnection } from '../../network/transport/Transport';
 import type { JavaProfile } from './javaAuth';
 import { javaBlockTranslation, javaItemTranslation } from './editionTranslation';
 import type { JavaTexturesProperty } from './javaSkin';
-import { fetchJavaSkin, texturesPropertyOf } from './javaSkin';
+import { DEFAULT_SKIN_ID, fetchJavaSkin, texturesPropertyOf } from './javaSkin';
 import type { JavaSend } from './JavaPresenter';
 import { JavaPresenter } from './JavaPresenter';
 import { JavaChunkTranslator } from './javaChunk';
@@ -54,7 +54,7 @@ import { JavaChunkTranslator } from './javaChunk';
  */
 export const javaPlayerSkin = (): Skin =>
     Skin.fromJWT({
-        SkinId: 'jsprismarine:java_player',
+        SkinId: DEFAULT_SKIN_ID,
         CapeId: '',
         SkinResourcePatch: Buffer.from(DEFAULT_SKIN_RESOURCE_PATCH).toString('base64'),
         PlayFabId: '',
