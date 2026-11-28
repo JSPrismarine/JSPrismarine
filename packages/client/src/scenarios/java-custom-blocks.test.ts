@@ -42,10 +42,47 @@ describe("a Java Edition client and an addon's custom block", () => {
                                 }
                             }
                         }
+                    }),
+                    'blocks/rug.json': json({
+                        format_version: '1.21.0',
+                        'minecraft:block': {
+                            description: { identifier: 'loopback:rug', menu_category: { category: 'construction' } },
+                            components: {
+                                'minecraft:collision_box': false,
+                                'minecraft:geometry': 'geometry.loopback.rug',
+                                'minecraft:material_instances': {
+                                    '*': { texture: 'loopback_crate', render_method: 'opaque' }
+                                }
+                            }
+                        }
                     })
                 }),
                 'addons/loopback-crate-resources.mcpack': mcpack('resources', '7b2c3d4e-5f6a-4b7c-8d9e-0f1a2b3c4d51', {
                     'textures/blocks/crate.tga': tga(),
+                    'models/blocks/rug.geo.json': json({
+                        format_version: '1.21.0',
+                        'minecraft:geometry': [
+                            {
+                                description: {
+                                    identifier: 'geometry.loopback.rug',
+                                    texture_width: 16,
+                                    texture_height: 16
+                                },
+                                bones: [
+                                    {
+                                        name: 'rug',
+                                        cubes: [
+                                            {
+                                                origin: [-8, 0, -8],
+                                                size: [16, 1, 16],
+                                                uv: { up: { uv: [0, 0], uv_size: [16, 16] } }
+                                            }
+                                        ]
+                                    }
+                                ]
+                            }
+                        ]
+                    }),
                     'textures/terrain_texture.json': json({
                         resource_pack_name: 'loopback',
                         texture_data: { loopback_crate: { textures: 'textures/blocks/crate' } }
@@ -140,8 +177,30 @@ describe("a Java Edition client and an addon's custom block", () => {
         expect(restored).toBe(true);
     });
 
-    it("keeps the crate's borrowed state in java-content.json, beside the config", () => {
+    it("is sent a rug nothing collides with as a borrowed tripwire state, drawn by the rug's geometry", async () => {
+        const java = await loopback.joinJava('Robin');
+        const { x, y, z } = java.getPose()!;
+        const at = { x: Math.floor(x) - 2, y: Math.floor(y), z: Math.floor(z) };
+        let state: number | undefined;
+        void java
+            .next(BlockUpdate, ({ position }) => position.x === at.x && position.y === at.y && position.z === at.z)
+            .then((update) => {
+                state = update.state;
+            });
+        expect((await loopback.command(`setblock ${at.x} ${at.y} ${at.z} loopback:rug`)).ran).toBe(true);
+        await loopback.untilJava(() => state !== undefined, "Robin's client was never shown the rug");
+
+        expect(BLOCK_STATES.stateOf(state!)?.name).toBe('minecraft:tripwire');
+        const files = javaPackFiles(java);
+        const text = (file: string): unknown => JSON.parse(new TextDecoder().decode(files.get(file)));
+        expect(text('assets/loopback/models/block/rug.json')).toEqual({
+            textures: { particle: 'bedrock:blocks/crate', m_up: 'bedrock:blocks/crate' },
+            elements: [{ from: [0, 0, 0], to: [16, 1, 16], faces: { up: { uv: [16, 16, 0, 0], texture: '#m_up' } } }]
+        });
+    });
+
+    it("keeps each custom block's borrowed state in java-content.json, beside the config", () => {
         const written = JSON.parse(readFileSync(path.join(loopback.stateRoot, 'java-content.json'), 'utf8'));
-        expect(Object.keys(written.blocks)).toEqual(['loopback:crate[]']);
+        expect(Object.keys(written.blocks)).toEqual(['loopback:crate[]', 'loopback:rug[]']);
     });
 });
