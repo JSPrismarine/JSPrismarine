@@ -383,6 +383,31 @@ describe.skipIf(!scriptHostAvailable())('WorldScripts custom content', () => {
         );
     });
 
+    it('runs a version 1 hook with only its event, whose block answers isValid()', () => {
+        const { scripts, world, log } = start(
+            `import { world } from '@minecraft/server';
+            world.beforeEvents.worldInitialize.subscribe(({ blockComponentRegistry }) => {
+                blockComponentRegistry.registerCustomComponent('jsp:old', {
+                    onPlace(...args) {
+                        console.warn(args.length + ' ' + args[0].constructor.name + ' ' + args[0].block.isValid());
+                    }
+                });
+            });`,
+            '1.16.0'
+        );
+        scripts.flush();
+        world.setBlock('minecraft:overworld', AT, { typeId: 'minecraft:stone', states: {} });
+        sinkOf(world).block({
+            hook: 'onPlace',
+            block: AT,
+            components: [{ name: 'jsp:old', params: {} }],
+            previousBlock: { typeId: 'minecraft:air', states: {} }
+        });
+        scripts.flush();
+        expect(log.lines.filter((line) => line.startsWith('error'))).toEqual([]);
+        expect(log.printed()).toContain('1 BlockComponentOnPlaceEvent true');
+    });
+
     it('binds no sink for a pack that registers no component, and takes it off the world on shutdown', () => {
         const { world } = start(`import { system } from '@minecraft/server';`);
         expect(world.componentSink).toBeUndefined();

@@ -42,10 +42,11 @@ export interface RegisteredComponent<Owner> {
     readonly component: ScriptHandle;
     readonly hooks: ReadonlyMap<string, ScriptHandle>;
     /**
-     * The event class each hook's first argument is, from the pack's own `@minecraft/server`
-     * version, such as `BlockComponentOnPlaceEvent`.
+     * The classes of each hook's arguments, from the pack's own `@minecraft/server` version: the
+     * event class first, such as `BlockComponentOnPlaceEvent`, then `CustomComponentParameters`
+     * from version 2.0.0 on. A version 1 hook takes only the event.
      */
-    readonly eventClasses: ReadonlyMap<string, string>;
+    readonly hookArguments: ReadonlyMap<string, readonly string[]>;
 }
 
 /** What a pack's members register through. */
@@ -230,18 +231,18 @@ export class CustomContent<Owner> {
                         `${what} custom component '${name}' was already registered.`
                     );
                 }
-                const eventClasses = new Map<string, string>();
+                const hookArguments = new Map<string, readonly string[]>();
                 for (const hook of hooks.keys()) {
                     const member = declared.get(hook);
-                    const eventClass = member?.kind === 'property' ? firstArgument(member.type) : undefined;
-                    if (eventClass !== undefined) eventClasses.set(hook, eventClass);
+                    const classes = member?.kind === 'property' ? argumentClasses(member.type) : [];
+                    if (classes.length > 0) hookArguments.set(hook, classes);
                 }
                 registered.set(name, {
                     owner: owner(),
                     name,
                     component: this.engine.duplicate(component),
                     hooks,
-                    eventClasses
+                    hookArguments
                 });
             },
             registerDimension: (typeId) => {
@@ -370,12 +371,9 @@ const toScriptArray = (engine: ScriptEngine, values: readonly string[]): ScriptH
     return parsed;
 };
 
-/** The class a closure's first argument is, such as the event class of a component hook. */
-const firstArgument = (type: unknown): string | undefined => {
-    const closure = closureOf(type);
-    const [first] = closure?.arguments ?? [];
-    return typeof first === 'string' ? first : undefined;
-};
+/** The classes a closure's arguments are, such as the event class of a component hook. */
+const argumentClasses = (type: unknown): readonly string[] =>
+    (closureOf(type)?.arguments ?? []).filter((argument) => typeof argument === 'string');
 
 /** How BDS writes a hook's closure type in a conversion error. */
 const closureText = (type: unknown): string => {

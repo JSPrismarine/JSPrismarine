@@ -2531,22 +2531,26 @@ export class WorldScripts {
             if (use.legacy === true && LEGACY_SKIPPED_HOOKS.has(hook)) continue;
             const registered = this.custom.component(kind, use.name);
             const callback = registered?.hooks.get(hook);
-            const eventClass = registered?.eventClasses.get(hook);
+            const [eventClass, parametersClass] = registered?.hookArguments.get(hook) ?? [];
             if (registered === undefined || callback === undefined || eventClass === undefined) continue;
             const loaded = registered.owner;
             const made = this.create(loaded, eventClass, TAG.componentEvent, JSON.stringify(event));
-            const parameters = this.create(
-                loaded,
-                'CustomComponentParameters',
-                TAG.componentParameters,
-                use.legacy === true ? '' : JSON.stringify(use.params ?? {})
-            );
+            // A version 1 pack's hooks take only the event, and its module has no parameters class.
+            const parameters =
+                parametersClass === undefined
+                    ? undefined
+                    : this.create(
+                          loaded,
+                          parametersClass,
+                          TAG.componentParameters,
+                          use.legacy === true ? '' : JSON.stringify(use.params ?? {})
+                      );
             try {
                 this.invoke(
                     loaded,
                     callback,
                     before ? 'restricted_execution' : 'default',
-                    [made, parameters],
+                    parameters === undefined ? [made] : [made, parameters],
                     registered.component
                 );
                 if (before) {
@@ -2555,7 +2559,7 @@ export class WorldScripts {
                 }
             } finally {
                 this.engine.free(made);
-                this.engine.free(parameters);
+                if (parameters !== undefined) this.engine.free(parameters);
             }
         }
         return canceled;
