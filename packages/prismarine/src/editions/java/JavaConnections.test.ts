@@ -83,6 +83,8 @@ import { Gametype } from '@jsprismarine/minecraft';
 import { Vector3 } from '@jsprismarine/math';
 import { EYE_HEIGHT } from '../../entity/playerEyes';
 import { stub } from '../../testing/stub.test.helper';
+import { JavaPresenter } from './JavaPresenter';
+import type { JavaSend } from './JavaPresenter';
 import type { KeepAliveTimer } from '../../player/KeepAlive';
 import type PlayerSession from '../../player/PlayerSession';
 import type { ShownDimension } from '../../player/presenter/SessionPresenter';
@@ -124,6 +126,20 @@ const NETHER: ShownDimension = { id: 'minecraft:the_nether', seaLevel: 32, bedro
 /** The dimension types the client is configured with, in network id order. */
 const DIMENSION_TYPES =
     CONFIGURATION.registries.find(({ registry }) => registry === 'minecraft:dimension_type')?.entries ?? [];
+
+/**
+ * A player in the world, whose presenter speaks through the connection as the one `javaPlayers`
+ * builds does: the join sends the client its own skin parts through it.
+ */
+const seated =
+    (player: Partial<SessionPlayer>) =>
+    (send: JavaSend): PlayerSession =>
+        stub<PlayerSession>({
+            runtimeId: 7n,
+            sendAvailableCommands: async () => {},
+            presenter: new JavaPresenter(send, 7n),
+            getPlayer: () => stub<SessionPlayer>(player)
+        });
 
 describe('JavaConnections', () => {
     let transport: TcpTransport | undefined;
@@ -390,18 +406,13 @@ describe('JavaConnections', () => {
         const did: string[] = [];
         let left: () => void = () => {};
         const leaving = new Promise<void>((resolve) => (left = resolve));
-        const session = stub<PlayerSession>({
-            runtimeId: 7n,
-            sendAvailableCommands: async () => {},
-            getPlayer: () =>
-                stub<SessionPlayer>({
-                    yaw: 90,
-                    pitch: 0,
-                    // Falling, which the client is told along with where it stands.
-                    getVelocity: () => ({ x: 0, y: -0.0784, z: 0 }),
-                    gamemode: Gametype.CREATIVE,
-                    getPosition: () => new Vector3(8.5, -60 + EYE_HEIGHT, 8.5)
-                })
+        const session = seated({
+            yaw: 90,
+            pitch: 0,
+            // Falling, which the client is told along with where it stands.
+            getVelocity: () => ({ x: 0, y: -0.0784, z: 0 }),
+            gamemode: Gametype.CREATIVE,
+            getPosition: () => new Vector3(8.5, -60 + EYE_HEIGHT, 8.5)
         });
         new JavaConnections(transport, {
             status,
@@ -415,10 +426,10 @@ describe('JavaConnections', () => {
             world: {
                 players: {
                     refusalOf: async () => undefined,
-                    join: async (profile, verified, _id, _address, locale) => {
+                    join: async (profile, verified, _id, _address, locale, _skinParts, send) => {
                         did.push(`join ${profile.name} ${verified ? 'java' : 'offline'} ${locale}`);
                         // A player whose record left them in the Nether.
-                        return { session, feet: { x: 8.5, y: -60, z: 8.5 }, dimension: NETHER };
+                        return { session: session(send), feet: { x: 8.5, y: -60, z: 8.5 }, dimension: NETHER };
                     },
                     showWorld: async (_session, viewDistance) => void did.push(`show world ${viewDistance}`),
                     announce: async () => void did.push('announce'),
@@ -605,17 +616,12 @@ describe('JavaConnections', () => {
         transport = new TcpTransport(new ConnectionIds(), quiet);
         const queued: string[] = [];
         const apply: (() => void)[] = [];
-        const session = stub<PlayerSession>({
-            runtimeId: 7n,
-            sendAvailableCommands: async () => {},
-            getPlayer: () =>
-                stub<SessionPlayer>({
-                    yaw: 0,
-                    pitch: 0,
-                    getVelocity: () => ({ x: 0, y: 0, z: 0 }),
-                    gamemode: Gametype.CREATIVE,
-                    getPosition: () => new Vector3(8.5, -60 + EYE_HEIGHT, 8.5)
-                })
+        const session = seated({
+            yaw: 0,
+            pitch: 0,
+            getVelocity: () => ({ x: 0, y: 0, z: 0 }),
+            gamemode: Gametype.CREATIVE,
+            getPosition: () => new Vector3(8.5, -60 + EYE_HEIGHT, 8.5)
         });
         // Inputs wait for an input step that only the test runs.
         const held = (what: string) => {
@@ -634,7 +640,11 @@ describe('JavaConnections', () => {
             world: {
                 players: {
                     refusalOf: async () => undefined,
-                    join: async () => ({ session, feet: { x: 8.5, y: -60, z: 8.5 }, dimension: OVERWORLD }),
+                    join: async (_profile, _verified, _id, _address, _locale, _skinParts, send) => ({
+                        session: session(send),
+                        feet: { x: 8.5, y: -60, z: 8.5 },
+                        dimension: OVERWORLD
+                    }),
                     showWorld: async () => {},
                     announce: async () => {},
                     showSkinParts: async () => {},
@@ -679,17 +689,12 @@ describe('JavaConnections', () => {
 
     it('shows everyone the skin parts a client changes while its player joins, once it is in the world', async () => {
         transport = new TcpTransport(new ConnectionIds(), quiet);
-        const session = stub<PlayerSession>({
-            sendAvailableCommands: async () => {},
-            runtimeId: 7n,
-            getPlayer: () =>
-                stub<SessionPlayer>({
-                    yaw: 0,
-                    pitch: 0,
-                    getVelocity: () => ({ x: 0, y: 0, z: 0 }),
-                    gamemode: Gametype.CREATIVE,
-                    getPosition: () => new Vector3(8.5, -60 + EYE_HEIGHT, 8.5)
-                })
+        const session = seated({
+            yaw: 0,
+            pitch: 0,
+            getVelocity: () => ({ x: 0, y: 0, z: 0 }),
+            gamemode: Gametype.CREATIVE,
+            getPosition: () => new Vector3(8.5, -60 + EYE_HEIGHT, 8.5)
         });
         const joining: number[] = [];
         const shown: number[] = [];
@@ -707,10 +712,10 @@ describe('JavaConnections', () => {
             world: {
                 players: {
                     refusalOf: async () => undefined,
-                    join: async (_profile, _verified, _id, _address, _locale, skinParts) => {
+                    join: async (_profile, _verified, _id, _address, _locale, skinParts, send) => {
                         joining.push(skinParts ?? -1);
                         await joinHeld;
-                        return { session, feet: { x: 8.5, y: -60, z: 8.5 }, dimension: OVERWORLD };
+                        return { session: session(send), feet: { x: 8.5, y: -60, z: 8.5 }, dimension: OVERWORLD };
                     },
                     showWorld: async () => {},
                     announce: async () => {},
@@ -755,17 +760,12 @@ describe('JavaConnections', () => {
         let hangUp: (reason: JavaText) => Promise<void> = async () => {};
         let left: () => void = () => {};
         const leaving = new Promise<void>((resolve) => (left = resolve));
-        const session = stub<PlayerSession>({
-            runtimeId: 7n,
-            sendAvailableCommands: async () => {},
-            getPlayer: () =>
-                stub<SessionPlayer>({
-                    yaw: 0,
-                    pitch: 0,
-                    getVelocity: () => ({ x: 0, y: 0, z: 0 }),
-                    gamemode: Gametype.CREATIVE,
-                    getPosition: () => new Vector3(8.5, -60 + EYE_HEIGHT, 8.5)
-                })
+        const session = seated({
+            yaw: 0,
+            pitch: 0,
+            getVelocity: () => ({ x: 0, y: 0, z: 0 }),
+            gamemode: Gametype.CREATIVE,
+            getPosition: () => new Vector3(8.5, -60 + EYE_HEIGHT, 8.5)
         });
         new JavaConnections(transport, {
             status,
@@ -779,9 +779,9 @@ describe('JavaConnections', () => {
             world: {
                 players: {
                     refusalOf: async () => undefined,
-                    join: async (_profile, _verified, _id, _address, _locale, _skinParts, _send, close) => {
+                    join: async (_profile, _verified, _id, _address, _locale, _skinParts, send, close) => {
                         hangUp = close;
-                        return { session, feet: { x: 8.5, y: -60, z: 8.5 }, dimension: OVERWORLD };
+                        return { session: session(send), feet: { x: 8.5, y: -60, z: 8.5 }, dimension: OVERWORLD };
                     },
                     showWorld: async () => {},
                     announce: async () => {},
