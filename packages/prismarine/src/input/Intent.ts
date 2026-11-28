@@ -15,6 +15,7 @@ import type { Lane } from '@jsprismarine/protocol/handler/Lane';
 import { strictestLane } from '@jsprismarine/protocol/handler/Lane';
 import type { ChatSignature } from '../chat/Chat';
 import type { ShownGameRule } from '../content/world/gameRules';
+import type { ContainerClick } from '../inventory/containerClicks';
 import type { CommandRequest, ShownStack } from '../player/presenter/SessionPresenter';
 
 /**
@@ -186,6 +187,11 @@ export interface IntentPayloads {
      * container type the client sent, which the reply echoes until the presenter owns the reply.
      */
     readonly closeContainer: { readonly window: number; readonly containerType: number };
+    /**
+     * The player clicked a slot of a window, by window id: the slot, the button and how the click
+     * moves stacks, which the server works out the moves of as vanilla's container menu does.
+     */
+    readonly clickContainer: ContainerClick & { readonly window: number };
     /** The player moved its hand to a hotbar slot, 0 to 8. */
     readonly selectHotbarSlot: { readonly slot: number };
     /**
@@ -423,6 +429,8 @@ export const Intents = {
     playerInitialized: { lane: 'input' },
     // Writes the inventory and may drop items into the world.
     closeContainer: { lane: 'input' },
+    // Moves stacks between the player's slots and a block's, and may throw some into the world.
+    clickContainer: { lane: 'input' },
     // Writes the hand slot, which replication shows the players that see the sender.
     selectHotbarSlot: { lane: 'input' },
     // Breaks blocks and times the mining in the world.

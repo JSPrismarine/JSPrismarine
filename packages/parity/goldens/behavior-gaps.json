@@ -4043,7 +4043,7 @@
         },
         "containers:inventory-clicks": {
             "kind": "deferred",
-            "reason": "In Java: A survival client moves, splits, drags and crafts stacks by clicking slots, and closes the window. For a Java client here: play/serverbound/container_click (pick up a stack) decodes into nothing; play/clientbound/set_player_inventory has no layout.",
+            "reason": "In Java: A survival client moves, splits, drags and crafts stacks by clicking slots, and closes the window. For a Java client here: play/clientbound/set_player_inventory has no layout.",
             "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3769"
         },
         "containers:open-containers": {

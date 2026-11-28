@@ -30,6 +30,7 @@ import {
     SetCarriedItem,
     SetCreativeModeSlot,
     SetCenterChunk,
+    SetCursorItem,
     SetEntityData,
     UseItemOn,
     WIN_GAME
@@ -207,6 +208,37 @@ describe('a Java Edition client', () => {
         await untilReceived(emptied, "Alex's client still shows the stone in its hand");
     });
 
+    it('picks a stack up out of its off hand and puts it down in its main inventory', async () => {
+        const alex = loopback.server
+            .getSessionManager()
+            .getSessions()
+            .find((entry) => entry.getName() === 'Alex')!;
+        const inventory = alex.getPlayer().getInventory();
+        // The four stone the swap left in the off hand, window slot 45; slot 9 is the main inventory's first.
+        const click = (slot: number, carried: { item: string; count: number } | null) =>
+            java.send(ContainerClick, {
+                window: 0,
+                stateId: 1,
+                slot,
+                button: 0,
+                input: 'pickup',
+                changed: [],
+                carried: carried === null ? null : { ...carried, added: [], removed: [] }
+            });
+
+        const picked = java.next(SetCursorItem, ({ item }) => item?.count === 4);
+        click(45, { item: 'minecraft:stone', count: 4 });
+        await untilReceived(picked, 'the stone never came onto the cursor');
+        expect(inventory.container('offhand').get(0)).toBeNull();
+
+        click(9, null);
+        await loopback.untilJava(
+            () => inventory.container('inventory').get(9)?.getAmount() === 4,
+            'the stone never went down in the main inventory'
+        );
+        expect(inventory.container('cursor').get(0)).toBeNull();
+    });
+
     it('opens a chest, is answered a click with the chest as the server holds it, and closes it', async () => {
         const alex = loopback.server
             .getSessionManager()
@@ -238,8 +270,10 @@ describe('a Java Edition client', () => {
         expect(items).toHaveLength(27 + 36);
         expect(items[0]?.count).toBe(3);
 
-        // The client takes the sticks onto its cursor; the server moves nothing and says so.
-        const answered = java.next(ContainerSetContent, (content) => content.window === window);
+        // The client takes the sticks onto its cursor; the server moves nothing in a chest yet,
+        // and shows the slot and the cursor back.
+        const slotShown = java.next(ContainerSetSlot, (shown) => shown.window === window && shown.slot === 0);
+        const cursorShown = java.next(SetCursorItem);
         java.send(ContainerClick, {
             window,
             stateId: 1,
@@ -249,8 +283,9 @@ describe('a Java Edition client', () => {
             changed: [{ slot: 0, stack: null }],
             carried: { item: 'minecraft:stick', count: 3, added: [], removed: [] }
         });
-        const answer = await untilReceived(answered, 'the click was never answered');
-        expect([answer.items[0]?.count, answer.carried]).toEqual([3, null]);
+        const slot = await untilReceived(slotShown, "the chest's slot was never shown back");
+        const cursor = await untilReceived(cursorShown, 'the cursor was never shown back');
+        expect([slot.item?.count, cursor.item]).toEqual([3, null]);
 
         java.send(ContainerCloseServerbound, { window });
         await loopback.untilJava(() => alex.getOpenBlockContainer() === undefined, 'the chest never closed');

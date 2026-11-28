@@ -70,7 +70,6 @@ import type PlayerSession from '../../../player/PlayerSession';
 import { javaLocaleOf, javaViewDistanceOf } from '../javaClientInformation';
 import type { JavaConnection } from '../JavaConnection';
 import type { JavaWorldHost } from '../JavaConnections';
-import { refuseJavaContainerClick } from '../javaContainers';
 import { hearPluginMessage } from '../javaPlay';
 import { javaCreativeSlotIntentOf, javaHotbarIntentOf } from '../javaInventory';
 import {
@@ -360,11 +359,14 @@ export const PLAY_HANDLERS: readonly JavaPacketHandler[] = [
             containerType: open?.windowId === window ? open.screen : WindowTypes.INVENTORY
         };
     }),
-    // A click, which the server answers with the window as it holds it; see `javaContainers`.
-    javaHandler(ContainerClick, ({ window }, context) => {
-        const { session } = inWorld(context, ContainerClick);
-        session.released(refuseJavaContainerClick(session, window));
-    }),
+    // A click on a window's slot, which the server works out the moves of.
+    intentHandler(ContainerClick, ({ window, slot, button, input }) => ({
+        kind: 'clickContainer',
+        window,
+        slot,
+        button,
+        input
+    })),
     // A tab the advancements screen opened. Closing the screen changes nothing.
     intentHandler(SeenAdvancements, ({ seen }) =>
         seen.action === JavaSeenAdvancementsAction.OpenedTab

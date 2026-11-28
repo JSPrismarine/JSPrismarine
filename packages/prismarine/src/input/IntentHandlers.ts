@@ -3,6 +3,7 @@ import AnswerFormHandler from './handlers/AnswerFormHandler';
 import AttackEntityHandler from './handlers/AttackEntityHandler';
 import ChangeGameModeHandler from './handlers/ChangeGameModeHandler';
 import ChatHandler from './handlers/ChatHandler';
+import ClickContainerHandler from './handlers/ClickContainerHandler';
 import CloseContainerHandler from './handlers/CloseContainerHandler';
 import CompleteCommandHandler from './handlers/CompleteCommandHandler';
 import DamageAnvilHandler from './handlers/DamageAnvilHandler';
@@ -64,6 +65,7 @@ export {
     AttackEntityHandler,
     ChangeGameModeHandler,
     ChatHandler,
+    ClickContainerHandler,
     CloseContainerHandler,
     CompleteCommandHandler,
     DamageAnvilHandler,
