@@ -32,6 +32,7 @@ import type { Metadata } from '@jsprismarine/protocol/bedrock/wire/structures/Me
 import type { FlattenedCommand } from '@jsprismarine/commands';
 import type { CommandGraph } from '@jsprismarine/commands/commandGraph';
 import type { CommandSuggestions } from '../../command/CommandManager';
+import type { ShownGameRule } from '../../content/world/gameRules';
 
 /**
  * How a message is shown.
@@ -584,6 +585,14 @@ export interface SessionPresenter {
 
     /** Shows the game rules that changed, spelled as the client spells them. */
     showGameRules(rules: readonly GameRule[]): Promise<void>;
+
+    /**
+     * Fills an operator's game rules screen with the world's rules, which a client that has one
+     * asked for.
+     *
+     * @param rules - Each rule by its 1.21.11 id, with its value.
+     */
+    showGameRuleValues(rules: readonly ShownGameRule[]): Promise<void>;
 
     /**
      * Tells the client of a kill its player took part in, for an edition whose client counts

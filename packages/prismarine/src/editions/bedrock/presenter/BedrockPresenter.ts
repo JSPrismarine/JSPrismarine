@@ -833,6 +833,9 @@ export class BedrockPresenter implements SessionPresenter {
         await this.connection.sendDataPacket(packet);
     }
 
+    /** Sends nothing: a Bedrock client's settings screen shows the rules {@link showGameRules} sends. */
+    public async showGameRuleValues(): Promise<void> {}
+
     /** Sends nothing: a Bedrock client completes command lines itself, from `AvailableCommands`. */
     public async showCommandSuggestions(): Promise<void> {}
 

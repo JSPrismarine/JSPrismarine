@@ -8,6 +8,7 @@
  * here instead of quietly reading nothing.
  */
 import { gameRule } from '@jsprismarine/commands';
+import { JAVA_GAME_RULES } from '@jsprismarine/commands/gamerules';
 
 import type { ContentLevelFacts } from './adapter';
 import { PrismarineContentErrors } from '@jsprismarine/errors/prismarine/content';
@@ -148,6 +149,48 @@ export const gameRuleValue = (rules: GameRuleStore | null, name: string): boolea
     }
     return undefined;
 };
+
+/** One game rule by its 1.21.11 id, and its value. */
+export interface ShownGameRule {
+    readonly rule: string;
+    readonly value: boolean | number;
+}
+
+/**
+ * The spelling a world stores one game rule under.
+ *
+ * @param rules - The world's rules.
+ * @param name - Any spelling of the rule.
+ * @returns The stored spelling and the entry, or undefined when the world carries no such rule.
+ */
+export const storedGameRule = (
+    rules: GameRuleStore,
+    name: string
+): { readonly spelling: string; readonly value: boolean | number; readonly editable: boolean } | undefined => {
+    for (const spelling of gameRuleSpellings(name)) {
+        const found = rules.findGameRule(spelling);
+        if (found !== undefined) return { spelling, value: found[0], editable: found[1] };
+    }
+    return undefined;
+};
+
+/**
+ * Every rule of Java's `minecraft:game_rule` registry the world carries, by its id, as a game
+ * rules screen lists them. A rule whose stored value is not of the registry's type, such as the
+ * fire tick that became a radius, reads as the registry's type.
+ *
+ * @param rules - The world's rules.
+ * @returns The rules, in registry order.
+ */
+export const javaGameRuleValues = (rules: GameRuleStore): ShownGameRule[] =>
+    JAVA_GAME_RULES.flatMap(({ name, type }): ShownGameRule[] => {
+        const stored = storedGameRule(rules, name);
+        if (stored === undefined) return [];
+        const { value } = stored;
+        if (type === 'boolean') return typeof value === 'boolean' ? [{ rule: name, value }] : [];
+        if (typeof value === 'number') return [{ rule: name, value }];
+        return name === FIRE_SPREAD_RADIUS ? [{ rule: name, value: fireSpreadRadius(value) }] : [];
+    });
 
 /**
  * Whether a boolean game rule is on.

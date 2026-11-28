@@ -46,6 +46,7 @@ import {
     SetHealth,
     START_WAITING_FOR_LEVEL_CHUNKS,
     GameEvent,
+    GameRuleValues,
     PlayerInfoAction,
     PlayerInfoAdd,
     PlayerInfoRemove,
@@ -123,6 +124,7 @@ import type { ChunkWire } from '../../player/ChunkView';
 import type { EditionTranslation } from './editionTranslation';
 import { javaCommandNodesOf } from './javaCommands';
 import type { CommandSuggestions } from '../../command/CommandManager';
+import type { ShownGameRule } from '../../content/world/gameRules';
 import type { JavaChunkLight } from './javaChunk';
 import { JavaChunkTranslator } from './javaChunk';
 import type { JavaCustomItems } from './JavaCustomItems';
@@ -971,6 +973,11 @@ export class JavaPresenter implements SessionPresenter {
      */
     public async showCommands({ graph }: ShownCommands): Promise<void> {
         this.send(Commands, javaCommandNodesOf(graph()));
+    }
+
+    /** Sends `Game Rule Values`, each value as the text vanilla writes it. */
+    public async showGameRuleValues(rules: readonly ShownGameRule[]): Promise<void> {
+        this.send(GameRuleValues, { values: rules.map(({ rule, value }) => ({ rule, value: String(value) })) });
     }
 
     /** Sends `Command Suggestions Response`, naming the request it answers. */
