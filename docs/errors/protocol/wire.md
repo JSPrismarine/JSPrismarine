@@ -103,6 +103,24 @@ A Java Edition `Boss Event` names an operation past the six that 26.3 defines (a
 and updates to progress, name, style and flags). The packet is corrupt, or comes from a
 release whose operations this server does not know.
 
+## `PROTOCOL_JAVA_BYTE_ARRAY_TOO_LONG`
+
+`A byte array of {length} bytes is longer than the {max} its field allows`
+
+Thrown as `ProtocolWireErrors.JavaByteArrayTooLong`, which extends `Error`.
+
+A Java Edition byte array, such as a chat session's public key or its signature, is longer
+than the field allows. The packet is corrupt, or the client is not one this server speaks to.
+
+## `PROTOCOL_JAVA_CHAT_TYPE_INLINE`
+
+`A chat names its chat type in full, which this server does not read`
+
+Thrown as `ProtocolWireErrors.JavaChatTypeInline`, which extends `Error`.
+
+A Java Edition chat type is written out in full rather than named by its registry id. This
+server names every chat type it sends; seen when reading another server's chat.
+
 ## `PROTOCOL_JAVA_CHUNK_HAS_BLOCK_ENTITIES`
 
 `A chunk carries {count} block entities, which this server does not read`
