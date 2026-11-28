@@ -1,7 +1,11 @@
 import { Difficulty, Gametype, LevelEvent, TitleType } from '@jsprismarine/minecraft';
 import LevelEventPacket from '@jsprismarine/protocol/bedrock/packet/LevelEventPacket';
 import TransferPacket from '@jsprismarine/protocol/bedrock/packet/TransferPacket';
-import { TakeItemActorPacket } from '@jsprismarine/protocol';
+import { CommandOutputPacket, CommandOutputType, TakeItemActorPacket } from '@jsprismarine/protocol';
+import CommandOriginType from '@jsprismarine/protocol/bedrock/wire/structures/CommandOriginType';
+import LegacyTelemetryEventPacket, {
+    LegacyTelemetryEventType
+} from '@jsprismarine/protocol/bedrock/packet/LegacyTelemetryEventPacket';
 import UnlockedRecipesPacket, {
     UnlockedRecipesType
 } from '@jsprismarine/protocol/bedrock/packet/UnlockedRecipesPacket';
@@ -109,6 +113,68 @@ describe('BedrockPresenter', () => {
 
         expect(sent[0]).toBeInstanceOf(SetDefaultGameTypePacket);
         expect(sent[0]).toMatchObject({ gamemode: Gametype.ADVENTURE });
+    });
+
+    describe('answering a command request', () => {
+        const request = { uuid: '00112233-4455-6677-8899-aabbccddeeff', requestId: 'request-7', playerEntityId: 42n };
+        /** A presenter for the player with runtime id 7, which the telemetry names. */
+        const forPlayer = () => {
+            const sent: NetworkPacket[] = [];
+            const bedrock = new BedrockPresenter(
+                { sendDataPacket: async (packet) => void sent.push(packet) },
+                undefined,
+                { runtimeId: 7n, lastInputTick: () => 0n }
+            );
+            return { sent, bedrock };
+        };
+
+        it('echoes the request origin, UUID included, and counts a command that ran', async () => {
+            const { sent, bedrock } = forPlayer();
+
+            await bedrock.showCommandOutcome({ request, line: '/say hi', ran: true, achievements: false });
+
+            expect(sent).toHaveLength(1);
+            const [reply] = sent;
+            if (!(reply instanceof CommandOutputPacket)) throw new Error('expected CommandOutput');
+            const data = reply.getPacketData();
+            expect(data).toMatchObject({
+                outputType: CommandOutputType.AllOutput,
+                successCount: 1,
+                outputMessages: [],
+                dataSet: null
+            });
+            expect(data?.originData).toMatchObject({
+                type: CommandOriginType.Player,
+                requestId: 'request-7',
+                uniqueEntityId: 42n
+            });
+            expect(data?.originData.uuid.toString()).toBe(request.uuid);
+        });
+
+        it('reports a command that did not run with a success count of zero, and tells no telemetry', async () => {
+            const { sent, bedrock } = forPlayer();
+
+            await bedrock.showCommandOutcome({ request, line: '/gamemode creative', ran: false, achievements: true });
+
+            expect(sent.map((packet) => packet.constructor)).toEqual([CommandOutputPacket]);
+            if (!(sent[0] instanceof CommandOutputPacket)) throw new Error('expected CommandOutput');
+            expect(sent[0].getPacketData()).toMatchObject({ successCount: 0 });
+        });
+
+        it('tells a client that can earn achievements of a command that ran, as BDS does', async () => {
+            const { sent, bedrock } = forPlayer();
+
+            await bedrock.showCommandOutcome({ request, line: '/me waves', ran: true, achievements: true });
+
+            expect(sent).toHaveLength(2);
+            expect(sent[1]).toBeInstanceOf(LegacyTelemetryEventPacket);
+            expect(sent[1]).toMatchObject({
+                targetActorId: 7n,
+                eventType: LegacyTelemetryEventType.SlashCommand,
+                usePlayerId: true,
+                eventData: { successCount: 1, errorCount: 0, commandName: 'me', errorList: '' }
+            });
+        });
     });
 
     it('answers a close with the id and type the client sent, never as server initiated', async () => {

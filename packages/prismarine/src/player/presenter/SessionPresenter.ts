@@ -201,6 +201,28 @@ export interface ShownCommands {
 }
 
 /**
+ * The request a client numbered a command line with and waits on the answer to, as Bedrock's
+ * chat screen does: the UUID of this run of the command, the id the client chose for the request,
+ * and the unique entity id of the player it stands for. The answer names all three.
+ */
+export interface CommandRequest {
+    readonly uuid: string;
+    readonly requestId: string;
+    readonly playerEntityId: bigint;
+}
+
+/** How a command line a client waits on the answer to went. */
+export interface CommandOutcome {
+    readonly request: CommandRequest;
+    /** The line as the client sent it. */
+    readonly line: string;
+    /** Whether the command ran. */
+    readonly ran: boolean;
+    /** Whether the server lets a client earn achievements, which a client is told a command's use for. */
+    readonly achievements: boolean;
+}
+
+/**
  * A stack as plain data: the item's Bedrock identifier and how many, and what it changes from the
  * item's defaults. A field left out is the item's own.
  */
@@ -748,6 +770,14 @@ export interface SessionPresenter {
      * @param suggestions - The span of the line they replace, and each suggestion.
      */
     showCommandSuggestions(request: number, suggestions: CommandSuggestions): Promise<void>;
+
+    /**
+     * Answers a command line the client numbered, once the command has run. The command's own
+     * messages have already gone out, so the answer carries only whether it ran.
+     *
+     * @param outcome - The request, the line and whether the command ran.
+     */
+    showCommandOutcome(outcome: CommandOutcome): Promise<void>;
 
     /**
      * Gives a joining client the whole player list.

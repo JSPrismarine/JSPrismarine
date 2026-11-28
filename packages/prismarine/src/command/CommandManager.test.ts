@@ -405,7 +405,7 @@ describe('command', () => {
         });
 
         it('should resolve to true once a command has run', async () => {
-            // `CommandRequestHandler` reports this to the client as the reply's success count.
+            // `RunCommandHandler` reports this to a Bedrock client as the reply's success count.
             const { commandManager } = managerWithPermissionSpy();
             await commandManager.enable();
 

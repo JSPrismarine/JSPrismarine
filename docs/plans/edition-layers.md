@@ -45,10 +45,10 @@ Progress:
   `answerForm` once it has checked the answer is JSON, which disconnects a client when it is not,
   as BDS does. Java's `Edit Book`, `Set Command Block` and `Set Command Minecart` decode into the
   same intents. A Java screen sends no command block name or tick delay, so an edit that leaves a
-  field out keeps the block's own. `CommandRequest` already runs the shared command manager, and
-  its reply echoes Bedrock's request origin, so it stays Bedrock's. The data-driven screens are
-  Bedrock's own UI, kept in the Bedrock session's screen state, and stay too. Structure blocks
-  move with what remains, slice 3.6. The `network/` aliases are gone.
+  field out keeps the block's own. `CommandRequest` decodes into `runCommand` too, carrying the
+  request its reply echoes, and the presenter's `showCommandOutcome` sends the reply. The
+  data-driven screens are Bedrock's own UI, kept in the Bedrock session's screen state, and stay
+  too. Structure blocks move with what remains, slice 3.6. The `network/` aliases are gone.
 - Slice 3.6, what remains: merged in [#3870](https://github.com/JSPrismarine/JSPrismarine/pull/3870). A structure block's settings and its save, load, scan or
   query are intents, which Bedrock's `StructureBlockUpdate` and `StructureTemplateDataRequest` and
   Java's `Set Structure Block` decode into. What is left in `editions/bedrock/handler/` is
@@ -64,7 +64,7 @@ Progress:
     them: map data and locked copies (Java is sent a map's data unasked), riding links, the
     lodestone database and a difficulty change from the settings menu.
   - The handlers that wrap Bedrock's protocol around an intent: `PlayerAuthInput`, `PlayerAction`,
-    `InventoryTransaction`, `ModalFormResponse` and `CommandRequest`, and `ItemStackRequest`, which
+    `InventoryTransaction` and `ModalFormResponse`, and `ItemStackRequest`, which
     waits for its own slice beside Java's `Container Click`.
 - Slice 4.1, the player's own state: merged in [#3871](https://github.com/JSPrismarine/JSPrismarine/pull/3871). `showAttributes`, `showMotion`,
   `showActorData`, `showRespawned` and `showGameRules` are presenter calls, and `showDeath`
