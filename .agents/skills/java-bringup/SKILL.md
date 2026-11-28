@@ -114,7 +114,14 @@ pnpm --filter @jsprismarine/mapping run generate:block-states --java <R>
 pnpm --filter @jsprismarine/items run generate:item-types --java <R>
 pnpm --filter @jsprismarine/bedrock-data run dump:java-protocol --java <R>
 pnpm --filter @jsprismarine/bedrock-data run dump:java-textures --java <R>
+pnpm --filter @jsprismarine/bedrock-data run dump:java-management --java <R>
 ```
+
+`dump:java-management` copies R's `reports/json-rpc-api-schema.json`, the Server Management
+Protocol's method catalog, into `packages/management-protocol/src/mojangApi.json` and regenerates
+the types in `mojangApi.ts`. Run it for the release the server speaks, not a preview. A renamed
+parameter then fails the server's typecheck, and a new method adds a failing `protocol.management`
+parity row.
 
 `dump:java-protocol` writes everything a Java client connecting with R needs under
 `packages/protocol/src/java/versions/<R>/`: the protocol number, packet ids, block states, static
