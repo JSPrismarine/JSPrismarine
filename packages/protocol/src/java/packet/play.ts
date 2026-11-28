@@ -662,6 +662,17 @@ export const ContainerSetSlot = defineJavaPacket('Set Container Slot', 'play/cli
 });
 
 /**
+ * `Set Cooldown` (clientbound): the items of a cooldown group cannot be used for `duration` ticks,
+ * which the client draws over them. A group is an item's own identifier unless its
+ * `minecraft:use_cooldown` component names another.
+ * @javaSource ClientboundCooldownPacket.STREAM_CODEC
+ */
+export const Cooldown = defineJavaPacket('Set Cooldown', 'play/clientbound/cooldown', {
+    cooldownGroup: identifier,
+    duration: varInt
+});
+
+/**
  * `Set Held Item` (clientbound): the hotbar slot the player holds, 0 to 8.
  * @javaSource ClientboundSetHeldSlotPacket.STREAM_CODEC
  */

@@ -159,6 +159,7 @@ import {
     SetEquipment,
     SetHealth,
     SetHeldSlot,
+    Cooldown,
     SetObjective,
     SetScore,
     SetSubtitleText,
@@ -460,6 +461,7 @@ const SAMPLES: readonly Sample[] = [
         }
     ),
     sample(SetHeldSlot, { slot: 8 }),
+    sample(Cooldown, { cooldownGroup: 'minecraft:shield', duration: 100 }),
     sample(SetCarriedItem, { slot: 3 }),
     sample(
         SetCreativeModeSlot,
