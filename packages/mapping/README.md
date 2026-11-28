@@ -89,6 +89,19 @@ javaBlockFluidKindOf({ name: 'minecraft:kelp', properties: {} }); // 'water'
 `bedrockDyeIndexOf()` resolves the reversed Bedrock data value used by banners from the same color
 name list.
 
+`javaSoundToBedrock()`, from `@jsprismarine/mapping/soundMapping`, names the Bedrock sound
+definition a Java sound event plays as, the name a `PlaySound` packet carries. It reads
+`src/tables/<release>/sounds.json`, which keeps GeyserMC's sound mappings only where the pinned
+bedrock-samples resource pack defines the sound. A Java sound event with no entry has no Bedrock
+sound by name.
+
+```ts
+import { javaSoundToBedrock } from '@jsprismarine/mapping/soundMapping';
+
+javaSoundToBedrock('minecraft:item.bottle.fill'); // 'bottle.fill'
+javaSoundToBedrock('random.fizz'); // undefined: not a Java sound event
+```
+
 `createPackIdentifierResolver()` wraps these lookups in the `IdentifierResolver` shape that
 `reportIdentifiers` in `@jsprismarine/packs` injects, so a datapack's referenced identifiers can be
 checked against the tables without that package knowing two editions exist. This is what lets the

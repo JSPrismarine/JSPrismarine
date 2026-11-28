@@ -21,6 +21,11 @@
                 "import": "./dist/lossList.js",
                 "module": "./dist/lossList.js"
             },
+            "./soundMapping": {
+                "types": "./dist/soundMapping.d.ts",
+                "import": "./dist/soundMapping.js",
+                "module": "./dist/soundMapping.js"
+            },
             "./tables": {
                 "types": "./dist/tables.d.ts",
                 "import": "./dist/tables.js",
@@ -50,6 +55,10 @@
         "./lossList": {
             "jsprismarine:dist": "./dist/lossList.js",
             "default": "./src/lossList.ts"
+        },
+        "./soundMapping": {
+            "jsprismarine:dist": "./dist/soundMapping.js",
+            "default": "./src/soundMapping.ts"
         },
         "./tables": {
             "jsprismarine:dist": "./dist/tables.js",
