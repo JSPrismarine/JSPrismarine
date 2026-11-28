@@ -15,7 +15,8 @@ import { ARMOR_SLOTS } from '../../../inventory/EntityInventory';
 import type HumanInventory from '../../../inventory/HumanInventory';
 import type { ItemContainer } from '../../../inventory/ItemContainer';
 import { blockSlotName, blockSlotOf, isTakeOnlySlot, screenStoresSlots } from '../../../inventory/containerSlots';
-import { containerAnchorOf, isPerPlayerContainer, openContainerSlots } from '../../../inventory/containerStore';
+import { openContainerSlots } from '../../../inventory/containerStore';
+import { otherViewersOf } from '../../../inventory/containerViewers';
 import type { ContainerViewer, OpenContainerSlots } from '../../../inventory/containerStore';
 import { Item } from '../../../item/Item';
 import { moveStack, sameItem, splitOff, swapStacks, takeStack } from '../../../inventory/stackMoves';
@@ -511,27 +512,7 @@ export default class ItemStackRequestHandler implements InputLaneHandler<ItemSta
         open: OpenBlockContainer,
         slots: ReadonlySet<number>
     ): Promise<void> {
-        // Nobody else is looking at an ender chest: two players at one are looking at two
-        // different inventories, and the block holds neither.
-        if (isPerPlayerContainer(open.identifier)) return;
-
-        // Which block the slots belong to, rather than which block was clicked: either half of a
-        // double chest opens the same 54 slots, so the two have to compare as one container.
-        const changed = containerAnchorOf(session, blockPositionOf(open.position), open.identifier);
-
-        for (const other of session.getWorld().getViewers()) {
-            if (other.runtimeId === session.runtimeId) continue;
-
-            const theirs = other.getOpenBlockContainer();
-            if (theirs === undefined) continue;
-
-            const at = blockPositionOf(theirs.position);
-            const anchor = containerAnchorOf(other, at, theirs.identifier);
-            if (anchor.x !== changed.x || anchor.y !== changed.y || anchor.z !== changed.z) continue;
-
-            const held = openContainerSlots(other, at, theirs.identifier);
-            if (held === undefined) continue;
-
+        for (const { viewer: other, window: theirs, slots: held } of otherViewersOf(session, open)) {
             for (const slot of slots) {
                 const named = blockSlotName(theirs.screen, slot);
                 await sendContainerSlot(
