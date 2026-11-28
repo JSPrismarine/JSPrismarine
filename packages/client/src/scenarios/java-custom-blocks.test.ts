@@ -8,7 +8,13 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
-import { BlockUpdate } from '@jsprismarine/protocol/java/packet/play';
+import {
+    BlockDestruction,
+    BlockUpdate,
+    PlayerAction,
+    PlayerActionStatus,
+    UpdateAttributes
+} from '@jsprismarine/protocol/java/packet/play';
 import { BLOCK_STATES } from '@jsprismarine/protocol/java/versions/newest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -30,6 +36,7 @@ describe("a Java Edition client and an addon's custom block", () => {
                         'minecraft:block': {
                             description: { identifier: 'loopback:crate', menu_category: { category: 'construction' } },
                             components: {
+                                'minecraft:destructible_by_mining': { seconds_to_destroy: 0.5 },
                                 'minecraft:material_instances': {
                                     '*': { texture: 'loopback_crate', render_method: 'opaque' }
                                 }
@@ -86,6 +93,51 @@ describe("a Java Edition client and an addon's custom block", () => {
             parent: 'minecraft:block/cube',
             textures: { up: 'bedrock:blocks/crate', north: 'bedrock:blocks/crate' }
         });
+    });
+
+    it('lets the server time the break of a crate a survival player mines, and shows the cracks', async () => {
+        const java = await loopback.joinJava('Sam');
+        expect((await loopback.command('gamemode survival Sam')).ran).toBe(true);
+        const { x, y, z } = java.getPose()!;
+        // Beside the first test's crate, which still stands.
+        const at = { x: Math.floor(x), y: Math.floor(y), z: Math.floor(z) + 2 };
+        const here = ({ position }: { position: typeof at }) =>
+            position.x === at.x && position.y === at.y && position.z === at.z;
+        let placed = false;
+        void java.next(BlockUpdate, here).then(() => {
+            placed = true;
+        });
+        expect((await loopback.command(`setblock ${at.x} ${at.y} ${at.z} loopback:crate`)).ran).toBe(true);
+        await loopback.untilJava(() => placed, "Sam's client was never shown the crate");
+
+        const seen: string[] = [];
+        void java.next(UpdateAttributes).then(({ attributes }) => {
+            seen.push(`mining ${attributes[0]?.modifiers.length === 0 ? 'on' : 'off'}`);
+        });
+        void java.next(BlockDestruction, (crack) => here(crack) && crack.stage === 0).then(() => seen.push('cracks'));
+        void java
+            .next(BlockUpdate, (update) => here(update) && update.state === BLOCK_STATES.idOf('minecraft:air', {}))
+            .then(() => seen.push('broken'));
+        // The client sends the start alone: with its own mining stopped, it never reports a break.
+        java.send(PlayerAction, { status: PlayerActionStatus.StartDestroyBlock, position: at, face: 1, sequence: 1 });
+        await loopback.untilJava(() => seen.includes('broken'), 'the server never broke the crate');
+
+        expect(seen).toEqual(['mining off', 'cracks', 'broken']);
+
+        // Any other block is the client's to mine again, such as the ground under the crate.
+        const ground = { ...at, y: at.y - 1 };
+        let restored: boolean | undefined;
+        void java.next(UpdateAttributes).then(({ attributes }) => {
+            restored = attributes[0]?.modifiers.length === 0;
+        });
+        java.send(PlayerAction, {
+            status: PlayerActionStatus.StartDestroyBlock,
+            position: ground,
+            face: 1,
+            sequence: 2
+        });
+        await loopback.untilJava(() => restored !== undefined, "Sam's mining was never started again");
+        expect(restored).toBe(true);
     });
 
     it("keeps the crate's borrowed state in java-content.json, beside the config", () => {
