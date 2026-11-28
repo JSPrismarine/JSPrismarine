@@ -10,12 +10,15 @@ import {
     Attack,
     ContainerSetContent,
     ContainerSetSlot,
+    JavaEntityDataIndex,
     JavaEntityDataSerializer,
+    PlayClientInformation,
     SetCarriedItem,
     SetCreativeModeSlot,
     SetCenterChunk,
     SetEntityData
 } from '@jsprismarine/protocol/java/packet/play';
+import { JavaChatVisibility, JavaMainHand, JavaParticleStatus } from '@jsprismarine/protocol/java/packet/configuration';
 import type { JavaItemStack } from '@jsprismarine/protocol/java/packet/itemStack';
 import { ITEMS } from '@jsprismarine/protocol/java/versions/newest';
 import type { JavaText } from '@jsprismarine/protocol/java/wire/javaTypes';
@@ -266,6 +269,51 @@ describe('a Java Edition client', () => {
 
         java.send(Attack, { entityId: steveId });
         await loopback.untilJava(() => steve.getPlayer().getHealth() < before, "Alex's blow never landed on Steve");
+    });
+
+    it("draws the cape and outer layers each Java player's settings show, and again when they change", async () => {
+        /** The next skin parts a client is shown for a player, by the value they carry. */
+        const skinParts = (client: JavaClient, parts: number) =>
+            client.next(SetEntityData, ({ entries }) =>
+                entries.some(
+                    ({ index, value }) => index === JavaEntityDataIndex.PlayerModeCustomisation && value === parts
+                )
+            );
+        /** Ticks until every one of `shown` arrived, and gives the entity ids they named. */
+        const untilShown = async (shown: readonly Promise<{ readonly entityId: number }>[], failure: string) => {
+            let ids: number[] | undefined;
+            void Promise.all(shown).then((all) => {
+                ids = all.map(({ entityId }) => entityId);
+            });
+            await loopback.untilJava(() => ids !== undefined, failure);
+            return ids;
+        };
+        // Only the cape, as a player who turned every outer layer off shows.
+        const shownToAlex = skinParts(java, 0x01);
+        const sam = await loopback.joinJava('Sam', { skinParts: 0x01 });
+        const samId = sam.getLogin()!.entityId;
+
+        expect(await untilShown([shownToAlex], "Alex was never shown Sam's skin parts")).toEqual([samId]);
+
+        // The hat back on and the cape off.
+        const changedForAlex = skinParts(java, 0x7e);
+        const changedForSam = skinParts(sam, 0x7e);
+        sam.send(PlayClientInformation, {
+            language: 'en_us',
+            viewDistance: 12,
+            chatVisibility: JavaChatVisibility.Full,
+            chatColors: true,
+            modelCustomisation: 0x7e,
+            mainHand: JavaMainHand.Right,
+            textFilteringEnabled: false,
+            allowsListing: true,
+            particleStatus: JavaParticleStatus.All
+        });
+
+        expect(
+            await untilShown([changedForAlex, changedForSam], "the change to Sam's skin parts never showed")
+        ).toEqual([samId, samId]);
+        sam.disconnect();
     });
 
     it('plays beside a Bedrock player of the same name, neither replacing the other', async () => {
