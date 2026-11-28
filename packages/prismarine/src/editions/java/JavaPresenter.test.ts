@@ -13,7 +13,14 @@ import type { WorldSystems } from '../../world/WorldSystems';
 import type PlayerSession from '../../player/PlayerSession';
 import type { ShownBossBar, ShownMessage } from '../../player/presenter/SessionPresenter';
 import type { ShownEntity, ShownEntityFacts } from '../../world/ShownActor';
-import { JavaBossBarColor, JavaBossBarOverlay, JavaBossEventOperation } from '@jsprismarine/protocol/java/packet/play';
+import {
+    JavaBossBarColor,
+    JavaBossBarOverlay,
+    JavaBossEventOperation,
+    JavaEntityDataIndex,
+    JavaEntityDataSerializer,
+    JavaEntityEvent
+} from '@jsprismarine/protocol/java/packet/play';
 import {
     bossBarUuidOf,
     javaBossBarTitleOf,
@@ -408,6 +415,34 @@ describe('JavaPresenter', () => {
         });
         // The move came in Bedrock's terms, at the eyes; the client is sent the feet.
         expect(sent[4]?.value).toMatchObject({ x: 3, y: 64, onGround: true });
+    });
+
+    it("shows a death as vanilla does: health 0 and the death event, then the puff and the body's removal", async () => {
+        const { sent, java } = presenter();
+
+        await java.showEntityDying(9n);
+        await java.showEntityGone(9n);
+        // The removal that follows a mob's death takes nothing more off the client.
+        await java.hideEntity(9n);
+
+        expect(sent).toEqual([
+            {
+                name: 'Set Entity Metadata',
+                value: {
+                    entityId: 9,
+                    entries: [
+                        {
+                            index: JavaEntityDataIndex.LivingEntityHealth,
+                            serializer: JavaEntityDataSerializer.Float,
+                            value: 0
+                        }
+                    ]
+                }
+            },
+            { name: 'Entity Event', value: { entityId: 9, event: JavaEntityEvent.Death } },
+            { name: 'Entity Event', value: { entityId: 9, event: JavaEntityEvent.Poof } },
+            { name: 'Remove Entities', value: { entityIds: [9] } }
+        ]);
     });
 
     it("shows a player's cape and outer layers as its client's settings name them, and all of another edition's", async () => {

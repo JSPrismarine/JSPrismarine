@@ -39,6 +39,7 @@ import { EntityRuntime } from './EntityRuntime';
 import { EYE_OF_ENDER_SIGNAL_COMPONENT } from './eyeOfEnderSignals';
 import { HANGING_COMPONENT } from './hangingEntities';
 import type { ContentItemEntity, DamageCommit, EntityHostFacts, EntityWorldFacts } from './host';
+import type { DeathStage } from '../../world/changelog/ChangeEntry';
 import { PrismarineEntityErrors } from '@jsprismarine/errors/prismarine/entity';
 
 /**
@@ -454,6 +455,9 @@ export class TestEntityWorld {
     /** Entities whose death animation the host was asked to announce. */
     public readonly deathAnimations: number[] = [];
 
+    /** Every step of a death the host was asked to show, in order. */
+    public readonly deaths: { id: number; stage: DeathStage }[] = [];
+
     /** Every block a body moved into, with the body, in the order the host heard them. */
     public readonly stepOns: { at: EntityPosition; entity: number }[] = [];
 
@@ -659,6 +663,7 @@ export class TestEntityWorld {
             villagerRaidEffect: (id, effect) => this.villagerRaidEffects.push({ id, effect }),
             attackSound: (id) => this.attackSounds.push(id),
             startDeathAnimation: (id) => this.deathAnimations.push(id),
+            showDeath: (id, stage) => this.deaths.push({ id, stage }),
             stepOn: (at, entity) => this.stepOns.push({ at, entity: entity.id }),
             itemCooldown: (id, category, ticks) => this.itemCooldowns.push({ id, category, ticks }),
             damageCommitted: (commit) => {

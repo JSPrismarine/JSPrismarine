@@ -3230,6 +3230,24 @@ describe('EntityRuntime', () => {
             expect(runtime.entities().toArray()).not.toContain(cow);
             expect(cow.removed).toBe('death');
         });
+
+        it('shows a mob dying with the killing blow, and gone on the tick it leaves', () => {
+            const { runtime, world } = runtimeOf();
+            const cow = runtime.spawn('minecraft:cow', GROUND);
+            if (cow === undefined) throw new Error('the fixture declares no cow');
+
+            runtime.hurt(cow, undefined, 'entity_attack', 10);
+            expect(world.deaths).toEqual([{ id: cow.id, stage: 'dying' }]);
+
+            for (let tick = 1; tick < 20; tick++) runtime.tick(tick);
+            expect(world.deaths).toHaveLength(1);
+            runtime.tick(20);
+            expect(world.deaths).toEqual([
+                { id: cow.id, stage: 'dying' },
+                { id: cow.id, stage: 'gone' }
+            ]);
+            expect(cow.removed).toBe('death');
+        });
     });
 
     describe('the goal scheduler', () => {

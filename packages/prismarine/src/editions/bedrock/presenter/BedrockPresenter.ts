@@ -3,6 +3,7 @@ import ContainerSetDataPacket from '@jsprismarine/protocol/bedrock/packet/Contai
 import UpdateTradePacket from '@jsprismarine/protocol/bedrock/packet/UpdateTradePacket';
 import { blockSlotName } from '../../../inventory/containerSlots';
 import type { OpenBlockContainer } from '../../../player/PlayerSession';
+import { deathAnimationPacket } from '../deathAnimation';
 import { tradeOffersPayload } from '../tradeOffers';
 import type { ProtocolContext } from '@jsprismarine/protocol';
 import { ContainerUiId } from '@jsprismarine/minecraft';
@@ -664,6 +665,17 @@ export class BedrockPresenter implements SessionPresenter {
         packet.uniqueEntityId = runtimeId;
         await this.connection.sendDataPacket(packet);
     }
+
+    /** Sends `ActorEvent(DEATH_ANIMATION)`, which a Bedrock client plays the whole death animation from. */
+    public async showEntityDying(runtimeId: bigint): Promise<void> {
+        await this.connection.sendDataPacket(deathAnimationPacket(runtimeId));
+    }
+
+    /**
+     * Sends nothing: `DEATH_ANIMATION` already started the whole animation, and the `RemoveActor`
+     * of a mob's removal or the new `AddPlayer` of a player's revival follows.
+     */
+    public async showEntityGone(): Promise<void> {}
 
     /** Sends nothing: a Bedrock client's moves go in the replicator's shared batches. */
     public async moveEntities(): Promise<void> {}

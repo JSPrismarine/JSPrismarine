@@ -2,14 +2,22 @@
 
 /**
  * What a joined player sees of the server's entities, deaths and drops: the client e2e scenarios
- * `summon-entity`, `summon-refused`, `mob-leaves-block`, `player-knockback`, `death-inventory`,
+ * `summon-entity`, `death-animation`, `summon-refused`, `mob-leaves-block`, `player-knockback`, `death-inventory`,
  * `death-respawn`, `teleport-while-dead`, `spectator-pickup` and `item-rest-shape`, played over a
  * loopback pipe against a server stepped by hand.
  *
  * Every scenario needs the Bedrock pack's entity types, so each is tagged `real-data`.
  */
-import { PlayerRespawnState } from '@jsprismarine/minecraft';
-import { PlayerActionPacket, PlayerActionType, RespawnPacket, SetActorMotionPacket } from '@jsprismarine/protocol';
+import { ActorEvent, PlayerRespawnState } from '@jsprismarine/minecraft';
+import {
+    AddPlayerPacket,
+    PlayerActionPacket,
+    PlayerActionType,
+    RemoveActorPacket,
+    RespawnPacket,
+    SetActorMotionPacket
+} from '@jsprismarine/protocol';
+import ActorEventPacket from '@jsprismarine/protocol/bedrock/packet/ActorEventPacket';
 import LegacyTelemetryEventPacket, {
     LegacyTelemetryEventDataOrdinal
 } from '@jsprismarine/protocol/bedrock/packet/LegacyTelemetryEventPacket';
@@ -166,6 +174,75 @@ describe('summon-entity', { tags: ['real-data'] }, () => {
             'the pig stayed visible after it was killed'
         );
         await leaveAndWait(jsp, player);
+    });
+});
+
+describe('death-animation', { tags: ['real-data'] }, () => {
+    /** What a watching client was sent about other actors' deaths, in order. */
+    type Seen = { readonly kind: 'dying' | 'removed' | 'added'; readonly runtimeId: bigint };
+
+    /** Records the death animations, removals and player spawns a client is sent. */
+    const watchDeaths = (player: LoopbackPlayer): Seen[] => {
+        const { client } = player;
+        const registry = client.getRegistry();
+        if (!registry.has(new ActorEventPacket().getId())) registry.register(ActorEventPacket);
+        const seen: Seen[] = [];
+        client.on('packet', ({ packet }: DecodedPacket) => {
+            if (packet instanceof ActorEventPacket && packet.event === ActorEvent.DEATH_ANIMATION)
+                seen.push({ kind: 'dying', runtimeId: packet.runtimeEntityId });
+            else if (packet instanceof RemoveActorPacket)
+                seen.push({ kind: 'removed', runtimeId: packet.uniqueEntityId });
+            else if (packet instanceof AddPlayerPacket) {
+                const added = packet.getPacketData();
+                if (added !== null) seen.push({ kind: 'added', runtimeId: added.runtimeEntityId });
+            }
+        });
+        return seen;
+    };
+
+    /** What the watcher was sent about one actor, after the first `from` entries. */
+    const about = (seen: readonly Seen[], runtimeId: bigint, from = 0) =>
+        seen.slice(from).flatMap((entry) => (entry.runtimeId === runtimeId ? [entry.kind] : []));
+
+    it("plays a killed pig's death before the pig goes, and stands a killed player up again for its watcher once it respawns", async () => {
+        const watcher = await joinWithChunks('Mourner');
+        const seen = watchDeaths(watcher);
+
+        await jsp.command('summon minecraft:pig 3 64 3');
+        await jsp.until(() => watcher.world.actorsOfType('minecraft:pig').length > 0, 'the watcher never saw the pig');
+        const pig = watcher.world.actorsOfType('minecraft:pig')[0]!;
+        await jsp.command('kill @e[type=minecraft:pig]');
+        await jsp.until(() => about(seen, pig.runtimeId).includes('removed'), 'the pig was never taken away');
+        expect(about(seen, pig.runtimeId), 'the pig vanished without its death animation').toEqual([
+            'dying',
+            'removed'
+        ]);
+
+        const fallen = await joinWithChunks('Fallen');
+        const fallenId = fallen.client.getStartGame()!.runtimeEntityId;
+        await jsp.until(
+            () => watcher.world.actors().some((actor) => actor.runtimeId === fallenId),
+            'the watcher never saw the player who falls'
+        );
+        const beforeDeath = seen.length;
+        await jsp.command(`kill ${fallen.name}`);
+        await jsp.until(
+            () => about(seen, fallenId, beforeDeath).includes('dying'),
+            'the watcher never saw the player die'
+        );
+
+        const beforeRespawn = seen.length;
+        await respawnFromDeathScreen(fallen);
+        await jsp.until(
+            () => about(seen, fallenId, beforeRespawn).includes('added'),
+            'the watcher was never shown the respawned player standing'
+        );
+        // A Bedrock client keeps an actor it saw die dead, so the respawned player comes back as a
+        // new actor under the same id.
+        expect(about(seen, fallenId, beforeRespawn)).toEqual(['removed', 'added']);
+
+        await leaveAndWait(jsp, fallen);
+        await leaveAndWait(jsp, watcher);
     });
 });
 

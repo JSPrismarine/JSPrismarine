@@ -123,6 +123,21 @@ export type ChunkEntry = {
 };
 
 /**
+ * A step of a living entity's death, as Java's `LivingEntity` runs it.
+ *
+ * - `dying`: it died, and stays in the world for its death animation. Java's `die` broadcasts
+ *   entity event 3.
+ * - `gone`: the animation ran its 20 ticks and the body vanishes in a puff of smoke. Java's
+ *   `tickDeath` broadcasts entity event 60. A mob leaves the world right after; a dead player
+ *   stays in it, out of sight, until it respawns.
+ * - `revived`: a dead player came back alive, and the players who saw it die see it standing
+ *   again.
+ *
+ * @javaSee LivingEntity.tickDeath
+ */
+export type DeathStage = 'dying' | 'gone' | 'revived';
+
+/**
  * The data of one occurrence kind, checked to be plain data where it is declared.
  */
 export type OccurrenceShape<Data extends PlainRecord> = Data;
@@ -146,6 +161,8 @@ export interface OccurrenceKinds {
          */
         readonly item?: string;
     }>;
+    /** A step of an entity's death, which each edition shows its own way: see {@link DeathStage}. */
+    death: OccurrenceShape<{ readonly entity: EntityId; readonly stage: DeathStage }>;
     /** An entity's animation, such as swinging an arm. */
     animate: OccurrenceShape<{
         readonly entity: EntityId;

@@ -59,6 +59,8 @@ import {
     ResetScore,
     RemoveEntities,
     RotateHead,
+    EntityEvent,
+    JavaEntityEvent,
     JavaEntityDataIndex,
     JavaEntityDataSerializer,
     JavaEntityFlag,
@@ -504,6 +506,8 @@ export class JavaPresenter implements SessionPresenter {
     private readonly entityData = new Map<bigint, string>();
     /** The stack each item entity was shown with, which a merge changes the count of. */
     private readonly itemStacks = new Map<bigint, ShownStack>();
+    /** The dead entities whose bodies vanished at the end of their death animation, which the client no longer holds. */
+    private readonly vanished = new Set<bigint>();
     /** The client's own player's UUID, once its tab list entry was sent. */
     private ownUuid: string | undefined;
     /** The objectives the client was told of, with the display name it was last sent. */
@@ -735,6 +739,7 @@ export class JavaPresenter implements SessionPresenter {
             this.listProfile(facts.player);
             this.shownPlayers.set(runtimeId, facts.player.uuid);
         }
+        this.vanished.delete(runtimeId);
         this.send(AddEntity, {
             entityId: Number(runtimeId),
             uuid: facts.player?.uuid ?? entityUuidOf(runtimeId),
@@ -830,15 +835,52 @@ export class JavaPresenter implements SessionPresenter {
         });
     }
 
-    /** Sends `Remove Entities`, and takes a player off the tab list too. */
+    /**
+     * Sends `Remove Entities`, unless the body already vanished at the end of its death, and
+     * takes a player off the tab list too.
+     */
     public async hideEntity(runtimeId: bigint): Promise<void> {
         this.entityData.delete(runtimeId);
         this.itemStacks.delete(runtimeId);
-        this.send(RemoveEntities, { entityIds: [Number(runtimeId)] });
+        if (!this.vanished.delete(runtimeId)) this.send(RemoveEntities, { entityIds: [Number(runtimeId)] });
         const uuid = this.shownPlayers.get(runtimeId);
         if (uuid === undefined) return;
         this.shownPlayers.delete(runtimeId);
         this.send(PlayerInfoRemove, { uuids: [uuid] });
+    }
+
+    /**
+     * Sends the entity's health as 0, then `Entity Event` 3, as vanilla's `LivingEntity.die` does.
+     * The event alone tips a mob over, and a player only once its health reads 0: the client
+     * leaves a player's health to the server.
+     * @javaSee LivingEntity.die
+     */
+    public async showEntityDying(runtimeId: bigint): Promise<void> {
+        const entityId = Number(runtimeId);
+        this.send(SetEntityData, {
+            entityId,
+            entries: [
+                {
+                    index: JavaEntityDataIndex.LivingEntityHealth,
+                    serializer: JavaEntityDataSerializer.Float,
+                    value: 0
+                }
+            ]
+        });
+        this.send(EntityEvent, { entityId, event: JavaEntityEvent.Death });
+    }
+
+    /**
+     * Sends `Entity Event` 60, the puff of smoke, and `Remove Entities`, as vanilla's
+     * `LivingEntity.tickDeath` does once the animation has run. A Java client keeps a dead body
+     * lying until it is removed, and a dead player stays in the world until it respawns.
+     * @javaSee LivingEntity.tickDeath
+     */
+    public async showEntityGone(runtimeId: bigint): Promise<void> {
+        const entityId = Number(runtimeId);
+        this.send(EntityEvent, { entityId, event: JavaEntityEvent.Poof });
+        this.send(RemoveEntities, { entityIds: [entityId] });
+        this.vanished.add(runtimeId);
     }
 
     /** Sends each move as `Teleport Entity` and the head's facing; a player's eyes become its feet. */
