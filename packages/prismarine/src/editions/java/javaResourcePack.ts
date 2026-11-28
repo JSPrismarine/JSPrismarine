@@ -59,8 +59,15 @@ const stateOf = (connection: JavaConnection): JavaResourcePackState => {
 /** The key the vanilla client words a declined required pack with. */
 const DECLINED_REQUIRED = { translate: 'multiplayer.requiredTexturePrompt.disconnect' } as const;
 
-/** Sends `Finish Configuration`, after which the client acknowledges and enters play. */
+/**
+ * Sends `Finish Configuration`, after which the client acknowledges and enters play. The
+ * configuration keep-alive stops here rather than at the acknowledgement: the client reads every
+ * packet after this one as a play packet, so a configuration `Keep Alive` sent before the
+ * acknowledgement arrives reaches it as play's packet 4, `Acknowledge Block Change`, which it
+ * cannot read, and it drops the connection.
+ */
 const finishConfiguration = (connection: JavaConnection): void => {
+    connection.keepAlive?.stop();
     connection.send(FinishConfiguration, {});
     connection.configured = true;
 };

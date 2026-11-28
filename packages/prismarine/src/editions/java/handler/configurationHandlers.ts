@@ -102,8 +102,8 @@ export const CONFIGURATION_HANDLERS: readonly JavaPacketHandler[] = [
         // Before the registries, the client could not read a play packet.
         if (connection.configured !== true) throw outOfTurn(connection, AcknowledgeFinishConfiguration);
         connection.phase = 'play';
-        // Play has keep-alives of its own, which `beginPlay` starts.
-        connection.keepAlive?.stop();
+        // Play has keep-alives of its own, which `beginPlay` starts. The configuration's stopped
+        // as `Finish Configuration` went.
         const world = services.options.world;
         if (world === undefined) {
             // The join ends as it reaches play when the server shows Java clients no world.
