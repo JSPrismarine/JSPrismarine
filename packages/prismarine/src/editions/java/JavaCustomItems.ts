@@ -168,8 +168,13 @@ export class JavaCustomItems {
      * Assigns every custom item the content has that has no assignment yet, writes the file when
      * any did, and keeps each one's stack and model.
      * @param types - The content's item types.
+     * @param blockModelOf - The block model a custom block draws with, which its item draws as when
+     *   it has no icon.
      */
-    public async update(types: Iterable<BedrockItemType>): Promise<void> {
+    public async update(
+        types: Iterable<BedrockItemType>,
+        blockModelOf: (identifier: string) => string | undefined = () => undefined
+    ): Promise<void> {
         this.stacks.clear();
         this.byModel.clear();
         this.drawn.length = 0;
@@ -182,7 +187,13 @@ export class JavaCustomItems {
             });
             this.byModel.set(assignment.model, identifier);
             const icon = bedrockIconOf(bedrockComponents.get('minecraft:icon'));
-            if (icon !== undefined) this.drawn.push({ model: assignment.model, icon });
+            const block = blockModelOf(identifier);
+            if (icon !== undefined || block !== undefined)
+                this.drawn.push({
+                    model: assignment.model,
+                    ...(icon === undefined ? {} : { icon }),
+                    ...(block === undefined ? {} : { block })
+                });
         }
         await this.assignments.save();
     }
@@ -197,7 +208,7 @@ export class JavaCustomItems {
         return this.byModel.get(model);
     }
 
-    /** The models the converted pack draws, one per custom item with an icon. */
+    /** The models the converted pack draws, one per custom item with an icon or a block model. */
     public models(): readonly JavaCustomItem[] {
         return this.drawn;
     }

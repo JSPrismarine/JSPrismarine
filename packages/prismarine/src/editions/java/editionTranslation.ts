@@ -20,6 +20,8 @@ import { BLOCK_STATES, CONFIGURATION, ENTITY_TYPES, ITEMS } from '@jsprismarine/
 import { blockFromContent } from '../../block/Block';
 import { BlockRuntimeIds } from '../../block/state/BlockRuntimeIds';
 import type { ServerContent } from '../../content/ServerContent';
+import type { JavaCustomBlocks } from './JavaCustomBlocks';
+import { NOTE_BLOCK } from './JavaCustomBlocks';
 
 /** A value with a Bedrock form and a Java form, translated either way. */
 export interface EditionTranslation<Bedrock, Java> {
@@ -60,13 +62,25 @@ export const cachedTranslation = <Bedrock, Java>(
  * when it gives no light, so a Java player neither sees a stone block that is not there nor gets
  * pushed into a crawl by one. A Java state the mapping lists as a loss becomes the Bedrock
  * fallback the loss names, and one it does not know becomes air.
+ *
+ * A custom block state that borrows a vanilla state is sent as that state, which the converted
+ * resource pack draws as the custom block, and every real note block as the one note block state
+ * the pack leaves vanilla, so none draws as a custom block.
  * @param content - The server's content, read when a block is first sent, which says whether a
  *   Bedrock-only block collides and how much light it gives. Without it every such block is stone.
+ * @param customBlocks - The borrowed states custom blocks are sent as, which must be assigned before
+ *   the first block is sent, since the translation keeps what it gave.
  * @returns The translation, cached.
  */
 export const javaBlockTranslation = (
-    content: () => ServerContent | undefined = () => undefined
+    content: () => ServerContent | undefined = () => undefined,
+    customBlocks?: Pick<JavaCustomBlocks, 'javaStateOf'>
 ): EditionTranslation<number, number> => {
+    const realNoteBlock = BLOCK_STATES.idOf(NOTE_BLOCK, {
+        instrument: 'harp',
+        note: '0',
+        powered: 'false'
+    });
     const javaAir = BLOCK_STATES.idOf('minecraft:air') ?? 0;
     const javaStone = BLOCK_STATES.idOf('minecraft:stone') ?? 1;
     const bedrockAir = () => BlockRuntimeIds.getByName('minecraft:air');
@@ -81,10 +95,13 @@ export const javaBlockTranslation = (
     };
     return cachedTranslation({
         toJava: (runtimeId) => {
+            const borrowed = customBlocks?.javaStateOf(runtimeId);
+            if (borrowed !== undefined) return borrowed;
             const state = BlockRuntimeIds.getState(runtimeId);
             if (state === null || state.name === 'minecraft:air') return javaAir;
             const mapped = bedrockBlockStateToJava(state.name, state.properties);
             if (mapped.kind !== 'mapped') return unmapped(state.name, state.properties);
+            if (mapped.java.name === NOTE_BLOCK && realNoteBlock !== undefined) return realNoteBlock;
             return BLOCK_STATES.idOf(mapped.java.name, mapped.java.properties) ?? javaStone;
         },
         toBedrock: (javaId) => {

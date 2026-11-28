@@ -89,10 +89,10 @@ describe('JavaResourcePacks', () => {
         items = [...items, { model: 'furniture:chair', icon: 'chair' }];
         const second = await packs.current();
         expect(packs.conversions).toBe(2);
-        expect(second!.key).toBe(javaPackKey(target, stack, items));
+        expect(second!.key).toBe(javaPackKey(target, stack, { items }));
         expect(second!.key).not.toBe(first!.key);
-        expect(javaPackKey(target, stack, [...items].reverse())).toBe(second!.key);
-        expect(javaPackKey(target, stack, [])).toBe(javaPackKey(target, stack));
+        expect(javaPackKey(target, stack, { items: [...items].reverse() })).toBe(second!.key);
+        expect(javaPackKey(target, stack, { items: [] })).toBe(javaPackKey(target, stack));
     });
 
     it('keeps every pack this run gave and deletes the cache files no run of it gave', async () => {

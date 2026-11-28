@@ -1,7 +1,8 @@
 /**
  * `java-content.json`: the vanilla carriers the server's custom content rides on for Java clients.
- * A custom item is sent as a vanilla base item that names a model of its own, and the converted
- * resource pack draws that model, so both have to agree from one start to the next. The server
+ * A custom item is sent as a vanilla base item that names a model of its own, and a custom block
+ * state as a vanilla block state it borrows; the converted resource pack draws each, so the server
+ * and the pack have to agree from one start to the next. The server
  * makes each assignment the first time it sees the content and never changes or reuses it, the way
  * a save keeps its dimension numbers: a removed addon's assignments stay, so reinstalling it gives
  * the same ones back.
@@ -24,7 +25,7 @@ export const JAVA_CONTENT_MIGRATIONS: FileMigrations = {
     unversioned: JAVA_CONTENT_SCHEMA_VERSION,
     current: JAVA_CONTENT_SCHEMA_VERSION,
     steps: [],
-    keyOrder: ['schemaVersion', 'items']
+    keyOrder: ['schemaVersion', 'items', 'blocks']
 };
 
 /** How a custom item reaches a Java client. */
@@ -79,6 +80,10 @@ export class JavaContentAssignments {
     private readonly logger: MigrationLogger;
     private readonly items = new Map<string, JavaItemAssignment>();
     private readonly models = new Set<string>();
+    /** Each custom block state's borrowed state, by the custom state's key. */
+    private readonly blocks = new Map<string, string>();
+    /** The borrowed states taken, as `<block>[<variant>]`. */
+    private readonly borrowed = new Set<string>();
     /** Whether an assignment was made since the file was last written. */
     private changed = false;
 
@@ -95,7 +100,16 @@ export class JavaContentAssignments {
     public async load(): Promise<void> {
         this.items.clear();
         this.models.clear();
+        this.blocks.clear();
+        this.borrowed.clear();
         const migrated = await migrateFile(this.file, JAVA_CONTENT_MIGRATIONS, this.logger);
+        const blocks = migrated?.document.get(['blocks']);
+        if (isRecord(blocks))
+            for (const [key, value] of Object.entries(blocks)) {
+                if (typeof value !== 'string' || this.borrowed.has(value)) continue;
+                this.blocks.set(key, value);
+                this.borrowed.add(value);
+            }
         const root = migrated?.document.get(['items']);
         if (!isRecord(root)) return;
         for (const [identifier, value] of Object.entries(root)) {
@@ -131,12 +145,32 @@ export class JavaContentAssignments {
         return assignment;
     }
 
+    /**
+     * A custom block state's borrowed state, taken now if it has none: the first state of `pool`
+     * no other custom state holds.
+     * @param key - The custom state, as `<identifier>[<state>=<value>,...]`.
+     * @param pool - The borrowed states its shape may take, in the order they are lent, each as
+     *   `<block>[<variant>]`.
+     * @returns The borrowed state, or undefined when the pool has none left.
+     */
+    public assignBlock(key: string, pool: readonly string[]): string | undefined {
+        const known = this.blocks.get(key);
+        if (known !== undefined) return known;
+        const free = pool.find((state) => !this.borrowed.has(state));
+        if (free === undefined) return undefined;
+        this.blocks.set(key, free);
+        this.borrowed.add(free);
+        this.changed = true;
+        return free;
+    }
+
     /** Writes the file when an assignment was made since it was last written. */
     public async save(): Promise<void> {
         if (!this.changed) return;
         const document = parseConfigDocument('{}', JAVA_CONTENT_MIGRATIONS.keyOrder);
         document.set(['schemaVersion'], JAVA_CONTENT_SCHEMA_VERSION);
         document.set(['items'], Object.fromEntries(this.items));
+        document.set(['blocks'], Object.fromEntries(this.blocks));
         await writeJsonFile(this.file, document);
         this.changed = false;
     }

@@ -264,7 +264,7 @@ Each lands on its own with the Bedrock and Java client suites green.
 | 4 | The cache, HTTP on the Java port, `resource_pack_push` in configuration with `texturepack-required`, and re-pushing in play when the stack changes. A Java client-e2e scenario joins with a required pack and checks the server served it. Vanilla overrides reach Java players from here. |
 | 5 | Data components on Java slots, for the components custom items need. This is the Java plan's inventory follow-up and may land there instead. |
 | 6 | `java-content.json` assignments, custom items: models, `items/` definitions and the stacks that name them. |
-| 7 | Custom blocks: the borrowed state pools, block model conversion from geometry, server-side mining and the sound patch. |
+| 7 | Custom blocks: the borrowed state pools, block model conversion from geometry, server-side mining and the sound patch. In progress: full cubes borrow `note_block` states and draw as cubes over their `material_instances` textures. The other pools, geometry, mining and sounds follow. |
 | 8 | Custom entities: geometry to item models, the `interaction` and `item_display` composition. |
 | 9 | Fog and client biome data as registry data, once the Java plan sends registry entries with data. |
 

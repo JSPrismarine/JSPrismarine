@@ -105,7 +105,17 @@ describe('JavaCustomItems', () => {
         expect(items.stackOf('loopback:bow')?.base).toBe('minecraft:bow');
         expect(items.models()).toEqual([{ model: 'loopback:lamp', icon: 'lamp' }]);
         expect(items.identifierOf('loopback:lamp')).toBe('loopback:lamp');
+
+        // A block's item with no icon draws as the block's model.
+        await items.update([{ identifier: 'loopback:crate', bedrockComponents: new Map() }], (identifier) =>
+            identifier === 'loopback:crate' ? 'loopback:block/crate' : undefined
+        );
+        expect(items.models()).toEqual([{ model: 'loopback:crate', block: 'loopback:block/crate' }]);
         expect(items.identifierOf('minecraft:stone')).toBeUndefined();
-        expect(Object.keys(JSON.parse(fs.readFileSync(file, 'utf8')).items)).toEqual(['loopback:lamp', 'loopback:bow']);
+        expect(Object.keys(JSON.parse(fs.readFileSync(file, 'utf8')).items)).toEqual([
+            'loopback:lamp',
+            'loopback:bow',
+            'loopback:crate'
+        ]);
     });
 });

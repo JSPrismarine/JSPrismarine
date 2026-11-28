@@ -70,6 +70,7 @@ import { PluginRegistry, addonPluginSource } from './plugins/PluginRegistry';
 import { ServedResourcePacks } from './resourcePacks/ServedResourcePacks';
 import { JavaResourcePacks } from './resourcePacks/JavaResourcePacks';
 import { JAVA_CONTENT_FILE_NAME, JavaContentAssignments } from './editions/java/JavaContentAssignments';
+import { customBlockStatesOf, JavaCustomBlocks } from './editions/java/JavaCustomBlocks';
 import { JavaCustomItems } from './editions/java/JavaCustomItems';
 import { javaItemTranslation } from './editions/java/editionTranslation';
 import { JAVA_PACK_CACHE_DIRECTORY } from './resourcePacks/javaPackCache';
@@ -164,7 +165,9 @@ export default class Server {
     private plugins: PluginRegistry | undefined;
     private resourcePacks: ServedResourcePacks | undefined;
     private javaResourcePacks: JavaResourcePacks | undefined;
+    private javaContentAssignments: JavaContentAssignments | undefined;
     private javaCustomItems: JavaCustomItems | undefined;
+    private javaCustomBlocks: JavaCustomBlocks | undefined;
     /** The first read of `java-content.json`, which every update waits for. */
     private javaContentLoaded: Promise<void> | undefined;
     /** The content settings the last content build read; see {@link Server.getContentSettings}. */
@@ -518,7 +521,7 @@ export default class Server {
                     // Converted for Java clients now too, from the cache when it holds this stack,
                     // once the custom items it draws are known and assigned.
                     if (this.config.getJavaEnabled())
-                        this.updateJavaCustomItems()
+                        this.updateJavaContent()
                             .then(() => this.getJavaResourcePacks().current())
                             .catch((error: unknown) => this.logger.error(error));
                     // Built before a player arrives, so the report of what the content
@@ -1152,7 +1155,7 @@ export default class Server {
             reload: async (options) => {
                 await this.reloadScripts(options);
                 // A Java player takes a changed pack while they play; a Bedrock one when they next join.
-                await this.updateJavaCustomItems()
+                await this.updateJavaContent()
                     .then(() => this.networking.updateJavaResourcePacks())
                     .catch((error: unknown) => this.logger.error(error));
             },
@@ -1186,15 +1189,24 @@ export default class Server {
         return [...this.getContentSettings().worldPacks, ...this.getAddons().packDirectories()];
     }
 
+    /** `java-content.json`, which the custom items' and blocks' assignments are kept in. */
+    private getJavaContentAssignments(): JavaContentAssignments {
+        this.javaContentAssignments ??= new JavaContentAssignments(
+            path.join(cwd(), JAVA_CONTENT_FILE_NAME),
+            this.logger
+        );
+        return this.javaContentAssignments;
+    }
+
     /**
      * The custom items as Java clients see them, assigned their base items and model keys in
-     * `java-content.json`, which {@link updateJavaCustomItems} reads first.
+     * `java-content.json`, which {@link updateJavaContent} reads first.
      */
     public getJavaCustomItems(): JavaCustomItems {
         if (this.javaCustomItems === undefined) {
             const javaItems = javaItemTranslation();
             this.javaCustomItems = new JavaCustomItems(
-                new JavaContentAssignments(path.join(cwd(), JAVA_CONTENT_FILE_NAME), this.logger),
+                this.getJavaContentAssignments(),
                 (identifier) => javaItems.toJava(identifier) !== undefined
             );
         }
@@ -1202,14 +1214,32 @@ export default class Server {
     }
 
     /**
-     * Assigns the content's custom items that have no assignment yet, reading `java-content.json`
-     * the first time, so the Java pack and the stacks both draw them.
+     * The custom block states as Java clients see them, each a vanilla state it borrows, assigned in
+     * `java-content.json`, which {@link updateJavaContent} reads first.
      */
-    public async updateJavaCustomItems(): Promise<void> {
-        const items = this.getJavaCustomItems();
-        this.javaContentLoaded ??= items.load();
+    public getJavaCustomBlocks(): JavaCustomBlocks {
+        this.javaCustomBlocks ??= new JavaCustomBlocks(this.getJavaContentAssignments());
+        return this.javaCustomBlocks;
+    }
+
+    /**
+     * Assigns the content's custom blocks and items that have no assignment yet, reading
+     * `java-content.json` the first time, so the Java pack, the chunks and the stacks all draw them.
+     * The console says how many custom block states found no state to borrow.
+     */
+    public async updateJavaContent(): Promise<void> {
+        this.javaContentLoaded ??= this.getJavaContentAssignments().load();
         await this.javaContentLoaded;
-        await items.update(this.getContent().items.types.values());
+        const content = this.getContent();
+        const blocks = this.getJavaCustomBlocks();
+        await blocks.update(customBlockStatesOf(content.blocks.types.values()));
+        if (blocks.unplacedStates > 0)
+            this.logger.warn(
+                `${blocks.unplacedStates} custom block states found no note block state to borrow, so Java players see them as stone`
+            );
+        await this.getJavaCustomItems().update(content.items.types.values(), (identifier) =>
+            blocks.blockModelOf(identifier)
+        );
     }
 
     /**
@@ -1220,6 +1250,7 @@ export default class Server {
         this.javaResourcePacks ??= new JavaResourcePacks({
             bedrock: () => this.getResourcePacks().packs(),
             items: () => this.getJavaCustomItems().models(),
+            blocks: () => this.getJavaCustomBlocks().borrowedBlocks(),
             target: {
                 release: NEWEST_JAVA_RELEASE.minecraftVersion,
                 format: NEWEST_JAVA_RELEASE.resourcePackFormat
