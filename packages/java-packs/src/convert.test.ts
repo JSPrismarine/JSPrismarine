@@ -150,7 +150,8 @@ describe('convertResourcePacks', () => {
             languages: 2,
             sounds: 1,
             glyphSheets: 1,
-            items: 0
+            items: 0,
+            blocks: 0
         });
         expect(report!.notes.map(({ path, outcome }) => `${outcome} ${path}`)).toEqual([
             'unsupported animations',
@@ -160,8 +161,7 @@ describe('convertResourcePacks', () => {
             'unsupported furniture.hum: sounds/furniture/hum',
             'unsupported particles',
             'lossy textures/blocks/lamp',
-            'unsupported textures/blocks/lamp.texture_set.json',
-            'deferred textures/terrain_texture.json'
+            'unsupported textures/blocks/lamp.texture_set.json'
         ]);
     });
 
@@ -344,6 +344,112 @@ describe('custom items', () => {
         const stacked = convertResourcePacks([override, lamps], target, { items: [items[0]!] });
         expect(text(stacked.files.get('assets/loopback/models/item/lamp.json'))).toMatchObject({
             textures: { layer0: 'bedrock:items/lamp_lit' }
+        });
+    });
+});
+
+describe('custom blocks', () => {
+    const furniture = pack('Furniture', {
+        'manifest.json': {},
+        'textures/blocks/lamp_side.png': png(),
+        'textures/blocks/lamp_top.png': png(),
+        'textures/furniture/crate.tga': tga(),
+        'textures/terrain_texture.json': {
+            texture_data: {
+                lamp_side: { textures: 'textures/blocks/lamp_side' },
+                lamp_top: { textures: ['textures/blocks/lamp_top'] },
+                crate: { textures: { path: 'textures/furniture/crate' } }
+            }
+        }
+    });
+    const sides = (side: string, top: string) => ({
+        up: top,
+        down: top,
+        north: side,
+        south: side,
+        east: side,
+        west: side
+    });
+    const blocks = [
+        {
+            block: 'minecraft:note_block',
+            vanilla: 'instrument=harp,note=0,powered=false',
+            vanillaModel: 'minecraft:block/note_block',
+            states: [
+                {
+                    variant: 'instrument=harp,note=0,powered=true',
+                    model: 'furniture:block/lamp',
+                    textures: sides('lamp_side', 'lamp_top')
+                },
+                {
+                    variant: 'instrument=harp,note=1,powered=false',
+                    model: 'furniture:block/lamp',
+                    textures: sides('lamp_side', 'lamp_top')
+                },
+                {
+                    variant: 'instrument=harp,note=1,powered=true',
+                    model: 'furniture:block/crate',
+                    textures: sides('crate', 'missing')
+                }
+            ]
+        }
+    ];
+    const converted = convertResourcePacks([furniture], target, {
+        blocks,
+        items: [{ model: 'furniture:lamp', block: 'furniture:block/lamp' }]
+    });
+
+    it("draws each borrowed state as its custom block and the real block's state as the vanilla model", () => {
+        expect(text(converted.files.get('assets/minecraft/blockstates/note_block.json'))).toEqual({
+            variants: {
+                'instrument=harp,note=0,powered=false': { model: 'minecraft:block/note_block' },
+                'instrument=harp,note=0,powered=true': { model: 'furniture:block/lamp' },
+                'instrument=harp,note=1,powered=false': { model: 'furniture:block/lamp' },
+                'instrument=harp,note=1,powered=true': { model: 'furniture:block/crate' }
+            }
+        });
+    });
+
+    it("writes each model once as a cube over its faces' textures", () => {
+        expect(text(converted.files.get('assets/furniture/models/block/lamp.json'))).toEqual({
+            parent: 'minecraft:block/cube',
+            textures: {
+                particle: 'bedrock:blocks/lamp_side',
+                up: 'bedrock:blocks/lamp_top',
+                down: 'bedrock:blocks/lamp_top',
+                north: 'bedrock:blocks/lamp_side',
+                south: 'bedrock:blocks/lamp_side',
+                east: 'bedrock:blocks/lamp_side',
+                west: 'bedrock:blocks/lamp_side'
+            }
+        });
+        expect(converted.report[0]?.converted.blocks).toBe(2);
+    });
+
+    it('stitches a texture outside the blocks folder into the block atlas, and notes a face it cannot find', () => {
+        expect(text(converted.files.get('assets/minecraft/atlases/blocks.json'))).toEqual({
+            sources: [
+                { type: 'directory', source: 'blocks', prefix: 'blocks/' },
+                { type: 'single', resource: 'bedrock:furniture/crate' }
+            ]
+        });
+        expect(text(converted.files.get('assets/furniture/models/block/crate.json'))).toMatchObject({
+            textures: { north: 'bedrock:furniture/crate' }
+        });
+        expect(converted.report[0]?.notes).toEqual(
+            expect.arrayContaining([
+                {
+                    path: 'textures/terrain_texture.json',
+                    outcome: 'unreadable',
+                    reason: 'no block texture is named missing, the up face of furniture:block/crate'
+                }
+            ])
+        );
+    });
+
+    it("draws a block's item with no icon as its block model", () => {
+        expect(text(converted.files.get('assets/furniture/items/lamp.json'))).toEqual({
+            model: { type: 'minecraft:model', model: 'furniture:block/lamp' }
         });
     });
 });
