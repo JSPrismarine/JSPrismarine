@@ -219,7 +219,7 @@ describe('pack blocks', () => {
         await jsp.tick();
     });
 
-    it('shows a Java client the light block as a Java light block, and the solid block as stone', async () => {
+    it('shows a Java client the light block as a Java light block, and the solid block as a borrowed note block', async () => {
         const java = await jsp.joinJava('Steve');
         const pose = java.getPose()!;
         const [x, y, z] = [Math.floor(pose.x) + 2, Math.floor(pose.y), Math.floor(pose.z)];
@@ -240,7 +240,8 @@ describe('pack blocks', () => {
             name: 'minecraft:light',
             properties: { level: '15', waterlogged: 'false' }
         });
-        expect((await stateAt('loopback:stone'))?.name).toBe('minecraft:stone');
+        // A full-cube custom block borrows a spare note block state that the converted pack draws.
+        expect((await stateAt('loopback:stone'))?.name).toBe('minecraft:note_block');
         java.disconnect();
         await jsp.tick();
     });
