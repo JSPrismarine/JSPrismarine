@@ -22,7 +22,7 @@ import { convertSoundDefinitions } from './sounds';
  * The version of what the conversion writes. It goes up whenever the same stack would convert to
  * other files, so a cache keyed by it never hands out a pack an older converter wrote.
  */
-export const JAVA_PACK_CONVERTER_VERSION = 3;
+export const JAVA_PACK_CONVERTER_VERSION = 4;
 
 /** One Bedrock resource pack: its files by their path inside it. */
 export interface BedrockResourcePack {
@@ -92,6 +92,17 @@ export interface JavaPackContent {
     readonly items?: readonly JavaCustomItem[];
     /** The vanilla blocks custom blocks borrow states of, each drawn by a `blockstates/` override. */
     readonly blocks?: readonly JavaBorrowedBlock[];
+}
+
+/** How a converted pack names itself in the client's pack list. */
+export interface JavaPackMetadata {
+    /**
+     * The description `pack.mcmeta` gives, which the pack list shows. By default the top pack's
+     * manifest name, then its manifest description on a second line.
+     */
+    readonly description?: string;
+    /** The PNG the pack list shows; by default the highest `pack_icon.png` in the stack. */
+    readonly icon?: Uint8Array;
 }
 
 /** What happened to something a pack holds that did not convert as it is. */
@@ -226,22 +237,9 @@ interface ReportBuilder {
     readonly notes: ConversionNote[];
 }
 
-/**
- * Converts a stack of Bedrock resource packs, top first, into one Java resource pack for a release.
- * A file the stack holds more than once comes from the highest pack that holds it, as Bedrock
- * resolves it, and so does a language key, a sound event and an item texture name.
- * @param stack - The packs, top first.
- * @param target - The Java release.
- * @param content - The custom items the pack draws.
- */
-export const convertResourcePacks = (
-    stack: readonly BedrockResourcePack[],
-    target: JavaPackTarget,
-    content: JavaPackContent = {}
-): ConvertedJavaPack => {
-    const files = new Map<string, Uint8Array>();
-    const textures = new Map<string, string>();
-    const reports: ReportBuilder[] = stack.map(({ name }) => ({
+/** A report with nothing converted yet, for each pack of a stack. */
+const emptyReports = (stack: readonly BedrockResourcePack[]): ReportBuilder[] =>
+    stack.map(({ name }) => ({
         pack: name,
         converted: {
             textures: 0,
@@ -255,8 +253,59 @@ export const convertResourcePacks = (
         },
         notes: []
     }));
-    const note = (report: ReportBuilder, path: string, outcome: ConversionOutcome, reason: string) =>
-        report.notes.push({ path, outcome, reason });
+
+const noteInto = (report: ReportBuilder, path: string, outcome: ConversionOutcome, reason: string) =>
+    report.notes.push({ path, outcome, reason });
+
+/** A converted pack's files in path order and its reports with their notes in path order. */
+const finished = (
+    files: ReadonlyMap<string, Uint8Array>,
+    textures: ReadonlyMap<string, string>,
+    reports: readonly ReportBuilder[]
+): ConvertedJavaPack => ({
+    files: new Map([...files].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))),
+    textures,
+    report: reports.map(({ pack, converted, notes }) => ({
+        pack,
+        converted,
+        notes: [...notes].sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0))
+    }))
+});
+
+/** `pack.mcmeta` for a release, with a description. */
+const packMeta = (target: JavaPackTarget, description: string): Uint8Array =>
+    json({ pack: { description, min_format: [...target.format], max_format: [...target.format] } });
+
+/** The description a stack's top pack gives itself: its manifest name, then its manifest description. */
+const manifestDescription = (stack: readonly BedrockResourcePack[]): string => {
+    const [top] = stack;
+    if (top === undefined) return 'Converted from no Bedrock packs';
+    const manifest = readJson(top.files.get('manifest.json'));
+    const header = isRecord(manifest) && isRecord(manifest.header) ? manifest.header : undefined;
+    const description = typeof header?.description === 'string' ? header.description.trim() : '';
+    return description === '' ? top.name : `${top.name}\n${description}`;
+};
+
+/**
+ * Converts a stack of Bedrock resource packs, top first, into one Java resource pack for a release.
+ * A file the stack holds more than once comes from the highest pack that holds it, as Bedrock
+ * resolves it, and so does a language key, a sound event and an item texture name.
+ * @param stack - The packs, top first.
+ * @param target - The Java release.
+ * @param content - The custom items and blocks the pack draws, which a server that sends one pack
+ *   per addon draws in {@link convertCustomContent}'s pack instead.
+ * @param metadata - How the pack names itself in the pack list.
+ */
+export const convertResourcePacks = (
+    stack: readonly BedrockResourcePack[],
+    target: JavaPackTarget,
+    content: JavaPackContent = {},
+    metadata: JavaPackMetadata = {}
+): ConvertedJavaPack => {
+    const files = new Map<string, Uint8Array>();
+    const textures = new Map<string, string>();
+    const reports = emptyReports(stack);
+    const note = noteInto;
 
     // Bottom first, so a higher pack's file replaces a lower one's.
     const bottomFirst = stack.map((pack, index) => ({ pack, report: reports[index]! })).reverse();
@@ -274,28 +323,61 @@ export const convertResourcePacks = (
     const blockTextures = convertCustomBlocks(stack, reports, content.blocks ?? [], files, textures, note);
     writeAtlases(textures, { blocks: blockTextures, items: itemTextures }, files);
 
-    const icon = stack.find(({ files: packFiles }) => isPng(packFiles.get('pack_icon.png') ?? new Uint8Array()));
-    if (icon !== undefined) files.set('pack.png', icon.files.get('pack_icon.png')!);
-    files.set(
-        'pack.mcmeta',
-        json({
-            pack: {
-                description: `Converted from ${stack.map(({ name }) => name).join(', ') || 'no Bedrock packs'}`,
-                min_format: [...target.format],
-                max_format: [...target.format]
-            }
-        })
-    );
+    const icon =
+        metadata.icon ??
+        stack
+            .map(({ files: packFiles }) => packFiles.get('pack_icon.png'))
+            .find((png) => isPng(png ?? new Uint8Array()));
+    if (icon !== undefined) files.set('pack.png', icon);
+    files.set('pack.mcmeta', packMeta(target, metadata.description ?? manifestDescription(stack)));
+    return finished(files, textures, reports);
+};
 
-    return {
-        files: new Map([...files].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))),
-        textures,
-        report: reports.map(({ pack, converted, notes }) => ({
-            pack,
-            converted,
-            notes: notes.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0))
-        }))
-    };
+/**
+ * The Java texture each Bedrock texture of a stack becomes, as {@link convertResourcePacks} names
+ * it, read from the packs' file names alone, so a pack converted on its own, or read back from a
+ * cache, can be drawn from by another.
+ * @param stack - The packs, top first.
+ */
+export const javaTexturesOf = (stack: readonly BedrockResourcePack[]): Map<string, string> => {
+    const textures = new Map<string, string>();
+    for (const { files } of stack)
+        for (const path of files.keys()) {
+            if (!TEXTURE.test(path)) continue;
+            const texture = withoutExtension(path);
+            if (!textures.has(texture))
+                textures.set(texture, `${BEDROCK_NAMESPACE}:${javaPath(texture.slice('textures/'.length))}`);
+        }
+    return textures;
+};
+
+/**
+ * Converts what custom content draws into one pack of its own, for a server that sends one Java
+ * pack per addon: each custom item's definition and model, each borrowed block's `blockstates/`
+ * file and model, and the atlas entries for textures they draw from outside the folders the
+ * addons' packs stitch. The models name textures the addons' own packs hold, which Java resolves
+ * across every loaded pack, and the stack resolves texture short names as Bedrock would.
+ * @param stack - Every pack, top first.
+ * @param target - The Java release.
+ * @param content - The custom items and blocks.
+ * @param description - What the pack list says the pack is.
+ * @returns The pack, whose report holds a row for each pack of the stack.
+ */
+export const convertCustomContent = (
+    stack: readonly BedrockResourcePack[],
+    target: JavaPackTarget,
+    content: JavaPackContent,
+    description = "Custom items and blocks from the server's addons"
+): ConvertedJavaPack => {
+    const files = new Map<string, Uint8Array>();
+    const textures = javaTexturesOf(stack);
+    const reports = emptyReports(stack);
+    const itemTextures = convertCustomItems(stack, reports, content.items ?? [], files, textures, noteInto);
+    const blockTextures = convertCustomBlocks(stack, reports, content.blocks ?? [], files, textures, noteInto);
+    // Only the textures outside the stitched folders: each addon's pack lists its own folders.
+    writeAtlases(new Map(), { blocks: blockTextures, items: itemTextures }, files);
+    files.set('pack.mcmeta', packMeta(target, description));
+    return finished(files, textures, reports);
 };
 
 type Note = (report: ReportBuilder, path: string, outcome: ConversionOutcome, reason: string) => void;
