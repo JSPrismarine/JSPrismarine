@@ -137,7 +137,8 @@ export const STATIC_REGISTRIES = [
     'minecraft:mob_effect',
     'minecraft:consume_effect_type',
     'minecraft:command_argument_type',
-    'minecraft:attribute'
+    'minecraft:attribute',
+    'minecraft:menu'
 ] as const;
 
 /**
@@ -221,7 +222,8 @@ export const STATIC_REGISTRY_CONSTANTS: Readonly<
         constant: 'COMMAND_ARGUMENT_TYPES',
         doc: 'Command argument parsers, which a `Commands` argument node names by id.'
     },
-    'minecraft:attribute': { constant: 'ATTRIBUTES', doc: 'Entity attributes, which `Update Attributes` names by id.' }
+    'minecraft:attribute': { constant: 'ATTRIBUTES', doc: 'Entity attributes, which `Update Attributes` names by id.' },
+    'minecraft:menu': { constant: 'MENUS', doc: 'Screen types, which `Open Screen` names by id.' }
 };
 
 /**

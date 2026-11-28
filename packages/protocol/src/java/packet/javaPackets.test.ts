@@ -159,6 +159,11 @@ import {
     SetEquipment,
     SetHealth,
     SetHeldSlot,
+    OpenScreen,
+    ContainerClose,
+    ContainerCloseServerbound,
+    ContainerClick,
+    SetCursorItem,
     Cooldown,
     SetObjective,
     SetScore,
@@ -461,6 +466,30 @@ const SAMPLES: readonly Sample[] = [
         }
     ),
     sample(SetHeldSlot, { slot: 8 }),
+    sample(OpenScreen, { window: 2, menu: 'minecraft:generic_9x3', title: { translate: 'container.chest' } }),
+    sample(ContainerClose, { window: 2 }),
+    sample(ContainerCloseServerbound, { window: 2 }),
+    sample(ContainerClick, {
+        window: 2,
+        stateId: 4,
+        slot: 30,
+        button: 0,
+        input: 'pickup',
+        changed: [
+            { slot: 30, stack: null },
+            {
+                slot: 0,
+                stack: {
+                    item: 'minecraft:stick',
+                    count: 3,
+                    added: [{ component: 'minecraft:damage', hash: -17 }],
+                    removed: ['minecraft:lore']
+                }
+            }
+        ],
+        carried: { item: 'minecraft:stick', count: 1, added: [], removed: [] }
+    }),
+    sample(SetCursorItem, { item: null }),
     sample(Cooldown, { cooldownGroup: 'minecraft:shield', duration: 100 }),
     sample(SetCarriedItem, { slot: 3 }),
     sample(
