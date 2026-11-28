@@ -59,10 +59,15 @@
         "@jsprismarine/spawning": "workspace:*",
         "@jsprismarine/worldgen": "workspace:*",
         "@types/node": "26.6.11",
+        "@types/ws": "8.18.2",
         "rimraf": "6.1.4",
         "tsx": "4.23.15",
         "typescript": "7.0.2",
         "vite": "8.4.0",
-        "vitest": "5.1.2"
+        "vitest": "5.1.2",
+        "ws": "8.23.0"
+    },
+    "dependencies": {
+        "@jsprismarine/management-protocol": "workspace:*"
     }
 }

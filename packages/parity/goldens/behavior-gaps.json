@@ -4317,6 +4317,218 @@
             "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3813"
         }
     },
+    "protocol.management": {
+        "method:minecraft:ip_bans": {
+            "kind": "deferred",
+            "reason": "The server does not do this yet: the server does not handle it.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3817"
+        },
+        "method:minecraft:ip_bans/add": {
+            "kind": "deferred",
+            "reason": "The server does not do this yet: the server does not handle it.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3817"
+        },
+        "method:minecraft:ip_bans/clear": {
+            "kind": "deferred",
+            "reason": "The server does not do this yet: the server does not handle it.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3817"
+        },
+        "method:minecraft:ip_bans/remove": {
+            "kind": "deferred",
+            "reason": "The server does not do this yet: the server does not handle it.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3817"
+        },
+        "method:minecraft:ip_bans/set": {
+            "kind": "deferred",
+            "reason": "The server does not do this yet: the server does not handle it.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3817"
+        },
+        "method:minecraft:operators/clear": {
+            "kind": "deferred",
+            "reason": "The server does not do this yet: the server does not handle it.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3818"
+        },
+        "method:minecraft:operators/set": {
+            "kind": "deferred",
+            "reason": "The server does not do this yet: the server does not handle it.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3818"
+        },
+        "method:minecraft:serversettings/accept_transfers": {
+            "kind": "deferred",
+            "reason": "The server does not do this yet: the server does not handle it.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3819"
+        },
+        "method:minecraft:serversettings/accept_transfers/set": {
+            "kind": "deferred",
+            "reason": "The server does not do this yet: the server does not handle it.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3819"
+        },
+        "method:minecraft:serversettings/allow_flight": {
+            "kind": "deferred",
+            "reason": "The server does not do this yet: the server does not handle it.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3819"
+        },
+        "method:minecraft:serversettings/allow_flight/set": {
+            "kind": "deferred",
+            "reason": "The server does not do this yet: the server does not handle it.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3819"
+        },
+        "method:minecraft:serversettings/autosave": {
+            "kind": "deferred",
+            "reason": "The server does not do this yet: the server does not handle it.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3819"
+        },
+        "method:minecraft:serversettings/autosave/set": {
+            "kind": "deferred",
+            "reason": "The server does not do this yet: the server does not handle it.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3819"
+        },
+        "method:minecraft:serversettings/enforce_allowlist": {
+            "kind": "deferred",
+            "reason": "The server does not do this yet: the server does not handle it.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3819"
+        },
+        "method:minecraft:serversettings/enforce_allowlist/set": {
+            "kind": "deferred",
+            "reason": "The server does not do this yet: the server does not handle it.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3819"
+        },
+        "method:minecraft:serversettings/entity_broadcast_range": {
+            "kind": "deferred",
+            "reason": "The server does not do this yet: the server does not handle it.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3819"
+        },
+        "method:minecraft:serversettings/entity_broadcast_range/set": {
+            "kind": "deferred",
+            "reason": "The server does not do this yet: the server does not handle it.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3819"
+        },
+        "method:minecraft:serversettings/force_game_mode": {
+            "kind": "deferred",
+            "reason": "The server does not do this yet: the server does not handle it.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3819"
+        },
+        "method:minecraft:serversettings/force_game_mode/set": {
+            "kind": "deferred",
+            "reason": "The server does not do this yet: the server does not handle it.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3819"
+        },
+        "method:minecraft:serversettings/hide_online_players": {
+            "kind": "deferred",
+            "reason": "The server does not do this yet: the server does not handle it.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3819"
+        },
+        "method:minecraft:serversettings/hide_online_players/set": {
+            "kind": "deferred",
+            "reason": "The server does not do this yet: the server does not handle it.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3819"
+        },
+        "method:minecraft:serversettings/max_players/set": {
+            "kind": "deferred",
+            "reason": "The server does not do this yet: the server does not handle it.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3819"
+        },
+        "method:minecraft:serversettings/operator_user_permission_level": {
+            "kind": "deferred",
+            "reason": "The server does not do this yet: the server does not handle it.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3819"
+        },
+        "method:minecraft:serversettings/operator_user_permission_level/set": {
+            "kind": "deferred",
+            "reason": "The server does not do this yet: the server does not handle it.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3819"
+        },
+        "method:minecraft:serversettings/pause_when_empty_seconds": {
+            "kind": "deferred",
+            "reason": "The server does not do this yet: the server does not handle it.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3819"
+        },
+        "method:minecraft:serversettings/pause_when_empty_seconds/set": {
+            "kind": "deferred",
+            "reason": "The server does not do this yet: the server does not handle it.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3819"
+        },
+        "method:minecraft:serversettings/player_idle_timeout": {
+            "kind": "deferred",
+            "reason": "The server does not do this yet: the server does not handle it.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3819"
+        },
+        "method:minecraft:serversettings/player_idle_timeout/set": {
+            "kind": "deferred",
+            "reason": "The server does not do this yet: the server does not handle it.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3819"
+        },
+        "method:minecraft:serversettings/simulation_distance": {
+            "kind": "deferred",
+            "reason": "The server does not do this yet: the server does not handle it.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3819"
+        },
+        "method:minecraft:serversettings/simulation_distance/set": {
+            "kind": "deferred",
+            "reason": "The server does not do this yet: the server does not handle it.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3819"
+        },
+        "method:minecraft:serversettings/spawn_protection_radius": {
+            "kind": "deferred",
+            "reason": "The server does not do this yet: the server does not handle it.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3819"
+        },
+        "method:minecraft:serversettings/spawn_protection_radius/set": {
+            "kind": "deferred",
+            "reason": "The server does not do this yet: the server does not handle it.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3819"
+        },
+        "method:minecraft:serversettings/status_replies": {
+            "kind": "deferred",
+            "reason": "The server does not do this yet: the server does not handle it.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3819"
+        },
+        "method:minecraft:serversettings/status_replies/set": {
+            "kind": "deferred",
+            "reason": "The server does not do this yet: the server does not handle it.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3819"
+        },
+        "method:minecraft:serversettings/view_distance/set": {
+            "kind": "deferred",
+            "reason": "The server does not do this yet: the server does not handle it.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3819"
+        },
+        "notification:minecraft:notification/ip_bans/added": {
+            "kind": "deferred",
+            "reason": "The server does not do this yet: the server does not send it.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3817"
+        },
+        "notification:minecraft:notification/ip_bans/removed": {
+            "kind": "deferred",
+            "reason": "The server does not do this yet: the server does not send it.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3817"
+        },
+        "notification:minecraft:notification/server/activity": {
+            "kind": "deferred",
+            "reason": "The server does not do this yet: the server does not send it.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3820"
+        },
+        "notification:minecraft:notification/world/upgrade_failed": {
+            "kind": "deferred",
+            "reason": "The server does not do this yet: the server does not send it.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3820"
+        },
+        "notification:minecraft:notification/world/upgrade_finished": {
+            "kind": "deferred",
+            "reason": "The server does not do this yet: the server does not send it.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3820"
+        },
+        "notification:minecraft:notification/world/upgrade_progress": {
+            "kind": "deferred",
+            "reason": "The server does not do this yet: the server does not send it.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3820"
+        },
+        "notification:minecraft:notification/world/upgrade_started": {
+            "kind": "deferred",
+            "reason": "The server does not do this yet: the server does not send it.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3820"
+        }
+    },
     "scripting.admin": {
         "bds-record:admin-config": {
             "kind": "defect",

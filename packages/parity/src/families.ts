@@ -146,6 +146,12 @@ export const FAMILIES = {
      * behavior, through the server's Java packet handlers and presenter.
      */
     protocolJavaClient: 'protocol.java-client',
+    /**
+     * Every method and notification of the pinned Java release's Server Management Protocol,
+     * through the server's management listener: whether it answers, and whether what it sends
+     * matches the schema Java's own `rpc.discover` gives.
+     */
+    protocolManagement: 'protocol.management',
 
     /**
      * What JSPrismarine sends a Bedrock client in answer to what it does, against what each
