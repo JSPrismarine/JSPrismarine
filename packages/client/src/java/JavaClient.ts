@@ -449,6 +449,16 @@ export class JavaClient extends EventEmitter<JavaClientEvents> {
         });
     }
 
+    /** Presses the swap hands key, as one `Player Action` at the origin, as vanilla sends it. */
+    public swapHands(): void {
+        this.send(PlayerAction, {
+            status: PlayerActionStatus.SwapItemWithOffhand,
+            position: { x: 0, y: 0, z: 0 },
+            face: 0,
+            sequence: 0
+        });
+    }
+
     /** Hangs up. */
     public disconnect(): void {
         this.socket?.close();

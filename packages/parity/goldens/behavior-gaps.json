@@ -4046,11 +4046,6 @@
             "reason": "In Java: A survival client moves, splits, drags and crafts stacks by clicking slots, and closes the window. For a Java client here: play/serverbound/container_click is not read; play/serverbound/container_close is not read; play/clientbound/set_cursor_item is never sent; play/clientbound/set_player_inventory is never sent.",
             "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3769"
         },
-        "containers:offhand-swap": {
-            "kind": "deferred",
-            "reason": "In Java: A client swaps the items in its hands. For a Java client here: play/serverbound/player_action (swap hands) decodes into nothing.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3769"
-        },
         "containers:open-containers": {
             "kind": "deferred",
             "reason": "In Java: A client opens a block's or an entity's container, sees its progress bars and is told when it closes. For a Java client here: play/clientbound/open_screen is never sent; play/clientbound/container_set_data is never sent; play/clientbound/container_close is never sent; play/serverbound/container_button_click is not read; play/serverbound/container_slot_state_changed is not read.",

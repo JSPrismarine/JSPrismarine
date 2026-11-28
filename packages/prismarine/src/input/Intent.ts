@@ -305,6 +305,8 @@ export interface IntentPayloads {
      * stack, which it throws ahead of itself.
      */
     readonly dropHeldItem: { readonly all: boolean };
+    /** The player pressed the swap hands key: the stack in its hand and the one in its off hand trade places. */
+    readonly swapHands: Record<never, never>;
     /**
      * A creative player put a stack in a slot of its own inventory, or emptied it, as a Java
      * client says outright. `container` is the inventory's 36 slots (the hotbar's 9 first),
@@ -425,6 +427,8 @@ export const Intents = {
     setCreativeSlot: { lane: 'input' },
     // Writes the inventory and drops an item into the world.
     dropHeldItem: { lane: 'input' },
+    // Writes the inventory, which replication shows the players that see the sender.
+    swapHands: { lane: 'input' },
     // Places blocks and runs the block's and the item's behaviors in the world.
     useItemOnBlock: { lane: 'input' },
     // Runs the item's behavior, which may throw it, start a draw or begin a meal.

@@ -75,7 +75,8 @@ import {
     javaBreakSpeedOf,
     javaDropIntentOf,
     javaMiningIntentOf,
-    javaReleaseIntentOf
+    javaReleaseIntentOf,
+    javaSwapHandsIntentOf
 } from '../javaMining';
 import { javaGameRuleOf } from '../javaGameRules';
 import { javaUseItemOnIntentOf } from '../javaUseItemOn';
@@ -472,7 +473,8 @@ export const PLAY_HANDLERS: readonly JavaPacketHandler[] = [
             intent:
                 javaMiningIntentOf(action, gamemode, borrowed) ??
                 javaDropIntentOf(action.status) ??
-                javaReleaseIntentOf(action.status),
+                javaReleaseIntentOf(action.status) ??
+                javaSwapHandsIntentOf(action.status),
             // Only the block statuses are numbered for an answer, whether the server acted on them or not.
             sequence: isBlockStatus(action.status) ? action.sequence : undefined
         };
