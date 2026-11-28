@@ -20,7 +20,7 @@ import {
 } from '@jsprismarine/protocol/java/packet/play';
 import { JavaChatVisibility, JavaMainHand, JavaParticleStatus } from '@jsprismarine/protocol/java/packet/configuration';
 import type { JavaItemStack } from '@jsprismarine/protocol/java/packet/itemStack';
-import { ITEMS } from '@jsprismarine/protocol/java/versions/newest';
+import { ENTITY_TYPES, ITEMS } from '@jsprismarine/protocol/java/versions/newest';
 import type { JavaText } from '@jsprismarine/protocol/java/wire/javaTypes';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -269,6 +269,34 @@ describe('a Java Edition client', () => {
 
         java.send(Attack, { entityId: steveId });
         await loopback.untilJava(() => steve.getPlayer().getHealth() < before, "Alex's blow never landed on Steve");
+    });
+
+    it('is shown a painting facing out from its wall, the way a Java client can hang it', async () => {
+        const pose = java.getPose()!;
+        const wall = { x: Math.floor(pose.x) + 2, y: Math.floor(pose.y) + 1, z: Math.floor(pose.z) };
+        expect((await loopback.command(`setblock ${wall.x} ${wall.y} ${wall.z} stone`)).ran).toBe(true);
+        let spawn: { readonly data: number } | undefined;
+        void java
+            .next(AddEntity, ({ type }) => type === ENTITY_TYPES.idOf('minecraft:painting'))
+            .then((shown) => {
+                spawn = shown;
+            });
+
+        // Hung in the block south of the wall, as the item hangs one; Bedrock summons no painting.
+        const painting = loopback.server
+            .getWorldManager()
+            .getEntryWorld()
+            .dataEntities()
+            .runtime.spawn(
+                'minecraft:painting',
+                { x: wall.x + 0.5, y: wall.y, z: wall.z + 1.5 },
+                { data: { facing: 'south' } }
+            );
+        expect(painting).toBeDefined();
+        await loopback.untilJava(() => spawn !== undefined, 'Alex was never shown the painting');
+
+        // Java's 3D data value for south. A client throws on a painting that faces up or down.
+        expect(spawn?.data).toBe(3);
     });
 
     it("draws the cape and outer layers each Java player's settings show, and again when they change", async () => {

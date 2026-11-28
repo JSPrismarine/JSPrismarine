@@ -48,6 +48,14 @@ export const hangingState = defineComponentState(HANGING_COMPONENT, {
 /** The logged field a hanging entity's state is written as, which holds its facing. */
 export const HANGING_STATE_FIELD = `component:${hangingState.component}`;
 
+/**
+ * The way a hanging entity faces, for a reader of the change log.
+ * @param hanging - The logged hanging state.
+ * @returns The facing, or undefined for an entity that has none, such as a leash knot.
+ */
+export const hangingFacingOf = (hanging: unknown): HangingFacing | undefined =>
+    hangingState.is(hanging) ? FACINGS[hanging.facing] : undefined;
+
 /** What a client is shown of a painting, `AddPaintingPacket`'s fields. */
 export interface PaintingSight {
     /** The center of the painting's face, where Java's painting stands. */
@@ -72,7 +80,7 @@ export interface PaintingSight {
  */
 export const paintingSightOf = (at: EntityPosition, picture: unknown, hanging: unknown): PaintingSight | undefined => {
     if (!paintingState.is(picture) || !hangingState.is(hanging)) return undefined;
-    const towards = FACINGS[hanging.facing];
+    const towards = hangingFacingOf(hanging);
     if (towards === undefined) return undefined;
     const step = STEP[towards];
     const across = picture.width % 2 === 0 ? 0.5 : 0;
