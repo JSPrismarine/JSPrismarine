@@ -13,6 +13,7 @@ import type { Attributes } from '@jsprismarine/protocol/bedrock/wire/structures/
 import type { Metadata } from '@jsprismarine/protocol/bedrock/wire/structures/Metadata';
 import type { SyncedProperties } from '@jsprismarine/protocol/bedrock/wire/structures/SyncedProperties';
 
+import type { HangingFacing } from '../entity/data/hangingEntities';
 import type { TrackableEntity } from '../player/EntityTracker';
 import type PlayerSession from '../player/PlayerSession';
 import type { ShownEntityState, ShownEquipment, ShownStack } from '../player/presenter/SessionPresenter';
@@ -86,6 +87,8 @@ export interface ShownEntityFacts {
     readonly item?: ShownStack;
     /** The points an experience orb is worth, which its size shows. */
     readonly experience?: number;
+    /** The way a painting faces out from its wall; an entity that hangs from nothing has none. */
+    readonly facing?: HangingFacing;
 }
 
 /** One entity as tracking reads it: where it is, how far it is followed, and how a client is shown it. */

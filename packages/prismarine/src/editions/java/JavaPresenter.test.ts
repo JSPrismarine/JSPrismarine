@@ -563,6 +563,41 @@ describe('JavaPresenter', () => {
         expect(sent.map(({ name }) => name)).toEqual(['Spawn Entity', 'Set Head Rotation']);
         expect(sent[0]?.value).toMatchObject({ type: ENTITY_TYPES.idOf('minecraft:cow') });
     });
+
+    it("hangs a painting by its facing as Java's direction, and shows none that faces no wall", async () => {
+        const { sent, java } = presenter();
+        const painting = (runtimeId: bigint, facing?: ShownEntityFacts['facing']): ShownEntity => ({
+            getRuntimeId: () => runtimeId,
+            getPosition: () => ({ getX: () => 0, getY: () => 64, getZ: () => 0 }),
+            getTrackingRange: () => 8,
+            spawnTo: async () => {},
+            describe: () => ({
+                type: 'minecraft:painting',
+                feet: { x: 0.5, y: 64.5, z: 0.96875 },
+                yaw: 0,
+                pitch: 0,
+                headYaw: 0,
+                ...(facing === undefined ? {} : { facing })
+            })
+        });
+
+        for (const [id, facing] of [
+            [1n, 'north'],
+            [2n, 'south'],
+            [3n, 'west'],
+            [4n, 'east']
+        ] as const)
+            await java.showEntity(painting(id, facing));
+        await java.showEntity(painting(5n));
+
+        const spawns = sent.filter(({ name }) => name === 'Spawn Entity').map(({ value }) => value);
+        expect(spawns).toMatchObject([
+            { entityId: 1, type: ENTITY_TYPES.idOf('minecraft:painting'), data: 2 },
+            { entityId: 2, data: 3 },
+            { entityId: 3, data: 4 },
+            { entityId: 4, data: 5 }
+        ]);
+    });
 });
 
 describe('boss bars', () => {

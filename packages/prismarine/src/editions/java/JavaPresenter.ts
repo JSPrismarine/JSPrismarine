@@ -82,6 +82,8 @@ import type { JavaText } from '@jsprismarine/protocol/java/wire/javaTypes';
 import { hyphenatedUuid } from '@jsprismarine/protocol/java/wire/javaTypes';
 
 import { totalExperiencePoints } from '../../entity/Experience';
+import type { HangingFacing } from '../../entity/data/hangingEntities';
+import { PAINTING } from '../../entity/data/paintings';
 import { EYE_HEIGHT } from '../../entity/playerEyes';
 import { isRecord } from '../../utils/isRecord';
 import type {
@@ -212,6 +214,14 @@ const MAX_VAR_INT = 2_147_483_647;
 
 /** The player's own inventory window, which the client always has. */
 const INVENTORY_WINDOW = 0;
+
+/**
+ * Each horizontal facing as Java's 3D data value, which `Spawn Entity` carries as a hanging
+ * entity's direction: down 0, up 1, north 2, south 3, west 4, east 5.
+ *
+ * @javaSee Direction.get3DDataValue
+ */
+const JAVA_DIRECTION: Readonly<Record<HangingFacing, number>> = { north: 2, south: 3, west: 4, east: 5 };
 
 /** The slots of the player's inventory window: the crafting result, its grid, armor, the inventory and the off hand. */
 const WINDOW_SLOTS = 46;
@@ -647,12 +657,18 @@ export class JavaPresenter implements SessionPresenter {
     /**
      * Shows an entity by its plain facts: a player's profile first, which a player entity needs
      * in the client's tab list, then `Spawn Entity` and the head's facing. An entity with no facts,
-     * or of a type Java has no entity for, is not shown.
+     * of a type Java has no entity for, or a painting that faces no wall, is not shown.
+     *
+     * A hanging entity's facing goes in the packet's data. A Java client hangs a painting by it
+     * and throws, dropping the connection, on one that is not horizontal, so a painting whose
+     * facing is not yet logged must not be sent with the default 0, which is down.
+     * @javaSee Painting.recreateFromPacket
      */
     public async showEntity(entity: ShownEntity): Promise<void> {
         const facts = entity.describe?.();
         const type = facts === undefined ? undefined : this.entities.toJava(facts.type);
         if (facts === undefined || type === undefined) return;
+        if (facts.type === PAINTING && facts.facing === undefined) return;
         const runtimeId = entity.getRuntimeId();
         if (facts.player !== undefined) {
             this.listProfile(facts.player);
@@ -669,7 +685,7 @@ export class JavaPresenter implements SessionPresenter {
             pitch: facts.pitch,
             yaw: facts.yaw,
             headYaw: facts.headYaw,
-            data: 0
+            data: facts.facing === undefined ? 0 : JAVA_DIRECTION[facts.facing]
         });
         this.send(RotateHead, { entityId: Number(runtimeId), headYaw: facts.headYaw });
         if (facts.player !== undefined) await this.showSkinParts(runtimeId, facts.player.skinParts ?? ALL_SKIN_PARTS);
