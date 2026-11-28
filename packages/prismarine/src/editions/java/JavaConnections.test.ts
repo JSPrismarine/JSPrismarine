@@ -329,37 +329,59 @@ describe('JavaConnections', () => {
         });
     });
 
-    it('pings a configuring client, and drops one that leaves a ping unanswered', async () => {
-        // The test runs each interval itself, so how long the host takes between them does not matter.
+    /**
+     * A listener whose keep-alive intervals the test runs itself, so how long the host takes
+     * between them does not matter, and a client at the start of its configuration.
+     */
+    const configuringWithIntervals = async () => {
         const intervals: (() => void)[] = [];
+        // Stopping takes the interval out, so a stopped keep-alive's interval runs nothing.
         const port = await listen({
             keepAliveTimer: (run) => {
                 intervals.push(run);
-                return () => {};
+                return () => intervals.splice(intervals.indexOf(run), 1);
             }
         });
         const java = await configuring(port);
         await java.receive(ClientboundPluginMessage);
         await java.receive(FeatureFlags);
         const { packs } = await java.receive(ClientboundKnownPacks);
-        const [interval] = intervals;
-        if (interval === undefined) throw new Error('the configuration started no keep-alive');
+        const interval = () => {
+            for (const run of [...intervals]) run();
+        };
+        if (intervals.length === 0) throw new Error('the configuration started no keep-alive');
+        return { java, packs, interval };
+    };
 
-        interval();
-        const { id } = await java.receive(ConfigurationClientboundKeepAlive);
-        java.send(ConfigurationServerboundKeepAlive, { id });
-        // The server reads a client's packets in order, so once the registries answer the known
-        // packs, the keep-alive's answer has been read too.
-        java.send(ServerboundKnownPacks, { packs });
-        for (const _ of CONFIGURATION.registries) await java.receive(RegistryData);
-        await java.receive(UpdateTags);
-        await java.receive(FinishConfiguration);
+    it('pings a configuring client, and drops one that leaves a ping unanswered', async () => {
+        const { java, interval } = await configuringWithIntervals();
 
-        // Answered, so the next interval pings again; left unanswered, the one after drops the client.
         interval();
         await java.receive(ConfigurationClientboundKeepAlive);
         interval();
         expect(await java.receive(ConfigurationDisconnect)).toEqual({ reason: { translate: 'disconnect.timeout' } });
+        await java.closed;
+    });
+
+    it('sends no configuration keep-alive once it finished the configuration, which the client would read as play', async () => {
+        const { java, packs, interval } = await configuringWithIntervals();
+
+        interval();
+        const { id } = await java.receive(ConfigurationClientboundKeepAlive);
+        java.send(ConfigurationServerboundKeepAlive, { id });
+        java.send(ServerboundKnownPacks, { packs });
+        for (const _ of CONFIGURATION.registries) await java.receive(RegistryData);
+        await java.receive(UpdateTags);
+        await java.receive(FinishConfiguration);
+        // A server whose event loop lags runs its timers before it reads the acknowledgement.
+        interval();
+        interval();
+        java.send(AcknowledgeFinishConfiguration, {});
+
+        // The listener shows no world, so the next packet is play's disconnect, not a keep-alive.
+        expect(await java.receive(PlayDisconnect)).toEqual({
+            reason: 'This server does not take Java Edition players yet.'
+        });
         await java.closed;
     });
 
