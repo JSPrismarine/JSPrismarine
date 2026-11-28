@@ -11,42 +11,12 @@ import path from 'node:path';
 import type { JavaItemStack } from '@jsprismarine/protocol/java/packet/itemStack';
 import { ContainerSetContent, ContainerSetSlot, SetCreativeModeSlot } from '@jsprismarine/protocol/java/packet/play';
 import { ITEMS } from '@jsprismarine/protocol/java/versions/newest';
-import { readZip, writeZip } from '@jsprismarine/packs/zip';
+import { readZip } from '@jsprismarine/packs/zip';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import type { LoopbackServer } from '../testing/loopbackServer.test-utils';
 import { startLoopbackServer } from '../testing/loopbackServer.test-utils';
-
-const encoder = new TextEncoder();
-const json = (value: unknown): Uint8Array => encoder.encode(JSON.stringify(value));
-
-/** A one-pixel opaque TGA, stored top row first. */
-const tga = (): Uint8Array => {
-    const bytes = new Uint8Array(18 + 4);
-    bytes[2] = 2;
-    bytes[12] = 1;
-    bytes[14] = 1;
-    bytes[16] = 32;
-    bytes[17] = 8 | 0x20;
-    bytes.set([0, 128, 255, 255], 18);
-    return bytes;
-};
-
-/** A pack of one module, as an addon's `.mcpack` holds it. */
-const mcpack = (type: 'data' | 'resources', uuid: string, files: Record<string, Uint8Array>): Uint8Array =>
-    writeZip(
-        new Map([
-            [
-                'manifest.json',
-                json({
-                    format_version: 2,
-                    header: { name: `Loopback ${type}`, uuid, version: [1, 0, 0], min_engine_version: [1, 21, 0] },
-                    modules: [{ type, uuid: `${uuid.slice(0, -2)}ff`, version: [1, 0, 0] }]
-                })
-            ],
-            ...Object.entries(files)
-        ])
-    );
+import { json, mcpack, tga } from './scenarioSupport.test-utils';
 
 describe("a Java Edition client and an addon's custom item", () => {
     let loopback: LoopbackServer;
@@ -71,7 +41,7 @@ describe("a Java Edition client and an addon's custom item", () => {
                         resource_pack_name: 'loopback',
                         texture_data: { lamp: { textures: 'textures/items/lamp' } }
                     }),
-                    'texts/en_US.lang': encoder.encode('item.loopback:lamp.name=Loopback Lamp')
+                    'texts/en_US.lang': new TextEncoder().encode('item.loopback:lamp.name=Loopback Lamp')
                 })
             }
         });

@@ -1,7 +1,9 @@
 /**
- * Small readers the loopback scenario files share: the text a player was shown, and a wait for a
- * player who left to be gone from the server.
+ * Small readers the loopback scenario files share: the text a player was shown, a wait for a
+ * player who left to be gone from the server, and the addon packs a scenario installs.
  */
+import { writeZip } from '@jsprismarine/packs/zip';
+
 import type { LoopbackPlayer, LoopbackServer } from '../testing/loopbackServer.test-utils';
 
 /** How far a player's eyes sit above its feet; positions on the wire are the eyes'. */
@@ -58,3 +60,35 @@ export const leaveAndWait = async (jsp: LoopbackServer, player: LoopbackPlayer):
     // lost. A retail rejoin takes seconds, so the wait stands in for that.
     await jsp.tick(40);
 };
+
+const encoder = new TextEncoder();
+/** A value as the bytes of its JSON, as a pack file holds it. */
+export const json = (value: unknown): Uint8Array => encoder.encode(JSON.stringify(value));
+
+/** A one-pixel opaque TGA, stored top row first. */
+export const tga = (): Uint8Array => {
+    const bytes = new Uint8Array(18 + 4);
+    bytes[2] = 2;
+    bytes[12] = 1;
+    bytes[14] = 1;
+    bytes[16] = 32;
+    bytes[17] = 8 | 0x20;
+    bytes.set([0, 128, 255, 255], 18);
+    return bytes;
+};
+
+/** A pack of one module, as an addon's `.mcpack` holds it. */
+export const mcpack = (type: 'data' | 'resources', uuid: string, files: Record<string, Uint8Array>): Uint8Array =>
+    writeZip(
+        new Map([
+            [
+                'manifest.json',
+                json({
+                    format_version: 2,
+                    header: { name: `Loopback ${type}`, uuid, version: [1, 0, 0], min_engine_version: [1, 21, 0] },
+                    modules: [{ type, uuid: `${uuid.slice(0, -2)}ff`, version: [1, 0, 0] }]
+                })
+            ],
+            ...Object.entries(files)
+        ])
+    );

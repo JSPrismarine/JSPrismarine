@@ -7,7 +7,12 @@ import { createHash } from 'node:crypto';
 import { mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
-import type { JavaCustomItem, JavaPackTarget } from '@jsprismarine/java-packs/convert';
+import type {
+    JavaBorrowedBlock,
+    JavaCustomItem,
+    JavaPackContent,
+    JavaPackTarget
+} from '@jsprismarine/java-packs/convert';
 import { convertResourcePacks, JAVA_PACK_CONVERTER_VERSION } from '@jsprismarine/java-packs/convert';
 import { readZip, writeZip } from '@jsprismarine/packs/zip';
 
@@ -31,6 +36,8 @@ export interface JavaResourcePacksOptions {
     readonly bedrock: () => Promise<readonly ServedResourcePack[]>;
     /** The custom items the pack draws; none when absent. */
     readonly items?: () => readonly JavaCustomItem[];
+    /** The vanilla blocks custom blocks borrow states of; none when absent. */
+    readonly blocks?: () => readonly JavaBorrowedBlock[];
     /** The Java release the pack is for. */
     readonly target: JavaPackTarget;
     /** The folder converted packs are kept in. */
@@ -42,30 +49,39 @@ export interface JavaResourcePacksOptions {
 const uuidOf = (hex: string): string =>
     `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20, 32)}`;
 
-/** The custom items in a fixed order, as the key and the build read them. */
-const sortedItems = (items: readonly JavaCustomItem[]): JavaCustomItem[] =>
-    [...items].sort((a, b) => (a.model < b.model ? -1 : a.model > b.model ? 1 : 0));
+/** What the pack draws besides the Bedrock packs, in a fixed order, as the key and the build read it. */
+const sortedContent = (items: readonly JavaCustomItem[], blocks: readonly JavaBorrowedBlock[]): JavaPackContent => ({
+    items: [...items].sort((a, b) => (a.model < b.model ? -1 : a.model > b.model ? 1 : 0)),
+    blocks: [...blocks]
+        .sort((a, b) => (a.block < b.block ? -1 : a.block > b.block ? 1 : 0))
+        .map((block) => ({
+            ...block,
+            states: [...block.states].sort((a, b) => (a.variant < b.variant ? -1 : a.variant > b.variant ? 1 : 0))
+        }))
+});
 
 /**
  * The key of a conversion: what the converted bytes follow from, which is the converter's
  * version, the target pack format, each Bedrock pack's own hash, in stack order, and the custom
- * items the pack draws, by model.
+ * items and borrowed blocks the pack draws.
  */
 export const javaPackKey = (
     target: JavaPackTarget,
     bedrock: readonly ServedResourcePack[],
-    items: readonly JavaCustomItem[] = []
-): string =>
-    createHash('sha256')
+    content: JavaPackContent = {}
+): string => {
+    const { items = [], blocks = [] } = sortedContent(content.items ?? [], content.blocks ?? []);
+    return createHash('sha256')
         .update(
             JSON.stringify([
                 JAVA_PACK_CONVERTER_VERSION,
                 target.format,
                 bedrock.map(({ sha256 }) => sha256.toString('hex')),
-                ...(items.length === 0 ? [] : [sortedItems(items).map(({ model, icon }) => [model, icon])])
+                ...(items.length === 0 && blocks.length === 0 ? [] : [items, blocks])
             ])
         )
         .digest('hex');
+};
 
 /**
  * The converted pack for the current Bedrock packs, built when they change. A build first looks for
@@ -79,8 +95,8 @@ export class JavaResourcePacks {
     private readonly options: JavaResourcePacksOptions;
     private built?: {
         readonly from: readonly ServedResourcePack[];
-        /** The custom items, as the key spells them. */
-        readonly items: string;
+        /** The custom items and blocks, as JSON. */
+        readonly content: string;
         readonly pack: Promise<JavaResourcePack | undefined>;
     };
     /** Every pack a build gave, by SHA-1. */
@@ -104,12 +120,12 @@ export class JavaResourcePacks {
      */
     public async current(): Promise<JavaResourcePack | undefined> {
         const from = await this.options.bedrock();
-        const items = sortedItems(this.options.items?.() ?? []);
-        const itemsKey = JSON.stringify(items);
-        if (this.built?.from !== from || this.built.items !== itemsKey) {
+        const content = sortedContent(this.options.items?.() ?? [], this.options.blocks?.() ?? []);
+        const contentKey = JSON.stringify(content);
+        if (this.built?.from !== from || this.built.content !== contentKey) {
             // One build at a time, so one build's pruning never deletes the file another is writing.
-            const pack = this.builds.run(() => this.build(from, items));
-            const built = { from, items: itemsKey, pack };
+            const pack = this.builds.run(() => this.build(from, content));
+            const built = { from, content: contentKey, pack };
             this.built = built;
             pack.catch(() => {
                 if (this.built === built) this.built = undefined;
@@ -125,7 +141,7 @@ export class JavaResourcePacks {
 
     private async build(
         served: readonly ServedResourcePack[],
-        items: readonly JavaCustomItem[]
+        content: JavaPackContent
     ): Promise<JavaResourcePack | undefined> {
         const { cacheDirectory, target, log } = this.options;
         // An encrypted pack's files are ciphertext, which only a Bedrock client holding its key reads.
@@ -136,7 +152,7 @@ export class JavaResourcePacks {
             await this.prune();
             return undefined;
         }
-        const key = javaPackKey(target, bedrock, items);
+        const key = javaPackKey(target, bedrock, content);
         const file = path.join(cacheDirectory, `${key}.zip`);
         let bytes: Uint8Array | undefined = await readFile(file).then(
             (read) => new Uint8Array(read),
@@ -146,11 +162,11 @@ export class JavaResourcePacks {
             const converted = convertResourcePacks(
                 bedrock.map(({ name, bytes: zip }) => ({ name, files: readZip(zip) })),
                 target,
-                { items }
+                content
             );
             for (const { pack, converted: counts, notes } of converted.report) {
                 log.info(
-                    `Converted ${pack} for Java ${target.release}: ${counts.textures} textures, ${counts.vanillaOverrides} of Java's retextured, ${counts.languages} languages, ${counts.sounds} sounds, ${counts.items} custom items; ${notes.length} things left out or changed`
+                    `Converted ${pack} for Java ${target.release}: ${counts.textures} textures, ${counts.vanillaOverrides} of Java's retextured, ${counts.languages} languages, ${counts.sounds} sounds, ${counts.items} custom items, ${counts.blocks} custom block models; ${notes.length} things left out or changed`
                 );
                 for (const { path: where, outcome, reason } of notes)
                     log.debug(`${pack}: ${outcome} ${where}: ${reason}`);

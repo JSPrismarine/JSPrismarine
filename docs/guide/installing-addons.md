@@ -350,6 +350,14 @@ with in <!-- fact:javaContent.file -->`java-content.json`<!-- /fact --> beside `
 item, and keeps that record for good, so an item a player holds keeps its look when the server
 restarts or an addon is removed and installed again. Keep the file with the server's worlds.
 
+An addon's custom blocks that are full cubes reach Java players as well: each block state is sent
+as a note block state the server sets aside for it, which the converted pack draws with the
+block's own textures. Real note blocks look and sound as before. A Java client still mines a
+custom block as long as a note block takes and plays a note block's sounds for it. A block of any
+other shape is sent as stone, or as air when nothing collides with it. The server records which
+note block state each block state borrows in the same file, so a placed block keeps its look from
+one start to the next.
+
 The server converts the packs once each time they change and keeps the result in
 <!-- fact:javaPacks.cacheDirectory -->`cache/java-packs/`<!-- /fact --> in the server's folder, so a
 restart with the same addons converts nothing and a returning player's game skips the download.

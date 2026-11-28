@@ -62,7 +62,8 @@ describe('JavaContentAssignments', () => {
             items: {
                 'loopback:gone': { model: 'loopback:gone', base: 'minecraft:bow' },
                 'loopback:new': { model: 'loopback:new', base: 'minecraft:paper' }
-            }
+            },
+            blocks: {}
         });
     });
 
@@ -72,6 +73,30 @@ describe('JavaContentAssignments', () => {
         await assignments.load();
         await assignments.save();
         expect(fs.existsSync(file)).toBe(false);
+    });
+});
+
+describe('JavaContentAssignments blocks', () => {
+    const pool = ['minecraft:note_block[a]', 'minecraft:note_block[b]'];
+
+    it('lends each block state the first free state of its pool, for good', async () => {
+        const file = path.join(scratch, 'java-content.json');
+        const first = new JavaContentAssignments(file, { info: () => {} });
+        await first.load();
+        expect(first.assignBlock('loopback:lamp[lit=false]', pool)).toBe('minecraft:note_block[a]');
+        expect(first.assignBlock('loopback:lamp[lit=true]', pool)).toBe('minecraft:note_block[b]');
+        expect(first.assignBlock('loopback:crate[]', pool)).toBeUndefined();
+        await first.save();
+
+        const restarted = new JavaContentAssignments(file, { info: () => {} });
+        await restarted.load();
+        // A state assigned before keeps its state whichever comes first now.
+        expect(restarted.assignBlock('loopback:lamp[lit=true]', pool)).toBe('minecraft:note_block[b]');
+        expect(restarted.assignBlock('loopback:crate[]', pool)).toBeUndefined();
+        expect(JSON.parse(fs.readFileSync(file, 'utf8')).blocks).toEqual({
+            'loopback:lamp[lit=false]': 'minecraft:note_block[a]',
+            'loopback:lamp[lit=true]': 'minecraft:note_block[b]'
+        });
     });
 });
 
