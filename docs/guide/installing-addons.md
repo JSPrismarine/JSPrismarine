@@ -354,8 +354,10 @@ restarts or an addon is removed and installed again. Keep the file with the serv
 
 An addon's custom blocks that are full cubes reach Java players as well: each block state is sent
 as a note block state the server sets aside for it, which the converted pack draws with the
-block's own textures. Real note blocks look and sound as before. A Java client still mines a
-custom block as long as a note block takes and plays a note block's sounds for it. A block of any
+block's own textures. Real note blocks look and sound as before. A custom block takes as long to
+mine as its addon says: while a Java player mines one, the server stops the client's own mining,
+shows the cracks itself and breaks the block when its time is up. The client still plays a note
+block's sounds for it. A block of any
 other shape is sent as stone, or as air when nothing collides with it. The server records which
 note block state each block state borrows in the same file, so a placed block keeps its look from
 one start to the next.

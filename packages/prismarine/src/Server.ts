@@ -52,6 +52,8 @@ import { commandsModule, loadFunctionsModule } from './modules/commands';
 import { contentModule } from './modules/content';
 import { packetHandlersModule } from './modules/packetHandlers';
 import { networkModule, ServerNetworking } from './modules/network';
+import type { Intent, IntentKind } from './input/Intent';
+import type PlayerSession from './player/PlayerSession';
 import type { ServerStatus } from './network/ServerStatus';
 import type { InboundPacketRecorder } from './network/InboundPacketTrace';
 import type { ScriptHttpTransport } from './scripting/ScriptHttpInputs';
@@ -1533,6 +1535,18 @@ export default class Server {
      */
     public getRespawnRequests(): RespawnRequests {
         return this.respawnRequests;
+    }
+
+    /**
+     * Runs an intent the server makes on a player's behalf as the player's client's own, such as
+     * the break of a block mined for a client that never reports one: an input intent applies in
+     * the next input step, behind the inputs the client sent first.
+     * @param session - The player's session.
+     * @param intent - The intent.
+     * @returns Settles once the intent was applied.
+     */
+    public holdIntent(session: PlayerSession, intent: Intent<IntentKind>): Promise<void> {
+        return this.networking.holdIntent(session, intent);
     }
 
     /**

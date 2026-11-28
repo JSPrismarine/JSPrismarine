@@ -193,6 +193,9 @@ export interface IntentPayloads {
      * `server-authoritative-block-breaking`; otherwise the client times it and reports the break
      * another way. `breaksIfInstant` is set for a client that starts mining a block that gives
      * way at once and sends nothing more for it, as Java's does; Bedrock's reports it as a `finish`.
+     * `serverBreaks` is set for a client that cannot time the block at all and never reports
+     * the break, as a Java client mining a borrowed block state does: the server breaks the
+     * block itself once its time is up.
      */
     readonly mineBlock: {
         readonly step: MiningStep;
@@ -200,6 +203,7 @@ export interface IntentPayloads {
         readonly face: number;
         readonly serverTimed: boolean;
         readonly breaksIfInstant: boolean;
+        readonly serverBreaks?: boolean;
     };
     /**
      * The player used the item in hand on a block: `face` the face clicked, 0 to 5 as both

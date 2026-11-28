@@ -3,9 +3,10 @@
  * `mineBlock` its block actions do, the `dropHeldItem` of the drop key and the `releaseItem` of
  * letting go of the use button ([ADR 0027](../../../../../docs/adr/0027-player-inputs-are-decoded-into-intents.md)).
  */
+import { DEFAULT_BLOCK_BREAK_SPEED } from '@jsprismarine/item-behaviors';
 import { Gametype } from '@jsprismarine/minecraft';
 import type { JavaPayload } from '@jsprismarine/protocol/java/packet/JavaPacket';
-import type { PlayerAction } from '@jsprismarine/protocol/java/packet/play';
+import type { PlayerAction, UpdateAttributes } from '@jsprismarine/protocol/java/packet/play';
 import { PlayerActionStatus } from '@jsprismarine/protocol/java/packet/play';
 
 import type { Intent, MiningStep } from '../../input/Intent';
@@ -46,16 +47,49 @@ export const isBlockStatus = (status: number): boolean => status <= PlayerAction
  * client breaks a block that gives way at once on the start alone.
  * @param action - The packet.
  * @param gamemode - The player's game mode.
+ * @param borrowed - Whether the block is a borrowed state, which the client cannot time, so the
+ *   server breaks it once its time is up.
  * @returns The intent, or undefined for a status that is not mining.
  */
 export const javaMiningIntentOf = (
     { status, position, face }: PlayerActionFields,
-    gamemode: Gametype
+    gamemode: Gametype,
+    borrowed = false
 ): Intent<'mineBlock'> | undefined => {
     const step = stepOf(status, gamemode);
     if (step === undefined) return undefined;
-    return { kind: 'mineBlock', step, position, face, serverTimed: true, breaksIfInstant: true };
+    return {
+        kind: 'mineBlock',
+        step,
+        position,
+        face,
+        serverTimed: true,
+        breaksIfInstant: true,
+        ...(borrowed && step === 'start' ? { serverBreaks: true } : {})
+    };
 };
+
+/** The modifier that stops a Java player's own mining while it mines a borrowed state. */
+export const BORROWED_BLOCK_MINING = 'jsprismarine:borrowed_block_mining';
+
+/**
+ * The `Update Attributes` that stops a Java player's client from mining on its own, or lets it
+ * again. A borrowed state breaks as the vanilla block it borrows, so a client left to it would
+ * break the block too soon or too late; with its break speed at nothing, it never breaks the
+ * block, and is shown the cracks and the break the server times.
+ * @param entityId - The player's entity id.
+ * @param stopped - Whether the client's mining is stopped.
+ */
+export const javaBreakSpeedOf = (entityId: number, stopped: boolean): JavaPayload<typeof UpdateAttributes> => ({
+    entityId,
+    attributes: [
+        {
+            attribute: 'minecraft:block_break_speed',
+            base: DEFAULT_BLOCK_BREAK_SPEED,
+            modifiers: stopped ? [{ id: BORROWED_BLOCK_MINING, amount: -1, operation: 'add_multiplied_total' }] : []
+        }
+    ]
+});
 
 /**
  * The intent a `Player Action`'s drop key decodes into: one item, or the whole stack with Ctrl.
@@ -76,3 +110,16 @@ export const javaDropIntentOf = (status: number): Intent<'dropHeldItem'> | undef
  */
 export const javaReleaseIntentOf = (status: number): Intent<'releaseItem'> | undefined =>
     status === PlayerActionStatus.ReleaseUseItem ? { kind: 'releaseItem', action: 'release' } : undefined;
+
+/** The stage a `Set Block Destroy Stage` clears a block's cracks with: any byte past 9. */
+export const CLEARED_CRACKS = 255;
+
+/**
+ * The breaker a block's cracks are sent as: a negative id no entity has, one per block, so a
+ * client's own player, whose cracks its client predicts and clears while it mines, is never it.
+ * @param x - The block's x.
+ * @param y - Its y.
+ * @param z - Its z.
+ */
+export const javaCrackBreakerOf = (x: number, y: number, z: number): number =>
+    -1 - ((Math.imul(Math.imul(x, 31) + y, 31) + z) & 0x3fff_ffff);

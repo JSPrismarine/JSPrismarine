@@ -30,6 +30,10 @@ import type { PortRange, UdpPorts, WebRtcDriver } from '@jsprismarine/nethernet'
 import ClientConnection from '../network/ClientConnection';
 import type { InboundPacketRecord, InboundPacketRecorder } from '../network/InboundPacketTrace';
 import { InputQueue } from '../input/InputQueue';
+import type { Intent, IntentKind } from '../input/Intent';
+import type { IntentRunner } from '../input/intentRunner';
+import { intentRunnerOf } from '../input/intentRunner';
+import type PlayerSession from '../player/PlayerSession';
 import type { OutboundPacketRecorder } from '../network/OutboundPacketTrace';
 import NetworkDispatcher from '../network/NetworkDispatcher';
 import { QueryResponder } from '../network/query/QueryResponder';
@@ -133,6 +137,16 @@ export interface Networking {
     admitInputs(budget?: number): number;
 
     /**
+     * Runs an intent the server makes on a player's behalf as the player's client's own: an input
+     * intent is held under the player's connection, behind the inputs the client sent, for the
+     * next input step. Nothing runs before {@link Networking.start}.
+     * @param session - The player's session.
+     * @param intent - The intent.
+     * @returns Settles once the intent was applied.
+     */
+    holdIntent(session: PlayerSession, intent: Intent<IntentKind>): Promise<void>;
+
+    /**
      * Whether every frame received so far has been handled, or waits behind an input held for
      * the next input step. True before {@link Networking.start}.
      */
@@ -156,6 +170,8 @@ export class ServerNetworking implements Networking {
     private stopStatusMirror: (() => void) | undefined;
     private transport: Transport | undefined;
     private dispatcher: NetworkDispatcher<TransportConnection> | undefined;
+    /** Runs the intents the server makes for its players, from {@link start} on. */
+    private intents: IntentRunner | undefined;
     /** Stops keeping the LAN advertisement current; set while the server advertises on the LAN. */
     private stopLanAdvertisement: (() => void) | undefined;
     /** NetherNet's HTTP signaling on the game port's TCP side; set while NetherNet is on. */
@@ -245,6 +261,7 @@ export class ServerNetworking implements Networking {
                 : new Map<number, SharedPort>();
         // One queue for both editions' inputs, so they apply in one order in the input step.
         const inputs = new InputQueue(() => server.getChunkCompletionQueue().isActive);
+        this.intents = intentRunnerOf(server, inputs, (error) => server.getLogger().error(error));
         const rakNet: RakNetTransport[] = [];
         // One per transport that binds, settled once it listens or cannot.
         const listening: Promise<void>[] = [];
@@ -415,6 +432,11 @@ export class ServerNetworking implements Networking {
     /** Applies the held inputs through the dispatcher, which holds them; nothing before it starts. */
     public admitInputs(budget?: number): number {
         return this.dispatcher?.admitInputs(budget) ?? 0;
+    }
+
+    /** @inheritdoc */
+    public holdIntent(session: PlayerSession, intent: Intent<IntentKind>): Promise<void> {
+        return this.intents?.(session, intent) ?? Promise.resolve();
     }
 
     /** Whether the dispatcher has handled every frame, but for those that wait for the input step. */

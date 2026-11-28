@@ -15,7 +15,6 @@
  * world of that dimension looks its own up by name and ticks it. Neither has
  * to know how the other got there.
  */
-import type { Gametype } from '@jsprismarine/minecraft';
 import type { SpawnWorld } from '@jsprismarine/spawning';
 import { Vector3 } from '@jsprismarine/math';
 import type { LaunchProjectileAction } from '@jsprismarine/item-behaviors';
@@ -27,12 +26,14 @@ import type {
     FilterItemView
 } from '@jsprismarine/entities';
 import { ActorEvent, DisconnectReason, LevelEvent, LevelSoundEvent } from '@jsprismarine/minecraft';
+import type { Gametype } from '@jsprismarine/minecraft';
 import { NBTTagCompound } from '@jsprismarine/nbt';
 
 import { singleDimension } from '../../content/world/adapter';
 import type { ContentEntityAccess, ServerWorldAdapter } from '../../content/world/adapter';
 import type { ServerContent } from '../../content/ServerContent';
 import { contentWorldViews } from '../../content/world/views';
+import { hastenedBreakTicks } from '../../world/BlockMining';
 import { destroyBlock } from '../../world/blockDestroy';
 import { lootLevelOf } from '../../world/lootLevel';
 import type { World } from '../../world/World';
@@ -47,6 +48,7 @@ import { dispatchStepOn } from '../../world/blockStepOn';
 import { AttributeIds } from '@jsprismarine/protocol/bedrock/wire/structures/Attribute';
 import type { ContentItemDrop, ContentPosition } from '../../content/world/adapter';
 import type { DataEntity } from './DataEntity';
+import type { PlayerMining } from '../playerComponents';
 import { EntityBossBars } from './bossBars';
 import type { OwnBossBar, ShownBossBar } from './bossBars';
 import { BossBar } from '../../player/BossBar';
@@ -285,6 +287,31 @@ const givePlayerItem = (
 };
 
 /**
+ * Hands the break of a block a player mined for a client that never reports one to the input
+ * step, once the player has mined it for its whole break time: the `mineBlock` intent's `finish`,
+ * which checks the time and breaks the block as it does a client's report of the break.
+ */
+const breakMinedBlock = (options: LiveEntityOptions, playerId: number, mining: PlayerMining): void => {
+    const world = options.liveWorld();
+    const session = world?.viewerOf(BigInt(playerId));
+    if (world === undefined || session === undefined) return;
+    const server = world.getServer();
+    if (server.getTick() - mining.startedAt < hastenedBreakTicks(mining, session.getPlayer().getStatusEffects()))
+        return;
+    const { x, y, z, face } = mining;
+    void server
+        .holdIntent(session, {
+            kind: 'mineBlock',
+            step: 'finish',
+            position: { x, y, z },
+            face,
+            serverTimed: true,
+            breaksIfInstant: false
+        })
+        .catch((error: unknown) => options.report(`a mined block could not break: ${String(error)}`));
+};
+
+/**
  * Finishes a store player's meal through the server's item code, which runs the held item's
  * `onConsume` for the player its session speaks for.
  */
@@ -498,6 +525,7 @@ const liveHost = (
     },
     playSoundAt: (at, sound) => options.liveWorld()?.playNamedSoundAt(new Vector3(at.x, at.y, at.z), sound),
     levelEvent: (at, event, data) => options.liveWorld()?.sendWorldEvent(new Vector3(at.x, at.y, at.z), event, data),
+    breakMinedBlock: (playerId, mining) => breakMinedBlock(options, playerId, mining),
     hurt: (id, amount, cause, sourceId, deathMessageOverride) => {
         const world = options.liveWorld();
         const target = world?.getActor(BigInt(id));

@@ -284,8 +284,10 @@ gated on the assignments:
   `consumable`, `tool`, `equippable`, `use_cooldown`. This needs data components on Java slots first.
 - **Blocks.** `EditionTranslation.toJava` sends a custom block state as its assigned borrowed state
   instead of stone. Mining time comes from the server, as Polymer does it: the client's
-  `block_break_speed` attribute goes to -9999 while it mines a borrowed state, and the server sends
-  the crack stages and breaks the block (research section 6, "Blocks"). The client plays a block's
+  `block_break_speed` attribute goes to nothing while it mines a borrowed state, through a modifier
+  of -1 times its total, and the server sends the crack stages and breaks the block (research
+  section 6, "Blocks"). The break goes through the `mineBlock` intent as a `finish`, held for the
+  next input step, so it is checked and runs its events as a client's reported break does. The client plays a block's
   step, place, break and hit sounds from its vanilla sound type, so the pack silences the sound
   events of every sound type a used pool's block has, and the server plays sounds for every block
   of those types: the custom block's own for a borrowed state, and the vanilla ones for every real
@@ -308,7 +310,7 @@ Each lands on its own with the Bedrock and Java client suites green.
 | 4b | One Java pack per addon, the content pack, and `java-resource-pack-merge`, delivered bottom first with each pack's own cache key. |
 | 5 | Data components on Java slots, for the components custom items need. This is the Java plan's inventory follow-up and may land there instead. |
 | 6 | `java-content.json` assignments, custom items: models, `items/` definitions and the stacks that name them. |
-| 7 | Custom blocks: the borrowed state pools, block model conversion from geometry, server-side mining and the sound patch. In progress: full cubes borrow `note_block` states and draw as cubes over their `material_instances` textures. The other pools, geometry, mining and sounds follow. |
+| 7 | Custom blocks: the borrowed state pools, block model conversion from geometry, server-side mining and the sound patch. In progress: full cubes borrow `note_block` states and draw as cubes over their `material_instances` textures, and mining one is timed by the server, which stops the client's own mining with `block_break_speed`, shows the crack stages every Java client sees and breaks the block through the `mineBlock` intent. The other pools, geometry and sounds follow. |
 | 8 | Custom entities: geometry to item models, the `interaction` and `item_display` composition. |
 | 9 | Fog and client biome data as registry data, once the Java plan sends registry entries with data. |
 

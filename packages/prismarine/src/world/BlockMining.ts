@@ -29,6 +29,11 @@ export interface BlockMining {
      * client to count, such as mining saved before the field existed.
      */
     readonly startedAtInput?: number;
+    /**
+     * Set when the server breaks the block once its time is up, for a client that never reports
+     * the break, such as a Java client mining a borrowed block state.
+     */
+    readonly serverBreaks?: true;
 }
 
 /**
@@ -50,7 +55,7 @@ export function playerMiningOf(mining: BlockMining | null): PlayerMining | null;
  */
 export function playerMiningOf(mining: BlockMining | null): PlayerMining | null {
     if (mining === null) return null;
-    const { position, face, runtimeId, progressPerTick, breakTicks, startedAt, startedAtInput } = mining;
+    const { position, face, runtimeId, progressPerTick, breakTicks, startedAt, startedAtInput, serverBreaks } = mining;
     return {
         x: position.getX(),
         y: position.getY(),
@@ -60,7 +65,8 @@ export function playerMiningOf(mining: BlockMining | null): PlayerMining | null 
         progressPerTick,
         breakTicks,
         startedAt,
-        ...(startedAtInput === undefined ? {} : { startedAtInput })
+        ...(startedAtInput === undefined ? {} : { startedAtInput }),
+        ...(serverBreaks === undefined ? {} : { serverBreaks })
     };
 }
 
@@ -83,7 +89,7 @@ export function blockMiningOf(mining: PlayerMining | null): BlockMining | null;
  */
 export function blockMiningOf(mining: PlayerMining | null): BlockMining | null {
     if (mining === null) return null;
-    const { x, y, z, face, runtimeId, progressPerTick, breakTicks, startedAt, startedAtInput } = mining;
+    const { x, y, z, face, runtimeId, progressPerTick, breakTicks, startedAt, startedAtInput, serverBreaks } = mining;
     return {
         position: new Vector3(x, y, z),
         face,
@@ -91,7 +97,8 @@ export function blockMiningOf(mining: PlayerMining | null): BlockMining | null {
         progressPerTick,
         breakTicks,
         startedAt,
-        ...(startedAtInput === undefined ? {} : { startedAtInput })
+        ...(startedAtInput === undefined ? {} : { startedAtInput }),
+        ...(serverBreaks === undefined ? {} : { serverBreaks })
     };
 }
 
@@ -106,19 +113,15 @@ export const MINING_LATENCY_TICKS = 5;
 const HASTE_EFFECTS: ReadonlySet<string> = new Set(['minecraft:haste', 'minecraft:conduit_power']);
 
 /**
- * The fewest ticks a break may have taken before the server accepts a client's prediction
- * that the block gave way.
- *
- * The break time is the server's for the tool in hand. A client mining faster through haste
- * is allowed for, by its strongest haste or conduit power level. Mining fatigue, water and
- * being off the ground only slow a break down, so they never make a real break come in early
- * and are left out. {@link MINING_LATENCY_TICKS} come off the result as slack.
+ * How many ticks a break takes the player: the server's break time for the tool in hand, sped up
+ * by the miner's strongest haste or conduit power level. Mining fatigue, water and being off the
+ * ground only slow a break down, and are left out, so this is never longer than the real break.
  *
  * @param mining - What the player is mining.
  * @param effects - The miner's status effects.
- * @returns The minimum ticks; infinite for a block that never breaks.
+ * @returns The ticks; infinite for a block that never breaks.
  */
-export const minimumBreakTicks = (
+export const hastenedBreakTicks = (
     mining: Pick<BlockMining, 'breakTicks'>,
     effects: readonly Pick<StatusEffect, 'id' | 'amplifier'>[]
 ): number => {
@@ -128,5 +131,19 @@ export const minimumBreakTicks = (
         0,
         ...effects.filter(({ id }) => HASTE_EFFECTS.has(id)).map(({ amplifier }) => amplifier + 1)
     );
-    return Math.max(0, Math.floor(mining.breakTicks / (1 + 0.2 * hasteLevel)) - MINING_LATENCY_TICKS);
+    return Math.floor(mining.breakTicks / (1 + 0.2 * hasteLevel));
 };
+
+/**
+ * The fewest ticks a break may have taken before the server accepts a client's prediction
+ * that the block gave way: {@link hastenedBreakTicks}, with {@link MINING_LATENCY_TICKS} off as
+ * slack.
+ *
+ * @param mining - What the player is mining.
+ * @param effects - The miner's status effects.
+ * @returns The minimum ticks; infinite for a block that never breaks.
+ */
+export const minimumBreakTicks = (
+    mining: Pick<BlockMining, 'breakTicks'>,
+    effects: readonly Pick<StatusEffect, 'id' | 'amplifier'>[]
+): number => Math.max(0, hastenedBreakTicks(mining, effects) - MINING_LATENCY_TICKS);

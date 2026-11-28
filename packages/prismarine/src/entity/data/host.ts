@@ -16,6 +16,7 @@ import type { EntityPosition, FilterEntityView, FilterItemView } from '@jsprisma
 import type { LevelView } from '@jsprismarine/predicates';
 import type { VillagerRaidEffect, VillagerRaidState } from '@jsprismarine/entity-brains';
 import type { StatusEffectInput } from '../StatusEffect';
+import type { PlayerMining } from '../playerComponents';
 import type { DataEntity } from './DataEntity';
 import type { DamageIntent } from './damagePipeline';
 import type { DamageMitigation } from './damageStages';
@@ -175,6 +176,13 @@ export interface EntityHostFacts {
      * and hands back what the meal leaves. Left out, a finished meal does nothing.
      */
     finishMeal?(playerId: number, item: string): void;
+    /**
+     * Breaks the block a store player mines for a client that never reports the break, once the
+     * player has mined it for long enough, through the input step as the client's own report of
+     * the break would. Called every tick of such mining; the break ends it. Left out, such a
+     * block never breaks.
+     */
+    breakMinedBlock?(playerId: number, mining: PlayerMining): void;
     /**
      * Plays a named sound at an exact point, for an entity rather than a block, which
      * `ContentEffectSink.playSound` centers on.

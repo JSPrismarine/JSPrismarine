@@ -41,6 +41,7 @@ import {
     CommandSuggestions as CommandSuggestionsResponse,
     ChunkBatchStart,
     SetCenterChunk,
+    BlockDestruction,
     BlockUpdate,
     CHANGE_GAME_MODE,
     ContainerSetContent,
@@ -102,6 +103,7 @@ import type {
     BossBarChange,
     SessionPresenter,
     ShownBlockChange,
+    ShownBlockCracks,
     ShownBossBar,
     ShownBossBarColor,
     ShownBossBarStyle,
@@ -134,6 +136,7 @@ import type { ChunkWire } from '../../player/ChunkView';
 import type { EditionTranslation } from './editionTranslation';
 import { javaCommandNodesOf } from './javaCommands';
 import { javaStatisticsOf } from './javaStatistics';
+import { CLEARED_CRACKS, javaCrackBreakerOf } from './javaMining';
 import type { JavaChat } from './javaSecureChat';
 import { javaAdvancementsOf } from './javaAdvancements';
 import type { ShownAdvancements } from '../../advancement/shown';
@@ -887,6 +890,20 @@ export class JavaPresenter implements SessionPresenter {
                 });
             } else this.send(SectionBlocksUpdate, { section: { x: section.x, y: section.y, z: section.z }, blocks });
         }
+    }
+
+    /**
+     * Sends each block's cracks as `Set Block Destroy Stage`, as the block's own breaker: a
+     * negative id no entity has, which the client keeps apart from the cracks its own player
+     * predicts and clears as it mines.
+     */
+    public async showBlockCracks(cracks: readonly ShownBlockCracks[]): Promise<void> {
+        for (const { x, y, z, stage } of cracks)
+            this.send(BlockDestruction, {
+                breaker: javaCrackBreakerOf(x, y, z),
+                position: { x, y, z },
+                stage: stage ?? CLEARED_CRACKS
+            });
     }
 
     /** Sends the inventory window's whole content, then the hotbar slot the hand holds. */
