@@ -33,7 +33,7 @@ import {
     RESOURCE_PACK_RESPONSE
 } from './configuration';
 import { commandNode } from './commandNodes';
-import { itemStack, untrustedItemStack } from './itemStack';
+import { itemStack, itemStackTemplate, untrustedItemStack } from './itemStack';
 import type { JavaItemStack } from './itemStack';
 import { defineJavaPacket } from './JavaPacket';
 
@@ -1549,4 +1549,145 @@ export const GameRuleValues = defineJavaPacket('Game Rule Values', 'play/clientb
  */
 export const SetGameRule = defineJavaPacket('Set Game Rule', 'play/serverbound/set_game_rule', {
     entries: list(gameRuleValue)
+});
+
+/**
+ * `Award Statistics` (clientbound): the totals of a player's statistics, each by its statistic
+ * type's id and its entry's id in that type's registry, which the statistics screen shows.
+ * @javaSource ClientboundAwardStatsPacket.STREAM_CODEC
+ */
+export const AwardStats = defineJavaPacket('Award Statistics', 'play/clientbound/award_stats', {
+    stats: list(record({ type: varInt, stat: varInt, value: varInt }))
+});
+
+/** `Advancement Type`: the frame an advancement is drawn in, by vanilla's order. */
+export enum JavaAdvancementFrame {
+    Task = 0,
+    Challenge = 1,
+    Goal = 2
+}
+
+/** What a client draws for an advancement in its tab and its toast. */
+export interface JavaAdvancementDisplay {
+    readonly title: JavaText;
+    readonly description: JavaText;
+    readonly icon: JavaItemStack;
+    readonly frame: JavaAdvancementFrame;
+    /** A root's tab background, as its texture asset id, or null. */
+    readonly background: string | null;
+    readonly showToast: boolean;
+    readonly hidden: boolean;
+}
+
+/** The display flags: a background follows, a toast shows on completion, and hidden until done. */
+const DISPLAY_HAS_BACKGROUND = 0x01;
+const DISPLAY_SHOW_TOAST = 0x02;
+const DISPLAY_HIDDEN = 0x04;
+
+/**
+ * `Advancement Display`: the title, the description, the icon, the frame, then the flags and the
+ * background the flags say follows. Whether it is announced in chat is the server's, and not sent.
+ * @javaSource DisplayInfo.serializeToNetwork
+ */
+const advancementDisplay = custom<JavaAdvancementDisplay>(
+    'Advancement Display',
+    (s, display) => {
+        textComponent.write(s, display.title);
+        textComponent.write(s, display.description);
+        itemStackTemplate.write(s, display.icon);
+        varInt.write(s, display.frame);
+        int.write(
+            s,
+            (display.background === null ? 0 : DISPLAY_HAS_BACKGROUND) |
+                (display.showToast ? DISPLAY_SHOW_TOAST : 0) |
+                (display.hidden ? DISPLAY_HIDDEN : 0)
+        );
+        if (display.background !== null) identifier.write(s, display.background);
+    },
+    (s) => {
+        const title = textComponent.read(s);
+        const description = textComponent.read(s);
+        const icon = itemStackTemplate.read(s);
+        const frame = varInt.read(s);
+        const flags = int.read(s);
+        const background = (flags & DISPLAY_HAS_BACKGROUND) === 0 ? null : identifier.read(s);
+        return {
+            title,
+            description,
+            icon,
+            frame,
+            background,
+            showToast: (flags & DISPLAY_SHOW_TOAST) !== 0,
+            hidden: (flags & DISPLAY_HIDDEN) !== 0
+        };
+    }
+);
+
+/**
+ * `Update Advancements` (clientbound): the advancements a player is shown, each placed in its tab,
+ * the ones it no longer is, and its progress on them. `reset` replaces what the client had, as
+ * the first update of a join does.
+ * @javaSource ClientboundUpdateAdvancementsPacket.STREAM_CODEC
+ */
+export const UpdateAdvancements = defineJavaPacket('Update Advancements', 'play/clientbound/update_advancements', {
+    reset: bool,
+    added: list(
+        record({
+            id: identifier,
+            parent: optional(identifier),
+            display: optional(advancementDisplay),
+            requirements: list(list(javaString(32_767))),
+            sendsTelemetryEvent: bool,
+            x: float,
+            y: float
+        })
+    ),
+    removed: list(identifier),
+    progress: list(
+        record({
+            id: identifier,
+            /** Each criterion, with when it was met in milliseconds since the epoch, or null. */
+            criteria: list(record({ name: javaString(32_767), obtained: optional(long) }))
+        })
+    ),
+    showAdvancements: bool
+});
+
+/**
+ * `Select Advancements Tab` (clientbound): the tab the advancements screen opens on, by its
+ * root's id, or null for none.
+ * @javaSource ClientboundSelectAdvancementsTabPacket.STREAM_CODEC
+ */
+export const SelectAdvancementsTab = defineJavaPacket(
+    'Select Advancements Tab',
+    'play/clientbound/select_advancements_tab',
+    { tab: optional(identifier) }
+);
+
+/** `Seen Advancements` actions, by vanilla's `ServerboundSeenAdvancementsPacket.Action` order. */
+export enum JavaSeenAdvancementsAction {
+    OpenedTab = 0,
+    ClosedScreen = 1
+}
+
+/**
+ * `Seen Advancements` (serverbound): the advancements screen opened a tab, by its root's id, or
+ * closed. Only an opened tab carries an id.
+ * @javaSource ServerboundSeenAdvancementsPacket.STREAM_CODEC
+ */
+export const SeenAdvancements = defineJavaPacket('Seen Advancements', 'play/serverbound/seen_advancements', {
+    seen: custom<
+        | { readonly action: JavaSeenAdvancementsAction.ClosedScreen }
+        | { readonly action: JavaSeenAdvancementsAction.OpenedTab; readonly tab: string }
+    >(
+        'Seen Advancements',
+        (s, seen) => {
+            varInt.write(s, seen.action);
+            if (seen.action === JavaSeenAdvancementsAction.OpenedTab) identifier.write(s, seen.tab);
+        },
+        (s) =>
+            varInt.read(s) === JavaSeenAdvancementsAction.OpenedTab
+                ? { action: JavaSeenAdvancementsAction.OpenedTab, tab: identifier.read(s) }
+                : { action: JavaSeenAdvancementsAction.ClosedScreen }
+    )
 });

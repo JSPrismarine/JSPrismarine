@@ -41,6 +41,7 @@ import {
 } from './login';
 import {
     AddEntity,
+    AwardStats,
     BlockChangedAck,
     BlockUpdate,
     BossEvent,
@@ -61,6 +62,11 @@ import {
     GameRuleValues,
     SetGameRule,
     JavaChatCompletionsAction,
+    JavaAdvancementFrame,
+    JavaSeenAdvancementsAction,
+    SelectAdvancementsTab,
+    SeenAdvancements,
+    UpdateAdvancements,
     ConfirmTeleportation,
     ContainerSetContent,
     ContainerSetSlot,
@@ -577,6 +583,60 @@ const SAMPLES: readonly Sample[] = [
         ]
     }),
     sample(SetGameRule, { entries: [{ rule: 'minecraft:advance_time', value: 'false' }] }),
+    sample(UpdateAdvancements, {
+        reset: true,
+        added: [
+            {
+                id: 'minecraft:story/root',
+                parent: null,
+                display: {
+                    title: { translate: 'advancements.story.root.title' },
+                    description: 'The heart and story of the game',
+                    icon: { item: 27, count: 1 },
+                    frame: JavaAdvancementFrame.Task,
+                    background: 'minecraft:gui/advancements/backgrounds/stone',
+                    showToast: false,
+                    hidden: false
+                },
+                requirements: [['crafting_table']],
+                sendsTelemetryEvent: true,
+                x: 0,
+                y: 1.5
+            },
+            {
+                id: 'minecraft:recipes/root',
+                parent: null,
+                display: null,
+                requirements: [['a', 'b'], ['c']],
+                sendsTelemetryEvent: false,
+                x: 0,
+                y: 0
+            }
+        ],
+        removed: ['minecraft:story/mine_stone'],
+        progress: [
+            {
+                id: 'minecraft:story/root',
+                criteria: [
+                    { name: 'crafting_table', obtained: 1_764_000_000_000n },
+                    { name: 'other', obtained: null }
+                ]
+            }
+        ],
+        showAdvancements: true
+    }),
+    sample(SelectAdvancementsTab, { tab: 'minecraft:story/root' }, { tab: null }),
+    sample(
+        SeenAdvancements,
+        { seen: { action: JavaSeenAdvancementsAction.OpenedTab, tab: 'minecraft:nether/root' } },
+        { seen: { action: JavaSeenAdvancementsAction.ClosedScreen } }
+    ),
+    sample(AwardStats, {
+        stats: [
+            { type: 8, stat: 0, value: 1 },
+            { type: 6, stat: 42, value: 3 }
+        ]
+    }),
     sample(CommandSuggestions, {
         id: 3,
         start: 9,
