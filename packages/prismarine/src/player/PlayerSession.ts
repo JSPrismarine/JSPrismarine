@@ -1383,11 +1383,10 @@ export default class PlayerSession {
      * The contents follow the open for the same reason they do there: a window whose contents
      * never arrive is one the client has no reason to keep. Each packet uses the container name
      * that screen assigns to its slots, so a furnace's fuel list arrives under its fuel name.
-     * A workstation stores nothing of its own, so no contents follow its open. A crafting table
-     * is followed by the player's own inventory under window 0 instead. The pinned servers send
-     * more of the player's windows after every screen
-     * ([#3890](https://github.com/JSPrismarine/JSPrismarine/issues/3890)). Repeated requests for
-     * the same open block return the current window without sending another open packet.
+     * A workstation stores nothing of its own, so no contents follow its open. Every screen is
+     * then followed by the four windows the player always has, as the presenter sends them.
+     * Repeated requests for the same open block return the current window without sending
+     * another open packet.
      *
      * @param at - The block position, which is what `ContainerOpen` carries for a block.
      * @param identifier - The block standing there, which decides the screen.

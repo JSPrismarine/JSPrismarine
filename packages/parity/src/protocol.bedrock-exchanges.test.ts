@@ -131,13 +131,12 @@ const DEFERRED: readonly { readonly scenario: string; readonly shows: string; re
         shows: "InventoryContentPacket's containerId",
         issue: 'https://github.com/JSPrismarine/JSPrismarine/issues/3883'
     },
-    ...['open-chest', 'open-crafting-table'].flatMap((scenario) =>
-        ['InventoryContentPacket, is never sent', "InventoryContentPacket's items.length"].map((shows) => ({
-            scenario,
-            shows,
-            issue: 'https://github.com/JSPrismarine/JSPrismarine/issues/3890'
-        }))
-    )
+    // The chest's contents BDS sends twice more after the player's windows, at packets 7 and 8.
+    ...[7, 8].map((packet) => ({
+        scenario: 'open-chest',
+        shows: `BDS's packet ${packet}, InventoryContentPacket, is never sent`,
+        issue: 'https://github.com/JSPrismarine/JSPrismarine/issues/3907'
+    }))
 ];
 
 /** Every way a replay differs from its capture, or the one reason it could not be compared. */
