@@ -8,6 +8,12 @@
 import {
     AddEntity,
     Attack,
+    AwardStats,
+    ClientCommand,
+    ClientCommandAction,
+    CommandSuggestion,
+    CommandSuggestions,
+    Commands,
     ContainerSetContent,
     ContainerSetSlot,
     JavaEntityDataIndex,
@@ -20,7 +26,7 @@ import {
 } from '@jsprismarine/protocol/java/packet/play';
 import { JavaChatVisibility, JavaMainHand, JavaParticleStatus } from '@jsprismarine/protocol/java/packet/configuration';
 import type { JavaItemStack } from '@jsprismarine/protocol/java/packet/itemStack';
-import { ENTITY_TYPES, ITEMS } from '@jsprismarine/protocol/java/versions/newest';
+import { CUSTOM_STATS, ENTITY_TYPES, ITEMS, STAT_TYPES } from '@jsprismarine/protocol/java/versions/newest';
 import type { JavaText } from '@jsprismarine/protocol/java/wire/javaTypes';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -247,6 +253,47 @@ describe('a Java Edition client', () => {
         expect(pickaxe.getMaxDurability() - pickaxe.getDurability()).toBe(30);
         expect(pickaxe.getEnchantmentLevel('minecraft:fortune')).toBe(2);
         expect((await loopback.command('gamemode survival Alex')).ran).toBe(true);
+    });
+
+    /** Ticks until a packet the client waits for arrives, and gives its fields. */
+    const untilReceived = async <T>(waiting: Promise<T>, failure: string): Promise<T> => {
+        let received: { readonly value: T } | undefined;
+        void waiting.then((value) => {
+            received = { value };
+        });
+        await loopback.untilJava(() => received !== undefined, failure);
+        return received!.value;
+    };
+
+    it('is answered with the commands a line it is typing could start', async () => {
+        const answer = java.next(CommandSuggestions, ({ id }) => id === 41);
+        java.send(CommandSuggestion, { id: 41, command: '/he' });
+
+        const { start, length, suggestions } = await untilReceived(answer, 'the suggestions never came');
+        // The span counts the slash, as a vanilla client reads it.
+        expect({ start, length }).toEqual({ start: 1, length: 2 });
+        expect(suggestions.map(({ text }) => text)).toContain('help');
+    });
+
+    it('is sent the command tree again when its permissions change', async () => {
+        const tree = java.next(Commands);
+        expect((await loopback.command('op Alex')).ran).toBe(true);
+
+        const { nodes, rootIndex } = await untilReceived(tree, 'the command tree never came');
+        const commands = nodes[rootIndex]!.children.map((index) => nodes[index]!.name);
+        expect(commands).toEqual(expect.arrayContaining(['gamemode', 'help', 'teleport']));
+    });
+
+    it('fills its statistics screen with the time it has played', async () => {
+        const stats = java.next(AwardStats);
+        java.send(ClientCommand, { action: ClientCommandAction.RequestStats });
+
+        const { stats: entries } = await untilReceived(stats, 'the statistics never came');
+        const playTime = entries.find(
+            ({ type, stat }) =>
+                type === STAT_TYPES.idOf('minecraft:custom') && stat === CUSTOM_STATS.idOf('minecraft:play_time')
+        );
+        expect(playTime?.value).toBeGreaterThan(0);
     });
 
     it('hits a Bedrock player, who takes the blow', async () => {
