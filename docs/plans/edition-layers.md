@@ -49,7 +49,7 @@ Progress:
   its reply echoes Bedrock's request origin, so it stays Bedrock's. The data-driven screens are
   Bedrock's own UI, kept in the Bedrock session's screen state, and stay too. Structure blocks
   move with what remains, slice 3.6. The `network/` aliases are gone.
-- Slice 3.6, what remains: under review. A structure block's settings and its save, load, scan or
+- Slice 3.6, what remains: merged in [#3870](https://github.com/JSPrismarine/JSPrismarine/pull/3870). A structure block's settings and its save, load, scan or
   query are intents, which Bedrock's `StructureBlockUpdate` and `StructureTemplateDataRequest` and
   Java's `Set Structure Block` decode into. What is left in `editions/bedrock/handler/` is
   Bedrock's own, and stays:
@@ -96,7 +96,8 @@ Progress:
   [#3902](https://github.com/JSPrismarine/JSPrismarine/pull/3902).
   `sendCreativeContents` and `sendCraftingData` are functions of `editions/bedrock/joinContent`,
   which only the join burst calls.
-- The last of slice 4, the packets `PlayerSession` still built itself: under review. The join's
+- The last of slice 4, the packets `PlayerSession` still built itself: merged in
+  [#3906](https://github.com/JSPrismarine/JSPrismarine/pull/3906). The join's
   spawn status, the End's credits and `AvailableCommands` are `showSpawned`, `showCredits` and
   `showCommands`, and the session still decides which commands a player is offered. The login
   handler writes its own `PlayStatus`. The session's move batching had no caller left, since the
