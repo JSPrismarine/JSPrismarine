@@ -598,24 +598,37 @@ export class DroppedItems {
     /**
      * Draws a neighboring stack of the same thing into this one.
      *
+     * A neighbor is a stack whose box meets this one's grown by the merge range sideways and not
+     * at all up or down, as Java's `mergeWithNeighbours` finds them. Two 0.25 wide stacks merge
+     * while their centers are less than 0.75 apart along each of x and z, so a pair thrown from
+     * the same spot, which Java spreads at random, still meets a little way apart.
+     *
      * Only the older of a pair absorbs, decided by runtime id, so two stacks meeting cannot each
      * swallow the other. All of it or none of it, as vanilla does: two stacks that will not both
      * fit are left as two. Read from the live index in runtime id order, so a stack another merge
      * took this tick has already left it and one that slid over this tick is found where it slid to.
+     *
+     * @javaSee ItemEntity.mergeWithNeighbours
      */
     private merge(entity: DataEntity, start: ItemView, tuning: ItemTuning): void {
         let view = start;
         if (view.stack.count >= this.maxCountOf(view.stack)) return;
         const max = this.maxCountOf(view.stack);
         const { x, y, z } = entity.position;
+        // Every stack has the item's box, so a neighbor's center is less than a box width plus the
+        // range away along x and z, and less than a box height up or down: the two boxes'
+        // bottoms differ as their positions do.
+        const { width, height } = entity.facts.box;
+        const reach = width + tuning.mergeRange;
 
-        for (const other of this.host.itemsWithin(x, z, tuning.mergeRange)) {
+        // The index answers within a circle, which must take in the corners of the square.
+        for (const other of this.host.itemsWithin(x, z, reach * Math.SQRT2)) {
             if (other === entity || other.removed !== undefined || other.id < entity.id) continue;
             const theirs = itemViewOf(other);
             if (theirs === undefined) continue;
             if (!sameItem(theirs.stack, view.stack)) continue;
             const at = other.position;
-            if (Math.hypot(at.x - x, at.y - y, at.z - z) > tuning.mergeRange) continue;
+            if (Math.abs(at.x - x) >= reach || Math.abs(at.z - z) >= reach || Math.abs(at.y - y) >= height) continue;
             if (view.stack.count + theirs.stack.count > max) continue;
 
             // Java's `ItemEntity.merge`: the longer pickup delay and the younger age, so a stack

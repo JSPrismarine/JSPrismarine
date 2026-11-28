@@ -313,7 +313,31 @@ describe('dropped items in the store', () => {
             expect(fixture.world.given).toEqual([]);
         });
 
-        it('leaves a different item, a stack beyond half a block, and two that will not both fit', () => {
+        it("draws in a stack whose box meets its own grown by the merge range sideways, as Java's does", () => {
+            const fixture = fixtureOf();
+            // 0.7 apart along both x and z: a box width and the range is 0.75 along each.
+            const first = drop(fixture, 0.5, SURFACE, 0.5);
+            const corner = drop(fixture, 1.2, SURFACE, 1.2);
+
+            step(fixture);
+
+            expect(countOf(first)).toBe(2);
+            expect(corner.removed).toBe('merged');
+        });
+
+        it('leaves a stack a box width and the range away along x or z', () => {
+            const fixture = fixtureOf();
+            const reach = HALF_WIDTH * 2 + 0.5;
+            const first = drop(fixture, 0.5, SURFACE, 0.5);
+            const east = drop(fixture, 0.5 + reach, SURFACE, 0.5);
+            const south = drop(fixture, 0.5, SURFACE, 0.5 + reach);
+
+            step(fixture);
+
+            expect([first, east, south].map((entity) => entity.removed)).toEqual([undefined, undefined, undefined]);
+        });
+
+        it('leaves a different item, a stack beyond the merge box, and two that will not both fit', () => {
             const fixture = fixtureOf();
             const stone = drop(fixture, 0.5, SURFACE, 0.5);
             const dirt = drop(fixture, 0.55, SURFACE, 0.5, { stack: { name: 'minecraft:dirt', count: 1 } });

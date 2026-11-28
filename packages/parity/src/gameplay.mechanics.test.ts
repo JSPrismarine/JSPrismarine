@@ -44,6 +44,7 @@ import { measureScenarios, reportCoverage, scenarioGroup } from './behaviorScena
 import { FAMILIES } from './families.ts';
 import { gameplayAspects, gameplayId, javaDatapackEntries, javaGameplayUniverse } from './javaGameplay.ts';
 import { experienceOrbScenarios } from './experienceOrbScenarios.ts';
+import { itemEntityScenarios } from './itemEntityScenarios.ts';
 import { furnaceExperienceScenarios } from './furnaceExperienceScenarios.ts';
 import { furnaceShiftClickScenarios } from './furnaceShiftClickScenarios.ts';
 import { scoreboardCriterionScenario } from './scoreboardCriteriaScenarios.ts';
@@ -710,6 +711,7 @@ describeFamily(
                 scenarioGroup([hurtExhaustionScenario]),
                 scenarioGroup([difficultyScenario]),
                 scenarioGroup(experienceOrbScenarios),
+                scenarioGroup(itemEntityScenarios),
                 scenarioGroup(furnaceExperienceScenarios),
                 scenarioGroup(furnaceShiftClickScenarios),
                 scenarioGroup([scoreboardCriterionScenario])

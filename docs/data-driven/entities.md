@@ -669,7 +669,8 @@ its position and speed are the body's, so every change is logged. `DroppedItems`
 entity pass as Bedrock Dedicated Server moves one: gravity, the move, then drag, coming to rest on
 the first solid block below. A stack whose move would read a block of a chunk that is not loaded
 waits where it is and loads nothing. It despawns at the definition's age, merges with an equal
-stack within the merge range in ascending runtime id order, and goes to the first player whose body
+stack whose box meets its own grown by the merge range sideways, as Java's `mergeWithNeighbours`
+finds one, in ascending runtime id order, and goes to the first player whose body
 is in reach once its pickup delay has run out; what does not fit stays on the ground. It burns in
 fire and lava, is pricked by a cactus and dies in a blast against its definition's
 `minecraft:health`, as Java's item entity does, unless the item's
