@@ -390,7 +390,15 @@ describe('the command layer on a booted server', () => {
                 'data/fixture/tags/function/either.json': JSON.stringify({
                     values: ['fixture:loses', 'fixture:wins']
                 }),
-                'data/minecraft/tags/function/tick.json': JSON.stringify({ values: ['fixture:ticked'] })
+                'data/fixture/function/noisy.mcfunction': [
+                    'kill @e[type=item,name="Click to turn on"]',
+                    'data get entity @p',
+                    'kill @e[type=item,name="unterminated]',
+                    ''
+                ].join('\n'),
+                'data/minecraft/tags/function/tick.json': JSON.stringify({
+                    values: ['fixture:ticked', 'fixture:noisy']
+                })
             };
             for (const [relative, text] of Object.entries(files)) {
                 const absolute = path.join(pack, ...relative.split('/'));
@@ -522,6 +530,33 @@ describe('the command layer on a booted server', () => {
             server.getCommandManager().tickFunctions();
 
             expect(world.loadedBlockAt(11, 70, 11)?.name).toBe('minecraft:emerald_block');
+        });
+
+        it('warns about a tick line that does not parse, and logs the commands that failed at debug level', () => {
+            const logger = server.getLogger();
+            const warn = vi.spyOn(logger, 'warn');
+            const debug = vi.spyOn(logger, 'debug');
+            try {
+                server.getCommandManager().tickFunctions();
+                const warned = warn.mock.calls.map(([message]) => String(message));
+                const debugged = debug.mock.calls.map(([message]) => String(message));
+
+                // The line with no closing quote, and no other: an item name with spaces reads,
+                // and the lines that ran but found nobody failed as commands.
+                expect(warned.filter((message) => message.includes('fixture:noisy'))).toEqual([
+                    expect.stringContaining('fixture:noisy:3')
+                ]);
+                expect(warned.filter((message) => message.includes('function:'))).toHaveLength(1);
+                expect(debugged).toEqual(
+                    expect.arrayContaining([
+                        'function: Killed 0 entities',
+                        expect.stringMatching(/^function: .*No entity was found/)
+                    ])
+                );
+            } finally {
+                warn.mockRestore();
+                debug.mockRestore();
+            }
         });
 
         it('runs the tick functions in one call, as one input of the default world', () => {
