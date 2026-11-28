@@ -4301,11 +4301,6 @@
             "reason": "In Java: A client holding a filled map is sent the map's colors and decorations. For a Java client here: play/clientbound/map_item_data is never sent.",
             "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3813"
         },
-        "world:mining-progress": {
-            "kind": "deferred",
-            "reason": "In Java: A client sees the cracks of a block another player is mining. For a Java client here: play/clientbound/block_destruction is never sent.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3813"
-        },
         "world:sounds": {
             "kind": "deferred",
             "reason": "In Java: A client hears sounds at positions and from entities, and `/stopsound` stops them. For a Java client here: play/clientbound/sound is never sent; play/clientbound/sound_entity is never sent; play/clientbound/stop_sound is never sent.",
