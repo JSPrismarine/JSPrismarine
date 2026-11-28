@@ -199,8 +199,12 @@ describe("a Java Edition client and an addon's custom block", () => {
         });
     });
 
-    it("keeps each custom block's borrowed state in java-content.json, beside the config", () => {
+    it("keeps each custom block look's borrowed state in java-content.json, beside the config", () => {
         const written = JSON.parse(readFileSync(path.join(loopback.stateRoot, 'java-content.json'), 'utf8'));
-        expect(Object.keys(written.blocks)).toEqual(['loopback:crate[]', 'loopback:rug[]']);
+        // Keyed by each look a Java client draws, one apiece here.
+        const keys = Object.keys(written.blocks);
+        expect(keys).toHaveLength(2);
+        expect(keys[0]).toMatch(/^loopback:crate\{/);
+        expect(keys[1]).toMatch(/^loopback:rug~\{/);
     });
 });
