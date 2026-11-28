@@ -20,15 +20,22 @@ import { plainText } from '../../item/lootStack';
 import { jsonOfSnbt } from './snbtJson';
 import { carryOut, refuse } from './support';
 
-/** The nine operators Java's `scoreboard players operation` defines. */
-const OPERATIONS: Readonly<Record<string, (target: number, source: number) => number | undefined>> = {
+/** Refuses a division or remainder by zero, as Java's `OperationArgument` does. */
+const nonZero = (source: number): number => (source === 0 ? refuse('Cannot divide by zero') : source);
+
+/**
+ * The nine operators Java's `scoreboard players operation` defines.
+ *
+ * @javaSee OperationArgument.getSimpleOperation
+ */
+const OPERATIONS: Readonly<Record<string, (target: number, source: number) => number>> = {
     '=': (_target, source) => source,
     '+=': (target, source) => target + source,
     '-=': (target, source) => target - source,
     '*=': (target, source) => target * source,
-    // Java floors the quotient and leaves the target alone on a divide by zero.
-    '/=': (target, source) => (source === 0 ? undefined : Math.floor(target / source)),
-    '%=': (target, source) => (source === 0 ? undefined : ((target % source) + source) % source),
+    // Java floors the quotient, and refuses a zero divisor before touching the target.
+    '/=': (target, source) => Math.floor(target / nonZero(source)),
+    '%=': (target, source) => ((target % nonZero(source)) + source) % source,
     '<': (target, source) => Math.min(target, source),
     '>': (target, source) => Math.max(target, source)
 };
@@ -165,7 +172,7 @@ export const scoreboardCommandHost = (
 
     /** The objective an existing score names, refusing when nobody declared it. */
     const require = (objective: string): string => {
-        if (!scoreboard().has(objective)) refuse(`There is no scoreboard objective called ${objective}`);
+        if (!scoreboard().has(objective)) refuse(`Unknown scoreboard objective '${objective}'`);
         return objective;
     };
 
@@ -198,6 +205,8 @@ export const scoreboardCommandHost = (
         },
 
         listObjectives: () => scoreboard().names(),
+
+        displayNameOf: (objective) => scoreboard().objective(objective)?.displayName,
 
         holders: (objective) => scoreboard().holders(objective),
 
@@ -237,8 +246,7 @@ export const scoreboardCommandHost = (
             const apply = OPERATIONS[operation];
             if (apply === undefined) refuse(`${operation} is not a scoreboard operation`);
 
-            const result = apply(left, right);
-            return result === undefined ? undefined : write(target, targetObjective, result);
+            return write(target, targetObjective, apply(left, right));
         },
 
         // `scoreboard players enable` marks an objective as one the holder

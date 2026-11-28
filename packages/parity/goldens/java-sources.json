@@ -226,6 +226,7 @@
         "CommandBlock.getStateForPlacement": "net/minecraft/world/level/block/CommandBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;",
         "CommandBlock.tick": "net/minecraft/world/level/block/CommandBlock.tick(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/util/RandomSource;)V",
         "CommandBlockEntity.scheduleTick": "net/minecraft/world/level/block/entity/CommandBlockEntity.scheduleTick()V",
+        "ComponentUtils.DEFAULT_SEPARATOR_TEXT": "net/minecraft/network/chat/ComponentUtils.DEFAULT_SEPARATOR_TEXT",
         "Consumable.STREAM_CODEC": "net/minecraft/world/item/component/Consumable.STREAM_CODEC",
         "ConsumeEffect.STREAM_CODEC": "net/minecraft/world/item/consume_effects/ConsumeEffect.STREAM_CODEC",
         "CopperGolemStatueBlock.getStateForPlacement": "net/minecraft/world/level/block/CopperGolemStatueBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;",
@@ -1082,6 +1083,9 @@
         },
         "net/minecraft/network/chat/ChatType$Bound.STREAM_CODEC": {
             "26.3": "sha256:981bc4f6974008ec891cc6b337163326ed51f0746de1702307cdc85965192b7c"
+        },
+        "net/minecraft/network/chat/ComponentUtils.DEFAULT_SEPARATOR_TEXT": {
+            "26.3": "sha256:889dba38c580736191adfb58adef0d57af0de433871568f7ae97f9d4d9ab14a2"
         },
         "net/minecraft/network/chat/FilterMask.STREAM_CODEC": {
             "26.3": "sha256:d078aa824ad88ab56b16f9ed4db211013c902c201f348a7fc55e361adf40c240"
