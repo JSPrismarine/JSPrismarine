@@ -188,6 +188,9 @@ type StackContext = ProtocolContext;
 /** A wearer's equipment, as `armorPackets` reads it. */
 type ShownArmor = Parameters<typeof armorPackets>[1];
 
+/** How many more times a chest's contents follow the player's windows. @bdsSee open-chest */
+const CHEST_CONTENT_REPEATS = 2;
+
 /** Screens whose primary content packet spans several named request containers. */
 const COMBINED_BLOCK_CONTENT_SCREENS: ReadonlySet<number> = new Set([
     WindowTypes.FURNACE,
@@ -378,8 +381,9 @@ export class BedrockPresenter implements SessionPresenter {
      * model, and it refused moves into those slots before it sent a request. Every other screen
      * names each slot list under the container the client uses for requests to that part of it.
      * Every screen is followed by the four windows the player always has, as the pinned servers
-     * follow it: see {@link sendOwnWindows}.
+     * follow it: see {@link sendOwnWindows}. A chest's contents then go out twice more.
      * @bdsSee open-crafting-table
+     * @bdsSee open-chest
      */
     public async openContainer(window: OpenBlockContainer, contents: readonly (Item | null)[]): Promise<void> {
         const open = new ContainerOpenPacket();
@@ -390,37 +394,49 @@ export class BedrockPresenter implements SessionPresenter {
         open.containerEntityId = window.trade?.trader.getRuntimeId() ?? -1n;
         await this.connection.sendDataPacket(open);
 
-        if (contents.length > 0) {
-            const context = this.inventoryState().codecContext();
-            const descriptor = (held: Item | null) => {
-                const item = wireStackOf(held);
-                return item.toStackDescriptor(context, this.stackIdFor(item));
-            };
-            if (COMBINED_BLOCK_CONTENT_SCREENS.has(window.screen)) {
-                const content = new InventoryContentPacket();
-                content.windowId = window.windowId;
-                content.containerId = ContainerUiId.LEVEL_ENTITY_CONTAINER;
-                content.items = contents.map(descriptor);
+        const sendContents = async (): Promise<void> => {
+            for (const content of this.blockContentPackets(window, contents))
                 await this.connection.sendDataPacket(content);
-            } else {
-                const byContainer = new Map<number, (Item | null)[]>();
-                contents.forEach((held, slot) => {
-                    const named = blockSlotName(window.screen, slot);
-                    const slots = byContainer.get(named.containerId) ?? [];
-                    slots[named.slotId] = held;
-                    byContainer.set(named.containerId, slots);
-                });
-                for (const [containerId, slots] of byContainer) {
-                    const content = new InventoryContentPacket();
-                    content.windowId = window.windowId;
-                    content.containerId = containerId;
-                    content.items = slots.map(descriptor);
-                    await this.connection.sendDataPacket(content);
-                }
-            }
-        }
-
+        };
+        await sendContents();
         await this.sendOwnWindows();
+        if (window.screen === WindowTypes.CONTAINER) {
+            // A chest's contents go out twice more after the player's windows, within a tick of
+            // the open, whatever the chest holds and however long ago it changed, and no more
+            // while the screen stays open.
+            for (let repeat = 0; repeat < CHEST_CONTENT_REPEATS; repeat++) await sendContents();
+        }
+    }
+
+    /** The `InventoryContent` packets that carry what a block's screen holds, none for an empty one. */
+    private blockContentPackets(
+        window: OpenBlockContainer,
+        contents: readonly (Item | null)[]
+    ): InventoryContentPacket[] {
+        if (contents.length === 0) return [];
+        const context = this.inventoryState().codecContext();
+        const descriptor = (held: Item | null) => {
+            const item = wireStackOf(held);
+            return item.toStackDescriptor(context, this.stackIdFor(item));
+        };
+        const packet = (containerId: number, items: readonly (Item | null)[]): InventoryContentPacket => {
+            const content = new InventoryContentPacket();
+            content.windowId = window.windowId;
+            content.containerId = containerId;
+            content.items = items.map(descriptor);
+            return content;
+        };
+        if (COMBINED_BLOCK_CONTENT_SCREENS.has(window.screen)) {
+            return [packet(ContainerUiId.LEVEL_ENTITY_CONTAINER, contents)];
+        }
+        const byContainer = new Map<number, (Item | null)[]>();
+        contents.forEach((held, slot) => {
+            const named = blockSlotName(window.screen, slot);
+            const slots = byContainer.get(named.containerId) ?? [];
+            slots[named.slotId] = held;
+            byContainer.set(named.containerId, slots);
+        });
+        return [...byContainer].map(([containerId, slots]) => packet(containerId, slots));
     }
 
     /**
