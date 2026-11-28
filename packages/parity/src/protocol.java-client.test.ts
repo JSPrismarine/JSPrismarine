@@ -797,8 +797,36 @@ const BEHAVIORS: readonly Behavior[] = [
         area: 'commands',
         java: 'A client is shown its advancements, with toasts, and opens their tabs.',
         needs: [
-            sent('play/clientbound/update_advancements'),
-            sent('play/clientbound/select_advancements_tab'),
+            shown('play/clientbound/update_advancements', 'the advancements', (presenter) =>
+                presenter.showAdvancements({
+                    reset: true,
+                    added: [
+                        {
+                            id: 'minecraft:story/root',
+                            parent: undefined,
+                            display: {
+                                icon: { id: 'minecraft:grass_block', count: 1 },
+                                title: { translate: 'advancements.story.root.title' },
+                                description: { translate: 'advancements.story.root.description' },
+                                background: 'minecraft:gui/advancements/backgrounds/stone',
+                                frame: 'task',
+                                showToast: false,
+                                announceToChat: false,
+                                hidden: false,
+                                x: 0,
+                                y: 0
+                            },
+                            requirements: [['crafting_table']],
+                            sendsTelemetryEvent: true
+                        }
+                    ],
+                    removed: [],
+                    progress: [{ id: 'minecraft:story/root', criteria: [{ name: 'crafting_table', obtained: null }] }]
+                })
+            ),
+            shown('play/clientbound/select_advancements_tab', 'the tab', (presenter) =>
+                presenter.showAdvancementsTab('minecraft:story/root')
+            ),
             read('play/serverbound/seen_advancements')
         ]
     },
@@ -807,8 +835,10 @@ const BEHAVIORS: readonly Behavior[] = [
         area: 'commands',
         java: 'A client opens its statistics screen and is sent its statistics.',
         needs: [
-            clientCommand(ClientCommandAction.RequestStats, 'request statistics'),
-            sent('play/clientbound/award_stats')
+            clientCommand(ClientCommandAction.RequestStats, 'request statistics', { kind: 'requestStatistics' }),
+            shown('play/clientbound/award_stats', "the player's statistics", (presenter) =>
+                presenter.showStatistics([{ type: 'minecraft:custom', stat: 'minecraft:play_time', value: 20 }])
+            )
         ]
     },
     {

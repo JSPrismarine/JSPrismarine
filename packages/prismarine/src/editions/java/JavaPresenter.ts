@@ -15,6 +15,9 @@ import type { JavaEntityDataEntry, SectionBlock } from '@jsprismarine/protocol/j
 import { LevelChunkWithLight } from '@jsprismarine/protocol/java/chunk/levelChunk';
 import {
     AddEntity,
+    AwardStats,
+    SelectAdvancementsTab,
+    UpdateAdvancements,
     BossEvent,
     SetExperience,
     TakeItemEntity,
@@ -123,6 +126,10 @@ import type { ShownEntity, ShownProfile } from '../../world/ShownActor';
 import type { ChunkWire } from '../../player/ChunkView';
 import type { EditionTranslation } from './editionTranslation';
 import { javaCommandNodesOf } from './javaCommands';
+import { javaStatisticsOf } from './javaStatistics';
+import { javaAdvancementsOf } from './javaAdvancements';
+import type { ShownAdvancements } from '../../advancement/shown';
+import type { ShownStatistic } from '../../player/statistics';
 import type { CommandSuggestions } from '../../command/CommandManager';
 import type { ShownGameRule } from '../../content/world/gameRules';
 import type { JavaChunkLight } from './javaChunk';
@@ -973,6 +980,21 @@ export class JavaPresenter implements SessionPresenter {
      */
     public async showCommands({ graph }: ShownCommands): Promise<void> {
         this.send(Commands, javaCommandNodesOf(graph()));
+    }
+
+    /** Sends `Update Advancements`, with toasts on. */
+    public async showAdvancements(change: ShownAdvancements): Promise<void> {
+        this.send(UpdateAdvancements, javaAdvancementsOf(change));
+    }
+
+    /** Sends `Select Advancements Tab`. */
+    public async showAdvancementsTab(tab: string | null): Promise<void> {
+        this.send(SelectAdvancementsTab, { tab });
+    }
+
+    /** Sends `Award Statistics` with every statistic the release can name. */
+    public async showStatistics(statistics: readonly ShownStatistic[]): Promise<void> {
+        this.send(AwardStats, { stats: javaStatisticsOf(statistics, this.entities) });
     }
 
     /** Sends `Game Rule Values`, each value as the text vanilla writes it. */

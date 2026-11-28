@@ -30,9 +30,11 @@ import QueryBossBarHandler from './handlers/QueryBossBarHandler';
 import ReleaseItemHandler from './handlers/ReleaseItemHandler';
 import RequestAbilityHandler from './handlers/RequestAbilityHandler';
 import RequestGameRulesHandler from './handlers/RequestGameRulesHandler';
+import RequestStatisticsHandler from './handlers/RequestStatisticsHandler';
 import RespawnHandler from './handlers/RespawnHandler';
 import RunCommandHandler from './handlers/RunCommandHandler';
 import ScriptMessageHandler from './handlers/ScriptMessageHandler';
+import SelectAdvancementsTabHandler from './handlers/SelectAdvancementsTabHandler';
 import SelectHotbarSlotHandler from './handlers/SelectHotbarSlotHandler';
 import SetCreativeSlotHandler from './handlers/SetCreativeSlotHandler';
 import SetDefaultGameModeHandler from './handlers/SetDefaultGameModeHandler';
@@ -88,9 +90,11 @@ export {
     ReleaseItemHandler,
     RequestAbilityHandler,
     RequestGameRulesHandler,
+    RequestStatisticsHandler,
     RespawnHandler,
     RunCommandHandler,
     ScriptMessageHandler,
+    SelectAdvancementsTabHandler,
     SelectHotbarSlotHandler,
     SetCreativeSlotHandler,
     SetDefaultGameModeHandler,

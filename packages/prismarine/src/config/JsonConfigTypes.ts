@@ -570,6 +570,12 @@ export interface WorldPlayerData {
      */
     advancements?: PlayerProgressJson;
     /**
+     * The player's statistics: each total by its criterion name, such as
+     * `minecraft.custom:minecraft.play_time`, which a Java client's statistics screen shows.
+     * Left out while the player has none.
+     */
+    statistics?: Record<string, number>;
+    /**
      * The Java ids of the recipes the player has unlocked, in the order they were unlocked.
      *
      * Written on every save, empty or not, so that a record without it is one written before the

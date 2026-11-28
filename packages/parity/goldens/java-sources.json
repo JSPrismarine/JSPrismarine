@@ -22,6 +22,11 @@
         "AbstractSpreadingStructurePlacement.probabilityReducer": "net/minecraft/world/level/levelgen/structure/placement/AbstractSpreadingStructurePlacement.probabilityReducer(JIIIF)Z",
         "AbstractThrownPotion.onHit": "net/minecraft/world/entity/projectile/throwableitemprojectile/AbstractThrownPotion.onHit(Lnet/minecraft/world/phys/HitResult;)V",
         "ActivityData.createPriorityPairs": "net/minecraft/world/entity/ai/ActivityData.createPriorityPairs(ILcom/google/common/collect/ImmutableList;)Lcom/google/common/collect/ImmutableList;",
+        "AdvancementTree.repositionNodes": "net/minecraft/advancements/AdvancementTree.repositionNodes()V",
+        "AdvancementVisibilityEvaluator.evaluateVisibility(Lnet/minecraft/advancements/AdvancementNode;Lit/unimi/dsi/fastutil/Stack;Ljava/util/function/Predicate;Lnet/minecraft/server/advancements/AdvancementVisibilityEvaluator$Output;)Z": "net/minecraft/server/advancements/AdvancementVisibilityEvaluator.evaluateVisibility(Lnet/minecraft/advancements/AdvancementNode;Lit/unimi/dsi/fastutil/Stack;Ljava/util/function/Predicate;Lnet/minecraft/server/advancements/AdvancementVisibilityEvaluator$Output;)Z",
+        "AdvancementVisibilityEvaluator.evaluateVisibility(Lnet/minecraft/advancements/AdvancementNode;Ljava/util/function/Predicate;Lnet/minecraft/server/advancements/AdvancementVisibilityEvaluator$Output;)V": "net/minecraft/server/advancements/AdvancementVisibilityEvaluator.evaluateVisibility(Lnet/minecraft/advancements/AdvancementNode;Ljava/util/function/Predicate;Lnet/minecraft/server/advancements/AdvancementVisibilityEvaluator$Output;)V",
+        "AdvancementVisibilityEvaluator.evaluateVisibilityRule": "net/minecraft/server/advancements/AdvancementVisibilityEvaluator.evaluateVisibilityRule(Lnet/minecraft/advancements/Advancement;Z)Lnet/minecraft/server/advancements/AdvancementVisibilityEvaluator$VisibilityRule;",
+        "AdvancementVisibilityEvaluator.evaluateVisiblityForUnfinishedNode": "net/minecraft/server/advancements/AdvancementVisibilityEvaluator.evaluateVisiblityForUnfinishedNode(Lit/unimi/dsi/fastutil/Stack;)Z",
         "AllayAi.getItemDepositPosition": "net/minecraft/world/entity/animal/allay/AllayAi.getItemDepositPosition(Lnet/minecraft/world/entity/LivingEntity;)Ljava/util/Optional;",
         "AllayAi.hearNoteblock": "net/minecraft/world/entity/animal/allay/AllayAi.hearNoteblock(Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/core/BlockPos;)V",
         "AmethystClusterBlock.getStateForPlacement": "net/minecraft/world/level/block/AmethystClusterBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;",
@@ -134,6 +139,7 @@
         "ChunkGeneratorStructureState.lambda$generateRingPositions$0": "net/minecraft/world/level/chunk/ChunkGeneratorStructureState.lambda$generateRingPositions$0(IILnet/minecraft/core/HolderSet;Lnet/minecraft/util/RandomSource;)Lnet/minecraft/world/level/ChunkPos;",
         "ChunkMap.getPlayerViewDistance": "net/minecraft/server/level/ChunkMap.getPlayerViewDistance(Lnet/minecraft/server/level/ServerPlayer;)I",
         "ClientboundAddEntityPacket.STREAM_CODEC": "net/minecraft/network/protocol/game/ClientboundAddEntityPacket.STREAM_CODEC",
+        "ClientboundAwardStatsPacket.STREAM_CODEC": "net/minecraft/network/protocol/game/ClientboundAwardStatsPacket.STREAM_CODEC",
         "ClientboundBlockChangedAckPacket.STREAM_CODEC": "net/minecraft/network/protocol/game/ClientboundBlockChangedAckPacket.STREAM_CODEC",
         "ClientboundBlockUpdatePacket.STREAM_CODEC": "net/minecraft/network/protocol/game/ClientboundBlockUpdatePacket.STREAM_CODEC",
         "ClientboundBossEventPacket.STREAM_CODEC": "net/minecraft/network/protocol/game/ClientboundBossEventPacket.STREAM_CODEC",
@@ -173,6 +179,7 @@
         "ClientboundRespawnPacket.STREAM_CODEC": "net/minecraft/network/protocol/game/ClientboundRespawnPacket.STREAM_CODEC",
         "ClientboundRotateHeadPacket.STREAM_CODEC": "net/minecraft/network/protocol/game/ClientboundRotateHeadPacket.STREAM_CODEC",
         "ClientboundSectionBlocksUpdatePacket.STREAM_CODEC": "net/minecraft/network/protocol/game/ClientboundSectionBlocksUpdatePacket.STREAM_CODEC",
+        "ClientboundSelectAdvancementsTabPacket.STREAM_CODEC": "net/minecraft/network/protocol/game/ClientboundSelectAdvancementsTabPacket.STREAM_CODEC",
         "ClientboundSelectKnownPacks.STREAM_CODEC": "net/minecraft/network/protocol/configuration/ClientboundSelectKnownPacks.STREAM_CODEC",
         "ClientboundServerDataPacket.STREAM_CODEC": "net/minecraft/network/protocol/game/ClientboundServerDataPacket.STREAM_CODEC",
         "ClientboundSetActionBarTextPacket.STREAM_CODEC": "net/minecraft/network/protocol/game/ClientboundSetActionBarTextPacket.STREAM_CODEC",
@@ -199,6 +206,7 @@
         "ClientboundTickingStatePacket.STREAM_CODEC": "net/minecraft/network/protocol/game/ClientboundTickingStatePacket.STREAM_CODEC",
         "ClientboundTickingStepPacket.STREAM_CODEC": "net/minecraft/network/protocol/game/ClientboundTickingStepPacket.STREAM_CODEC",
         "ClientboundTransferPacket.STREAM_CODEC": "net/minecraft/network/protocol/common/ClientboundTransferPacket.STREAM_CODEC",
+        "ClientboundUpdateAdvancementsPacket.STREAM_CODEC": "net/minecraft/network/protocol/game/ClientboundUpdateAdvancementsPacket.STREAM_CODEC",
         "ClientboundUpdateEnabledFeaturesPacket.STREAM_CODEC": "net/minecraft/network/protocol/configuration/ClientboundUpdateEnabledFeaturesPacket.STREAM_CODEC",
         "ClientboundUpdateTagsPacket.STREAM_CODEC": "net/minecraft/network/protocol/common/ClientboundUpdateTagsPacket.STREAM_CODEC",
         "ClientIntentionPacket.STREAM_CODEC": "net/minecraft/network/protocol/handshake/ClientIntentionPacket.STREAM_CODEC",
@@ -252,6 +260,7 @@
         "Direction$Plane.HORIZONTAL": "net/minecraft/core/Direction$Plane.HORIZONTAL",
         "DismountOrSkipMounting.create": "net/minecraft/world/entity/ai/behavior/DismountOrSkipMounting.create(ILjava/util/function/BiPredicate;)Lnet/minecraft/world/entity/ai/behavior/BehaviorControl;",
         "DispenserBlock.getStateForPlacement": "net/minecraft/world/level/block/DispenserBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;",
+        "DisplayInfo.serializeToNetwork": "net/minecraft/advancements/DisplayInfo.serializeToNetwork(Lnet/minecraft/network/RegistryFriendlyByteBuf;)V",
         "DoorBlock.setOpen": "net/minecraft/world/level/block/DoorBlock.setOpen(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/level/Level;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/core/BlockPos;Z)V",
         "DragonChargePlayerPhase.CHARGE_RECOVERY_TIME": "net/minecraft/world/entity/boss/enderdragon/phases/DragonChargePlayerPhase.CHARGE_RECOVERY_TIME",
         "DragonChargePlayerPhase.doServerTick": "net/minecraft/world/entity/boss/enderdragon/phases/DragonChargePlayerPhase.doServerTick(Lnet/minecraft/server/level/ServerLevel;)V",
@@ -418,6 +427,7 @@
         "ItemStack.isSameItemSameComponents": "net/minecraft/world/item/ItemStack.isSameItemSameComponents(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/item/ItemStack;)Z",
         "ItemStack.OPTIONAL_STREAM_CODEC": "net/minecraft/world/item/ItemStack.OPTIONAL_STREAM_CODEC",
         "ItemStack.OPTIONAL_UNTRUSTED_STREAM_CODEC": "net/minecraft/world/item/ItemStack.OPTIONAL_UNTRUSTED_STREAM_CODEC",
+        "ItemStackTemplate.STREAM_CODEC": "net/minecraft/world/item/ItemStackTemplate.STREAM_CODEC",
         "ItemUseAnimation.STREAM_CODEC": "net/minecraft/world/item/ItemUseAnimation.STREAM_CODEC",
         "JungleTemplePiece$MossStoneSelector.next": "net/minecraft/world/level/levelgen/structure/structures/JungleTemplePiece$MossStoneSelector.next(Lnet/minecraft/util/RandomSource;IIIZ)V",
         "LadderBlock.canAttachTo": "net/minecraft/world/level/block/LadderBlock.canAttachTo(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;)Z",
@@ -606,6 +616,8 @@
         "Player.getBaseExperienceReward": "net/minecraft/world/entity/player/Player.getBaseExperienceReward(Lnet/minecraft/server/level/ServerLevel;)I",
         "Player.getDestroySpeed": "net/minecraft/world/entity/player/Player.getDestroySpeed(Lnet/minecraft/world/level/block/state/BlockState;)F",
         "Player.hurtServer": "net/minecraft/world/entity/player/Player.hurtServer(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/damagesource/DamageSource;F)Z",
+        "PlayerAdvancements.flushDirty": "net/minecraft/server/PlayerAdvancements.flushDirty(Lnet/minecraft/server/level/ServerPlayer;Z)V",
+        "PlayerAdvancements.setSelectedTab": "net/minecraft/server/PlayerAdvancements.setSelectedTab(Lnet/minecraft/advancements/AdvancementHolder;)V",
         "PlayerList.respawn": "net/minecraft/server/players/PlayerList.respawn(Lnet/minecraft/server/level/ServerPlayer;ZLnet/minecraft/world/entity/Entity$RemovalReason;)Lnet/minecraft/server/level/ServerPlayer;",
         "PoiTypes.HOME": "net/minecraft/world/entity/ai/village/poi/PoiTypes.HOME",
         "PortalForcer.createPortal": "net/minecraft/world/level/portal/PortalForcer.createPortal(Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction$Axis;)Ljava/util/Optional;",
@@ -676,6 +688,7 @@
         "ServerboundPlayerLoadedPacket.STREAM_CODEC": "net/minecraft/network/protocol/game/ServerboundPlayerLoadedPacket.STREAM_CODEC",
         "ServerboundRecipeBookChangeSettingsPacket.write": "net/minecraft/network/protocol/game/ServerboundRecipeBookChangeSettingsPacket.write(Lnet/minecraft/network/FriendlyByteBuf;)V",
         "ServerboundResourcePackPacket.STREAM_CODEC": "net/minecraft/network/protocol/common/ServerboundResourcePackPacket.STREAM_CODEC",
+        "ServerboundSeenAdvancementsPacket.STREAM_CODEC": "net/minecraft/network/protocol/game/ServerboundSeenAdvancementsPacket.STREAM_CODEC",
         "ServerboundSelectKnownPacks.STREAM_CODEC": "net/minecraft/network/protocol/configuration/ServerboundSelectKnownPacks.STREAM_CODEC",
         "ServerboundSetCarriedItemPacket.STREAM_CODEC": "net/minecraft/network/protocol/game/ServerboundSetCarriedItemPacket.STREAM_CODEC",
         "ServerboundSetCommandBlockPacket.write": "net/minecraft/network/protocol/game/ServerboundSetCommandBlockPacket.write(Lnet/minecraft/network/FriendlyByteBuf;)V",
@@ -802,6 +815,18 @@
         "TrapDoorBlock.getStateForPlacement": "net/minecraft/world/level/block/TrapDoorBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;",
         "TreeFeature.isAirOrLeaves": "net/minecraft/world/level/levelgen/feature/TreeFeature.isAirOrLeaves(Lnet/minecraft/world/level/LevelSimulatedReader;Lnet/minecraft/core/BlockPos;)Z",
         "TreeFeature.validTreePos": "net/minecraft/world/level/levelgen/feature/TreeFeature.validTreePos(Lnet/minecraft/world/level/LevelSimulatedReader;Lnet/minecraft/core/BlockPos;)Z",
+        "TreeNodePosition.<init>": "net/minecraft/advancements/TreeNodePosition.<init>(Lnet/minecraft/advancements/AdvancementNode;Lnet/minecraft/advancements/TreeNodePosition;Lnet/minecraft/advancements/TreeNodePosition;II)V",
+        "TreeNodePosition.addChild": "net/minecraft/advancements/TreeNodePosition.addChild(Lnet/minecraft/advancements/AdvancementNode;Lnet/minecraft/advancements/TreeNodePosition;)Lnet/minecraft/advancements/TreeNodePosition;",
+        "TreeNodePosition.apportion": "net/minecraft/advancements/TreeNodePosition.apportion(Lnet/minecraft/advancements/TreeNodePosition;)Lnet/minecraft/advancements/TreeNodePosition;",
+        "TreeNodePosition.executeShifts": "net/minecraft/advancements/TreeNodePosition.executeShifts()V",
+        "TreeNodePosition.finalizePosition": "net/minecraft/advancements/TreeNodePosition.finalizePosition()V",
+        "TreeNodePosition.firstWalk": "net/minecraft/advancements/TreeNodePosition.firstWalk()V",
+        "TreeNodePosition.getAncestor": "net/minecraft/advancements/TreeNodePosition.getAncestor(Lnet/minecraft/advancements/TreeNodePosition;Lnet/minecraft/advancements/TreeNodePosition;)Lnet/minecraft/advancements/TreeNodePosition;",
+        "TreeNodePosition.moveSubtree": "net/minecraft/advancements/TreeNodePosition.moveSubtree(Lnet/minecraft/advancements/TreeNodePosition;F)V",
+        "TreeNodePosition.nextOrThread": "net/minecraft/advancements/TreeNodePosition.nextOrThread()Lnet/minecraft/advancements/TreeNodePosition;",
+        "TreeNodePosition.previousOrThread": "net/minecraft/advancements/TreeNodePosition.previousOrThread()Lnet/minecraft/advancements/TreeNodePosition;",
+        "TreeNodePosition.secondWalk": "net/minecraft/advancements/TreeNodePosition.secondWalk(FIF)F",
+        "TreeNodePosition.thirdWalk": "net/minecraft/advancements/TreeNodePosition.thirdWalk(F)V",
         "TriggerGate.triggerGate": "net/minecraft/world/entity/ai/behavior/TriggerGate.triggerGate(Ljava/util/List;Lnet/minecraft/world/entity/ai/behavior/GateBehavior$OrderPolicy;Lnet/minecraft/world/entity/ai/behavior/GateBehavior$RunningPolicy;)Lnet/minecraft/world/entity/ai/behavior/OneShot;",
         "TriggerGate.triggerOneShuffled": "net/minecraft/world/entity/ai/behavior/TriggerGate.triggerOneShuffled(Ljava/util/List;)Lnet/minecraft/world/entity/ai/behavior/OneShot;",
         "TripWireHookBlock.canSurvive": "net/minecraft/world/level/block/TripWireHookBlock.canSurvive(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;)Z",
@@ -858,6 +883,48 @@
         "Zombie.finalizeSpawn": "net/minecraft/world/entity/monster/zombie/Zombie.finalizeSpawn(Lnet/minecraft/world/level/ServerLevelAccessor;Lnet/minecraft/world/DifficultyInstance;Lnet/minecraft/world/entity/EntitySpawnReason;Lnet/minecraft/world/entity/SpawnGroupData;)Lnet/minecraft/world/entity/SpawnGroupData;"
     },
     "sources": {
+        "net/minecraft/advancements/AdvancementTree.repositionNodes()V": {
+            "26.3": "sha256:712e1f5342cb28a734a088e831e931537e6b1cc00cebc249a0bb95f6d264d555"
+        },
+        "net/minecraft/advancements/DisplayInfo.serializeToNetwork(Lnet/minecraft/network/RegistryFriendlyByteBuf;)V": {
+            "26.3": "sha256:a2876ce73e7659cd2261eab165a5cfb5ee0f14599ffe95d7389c0ae052b37453"
+        },
+        "net/minecraft/advancements/TreeNodePosition.<init>(Lnet/minecraft/advancements/AdvancementNode;Lnet/minecraft/advancements/TreeNodePosition;Lnet/minecraft/advancements/TreeNodePosition;II)V": {
+            "26.3": "sha256:00dd824caa1174e22895493c18efdd8bdc6aff8c1b3abb9df08f557e9fea5151"
+        },
+        "net/minecraft/advancements/TreeNodePosition.addChild(Lnet/minecraft/advancements/AdvancementNode;Lnet/minecraft/advancements/TreeNodePosition;)Lnet/minecraft/advancements/TreeNodePosition;": {
+            "26.3": "sha256:9d7a4f0a71e2e7bdfcda31967f7f0574adc725f873b6d3e7759e526e5753586f"
+        },
+        "net/minecraft/advancements/TreeNodePosition.apportion(Lnet/minecraft/advancements/TreeNodePosition;)Lnet/minecraft/advancements/TreeNodePosition;": {
+            "26.3": "sha256:67f56409bb958ec308037329d5f3ae1987f33aaf05a18188241f4684a6be2ab9"
+        },
+        "net/minecraft/advancements/TreeNodePosition.executeShifts()V": {
+            "26.3": "sha256:e717940e1280dab92f7eebcca2c726ebac5e553539417ebacd2045b2ee5c8a1c"
+        },
+        "net/minecraft/advancements/TreeNodePosition.finalizePosition()V": {
+            "26.3": "sha256:b66c62430355e7158458e9a88894403a2d3d3dc3f6dd7ae20d9906eca84f8962"
+        },
+        "net/minecraft/advancements/TreeNodePosition.firstWalk()V": {
+            "26.3": "sha256:9ea3d6cd5ed51f70e7b818baf612e9fca5012e9e7da7742273df2036d25f79df"
+        },
+        "net/minecraft/advancements/TreeNodePosition.getAncestor(Lnet/minecraft/advancements/TreeNodePosition;Lnet/minecraft/advancements/TreeNodePosition;)Lnet/minecraft/advancements/TreeNodePosition;": {
+            "26.3": "sha256:a5b94d9cc1ee27c13debf4d92d9c881d26df62ed4f1fb49fc80cc2a93b12aec8"
+        },
+        "net/minecraft/advancements/TreeNodePosition.moveSubtree(Lnet/minecraft/advancements/TreeNodePosition;F)V": {
+            "26.3": "sha256:dde96a04e40774c4b69831fbd4d49d895476c5eae19cb74faa29c3e4051a010e"
+        },
+        "net/minecraft/advancements/TreeNodePosition.nextOrThread()Lnet/minecraft/advancements/TreeNodePosition;": {
+            "26.3": "sha256:f2d789ab7adddd7ef5d0db68a8aee2dc2e9c15ed1ac83f7cb2d542c7422684e6"
+        },
+        "net/minecraft/advancements/TreeNodePosition.previousOrThread()Lnet/minecraft/advancements/TreeNodePosition;": {
+            "26.3": "sha256:5ddfd9bff3c882febe1a89553cd1f02cadb9dc3de01860a8634a25dc2a73d540"
+        },
+        "net/minecraft/advancements/TreeNodePosition.secondWalk(FIF)F": {
+            "26.3": "sha256:ea30e3b5aeccf6d392afccaaae12820267a889725ea73c48978d90dbdf16cade"
+        },
+        "net/minecraft/advancements/TreeNodePosition.thirdWalk(F)V": {
+            "26.3": "sha256:176607d161e37aa1d961b3b432d1da1857955a2a6420638e450490e6316a0ba9"
+        },
         "net/minecraft/commands/functions/MacroFunction.stringify(Lnet/minecraft/nbt/Tag;)Ljava/lang/String;": {
             "26.3": "sha256:c7b2faebd6692d5f79b5bcbaf2236798f724cc91c1172f2877e9f9d037139028",
             "26.4-pre-1": "sha256:c7b2faebd6692d5f79b5bcbaf2236798f724cc91c1172f2877e9f9d037139028"
@@ -1063,6 +1130,9 @@
             "26.3": "sha256:1646eccf372533153ea8f52aa8f036dc063b4c1ab6e2d9c62c8b8cf23474fe27",
             "26.4-pre-1": "sha256:1646eccf372533153ea8f52aa8f036dc063b4c1ab6e2d9c62c8b8cf23474fe27"
         },
+        "net/minecraft/network/protocol/game/ClientboundAwardStatsPacket.STREAM_CODEC": {
+            "26.3": "sha256:5cf595a9df1ae89b8c7d4fc8eee2218b33f400c52a0c0e4ba9aa5ba3897e0886"
+        },
         "net/minecraft/network/protocol/game/ClientboundBlockChangedAckPacket.STREAM_CODEC": {
             "26.3": "sha256:23351ce5f78c7deb73733b40cc0e212f8482d88c2dfe7243e13640cf731a8b1b",
             "26.4-pre-1": "sha256:23351ce5f78c7deb73733b40cc0e212f8482d88c2dfe7243e13640cf731a8b1b"
@@ -1163,6 +1233,9 @@
             "26.3": "sha256:62255f59078cf7fb24aa73300df4b6b1169ecdc7e937e53719084825d9421797",
             "26.4-pre-1": "sha256:62255f59078cf7fb24aa73300df4b6b1169ecdc7e937e53719084825d9421797"
         },
+        "net/minecraft/network/protocol/game/ClientboundSelectAdvancementsTabPacket.STREAM_CODEC": {
+            "26.3": "sha256:b7bb320ab802246fe2b15d7b521cf91841a8dd586e4132722fcdebfa140b0c6c"
+        },
         "net/minecraft/network/protocol/game/ClientboundServerDataPacket.STREAM_CODEC": {
             "26.3": "sha256:e9bf8f0cb8cb18bfa29a4f4923bff3f87223b5e832fa9030915187023c459c17"
         },
@@ -1251,6 +1324,9 @@
             "26.3": "sha256:f73fa3f5a13cb5409f96a9c2eeaaf472a9778d5335e60215bfc36e60005e7937",
             "26.4-pre-1": "sha256:f73fa3f5a13cb5409f96a9c2eeaaf472a9778d5335e60215bfc36e60005e7937"
         },
+        "net/minecraft/network/protocol/game/ClientboundUpdateAdvancementsPacket.STREAM_CODEC": {
+            "26.3": "sha256:a725b0e85be292d0685c407feba3775aadb8d14e7838c2134d41bb3f5538bca1"
+        },
         "net/minecraft/network/protocol/game/ServerboundAcceptTeleportationPacket.STREAM_CODEC": {
             "26.3": "sha256:d8ffeef2c3b3d8cc10505c8863a21c7caef8d963eaa38156dbca40dc3e0ba52c",
             "26.4-pre-1": "sha256:d8ffeef2c3b3d8cc10505c8863a21c7caef8d963eaa38156dbca40dc3e0ba52c"
@@ -1323,6 +1399,9 @@
         },
         "net/minecraft/network/protocol/game/ServerboundRecipeBookChangeSettingsPacket.write(Lnet/minecraft/network/FriendlyByteBuf;)V": {
             "26.3": "sha256:5a15b472bdf3b281698ca4c93a27cfb98c908efd51a0403674be85e1f70f16b5"
+        },
+        "net/minecraft/network/protocol/game/ServerboundSeenAdvancementsPacket.STREAM_CODEC": {
+            "26.3": "sha256:a3e94f5e1c725f0bcc543ce5442c5df055989b6a103ec52bd1e741df901546e0"
         },
         "net/minecraft/network/protocol/game/ServerboundSetCarriedItemPacket.STREAM_CODEC": {
             "26.3": "sha256:0365f3e62e6a8dc4940723d31f5fd7fc3f37f85571ff41682f814c16ac6895b5",
@@ -1401,6 +1480,18 @@
             "26.3": "sha256:50a139f7afc40210855669ea934cf12405e9c2ac842e3c09f47ee9696a772f5f",
             "26.4-pre-1": "sha256:50a139f7afc40210855669ea934cf12405e9c2ac842e3c09f47ee9696a772f5f"
         },
+        "net/minecraft/server/advancements/AdvancementVisibilityEvaluator.evaluateVisibility(Lnet/minecraft/advancements/AdvancementNode;Lit/unimi/dsi/fastutil/Stack;Ljava/util/function/Predicate;Lnet/minecraft/server/advancements/AdvancementVisibilityEvaluator$Output;)Z": {
+            "26.3": "sha256:4fdbb362023796c9a441a24c451ba1be685f7fa94014e407fbf6ac0a8eb1d7f8"
+        },
+        "net/minecraft/server/advancements/AdvancementVisibilityEvaluator.evaluateVisibility(Lnet/minecraft/advancements/AdvancementNode;Ljava/util/function/Predicate;Lnet/minecraft/server/advancements/AdvancementVisibilityEvaluator$Output;)V": {
+            "26.3": "sha256:8b7e665a988b41baaa8d83092dcf470cd4233473430bc5e2b48cb5aa9f3c8643"
+        },
+        "net/minecraft/server/advancements/AdvancementVisibilityEvaluator.evaluateVisibilityRule(Lnet/minecraft/advancements/Advancement;Z)Lnet/minecraft/server/advancements/AdvancementVisibilityEvaluator$VisibilityRule;": {
+            "26.3": "sha256:b22de3b1f16eda91409242f602c9c20f6c36b63c9545dafbe6f35a9971d73c5c"
+        },
+        "net/minecraft/server/advancements/AdvancementVisibilityEvaluator.evaluateVisiblityForUnfinishedNode(Lit/unimi/dsi/fastutil/Stack;)Z": {
+            "26.3": "sha256:559542367275a38a123d300351853fc3faa1ffc66d23f1dd9458128e382a6e8d"
+        },
         "net/minecraft/server/commands/ExecuteCommand.countItems(Lnet/minecraft/commands/CommandSourceStack;Lnet/minecraft/server/commands/item/ItemAccessor;Lnet/minecraft/commands/arguments/SlotSourceArgument$Result;Ljava/util/function/Predicate;)I": {
             "26.3": "sha256:5a519e8bc8eb533d18545a17f5c8e8febcb5cba99b3e1a8a17e95fc796a986cb"
         },
@@ -1451,6 +1542,12 @@
         "net/minecraft/server/network/ServerGamePacketListenerImpl.handleSetCommandBlock(Lnet/minecraft/network/protocol/game/ServerboundSetCommandBlockPacket;)V": {
             "26.3": "sha256:2c34830cea879af1209e5a084d33a16eb66a1c131efbd12ba441e1aec2b8b4d6",
             "26.4-pre-1": "sha256:2c34830cea879af1209e5a084d33a16eb66a1c131efbd12ba441e1aec2b8b4d6"
+        },
+        "net/minecraft/server/PlayerAdvancements.flushDirty(Lnet/minecraft/server/level/ServerPlayer;Z)V": {
+            "26.3": "sha256:c048079c078d44dff7cf43278f376ba878cca41e98f2c1b96cbcefa44860160a"
+        },
+        "net/minecraft/server/PlayerAdvancements.setSelectedTab(Lnet/minecraft/advancements/AdvancementHolder;)V": {
+            "26.3": "sha256:fdb1286bd4c26a6d6b87bdc6e26ab617250ac84e35d31c3d457076ab24c0280c"
         },
         "net/minecraft/server/players/PlayerList.respawn(Lnet/minecraft/server/level/ServerPlayer;ZLnet/minecraft/world/entity/Entity$RemovalReason;)Lnet/minecraft/server/level/ServerPlayer;": {
             "26.3": "sha256:133ebfeac17e96b5b6b2143e9f2bf47eea6d7d8c350602b4e156a03c0d9327b8"
@@ -3149,6 +3246,9 @@
         },
         "net/minecraft/world/item/ItemStack.OPTIONAL_UNTRUSTED_STREAM_CODEC": {
             "26.3": "sha256:17428e1f7272020763e988d3ef4aa3ddb56ef5220e621f9e77159976cdd7fab7"
+        },
+        "net/minecraft/world/item/ItemStackTemplate.STREAM_CODEC": {
+            "26.3": "sha256:b226ad70071c878cf57d65817bb977a61fc3c4d7dcfa19aa78517b5b2e4a939f"
         },
         "net/minecraft/world/item/ItemUseAnimation.STREAM_CODEC": {
             "26.3": "sha256:da260f4861688e3aafdfe7a0980f375a5c3bc0836b1d9ce25617474806f913eb"

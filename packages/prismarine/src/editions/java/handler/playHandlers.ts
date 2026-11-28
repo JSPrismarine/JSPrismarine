@@ -50,6 +50,8 @@ import {
     SetStructureBlock,
     SetCreativeModeSlot,
     SetGameRule,
+    SeenAdvancements,
+    JavaSeenAdvancementsAction,
     UseItem,
     UseItemOn
 } from '@jsprismarine/protocol/java/packet/play';
@@ -254,17 +256,25 @@ export const PLAY_HANDLERS: readonly JavaPacketHandler[] = [
     intentHandler(SetCreativeModeSlot, (stack, { services }) =>
         javaCreativeSlotIntentOf(stack, services.items, services.options.customItems)
     ),
-    // The death screen's button, and the requests of the game rules screen.
+    // The death screen's button, and the requests of the statistics and game rules screens.
     intentHandler(ClientCommand, ({ action }) => {
         switch (action) {
             case ClientCommandAction.PerformRespawn:
                 return { kind: 'pressRespawn' };
+            case ClientCommandAction.RequestStats:
+                return { kind: 'requestStatistics' };
             case ClientCommandAction.RequestGameRuleValues:
                 return { kind: 'requestGameRules' };
             default:
                 return undefined;
         }
     }),
+    // A tab the advancements screen opened. Closing the screen changes nothing.
+    intentHandler(SeenAdvancements, ({ seen }) =>
+        seen.action === JavaSeenAdvancementsAction.OpenedTab
+            ? { kind: 'selectAdvancementsTab', tab: seen.tab }
+            : undefined
+    ),
     // The rules the game rules screen changed. A value the rule's type does not read is no
     // change, as vanilla drops it.
     intentHandler(SetGameRule, ({ entries }) => ({

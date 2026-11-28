@@ -5,7 +5,9 @@ import type { StoreActor } from '../entity/data/storeActors';
 import { PlayerComponents } from '../entity/playerComponents';
 import type { SessionPlayer } from './sessionPlayers';
 import type PlayerSession from './PlayerSession';
+import type Server from '../Server';
 import { stub } from '../testing/stub.test.helper';
+import { forgetStatistics, storedStatistics } from './statistics';
 import type { Level } from '../world/Level';
 import { Scoreboard } from '../world/Scoreboard';
 import type { World } from '../world/World';
@@ -41,7 +43,8 @@ const playerOn = (board: Scoreboard, name: string, vitals: Vitals) => {
                 getComponents: () => vitals.components,
                 getExperience: () => vitals.components.experience()
             }),
-        released: () => {}
+        released: () => {},
+        keyed: () => ({ key: `scores-${name}`, server: stub<Server>() })
     });
     players.push(session);
     const actor = stub<StoreActor>({
@@ -60,6 +63,21 @@ const fresh = (): Vitals => ({
 });
 
 describe('tickPlayerScores', () => {
+    it("keeps the player's own totals whether or not an objective counts them", () => {
+        const { session } = playerOn(new Scoreboard(), 'Totals', fresh());
+        forgetStatistics(session.keyed());
+
+        tickPlayerScores(session);
+        tickPlayerScores(session);
+
+        expect(storedStatistics(session.keyed())).toMatchObject({
+            'minecraft.custom:minecraft.play_time': 2,
+            'minecraft.custom:minecraft.total_world_time': 2,
+            'minecraft.custom:minecraft.time_since_death': 2
+        });
+        forgetStatistics(session.keyed());
+    });
+
     it('adds a tick of play time to the player’s score, from wherever a command left it', () => {
         const board = new Scoreboard();
         board.add('play_time', 'minecraft.custom:minecraft.play_time');
