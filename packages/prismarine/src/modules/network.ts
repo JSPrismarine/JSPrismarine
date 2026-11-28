@@ -453,8 +453,9 @@ export class ServerNetworking implements Networking {
             onlineMode: () => config.getOnlineMode(),
             compressionThreshold: () => config.getPacketCompressionThreshold(),
             keepAliveIntervalMs: () => config.getKeepAliveIntervalMs(),
-            // TODO: a setting once the server checks chat signatures; until then chat is unsigned.
-            enforcesSecureChat: () => false,
+            // Enforced only where every client signs, as vanilla's enforce-secure-profile is in online mode.
+            enforcesSecureChat: () => config.getJavaSecureChat() && config.getOnlineMode(),
+            secureChat: () => config.getJavaSecureChat(),
             log: logger,
             customItems: server.getJavaCustomItems(),
             resourcePacks: javaResourcePackOffer({

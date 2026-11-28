@@ -102,8 +102,8 @@ Progress:
   handler writes its own `PlayStatus`. The session's move batching had no caller left, since the
   replicator batches every actor's moves, and is gone. The session builds no Bedrock packet now.
   A Java client is sent no credits
-  ([#3903](https://github.com/JSPrismarine/JSPrismarine/issues/3903)) and no command tree
-  ([#3773](https://github.com/JSPrismarine/JSPrismarine/issues/3773)) yet.
+  ([#3903](https://github.com/JSPrismarine/JSPrismarine/issues/3903)) yet. Its command tree
+  went out with [#3773](https://github.com/JSPrismarine/JSPrismarine/issues/3773).
 
 ## Problem
 

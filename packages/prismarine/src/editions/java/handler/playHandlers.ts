@@ -14,6 +14,9 @@ import {
     BlockChangedAck,
     ChatCommand,
     ChatMessage,
+    ChatAck,
+    ChatCommandSigned,
+    ChatSessionUpdate,
     ClientCommand,
     ClientCommandAction,
     CommandSuggestion,
@@ -97,6 +100,17 @@ const STRUCTURE_OPERATION_OF: ReadonlyMap<number, string> = new Map([
     [JavaStructureUpdateType.LoadArea, 'load'],
     [JavaStructureUpdateType.ScanArea, 'scan']
 ]);
+
+/**
+ * The signatures a line's report of the messages its client saw names, from what the client was
+ * sent, or undefined when the report does not fit.
+ * @javaSee ServerGamePacketListenerImpl.unpackAndApplyLastSeen
+ */
+const acknowledge = (
+    connection: JavaContext['connection'],
+    { lastSeenOffset, acknowledged, checksum }: { lastSeenOffset: number; acknowledged: Buffer; checksum: number }
+): Uint8Array[] | undefined =>
+    connection.chat?.lastSeen.applyUpdate({ offset: lastSeenOffset, acknowledged, checksum });
 
 /** The player's session and world, which every packet of a player in the world needs. */
 const inWorld = (
@@ -241,8 +255,56 @@ export const PLAY_HANDLERS: readonly JavaPacketHandler[] = [
         connection.loaded = true;
         return { kind: 'playerInitialized' };
     }),
-    intentHandler(ChatMessage, ({ message }) => ({ kind: 'chat', message })),
+    // A line the client signed carries its signature on, when the messages it says it saw fit what
+    // it was sent; a report that does not is no signature to relay, and the line goes unsigned.
+    // @javaSee ServerGamePacketListenerImpl.handleChat
+    intentHandler(ChatMessage, (chat, { connection }) => {
+        const seen = acknowledge(connection, chat);
+        const link = chat.signature !== null && seen !== undefined ? connection.chat?.nextLink() : undefined;
+        return chat.signature === null || seen === undefined || link === undefined
+            ? { kind: 'chat', message: chat.message }
+            : {
+                  kind: 'chat',
+                  message: chat.message,
+                  signature: {
+                      sessionId: link.sessionId,
+                      index: link.index,
+                      timestamp: chat.timestamp,
+                      salt: chat.salt,
+                      signature: chat.signature,
+                      lastSeen: seen
+                  }
+              };
+    }),
     intentHandler(ChatCommand, ({ command }) => ({ kind: 'runCommand', command })),
+    // A command with message arguments, which the client signed. The command runs as any other;
+    // only the messages it saw are kept, so its later lines stay in step.
+    // @javaSee ServerGamePacketListenerImpl.handleSignedChatCommand
+    intentHandler(ChatCommandSigned, (command, { connection }) => {
+        acknowledge(connection, command);
+        return { kind: 'runCommand', command: command.command };
+    }),
+    // How far the client's window of seen messages moved.
+    // @javaSee ServerGamePacketListenerImpl.handleChatAck
+    javaHandler(ChatAck, ({ offset }, { connection, services }) => {
+        if (connection.chat?.lastSeen.applyOffset(offset) === false)
+            services.options.log.debug(
+                `Java connection ${connection.transport.id} acknowledged ${offset} messages it was not sent`
+            );
+    }),
+    // The chat session the client signs with from now on, shared with every Java client that
+    // lists the player. A client that Mojang did not vouch for has no key the others can check,
+    // as an offline server ignores its session.
+    // @javaSee ServerGamePacketListenerImpl.handleChatSessionUpdate
+    javaHandler(ChatSessionUpdate, ({ session: chat }, context) => {
+        const { connection } = context;
+        if (connection.chat?.enabled !== true || connection.verified !== true) return;
+        const current = connection.chat.session;
+        if (current !== undefined && chat.expiresAt < current.expiresAt) return;
+        connection.chat.startSession(chat);
+        const { session, world } = inWorld(context, ChatSessionUpdate);
+        world.players.shareChatSession(session, chat);
+    }),
     intentHandler(CommandSuggestion, ({ id, command }) => ({ kind: 'completeCommand', request: id, line: command })),
     moveHandler(MovePlayerPos, ({ x, y, z, flags }) => ({ position: { x, y, z }, flags })),
     moveHandler(MovePlayerPosRot, ({ x, y, z, yaw, pitch, flags }) => ({

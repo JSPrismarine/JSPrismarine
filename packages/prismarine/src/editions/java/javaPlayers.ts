@@ -45,6 +45,8 @@ import type { JavaTexturesProperty } from './javaSkin';
 import { DEFAULT_SKIN_ID, fetchJavaSkin, texturesPropertyOf } from './javaSkin';
 import type { JavaSend } from './JavaPresenter';
 import { JavaPresenter } from './JavaPresenter';
+import type { JavaChat } from './javaSecureChat';
+import type { JavaChatSession } from '@jsprismarine/protocol/java/packet/play';
 import { JavaChunkTranslator } from './javaChunk';
 
 /**
@@ -153,7 +155,8 @@ export interface JavaPlayers {
         locale: string | undefined,
         skinParts: number | undefined,
         send: JavaSend,
-        hangUp: (reason: JavaText) => Promise<void>
+        hangUp: (reason: JavaText) => Promise<void>,
+        chat?: JavaChat
     ): Promise<
         | {
               readonly session: PlayerSession;
@@ -177,6 +180,13 @@ export interface JavaPlayers {
     showSkinParts(session: PlayerSession, parts: number): Promise<void>;
     /** Runs an intent the client's packet decoded into, by its lane. */
     intent<K extends IntentKind>(session: PlayerSession, intent: Intent<K>): Promise<void>;
+    /**
+     * Shares a Java player's chat session with every Java client that lists the player, so their
+     * clients can check the player's signed messages.
+     * @param session - The player.
+     * @param chat - The chat session its client named.
+     */
+    shareChatSession(session: PlayerSession, chat: JavaChatSession): void;
     /** Takes the player out of the world when the connection ends, saving their record. */
     leave(connection: ConnectionId): Promise<void>;
 }
@@ -245,6 +255,8 @@ export const javaPlayersOf = (
     });
     const items = javaItemTranslation();
     const columns = new JavaChunkTranslator(blocks);
+    // Each Java player's chat session, by its UUID, which a client listing the player is shown.
+    const chatSessions = new Map<string, JavaChatSession>();
 
     return {
         refusalOf: (profile, verified) =>
@@ -254,7 +266,9 @@ export const javaPlayersOf = (
                 server.getConfig().getMaxPlayers()
             ),
 
-        join: async (profile, verified, id, address, locale, skinParts, send, hangUp) => {
+        join: async (profile, verified, id, address, locale, skinParts, send, hangUp, chat) => {
+            // A new login starts without a session until its client names one.
+            chatSessions.delete(profile.id);
             const connection = new JavaClientConnection(id, address, server.getLogger(), hangUp);
             connection.codec = latestCodec;
             connection.phase = 'play';
@@ -290,7 +304,9 @@ export const javaPlayersOf = (
                             blocks,
                             items,
                             columns,
-                            server.getJavaCustomItems()
+                            server.getJavaCustomItems(),
+                            chat,
+                            (uuid) => chatSessions.get(uuid)
                         ))
                 });
                 if (session === null) return undefined;
@@ -347,6 +363,14 @@ export const javaPlayersOf = (
                     if (viewer.tracks(runtimeId)) session.released(viewer.presenter.showSkinParts(runtimeId, parts));
                 }
             }),
+
+        shareChatSession: (session, chat) => {
+            const { uuid } = session.identity;
+            chatSessions.set(uuid, chat);
+            for (const other of server.getSessionManager().getSessions()) {
+                if (other.presenter instanceof JavaPresenter) other.presenter.shareChatSession(uuid, chat);
+            }
+        },
 
         announce: (session) =>
             announceArrival({ chat: server.getChatManager(), console: server.getConsoleSender() }, session),

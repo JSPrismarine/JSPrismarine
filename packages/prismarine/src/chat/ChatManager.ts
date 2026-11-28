@@ -4,7 +4,8 @@ import type { CommandExecutor } from '../command/CommandExecutor';
 import ChatEvent from '../events/chat/ChatEvent';
 import type { ServerEventBus } from '../events/ServerEvents';
 import type { Subject } from '../identity/Subject';
-import type { MessageKind } from '../player/presenter/SessionPresenter';
+import type { MessageKind, ShownChatSender } from '../player/presenter/SessionPresenter';
+import { isRecord } from '../utils/isRecord';
 import type { PlayerIdentity } from '../playerIdentity';
 import { playerKeyOf } from '../playerIdentity';
 
@@ -18,6 +19,8 @@ export interface ChatDelivery {
     readonly sourceName?: string;
     /** The author's XUID, for a player's own chat only, and empty without one. */
     readonly xuid?: string;
+    /** The author's UUID and signature, for a player's own chat only. */
+    readonly sender?: ShownChatSender;
 }
 
 /**
@@ -97,6 +100,12 @@ const hasRuntimeId = (sender: CommandExecutor): sender is CommandExecutor & { ge
 /** A sender that names an account, which is what a player's own chat carries to the client. */
 const hasXuid = (sender: CommandExecutor): sender is CommandExecutor & { getXUID(): string | null } =>
     'getXUID' in sender && typeof sender.getXUID === 'function';
+
+/** A sender that is a player who logged in, whose UUID a client finds the player by. */
+const hasIdentity = (
+    sender: CommandExecutor
+): sender is CommandExecutor & { readonly identity: { readonly uuid: string } } =>
+    'identity' in sender && isRecord(sender.identity) && typeof sender.identity.uuid === 'string';
 
 /**
  * Whether a message on `channel` reaches a recipient.
@@ -224,9 +233,21 @@ export class ChatManager {
         // `<name>` from it and can mute or report the XUID, which it checks against the
         // player list. Every other type is a line the server formatted, sent as written.
         const sender = chat.getSender();
+        const signature = chat.getSignature();
         const author =
             chat.getType() === ChatType.CHAT
-                ? { sourceName: sender.getName(), xuid: hasXuid(sender) ? (sender.getXUID() ?? '') : '' }
+                ? {
+                      sourceName: sender.getName(),
+                      xuid: hasXuid(sender) ? (sender.getXUID() ?? '') : '',
+                      ...(hasIdentity(sender)
+                          ? {
+                                sender: {
+                                    uuid: sender.identity.uuid,
+                                    ...(signature === undefined ? {} : { signature })
+                                }
+                            }
+                          : {})
+                  }
                 : {};
 
         await recipient.receive({

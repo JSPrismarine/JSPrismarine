@@ -22,6 +22,7 @@ import {
     javaRawTextOf,
     javaTextOf
 } from './JavaPresenter';
+import { JavaChat } from './javaSecureChat';
 
 /** A view centered on chunk `x`, `z`, as the session centers one. */
 const viewAt = (x: number, z: number) => ({ x, z, block: { x: x * 16, y: 64, z: z * 16 }, distance: 8 });
@@ -1080,5 +1081,104 @@ describe('items and experience', () => {
         await java.showExperience({ level: 24_791, progress: 0 });
 
         expect(sent).toEqual([{ name: 'Set Experience', value: { progress: 0, level: 24_791, total: 2_147_483_647 } }]);
+    });
+});
+
+describe('secure chat', () => {
+    const STEVE = '0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0';
+    const steve = {
+        getRuntimeId: () => 9n,
+        getPosition: () => ({ getX: () => 1, getY: () => 65.62, getZ: () => 2 }),
+        getTrackingRange: () => 8,
+        spawnTo: async () => {},
+        describe: () => ({
+            type: 'minecraft:player',
+            feet: { x: 1, y: 64, z: 2 },
+            yaw: 0,
+            pitch: 0,
+            headYaw: 0,
+            player: { uuid: STEVE, name: 'Steve' }
+        })
+    };
+    const session = {
+        sessionId: STEVE,
+        expiresAt: 1n,
+        publicKey: Buffer.alloc(3, 1),
+        keySignature: Buffer.alloc(4, 2)
+    };
+    const signature = {
+        sessionId: STEVE,
+        index: 3,
+        timestamp: 1_764_000_000_000n,
+        salt: 5n,
+        signature: Buffer.alloc(256, 8),
+        lastSeen: [Buffer.alloc(256, 7)]
+    };
+    const line = (fields: Partial<ShownMessage> = {}) =>
+        message({ message: 'hi', kind: 'chat', sourceName: 'Steve', sender: { uuid: STEVE }, ...fields });
+
+    /** A presenter with secure chat on or off, which knows Steve's session, and what it sent by name. */
+    const presenter = (enabled: boolean) => {
+        const sent: { name: string; value: unknown }[] = [];
+        const chat = new JavaChat(enabled);
+        const java = new JavaPresenter(
+            (definition, value) => void sent.push({ name: definition.name, value }),
+            7n,
+            undefined,
+            undefined,
+            undefined,
+            undefined,
+            chat,
+            (uuid) => (uuid === STEVE ? session : undefined)
+        );
+        return { java, sent, chat };
+    };
+
+    it("shows a listed player's signed line as player chat, and remembers its signature", async () => {
+        const { java, sent, chat } = presenter(true);
+        await java.showEntity(steve);
+
+        await java.sendMessage(line({ sender: { uuid: STEVE, signature } }));
+
+        expect(sent.find(({ name }) => name === 'Player Info Update (chat session)')?.value).toEqual({
+            actions: 0x02,
+            players: [{ uuid: STEVE, session }]
+        });
+        expect(sent.find(({ name }) => name === 'Player Chat Message')?.value).toMatchObject({
+            globalIndex: 0,
+            sender: STEVE,
+            index: 3,
+            signature: signature.signature,
+            content: 'hi',
+            timestamp: signature.timestamp,
+            salt: 5n,
+            lastSeen: [{ signature: signature.lastSeen[0] }],
+            chatType: { type: 0, name: 'Steve', target: null }
+        });
+        expect(chat.cache.pack(signature.signature)).toEqual({ id: 0 });
+        expect(chat.lastSeen.trackedCount).toBe(21);
+    });
+
+    it('shows a line from a player the client does not list as disguised chat', async () => {
+        const { java, sent } = presenter(true);
+
+        await java.sendMessage(line());
+
+        expect(sent).toEqual([
+            {
+                name: 'Disguised Chat Message',
+                value: { message: 'hi', chatType: { type: 0, name: 'Steve', target: null } }
+            }
+        ]);
+    });
+
+    it('shows every line as a system message without secure chat', async () => {
+        const { java, sent } = presenter(false);
+        await java.showEntity(steve);
+        sent.length = 0;
+
+        await java.sendMessage(line({ sender: { uuid: STEVE, signature } }));
+
+        expect(sent.map(({ name }) => name)).toEqual(['System Chat Message']);
     });
 });

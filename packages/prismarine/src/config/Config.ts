@@ -131,6 +131,8 @@ const COMMENTS = {
         'Whether to accept clients over NetherNet, the WebRTC transport Bedrock Dedicated Server defaults to.',
     'java-enabled': 'Whether Java Edition clients can join on java-port.',
     'java-port': 'The TCP port Java Edition clients connect to. They look for 25565.',
+    'java-secure-chat':
+        "Whether Java Edition players' signed chat reaches other Java players with its signature, so their clients can verify it. With online-mode on, Java clients are also told the server enforces secure chat, and a client without a profile key cannot chat. Off, every line reaches a Java client as a system message.",
     'account-linking':
         'Whether a player can link their Java Edition and Xbox accounts with /link, so both play as one player with one record. Off, each account is its own player and links already made are kept but ignored.',
     'server-udp-ports':
@@ -311,6 +313,7 @@ const DEFAULTS = {
     'enable-nethernet': true,
     'java-enabled': true,
     'java-port': 25565,
+    'java-secure-chat': true,
     'account-linking': true,
     'server-udp-ports': '',
     'server-public-ip': '',
@@ -508,6 +511,7 @@ export class Config {
     private enableNetherNet: boolean = DEFAULTS['enable-nethernet'];
     private javaEnabled: boolean = DEFAULTS['java-enabled'];
     private javaPort: number = DEFAULTS['java-port'];
+    private javaSecureChat: boolean = DEFAULTS['java-secure-chat'];
     private accountLinking: boolean = DEFAULTS['account-linking'];
     private serverUdpPorts: string = DEFAULTS['server-udp-ports'];
     private serverPublicIp: string = DEFAULTS['server-public-ip'];
@@ -680,6 +684,7 @@ export class Config {
         // Read first, so a fresh file still gains the key and its comment.
         const fileJavaPort = read('java-port', DEFAULTS['java-port']);
         this.javaPort = javaPortFromEnv() ?? fileJavaPort;
+        this.javaSecureChat = read('java-secure-chat', DEFAULTS['java-secure-chat']);
         this.accountLinking = read('account-linking', DEFAULTS['account-linking']);
         // Written with server-port's value, so the file shows where NetherNet's UDP goes and a file
         // from before the key keeps it on its own server-port. A value equal to the file's
@@ -1286,6 +1291,11 @@ export class Config {
     /** The TCP port Java Edition clients connect to. */
     public getJavaPort(): number {
         return this.javaPort;
+    }
+
+    /** Whether Java Edition players' signed chat reaches other Java players signed. */
+    public getJavaSecureChat(): boolean {
+        return this.javaSecureChat;
     }
 
     /** Whether players can link a Java Edition account and an Xbox account into one player. */

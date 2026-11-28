@@ -18,6 +18,7 @@ import { JoinDiagnostics } from '../../network/JoinFailure';
 import type { TcpTransportConnection } from '../../network/transport/TcpTransport';
 import type { JavaResourcePackState, JavaServerAddress } from './javaResourcePack';
 import type { JavaProfile } from './javaAuth';
+import type { JavaChat } from './javaSecureChat';
 
 /** Where a connection is in the conversation. */
 export type JavaConnectionPhase = JavaPacketDefinition['phase'];
@@ -75,6 +76,8 @@ export class JavaConnection {
     public information?: JavaPayload<typeof ConfigurationClientInformation>;
     /** The name of the client's mod loader or launcher, as its `minecraft:brand` message says, such as `vanilla`. */
     public brand?: string;
+    /** The connection's secure chat, from its play phase on. */
+    public chat?: JavaChat;
     /** Whether the client said it loaded the world around its player, which ends its join. */
     public loaded = false;
     /** Whether the server hung up, rather than the client. */

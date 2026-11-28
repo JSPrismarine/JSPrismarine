@@ -60,10 +60,12 @@ export interface JavaLoginOptions {
     /** Runs the keep-alives' pings; the real clock unless a test gives its own. */
     readonly keepAliveTimer?: KeepAliveTimer;
     /**
-     * Whether chat must be signed. The server does not check chat signatures, so it is off until
-     * it does, and a client that requires secure chat is told so before it joins.
+     * Whether chat must be signed, which a client is told before it joins: a client without a
+     * profile key cannot chat, and one that requires secure chat sees the server provides it.
      */
     enforcesSecureChat(): boolean;
+    /** Whether a Java player's signed chat reaches other Java players signed. */
+    secureChat(): boolean;
     /** Asks the session server; {@link hasJoined} against Mojang unless a test gives another. */
     readonly hasJoined?: typeof hasJoined;
     readonly log: Pick<Logger, 'debug' | 'info' | 'warn'>;

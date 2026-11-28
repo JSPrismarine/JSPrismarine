@@ -71,6 +71,7 @@ describe('the config file a boot generates', () => {
         'enable-nethernet',
         'java-enabled',
         'java-port',
+        'java-secure-chat',
         'account-linking',
         'server-udp-ports',
         'enable-server-public-ip-lookup',
