@@ -103,13 +103,18 @@ describe('JavaCustomBlocks', () => {
         expect(blocks.borrowedBlocks()[0]?.states[0]?.rotation).toEqual([0, 90, 0]);
 
         const crowded = await blocksIn();
+        // A rug of more looks than tripwires: all of its looks take note blocks once tripwires run out.
         const rugs = Array.from({ length: borrowedPoolOf(TRIPWIRES).length + 1 }, (_, n) => ({
             ...rug,
             runtimeId: 3000 + n,
-            values: { 'loopback:n': n }
+            values: { 'loopback:n': n },
+            materials: new Map([['*', { texture: `rug_${n}` }]])
         }));
         await crowded.update(rugs);
-        expect(BLOCK_STATES.stateOf(crowded.javaStateOf(3000 + rugs.length - 1)!)?.name).toBe(NOTE_BLOCK);
+        const shown = rugs.map(({ runtimeId }) => BLOCK_STATES.stateOf(crowded.javaStateOf(runtimeId)!)?.name);
+        // The first rug, saved in the same file, still holds one tripwire.
+        expect(shown.filter((name) => name === TRIPWIRE)).toHaveLength(borrowedPoolOf(TRIPWIRES).length - 1);
+        expect(shown.filter((name) => name === NOTE_BLOCK)).toHaveLength(2);
     });
 
     it('leaves a state that gives light to its substitute, which a Java client lights the world with', async () => {
@@ -130,16 +135,91 @@ describe('JavaCustomBlocks', () => {
         expect(restarted.javaStateOf(202)).toBe(before);
     });
 
-    it('counts the states the pool has no room for, which keep their substitutes', async () => {
+    it('shares one borrowed state among the states that look the same', async () => {
+        const blocks = await blocksIn();
+        // A stove's fuel level changes nothing a Java client draws.
+        const stove = [0, 1, 2, 3].map((fuel) => ({ ...lamp(false, 1100 + fuel), values: { 'loopback:fuel': fuel } }));
+        await blocks.update(stove);
+        expect(new Set(stove.map(({ runtimeId }) => blocks.javaStateOf(runtimeId))).size).toBe(1);
+        expect(blocks.borrowedBlocks()[0]?.states).toHaveLength(1);
+    });
+
+    it('lends the blocks of the fewest looks first, so the pools draw as many blocks as they hold', async () => {
         const blocks = await blocksIn();
         const room = noteBlockPool().length + borrowedPoolOf(TRIPWIRES).length;
-        const states = Array.from({ length: room + 2 }, (_, n) => ({
-            ...lamp(false, 1000 + n),
-            values: { 'loopback:n': n }
+        // A block that would fill the pools alone, sorting first, and two of one look each.
+        const big = Array.from({ length: room }, (_, n) => ({
+            ...lamp(false, 20_000 + n),
+            identifier: 'loopback:a_couch',
+            values: { 'loopback:n': n },
+            materials: new Map([['*', { texture: `couch_${n}` }]])
         }));
-        await blocks.update(states);
-        expect(blocks.unplacedStates).toBe(2);
-        expect(new Set(states.map(({ runtimeId }) => blocks.javaStateOf(runtimeId))).size).toBe(room + 1);
+        await blocks.update([
+            ...big,
+            { ...lamp(false, 9100), identifier: 'loopback:b_stool' },
+            { ...lamp(false, 9101), identifier: 'loopback:c_table' }
+        ]);
+        expect(blocks.javaStateOf(9100)).toBeDefined();
+        expect(blocks.javaStateOf(9101)).toBeDefined();
+        expect(blocks.javaStateOf(20_000)).toBeUndefined();
+        expect(blocks.unplacedBlocks).toBe(1);
+    });
+
+    it("picks each look's pool by its own state's collision, within one block", async () => {
+        const blocks = await blocksIn();
+        // A door: closed it collides, open it does not.
+        await blocks.update([
+            { ...lamp(false, 9200), identifier: 'loopback:door', values: { 'loopback:open': false } },
+            {
+                ...lamp(true, 9201),
+                identifier: 'loopback:door',
+                values: { 'loopback:open': true },
+                collides: false
+            }
+        ]);
+        expect(BLOCK_STATES.stateOf(blocks.javaStateOf(9200)!)?.name).toBe(NOTE_BLOCK);
+        expect(BLOCK_STATES.stateOf(blocks.javaStateOf(9201)!)?.name).toBe(TRIPWIRE);
+    });
+
+    it('draws none of a block whose new looks do not fit, its saved looks included, and keeps them saved', async () => {
+        const first = await blocksIn();
+        await first.update([{ ...lamp(false, 9300), identifier: 'loopback:a_shelf' }]);
+        const saved = first.javaStateOf(9300);
+
+        // The shelf gains more looks than the pools have left.
+        const room = noteBlockPool().length + borrowedPoolOf(TRIPWIRES).length;
+        const grown = Array.from({ length: room }, (_, n) => ({
+            ...lamp(false, 30_000 + n),
+            identifier: 'loopback:a_shelf',
+            values: { 'loopback:n': n },
+            materials: new Map([['*', { texture: `shelf_${n}` }]])
+        }));
+        const restarted = await blocksIn();
+        await restarted.update([{ ...lamp(false, 9300), identifier: 'loopback:a_shelf' }, ...grown]);
+        expect(restarted.javaStateOf(9300)).toBeUndefined();
+        expect(restarted.unplacedStates).toBe(room + 1);
+
+        // Back to its one look, it is drawn with the state it kept.
+        const shrunk = await blocksIn();
+        await shrunk.update([{ ...lamp(false, 9300), identifier: 'loopback:a_shelf' }]);
+        expect(shrunk.javaStateOf(9300)).toBe(saved);
+    });
+
+    it('lends a block no state at all when its looks do not all fit, and counts it', async () => {
+        const blocks = await blocksIn();
+        const room = noteBlockPool().length + borrowedPoolOf(TRIPWIRES).length;
+        // A block of one look too many, and a small one, which goes first and still finds room.
+        const big = Array.from({ length: room + 1 }, (_, n) => ({
+            ...lamp(false, 10_000 + n),
+            identifier: 'loopback:a_big',
+            values: { 'loopback:n': n },
+            materials: new Map([['*', { texture: `big_${n}` }]])
+        }));
+        await blocks.update([...big, { ...lamp(false, 9000), identifier: 'loopback:z_small' }]);
+        expect(big.every(({ runtimeId }) => blocks.javaStateOf(runtimeId) === undefined)).toBe(true);
+        expect(blocks.javaStateOf(9000)).toBeDefined();
+        expect(blocks.unplacedBlocks).toBe(1);
+        expect(blocks.unplacedStates).toBe(room + 1);
     });
 });
 

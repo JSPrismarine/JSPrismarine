@@ -1238,9 +1238,9 @@ export default class Server {
         const content = this.getContent();
         const blocks = this.getJavaCustomBlocks();
         await blocks.update(customBlockStatesOf(content.blocks.types.values()));
-        if (blocks.unplacedStates > 0)
+        if (blocks.unplacedBlocks > 0)
             this.logger.warn(
-                `${blocks.unplacedStates} custom block states found no note block state to borrow, so Java players see them as stone`
+                `${blocks.unplacedBlocks} custom blocks (${blocks.unplacedStates} states) found too few spare Java block states to borrow, so Java players see them as stone`
             );
         await this.getJavaCustomItems().update(content.items.types.values(), (identifier) =>
             blocks.blockModelOf(identifier)
