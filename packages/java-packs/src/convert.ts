@@ -22,7 +22,7 @@ import { convertSoundDefinitions } from './sounds';
  * The version of what the conversion writes. It goes up whenever the same stack would convert to
  * other files, so a cache keyed by it never hands out a pack an older converter wrote.
  */
-export const JAVA_PACK_CONVERTER_VERSION = 2;
+export const JAVA_PACK_CONVERTER_VERSION = 3;
 
 /** One Bedrock resource pack: its files by their path inside it. */
 export interface BedrockResourcePack {
@@ -47,13 +47,51 @@ export interface JavaCustomItem {
     /** The model key the stack's `minecraft:item_model` names, such as `loopback:lamp`. */
     readonly model: string;
     /** The icon's short name in `textures/item_texture.json`, as the item's `minecraft:icon` gives it. */
-    readonly icon: string;
+    readonly icon?: string;
+    /**
+     * A block model the item draws as instead, such as `loopback:block/lamp`, for a block's item
+     * with no icon of its own. An icon wins over it.
+     */
+    readonly block?: string;
+}
+
+/** The six faces of a cube, as Bedrock's material instances and Java's cube model name them. */
+export const CUBE_FACES = ['up', 'down', 'north', 'south', 'east', 'west'] as const;
+
+/** One of {@link CUBE_FACES}. */
+export type CubeFace = (typeof CUBE_FACES)[number];
+
+/** A custom block state drawn on a borrowed vanilla state. */
+export interface JavaCustomBlockState {
+    /** The borrowed state, as a blockstates variant spells it: `instrument=bass,note=3,powered=true`. */
+    readonly variant: string;
+    /** The block model it draws, such as `loopback:block/lamp`, a cube over its face textures. */
+    readonly model: string;
+    /** Each face's texture short name in `textures/terrain_texture.json`. */
+    readonly textures: Readonly<Record<CubeFace, string>>;
+}
+
+/**
+ * A vanilla block whose states custom blocks borrow: the pack's `blockstates/` file for it draws
+ * each borrowed state as its custom block, and the one state real blocks are sent as with the
+ * block's own model.
+ */
+export interface JavaBorrowedBlock {
+    /** The vanilla block, such as `minecraft:note_block`. */
+    readonly block: string;
+    /** The state real blocks of it are sent as, as a variant spells it. */
+    readonly vanilla: string;
+    /** The model that state draws, such as `minecraft:block/note_block`. */
+    readonly vanillaModel: string;
+    readonly states: readonly JavaCustomBlockState[];
 }
 
 /** What a conversion draws besides the packs' own assets. */
 export interface JavaPackContent {
     /** The custom items, each of which gets an item model drawn from its icon. */
     readonly items?: readonly JavaCustomItem[];
+    /** The vanilla blocks custom blocks borrow states of, each drawn by a `blockstates/` override. */
+    readonly blocks?: readonly JavaBorrowedBlock[];
 }
 
 /** What happened to something a pack holds that did not convert as it is. */
@@ -89,6 +127,8 @@ export interface PackConversionReport {
         readonly glyphSheets: number;
         /** Custom items whose icon the pack holds, each drawn by a model. */
         readonly items: number;
+        /** Custom block models drawn from textures the pack holds. */
+        readonly blocks: number;
     };
     /** Everything else, in path order. */
     readonly notes: readonly ConversionNote[];
@@ -145,7 +185,7 @@ const CONVERTED = new Set(['manifest.json', 'pack_icon.png', 'textures', 'texts'
 
 /** Files under `textures/` that are data for a later step rather than images. */
 const TEXTURE_DATA: Readonly<Record<string, string>> = {
-    'textures/terrain_texture.json': 'block texture names convert with custom blocks and vanilla overrides',
+    'textures/terrain_texture.json': '',
     'textures/item_texture.json': '',
     'textures/flipbook_textures.json': ''
 };
@@ -181,6 +221,7 @@ interface ReportBuilder {
         sounds: number;
         glyphSheets: number;
         items: number;
+        blocks: number;
     };
     readonly notes: ConversionNote[];
 }
@@ -209,7 +250,8 @@ export const convertResourcePacks = (
             languages: 0,
             sounds: 0,
             glyphSheets: 0,
-            items: 0
+            items: 0,
+            blocks: 0
         },
         notes: []
     }));
@@ -229,7 +271,8 @@ export const convertResourcePacks = (
     convertSounds(stack, bottomFirst, files, note);
     convertGlyphSheets(bottomFirst, files);
     const itemTextures = convertCustomItems(stack, reports, content.items ?? [], files, textures, note);
-    writeAtlases(textures, itemTextures, files);
+    const blockTextures = convertCustomBlocks(stack, reports, content.blocks ?? [], files, textures, note);
+    writeAtlases(textures, { blocks: blockTextures, items: itemTextures }, files);
 
     const icon = stack.find(({ files: packFiles }) => isPng(packFiles.get('pack_icon.png') ?? new Uint8Array()));
     if (icon !== undefined) files.set('pack.png', icon.files.get('pack_icon.png')!);
@@ -531,25 +574,25 @@ const convertGlyphSheets = (
 /**
  * Adds the converted block and item textures to the block and item atlases. Java stitches only the
  * folders an atlas lists, and the converted textures keep Bedrock's folder names, so each folder
- * the conversion wrote joins its atlas, and a custom item's texture outside `items/` joins the item
- * atlas by name.
+ * the conversion wrote joins its atlas, and a texture a custom block or item model draws from
+ * another folder joins its atlas by name.
  */
 const writeAtlases = (
     textures: ReadonlyMap<string, string>,
-    itemTextures: readonly string[],
+    drawn: { readonly blocks: readonly string[]; readonly items: readonly string[] },
     files: Map<string, Uint8Array>
 ): void => {
     const folders = new Set(
         [...textures.values()].map((texture) => texture.slice(`${BEDROCK_NAMESPACE}:`.length).split('/')[0]!)
     );
-    const loose = [...new Set(itemTextures)]
-        .filter((texture) => !texture.startsWith(`${BEDROCK_NAMESPACE}:items/`))
-        .sort();
     for (const [atlas, folder] of [
         ['blocks', 'blocks'],
         ['items', 'items']
     ] as const) {
-        const singles = atlas === 'items' ? loose.map((resource) => ({ type: 'single', resource })) : [];
+        const singles = [...new Set(drawn[atlas])]
+            .filter((texture) => !texture.startsWith(`${BEDROCK_NAMESPACE}:${folder}/`))
+            .sort()
+            .map((resource) => ({ type: 'single', resource }));
         if (!folders.has(folder) && singles.length === 0) continue;
         files.set(
             `assets/minecraft/atlases/${atlas}.json`,
@@ -564,16 +607,18 @@ const writeAtlases = (
 };
 
 /**
- * The texture path an `item_texture.json` short name gives, from the highest pack that names it:
- * a string, the first of a list, or an object's `path`.
+ * The texture path a short name in a texture names file gives, `textures/item_texture.json` or
+ * `textures/terrain_texture.json`, from the highest pack that names it: a string, the first of a
+ * list, or an object's `path`.
  */
-const itemTextureOf = (
+const textureNamed = (
     stack: readonly BedrockResourcePack[],
-    icon: string
+    file: string,
+    name: string
 ): { readonly pack: number; readonly texture: string } | undefined => {
     for (const [pack, { files }] of stack.entries()) {
-        const data = readJson(files.get('textures/item_texture.json'));
-        const entry = isRecord(data) && isRecord(data.texture_data) ? data.texture_data[icon] : undefined;
+        const data = readJson(files.get(file));
+        const entry = isRecord(data) && isRecord(data.texture_data) ? data.texture_data[name] : undefined;
         const textures = isRecord(entry) ? entry.textures : undefined;
         const first = Array.isArray(textures) ? textures[0] : textures;
         const texture = isRecord(first) ? first.path : first;
@@ -581,6 +626,9 @@ const itemTextureOf = (
     }
     return undefined;
 };
+
+const ITEM_TEXTURES = 'textures/item_texture.json';
+const TERRAIN_TEXTURES = 'textures/terrain_texture.json';
 
 /** A model key as the namespace and path of its files. */
 const modelLocation = (model: string): { readonly namespace: string; readonly path: string } => {
@@ -591,9 +639,10 @@ const modelLocation = (model: string): { readonly namespace: string; readonly pa
 };
 
 /**
- * Writes each custom item's `items/` definition and a flat item model over its icon's texture, as
- * vanilla draws an item from one sprite. An item whose icon the stack does not hold is noted
- * against the top pack, and the client draws its stack as a missing model.
+ * Writes each custom item's `items/` definition and its model: a flat item model over its icon's
+ * texture, as vanilla draws an item from one sprite, or the block model of a block's item. An item
+ * whose icon the stack does not hold is noted against the top pack, and the client draws its stack
+ * as a missing model.
  * @returns The textures the models draw.
  */
 const convertCustomItems = (
@@ -605,33 +654,107 @@ const convertCustomItems = (
     note: Note
 ): string[] => {
     const used: string[] = [];
-    for (const { model, icon } of [...items].sort((a, b) => (a.model < b.model ? -1 : a.model > b.model ? 1 : 0))) {
-        const found = itemTextureOf(stack, icon);
+    for (const { model, icon, block } of [...items].sort((a, b) =>
+        a.model < b.model ? -1 : a.model > b.model ? 1 : 0
+    )) {
+        const { namespace, path } = modelLocation(model);
+        const definition = (drawn: string) =>
+            files.set(
+                `assets/${namespace}/items/${path}.json`,
+                json({ model: { type: 'minecraft:model', model: drawn } })
+            );
+        if (icon === undefined) {
+            if (block !== undefined) definition(block);
+            continue;
+        }
+        const found = textureNamed(stack, ITEM_TEXTURES, icon);
         const texture = found === undefined ? undefined : textures.get(found.texture);
         if (found === undefined || texture === undefined) {
             const top = reports[found?.pack ?? 0];
             if (top !== undefined)
                 note(
                     top,
-                    found?.texture ?? 'textures/item_texture.json',
+                    found?.texture ?? ITEM_TEXTURES,
                     'unreadable',
                     found === undefined
                         ? `no item texture is named ${icon}, the icon of ${model}`
                         : `${found.texture}, the icon of ${model}, is not a texture the stack holds`
                 );
+            if (block !== undefined) definition(block);
             continue;
         }
-        const { namespace, path } = modelLocation(model);
-        files.set(
-            `assets/${namespace}/items/${path}.json`,
-            json({ model: { type: 'minecraft:model', model: `${namespace}:item/${path}` } })
-        );
+        definition(`${namespace}:item/${path}`);
         files.set(
             `assets/${namespace}/models/item/${path}.json`,
             json({ parent: 'minecraft:item/generated', textures: { layer0: texture } })
         );
         used.push(texture);
         reports[found.pack]!.converted.items++;
+    }
+    return used;
+};
+
+/**
+ * Writes each borrowed block's `blockstates/` file and the cube model of each custom block state
+ * on it. The file lists the vanilla state real blocks are sent as with its own model, and each
+ * borrowed state with its custom model; the server sends no other state of the block. A face whose
+ * texture the stack does not name or hold is noted against the top pack and draws as a missing
+ * texture.
+ * @returns The textures the models draw.
+ */
+const convertCustomBlocks = (
+    stack: readonly BedrockResourcePack[],
+    reports: readonly ReportBuilder[],
+    blocks: readonly JavaBorrowedBlock[],
+    files: Map<string, Uint8Array>,
+    textures: ReadonlyMap<string, string>,
+    note: Note
+): string[] => {
+    const used: string[] = [];
+    const written = new Set<string>();
+    for (const { block, vanilla, vanillaModel, states } of [...blocks].sort((a, b) =>
+        a.block < b.block ? -1 : a.block > b.block ? 1 : 0
+    )) {
+        const variants: Record<string, { readonly model: string }> = { [vanilla]: { model: vanillaModel } };
+        for (const state of [...states].sort((a, b) => (a.variant < b.variant ? -1 : a.variant > b.variant ? 1 : 0))) {
+            variants[state.variant] = { model: state.model };
+            if (written.has(state.model)) continue;
+            written.add(state.model);
+            const faces: Partial<Record<CubeFace, string>> = {};
+            let drawnFrom: number | undefined;
+            for (const face of CUBE_FACES) {
+                const name = state.textures[face];
+                const found = textureNamed(stack, TERRAIN_TEXTURES, name);
+                const texture = found === undefined ? undefined : textures.get(found.texture);
+                if (found === undefined || texture === undefined) {
+                    const top = reports[found?.pack ?? 0];
+                    if (top !== undefined)
+                        note(
+                            top,
+                            found?.texture ?? TERRAIN_TEXTURES,
+                            'unreadable',
+                            found === undefined
+                                ? `no block texture is named ${name}, the ${face} face of ${state.model}`
+                                : `${found.texture}, the ${face} face of ${state.model}, is not a texture the stack holds`
+                        );
+                    continue;
+                }
+                faces[face] = texture;
+                used.push(texture);
+                drawnFrom ??= found.pack;
+            }
+            const { namespace, path } = modelLocation(state.model);
+            files.set(
+                `assets/${namespace}/models/${path}.json`,
+                json({
+                    parent: 'minecraft:block/cube',
+                    textures: { ...(faces.north === undefined ? {} : { particle: faces.north }), ...faces }
+                })
+            );
+            if (drawnFrom !== undefined) reports[drawnFrom]!.converted.blocks++;
+        }
+        const { namespace, path } = modelLocation(block);
+        files.set(`assets/${namespace}/blockstates/${path}.json`, json({ variants }));
     }
     return used;
 };

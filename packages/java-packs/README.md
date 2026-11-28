@@ -37,6 +37,7 @@ What converts:
 | `sounds/sound_definitions.json` and its Ogg Vorbis files   | `assets/bedrock/sounds.json` and `assets/bedrock/sounds/`                                                     |
 | `font/glyph_XX.png`                                        | Bitmap providers in the default font over code points `0xXX00` to `0xXXFF`                                    |
 | A custom item's icon, through `textures/item_texture.json` | `assets/<namespace>/items/<path>.json` and a flat item model over the icon's texture                          |
+| A custom block's `minecraft:material_instances`, through `textures/terrain_texture.json` | A cube model, drawn on a borrowed vanilla state by a `blockstates/` override |
 
 Which Java textures a vanilla Bedrock texture is comes from `src/generated/vanillaTextures.json`,
 which `pnpm --filter @jsprismarine/bedrock-data run dump:java-textures` generates from the pinned
@@ -49,7 +50,13 @@ Java texture it does not fit.
 A custom item converts when the third argument names it: `{ items: [{ model: 'furniture:chair',
 icon: 'chair' }] }` writes the item model the server's stacks name with `minecraft:item_model`, drawn
 from the texture the highest pack's `item_texture.json` gives the icon's short name. An icon the
-stack does not hold is reported, and the client draws that item as a missing model.
+stack does not hold is reported, and the client draws that item as a missing model. An item with no
+icon can name a block model with `block` instead.
+
+A custom block converts the same way: `{ blocks: [{ block: 'minecraft:note_block', vanilla,
+vanillaModel, states }] }` overrides the vanilla block's `blockstates/` file. The `vanilla` variant,
+the state real blocks are sent as, keeps `vanillaModel`, and each of `states` draws its own cube
+model over the six face textures it names in `terrain_texture.json`.
 
 `textures` maps each Bedrock texture path to the Java texture it became, so a model written later
 can name it. `report` lists, per Bedrock pack, how many assets of each kind converted and a note for
