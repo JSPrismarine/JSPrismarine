@@ -6,6 +6,7 @@ import BlockPickRequestDecoder from './BlockPickRequestDecoder';
 import BookEditDecoder from './BookEditDecoder';
 import BossEventDecoder from './BossEventDecoder';
 import CommandBlockUpdateDecoder from './CommandBlockUpdateDecoder';
+import CommandRequestDecoder from './CommandRequestDecoder';
 import ContainerCloseDecoder from './ContainerCloseDecoder';
 import EmoteDecoder from './EmoteDecoder';
 import InteractDecoder from './InteractDecoder';
@@ -44,6 +45,7 @@ export {
     BookEditDecoder,
     BossEventDecoder,
     CommandBlockUpdateDecoder,
+    CommandRequestDecoder,
     ContainerCloseDecoder,
     EmoteDecoder,
     InteractDecoder,

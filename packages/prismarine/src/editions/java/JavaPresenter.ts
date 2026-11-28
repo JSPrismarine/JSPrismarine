@@ -1203,6 +1203,9 @@ export class JavaPresenter implements SessionPresenter {
         });
     }
 
+    /** Nothing to answer: a Java client numbers no command line it sends. */
+    public async showCommandOutcome(): Promise<void> {}
+
     /** False: the respawn spawns a Java client again, with {@link showRespawn}. */
     public readonly placesItselfOnRespawn = false;
 

@@ -15,7 +15,7 @@ import type { Lane } from '@jsprismarine/protocol/handler/Lane';
 import { strictestLane } from '@jsprismarine/protocol/handler/Lane';
 import type { ChatSignature } from '../chat/Chat';
 import type { ShownGameRule } from '../content/world/gameRules';
-import type { ShownStack } from '../player/presenter/SessionPresenter';
+import type { CommandRequest, ShownStack } from '../player/presenter/SessionPresenter';
 
 /**
  * The animations a player plays on itself and asks the server to show everyone else, by name.
@@ -148,8 +148,12 @@ export interface IntentPayloads {
      * `PlayerPermissionLevel`, and `customFlags` the flag set a custom level carries.
      */
     readonly setPlayerPermission: { readonly target: bigint; readonly level: number; readonly customFlags: number };
-    /** The player issued a command line, with or without its leading slash. */
-    readonly runCommand: { readonly command: string };
+    /**
+     * The player issued a command line, with or without its leading slash. `request` is the
+     * request a client numbered the line with and waits on the answer to, as Bedrock's chat screen
+     * does; a line sent with none is answered by its messages alone.
+     */
+    readonly runCommand: { readonly command: string; readonly request?: CommandRequest };
     /**
      * The player's client asked what the command line it is typing could go on with, numbering
      * the request so the answer can name it. The line has its slash.

@@ -137,9 +137,10 @@ PR 3 lands the table, the decoder shape, the dispatcher change and three migrate
 for their spread: `InteractHandler` (input lane, with a view-only check in the decoder and a world
 check in the intent handler), `AnimateHandler` (input lane, broadcast through the replicator) and
 `BossEventHandler` (read lane). `CommandRequestHandler` was the first choice for the read-lane
-proof and waits for PR 5: its acknowledgement echoes the request's Bedrock origin data, which is
-the presenter's to send, not an intent handler's. PR 4 migrates the remaining 71 in four pull
-requests, grouped by area, so a regression names its area. A handler that only logs and drops a
+proof and waited for PR 5: its acknowledgement echoes the request's Bedrock origin data, which is
+the presenter's to send, not an intent handler's. It now decodes into `runCommand`, and the
+presenter's `showCommandOutcome` sends the acknowledgement. PR 4 migrates the remaining 71 in four
+pull requests, grouped by area, so a regression names its area. A handler that only logs and drops a
 packet, such as the map requests and the pick requests, has no behavior to move and stays a
 handler until a behavior exists for it; ADR 0027's rule applies to a packet with game meaning the
 server acts on. A Bedrock-only feature with no Java counterpart, such as a skin change, a form

@@ -42,7 +42,17 @@ import type { GameRule } from '@jsprismarine/protocol/bedrock/wire/structures/Ga
 import type { Metadata } from '@jsprismarine/protocol/bedrock/wire/structures/Metadata';
 import type { Difficulty } from '@jsprismarine/minecraft';
 import { Gametype } from '@jsprismarine/minecraft';
-import { PositionMode, SetTimePacket, TakeItemActorPacket, TextPacketType } from '@jsprismarine/protocol';
+import {
+    CommandOutputPacket,
+    CommandOutputType,
+    PositionMode,
+    SetTimePacket,
+    TakeItemActorPacket,
+    TextPacketType
+} from '@jsprismarine/protocol';
+import CommandOriginData from '@jsprismarine/protocol/bedrock/wire/structures/CommandOriginData';
+import CommandOriginType from '@jsprismarine/protocol/bedrock/wire/structures/CommandOriginType';
+import UUID from '@jsprismarine/protocol/bedrock/wire/structures/UUID';
 import ContainerClosePacket from '@jsprismarine/protocol/bedrock/packet/ContainerClosePacket';
 import SetDifficultyPacket from '@jsprismarine/protocol/bedrock/packet/SetDifficultyPacket';
 import SetSpawnPositionPacket, {
@@ -70,7 +80,7 @@ import { bossEventOf } from './bedrockBossBar';
 import { displaySlotPacketsOf, removeObjectivePacketOf, scorePacketOf } from './bedrockScoreboard';
 import { titlePacketOf } from './bedrockTitle';
 import { weatherPacketsOf } from './bedrockWeather';
-import { killTelemetryOf } from './bedrockTelemetry';
+import { commandTelemetryOf, killTelemetryOf } from './bedrockTelemetry';
 import { playerListAddOf } from './bedrockPlayerList';
 import type {
     BossBarChange,
@@ -87,6 +97,7 @@ import type {
     ShownMove,
     ShownObjective,
     ShownCommands,
+    CommandOutcome,
     ShownRespawnPoint,
     ShownScore,
     ShownTime,
@@ -901,6 +912,30 @@ export class BedrockPresenter implements SessionPresenter {
 
     /** Sends nothing: a Bedrock client completes command lines itself, from `AvailableCommands`. */
     public async showCommandSuggestions(): Promise<void> {}
+
+    /**
+     * Sends `CommandOutput` with the request's origin, UUID included, and whether the command ran
+     * as its `Success Count`. It carries no messages, since the command's own have already gone
+     * out. A command that ran is also reported as telemetry, as BDS tells its player, which only
+     * matters to a client that can earn achievements.
+     */
+    public async showCommandOutcome({ request, line, ran, achievements }: CommandOutcome): Promise<void> {
+        await this.connection.sendDataPacket(
+            new CommandOutputPacket({
+                originData: new CommandOriginData(
+                    CommandOriginType.Player,
+                    UUID.fromString(request.uuid),
+                    request.requestId,
+                    request.playerEntityId
+                ),
+                outputType: CommandOutputType.AllOutput,
+                successCount: ran ? 1 : 0,
+                outputMessages: [],
+                dataSet: null
+            })
+        );
+        if (ran && achievements) await this.connection.sendDataPacket(commandTelemetryOf(this.state.runtimeId, line));
+    }
 
     /** The session's chunk wire, which a presenter built without a session lacks. */
     public get chunkWire(): BedrockChunkWire {
