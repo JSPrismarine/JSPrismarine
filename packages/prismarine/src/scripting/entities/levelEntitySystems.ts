@@ -32,7 +32,6 @@ import CameraShakePacket, {
 } from '@jsprismarine/protocol/bedrock/packet/CameraShakePacket';
 import ClientboundControlSchemeSetPacket from '@jsprismarine/protocol/bedrock/packet/ClientboundControlSchemeSetPacket';
 import ScriptMessagePacket from '@jsprismarine/protocol/bedrock/packet/ScriptMessagePacket';
-import PlayerStartItemCooldownPacket from '@jsprismarine/protocol/bedrock/packet/PlayerStartItemCooldownPacket';
 import SetHudPacket from '@jsprismarine/protocol/bedrock/packet/SetHudPacket';
 import StopSoundPacket from '@jsprismarine/protocol/bedrock/packet/StopSoundPacket';
 import UpdateClientInputLocksPacket from '@jsprismarine/protocol/bedrock/packet/UpdateClientInputLocksPacket';
@@ -390,10 +389,7 @@ export const levelEntitySystems = (server: Server, level: Level): ScriptEntitySy
             case 'inputLocks':
                 return send(session, new UpdateClientInputLocksPacket({ locks: inputLockBits(message.locked) }));
             case 'cooldown':
-                return send(
-                    session,
-                    new PlayerStartItemCooldownPacket({ itemCategory: message.category, durationTicks: message.ticks })
-                );
+                return session.released(session.presenter.showItemCooldown(message.category, message.ticks));
             case 'controlScheme':
                 return send(
                     session,

@@ -60,6 +60,8 @@ import HumanInventory from '../../../inventory/HumanInventory';
 import { WindowIds } from '../../../inventory/WindowIds';
 import { WindowTypes } from '../../../inventory/WindowTypes';
 
+import PlayerStartItemCooldownPacket from '@jsprismarine/protocol/bedrock/packet/PlayerStartItemCooldownPacket';
+
 import { BedrockPresenter } from './BedrockPresenter';
 
 /** A presenter over a connection that keeps what it was asked to send. */
@@ -69,6 +71,16 @@ const presenter = () => {
 };
 
 describe('BedrockPresenter', () => {
+    it("names an item cooldown by its category, as the item's component does", async () => {
+        const { sent, presenter: bedrock } = presenter();
+
+        await bedrock.showItemCooldown('shield', 100);
+
+        const [packet] = sent;
+        if (!(packet instanceof PlayerStartItemCooldownPacket)) throw new Error('expected PlayerStartItemCooldown');
+        expect(packet.getPacketData()).toEqual({ itemCategory: 'shield', durationTicks: 100 });
+    });
+
     it('sends the time of day', async () => {
         const { sent, presenter: bedrock } = presenter();
 
