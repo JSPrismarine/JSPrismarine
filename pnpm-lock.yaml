@@ -1890,6 +1890,9 @@ importers:
       '@jsprismarine/loot':
         specifier: workspace:*
         version: link:../loot
+      '@jsprismarine/management-protocol':
+        specifier: workspace:*
+        version: link:../management-protocol
       '@jsprismarine/mapping':
         specifier: workspace:*
         version: link:../mapping
@@ -1954,6 +1957,9 @@ importers:
       '@types/terminal-kit':
         specifier: 2.5.7
         version: 2.5.7
+      '@types/ws':
+        specifier: 8.18.2
+        version: 8.18.2
       ajv:
         specifier: 8.20.0
         version: 8.20.0
@@ -1981,6 +1987,9 @@ importers:
       vitest:
         specifier: 5.1.2
         version: 5.1.2(patch_hash=86280b11750e2719200d59a330fdb89eb7ef52bc748910264e40ee2397f74821)(@types/node@26.6.11)(@vitest/coverage-v8@5.1.2)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
+      ws:
+        specifier: 8.23.0
+        version: 8.23.0
     optionalDependencies:
       '@jsprismarine/script-host':
         specifier: workspace:*

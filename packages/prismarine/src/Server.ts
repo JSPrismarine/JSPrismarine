@@ -47,6 +47,7 @@ import { broadcastSharedBatches } from './network/MinecraftSession';
 import type { PermissionManager } from './permission/PermissionManager';
 import { allowListModule } from './modules/allowList';
 import { bansModule } from './modules/bans';
+import { managementModule } from './modules/management';
 import { accountLinksModule } from './modules/accountLinks';
 import { commandsModule, loadFunctionsModule } from './modules/commands';
 import { contentModule } from './modules/content';
@@ -554,6 +555,7 @@ export default class Server {
             })
         );
         kernel.register(scriptsModule(this));
+        kernel.register(managementModule(this));
     }
 
     /**

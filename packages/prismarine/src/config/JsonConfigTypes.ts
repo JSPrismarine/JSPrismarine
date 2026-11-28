@@ -218,6 +218,24 @@ export interface ConfigFile {
     'java-port'?: number;
     /** Whether a Java Edition player's signed chat reaches other Java players signed, as secure chat does. */
     'java-secure-chat'?: boolean;
+    /** Whether to accept Server Management Protocol clients. */
+    'management-server-enabled'?: boolean;
+    /** The address the management server listens on. */
+    'management-server-host'?: string;
+    /** The TCP port the management server listens on; 0 for a free one. @asType integer @minimum 0 @maximum 65535 */
+    'management-server-port'?: number;
+    /** The secret management clients authenticate with: 40 letters and digits, or empty to generate one. */
+    'management-server-secret'?: string;
+    /** The Origin values a browser may connect to the management server from. */
+    'management-server-allowed-origins'?: string[];
+    /** Whether the management server serves TLS. */
+    'management-server-tls-enabled'?: boolean;
+    /** The PKCS12 keystore the management server serves TLS with. */
+    'management-server-tls-keystore'?: string;
+    /** The password of the management server's keystore. */
+    'management-server-tls-keystore-password'?: string;
+    /** Seconds between the management server's status notifications; 0 for none. @asType integer @minimum 0 */
+    'status-heartbeat-interval'?: number;
     /** The UDP ports NetherNet players use, as Bedrock Dedicated Server's `server-udp-ports`: a port or a range, each optionally a `public:local` mapping. */
     'server-udp-ports'?: string;
     /** The address NetherNet advertises, as Bedrock Dedicated Server's `server-public-ip`: a raw IPv4, a raw or bracketed IPv6, or empty. */
@@ -354,6 +372,15 @@ export const CONFIG_KEY_ORDER = [
     'java-enabled',
     'java-port',
     'java-secure-chat',
+    'management-server-enabled',
+    'management-server-host',
+    'management-server-port',
+    'management-server-secret',
+    'management-server-allowed-origins',
+    'management-server-tls-enabled',
+    'management-server-tls-keystore',
+    'management-server-tls-keystore-password',
+    'status-heartbeat-interval',
     'account-linking',
     'server-udp-ports',
     'server-public-ip',
