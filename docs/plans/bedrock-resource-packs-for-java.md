@@ -310,7 +310,7 @@ Each lands on its own with the Bedrock and Java client suites green.
 | 4b | One Java pack per addon, the content pack, and `java-resource-pack-merge`, delivered bottom first with each pack's own cache key. |
 | 5 | Data components on Java slots, for the components custom items need. This is the Java plan's inventory follow-up and may land there instead. |
 | 6 | `java-content.json` assignments, custom items: models, `items/` definitions and the stacks that name them. |
-| 7 | Custom blocks: the borrowed state pools, block model conversion from geometry, server-side mining and the sound patch. In progress: full cubes borrow `note_block` states and draw as cubes over their `material_instances` textures, and mining one is timed by the server, which stops the client's own mining with `block_break_speed`, shows the crack stages every Java client sees and breaks the block through the `mineBlock` intent. The other pools, geometry and sounds follow. |
+| 7 | Custom blocks: the borrowed state pools, block model conversion from geometry, server-side mining and the sound patch. In progress: colliding states borrow `note_block` states and non-colliding ones `tripwire` states (real tripwires are sent neither disarmed nor powered, which their models never read), each drawn as a cube over its `material_instances` textures or as its geometry's cubes, converted to block model elements with every rotation composed into one Euler rotation, and the `minecraft:transformation` rotation applied. Mining is timed by the server, which stops the client's own mining with `block_break_speed`, shows the crack stages every Java client sees and breaks the block through the `mineBlock` intent. The sound patch follows; the mushroom block and `chorus_plant` pools wait for an addon whose shapes need them. |
 | 8 | Custom entities: geometry to item models, the `interaction` and `item_display` composition. |
 | 9 | Fog and client biome data as registry data, once the Java plan sends registry entries with data. |
 
@@ -369,7 +369,9 @@ rebuild. See [Built once, cached on disk, keyed by its inputs](#built-once-cache
 A display entity per placed block grows with how much of the world players build, and has no
 collision, so the first blocks slice does not use them. Custom block states fill the pools by
 shape: full cubes take the spare `note_block` states, and thin, plant-like and non-colliding
-shapes take the `tripwire`, mushroom block and `chorus_plant` pools. A state that fits no pool, or
+shapes take the `tripwire`, mushroom block and `chorus_plant` pools. (Built so far: every
+colliding state, whatever its geometry, takes a `note_block` state, and every non-colliding one a
+`tripwire` state; each falls back to the other pool when its own is full.) A state that fits no pool, or
 finds its pool full, takes a free state from the pool of the nearest shape, with its own texture
 where that shape allows. When no pool with a usable shape has a free state left, the custom block
 state gets its substitute: the vanilla block its Bedrock definition names as its Java look when it
