@@ -556,6 +556,13 @@ describe('a Java Edition client', () => {
         expect(
             await untilShown([changedForAlex, changedForSam], "the change to Sam's skin parts never showed")
         ).toEqual([samId, samId]);
+
+        // A respawn after a death gives the client a new player with no outer layers drawn, until
+        // it is told the parts again.
+        const respawned = skinParts(sam, 0x7e);
+        expect((await loopback.command('kill Sam')).ran).toBe(true);
+        sam.send(ClientCommand, { action: ClientCommandAction.PerformRespawn });
+        expect(await untilShown([respawned], "Sam's skin parts never showed after the respawn")).toEqual([samId]);
         sam.disconnect();
     });
 

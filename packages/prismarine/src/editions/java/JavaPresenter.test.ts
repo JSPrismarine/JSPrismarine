@@ -358,13 +358,42 @@ describe('JavaPresenter', () => {
             replacesWorld: false
         });
 
-        expect(sent.map(({ name }) => name)).toEqual(['Set Health', 'Combat Death', 'Respawn', 'Game Event']);
+        expect(sent.map(({ name }) => name)).toEqual([
+            'Set Health',
+            'Combat Death',
+            'Respawn',
+            'Game Event',
+            'Set Entity Metadata'
+        ]);
         expect(sent[0]?.value).toEqual({ health: 7.5, food: 18, saturation: 2 });
         expect(sent[1]?.value).toEqual({
             playerId: 7,
             message: { translate: 'death.attack.generic', with: ['Steve'] }
         });
         expect(sent[2]?.value).toMatchObject({ dimension: 'minecraft:overworld', gameMode: 0, dataToKeep: 0 });
+    });
+
+    it("draws the player's own skin parts again after a death, which resets the client's entity data", async () => {
+        const { sent, java } = presenter();
+        const respawn = (keepData: boolean) =>
+            java.showRespawn({
+                gamemode: Gametype.SURVIVAL,
+                dimension: overworld,
+                feet: { x: 0.5, y: 64, z: 0.5 },
+                keepData,
+                replacesWorld: false
+            });
+
+        await java.showSkinParts(7n, 0x3e);
+        await java.showSkinParts(8n, 0x01);
+        sent.length = 0;
+        await respawn(false);
+        await respawn(true);
+
+        // Once, after the death: a change of world keeps the entity data.
+        expect(sent.filter(({ name }) => name === 'Set Entity Metadata').map(({ value }) => value)).toEqual([
+            { entityId: 7, entries: [{ index: 16, serializer: 0, value: 0x3e }] }
+        ]);
     });
 
     it('spawns the player again into the dimension of the world it moved to, keeping its data, and centers its view afresh', async () => {
