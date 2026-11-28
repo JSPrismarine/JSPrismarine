@@ -16,18 +16,21 @@ import {
     Commands,
     ContainerSetContent,
     ContainerSetSlot,
+    GameEvent,
     JavaEntityDataIndex,
     JavaEntityDataSerializer,
     PlayClientInformation,
     SetCarriedItem,
     SetCreativeModeSlot,
     SetCenterChunk,
-    SetEntityData
+    SetEntityData,
+    WIN_GAME
 } from '@jsprismarine/protocol/java/packet/play';
 import { JavaChatVisibility, JavaMainHand, JavaParticleStatus } from '@jsprismarine/protocol/java/packet/configuration';
 import type { JavaItemStack } from '@jsprismarine/protocol/java/packet/itemStack';
 import { CUSTOM_STATS, ENTITY_TYPES, ITEMS, STAT_TYPES } from '@jsprismarine/protocol/java/versions/newest';
 import type { JavaText } from '@jsprismarine/protocol/java/wire/javaTypes';
+import { Vector3 } from '@jsprismarine/math';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import type { JavaClient } from '../java/JavaClient';
@@ -294,6 +297,31 @@ describe('a Java Edition client', () => {
                 type === STAT_TYPES.idOf('minecraft:custom') && stat === CUSTOM_STATS.idOf('minecraft:play_time')
         );
         expect(playTime?.value).toBeGreaterThan(0);
+    });
+
+    it('rolls the credits, and is brought where it arrives once they end', async () => {
+        const alex = loopback.server
+            .getSessionManager()
+            .getSessions()
+            .find((entry) => entry.getName() === 'Alex')!;
+        const at = alex.getPlayer().getPosition();
+        const arrival = new Vector3(at.getX() + 3, at.getY(), at.getZ());
+
+        // What a first exit through the End's portal holds: the arrival, until the credits end.
+        const win = java.next(GameEvent, ({ event }) => event === WIN_GAME);
+        void alex.startCredits({ world: alex.getWorld(), position: arrival, yaw: 0, pitch: 0 });
+        await untilReceived(win, 'the credits never rolled');
+
+        // The client ends the credits with the same command as the death screen's button.
+        java.send(ClientCommand, { action: ClientCommandAction.PerformRespawn });
+        await loopback.untilJava(
+            () => alex.pendingCreditsArrival() === undefined,
+            'the end of the credits never reached the server'
+        );
+        await loopback.untilJava(
+            () => Math.abs(alex.getPlayer().getPosition().getX() - arrival.getX()) < 0.01,
+            'the player never arrived once the credits ended'
+        );
     });
 
     it('hits a Bedrock player, who takes the blow', async () => {

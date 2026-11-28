@@ -102,9 +102,10 @@ Progress:
   `showCommands`, and the session still decides which commands a player is offered. The login
   handler writes its own `PlayStatus`. The session's move batching had no caller left, since the
   replicator batches every actor's moves, and is gone. The session builds no Bedrock packet now.
-  A Java client is sent no credits
-  ([#3903](https://github.com/JSPrismarine/JSPrismarine/issues/3903)) yet. Its command tree
-  went out with [#3773](https://github.com/JSPrismarine/JSPrismarine/issues/3773).
+  A Java client is rolled the credits by `Game Event` 4, and its `Client Command` 0 decodes into
+  their finish while they are pending
+  ([#3903](https://github.com/JSPrismarine/JSPrismarine/issues/3903)). Its command tree went out
+  with [#3773](https://github.com/JSPrismarine/JSPrismarine/issues/3773).
 
 ## Problem
 

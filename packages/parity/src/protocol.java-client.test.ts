@@ -8,6 +8,7 @@ import { JAVA_HANDLERS } from '@jsprismarine/prismarine/editions/java/JavaConnec
 import { JavaPresenter } from '@jsprismarine/prismarine/editions/java/JavaPresenter';
 import { javaBlockTranslation, javaItemTranslation } from '@jsprismarine/prismarine/editions/java/editionTranslation';
 import { JavaChunkTranslator } from '@jsprismarine/prismarine/editions/java/javaChunk';
+import type { Arrival } from '@jsprismarine/prismarine/player/PlayerSession';
 import type PlayerSession from '@jsprismarine/prismarine/player/PlayerSession';
 import type { SessionPresenter } from '@jsprismarine/prismarine/player/presenter/SessionPresenter';
 import type { ShownEntityFacts } from '@jsprismarine/prismarine/world/ShownActor';
@@ -22,6 +23,7 @@ import * as loginPackets from '@jsprismarine/protocol/java/packet/login';
 import * as playPackets from '@jsprismarine/protocol/java/packet/play';
 import {
     CHANGE_GAME_MODE,
+    WIN_GAME,
     ClientCommand,
     ClientCommandAction,
     JavaEntityDataSerializer,
@@ -207,10 +209,12 @@ interface Handled {
 /**
  * Runs a play handler for a survival player in the world, as the connection runs it, and returns
  * what it did once its queued work settled, or undefined when no handler reads the packet.
+ * @param rollingCredits - Whether the player's end credits are rolling.
  */
 const handledOf = async <D extends JavaPacketDefinition>(
     definition: D,
-    payload: JavaPayload<D>
+    payload: JavaPayload<D>,
+    rollingCredits = false
 ): Promise<Handled | undefined> => {
     const handler = handlerOf(pathOf(definition));
     if (handler === undefined) return undefined;
@@ -218,7 +222,8 @@ const handledOf = async <D extends JavaPacketDefinition>(
     const answers: string[] = [];
     const queued: Promise<void>[] = [];
     const session = stub<PlayerSession>({
-        getPlayer: () => stub<ReturnType<PlayerSession['getPlayer']>>({ gamemode: Gametype.SURVIVAL })
+        getPlayer: () => stub<ReturnType<PlayerSession['getPlayer']>>({ gamemode: Gametype.SURVIVAL }),
+        pendingCreditsArrival: () => (rollingCredits ? stub<Arrival>({}) : undefined)
     });
     const context: Context = {
         connection: stub<Context['connection']>({
@@ -259,16 +264,20 @@ const decoded = <D extends JavaPacketDefinition>(
     variant: string,
     payload: JavaPayload<D>,
     expected?: Readonly<Record<string, unknown>>,
-    answers?: JavaPacketPath
+    answers?: JavaPacketPath,
+    rollingCredits = false
 ): Need => ({
     kind: 'decoded',
     path: pathOf(definition),
     variant,
-    // A replacer, since a payload such as a structure's seed carries a bigint.
-    payloadKey: JSON.stringify(payload, (_, value) => (typeof value === 'bigint' ? `${value}n` : value)),
+    // A replacer, since a payload such as a structure's seed carries a bigint. The same payload
+    // while the credits roll is a case of its own, as `Client Command`'s respawn is.
+    payloadKey:
+        JSON.stringify(payload, (_, value) => (typeof value === 'bigint' ? `${value}n` : value)) +
+        (rollingCredits ? ' during the credits' : ''),
     expected,
     ...(answers === undefined ? {} : { answers }),
-    handle: () => handledOf(definition, payload)
+    handle: () => handledOf(definition, payload, rollingCredits)
 });
 
 const playerAction = (
@@ -987,8 +996,34 @@ const BEHAVIORS: readonly Behavior[] = [
     {
         id: 'game-events',
         area: 'world',
-        java: 'A client is told the game events with no packet of their own: no respawn block, the end credits, arrow hits, the pufferfish sting, the elder guardian curse, immediate respawn and limited crafting.',
-        needs: [shown('play/clientbound/game_event', 'every event other than the game mode and waiting for chunks')]
+        java: 'A client is told the game events with no packet of their own: no respawn block, arrow hits, the pufferfish sting, the elder guardian curse, immediate respawn and limited crafting.',
+        needs: [
+            shown(
+                'play/clientbound/game_event',
+                'every event other than the game mode, waiting for chunks and the end credits'
+            )
+        ]
+    },
+    {
+        id: 'end-credits',
+        area: 'world',
+        java: 'A client leaving the End for the first time is rolled the credits, and is brought to where it arrives once they end.',
+        needs: [
+            shown(
+                'play/clientbound/game_event',
+                'the end credits',
+                (presenter) => presenter.showCredits(),
+                (payload) => isRecord(payload) && payload.event === WIN_GAME
+            ),
+            decoded(
+                ClientCommand,
+                'the end of the credits',
+                { action: ClientCommandAction.PerformRespawn },
+                { kind: 'finishCredits' },
+                undefined,
+                true
+            )
+        ]
     },
     {
         id: 'world-spawn',

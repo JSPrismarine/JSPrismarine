@@ -31,6 +31,7 @@ import {
     SetTime,
     START_RAINING,
     STOP_RAINING,
+    WIN_GAME,
     THUNDER_LEVEL_CHANGE,
     TickingState,
     PlayTransfer,
@@ -1010,11 +1011,14 @@ export class JavaPresenter implements SessionPresenter {
     public async showSpawned(): Promise<void> {}
 
     /**
-     * Sends nothing yet. Known gap: vanilla rolls a Java client's credits with `Game Event` 4 and
-     * hears their end as `Client Command` 0, which is not decoded into the finish
-     * ([#3903](https://github.com/JSPrismarine/JSPrismarine/issues/3903)).
+     * Sends `Game Event` 4, with the value 0 vanilla sends. The client rolls the credits and sends
+     * `Client Command` 0 when they end, which decodes into the finish while they are pending.
+     * @javaSee ServerPlayer.showEndCredits
+     * @javaSee ServerGamePacketListenerImpl.handleClientCommand
      */
-    public async showCredits(): Promise<void> {}
+    public async showCredits(): Promise<void> {
+        this.send(GameEvent, { event: WIN_GAME, value: 0 });
+    }
 
     /**
      * Sends `Commands`: the tree itself, with only the nodes the player may use, which the client
