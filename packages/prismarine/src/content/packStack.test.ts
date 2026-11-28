@@ -213,7 +213,9 @@ describe('resolvePackStack', () => {
 
 /**
  * Items and the eye of ender have no entity file in Mojang's pack, so the entity overlay ships the
- * built-in definitions ADR 0008 asks for. A pack later in the stack replaces either one.
+ * built-in definitions ADR 0008 asks for. A pack later in the stack that ships its own file for
+ * either one keeps the components it leaves out, as Bedrock keeps the engine's types working
+ * whatever a pack's file says.
  */
 describe('the built-in entity definitions', () => {
     const entityPack = (identifier: string, width: number): string => {
@@ -250,7 +252,10 @@ describe('the built-in entity definitions', () => {
         );
     });
 
-    it.each(['minecraft:item', 'minecraft:eye_of_ender_signal'])('lets a later pack replace %s', (identifier) => {
+    it.each([
+        ['minecraft:item', 'jsprismarine:item'],
+        ['minecraft:eye_of_ender_signal', 'jsprismarine:eye_of_ender_signal']
+    ])("keeps %s's host component under a later pack's file", (identifier, host) => {
         const { entities } = buildServerContent({
             stack: [
                 { kind: 'directory', path: entityOverlayPackPath() },
@@ -259,7 +264,9 @@ describe('the built-in entity definitions', () => {
         });
 
         const type = entities.registry.get(identifier);
-        expect(type?.declaredComponents).toEqual(['minecraft:collision_box']);
+        expect(type?.declaredComponents).toContain(host);
+        // The pack's own box wins over the built-in one.
+        expect(type?.entity.components.get('minecraft:collision_box')).toEqual({ width: 0.5, height: 0.5 });
     });
 });
 
