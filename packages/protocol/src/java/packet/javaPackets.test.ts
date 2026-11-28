@@ -48,6 +48,15 @@ import {
     ChangeDifficulty,
     ChatCommand,
     ChatMessage,
+    ChatAck,
+    ChatCommandSigned,
+    ChatSessionUpdate,
+    DeleteChat,
+    DisguisedChat,
+    INITIALIZE_CHAT,
+    JavaFilterMaskType,
+    PlayerChat,
+    PlayerInfoInitializeChat,
     ChunkBatchFinished,
     ChunkBatchReceived,
     ChunkBatchStart,
@@ -583,6 +592,73 @@ const SAMPLES: readonly Sample[] = [
         ]
     }),
     sample(SetGameRule, { entries: [{ rule: 'minecraft:advance_time', value: 'false' }] }),
+    sample(ChatSessionUpdate, {
+        session: {
+            sessionId: STEVE,
+            expiresAt: 1_764_000_000_000n,
+            publicKey: Buffer.alloc(294, 7),
+            keySignature: Buffer.alloc(512, 9)
+        }
+    }),
+    sample(ChatAck, { offset: 3 }),
+    sample(ChatCommandSigned, {
+        command: 'msg Alex hello',
+        timestamp: 1_764_000_000_000n,
+        salt: -5n,
+        argumentSignatures: [{ name: 'message', signature: Buffer.alloc(256, 1) }],
+        lastSeenOffset: 0,
+        acknowledged: Buffer.from([0b101, 0, 0]),
+        checksum: 0
+    }),
+    sample(
+        PlayerInfoInitializeChat,
+        {
+            actions: INITIALIZE_CHAT,
+            players: [
+                {
+                    uuid: STEVE,
+                    session: {
+                        sessionId: STEVE,
+                        expiresAt: 1n,
+                        publicKey: Buffer.alloc(3, 1),
+                        keySignature: Buffer.alloc(4, 2)
+                    }
+                }
+            ]
+        },
+        { actions: INITIALIZE_CHAT, players: [{ uuid: STEVE, session: null }] }
+    ),
+    sample(
+        PlayerChat,
+        {
+            globalIndex: 4,
+            sender: STEVE,
+            index: 2,
+            signature: Buffer.alloc(256, 3),
+            content: 'hello',
+            timestamp: 1_764_000_000_000n,
+            salt: 99n,
+            lastSeen: [{ id: 0 }, { signature: Buffer.alloc(256, 4) }],
+            unsignedContent: null,
+            filterMask: { type: JavaFilterMaskType.PassThrough },
+            chatType: { type: 0, name: 'Steve', target: null }
+        },
+        {
+            globalIndex: 0,
+            sender: STEVE,
+            index: 0,
+            signature: null,
+            content: 'hi',
+            timestamp: 0n,
+            salt: 0n,
+            lastSeen: [],
+            unsignedContent: 'hi!',
+            filterMask: { type: JavaFilterMaskType.PartiallyFiltered, mask: Buffer.from([1]) },
+            chatType: { type: 1, name: 'Steve', target: 'Alex' }
+        }
+    ),
+    sample(DisguisedChat, { message: 'hello', chatType: { type: 0, name: 'Alex', target: null } }),
+    sample(DeleteChat, { signature: { id: 5 } }, { signature: { signature: Buffer.alloc(256, 6) } }),
     sample(UpdateAdvancements, {
         reset: true,
         added: [
@@ -804,7 +880,8 @@ describe('javaPacketsById', () => {
         expect(byId.get(javaPacketId(NEWEST_JAVA_RELEASE, PlayLogin))).toEqual([PlayLogin]);
         expect(byId.get(javaPacketId(NEWEST_JAVA_RELEASE, PlayerInfoAdd))).toEqual([
             PlayerInfoAdd,
-            PlayerInfoUpdateGameMode
+            PlayerInfoUpdateGameMode,
+            PlayerInfoInitializeChat
         ]);
         expect([...byId.values()].flat().every(({ phase, bound }) => phase === 'play' && bound === 'clientbound')).toBe(
             true

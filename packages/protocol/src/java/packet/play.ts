@@ -338,14 +338,14 @@ export const SystemChat = defineJavaPacket('System Chat Message', 'play/clientbo
     overlay: bool
 });
 
-/** A chat signature: 256 bytes, which a server without secure chat reads past. */
-const signature = custom<Buffer>(
+/** A chat signature: 256 bytes, with no length in front. */
+export const signature = custom<Buffer>(
     'Byte Array (256)',
     (s, v) => s.write(v),
     (s) => s.read(256)
 );
 
-/** Which recent messages the client has seen, as a fixed 20-bit set in 3 bytes; nothing reads it. */
+/** Which of the last 20 messages the client has seen, as a fixed 20-bit set in 3 bytes, bit 0 first. */
 const acknowledged = custom<Buffer>(
     'Fixed BitSet (20)',
     (s, v) => s.write(v),
@@ -353,7 +353,9 @@ const acknowledged = custom<Buffer>(
 );
 
 /**
- * `Chat Message` (serverbound): what the player typed, with the secure chat fields this server does not check.
+ * `Chat Message` (serverbound): what the player typed, signed when the client has a chat session,
+ * with the messages it has seen since its last report: how far its window moved, a 20-bit set of
+ * which it saw, and a checksum of their signatures.
  * @javaSource ServerboundChatPacket.STREAM_CODEC
  */
 export const ChatMessage = defineJavaPacket('Chat Message', 'play/serverbound/chat', {
@@ -1690,4 +1692,197 @@ export const SeenAdvancements = defineJavaPacket('Seen Advancements', 'play/serv
                 ? { action: JavaSeenAdvancementsAction.OpenedTab, tab: identifier.read(s) }
                 : { action: JavaSeenAdvancementsAction.ClosedScreen }
     )
+});
+
+/**
+ * `Byte Array (n)`: a VarInt length, then the bytes, at most `max` of them.
+ * @param max - The most bytes the field allows.
+ */
+const boundedBytes = (max: number) =>
+    custom<Buffer>(
+        `Byte Array (${max})`,
+        (s, v) => {
+            if (v.byteLength > max) throw new ProtocolWireErrors.JavaByteArrayTooLong({ length: v.byteLength, max });
+            varInt.write(s, v.byteLength);
+            s.write(v);
+        },
+        (s) => {
+            const length = varInt.read(s);
+            if (length > max) throw new ProtocolWireErrors.JavaByteArrayTooLong({ length, max });
+            return s.read(length);
+        }
+    );
+
+/**
+ * A player's chat session: its id, and the profile public key its messages are signed with,
+ * which Mojang signed for the player with the key's expiry.
+ * @javaSource RemoteChatSession$Data.STREAM_CODEC
+ */
+export const chatSession = record({
+    sessionId: uuid,
+    /** When the key expires, in milliseconds since the epoch. */
+    expiresAt: long,
+    /** The key, as X.509 DER. */
+    publicKey: boundedBytes(512),
+    keySignature: boundedBytes(4096)
+});
+
+/** A player's chat session, as plain data. */
+export type JavaChatSession = ReturnType<typeof chatSession.read>;
+
+/**
+ * `Player Session` (serverbound): the chat session the client signs its messages with from now on.
+ * @javaSource ServerboundChatSessionUpdatePacket.STREAM_CODEC
+ */
+export const ChatSessionUpdate = defineJavaPacket('Player Session', 'play/serverbound/chat_session_update', {
+    session: chatSession
+});
+
+/**
+ * `Message Acknowledgment` (serverbound): how many messages the client's last-seen window moved
+ * past since its last report.
+ * @javaSource ServerboundChatAckPacket.STREAM_CODEC
+ */
+export const ChatAck = defineJavaPacket('Message Acknowledgment', 'play/serverbound/chat_ack', { offset: varInt });
+
+/**
+ * `Signed Chat Command` (serverbound): a command, without its slash, with a signature for each
+ * argument that is a message, and the messages the client has seen as a chat message reports them.
+ * @javaSource ServerboundChatCommandSignedPacket.STREAM_CODEC
+ */
+export const ChatCommandSigned = defineJavaPacket('Signed Chat Command', 'play/serverbound/chat_command_signed', {
+    command: javaString(32_767),
+    timestamp: long,
+    salt: long,
+    argumentSignatures: list(record({ name: javaString(16), signature })),
+    lastSeenOffset: varInt,
+    acknowledged,
+    checksum: uint8
+});
+
+/** `Player Info Update`'s action that shares a player's chat session. */
+export const INITIALIZE_CHAT = 0x02;
+
+/**
+ * `Player Info Update` (clientbound) sharing players' chat sessions, by which a client checks
+ * their messages; null for a player who has none. The action set is fixed to {@link INITIALIZE_CHAT}.
+ * @javaSource ClientboundPlayerInfoUpdatePacket.STREAM_CODEC
+ */
+export const PlayerInfoInitializeChat = defineJavaPacket(
+    'Player Info Update (chat session)',
+    'play/clientbound/player_info_update',
+    { actions: uint8, players: list(record({ uuid, session: optional(chatSession) })) }
+);
+
+/**
+ * A signature as a chat packet names it: by its index in the client's cache of signatures, or in
+ * full when the cache does not hold it.
+ * @javaSource MessageSignature$Packed.write
+ */
+export type JavaPackedSignature = { readonly id: number } | { readonly signature: Buffer };
+
+const packedSignature = custom<JavaPackedSignature>(
+    'Packed Message Signature',
+    (s, packed) => {
+        if ('id' in packed) varInt.write(s, packed.id + 1);
+        else {
+            varInt.write(s, 0);
+            signature.write(s, packed.signature);
+        }
+    },
+    (s) => {
+        const id = varInt.read(s) - 1;
+        return id < 0 ? { signature: signature.read(s) } : { id };
+    }
+);
+
+/** `Filter Mask`'s types, by their ids. */
+export enum JavaFilterMaskType {
+    PassThrough = 0,
+    FullyFiltered = 1,
+    PartiallyFiltered = 2
+}
+
+/** Which characters of a message a text filter hid. */
+export type JavaFilterMask =
+    | { readonly type: JavaFilterMaskType.PassThrough | JavaFilterMaskType.FullyFiltered }
+    | { readonly type: JavaFilterMaskType.PartiallyFiltered; readonly mask: Buffer };
+
+/**
+ * `Filter Mask`: its type, and for a partly filtered message the hidden characters as a bit set's bytes.
+ * @javaSource FilterMask.STREAM_CODEC
+ */
+const filterMask = custom<JavaFilterMask>(
+    'Filter Mask',
+    (s, mask) => {
+        varInt.write(s, mask.type);
+        if (mask.type === JavaFilterMaskType.PartiallyFiltered) byteArray.write(s, mask.mask);
+    },
+    (s) => {
+        const type = varInt.read(s);
+        if (type === JavaFilterMaskType.PartiallyFiltered) return { type, mask: byteArray.read(s) };
+        return {
+            type:
+                type === JavaFilterMaskType.FullyFiltered
+                    ? JavaFilterMaskType.FullyFiltered
+                    : JavaFilterMaskType.PassThrough
+        };
+    }
+);
+
+/**
+ * `Chat Type`: the chat type by its index in the `minecraft:chat_type` registry the configuration
+ * sent, written as the index plus one, the sender's name, and a target's for a whisper.
+ * @javaSource ChatType$Bound.STREAM_CODEC
+ */
+const chatType = record({
+    type: custom<number>(
+        'Chat Type Holder',
+        (s, id) => varInt.write(s, id + 1),
+        (s) => {
+            const id = varInt.read(s) - 1;
+            if (id < 0) throw new ProtocolWireErrors.JavaChatTypeInline();
+            return id;
+        }
+    ),
+    name: textComponent,
+    target: optional(textComponent)
+});
+
+/**
+ * `Player Chat Message` (clientbound): a player's message, numbered by the recipient's count of
+ * them and by the sender's chain, signed when the sender's session signed it, with the body the
+ * signature covers: the text, when it was sent, its salt and the messages its sender had seen.
+ * @javaSource ClientboundPlayerChatPacket.STREAM_CODEC
+ */
+export const PlayerChat = defineJavaPacket('Player Chat Message', 'play/clientbound/player_chat', {
+    globalIndex: varInt,
+    sender: uuid,
+    index: varInt,
+    signature: optional(signature),
+    content: javaString(256),
+    timestamp: long,
+    salt: long,
+    lastSeen: list(packedSignature),
+    unsignedContent: optional(textComponent),
+    filterMask,
+    chatType
+});
+
+/**
+ * `Disguised Chat Message` (clientbound): a message shown as chat under a name, with nothing to
+ * check it by, as a message from a sender the client has no chat session for goes.
+ * @javaSource ClientboundDisguisedChatPacket.STREAM_CODEC
+ */
+export const DisguisedChat = defineJavaPacket('Disguised Chat Message', 'play/clientbound/disguised_chat', {
+    message: textComponent,
+    chatType
+});
+
+/**
+ * `Delete Message` (clientbound): takes a signed message off the client's screen, by its signature.
+ * @javaSource ClientboundDeleteChatPacket.STREAM_CODEC
+ */
+export const DeleteChat = defineJavaPacket('Delete Message', 'play/clientbound/delete_chat', {
+    signature: packedSignature
 });
