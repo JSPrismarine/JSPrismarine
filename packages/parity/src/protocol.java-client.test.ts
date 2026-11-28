@@ -1,3 +1,4 @@
+import { Attribute, AttributeIds } from '@jsprismarine/protocol/bedrock/wire/structures/Attribute';
 import { isDeepStrictEqual } from 'node:util';
 
 import type { CommandGraph } from '@jsprismarine/commands/commandGraph';
@@ -237,7 +238,8 @@ const handledOf = async <D extends JavaPacketDefinition>(
                 world: stub<NonNullable<Context['services']['options']['world']>>({
                     players: stub<NonNullable<Context['services']['options']['world']>['players']>({
                         intent: async (_session, intent) =>
-                            void intents.push(Object.fromEntries(Object.entries(intent)))
+                            void intents.push(Object.fromEntries(Object.entries(intent))),
+                        borrowsAt: () => false
                     })
                 })
             })
@@ -925,7 +927,11 @@ const BEHAVIORS: readonly Behavior[] = [
         id: 'mining-progress',
         area: 'world',
         java: 'A client sees the cracks of a block another player is mining.',
-        needs: [sent('play/clientbound/block_destruction')]
+        needs: [
+            shown('play/clientbound/block_destruction', "a block's cracks", (presenter) =>
+                presenter.showBlockCracks([{ x: 1, y: 64, z: 1, stage: 3 }])
+            )
+        ]
     },
     {
         id: 'block-entities',
@@ -1464,7 +1470,13 @@ const BEHAVIORS: readonly Behavior[] = [
         id: 'attributes',
         area: 'player',
         java: 'A client is told its attributes, such as its speed, reach and scale.',
-        needs: [sent('play/clientbound/update_attributes')]
+        needs: [
+            shown('play/clientbound/update_attributes', "the player's speed", (presenter) =>
+                presenter.showAttributes(1n, [
+                    new Attribute({ name: AttributeIds.Movement, min: 0, max: 1024, def: 0.1, value: 0.13 })
+                ])
+            )
+        ]
     },
     {
         id: 'effects',
