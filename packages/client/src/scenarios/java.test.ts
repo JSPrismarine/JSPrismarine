@@ -31,6 +31,8 @@ import type { JavaItemStack } from '@jsprismarine/protocol/java/packet/itemStack
 import { CUSTOM_STATS, ENTITY_TYPES, ITEMS, STAT_TYPES } from '@jsprismarine/protocol/java/versions/newest';
 import type { JavaText } from '@jsprismarine/protocol/java/wire/javaTypes';
 import { Vector3 } from '@jsprismarine/math';
+import { FACINGS, hangingState } from '@jsprismarine/prismarine/entity/data/hangingEntities';
+import { paintingState } from '@jsprismarine/prismarine/entity/data/paintings';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import type { JavaClient } from '../java/JavaClient';
@@ -358,6 +360,8 @@ describe('a Java Edition client', () => {
             });
 
         // Hung in the block south of the wall, as the item hangs one; Bedrock summons no painting.
+        // The picture comes with it: a placed painting draws one from the Java datapack's
+        // `minecraft:placeable` tag, and CI's test runners have no datapack, so none would fit.
         const painting = loopback.server
             .getWorldManager()
             .getEntryWorld()
@@ -365,7 +369,19 @@ describe('a Java Edition client', () => {
             .runtime.spawn(
                 'minecraft:painting',
                 { x: wall.x + 0.5, y: wall.y, z: wall.z + 1.5 },
-                { data: { facing: 'south' } }
+                {
+                    data: { facing: 'south' },
+                    prepare: (entity) => {
+                        const { componentState } = entity.instance;
+                        componentState.set(paintingState, {
+                            variant: 'minecraft:kebab',
+                            assetId: 'minecraft:kebab',
+                            width: 1,
+                            height: 1
+                        });
+                        componentState.set(hangingState, { age: 0, facing: FACINGS.indexOf('south') });
+                    }
+                }
             );
         expect(painting).toBeDefined();
         await loopback.untilJava(() => spawn !== undefined, 'Alex was never shown the painting');
