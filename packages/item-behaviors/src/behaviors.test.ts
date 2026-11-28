@@ -257,7 +257,10 @@ describe('tools', () => {
         const result = useOn(axe, testBlock('minecraft:oak_log'));
 
         expect(recording.performed('place-block')[0]?.placement.identifier).toBe('minecraft:stripped_oak_log');
-        expect(recording.performed('play-sound')[0]?.sound).toBe('minecraft:item.axe.strip');
+        expect(recording.performed('play-block-sound')).toEqual([
+            { kind: 'play-block-sound', sound: 'item-use-on', position: testBlock('minecraft:oak_log').position }
+        ]);
+        expect(recording.did('play-sound')).toBe(false);
         expect(result?.stack?.get('minecraft:damage')).toBe(1);
     });
 
