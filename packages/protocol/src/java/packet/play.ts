@@ -1000,8 +1000,9 @@ export enum JavaPose {
 }
 
 /**
- * The entity data indices this server writes: two every entity has, and the first of an item's
- * and an orb's own, right after `Entity`'s eight.
+ * The entity data indices this server writes: two every entity has, the first of an item's and
+ * an orb's own, right after `Entity`'s eight, and a player's skin parts, after `LivingEntity`'s
+ * seven and `Avatar`'s main hand.
  */
 export enum JavaEntityDataIndex {
     SharedFlags = 0,
@@ -1015,7 +1016,13 @@ export enum JavaEntityDataIndex {
      * How much an experience orb is worth, which its size shows.
      * @javaSee ExperienceOrb.DATA_VALUE
      */
-    ExperienceOrbValue = 8
+    ExperienceOrbValue = 8,
+    /**
+     * Which parts of a player's skin are shown, one bit each: the cape, then the jacket, the
+     * sleeves, the trouser legs and the hat. A client draws none of them until it is set.
+     * @javaSee Avatar.DATA_PLAYER_MODE_CUSTOMISATION
+     */
+    PlayerModeCustomisation = 16
 }
 
 /**
