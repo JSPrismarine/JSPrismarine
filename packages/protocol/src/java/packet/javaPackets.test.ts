@@ -58,6 +58,8 @@ import {
     CommandSuggestions,
     Commands,
     CustomChatCompletions,
+    GameRuleValues,
+    SetGameRule,
     JavaChatCompletionsAction,
     ConfirmTeleportation,
     ContainerSetContent,
@@ -568,6 +570,13 @@ const SAMPLES: readonly Sample[] = [
         rootIndex: 0
     }),
     sample(CommandSuggestion, { id: 3, command: '/give @p ' }),
+    sample(GameRuleValues, {
+        values: [
+            { rule: 'minecraft:keep_inventory', value: 'true' },
+            { rule: 'minecraft:random_tick_speed', value: '3' }
+        ]
+    }),
+    sample(SetGameRule, { entries: [{ rule: 'minecraft:advance_time', value: 'false' }] }),
     sample(CommandSuggestions, {
         id: 3,
         start: 9,

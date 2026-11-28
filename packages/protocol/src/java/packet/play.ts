@@ -1530,3 +1530,23 @@ export const CustomChatCompletions = defineJavaPacket(
         entries: list(javaString(32_767))
     }
 );
+
+/** One game rule and its value as text: `true` or `false`, or a whole number. */
+const gameRuleValue = record({ rule: identifier, value: javaString(32_767) });
+
+/**
+ * `Game Rule Values` (clientbound): the world's game rules, by their `minecraft:game_rule` ids,
+ * which an operator's game rules screen shows.
+ * @javaSource ClientboundGameRuleValuesPacket.STREAM_CODEC
+ */
+export const GameRuleValues = defineJavaPacket('Game Rule Values', 'play/clientbound/game_rule_values', {
+    values: list(gameRuleValue)
+});
+
+/**
+ * `Set Game Rule` (serverbound): the rules an operator changed on its game rules screen.
+ * @javaSource ServerboundSetGameRulePacket.STREAM_CODEC
+ */
+export const SetGameRule = defineJavaPacket('Set Game Rule', 'play/serverbound/set_game_rule', {
+    entries: list(gameRuleValue)
+});
