@@ -58,6 +58,8 @@ import {
     PlayerInfoAction,
     PlayerInfoAdd,
     PlayerInfoUpdateGameMode,
+    PlayerInfoInitializeChat,
+    INITIALIZE_CHAT,
     PlayerLoaded,
     PlayResourcePackPop,
     PlayResourcePackPush,
@@ -66,7 +68,9 @@ import {
     ServerboundKeepAlive,
     SetHealth,
     SynchronizePlayerPosition,
-    SystemChat
+    SystemChat,
+    PlayerChat,
+    DisguisedChat
 } from '@jsprismarine/protocol/java/packet/play';
 import { PingRequest, PongResponse, StatusRequest, StatusResponse } from '@jsprismarine/protocol/java/packet/status';
 import type { JavaProtocol } from '@jsprismarine/protocol/java/versions/javaRelease';
@@ -178,14 +182,20 @@ const SHARED_SECRET_BYTES = 16;
 
 /**
  * Reads one clientbound packet. An id that two layouts share is told apart by what it carries:
- * `Player Info Update` adds players when its action set has the add bit, and otherwise changes
- * their game modes, the only other set this server sends.
+ * `Player Info Update` adds players when its action set has the add bit, shares their chat
+ * sessions when the set is the chat bit alone, and otherwise changes their game modes, the only
+ * other set this server sends.
  */
 const read = (protocol: JavaProtocol, candidates: readonly JavaPacketDefinition[], { body }: JavaPacketBody) => {
     let definition = candidates[0]!;
     if (candidates.includes(PlayerInfoAdd)) {
         const actions = body.getBuffer()[body.getReadIndex()] ?? 0;
-        definition = (actions & PlayerInfoAction.AddPlayer) !== 0 ? PlayerInfoAdd : PlayerInfoUpdateGameMode;
+        definition =
+            (actions & PlayerInfoAction.AddPlayer) !== 0
+                ? PlayerInfoAdd
+                : actions === INITIALIZE_CHAT
+                  ? PlayerInfoInitializeChat
+                  : PlayerInfoUpdateGameMode;
     }
     return { definition, payload: decodeJavaPacket(protocol, definition, body) };
 };
@@ -611,6 +621,17 @@ export class JavaClient extends EventEmitter<JavaClientEvents> {
             this.health = received.payload;
         } else if (isJavaPacket(received, SystemChat)) {
             this.emit('chat', received.payload.content, received.payload.overlay);
+        } else if (isJavaPacket(received, PlayerChat)) {
+            // Drawn as the `minecraft:chat` type draws a line: the sender's name, then the text.
+            const { chatType, content, unsignedContent } = received.payload;
+            this.emit(
+                'chat',
+                { translate: 'chat.type.text', with: [chatType.name, unsignedContent ?? content] },
+                false
+            );
+        } else if (isJavaPacket(received, DisguisedChat)) {
+            const { chatType, message } = received.payload;
+            this.emit('chat', { translate: 'chat.type.text', with: [chatType.name, message] }, false);
         } else if (
             isJavaPacket(received, LoginDisconnect) ||
             isJavaPacket(received, ConfigurationDisconnect) ||
