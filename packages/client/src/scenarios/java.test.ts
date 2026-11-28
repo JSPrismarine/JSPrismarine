@@ -183,6 +183,25 @@ describe('a Java Edition client', () => {
         ).toMatchObject({ count: 1 });
     });
 
+    it('swaps the stack in its hand into its off hand, and sees both slots change', async () => {
+        // The four stone the drop left in hotbar slot 0, window slot 36; the off hand is 45.
+        const HAND = 36;
+        const OFFHAND = 45;
+        const emptied = java.next(
+            ContainerSetSlot,
+            ({ window, slot, item }) => window === 0 && slot === HAND && item === null
+        );
+        const moved = java.next(
+            ContainerSetSlot,
+            ({ window, slot, item }) => window === 0 && slot === OFFHAND && (item?.count ?? 0) === 4
+        );
+
+        java.swapHands();
+
+        await untilReceived(moved, "Alex's client never saw the stone in its off hand");
+        await untilReceived(emptied, "Alex's client still shows the stone in its hand");
+    });
+
     it('is shown the name, lore, damage and enchantments of the stack in its hand', async () => {
         const alex = loopback.server
             .getSessionManager()

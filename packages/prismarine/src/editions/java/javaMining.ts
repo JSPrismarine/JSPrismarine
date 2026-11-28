@@ -111,6 +111,14 @@ export const javaDropIntentOf = (status: number): Intent<'dropHeldItem'> | undef
 export const javaReleaseIntentOf = (status: number): Intent<'releaseItem'> | undefined =>
     status === PlayerActionStatus.ReleaseUseItem ? { kind: 'releaseItem', action: 'release' } : undefined;
 
+/**
+ * The intent a `Player Action` of the swap hands key decodes into.
+ * @param status - The packet's status.
+ * @returns The intent, or undefined for any other status.
+ */
+export const javaSwapHandsIntentOf = (status: number): Intent<'swapHands'> | undefined =>
+    status === PlayerActionStatus.SwapItemWithOffhand ? { kind: 'swapHands' } : undefined;
+
 /** The stage a `Set Block Destroy Stage` clears a block's cracks with: any byte past 9. */
 export const CLEARED_CRACKS = 255;
 

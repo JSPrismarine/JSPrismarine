@@ -36,6 +36,7 @@ import RunCommandHandler from './handlers/RunCommandHandler';
 import ScriptMessageHandler from './handlers/ScriptMessageHandler';
 import SelectAdvancementsTabHandler from './handlers/SelectAdvancementsTabHandler';
 import SelectHotbarSlotHandler from './handlers/SelectHotbarSlotHandler';
+import SwapHandsHandler from './handlers/SwapHandsHandler';
 import SetCreativeSlotHandler from './handlers/SetCreativeSlotHandler';
 import SetDefaultGameModeHandler from './handlers/SetDefaultGameModeHandler';
 import SetFlyingHandler from './handlers/SetFlyingHandler';
@@ -67,6 +68,7 @@ export {
     CompleteCommandHandler,
     DamageAnvilHandler,
     DropHeldItemHandler,
+    SwapHandsHandler,
     EatHandler,
     EditBookHandler,
     EditCommandBlockHandler,

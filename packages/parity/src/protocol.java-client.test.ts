@@ -1134,7 +1134,7 @@ const BEHAVIORS: readonly Behavior[] = [
         id: 'offhand-swap',
         area: 'containers',
         java: 'A client swaps the items in its hands.',
-        needs: [playerAction(PlayerActionStatus.SwapItemWithOffhand, 'swap hands')]
+        needs: [playerAction(PlayerActionStatus.SwapItemWithOffhand, 'swap hands', { kind: 'swapHands' })]
     },
     {
         id: 'use-items',
