@@ -51,6 +51,15 @@ const BASE_CONFIG = {
 };
 
 /** How a {@link startLoopbackServer} server starts. */
+/** How {@link LoopbackServer.joinJava} joins its client. */
+export type JavaJoinOptions = Pick<
+    JavaClientOptions,
+    'language' | 'viewDistance' | 'skinParts' | 'resourcePacks' | 'fetch'
+> & {
+    /** Gets the client before it connects. */
+    readonly beforeConnect?: (client: JavaClient) => void;
+};
+
 export interface LoopbackServerOptions {
     /** Names the state directory. */
     readonly name: string;
@@ -125,12 +134,10 @@ export interface LoopbackServer {
     /**
      * Joins a Java Edition client over TCP under `username`, ticking until it loaded the world and
      * the server put its player in it. The server needs `java-enabled`, and `java-port` 0 lets the
-     * system pick a free port.
+     * system pick a free port. `beforeConnect` gets the client before it connects, to wait for a
+     * packet the join itself sends.
      */
-    joinJava(
-        username: string,
-        options?: Pick<JavaClientOptions, 'language' | 'viewDistance' | 'skinParts' | 'resourcePacks' | 'fetch'>
-    ): Promise<JavaClient>;
+    joinJava(username: string, options?: JavaJoinOptions): Promise<JavaClient>;
     /**
      * Asks the Java Edition listener for its server list entry, as the multiplayer screen does,
      * ticking until it answers. The server needs `java-enabled`.
@@ -356,12 +363,13 @@ export const startLoopbackServer = async (options: LoopbackServerOptions): Promi
 
     const joinJava = async (
         username: string,
-        options: Pick<JavaClientOptions, 'language' | 'viewDistance' | 'skinParts' | 'resourcePacks' | 'fetch'> = {}
+        { beforeConnect, ...options }: JavaJoinOptions = {}
     ): Promise<JavaClient> => {
         const port = server.getKernel().get(networkToken).getJavaPort();
         if (port === undefined) throw new Error('joinJava needs a server started with java-enabled');
         const client = new JavaClient({ host: '127.0.0.1', port, username, ...options });
         javaClients.push(client);
+        beforeConnect?.(client);
         let done = false;
         const joined = client.connect().finally(() => {
             done = true;

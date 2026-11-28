@@ -36,7 +36,7 @@ import type { FunctionContent } from './function/load';
 import { readBehaviorPackFunctions, withBehaviorPackFunctions } from './function/behaviorPackFunctions';
 import { FunctionRuntime } from './function/runtime';
 import { functionContentOf, loadServerFunctions } from './function/load';
-import { commandLevelOf, dimensionIdOf, entityRefOf, playerSessionOf, splitCommandDimension } from './host/support';
+import { commandLevelOf, dimensionIdOf, entityRefOf, splitCommandDimension } from './host/support';
 import type { ReferencedEntity } from './host/support';
 import type { Level } from '../world/Level';
 import { serverCommandHost } from './host/serverCommandHost';
@@ -296,10 +296,12 @@ export class CommandManager implements Service {
         if (source.caller === undefined || this.isScriptCommand(name)) return true;
         const level = this.vanillaRegistry().getMetadata(name)?.permissionLevel ?? CommandPermissionLevel.ANY;
         if (level > source.permissionLevel) return false;
-        const session = playerSessionOf(this.server, source.caller);
-        return (
-            session !== undefined && this.server.getPermissionManager().can(session).execute(commandPermissionOf(name))
-        );
+        // The caller's session by its runtime id among the online players, not through the world
+        // that views it: a Java player is sent its command tree as it joins, before any world
+        // views it, and a lookup through the world would find no session and refuse every node.
+        const { id } = source.caller;
+        const session = /^\d+$/.test(id) ? this.server.getSessionManager().sessionOf(BigInt(id)) : null;
+        return session !== null && this.server.getPermissionManager().can(session).execute(commandPermissionOf(name));
     };
 
     /**
