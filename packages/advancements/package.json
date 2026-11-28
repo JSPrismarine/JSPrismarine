@@ -11,6 +11,21 @@
                 "import": "./dist/index.js",
                 "module": "./dist/index.js"
             },
+            "./layout": {
+                "types": "./dist/layout.d.ts",
+                "import": "./dist/layout.js",
+                "module": "./dist/layout.js"
+            },
+            "./tree": {
+                "types": "./dist/tree.d.ts",
+                "import": "./dist/tree.js",
+                "module": "./dist/tree.js"
+            },
+            "./visibility": {
+                "types": "./dist/visibility.d.ts",
+                "import": "./dist/visibility.js",
+                "module": "./dist/visibility.js"
+            },
             "./package.json": "./package.json"
         }
     },
@@ -26,6 +41,18 @@
         ".": {
             "jsprismarine:dist": "./dist/index.js",
             "default": "./src/index.ts"
+        },
+        "./layout": {
+            "jsprismarine:dist": "./dist/layout.js",
+            "default": "./src/layout.ts"
+        },
+        "./tree": {
+            "jsprismarine:dist": "./dist/tree.js",
+            "default": "./src/tree.ts"
+        },
+        "./visibility": {
+            "jsprismarine:dist": "./dist/visibility.js",
+            "default": "./src/visibility.ts"
         },
         "./package.json": "./package.json"
     },
