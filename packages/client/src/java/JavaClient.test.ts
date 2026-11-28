@@ -28,6 +28,7 @@ const listen = async ({
         compressionThreshold: () => 64,
         keepAliveIntervalMs: () => 15_000,
         enforcesSecureChat: () => false,
+        secureChat: () => false,
         ...(hasJoined === undefined ? {} : { hasJoined }),
         log: quiet
     });
