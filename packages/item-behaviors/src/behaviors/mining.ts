@@ -17,13 +17,6 @@ import type { ItemBehaviorSpec } from '../behavior';
 import { canPerform, spendItemDurability } from '../behavior';
 import { toolOf } from '../formulas';
 
-/** The sound the axe, shovel and hoe transforms play, keyed by transformer. */
-const TRANSFORM_SOUNDS: Readonly<Record<string, string>> = {
-    'minecraft:axe': 'minecraft:item.axe.strip',
-    'minecraft:shovel': 'minecraft:item.shovel.flatten',
-    'minecraft:hoe': 'minecraft:item.hoe.till'
-};
-
 /**
  * The durability a tool spends on a broken block, which is `Item.mineBlock`:
  *
@@ -76,10 +69,8 @@ export const blockTransformerBehavior: ItemBehaviorSpec = {
             if (placement === undefined) return undefined;
 
             context.world.perform({ kind: 'place-block', position: block.position, placement });
-            const sound = TRANSFORM_SOUNDS[transformer];
-            if (sound !== undefined) {
-                context.world.perform({ kind: 'play-sound', sound, position: block.position });
-            }
+            // After the placement, so the sound is the new block's: farmland, a stripped log, a path.
+            context.world.perform({ kind: 'play-block-sound', sound: 'item-use-on', position: block.position });
 
             return { stack: spendItemDurability(context.world, itemStack, source, 1) };
         };

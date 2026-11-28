@@ -131,6 +131,23 @@ export interface PlaySoundAction {
     readonly position: BlockPosition;
 }
 
+/**
+ * A sound a block's material makes, which the edition picks from the block itself.
+ *
+ * `item-use-on` is the noise a tool makes on a block it changes: a hoe tilling dirt, an axe
+ * stripping a log, a shovel flattening grass into a path. Bedrock sends it as the
+ * `ITEM_USE_ON` level sound event with the block's runtime id, so the client plays whatever
+ * that block is made of, and has no sound by Java's name for any of them.
+ */
+export type BlockSound = 'item-use-on';
+
+/** Play the sound of the block that now stands at a position. */
+export interface PlayBlockSoundAction {
+    readonly kind: 'play-block-sound';
+    readonly sound: BlockSound;
+    readonly position: BlockPosition;
+}
+
 /** Give an entity status effects, which is the consumable effect path. */
 export interface ApplyEffectsAction {
     readonly kind: 'apply-effects';
@@ -349,6 +366,7 @@ export type ItemWorldAction =
     | NameEntityAction
     | OpenScreenAction
     | PlaceBlockAction
+    | PlayBlockSoundAction
     | PlaySoundAction
     | RemoveEffectsAction
     | ShearEntityAction
