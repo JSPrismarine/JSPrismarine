@@ -1,30 +1,64 @@
 /**
- * A Java Edition player's own skin, for Bedrock clients: the `textures` property Mojang's session
- * server signs names a PNG on Mojang's texture server, which is read into the RGBA sheet and the
- * geometry a Bedrock skin carries.
+ * A Java Edition player's own skin and cape, for Bedrock clients: the `textures` property Mojang's
+ * session server signs names a PNG of each on Mojang's texture server, which are read into the
+ * RGBA images and the geometry a Bedrock skin carries.
  */
 import { inflateSync } from 'node:zlib';
 
-import { DEFAULT_SKIN_RESOURCE_PATCH, SKIN_HEIGHT, SKIN_WIDTH } from '@jsprismarine/auth/DefaultSkin';
+import {
+    createDefaultSkinImage,
+    DEFAULT_SKIN_RESOURCE_PATCH,
+    SKIN_HEIGHT,
+    SKIN_WIDTH
+} from '@jsprismarine/auth/DefaultSkin';
 import Skin from '@jsprismarine/protocol/bedrock/wire/structures/skin/Skin';
 
 import { isRecord } from '../../utils/isRecord';
 import type { JavaProfile } from './javaAuth';
 
-/** The only host a skin is fetched from: Mojang's, where every signed `textures` property points. */
+/** The only host a skin or cape is fetched from: Mojang's, where every signed `textures` property points. */
 const TEXTURE_HOST = 'textures.minecraft.net';
 
 /** How long the texture server may take before the player is shown the default skin. */
 const FETCH_TIMEOUT_MS = 3_000;
 
-/** The largest PNG read; a 64x64 skin is a few kilobytes. */
+/** The largest PNG read; a 64x64 skin or a 64x32 cape is a few kilobytes. */
 const MAX_PNG_BYTES = 256 * 1024;
 
-/** Where a profile's skin is, and whether its arms are the slim ones. */
+/** The size of a cape image, which Mojang's texture server serves every cape at. */
+const CAPE_WIDTH = 64;
+const CAPE_HEIGHT = 32;
+
+/**
+ * Where a profile's skin is, whether its arms are the slim ones, and where its cape is. A profile
+ * on a default skin names no skin, and may still name a cape.
+ */
 export interface JavaSkinTexture {
-    readonly url: string;
+    /** The skin's address, for a profile that names its own skin. */
+    readonly url?: string;
     readonly slim: boolean;
+    /** The cape's address, for a profile that wears one. */
+    readonly cape?: string;
 }
+
+/**
+ * The address of one texture a `textures` property names, over HTTPS.
+ * @param texture - The property's `SKIN` or `CAPE` entry.
+ * @returns The address, or undefined for an entry without one, or one off Mojang's texture server.
+ */
+const textureUrlOf = (texture: unknown): string | undefined => {
+    if (!isRecord(texture) || typeof texture.url !== 'string') return undefined;
+    let url: URL;
+    try {
+        url = new URL(texture.url);
+    } catch {
+        return undefined;
+    }
+    if (url.hostname !== TEXTURE_HOST) return undefined;
+    // The property names the plain HTTP address; the server answers the same path over HTTPS.
+    url.protocol = 'https:';
+    return url.toString();
+};
 
 /** A profile's `textures` property: what the Java client is sent, signature and all. */
 export interface JavaTexturesProperty {
@@ -44,9 +78,10 @@ export const texturesPropertyOf = (profile: JavaProfile): JavaTexturesProperty |
 
 /**
  * Reads the skin a `textures` property names: its base64 JSON's `textures.SKIN`, with
- * `metadata.model` set to `slim` for the slim arms.
+ * `metadata.model` set to `slim` for the slim arms, and the cape its `textures.CAPE` names.
  * @param value - The property's value.
- * @returns The skin, or undefined when the property names none, or one off Mojang's texture server.
+ * @returns The skin and the cape, or undefined when the property names neither on Mojang's
+ *   texture server. A texture off that server is left out.
  */
 export const skinTextureOf = (value: string): JavaSkinTexture | undefined => {
     let parsed: unknown;
@@ -55,18 +90,17 @@ export const skinTextureOf = (value: string): JavaSkinTexture | undefined => {
     } catch {
         return undefined;
     }
-    const skin = isRecord(parsed) && isRecord(parsed.textures) ? parsed.textures.SKIN : undefined;
-    if (!isRecord(skin) || typeof skin.url !== 'string') return undefined;
-    let url: URL;
-    try {
-        url = new URL(skin.url);
-    } catch {
-        return undefined;
-    }
-    if (url.hostname !== TEXTURE_HOST) return undefined;
-    // The property names the plain HTTP address; the server answers the same path over HTTPS.
-    url.protocol = 'https:';
-    return { url: url.toString(), slim: isRecord(skin.metadata) && skin.metadata.model === 'slim' };
+    const textures = isRecord(parsed) && isRecord(parsed.textures) ? parsed.textures : undefined;
+    if (textures === undefined) return undefined;
+    const url = textureUrlOf(textures.SKIN);
+    const cape = textureUrlOf(textures.CAPE);
+    if (url === undefined && cape === undefined) return undefined;
+    const slim =
+        url !== undefined &&
+        isRecord(textures.SKIN) &&
+        isRecord(textures.SKIN.metadata) &&
+        textures.SKIN.metadata.model === 'slim';
+    return { ...(url === undefined ? {} : { url }), slim, ...(cape === undefined ? {} : { cape }) };
 };
 
 /** A decoded image, row major from the top left, four bytes a pixel. */
@@ -257,17 +291,42 @@ export const skinSheetOf = (image: RgbaImage): Buffer | undefined => {
     return sheet;
 };
 
+/** A cape's image and the address it came from. */
+export interface JavaCape {
+    /** 64 * 32 * 4 bytes of RGBA. */
+    readonly rgba: Buffer;
+    readonly url: string;
+}
+
+/** The skin id of a Java player on the default skin. */
+export const DEFAULT_SKIN_ID = 'jsprismarine:java_player';
+
+/** The last segment of a texture's address, a hash of the image, which names it. */
+const textureHashOf = (url: string): string => url.slice(url.lastIndexOf('/') + 1);
+
 /**
- * A Bedrock skin from a Java skin's sheet, on the classic humanoid or its slim-armed variant.
+ * The cape a Bedrock client draws, from a decoded Java cape: the image as it is, at the one size
+ * Mojang's capes come in.
+ * @param image - The decoded cape.
+ * @returns 64 * 32 * 4 bytes of RGBA, or undefined for an image of another size.
+ */
+export const capeImageOf = (image: RgbaImage): Buffer | undefined =>
+    image.width === CAPE_WIDTH && image.height === CAPE_HEIGHT ? image.rgba : undefined;
+
+/**
+ * A Bedrock skin from a Java skin's sheet, on the classic humanoid or its slim-armed variant,
+ * with the player's cape when it wears one.
  * @param sheet - 64 * 64 * 4 bytes of RGBA.
  * @param slim - Whether the arms are the slim ones.
- * @param url - The texture's address, whose last segment, a hash of the image, names the skin.
+ * @param url - The texture's address, whose last segment, a hash of the image, names the skin, or
+ *   undefined for the default skin.
+ * @param cape - The cape, which its address names the same way.
  * @returns The skin.
  */
-export const bedrockSkinOf = (sheet: Buffer, slim: boolean, url: string): Skin =>
+export const bedrockSkinOf = (sheet: Buffer, slim: boolean, url: string | undefined, cape?: JavaCape): Skin =>
     Skin.fromJWT({
-        SkinId: `jsprismarine:java_${url.slice(url.lastIndexOf('/') + 1)}`,
-        CapeId: '',
+        SkinId: url === undefined ? DEFAULT_SKIN_ID : `jsprismarine:java_${textureHashOf(url)}`,
+        CapeId: cape === undefined ? '' : `jsprismarine:java_cape_${textureHashOf(cape.url)}`,
         SkinResourcePatch: Buffer.from(
             slim
                 ? JSON.stringify({ geometry: { default: 'geometry.humanoid.customSlim' } })
@@ -278,11 +337,11 @@ export const bedrockSkinOf = (sheet: Buffer, slim: boolean, url: string): Skin =
         SkinImageWidth: SKIN_WIDTH,
         SkinGeometryData: '',
         SkinAnimationData: '',
-        CapeImageHeight: 0,
-        CapeImageWidth: 0,
-        CapeOnClassicSkin: false,
+        CapeImageHeight: cape === undefined ? 0 : CAPE_HEIGHT,
+        CapeImageWidth: cape === undefined ? 0 : CAPE_WIDTH,
+        CapeOnClassicSkin: cape !== undefined,
         SkinData: sheet.toString('base64'),
-        CapeData: '',
+        CapeData: cape?.rgba.toString('base64') ?? '',
         PremiumSkin: false,
         PersonaSkin: false,
         SkinColor: '#0',
@@ -296,11 +355,32 @@ export const bedrockSkinOf = (sheet: Buffer, slim: boolean, url: string): Skin =
 export type SkinFetch = (url: string, init: { readonly signal: AbortSignal }) => Promise<Response>;
 
 /**
- * The Bedrock skin for a Java player's own skin, fetched from Mojang's texture server.
- * @param property - The profile's signed `textures` property.
+ * Fetches and decodes one texture from Mojang's texture server.
+ * @param url - The texture's address.
  * @param fetchTexture - Sends the request.
- * @returns The skin, or undefined when the profile names none, or the texture cannot be read in
- *   time, which leaves the player on the default skin.
+ * @returns The image, or undefined when it cannot be read in time or is not a PNG this reads.
+ */
+const fetchTextureImage = async (url: string, fetchTexture: SkinFetch): Promise<RgbaImage | undefined> => {
+    try {
+        const response = await fetchTexture(url, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
+        if (!response.ok) return undefined;
+        const png = Buffer.from(await response.arrayBuffer());
+        return png.byteLength > MAX_PNG_BYTES ? undefined : decodePng(png);
+    } catch {
+        // Down, slow or refusing: the texture is not shown.
+        return undefined;
+    }
+};
+
+/**
+ * The Bedrock skin for a Java player's own skin and cape, fetched from Mojang's texture server
+ * side by side.
+ * @param property - The profile's signed `textures` property.
+ * @param fetchTexture - Sends each request.
+ * @returns The skin, or undefined when the profile names neither a skin nor a cape, or its skin
+ *   cannot be read in time, which leaves the player on the default skin. A profile that names
+ *   only a cape wears it over the default skin. A cape that cannot be read leaves the skin
+ *   without one.
  */
 export const fetchJavaSkin = async (
     property: JavaTexturesProperty,
@@ -308,16 +388,14 @@ export const fetchJavaSkin = async (
 ): Promise<Skin | undefined> => {
     const texture = skinTextureOf(property.value);
     if (texture === undefined) return undefined;
-    try {
-        const response = await fetchTexture(texture.url, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
-        if (!response.ok) return undefined;
-        const png = Buffer.from(await response.arrayBuffer());
-        if (png.byteLength > MAX_PNG_BYTES) return undefined;
-        const image = decodePng(png);
-        const sheet = image === undefined ? undefined : skinSheetOf(image);
-        return sheet === undefined ? undefined : bedrockSkinOf(sheet, texture.slim, texture.url);
-    } catch {
-        // Down, slow or refusing: the player keeps the default skin.
-        return undefined;
-    }
+    const { url, cape: capeUrl } = texture;
+    const [image, capeImage] = await Promise.all([
+        url === undefined ? undefined : fetchTextureImage(url, fetchTexture),
+        capeUrl === undefined ? undefined : fetchTextureImage(capeUrl, fetchTexture)
+    ]);
+    const sheet = url === undefined ? createDefaultSkinImage() : image === undefined ? undefined : skinSheetOf(image);
+    if (sheet === undefined) return undefined;
+    const rgba = capeImage === undefined ? undefined : capeImageOf(capeImage);
+    const cape = capeUrl === undefined || rgba === undefined ? undefined : { rgba, url: capeUrl };
+    return bedrockSkinOf(sheet, texture.slim, url, cape);
 };
