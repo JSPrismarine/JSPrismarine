@@ -69,6 +69,24 @@ export const writtenBookBehavior: ItemBehaviorSpec = {
 };
 
 /**
+ * The sound event an instrument names, inline in `minecraft:instrument` or as its registry
+ * entry. Its `sound_event` is Java's `Holder<SoundEvent>`, which is a registry id or a direct
+ * `{ sound_id }` event.
+ *
+ * @param instrument - The instrument's fields.
+ * @returns The sound event, or undefined when the fields name none.
+ */
+export const instrumentSoundEvent = (instrument: unknown): string | undefined => {
+    if (typeof instrument !== 'object' || instrument === null || !('sound_event' in instrument)) return undefined;
+    const event = instrument.sound_event;
+    if (typeof event === 'string') return event;
+    if (typeof event === 'object' && event !== null && 'sound_id' in event && typeof event.sound_id === 'string') {
+        return event.sound_id;
+    }
+    return undefined;
+};
+
+/**
  * A goat horn, which plays the instrument `minecraft:instrument` names and
  * then waits out its cooldown.
  *
@@ -86,15 +104,17 @@ export const goatHornBehavior: ItemBehaviorSpec = {
 
             const named = itemStack.params(instrument);
             const sound =
-                typeof named === 'string'
-                    ? named.replace('minecraft:', 'minecraft:item.goat_horn.sound.')
-                    : 'minecraft:item.goat_horn.sound.0';
+                typeof named === 'string' ? context.world.instrumentSound?.(named) : instrumentSoundEvent(named);
 
-            context.world.perform({
-                kind: 'play-sound',
-                sound,
-                position: context.world.stateOf(source).position
-            });
+            // An instrument nobody defines plays nothing, and the horn still goes on cooldown, as
+            // Java's `InstrumentItem.use` does with an empty holder.
+            if (sound !== undefined) {
+                context.world.perform({
+                    kind: 'play-sound',
+                    sound,
+                    position: context.world.stateOf(source).position
+                });
+            }
             context.world.perform({
                 kind: 'start-cooldown',
                 source,

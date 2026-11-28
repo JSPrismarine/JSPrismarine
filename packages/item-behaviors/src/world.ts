@@ -468,6 +468,14 @@ export interface WorldActions {
      */
     locate?(destination: string, origin: BlockPosition): BlockPosition | undefined;
     /**
+     * The sound event an instrument plays, from its `minecraft:instrument` registry entry, such
+     * as `minecraft:item.goat_horn.sound.0` for `minecraft:ponder_goat_horn`. Java keeps the
+     * instruments as data, so the server answers rather than the item package.
+     *
+     * @returns The sound event, or undefined when no instrument has that identifier.
+     */
+    instrumentSound?(instrument: string): string | undefined;
+    /**
      * Places an end crystal when the clicked block and the three-block spawn box are clear.
      *
      * The host owns the block and entity indexes needed to check Java's placement rules. It

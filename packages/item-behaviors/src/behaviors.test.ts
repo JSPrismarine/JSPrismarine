@@ -39,6 +39,7 @@ const world: WorldActions = {
     effectsOf: (potion) => current.effectsOf(potion),
     random: () => current.random(),
     locate: (destination, origin) => current.locate?.(destination, origin),
+    instrumentSound: (instrument) => current.instrumentSound?.(instrument),
     supports: (action) => current.supports?.(action) ?? true,
     placeEndCrystal: (base) => current.placeEndCrystal?.(base) ?? false,
     hangPainting: (position, face) => current.hangPainting?.(position, face) ?? false,
@@ -307,7 +308,7 @@ describe('weapons', () => {
 
         const falling = withWorld({ state: { fallDistance: 6 } });
         hitEntity(stackOf('minecraft:mace'));
-        expect(falling.performed('play-sound')[0]?.sound).toBe('minecraft:mace.smash_ground_heavy');
+        expect(falling.performed('play-sound')[0]?.sound).toBe('minecraft:item.mace.smash_ground_heavy');
     });
 
     it('throws a trident after a long enough draw and keeps it on a short one', () => {
@@ -782,9 +783,9 @@ describe('books, horns and bundles', () => {
     });
 
     it('plays a goat horn and then waits out its cooldown', () => {
-        const ready = withWorld();
+        const ready = withWorld({ instruments: { 'minecraft:ponder_goat_horn': 'minecraft:item.goat_horn.sound.0' } });
         expect(use(stackOf('minecraft:goat_horn'))?.cooldownTicks).toBe(140);
-        expect(ready.performed('play-sound')[0]?.sound).toContain('goat_horn');
+        expect(ready.performed('play-sound')[0]?.sound).toBe('minecraft:item.goat_horn.sound.0');
 
         withWorld({ state: { cooldownGroups: ['minecraft:goat_horn'] } });
         expect(use(stackOf('minecraft:goat_horn'))).toBeUndefined();

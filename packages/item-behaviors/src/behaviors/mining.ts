@@ -99,7 +99,7 @@ export const shearsBehavior: ItemBehaviorSpec = {
             context.world.perform({ kind: 'shear-entity', target });
             context.world.perform({
                 kind: 'play-sound',
-                sound: 'minecraft:mob.sheep.shear',
+                sound: 'minecraft:entity.sheep.shear',
                 position: context.world.stateOf(target).position
             });
 
