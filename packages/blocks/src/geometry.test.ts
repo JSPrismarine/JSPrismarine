@@ -134,6 +134,13 @@ describe('collisionShapeOf', () => {
         expect(collisionShapeOf(stateOf({ 'minecraft:collision_box': false }))).toEqual([]);
     });
 
+    it('gives a block whose collision boxes are none, or have no size, no boxes', () => {
+        expect(collisionShapeOf(stateOf({ 'minecraft:collision_box': [] }))).toEqual([]);
+        expect(
+            collisionShapeOf(stateOf({ 'minecraft:collision_box': { origin: [-8, 0, -8], size: [0, 0, 0] } }))
+        ).toEqual([]);
+    });
+
     it('normalizes a bottom slab and a carpet to their cell', () => {
         const slab = stateOf({ 'minecraft:collision_box': { origin: [-8, 0, -8], size: [16, 8, 16] } });
         const carpet = stateOf({ 'minecraft:collision_box': { origin: [-8, 0, -8], size: [16, 1, 16] } });
