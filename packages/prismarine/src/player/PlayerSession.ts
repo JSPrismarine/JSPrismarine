@@ -490,6 +490,9 @@ export default class PlayerSession {
      */
     private pendingCredits: Arrival | undefined;
 
+    /** The server tick the open trade screen was shown its offers in, or undefined with none open. */
+    private tradeOpenedAtTick: number | undefined;
+
     /** The last teleport sent to this client that it has not said it handled, and when. */
     private teleportAwaitingAck: { readonly x: number; readonly z: number; readonly sentAtTick: number } | undefined;
 
@@ -1453,8 +1456,8 @@ export default class PlayerSession {
      *
      * The screen is a window like a block's: it has two payment slots the player's items go into
      * and a result the trade comes out of, and closing it gives the payment back. It differs in
-     * being open on an actor, which the packet names, and in what follows the open: an
-     * `UpdateTradePacket` carrying the offers, which the client draws the screen from.
+     * being open on an actor and in being shown the trader's offers, which the client draws the
+     * screen from.
      *
      * @param trade - The trader, where its offers come from and what happens when the player leaves.
      * @returns The window, or undefined when this session already has a trade open on that trader.
@@ -1479,8 +1482,8 @@ export default class PlayerSession {
         this.reportContainer(opened, true);
 
         try {
-            await this.presenter.openContainer(opened, []);
-            await this.sendTradeOffers(opened);
+            this.tradeOpenedAtTick = this.server.getTick();
+            await this.presenter.openTrade(opened);
         } catch (error) {
             this.openWindows.delete(windowId);
             if (this.blockContainer === opened) this.blockContainer = undefined;
@@ -1491,9 +1494,17 @@ export default class PlayerSession {
         return opened;
     }
 
-    /** Sends the open trade screen the trader's offers as they stand, after a trade or a restock. */
+    /**
+     * Sends the open trade screen the trader's offers as they stand, after a trade or a restock.
+     *
+     * Nothing goes out in the tick the screen opened: a trader that had drawn no offers draws them
+     * for the open, which changes it, and the open already showed what it drew. The pinned
+     * servers send the offers once.
+     * @bdsSee open-trade
+     */
     public async sendTradeOffers(window: OpenBlockContainer | undefined = this.blockContainer): Promise<void> {
         if (window?.trade === undefined) return;
+        if (this.tradeOpenedAtTick === this.server.getTick()) return;
         await this.presenter.showTradeOffers(window);
     }
 

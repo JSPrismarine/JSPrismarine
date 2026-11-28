@@ -529,12 +529,18 @@ export interface SessionPresenter {
     openOwnInventory(): Promise<void>;
 
     /**
-     * Opens the screen of a block, or of the trader `window.trade` names, which the session has
-     * recorded as `window`, and shows what the block holds, one entry per slot.
+     * Opens the screen of a block, which the session has recorded as `window`, and shows what the
+     * block holds, one entry per slot.
      */
     openContainer(window: OpenBlockContainer, contents: readonly (Item | null)[]): Promise<void>;
 
-    /** Shows the open trade screen the trader's offers as they stand. */
+    /**
+     * Opens the screen of the trader `window.trade` names, which the session has recorded as
+     * `window`, with the trader's offers as they stand.
+     */
+    openTrade(window: OpenBlockContainer): Promise<void>;
+
+    /** Shows the open trade screen the trader's offers as they stand, after a trade or a restock. */
     showTradeOffers(window: OpenBlockContainer): Promise<void>;
 
     /** Shows the properties of the open screen that changed, by id, which is how a progress bar moves. */

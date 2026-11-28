@@ -979,6 +979,9 @@ export class JavaPresenter implements SessionPresenter {
     public async openContainer(): Promise<void> {}
 
     /** Sends nothing: no trade screen is open on a Java client; see {@link openContainer}. */
+    public async openTrade(): Promise<void> {}
+
+    /** Sends nothing: no trade screen is open on a Java client; see {@link openContainer}. */
     public async showTradeOffers(): Promise<void> {}
 
     /** Sends nothing: no screen is open on a Java client; see {@link openContainer}. */
