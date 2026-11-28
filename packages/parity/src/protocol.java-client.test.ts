@@ -1117,17 +1117,20 @@ const BEHAVIORS: readonly Behavior[] = [
         area: 'containers',
         java: 'A survival client moves, splits, drags and crafts stacks by clicking slots, and closes the window.',
         needs: [
-            // Read, and answered with the window as the server holds it: a click moves nothing
-            // until the server applies it.
-            decoded(ContainerClick, 'pick up a stack', {
-                window: 0,
-                stateId: 1,
-                slot: 36,
-                button: 0,
-                input: 'pickup',
-                changed: [{ slot: 36, stack: null }],
-                carried: { item: 'minecraft:stone', count: 1, added: [], removed: [] }
-            }),
+            decoded(
+                ContainerClick,
+                'pick up a stack',
+                {
+                    window: 0,
+                    stateId: 1,
+                    slot: 36,
+                    button: 0,
+                    input: 'pickup',
+                    changed: [{ slot: 36, stack: null }],
+                    carried: { item: 'minecraft:stone', count: 1, added: [], removed: [] }
+                },
+                { kind: 'clickContainer', window: 0, slot: 36, button: 0, input: 'pickup' }
+            ),
             decoded(ContainerCloseServerbound, 'close a window', { window: 2 }, { kind: 'closeContainer', window: 2 }),
             sent('play/clientbound/set_cursor_item'),
             sent('play/clientbound/set_player_inventory')

@@ -48,6 +48,7 @@ import {
     ContainerSetContent,
     ContainerSetSlot,
     OpenScreen,
+    SetCursorItem,
     PlayerCombatKill,
     Respawn,
     SetHealth,
@@ -980,8 +981,10 @@ export class JavaPresenter implements SessionPresenter {
     /** Sends one slot of the inventory window. */
     public async showOwnSlot(container: ShownContainer, slot: number, stack: ShownStack | null): Promise<void> {
         // The cursor is no slot of the inventory window, and a Java client is told it apart.
-        // Known gap: `Set Cursor Item` is not defined, so the server's cursor goes unshown.
-        if (container === 'cursor') return;
+        if (container === 'cursor') {
+            this.send(SetCursorItem, { item: this.javaStackOf(stack) });
+            return;
+        }
         this.send(ContainerSetSlot, {
             window: INVENTORY_WINDOW,
             stateId: ++this.stateId,
@@ -1010,14 +1013,13 @@ export class JavaPresenter implements SessionPresenter {
 
     /**
      * Sends `Set Container Content` for the open screen as the server holds it: the block's slots,
-     * the player's own below them and what the cursor carries. A click the server does not apply
-     * is answered with it, so the client puts back what it predicted.
-     * @param window - The window, which is answered only while it is the open screen.
+     * the player's own below them and what the cursor carries.
+     * @param window - The window, which is shown only while it is the open screen.
      * @param contents - The block's slots.
      * @param inventory - The player's own inventory.
      * @param cursor - What the cursor carries.
      */
-    public showScreen(
+    private showScreen(
         window: number,
         contents: readonly (ShownStack | null)[],
         inventory: ShownInventory,

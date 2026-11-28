@@ -114,11 +114,20 @@ Progress:
   `closeContainer`. A `Click Container` is answered with the window as the server holds it, so
   the client puts back what it predicted, until clicks decode into stack moves
   ([#3769](https://github.com/JSPrismarine/JSPrismarine/issues/3769)).
-- Slice 5.2, the stack move model: under review. `inventory/stackMoves.ts` moves a count of a
+- Slice 5.2, the stack move model: merged in
+  [#3933](https://github.com/JSPrismarine/JSPrismarine/pull/3933). `inventory/stackMoves.ts` moves a count of a
   stack between two slots, swaps two and takes a count off one, generic over how a caller names
   its slots, with the rules `ItemStackRequestHandler` had: when two stacks merge, when they trade
   places, which keeps the stack's network id, and that a furnace's result takes nothing. Bedrock's
   take, place, swap, drop and destroy run through it, unchanged. Java's clicks decode into it next.
+- Slice 5.3, Java's clicks, part 1: under review. `Click Container` decodes into the
+  `clickContainer` intent, which `containerClicks` carries out as vanilla's menu does, over the
+  moves of `stackMoves`: a left or right click picks up, puts down, splits, merges or trades a
+  stack, a click outside the window throws, a shift-click moves to the other part of the window,
+  a number key swaps with a hotbar slot or the off hand, Q throws, a double-click gathers and a
+  creative middle click copies. It applies in the player's own inventory window, and an armor
+  slot takes only its own piece. A block's window, a drag and the crafting grid apply nothing
+  yet, and every click is shown back as the server holds the window, with `Set Cursor Item`.
 
 ## Problem
 
