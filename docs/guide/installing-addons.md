@@ -352,15 +352,19 @@ with in <!-- fact:javaContent.file -->`java-content.json`<!-- /fact --> beside `
 item, and keeps that record for good, so an item a player holds keeps its look when the server
 restarts or an addon is removed and installed again. Keep the file with the server's worlds.
 
-An addon's custom blocks that are full cubes reach Java players as well: each block state is sent
-as a note block state the server sets aside for it, which the converted pack draws with the
-block's own textures. Real note blocks look and sound as before. A custom block takes as long to
-mine as its addon says: while a Java player mines one, the server stops the client's own mining,
-shows the cracks itself and breaks the block when its time is up. The client still plays a note
-block's sounds for it. A block of any
-other shape is sent as stone, or as air when nothing collides with it. The server records which
-note block state each block state borrows in the same file, so a placed block keeps its look from
-one start to the next.
+An addon's custom blocks reach Java players as well: each block state is sent as a state of a
+vanilla block the server sets aside for it, which the converted pack draws as the block, a cube
+over its own textures or its own geometry. A block that collides borrows a note block state, and
+one nothing collides with a tripwire state, which a Java player walks through as on Bedrock; when
+one kind runs out, a block takes the other. A block that gives light is sent as Java's invisible
+light block instead, since a Java client lights the world from the blocks it is sent. Real note
+blocks and tripwires look and sound as before. A Java model has one shape, so a block collides on
+Java as a full cube or not at all, a bone hidden by a Molang expression stays visible, and a cube
+reaching more than a block past the block's own space is left out. A custom block takes as long to mine as its addon says: while a
+Java player mines one, the server stops the client's own mining, shows the cracks itself and
+breaks the block when its time is up. The client still plays the borrowed block's sounds for it.
+The server records which state each block state borrows in the same file, so a placed block keeps
+its look from one start to the next.
 
 To show players fewer packs, set `java-resource-pack-merge` to merge addons into one pack each.
 Each entry names the addons it takes by glob patterns over their keys in `addons.json`, and may give

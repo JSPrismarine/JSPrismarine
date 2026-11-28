@@ -1,48 +1,54 @@
 /**
- * Custom blocks as a Java client sees them: each full-cube custom block state is sent as a spare
- * `minecraft:note_block` state it borrows for good, which the converted resource pack draws as a
- * cube over the block's face textures. Every real note block is sent as the one note block state
- * the pack leaves vanilla; all 1350 states draw the same vanilla model, and a note block's sound
- * and particles come from the server's block events rather than its state.
+ * Custom blocks as a Java client sees them: each custom block state is sent as a state of a
+ * vanilla block it borrows for good, which the converted resource pack draws as the custom block,
+ * a cube over its faces' textures or its own geometry. A state that collides borrows a note block,
+ * a full cube, and one that does not a tripwire, which has nothing to collide with; when its pool
+ * runs out it takes the other. The real blocks of each are sent with the values the pack leaves
+ * vanilla (`BORROWED_BLOCKS`), which their vanilla models never read.
  */
-import { geometryComponent, materialInstancesComponent } from '@jsprismarine/blocks/components';
+import {
+    geometryComponent,
+    lightEmission,
+    materialInstancesComponent,
+    transformation
+} from '@jsprismarine/blocks/components';
 import type { BlockType } from '@jsprismarine/blocks';
-import type { CubeFace, JavaBorrowedBlock, JavaCustomBlockState } from '@jsprismarine/java-packs/convert';
+import { collisionShapeOf } from '@jsprismarine/blocks/geometry';
+import type { BorrowedBlockPool } from '@jsprismarine/java-packs/borrowedBlocks';
+import { BORROWED_BLOCKS, propertiesOf, variantSpelling } from '@jsprismarine/java-packs/borrowedBlocks';
+import type { JavaBorrowedBlock, JavaCustomBlockState } from '@jsprismarine/java-packs/convert';
 import { BLOCK_STATES } from '@jsprismarine/protocol/java/versions/newest';
 
 import { BlockRuntimeIds } from '../../block/state/BlockRuntimeIds';
 import { isRecord } from '../../utils/isRecord';
 import type { JavaContentAssignments } from './JavaContentAssignments';
 
-/** The vanilla block full-cube custom blocks borrow states of. */
-export const NOTE_BLOCK = 'minecraft:note_block';
-
-/** The note block state every real note block is sent as, whose vanilla model the pack keeps. */
-export const REAL_NOTE_BLOCK_VARIANT = 'instrument=harp,note=0,powered=false';
-
 /** A borrowed state as the assignments spell it: the block, then its variant in brackets. */
 const borrowedKey = (block: string, variant: string): string => `${block}[${variant}]`;
 
-/** The variant a borrowed state's key spells. */
-const variantOf = (key: string): string => key.slice(key.indexOf('[') + 1, -1);
+/** The block and the variant a borrowed state's key spells. */
+const borrowedOf = (key: string): { readonly block: string; readonly variant: string } => ({
+    block: key.slice(0, key.indexOf('[')),
+    variant: key.slice(key.indexOf('[') + 1, -1)
+});
 
-/** A block state's properties as a blockstates variant spells them: by name, as vanilla's files do. */
-const variantSpelling = (properties: Readonly<Record<string, string>>): string =>
-    Object.keys(properties)
-        .sort()
-        .map((name) => `${name}=${properties[name]}`)
-        .join(',');
+/** Whether a state is a real block's, with every value the pool fixes. */
+const isReal = (pool: BorrowedBlockPool, properties: Readonly<Record<string, string>>): boolean =>
+    Object.entries(pool.real).every(([name, value]) => properties[name] === value);
 
-/** Every note block state but the real blocks', in id order, which is the order they are lent. */
-export const noteBlockPool = (): string[] => {
-    const pool: string[] = [];
+/**
+ * Every state of a borrowed block but the real blocks', in id order, which is the order they are
+ * lent.
+ * @param pool - The borrowed block.
+ */
+export const borrowedPoolOf = (pool: BorrowedBlockPool): string[] => {
+    const lent: string[] = [];
     for (let id = 0; id < BLOCK_STATES.size; id++) {
         const state = BLOCK_STATES.stateOf(id);
-        if (state?.name !== NOTE_BLOCK) continue;
-        const variant = variantSpelling(state.properties);
-        if (variant !== REAL_NOTE_BLOCK_VARIANT) pool.push(borrowedKey(NOTE_BLOCK, variant));
+        if (state?.name !== pool.block || isReal(pool, state.properties)) continue;
+        lent.push(borrowedKey(pool.block, variantSpelling(state.properties)));
     }
-    return pool;
+    return lent;
 };
 
 /** A custom block state as the content holds it, with what the Java view reads of it. */
@@ -56,6 +62,16 @@ export interface BedrockBlockState {
     readonly geometry: string | undefined;
     /** Its material instances, by face name or `*`: a texture short name or another instance's name. */
     readonly materials: ReadonlyMap<string, { readonly texture: string } | string>;
+    /** Whether anything collides with it, which picks the pool it borrows from; true when absent. */
+    readonly collides?: boolean;
+    /** The light it gives, 0 to 15; none when absent. */
+    readonly light?: number;
+    /** The geometry's bones it hides. */
+    readonly hiddenBones?: readonly string[];
+    /** The rotation its `minecraft:transformation` turns it by, in degrees. */
+    readonly rotation?: readonly [number, number, number];
+    /** Where that rotation turns about, from the block's center, in blocks. */
+    readonly rotationPivot?: readonly [number, number, number];
 }
 
 /** The custom state's key in the assignments: its identifier and its values in name order. */
@@ -65,42 +81,26 @@ export const blockStateKey = ({ identifier, values }: Pick<BedrockBlockState, 'i
         .map((name) => `${name}=${String(values[name])}`)
         .join(',')}]`;
 
-/** Whether the state draws as a full cube, which the note block pool fits. */
+/** Whether a geometry is the plain cube, which needs none of its own. */
 const isFullCube = (geometry: string | undefined): boolean =>
     geometry === undefined || geometry === 'minecraft:geometry.full_block';
 
 /**
- * A face's texture short name: the face's own instance, or `*`'s, following an instance that names
- * another, as Bedrock resolves them.
+ * Each material instance's texture short name, following an instance that names another, as
+ * Bedrock resolves them: by the instance's name, with `*` for the rest.
  */
-const faceTexture = (materials: BedrockBlockState['materials'], face: CubeFace): string => {
-    const seen = new Set<string>();
-    let instance = materials.get(face) ?? materials.get('*');
-    while (typeof instance === 'string' && !seen.has(instance)) {
-        seen.add(instance);
-        instance = materials.get(instance);
+const materialTextures = (materials: BedrockBlockState['materials']): Record<string, string> => {
+    const resolved: Record<string, string> = {};
+    for (const name of [...materials.keys()].sort()) {
+        const seen = new Set<string>();
+        let instance = materials.get(name);
+        while (typeof instance === 'string' && !seen.has(instance)) {
+            seen.add(instance);
+            instance = materials.get(instance) ?? materials.get('*');
+        }
+        if (typeof instance === 'object') resolved[name] = instance.texture;
     }
-    return typeof instance === 'object' ? instance.texture : '';
-};
-
-/** The textures of a cube's faces. */
-const cubeTextures = (materials: BedrockBlockState['materials']): Record<CubeFace, string> => ({
-    up: faceTexture(materials, 'up'),
-    down: faceTexture(materials, 'down'),
-    north: faceTexture(materials, 'north'),
-    south: faceTexture(materials, 'south'),
-    east: faceTexture(materials, 'east'),
-    west: faceTexture(materials, 'west')
-});
-
-/** A variant's properties, by name. */
-const propertiesOf = (variant: string): Record<string, string> => {
-    const properties: Record<string, string> = {};
-    for (const pair of variant.split(',')) {
-        const equals = pair.indexOf('=');
-        properties[pair.slice(0, equals)] = pair.slice(equals + 1);
-    }
-    return properties;
+    return resolved;
 };
 
 /** A Java resource location's path characters. */
@@ -114,29 +114,36 @@ const blockModelKey = (identifier: string): string => {
         : `${resourcePath(identifier.slice(0, colon))}:block/${resourcePath(identifier.slice(colon + 1))}`;
 };
 
+/** Whether a rotation turns at all. */
+const turns = (rotation: readonly number[] | undefined): rotation is readonly [number, number, number] =>
+    rotation !== undefined && rotation.some((angle) => angle !== 0);
+
 /** The content's custom block states, each with the borrowed state it is sent as. */
 export class JavaCustomBlocks {
     /** Each custom state's Java state id, by its network runtime id. */
     private readonly javaIds = new Map<number, number>();
-    private readonly drawn: JavaCustomBlockState[] = [];
+    /** The states each borrowed block draws, by block. */
+    private readonly drawn = new Map<string, JavaCustomBlockState[]>();
     /** The block model each custom block's first drawn state uses, by identifier, for its item. */
     private readonly firstModels = new Map<string, string>();
     /** How many custom states found no borrowed state, which then take their substitutes. */
     private unplaced = 0;
-    private readonly pool = noteBlockPool();
+    private readonly pools = BORROWED_BLOCKS.map((pool) => ({ pool, states: borrowedPoolOf(pool) }));
 
     /** @param assignments - The assignments, which a new custom block state is added to. */
     public constructor(private readonly assignments: JavaContentAssignments) {}
 
     /**
-     * Gives every full-cube custom block state the content has a borrowed state, keeping the ones
-     * it already has, and writes the file when any was new. A state of another shape, or one that
-     * finds the pool empty, keeps the substitute the block translation gives it.
+     * Gives every custom block state the content has a borrowed state, keeping the ones it already
+     * has, and writes the file when any was new: from the pool of its shape, or the other one when
+     * that is full. A state no pool has room for keeps the substitute the block translation gives it.
+     * So does a state that gives light: a Java client lights the world from the states it is sent,
+     * and no borrowed state gives any, where its substitute, Java's `minecraft:light`, does.
      * @param states - The content's custom block states.
      */
     public async update(states: Iterable<BedrockBlockState>): Promise<void> {
         this.javaIds.clear();
-        this.drawn.length = 0;
+        this.drawn.clear();
         this.firstModels.clear();
         this.unplaced = 0;
         // One model per distinct look of a block, named after the block, then numbered.
@@ -144,28 +151,48 @@ export class JavaCustomBlocks {
         const modelCounts = new Map<string, number>();
         const sorted = [...states].sort((a, b) => (blockStateKey(a) < blockStateKey(b) ? -1 : 1));
         for (const state of sorted) {
-            if (!isFullCube(state.geometry)) continue;
-            const borrowed = this.assignments.assignBlock(blockStateKey(state), this.pool);
+            if ((state.light ?? 0) > 0) continue;
+            const key = blockStateKey(state);
+            const collides = state.collides ?? true;
+            const order = [
+                ...this.pools.filter(({ pool }) => pool.collides === collides),
+                ...this.pools.filter(({ pool }) => pool.collides !== collides)
+            ];
+            let borrowed: string | undefined;
+            for (const { states: pool } of order) {
+                borrowed = this.assignments.assignBlock(key, pool);
+                if (borrowed !== undefined) break;
+            }
             if (borrowed === undefined) {
                 this.unplaced++;
                 continue;
             }
-            const variant = variantOf(borrowed);
-            const javaId = BLOCK_STATES.idOf(NOTE_BLOCK, propertiesOf(variant));
+            const { block, variant } = borrowedOf(borrowed);
+            const javaId = BLOCK_STATES.idOf(block, propertiesOf(variant));
             if (javaId === undefined) continue;
             this.javaIds.set(state.runtimeId, javaId);
-            const textures = cubeTextures(state.materials);
-            const look = `${state.identifier} ${JSON.stringify(textures)}`;
-            let model = modelsByLook.get(look);
+            const look: Omit<JavaCustomBlockState, 'variant' | 'model'> = {
+                materials: materialTextures(state.materials),
+                ...(isFullCube(state.geometry) ? {} : { geometry: state.geometry }),
+                ...(state.hiddenBones === undefined || state.hiddenBones.length === 0
+                    ? {}
+                    : { hiddenBones: [...state.hiddenBones].sort() }),
+                ...(turns(state.rotation) ? { rotation: state.rotation } : {}),
+                ...(turns(state.rotation) && turns(state.rotationPivot) ? { rotationPivot: state.rotationPivot } : {})
+            };
+            const lookKey = `${state.identifier} ${JSON.stringify(look)}`;
+            let model = modelsByLook.get(lookKey);
             if (model === undefined) {
                 const base = blockModelKey(state.identifier);
                 const count = (modelCounts.get(base) ?? 0) + 1;
                 modelCounts.set(base, count);
                 model = count === 1 ? base : `${base}_${count}`;
-                modelsByLook.set(look, model);
+                modelsByLook.set(lookKey, model);
             }
             if (!this.firstModels.has(state.identifier)) this.firstModels.set(state.identifier, model);
-            this.drawn.push({ variant, model, textures });
+            const drawn = this.drawn.get(block) ?? [];
+            drawn.push({ variant, model, ...look });
+            this.drawn.set(block, drawn);
         }
         await this.assignments.save();
     }
@@ -185,18 +212,9 @@ export class JavaCustomBlocks {
         return this.unplaced;
     }
 
-    /** The borrowed blocks the converted pack draws, none when no custom state borrows one. */
+    /** The borrowed blocks the converted pack draws, only those a custom state borrows, by block. */
     public borrowedBlocks(): readonly JavaBorrowedBlock[] {
-        return this.drawn.length === 0
-            ? []
-            : [
-                  {
-                      block: NOTE_BLOCK,
-                      vanilla: REAL_NOTE_BLOCK_VARIANT,
-                      vanillaModel: 'minecraft:block/note_block',
-                      states: this.drawn
-                  }
-              ];
+        return [...this.drawn].sort(([a], [b]) => (a < b ? -1 : 1)).map(([block, states]) => ({ block, states }));
     }
 }
 
@@ -218,12 +236,24 @@ export const customBlockStatesOf = function* (types: Iterable<BlockType>): Gener
                 else if (isRecord(instance) && typeof instance.texture === 'string')
                     materials.set(face, { texture: instance.texture });
             }
+            const turn = state.content.params(transformation);
+            const hiddenBones =
+                geometry === undefined || typeof geometry === 'string'
+                    ? []
+                    : Object.entries(geometry.boneVisibility)
+                          .filter(([, visible]) => visible === false || visible === 'false' || visible === 0)
+                          .map(([bone]) => bone);
             yield {
                 identifier: type.identifier,
                 values: state.values,
                 runtimeId,
                 geometry: typeof geometry === 'string' ? geometry : geometry?.identifier,
-                materials
+                materials,
+                // As the server collides: no boxes, or only boxes of no size, collide with nothing.
+                collides: collisionShapeOf(state).length > 0,
+                light: state.content.params(lightEmission) ?? 0,
+                hiddenBones,
+                ...(turn === undefined ? {} : { rotation: turn.rotation, rotationPivot: turn.rotationPivot })
             };
         }
     }

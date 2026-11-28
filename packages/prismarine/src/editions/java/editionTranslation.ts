@@ -15,13 +15,13 @@ import {
     javaIdentifierToBedrock,
     javaItemToBedrock
 } from '@jsprismarine/mapping';
+import { BORROWED_BLOCKS } from '@jsprismarine/java-packs/borrowedBlocks';
 import { BLOCK_STATES, CONFIGURATION, ENTITY_TYPES, ITEMS } from '@jsprismarine/protocol/java/versions/newest';
 
 import { blockFromContent } from '../../block/Block';
 import { BlockRuntimeIds } from '../../block/state/BlockRuntimeIds';
 import type { ServerContent } from '../../content/ServerContent';
 import type { JavaCustomBlocks } from './JavaCustomBlocks';
-import { NOTE_BLOCK } from './JavaCustomBlocks';
 
 /** A value with a Bedrock form and a Java form, translated either way. */
 export interface EditionTranslation<Bedrock, Java> {
@@ -64,8 +64,10 @@ export const cachedTranslation = <Bedrock, Java>(
  * fallback the loss names, and one it does not know becomes air.
  *
  * A custom block state that borrows a vanilla state is sent as that state, which the converted
- * resource pack draws as the custom block, and every real note block as the one note block state
- * the pack leaves vanilla, so none draws as a custom block.
+ * resource pack draws as the custom block, and every real block of a borrowed kind with the
+ * values the pack leaves vanilla (`BORROWED_BLOCKS`), so none draws as a custom block: a note
+ * block as one state, whose sound comes from its block events, and a tripwire neither disarmed
+ * nor powered, which its model never shows.
  * @param content - The server's content, read when a block is first sent, which says whether a
  *   Bedrock-only block collides and how much light it gives. Without it every such block is stone.
  * @param customBlocks - The borrowed states custom blocks are sent as, which must be assigned before
@@ -76,11 +78,9 @@ export const javaBlockTranslation = (
     content: () => ServerContent | undefined = () => undefined,
     customBlocks?: Pick<JavaCustomBlocks, 'javaStateOf'>
 ): EditionTranslation<number, number> => {
-    const realNoteBlock = BLOCK_STATES.idOf(NOTE_BLOCK, {
-        instrument: 'harp',
-        note: '0',
-        powered: 'false'
-    });
+    const borrowedPools = new Map<string, Readonly<Record<string, string>>>(
+        BORROWED_BLOCKS.map(({ block, real }) => [block, real])
+    );
     const javaAir = BLOCK_STATES.idOf('minecraft:air') ?? 0;
     const javaStone = BLOCK_STATES.idOf('minecraft:stone') ?? 1;
     const bedrockAir = () => BlockRuntimeIds.getByName('minecraft:air');
@@ -101,8 +101,9 @@ export const javaBlockTranslation = (
             if (state === null || state.name === 'minecraft:air') return javaAir;
             const mapped = bedrockBlockStateToJava(state.name, state.properties);
             if (mapped.kind !== 'mapped') return unmapped(state.name, state.properties);
-            if (mapped.java.name === NOTE_BLOCK && realNoteBlock !== undefined) return realNoteBlock;
-            return BLOCK_STATES.idOf(mapped.java.name, mapped.java.properties) ?? javaStone;
+            const real = borrowedPools.get(mapped.java.name);
+            const properties = real === undefined ? mapped.java.properties : { ...mapped.java.properties, ...real };
+            return BLOCK_STATES.idOf(mapped.java.name, properties) ?? javaStone;
         },
         toBedrock: (javaId) => {
             const java = BLOCK_STATES.stateOf(javaId);

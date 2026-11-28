@@ -7,13 +7,9 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { JavaContentAssignments } from './JavaContentAssignments';
 import type { BedrockBlockState } from './JavaCustomBlocks';
-import {
-    blockStateKey,
-    JavaCustomBlocks,
-    NOTE_BLOCK,
-    noteBlockPool,
-    REAL_NOTE_BLOCK_VARIANT
-} from './JavaCustomBlocks';
+import { BORROWED_BLOCKS } from '@jsprismarine/java-packs/borrowedBlocks';
+
+import { blockStateKey, borrowedPoolOf, JavaCustomBlocks } from './JavaCustomBlocks';
 import { BlockRuntimeIds } from '../../block/state/BlockRuntimeIds';
 import { javaBlockTranslation } from './editionTranslation';
 
@@ -43,15 +39,29 @@ const lamp = (lit: boolean, runtimeId: number): BedrockBlockState => ({
     ])
 });
 
-describe('noteBlockPool', () => {
-    it("lends every note block state but the real blocks'", () => {
+const [NOTE_BLOCKS, TRIPWIRES] = BORROWED_BLOCKS;
+const NOTE_BLOCK = NOTE_BLOCKS.block;
+const TRIPWIRE = TRIPWIRES.block;
+const noteBlockPool = () => borrowedPoolOf(NOTE_BLOCKS);
+
+/** How many states a Java block has. */
+const statesOf = (block: string) =>
+    Array.from({ length: BLOCK_STATES.size }, (_, id) => BLOCK_STATES.stateOf(id)).filter(
+        (state) => state?.name === block
+    ).length;
+
+describe('borrowedPoolOf', () => {
+    it("lends every note block state but the real blocks' one", () => {
         const pool = noteBlockPool();
-        const noteBlockStates = Array.from({ length: BLOCK_STATES.size }, (_, id) => BLOCK_STATES.stateOf(id)).filter(
-            (state) => state?.name === NOTE_BLOCK
-        ).length;
-        expect(pool).toHaveLength(noteBlockStates - 1);
-        expect(pool).not.toContain(`${NOTE_BLOCK}[${REAL_NOTE_BLOCK_VARIANT}]`);
+        expect(pool).toHaveLength(statesOf(NOTE_BLOCK) - 1);
+        expect(pool).not.toContain(`${NOTE_BLOCK}[instrument=harp,note=0,powered=false]`);
         expect(new Set(pool).size).toBe(pool.length);
+    });
+
+    it('lends every tripwire state that is disarmed or powered, leaving the real ones every connection', () => {
+        const pool = borrowedPoolOf(TRIPWIRES);
+        expect(pool).toHaveLength((statesOf(TRIPWIRE) * 3) / 4);
+        expect(pool.every((key) => key.includes('disarmed=true') || key.includes('powered=true'))).toBe(true);
     });
 });
 
@@ -68,21 +78,45 @@ describe('JavaCustomBlocks', () => {
         const on = blocks.javaStateOf(102);
         expect(BLOCK_STATES.stateOf(off!)?.name).toBe(NOTE_BLOCK);
         expect(on).not.toBe(off);
-        // A block of another shape borrows nothing yet, and keeps its substitute.
-        expect(blocks.javaStateOf(103)).toBeUndefined();
+        // A block of its own geometry borrows a note block too, and draws the geometry.
+        expect(BLOCK_STATES.stateOf(blocks.javaStateOf(103)!)?.name).toBe(NOTE_BLOCK);
 
         const [borrowed] = blocks.borrowedBlocks();
-        expect(borrowed).toMatchObject({ block: NOTE_BLOCK, vanilla: REAL_NOTE_BLOCK_VARIANT });
-        expect(borrowed?.states.map(({ model }) => model)).toEqual(['loopback:block/lamp', 'loopback:block/lamp_2']);
-        expect(borrowed?.states[0]?.textures).toEqual({
-            up: 'lamp_top',
-            down: 'lamp_off',
-            north: 'lamp_off',
-            south: 'lamp_off',
-            east: 'lamp_off',
-            west: 'lamp_off'
-        });
+        expect(borrowed?.block).toBe(NOTE_BLOCK);
+        expect(borrowed?.states.map(({ model }) => model)).toEqual([
+            'loopback:block/chair',
+            'loopback:block/lamp',
+            'loopback:block/lamp_2'
+        ]);
+        expect(borrowed?.states[0]?.geometry).toBe('geometry.loopback.chair');
+        expect(borrowed?.states[1]?.materials).toEqual({ '*': 'lamp_off', up: 'lamp_top', top: 'lamp_top' });
         expect(blocks.blockModelOf('loopback:lamp')).toBe('loopback:block/lamp');
+    });
+
+    it('sends a state nothing collides with as a tripwire, and one that collides as a note block once tripwires run out', async () => {
+        const blocks = await blocksIn();
+        const rug = { ...lamp(false, 201), identifier: 'loopback:rug', collides: false };
+        await blocks.update([rug, { ...lamp(true, 202), rotation: [0, 90, 0] as const }]);
+        expect(BLOCK_STATES.stateOf(blocks.javaStateOf(201)!)?.name).toBe(TRIPWIRE);
+        expect(BLOCK_STATES.stateOf(blocks.javaStateOf(202)!)?.name).toBe(NOTE_BLOCK);
+        expect(blocks.borrowedBlocks().map(({ block }) => block)).toEqual([NOTE_BLOCK, TRIPWIRE]);
+        expect(blocks.borrowedBlocks()[0]?.states[0]?.rotation).toEqual([0, 90, 0]);
+
+        const crowded = await blocksIn();
+        const rugs = Array.from({ length: borrowedPoolOf(TRIPWIRES).length + 1 }, (_, n) => ({
+            ...rug,
+            runtimeId: 3000 + n,
+            values: { 'loopback:n': n }
+        }));
+        await crowded.update(rugs);
+        expect(BLOCK_STATES.stateOf(crowded.javaStateOf(3000 + rugs.length - 1)!)?.name).toBe(NOTE_BLOCK);
+    });
+
+    it('leaves a state that gives light to its substitute, which a Java client lights the world with', async () => {
+        const blocks = await blocksIn();
+        await blocks.update([{ ...lamp(true, 401), collides: false, light: 15 }]);
+        expect(blocks.javaStateOf(401)).toBeUndefined();
+        expect(blocks.borrowedBlocks()).toEqual([]);
     });
 
     it('keeps the borrowed state of each custom state from one start to the next', async () => {
@@ -98,15 +132,14 @@ describe('JavaCustomBlocks', () => {
 
     it('counts the states the pool has no room for, which keep their substitutes', async () => {
         const blocks = await blocksIn();
-        const states = Array.from({ length: noteBlockPool().length + 2 }, (_, n) => ({
+        const room = noteBlockPool().length + borrowedPoolOf(TRIPWIRES).length;
+        const states = Array.from({ length: room + 2 }, (_, n) => ({
             ...lamp(false, 1000 + n),
             values: { 'loopback:n': n }
         }));
         await blocks.update(states);
         expect(blocks.unplacedStates).toBe(2);
-        expect(new Set(states.map(({ runtimeId }) => blocks.javaStateOf(runtimeId))).size).toBe(
-            noteBlockPool().length + 1
-        );
+        expect(new Set(states.map(({ runtimeId }) => blocks.javaStateOf(runtimeId))).size).toBe(room + 1);
     });
 });
 
@@ -127,5 +160,21 @@ describe('javaBlockTranslation with custom blocks', () => {
         const bedrock = BlockRuntimeIds.tryGetByState('minecraft:noteblock', {});
         expect(bedrock).not.toBeNull();
         expect(translation.toJava(bedrock!)).toBe(realNoteBlock);
+    });
+
+    it('sends a real tripwire neither disarmed nor powered, which its model never shows', () => {
+        const translation = javaBlockTranslation();
+        const tripwire = BlockRuntimeIds.tryGetByState('minecraft:trip_wire', {
+            attached_bit: true,
+            disarmed_bit: true,
+            powered_bit: true,
+            suspended_bit: true
+        });
+        expect(tripwire).not.toBeNull();
+        expect(BLOCK_STATES.stateOf(translation.toJava(tripwire!))?.properties).toMatchObject({
+            attached: 'true',
+            disarmed: 'false',
+            powered: 'false'
+        });
     });
 });
