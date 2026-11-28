@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 
 import type { Scenario } from '../scenario.mts';
-import { lookTo, sleep, waitTicks } from '../scenario.mts';
+import { lookTo, sleep, vec3, waitTicks } from '../scenario.mts';
 
 /** Counts item actors visible to the client. */
 const itemActorCount = (state: Record<string, unknown>): number => {
@@ -35,9 +35,8 @@ export const itemDropPickup: Scenario = {
             await sleep(250);
         }
 
-        // Looking a little down, so both land a block or so ahead, from the same point at the
-        // same speed: within half a block of each other, which is where stacks merge. One stack
-        // of two dropped one at a time, which used to lose the second dirt (#2957).
+        // Looking a little down, so both land a block or so ahead. One stack of two dropped one at
+        // a time, which used to lose the second dirt (#2957).
         await lookTo(client, 0, 30);
         server.command(`replaceitem entity ${playerName} slot.hotbar 0 minecraft:dirt 2`);
         deadline = Date.now() + 20_000;
@@ -48,6 +47,9 @@ export const itemDropPickup: Scenario = {
         await waitTicks(server, 2);
         for (let drop = 1; drop <= 2; drop += 1) {
             await client.input({ press: ['key.drop'], press_frames: 2 });
+            // The press and its release both drawn before the next press: on a client drawing a
+            // few frames a second, a press sent while it still held the last one never dropped.
+            await client.waitFrames(4);
             deadline = Date.now() + 20_000;
             // Exactly one fewer: a press that dropped both at once would skip the merge this checks.
             while ((await dirtHeld()) !== 2 - drop) {
@@ -57,8 +59,13 @@ export const itemDropPickup: Scenario = {
             await waitTicks(server, 2);
         }
 
-        // Both stacks have left the hand. They lie still within a second, and once the second
-        // has been drawn into the first the client is left drawing one item actor.
+        // Both stacks have left the hand. A thrown stack flies off with a random spread, as in
+        // Java, so the two can land too far apart to merge. Put them on one spot two blocks
+        // ahead, past the player's reach, so walking onto them is what picks them up. Once the
+        // second has been drawn into the first the client is left drawing one item actor.
+        await waitTicks(server, 10);
+        const [feetX, feetY, feetZ] = vec3(await client.state(), 'feet');
+        server.command(`teleport @e[type=item] ${feetX} ${feetY} ${feetZ + 2}`);
         deadline = Date.now() + 20_000;
         let seen = itemActorCount(await client.state());
         while (seen !== 1) {
