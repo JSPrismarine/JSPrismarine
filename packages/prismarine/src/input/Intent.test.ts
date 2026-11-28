@@ -13,6 +13,7 @@ describe('input/Intent', () => {
             'changeGameMode',
             'chat',
             'closeContainer',
+            'completeCommand',
             'damageAnvil',
             'dropHeldItem',
             'eat',

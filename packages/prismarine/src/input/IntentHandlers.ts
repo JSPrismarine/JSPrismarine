@@ -4,6 +4,7 @@ import AttackEntityHandler from './handlers/AttackEntityHandler';
 import ChangeGameModeHandler from './handlers/ChangeGameModeHandler';
 import ChatHandler from './handlers/ChatHandler';
 import CloseContainerHandler from './handlers/CloseContainerHandler';
+import CompleteCommandHandler from './handlers/CompleteCommandHandler';
 import DamageAnvilHandler from './handlers/DamageAnvilHandler';
 import DropHeldItemHandler from './handlers/DropHeldItemHandler';
 import EatHandler from './handlers/EatHandler';
@@ -59,6 +60,7 @@ export {
     ChangeGameModeHandler,
     ChatHandler,
     CloseContainerHandler,
+    CompleteCommandHandler,
     DamageAnvilHandler,
     DropHeldItemHandler,
     EatHandler,

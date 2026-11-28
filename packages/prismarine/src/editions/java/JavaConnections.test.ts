@@ -369,6 +369,7 @@ describe('JavaConnections', () => {
         const leaving = new Promise<void>((resolve) => (left = resolve));
         const session = stub<PlayerSession>({
             runtimeId: 7n,
+            sendAvailableCommands: async () => {},
             getPlayer: () =>
                 stub<SessionPlayer>({
                     yaw: 90,
@@ -580,6 +581,7 @@ describe('JavaConnections', () => {
         const apply: (() => void)[] = [];
         const session = stub<PlayerSession>({
             runtimeId: 7n,
+            sendAvailableCommands: async () => {},
             getPlayer: () =>
                 stub<SessionPlayer>({
                     yaw: 0,
@@ -649,6 +651,7 @@ describe('JavaConnections', () => {
     it('shows everyone the skin parts a client changes while its player joins, once it is in the world', async () => {
         transport = new TcpTransport(new ConnectionIds(), quiet);
         const session = stub<PlayerSession>({
+            sendAvailableCommands: async () => {},
             runtimeId: 7n,
             getPlayer: () =>
                 stub<SessionPlayer>({
@@ -722,6 +725,7 @@ describe('JavaConnections', () => {
         const leaving = new Promise<void>((resolve) => (left = resolve));
         const session = stub<PlayerSession>({
             runtimeId: 7n,
+            sendAvailableCommands: async () => {},
             getPlayer: () =>
                 stub<SessionPlayer>({
                     yaw: 0,

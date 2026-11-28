@@ -33,6 +33,8 @@ import {
     PlayTransfer,
     TickingStep,
     ChunkBatchFinished,
+    Commands,
+    CommandSuggestions as CommandSuggestionsResponse,
     ChunkBatchStart,
     SetCenterChunk,
     BlockUpdate,
@@ -93,6 +95,7 @@ import type {
     ShownBossBar,
     ShownBossBarColor,
     ShownBossBarStyle,
+    ShownCommands,
     ShownContainer,
     ShownDeath,
     ShownDimension,
@@ -118,6 +121,8 @@ import type {
 import type { ShownEntity, ShownProfile } from '../../world/ShownActor';
 import type { ChunkWire } from '../../player/ChunkView';
 import type { EditionTranslation } from './editionTranslation';
+import { javaCommandNodesOf } from './javaCommands';
+import type { CommandSuggestions } from '../../command/CommandManager';
 import type { JavaChunkLight } from './javaChunk';
 import { JavaChunkTranslator } from './javaChunk';
 import type { JavaCustomItems } from './JavaCustomItems';
@@ -960,10 +965,26 @@ export class JavaPresenter implements SessionPresenter {
     public async showCredits(): Promise<void> {}
 
     /**
-     * Sends nothing yet. Known gap: a Java client is offered commands with `Commands`, which is not
-     * sent ([#3773](https://github.com/JSPrismarine/JSPrismarine/issues/3773)).
+     * Sends `Commands`: the tree itself, with only the nodes the player may use, which the client
+     * completes and checks a command line against as it is typed. An argument only the server
+     * knows the values of asks for them with `Command Suggestion`.
      */
-    public async showCommands(): Promise<void> {}
+    public async showCommands({ graph }: ShownCommands): Promise<void> {
+        this.send(Commands, javaCommandNodesOf(graph()));
+    }
+
+    /** Sends `Command Suggestions Response`, naming the request it answers. */
+    public async showCommandSuggestions(
+        request: number,
+        { start, length, matches }: CommandSuggestions
+    ): Promise<void> {
+        this.send(CommandSuggestionsResponse, {
+            id: request,
+            start,
+            length,
+            suggestions: matches.map(({ text, tooltip }) => ({ text, tooltip }))
+        });
+    }
 
     /** False: the respawn spawns a Java client again, with {@link showRespawn}. */
     public readonly placesItselfOnRespawn = false;

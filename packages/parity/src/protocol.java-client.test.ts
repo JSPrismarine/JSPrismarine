@@ -1,6 +1,9 @@
 import { isDeepStrictEqual } from 'node:util';
 
+import type { CommandGraph } from '@jsprismarine/commands/commandGraph';
+import { commandGraph } from '@jsprismarine/commands/commandGraph';
 import { Difficulty, Gametype } from '@jsprismarine/minecraft';
+import { buildVanillaCommands } from '@jsprismarine/prismarine/command/vanillaCommands';
 import { JAVA_HANDLERS } from '@jsprismarine/prismarine/editions/java/JavaConnections';
 import { JavaPresenter } from '@jsprismarine/prismarine/editions/java/JavaPresenter';
 import { javaBlockTranslation, javaItemTranslation } from '@jsprismarine/prismarine/editions/java/editionTranslation';
@@ -239,6 +242,9 @@ const handledOf = async <D extends JavaPacketDefinition>(
     await Promise.all(queued);
     return { intents, answers };
 };
+
+/** The server's `/give`, as the session offers it. */
+const COMMAND_GRAPH: CommandGraph = commandGraph(buildVanillaCommands().getRoot(), new Set(['give']));
 
 const read = (path: JavaPacketPath): Need => ({ kind: 'read', path });
 const sent = (path: JavaPacketPath): Need => ({ kind: 'sent', path });
@@ -774,11 +780,17 @@ const BEHAVIORS: readonly Behavior[] = [
         area: 'commands',
         java: 'A client is sent the command tree, which it completes and checks commands against as they are typed.',
         needs: [
-            sent('play/clientbound/commands'),
+            shown('play/clientbound/commands', 'the command tree', (presenter) =>
+                presenter.showCommands({ commands: [], players: [], graph: () => COMMAND_GRAPH })
+            ),
             read('play/serverbound/command_suggestion'),
-            sent('play/clientbound/command_suggestions'),
-            sent('play/clientbound/custom_chat_completions')
-        ]
+            shown('play/clientbound/command_suggestions', 'the suggestions', (presenter) =>
+                presenter.showCommandSuggestions(1, { start: 1, length: 3, matches: [{ text: 'give', tooltip: null }] })
+            )
+        ],
+        // Words the chat box completes besides the players' names, which the tab list already
+        // gives it; vanilla's server never sends them either.
+        equivalents: ['play/clientbound/custom_chat_completions']
     },
     {
         id: 'advancements',

@@ -223,6 +223,91 @@ describe('command', () => {
             expect(sendMessage).toHaveBeenCalledWith(expect.stringContaining('do not have permission'));
         });
 
+        describe('for a Java client', () => {
+            /** A manager over one overworld, and an operator standing in it, as a Java client's session is. */
+            const operatorIn = async () => {
+                const gameRules = stub<GameRuleManager>({ getGameRule: () => [true, true] });
+                const level: Level = stub<Level>({ loadedWorld: () => world, worlds: () => [world].values() });
+                const worldManager = stub<WorldManager>({
+                    getEntryWorld: () => world,
+                    getEntryLevel: () => level,
+                    getLevels: () => [level]
+                });
+                const host = stub<Server>({
+                    ...server,
+                    getPermissionManager: () =>
+                        stub<PermissionManager>({
+                            can: () => stub<ReturnType<PermissionManager['can']>>({ execute: () => true })
+                        }),
+                    getWorldManager: () => worldManager
+                });
+                const world: World = stub<World>({
+                    getGameRuleManager: () => gameRules,
+                    getLevel: () => level,
+                    getServer: () => host,
+                    getDimension: () => Dimensions.Overworld,
+                    // The player's actor, which the permission gate finds the player's session by.
+                    getActor: (runtimeId: bigint) =>
+                        runtimeId === player.runtimeId
+                            ? stub<ReturnType<World['getActor']> & object>({
+                                  getWorld: () => world,
+                                  getRuntimeId: () => runtimeId
+                              })
+                            : null,
+                    viewerOf: () => player
+                });
+                const commandManager = new CommandManager(host);
+                await commandManager.enable();
+                const player: PlayerSession = sessionOnPrototype({
+                    getName: () => 'Steve',
+                    isOp: () => true,
+                    hasPermission: () => true,
+                    getPermissions: () => [],
+                    getCommandLevel: () => 4,
+                    getType: () => 'minecraft:player',
+                    getFeetY: () => 64,
+                    getPosition: () => new Position(0, 64, 0, world),
+                    getWorld: () => world,
+                    getServer: () => host
+                });
+                return { commandManager, player };
+            };
+
+            it('suggests the commands a line could start, counting its slash', async () => {
+                const { commandManager, player } = await operatorIn();
+
+                const { start, length, matches } = await commandManager.suggest(player, '/tel');
+
+                // The span starts after the slash and covers what was typed of the name.
+                expect({ start, length }).toEqual({ start: 1, length: 3 });
+                expect(matches.map(({ text }) => text)).toEqual(expect.arrayContaining(['teleport', 'tell']));
+            });
+
+            it('suggests the values of an argument the line has reached', async () => {
+                const { commandManager, player } = await operatorIn();
+
+                const { start, matches } = await commandManager.suggest(player, '/gamemode ');
+
+                expect(start).toBe('/gamemode '.length);
+                expect(matches.map(({ text }) => text)).toEqual(
+                    expect.arrayContaining(['survival', 'creative', 'adventure', 'spectator'])
+                );
+            });
+
+            it('sends only the commands named, marking the ones a player without permissions may not run', async () => {
+                const { commandManager, player } = await operatorIn();
+
+                const graph = commandManager.commandGraphFor(player, ['teleport', 'tp', 'help']);
+                const root = graph.nodes[graph.root]!;
+                const children = root.children.map((index) => graph.nodes[index]!);
+                const named = (name: string) => children.find((node) => 'name' in node && node.name === name);
+
+                expect(children.map((node) => 'name' in node && node.name).sort()).toEqual(['help', 'teleport', 'tp']);
+                expect(named('teleport')).toMatchObject({ restricted: true });
+                expect(named('help')).toMatchObject({ restricted: false });
+            });
+        });
+
         it('should list each command once, with the overloads of every branch', async () => {
             // The client keys commands by name, so a command reaching it twice leaves it with
             // whichever copy it read last.

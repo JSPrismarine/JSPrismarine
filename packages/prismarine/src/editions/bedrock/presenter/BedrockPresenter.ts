@@ -833,6 +833,9 @@ export class BedrockPresenter implements SessionPresenter {
         await this.connection.sendDataPacket(packet);
     }
 
+    /** Sends nothing: a Bedrock client completes command lines itself, from `AvailableCommands`. */
+    public async showCommandSuggestions(): Promise<void> {}
+
     /** The session's chunk wire, which a presenter built without a session lacks. */
     public get chunkWire(): BedrockChunkWire {
         const chunks = this.state.chunks;
