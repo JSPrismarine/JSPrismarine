@@ -208,6 +208,28 @@ describe('network', () => {
             ]);
         });
 
+        it("sends a chest's contents twice more after the player's windows, as the pinned servers do", async () => {
+            const { session, sent } = sessionFor();
+            const stick = new Item({ name: 'minecraft:stick', count: 1 }).withCount(3);
+
+            await session.openBlockContainer(new Vector3(4, 64, -7), 'minecraft:chest', [stick]);
+
+            // The `open-chest` capture at every protocol: the chest, the player's four windows,
+            // then the chest twice more.
+            const shown = sent
+                .slice(1)
+                .map((packet) => (packet instanceof InventoryContentPacket ? packet.windowId : undefined));
+            expect(shown).toEqual([
+                WindowIds.FIRST,
+                WindowIds.INVENTORY,
+                WindowIds.ARMOR,
+                WindowIds.PLAYER_ONLY_UI,
+                WindowIds.OFFHAND,
+                WindowIds.FIRST,
+                WindowIds.FIRST
+            ]);
+        });
+
         it.each(['minecraft:anvil', 'minecraft:chipped_anvil', 'minecraft:damaged_anvil'])(
             'opens the anvil screen for %s, whatever state it has been knocked into',
             async (identifier) => {
