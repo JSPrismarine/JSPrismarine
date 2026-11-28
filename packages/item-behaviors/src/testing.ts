@@ -50,6 +50,8 @@ export interface TestWorldOptions {
     readonly randoms?: readonly number[];
     /** What `effectsOf` answers, keyed by potion identifier. */
     readonly potions?: Readonly<Record<string, readonly EffectApplication[]>>;
+    /** What `instrumentSound` answers, keyed by instrument identifier. */
+    readonly instruments?: Readonly<Record<string, string>>;
     /** What `locate` answers, keyed by structure tag; a tag absent here has nothing in range. */
     readonly structures?: Readonly<Record<string, BlockPosition>>;
     /** Whether the host accepts an end crystal on one base block. */
@@ -111,6 +113,7 @@ export const createTestWorld = (options: TestWorldOptions = {}): TestWorld => {
     const transforms = new Map<string, BlockPlacement>(Object.entries(options.transforms ?? {}));
     const potions = new Map<string, readonly EffectApplication[]>(Object.entries(options.potions ?? {}));
     const structures = new Map<string, BlockPosition>(Object.entries(options.structures ?? {}));
+    const instruments = new Map<string, string>(Object.entries(options.instruments ?? {}));
     const unsupported = new Set<ItemWorldActionKind>(options.unsupported ?? []);
     const randoms = options.randoms ?? [0.5];
 
@@ -133,6 +136,7 @@ export const createTestWorld = (options: TestWorldOptions = {}): TestWorld => {
         effectsOf: (potion) => potions.get(potion) ?? [],
         random: () => randoms[Math.min(draws++, randoms.length - 1)]!,
         locate: (destination) => structures.get(destination),
+        instrumentSound: (instrument) => instruments.get(instrument),
         ...(options.placeEndCrystal === undefined ? {} : { placeEndCrystal: options.placeEndCrystal }),
         ...(options.hangPainting === undefined ? {} : { hangPainting: options.hangPainting }),
         supports: (action) => !unsupported.has(action),

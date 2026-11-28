@@ -61,7 +61,7 @@ export const leadBehavior: ItemBehaviorSpec = {
             });
             context.world.perform({
                 kind: 'play-sound',
-                sound: 'minecraft:entity.leash_knot.place',
+                sound: 'minecraft:item.lead.tied',
                 position: block.position
             });
             return {};

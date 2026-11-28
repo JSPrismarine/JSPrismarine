@@ -101,7 +101,10 @@ export const maceBehavior: ItemBehaviorSpec = {
 
             context.world.perform({
                 kind: 'play-sound',
-                sound: state.fallDistance > 5 ? 'minecraft:mace.smash_ground_heavy' : 'minecraft:mace.smash_ground',
+                sound:
+                    state.fallDistance > 5
+                        ? 'minecraft:item.mace.smash_ground_heavy'
+                        : 'minecraft:item.mace.smash_ground',
                 position: state.position
             });
         };
