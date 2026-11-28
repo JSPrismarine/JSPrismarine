@@ -650,6 +650,52 @@ const scenarios: readonly BehaviorScenario<ItemSubject>[] = [
         }
     },
     {
+        name: 'block-transformer-plays-block-sound',
+        aspects: () => ['minecraft:block_transformer'],
+        java: "A tool that strips, paths or tills a block plays its transformer's sound at the block it changed.",
+        reference: 'Java 26.3 BlockTransformer.transform and the data/minecraft/block_transformer files',
+        subjects: () => withComponent('minecraft:block_transformer'),
+        idOf: (subject) => subject.javaId,
+        run: (subject) => {
+            const transformer = subject.components['minecraft:block_transformer'];
+            if (typeof transformer !== 'string') return 'its Java block transformer is not a registry name';
+            const file = join(
+                unpackVanillaDatapack(),
+                'data',
+                'minecraft',
+                'block_transformer',
+                `${transformer.replace('minecraft:', '')}.json`
+            );
+            // Parsed JSON boundary: a vanilla block transformer file, a list of rules.
+            const rules: unknown = JSON.parse(readFileSync(file, 'utf-8'));
+            if (!Array.isArray(rules) || !rules.some((rule) => typeof field(rule, 'sound') === 'string')) {
+                return `Java's ${transformer} transformer names no sound`;
+            }
+            const block = testBlock('minecraft:dirt');
+            current = createTestWorld({
+                transforms: { [`${transformer}|minecraft:dirt`]: { identifier: 'minecraft:farmland', states: {} } }
+            });
+            const stack = stackOf(subject.bedrock);
+            stack.type.hooks.dispatchFirst('onUseOn', {
+                itemStack: stack,
+                source: player,
+                useDuration: 0,
+                block,
+                blockFace: 'up',
+                faceLocation: { x: 0.5, y: 1, z: 0.5 }
+            });
+            if (!current.did('place-block')) return 'using it changed no block';
+            // Bedrock names none of Java's transform sounds: the client plays the changed block's
+            // own use-on sound, which is what Bedrock Dedicated Server sends.
+            const sound = current.performed('play-block-sound')[0];
+            if (sound === undefined) return 'using it played no sound';
+            if (sound.sound !== 'item-use-on') return `it plays the block's ${sound.sound} sound, not its use-on sound`;
+            const { x, y, z } = sound.position;
+            const at = block.position;
+            return x === at.x && y === at.y && z === at.z ? undefined : `the sound plays at ${x},${y},${z}`;
+        }
+    },
+    {
         name: 'block-item-places',
         aspects: () => ['places-block'],
         java: 'An item named for a block places that block when used on another block.',
