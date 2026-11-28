@@ -468,6 +468,42 @@ describe.skipIf(!scriptHostAvailable())('WorldScripts', () => {
         expect(log.printed()).toEqual(['first']);
     });
 
+    it('raises the 1.19.0 itemUseOn events for a block click with an item in hand, which can cancel it', () => {
+        const world = new MemoryWorld();
+        const player = world.join('Tester');
+        const { scripts, log } = start(
+            [
+                writePack(
+                    `import { world } from '@minecraft/server';
+                    world.beforeEvents.itemUseOn.subscribe((event) => {
+                        console.warn('before', event.source.name, event.block.typeId, event.blockFace, JSON.stringify(event.faceLocation), event.itemStack.typeId, event.isFirstEvent);
+                        event.cancel = event.itemStack.amount === 1;
+                    });
+                    world.afterEvents.itemUseOn.subscribe((event) => console.warn('after', event.itemStack.typeId, event.itemStack.amount));`,
+                    '1.19.0'
+                )
+            ],
+            { world }
+        );
+        const click = {
+            player,
+            block: { dimension: 'minecraft:overworld', x: 0, y: -61, z: 0 },
+            face: 'Up',
+            faceLocation: { x: 0.5, y: 1, z: 0.5 }
+        } as const;
+        expect(world.interactWithBlock(click)).toBe(true);
+        expect(world.interactWithBlock({ ...click, item: { typeId: 'minecraft:stone', amount: 1 } })).toBe(false);
+        expect(world.interactWithBlock({ ...click, item: { typeId: 'minecraft:stone', amount: 2 } })).toBe(true);
+        scripts.flush();
+
+        expect(log.lines.filter((line) => line.startsWith('error'))).toEqual([]);
+        expect(log.printed()).toEqual([
+            'before Tester minecraft:grass_block Up {"x":0.5,"y":1,"z":0.5} minecraft:stone true',
+            'before Tester minecraft:grass_block Up {"x":0.5,"y":1,"z":0.5} minecraft:stone true',
+            'after minecraft:stone 2'
+        ]);
+    });
+
     it('gives a player who takes a leaving player’s place a Player object of their own', () => {
         const world = new MemoryWorld();
         const first = world.join('First');
