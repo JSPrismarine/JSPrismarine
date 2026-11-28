@@ -204,14 +204,6 @@ type ShownArmor = Parameters<typeof armorPackets>[1];
 /** How many more times a chest's contents follow the player's windows. @bdsSee open-chest */
 const CHEST_CONTENT_REPEATS = 2;
 
-/** Screens whose primary content packet spans several named request containers. */
-const COMBINED_BLOCK_CONTENT_SCREENS: ReadonlySet<number> = new Set([
-    WindowTypes.FURNACE,
-    WindowTypes.BLAST_FURNACE,
-    WindowTypes.SMOKER,
-    WindowTypes.BREWING_STAND
-]);
-
 /** A session with no player yet, as a presenter built before one has an id. */
 const NO_SESSION: BedrockSessionState = { runtimeId: 0n, lastInputTick: () => 0n };
 
@@ -421,44 +413,35 @@ export class BedrockPresenter implements SessionPresenter {
         }
     }
 
-    /** The `InventoryContent` packets that carry what a block's screen holds, none for an empty one. */
+    /**
+     * The `InventoryContent` packet that carries what a block's screen holds, none for an empty
+     * one. Every slot goes in one packet under the window, numbered as the block numbers it, with
+     * no container name, as the pinned servers send a chest's. A furnace's requests name each of
+     * its slots' containers apart, but its contents still go out as one window.
+     * @bdsSee open-chest
+     */
     private blockContentPackets(
         window: OpenBlockContainer,
         contents: readonly (Item | null)[]
     ): InventoryContentPacket[] {
         if (contents.length === 0) return [];
         const context = this.inventoryState().codecContext();
-        const descriptor = (held: Item | null) => {
+        const content = new InventoryContentPacket();
+        content.windowId = window.windowId;
+        content.containerId = NO_CONTAINER_NAME;
+        content.items = contents.map((held) => {
             const item = wireStackOf(held);
             return item.toStackDescriptor(context, this.stackIdFor(item));
-        };
-        const packet = (containerId: number, items: readonly (Item | null)[]): InventoryContentPacket => {
-            const content = new InventoryContentPacket();
-            content.windowId = window.windowId;
-            content.containerId = containerId;
-            content.items = items.map(descriptor);
-            return content;
-        };
-        if (COMBINED_BLOCK_CONTENT_SCREENS.has(window.screen)) {
-            return [packet(ContainerUiId.LEVEL_ENTITY_CONTAINER, contents)];
-        }
-        const byContainer = new Map<number, (Item | null)[]>();
-        contents.forEach((held, slot) => {
-            const named = blockSlotName(window.screen, slot);
-            const slots = byContainer.get(named.containerId) ?? [];
-            slots[named.slotId] = held;
-            byContainer.set(named.containerId, slots);
         });
-        return [...byContainer].map(([containerId, slots]) => packet(containerId, slots));
+        return [content];
     }
 
     /**
      * Sends the four windows the player always has, after a screen opened: the inventory under
      * window 0, the armor under 120, the player's UI under 124 and the off hand under 119, in that
      * order, which is what the pinned servers send after any screen, at every protocol. The UI's
-     * size is the one per-protocol difference ({@link playerUiSlotsAt}). The inventory and the
-     * armor keep their container names (#3883); the other two go out with none, as the pinned
-     * servers send all four.
+     * size is the one per-protocol difference ({@link playerUiSlotsAt}). All four go out with no
+     * container name, as the pinned servers send them.
      * @bdsSee open-chest
      */
     private async sendOwnWindows(): Promise<void> {
@@ -474,18 +457,8 @@ export class BedrockPresenter implements SessionPresenter {
             return this.connection.sendDataPacket(contents);
         };
         await Promise.all([
-            window(
-                WindowIds.INVENTORY,
-                ContainerUiId.COMBINED_HOTBAR_AND_INVENTORY,
-                inventory.container('inventory').items(),
-                0
-            ),
-            window(
-                WindowIds.ARMOR,
-                ContainerUiId.ARMOR_CONTAINER,
-                inventory.container('armor').items(),
-                ARMOR_WINDOW_SLOTS
-            ),
+            window(WindowIds.INVENTORY, NO_CONTAINER_NAME, inventory.container('inventory').items(), 0),
+            window(WindowIds.ARMOR, NO_CONTAINER_NAME, inventory.container('armor').items(), ARMOR_WINDOW_SLOTS),
             window(
                 WindowIds.PLAYER_ONLY_UI,
                 NO_CONTAINER_NAME,
