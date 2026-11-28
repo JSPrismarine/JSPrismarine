@@ -70,7 +70,12 @@ reported.
 
 A server that sends one Java pack per addon converts each addon's packs on their own, with the
 `description` and `icon` the fourth argument gives, and draws the custom items and blocks of every
-addon in one more pack with `convertCustomContent(stack, target, content)`. That pack's models name
+addon, with every addon's translations, in one more pack with
+`convertCustomContent(stack, target, content)`. `changesJavaClients(files, drawn)` from
+`@jsprismarine/java-packs/usage` says whether an addon's converted pack changes what a Java client
+shows: it replaces a vanilla texture or the font, or holds a texture in `drawn`, which
+`texturesDrawnBy(files)` reads from the content pack's models. A pack that does none of these can be
+left out. That pack's models name
 the textures the addons' packs hold, which Java resolves across every pack it has loaded, and
 `javaTexturesOf(stack)` names those textures from the packs' file names alone, as the conversion
 names them.

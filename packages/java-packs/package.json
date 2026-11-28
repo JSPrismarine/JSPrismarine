@@ -26,6 +26,11 @@
                 "import": "./dist/lang.js",
                 "module": "./dist/lang.js"
             },
+            "./usage": {
+                "types": "./dist/usage.d.ts",
+                "import": "./dist/usage.js",
+                "module": "./dist/usage.js"
+            },
             "./sounds": {
                 "types": "./dist/sounds.d.ts",
                 "import": "./dist/sounds.js",
@@ -61,6 +66,10 @@
         "./lang": {
             "jsprismarine:dist": "./dist/lang.js",
             "default": "./src/lang.ts"
+        },
+        "./usage": {
+            "jsprismarine:dist": "./dist/usage.js",
+            "default": "./src/usage.ts"
         },
         "./sounds": {
             "jsprismarine:dist": "./dist/sounds.js",

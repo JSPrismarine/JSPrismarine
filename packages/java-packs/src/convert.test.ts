@@ -616,6 +616,19 @@ describe('pack metadata', () => {
     });
 });
 
+describe('the custom content pack translations', () => {
+    it("holds every pack's translations, a higher pack's winning", () => {
+        const top = pack('Top', { 'manifest.json': {}, 'texts/en_US.lang': 'a=top\nb=top' });
+        const bottom = pack('Bottom', { 'manifest.json': {}, 'texts/en_US.lang': 'a=bottom\nc=bottom' });
+        const converted = convertCustomContent([top, bottom], target, {});
+        expect(text(converted.files.get('assets/bedrock/lang/en_us.json'))).toEqual({
+            a: 'top',
+            b: 'top',
+            c: 'bottom'
+        });
+    });
+});
+
 describe('the custom content pack', () => {
     const lamps = pack('Lamps', {
         'manifest.json': {},
