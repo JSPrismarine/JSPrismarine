@@ -18,6 +18,8 @@ import { blockSlotName, blockSlotOf, isTakeOnlySlot, screenStoresSlots } from '.
 import { containerAnchorOf, isPerPlayerContainer, openContainerSlots } from '../../../inventory/containerStore';
 import type { ContainerViewer, OpenContainerSlots } from '../../../inventory/containerStore';
 import { Item } from '../../../item/Item';
+import { moveStack, sameItem, splitOff, swapStacks, takeStack } from '../../../inventory/stackMoves';
+import type { StackSlots } from '../../../inventory/stackMoves';
 import { stackComponentsOf } from '../../../item/stackComponents';
 import { isRecord } from '../../../utils/isRecord';
 import type { Level } from '../../../world/Level';
@@ -167,13 +169,6 @@ const blockPositionOf = (position: Vector3) => ({
  */
 const isClientRequestId = (id: number): boolean => Number.isInteger(id) && id < 0 && id % 2 !== 0;
 
-/** Two stacks that can be one: the same item in the same variant, and the same map for a filled map. */
-const sameItem = (a: Item, b: Item): boolean =>
-    a.getName() === b.getName() &&
-    a.meta === b.meta &&
-    a.getBlockRuntimeId() === b.getBlockRuntimeId() &&
-    a.getMapId() === b.getMapId();
-
 /** A recipe ingredient and the number of its items one craft consumes. */
 interface CraftingRequirement {
     readonly count: number;
@@ -273,18 +268,6 @@ const javaRequirement = (ingredient: JavaIngredient): CraftingRequirement => ({
         return stack !== undefined && ingredientAccepts(ingredient, stack);
     }
 });
-
-/**
- * Part of a stack, split off as a stack of its own.
- *
- * Without the stack network id, which stays with what is left: an unpinned Bedrock Dedicated Server
- * gives the part a new one, and so does the answer that first names it here.
- */
-const splitOff = (item: Item, count: number): Item => {
-    const part = item.withCount(count);
-    part.stackNetworkId = 0;
-    return part;
-};
 
 /** Resolves a Bedrock stack's name and legacy data back to its Java recipe identity. */
 const javaStackOf = (item: Item): RecipeItemStack | undefined => {
@@ -660,6 +643,7 @@ export default class ItemStackRequestHandler implements InputLaneHandler<ItemSta
         const write = (at: Located, item: Item | null): void => {
             this.writeAt(at, item, inventory, craftingInput, open, container);
         };
+        const slots = this.stackSlots(inventory, craftingInput, open, container);
 
         /** Takes `amount` off a slot, keeping what is left and its id. */
         const take = (at: Located, amount: number): boolean => {
@@ -812,16 +796,9 @@ export default class ItemStackRequestHandler implements InputLaneHandler<ItemSta
                                 `cannot swap ${action.source!.container.containerId}/${action.source!.slotId} <-> ${action.destination!.container.containerId}/${action.destination!.slotId}`
                             );
 
-                        const takeOnly =
-                            open !== undefined &&
-                            ((first[0] === BLOCK_CONTAINER && isTakeOnlySlot(open.screen, first[1])) ||
-                                (second[0] === BLOCK_CONTAINER && isTakeOnlySlot(open.screen, second[1])));
-                        if (takeOnly) return deny(`a ${WindowTypes[open!.screen]} output slot takes nothing`);
-
-                        // Each stack keeps its id: both move whole.
-                        const held = read(first);
-                        write(first, read(second));
-                        write(second, held);
+                        if (!swapStacks(slots, first, second)) {
+                            return deny(`a ${WindowTypes[open!.screen]} output slot takes nothing`);
+                        }
                         touch(first);
                         touch(second);
                         break;
@@ -845,9 +822,10 @@ export default class ItemStackRequestHandler implements InputLaneHandler<ItemSta
                         // split drop is a fresh stack. Destroy consumes the same amount without
                         // creating a world item.
                         const amount = action.count ?? held.getAmount();
-                        if (amount > held.getAmount()) return deny(`${from[2]}/${from[3]} holds fewer than ${amount}`);
-                        if (!take(from, amount)) return deny(`cannot remove ${amount} from ${from[2]}/${from[3]}`);
-                        if (action.type === ItemStackRequestActionType.DROP) requestDrops.push(splitOff(held, amount));
+                        const taken = takeStack(slots, from, amount);
+                        if (taken === null) return deny(`${from[2]}/${from[3]} holds fewer than ${amount}`);
+                        touch(from);
+                        if (action.type === ItemStackRequestActionType.DROP) requestDrops.push(taken);
                         break;
                     }
 
@@ -1368,62 +1346,27 @@ export default class ItemStackRequestHandler implements InputLaneHandler<ItemSta
         const destination = this.locate(to, craftingInput, open, container);
         if (!source || !destination) return null;
 
-        // A furnace's output holds what the smelt produced, so vanilla refuses anything dropped
-        // onto it. Taking from it is the ordinary way to empty a furnace and stays allowed.
-        if (open !== undefined && destination[0] === BLOCK_CONTAINER && isTakeOnlySlot(open.screen, destination[1])) {
+        if (!moveStack(this.stackSlots(inventory, craftingInput, open, container), source, destination, count)) {
             return null;
         }
-
-        const read = (at: Located): Item | null => this.readAt(at, inventory, craftingInput, open, container);
-        const write = (at: Located, item: Item | null): void => {
-            this.writeAt(at, item, inventory, craftingInput, open, container);
-        };
-
-        const moving = read(source);
-        if (!moving) return null;
-
-        // How many, not "all of them". Every move took the whole stack and emptied the source,
-        // so dragging with the right button - which is one item per slot, and how a crafting
-        // grid gets filled - put the entire stack in the first slot it touched and left
-        // nothing for the rest of the drag.
-        const amount = Math.min(Math.max(1, count ?? moving.getAmount()), moving.getAmount());
-        const left = moving.getAmount() - amount;
-        const held = read(destination);
-
-        if (held && !sameItem(held, moving)) {
-            // Two different things: they trade places, and only when the whole stack goes. Each
-            // moves whole, so each keeps its id.
-            if (amount !== moving.getAmount()) return null;
-
-            write(destination, moving);
-            write(source, held);
-
-            return [source, destination];
-        }
-
-        if (held) {
-            const room = held.getMaxAmount() - held.getAmount();
-            const moved = Math.min(room, amount);
-            if (moved <= 0) return null;
-
-            // Copies at the new sizes rather than counts changed in place, because the same
-            // object may be held elsewhere. `withCount` keeps the rest of the stack: rebuilt from
-            // its name, a moved stack lost its enchantments, durability, name and content. It
-            // keeps the id too, so the stack merged onto keeps its own and what is left of the
-            // source keeps the source's.
-            write(destination, held.withCount(held.getAmount() + moved));
-            const remaining = moving.getAmount() - moved;
-            write(source, remaining > 0 ? moving.withCount(remaining) : null);
-
-            return [source, destination];
-        }
-
-        // The whole stack keeps its id wherever it goes. A part is a new stack, and what is left
-        // behind keeps the old id.
-        write(destination, amount === moving.getAmount() ? moving : splitOff(moving, amount));
-        write(source, left > 0 ? moving.withCount(left) : null);
-
         return [source, destination];
+    }
+
+    /**
+     * The stores a request reaches, as the moves of `stackMoves` read and write them: a block's
+     * slot that only gives items out, such as a furnace's result, takes nothing.
+     */
+    private stackSlots(
+        inventory: HumanInventory,
+        craftingInput: CraftingInput,
+        open: OpenBlockContainer | undefined,
+        container: OpenContainerLookup
+    ): StackSlots<Located> {
+        return {
+            read: (at) => this.readAt(at, inventory, craftingInput, open, container),
+            write: (at, item) => this.writeAt(at, item, inventory, craftingInput, open, container),
+            takesNothing: (at) => open !== undefined && at[0] === BLOCK_CONTAINER && isTakeOnlySlot(open.screen, at[1])
+        };
     }
 
     /**

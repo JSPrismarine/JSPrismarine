@@ -106,13 +106,19 @@ Progress:
   their finish while they are pending
   ([#3903](https://github.com/JSPrismarine/JSPrismarine/issues/3903)). Its command tree went out
   with [#3773](https://github.com/JSPrismarine/JSPrismarine/issues/3773).
-- Slice 5, screens and stack moves, part 1: under review. A Java client is opened a storage
+- Slice 5, screens and stack moves, part 1: merged in
+  [#3932](https://github.com/JSPrismarine/JSPrismarine/pull/3932). A Java client is opened a storage
   block's screen: `Open Screen` with vanilla's menu and title, and the block's slots above its own
   inventory. Chests, barrels, ender chests, shulker boxes, hoppers, dispensers and droppers open;
   furnaces, brewing stands, workstations and trades do not yet. `Close Container` decodes into
   `closeContainer`. A `Click Container` is answered with the window as the server holds it, so
   the client puts back what it predicted, until clicks decode into stack moves
   ([#3769](https://github.com/JSPrismarine/JSPrismarine/issues/3769)).
+- Slice 5.2, the stack move model: under review. `inventory/stackMoves.ts` moves a count of a
+  stack between two slots, swaps two and takes a count off one, generic over how a caller names
+  its slots, with the rules `ItemStackRequestHandler` had: when two stacks merge, when they trade
+  places, which keeps the stack's network id, and that a furnace's result takes nothing. Bedrock's
+  take, place, swap, drop and destroy run through it, unchanged. Java's clicks decode into it next.
 
 ## Problem
 
