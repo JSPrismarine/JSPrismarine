@@ -127,6 +127,8 @@ describe('network', () => {
                 const session = stub<PlayerSession>({
                     runtimeId: 7n,
                     getConnection: () => stub<ClientConnection>({}),
+                    // Still in the world when the held change applies.
+                    hasPlayer: () => true,
                     getPlayer: () => player,
                     getWorld: () =>
                         stub<World>({
