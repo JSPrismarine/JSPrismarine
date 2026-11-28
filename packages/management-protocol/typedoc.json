@@ -1,0 +1,10 @@
+{
+    "entryPoints": [
+        "src/ManagementServer.ts",
+        "src/jsonRpc.ts",
+        "src/mojangApi.ts",
+        "src/schemaCheck.ts",
+        "src/secret.ts"
+    ],
+    "readme": "README.md"
+}
