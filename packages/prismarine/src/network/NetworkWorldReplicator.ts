@@ -61,7 +61,8 @@ import type { BlockTranslation } from './codec/blockTranslation';
 import { CRACK_PARTICLES } from '../entity/playerMining';
 import { allSent } from './allSent';
 import { PrismarineNetworkErrors } from '@jsprismarine/errors/prismarine/network';
-import type { ShownBlockChange, ShownEntityMove } from '../player/presenter/SessionPresenter';
+import type { ShownBlockChange, ShownBlockCracks, ShownEntityMove } from '../player/presenter/SessionPresenter';
+import { BlockCracks } from './BlockCracks';
 import { BlockRuntimeIds } from '../block/state/BlockRuntimeIds';
 import { isWaterIdentifier } from '../entity/data/navigationView';
 
@@ -256,6 +257,8 @@ export class NetworkWorldReplicator implements WorldChangeSink {
 
     /** Last pose for each actor that moved since the world's previous movement flush. */
     private readonly pendingMoves = new Map<number, MoveActorAbsolutePacket>();
+    /** The cracks on the world's blocks, which a client of another edition is told stage by stage. */
+    private readonly cracks = new BlockCracks();
 
     public constructor(
         private readonly world: World,
@@ -387,8 +390,11 @@ export class NetworkWorldReplicator implements WorldChangeSink {
         // Keyed by position, so a block written twice before a flush - which liquid physics does
         // constantly, and a cascade of falling sand does by nature - travels once, as whatever it
         // finally settled on.
-        for (const [key, { x, y, z, block }] of blocks)
+        for (const [key, { x, y, z, block }] of blocks) {
             this.pendingBlocks.set(key, { position: new Vector3(x, y, z), blockRuntimeId: block, layer: 0 });
+            // The cracks were the block's that stood there.
+            this.cracks.stopped({ x, y, z });
+        }
         for (const [key, { x, y, z, block }] of liquids)
             this.pendingLiquids.set(key, { position: new Vector3(x, y, z), blockRuntimeId: block, layer: 1 });
         for (const [key, at] of blockEntities) this.pendingBlockEntities.set(key, at);
@@ -430,14 +436,35 @@ export class NetworkWorldReplicator implements WorldChangeSink {
      * that made the occurrence.
      */
     public flushOccurrences(): void {
-        if (this.pendingOccurrences.length === 0) return;
         const occurrences = this.pendingOccurrences.splice(0);
         const sends: Promise<void>[] = [];
         for (const occurrence of occurrences) {
             const send = this.sendOccurrence(occurrence);
             if (send !== undefined) sends.push(send);
         }
+        this.showCracks(sends);
         this.released(sends);
+    }
+
+    /**
+     * Counts a tick of the cracks on the world's blocks, and shows each client of another edition
+     * the ones near it whose stage changed, which a Bedrock client works out from the level events.
+     */
+    private showCracks(sends: Promise<void>[]): void {
+        const changed = this.cracks.tick();
+        if (changed.length === 0) return;
+        const bySession = new Map<PlayerSession, ShownBlockCracks[]>();
+        for (const crack of changed) {
+            for (const session of this.getViewers(new Vector3(crack.x, crack.y, crack.z), {
+                radius: WORLD_EVENT_RADIUS
+            })) {
+                if (session.presenter.edition === 'bedrock') continue;
+                const shown = bySession.get(session);
+                if (shown === undefined) bySession.set(session, [crack]);
+                else shown.push(crack);
+            }
+        }
+        for (const [session, shown] of bySession) sends.push(session.presenter.showBlockCracks(shown));
     }
 
     /**
@@ -921,6 +948,8 @@ export class NetworkWorldReplicator implements WorldChangeSink {
 
     /** A numbered level event, at a point or to the whole world. */
     private sendWorldEffect({ position, effect, data }: OccurrenceKinds['world-effect']): void {
+        if (position !== null && effect === LevelEvent.START_BLOCK_CRACKING) this.cracks.started(position, data);
+        else if (position !== null && effect === LevelEvent.STOP_BLOCK_CRACKING) this.cracks.stopped(position);
         const protocolPosition = position === null ? null : new Vec3(position.x, position.y, position.z);
         // Without this every event played at the world origin: the sound arrived with no
         // direction to it and the particles were nowhere near the block.

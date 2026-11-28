@@ -82,6 +82,8 @@ export class JavaConnection {
     public loaded = false;
     /** Whether the server hung up, rather than the client. */
     public hungUp = false;
+    /** Whether the client's own mining is stopped, while its player mines a borrowed block state. */
+    public miningStopped?: boolean;
     /** The packets last sent to the client, and whether a failed join was reported. */
     public readonly joinDiagnostics = new JoinDiagnostics();
 

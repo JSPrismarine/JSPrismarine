@@ -1405,7 +1405,8 @@ export class EntityRuntime implements EntityScene {
             heal: (id, amount) => this.heal(id, amount, 'SelfHeal'),
             dying: (id) => this.dying.has(id),
             heldItem: (id) => this.host.heldItemOf?.(id),
-            finishMeal: (id, item) => this.host.finishMeal?.(id, item)
+            finishMeal: (id, item) => this.host.finishMeal?.(id, item),
+            breakMinedBlock: (id, mining) => this.host.breakMinedBlock?.(id, mining)
         });
         this.rides.onChange = (rider, before, after) => {
             const entity = this.store.get(rider);

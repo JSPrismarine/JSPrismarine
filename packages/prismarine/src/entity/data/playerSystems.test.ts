@@ -477,6 +477,29 @@ describe('a store player', () => {
             expect(fieldsOf(entries, 'mining.block')).toHaveLength(1);
         });
 
+        it('asks for the break of a block the server breaks every tick, and leaves the mining to the break', () => {
+            const fixture = storePlayerFixture(new TestEntityWorld({ runtimeIds: true }));
+            const { player, components } = standingPlayer(fixture);
+            const mining = { ...mined(fixture), serverBreaks: true as const };
+            fixture.runtime.playerSystems.setMining(player, mining);
+
+            ticks(fixture, 2);
+            expect(fixture.world.minedBreaks).toEqual([
+                { playerId: player.id, at: { x: 0, y: FLOOR_Y, z: 0 } },
+                { playerId: player.id, at: { x: 0, y: FLOOR_Y, z: 0 } }
+            ]);
+            expect(components.get('mining.block')).toEqual(mining);
+        });
+
+        it('leaves the break of a block the client reports to the client', () => {
+            const fixture = storePlayerFixture(new TestEntityWorld({ runtimeIds: true }));
+            const { player } = standingPlayer(fixture);
+            fixture.runtime.playerSystems.setMining(player, mined(fixture));
+
+            ticks(fixture, 2);
+            expect(fixture.world.minedBreaks).toEqual([]);
+        });
+
         it('waits over a chunk that is not loaded, and sends nothing', () => {
             const fixture = storePlayerFixture(new TestEntityWorld({ unloadedFromX: 0, runtimeIds: true }));
             const { player, components } = standingPlayer(fixture);

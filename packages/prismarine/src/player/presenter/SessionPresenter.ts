@@ -114,6 +114,15 @@ export interface ShownBlockChange {
     readonly waterlogged: boolean;
 }
 
+/** The cracks on one block, as a client is shown them. */
+export interface ShownBlockCracks {
+    readonly x: number;
+    readonly y: number;
+    readonly z: number;
+    /** How far the cracks have gone, 0 to 9 tenths, or null once they are gone. */
+    readonly stage: number | null;
+}
+
 /** The dimension a world is, as plain data. */
 export interface ShownDimension {
     /** The Java `dimension_type` id, `minecraft:the_nether` for the Nether. */
@@ -470,6 +479,14 @@ export interface SessionPresenter {
      * @param changes - This tick's changes to the blocks in the client's view, in the order made.
      */
     showBlocks(changes: readonly ShownBlockChange[]): Promise<void>;
+
+    /**
+     * Shows the cracks on blocks being mined, for a client the shared Bedrock level events do
+     * not reach, which is told each stage rather than the rate the cracks grow at.
+     *
+     * @param cracks - The blocks near the client whose cracks changed this tick.
+     */
+    showBlockCracks(cracks: readonly ShownBlockCracks[]): Promise<void>;
 
     /**
      * Shows the player its whole inventory, for a client the session's Bedrock sends do not reach.

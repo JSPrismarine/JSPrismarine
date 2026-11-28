@@ -34,7 +34,14 @@ export default class MineBlockHandler implements IntentHandler<'mineBlock'> {
      * `step.defer`, each beside the slice that removes the wait.
      */
     public handle(
-        { step: miningStep, position, face: blockFace, serverTimed, breaksIfInstant }: Intent<'mineBlock'>,
+        {
+            step: miningStep,
+            position,
+            face: blockFace,
+            serverTimed,
+            breaksIfInstant,
+            serverBreaks
+        }: Intent<'mineBlock'>,
         { session, log, services, step }: InputContext
     ): undefined {
         // Hitting and breaking a block take the store player as the one who struck.
@@ -124,7 +131,14 @@ export default class MineBlockHandler implements IntentHandler<'mineBlock'> {
                         blockMiningOf(mining),
                         session.handledInputs()
                     );
-                    inputs.setPlayerMining(player, playerMiningOf(started));
+                    // A client that never reports the break leaves it to the player systems,
+                    // which break the block once its time is up.
+                    inputs.setPlayerMining(
+                        player,
+                        started === null || serverBreaks !== true
+                            ? playerMiningOf(started)
+                            : { ...playerMiningOf(started), serverBreaks: true }
+                    );
 
                     // A Java client breaks a block that gives way at once on the start alone, and
                     // the server breaks it too, as vanilla's does when the first hit finishes it.

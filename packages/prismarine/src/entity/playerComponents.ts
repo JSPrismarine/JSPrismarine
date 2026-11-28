@@ -44,6 +44,8 @@ export interface PlayerMining {
     readonly startedAt: number;
     /** The client's input count when mining began; see `BlockMining.startedAtInput`. */
     readonly startedAtInput?: number;
+    /** Set when the server breaks the block once its time is up; see `BlockMining.serverBreaks`. */
+    readonly serverBreaks?: true;
 }
 
 /**

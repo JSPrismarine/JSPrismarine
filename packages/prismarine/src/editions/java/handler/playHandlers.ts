@@ -8,8 +8,11 @@
  * client's are: waiting a tick on each one let a lagging server fall further behind the client with
  * every packet.
  */
+import { Gametype } from '@jsprismarine/minecraft';
 import type { JavaPacketDefinition, JavaPayload } from '@jsprismarine/protocol/java/packet/JavaPacket';
 import {
+    PlayerActionStatus,
+    UpdateAttributes,
     Attack,
     BlockChangedAck,
     ChatCommand,
@@ -63,10 +66,17 @@ import { EYE_HEIGHT } from '../../../entity/playerEyes';
 import type { CommandBlockModeName, Intent, IntentKind, RecipeBook } from '../../../input/Intent';
 import type PlayerSession from '../../../player/PlayerSession';
 import { javaLocaleOf, javaViewDistanceOf } from '../javaClientInformation';
+import type { JavaConnection } from '../JavaConnection';
 import type { JavaWorldHost } from '../JavaConnections';
 import { hearPluginMessage } from '../javaPlay';
 import { javaCreativeSlotIntentOf, javaHotbarIntentOf } from '../javaInventory';
-import { isBlockStatus, javaDropIntentOf, javaMiningIntentOf, javaReleaseIntentOf } from '../javaMining';
+import {
+    isBlockStatus,
+    javaBreakSpeedOf,
+    javaDropIntentOf,
+    javaMiningIntentOf,
+    javaReleaseIntentOf
+} from '../javaMining';
 import { javaGameRuleOf } from '../javaGameRules';
 import { javaUseItemOnIntentOf } from '../javaUseItemOn';
 import { outOfTurn } from './loginHandlers';
@@ -150,13 +160,15 @@ const acknowledgedHandler = <D extends JavaPacketDefinition>(
     packet: D,
     of: (
         payload: JavaPayload<D>,
-        session: PlayerSession
+        session: PlayerSession,
+        world: JavaWorldHost,
+        connection: JavaConnection
     ) => { readonly intent: Intent<IntentKind> | undefined; readonly sequence: number | undefined }
 ): JavaPacketHandler<D> =>
     javaHandler(packet, (payload, context) => {
         const { session, world } = inWorld(context, packet);
         const { connection } = context;
-        const { intent, sequence } = of(payload, session);
+        const { intent, sequence } = of(payload, session, world, connection);
         const applied = intent === undefined ? Promise.resolve() : world.players.intent(session, intent);
         connection.queue(
             sequence === undefined ? applied : applied.then(() => connection.send(BlockChangedAck, { sequence }))
@@ -444,12 +456,25 @@ export const PLAY_HANDLERS: readonly JavaPacketHandler[] = [
         }
     }),
     acknowledgedHandler(UseItemOn, (use) => ({ intent: javaUseItemOnIntentOf(use), sequence: use.sequence })),
-    acknowledgedHandler(PlayerAction, (action, session) => ({
-        intent:
-            javaMiningIntentOf(action, session.getPlayer().gamemode) ??
-            javaDropIntentOf(action.status) ??
-            javaReleaseIntentOf(action.status),
-        // Only the block statuses are numbered for an answer, whether the server acted on them or not.
-        sequence: isBlockStatus(action.status) ? action.sequence : undefined
-    }))
+    acknowledgedHandler(PlayerAction, (action, session, world, connection) => {
+        const { gamemode } = session.getPlayer();
+        // A borrowed state breaks as the block it borrows on the client, so the client's own
+        // mining stops while its player mines one, and starts again on any other block.
+        const borrowed =
+            action.status === PlayerActionStatus.StartDestroyBlock &&
+            gamemode !== Gametype.CREATIVE &&
+            world.players.borrowsAt(session, action.position);
+        if (isBlockStatus(action.status) && borrowed !== (connection.miningStopped ?? false)) {
+            connection.miningStopped = borrowed;
+            connection.send(UpdateAttributes, javaBreakSpeedOf(Number(session.getRuntimeId()), borrowed));
+        }
+        return {
+            intent:
+                javaMiningIntentOf(action, gamemode, borrowed) ??
+                javaDropIntentOf(action.status) ??
+                javaReleaseIntentOf(action.status),
+            // Only the block statuses are numbered for an answer, whether the server acted on them or not.
+            sequence: isBlockStatus(action.status) ? action.sequence : undefined
+        };
+    })
 ];

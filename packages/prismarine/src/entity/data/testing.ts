@@ -412,6 +412,9 @@ export class TestEntityWorld {
     /** Every level event played in this world, in the order it was played. */
     public readonly levelEvents: { at: ContentPosition; event: number; data: number }[] = [];
 
+    /** Every break the player systems asked of a block mined for a client that never reports one. */
+    public readonly minedBreaks: { playerId: number; at: ContentPosition }[] = [];
+
     /** Every command a command block or a command block minecart ran here, in order. */
     public readonly commands: { at: ContentPosition; command: string; name: string; entityId?: number }[] = [];
 
@@ -638,6 +641,7 @@ export class TestEntityWorld {
             itemStackChanged: (itemId, count) => this.stackChanges.push({ itemId, count }),
             playSoundAt: (_at, sound) => this.sounds.push(sound),
             levelEvent: (at, event, data) => this.levelEvents.push({ at, event, data }),
+            breakMinedBlock: (playerId, { x, y, z }) => void this.minedBreaks.push({ playerId, at: { x, y, z } }),
             hurt: (id, amount, cause, sourceId, deathMessageOverride) => {
                 this.hits.push({
                     id,

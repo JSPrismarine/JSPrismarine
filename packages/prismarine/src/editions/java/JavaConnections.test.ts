@@ -409,6 +409,7 @@ describe('JavaConnections', () => {
                                   `intent ${JSON.stringify(intent, (_, value) => (typeof value === 'bigint' ? `${value}n` : value))}`
                         ),
                     shareChatSession: () => {},
+                    borrowsAt: () => false,
                     leave: async () => {
                         did.push('leave');
                         left();
@@ -617,6 +618,7 @@ describe('JavaConnections', () => {
                     showSkinParts: async () => {},
                     intent: async (_session, intent) => held(intent.kind),
                     shareChatSession: () => {},
+                    borrowsAt: () => false,
                     leave: async () => {}
                 },
                 viewDistance: () => 0,
@@ -693,6 +695,7 @@ describe('JavaConnections', () => {
                     showSkinParts: async (_session, parts) => void shown.push(parts),
                     intent: async () => {},
                     shareChatSession: () => {},
+                    borrowsAt: () => false,
                     leave: async () => {}
                 },
                 viewDistance: () => 0,
@@ -763,6 +766,7 @@ describe('JavaConnections', () => {
                     showSkinParts: async () => {},
                     intent: async () => {},
                     shareChatSession: () => {},
+                    borrowsAt: () => false,
                     leave: async () => left()
                 },
                 viewDistance: () => 0,
@@ -872,6 +876,7 @@ describe('JavaConnections', () => {
                     showSkinParts: async () => {},
                     intent: async () => {},
                     shareChatSession: () => {},
+                    borrowsAt: () => false,
                     leave: async () => {}
                 },
                 viewDistance: () => 0,

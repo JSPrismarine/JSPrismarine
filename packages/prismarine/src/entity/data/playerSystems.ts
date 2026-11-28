@@ -118,6 +118,11 @@ export interface PlayerSystemsPorts {
     heldItem(id: number): string | undefined;
     /** Finishes a player's meal of `item`, which feeds it. */
     finishMeal(id: number, item: string): void;
+    /**
+     * Breaks the block a player mines for a client that never reports the break, once the
+     * player has mined it for long enough, through the input step; the break ends the mining.
+     */
+    breakMinedBlock(id: number, mining: PlayerMining): void;
 }
 
 /**
@@ -242,7 +247,7 @@ export class PlayerSystems {
             this.tickHunger(entity, survival, tick);
         }
         this.tickMeal(entity, survival);
-        this.tickMining(survival);
+        this.tickMining(entity, survival);
         this.tickRest(entity);
     }
 
@@ -476,14 +481,18 @@ export class PlayerSystems {
         if (item !== undefined) this.ports.finishMeal(entity.id, item);
     }
 
-    /** A tick of crack animation on the block being mined, read from a loaded chunk only. */
-    private tickMining(survival: SurvivalPlayer): void {
+    /**
+     * A tick of crack animation on the block being mined, read from a loaded chunk only, and the
+     * break the server makes itself for a client that never reports one.
+     */
+    private tickMining(entity: DataEntity, survival: SurvivalPlayer): void {
         const mining = survival.components.get('mining.block');
         if (mining === null) return;
 
         const step = mineTick(mining, this.ports.runtimeIdAt({ x: mining.x, y: mining.y, z: mining.z }));
         for (const event of step.events) this.send(event);
         if (!step.continues) survival.components.set('mining.block', null);
+        else if (mining.serverBreaks === true) this.ports.breakMinedBlock(entity.id, mining);
     }
 
     private send({ at, event, data }: MiningEvent): void {

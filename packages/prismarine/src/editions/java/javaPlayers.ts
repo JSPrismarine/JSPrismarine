@@ -28,10 +28,9 @@ import { EYE_HEIGHT } from '../../entity/playerEyes';
 import { Dimensions } from '../../world/DimensionType';
 import { overworldSpawnOf } from '../bedrock/spawnPosition';
 import type { Intent, IntentKind } from '../../input/Intent';
-import { laneOfIntents } from '../../input/Intent';
+import { intentRunnerOf } from '../../input/intentRunner';
 import ClientConnection from '../../network/ClientConnection';
 import { latestCodec } from '../../network/codec/CodecRegistry';
-import { HandlerContexts } from '../../player/context/handlerContexts';
 import { showScoreboard } from '../../command/host/scoreboard';
 import type { InputQueue } from '../../input/InputQueue';
 import type PlayerSession from '../../player/PlayerSession';
@@ -187,6 +186,14 @@ export interface JavaPlayers {
      * @param chat - The chat session its client named.
      */
     shareChatSession(session: PlayerSession, chat: JavaChatSession): void;
+    /**
+     * Whether the block at a position is a custom block state a Java client is sent as a
+     * borrowed state, which the client cannot time a break of.
+     */
+    borrowsAt(
+        session: PlayerSession,
+        position: { readonly x: number; readonly y: number; readonly z: number }
+    ): boolean;
     /** Takes the player out of the world when the connection ends, saving their record. */
     leave(connection: ConnectionId): Promise<void>;
 }
@@ -245,10 +252,7 @@ export const javaPlayersOf = (
     inputs: InputQueue,
     fetchSkin: (textures: JavaTexturesProperty) => Promise<Skin | undefined> = (textures) => fetchJavaSkin(textures)
 ): JavaPlayers => {
-    const contexts = HandlerContexts.of(server);
     const report = (error: unknown) => server.getLogger().error(error);
-    // Read when an intent arrives, as the dispatcher reads its handlers, not when the listener starts.
-    const intents = () => server.getPacketHandlerRegistry().getIntentHandlers();
     // One cache of Java block states, items and chunk columns for every Java session, rather than one each.
     const blocks = javaBlockTranslation(() => server.getContent(), {
         javaStateOf: (runtimeId) => server.getJavaCustomBlocks().javaStateOf(runtimeId)
@@ -375,38 +379,14 @@ export const javaPlayersOf = (
         announce: (session) =>
             announceArrival({ chat: server.getChatManager(), console: server.getConsoleSender() }, session),
 
+        borrowsAt: (session, { x, y, z }) => {
+            const runtimeId = session.getWorld().loadedBlockRuntimeIdAt(x, y, z);
+            return runtimeId !== undefined && server.getJavaCustomBlocks().javaStateOf(runtimeId) !== undefined;
+        },
+
         // Held under the connection, as a Bedrock client's inputs are and as a replacing login holds
         // the player's removal, so the removal applies behind every input the client sent first.
-        intent: (session, intent) => {
-            if (laneOfIntents([intent.kind]) === 'input') {
-                return inputs.hold(
-                    session.getConnection(),
-                    () =>
-                        void contexts.runInput(
-                            {
-                                lane: 'input',
-                                phases: ['play'],
-                                handle: (value: typeof intent, context) => {
-                                    const result = intents().handle(value, context);
-                                    if (result instanceof Promise) context.step.output(result);
-                                }
-                            },
-                            intent,
-                            session,
-                            report
-                        )
-                );
-            }
-            return contexts.run(
-                {
-                    lane: 'read',
-                    phases: ['play'],
-                    handle: async (value: typeof intent, context) => void (await intents().handle(value, context))
-                },
-                intent,
-                session
-            );
-        },
+        intent: intentRunnerOf(server, inputs, report),
 
         leave: async (id) => {
             const connection = server.getSessionManager().get(id);
