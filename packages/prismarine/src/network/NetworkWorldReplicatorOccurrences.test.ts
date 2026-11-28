@@ -9,6 +9,7 @@ import EmotePacket, { EmoteFlags } from '@jsprismarine/protocol/bedrock/packet/E
 import BlockEventPacket from '@jsprismarine/protocol/bedrock/packet/BlockEventPacket';
 import LevelEventPacket from '@jsprismarine/protocol/bedrock/packet/LevelEventPacket';
 import LevelSoundEventPacket from '@jsprismarine/protocol/bedrock/packet/LevelSoundEventPacket';
+import PlaySoundPacket from '@jsprismarine/protocol/bedrock/packet/PlaySoundPacket';
 import SpawnParticleEffectPacket from '@jsprismarine/protocol/bedrock/packet/SpawnParticleEffectPacket';
 import { describe, expect, it } from 'vitest';
 
@@ -225,6 +226,27 @@ describe('network', () => {
                 expect(viewers[3]!.frames).toStrictEqual(viewers[4]!.frames);
             }
         );
+
+        it.each([
+            ['minecraft:item.bottle.fill', 'bottle.fill'],
+            ['item.honeycomb.wax_on', 'copper.wax.on'],
+            ['random.chestopen', 'random.chestopen']
+        ])('plays the named sound %s as the Bedrock sound %s', async (name, bedrock) => {
+            const one = viewer(1n);
+            const replicator = replicatorOver([one.session]);
+
+            sealOccurrences(replicator, {
+                kind: 'occurrence',
+                occurrence: 'named-sound',
+                data: { x: 1, y: 64, z: 1, name, volume: 1, pitch: 1 }
+            });
+            await replicator.flushOccurrences();
+
+            expect(one.sent).toHaveLength(1);
+            const packet = one.sent[0];
+            if (!(packet instanceof PlaySoundPacket)) throw new Error('expected a sound');
+            expect(packet.name).toBe(bedrock);
+        });
 
         it('sends nothing until the flush, and each occurrence once', async () => {
             const one = viewer(1n);
