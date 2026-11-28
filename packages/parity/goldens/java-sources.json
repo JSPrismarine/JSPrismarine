@@ -152,6 +152,7 @@
         "ClientboundFinishConfigurationPacket.STREAM_CODEC": "net/minecraft/network/protocol/configuration/ClientboundFinishConfigurationPacket.STREAM_CODEC",
         "ClientboundForgetLevelChunkPacket.STREAM_CODEC": "net/minecraft/network/protocol/game/ClientboundForgetLevelChunkPacket.STREAM_CODEC",
         "ClientboundGameEventPacket.STREAM_CODEC": "net/minecraft/network/protocol/game/ClientboundGameEventPacket.STREAM_CODEC",
+        "ClientboundGameRuleValuesPacket.STREAM_CODEC": "net/minecraft/network/protocol/game/ClientboundGameRuleValuesPacket.STREAM_CODEC",
         "ClientboundHelloPacket.STREAM_CODEC": "net/minecraft/network/protocol/login/ClientboundHelloPacket.STREAM_CODEC",
         "ClientboundKeepAlivePacket.STREAM_CODEC": "net/minecraft/network/protocol/common/ClientboundKeepAlivePacket.STREAM_CODEC",
         "ClientboundLevelChunkWithLightPacket.STREAM_CODEC": "net/minecraft/network/protocol/game/ClientboundLevelChunkWithLightPacket.STREAM_CODEC",
@@ -680,6 +681,7 @@
         "ServerboundSetCommandBlockPacket.write": "net/minecraft/network/protocol/game/ServerboundSetCommandBlockPacket.write(Lnet/minecraft/network/FriendlyByteBuf;)V",
         "ServerboundSetCommandMinecartPacket.write": "net/minecraft/network/protocol/game/ServerboundSetCommandMinecartPacket.write(Lnet/minecraft/network/FriendlyByteBuf;)V",
         "ServerboundSetCreativeModeSlotPacket.STREAM_CODEC": "net/minecraft/network/protocol/game/ServerboundSetCreativeModeSlotPacket.STREAM_CODEC",
+        "ServerboundSetGameRulePacket.STREAM_CODEC": "net/minecraft/network/protocol/game/ServerboundSetGameRulePacket.STREAM_CODEC",
         "ServerboundSetStructureBlockPacket.write": "net/minecraft/network/protocol/game/ServerboundSetStructureBlockPacket.write(Lnet/minecraft/network/FriendlyByteBuf;)V",
         "ServerboundStatusRequestPacket.STREAM_CODEC": "net/minecraft/network/protocol/status/ServerboundStatusRequestPacket.STREAM_CODEC",
         "ServerboundUseItemOnPacket.STREAM_CODEC": "net/minecraft/network/protocol/game/ServerboundUseItemOnPacket.STREAM_CODEC",
@@ -1115,6 +1117,9 @@
             "26.3": "sha256:d6362a783baef3309295a46b50c266f09c4d5fa205ea430cbde9f14e7c4c99e2",
             "26.4-pre-1": "sha256:d6362a783baef3309295a46b50c266f09c4d5fa205ea430cbde9f14e7c4c99e2"
         },
+        "net/minecraft/network/protocol/game/ClientboundGameRuleValuesPacket.STREAM_CODEC": {
+            "26.3": "sha256:8d6532a681a4f1bc85503b9be18cf36413503218409aa74619acf0810c832a89"
+        },
         "net/minecraft/network/protocol/game/ClientboundLevelChunkWithLightPacket.STREAM_CODEC": {
             "26.3": "sha256:487627b2573b846e321d8c2eb7f278a836fe1a61d617d27f6e6e79026e5e0e8b",
             "26.4-pre-1": "sha256:487627b2573b846e321d8c2eb7f278a836fe1a61d617d27f6e6e79026e5e0e8b"
@@ -1332,6 +1337,9 @@
         "net/minecraft/network/protocol/game/ServerboundSetCreativeModeSlotPacket.STREAM_CODEC": {
             "26.3": "sha256:6efaf8cdea8f4c0f6d13903799965b8a6d96937dbf4616e570ff40eee15857e6",
             "26.4-pre-1": "sha256:6efaf8cdea8f4c0f6d13903799965b8a6d96937dbf4616e570ff40eee15857e6"
+        },
+        "net/minecraft/network/protocol/game/ServerboundSetGameRulePacket.STREAM_CODEC": {
+            "26.3": "sha256:3455eaa545af9df9579c4dbfb70d650e31e94e326f3ec99d74fb8ee81e6e5ee8"
         },
         "net/minecraft/network/protocol/game/ServerboundSetStructureBlockPacket.write(Lnet/minecraft/network/FriendlyByteBuf;)V": {
             "26.3": "sha256:27dcf4a969ecfff64abdefbba0d35fa9276f637cd846ec68af31c416a2ee9b17"
