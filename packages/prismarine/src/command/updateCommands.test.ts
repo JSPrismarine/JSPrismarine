@@ -75,7 +75,13 @@ const setUp = async ({ host = true }: { host?: boolean } = {}) => {
     const server: Server = stub<Server>({
         getLogger: () => logger,
         getContent: () => testContent(),
-        getSessionManager: () => stub<SessionManager>({ getSessions: () => [] }),
+        getSessionManager: () =>
+            stub<SessionManager>({
+                getSessions: () => [],
+                // The player who typed a line, which the permission gate finds by runtime id.
+                sessionOf: (runtimeId: bigint) =>
+                    players.find((session) => session.getRuntimeId() === runtimeId) ?? null
+            }),
         getPermissionManager: () => stub<PermissionManager>({ can: canExecute }),
         getWorldManager: () =>
             stub<WorldManager>({

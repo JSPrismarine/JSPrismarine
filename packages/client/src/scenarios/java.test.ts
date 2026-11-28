@@ -36,6 +36,7 @@ import {
 } from '@jsprismarine/protocol/java/packet/play';
 import { JavaChatVisibility, JavaMainHand, JavaParticleStatus } from '@jsprismarine/protocol/java/packet/configuration';
 import type { JavaItemStack } from '@jsprismarine/protocol/java/packet/itemStack';
+import type { JavaPayload } from '@jsprismarine/protocol/java/packet/JavaPacket';
 import { CUSTOM_STATS, ENTITY_TYPES, ITEMS, STAT_TYPES } from '@jsprismarine/protocol/java/versions/newest';
 import type { JavaText } from '@jsprismarine/protocol/java/wire/javaTypes';
 import { Vector3 } from '@jsprismarine/math';
@@ -362,6 +363,32 @@ describe('a Java Edition client', () => {
         expect((await loopback.command('op Alex')).ran).toBe(true);
 
         const { nodes, rootIndex } = await untilReceived(tree, 'the command tree never came');
+        const commands = nodes[rootIndex]!.children.map((index) => nodes[index]!.name);
+        expect(commands).toEqual(expect.arrayContaining(['gamemode', 'help', 'teleport']));
+    });
+
+    it('is sent every command an operator may run as it joins', async () => {
+        const first = await loopback.joinJava('Kai');
+        expect((await loopback.command('op Kai')).ran).toBe(true);
+        first.disconnect();
+        await loopback.untilJava(
+            () =>
+                !loopback.server
+                    .getSessionManager()
+                    .getSessions()
+                    .some((entry) => entry.getName() === 'Kai'),
+            'Kai never left'
+        );
+
+        // Watched from before the connection, since the tree comes with the join.
+        let tree: Promise<JavaPayload<typeof Commands>> | undefined;
+        await loopback.joinJava('Kai', {
+            beforeConnect: (kai) => {
+                tree = kai.next(Commands);
+            }
+        });
+
+        const { nodes, rootIndex } = await untilReceived(tree!, 'the command tree never came');
         const commands = nodes[rootIndex]!.children.map((index) => nodes[index]!.name);
         expect(commands).toEqual(expect.arrayContaining(['gamemode', 'help', 'teleport']));
     });

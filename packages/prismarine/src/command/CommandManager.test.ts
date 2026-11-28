@@ -239,22 +239,22 @@ describe('command', () => {
                         stub<PermissionManager>({
                             can: () => stub<ReturnType<PermissionManager['can']>>({ execute: () => true })
                         }),
-                    getWorldManager: () => worldManager
+                    getWorldManager: () => worldManager,
+                    // The online player the permission gate finds by its runtime id.
+                    getSessionManager: () =>
+                        stub<SessionManager>({
+                            sessionOf: (runtimeId: bigint) => (runtimeId === player.runtimeId ? player : null)
+                        })
                 });
+                // No actor and no viewer: a Java player is sent its command tree as it joins,
+                // before any world views it.
                 const world: World = stub<World>({
                     getGameRuleManager: () => gameRules,
                     getLevel: () => level,
                     getServer: () => host,
                     getDimension: () => Dimensions.Overworld,
-                    // The player's actor, which the permission gate finds the player's session by.
-                    getActor: (runtimeId: bigint) =>
-                        runtimeId === player.runtimeId
-                            ? stub<ReturnType<World['getActor']> & object>({
-                                  getWorld: () => world,
-                                  getRuntimeId: () => runtimeId
-                              })
-                            : null,
-                    viewerOf: () => player
+                    getActor: () => null,
+                    viewerOf: () => undefined
                 });
                 const commandManager = new CommandManager(host);
                 await commandManager.enable();
@@ -292,6 +292,15 @@ describe('command', () => {
                 expect(matches.map(({ text }) => text)).toEqual(
                     expect.arrayContaining(['survival', 'creative', 'adventure', 'spectator'])
                 );
+            });
+
+            it('sends every command a joining player may run, before any world views them', async () => {
+                const { commandManager, player } = await operatorIn();
+
+                const graph = commandManager.commandGraphFor(player, ['gamemode', 'teleport', 'help']);
+                const root = graph.nodes[graph.root]!;
+
+                expect(root.children).toHaveLength(3);
             });
 
             it('sends only the commands named, marking the ones a player without permissions may not run', async () => {
@@ -619,7 +628,10 @@ describe('command', () => {
                     // Both, and agreeing: a vanilla command resolves its targets through the
                     // player list where a legacy one looked the name up directly.
                     getSessions: () => [target],
-                    findSession: ({ name }) => (name === 'Target' ? target : null)
+                    findSession: ({ name }) => (name === 'Target' ? target : null),
+                    // The online player the permission gate finds the one who typed a line by.
+                    sessionOf: (runtimeId: bigint) =>
+                        connected().find((session) => session.getRuntimeId() === runtimeId) ?? null
                 });
                 const permissionManager = new PermissionManager({
                     getLogger: () => logger,
