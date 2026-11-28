@@ -11,7 +11,7 @@ import type { Difficulty } from '@jsprismarine/minecraft';
 import { Gametype } from '@jsprismarine/minecraft';
 import type { JavaPacketDefinition, JavaPayload } from '@jsprismarine/protocol/java/packet/JavaPacket';
 import type { JavaItemStack } from '@jsprismarine/protocol/java/packet/itemStack';
-import type { JavaEntityDataEntry, SectionBlock } from '@jsprismarine/protocol/java/packet/play';
+import type { JavaChatSession, JavaEntityDataEntry, SectionBlock } from '@jsprismarine/protocol/java/packet/play';
 import { LevelChunkWithLight } from '@jsprismarine/protocol/java/chunk/levelChunk';
 import {
     AddEntity,
@@ -81,6 +81,11 @@ import {
     JavaBossBarOverlay,
     JavaBossEventOperation,
     SystemChat,
+    DisguisedChat,
+    INITIALIZE_CHAT,
+    JavaFilterMaskType,
+    PlayerChat,
+    PlayerInfoInitializeChat,
     TeleportEntity
 } from '@jsprismarine/protocol/java/packet/play';
 import { CONFIGURATION, ITEMS } from '@jsprismarine/protocol/java/versions/newest';
@@ -99,6 +104,7 @@ import type {
     ShownBossBar,
     ShownBossBarColor,
     ShownBossBarStyle,
+    ShownChatSender,
     ShownCommands,
     ShownContainer,
     ShownDeath,
@@ -127,6 +133,7 @@ import type { ChunkWire } from '../../player/ChunkView';
 import type { EditionTranslation } from './editionTranslation';
 import { javaCommandNodesOf } from './javaCommands';
 import { javaStatisticsOf } from './javaStatistics';
+import type { JavaChat } from './javaSecureChat';
 import { javaAdvancementsOf } from './javaAdvancements';
 import type { ShownAdvancements } from '../../advancement/shown';
 import type { ShownStatistic } from '../../player/statistics';
@@ -142,6 +149,17 @@ import {
     javaItemTranslation,
     javaWaterloggedOf
 } from './editionTranslation';
+
+/** `minecraft:chat`'s place in the chat types the configuration sent, which a player's line is shown as. */
+const CHAT_TYPE = Math.max(
+    0,
+    CONFIGURATION.registries
+        .find(({ registry }) => registry === 'minecraft:chat_type')
+        ?.entries.indexOf('minecraft:chat') ?? 0
+);
+
+/** The longest line `Player Chat Message` carries, which a Java chat box cannot exceed. */
+const MAX_PLAYER_CHAT = 256;
 
 /** A UUID for an entity that has none of its own to show, made from its id so it stays the same. */
 const entityUuidOf = (runtimeId: bigint): string => hyphenatedUuid(runtimeId.toString(16).padStart(32, '0'));
@@ -507,7 +525,9 @@ export class JavaPresenter implements SessionPresenter {
         private readonly blocks: EditionTranslation<number, number> = javaBlockTranslation(),
         private readonly items: EditionTranslation<string, number | undefined> = javaItemTranslation(),
         private readonly columns: JavaChunkTranslator = new JavaChunkTranslator(blocks),
-        private readonly customItems?: Pick<JavaCustomItems, 'stackOf'>
+        private readonly customItems?: Pick<JavaCustomItems, 'stackOf'>,
+        private readonly chat?: JavaChat,
+        private readonly chatSessionOf: (uuid: string) => JavaChatSession | undefined = () => undefined
     ) {}
 
     /** The chunk the client's view was last centered on, which a center only moves. */
@@ -632,11 +652,34 @@ export class JavaPresenter implements SessionPresenter {
                 }
             ]
         });
+        // The player's chat session, by which the client checks the player's signed messages.
+        const session = this.chat?.enabled === true ? this.chatSessionOf(uuid) : undefined;
+        if (session !== undefined) this.sendChatSession(uuid, session);
         if (gamemode === undefined) return;
         this.send(PlayerInfoUpdateGameMode, {
             actions: PlayerInfoAction.UpdateGameMode,
             players: [{ uuid, gameMode: javaGameModeOf(gamemode) }]
         });
+    }
+
+    /**
+     * Shares a player's new chat session, when the client lists the player.
+     * @param uuid - The player.
+     * @param session - The session its client named.
+     */
+    public shareChatSession(uuid: string, session: JavaChatSession): void {
+        if (this.chat?.enabled !== true || !this.lists(uuid)) return;
+        this.sendChatSession(uuid, session);
+    }
+
+    /** Whether the client's tab list has a player, which a message from the player needs. */
+    private lists(uuid: string): boolean {
+        return uuid === this.ownUuid || [...this.shownPlayers.values()].includes(uuid);
+    }
+
+    /** Sends `Player Info Update` with one player's chat session. */
+    private sendChatSession(uuid: string, session: JavaChatSession): void {
+        this.send(PlayerInfoInitializeChat, { actions: INITIALIZE_CHAT, players: [{ uuid, session }] });
     }
 
     /**
@@ -1030,8 +1073,53 @@ export class JavaPresenter implements SessionPresenter {
     }
 
     /** Sends `System Chat Message` with the message as Java text; see {@link javaTextOf}. */
+    /**
+     * Sends a message. With secure chat, a player's own line is player chat, signed when the
+     * author's client signed it, from an author the client lists, and disguised chat under the
+     * author's name otherwise, as a Bedrock player's always is. Any other line, and every line
+     * without secure chat, is a system message.
+     */
     public async sendMessage(message: ShownMessage): Promise<void> {
-        this.send(SystemChat, { content: javaTextOf(message), overlay: false });
+        const { sender } = message;
+        if (this.chat?.enabled !== true || message.kind !== 'chat' || sender === undefined) {
+            this.send(SystemChat, { content: javaTextOf(message), overlay: false });
+            return;
+        }
+        const chatType = { type: CHAT_TYPE, name: message.sourceName, target: null };
+        if (!this.lists(sender.uuid) || message.message.length > MAX_PLAYER_CHAT) {
+            this.send(DisguisedChat, { message: message.message, chatType });
+            return;
+        }
+        this.sendPlayerChat(this.chat, message.message, sender, chatType);
+    }
+
+    /**
+     * Sends `Player Chat Message`, naming each signature the author saw by this client's cache, and
+     * then remembers the message's signature as the client does.
+     * @javaSee ServerGamePacketListenerImpl.sendPlayerChatMessage
+     */
+    private sendPlayerChat(
+        chat: JavaChat,
+        content: string,
+        { uuid, signature }: ShownChatSender,
+        chatType: { readonly type: number; readonly name: string; readonly target: null }
+    ): void {
+        this.send(PlayerChat, {
+            globalIndex: chat.globalIndex++,
+            sender: uuid,
+            index: signature?.index ?? 0,
+            signature: signature === undefined ? null : Buffer.from(signature.signature),
+            content,
+            timestamp: signature?.timestamp ?? BigInt(Date.now()),
+            salt: signature?.salt ?? 0n,
+            lastSeen: (signature?.lastSeen ?? []).map((seen) => chat.cache.pack(seen)),
+            unsignedContent: null,
+            filterMask: { type: JavaFilterMaskType.PassThrough },
+            chatType
+        });
+        if (signature === undefined) return;
+        chat.cache.push(signature.lastSeen, signature.signature);
+        chat.lastSeen.addPending(signature.signature);
     }
 
     /** Sends `Boss Event`; see {@link javaBossEventOf}. */

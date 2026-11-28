@@ -9,6 +9,23 @@ import type { MessageKind } from '../player/presenter/SessionPresenter';
  * client draws `<name>` in front of it from the author the packet names, and offers to mute
  * or report that author by XUID.
  */
+/**
+ * A message's signature, as its sender's client made it in a chat session: the session, the
+ * message's place in the session's chain, when it was sent and its salt, the signature itself and
+ * the signatures of the messages the sender had seen, which the signature covers. Plain data, so
+ * the message can be relayed to a client that checks it.
+ */
+export interface ChatSignature {
+    readonly sessionId: string;
+    readonly index: number;
+    /** When the message was sent, in milliseconds since the epoch. */
+    readonly timestamp: bigint;
+    readonly salt: bigint;
+    readonly signature: Uint8Array;
+    readonly lastSeen: readonly Uint8Array[];
+}
+
+/** What a chat line is, which decides how a client shows it. */
 export enum ChatType {
     RAW = 0,
     CHAT = 1,
@@ -39,6 +56,7 @@ export class Chat {
     private readonly parameters: string[];
     private readonly needsTranslation: boolean;
     private readonly type: ChatType;
+    private readonly signature: ChatSignature | undefined;
 
     public constructor({
         channel,
@@ -46,6 +64,7 @@ export class Chat {
         needsTranslation,
         parameters,
         sender,
+        signature,
         type
     }: {
         channel?: string;
@@ -53,6 +72,8 @@ export class Chat {
         needsTranslation?: boolean;
         parameters?: string[];
         sender: CommandExecutor;
+        /** The sender's signature, for a player's own chat that its client signed. */
+        signature?: ChatSignature;
         type?: ChatType;
     }) {
         this.channel = channel ?? '*.everyone';
@@ -62,6 +83,12 @@ export class Chat {
         this.parameters = parameters ?? [];
         this.sender = sender;
         this.type = type ?? ChatType.RAW;
+        this.signature = signature;
+    }
+
+    /** The sender's signature, for a player's own chat that its client signed. */
+    public getSignature(): ChatSignature | undefined {
+        return this.signature;
     }
 
     public getChannel(): string {

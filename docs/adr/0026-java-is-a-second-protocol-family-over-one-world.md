@@ -1,6 +1,6 @@
 # Java Edition is a second protocol family over one world
 
-Status: accepted, 2026-11-21
+Status: accepted, 2026-11-21. Amended 2026-11-28: the server relays signed chat, as the last paragraph says.
 
 A Java Edition client joins the same server and the same world as a Bedrock client. The world keeps its model as it is: blocks, items and entity types come from the pinned Bedrock Dedicated Server ([ADR 0019](0019-bedrock-data-comes-from-bds.md)), gameplay data from the Java datapack, and one simulation serves every session. Java is a second protocol family beside Bedrock, with its own transport, codecs, decoders and presenter, and nothing else in the server knows which edition a player arrived from.
 
@@ -26,4 +26,4 @@ A world may hold content a Java client cannot show, and with `protocol-content: 
 
 Player identity is not this decision's. [The permissions plan](https://github.com/JSPrismarine/JSPrismarine/pull/3377) defines a `Subject` with an `xbox`, a `java` and an `offline` kind, and the Java login is the first producer of the `java` kind.
 
-Chat signing is not implemented. The server accepts unsigned chat and sends chat as system messages, which a vanilla client shows without verifying anything. There is no plan to add signing.
+Signed chat is relayed, behind the `java-secure-chat` setting, which is on by default. A Java client that Mojang vouched for names its chat session, and the server shares it with every Java client that lists the player. Each signed line goes to the other Java clients as player chat with its signature, its place in the sender's chain and the signatures the sender had seen, which the server resolves from what it sent the sender and names by each recipient's signature cache, as vanilla does. The server does not check a signature itself: every client checks each line against the sender's session. A line from a player a client does not list, or from a Bedrock player, reaches it as disguised chat under the sender's name. With the setting off, the server sends every line as a system message, as before.

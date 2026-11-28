@@ -14,8 +14,13 @@ export default class ChatHandler implements IntentHandler<'chat'> {
     public static readonly Kind = 'chat';
 
     /** Sends the message on under the sender and hands the step its delivery. */
-    public handle({ message }: Intent<'chat'>, { session, services, step }: InputContext): undefined {
-        const chat = new Chat({ sender: session, message, type: ChatType.CHAT });
+    public handle({ message, signature }: Intent<'chat'>, { session, services, step }: InputContext): undefined {
+        const chat = new Chat({
+            sender: session,
+            message,
+            type: ChatType.CHAT,
+            ...(signature === undefined ? {} : { signature })
+        });
         step.output(services.chat.send(chat));
     }
 }

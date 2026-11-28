@@ -4026,11 +4026,6 @@
             "reason": "In Java: A client sees an entity hurt, the direction it was hurt from, and the arm swings and critical hits of others. For a Java client here: play/clientbound/hurt_animation is never sent; play/clientbound/damage_event is never sent; play/clientbound/animate is never sent; play/clientbound/swing_animation is never sent.",
             "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3767"
         },
-        "commands:signed-chat": {
-            "kind": "deferred",
-            "reason": "In Java: A client's chat is signed, acknowledged and shown to others as player chat, which can be deleted. For a Java client here: play/serverbound/chat_session_update is not read; play/serverbound/chat_ack is not read; play/serverbound/chat_command_signed is not read; play/clientbound/player_chat is never sent; play/clientbound/disguised_chat is never sent; play/clientbound/delete_chat is never sent.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3773"
-        },
         "containers:anvil": {
             "kind": "deferred",
             "reason": "In Java: A client names the item in an anvil. For a Java client here: play/serverbound/rename_item is not read.",

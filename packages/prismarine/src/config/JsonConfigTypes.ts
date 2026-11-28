@@ -216,6 +216,8 @@ export interface ConfigFile {
     'java-enabled'?: boolean;
     /** The TCP port Java Edition clients connect to. */
     'java-port'?: number;
+    /** Whether a Java Edition player's signed chat reaches other Java players signed, as secure chat does. */
+    'java-secure-chat'?: boolean;
     /** The UDP ports NetherNet players use, as Bedrock Dedicated Server's `server-udp-ports`: a port or a range, each optionally a `public:local` mapping. */
     'server-udp-ports'?: string;
     /** The address NetherNet advertises, as Bedrock Dedicated Server's `server-public-ip`: a raw IPv4, a raw or bracketed IPv6, or empty. */
@@ -351,6 +353,7 @@ export const CONFIG_KEY_ORDER = [
     'enable-nethernet',
     'java-enabled',
     'java-port',
+    'java-secure-chat',
     'account-linking',
     'server-udp-ports',
     'server-public-ip',

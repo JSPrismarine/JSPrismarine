@@ -159,6 +159,7 @@ describe('JavaConnections', () => {
             ...(keepAliveTimer === undefined ? {} : { keepAliveTimer }),
             ...(resourcePacks === undefined ? {} : { resourcePacks }),
             enforcesSecureChat: () => false,
+            secureChat: () => false,
             hasJoined: async (name, hash) => {
                 asked.push({ name, hash });
                 return mojang;
@@ -387,6 +388,7 @@ describe('JavaConnections', () => {
             compressionThreshold: () => 256,
             keepAliveIntervalMs: () => 15_000,
             enforcesSecureChat: () => false,
+            secureChat: () => false,
             log: quiet,
             world: {
                 players: {
@@ -406,6 +408,7 @@ describe('JavaConnections', () => {
                                 : // A replacer, since an entity pick names its target as a bigint.
                                   `intent ${JSON.stringify(intent, (_, value) => (typeof value === 'bigint' ? `${value}n` : value))}`
                         ),
+                    shareChatSession: () => {},
                     leave: async () => {
                         did.push('leave');
                         left();
@@ -603,6 +606,7 @@ describe('JavaConnections', () => {
             compressionThreshold: () => 256,
             keepAliveIntervalMs: () => 15_000,
             enforcesSecureChat: () => false,
+            secureChat: () => false,
             log: quiet,
             world: {
                 players: {
@@ -612,6 +616,7 @@ describe('JavaConnections', () => {
                     announce: async () => {},
                     showSkinParts: async () => {},
                     intent: async (_session, intent) => held(intent.kind),
+                    shareChatSession: () => {},
                     leave: async () => {}
                 },
                 viewDistance: () => 0,
@@ -673,6 +678,7 @@ describe('JavaConnections', () => {
             compressionThreshold: () => 256,
             keepAliveIntervalMs: () => 15_000,
             enforcesSecureChat: () => false,
+            secureChat: () => false,
             log: quiet,
             world: {
                 players: {
@@ -686,6 +692,7 @@ describe('JavaConnections', () => {
                     announce: async () => {},
                     showSkinParts: async (_session, parts) => void shown.push(parts),
                     intent: async () => {},
+                    shareChatSession: () => {},
                     leave: async () => {}
                 },
                 viewDistance: () => 0,
@@ -742,6 +749,7 @@ describe('JavaConnections', () => {
             compressionThreshold: () => 256,
             keepAliveIntervalMs: () => 15_000,
             enforcesSecureChat: () => false,
+            secureChat: () => false,
             log: quiet,
             world: {
                 players: {
@@ -754,6 +762,7 @@ describe('JavaConnections', () => {
                     announce: async () => {},
                     showSkinParts: async () => {},
                     intent: async () => {},
+                    shareChatSession: () => {},
                     leave: async () => left()
                 },
                 viewDistance: () => 0,
@@ -849,6 +858,7 @@ describe('JavaConnections', () => {
             compressionThreshold: () => 256,
             keepAliveIntervalMs: () => 15_000,
             enforcesSecureChat: () => false,
+            secureChat: () => false,
             log: quiet,
             world: {
                 players: {
@@ -861,6 +871,7 @@ describe('JavaConnections', () => {
                     announce: async () => {},
                     showSkinParts: async () => {},
                     intent: async () => {},
+                    shareChatSession: () => {},
                     leave: async () => {}
                 },
                 viewDistance: () => 0,
@@ -981,6 +992,7 @@ describe('JavaConnections compression', () => {
             compressionThreshold: () => 0,
             keepAliveIntervalMs: () => 15_000,
             enforcesSecureChat: () => false,
+            secureChat: () => false,
             log: quiet
         });
         await transport.listen('127.0.0.1', 0);
@@ -1011,6 +1023,7 @@ describe('JavaConnections session id', () => {
             compressionThreshold: () => 256,
             keepAliveIntervalMs: () => 15_000,
             enforcesSecureChat: () => false,
+            secureChat: () => false,
             log: quiet
         });
         await transport.listen('127.0.0.1', 0);

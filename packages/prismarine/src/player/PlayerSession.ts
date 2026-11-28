@@ -2583,11 +2583,20 @@ export default class PlayerSession {
             parameters = [],
             needsTranslation = false,
             sourceName = '',
-            xuid = ''
+            xuid = '',
+            sender
         } = typeof delivery === 'string' ? { message: delivery } : delivery;
         if (!message) throw new PrismarineNetworkErrors.EmptyMessage();
 
-        await this.presenter.sendMessage({ message, kind, parameters, needsTranslation, sourceName, xuid });
+        await this.presenter.sendMessage({
+            message,
+            kind,
+            parameters,
+            needsTranslation,
+            sourceName,
+            xuid,
+            ...(sender === undefined ? {} : { sender })
+        });
     }
 
     /**

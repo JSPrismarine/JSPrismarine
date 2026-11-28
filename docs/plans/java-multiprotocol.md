@@ -466,8 +466,6 @@ the workflow records the before and after job counts in its description.
 
 ## 10. Out of scope
 
-- Chat signing, secure profiles and chat session keys. The server accepts unsigned chat and sends
-  chat as system messages. This is not deferred and has no issue: there is no plan to add it.
 - A Java-shaped world model, and translating Java packets into Bedrock packets at the connection.
   Both rejected in ADR 0026 and ADR 0027.
 - Resource packs for Java clients and server-side rendering of Bedrock-only blocks through a Java

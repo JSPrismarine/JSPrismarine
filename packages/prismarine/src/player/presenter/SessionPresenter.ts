@@ -31,6 +31,7 @@ import type { GameRule } from '@jsprismarine/protocol/bedrock/wire/structures/Ga
 import type { Metadata } from '@jsprismarine/protocol/bedrock/wire/structures/Metadata';
 import type { FlattenedCommand } from '@jsprismarine/commands';
 import type { CommandGraph } from '@jsprismarine/commands/commandGraph';
+import type { ChatSignature } from '../../chat/Chat';
 import type { CommandSuggestions } from '../../command/CommandManager';
 import type { ShownGameRule } from '../../content/world/gameRules';
 import type { ShownStatistic } from '../statistics';
@@ -80,6 +81,15 @@ export interface ShownMessage {
     readonly sourceName: string;
     /** The author's XUID, for a player's own chat, and empty without one. */
     readonly xuid: string;
+    /** The author's UUID and its client's signature, for a player's own chat. */
+    readonly sender?: ShownChatSender;
+}
+
+/** Who wrote a player's own chat line, and how its client signed it. */
+export interface ShownChatSender {
+    readonly uuid: string;
+    /** The signature, when the author's client signed the line. */
+    readonly signature?: ChatSignature;
 }
 
 /** One entity's move this tick, as plain data. */

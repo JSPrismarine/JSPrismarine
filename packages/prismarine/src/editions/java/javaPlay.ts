@@ -20,6 +20,7 @@ import { KeepAlive } from '../../player/KeepAlive';
 import { javaLocaleOf, javaViewDistanceOf } from './javaClientInformation';
 import type { JavaWorldHost } from './JavaConnections';
 import { ALL_SKIN_PARTS, javaSkinPartsOf, javaSpawnInfoOf } from './JavaPresenter';
+import { JavaChat } from './javaSecureChat';
 import type { JavaContext } from './handler/JavaPacketHandler';
 
 /**
@@ -32,6 +33,7 @@ import type { JavaContext } from './handler/JavaPacketHandler';
  * @param world - The world it joins.
  */
 export const beginPlay = async ({ connection, services }: JavaContext, world: JavaWorldHost): Promise<void> => {
+    connection.chat = new JavaChat(services.options.secureChat());
     const joined = await world.players.join(
         connection.profile!,
         connection.verified ?? false,
@@ -43,7 +45,8 @@ export const beginPlay = async ({ connection, services }: JavaContext, world: Ja
         async (reason) => {
             connection.send(PlayDisconnect, { reason });
             await connection.close();
-        }
+        },
+        connection.chat
     );
     // The join ended before the player was in the world, and hung up on the client.
     if (joined === undefined) return;

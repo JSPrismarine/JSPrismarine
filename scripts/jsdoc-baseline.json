@@ -584,7 +584,6 @@
     "packages/prismarine/src/player/EntityTracker.ts exported interface `EntityTrackerOptions`",
     "packages/prismarine/src/player/EntityTracker.ts exported interface `TrackingPlanRequest`",
     "packages/prismarine/src/player/PlayerSession.ts exported class `PlayerSession`",
-    "packages/prismarine/src/player/PlayerSession.ts public method `PlayerSession.getConnection`",
     "packages/prismarine/src/player/PlayerSession.ts public method `PlayerSession.needNewChunks`",
     "packages/prismarine/src/player/PlayerSession.ts public method `PlayerSession.requestChunk`",
     "packages/prismarine/src/player/PlayerSession.ts public method `PlayerSession.sendMetadata`",

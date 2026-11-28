@@ -13,6 +13,7 @@
  */
 import type { Lane } from '@jsprismarine/protocol/handler/Lane';
 import { strictestLane } from '@jsprismarine/protocol/handler/Lane';
+import type { ChatSignature } from '../chat/Chat';
 import type { ShownGameRule } from '../content/world/gameRules';
 import type { ShownStack } from '../player/presenter/SessionPresenter';
 
@@ -121,8 +122,11 @@ export interface IntentPayloads {
         readonly actor: bigint;
         readonly firedAt: { readonly x: number; readonly y: number; readonly z: number } | null;
     };
-    /** The player typed a chat message, already cut to what a chat box could have produced. */
-    readonly chat: { readonly message: string };
+    /**
+     * The player typed a chat message, already cut to what a chat box could have produced, with
+     * its client's signature when it signed it.
+     */
+    readonly chat: { readonly message: string; readonly signature?: ChatSignature };
     /**
      * The player asked for a view distance in chunks. `maxRadius` is the most its client can
      * render, or zero when it stated none.
