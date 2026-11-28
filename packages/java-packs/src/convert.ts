@@ -27,7 +27,7 @@ import { convertSoundDefinitions } from './sounds';
  * The version of what the conversion writes. It goes up whenever the same stack would convert to
  * other files, so a cache keyed by it never hands out a pack an older converter wrote.
  */
-export const JAVA_PACK_CONVERTER_VERSION = 4;
+export const JAVA_PACK_CONVERTER_VERSION = 5;
 
 /** One Bedrock resource pack: its files by their path inside it. */
 export interface BedrockResourcePack {
@@ -367,9 +367,10 @@ export const javaTexturesOf = (stack: readonly BedrockResourcePack[]): Map<strin
 /**
  * Converts what custom content draws into one pack of its own, for a server that sends one Java
  * pack per addon: each custom item's definition and model, each borrowed block's `blockstates/`
- * file and model, and the atlas entries for textures they draw from outside the folders the
- * addons' packs stitch. The models name textures the addons' own packs hold, which Java resolves
- * across every loaded pack, and the stack resolves texture short names as Bedrock would.
+ * file and model, the atlas entries for textures they draw from outside the folders the addons'
+ * packs stitch, and every pack's translations, a higher pack's winning, so an addon's pack is
+ * needed only for what it draws. The models name textures the addons' own packs hold, which Java
+ * resolves across every loaded pack, and the stack resolves texture short names as Bedrock would.
  * @param stack - Every pack, top first.
  * @param target - The Java release.
  * @param content - The custom items and blocks.
@@ -380,11 +381,12 @@ export const convertCustomContent = (
     stack: readonly BedrockResourcePack[],
     target: JavaPackTarget,
     content: JavaPackContent,
-    description = "Custom items and blocks from the server's addons"
+    description = "Custom items, blocks and translations from the server's addons"
 ): ConvertedJavaPack => {
     const files = new Map<string, Uint8Array>();
     const textures = javaTexturesOf(stack);
     const reports = emptyReports(stack);
+    convertLanguages(stack.map((pack, index) => ({ pack, report: reports[index]! })).reverse(), files);
     const itemTextures = convertCustomItems(stack, reports, content.items ?? [], files, textures, noteInto);
     const blockTextures = convertCustomBlocks(stack, reports, content.blocks ?? [], files, textures, noteInto);
     // Only the textures outside the stitched folders: each addon's pack lists its own folders.
