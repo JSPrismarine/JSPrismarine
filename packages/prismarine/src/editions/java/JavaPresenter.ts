@@ -47,6 +47,7 @@ import {
     Cooldown,
     ContainerSetContent,
     ContainerSetSlot,
+    OpenScreen,
     PlayerCombatKill,
     Respawn,
     SetHealth,
@@ -136,6 +137,11 @@ import type {
 } from '../../player/presenter/SessionPresenter';
 import type { ShownEntity, ShownProfile } from '../../world/ShownActor';
 import type { ChunkWire } from '../../player/ChunkView';
+import { HOTBAR_SIZE } from '../../inventory/EntityInventory';
+import type { Item } from '../../item/Item';
+import type { OpenBlockContainer } from '../../player/PlayerSession';
+import { shownStackOf } from '../../player/presenter/shownInventory';
+import { javaScreenOf } from './javaScreens';
 import type { EditionTranslation } from './editionTranslation';
 import { javaCommandNodesOf } from './javaCommands';
 import { javaStatisticsOf } from './javaStatistics';
@@ -586,6 +592,9 @@ export class JavaPresenter implements SessionPresenter {
      */
     private stateId = 0;
 
+    /** The storage screen open on the client, and how many of its slots are the block's. */
+    private openScreen: { readonly window: number; readonly size: number } | undefined;
+
     /** A stack in Java's terms; an item Java has nothing for shows as an empty slot. */
     private javaStackOf(stack: ShownStack | null): JavaItemStack | null {
         if (stack === null) return null;
@@ -619,7 +628,9 @@ export class JavaPresenter implements SessionPresenter {
     public async sendDefaultGameMode(): Promise<void> {}
 
     /** Nothing to answer: a Java client does not wait for the server to confirm a close. */
-    public async containerClosed(): Promise<void> {}
+    public async containerClosed(window: number): Promise<void> {
+        if (this.openScreen?.window === window) this.openScreen = undefined;
+    }
 
     /**
      * Sends `Player Info Update` with a listed player's game mode, which its tab list entry
@@ -973,11 +984,49 @@ export class JavaPresenter implements SessionPresenter {
     }
 
     /**
-     * Sends nothing yet. Known gap: the server opens no screen for a Java client, so a chest, a
-     * furnace or a villager's trades do nothing when it uses one
-     * ([#3769](https://github.com/JSPrismarine/JSPrismarine/issues/3769)).
+     * Sends `Open Screen` for a storage block's window, then the window's slots: the block's,
+     * then the player's main inventory and hotbar. A furnace, a brewing stand and every
+     * workstation open nothing yet ([#3769](https://github.com/JSPrismarine/JSPrismarine/issues/3769)),
+     * nor does a villager's trades.
      */
-    public async openContainer(): Promise<void> {}
+    public async openContainer(
+        window: OpenBlockContainer,
+        contents: readonly (Item | null)[],
+        inventory: ShownInventory
+    ): Promise<void> {
+        const screen = javaScreenOf(window.identifier, window.screen, contents.length);
+        if (screen === undefined) return;
+        this.openScreen = { window: window.windowId, size: contents.length };
+        this.send(OpenScreen, { window: window.windowId, menu: screen.menu, title: { translate: screen.title } });
+        this.showScreen(window.windowId, contents.map(shownStackOf), inventory, null);
+    }
+
+    /**
+     * Sends `Set Container Content` for the open screen as the server holds it: the block's slots,
+     * the player's own below them and what the cursor carries. A click the server does not apply
+     * is answered with it, so the client puts back what it predicted.
+     * @param window - The window, which is answered only while it is the open screen.
+     * @param contents - The block's slots.
+     * @param inventory - The player's own inventory.
+     * @param cursor - What the cursor carries.
+     */
+    public showScreen(
+        window: number,
+        contents: readonly (ShownStack | null)[],
+        inventory: ShownInventory,
+        cursor: ShownStack | null
+    ): void {
+        if (this.openScreen?.window !== window) return;
+        // Below the block's slots, the main inventory's three rows and then the hotbar, as
+        // vanilla adds the player's slots to every storage menu.
+        const own = [...inventory.inventory.slice(HOTBAR_SIZE), ...inventory.inventory.slice(0, HOTBAR_SIZE)];
+        this.send(ContainerSetContent, {
+            window,
+            stateId: ++this.stateId,
+            items: [...contents, ...own].map((stack) => this.javaStackOf(stack)),
+            carried: this.javaStackOf(cursor)
+        });
+    }
 
     /** Sends nothing: no trade screen is open on a Java client; see {@link openContainer}. */
     public async openTrade(): Promise<void> {}
@@ -988,8 +1037,23 @@ export class JavaPresenter implements SessionPresenter {
     /** Sends nothing: no screen is open on a Java client; see {@link openContainer}. */
     public async showContainerData(): Promise<void> {}
 
-    /** Sends nothing: no screen is open on a Java client; see {@link openContainer}. */
-    public async showContainerSlots(): Promise<void> {}
+    /** Sends `Set Container Slot` for each slot of the open storage screen that changed. */
+    public async showContainerSlots(
+        window: OpenBlockContainer,
+        slots: readonly { readonly slot: number; readonly item: Item | null }[]
+    ): Promise<void> {
+        const open = this.openScreen;
+        if (open?.window !== window.windowId) return;
+        for (const { slot, item } of slots) {
+            if (slot >= open.size) continue;
+            this.send(ContainerSetSlot, {
+                window: window.windowId,
+                stateId: ++this.stateId,
+                slot,
+                item: this.javaStackOf(shownStackOf(item))
+            });
+        }
+    }
 
     /** Sends nothing: a Java client opens its own inventory without the server. */
     public async openOwnInventory(): Promise<void> {}

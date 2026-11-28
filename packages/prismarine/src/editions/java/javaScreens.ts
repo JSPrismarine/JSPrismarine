@@ -1,0 +1,68 @@
+/**
+ * The Java screen a block's window opens as: the menu type a client draws, and the title vanilla
+ * gives it.
+ *
+ * Only the storage screens are here, whose window is the block's slots above the player's own
+ * inventory. A furnace, a brewing stand and every workstation lay out slots and properties of their
+ * own, and open nothing for a Java client yet
+ * ([#3769](https://github.com/JSPrismarine/JSPrismarine/issues/3769)).
+ */
+import { WindowTypes } from '@jsprismarine/minecraft';
+
+/** A Java screen: its `minecraft:menu` entry and the translation key of its title. */
+export interface JavaScreen {
+    readonly menu: string;
+    readonly title: string;
+}
+
+/** The bare name of a namespaced identifier: `minecraft:chest` is `chest`. */
+const bareName = (identifier: string): string => identifier.replace(/^[^:]*:/, '');
+
+/** A chest's or a barrel's rows of nine, by the slots its window shows. */
+const ROW = 9;
+
+/**
+ * The title of each nine-slot-row storage block, as its block entity names itself.
+ * @javaSee ChestBlockEntity.getDefaultName
+ * @javaSee BarrelBlockEntity.getDefaultName
+ */
+const STORAGE_TITLES: Readonly<Record<string, string>> = {
+    chest: 'container.chest',
+    trapped_chest: 'container.chest',
+    barrel: 'container.barrel',
+    ender_chest: 'container.enderchest'
+};
+
+/**
+ * The Java screen of a block's window, or undefined for a screen a Java client is not opened yet.
+ * @javaSee ChestBlock$2$1.getDisplayName
+ * @javaSee ShulkerBoxBlockEntity.getDefaultName
+ * @javaSee HopperBlockEntity.getDefaultName
+ * @javaSee DispenserBlockEntity.getDefaultName
+ * @javaSee DropperBlockEntity.getDefaultName
+ * @param identifier - The block the window is open on.
+ * @param screen - The screen the server opened it as.
+ * @param slots - How many slots the block shows: 54 for a double chest.
+ */
+export const javaScreenOf = (identifier: string, screen: WindowTypes, slots: number): JavaScreen | undefined => {
+    const name = bareName(identifier);
+    switch (screen) {
+        case WindowTypes.CONTAINER: {
+            if (name.endsWith('shulker_box')) return { menu: 'minecraft:shulker_box', title: 'container.shulkerBox' };
+            const title = STORAGE_TITLES[name];
+            const rows = slots / ROW;
+            if (title === undefined || !Number.isInteger(rows) || rows < 1 || rows > 6) return undefined;
+            // Two chests side by side are one window of six rows, under the double chest's title.
+            const double = rows === 6 && title === 'container.chest';
+            return { menu: `minecraft:generic_9x${rows}`, title: double ? 'container.chestDouble' : title };
+        }
+        case WindowTypes.HOPPER:
+            return { menu: 'minecraft:hopper', title: 'container.hopper' };
+        case WindowTypes.DISPENSER:
+            return { menu: 'minecraft:generic_3x3', title: 'container.dispenser' };
+        case WindowTypes.DROPPER:
+            return { menu: 'minecraft:generic_3x3', title: 'container.dropper' };
+        default:
+            return undefined;
+    }
+};

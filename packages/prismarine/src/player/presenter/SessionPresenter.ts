@@ -530,9 +530,14 @@ export interface SessionPresenter {
 
     /**
      * Opens the screen of a block, which the session has recorded as `window`, and shows what the
-     * block holds, one entry per slot.
+     * block holds, one entry per slot. `inventory` is the player's own, for an edition whose
+     * window shows it below the block's slots.
      */
-    openContainer(window: OpenBlockContainer, contents: readonly (Item | null)[]): Promise<void>;
+    openContainer(
+        window: OpenBlockContainer,
+        contents: readonly (Item | null)[],
+        inventory: ShownInventory
+    ): Promise<void>;
 
     /**
      * Opens the screen of the trader `window.trade` names, which the session has recorded as

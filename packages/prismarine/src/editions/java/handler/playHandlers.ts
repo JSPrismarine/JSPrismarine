@@ -8,7 +8,7 @@
  * client's are: waiting a tick on each one let a lagging server fall further behind the client with
  * every packet.
  */
-import { Gametype } from '@jsprismarine/minecraft';
+import { Gametype, WindowTypes } from '@jsprismarine/minecraft';
 import type { JavaPacketDefinition, JavaPayload } from '@jsprismarine/protocol/java/packet/JavaPacket';
 import {
     PlayerActionStatus,
@@ -21,6 +21,8 @@ import {
     ChatCommandSigned,
     ChatSessionUpdate,
     ClientCommand,
+    ContainerClick,
+    ContainerCloseServerbound,
     ClientCommandAction,
     CommandSuggestion,
     ConfirmTeleportation,
@@ -68,6 +70,7 @@ import type PlayerSession from '../../../player/PlayerSession';
 import { javaLocaleOf, javaViewDistanceOf } from '../javaClientInformation';
 import type { JavaConnection } from '../JavaConnection';
 import type { JavaWorldHost } from '../JavaConnections';
+import { refuseJavaContainerClick } from '../javaContainers';
 import { hearPluginMessage } from '../javaPlay';
 import { javaCreativeSlotIntentOf, javaHotbarIntentOf } from '../javaInventory';
 import {
@@ -347,6 +350,20 @@ export const PLAY_HANDLERS: readonly JavaPacketHandler[] = [
             default:
                 return undefined;
         }
+    }),
+    // The close of a screen, which the server answers by emptying what it left behind.
+    intentHandler(ContainerCloseServerbound, ({ window }, context) => {
+        const open = inWorld(context, ContainerCloseServerbound).session.getOpenBlockContainer();
+        return {
+            kind: 'closeContainer',
+            window,
+            containerType: open?.windowId === window ? open.screen : WindowTypes.INVENTORY
+        };
+    }),
+    // A click, which the server answers with the window as it holds it; see `javaContainers`.
+    javaHandler(ContainerClick, ({ window }, context) => {
+        const { session } = inWorld(context, ContainerClick);
+        session.released(refuseJavaContainerClick(session, window));
     }),
     // A tab the advancements screen opened. Closing the screen changes nothing.
     intentHandler(SeenAdvancements, ({ seen }) =>

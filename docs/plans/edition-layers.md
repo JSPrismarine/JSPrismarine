@@ -106,6 +106,13 @@ Progress:
   their finish while they are pending
   ([#3903](https://github.com/JSPrismarine/JSPrismarine/issues/3903)). Its command tree went out
   with [#3773](https://github.com/JSPrismarine/JSPrismarine/issues/3773).
+- Slice 5, screens and stack moves, part 1: under review. A Java client is opened a storage
+  block's screen: `Open Screen` with vanilla's menu and title, and the block's slots above its own
+  inventory. Chests, barrels, ender chests, shulker boxes, hoppers, dispensers and droppers open;
+  furnaces, brewing stands, workstations and trades do not yet. `Close Container` decodes into
+  `closeContainer`. A `Click Container` is answered with the window as the server holds it, so
+  the client puts back what it predicted, until clicks decode into stack moves
+  ([#3769](https://github.com/JSPrismarine/JSPrismarine/issues/3769)).
 
 ## Problem
 
@@ -183,6 +190,16 @@ removed the `network/` aliases slices 1 and 2 had left.
    4. The world change, the respawn exchange and Bedrock's chunk path, which becomes a
       `ChunkWire` beside Java's, and the creative inventory and the crafting data, which only
       Bedrock's join sends and which move with the join burst.
+5. **Screens and stack moves.** Java's screens open as Bedrock's do, and a stack move is one model
+   that Bedrock's `ItemStackRequest` and Java's `Click Container` both decode into: Bedrock names
+   each move, and Java names a slot and a button, which the server works out the moves of as
+   vanilla's `AbstractContainerMenu.doClick` does.
+   1. Storage screens open for a Java client, and its clicks are answered with the window as the
+      server holds it.
+   2. The stack move model, with Bedrock's take, place, swap, drop and destroy decoding into it.
+   3. Java's clicks decode into it: pick up, quick move, swap, throw, drag and pick up all.
+   4. The screens with properties and slots of their own: furnaces, brewing stands, workstations
+      and trades.
 
 ## Where new code goes
 

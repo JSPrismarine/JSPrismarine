@@ -1,5 +1,5 @@
 import { Vector3 } from '@jsprismarine/math';
-import { Difficulty, Gametype } from '@jsprismarine/minecraft';
+import { Difficulty, Gametype, WindowTypes } from '@jsprismarine/minecraft';
 import type { JavaPacketDefinition, JavaPayload } from '@jsprismarine/protocol/java/packet/JavaPacket';
 import { BLOCK_STATES, CONFIGURATION, ENTITY_TYPES, ITEMS } from '@jsprismarine/protocol/java/versions/newest';
 import { describe, expect, it } from 'vitest';
@@ -7,10 +7,13 @@ import { describe, expect, it } from 'vitest';
 import { BlockRuntimeIds } from '../../block/state/BlockRuntimeIds';
 import { EYE_HEIGHT } from '../../entity/playerEyes';
 import { stub } from '../../testing/stub.test.helper';
+import { isRecord } from '../../utils/isRecord';
 import Chunk from '../../world/chunk/Chunk';
 import type { World } from '../../world/World';
 import type { WorldSystems } from '../../world/WorldSystems';
 import type PlayerSession from '../../player/PlayerSession';
+import type { OpenBlockContainer } from '../../player/PlayerSession';
+import { Item } from '../../item/Item';
 import type { ShownBossBar, ShownMessage } from '../../player/presenter/SessionPresenter';
 import type { ShownEntity, ShownEntityFacts } from '../../world/ShownActor';
 import {
@@ -80,6 +83,80 @@ describe('JavaPresenter', () => {
     const nether = { id: 'minecraft:the_nether', seaLevel: 32, bedrockId: 1 };
     const dimensionTypes =
         CONFIGURATION.registries.find(({ registry }) => registry === 'minecraft:dimension_type')?.entries ?? [];
+
+    describe('a storage screen', () => {
+        const chest: OpenBlockContainer = {
+            windowId: 2,
+            position: new Vector3(4, 64, -7),
+            identifier: 'minecraft:chest',
+            screen: WindowTypes.CONTAINER,
+            inputs: [null, null, null],
+            bookshelfPower: 0
+        };
+        const stick = () => new Item({ name: 'minecraft:stick', count: 3 });
+        // A stone in hotbar slot 0 and a torch in the first slot of the main inventory.
+        const inventory = {
+            inventory: Array.from({ length: 36 }, (_, slot) =>
+                slot === 0
+                    ? { name: 'minecraft:stone', count: 1 }
+                    : slot === 9
+                      ? { name: 'minecraft:torch', count: 2 }
+                      : null
+            ),
+            armor: [],
+            offhand: null,
+            handSlot: 0
+        };
+        const nameOf = (id: number | undefined) => (id === undefined ? undefined : ITEMS.nameOf(id));
+
+        it("opens a chest's screen, then its slots above the player's main inventory and hotbar", async () => {
+            const { sent, java } = presenter();
+
+            await java.openContainer(chest, [stick(), ...Array.from({ length: 26 }, () => null)], inventory);
+
+            expect(sent.map(({ name }) => name)).toEqual(['Open Screen', 'Set Container Content']);
+            expect(sent[0]?.value).toEqual({
+                window: 2,
+                menu: 'minecraft:generic_9x3',
+                title: { translate: 'container.chest' }
+            });
+            const content = sent[1]?.value;
+            if (!isRecord(content) || !Array.isArray(content.items)) throw new Error('expected the window content');
+            const items = content.items.map((item: { item?: number } | null) => nameOf(item?.item));
+            expect(items).toHaveLength(27 + 36);
+            expect([items[0], items[27], items[54]]).toEqual(['minecraft:stick', 'minecraft:torch', 'minecraft:stone']);
+        });
+
+        it('shows a slot of the open screen that changed, and nothing once it closed', async () => {
+            const { sent, java } = presenter();
+            await java.openContainer(
+                chest,
+                Array.from({ length: 27 }, () => null),
+                inventory
+            );
+            sent.length = 0;
+
+            await java.showContainerSlots(chest, [{ slot: 4, item: stick() }]);
+            await java.containerClosed(2);
+            await java.showContainerSlots(chest, [{ slot: 5, item: stick() }]);
+
+            expect(sent.map(({ name, value }) => [name, isRecord(value) ? value.slot : undefined])).toEqual([
+                ['Set Container Slot', 4]
+            ]);
+        });
+
+        it('opens nothing for a screen a Java client is not shown yet', async () => {
+            const { sent, java } = presenter();
+
+            await java.openContainer(
+                { ...chest, identifier: 'minecraft:furnace', screen: WindowTypes.FURNACE },
+                [],
+                inventory
+            );
+
+            expect(sent).toEqual([]);
+        });
+    });
 
     it("moves its own player to the feet under the contract's eyes, and leaves another's move alone", async () => {
         const { sent, java } = presenter();
