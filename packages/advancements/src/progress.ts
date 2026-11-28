@@ -49,6 +49,8 @@ export interface AdvancementProgressView {
  */
 export class PlayerAdvancements {
     private readonly completed = new Map<string, Map<string, string>>();
+    /** The advancements whose progress changed since {@link takeChanged} last asked. */
+    private readonly changed = new Set<string>();
 
     /**
      * Restores a store from {@link toJSON} output. The `done` flags are
@@ -82,6 +84,7 @@ export class PlayerAdvancements {
         if (criteria.has(criterion)) return false;
         criteria.set(criterion, at);
         this.completed.set(advancement, criteria);
+        this.changed.add(advancement);
         return true;
     }
 
@@ -94,6 +97,7 @@ export class PlayerAdvancements {
         const criteria = this.completed.get(advancement);
         if (!criteria?.delete(criterion)) return false;
         if (criteria.size === 0) this.completed.delete(advancement);
+        this.changed.add(advancement);
         return true;
     }
 
@@ -103,7 +107,22 @@ export class PlayerAdvancements {
      * @returns Whether the player had any progress on it.
      */
     public revoke(advancement: string): boolean {
-        return this.completed.delete(advancement);
+        if (!this.completed.delete(advancement)) return false;
+        this.changed.add(advancement);
+        return true;
+    }
+
+    /**
+     * The advancements whose progress a grant or a revoke changed since the last call, which a
+     * client that shows progress is sent again. Restoring a store changes nothing.
+     *
+     * @returns Their ids, in the order they first changed.
+     * @javaSee PlayerAdvancements.flushDirty
+     */
+    public takeChanged(): string[] {
+        const changed = [...this.changed];
+        this.changed.clear();
+        return changed;
     }
 
     /** Whether the player has met the advancement's requirements. */
