@@ -37,7 +37,7 @@ import { itemStack, itemStackTemplate, untrustedItemStack } from './itemStack';
 import type { JavaItemStack } from './itemStack';
 import { defineJavaPacket } from './JavaPacket';
 import { enumOf, registryEntry } from './registryCodecs';
-import { ATTRIBUTES } from '../versions/newest';
+import { ATTRIBUTES, DATA_COMPONENT_TYPES, ITEMS, MENUS } from '../versions/newest';
 
 /**
  * `Disconnect (play)` (clientbound): ends the connection, with the reason as a text component.
@@ -648,6 +648,88 @@ export const ContainerSetContent = defineJavaPacket('Set Container Content', 'pl
     stateId: varInt,
     items: list(itemStack),
     carried: itemStack
+});
+
+/**
+ * `Open Screen` (clientbound): opens a window on the client, of a menu type, under a title. Its
+ * slots follow in `Set Container Content`.
+ * @javaSource ClientboundOpenScreenPacket.STREAM_CODEC
+ */
+export const OpenScreen = defineJavaPacket('Open Screen', 'play/clientbound/open_screen', {
+    window: varInt,
+    menu: registryEntry(MENUS, 'minecraft:menu'),
+    title: textComponent
+});
+
+/**
+ * `Close Container` (clientbound): the server closed a window the client has open.
+ * @javaSource ClientboundContainerClosePacket.STREAM_CODEC
+ */
+export const ContainerClose = defineJavaPacket('Close Container', 'play/clientbound/container_close', {
+    window: varInt
+});
+
+/**
+ * `Close Container` (serverbound): the client closed a window.
+ * @javaSource ServerboundContainerClosePacket.STREAM_CODEC
+ */
+export const ContainerCloseServerbound = defineJavaPacket('Close Container', 'play/serverbound/container_close', {
+    window: varInt
+});
+
+/** How a `Click Container` click moves stacks, by id. */
+export const JAVA_CONTAINER_INPUTS = [
+    'pickup',
+    'quickMove',
+    'swap',
+    'clone',
+    'throw',
+    'quickCraft',
+    'pickupAll'
+] as const;
+
+/** One of {@link JAVA_CONTAINER_INPUTS}. */
+export type JavaContainerInput = (typeof JAVA_CONTAINER_INPUTS)[number];
+
+/**
+ * A stack as a click reports it: its item, its count and a hash of each data component its
+ * patch adds or removes, so the server can check its slot agrees without the whole stack.
+ * Null for an empty slot.
+ * @javaSource HashedStack.STREAM_CODEC
+ */
+export const hashedStack = optional(
+    record({
+        item: registryEntry(ITEMS, 'minecraft:item'),
+        count: varInt,
+        added: list(
+            record({ component: registryEntry(DATA_COMPONENT_TYPES, 'minecraft:data_component_type'), hash: int })
+        ),
+        removed: list(registryEntry(DATA_COMPONENT_TYPES, 'minecraft:data_component_type'))
+    })
+);
+
+/**
+ * `Click Container` (serverbound): a click on a window's slot, with the slots the client changed
+ * as it predicted the click and what the cursor carries afterwards. A slot of -999 is outside
+ * the window.
+ * @javaSource ServerboundContainerClickPacket.STREAM_CODEC
+ */
+export const ContainerClick = defineJavaPacket('Click Container', 'play/serverbound/container_click', {
+    window: varInt,
+    stateId: varInt,
+    slot: short,
+    button: int8,
+    input: enumOf('Container Input', JAVA_CONTAINER_INPUTS),
+    changed: list(record({ slot: short, stack: hashedStack })),
+    carried: hashedStack
+});
+
+/**
+ * `Set Cursor Item` (clientbound): what the cursor carries, apart from any window.
+ * @javaSource ClientboundSetCursorItemPacket.STREAM_CODEC
+ */
+export const SetCursorItem = defineJavaPacket('Set Cursor Item', 'play/clientbound/set_cursor_item', {
+    item: itemStack
 });
 
 /**

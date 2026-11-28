@@ -35,3 +35,6 @@ export const COMMAND_ARGUMENT_TYPES = new JavaRegistry(registries.command_argume
 
 /** Entity attributes, which `Update Attributes` names by id. */
 export const ATTRIBUTES = new JavaRegistry(registries.attribute);
+
+/** Screen types, which `Open Screen` names by id. */
+export const MENUS = new JavaRegistry(registries.menu);
