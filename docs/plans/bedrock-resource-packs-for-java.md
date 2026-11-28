@@ -78,13 +78,51 @@ Why not in `@jsprismarine/packs`: that package reads Bedrock packs into definiti
 build. Writing Java assets is a second product with its own dependencies (image transcoding,
 model geometry), and Bedrock-only consumers should not carry it.
 
-### One converted pack per stack and Java release
+### One Java pack per addon, merged where the owner says
 
-Bedrock resolves texture short names, `blocks.json` entries and lang keys across the whole stack, so
-the server converts the stack as one, top first, as ViaBedrock does (research section 7). Two packs
-that override the same vanilla texture resolve as Bedrock resolves them: the higher pack wins. A
-Java client gets one pack, not one per Bedrock pack, so its own stack order cannot disagree with
-the server's.
+Changed on 2026-11-28; the server first converted the whole stack into one Java pack.
+
+Each addon's resource packs become one Java pack of its own, which the client lists under the
+addon's name and icon: `pack.mcmeta`'s description is the addon's manifest name and description,
+and `pack.png` its `pack_icon.png`. A resource pack the server loads that no addon installed, such
+as one `world_resource_packs.json` lists, is a pack of its own the same way. A player can then see
+which addon a texture came from and turn one off in the pack screen without losing the rest.
+
+Bedrock resolves texture short names, `blocks.json` entries and lang keys across the whole stack,
+so each pack still converts with the stack around it: the short names its custom items and blocks
+use resolve as Bedrock would resolve them. What Java resolves across packs, the packs keep apart:
+Java merges language files, `sounds.json`, font providers and atlas sources from every loaded pack,
+so each pack writes its own. Java takes a vanilla texture override, a blockstates file or a model
+from the highest pack that has it, so two addons that override the same vanilla texture resolve as
+on Bedrock, as long as the packs keep the stack's order.
+
+The client puts the last pack it was pushed on top: `ServerPackManager` keeps the pushes in order,
+and `DownloadedPackSource.loadRequestedPacks` hands them, reversed, to `Pack.Position.insert`, which
+places each fixed top pack beneath the ones already there. So the server pushes the packs bottom
+first, the reverse of Bedrock's top-first stack.
+
+What custom content needs from more than one addon goes in one more pack, the content pack, pushed
+last: the `blockstates/` file of each borrowed vanilla block, which lists the custom states of every
+addon, and the item definitions and models of custom items and blocks. Its models name textures
+from the addons' packs, which Java resolves across every loaded pack. It has no icon of its own and
+says it draws the addons' custom content.
+
+`java-resource-pack-merge` in `config.json` merges addons into one Java pack, for a server whose
+owner would rather show players one pack than twenty. It is a list of merges, each of which names
+the addons it takes with glob patterns, matched with `minimatch` against each addon's key in
+`addons.json`, and may set the merged pack's `name`, `description` and `icon`, a PNG path relative
+to the server's folder:
+
+```json
+"java-resource-pack-merge": [
+    { "addons": ["furniture-*", "lamps"], "name": "Furniture", "description": "Chairs, tables and lamps", "icon": "icons/furniture.png" }
+]
+```
+
+An addon goes into the first merge whose patterns match it. A merged pack takes the place of its
+highest addon in the stack, and holds its addons in their stack order. Without a `name` it is named
+after its addons, and without an `icon` it takes its highest addon's. An empty list, the default,
+merges nothing.
 
 The pack format changes every Java release (97.1 for 26.3, 104.0 for 26.4-pre-1, research section
 2). The download request carries `X-Minecraft-Pack-Format`, so one URL can answer each client with
@@ -122,9 +160,11 @@ rest are lent.
 
 ### Built once, cached on disk, keyed by its inputs
 
-The cache key is a SHA-256 over the converter's version, the target pack format, the ordered list
-of the stack's Bedrock pack SHA-256s, which `ServedResourcePacks` already computes, and the version
-of the assignments the pack uses. The output is the zip from `writeZip`, so the same inputs give the
+Each Java pack is cached by a key of its own: a SHA-256 over the converter's version, the target
+pack format, the ordered list of the stack's Bedrock pack SHA-256s, which `ServedResourcePacks`
+already computes, which of them the pack holds, its merge settings with the icon's SHA-256, and the
+assignments it draws. An addon whose packs did not change keeps its Java pack, and its players
+skip the download, when another addon is installed. The output is the zip from `writeZip`, so the same inputs give the
 same bytes and the same SHA-1 on every restart, and a returning client skips the download (research
 section 7, "How others cache").
 
@@ -132,7 +172,7 @@ Converted packs live under `cache/java-packs/<key>.zip` in the server's folder, 
 of key, SHA-1, size and last use. The cache can be deleted at any time: the next join rebuilds what
 it needs. What stays is decided by use, never by age:
 
-- the current pack for each Java release;
+- the current packs for each Java release;
 - every pack pushed to a player who is still online, who may still be downloading it, the same
   reason `ServedResourcePacks` keeps every offered pack;
 - the pack of the one stack before the current one, so reverting or reinstalling an addon costs no
@@ -172,16 +212,19 @@ override a stack change reaches players when the owner has published it, not at 
 
 ### Delivered in configuration, updated in play
 
-During configuration, after the known packs, the server sends `resource_pack_push` with the pack's
-UUID (derived from the cache key, so it is stable), URL, SHA-1, `texturepack-required` as the
-forced flag, and a prompt only when the owner sets one. It waits for the client's final status
-before `FinishConfiguration`. A declined or failed pack ends the join when the packs are required,
-as on Bedrock, and is logged and ignored when they are not.
+During configuration, after the known packs, the server sends a `resource_pack_push` for each
+pack, bottom first, with the pack's UUID (derived from its cache key, so it is stable), URL, SHA-1,
+`texturepack-required` as the forced flag, and a prompt only when the owner sets one. It waits for
+the client's final status for every pack before `FinishConfiguration`. A declined or failed pack
+ends the join when the packs are required, as on Bedrock, and is logged and ignored when they are
+not.
 
-When the stack changes while players are online, each Java player gets `resource_pack_push` for the
-new pack in the play phase, and keeps the old one while the new one downloads. The client applies
+When the stack changes while players are online, each Java player gets a `resource_pack_push` for
+each pack that changed in the play phase, and keeps the old ones while the new ones download; a
+pack whose addon did not change stays loaded. Since the client puts the last push on top, a changed
+pack that sits below an unchanged one is pushed again with the packs above it, so the order holds. The client applies
 packs by UUID, so both are loaded at once for that time, and the old pack still draws everything the
-player sees, since assignments never move. Only when the client reports the new pack loaded does
+player sees, since assignments never move. Only when the client reports a new pack loaded does
 the server send `resource_pack_pop` for the old UUID and start showing that player content that
 only the new pack draws. Until then, and for as long as a player who declined an optional pack
 plays, such content reaches them as its substitute. Each session records which pack its client
@@ -262,6 +305,7 @@ Each lands on its own with the Bedrock and Java client suites green.
 | 2 | `@jsprismarine/java-packs`: the package, `pack.mcmeta`, the icon, TGA to PNG, flipbooks, lang, OGG sounds, glyph fonts and the conversion report, tested against fixtures and `bedrock-samples`. |
 | 3 | The generated vanilla texture name table and the layout transformers, with PackConverter as a cross-check in the test. |
 | 4 | The cache, HTTP on the Java port, `resource_pack_push` in configuration with `texturepack-required`, and re-pushing in play when the stack changes. A Java client-e2e scenario joins with a required pack and checks the server served it. Vanilla overrides reach Java players from here. |
+| 4b | One Java pack per addon, the content pack, and `java-resource-pack-merge`, delivered bottom first with each pack's own cache key. |
 | 5 | Data components on Java slots, for the components custom items need. This is the Java plan's inventory follow-up and may land there instead. |
 | 6 | `java-content.json` assignments, custom items: models, `items/` definitions and the stacks that name them. |
 | 7 | Custom blocks: the borrowed state pools, block model conversion from geometry, server-side mining and the sound patch. In progress: full cubes borrow `note_block` states and draw as cubes over their `material_instances` textures. The other pools, geometry, mining and sounds follow. |
