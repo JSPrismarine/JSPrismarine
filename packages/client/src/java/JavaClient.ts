@@ -102,6 +102,12 @@ export interface JavaClientOptions {
     /** The view distance in the client's settings, in chunks. Defaults to vanilla's, 12. */
     readonly viewDistance?: number;
     /**
+     * The parts of the player's skin the client's settings show, one bit each: the cape, the
+     * jacket, the left and right sleeves, the left and right trouser legs and the hat. Defaults to
+     * all of them, `0x7f`.
+     */
+    readonly skinParts?: number;
+    /**
      * What the player does with a resource pack the server pushes: `accept` downloads it, checks
      * its SHA-1 and loads it, as a vanilla client whose player takes it does; `decline` refuses it.
      * Defaults to `accept`.
@@ -553,7 +559,7 @@ export class JavaClient extends EventEmitter<JavaClientEvents> {
                 viewDistance: this.options.viewDistance ?? 12,
                 chatVisibility: JavaChatVisibility.Full,
                 chatColors: true,
-                modelCustomisation: 0x7f,
+                modelCustomisation: this.options.skinParts ?? 0x7f,
                 mainHand: JavaMainHand.Right,
                 textFilteringEnabled: false,
                 allowsListing: true,
