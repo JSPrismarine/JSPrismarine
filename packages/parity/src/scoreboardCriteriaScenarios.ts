@@ -67,13 +67,15 @@ const playerOn = (board: Scoreboard, name: string): { session: PlayerSession; ac
     const level = double<Level>({ getScoreboard: () => board });
     let session: PlayerSession | undefined;
     const world = double<World>({ getLevel: () => level, viewerOf: () => session });
+    const server = double<ReturnType<PlayerSession['getServer']>>({
+        getSessionManager: () => double<SessionManager>({ getSessions: () => [] })
+    });
     session = double<PlayerSession>({
         runtimeId: 1n,
         getWorld: () => world,
-        getServer: () =>
-            double<ReturnType<PlayerSession['getServer']>>({
-                getSessionManager: () => double<SessionManager>({ getSessions: () => [] })
-            }),
+        getServer: () => server,
+        // The statistics' totals, which every scoring tick adds to, are kept under this key.
+        keyed: () => ({ key: `criteria-${name}`, server }),
         getPlayer: () =>
             double<SessionPlayer>({
                 getName: () => name,
