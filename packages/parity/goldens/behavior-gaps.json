@@ -3994,30 +3994,15 @@
         }
     },
     "protocol.bedrock-exchanges": {
-        "v2193:hurt-and-kill-mob": {
-            "kind": "defect",
-            "reason": "The pinned Bedrock Dedicated Server of the protocol answers the scenario with the captured packets. Observed: packet 1 is an extra LevelSoundEventPacket; packet 2 is an extra LevelSoundEventPacket.",
-            "reference": "packages/bedrock-data/src/jsp/v<protocol>/exchanges"
-        },
         "v2193:open-brewing-stand": {
             "kind": "deferred",
             "reason": "JSPrismarine sends ContainerOpen and then each property once; BDS sends the three properties before the open and the nonzero ones again after it. The ids and values agree.",
             "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3958"
         },
-        "v2225:hurt-and-kill-mob": {
-            "kind": "defect",
-            "reason": "The pinned Bedrock Dedicated Server of the protocol answers the scenario with the captured packets. Observed: packet 1 is an extra LevelSoundEventPacket; packet 2 is an extra LevelSoundEventPacket.",
-            "reference": "packages/bedrock-data/src/jsp/v<protocol>/exchanges"
-        },
         "v2225:open-brewing-stand": {
             "kind": "deferred",
             "reason": "JSPrismarine sends ContainerOpen and then each property once; BDS sends the three properties before the open and the nonzero ones again after it. The ids and values agree.",
             "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3958"
-        },
-        "v2259:hurt-and-kill-mob": {
-            "kind": "defect",
-            "reason": "The pinned Bedrock Dedicated Server of the protocol answers the scenario with the captured packets. Observed: packet 1 is an extra LevelSoundEventPacket; packet 2 is an extra LevelSoundEventPacket.",
-            "reference": "packages/bedrock-data/src/jsp/v<protocol>/exchanges"
         },
         "v2259:open-brewing-stand": {
             "kind": "deferred",
