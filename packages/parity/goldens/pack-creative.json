@@ -669,11 +669,6 @@
             "category": 4,
             "name": "parity:itemGroup.name.parity_gems",
             "icon": ""
-        },
-        {
-            "category": 4,
-            "name": "",
-            "icon": ""
         }
     ],
     "entries": {
@@ -762,7 +757,7 @@
             "blockRuntimeId": 2081609809
         },
         "parity:creative_item": {
-            "group": 132,
+            "group": 81,
             "blockRuntimeId": 0
         },
         "parity:creative_item_gem_a": {
@@ -936,7 +931,7 @@
             "creative_group": ""
         },
         "parity:creative_item": {
-            "creative_category": 4,
+            "creative_category": 3,
             "creative_group": ""
         },
         "parity:creative_item_gem_a": {

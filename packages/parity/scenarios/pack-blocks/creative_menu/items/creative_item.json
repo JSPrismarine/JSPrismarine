@@ -4,7 +4,7 @@
         "description": {
             "identifier": "parity:creative_item",
             "menu_category": {
-                "category": "items"
+                "category": "equipment"
             }
         },
         "components": {
