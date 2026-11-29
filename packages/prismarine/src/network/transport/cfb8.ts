@@ -2,17 +2,25 @@
  * AES in CFB8 mode, the stream cipher Java Edition encrypts a connection with once its login has
  * agreed on a secret.
  *
- * Node has CFB8 and is used as is. Bun has no `aes-128-cfb8`, so for Bun CFB8's byte feedback is
- * written here. No maintained package offers CFB8: `jose` covers the JOSE algorithms only, and
- * `@noble/ciphers` and `node-forge` have CFB with whole-block segments alone. `aes-js`, which
+ * Node has CFB8 and is used as is. Bun has no `aes-128-cfb8`, so under Bun the native networking
+ * library runs it, in the TLS library it links, with the CPU's AES instructions. AES in
+ * JavaScript costs a few hundred operations for every byte a Java player is sent, which every
+ * chunk paid, and Bun's AOT executable runs that loop no faster. The JavaScript CFB8 below stays
+ * for a machine with no native build, and for a build published before the native cipher. No
+ * maintained package offers CFB8: `jose` covers the JOSE algorithms only, and `@noble/ciphers`
+ * and `node-forge` have CFB with whole-block segments alone. `aes-js`, which
  * `minecraft-protocol` falls back to, has had no release since 2018.
  */
 import type { Cipheriv } from 'node:crypto';
 import { createCipheriv, createDecipheriv } from 'node:crypto';
 
+import { Cfb8 } from '@jsprismarine/native-network';
+
 /** One direction of an encrypted stream: bytes in, the same number of bytes out, in order. */
 export interface StreamCipher {
     update(data: Buffer): Buffer;
+    /** Frees what the cipher holds outside the JavaScript heap, when it holds anything. */
+    close?(): void;
 }
 
 /** CFB8 feeds back one byte at a time through a register one AES block wide. */
@@ -172,7 +180,19 @@ export const cfb8Fallback = (direction: 'encrypt' | 'decrypt', key: Buffer, iv: 
 };
 
 /**
- * AES-128 in CFB8 mode: the runtime's own when it has one, as Node does, else {@link cfb8Fallback}.
+ * AES-128 in CFB8 mode for a runtime that has none, such as Bun: the native library's when a
+ * build of it for this machine has the cipher, else {@link cfb8Fallback}.
+ * @param direction - Which way the stream goes.
+ * @param key - The AES-128 key.
+ * @param iv - The sixteen-byte initial register.
+ * @returns The cipher.
+ */
+export const cfb8WithoutRuntime = (direction: 'encrypt' | 'decrypt', key: Buffer, iv: Buffer): StreamCipher =>
+    Cfb8.create(direction, key, iv) ?? cfb8Fallback(direction, key, iv);
+
+/**
+ * AES-128 in CFB8 mode: the runtime's own when it has one, as Node does, else
+ * {@link cfb8WithoutRuntime}.
  * @param direction - Which way the stream goes.
  * @param key - The AES-128 key.
  * @param iv - The sixteen-byte initial register.
@@ -185,6 +205,6 @@ export const createCfb8 = (direction: 'encrypt' | 'decrypt', key: Buffer, iv: Bu
             : createDecipheriv('aes-128-cfb8', key, iv);
     } catch {
         // Bun has no CFB8 and throws "Unknown cipher".
-        return cfb8Fallback(direction, key, iv);
+        return cfb8WithoutRuntime(direction, key, iv);
     }
 };

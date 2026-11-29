@@ -1,7 +1,9 @@
 import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
 import { afterAll, describe, expect, it, vi } from 'vitest';
 
-import { cfb8Fallback, createCfb8 } from './cfb8';
+import { Cfb8 } from '@jsprismarine/native-network';
+
+import { cfb8Fallback, cfb8WithoutRuntime, createCfb8 } from './cfb8';
 
 /** Feeds `data` through `update` in pieces of the given sizes, then the rest. */
 const inPieces = (update: (data: Buffer) => Buffer, data: Buffer, sizes: readonly number[]): Buffer => {
@@ -80,5 +82,27 @@ describe('createCfb8', () => {
         expect(
             createCfb8('decrypt', secret, secret).update(createCfb8('encrypt', secret, secret).update(data))
         ).toStrictEqual(data);
+    });
+});
+
+describe('cfb8WithoutRuntime', () => {
+    const key = randomBytes(16);
+    const data = randomBytes(256);
+    const expected = createCipheriv('aes-128-cfb8', key, key).update(data);
+
+    it.runIf(Cfb8.available())("uses the native library's cipher when the library has one", () => {
+        const cipher = cfb8WithoutRuntime('encrypt', key, key);
+
+        expect(cipher).toBeInstanceOf(Cfb8);
+        expect(cipher.update(data)).toStrictEqual(expected);
+        cipher.close?.();
+    });
+
+    it.skipIf(Cfb8.available())('uses its own CFB8 on a machine with no native cipher', () => {
+        const cipher = cfb8WithoutRuntime('encrypt', key, key);
+
+        expect(cipher).not.toBeInstanceOf(Cfb8);
+        expect(cipher.update(data)).toStrictEqual(expected);
+        expect(cfb8WithoutRuntime('decrypt', key, key).update(expected)).toStrictEqual(data);
     });
 });
