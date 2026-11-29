@@ -4,7 +4,15 @@ import { describe, expect, it } from 'vitest';
 
 import { PORTAL_TRANSITION_TICKS } from '../../entity/PortalContact';
 import { Dimensions } from '../DimensionType';
-import { DIMENSION_TRAVEL, PORTALS, PORTAL_SEARCH_RADIUS, portalRuleOf, travelRuleOf } from './rules';
+import {
+    DIMENSION_TRAVEL,
+    END_GATEWAY,
+    PORTALS,
+    PORTAL_SEARCH_RADIUS,
+    isPortalBlock,
+    portalRuleOf,
+    travelRuleOf
+} from './rules';
 
 describe('DIMENSION_TRAVEL', () => {
     it('searches 128 blocks in the Overworld and the Nether, as Bedrock does, and nowhere in the End', () => {
@@ -65,6 +73,14 @@ describe('PORTALS', () => {
         expect(portalRuleOf('minecraft:portal')?.kind).toBe('nether');
         expect(portalRuleOf('minecraft:end_portal')?.kind).toBe('end');
         expect(portalRuleOf('minecraft:obsidian')).toBeUndefined();
-        expect(portalRuleOf('minecraft:end_gateway')).toBeUndefined();
+        expect(portalRuleOf('minecraft:end_gateway')?.kind).toBe('gateway');
+    });
+
+    it('reads an end gateway as a portal that links no dimension and goes through on the first tick', () => {
+        expect(PORTALS[END_GATEWAY]?.portal).toEqual(PORTAL_BLOCK_NAMES.endGateway.map((name) => `minecraft:${name}`));
+        expect(PORTALS[END_GATEWAY]?.links).toEqual({});
+        // `EndGatewayBlock` inherits `Portal.getPortalTransitionTime`, which is 0.
+        expect(PORTALS[END_GATEWAY]?.delayTicks).toEqual({ survival: 0, creative: 0 });
+        expect(isPortalBlock(END_GATEWAY)).toBe(true);
     });
 });

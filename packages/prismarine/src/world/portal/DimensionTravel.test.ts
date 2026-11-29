@@ -21,7 +21,12 @@ import type { DimensionTypeDefinition, LevelStem } from '@jsprismarine/worldgen'
 import { OVERWORLD_STEM_ID } from '@jsprismarine/worldgen';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import type { BlockPosition } from '@jsprismarine/blocks';
+
 import { BlockRuntimeIds } from '../../block/state/BlockRuntimeIds';
+import { writeBlockEntity } from '../../blockentity/blockEntityWrite';
+import { blockEntityCompound } from '../../blockentity/contentRecord';
+import { readEndGateway, writeEndGatewayExact, writeEndGatewayExit } from '../../blockentity/endGateway';
 import type { Config } from '../../config/Config';
 import type { ConsoleSender } from '../../command/ConsoleSender';
 import { buildServerContent } from '../../content/ServerContent';
@@ -1744,4 +1749,192 @@ describe('DimensionTravel as messages', () => {
 
         await scene.level.disable();
     }, 60_000);
+});
+
+describe('DimensionTravel through an end gateway', () => {
+    /** The first gateway of the ring around the main island, 96 blocks out along +x. */
+    const GATEWAY = new Vector3(96, 75, 0);
+
+    const placeGateway = async (world: World, at: Vector3 = GATEWAY): Promise<void> => {
+        await world.getChunk(at.getX() >> 4, at.getZ() >> 4);
+        world.setBlockRuntimeId(at.getX(), at.getY(), at.getZ(), runtimeId('minecraft:end_gateway'));
+    };
+
+    const gatewayAt = (world: World, at: Vector3 = GATEWAY): PortalBlockRef => ({
+        world,
+        position: at,
+        block: 'minecraft:end_gateway'
+    });
+
+    /** Records an exit on a gateway's block entity, as a gateway that was used before has one. */
+    const recordExit = (world: World, at: Vector3, exit: BlockPosition, exact: boolean): void => {
+        const position = { x: at.getX(), y: at.getY(), z: at.getZ() };
+        const tags = blockEntityCompound(null, position, 'minecraft:end_gateway');
+        writeEndGatewayExit(tags, exit);
+        writeEndGatewayExact(tags, exact);
+        writeBlockEntity(world, tags);
+    };
+
+    const recordAt = (world: World, { x, y, z }: BlockPosition) =>
+        readEndGateway(
+            world
+                .getLoadedChunk(x >> 4, z >> 4)
+                ?.getBlockEntity(x, y, z)
+                ?.toNBT()
+        );
+
+    /**
+     * The input steps after a gateway trip starts: each lands what it can, and the next waits for
+     * the chunk loads the trip's ticket started.
+     */
+    const settleGateway = async (travel: DimensionTravel, world: World): Promise<number> => {
+        let steps = 0;
+        for (; steps < 10 && travel.pending > 0; steps += 1) {
+            travel.admit();
+            await vi.waitFor(() => expect(world.getPendingChunkLoadCount()).toBe(0));
+        }
+        expect(travel.pending).toBe(0);
+        return steps;
+    };
+
+    /** One tick of an entity standing in the gateway, then the input steps that land its trip. */
+    const tickInGateway = async (travel: DimensionTravel, entity: StoreActor, world: World): Promise<number> => {
+        travel.touch(entity, gatewayAt(world));
+        await entity.update(1);
+        return settleGateway(travel, world);
+    };
+
+    it('finds a first exit past 1024 blocks out, builds an island and a return gateway there, and sends a mob on', async () => {
+        const scene = await buildScene();
+        await placeGateway(scene.end);
+        const mob = mobAt(scene.end, new Vector3(96.5, 75, 0.5));
+
+        // The void is empty at every step, so the walk goes sixteen chunks past 1024, to x 1280.
+        const steps = await tickInGateway(scene.travel, mob, scene.end);
+        expect(steps).toBeGreaterThan(1);
+
+        // The island stands where Java's `BlockPos.containing(x + 0.5, 75, z + 0.5)` puts it.
+        expect(nameAt(scene.end, 1280, 75, 0)).toBe('minecraft:end_stone');
+        const { exit, exact } = recordAt(scene.end, { x: 96, y: 75, z: 0 });
+        expect(exact).toBe(false);
+        if (exit === undefined) throw new Error('the gateway recorded no exit');
+        // Ten blocks above the island's top layer, at y 75, and within its radius of the center.
+        expect(exit.y).toBe(85);
+        expect(Math.abs(exit.x - 1280)).toBeLessThanOrEqual(7);
+        expect(nameAt(scene.end, exit.x, exit.y, exit.z)).toBe('minecraft:end_gateway');
+        expect(nameAt(scene.end, exit.x, exit.y + 2, exit.z)).toBe('minecraft:bedrock');
+        // `EndGatewayFeature.knownExit(pos, false)`: the return gateway leads back, not exactly.
+        expect(recordAt(scene.end, exit)).toEqual({ exit: { x: 96, y: 75, z: 0 }, exact: false });
+
+        // Set down on the island near the return gateway, off its frame, on the mob's cooldown.
+        const at = mob.getPosition();
+        expect(mob.getWorld()).toBe(scene.end);
+        expect(at.getY()).toBe(76);
+        expect(Math.abs(Math.floor(at.getX()) - exit.x)).toBeLessThanOrEqual(5);
+        expect(mob.getPortalCooldown()).toBe(300);
+
+        await scene.level.disable();
+    });
+
+    it('builds the same island and return gateway for the same gateway in a fresh save', async () => {
+        const exits: (BlockPosition | undefined)[] = [];
+        for (let run = 0; run < 2; run += 1) {
+            fs.rmSync(scratch, { recursive: true, force: true });
+            fs.mkdirSync(scratch, { recursive: true });
+            const scene = await buildScene();
+            await placeGateway(scene.end);
+            await tickInGateway(scene.travel, mobAt(scene.end, new Vector3(96.5, 75, 0.5)), scene.end);
+            exits.push(recordAt(scene.end, { x: 96, y: 75, z: 0 }).exit);
+            await scene.level.disable();
+        }
+        expect(exits[0]).toBeDefined();
+        expect(exits[1]).toEqual(exits[0]);
+    });
+
+    it('reuses the exit the gateway records, landing an exact one on the exit block', async () => {
+        const scene = await buildScene();
+        await placeGateway(scene.end);
+        await scene.end.getChunk(200 >> 4, 0);
+        recordExit(scene.end, GATEWAY, { x: 200, y: 70, z: 0 }, true);
+        const loadsBefore = scene.end.chunkTickets().loadsStarted;
+        const mob = mobAt(scene.end, new Vector3(96.5, 75, 0.5));
+
+        expect(await tickInGateway(scene.travel, mob, scene.end)).toBe(1);
+
+        expect([mob.getPosition().getX(), mob.getPosition().getY(), mob.getPosition().getZ()]).toEqual([
+            200.5, 70, 0.5
+        ]);
+        // No search: the line out of the island was never loaded.
+        expect(scene.end.chunkTickets().loadsStarted).toBe(loadsBefore);
+        expect(scene.end.getLoadedChunk(1280 >> 4, 0)).toBeNull();
+
+        await scene.level.disable();
+    });
+
+    it('sends nobody anywhere through a gateway with no exit outside the End', async () => {
+        const scene = await buildScene();
+        await placeGateway(scene.overworld);
+        const mob = mobAt(scene.overworld, new Vector3(96.5, 75, 0.5));
+
+        await tickInGateway(scene.travel, mob, scene.overworld);
+
+        expect(mob.getPosition().getX()).toBe(96.5);
+        expect(recordAt(scene.overworld, { x: 96, y: 75, z: 0 }).exit).toBeUndefined();
+
+        await scene.level.disable();
+    });
+
+    it('takes nobody for 40 ticks after a use, and shows its beam on each use', async () => {
+        const scene = await buildScene();
+        await placeGateway(scene.end);
+        const beams = vi.spyOn(scene.end, 'sendBlockEvent');
+        const first = mobAt(scene.end, new Vector3(96.5, 75, 0.5));
+        const second = mobAt(scene.end, new Vector3(96.5, 75, 0.5));
+        const start = scene.level.getTicks();
+
+        scene.travel.touch(first, gatewayAt(scene.end));
+        scene.travel.touch(second, gatewayAt(scene.end));
+        expect(first.portalContact()).toBeDefined();
+        expect(second.portalContact()).toBeUndefined();
+
+        scene.level.setTicks(start + 39);
+        scene.travel.touch(second, gatewayAt(scene.end));
+        expect(second.portalContact()).toBeUndefined();
+
+        scene.level.setTicks(start + 40);
+        scene.travel.touch(second, gatewayAt(scene.end));
+        expect(second.portalContact()).toBeDefined();
+        // Java's block event 1 with value 0, once per use.
+        expect(beams.mock.calls).toEqual([
+            [{ x: 96, y: 75, z: 0 }, 1, 0],
+            [{ x: 96, y: 75, z: 0 }, 1, 0]
+        ]);
+
+        await scene.level.disable();
+    });
+
+    it('moves a player within the End through a teleport, on the player cooldown', async () => {
+        const scene = await buildScene();
+        await placeGateway(scene.end);
+        await scene.end.getChunk(200 >> 4, 0);
+        recordExit(scene.end, GATEWAY, { x: 200, y: 70, z: 0 }, true);
+        const player = playerAt(scene.server, scene.end, new Vector3(96.5, 75, 0.5));
+        await scene.end.addPlayer(player);
+        const moves = vi.spyOn(player, 'setPlayerPosition');
+
+        await tickInGateway(scene.travel, player.getActor()!, scene.end);
+
+        expect(player.getWorld()).toBe(scene.end);
+        expect(player.pendingDimensionChange()).toBeUndefined();
+        const [move] = moves.mock.calls.map(([options]) => options);
+        expect(moves.mock.calls).toHaveLength(1);
+        expect(move?.type).toBe('teleport');
+        // The eyes, over the exit block's bottom center.
+        expect(move?.position.getX()).toBe(200.5);
+        expect(move?.position.getY()).toBeCloseTo(70 + 1.62);
+        expect(move?.position.getZ()).toBe(0.5);
+        expect(player.getPlayer().getPortalCooldown()).toBe(10);
+
+        await scene.level.disable();
+    });
 });

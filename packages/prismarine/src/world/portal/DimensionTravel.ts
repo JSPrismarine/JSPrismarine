@@ -13,7 +13,8 @@
  *
  * Every rule is data from {@link PORTALS} and {@link DIMENSION_TRAVEL}; the geometry is
  * chunk 5's in `@jsprismarine/block-behaviors`, reached through the content world adapter of
- * the destination dimension, which is the same seam the portal family writes through.
+ * the destination dimension, which is the same seam the portal family writes through. A trip
+ * through an end gateway stays in its world, and {@link EndGatewayTravel} files and lands it.
  */
 import { PORTAL_CREATION_RADIUS, portalAxisOf, writeEndPlatform } from '@jsprismarine/block-behaviors';
 import type { PortalAxis } from '@jsprismarine/block-behaviors';
@@ -39,6 +40,7 @@ import type { Level } from '../Level';
 import { outsideTick } from '../TickContext';
 import type { World } from '../World';
 import { createNetherPortal } from './create';
+import { EndGatewayTravel } from './EndGatewayTravel';
 import { portalRuleOf, travelRuleOf } from './rules';
 import { scalePosition } from './scale';
 import type { BlockLookup, PortalRectangle, RelativePortalPosition, TravelerSize } from './search';
@@ -285,8 +287,12 @@ export class DimensionTravel {
     private readonly preparing = new Set<Promise<void>>();
     /** Numbers each trip's chunk ticket. */
     private nextTicket = 0;
+    /** The trips through end gateways, which never leave their world. */
+    private readonly gateways: EndGatewayTravel;
 
-    public constructor(private readonly server: Server) {}
+    public constructor(private readonly server: Server) {
+        this.gateways = new EndGatewayTravel(server);
+    }
 
     /**
      * Records that an entity's body overlaps a portal block on this tick.
@@ -301,10 +307,17 @@ export class DimensionTravel {
      * (MCPE-47288), or for a player whose client is still on the loading screen of the last
      * change.
      *
+     * An end gateway takes nobody while it cools down from its last use, and a touch it takes
+     * starts that cooldown and its beam again, whether or not the entity is on portal cooldown
+     * itself, as Java's `EndGatewayBlock.entityInside` does.
+     *
      * @javaSource Entity.setAsInsidePortal
      */
     public touch(entity: StoreActor, portal: PortalBlockRef): void {
         if (isMidDimensionChange(entity) || this.isDeparting(entity) || this.isInRide(entity)) return;
+
+        const gateway = portalRuleOf(portal.block)?.kind === 'gateway' ? blockOf(portal.position) : undefined;
+        if (gateway !== undefined && this.gateways.isCoolingDown(portal.world, gateway)) return;
 
         if (!entity.isOnPortalCooldown() && entity.portalContact() === undefined) {
             const event = new EntityPortalEnterEvent(entity, portal);
@@ -313,6 +326,7 @@ export class DimensionTravel {
         }
 
         entity.touchPortal(feetOf(entity), portal);
+        if (gateway !== undefined) this.gateways.triggerCooldown(portal.world, gateway);
     }
 
     /**
@@ -446,6 +460,7 @@ export class DimensionTravel {
      *   world for the other side, or the other side takes no nether portal.
      */
     public depart(entity: StoreActor, portal: PortalBlockRef): boolean {
+        if (portalRuleOf(portal.block)?.kind === 'gateway') return this.gateways.depart(entity, portal);
         const route = this.routeOf(entity, portal);
         if (route === undefined) return false;
 
@@ -468,7 +483,10 @@ export class DimensionTravel {
     public isDeparting(entity: StoreActor): boolean {
         const world = entity.getWorld();
         const id = entity.getRuntimeId();
-        return this.trips.some((trip) => trip.opened === undefined && trip.from === world && trip.entity === id);
+        return (
+            this.gateways.isDeparting(entity) ||
+            this.trips.some((trip) => trip.opened === undefined && trip.from === world && trip.entity === id)
+        );
     }
 
     /**
@@ -510,7 +528,7 @@ export class DimensionTravel {
 
     /** How many trips and moves wait for an input step to land them. */
     public get pending(): number {
-        return this.moves.length + this.trips.length;
+        return this.moves.length + this.trips.length + this.gateways.pending;
     }
 
     /**
@@ -527,7 +545,8 @@ export class DimensionTravel {
      * which it asks again at each step. A player whose destination world is built but whose
      * arrival is not ready yet changes world at once, onto the loading screen, and the trip lands
      * them where it resolves at a later step. Nothing here waits: what a trip lacks it asks for,
-     * and a later step lands it.
+     * and a later step lands it. The trips through end gateways land last, through
+     * {@link EndGatewayTravel.admit}.
      *
      * @returns How many moves and trips landed.
      */
@@ -572,7 +591,7 @@ export class DimensionTravel {
                 this.server.getLogger().error(error);
             }
         }
-        return landed;
+        return landed + this.gateways.admit();
     }
 
     /**

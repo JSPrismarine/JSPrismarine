@@ -1,8 +1,8 @@
 /**
  * The travel rules as data: what each dimension allows, and where each portal block leads.
  *
- * Java spreads these over `PortalForcer`, `NetherPortalBlock`, `EndPortalBlock` and
- * `BaseFireBlock`; Bedrock changes three of the numbers. Both are recorded here with their
+ * Java spreads these over `PortalForcer`, `NetherPortalBlock`, `EndPortalBlock`, `EndGatewayBlock`
+ * and `BaseFireBlock`; Bedrock changes three of the numbers. Both are recorded here with their
  * source, so `DimensionTravel` reads a table and branches on nothing. The block lists come
  * from `@jsprismarine/block-behaviors`, which derives them from the shared
  * `PORTAL_BLOCK_NAMES` in `@jsprismarine/blocks`, so the family that lights a portal and the
@@ -15,6 +15,7 @@ import {
     NETHER_PORTAL_BLOCKS,
     NETHER_PORTAL_FRAME_BLOCKS
 } from '@jsprismarine/block-behaviors';
+import { PORTAL_BLOCK_NAMES } from '@jsprismarine/blocks';
 
 import { PORTAL_TRANSITION_TICKS } from '../../entity/PortalContact';
 import { Dimensions } from '../DimensionType';
@@ -73,10 +74,20 @@ export const DIMENSION_TRAVEL: Readonly<Record<string, DimensionTravelRule>> = {
 export const travelRuleOf = (dimension: DimensionType): DimensionTravelRule | undefined =>
     DIMENSION_TRAVEL[dimension.id];
 
+/** Every identifier that reads as an end gateway block. */
+export const END_GATEWAY_BLOCKS: readonly string[] = PORTAL_BLOCK_NAMES.endGateway.map((name) => `minecraft:${name}`);
+
+/** The end gateway block Bedrock writes, which is the first name in the shared list. */
+export const END_GATEWAY = END_GATEWAY_BLOCKS[0]!;
+
 /** What a portal block does to whoever stands in it. */
 export interface PortalRule {
-    /** A nether portal links two dimensions by scaled position; an end portal has fixed ends. */
-    readonly kind: 'nether' | 'end';
+    /**
+     * A nether portal links two dimensions by scaled position and an end portal has fixed ends.
+     * An end gateway moves its traveler within its own dimension, to the exit its block entity
+     * records, so it links nothing.
+     */
+    readonly kind: 'nether' | 'end' | 'gateway';
     /** The blocks the portal's frame is made of. */
     readonly frame: readonly string[];
     /** Every block identifier that reads as this portal. */
@@ -124,6 +135,15 @@ export const PORTALS: Readonly<Record<string, PortalRule>> = {
             [Dimensions.TheEnd.id]: Dimensions.Overworld.id
         },
         // Java's `EndPortalBlock` inherits `Portal.getPortalTransitionTime`, which is 0.
+        delayTicks: { survival: 0, creative: 0 }
+    },
+    [END_GATEWAY]: {
+        kind: 'gateway',
+        // A gateway stands in a bedrock frame the feature writes, which nothing lights or checks.
+        frame: [],
+        portal: END_GATEWAY_BLOCKS,
+        links: {},
+        // Java's `EndGatewayBlock` inherits `Portal.getPortalTransitionTime` too.
         delayTicks: { survival: 0, creative: 0 }
     }
 };
