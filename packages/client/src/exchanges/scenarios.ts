@@ -461,6 +461,28 @@ const openTrade: ExchangeScenario = {
     }
 };
 
+/**
+ * A mob's sounds as it is hurt and killed: the level sound events a server sends for a blow and a
+ * death. A snow golem has no call of its own to make in between, and with no mobs about it has
+ * nothing to throw at.
+ */
+const hurtAndKillMob: ExchangeScenario = {
+    id: 'hurt-and-kill-mob',
+    description: 'A command hurts a snow golem beside the player, then another kills it.',
+    subjects: { LevelSoundEventPacket: ['sound', 'entityType', 'isBabyMob', 'disableRelativeVolume'] },
+    settleTicks: 20,
+    run: async (driver) => {
+        const at = besideFeet(driver, 3);
+        await driver.command(`summon minecraft:snow_golem ${at.x} ${at.y} ${at.z}`);
+        await driver.wait(20);
+        driver.record();
+        await driver.command('damage @e[type=snow_golem] 1');
+        await driver.wait(20);
+        await driver.command('damage @e[type=snow_golem] 100');
+        await driver.wait(40);
+    }
+};
+
 /** A death: what the server sends the player who died. */
 const death: ExchangeScenario = {
     id: 'death-screen',
@@ -570,6 +592,7 @@ export const EXCHANGE_SCENARIOS: readonly ExchangeScenario[] = [
     burnInFire,
     openBrewingStand,
     openTrade,
+    hurtAndKillMob,
     death,
     respawn,
     toTheNether
