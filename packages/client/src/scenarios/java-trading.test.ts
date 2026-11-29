@@ -13,7 +13,8 @@ import {
     Interact,
     MerchantOffers,
     OpenScreen,
-    SelectTrade
+    SelectTrade,
+    SetCursorItem
 } from '@jsprismarine/protocol/java/packet/play';
 import { ENTITY_TYPES, ITEMS } from '@jsprismarine/protocol/java/versions/newest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -49,11 +50,6 @@ describe('java-trading', { tags: ['real-data'] }, () => {
     };
 
     it("opens a wandering trader's screen, picks an offer, and takes what it gives for the payment", async () => {
-        const player = loopback.server
-            .getSessionManager()
-            .getSessions()
-            .find((entry) => entry.getName() === 'Trader')!
-            .getPlayer();
         expect((await loopback.command('give Trader emerald 64')).ran).toBe(true);
         const pose = java.getPose()!;
         const spawned = java.next(AddEntity, ({ type }) => type === ENTITY_TYPES.idOf('minecraft:wandering_trader'));
@@ -83,19 +79,16 @@ describe('java-trading', { tags: ['real-data'] }, () => {
         java.send(SelectTrade, { item: index });
         await untilReceived(result, 'the picked offer never showed its result');
 
-        // The emeralds the player still has, in its inventory and in the screen's payment slots.
-        const session = loopback.server
-            .getSessionManager()
-            .getSessions()
-            .find((entry) => entry.getName() === 'Trader')!;
-        const emeralds = () =>
-            [
-                ...player.getInventory().container('inventory').items(),
-                ...(session.getOpenBlockContainer()?.inputs ?? [])
-            ]
-                .filter((item) => item?.getName() === 'minecraft:emerald')
-                .reduce((count, item) => count + (item?.getAmount() ?? 0), 0);
-        expect(emeralds()).toBe(64);
+        // What the Java client is shown as it takes the result: the offer's result on its cursor,
+        // and the price gone from the payment the pick moved in, a full stack of 64 emeralds.
+        const carried = java.next(
+            SetCursorItem,
+            ({ item }) => item?.item === offer.result?.item && item?.count === offer.result?.count
+        );
+        const paid = java.next(
+            ContainerSetSlot,
+            (slot) => slot.window === window && slot.slot === 0 && (slot.item?.count ?? 0) === 64 - offer.costA.count
+        );
         java.send(ContainerClick, {
             window,
             stateId: 1,
@@ -105,7 +98,7 @@ describe('java-trading', { tags: ['real-data'] }, () => {
             changed: [],
             carried: null
         });
-        await loopback.untilJava(() => emeralds() === 64 - offer.costA.count, 'the trade never took its price');
-        expect(player.getInventory().container('cursor').get(0)).not.toBeNull();
+        await untilReceived(carried, 'the client was never shown the result on its cursor');
+        await untilReceived(paid, 'the client was never shown the price taken from the payment');
     });
 });
