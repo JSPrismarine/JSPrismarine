@@ -3829,7 +3829,7 @@ export class World implements Service {
             // light is not would also make its light reads finish that light inside the tick.
             if (!this.systems.isLightReady(x, z)) continue;
             const sections = chunk.getRandomTickSections();
-            if (sections.length > 0) visited.push({ x, z, sections });
+            if (sections.length > 0) visited.push({ x, z, sections, chunk });
         }
 
         return visited;

@@ -21,6 +21,7 @@ import { maxY } from './Dimension';
 import { takesRandomTicks } from './randomTickSections';
 import { BlockStateSchemas } from '../block/state/BlockStateSchema';
 import type { ReadonlyBlockStorage } from './chunk/BlockStorage';
+import SubChunk from './chunk/SubChunk';
 import type { World } from './World';
 import type { WorldSystemsAccess } from './WorldSystems';
 
@@ -106,12 +107,20 @@ export const createEngineWorld = (world: World): WorldSystemsAccess & ExplosionW
         },
         getBlockRuntimeId: (at) => world.loadedBlockRuntimeIdAt(at.x, at.y, at.z),
         sectionRuntimeIds: (origin) => {
-            const section = world.getLoadedChunk(origin.x >> 4, origin.z >> 4)?.getSubChunk(origin.y >> 4);
+            // The section the random tick handed over, else found by its corner.
+            const section =
+                'section' in origin && origin.section instanceof SubChunk
+                    ? origin.section
+                    : world.getLoadedChunk(origin.x >> 4, origin.z >> 4)?.getSubChunk(origin.y >> 4);
             if (section === null || section === undefined) return undefined;
             return (x, y, z) => section.getBlockRuntimeId(x & 15, y & 15, z & 15);
         },
         sectionRandomTickIds: (origin) => {
-            const section = world.getLoadedChunk(origin.x >> 4, origin.z >> 4)?.getSubChunk(origin.y >> 4);
+            // The section the random tick handed over, else found by its corner.
+            const section =
+                'section' in origin && origin.section instanceof SubChunk
+                    ? origin.section
+                    : world.getLoadedChunk(origin.x >> 4, origin.z >> 4)?.getSubChunk(origin.y >> 4);
             if (section === null || section === undefined) return undefined;
             ticks = blockCache.randomTickingLookup();
             const revision = BlockStateSchemas.getRevision();

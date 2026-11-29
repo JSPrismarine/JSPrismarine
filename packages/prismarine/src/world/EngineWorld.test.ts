@@ -6,9 +6,10 @@ import { behaviorFor, vanillaBlockPalette } from '@jsprismarine/blocks';
 import { Vector3 } from '@jsprismarine/math';
 import type { Logger } from '@jsprismarine/logger';
 import { Difficulty, Gametype } from '@jsprismarine/minecraft';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { BlockRuntimeIds } from '../block/state/BlockRuntimeIds';
+import type { RandomTickSectionOrigin } from './WorldSystems';
 import { Block } from '../block/Block';
 import { BlockState } from '../block/state/BlockState';
 import { definitionOf } from '../content/ContentOptions';
@@ -281,6 +282,23 @@ describe('world', () => {
                 expect(again(x, GROUND, z)).toBe(engine.isRandomlyTickingRuntimeId!(runtimeId) ? runtimeId : undefined);
             }
             expect(again(3, GROUND, 3)).toBe(idOf(named('minecraft:oak_sapling')));
+        });
+
+        it('draws from the section a random tick hands over, without looking its chunk up again', async () => {
+            const world = await flatWorld();
+            const engine = createEngineWorld(world);
+            const wheat = named('minecraft:wheat', { growth: 3 });
+            place(world, 1, GROUND, 1, wheat);
+            const section = world.getLoadedChunk(0, 0)!.getSubChunk(GROUND >> 4);
+            const lookups = vi.spyOn(world, 'getLoadedChunk');
+
+            const origin: RandomTickSectionOrigin = { x: 0, y: (GROUND >> 4) * 16, z: 0, section };
+
+            const read = engine.sectionRandomTickIds!(origin)!;
+
+            expect(read(1, GROUND, 1)).toBe(idOf(wheat));
+            expect(lookups).not.toHaveBeenCalled();
+            lookups.mockRestore();
         });
 
         it('reads a kept section only until a write or a chunk leaving could change it', async () => {
