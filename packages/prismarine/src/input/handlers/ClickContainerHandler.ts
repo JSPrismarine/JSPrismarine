@@ -6,8 +6,8 @@ import CraftingInput from '../../crafting/CraftingInput';
 import { gridCraftOf, spendGridCraft, takenOutputOf } from '../../crafting/gridCraft';
 import type { GridCraft } from '../../crafting/gridCraft';
 import PlayerCraftEvent from '../../events/player/PlayerCraftEvent';
-import { clickWindow, placeInRange, roomInRange } from '../../inventory/containerClicks';
-import type { ClickWindow, ContainerClick, QuickMoveRange } from '../../inventory/containerClicks';
+import { clickWindow, endDrag, newDragState, placeInRange, roomInRange } from '../../inventory/containerClicks';
+import type { ClickWindow, ContainerClick, DragState, QuickMoveRange } from '../../inventory/containerClicks';
 import { sameItem } from '../../inventory/stackMoves';
 import { openContainerContents, openContainerSlots } from '../../inventory/containerStore';
 import type { OpenContainerSlots } from '../../inventory/containerStore';
@@ -39,6 +39,21 @@ const INVENTORY_GRID_SLOTS = CraftingInput.SMALL * CraftingInput.SMALL;
 
 /** The inventory window's main inventory and hotbar, which a shift-clicked result fills from the hotbar's end. */
 const OWN_SLOTS_FROM_END: QuickMoveRange = { start: 9, end: 45, reverse: true };
+
+/**
+ * The drag each player has under way, with the window it is in: a drag lasts over several clicks,
+ * and a click in another window starts the next one afresh.
+ */
+const drags = new WeakMap<PlayerSession, { readonly window: number; readonly drag: DragState }>();
+
+/** The player's drag in a window, which a click in another window replaces. */
+const dragFor = (session: PlayerSession, window: number): DragState => {
+    const kept = drags.get(session);
+    if (kept?.window === window) return kept.drag;
+    const drag = newDragState();
+    drags.set(session, { window, drag });
+    return drag;
+};
 
 /** A window with a crafting grid in it, and what taking its result reads. */
 interface CraftingWindow {
@@ -133,7 +148,9 @@ export default class ClickContainerHandler implements IntentHandler<'clickContai
             }
         };
         const window = inventoryWindow(player.getInventory(), undefined, grid);
-        if (click.slot !== INVENTORY_RESULT_SLOT) return clickWindow(window, click, creative).thrown;
+        const drag = dragFor(session, INVENTORY_WINDOW);
+        if (click.slot !== INVENTORY_RESULT_SLOT) return clickWindow(window, click, creative, drag).thrown;
+        if (endDrag(drag)) return [];
         return this.takeCraft(
             session,
             { window, grid, side: CraftingInput.SMALL, own: OWN_SLOTS_FROM_END, station: undefined },
@@ -160,7 +177,9 @@ export default class ClickContainerHandler implements IntentHandler<'clickContai
         input.useGrid(CraftingInput.LARGE);
         const grid: WindowGrid = { get: (slot) => input.get(slot), set: (slot, item) => input.set(slot, item) };
         const window = workbenchWindow(player.getInventory(), grid);
-        if (click.slot !== WORKBENCH_RESULT_SLOT) return clickWindow(window, click, creative).thrown;
+        const drag = dragFor(session, open.windowId);
+        if (click.slot !== WORKBENCH_RESULT_SLOT) return clickWindow(window, click, creative, drag).thrown;
+        if (endDrag(drag)) return [];
         return this.takeCraft(
             session,
             { window, grid, side: CraftingInput.LARGE, own: WORKBENCH_OWN_SLOTS_FROM_END, station: open.position },
@@ -310,7 +329,7 @@ export default class ClickContainerHandler implements IntentHandler<'clickContai
         const window = block === undefined ? undefined : this.blockWindowOf(session, open, block);
         if (block === undefined || window === undefined) return [];
         const before = Array.from({ length: block.size }, (_, at) => block.get(at));
-        const outcome = clickWindow(window, click, creative);
+        const outcome = clickWindow(window, click, creative, dragFor(session, open.windowId));
         if (!outcome.applied) {
             block.rollBack();
             return [];

@@ -159,6 +159,12 @@ Progress:
   slots. A click on the grid moves stacks in the player's crafting input, a shift-click puts a
   stack in the grid first, the result and the grid are shown back after each click, and taking
   the result crafts as in the inventory, with the craft event naming the table.
+- Slice 5.3, Java's clicks, part 3: under review. A drag across slots applies as vanilla's
+  `quickCraft` does: its start names whether the stack spreads evenly, one item each or, for a
+  player with infinite materials, a full stack each, each slot it passes is kept while the stack
+  has an item for it, and its end spreads the stack over them. A drag over one slot is a click on
+  it, and any other click while one is under way only ends it. `ClickContainerHandler` keeps each
+  player's drag between clicks, per window.
 
 ## Problem
 

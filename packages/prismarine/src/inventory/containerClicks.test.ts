@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { Item } from '../item/Item';
-import { clickWindow, OUTSIDE_WINDOW } from './containerClicks';
+import { clickWindow, newDragState, OUTSIDE_WINDOW } from './containerClicks';
 import type { ContainerClick } from './containerClicks';
 import HumanInventory from './HumanInventory';
 import { inventoryWindow } from './inventoryWindow';
@@ -25,11 +25,19 @@ const scene = () => {
         const slot = window.slots[index];
         if (slot !== undefined) window.write(slot, new Item({ name, count }));
     };
+    // One drag for the window, as the server keeps it between a drag's clicks.
+    const drag = newDragState();
     const click = (slot: number, button: number, input: ContainerClick['input'] = 'pickup', creative = false) =>
-        clickWindow(window, { slot, button, input }, creative);
+        clickWindow(window, { slot, button, input }, creative, drag);
+    /** A drag's clicks: its start, each slot it passes and its end, of a type (0 left, 1 right, 2 middle). */
+    const dragOver = (type: number, slots: readonly number[], creative = false) => {
+        click(OUTSIDE_WINDOW, type << 2, 'quickCraft', creative);
+        for (const slot of slots) click(slot, (type << 2) | 1, 'quickCraft', creative);
+        return click(OUTSIDE_WINDOW, (type << 2) | 2, 'quickCraft', creative);
+    };
     const cursor = () => inventory.container('cursor').get(0);
     const held = (item: Item | null) => (item === null ? null : [item.getName(), item.getAmount()]);
-    return { inventory, at, put, click, cursor, held };
+    return { inventory, at, put, click, dragOver, cursor, held };
 };
 
 /** The window's own numbers: 5 the helmet, 8 the boots, 9 the first main slot, 36 the hotbar's first, 45 the off hand. */
@@ -183,12 +191,75 @@ describe('clickWindow in the player inventory', () => {
         expect(click(0, 0).applied).toBe(false);
     });
 
-    it('applies no click on the crafting grid or its result, nor a drag', () => {
+    it('applies no click on the crafting grid or its result when the window has no grid', () => {
         const { put, click } = scene();
         put(MAIN, 'minecraft:stick', 1);
 
         expect(click(0, 0).applied).toBe(false);
         expect(click(2, 0).applied).toBe(false);
-        expect(click(MAIN, 0, 'quickCraft').applied).toBe(false);
+    });
+
+    it('spreads the carried stack evenly over the slots a left-button drag passes, keeping the rest', () => {
+        const { put, click, dragOver, cursor, at, held } = scene();
+        put(MAIN, 'minecraft:stick', 10);
+        put(MAIN + 2, 'minecraft:stick', 1);
+        click(MAIN, 0);
+
+        expect(dragOver(0, [MAIN + 1, MAIN + 2, MAIN + 3]).applied).toBe(true);
+
+        expect([held(at(MAIN + 1)), held(at(MAIN + 2)), held(at(MAIN + 3)), held(cursor())]).toEqual([
+            ['minecraft:stick', 3],
+            ['minecraft:stick', 4],
+            ['minecraft:stick', 3],
+            ['minecraft:stick', 1]
+        ]);
+    });
+
+    it('puts one item in each slot a right-button drag passes, and passes no more slots than it carries items', () => {
+        const { put, click, dragOver, cursor, at, held } = scene();
+        put(MAIN, 'minecraft:stick', 2);
+        click(MAIN, 0);
+
+        dragOver(1, [MAIN + 1, MAIN + 2, MAIN + 3]);
+
+        expect([held(at(MAIN + 1)), held(at(MAIN + 2)), held(at(MAIN + 3)), held(cursor())]).toEqual([
+            ['minecraft:stick', 1],
+            ['minecraft:stick', 1],
+            null,
+            null
+        ]);
+    });
+
+    it('takes a drag over one slot as a click on it, and a middle-button drag only from a player with infinite materials', () => {
+        const { put, click, dragOver, cursor, at, held } = scene();
+        put(MAIN, 'minecraft:stick', 5);
+        click(MAIN, 0);
+
+        dragOver(0, [MAIN + 1]);
+        expect([held(at(MAIN + 1)), held(cursor())]).toEqual([['minecraft:stick', 5], null]);
+
+        click(MAIN + 1, 0);
+        expect(dragOver(2, [MAIN + 2, MAIN + 3]).applied).toBe(false);
+        expect(dragOver(2, [MAIN + 2, MAIN + 3], true).applied).toBe(true);
+        // Each slot is filled to a full stack, and what they took is counted off the cursor's five,
+        // which leaves it empty, as vanilla's count below zero does.
+        expect([held(at(MAIN + 2)), held(at(MAIN + 3)), held(cursor())]).toEqual([
+            ['minecraft:stick', 64],
+            ['minecraft:stick', 64],
+            null
+        ]);
+    });
+
+    it('ends a drag when another click comes between its clicks, which then does nothing else', () => {
+        const { put, click, cursor, at, held } = scene();
+        put(MAIN, 'minecraft:stick', 4);
+        click(MAIN, 0);
+
+        click(OUTSIDE_WINDOW, 0, 'quickCraft');
+        click(MAIN + 1, 1, 'quickCraft');
+        expect(click(MAIN + 2, 0).applied).toBe(false);
+        expect(click(OUTSIDE_WINDOW, 2, 'quickCraft').applied).toBe(false);
+
+        expect([held(at(MAIN + 1)), held(at(MAIN + 2)), held(cursor())]).toEqual([null, null, ['minecraft:stick', 4]]);
     });
 });
