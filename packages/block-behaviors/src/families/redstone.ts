@@ -35,7 +35,14 @@ import {
     wireSignal
 } from '../rules/redstone';
 import { placementFacing } from '../rules/placement';
-import { attachmentFaceOf, isSolidSupport, popWithoutAttachment, popWithoutSupport } from '../rules/support';
+import {
+    attachmentFaceOf,
+    isAttachedToward,
+    isSolidSupport,
+    popBlock,
+    popWithoutAttachment,
+    popWithoutSupport
+} from '../rules/support';
 import { bareName, hasState, setStates, sibling, stateBoolean, stateNumber, stateString } from '../state';
 import type { BlockWorld, WorldActions } from '../world';
 import { cardinalFacing } from './openable';
@@ -876,21 +883,61 @@ export const buttonFamily = defineFamily(
     }
 );
 
+/**
+ * Whether a pressure plate stands: the block below has a rigid top face, or one that holds a
+ * post at its center, so a plate goes on a fence or a wall but not on another plate.
+ *
+ * @javaSource BasePressurePlateBlock.canSurvive
+ */
+const pressurePlateSurvives = (world: WorldActions, block: HookBlock): boolean =>
+    isAttachedToward(world, block.position, 'down', 'rigid') ||
+    isAttachedToward(world, block.position, 'down', 'center');
+
+/**
+ * Whether a pressure plate senses an entity. The stone and polished blackstone plates take
+ * Java's `MOBS` sensitivity and sense only living entities, so a dropped item or an arrow
+ * leaves them up; the wooden and weighted plates sense every entity.
+ *
+ * @javaSee PressurePlateBlock.getSignalStrength
+ */
+const plateSenses = (world: WorldActions, plate: string, identifier: string): boolean =>
+    !(plate.startsWith('stone_') || plate.startsWith('polished_blackstone_')) ||
+    (world.isLivingEntity?.(identifier) ?? true);
+
+/**
+ * The signal a pressure plate puts out with `sensed` entities on it: full power for any on a
+ * plain plate, and a step for each weight's worth on a weighted one.
+ */
+const plateSignal = (plate: string, sensed: number): number => {
+    if (sensed === 0) return 0;
+    const weight = PLATE_WEIGHTS[plate];
+    return weight === undefined ? MAX_POWER : weightedPlateSignal(sensed, weight);
+};
+
+/** How many of the entities standing on a pressure plate it senses. */
+const sensedOnPlate = (world: WorldActions, block: HookBlock, plate: string): number =>
+    world.entitiesAt(block.position).filter((entity) => plateSenses(world, plate, entity.identifier)).length;
+
 /** Pressure plates, including the two that count entities. */
 export const pressurePlateFamily = defineFamily(
     'jsprismarine:pressure_plate',
-    'Puts out redstone_signal while something stands on it, with the weighted plates counting entities, and releases on a scheduled tick.',
+    'Puts out redstone_signal while something it senses stands on it, with the stone plates sensing only living entities and the weighted plates counting entities, needs a rigid or center-holding block below, and releases on a scheduled tick.',
     {
+        beforeOnPlayerPlace: (event, world) => (pressurePlateSurvives(world, event.block) ? undefined : true),
         onPlace: (event, world) => {
-            if (popWithoutSupport(world, event.block)) return;
+            if (!pressurePlateSurvives(world, event.block)) {
+                popBlock(world, event.block);
+                return;
+            }
             world.notifyNeighbors(offset(event.block.position, 'down'));
         },
         onStepOn: (event, world, context) => {
-            const weight = PLATE_WEIGHTS[bareName(context.identifier)];
-            const standing = world.entitiesAt(event.block.position).length;
-            const signal = weight === undefined ? MAX_POWER : weightedPlateSignal(Math.max(standing, 1), weight);
+            const plate = bareName(context.identifier);
+            // The body that stepped on counts even when the world has not yet placed it in the block.
+            const stepper = plateSenses(world, plate, event.entity.identifier) ? 1 : 0;
+            const signal = plateSignal(plate, Math.max(sensedOnPlate(world, event.block, plate), stepper));
             const previousPower = stateNumber(event.block, 'redstone_signal');
-            if (signal === previousPower) return;
+            if (signal === 0 || signal === previousPower) return;
             setStates(world, event.block, { redstone_signal: signal });
             if (previousPower === 0) world.playBlockSound(event.block.position, 'pressure-plate-click-on');
             world.notifyNeighbors(event.block.position);
@@ -904,10 +951,8 @@ export const pressurePlateFamily = defineFamily(
             });
         },
         onTick: (event, world, context) => {
-            const weight = PLATE_WEIGHTS[bareName(context.identifier)];
-            const standing = world.entitiesAt(event.block.position).length;
-            const signal =
-                standing === 0 ? 0 : weight === undefined ? MAX_POWER : weightedPlateSignal(standing, weight);
+            const plate = bareName(context.identifier);
+            const signal = plateSignal(plate, sensedOnPlate(world, event.block, plate));
             const previousPower = stateNumber(event.block, 'redstone_signal');
             if (signal === previousPower) {
                 if (signal > 0) world.scheduleTick(event.block.position, PRESSURE_PLATE_RELEASE_TICKS);
@@ -926,7 +971,7 @@ export const pressurePlateFamily = defineFamily(
             if (signal > 0) world.scheduleTick(event.block.position, PRESSURE_PLATE_RELEASE_TICKS);
         },
         onNeighborChanged: (event, world) => {
-            popWithoutSupport(world, event.block);
+            if (!pressurePlateSurvives(world, event.block)) popBlock(world, event.block);
         }
     }
 );

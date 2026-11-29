@@ -95,6 +95,8 @@ export class VoxelDimension implements WorldActions {
         [];
     /** What a command reports; a test replaces it to make one fail. Every command succeeds once by default. */
     public commandResult: (command: string) => CommandRun = () => ({ successCount: 1, output: '' });
+    /** The entity types {@link VoxelDimension.isLivingEntity} answers yes for; every type until a test names some. */
+    public livingEntities: ReadonlySet<string> | undefined;
 
     private readonly blocks = new Map<string, StoredBlock>();
     /** The second storage layer, which holds a waterlogged block's water. */
@@ -318,6 +320,11 @@ export class VoxelDimension implements WorldActions {
                     Math.floor(entity.position.z) === position.z
             )
             .map((entity) => ({ id: entity.id, identifier: entity.identifier, position: entity.position }));
+    }
+
+    /** Whether an entity type is living: one in {@link VoxelDimension.livingEntities}, or any while that is unset. */
+    public isLivingEntity(identifier: string): boolean {
+        return this.livingEntities?.has(identifier) ?? true;
     }
 
     /** Records a bell that rang. */
