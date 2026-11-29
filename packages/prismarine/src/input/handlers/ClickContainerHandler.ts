@@ -1,6 +1,7 @@
 import type { Vector3 } from '@jsprismarine/math';
 import { Gametype, WindowTypes } from '@jsprismarine/minecraft';
 
+import { brewingWindow } from '../../inventory/brewingWindow';
 import { advancementItemCrafted } from '../../advancement/triggers';
 import CraftingInput from '../../crafting/CraftingInput';
 import { gridCraftOf, spendGridCraft, takenOutputOf } from '../../crafting/gridCraft';
@@ -23,6 +24,7 @@ import {
     workbenchWindow
 } from '../../inventory/workbenchWindow';
 import type { StorageSlot } from '../../inventory/storageWindow';
+import { isBrewingFuelItem, isBrewingReagent, isBrewingStand, isPotionInput } from '../../world/brewing';
 import { FURNACE_RESULT_SLOT, isCookingStation, stationCooks } from '../../world/cooking';
 import type { Item } from '../../item/Item';
 import type { InputContext } from '../../player/context/HandlerContext';
@@ -73,11 +75,11 @@ const MAX_CRAFTS_AT_ONCE = 64;
 /**
  * The player clicked a slot of a window.
  *
- * A click in the player's own inventory, a storage block's screen or a cooking station's moves
- * stacks as vanilla's menus do (`containerClicks`), and throws what it throws into the world. A
- * move in a block's slots reaches every other player with the block open. In the inventory a
- * click on the crafting grid moves stacks in it, and taking its result crafts (`gridCraft`). A
- * click in any other screen moves nothing yet
+ * A click in the player's own inventory, a storage block's screen, a cooking station's or a
+ * brewing stand's moves stacks as vanilla's menus do (`containerClicks`), and throws what it
+ * throws into the world. A move in a block's slots reaches every other player with the block
+ * open. In the inventory a click on the crafting grid moves stacks in it, and taking its result
+ * crafts (`gridCraft`), as at a crafting table. A click in any other screen moves nothing yet
  * ([#3769](https://github.com/JSPrismarine/JSPrismarine/issues/3769)), and nor does a spectator's,
  * as vanilla's does not.
  *
@@ -290,8 +292,8 @@ export default class ClickContainerHandler implements IntentHandler<'clickContai
     }
 
     /**
-     * The window a block's screen is laid out as, for a storage block or a cooking station, or
-     * undefined for a screen whose clicks are not applied yet.
+     * The window a block's screen is laid out as, for a storage block, a cooking station or a
+     * brewing stand, or undefined for a screen whose clicks are not applied yet.
      */
     private blockWindowOf(
         session: PlayerSession,
@@ -300,8 +302,16 @@ export default class ClickContainerHandler implements IntentHandler<'clickContai
     ): ClickWindow<StorageSlot> | undefined {
         const inventory = session.getPlayer().getInventory();
         if (isStorageScreen(open.screen)) return storageWindow(open.identifier, block, inventory);
-        if (!isCookingStation(open.identifier)) return undefined;
         const content = session.getServer().getContent();
+        if (isBrewingStand(open.identifier)) {
+            const stack = (item: Item) => ({ identifier: item.getName(), meta: item.meta });
+            return brewingWindow(block, inventory, {
+                potionInput: (item) => content !== undefined && isPotionInput(content, stack(item)),
+                reagent: (item) => content !== undefined && isBrewingReagent(content, stack(item)),
+                fuel: (item) => content !== undefined && isBrewingFuelItem(content, item.getName())
+            });
+        }
+        if (!isCookingStation(open.identifier)) return undefined;
         return furnaceWindow(block, inventory, {
             cooks: (item) =>
                 content !== undefined &&
