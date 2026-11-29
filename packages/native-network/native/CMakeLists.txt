@@ -40,6 +40,7 @@ if(JSP_TLS STREQUAL "mbedtls")
 elseif(JSP_TLS STREQUAL "openssl")
 	set(OPENSSL_ROOT_DIR "${JSP_OPENSSL_ROOT}")
 	set(OPENSSL_USE_STATIC_LIBS TRUE)
+	find_package(OpenSSL REQUIRED)
 	set(USE_MBEDTLS OFF CACHE BOOL "" FORCE)
 else()
 	message(FATAL_ERROR "JSP_TLS must be mbedtls or openssl, not ${JSP_TLS}")
@@ -55,6 +56,7 @@ set(PREFER_SYSTEM_LIB OFF CACHE BOOL "" FORCE)
 add_subdirectory("${JSP_SOURCES_DIR}/libdatachannel" libdatachannel EXCLUDE_FROM_ALL)
 
 set(JSP_NATIVE_SOURCES
+	src/cfb8.cpp
 	src/classify.cpp
 	src/events.cpp
 	src/rtc.cpp
@@ -67,6 +69,13 @@ function(jsp_configure target)
 	target_include_directories(${target} PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include")
 	target_compile_definitions(${target} PRIVATE RTC_STATIC JUICE_STATIC)
 	target_link_libraries(${target} PRIVATE datachannel-static LibJuice::LibJuiceStatic)
+	# The Java Edition cipher (src/cfb8.cpp) runs in the TLS library libdatachannel links.
+	if(JSP_TLS STREQUAL "mbedtls")
+		target_link_libraries(${target} PRIVATE mbedcrypto)
+	else()
+		target_compile_definitions(${target} PRIVATE JSP_TLS_OPENSSL)
+		target_link_libraries(${target} PRIVATE OpenSSL::Crypto)
+	endif()
 	if(WIN32)
 		target_link_libraries(${target} PRIVATE ws2_32)
 	elseif(UNIX)

@@ -26,3 +26,4 @@ export { operatingSystemOf, platformKey } from '@jsprismarine/native-library/pla
 export type { NativeSymbols } from './ffi';
 export type { LocateOptions } from '@jsprismarine/native-library';
 export type { NativePointer } from '@jsprismarine/native-library/ffi';
+export { Cfb8 } from './Cfb8';

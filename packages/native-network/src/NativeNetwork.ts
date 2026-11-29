@@ -52,6 +52,37 @@ const INITIAL_READ_BYTES = 256 * 1024;
 export const cString = (text: string): Buffer => Buffer.from(`${text}\0`, 'utf8');
 
 /**
+ * Binds the library and checks that it speaks this binding's interface.
+ * @param path - The shared library's file.
+ * @returns The bound library.
+ * @throws {NativeLibraryError} When the library does not load or speaks another interface.
+ */
+export const openLibrary = (path: string): BoundLibrary => {
+    let library: BoundLibrary;
+    try {
+        library = bindLibrary(path);
+    } catch (error: unknown) {
+        // A runtime without an FFI already says what it needs.
+        if (error instanceof NativeLibraryError) throw error;
+        throw new NativeNetworkErrors.LibraryDoesNotLoad(
+            {
+                path,
+                platform: process.platform,
+                arch: process.arch,
+                value: error instanceof Error ? error.message : String(error)
+            },
+            { cause: error }
+        );
+    }
+    const version = library.symbols.jsp_abi_version();
+    if (version !== ABI_VERSION) {
+        library.close();
+        throw new NativeNetworkErrors.LibraryInterfaceMismatch({ path, version, abiVersion: ABI_VERSION });
+    }
+    return library;
+};
+
+/**
  * The native library, loaded once per thread, and that thread's event queue.
  *
  * The library is mapped once per process, and each thread that loads it opens a queue of its
@@ -98,31 +129,7 @@ export class NativeNetwork {
     public static async load(options: { path?: string; logLevel?: number } = {}): Promise<NativeNetwork> {
         if (NativeNetwork.instance !== undefined) return NativeNetwork.instance;
         const path = options.path ?? locateLibrary();
-        let library: BoundLibrary;
-        try {
-            library = bindLibrary(path);
-        } catch (error: unknown) {
-            // A runtime without an FFI already says what it needs.
-            if (error instanceof NativeLibraryError) throw error;
-            throw new NativeNetworkErrors.LibraryDoesNotLoad(
-                {
-                    path,
-                    platform: process.platform,
-                    arch: process.arch,
-                    value: error instanceof Error ? error.message : String(error)
-                },
-                { cause: error }
-            );
-        }
-        const version = library.symbols.jsp_abi_version();
-        if (version !== ABI_VERSION) {
-            library.close();
-            throw new NativeNetworkErrors.LibraryInterfaceMismatch({
-                path,
-                version,
-                abiVersion: ABI_VERSION
-            });
-        }
+        const library = openLibrary(path);
 
         const socket = dgram.createSocket('udp4');
         await new Promise<void>((resolve, reject) => {

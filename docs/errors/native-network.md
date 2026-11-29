@@ -10,6 +10,16 @@ category: Errors
 These are the errors `@jsprismarine/native-network` throws. [The error reference](README.md) explains how to read an entry.
 
 <!-- fact:errors.page.native-network -->
+## `NATIVE_NETWORK_CFB8_FAILED`
+
+`The native CFB8 cipher could not {what} (error {result})`
+
+Thrown as `NativeNetworkErrors.Cfb8Failed`, which extends `Error`.
+
+The native library's AES-CFB8 cipher, which encrypts a Java Edition connection, refused a
+key or a call. The number is the library's error code. A key that is not sixteen bytes, or
+a cipher used after it was closed, is a bug in the caller.
+
 ## `NATIVE_NETWORK_EVENT_QUEUE_NOT_OPENED`
 
 `The native networking library could not open its event queue ({opened})`
