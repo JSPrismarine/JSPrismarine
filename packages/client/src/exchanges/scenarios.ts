@@ -28,6 +28,9 @@ import type { ExchangeDriver, ExchangeScenario } from './exchange';
 /** How far a player's eyes are above its feet. */
 const EYE_HEIGHT = 1.62;
 
+/** How far below a whole block a player's feet may read and still stand on that block. */
+const FEET_ROUNDING = 1e-3;
+
 /** The Overworld's and the Nether's `Dimension ID`. */
 const NETHER = 1;
 
@@ -45,7 +48,9 @@ interface BlockAt {
 const besideFeet = ({ world }: ExchangeDriver, east = 2): BlockAt => {
     const eyes = world.getPosition();
     if (eyes === undefined) throw new ClientErrors.ExchangeWithoutPosition({ action: 'build beside' });
-    return { x: Math.floor(eyes.x) + east, y: Math.floor(eyes.y - EYE_HEIGHT), z: Math.floor(eyes.z) };
+    // Eyes sent as a 32-bit float land a hair under feet plus 1.62, which floors a block low.
+    const feet = Math.floor(eyes.y - EYE_HEIGHT + FEET_ROUNDING);
+    return { x: Math.floor(eyes.x) + east, y: feet, z: Math.floor(eyes.z) };
 };
 
 /**
@@ -288,6 +293,48 @@ const stepOnPressurePlate: ExchangeScenario = {
     }
 };
 
+/**
+ * A stack of dirt dropped into a hazard, and what a server sends while it burns away.
+ * @param floor - The hazard replaces the floor, as lava does so it cannot flow, rather than
+ *   standing on it, as fire does.
+ */
+const burnDroppedItem = (id: string, hazard: string, floor: boolean, description: string): ExchangeScenario => ({
+    id,
+    description,
+    subjects: BLOCK_SOUNDS,
+    settleTicks: 10,
+    run: async (driver) => {
+        const front = inFront(driver, 4);
+        const at = floor ? { ...front, y: front.y - 1 } : front;
+        const source = inFront(driver, 7);
+        // Three by three, so a stack that lands off center still lands in it.
+        const area = (y: number, block: string) =>
+            driver.command(`fill ${at.x - 1} ${y} ${at.z - 1} ${at.x + 1} ${y} ${at.z + 1} ${block}`);
+        if (!floor) await area(at.y - 1, 'minecraft:stone');
+        await area(at.y, hazard);
+        await place(driver, source, 'minecraft:dirt');
+        await driver.wait(20);
+        const items = () => driver.world.actorsOfType('minecraft:item').length;
+        const before = items();
+        driver.record();
+        // The dirt `source` drops, mined by a bare hand, which nothing but the hazard can reach.
+        await driver.command(
+            `loot spawn ${at.x + 0.5} ${front.y + 0.5} ${at.z + 0.5} mine ${source.x} ${source.y} ${source.z}`
+        );
+        await driver.until(() => items() > before, 'the dirt was never dropped');
+        await driver.until(() => items() === before, `the dirt never burned in the ${hazard}`);
+        await driver.wait(20);
+        await area(at.y, floor ? 'minecraft:grass_block' : 'minecraft:air');
+        await driver.command(`setblock ${source.x} ${source.y} ${source.z} minecraft:air`);
+    }
+});
+
+/** A stack burning away in lava. */
+const burnInLava = burnDroppedItem('burn-item-in-lava', 'minecraft:lava', true, 'A stack of dirt drops into lava.');
+
+/** A stack burning away in fire. */
+const burnInFire = burnDroppedItem('burn-item-in-fire', 'minecraft:fire', false, 'A stack of dirt drops into fire.');
+
 /** The `Action Type` of an entity transaction that interacts with the entity, rather than attacks it. */
 const INTERACT_WITH_ENTITY = 0;
 
@@ -461,6 +508,8 @@ export const EXCHANGE_SCENARIOS: readonly ExchangeScenario[] = [
     toggleFenceGate,
     pressButton,
     stepOnPressurePlate,
+    burnInLava,
+    burnInFire,
     openTrade,
     death,
     respawn,
