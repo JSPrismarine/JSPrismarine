@@ -70,6 +70,7 @@ import type { Generator } from '../world/Generator';
 import LevelDB from '../world/providers/leveldb/LevelDB';
 import type { World } from '../world/World';
 import { openContainerContents } from './containerStore';
+import { recordPackItemIds } from '../item/packItemIds';
 import { inertEntityRuntime } from '../testing/entityServer';
 import { OVERWORLD_STEM_ID } from '@jsprismarine/worldgen';
 import { testLevel } from '../testing/level';
@@ -90,8 +91,14 @@ const BLOCKS = [
     'minecraft:furnace',
     'minecraft:lit_furnace',
     'minecraft:black_shulker_box',
-    'minecraft:stone'
+    'minecraft:stone',
+    // A block a pack adds, whose item the content holds only as the block's type.
+    'pack:display'
 ] as const;
+
+/** An item a pack adds, which no captured item table numbers. */
+const PACK_ITEM = 'pack:gun';
+const PACK_BLOCK = 'pack:display';
 
 /** The items it moves between them. */
 const ITEMS = [
@@ -258,6 +265,18 @@ const buildScene = async (name: string) => {
         load: () => ({
             definitions: definitionsOf({
                 blocks: new Map(BLOCKS.map((id) => [id, definitionOf('blocks', id, blockFile(id))])),
+                items: new Map([
+                    [
+                        PACK_ITEM,
+                        definitionOf('items', PACK_ITEM, {
+                            format_version: '1.21.50',
+                            'minecraft:item': {
+                                description: { identifier: PACK_ITEM },
+                                components: { 'minecraft:max_stack_size': { value: 1 } }
+                            }
+                        })
+                    ]
+                ]),
                 entities: new Map(builtInEntityDefinitions()),
                 advancements: new Map([
                     [
@@ -440,6 +459,57 @@ describe('a block container a player can put things in', () => {
         expect(storedItems(reopened.blocks, CHEST)[5]).toEqual({ identifier: 'minecraft:diamond', count: 12 });
         await reopened.level.disable();
     }, 120_000);
+
+    it('keeps a pack item and a pack block in a chest, numbered as the client knows them', async () => {
+        const scene = await buildScene('pack-items');
+        const { server, world, content, blocks } = scene;
+        // The numbers the join payloads give the two, which this fixture's palette cannot build;
+        // `contentPayloads.test.ts` checks that a build records them.
+        const gun = 3001;
+        const display = -1501;
+        recordPackItemIds(content, Codec2193.protocolVersion, [
+            { name: PACK_ITEM, runtimeId: gun },
+            { name: PACK_BLOCK, runtimeId: display }
+        ]);
+        const wireIdOf = (item: Item | null | undefined): number | undefined => item?.toStackDescriptor(Codec2193).id;
+
+        const player = buildPlayer(world, server, 'Gunner');
+        blocks.setBlock(CHEST, 'minecraft:chest');
+        const inventory = player.getInventory().container('inventory');
+        // As the creative menu hands them over: the number the client picked them by.
+        inventory.set(0, new Item({ runtimeId: gun, name: PACK_ITEM, count: 1, content }));
+        inventory.set(1, new Item({ runtimeId: display, name: PACK_BLOCK, count: 4, content }));
+
+        await player.openBlockContainer(
+            new Vector3(CHEST.x, CHEST.y, CHEST.z),
+            'minecraft:chest',
+            openContainerContents(player, CHEST, 'minecraft:chest')
+        );
+        await apply(server, player, [
+            move(at(ContainerUiId.COMBINED_HOTBAR_AND_INVENTORY, 0), at(ContainerUiId.LEVEL_ENTITY_CONTAINER, 5), 1),
+            move(at(ContainerUiId.COMBINED_HOTBAR_AND_INVENTORY, 1), at(ContainerUiId.LEVEL_ENTITY_CONTAINER, 6), 4)
+        ]);
+
+        expect(storedItems(blocks, CHEST)[5]).toEqual({ identifier: PACK_ITEM, count: 1 });
+        expect(storedItems(blocks, CHEST)[6]).toEqual({ identifier: PACK_BLOCK, count: 4 });
+
+        // What a reopen sends: both stacks, under the numbers the client's item registry gave them.
+        const reopened = openContainerContents(player, CHEST, 'minecraft:chest');
+        expect(reopened[5]?.getName()).toBe(PACK_ITEM);
+        expect(wireIdOf(reopened[5])).toBe(gun);
+        expect(reopened[6]?.getName()).toBe(PACK_BLOCK);
+        expect(wireIdOf(reopened[6])).toBe(display);
+
+        // And back out, which reads the chest's slot rather than the stack that went in.
+        await apply(server, player, [
+            move(at(ContainerUiId.LEVEL_ENTITY_CONTAINER, 6), at(ContainerUiId.COMBINED_HOTBAR_AND_INVENTORY, 9), 4)
+        ]);
+        expect(storedItems(blocks, CHEST)[6]).toBeUndefined();
+        expect(inventory.get(9)?.getName()).toBe(PACK_BLOCK);
+        expect(inventory.get(9)?.getAmount()).toBe(4);
+        expect(wireIdOf(inventory.get(9))).toBe(display);
+        await scene.level.disable();
+    });
 
     it('refuses a stack dropped onto a furnace output and takes one out of it', async () => {
         const scene = await buildScene('furnace');

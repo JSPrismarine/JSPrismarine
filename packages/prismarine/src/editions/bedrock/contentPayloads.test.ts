@@ -13,6 +13,7 @@ import { definitionOf, definitionsOf } from '../../content/ContentOptions';
 import { buildServerContent } from '../../content/ServerContent';
 import { fixtureBlockPalette, fixtureContentOptions, fixtureDefinitions } from '../../content/testing';
 import CreativeInventory from '../../inventory/CreativeInventory';
+import { Item } from '../../item/Item';
 import { ContentPaletteError } from './contentPalette';
 import {
     buildNetworkContentPayloads,
@@ -324,6 +325,24 @@ describe('network', () => {
         it('numbers the item registry out of the table it was given', () => {
             expect(idsOf({}).get('minecraft:stone')).toBe(canonicalItemData.table['minecraft:stone']!.runtime_id);
             expect(idsOf({ itemData: renumbered }).get('minecraft:stone')).toBe(31337);
+        });
+
+        it("numbers a stack of a pack's item as the registry did, though the stack names it alone", () => {
+            const wand = definitionOf('items', 'test:wand', {
+                format_version: '1.21.50',
+                'minecraft:item': { description: { identifier: 'test:wand' }, components: {} }
+            });
+            const content = contentWith({ items: new Map([...fixtureDefinitions().items, [wand.identifier, wand]]) });
+            const entry = networkContentPayloads(content, {
+                clientPalette: client(),
+                itemData: itemData2193
+            }).items.find((item) => item.name === 'test:wand');
+            const stack = new Item({ name: 'test:wand', count: 1, content });
+
+            expect(entry?.runtimeId).toBeGreaterThan(0);
+            expect(
+                stack.toStackDescriptor({ protocolVersion: itemData2193.protocolVersion, itemData: itemData2193 }).id
+            ).toBe(entry?.runtimeId);
         });
 
         it('carries that number through to the creative menu, which sends numbers and not names', () => {

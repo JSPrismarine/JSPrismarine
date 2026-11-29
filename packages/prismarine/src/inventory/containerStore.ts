@@ -64,10 +64,14 @@ interface SlotBacking {
     write(slots: readonly (Item | null)[]): void;
 }
 
-/** The stack one record entry names, or null when no loaded pack has such an item. */
+/**
+ * The stack one record entry names, or null when no loaded pack has such an item. A pack block's
+ * item counts: the block's type is all the content holds for it, and the client is sent an item
+ * for every block it declares.
+ */
 const itemOf = (held: RecordItem | undefined, content: ServerContent): Item | null => {
     if (held === undefined) return null;
-    if (!content.items.registry.has(held.identifier)) return null;
+    if (!content.items.registry.has(held.identifier) && !content.blocks.types.has(held.identifier)) return null;
 
     return restoredItem(storedItemDrop(held), content);
 };
