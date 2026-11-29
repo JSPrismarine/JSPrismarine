@@ -9,7 +9,7 @@
  */
 import { ClientErrors } from '@jsprismarine/errors/client';
 import { Vector3 } from '@jsprismarine/math';
-import { PlayerRespawnState } from '@jsprismarine/minecraft';
+import { LevelSoundEvent, PlayerRespawnState } from '@jsprismarine/minecraft';
 import {
     emptyItemStackDescriptor,
     HandSlot,
@@ -22,7 +22,9 @@ import {
 import ContainerClosePacket from '@jsprismarine/protocol/bedrock/packet/ContainerClosePacket';
 import InteractPacket, { InteractAction } from '@jsprismarine/protocol/bedrock/packet/InteractPacket';
 import InventoryTransactionPacket from '@jsprismarine/protocol/bedrock/packet/InventoryTransactionPacket';
+import LevelSoundEventPacket from '@jsprismarine/protocol/bedrock/packet/LevelSoundEventPacket';
 
+import type { DecodedPacket } from '../net/ClientPacketRegistry';
 import type { ExchangeDriver, ExchangeScenario } from './exchange';
 
 /** How far a player's eyes are above its feet. */
@@ -293,47 +295,79 @@ const stepOnPressurePlate: ExchangeScenario = {
     }
 };
 
+/** How many ticks a dropped stack takes at most to burn away in lava or fire, with some to spare. */
+const BURN_TICKS = 100;
+
 /**
  * A stack of dirt dropped into a hazard, and what a server sends while it burns away.
- * @param floor - The hazard replaces the floor, as lava does so it cannot flow, rather than
- *   standing on it, as fire does.
+ *
+ * The hazard fills five by five on stone, walled in by a ring of stone, so lava stays a pool
+ * whether the player's feet are on the floor or a block above it, as a capture of these scenarios
+ * alone finds them on Bedrock Dedicated Server.
+ * @param heard - The level sound event the burn always plays, which the scenario waits to hear, so
+ *   a run that missed it fails rather than recording a capture without it.
  */
-const burnDroppedItem = (id: string, hazard: string, floor: boolean, description: string): ExchangeScenario => ({
+const burnDroppedItem = (
+    id: string,
+    hazard: string,
+    description: string,
+    heard?: LevelSoundEvent
+): ExchangeScenario => ({
     id,
     description,
     subjects: BLOCK_SOUNDS,
     settleTicks: 10,
     run: async (driver) => {
-        const front = inFront(driver, 4);
-        const at = floor ? { ...front, y: front.y - 1 } : front;
-        const source = inFront(driver, 7);
-        // Three by three, so a stack that lands off center still lands in it.
-        const area = (y: number, block: string) =>
-            driver.command(`fill ${at.x - 1} ${y} ${at.z - 1} ${at.x + 1} ${y} ${at.z + 1} ${block}`);
-        if (!floor) await area(at.y - 1, 'minecraft:stone');
-        await area(at.y, hazard);
+        const at = inFront(driver, 5);
+        const source = inFront(driver, 9);
+        const square = (radius: number, from: number, to: number, block: string) =>
+            driver.command(
+                `fill ${at.x - radius} ${from} ${at.z - radius} ${at.x + radius} ${to} ${at.z + radius} ${block}`
+            );
+        await square(3, at.y - 1, at.y, 'minecraft:stone');
+        // Five by five, so a stack that lands off center, or that lava pops about, stays in it.
+        await square(2, at.y, at.y, hazard);
         await place(driver, source, 'minecraft:dirt');
         await driver.wait(20);
         const items = () => driver.world.actorsOfType('minecraft:item').length;
         const before = items();
         driver.record();
-        // The dirt `source` drops, mined by a bare hand, which nothing but the hazard can reach.
-        await driver.command(
-            `loot spawn ${at.x + 0.5} ${front.y + 0.5} ${at.z + 0.5} mine ${source.x} ${source.y} ${source.z}`
-        );
-        await driver.until(() => items() > before, 'the dirt was never dropped');
-        await driver.until(() => items() === before, `the dirt never burned in the ${hazard}`);
+        let played = false;
+        const listener = ({ packet }: DecodedPacket): void => {
+            if (packet instanceof LevelSoundEventPacket && packet.sound === heard) played = true;
+        };
+        driver.client.on('packet', listener);
+        try {
+            // The dirt `source` drops, mined by a bare hand, which nothing but the hazard can reach.
+            await driver.command(
+                `loot spawn ${at.x + 0.5} ${at.y + 0.5} ${at.z + 0.5} mine ${source.x} ${source.y} ${source.z}`
+            );
+            // Long enough for the stack to burn away. A server may burn a stack before it sends the
+            // client its actor, so the wait does not start on the client seeing it.
+            await driver.wait(BURN_TICKS);
+            await driver.until(() => items() === before, `the dirt never burned in the ${hazard}`);
+            if (heard !== undefined) {
+                await driver.until(() => played, `the dirt burned in the ${hazard} without its sound`);
+            }
+        } finally {
+            driver.client.off('packet', listener);
+        }
         await driver.wait(20);
-        await area(at.y, floor ? 'minecraft:grass_block' : 'minecraft:air');
+        await square(3, at.y, at.y, 'minecraft:air');
         await driver.command(`setblock ${source.x} ${source.y} ${source.z} minecraft:air`);
     }
 });
 
 /** A stack burning away in lava. */
-const burnInLava = burnDroppedItem('burn-item-in-lava', 'minecraft:lava', true, 'A stack of dirt drops into lava.');
+const burnInLava = burnDroppedItem(
+    'burn-item-in-lava',
+    'minecraft:lava',
+    'A stack of dirt drops into lava.',
+    LevelSoundEvent.FIZZ
+);
 
 /** A stack burning away in fire. */
-const burnInFire = burnDroppedItem('burn-item-in-fire', 'minecraft:fire', false, 'A stack of dirt drops into fire.');
+const burnInFire = burnDroppedItem('burn-item-in-fire', 'minecraft:fire', 'A stack of dirt drops into fire.');
 
 /**
  * A brewing stand's screen: the open, and the properties it shows. The stand holds two blaze
