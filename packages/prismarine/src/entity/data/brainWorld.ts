@@ -480,7 +480,7 @@ export const brainWorldOf = (scene: EntityScene): BrainWorld => {
             return navigation.isPassable(position) && navigation.isSolid({ ...position, y: position.y - 1 });
         },
         isDoorOpen: (pos) => scene.navigation().doorAt?.(pos)?.open,
-        setDoorOpen: (pos, open) => setDoorOpen(scene.world.blocks, pos, open),
+        setDoorOpen: (pos, open) => setDoorOpen(scene.world.blocks, pos, open, scene.world.effects),
         blockTagsAt: (pos) => {
             const identifier = scene.world.blocks.get(pos)?.identifier;
             if (identifier === undefined) return NO_TAGS;

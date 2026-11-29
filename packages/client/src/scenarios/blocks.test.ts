@@ -11,6 +11,7 @@
  * read its world directly, and check the block packets the client was sent against it.
  */
 import { Vector3 } from '@jsprismarine/math';
+import { LevelSoundEventName } from '@jsprismarine/minecraft';
 import BlockRuntimeIds from '@jsprismarine/prismarine/block/state/BlockRuntimeIds';
 import {
     emptyItemStackDescriptor,
@@ -22,6 +23,7 @@ import {
     UpdateBlockPacket
 } from '@jsprismarine/protocol';
 import InventoryTransactionPacket from '@jsprismarine/protocol/bedrock/packet/InventoryTransactionPacket';
+import LevelSoundEventPacket from '@jsprismarine/protocol/bedrock/packet/LevelSoundEventPacket';
 import UpdateSubChunkBlocksPacket from '@jsprismarine/protocol/bedrock/packet/UpdateSubChunkBlocksPacket';
 import BlockPos from '@jsprismarine/protocol/bedrock/structure/BlockPos';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -61,8 +63,24 @@ interface ShownBlocks {
 }
 
 /**
+ * Records the block sounds a client is sent, as the event's name and the block it sounds like,
+ * such as `door.open minecraft:wooden_door`.
+ * @param player - The player whose client to listen to.
+ * @returns What the client was sent, as it arrives.
+ */
+const heardBlockSounds = (player: LoopbackPlayer): string[] => {
+    const heard: string[] = [];
+    player.client.on('packet', ({ packet }: DecodedPacket) => {
+        if (!(packet instanceof LevelSoundEventPacket)) return;
+        const block = BlockRuntimeIds.getState(packet.extraData)?.name;
+        if (block !== undefined) heard.push(`${LevelSoundEventName[packet.sound]} ${block}`);
+    });
+    return heard;
+};
+
+/**
  * Records the block changes a client is sent: `UpdateBlockPacket` and the bulk
- * `UpdateSubChunkBlocksPacket`, which `ClientWorld` does not read.
+ * `UpdateSubChunkBlocksPacket`, with the batches the second came in.
  * @param player - The player whose client to listen to.
  * @returns What the client was sent, as it arrives.
  */
@@ -480,6 +498,7 @@ describe('pressure-plate-lamp', { tags: ['real-data'] }, () => {
     it('lights the lamp beside a pressure plate while the player stands on it, and puts it out after', async () => {
         const player = await jsp.join('Stepper');
         const shown = showBlocks(player);
+        const heard = heardBlockSounds(player);
         await jsp.command(`gamemode creative ${player.name}`);
         await standAt(player, OFF_PLATE);
         for (const z of [0, 1, 2]) {
@@ -514,6 +533,55 @@ describe('pressure-plate-lamp', { tags: ['real-data'] }, () => {
         );
         expect(await found(LAMP, 'minecraft:redstone_lamp')).toBe(true);
         expect(shown.at(LAMP), 'the client was sent the unlit lamp').toBe(serverRuntimeId(LAMP));
+        // The player walked on and off, and its own client was sent both clicks.
+        expect(heard).toEqual([
+            'pressure_plate.click_on minecraft:stone_pressure_plate',
+            'pressure_plate.click_off minecraft:stone_pressure_plate'
+        ]);
+        player.leave();
+        await jsp.tick();
+    });
+});
+
+describe('block-toggle-sounds', { tags: ['real-data'] }, () => {
+    const STAND = { x: 180.5, y: -60, z: 180.5 };
+    const AT = { x: 180, y: -60, z: 182 };
+
+    it.each([
+        ['minecraft:wooden_door', 'door.open', 'door.close', 'DoorOpener'],
+        ['minecraft:trapdoor', 'trapdoor.open', 'trapdoor.close', 'HatchOpener'],
+        ['minecraft:fence_gate', 'fence_gate.open', 'fence_gate.close', 'GateOpener']
+    ])('plays %s opening and closing to the player who clicked it', async (block, open, close, name) => {
+        const player = await jsp.join(name);
+        const heard = heardBlockSounds(player);
+        await standAt(player, STAND);
+        await place(AT, block);
+        if (block === 'minecraft:wooden_door') {
+            await place({ ...AT, y: AT.y + 1 }, `${block} ["upper_block_bit"=true]`);
+        }
+
+        await useItemOn(player, AT);
+        await jsp.until(() => heard.length === 1, `opening the ${block} played nothing`);
+        await useItemOn(player, AT);
+        await jsp.until(() => heard.length === 2, `closing the ${block} played nothing`);
+        expect(heard).toEqual([`${open} ${block}`, `${close} ${block}`]);
+
+        await jsp.command(`fill ${AT.x} ${AT.y} ${AT.z} ${AT.x} ${AT.y + 1} ${AT.z} minecraft:air`);
+        player.leave();
+        await jsp.tick();
+    });
+
+    it('clicks a button on when pressed and off when it releases', async () => {
+        const player = await jsp.join('Presser');
+        const heard = heardBlockSounds(player);
+        await standAt(player, STAND);
+        await place(AT, 'minecraft:stone_button ["facing_direction"=1]');
+
+        await useItemOn(player, AT);
+        await jsp.until(() => heard.length === 2, 'the button never clicked on and off');
+        expect(heard).toEqual(['button.click_on minecraft:stone_button', 'button.click_off minecraft:stone_button']);
+
+        await jsp.command(`setblock ${AT.x} ${AT.y} ${AT.z} minecraft:air`);
         player.leave();
         await jsp.tick();
     });

@@ -617,7 +617,7 @@ describe('useItemOnBlock', () => {
 
         expect(world.loadedBlockAt(2, 64, 2)?.states['open_bit']).toBe(1);
         expect(world.loadedBlockAt(2, 65, 2)?.states['open_bit']).toBe(1);
-        expect(sounds()).toContain('open.door');
+        expect(sounds()).toContain('door.open minecraft:wooden_door');
     });
 
     // Java links the seed to its crop in code, in `Items`, so the click path's own table has

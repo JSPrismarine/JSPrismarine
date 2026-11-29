@@ -301,6 +301,7 @@ const blockActionsOf = (
                 position: entity.position
             })),
         playSound: (position, sound) => adapter.effects.playSound(position, sound),
+        playBlockSound: (position, sound) => adapter.effects.playBlockSound?.(position, sound),
         ringBell: (position) => adapter.entities.ringBell?.(position),
         redstoneActivated: (activation) => adapter.effects.redstoneActivated?.(activation),
         runCommand: (position, command, name) => adapter.level.runCommand?.(position, command, name),

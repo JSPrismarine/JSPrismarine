@@ -37,7 +37,7 @@ import type { SpawnSiteFlag } from '@jsprismarine/spawning';
 import type {
     BlockPlacement,
     BlockPosition,
-    BlockSound,
+    BlockSound as ItemBlockSound,
     EffectApplication,
     EnvironmentState,
     HolderSet,
@@ -48,7 +48,7 @@ import type {
 } from '@jsprismarine/item-behaviors';
 
 import type { FluidReplacement } from './fluidReplacement';
-import type { RedstoneActivation } from '@jsprismarine/block-behaviors';
+import type { BlockSound as FamilyBlockSound, RedstoneActivation } from '@jsprismarine/block-behaviors';
 
 export type { BlockDestroyOptions, BlockEntityData, BlockProperties, Difficulty, RandomSource, TickKind, Weather };
 
@@ -255,12 +255,15 @@ export interface ContentEntityAccess {
     ringBell?(at: ContentPosition): void;
 }
 
+/** A sound of a block's own material, which an item or a block family asks for by its event. */
+export type ContentBlockSound = ItemBlockSound | FamilyBlockSound;
+
 /** Plays the things a content package emits but never reads back. */
 export interface ContentEffectSink {
     /** Plays a sound event, such as `block.door.open`. */
     playSound(at: ContentPosition, sound: string): void;
     /** Plays the sound of the block standing at a position, which its material decides. */
-    playBlockSound?(at: ContentPosition, sound: BlockSound): void;
+    playBlockSound?(at: ContentPosition, sound: ContentBlockSound): void;
     /** Emits a particle effect, such as `minecraft:crop_growth_emitter`. */
     spawnParticle(at: ContentPosition, particle: string): void;
     /** Emits a game event, which is what a warden's vibration listener hears. */
