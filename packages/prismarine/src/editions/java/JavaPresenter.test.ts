@@ -145,11 +145,37 @@ describe('JavaPresenter', () => {
             ]);
         });
 
+        it("shows a furnace's burn and cook under the Java menu's ids, and the cook's total once", async () => {
+            const { sent, java } = presenter();
+            const furnace = { ...chest, identifier: 'minecraft:blast_furnace', screen: WindowTypes.BLAST_FURNACE };
+            await java.openContainer(furnace, [null, null, null], inventory);
+            sent.length = 0;
+
+            // The station's own ids: 0 the cook so far, 1 the burn left, 2 the whole burn.
+            await java.showContainerData(
+                furnace,
+                new Map([
+                    [0, 40],
+                    [1, 1500],
+                    [2, 1600]
+                ])
+            );
+            await java.showContainerData(furnace, new Map([[0, 41]]));
+
+            expect(sent.map(({ value }) => (isRecord(value) ? [value.property, value.value] : undefined))).toEqual([
+                [2, 40],
+                [0, 1500],
+                [1, 1600],
+                [3, 100],
+                [2, 41]
+            ]);
+        });
+
         it('opens nothing for a screen a Java client is not shown yet', async () => {
             const { sent, java } = presenter();
 
             await java.openContainer(
-                { ...chest, identifier: 'minecraft:furnace', screen: WindowTypes.FURNACE },
+                { ...chest, identifier: 'minecraft:brewing_stand', screen: WindowTypes.BREWING_STAND },
                 [],
                 inventory
             );

@@ -8,7 +8,7 @@
  */
 import type { Weather } from '@jsprismarine/engine-systems';
 import type { Difficulty } from '@jsprismarine/minecraft';
-import { Gametype } from '@jsprismarine/minecraft';
+import { Gametype, WindowTypes } from '@jsprismarine/minecraft';
 import type { JavaPacketDefinition, JavaPayload } from '@jsprismarine/protocol/java/packet/JavaPacket';
 import type { JavaItemStack } from '@jsprismarine/protocol/java/packet/itemStack';
 import type { JavaChatSession, JavaEntityDataEntry, SectionBlock } from '@jsprismarine/protocol/java/packet/play';
@@ -46,6 +46,7 @@ import {
     CHANGE_GAME_MODE,
     Cooldown,
     ContainerSetContent,
+    ContainerSetData,
     ContainerSetSlot,
     OpenScreen,
     SetCursorItem,
@@ -143,6 +144,7 @@ import type { Item } from '../../item/Item';
 import type { OpenBlockContainer } from '../../player/PlayerSession';
 import { shownStackOf } from '../../player/presenter/shownInventory';
 import { javaScreenOf } from './javaScreens';
+import { FURNACE_DATA_BURN_DURATION, FURNACE_DATA_BURN_REMAINING, FURNACE_DATA_COOK_TICKS } from '../../world/cooking';
 import type { EditionTranslation } from './editionTranslation';
 import { javaCommandNodesOf } from './javaCommands';
 import { javaStatisticsOf } from './javaStatistics';
@@ -257,6 +259,32 @@ export const javaBossEventOf = (change: BossBarChange, bar: ShownBossBar): JavaP
 
 /** The largest number a signed VarInt holds. */
 const MAX_VAR_INT = 2_147_483_647;
+
+/**
+ * A cooking station's properties by the ids a Java furnace menu gives them, from the ids the
+ * station reports them under: the fuel's burn left and its whole burn, then the cook so far.
+ * @javaSee AbstractFurnaceBlockEntity.dataAccess
+ */
+const JAVA_FURNACE_PROPERTIES: ReadonlyMap<number, number> = new Map([
+    [FURNACE_DATA_BURN_REMAINING, 0],
+    [FURNACE_DATA_BURN_DURATION, 1],
+    [FURNACE_DATA_COOK_TICKS, 2]
+]);
+
+/** The Java furnace menu's property for how long the cook takes, which its arrow is a fraction of. */
+const JAVA_COOK_TOTAL = 3;
+
+/**
+ * How long a cook takes at each station, which a Java client divides the cook so far by. The
+ * station reports no total, so a Java client is told vanilla's default, as a Bedrock client
+ * assumes it: a recipe with a cooking time of its own draws its arrow at the default's pace.
+ * @javaSee AbstractCookingRecipe.cookingTime()I
+ */
+const JAVA_COOK_TOTALS: ReadonlyMap<WindowTypes, number> = new Map([
+    [WindowTypes.FURNACE, 200],
+    [WindowTypes.BLAST_FURNACE, 100],
+    [WindowTypes.SMOKER, 100]
+]);
 
 /** The player's own inventory window, which the client always has. */
 const INVENTORY_WINDOW = 0;
@@ -600,7 +628,9 @@ export class JavaPresenter implements SessionPresenter {
     private stateId = 0;
 
     /** The storage screen open on the client, and how many of its slots are the block's. */
-    private openScreen: { readonly window: number; readonly size: number } | undefined;
+    private openScreen:
+        | { readonly window: number; readonly size: number; readonly screen: WindowTypes; cookTotalShown?: boolean }
+        | undefined;
 
     /** A stack in Java's terms; an item Java has nothing for shows as an empty slot. */
     private javaStackOf(stack: ShownStack | null): JavaItemStack | null {
@@ -1006,7 +1036,7 @@ export class JavaPresenter implements SessionPresenter {
     ): Promise<void> {
         const screen = javaScreenOf(window.identifier, window.screen, contents.length);
         if (screen === undefined) return;
-        this.openScreen = { window: window.windowId, size: contents.length };
+        this.openScreen = { window: window.windowId, size: contents.length, screen: window.screen };
         this.send(OpenScreen, { window: window.windowId, menu: screen.menu, title: { translate: screen.title } });
         this.showScreen(window.windowId, contents.map(shownStackOf), inventory, null);
     }
@@ -1044,7 +1074,19 @@ export class JavaPresenter implements SessionPresenter {
     public async showTradeOffers(): Promise<void> {}
 
     /** Sends nothing: no screen is open on a Java client; see {@link openContainer}. */
-    public async showContainerData(): Promise<void> {}
+    public async showContainerData(window: OpenBlockContainer, properties: ReadonlyMap<number, number>): Promise<void> {
+        const open = this.openScreen;
+        const total = open === undefined ? undefined : JAVA_COOK_TOTALS.get(open.screen);
+        if (open?.window !== window.windowId || total === undefined) return;
+        for (const [id, value] of properties) {
+            const property = JAVA_FURNACE_PROPERTIES.get(id);
+            if (property !== undefined) this.send(ContainerSetData, { window: open.window, property, value });
+        }
+        if (open.cookTotalShown !== true) {
+            open.cookTotalShown = true;
+            this.send(ContainerSetData, { window: open.window, property: JAVA_COOK_TOTAL, value: total });
+        }
+    }
 
     /** Sends `Set Container Slot` for each slot of the open storage screen that changed. */
     public async showContainerSlots(

@@ -2,9 +2,9 @@
  * The Java screen a block's window opens as: the menu type a client draws, and the title vanilla
  * gives it.
  *
- * Only the storage screens are here, whose window is the block's slots above the player's own
- * inventory. A furnace, a brewing stand and every workstation lay out slots and properties of their
- * own, and open nothing for a Java client yet
+ * The storage screens and the cooking stations are here, whose window is the block's slots above
+ * the player's own inventory. A brewing stand and every workstation lay out slots and properties
+ * of their own, and open nothing for a Java client yet
  * ([#3769](https://github.com/JSPrismarine/JSPrismarine/issues/3769)).
  */
 import { WindowTypes } from '@jsprismarine/minecraft';
@@ -40,6 +40,9 @@ const STORAGE_TITLES: Readonly<Record<string, string>> = {
  * @javaSee HopperBlockEntity.getDefaultName
  * @javaSee DispenserBlockEntity.getDefaultName
  * @javaSee DropperBlockEntity.getDefaultName
+ * @javaSee FurnaceBlockEntity.getDefaultName
+ * @javaSee BlastFurnaceBlockEntity.getDefaultName
+ * @javaSee SmokerBlockEntity.getDefaultName
  * @param identifier - The block the window is open on.
  * @param screen - The screen the server opened it as.
  * @param slots - How many slots the block shows: 54 for a double chest.
@@ -56,6 +59,12 @@ export const javaScreenOf = (identifier: string, screen: WindowTypes, slots: num
             const double = rows === 6 && title === 'container.chest';
             return { menu: `minecraft:generic_9x${rows}`, title: double ? 'container.chestDouble' : title };
         }
+        case WindowTypes.FURNACE:
+            return { menu: 'minecraft:furnace', title: 'container.furnace' };
+        case WindowTypes.BLAST_FURNACE:
+            return { menu: 'minecraft:blast_furnace', title: 'container.blast_furnace' };
+        case WindowTypes.SMOKER:
+            return { menu: 'minecraft:smoker', title: 'container.smoker' };
         case WindowTypes.HOPPER:
             return { menu: 'minecraft:hopper', title: 'container.hopper' };
         case WindowTypes.DISPENSER:

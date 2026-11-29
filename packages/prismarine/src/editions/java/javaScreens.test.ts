@@ -29,8 +29,19 @@ describe('javaScreenOf', () => {
         });
     });
 
+    it('opens each cooking station under its own menu and title', () => {
+        expect(javaScreenOf('minecraft:lit_furnace', WindowTypes.FURNACE, 3)).toEqual({
+            menu: 'minecraft:furnace',
+            title: 'container.furnace'
+        });
+        expect(javaScreenOf('minecraft:blast_furnace', WindowTypes.BLAST_FURNACE, 3)?.menu).toBe(
+            'minecraft:blast_furnace'
+        );
+        expect(javaScreenOf('minecraft:smoker', WindowTypes.SMOKER, 3)?.title).toBe('container.smoker');
+    });
+
     it('opens nothing for a screen with slots and properties of its own', () => {
-        expect(javaScreenOf('minecraft:furnace', WindowTypes.FURNACE, 3)).toBeUndefined();
+        expect(javaScreenOf('minecraft:brewing_stand', WindowTypes.BREWING_STAND, 5)).toBeUndefined();
         expect(javaScreenOf('minecraft:crafting_table', WindowTypes.WORKBENCH, 0)).toBeUndefined();
     });
 });

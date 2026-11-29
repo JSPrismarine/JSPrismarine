@@ -329,6 +329,38 @@ describe('a Java Edition client', () => {
         expect((await loopback.command(`setblock ${chest.x} ${chest.y} ${chest.z} air`)).ran).toBe(true);
     });
 
+    it('opens a blast furnace under its own menu and title, with its three slots', async () => {
+        const alex = sessionNamed('Alex');
+        const pose = java.getPose()!;
+        const furnace = { x: Math.floor(pose.x) + 2, y: Math.floor(pose.y), z: Math.floor(pose.z) + 1 };
+        const at = `${furnace.x} ${furnace.y} ${furnace.z}`;
+        expect((await loopback.command(`setblock ${at} blast_furnace`)).ran).toBe(true);
+        expect((await loopback.command(`replaceitem block ${at} slot.container 1 coal 1`)).ran).toBe(true);
+
+        // Its burn and cook properties wait for a cook, which needs the recipes only the real-data job has.
+        const opened = java.next(OpenScreen);
+        const shown = java.next(ContainerSetContent, ({ window }) => window !== 0);
+        java.send(UseItemOn, {
+            hand: 0,
+            position: furnace,
+            face: 1,
+            cursorX: 0.5,
+            cursorY: 1,
+            cursorZ: 0.5,
+            inside: false,
+            worldBorderHit: false,
+            sequence: 2
+        });
+        const { window, menu, title } = await untilReceived(opened, 'the blast furnace never opened');
+        expect([menu, title]).toEqual(['minecraft:blast_furnace', { translate: 'container.blast_furnace' }]);
+        const { items } = await untilReceived(shown, "the blast furnace's slots never came");
+        expect([items.length, items[1]?.count]).toEqual([3 + 36, 1]);
+
+        java.send(ContainerCloseServerbound, { window });
+        await loopback.untilJava(() => alex.getOpenBlockContainer() === undefined, 'the blast furnace never closed');
+        expect((await loopback.command(`setblock ${at} air`)).ran).toBe(true);
+    });
+
     it('is shown the name, lore, damage and enchantments of the stack in its hand', async () => {
         const alex = loopback.server
             .getSessionManager()
