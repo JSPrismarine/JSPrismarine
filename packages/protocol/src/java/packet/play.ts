@@ -34,7 +34,7 @@ import {
 } from './configuration';
 import { commandNode } from './commandNodes';
 import { soundEvent } from './itemBehavior';
-import { itemStack, itemStackTemplate, untrustedItemStack } from './itemStack';
+import { itemCost, itemStack, itemStackTemplate, untrustedItemStack } from './itemStack';
 import type { JavaItemStack } from './itemStack';
 import { defineJavaPacket } from './JavaPacket';
 import { enumOf, registryEntry } from './registryCodecs';
@@ -742,6 +742,14 @@ export const RenameItem = defineJavaPacket('Rename Item', 'play/serverbound/rena
 });
 
 /**
+ * `Select Trade`: the offer the player picked on a merchant's screen, by its place in the offers.
+ * @javaSource ServerboundSelectTradePacket.write
+ */
+export const SelectTrade = defineJavaPacket('Select Trade', 'play/serverbound/select_trade', {
+    item: varInt
+});
+
+/**
  * `Click Container Button`: the client pressed one of a window's buttons, such as an enchanting
  * table's rows, by the id the menu gives it.
  * @javaSource ServerboundContainerButtonClickPacket.STREAM_CODEC
@@ -800,6 +808,38 @@ export const ContainerClick = defineJavaPacket('Click Container', 'play/serverbo
     input: enumOf('Container Input', JAVA_CONTAINER_INPUTS),
     changed: list(record({ slot: short, stack: hashedStack })),
     carried: hashedStack
+});
+
+/**
+ * One offer of a merchant's screen: what it asks for, what it gives, whether it is sold out, its
+ * uses, the experience it pays the trader and what the demand and the discounts did to its price.
+ * @javaSource MerchantOffer.writeToStream
+ */
+const merchantOffer = record({
+    costA: itemCost,
+    result: itemStack,
+    costB: optional(itemCost),
+    outOfStock: bool,
+    uses: int,
+    maxUses: int,
+    xp: int,
+    specialPrice: int,
+    priceMultiplier: float,
+    demand: int
+});
+
+/**
+ * `Merchant Offers`: the offers a merchant's screen draws, with the trader's level and
+ * experience for its progress bar.
+ * @javaSource ClientboundMerchantOffersPacket.write
+ */
+export const MerchantOffers = defineJavaPacket('Merchant Offers', 'play/clientbound/merchant_offers', {
+    window: varInt,
+    offers: list(merchantOffer),
+    villagerLevel: varInt,
+    villagerXp: varInt,
+    showProgress: bool,
+    canRestock: bool
 });
 
 /**

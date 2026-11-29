@@ -401,3 +401,34 @@ export const untrustedItemStack: WireType<JavaItemStack | null> = custom<JavaIte
                 components[name] = CODECS[name].read(new BinaryStream(bytes));
         })
 );
+
+/**
+ * What a trade asks for: an item, how many, and the components the payment has to hold exactly,
+ * an empty list for most prices. The item comes first and nothing is empty, unlike a `Slot`.
+ * @javaSource ItemCost.STREAM_CODEC
+ */
+export const itemCost: WireType<JavaItemStack> = custom<JavaItemStack>(
+    'Item Cost',
+    (s, cost) => {
+        varInt.write(s, cost.item);
+        varInt.write(s, cost.count);
+        const set = setComponents(cost.components);
+        varInt.write(s, set.length);
+        for (const type of set) {
+            varInt.write(s, componentId(type));
+            writeComponent(s, type, cost.components ?? {});
+        }
+    },
+    (s) => {
+        const item = varInt.read(s);
+        const count = varInt.read(s);
+        const exact = varInt.read(s);
+        const components: Record<string, unknown> = {};
+        for (let i = 0; i < exact; i++) {
+            const type = componentType(varInt.read(s));
+            components[type] = CODECS[type].read(s);
+        }
+        // Each value was read through its own type's codec, so the record holds each type's value.
+        return stackOf(item, count, components as JavaItemComponents, []);
+    }
+);
