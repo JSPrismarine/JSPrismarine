@@ -335,6 +335,28 @@ const scenarios: readonly BehaviorScenario<ItemSubject>[] = [
         }
     },
     {
+        name: 'anvil-prior-work',
+        aspects: () => ['minecraft:repairable'],
+        java: 'An anvil leaves the prior work penalty it raised on the item it repairs, so the next repair costs more.',
+        reference: 'Java AnvilMenu.createResult and AnvilMenu.calculateIncreasedRepairCost',
+        subjects: () => withComponent('minecraft:repairable'),
+        idOf: (subject) => subject.javaId,
+        run: (subject) => {
+            const content = serverContent();
+            const damaged = () => {
+                const item = new Item({ name: subject.bedrock, content });
+                item.durability = Math.ceil(item.getMaxDurability() / 2);
+                return item;
+            };
+            if (damaged().getMaxDurability() <= 0) return 'the server gives it no durability to repair';
+            const repaired = anvilPreview(content.enchantments, { base: damaged(), addition: damaged() }).stack;
+            if (repaired === undefined) return 'the anvil refuses two of it';
+            const penalty = repaired.getComponents()['minecraft:repair_cost'];
+            // Java's first repair raises the penalty from 0 to 0 * 2 + 1.
+            return penalty === 1 ? undefined : `the repaired item carries a penalty of ${String(penalty)}, Java 1`;
+        }
+    },
+    {
         name: 'stacks-like-java',
         aspects: () => ['stacking'],
         java: 'An item with no behavior of its own, such as a diamond or a stick, stacks to its Java max_stack_size.',
