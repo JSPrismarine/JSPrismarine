@@ -222,6 +222,68 @@ const faceLocationOf = (placement: Placement): FaceLocation => {
     };
 };
 
+/**
+ * How the server decides a placement: the block and states it puts down for a held block, or
+ * null for one it refuses. The parity suite passes the server's own decision.
+ */
+export interface ServerPlacer {
+    /** The block and states the server decides on before anything is written. */
+    readonly decide: (
+        held: string,
+        input: Parameters<typeof placedStateOf>[2] & { readonly faceLocation: FaceLocation }
+    ) => Placed;
+    /** The family the server binds a Bedrock block to, whose guard and `onPlace` run next. */
+    readonly familyOf: (identifier: string) => BlockFamily | undefined;
+}
+
+/** A placement the port copies no rule for, put down by the server's own decision. */
+const placeByServer = (
+    server: ServerPlacer,
+    group: PlacementGroup,
+    member: PlacementMember,
+    placement: Placement
+): Placed => {
+    const held = bedrockOf(forMember(group.default, member)).identifier;
+    const decideIn = createVoxelWorld().overworld;
+    fillLayout(decideIn, group, member, placement);
+    const input = {
+        position: at,
+        face: placement.face,
+        yaw: placement.yaw,
+        pitch: placement.pitch,
+        sneaking: placement.sneaking,
+        replacingClicked: placement.layout.at !== 'air'
+    };
+    const decided = server.decide(held, { ...input, world: decideIn, faceLocation: faceLocationOf(placement) });
+    if (decided === null) return null;
+    // The server then runs the block's family: its guard may refuse the placement, and its
+    // `onPlace` turns a log to the clicked axis or stacks a slab, as the content adapter's write does.
+    const family = server.familyOf(decided.identifier);
+    if (family === undefined) return decided;
+    const harness = bindFamily(family, decided.identifier);
+    fillLayout(harness.dimension, group, member, placement);
+    const placedBy = {
+        identifier: 'minecraft:player',
+        position: { x: at.x + 0.5, y: at.y + 2, z: at.z + 0.5 },
+        yaw: placement.yaw,
+        pitch: placement.pitch
+    };
+    if (harness.beforePlace(at, placement.face, placedBy)) return null;
+    // What stood here, which a slab, a candle or an egg stacks onto.
+    const previous = harness.dimension.block(at);
+    harness.dimension.set(at, decided.identifier, decided.states);
+    harness.place(at, {
+        placedBy,
+        previous: { identifier: previous.identifier, states: { ...previous.states } },
+        face: placement.face,
+        faceLocation: faceLocationOf(placement),
+        sneaking: placement.sneaking,
+        replacingClicked: input.replacingClicked
+    });
+    const block = harness.dimension.block(at);
+    return { identifier: block.identifier, states: { ...block.states } };
+};
+
 /** The rules `javaPlacement.ts` holds, run the way the server's interaction path runs them. */
 const placeByRule = (group: PlacementGroup, member: PlacementMember, placement: Placement): Placed | undefined => {
     const world = createVoxelWorld().overworld;
@@ -362,8 +424,14 @@ export const describePlacement = (placement: Placement): string =>
     `${placement.water ? ', in water' : ''}${placement.sneaking ? ', sneaking' : ''}`;
 
 /** Every placement of one member where the port puts down something Java's item would not. */
-export const placementMismatches = (group: PlacementGroup, member: PlacementMember): PlacementMismatch[] => {
+export const placementMismatches = (
+    group: PlacementGroup,
+    member: PlacementMember,
+    server?: ServerPlacer
+): PlacementMismatch[] => {
     const family = FAMILIES[group.class];
+    // A class the port copies no placement from goes down the way the server puts it down.
+    const byServer = !group.ported && family === undefined ? server : undefined;
     const mismatches: PlacementMismatch[] = [];
     for (let index = 0; index < placementCount; index++) {
         const placed = paletteEntry(group, member, group.placed[index]);
@@ -373,12 +441,14 @@ export const placementMismatches = (group: PlacementGroup, member: PlacementMemb
         const state = paletteEntry(group, member, group.state[index]);
         const placement = placementAt(index);
         const port =
-            family === undefined
-                ? placeByRule(group, member, placement)
-                : placeByFamily(family, group, member, placement);
+            byServer !== undefined
+                ? placeByServer(byServer, group, member, placement)
+                : family === undefined
+                  ? placeByRule(group, member, placement)
+                  : placeByFamily(family, group, member, placement);
         const java = spellPlaced(placed === null ? null : expectedOf(group, placed));
         if (spellPlaced(port) === java) {
-            if (family !== undefined || placed === null) continue;
+            if (family !== undefined || byServer !== undefined || placed === null) continue;
             const expected = parseJavaState(placed);
             const javaLevel = javaStateByRule(group, member, placement);
             if (javaLevel === spellJava(expected.name, expected.properties)) continue;

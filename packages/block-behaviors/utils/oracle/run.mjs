@@ -74,7 +74,7 @@ const DUMPERS = [
         className: 'DumpPlacementVectors',
         file: 'placement.json',
         takes: 'file',
-        extra: placementClasses
+        extra: ['--all', ...placementClasses]
     },
     { name: 'shape', className: 'DumpShapeVectors', file: 'shape.json', takes: 'file', extra: [] }
 ];

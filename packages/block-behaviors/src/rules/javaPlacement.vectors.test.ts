@@ -37,7 +37,9 @@ describe("placement states against the vectors Java's getStateForPlacement compu
 
     // One case per block rather than per group: a group such as the signs holds a dozen blocks, each
     // replaying the whole grid, and one case for all of them is too much work for one test.
-    describe.each(placementVectors.blocks.map((group) => [group.class, group] as const))('%s', (_name, group) => {
+    // Only the classes the port copies; the parity suite places the rest the way the server does.
+    const ported = placementVectors.blocks.filter((group) => group.ported);
+    describe.each(ported.map((group) => [group.class, group] as const))('%s', (_name, group) => {
         it.each(group.blocks.map((member) => [member.block, member] as const))(
             'places %s in every recorded context in the state Java does',
             (_block, member) => {

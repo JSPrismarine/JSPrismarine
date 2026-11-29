@@ -77,8 +77,10 @@ import net.minecraft.world.phys.Vec3;
  * obstruction check always passes and the dump leaves it out rather than build a collision
  * context from the allocated player.
  *
- * Usage: `DumpPlacementVectors <output-file> <Class>...`, each class the simple name of one whose
- * `getStateForPlacement` the port copies. Every block whose placement resolves to one of them is
+ * Usage: `DumpPlacementVectors <output-file> [--all] <Class>...`, each class the simple name of one
+ * whose `getStateForPlacement` the port copies. With `--all` every block with a placement of its
+ * own and an item that places it is run, and each group records under `ported` whether its class
+ * is one the port copies. Every block whose placement resolves to one of them is
  * run, and each class has to be one a run block inherits; blocks that answer every placement
  * alike apart from their own name share one entry.
  */
@@ -149,14 +151,30 @@ public final class DumpPlacementVectors {
         }
 
         Set<String> classes = new LinkedHashSet<>(Arrays.asList(args).subList(1, args.length));
+        // `--all` records every block with a placement of its own, the ones the port copies and
+        // the ones it does not, and marks each group with whether its class is one it copies.
+        boolean all = classes.remove("--all");
         Map<String, Group> groups = new LinkedHashMap<>();
         Set<String> found = new LinkedHashSet<>();
+        List<String> skipped = new ArrayList<>();
         for (Block block : BuiltInRegistries.BLOCK) {
             String declaring = placementClassOf(block);
-            if (declaring == null || !classes.contains(declaring)) continue;
+            if (declaring == null || !(all || classes.contains(declaring))) continue;
+            // A block no item places, such as fire or a piston head, is never placed by a player.
+            if (block.asItem() == net.minecraft.world.item.Items.AIR) continue;
             found.addAll(hierarchyOf(block.getClass()));
             System.out.println("Placing " + BuiltInRegistries.BLOCK.getKey(block) + " through " + declaring);
-            Group run = run(block, declaring);
+            Group run;
+            try {
+                run = run(block, declaring);
+            } catch (RuntimeException unreached) {
+                // A placement the port does not copy may read what the map level does not hold;
+                // one the port copies has to run.
+                if (classes.contains(declaring)) throw unreached;
+                skipped.add(BuiltInRegistries.BLOCK.getKey(block).toString());
+                System.out.println("Skipping " + BuiltInRegistries.BLOCK.getKey(block) + ": " + unreached);
+                continue;
+            }
             String key = declaring + "\n" + run.key;
             Group existing = groups.get(key);
             if (existing == null) groups.put(key, run);
@@ -198,12 +216,14 @@ public final class DumpPlacementVectors {
         json.append("},\"facts\":{");
         json.append(FACTS.entrySet().stream().map(e -> '"' + e.getKey() + "\":" + e.getValue()).collect(Collectors.joining(",")));
         json.append("},\"alphabet\":\"").append(ALPHABET).append('"');
+        json.append(",\"skipped\":[").append(skipped.stream().map(m -> '"' + m + '"').collect(Collectors.joining(","))).append(']');
         json.append(",\"blocks\":[");
         boolean first = true;
         for (Group group : groups.values()) {
             if (!first) json.append(',');
             first = false;
             json.append("{\"class\":\"").append(group.declaring).append('"');
+            json.append(",\"ported\":").append(classes.contains(group.declaring));
             json.append(",\"blocks\":[").append(group.members.stream()
                 .map(m -> m[1] == null ? "{\"block\":\"" + m[0] + "\"}" : "{\"block\":\"" + m[0] + "\",\"wall\":\"" + m[1] + "\"}")
                 .collect(Collectors.joining(","))).append(']');
