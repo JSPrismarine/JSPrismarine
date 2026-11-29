@@ -26,6 +26,7 @@ import {
     CHANGE_GAME_MODE,
     WIN_GAME,
     ClientCommand,
+    ContainerButtonClick,
     ContainerClick,
     ContainerCloseServerbound,
     ClientCommandAction,
@@ -1175,7 +1176,12 @@ const BEHAVIORS: readonly Behavior[] = [
                 await presenter.showContainerData(furnace, new Map([[0, 40]]));
             }),
             sent('play/clientbound/container_close'),
-            read('play/serverbound/container_button_click'),
+            decoded(
+                ContainerButtonClick,
+                "press an enchanting table's row",
+                { window: 1, button: 0 },
+                { kind: 'pressContainerButton' }
+            ),
             read('play/serverbound/container_slot_state_changed')
         ]
     },
