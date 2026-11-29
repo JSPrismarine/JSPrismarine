@@ -24,6 +24,8 @@ import {
 } from '@jsprismarine/protocol';
 import InventoryTransactionPacket from '@jsprismarine/protocol/bedrock/packet/InventoryTransactionPacket';
 import LevelSoundEventPacket from '@jsprismarine/protocol/bedrock/packet/LevelSoundEventPacket';
+import SetActorDataPacket from '@jsprismarine/protocol/bedrock/packet/SetActorDataPacket';
+import { ActorFlags } from '@jsprismarine/minecraft/ActorFlags';
 import UpdateSubChunkBlocksPacket from '@jsprismarine/protocol/bedrock/packet/UpdateSubChunkBlocksPacket';
 import BlockPos from '@jsprismarine/protocol/bedrock/structure/BlockPos';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -538,6 +540,43 @@ describe('pressure-plate-lamp', { tags: ['real-data'] }, () => {
             'pressure_plate.click_on minecraft:stone_pressure_plate',
             'pressure_plate.click_off minecraft:stone_pressure_plate'
         ]);
+        player.leave();
+        await jsp.tick();
+    });
+});
+
+describe('walking-into-fire', { tags: ['real-data'] }, () => {
+    const STAND = { x: 200.5, y: -60, z: 200.5 };
+    const FIRE = { x: 200, y: -60, z: 202 };
+    const IN_FIRE = { x: 200.5, y: -60, z: 202.5 };
+
+    it('sets a player who walks into fire alight, which its own client is shown, and hurts it', async () => {
+        const player = await jsp.join('Walker');
+        await jsp.command(`gamemode survival ${player.name}`);
+        await standAt(player, STAND);
+        await place(FIRE, 'minecraft:fire');
+
+        const registry = player.client.getRegistry();
+        if (!registry.has(new SetActorDataPacket().getId())) registry.register(SetActorDataPacket);
+        const self = player.client.getStartGame()?.runtimeEntityId;
+        let shownAlight = false;
+        player.client.on('packet', ({ packet }: DecodedPacket) => {
+            if (packet instanceof SetActorDataPacket && packet.runtimeEntityId === self)
+                shownAlight ||= packet.metadata.getGenericFlag(ActorFlags.ONFIRE);
+        });
+        const health = () => player.session()?.getPlayer().getHealth() ?? 0;
+        const before = health();
+
+        // Walked in by its own input, which the server reads as the move intent.
+        for (let tick = 0; tick < 40 && !shownAlight; tick++) {
+            await player.input({ position: { ...IN_FIRE, y: IN_FIRE.y + EYE_HEIGHT } });
+            await jsp.tick();
+        }
+
+        expect(shownAlight, "the player's client was never shown it burning").toBe(true);
+        expect(health()).toBeLessThan(before);
+
+        await jsp.command(`setblock ${FIRE.x} ${FIRE.y} ${FIRE.z} minecraft:air`);
         player.leave();
         await jsp.tick();
     });
