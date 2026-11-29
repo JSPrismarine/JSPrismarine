@@ -10,6 +10,7 @@
  * Everything goes through the real loaders, the real component registry and
  * the real goal and brain packages. Nothing here is a mock of the runtime.
  */
+import type { LevelSoundEvent } from '@jsprismarine/minecraft';
 import { BlockPalette, BlockStateModel } from '@jsprismarine/blocks';
 import type { EntityPosition } from '@jsprismarine/entities';
 import type { VillagerRaidEffect, VillagerRaidState } from '@jsprismarine/entity-brains';
@@ -452,6 +453,9 @@ export class TestEntityWorld {
     /** Data-driven entities asked to play their attack sound. */
     public readonly attackSounds: number[] = [];
 
+    /** Every level sound event played as an entity's own, in order. */
+    public readonly entitySounds: { id: number; event: LevelSoundEvent }[] = [];
+
     /** Entities whose death animation the host was asked to announce. */
     public readonly deathAnimations: number[] = [];
 
@@ -665,6 +669,7 @@ export class TestEntityWorld {
             villagerRaidStateAt: () => this.villagerRaidState,
             villagerRaidEffect: (id, effect) => this.villagerRaidEffects.push({ id, effect }),
             attackSound: (id) => this.attackSounds.push(id),
+            entitySound: (id, event) => void this.entitySounds.push({ id, event }),
             startDeathAnimation: (id) => this.deathAnimations.push(id),
             showDeath: (id, stage) => this.deaths.push({ id, stage }),
             stepOn: (at, entity) => this.stepOns.push({ at, entity: entity.id }),

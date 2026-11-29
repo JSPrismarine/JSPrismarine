@@ -605,6 +605,11 @@ const liveHost = (
         world.sendActorEvent(target, ActorEvent.HURT_ANIMATION);
         world.sendActorSound(target, LevelSoundEvent.HURT);
     },
+    entitySound: (id, event) => {
+        const world = options.liveWorld();
+        const target = actors.actorOf(id);
+        if (world !== undefined && target !== undefined) world.sendActorSound(target, event);
+    },
     itemCooldown: (id, category, ticks) => {
         const session = options.liveWorld()?.viewerOf(BigInt(id));
         if (session === undefined) return;

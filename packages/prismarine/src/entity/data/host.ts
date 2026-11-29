@@ -13,6 +13,7 @@
  * `src/content/world/notWired.ts` applies at the other seam.
  */
 import type { EntityPosition, FilterEntityView, FilterItemView } from '@jsprismarine/entities';
+import type { LevelSoundEvent } from '@jsprismarine/minecraft';
 import type { LevelView } from '@jsprismarine/predicates';
 import type { VillagerRaidEffect, VillagerRaidState } from '@jsprismarine/entity-brains';
 import type { StatusEffectInput } from '../StatusEffect';
@@ -208,6 +209,14 @@ export interface EntityHostFacts {
     hurt?(id: number, amount: number, cause: string, sourceId: number | undefined, deathMessageOverride?: string): void;
     /** Plays the attack sound for a data-driven entity. */
     attackSound?(id: number): void;
+    /**
+     * Plays a level sound event as a data-driven entity's own, such as the `ambient` an entity
+     * file's `play_sound` names, which a client plays in the entity type's voice. Left out, the
+     * name plays as a sound definition.
+     * @param id - The entity's runtime id.
+     * @param event - The level sound event.
+     */
+    entitySound?(id: number, event: LevelSoundEvent): void;
     /** Applies a data-defined melee effect to a live entity or player. */
     applyStatusEffect?(id: number, effect: StatusEffectInput): void;
     /** Applies an effect and reports whether its active state changed. */

@@ -1,3 +1,4 @@
+import { LevelSoundEvent } from '@jsprismarine/minecraft';
 import { describe, expect, it } from 'vitest';
 
 import { Activities, MemoryModuleTypes, entityTracker } from '@jsprismarine/entity-brains';
@@ -253,6 +254,37 @@ describe('EntityRuntime', () => {
                     sourceId: entity.id
                 }
             ]);
+            expect(reports).toEqual([]);
+        });
+
+        it("plays an ambient call as the entity's own level sound event, which a client voices by its type", () => {
+            const world = new TestEntityWorld();
+            const { runtime, reports } = entityFixture(
+                world,
+                {},
+                {
+                    'jsprismarine:caller': {
+                        components: {
+                            'minecraft:health': { value: 20, max: 20 },
+                            // Due every tick, so the first tick plays it.
+                            'minecraft:ambient_sound_interval': { value: 0.05, range: 0, event_name: 'ambient' }
+                        },
+                        events: { 'jsprismarine:growl': { play_sound: { sound: 'mad' } } }
+                    }
+                }
+            );
+            const entity = runtime.spawn('jsprismarine:caller', GROUND);
+            if (entity === undefined) throw new Error('the fixture declares no calling entity');
+
+            runtime.tick(1);
+            entity.instance.fire('jsprismarine:growl');
+            runtime.tick(1);
+
+            expect(world.entitySounds.slice(0, 2)).toEqual([
+                { id: entity.id, event: LevelSoundEvent.AMBIENT },
+                { id: entity.id, event: LevelSoundEvent.MAD }
+            ]);
+            expect(world.sounds).toEqual([]);
             expect(reports).toEqual([]);
         });
 
@@ -1393,7 +1425,13 @@ describe('EntityRuntime', () => {
             expect(runtime.interactWithItem(animal.id, 42, 'minecraft:apple', playerView('minecraft:apple'))).toEqual({
                 accepted: false
             });
-            expect(world.sounds).toEqual(['milk', 'armor.equip_generic', 'saddle']);
+            // Each a level sound event, which plays as the entity's own.
+            expect(world.entitySounds).toEqual([
+                { id: animal.id, event: LevelSoundEvent.MILK },
+                { id: animal.id, event: LevelSoundEvent.ARMOR_EQUIP_GENERIC },
+                { id: animal.id, event: LevelSoundEvent.SADDLE }
+            ]);
+            expect(world.sounds).toEqual([]);
 
             runtime.tick(1);
 

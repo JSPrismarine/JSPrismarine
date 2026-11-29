@@ -2433,6 +2433,21 @@ describe('the data-driven entity runtime over a live world', () => {
             ]);
         });
 
+        it("plays an entity file's level sound event as the mob's own sound, with the mob identity", async () => {
+            const cow = live.runtime.spawn('minecraft:cow', { x: 0.5, y: GROUND_Y, z: 0.5 });
+            if (cow === undefined) throw new Error('the fixture declares no minecraft:cow');
+            await run(1);
+            const body = live.actors.actorOf(cow.id);
+            if (body === undefined) throw new Error('the data-driven cow has no store actor');
+            broadcasts.actorSounds.length = 0;
+
+            expect(cow.instance.perform({ name: 'play_sound', sound: 'ambient' })).toBe(true);
+
+            expect(broadcasts.actorSounds).toEqual([
+                { identifier: 'minecraft:cow', entityId: body.getRuntimeId(), sound: LevelSoundEvent.AMBIENT }
+            ]);
+        });
+
         it('emits mob-attributed hurt feedback for damage applied through the data runtime', () => {
             const cow = live.runtime.spawn('minecraft:cow', { x: 0.5, y: GROUND_Y, z: 0.5 });
             if (cow === undefined) throw new Error('the fixture declares no minecraft:cow');
