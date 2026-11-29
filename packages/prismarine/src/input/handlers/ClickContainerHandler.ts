@@ -1,11 +1,15 @@
 import { Gametype } from '@jsprismarine/minecraft';
 
 import { clickWindow } from '../../inventory/containerClicks';
-import type { ContainerClick } from '../../inventory/containerClicks';
+import type { ClickWindow, ContainerClick } from '../../inventory/containerClicks';
 import { openContainerContents, openContainerSlots } from '../../inventory/containerStore';
+import type { OpenContainerSlots } from '../../inventory/containerStore';
+import { furnaceWindow } from '../../inventory/furnaceWindow';
 import { otherViewersOf, windowBlockOf } from '../../inventory/containerViewers';
 import { inventoryWindow } from '../../inventory/inventoryWindow';
 import { isStorageScreen, storageWindow } from '../../inventory/storageWindow';
+import type { StorageSlot } from '../../inventory/storageWindow';
+import { FURNACE_RESULT_SLOT, isCookingStation, stationCooks } from '../../world/cooking';
 import type { Item } from '../../item/Item';
 import type { InputContext } from '../../player/context/HandlerContext';
 import type PlayerSession from '../../player/PlayerSession';
@@ -19,9 +23,9 @@ const INVENTORY_WINDOW = 0;
 /**
  * The player clicked a slot of a window.
  *
- * A click in the player's own inventory, or in a storage block's screen, moves stacks as vanilla's
- * menus do (`containerClicks`), and throws what it throws into the world. A move in a block's
- * slots reaches every other player with the block open. A click in any other screen moves nothing
+ * A click in the player's own inventory, a storage block's screen or a cooking station's moves
+ * stacks as vanilla's menus do (`containerClicks`), and throws what it throws into the world. A
+ * move in a block's slots reaches every other player with the block open. A click in any other screen moves nothing
  * yet ([#3769](https://github.com/JSPrismarine/JSPrismarine/issues/3769)), and nor does a
  * spectator's, as vanilla's does not.
  *
@@ -49,7 +53,7 @@ export default class ClickContainerHandler implements IntentHandler<'clickContai
                     ? clickWindow(inventoryWindow(player.getInventory()), click, creative).thrown
                     : blockWindow === undefined
                       ? []
-                      : this.clickStorage(session, blockWindow, click, creative, step);
+                      : this.clickBlock(session, blockWindow, click, creative, step);
             if (thrown.length > 0)
                 step.output(session.getWorld().dropFromPlayer(player, [...thrown], session.runtimeId));
         }
@@ -68,32 +72,60 @@ export default class ClickContainerHandler implements IntentHandler<'clickContai
     }
 
     /**
-     * Carries a click out in a storage block's screen, keeps what it moved in the block and shows
-     * every other player at the block the slots that changed.
-     * @returns What the click threw.
+     * The window a block's screen is laid out as, for a storage block or a cooking station, or
+     * undefined for a screen whose clicks are not applied yet.
      */
-    private clickStorage(
+    private blockWindowOf(
+        session: PlayerSession,
+        open: OpenBlockContainer,
+        block: OpenContainerSlots
+    ): ClickWindow<StorageSlot> | undefined {
+        const inventory = session.getPlayer().getInventory();
+        if (isStorageScreen(open.screen)) return storageWindow(open.identifier, block, inventory);
+        if (!isCookingStation(open.identifier)) return undefined;
+        const content = session.getServer().getContent();
+        return furnaceWindow(block, inventory, {
+            cooks: (item) =>
+                content !== undefined &&
+                stationCooks(content, open.identifier, { identifier: item.getName(), meta: item.meta }),
+            burns: (item) => item.getBurnTime() > 0
+        });
+    }
+
+    /**
+     * Carries a click out in a block's screen, keeps what it moved in the block and shows every
+     * other player at the block the slots that changed. Taking from a cooking station's result
+     * pays out the experience of everything it cooked since it last paid, as vanilla's result
+     * slot does.
+     * @returns What the click threw.
+     * @javaSee FurnaceResultSlot.checkTakeAchievements
+     */
+    private clickBlock(
         session: PlayerSession,
         open: OpenBlockContainer,
         click: ContainerClick,
         creative: boolean,
         step: InputContext['step']
     ): readonly Item[] {
-        if (!isStorageScreen(open.screen)) return [];
         const block = openContainerSlots(session, windowBlockOf(open), open.identifier);
-        if (block === undefined) return [];
+        const window = block === undefined ? undefined : this.blockWindowOf(session, open, block);
+        if (block === undefined || window === undefined) return [];
         const before = Array.from({ length: block.size }, (_, at) => block.get(at));
-        const outcome = clickWindow(
-            storageWindow(open.identifier, block, session.getPlayer().getInventory()),
-            click,
-            creative
-        );
+        const outcome = clickWindow(window, click, creative);
         if (!outcome.applied) {
             block.rollBack();
             return [];
         }
         block.commit();
         const changed = before.flatMap((held, at) => (block.get(at) === held ? [] : [at]));
+        const tookResult =
+            (before[FURNACE_RESULT_SLOT]?.getAmount() ?? 0) > (block.get(FURNACE_RESULT_SLOT)?.getAmount() ?? 0);
+        if (isCookingStation(open.identifier) && tookResult) {
+            const eyes = session.getPosition();
+            session
+                .getWorld()
+                .payCookingExperience(windowBlockOf(open), { x: eyes.getX(), y: session.getFeetY(), z: eyes.getZ() });
+        }
         if (changed.length > 0) {
             for (const other of otherViewersOf(session, open)) {
                 step.output(

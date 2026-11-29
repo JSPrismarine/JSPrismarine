@@ -66,6 +66,25 @@ const COOKERS: Readonly<Record<string, Cooker>> = {
  */
 export const isCookingStation = (identifier: string): boolean => COOKERS[identifier] !== undefined;
 
+/**
+ * Whether a station has a recipe that cooks an item: what a shift-click puts in its input slot.
+ *
+ * @param content - The server's content, whose recipes are read.
+ * @param station - The station's block identifier, lit or not.
+ * @param item - The item, by its Bedrock identifier and data.
+ * @javaSee AbstractFurnaceMenu.canSmelt
+ */
+export const stationCooks = (
+    content: ServerContent,
+    station: string,
+    item: { readonly identifier: string; readonly meta: number }
+): boolean => {
+    const cooker = COOKERS[station];
+    const id = javaItemIdOf(item.identifier, item.meta);
+    if (cooker === undefined || id === undefined) return false;
+    return content.recipes.match({ station: cooker.station, item: { id, count: 1 } }) !== undefined;
+};
+
 /** The furnace's result slot, which Java's `FurnaceResultSlot` pays experience out of. */
 export const FURNACE_RESULT_SLOT = 2;
 

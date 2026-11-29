@@ -137,11 +137,17 @@ Progress:
   in the block is kept there, and every other player with the block open is shown the slots that
   changed through their own presenter. `otherViewersOf` finds them for Bedrock's
   `ItemStackRequest` too.
-- Slice 5.4, screens of their own, part 1: under review. A furnace, a blast furnace and a smoker
+- Slice 5.4, screens of their own, part 1: merged in
+  [#3947](https://github.com/JSPrismarine/JSPrismarine/pull/3947). A furnace, a blast furnace and a smoker
   open for a Java client under their menus and titles, and `Set Container Property` shows the
   fuel's burn and the cook under the Java menu's ids, with the cook's total, which the station
   does not report: vanilla's default for the station, as a Bedrock client assumes it. A click in
   their screens moves nothing yet, since taking a smelt's result pays its experience out.
+- Slice 5.4, part 2: under review. A click in a cooking station's screen applies over
+  `furnaceWindow`, numbered as vanilla's furnace menu: a shift-click puts what the station cooks
+  in its input and what burns in its fuel, the fuel slot takes only fuel and an empty bucket, and
+  the result takes nothing. Taking from the result pays out the experience of what it cooked, as
+  Bedrock's `ItemStackRequest` does.
 
 ## Problem
 
