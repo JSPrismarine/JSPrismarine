@@ -103,6 +103,21 @@ describe('block entity records', () => {
         expect(restored.analogOutput).toBe(2);
     });
 
+    it('keeps the dialect of a command a Java client set, and writes no tag for a Bedrock one', () => {
+        const save = (dialect: 'java' | 'bedrock') => {
+            const nbt = blockEntityCompound(null, { x: 4, y: 64, z: 4 }, 'minecraft:command_block');
+            applyBlockEntityRecord(nbt, { [COMMAND_BLOCK_FIELD]: { command: 'say hi', dialect } });
+            return throughDisk(nbt);
+        };
+
+        const java = save('java');
+        expect(blockEntityRecord(java)[COMMAND_BLOCK_FIELD]).toMatchObject({ dialect: 'java' });
+
+        const bedrock = save('bedrock');
+        expect(bedrock.has('JSPrismarineCommandDialect')).toBe(false);
+        expect(blockEntityRecord(bedrock)[COMMAND_BLOCK_FIELD]).not.toHaveProperty('dialect');
+    });
+
     it('round-trips a container through the compound a chunk saves', () => {
         const nbt = blockEntityCompound(null, { x: 4, y: 64, z: 4 }, 'minecraft:chest');
         applyBlockEntityRecord(nbt, {

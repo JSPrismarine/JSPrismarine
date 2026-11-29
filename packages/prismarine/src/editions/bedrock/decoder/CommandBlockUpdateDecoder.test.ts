@@ -61,7 +61,8 @@ const fixture = (options: { op?: boolean; gamemode?: Gametype } = {}) => {
         isOp: () => options.op ?? true,
         gamemode: options.gamemode ?? Gametype.CREATIVE,
         getWorld: () => world,
-        getViewPosition: () => new Vector3(1, 3, 1)
+        getViewPosition: () => new Vector3(1, 3, 1),
+        getCommandDialect: () => 'bedrock'
     });
     const { context } = inputContext(session, {
         log: stub<Logger>({ verbose: (message) => void logged.push(message) }),

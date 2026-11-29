@@ -42,10 +42,11 @@ export default class EditCommandBlockHandler implements IntentHandler<'editComma
         }
 
         const world = session.getWorld();
+        // The command is in the syntax of the editor's edition, which it runs in from now on.
         editCommandBlock(
             services.content.world.blockWorld.at(world.getDimension().name, world.getLevel().name),
             position,
-            edit
+            { ...edit, dialect: session.getCommandDialect() }
         );
     }
 }

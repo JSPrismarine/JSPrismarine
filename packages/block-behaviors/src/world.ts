@@ -214,6 +214,9 @@ export type RedstoneActivation =
           readonly source?: string;
       };
 
+/** The edition whose command syntax a command, such as a command block's, is written in. */
+export type CommandDialect = 'java' | 'bedrock';
+
 /** What one command a command block ran reported back. */
 export interface CommandRun {
     /** Java's success count: how many times the command succeeded, 0 when it failed or did nothing. */
@@ -515,10 +518,16 @@ export interface WorldActions {
      *
      * @javaSee BaseCommandBlock.performCommand
      * @param name - Who the command runs as in its feedback, the block's custom name or `@`.
+     * @param dialect - The edition whose syntax the command is written in.
      * @returns What it reported, or undefined where command blocks do not run, such as a world
      *   whose host has no command layer or a level that turned them off.
      */
-    runCommand?(position: BlockPosition, command: string, name: string): CommandRun | undefined;
+    runCommand?(
+        position: BlockPosition,
+        command: string,
+        name: string,
+        dialect: CommandDialect
+    ): CommandRun | undefined;
     /** Tells the six neighbors of a position that it changed. */
     notifyNeighbors(position: BlockPosition): void;
     /**

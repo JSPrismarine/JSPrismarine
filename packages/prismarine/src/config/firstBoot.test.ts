@@ -58,6 +58,7 @@ describe('the config file a boot generates', () => {
         'server-authoritative-block-breaking',
         'education-features',
         'fluid-replacement',
+        'console-command-dialect',
         'entity-tracking-hysteresis',
         'entity-tracking-interval',
         'keep-alive-interval',

@@ -616,7 +616,7 @@ export class TestEntityWorld {
                     this.weather !== 'clear' && this.options.skyLight === true && at.y > FLOOR_Y && !this.roofed(at),
                 spawnPosition: () => ({ x: 0, y: FLOOR_Y + 1, z: 0 }),
                 gameRule: (name) => this.gameRuleOf(name),
-                runCommand: (at, command, name, entityId) => {
+                runCommand: (at, command, name, _dialect, entityId) => {
                     this.commands.push({ at, command, name, ...(entityId === undefined ? {} : { entityId }) });
                     return { successCount: 1, output: '' };
                 }

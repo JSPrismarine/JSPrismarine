@@ -90,10 +90,10 @@ online, so going by the receiver would break add-ons.
 | `execute … run` | the dialect it was called in |
 | `/function` | the dialect of the function it calls, for the lines inside it |
 
-A command block saves the dialect it was edited in with its command. A block written by a Bedrock
-client is `bedrock`, and one written by a Java client is `java`. A block that comes from a world
-with no saved dialect is `bedrock`, since the world format is Bedrock's. A block whose dialect does
-not match the editing player's edition shows its command, and saving it rewrites the dialect.
+A command block saves the edition of the client that last set its command, and runs the command in
+that edition's syntax. A block no Java client set is `bedrock`, since the world format is
+Bedrock's, and only a Java command adds a tag to the block's compound. A command block minecart
+still runs as `bedrock`, whoever set it.
 
 ### One tree per edition, over one layer of verbs
 
@@ -178,24 +178,21 @@ The tab list and chat show plain usernames.
 - Should a bare name that matches two players prefer the sender's own edition instead of refusing?
   That is friendlier in chat, but it means one line names different players depending on who types
   it.
-- Does a Bedrock client accept `bedrock:Steve` unquoted in a `SELECTION` parameter, and does it
-  limit a name's length? This needs checking against the Bedrock client before the slice that adds
-  qualifiers.
 - Should `/tellraw` and `/titleraw` components that name a score (`{"score": {"name": "Steve"}}`)
   take qualifiers too?
 
 ## Slices
 
-- [ ] **Dialect on the source.** Set `dialect` for every source in the table above, add
-      `console-command-dialect`, and save a command block's dialect on its block entity. The single
-      tree still parses everything, so this slice changes nothing a player sees except Java
-      players' selectors, which start reading Java's grammar. Unit tests cover each source, and a
-      loopback scenario checks that a Java player's `@e[type=pig,limit=1]` and a Bedrock player's
-      `@e[type=pig,c=1]` both resolve.
+- [x] **Dialect on the source.** Set `dialect` for every source in the table above, add
+      `console-command-dialect`, add `CommandSource.withDialect`, and run each function's lines in
+      its own edition's dialect. A command block saves the edition of the client that set it.
+      Nothing parses by the source's dialect yet, so a player sees no change until the next
+      slice. A command block minecart's dialect is still to do.
 - [ ] **Two trees.** Split `registerVanillaCommands` into the Java and Bedrock registries over
       shared node builders, pick the registry by dialect, and send each client its own tree. The
       two command packet digests each pin one tree, and `packages/parity`'s `commands.tree` family
-      compares each tree with its edition's table.
+      compares each tree with its edition's table. A loopback scenario checks that a Java player's
+      `@e[type=pig,limit=1]` and a Bedrock player's `@e[type=pig,c=1]` both resolve.
 - [ ] **Keyed feedback.** Add `CommandMessage`, render it in both presenters and the console, and
       move `/scoreboard` to it as the first command. Capture Bedrock's `/scoreboard` answers with a
       `@bdsSee` exchange scenario for each pinned protocol, and check the Java keys against
