@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { javaSoundToBedrock } from './soundMapping';
+import { bedrockSoundToJava, javaSoundToBedrock } from './soundMapping';
 import { soundsTable } from './tables';
 
 describe('javaSoundToBedrock', () => {
@@ -23,6 +23,35 @@ describe('javaSoundToBedrock', () => {
         for (const [java, bedrock] of Object.entries(soundsTable.sounds)) {
             expect(java.startsWith('minecraft:')).toBe(true);
             expect(bedrock).not.toContain(':');
+        }
+    });
+});
+
+describe('bedrockSoundToJava', () => {
+    it('names the one Java sound event a Bedrock definition plays for', () => {
+        expect(bedrockSoundToJava('random.chestopen')).toBe('minecraft:block.chest.open');
+        expect(bedrockSoundToJava('random.levelup')).toBe('minecraft:entity.player.levelup');
+    });
+
+    it('picks the event that shares the most words with a shared definition', () => {
+        expect(bedrockSoundToJava('dig.stone')).toBe('minecraft:block.stone.break');
+        expect(bedrockSoundToJava('mob.zombie.step')).toBe('minecraft:entity.zombie.step');
+        expect(bedrockSoundToJava('random.orb')).toBe('minecraft:entity.experience_orb.pickup');
+    });
+
+    it('breaks a tie by the shorter event', () => {
+        expect(bedrockSoundToJava('random.explode')).toBe('minecraft:entity.generic.explode');
+    });
+
+    it('answers nothing for a definition no Java event plays as', () => {
+        expect(bedrockSoundToJava('minecraft:item.bottle.fill')).toBeUndefined();
+        expect(bedrockSoundToJava('example.custom')).toBeUndefined();
+    });
+
+    it('reads back to a Java event that plays the same definition', () => {
+        for (const bedrock of new Set(Object.values(soundsTable.sounds))) {
+            const java = bedrockSoundToJava(bedrock);
+            expect(java === undefined ? undefined : javaSoundToBedrock(java), bedrock).toBe(bedrock);
         }
     });
 });

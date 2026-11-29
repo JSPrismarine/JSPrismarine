@@ -95,11 +95,16 @@ definition a Java sound event plays as, the name a `PlaySound` packet carries. I
 bedrock-samples resource pack defines the sound. A Java sound event with no entry has no Bedrock
 sound by name.
 
+`bedrockSoundToJava()` reads the same table backward, for a Java client sent a sound the server
+names by its Bedrock definition. Where several Java events play one definition, the event named
+the same wins, then the one sharing the most words with the definition's name, then the shortest.
+
 ```ts
-import { javaSoundToBedrock } from '@jsprismarine/mapping/soundMapping';
+import { bedrockSoundToJava, javaSoundToBedrock } from '@jsprismarine/mapping/soundMapping';
 
 javaSoundToBedrock('minecraft:item.bottle.fill'); // 'bottle.fill'
 javaSoundToBedrock('random.fizz'); // undefined: not a Java sound event
+bedrockSoundToJava('random.chestopen'); // 'minecraft:block.chest.open'
 ```
 
 `createPackIdentifierResolver()` wraps these lookups in the `IdentifierResolver` shape that
