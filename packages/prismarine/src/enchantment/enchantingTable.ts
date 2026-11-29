@@ -14,14 +14,14 @@
  * draw. Keeping that per player, and in the player data record, is what makes
  * a table behave the same way across a login.
  */
-import { enchantingOffers, selectEnchantments } from '@jsprismarine/enchantments';
+import { BOOK_ITEM, enchantingOffers, selectEnchantments } from '@jsprismarine/enchantments';
 import { javaRandom } from '@jsprismarine/enchantments';
 import type { EnchantmentRegistry } from '@jsprismarine/enchantments';
 
 import { advancementEnchantedItem } from '../advancement/triggers';
 import type { AdvancementPlayer } from '../advancement/triggers';
 import type { AnnouncingWorld } from '../advancement/raise';
-import { spendExperienceLevels } from '../entity/Experience';
+import { restoredItem, storedItem } from '../inventory/persistence';
 import type { Item } from '../item/Item';
 import PlayerEnchantOptionsPacket from '@jsprismarine/protocol/bedrock/packet/PlayerEnchantOptionsPacket';
 import type {
@@ -135,7 +135,9 @@ const splitBySlot = (registry: EnchantmentRegistry, picks: readonly { enchantmen
  * `enchantingOffers` returns the cost and the one enchantment the client shows
  * as a hint, not the whole draw, because that is all the preview needs. Taking
  * the row needs the rest, and Java gets it the same way: by reseeding with
- * `seed + row` and running the same selection again.
+ * `seed + row` and running the same selection again. A book gives up one of
+ * what was drawn, at random, when more than one was.
+ * @javaSource EnchantmentMenu.getEnchantmentList
  */
 export const enchantmentsForRow = (
     registry: EnchantmentRegistry,
@@ -145,7 +147,9 @@ export const enchantmentsForRow = (
     cost: number
 ): readonly { enchantment: string; level: number }[] => {
     const random = javaRandom(seed + row);
-    return selectEnchantments(registry, random, stack.asPredicateStack(), cost);
+    const drawn = [...selectEnchantments(registry, random, stack.asPredicateStack(), cost)];
+    if (stack.getName() === BOOK_ITEM && drawn.length > 1) drawn.splice(random.nextInt(drawn.length), 1);
+    return drawn;
 };
 
 /** One row of the table, ready to send and ready to pay for. */
@@ -242,16 +246,26 @@ export interface EnchantingResult {
     readonly cost: number;
 }
 
+/** What a book becomes once it is enchanted. */
+const ENCHANTED_BOOK = 'minecraft:enchanted_book';
+
 /**
  * Applies one row to a stack and charges for it.
  *
- * The experience is spent here and the seed is rerolled here, so a caller
- * cannot enchant twice from one draw. Java also spends lapis; this does not,
- * because nothing in the container path accounts for the second input slot
- * yet.
+ * As vanilla's table does, the player has to have the row's cost in levels,
+ * unless it has infinite materials, and pays one level for the top row, two
+ * for the middle and three for the bottom, down to no fewer than none. A book
+ * becomes an enchanted book. The levels are spent here and the seed is
+ * rerolled here, so a caller cannot enchant twice from one draw. The lapis
+ * the row also costs is the caller's to spend, since it sits in a slot of the
+ * caller's window.
  *
+ * @param infinite - Whether the player has infinite materials, which a
+ *   creative player has.
  * @returns Undefined when the row is empty, the player cannot pay, or the
  *   draw produced nothing.
+ * @javaSee EnchantmentMenu.clickMenuButton
+ * @javaSource Player.onEnchantmentPerformed
  */
 export const takeEnchantingRow = (
     registry: EnchantmentRegistry,
@@ -259,21 +273,33 @@ export const takeEnchantingRow = (
     stack: Item,
     seed: number,
     bookshelfPower: number,
-    row: number
+    row: number,
+    infinite = false
 ): EnchantingResult | undefined => {
     const rows = enchantingRows(registry, stack, seed, bookshelfPower);
     const chosen = rows[row];
     if (!chosen || chosen.cost <= 0 || chosen.picks.length === 0) return undefined;
 
     const holder = player.getExperience();
-    if (!spendExperienceLevels(holder, chosen.cost)) return undefined;
+    const level = Math.trunc(holder.getLevel());
+    if (level < chosen.cost && !infinite) return undefined;
+    const spent = row + 1;
+    if (level - spent < 0) holder.setProgress(0);
+    holder.setLevel(Math.max(0, level - spent));
 
     const levels = new Map(stack.getEnchantments());
     for (const pick of chosen.picks) levels.set(pick.enchantment, pick.level);
 
-    const enchanted = stack.withEnchantments(levels);
+    const base = stack.getName() === BOOK_ITEM ? bookAsEnchanted(stack) : stack;
+    const enchanted = base.withEnchantments(levels);
     rerollEnchantmentSeed(player.keyed());
-    advancementEnchantedItem(player, enchanted, chosen.cost);
+    advancementEnchantedItem(player, enchanted, spent);
 
-    return { stack: enchanted, cost: chosen.cost };
+    return { stack: enchanted, cost: spent };
+};
+
+/** A book as the enchanted book it turns into, keeping what else it carries, such as a name. */
+const bookAsEnchanted = (book: Item): Item => {
+    const stored = storedItem(book);
+    return (stored === null ? null : restoredItem({ ...stored, name: ENCHANTED_BOOK })) ?? book;
 };

@@ -308,6 +308,7 @@
         "EatBlockGoal.canUse": "net/minecraft/world/entity/ai/goal/EatBlockGoal.canUse()Z",
         "EatBlockGoal.EAT_ANIMATION_TICKS": "net/minecraft/world/entity/ai/goal/EatBlockGoal.EAT_ANIMATION_TICKS",
         "EmptyMapItem.use": "net/minecraft/world/item/EmptyMapItem.use(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/InteractionHand;)Lnet/minecraft/world/InteractionResult;",
+        "EnchantmentMenu.getEnchantmentList": "net/minecraft/world/inventory/EnchantmentMenu.getEnchantmentList(Lnet/minecraft/core/RegistryAccess;Lnet/minecraft/world/item/ItemStack;II)Ljava/util/List;",
         "EndCityPieces.addPiece": "net/minecraft/world/level/levelgen/structure/structures/EndCityPieces.addPiece(Lnet/minecraft/world/level/levelgen/structure/templatesystem/StructureTemplateManager;Lnet/minecraft/world/level/levelgen/structure/structures/EndCityPieces$EndCityPiece;Lnet/minecraft/core/BlockPos;Ljava/lang/String;Lnet/minecraft/world/level/block/Rotation;Z)Lnet/minecraft/world/level/levelgen/structure/structures/EndCityPieces$EndCityPiece;",
         "EndCityPieces.recursiveChildren": "net/minecraft/world/level/levelgen/structure/structures/EndCityPieces.recursiveChildren(Lnet/minecraft/world/level/levelgen/structure/templatesystem/StructureTemplateManager;Lnet/minecraft/world/level/levelgen/structure/structures/EndCityPieces$SectionGenerator;ILnet/minecraft/world/level/levelgen/structure/structures/EndCityPieces$EndCityPiece;Lnet/minecraft/core/BlockPos;Ljava/util/List;Lnet/minecraft/util/RandomSource;)Z",
         "EndCityPieces.startHouseTower": "net/minecraft/world/level/levelgen/structure/structures/EndCityPieces.startHouseTower(Lnet/minecraft/world/level/levelgen/structure/templatesystem/StructureTemplateManager;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/Rotation;Ljava/util/List;Lnet/minecraft/util/RandomSource;)V",
@@ -649,6 +650,7 @@
         "Player.getBaseExperienceReward": "net/minecraft/world/entity/player/Player.getBaseExperienceReward(Lnet/minecraft/server/level/ServerLevel;)I",
         "Player.getDestroySpeed": "net/minecraft/world/entity/player/Player.getDestroySpeed(Lnet/minecraft/world/level/block/state/BlockState;)F",
         "Player.hurtServer": "net/minecraft/world/entity/player/Player.hurtServer(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/damagesource/DamageSource;F)Z",
+        "Player.onEnchantmentPerformed": "net/minecraft/world/entity/player/Player.onEnchantmentPerformed(Lnet/minecraft/world/item/ItemStack;I)V",
         "PlayerAdvancements.flushDirty": "net/minecraft/server/PlayerAdvancements.flushDirty(Lnet/minecraft/server/level/ServerPlayer;Z)V",
         "PlayerAdvancements.setSelectedTab": "net/minecraft/server/PlayerAdvancements.setSelectedTab(Lnet/minecraft/advancements/AdvancementHolder;)V",
         "PlayerList.respawn": "net/minecraft/server/players/PlayerList.respawn(Lnet/minecraft/server/level/ServerPlayer;ZLnet/minecraft/world/entity/Entity$RemovalReason;)Lnet/minecraft/server/level/ServerPlayer;",
@@ -3188,6 +3190,9 @@
         "net/minecraft/world/entity/player/Player.hurtServer(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/damagesource/DamageSource;F)Z": {
             "26.3": "sha256:d246c96b9ef9b9ca5e76a6204780c761b76dad537864ea9eb706b72057c20680"
         },
+        "net/minecraft/world/entity/player/Player.onEnchantmentPerformed(Lnet/minecraft/world/item/ItemStack;I)V": {
+            "26.3": "sha256:c9a28cb8e38355e4cfec50958bed5caefd527908c21e9d7d4d7605cd9d102084"
+        },
         "net/minecraft/world/entity/projectile/arrow/AbstractArrow.doKnockback(Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/world/damagesource/DamageSource;)V": {
             "26.3": "sha256:15ef4880fbd0947635cd676596602121070541408bb733966dfd931064eedae9",
             "26.4-pre-1": "sha256:15ef4880fbd0947635cd676596602121070541408bb733966dfd931064eedae9"
@@ -3302,6 +3307,9 @@
         },
         "net/minecraft/world/inventory/ChestMenu.quickMoveStack(Lnet/minecraft/world/entity/player/Player;I)Lnet/minecraft/world/item/ItemStack;": {
             "26.3": "sha256:0e78f2b8d721cc8aca8a203111503d23e999fa21321c0b084eb928c6ba6387cb"
+        },
+        "net/minecraft/world/inventory/EnchantmentMenu.getEnchantmentList(Lnet/minecraft/core/RegistryAccess;Lnet/minecraft/world/item/ItemStack;II)Ljava/util/List;": {
+            "26.3": "sha256:a44bcd12d2435f3c93e28f947904ee930d787d0b7870a66afe1981940ba2ef49"
         },
         "net/minecraft/world/inventory/InventoryMenu.quickMoveStack(Lnet/minecraft/world/entity/player/Player;I)Lnet/minecraft/world/item/ItemStack;": {
             "26.3": "sha256:946e08ac92e480b222b0a6529985301e261b2ca78f1e64cb0c47d50ae5f0a867"

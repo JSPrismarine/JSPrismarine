@@ -129,6 +129,7 @@ export const refreshEnchantOptions = async (
  * twice from one draw, and it redraws the row from the stored seed rather than trusting the
  * client's number for anything but which of the three.
  *
+ * @param infinite - Whether the player has infinite materials, so needs no levels for the row.
  * @returns Undefined when there is no item in the table, the row is empty, or the player cannot
  *   pay - each of which is a refusal rather than a free enchantment.
  */
@@ -136,7 +137,8 @@ export const takeEnchantOption = (
     player: WorkstationPlayer,
     open: OpenBlockContainer,
     enchantNetId: number,
-    registry: EnchantmentRegistry
+    registry: EnchantmentRegistry,
+    infinite = false
 ): WorkstationCraft | undefined => {
     const stack = open.inputs[WORKSTATION_ITEM];
     const row = enchantNetId - 1;
@@ -149,7 +151,8 @@ export const takeEnchantOption = (
         stack,
         enchantmentSeedOf(player.keyed()),
         open.bookshelfPower,
-        row
+        row,
+        infinite
     );
     if (result === undefined) return undefined;
 

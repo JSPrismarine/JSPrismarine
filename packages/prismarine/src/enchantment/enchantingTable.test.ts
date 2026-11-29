@@ -1,3 +1,5 @@
+import { javaRandom, selectEnchantments } from '@jsprismarine/enchantments';
+import { vanillaItemDefinitions } from '@jsprismarine/items';
 import { describe, expect, it, vi } from 'vitest';
 
 import { buildServerContent } from '../content/ServerContent';
@@ -107,7 +109,10 @@ const content = (): ServerContent =>
             diagnostics: []
         }),
         blockPalette: fixtureBlockPalette(),
-        itemDefinitions: fixtureItemDefinitions()
+        itemDefinitions: [
+            ...fixtureItemDefinitions(),
+            ...vanillaItemDefinitions().filter(({ identifier }) => identifier === 'minecraft:book')
+        ]
     });
 
 /** A world that is nothing but air and whatever blocks the test names. */
@@ -158,6 +163,7 @@ const scene = (built: ServerContent, world = worldOf(), random: () => number = (
 };
 
 const pickaxe = () => new Item({ name: 'minecraft:diamond_pickaxe' });
+const book = () => new Item({ name: 'minecraft:book', content: content() });
 
 describe('the enchanting table', () => {
     it('uses the server random stream for new and rerolled seeds', () => {
@@ -275,7 +281,52 @@ describe('the enchanting table', () => {
             expect([...result!.stack.getEnchantments()]).toEqual(
                 rows[row]!.picks.map((pick) => [pick.enchantment, pick.level])
             );
-            expect(attributes.getValue(AttributeIds.PlayerLevel)).toBe(30 - rows[row]!.cost);
+            // The row's place, not its cost: one level for the top row, three for the bottom.
+            expect(attributes.getValue(AttributeIds.PlayerLevel)).toBe(30 - (row + 1));
+        });
+
+        it("asks for the row's cost in levels and takes no more than the row's place", () => {
+            const { player, attributes } = scene(content());
+            const registry = content().enchantments;
+            const seed = enchantmentSeedOf(player.keyed(), 1234);
+            const rows = enchantingRows(registry, pickaxe(), seed, 15);
+            const row = rows.length - 1;
+            const cost = rows[row]!.cost;
+            attributes.setValue(AttributeIds.PlayerLevel, cost - 1);
+            expect(takeEnchantingRow(registry, player, pickaxe(), seed, 15, row)).toBeUndefined();
+
+            attributes.setValue(AttributeIds.PlayerLevel, cost);
+            expect(takeEnchantingRow(registry, player, pickaxe(), seed, 15, row)?.cost).toBe(3);
+            expect(attributes.getValue(AttributeIds.PlayerLevel)).toBe(cost - 3);
+        });
+
+        it('enchants for a player with infinite materials and no levels, who keeps none', () => {
+            const { player, attributes } = scene(content());
+            const registry = content().enchantments;
+            const seed = enchantmentSeedOf(player.keyed(), 1234);
+            attributes.setValue(AttributeIds.PlayerLevel, 0);
+
+            expect(takeEnchantingRow(registry, player, pickaxe(), seed, 15, 2, true)).toBeDefined();
+            expect(attributes.getValue(AttributeIds.PlayerLevel)).toBe(0);
+        });
+
+        it('turns a book into an enchanted book, which gives up one of several enchantments drawn', () => {
+            const { player } = scene(content());
+            const registry = content().enchantments;
+            const seed = enchantmentSeedOf(player.keyed(), 1234);
+            const rows = enchantingRows(registry, book(), seed, 15);
+            const row = rows.findIndex((entry) => entry.picks.length > 0);
+            const drawn = selectEnchantments(
+                registry,
+                javaRandom(seed + row),
+                book().asPredicateStack(),
+                rows[row]!.cost
+            );
+
+            const result = takeEnchantingRow(registry, player, book(), seed, 15, row);
+
+            expect(result?.stack.getName()).toBe('minecraft:enchanted_book');
+            expect(result?.stack.getEnchantments().size).toBe(drawn.length > 1 ? drawn.length - 1 : drawn.length);
         });
 
         it('rerolls the seed, so the next item is a fresh draw', () => {
