@@ -122,6 +122,8 @@ interface Fixture {
     readonly errors: string[];
     /** Runs one command line as the console and answers what it returned. */
     run(line: string, as?: PlayerSession): Promise<number>;
+    /** {@link Fixture.run} for a line in Bedrock's syntax, against Bedrock's command tree. */
+    runBedrock(line: string, as?: PlayerSession): Promise<number>;
     /** Everything `World.dropContents` was asked to put on the ground. */
     readonly dropped: { position: Vector3; contents: unknown[] }[];
     /** Puts a content build behind the server, which is what `/loot` reads. */
@@ -305,17 +307,30 @@ const buildFixture = (): Fixture => {
 
     // Include these names in the command parser so the host can refuse them when its
     // data-driven runtime does not declare them.
-    const registry = buildVanillaCommands({ entityTypes: ['minecraft:tnt', 'minecraft:allay'] });
+    const ids = { entityTypes: ['minecraft:tnt', 'minecraft:allay'] };
+    const registries = { java: buildVanillaCommands('java', ids), bedrock: buildVanillaCommands('bedrock', ids) };
     const host = serverCommandHost(server);
 
-    const sourceFor = (as?: PlayerSession): CommandSource =>
+    const sourceFor = (as: PlayerSession | undefined, dialect: 'java' | 'bedrock'): CommandSource =>
         createCommandSource({
             host,
             ...(as === undefined ? {} : { entity: refOf(as) }),
             permissionLevel: 5,
+            dialect,
             onFeedback: (message) => feedback.push(message),
             onError: (message) => errors.push(message)
         });
+
+    const runIn = async (dialect: 'java' | 'bedrock', line: string, as?: PlayerSession): Promise<number> => {
+        let results: unknown = [];
+        const started = collectAsyncCommands(() => {
+            results = registries[dialect].getDispatcher().execute(line, sourceFor(as, dialect));
+        });
+        await Promise.all(started);
+        return Array.isArray(results)
+            ? results.reduce<number>((sum, value) => sum + (typeof value === 'number' ? value : 0), 0)
+            : 0;
+    };
 
     const refOf = (player: PlayerSession) => ({
         id: player.getRuntimeId().toString(),
@@ -351,16 +366,8 @@ const buildFixture = (): Fixture => {
         useContent: (built) => {
             content = built;
         },
-        run: async (line, as) => {
-            let results: unknown = [];
-            const started = collectAsyncCommands(() => {
-                results = registry.getDispatcher().execute(line, sourceFor(as));
-            });
-            await Promise.all(started);
-            return Array.isArray(results)
-                ? results.reduce<number>((sum, value) => sum + (typeof value === 'number' ? value : 0), 0)
-                : 0;
-        }
+        run: (line, as) => runIn('java', line, as),
+        runBedrock: (line, as) => runIn('bedrock', line, as)
     };
 };
 
@@ -909,8 +916,8 @@ describe('the server command host', () => {
         describe('/clear beyond the main inventory', () => {
             const dressed = async () => {
                 const player = playerAt(fixture, 1n, 'Steve', new Vector3(0, 64, 0));
-                await fixture.run('replaceitem entity @a slot.armor.head 0 minecraft:stone 1');
-                await fixture.run('replaceitem entity @a slot.weapon.offhand 0 minecraft:stone 1');
+                await fixture.runBedrock('replaceitem entity @a slot.armor.head 0 minecraft:stone 1');
+                await fixture.runBedrock('replaceitem entity @a slot.weapon.offhand 0 minecraft:stone 1');
                 await fixture.run('give @a minecraft:stone 3');
                 const held = player.getInventory().container('inventory').get(0);
                 if (held === null) throw new Error('the give put nothing in the hotbar');
@@ -1440,37 +1447,37 @@ describe('the server command host', () => {
             mobAt(fixture, 2n, 'minecraft:pig', new Vector3(1, 0, 0));
             mobAt(fixture, 3n, 'minecraft:cow', new Vector3(2, 0, 0));
 
-            await expect(fixture.run('testfor @e[type=pig]')).resolves.toBe(2);
+            await expect(fixture.runBedrock('testfor @e[type=pig]')).resolves.toBe(2);
         });
 
         it('matches a block through /testforblock', async () => {
-            await fixture.run('setblock 3 3 3 minecraft:stone');
+            await fixture.runBedrock('setblock 3 3 3 minecraft:stone');
 
-            await expect(fixture.run('testforblock 3 3 3 minecraft:stone')).resolves.toBe(1);
-            await expect(fixture.run('testforblock 3 3 3 minecraft:dirt')).resolves.toBe(0);
+            await expect(fixture.runBedrock('testforblock 3 3 3 minecraft:stone')).resolves.toBe(1);
+            await expect(fixture.runBedrock('testforblock 3 3 3 minecraft:dirt')).resolves.toBe(0);
         });
 
         it('compares two regions through /testforblocks', async () => {
-            await fixture.run('fill 0 0 0 1 0 1 minecraft:stone');
-            await fixture.run('fill 10 0 10 11 0 11 minecraft:stone');
+            await fixture.runBedrock('fill 0 0 0 1 0 1 minecraft:stone');
+            await fixture.runBedrock('fill 10 0 10 11 0 11 minecraft:stone');
 
-            await expect(fixture.run('testforblocks 0 0 0 1 0 1 10 0 10')).resolves.toBe(4);
+            await expect(fixture.runBedrock('testforblocks 0 0 0 1 0 1 10 0 10')).resolves.toBe(4);
         });
 
         it('locks the day through /daylock by turning the cycle off', async () => {
             fixture.rules.set('doDayLightCycle', [true, true]);
 
-            await expect(fixture.run('daylock')).resolves.toBe(1);
+            await expect(fixture.runBedrock('daylock')).resolves.toBe(1);
             expect(fixture.rules.get('doDayLightCycle')?.[0]).toBe(false);
 
-            await fixture.run('daylock false');
+            await fixture.runBedrock('daylock false');
             expect(fixture.rules.get('doDayLightCycle')?.[0]).toBe(true);
         });
 
         it('sends a rawtext title through /titleraw', async () => {
             playerAt(fixture, 1n, 'Steve', new Vector3(0, 64, 0));
 
-            await expect(fixture.run('titleraw @a title {"rawtext":[{"text":"hi"}]}')).resolves.toBe(1);
+            await expect(fixture.runBedrock('titleraw @a title {"rawtext":[{"text":"hi"}]}')).resolves.toBe(1);
 
             const [packet] = fixture.sent;
             expect(packet).toBeInstanceOf(SetTitlePacket);
@@ -1482,8 +1489,8 @@ describe('the server command host', () => {
         it('sends a plain title through /title and the timings through its times form', async () => {
             playerAt(fixture, 1n, 'Steve', new Vector3(0, 64, 0));
 
-            await fixture.run('title @a title hello');
-            await fixture.run('title @a times 5 100 5');
+            await fixture.runBedrock('title @a title hello');
+            await fixture.runBedrock('title @a times 5 100 5');
 
             const titles = fixture.sent.filter((packet) => packet instanceof SetTitlePacket);
             expect(titles[0]?.titleType).toBe(TitleType.TITLE);
@@ -1494,7 +1501,7 @@ describe('the server command host', () => {
         it('writes a hotbar slot through /replaceitem', async () => {
             const player = playerAt(fixture, 1n, 'Steve', new Vector3(0, 64, 0));
 
-            await expect(fixture.run('replaceitem entity @a slot.hotbar 2 minecraft:stone 4')).resolves.toBe(1);
+            await expect(fixture.runBedrock('replaceitem entity @a slot.hotbar 2 minecraft:stone 4')).resolves.toBe(1);
             expect(player.getInventory().container('inventory').get(2)?.getName()).toBe('minecraft:stone');
             expect(player.getInventory().container('inventory').get(2)?.getAmount()).toBe(4);
         });
@@ -1502,30 +1509,36 @@ describe('the server command host', () => {
         it('gives the stack /replaceitem writes the count its slot holds', async () => {
             const player = playerAt(fixture, 1n, 'Steve', new Vector3(0, 64, 0));
 
-            await fixture.run('replaceitem entity @a slot.hotbar 0 minecraft:stone 2');
+            await fixture.runBedrock('replaceitem entity @a slot.hotbar 0 minecraft:stone 2');
             expect(player.getInventory().container('inventory').get(0)?.getAmount()).toBe(2);
         });
 
         it('leaves an occupied slot alone in keep mode', async () => {
             const player = playerAt(fixture, 1n, 'Steve', new Vector3(0, 64, 0));
-            await fixture.run('replaceitem entity @a slot.hotbar 0 minecraft:stone 1');
+            await fixture.runBedrock('replaceitem entity @a slot.hotbar 0 minecraft:stone 1');
 
-            await expect(fixture.run('replaceitem entity @a slot.hotbar 0 keep minecraft:stone 9')).resolves.toBe(0);
+            await expect(
+                fixture.runBedrock('replaceitem entity @a slot.hotbar 0 keep minecraft:stone 9')
+            ).resolves.toBe(0);
             expect(player.getInventory().container('inventory').get(0)?.getAmount()).toBe(1);
         });
 
         it('writes the ender chest, which is a container a player carries', async () => {
             const player = playerAt(fixture, 1n, 'Steve', new Vector3(0, 64, 0));
 
-            await expect(fixture.run('replaceitem entity @a slot.enderchest 3 minecraft:stone 2')).resolves.toBe(1);
+            await expect(fixture.runBedrock('replaceitem entity @a slot.enderchest 3 minecraft:stone 2')).resolves.toBe(
+                1
+            );
             expect(player.getInventory().container('ender_chest').get(3)?.getName()).toBe('minecraft:stone');
         });
 
         it('reads the indexed armor spelling as the named one', async () => {
             const player = playerAt(fixture, 1n, 'Steve', new Vector3(0, 64, 0));
 
-            await expect(fixture.run('replaceitem entity @a slot.armor 1 minecraft:stone 1')).resolves.toBe(1);
-            await expect(fixture.run('replaceitem entity @a slot.armor.legs 0 minecraft:stone 2')).resolves.toBe(1);
+            await expect(fixture.runBedrock('replaceitem entity @a slot.armor 1 minecraft:stone 1')).resolves.toBe(1);
+            await expect(fixture.runBedrock('replaceitem entity @a slot.armor.legs 0 minecraft:stone 2')).resolves.toBe(
+                1
+            );
 
             // Index 1 is the chestplate and `slot.armor.legs` is index 2, so
             // the two spellings addressed different slots of one container.
@@ -1537,10 +1550,10 @@ describe('the server command host', () => {
             playerAt(fixture, 1n, 'Steve', new Vector3(0, 64, 0));
 
             // A player has no saddle; a mount does.
-            await expect(fixture.run('replaceitem entity @a slot.saddle 0 minecraft:stone')).rejects.toThrow(
+            await expect(fixture.runBedrock('replaceitem entity @a slot.saddle 0 minecraft:stone')).rejects.toThrow(
                 'A player has no slot.saddle slots'
             );
-            await expect(fixture.run('replaceitem entity @a slot.hotbar 9 minecraft:stone')).rejects.toThrow(
+            await expect(fixture.runBedrock('replaceitem entity @a slot.hotbar 9 minecraft:stone')).rejects.toThrow(
                 'Could not replace slot 9, must be a value between 0 and 8.'
             );
         });
@@ -1731,7 +1744,9 @@ describe('the server command host', () => {
                 await expect(fixture.run('execute if items entity @a hotbar.* minecraft:stone')).resolves.toBe(7);
                 await expect(fixture.run('execute if items entity @a hotbar.1 stone')).resolves.toBe(5);
                 await expect(fixture.run('execute if items entity @a hotbar.* minecraft:dirt')).resolves.toBe(0);
-                await expect(fixture.run('execute unless items entity @a hotbar.* minecraft:dirt')).resolves.toBe(1);
+                await expect(
+                    fixture.runBedrock('execute unless items entity @a hotbar.* minecraft:dirt')
+                ).resolves.toBe(1);
                 await expect(fixture.run('execute if items entity @a weapon.mainhand #mypack:blades')).resolves.toBe(1);
                 await expect(fixture.run('execute if items entity @a weapon.mainhand *[custom_name]')).resolves.toBe(1);
                 await expect(
@@ -1759,7 +1774,7 @@ describe('the server command host', () => {
                     )
                 ).resolves.toBe(2);
                 await expect(fixture.run('execute if slots entity @a {type: "empty"}')).resolves.toBe(0);
-                await expect(fixture.run('execute unless slots entity @a {type: "empty"}')).resolves.toBe(1);
+                await expect(fixture.runBedrock('execute unless slots entity @a {type: "empty"}')).resolves.toBe(1);
                 await expect(fixture.run('execute if items entity @a mypack:hotbar_stone *')).resolves.toBe(5);
                 await expect(fixture.run('execute if slots entity @a mypack:nothing')).rejects.toThrow(
                     'Unknown slot source: mypack:nothing'
@@ -1779,7 +1794,7 @@ describe('the server command host', () => {
         it('shakes a camera through /camerashake', async () => {
             playerAt(fixture, 1n, 'Steve', new Vector3(0, 64, 0));
 
-            await expect(fixture.run('camerashake add @a 0.5 3 rotational')).resolves.toBe(1);
+            await expect(fixture.runBedrock('camerashake add @a 0.5 3 rotational')).resolves.toBe(1);
 
             const [packet] = fixture.sent;
             expect(packet).toBeInstanceOf(CameraShakePacket);
@@ -1793,12 +1808,12 @@ describe('the server command host', () => {
         it('keeps the fog stack the client cannot be asked for', async () => {
             playerAt(fixture, 1n, 'Steve', new Vector3(0, 64, 0));
 
-            await fixture.run('fog @a push minecraft:fog_ocean first');
-            await fixture.run('fog @a push minecraft:fog_hell second');
+            await fixture.runBedrock('fog @a push minecraft:fog_ocean first');
+            await fixture.runBedrock('fog @a push minecraft:fog_hell second');
             const pushed = fixture.sent.filter((packet) => packet instanceof PlayerFogPacket);
             expect(pushed.at(-1)?.getPacketData()?.fogStack).toEqual(['minecraft:fog_ocean', 'minecraft:fog_hell']);
 
-            await expect(fixture.run('fog @a pop first')).resolves.toBe(1);
+            await expect(fixture.runBedrock('fog @a pop first')).resolves.toBe(1);
             const popped = fixture.sent.filter((packet) => packet instanceof PlayerFogPacket);
             expect(popped.at(-1)?.getPacketData()?.fogStack).toEqual(['minecraft:fog_hell']);
         });
@@ -1806,7 +1821,7 @@ describe('the server command host', () => {
         it('changes nothing when /fog pops a layer nobody pushed', async () => {
             playerAt(fixture, 1n, 'Steve', new Vector3(0, 64, 0));
 
-            await expect(fixture.run('fog @a pop nothing')).resolves.toBe(0);
+            await expect(fixture.runBedrock('fog @a pop nothing')).resolves.toBe(0);
             expect(fixture.sent.filter((packet) => packet instanceof PlayerFogPacket)).toHaveLength(0);
         });
 
@@ -1814,7 +1829,7 @@ describe('the server command host', () => {
             mobAt(fixture, 1n, 'minecraft:pig', new Vector3(0, 0, 0));
             mobAt(fixture, 2n, 'minecraft:pig', new Vector3(1, 0, 0));
 
-            await expect(fixture.run('playanimation @e animation.pig.baby_transform')).resolves.toBe(2);
+            await expect(fixture.runBedrock('playanimation @e animation.pig.baby_transform')).resolves.toBe(2);
 
             const [packet] = fixture.sent;
             expect(packet).toBeInstanceOf(AnimateEntityPacket);

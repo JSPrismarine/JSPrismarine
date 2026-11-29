@@ -12,6 +12,7 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import type { SelectorDialect } from '@jsprismarine/commands/selector';
 import { Logger } from '@jsprismarine/logger';
 import { load } from '@jsprismarine/packs';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -140,9 +141,14 @@ describe('the command layer on a booted server', () => {
     /** The console, as far as the dispatcher is concerned. */
     let sender: CommandExecutor;
 
-    const run = async (line: string) => {
+    /**
+     * Runs a line at the console, in the console's syntax unless told which edition's. A sender that
+     * states its dialect reads every line in it, as a player does.
+     */
+    const run = async (line: string, dialect?: SelectorDialect) => {
         answers.length = 0;
-        return server.getCommandManager().dispatchCommand(sender, sender, line);
+        const as: CommandExecutor = dialect === undefined ? sender : { ...sender, getCommandDialect: () => dialect };
+        return server.getCommandManager().dispatchCommand(as, as, line);
     };
 
     /** Restored in `afterAll`, so a later test in the same worker reads what it expects. */
@@ -214,7 +220,7 @@ describe('the command layer on a booted server', () => {
     });
 
     it('registers the wired set and nothing else', () => {
-        const registry = server.getCommandManager().getVanillaCommands();
+        const registry = server.getCommandManager().getVanillaCommands('java');
 
         expect(registry.getNames().length).toBeGreaterThan(0);
         expect(registry.getExcludedNames().sort()).toEqual(Object.keys(UNWIRED_COMMANDS).sort());
@@ -361,15 +367,15 @@ describe('the command layer on a booted server', () => {
     it('tests a real block through /testforblock', async () => {
         await run('/setblock 3 70 3 minecraft:stone');
 
-        await expect(run('/testforblock 3 70 3 minecraft:stone')).resolves.toBe(true);
-        await expect(run('/testforblock 3 70 3 minecraft:dirt')).resolves.toBe(false);
+        await expect(run('/testforblock 3 70 3 minecraft:stone', 'bedrock')).resolves.toBe(true);
+        await expect(run('/testforblock 3 70 3 minecraft:dirt', 'bedrock')).resolves.toBe(false);
     });
 
     it('counts real entities through /testfor', async () => {
         await run('/summon minecraft:sheep 9 70 9');
 
-        await expect(run('/testfor @e[type=sheep]')).resolves.toBe(true);
-        await expect(run('/testfor @e[type=wolf]')).resolves.toBe(false);
+        await expect(run('/testfor @e[type=sheep]', 'bedrock')).resolves.toBe(true);
+        await expect(run('/testfor @e[type=wolf]', 'bedrock')).resolves.toBe(false);
     });
 
     // Every `family` test used to fail, because the host answered no families at all, so
@@ -377,16 +383,16 @@ describe('the command layer on a booted server', () => {
     it('matches a mob by the type families its definition declares', async () => {
         await run('/summon minecraft:cow 11 70 11');
 
-        await expect(run('/testfor @e[type=cow,family=cow]')).resolves.toBe(true);
-        await expect(run('/testfor @e[type=cow,family=mob]')).resolves.toBe(true);
-        await expect(run('/testfor @e[type=cow,family=monster]')).resolves.toBe(false);
+        await expect(run('/testfor @e[type=cow,family=cow]', 'bedrock')).resolves.toBe(true);
+        await expect(run('/testfor @e[type=cow,family=mob]', 'bedrock')).resolves.toBe(true);
+        await expect(run('/testfor @e[type=cow,family=monster]', 'bedrock')).resolves.toBe(false);
     });
 
     it('excludes a family the selector negates', async () => {
         await run('/summon minecraft:pig 12 70 12');
 
-        await expect(run('/testfor @e[type=pig,family=!mob]')).resolves.toBe(false);
-        await expect(run('/testfor @e[type=pig,family=!monster]')).resolves.toBe(true);
+        await expect(run('/testfor @e[type=pig,family=!mob]', 'bedrock')).resolves.toBe(false);
+        await expect(run('/testfor @e[type=pig,family=!monster]', 'bedrock')).resolves.toBe(true);
     });
 
     it('reports an unregistered command as unknown', async () => {
@@ -506,7 +512,7 @@ describe('the command layer on a booted server', () => {
             await run('/summon minecraft:pig 7 70 7');
             await run('/tag @e[type=pig,x=3,y=70,z=3,dx=4,dy=0,dz=4] add parse_cache_source');
 
-            const dispatcher = server.getCommandManager().getVanillaCommands().getDispatcher();
+            const dispatcher = server.getCommandManager().getVanillaCommands('java').getDispatcher();
             const parse = vi.spyOn(dispatcher, 'parse');
             await expect(
                 run('/execute as @e[type=pig,tag=parse_cache_source] at @s run function fixture:redirected')
@@ -521,7 +527,7 @@ describe('the command layer on a booted server', () => {
 
         it('caches a failed parse and invalidates it when content rebuilds the vanilla tree', async () => {
             const manager = server.getCommandManager();
-            const oldRegistry = manager.getVanillaCommands();
+            const oldRegistry = manager.getVanillaCommands('java');
             const oldDispatcher = oldRegistry.getDispatcher();
             const oldFlattenedCommands = manager.getVanillaCommandList();
             const firstParse = vi.spyOn(oldDispatcher, 'parse');
@@ -548,7 +554,7 @@ describe('the command layer on a booted server', () => {
                 getContent.mockRestore();
             }
 
-            const newDispatcher = manager.getVanillaCommands().getDispatcher();
+            const newDispatcher = manager.getVanillaCommands('java').getDispatcher();
             const rebuiltFlattenedCommands = manager.getVanillaCommandList();
             const rebuiltParse = vi.spyOn(newDispatcher, 'parse');
             await run('/function fixture:cache-block');
@@ -559,7 +565,7 @@ describe('the command layer on a booted server', () => {
             expect(result).toBeDefined();
             expect(result?.getReader().canRead()).toBe(false);
             expect(result?.getExceptions().size).toBe(0);
-            expect(manager.getVanillaCommands()).not.toBe(oldRegistry);
+            expect(manager.getVanillaCommands('java')).not.toBe(oldRegistry);
             expect(rebuiltFlattenedCommands).not.toBe(oldFlattenedCommands);
             expect(manager.getVanillaCommandList()).toBe(rebuiltFlattenedCommands);
         });
@@ -719,9 +725,14 @@ describe('the command layer on a server with packs of its own', () => {
     /** What the console was told by the last line run. */
     const answers: string[] = [];
 
-    const run = async (line: string) => {
+    /**
+     * Runs a line at the console, in the console's syntax unless told which edition's. A sender that
+     * states its dialect reads every line in it, as a player does.
+     */
+    const run = async (line: string, dialect?: SelectorDialect) => {
         answers.length = 0;
-        return server.getCommandManager().dispatchCommand(sender, sender, line);
+        const as: CommandExecutor = dialect === undefined ? sender : { ...sender, getCommandDialect: () => dialect };
+        return server.getCommandManager().dispatchCommand(as, as, line);
     };
 
     /** A datapack whose one loot table rolls a fixed, countable stack. */
@@ -887,7 +898,9 @@ describe('the command layer on a server with packs of its own', () => {
     it('writes a container block slot through /replaceitem block', async () => {
         await run('/setblock 10 70 10 minecraft:chest');
 
-        await expect(run('/replaceitem block 10 70 10 slot.container 5 minecraft:diamond 3')).resolves.toBe(true);
+        await expect(run('/replaceitem block 10 70 10 slot.container 5 minecraft:diamond 3', 'bedrock')).resolves.toBe(
+            true
+        );
 
         const held = contentsOf([10, 70, 10], 'minecraft:chest');
         expect(held[5]?.getName()).toBe('minecraft:diamond');
@@ -898,7 +911,9 @@ describe('the command layer on a server with packs of its own', () => {
         await run('/setblock 11 70 11 minecraft:hopper');
 
         // A hopper has five, so slot 20 is nowhere.
-        await expect(run('/replaceitem block 11 70 11 slot.container 20 minecraft:diamond')).resolves.toBe(false);
+        await expect(run('/replaceitem block 11 70 11 slot.container 20 minecraft:diamond', 'bedrock')).resolves.toBe(
+            false
+        );
     });
 
     it('writes a container block slot through /loot replace block too', async () => {
@@ -911,8 +926,8 @@ describe('the command layer on a server with packs of its own', () => {
 
     it('empties the slots an explicit count names, even when the roll is empty, as Java does', async () => {
         await run('/setblock 15 70 15 minecraft:chest');
-        await run('/replaceitem block 15 70 15 slot.container 0 minecraft:diamond 4');
-        await run('/replaceitem block 15 70 15 slot.container 3 minecraft:diamond 4');
+        await run('/replaceitem block 15 70 15 slot.container 0 minecraft:diamond 4', 'bedrock');
+        await run('/replaceitem block 15 70 15 slot.container 3 minecraft:diamond 4', 'bedrock');
 
         await run('/loot replace block 15 70 15 container.0 1 loot mypack:nothing');
         expect(contentsOf([15, 70, 15], 'minecraft:chest')[0]).toBeFalsy();
@@ -927,7 +942,7 @@ describe('the command layer on a server with packs of its own', () => {
     it('copies between a container block and back through /item', async () => {
         await run('/setblock 13 70 13 minecraft:chest');
         await run('/setblock 14 70 14 minecraft:barrel');
-        await run('/replaceitem block 13 70 13 slot.container 0 minecraft:diamond 4');
+        await run('/replaceitem block 13 70 13 slot.container 0 minecraft:diamond 4', 'bedrock');
 
         await expect(run('/item replace block 14 70 14 container.5 from block 13 70 13 container.0')).resolves.toBe(
             true
@@ -945,9 +960,9 @@ describe('the command layer on a server with packs of its own', () => {
         const zombie = dataEntityAt(20, 20);
         expect(zombie?.identifier).toBe('minecraft:zombie');
 
-        await expect(run('/replaceitem entity @e[type=zombie] slot.armor.head 0 minecraft:iron_helmet')).resolves.toBe(
-            true
-        );
+        await expect(
+            run('/replaceitem entity @e[type=zombie] slot.armor.head 0 minecraft:iron_helmet', 'bedrock')
+        ).resolves.toBe(true);
 
         expect(zombie?.body.inventory.equipment('head')?.getName()).toBe('minecraft:iron_helmet');
         expect(answers.join('\n')).not.toContain('This server has no');
@@ -957,7 +972,9 @@ describe('the command layer on a server with packs of its own', () => {
             true
         );
         expect(zombie?.body.inventory.equipment('head')?.getName()).toBe('minecraft:golden_helmet');
-        await expect(run('/replaceitem entity @e[type=zombie] slot.saddle 0 minecraft:saddle')).resolves.toBe(false);
+        await expect(
+            run('/replaceitem entity @e[type=zombie] slot.saddle 0 minecraft:saddle', 'bedrock')
+        ).resolves.toBe(false);
         expect(answers.at(-1)).toContain('That entity has no slot.saddle slots');
     });
 
@@ -992,11 +1009,15 @@ describe('the command layer on a server with packs of its own', () => {
     it("fills a tamed llama's chest past its carpet slot once it carries one", async () => {
         const llama = await tamed('minecraft:llama', 24);
         // Its chest slots are there only once it carries a chest.
-        await expect(run('/replaceitem entity @e[type=llama] slot.chest 0 minecraft:diamond')).resolves.toBe(false);
+        await expect(run('/replaceitem entity @e[type=llama] slot.chest 0 minecraft:diamond', 'bedrock')).resolves.toBe(
+            false
+        );
         llama?.instance.fire('minecraft:on_chest');
         llama?.instance.applyQueuedEvents();
 
-        await expect(run('/replaceitem entity @e[type=llama] slot.chest 0 minecraft:diamond 3')).resolves.toBe(true);
+        await expect(
+            run('/replaceitem entity @e[type=llama] slot.chest 0 minecraft:diamond 3', 'bedrock')
+        ).resolves.toBe(true);
         await expect(run('/item replace entity @e[type=llama] horse.1 with minecraft:emerald')).resolves.toBe(true);
 
         const container = llama?.body.inventory.container('inventory');

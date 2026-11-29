@@ -345,7 +345,12 @@ describe('a Java Edition client', () => {
         const chest = { x: Math.floor(pose.x) + 2, y: Math.floor(pose.y), z: Math.floor(pose.z) };
         expect((await loopback.command(`setblock ${chest.x} ${chest.y} ${chest.z} chest`)).ran).toBe(true);
         expect(
-            (await loopback.command(`replaceitem block ${chest.x} ${chest.y} ${chest.z} slot.container 0 stick 3`)).ran
+            (
+                await loopback.command(
+                    `replaceitem block ${chest.x} ${chest.y} ${chest.z} slot.container 0 stick 3`,
+                    'bedrock'
+                )
+            ).ran
         ).toBe(true);
 
         const opened = java.next(OpenScreen);
@@ -419,7 +424,7 @@ describe('a Java Edition client', () => {
         const furnace = { x: Math.floor(pose.x) + 2, y: Math.floor(pose.y), z: Math.floor(pose.z) + 1 };
         const at = `${furnace.x} ${furnace.y} ${furnace.z}`;
         expect((await loopback.command(`setblock ${at} blast_furnace`)).ran).toBe(true);
-        expect((await loopback.command(`replaceitem block ${at} slot.container 1 coal 1`)).ran).toBe(true);
+        expect((await loopback.command(`replaceitem block ${at} slot.container 1 coal 1`, 'bedrock')).ran).toBe(true);
 
         // Its burn and cook properties wait for a cook, which needs the recipes only the real-data job has.
         const opened = java.next(OpenScreen);
@@ -465,7 +470,9 @@ describe('a Java Edition client', () => {
         const stand = { x: Math.floor(pose.x) + 2, y: Math.floor(pose.y), z: Math.floor(pose.z) - 1 };
         const at = `${stand.x} ${stand.y} ${stand.z}`;
         expect((await loopback.command(`setblock ${at} brewing_stand`)).ran).toBe(true);
-        expect((await loopback.command(`replaceitem block ${at} slot.container 4 blaze_powder 2`)).ran).toBe(true);
+        expect((await loopback.command(`replaceitem block ${at} slot.container 4 blaze_powder 2`, 'bedrock')).ran).toBe(
+            true
+        );
 
         // The stand burns one powder for 20 brews whether or not anything brews, which needs no
         // recipe; a brew itself needs the recipes only the real-data job has.
@@ -535,7 +542,7 @@ describe('a Java Edition client', () => {
         const at = `${stand.x} ${stand.y} ${stand.z}`;
         expect((await loopback.command(`setblock ${at} brewing_stand`)).ran).toBe(true);
         // A water bottle, and no ingredient or fuel: the stand ticks idle, and only its bottle bit changes.
-        expect((await loopback.command(`replaceitem block ${at} slot.container 0 potion 1`)).ran).toBe(true);
+        expect((await loopback.command(`replaceitem block ${at} slot.container 0 potion 1`, 'bedrock')).ran).toBe(true);
         const chunk = () => world.getLoadedChunk(stand.x >> 4, stand.z >> 4);
 
         await loopback.untilJava(
@@ -696,6 +703,9 @@ describe('a Java Edition client', () => {
         const { nodes, rootIndex } = await untilReceived(tree, 'the command tree never came');
         const commands = nodes[rootIndex]!.children.map((index) => nodes[index]!.name);
         expect(commands).toEqual(expect.arrayContaining(['gamemode', 'help', 'teleport']));
+        // Java's own commands, and none of Bedrock's.
+        expect(commands).toEqual(expect.arrayContaining(['data', 'item', 'tick']));
+        expect(commands).not.toContain('testfor');
     });
 
     it('is sent every command an operator may run as it joins', async () => {
@@ -722,6 +732,9 @@ describe('a Java Edition client', () => {
         const { nodes, rootIndex } = await untilReceived(tree!, 'the command tree never came');
         const commands = nodes[rootIndex]!.children.map((index) => nodes[index]!.name);
         expect(commands).toEqual(expect.arrayContaining(['gamemode', 'help', 'teleport']));
+        // Java's own commands, and none of Bedrock's.
+        expect(commands).toEqual(expect.arrayContaining(['data', 'item', 'tick']));
+        expect(commands).not.toContain('testfor');
     });
 
     it('fills its statistics screen with the time it has played', async () => {
@@ -1084,9 +1097,9 @@ describe('a Java Edition client', () => {
     });
 
     it('drops a stack into lava, which a Bedrock player nearby sees catch fire and hears hiss as it burns away', async () => {
-        expect((await loopback.command('replaceitem entity Alex slot.weapon.mainhand 0 minecraft:stone 1')).ran).toBe(
-            true
-        );
+        expect(
+            (await loopback.command('replaceitem entity Alex slot.weapon.mainhand 0 minecraft:stone 1', 'bedrock')).ran
+        ).toBe(true);
         // Facing south, with a pool of lava in the floor in front, out to where a throw lands.
         java.move({ yaw: 0, pitch: 0 });
         const pose = java.getPose()!;

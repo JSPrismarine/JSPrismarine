@@ -315,6 +315,12 @@ export const wildcardIntegerArgument = (): BedrockDescribedType<number | '*'> =>
 /** A single word, the `ID` type. This is the fallback everything else degrades to. */
 export const stringArgument = (): BedrockDescribedType<string> => basic('ID', readToken);
 
+/**
+ * A time marker's name, Bedrock's `CLOCK_TIMEMARKER_NAME` type: any word, which `/time set` looks up
+ * among the markers of the source's dimension.
+ */
+export const timeMarkerArgument = (): BedrockDescribedType<string> => basic('CLOCK_TIMEMARKER_NAME', readToken);
+
 /** The rest of the line as one string, the `MESSAGE_ROOT` type. */
 export const messageArgument = (): BedrockDescribedType<string> =>
     basic(

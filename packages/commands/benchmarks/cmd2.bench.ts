@@ -16,7 +16,7 @@ const content = {
     blocks: ['minecraft:stone', 'mypack:brass_block'],
     items: ['minecraft:stick', 'mypack:wrench']
 };
-const dispatcher = registerVanillaCommands(new CommandRegistry({ content })).getDispatcher();
+const dispatcher = registerVanillaCommands('java', new CommandRegistry({ content })).getDispatcher();
 const source = createCommandSource({
     host: testCommandHost({ entities: { select: () => [testEntity()] } }),
     permissionLevel: 4

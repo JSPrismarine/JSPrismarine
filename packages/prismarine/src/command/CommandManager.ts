@@ -147,15 +147,21 @@ export const commandPermissionOf = (name: string): string =>
 const buildCommands = (
     server: Server,
     canUse: CommandRegistryOptions<CommandSource>['canUse'],
-    content?: Parameters<typeof buildVanillaCommands>[0],
+    content?: Parameters<typeof buildVanillaCommands>[1],
     scripts?: ScriptCommandSet,
     scriptsFor?: ScriptCommandsOf
-) => {
-    const registry = buildVanillaCommands(content, canUse);
-    registerJsprismarineCommands(registry, server);
-    if (scripts !== undefined) registerScriptCommands(registry, scripts, scriptsFor);
-    return registry;
+): VanillaRegistries => {
+    const build = (dialect: SelectorDialect): CommandRegistry<CommandSource> => {
+        const registry = buildVanillaCommands(dialect, content, canUse);
+        registerJsprismarineCommands(registry, server);
+        if (scripts !== undefined) registerScriptCommands(registry, scripts, scriptsFor);
+        return registry;
+    };
+    return { java: build('java'), bedrock: build('bedrock') };
 };
+
+/** One command tree per edition, which a line runs against by the dialect it is written in. */
+type VanillaRegistries = Readonly<Record<SelectorDialect, CommandRegistry<CommandSource>>>;
 
 /**
  * The custom commands of every level's scripts as one set, for the server's one tree. Every level
@@ -190,14 +196,14 @@ export class CommandManager implements Service {
     private readonly randomSequences: RandomSequences;
 
     /**
-     * Every command this server runs, as a Java-shaped Brigadier tree: the
-     * vanilla set from `@jsprismarine/commands` and this server's own, from
-     * `jsprismarineCommands.ts`.
+     * Every command this server runs, as one Brigadier tree per edition: the vanilla set from
+     * `@jsprismarine/commands`, this server's own from `jsprismarineCommands.ts`, and the custom
+     * commands the scripts registered.
      */
-    private vanilla: CommandRegistry<CommandSource> | undefined;
+    private vanilla: VanillaRegistries | undefined;
 
-    /** One flattened view per immutable vanilla tree, shared by every session. */
-    private flattenedVanillaCommands: readonly FlattenedCommand[] | undefined;
+    /** One flattened view per immutable vanilla tree, shared by every session of its edition. */
+    private flattenedVanillaCommands: Partial<Record<SelectorDialect, readonly FlattenedCommand[]>> = {};
 
     /** Recently parsed function lines for the active vanilla command tree. */
     private readonly functionParseCache = new Map<string, ParseResults<CommandSource>>();
@@ -216,7 +222,7 @@ export class CommandManager implements Service {
     private functionContent: FunctionContent | undefined;
 
     /** The registry ids the tree validates against, from the content build. */
-    private contentIds: Parameters<typeof buildVanillaCommands>[0];
+    private contentIds: Parameters<typeof buildVanillaCommands>[1];
 
     /**
      * The custom commands each level's behavior pack scripts registered, by level name, and the
@@ -283,10 +289,19 @@ export class CommandManager implements Service {
         this.randomSequences.restoreState(state);
     }
 
-    /** Keeps the pre-enable API available without building a throwaway tree at startup. */
-    private vanillaRegistry(): CommandRegistry<CommandSource> {
+    /**
+     * The command tree a line of one edition runs against. Built on first use, so the pre-enable
+     * API works without building a throwaway tree at startup.
+     * @param dialect - The edition the line is written in.
+     */
+    private vanillaRegistry(dialect: SelectorDialect): CommandRegistry<CommandSource> {
         this.vanilla ??= buildCommands(this.server, this.mayUse);
-        return this.vanilla;
+        return this.vanilla[dialect];
+    }
+
+    /** The edition the console's lines are written in, which help and the command reference describe. */
+    private consoleDialect(): SelectorDialect {
+        return this.server.getConfig().getConsoleCommandDialect();
     }
 
     /**
@@ -307,7 +322,8 @@ export class CommandManager implements Service {
         if (this.isScriptCommand(name)) {
             return session !== null && this.mayRunScriptCommand(session, name, source.permissionLevel);
         }
-        const level = this.vanillaRegistry().getMetadata(name)?.permissionLevel ?? CommandPermissionLevel.ANY;
+        const level =
+            this.vanillaRegistry(source.dialect).getMetadata(name)?.permissionLevel ?? CommandPermissionLevel.ANY;
         if (level > source.permissionLevel) return false;
         return session !== null && this.server.getPermissionManager().can(session).execute(commandPermissionOf(name));
     };
@@ -382,7 +398,7 @@ export class CommandManager implements Service {
         commandLine: string,
         source: CommandSource
     ): { result?: number; forks?: number; successes?: number } {
-        const dispatcher = this.vanillaRegistry().getDispatcher();
+        const dispatcher = this.vanillaRegistry(source.dialect).getDispatcher();
         // A parse holds the permission gate's answers for the source it was built for, and only a
         // source with no caller gets the same answers every time: `mayUse` lets it run everything.
         // A player's line is parsed against what they may run now, so a parse built for the
@@ -391,17 +407,19 @@ export class CommandManager implements Service {
             const results = dispatcher.execute(dispatcher.parse(commandLine, source));
             return Array.isArray(results) ? summed(results) : {};
         }
-        let parsed = this.functionParseCache.get(commandLine);
+        // One line reads differently in each edition's tree, so the dialect is part of the key.
+        const key = `${source.dialect} ${commandLine}`;
+        let parsed = this.functionParseCache.get(key);
         if (parsed === undefined) {
             parsed = dispatcher.parse(commandLine, source);
-            this.functionParseCache.set(commandLine, parsed);
+            this.functionParseCache.set(key, parsed);
             if (this.functionParseCache.size > MAX_FUNCTION_PARSE_CACHE_ENTRIES) {
                 const oldest = this.functionParseCache.keys().next().value;
                 if (oldest !== undefined) this.functionParseCache.delete(oldest);
             }
         } else {
-            this.functionParseCache.delete(commandLine);
-            this.functionParseCache.set(commandLine, parsed);
+            this.functionParseCache.delete(key);
+            this.functionParseCache.set(key, parsed);
         }
 
         // A line that did not parse throws out of `execute` below, and the runtime warns about it
@@ -572,13 +590,14 @@ export class CommandManager implements Service {
             this.scriptCommands,
             this.scriptCommandsOf
         );
-        this.flattenedVanillaCommands = undefined;
+        this.flattenedVanillaCommands = {};
         this.functionParseCache.clear();
 
         this.server
             .getLogger()
             .verbose(
-                `Registered §b${this.vanillaRegistry().getNames().length}§r command(s) in §e${timer.stop()} ms§r; ` +
+                `Registered §b${this.vanillaRegistry('java').getNames().length}§r Java and ` +
+                    `§b${this.vanillaRegistry('bedrock').getNames().length}§r Bedrock command(s) in §e${timer.stop()} ms§r; ` +
                     `§e${Object.keys(UNWIRED_COMMANDS).length}§r vanilla command(s) need a subsystem this server does not have`
             );
     }
@@ -606,7 +625,7 @@ export class CommandManager implements Service {
             this.scriptCommands,
             this.scriptCommandsOf
         );
-        this.flattenedVanillaCommands = undefined;
+        this.flattenedVanillaCommands = {};
         this.functionParseCache.clear();
         for (const session of this.server.getSessionManager().getSessions()) {
             void session.sendAvailableCommands().catch((error: unknown) => this.server.getLogger().error(error));
@@ -635,26 +654,33 @@ export class CommandManager implements Service {
         name: string,
         level: CommandPermissionLevel
     ): boolean {
-        const required = this.vanillaRegistry().getMetadata(name)?.permissionLevel ?? CommandPermissionLevel.ANY;
+        // A script's command is registered in both editions' trees with the same metadata.
+        const required =
+            this.vanillaRegistry('bedrock').getMetadata(name)?.permissionLevel ?? CommandPermissionLevel.ANY;
         return player.permissionDecision(name) ?? required <= level;
     }
 
-    /** The vanilla command set, for the session that has to advertise it. */
-    public getVanillaCommands(): CommandRegistry<CommandSource> {
-        return this.vanillaRegistry();
+    /**
+     * One edition's command set.
+     * @param dialect - The edition.
+     */
+    public getVanillaCommands(dialect: SelectorDialect): CommandRegistry<CommandSource> {
+        return this.vanillaRegistry(dialect);
     }
 
     /**
-     * The vanilla command set flattened into Bedrock's overload shape.
+     * One edition's vanilla command set flattened into Bedrock's overload shape.
      *
-     * The tree is immutable after build, so every recipient shares this
+     * The tree is immutable after build, so every recipient of the edition shares this
      * unfiltered flattened view. Recipient-specific permission checks happen
-     * after this accessor, while the packet is assembled.
+     * after this accessor, while the packet or graph is assembled. A Java client reads only
+     * the names, aliases and levels, to pick which of Java's commands it is sent.
+     * @param dialect - The edition whose commands to list; Bedrock's by default.
      * @returns {FlattenedCommand[]} One entry per command, aliases folded in.
      */
-    public getVanillaCommandList(): readonly FlattenedCommand[] {
-        this.flattenedVanillaCommands ??= flattenCommandTree(this.vanillaRegistry()).commands;
-        return this.flattenedVanillaCommands;
+    public getVanillaCommandList(dialect: SelectorDialect = 'bedrock'): readonly FlattenedCommand[] {
+        this.flattenedVanillaCommands[dialect] ??= flattenCommandTree(this.vanillaRegistry(dialect)).commands;
+        return this.flattenedVanillaCommands[dialect];
     }
 
     /**
@@ -669,7 +695,7 @@ export class CommandManager implements Service {
      */
     public commandGraphFor(player: PlayerCommandSender, commands: Iterable<string>): CommandGraph {
         const source = this.vanillaSource(player, player);
-        const registry = this.vanillaRegistry();
+        const registry = this.vanillaRegistry(source.dialect);
         const root = registry.getRoot();
         // A command a player of no level may not run, which is where vanilla's requirement sits.
         const needsLevel = (name: string): boolean => {
@@ -701,7 +727,7 @@ export class CommandManager implements Service {
         const reader = new StringReader(line);
         if (reader.canRead() && reader.peek() === '/') reader.skip();
         const source = this.vanillaSource(player, player);
-        const dispatcher = this.vanillaRegistry().getDispatcher();
+        const dispatcher = this.vanillaRegistry(source.dialect).getDispatcher();
         const suggestions = await dispatcher.getCompletionSuggestions(dispatcher.parse(reader, source));
         const range = suggestions.getRange();
         return {
@@ -718,12 +744,13 @@ export class CommandManager implements Service {
      * The command a name or alias belongs to in the vanilla set.
      *
      * @param {string} name - The first word of a command line, without the slash.
+     * @param dialect - The edition whose command set to look in; the console's by default.
      * @returns {string | undefined} The owning command's name, or undefined
      * when the vanilla set does not hold it.
      */
-    public vanillaName(name: string): string | undefined {
+    public vanillaName(name: string, dialect: SelectorDialect = this.consoleDialect()): string | undefined {
         const lower = name.toLowerCase();
-        const vanilla = this.vanillaRegistry();
+        const vanilla = this.vanillaRegistry(dialect);
         if (vanilla.getMetadata(lower) !== undefined) return lower;
         return vanilla.getAliasOwner(lower);
     }
@@ -747,11 +774,12 @@ export class CommandManager implements Service {
      */
     public usageLines(target?: string, source?: CommandSource): readonly string[] {
         const usable = (node: VanillaCommandTreeNode): boolean => source === undefined || node.canUse(source);
+        const registry = this.vanillaRegistry(source?.dialect ?? this.consoleDialect());
         const request = target?.trim();
-        if (request === undefined || request.length === 0) return this.helpPage(1, usable);
-        if (/^[+-]?\d+$/.test(request)) return this.helpPage(Number(request), usable);
+        if (request === undefined || request.length === 0) return this.helpPage(registry, 1, usable);
+        if (/^[+-]?\d+$/.test(request)) return this.helpPage(registry, Number(request), usable);
 
-        return this.commandHelp(request, usable);
+        return this.commandHelp(registry, request, usable);
     }
 
     /**
@@ -761,7 +789,7 @@ export class CommandManager implements Service {
      * takes commands.
      */
     public commandReference(): readonly CommandReference[] {
-        const registry = this.vanillaRegistry();
+        const registry = this.vanillaRegistry(this.consoleDialect());
         return registry
             .getNames()
             .sort((left, right) => left.localeCompare(right))
@@ -773,7 +801,7 @@ export class CommandManager implements Service {
                         : this.commandSyntax(root, root, [name]);
                 return {
                     name,
-                    description: this.helpDescription(name),
+                    description: this.helpDescription(registry, name),
                     aliases: registry.getMetadata(name)?.aliases ?? [],
                     usage: syntax.lines,
                     usageWords: syntax.words,
@@ -782,9 +810,9 @@ export class CommandManager implements Service {
             });
     }
 
-    private helpPage(page: number, usable: Usable): readonly string[] {
-        const root = this.vanillaRegistry().getRoot();
-        const names = this.vanillaRegistry()
+    private helpPage(registry: CommandRegistry<CommandSource>, page: number, usable: Usable): readonly string[] {
+        const root = registry.getRoot();
+        const names = registry
             .getNames()
             .filter((name) => {
                 const node = root.getChild(name);
@@ -801,8 +829,8 @@ export class CommandManager implements Service {
 
         const start = (page - 1) * HELP_PAGE_SIZE;
         const entries = names.slice(start, start + HELP_PAGE_SIZE).flatMap((name) => {
-            const description = this.helpDescription(name) ?? 'See syntax below.';
-            return [`§6/${name}§r §f- ${description}`, `   §eUsage: §f${this.helpUsage(name, usable)}`];
+            const description = this.helpDescription(registry, name) ?? 'See syntax below.';
+            return [`§6/${name}§r §f- ${description}`, `   §eUsage: §f${this.helpUsage(registry, name, usable)}`];
         });
 
         const previous = page > 1 ? '§f‹' : '§8■';
@@ -812,8 +840,8 @@ export class CommandManager implements Service {
         return [border, ...entries, border];
     }
 
-    private helpUsage(name: string, usable: Usable): string {
-        const root = this.vanillaRegistry().getRoot().getChild(name);
+    private helpUsage(registry: CommandRegistry<CommandSource>, name: string, usable: Usable): string {
+        const root = registry.getRoot().getChild(name);
         if (root === undefined) return `/${name}`;
 
         const syntax = this.commandSyntax(root, root, [`/${name}`], usable);
@@ -835,14 +863,15 @@ export class CommandManager implements Service {
         return Array.from(text.replace(/§./g, '')).length;
     }
 
-    private commandHelp(request: string, usable: Usable): readonly string[] {
+    private commandHelp(registry: CommandRegistry<CommandSource>, request: string, usable: Usable): readonly string[] {
         const [typedName, ...requestedRoute] = request.split(/\s+/);
-        if (typedName === undefined) return this.helpPage(1, usable);
-        const owner = this.vanillaName(typedName.toLowerCase());
+        if (typedName === undefined) return this.helpPage(registry, 1, usable);
+        const lower = typedName.toLowerCase();
+        const owner = registry.getMetadata(lower) === undefined ? registry.getAliasOwner(lower) : lower;
         if (owner === undefined) return [`§cNo help found for /${typedName}. Use /help to browse commands.`];
 
         // A command the source may not run answers as one that does not exist, as Java's does.
-        const commandRoot = this.vanillaRegistry().getRoot().getChild(owner);
+        const commandRoot = registry.getRoot().getChild(owner);
         if (commandRoot === undefined || !usable(commandRoot)) {
             return [`§cNo help found for /${typedName}. Use /help to browse commands.`];
         }
@@ -873,10 +902,10 @@ export class CommandManager implements Service {
         lines.push(`§6${name}§r`);
         if (typedName.toLowerCase() !== owner) lines.push(`§7Alias for /${owner}.`);
 
-        const description = this.helpDescription(owner);
+        const description = this.helpDescription(registry, owner);
         if (description !== undefined) lines.push(`§7${description}`);
 
-        const metadata = this.vanillaRegistry().getMetadata(owner);
+        const metadata = registry.getMetadata(owner);
         if (metadata !== undefined && metadata.aliases.length > 0 && route.length === 0) {
             lines.push(`§7Aliases: ${metadata.aliases.map((alias) => `/${alias}`).join(', ')}`);
         }
@@ -971,10 +1000,32 @@ export class CommandManager implements Service {
         return { lines, words, hasMore };
     }
 
-    private helpDescription(name: string): string | undefined {
-        const description = this.vanillaRegistry().getMetadata(name)?.description;
+    private helpDescription(registry: CommandRegistry<CommandSource>, name: string): string | undefined {
+        const description = registry.getMetadata(name)?.description;
         if (description !== undefined && !description.startsWith('commands.')) return description;
         return bedrockCommand(name)?.description;
+    }
+
+    /** The edition a sender's lines are written in: a player's client's, or the console's. */
+    private dialectOf(sender: CommandExecutor): SelectorDialect {
+        return sender.getCommandDialect?.() ?? this.consoleDialect();
+    }
+
+    /**
+     * The edition a typed line is read in. A sender that states its own reads in that. The console
+     * reads in its setting's, unless the command is one only the other edition has, which can only
+     * mean that edition's, so `/testfor` runs at a console that reads Java's syntax.
+     * @param sender - Who typed the line.
+     * @param name - The line's first word.
+     */
+    private lineDialect(sender: CommandExecutor, name: string): SelectorDialect {
+        const own = sender.getCommandDialect?.();
+        if (own !== undefined) return own;
+        const console = this.consoleDialect();
+        const other = console === 'java' ? 'bedrock' : 'java';
+        return this.vanillaName(name, console) === undefined && this.vanillaName(name, other) !== undefined
+            ? other
+            : console;
     }
 
     /**
@@ -992,7 +1043,11 @@ export class CommandManager implements Service {
      * `permissions.json` ships with every command that asks for a level, while
      * `canExecute` was letting the same player through on the node.
      */
-    private vanillaSource(sender: CommandExecutor, target: CommandExecutor): CommandSource {
+    private vanillaSource(
+        sender: CommandExecutor,
+        target: CommandExecutor,
+        dialect: SelectorDialect = this.dialectOf(sender)
+    ): CommandSource {
         const entity = isPlayerSender(target) ? entityRefOf(target) : undefined;
         const player = isPlayerSender(sender) ? sender : undefined;
         const operator = player === undefined || player.isOp() || player.hasPermission('*');
@@ -1012,7 +1067,7 @@ export class CommandManager implements Service {
             // `sendCommandFeedback` is Java's switch for exactly this: the
             // success message, never the failure.
             silent: world.getGameRuleManager()?.getGameRule('sendCommandFeedback')?.[0] !== true,
-            dialect: player?.getCommandDialect() ?? this.server.getConfig().getConsoleCommandDialect(),
+            dialect,
             onFeedback: (message) => deferCommandWork(Promise.resolve(sender.sendMessage(message))),
             onError: (message) => deferCommandWork(Promise.resolve(sender.sendMessage(`§c${message}`)))
         });
@@ -1031,9 +1086,10 @@ export class CommandManager implements Service {
         target: CommandExecutor,
         name: string,
         input: string,
-        started: Promise<unknown>[]
+        started: Promise<unknown>[],
+        dialect: SelectorDialect
     ): boolean {
-        const vanilla = this.vanillaRegistry();
+        const vanilla = this.vanillaRegistry(dialect);
         const metadata = vanilla.getMetadata(name)!;
 
         // Asked before the node check, which an operator's `*` passes: these need the node by name.
@@ -1063,7 +1119,7 @@ export class CommandManager implements Service {
             }
         }
 
-        const source = this.vanillaSource(sender, target);
+        const source = this.vanillaSource(sender, target, dialect);
         if (isPlayerSender(sender) && this.isScriptCommand(name)) {
             if (!this.mayRunScriptCommand(sender, name, source.permissionLevel)) {
                 started.push(
@@ -1183,7 +1239,7 @@ export class CommandManager implements Service {
         try {
             let results: unknown;
             const started = collectAsyncCommands(() => {
-                results = this.vanillaRegistry().getDispatcher().execute(input, commandSource);
+                results = this.vanillaRegistry(commandSource.dialect).getDispatcher().execute(input, commandSource);
             });
             for (const work of started) void work.catch((error: unknown) => this.server.getLogger().error(error));
             // Each context the command ran in and returned from is a success, whatever number it
@@ -1240,7 +1296,8 @@ export class CommandManager implements Service {
             input = input.trim();
 
             const typed = input.split(' ')[0] ?? '';
-            const vanilla = this.vanillaName(typed);
+            const dialect = this.lineDialect(sender, typed);
+            const vanilla = this.vanillaName(typed, dialect);
             if (vanilla !== undefined) {
                 if (isPlayerSender(sender)) {
                     this.server
@@ -1251,7 +1308,7 @@ export class CommandManager implements Service {
                 }
 
                 const shutdownBefore = this.requestedShutdown;
-                const ran = this.runVanilla(sender, target, vanilla, input, started);
+                const ran = this.runVanilla(sender, target, vanilla, input, started, dialect);
                 // `/stop` parks teardown and its confirmation on the vanilla command path.
                 // Notify the process entry only after both have settled.
                 const shutdown =

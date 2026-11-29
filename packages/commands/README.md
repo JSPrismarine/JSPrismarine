@@ -48,9 +48,10 @@ in [mcmeta's 26.3 summary](https://github.com/misode/mcmeta/tree/26.3-summary/co
 commit is `d96c75fec200c4580dd75e033a76341521165461`, and the report SHA-256 is
 `9e14a839e32dbcaae044aeb987f1d9c4a4a3c8f7f3a8a3a87dc055e61fa8a84a`.
 
-`src/tables/javaCommands.json` holds that report. `registerVanillaCommands()` adds its signatures
-for the 46 shared commands and the five Java-only commands this package implements, while keeping
-the existing Bedrock spellings. Regenerate the table with:
+`src/tables/javaCommands.json` holds that report. `registerVanillaCommands('java')` adds its
+signatures to Java's tree, for the commands in `SHARED_COMMAND_NAMES` and `JAVA_ONLY_COMMAND_NAMES`.
+Bedrock's tree, from `registerVanillaCommands('bedrock')`, takes its syntax from Bedrock's own
+metadata instead. Regenerate the table with:
 
 ```sh
 pnpm --filter @jsprismarine/commands run generate:java-commands
@@ -185,11 +186,12 @@ built can legitimately carry a Java-only argument on a connection whose player i
 
 ## The command set
 
-`registerVanillaCommands()` returns a `CommandRegistry` holding 60 commands: the 46 names Java 26.3
-and Bedrock 1.26.50 share, plus `/data`, `/item`, `/attribute`, `/random` and `/return`, which are
-Java-only and which the datapack runtime cannot work without, plus ten of Bedrock's own. Aliases
-are registered as redirects, so `/tp`, `/msg`, `/w` and `/experience` parse and run as their
-owners.
+`registerVanillaCommands(dialect)` returns a `CommandRegistry` holding one edition's commands. A
+command line runs against the tree of the edition it is written in, which its source's `dialect`
+names. Both trees hold the names the two editions share, `SHARED_COMMAND_NAMES`. Java's adds
+`JAVA_ONLY_COMMAND_NAMES`, the Java-only commands the datapack runtime cannot work without, and
+Bedrock's adds `BEDROCK_ONLY_COMMAND_NAMES` instead. Aliases are registered as redirects, so `/tp`,
+`/msg`, `/w` and `/experience` parse and run as their owners.
 
 ```
 clear clone damage deop difficulty effect enchant execute fill function gamemode gamerule give
@@ -232,7 +234,7 @@ breadth-first loop in `CommandDispatcher.execute` does the fan-out.
 source as a `CommandResultCallback`, which arrived with `ContextChain` in 2023; the port predates
 it. `storeCommandResults(dispatcher)` installs a `ResultConsumer` instead, which sees the same
 thing, one call per executed context, and feeds the sinks that `withStore` attached to the derived
-source. `registerVanillaCommands` wires it.
+source. `registerVanillaCommands` wires it into each tree.
 
 `/return run <command>` is built on the same machinery, because it asks the same question: Java
 hangs a `CommandResultCallback` off the source, and here the redirect to the dispatcher root

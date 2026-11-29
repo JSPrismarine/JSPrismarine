@@ -1969,7 +1969,7 @@ export default class PlayerSession {
 
         const commandManager = this.server.getCommandManager();
         const own = this.getCommandLevel();
-        const sent = commandManager.getVanillaCommandList().filter((command) => {
+        const sent = commandManager.getVanillaCommandList(this.getCommandDialect()).filter((command) => {
             // A command above an operator's level is the console's alone, such as `addon`.
             if (command.permissionLevel > CommandPermissionLevel.OWNER) return false;
             // The console's by default, such as `restart`: offered only to a player whose entry

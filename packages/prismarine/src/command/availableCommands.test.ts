@@ -12,7 +12,7 @@ import {
 import { PARAMETER_TYPES, commandDataOf } from './availableCommands';
 import { buildVanillaCommands } from './vanillaCommands';
 
-const flattened = flattenCommandTree(buildVanillaCommands()).commands;
+const flattened = flattenCommandTree(buildVanillaCommands('bedrock')).commands;
 const find = (name: string) => flattened.find((command) => command.name === name)!;
 
 describe('the available-commands bridge', () => {
