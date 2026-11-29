@@ -100,6 +100,21 @@ export const hasMapColor = (row: JavaBlockPropertyRow): boolean =>
         (values) => values['mapColor'] !== undefined && values['mapColor'] !== 'none'
     );
 
+/** The Java movement properties, the table column the entity runtime reads each from, and Java's default. */
+const MOVEMENT_FIELDS: ReadonlyMap<
+    string,
+    {
+        readonly column: 'friction' | 'speedFactor' | 'jumpFactor' | 'bounceRestitution' | 'fallDistanceReduction';
+        readonly fallback: number;
+    }
+> = new Map([
+    ['friction', { column: 'friction', fallback: 0.6 }],
+    ['speedFactor', { column: 'speedFactor', fallback: 1 }],
+    ['jumpFactor', { column: 'jumpFactor', fallback: 1 }],
+    ['bounceRestitution', { column: 'bounceRestitution', fallback: 0 }],
+    ['fallDistanceReduction', { column: 'fallDistanceReduction', fallback: 0 }]
+]);
+
 /** Blocks that hold water, one of each shape, for the waterlogged light row. */
 const WATERLOGGED_LIGHT_SAMPLES = [
     'minecraft:oak_fence',
@@ -498,6 +513,33 @@ export const blockPropertyScenarios: readonly BehaviorScenario<BlockStateSubject
             const server = content.blocks.table.lightFilter[runtimeId];
             const java = numberOf(subject.java, 'lightDampening');
             return server === java ? undefined : `the light engine dampens light by ${String(server)}, Java ${java}`;
+        }
+    },
+    {
+        name: 'movement-properties',
+        java: "A body on the block slides, keeps its speed, jumps, bounces and counts its fall by the block's Java friction, speed factor, jump factor, bounce restitution and fall distance reduction.",
+        reference:
+            'Java Block.getFriction, getSpeedFactor, getJumpFactor, getBounceRestitution and getFallDistanceReduction, read by Entity.move, LivingEntity.getJumpPower, Entity.restituteMovementAfterCollisions and Block.fallOn',
+        aspects: () => ['movement'],
+        subjects: () =>
+            subjectsVarying([...MOVEMENT_FIELDS.keys()], (row) =>
+                [...MOVEMENT_FIELDS].some(([field, { fallback }]) =>
+                    anyState(row, field, (value) => value !== fallback)
+                )
+            ),
+        idOf: titleOf,
+        covers: (subject) => subject.javaId,
+        run: (subject) => {
+            const content = serverContent();
+            const runtimeId = content.blocks.types.get(subject.bedrock)?.state(subject.states).runtimeId;
+            if (runtimeId === undefined) return `the server has no state for ${subject.bedrock}`;
+            // The entity runtime's travel, jump, bounce and fall read these columns of the table.
+            const wrong = [...MOVEMENT_FIELDS].flatMap(([field, { column, fallback }]) => {
+                const java = typeof subject.java[field] === 'number' ? subject.java[field] : fallback;
+                const server = content.blocks.table[column][runtimeId] ?? fallback;
+                return sameFloat(server, java) ? [] : [`${field} ${server}, Java ${java}`];
+            });
+            return wrong.length === 0 ? undefined : `a body reads ${wrong.join('; ')}`;
         }
     },
     {
