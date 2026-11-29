@@ -460,6 +460,8 @@ export class TestEntityWorld {
 
     /** Every block a body moved into, with the body, in the order the host heard them. */
     public readonly stepOns: { at: EntityPosition; entity: number }[] = [];
+    /** The dropped stacks lava burned away, by id, in order. */
+    public readonly burnedAway: number[] = [];
 
     /** Every item cooldown the host was asked to start on a player's client. */
     public readonly itemCooldowns: { id: number; category: string; ticks: number }[] = [];
@@ -643,6 +645,7 @@ export class TestEntityWorld {
             },
             takeExperienceOrb: (playerId, orbId, value) => void this.orbsTaken.push({ playerId, orbId, value }),
             itemStackChanged: (itemId, count) => this.stackChanges.push({ itemId, count }),
+            itemBurnedAway: (itemId) => this.burnedAway.push(itemId),
             playSoundAt: (_at, sound) => this.sounds.push(sound),
             levelEvent: (at, event, data) => this.levelEvents.push({ at, event, data }),
             breakMinedBlock: (playerId, { x, y, z }) => void this.minedBreaks.push({ playerId, at: { x, y, z } }),

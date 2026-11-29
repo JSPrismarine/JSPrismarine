@@ -2440,6 +2440,23 @@ export class World implements Service {
     }
 
     /**
+     * A level sound event an entity makes at a point, after it may already be gone, such as the
+     * hiss of a stack lava burned away. Unlike {@link World.sendActorSound} it names no type, so
+     * the client plays the event's own sound rather than a mob's.
+     * @param entity - The entity it belongs to, by runtime id.
+     * @param position - Where it plays.
+     * @param sound - Which noise.
+     */
+    public playEntitySoundAt(entity: bigint, position: Vector3, sound: LevelSoundEvent): void {
+        if (!this.isHere(position)) return;
+        this.occurred({
+            kind: 'occurrence',
+            occurrence: 'actor-sound',
+            data: { entity, x: position.getX(), y: position.getY(), z: position.getZ(), sound, type: '' }
+        });
+    }
+
+    /**
      * A sound a block makes, such as the one it makes as it is placed, to the players near it.
      *
      * A level sound event rather than a named sound: the client picks the sound of whatever

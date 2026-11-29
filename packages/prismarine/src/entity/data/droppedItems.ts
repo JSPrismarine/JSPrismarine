@@ -27,7 +27,16 @@ import { defineComponentState, stateField } from '@jsprismarine/entities/compone
 import type { StoredItemStack } from '../../inventory/persistence';
 import { isStoredItemStack, itemDropOf } from '../../inventory/persistence';
 import { DamageCause, damageCauseOf } from '../DamageCause';
-import { HAZARD_DAMAGE, HAZARD_INTERVAL, VOID_DEPTH } from '../Environment';
+import {
+    FIRE_BLOCK_DAMAGE,
+    HAZARD_DAMAGE,
+    HAZARD_INTERVAL,
+    ON_FIRE_DAMAGE,
+    ON_FIRE_INTERVAL,
+    VOID_DEPTH,
+    igniteByContact
+} from '../Environment';
+import { LAVA, WATER, liquidOf } from '../../world/physics/BlockRules';
 import { sameDrop } from '../equipment';
 import { hazardOf } from '../ai/BlockView';
 import type { BoxBounds, CellShape } from './collision';
@@ -52,6 +61,15 @@ const PLAYER_BODY_HEIGHT = 1.8;
 
 /** How far beyond its box an item looks for a hazard it rests against, such as a cactus's side. */
 const HAZARD_CONTACT = 0.001;
+
+/** The harm of the first hazard among the blocks a stack touches, which are listed from the feet up. */
+const hazardIn = (touched: readonly string[]): string | undefined => {
+    for (const block of touched) {
+        const harm = hazardOf(block);
+        if (harm !== undefined) return harm;
+    }
+    return undefined;
+};
 
 /**
  * How fast a stack stuck in a block is pushed out, in blocks a tick. Java's
@@ -329,6 +347,8 @@ export interface DroppedItemsHost {
     give(playerId: number, itemId: number, stack: StoredItemStack): number;
     /** Tells clients a stack's count changed, the one way a client hears that a merge happened. */
     stackChanged(itemId: number, count: number): void;
+    /** Plays the hiss of a stack that lava burned away, where it lay. */
+    burnedAway?(itemId: number, at: EntityPosition): void;
 }
 
 /** The dropped stacks of one runtime, and the system that runs each of them once a tick. */
@@ -393,7 +413,14 @@ export class DroppedItems {
             this.host.remove(entity.id, 'fell_out_of_world');
             return;
         }
-        if (this.burn(entity, view, tuning)) return;
+        const touched = this.touchedBlocks(entity, tuning);
+        if (this.ignite(entity, touched) || this.burn(entity, view, touched)) {
+            // Lava hisses as it takes a stack and fire does not, which is all a client hears of it.
+            // @bdsSee burn-item-in-lava
+            // @bdsSee burn-item-in-fire
+            if (touched.some((block) => liquidOf(block) === LAVA)) this.host.burnedAway?.(entity.id, entity.position);
+            return;
+        }
         this.merge(entity, view, tuning);
         if (entity.removed !== undefined) return;
         this.pickUp(entity, tuning);
@@ -569,9 +596,9 @@ export class DroppedItems {
      * damage a player standing in the same block takes.
      * @returns Whether the stack burned away.
      */
-    private burn(entity: DataEntity, view: ItemView, tuning: ItemTuning): boolean {
+    private burn(entity: DataEntity, view: ItemView, touched: readonly string[]): boolean {
         if (this.host.gameTime() % HAZARD_INTERVAL !== 0) return false;
-        const cause = this.hazardAt(entity, tuning);
+        const cause = hazardIn(touched);
         if (cause === undefined) return false;
         const damage = HAZARD_DAMAGE[cause];
         if (damage === undefined || view.stack.count <= 0) return false;
@@ -579,20 +606,53 @@ export class DroppedItems {
         return entity.removed !== undefined;
     }
 
-    /** The harm of the first hazard block the stack's box touches, from the feet up. */
-    private hazardAt(entity: DataEntity, tuning: ItemTuning): string | undefined {
+    /**
+     * Keeps a stack's fire, which clients draw on it: lava and fire set it alight as they do any
+     * entity, water puts it out, and while it burns it takes `onFire` damage once a second, which
+     * burns away a stack taken out of the lava before long. A stack that resists fire never
+     * catches.
+     * @returns Whether the fire burned the stack away.
+     * @javaSee Entity.baseTick
+     * @javaSee Entity.lavaIgnite
+     * @javaSee BaseFireBlock.fireIgnite
+     */
+    private ignite(entity: DataEntity, touched: readonly string[]): boolean {
+        const { body } = entity;
+        if (this.resistsDamage(entity, DamageCause.Fire)) {
+            body.fireTicks = 0;
+            return false;
+        }
+        if (touched.some((block) => liquidOf(block) === WATER)) {
+            body.fireTicks = 0;
+            return false;
+        }
+        if (body.fireTicks > 0) {
+            if (body.fireTicks % ON_FIRE_INTERVAL === 0) this.hurt(entity, ON_FIRE_DAMAGE, 'fire_tick');
+            if (entity.removed !== undefined) return true;
+            body.fireTicks -= 1;
+        }
+        body.fireTicks = igniteByContact(
+            body.fireTicks,
+            touched.some((block) => liquidOf(block) === LAVA),
+            touched.some((block) => block in FIRE_BLOCK_DAMAGE)
+        );
+        return false;
+    }
+
+    /** The blocks the stack's box touches, from the feet up. */
+    private touchedBlocks(entity: DataEntity, tuning: ItemTuning): string[] {
         const { x, z } = entity.position;
         const feet = entity.position.y - tuning.positionOffset;
         const half = entity.facts.box.width / 2 + HAZARD_CONTACT;
         const top = feet + entity.facts.box.height;
+        const touched: string[] = [];
         for (let y = Math.floor(feet - HAZARD_CONTACT); y <= Math.floor(top); y += 1)
             for (let bx = Math.floor(x - half); bx <= Math.floor(x + half); bx += 1)
                 for (let bz = Math.floor(z - half); bz <= Math.floor(z + half); bz += 1) {
                     const block = this.host.blockAt({ x: bx, y, z: bz });
-                    const harm = block === undefined ? undefined : hazardOf(block);
-                    if (harm !== undefined) return harm;
+                    if (block !== undefined) touched.push(block);
                 }
-        return undefined;
+        return touched;
     }
 
     /**

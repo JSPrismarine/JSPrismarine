@@ -368,7 +368,9 @@ describe('a strider', () => {
             'minecraft:movement': { value: 0.175 },
             'minecraft:physics': {},
             'minecraft:collision_box': { width: 0.9, height: 1.7 },
-            'minecraft:navigation.walk': { can_walk_in_lava: true, can_sink: false }
+            'minecraft:navigation.walk': { can_walk_in_lava: true, can_sink: false },
+            // As Bedrock's strider declares it, so the lava it wades through does not set it alight.
+            'minecraft:fire_immune': {}
         }
     };
 

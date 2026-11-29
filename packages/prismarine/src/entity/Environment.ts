@@ -84,8 +84,38 @@ export const HAZARD_DAMAGE: Readonly<Record<string, number>> = {
  *
  * Vanilla's eight seconds. It is what makes walking through a fire worse than walking past one,
  * and what makes water worth running to.
+ * @javaSee BaseFireBlock.fireIgnite
  */
 export const BURN_TICKS = 160;
+
+/**
+ * How long something keeps burning after it leaves lava, in ticks: Java's fifteen seconds.
+ * @javaSee Entity.lavaIgnite
+ */
+export const LAVA_BURN_TICKS = 300;
+
+/**
+ * The fire blocks, and the `inFire` damage each deals every tick something stands in it, which a
+ * blow's grace period spaces out: Java's `FireBlock` and `SoulFireBlock` pass 1 and 2 to
+ * `BaseFireBlock`.
+ * @javaSee BaseFireBlock.entityInside
+ */
+export const FIRE_BLOCK_DAMAGE: Readonly<Record<string, number>> = {
+    'minecraft:fire': 1,
+    'minecraft:soul_fire': 2
+};
+
+/**
+ * The longer of the burn an entity has left and the one its contact gives it, as Java's
+ * `Entity.igniteForTicks` keeps the longer.
+ * @param fireTicks - The burn it has left.
+ * @param inLava - Whether it touches lava.
+ * @param inFire - Whether it touches a fire block.
+ * @returns How long it burns from now.
+ * @javaSee Entity.igniteForTicks
+ */
+export const igniteByContact = (fireTicks: number, inLava: boolean, inFire: boolean): number =>
+    Math.max(fireTicks, inLava ? LAVA_BURN_TICKS : 0, inFire ? BURN_TICKS : 0);
 
 /** Half-hearts a tick of suffocation costs, and how often - vanilla charges it every tick. */
 export const SUFFOCATION_DAMAGE = 1;
@@ -95,6 +125,16 @@ export const SUFFOCATION_INTERVAL = 10;
 export const VOID_DEPTH = 64;
 export const VOID_DAMAGE = 4;
 export const VOID_INTERVAL = 10;
+
+/**
+ * How often a burning entity takes `onFire` damage, in ticks: Java's `Entity.baseTick` hurts it
+ * whenever its fire ticks are a multiple of 20.
+ * @javaSee Entity.baseTick
+ */
+export const ON_FIRE_INTERVAL = 20;
+
+/** The `onFire` damage a burning entity takes each {@link ON_FIRE_INTERVAL}, in half-hearts. */
+export const ON_FIRE_DAMAGE = 1;
 
 /** Half-hearts lost per second once the breath runs out, as in vanilla. */
 export const DROWNING_DAMAGE = 2;
