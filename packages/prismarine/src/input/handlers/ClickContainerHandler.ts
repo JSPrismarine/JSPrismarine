@@ -13,6 +13,8 @@ import { sameItem } from '../../inventory/stackMoves';
 import { openContainerContents, openContainerSlots } from '../../inventory/containerStore';
 import type { OpenContainerSlots } from '../../inventory/containerStore';
 import { furnaceWindow } from '../../inventory/furnaceWindow';
+import { ENCHANTING_ITEM_SLOT, enchantingWindow, tableSlotsOf } from '../../inventory/enchantingWindow';
+import { refreshEnchantOptions } from '../../enchantment/enchantingTable';
 import { otherViewersOf, windowBlockOf } from '../../inventory/containerViewers';
 import { INVENTORY_RESULT_SLOT, inventoryWindow } from '../../inventory/inventoryWindow';
 import type { InventorySlot, WindowGrid } from '../../inventory/inventoryWindow';
@@ -109,7 +111,9 @@ export default class ClickContainerHandler implements IntentHandler<'clickContai
                       ? []
                       : blockWindow.screen === WindowTypes.WORKBENCH
                         ? this.clickWorkbench(session, blockWindow, click, creative, services)
-                        : this.clickBlock(session, blockWindow, click, creative, step);
+                        : blockWindow.screen === WindowTypes.ENCHANTMENT
+                          ? this.clickEnchanting(session, blockWindow, click, creative, step, services)
+                          : this.clickBlock(session, blockWindow, click, creative, step);
             if (thrown.length > 0)
                 step.output(session.getWorld().dropFromPlayer(player, [...thrown], session.runtimeId));
         }
@@ -118,6 +122,8 @@ export default class ClickContainerHandler implements IntentHandler<'clickContai
         step.output(session.sendOwnSlot('cursor', 0));
         if (blockWindow?.screen === WindowTypes.WORKBENCH) {
             step.output(session.presenter.showContainerSlots(blockWindow, this.workbenchSlots(session, services)));
+        } else if (blockWindow?.screen === WindowTypes.ENCHANTMENT) {
+            step.output(session.presenter.showContainerSlots(blockWindow, tableSlotsOf(blockWindow)));
         } else if (blockWindow !== undefined) {
             const contents = openContainerContents(session, windowBlockOf(blockWindow), blockWindow.identifier);
             step.output(
@@ -189,6 +195,35 @@ export default class ClickContainerHandler implements IntentHandler<'clickContai
             creative,
             services
         );
+    }
+
+    /**
+     * Carries a click out in an enchanting table's screen, over the two slots the window keeps, and
+     * redraws the table's rows when the item in it changed, as vanilla's menu does on any change.
+     * @returns What the click threw.
+     * @javaSee EnchantmentMenu.slotsChanged
+     */
+    private clickEnchanting(
+        session: PlayerSession,
+        open: OpenBlockContainer,
+        click: ContainerClick,
+        creative: boolean,
+        step: InputContext['step'],
+        services: InputContext['services']
+    ): readonly Item[] {
+        const before = open.inputs[ENCHANTING_ITEM_SLOT] ?? null;
+        const table: WindowGrid = {
+            get: (slot) => open.inputs[slot] ?? null,
+            set: (slot, item) => {
+                open.inputs[slot] = item;
+            }
+        };
+        const window = enchantingWindow(session.getPlayer().getInventory(), table);
+        const outcome = clickWindow(window, click, creative, dragFor(session, open.windowId));
+        if ((open.inputs[ENCHANTING_ITEM_SLOT] ?? null) !== before) {
+            step.output(refreshEnchantOptions(session, open, services.content.enchantments, session.getWorld()));
+        }
+        return outcome.thrown;
     }
 
     /**
