@@ -1,15 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
 import type { Logger } from '@jsprismarine/logger';
-import { inputContext } from '../../../testing/handlerContext.test.helper';
-import { stub } from '../../../testing/stub.test.helper';
-import { STEVE } from '../../../testing/sessionIdentity.test.helper';
-import type PlayerSession from '../../../player/PlayerSession';
-import type { Arrival } from '../../../player/PlayerSession';
-import ServerboundLoadingScreenPacket, {
-    ServerboundLoadingScreenPacketType
-} from '@jsprismarine/protocol/bedrock/packet/ServerboundLoadingScreenPacket';
-import ServerboundLoadingScreenHandler from './ServerboundLoadingScreenHandler';
+import { inputContext } from '../../testing/handlerContext.test.helper';
+import { stub } from '../../testing/stub.test.helper';
+import { STEVE } from '../../testing/sessionIdentity.test.helper';
+import type PlayerSession from '../../player/PlayerSession';
+import type { Arrival } from '../../player/PlayerSession';
+import CloseLoadingScreenHandler from './CloseLoadingScreenHandler';
+import OpenLoadingScreenHandler from './OpenLoadingScreenHandler';
 
 const fakeSession = ({ open = [], pending }: { open?: number[]; pending?: number } = {}) => {
     const logged: string[] = [];
@@ -42,27 +40,13 @@ const fakeSession = ({ open = [], pending }: { open?: number[]; pending?: number
     return { logged, ended, completed, released, context, outputs, settled };
 };
 
-describe('ServerboundLoadingScreenHandler', () => {
-    it('logs the join screen when the id is absent', () => {
-        const { logged, context } = fakeSession();
-        const packet = new ServerboundLoadingScreenPacket({
-            loadingScreenType: ServerboundLoadingScreenPacketType.StartLoadingScreen,
-            loadingScreenId: null
-        });
-
-        new ServerboundLoadingScreenHandler().handle(packet, context);
-
-        expect(logged).toEqual(['Steve opened the join loading screen']);
-    });
+describe('CloseLoadingScreenHandler', () => {
+    const close = (id: number) => ({ kind: 'closeLoadingScreen', id }) as const;
 
     it('closes the screen on the session when the client reports the id it was given', async () => {
         const { logged, ended, context, settled } = fakeSession({ open: [3] });
-        const packet = new ServerboundLoadingScreenPacket({
-            loadingScreenType: ServerboundLoadingScreenPacketType.EndLoadingScreen,
-            loadingScreenId: 3
-        });
 
-        new ServerboundLoadingScreenHandler().handle(packet, context);
+        new CloseLoadingScreenHandler().handle(close(3), context);
         await settled();
 
         expect(ended).toEqual([3]);
@@ -71,12 +55,8 @@ describe('ServerboundLoadingScreenHandler', () => {
 
     it('finishes the pending dimension change when its screen closes', async () => {
         const { logged, completed, context, outputs, settled } = fakeSession({ open: [3], pending: 3 });
-        const packet = new ServerboundLoadingScreenPacket({
-            loadingScreenType: ServerboundLoadingScreenPacketType.EndLoadingScreen,
-            loadingScreenId: 3
-        });
 
-        new ServerboundLoadingScreenHandler().handle(packet, context);
+        new CloseLoadingScreenHandler().handle(close(3), context);
         // Finished in the handler, whose unit holds the end of the pending change; its sends are
         // queued, and nothing waits behind the handler.
         expect(outputs).toHaveLength(0);
@@ -89,12 +69,8 @@ describe('ServerboundLoadingScreenHandler', () => {
 
     it('logs a closed screen that is not the pending change and leaves the change pending', async () => {
         const { logged, completed, context, settled } = fakeSession({ open: [2, 3], pending: 3 });
-        const packet = new ServerboundLoadingScreenPacket({
-            loadingScreenType: ServerboundLoadingScreenPacketType.EndLoadingScreen,
-            loadingScreenId: 2
-        });
 
-        new ServerboundLoadingScreenHandler().handle(packet, context);
+        new CloseLoadingScreenHandler().handle(close(2), context);
         await settled();
 
         // The session is asked and says no; the id did not match.
@@ -104,25 +80,21 @@ describe('ServerboundLoadingScreenHandler', () => {
 
     it('says so when the closed id matches no screen the session opened', async () => {
         const { logged, context, settled } = fakeSession();
-        const packet = new ServerboundLoadingScreenPacket({
-            loadingScreenType: ServerboundLoadingScreenPacketType.EndLoadingScreen,
-            loadingScreenId: 9
-        });
 
-        new ServerboundLoadingScreenHandler().handle(packet, context);
+        new CloseLoadingScreenHandler().handle(close(9), context);
         await settled();
 
         expect(logged).toEqual(['Steve closed loading screen 9, which this session never opened']);
     });
+});
+
+describe('OpenLoadingScreenHandler', () => {
+    const open = (id: number) => ({ kind: 'openLoadingScreen', id }) as const;
 
     it('logs an opening and closes nothing, since the session already knows the id', async () => {
         const { logged, ended, released, context, settled } = fakeSession({ open: [3] });
-        const packet = new ServerboundLoadingScreenPacket({
-            loadingScreenType: ServerboundLoadingScreenPacketType.StartLoadingScreen,
-            loadingScreenId: 3
-        });
 
-        new ServerboundLoadingScreenHandler().handle(packet, context);
+        new OpenLoadingScreenHandler().handle(open(3), context);
         await settled();
 
         expect(ended).toEqual([]);
@@ -132,12 +104,8 @@ describe('ServerboundLoadingScreenHandler', () => {
 
     it("releases the pending change's arrival columns when its screen opens", async () => {
         const { logged, released, context, outputs, settled } = fakeSession({ open: [3], pending: 3 });
-        const packet = new ServerboundLoadingScreenPacket({
-            loadingScreenType: ServerboundLoadingScreenPacketType.StartLoadingScreen,
-            loadingScreenId: 3
-        });
 
-        new ServerboundLoadingScreenHandler().handle(packet, context);
+        new OpenLoadingScreenHandler().handle(open(3), context);
         // Released in the handler; the columns are a send the step waits for.
         expect(released).toEqual([3]);
         expect(outputs).toHaveLength(1);

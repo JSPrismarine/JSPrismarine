@@ -16,7 +16,9 @@ import EditCommandBlockHandler from './handlers/EditCommandBlockHandler';
 import EditCommandMinecartHandler from './handlers/EditCommandMinecartHandler';
 import EditStructureBlockHandler from './handlers/EditStructureBlockHandler';
 import EmoteHandler from './handlers/EmoteHandler';
+import CloseLoadingScreenHandler from './handlers/CloseLoadingScreenHandler';
 import FinishCreditsHandler from './handlers/FinishCreditsHandler';
+import OpenLoadingScreenHandler from './handlers/OpenLoadingScreenHandler';
 import HoldButtonsHandler from './handlers/HoldButtonsHandler';
 import InteractEntityHandler from './handlers/InteractEntityHandler';
 import JumpHandler from './handlers/JumpHandler';
@@ -81,7 +83,9 @@ export {
     EditCommandMinecartHandler,
     EditStructureBlockHandler,
     EmoteHandler,
+    CloseLoadingScreenHandler,
     FinishCreditsHandler,
+    OpenLoadingScreenHandler,
     HoldButtonsHandler,
     InteractEntityHandler,
     JumpHandler,

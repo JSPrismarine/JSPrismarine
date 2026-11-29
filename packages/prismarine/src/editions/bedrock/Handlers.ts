@@ -32,7 +32,6 @@ import ServerSettingsRequestHandler from './handler/ServerSettingsRequestHandler
 import ServerboundDataDrivenScreenClosedHandler from './handler/ServerboundDataDrivenScreenClosedHandler';
 import ServerboundDataStoreHandler from './handler/ServerboundDataStoreHandler';
 import ServerboundDiagnosticsHandler from './handler/ServerboundDiagnosticsHandler';
-import ServerboundLoadingScreenHandler from './handler/ServerboundLoadingScreenHandler';
 import ServerboundPackSettingChangeHandler from './handler/ServerboundPackSettingChangeHandler';
 import SetActorLinkHandler from './handler/SetActorLinkHandler';
 import SetDifficultyHandler from './handler/SetDifficultyHandler';
@@ -77,7 +76,6 @@ export {
     ServerboundDataDrivenScreenClosedHandler,
     ServerboundDataStoreHandler,
     ServerboundDiagnosticsHandler,
-    ServerboundLoadingScreenHandler,
     ServerboundPackSettingChangeHandler,
     SetActorLinkHandler,
     SetDifficultyHandler,
