@@ -24,6 +24,7 @@ import {
     runOnce,
     stopActiveRuns
 } from './benchmark.mts';
+import { PLAY_BEHAVIORS } from './fleet.mts';
 import { readInputs } from './inputs.mts';
 import { RESULTS_SCHEMA, SCENARIO_IDS, SERVER_IDS, failedJspRuns, mergeSettings } from './results.mts';
 import { resultsDirName } from './resultsFiles.mts';
@@ -51,6 +52,8 @@ const HELP = `Usage: pnpm run bench:servers [options]
   --steps <n>             Teleports per bot in the travel phase (6).
   --step-blocks <n>       Blocks per teleport (64).
   --idle <seconds>        Length of the idle phase (30).
+  --play <seconds>        Length of the play phase, in which the bots walk, look around and
+                          break blocks; 0 leaves it out (60).
   --seed <n>              World seed on every server (1).
   --port <n>              Port every server listens on (19132, each server's default).
   --cooldown <seconds>    Longest wait for the load to settle before a run (180).
@@ -71,6 +74,7 @@ const OPTIONS = {
     steps: { type: 'string', default: '6' },
     'step-blocks': { type: 'string', default: '64' },
     idle: { type: 'string', default: '30' },
+    play: { type: 'string', default: '60' },
     seed: { type: 'string', default: '1' },
     port: { type: 'string', default: String(DEFAULT_PORT) },
     cooldown: { type: 'string', default: '180' },
@@ -90,6 +94,13 @@ const positiveInteger = (value: string, flag: string): number => {
     const parsed = Number(value);
     if (!Number.isInteger(parsed) || parsed < 1)
         throw new Error(`--${flag} takes a whole number of at least 1, got ${value}`);
+    return parsed;
+};
+
+const nonNegativeInteger = (value: string, flag: string): number => {
+    const parsed = Number(value);
+    if (!Number.isInteger(parsed) || parsed < 0)
+        throw new Error(`--${flag} takes a whole number of at least 0, got ${value}`);
     return parsed;
 };
 
@@ -173,6 +184,8 @@ const main = async (): Promise<void> => {
         // the highest terrain otherwise; creative mode keeps a falling bot alive.
         teleportY: id === 'flat' ? -60 : 200,
         idleMs: positiveInteger(values.idle, 'idle') * 1000,
+        playMs: nonNegativeInteger(values.play, 'play') * 1000,
+        playBehaviors: PLAY_BEHAVIORS,
         stepTimeoutMs: id === 'flat' ? 60_000 : 300_000
     }));
 

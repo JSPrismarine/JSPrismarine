@@ -119,6 +119,28 @@ describe('summarize', () => {
         expect(perSecond.max).toBe(150);
     });
 
+    it('reads the play phase as a share of a core, and gives no play figure for a file from before it', () => {
+        const played = (round: number, cpuMs: number) =>
+            run(
+                round,
+                {},
+                {
+                    phases: {
+                        join: phase(),
+                        travel: phase(),
+                        idle: phase(),
+                        play: phase({ cpuMs, wallMs: 60_000, columns: 40 })
+                    }
+                }
+            );
+        const summary = summarize(results([played(0, 6_000), played(1, 12_000), run(2, {})], [true, true, true]));
+        const metrics = summary.cells[0]!.metrics;
+
+        expect(metrics.playCpuPercent.values).toEqual([10, 20]);
+        expect(metrics.playColumns.values).toEqual([40, 40]);
+        expect(summarize(results([run(0, {})], [true])).cells[0]!.metrics.playCpuPercent.n).toBe(0);
+    });
+
     it('leaves failed runs out of the figures and lists why they failed', () => {
         const summary = summarize(
             results(

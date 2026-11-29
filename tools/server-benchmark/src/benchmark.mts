@@ -4,7 +4,8 @@
  * A run has four parts. Startup ends when the first bot stands in the world. Join starts when the
  * server prints that it listens, connects the bots one at a time, waits for their first views, teleports them to the origin and waits again.
  * Travel teleports every bot outward along its own heading, a fixed distance per step, and waits
- * for the new chunks after each step. Idle leaves the bots standing for a fixed time. CPU time and
+ * for the new chunks after each step. Idle leaves the bots standing for a fixed time, and play then
+ * has them walk, look around and break blocks where travel left them, for a fixed time. CPU time and
  * what the bots received are read at each boundary; memory is sampled throughout.
  */
 import { execFileSync } from 'node:child_process';
@@ -151,6 +152,11 @@ const phase = async (
     const before: FleetCounters = fleet.counters();
     const stepsTimedOut = await body();
     const after = fleet.counters();
+    const actions = Object.fromEntries(
+        Object.entries(after.actions)
+            .map(([action, count]) => [action, count - (before.actions[action] ?? 0)] as const)
+            .filter(([, count]) => count > 0)
+    );
     return {
         wallMs: Math.round(performance.now() - startedAt),
         cpuMs: Math.round(monitor.sample().cpuMs - cpuBefore),
@@ -158,7 +164,8 @@ const phase = async (
         columnPackets: after.columnPackets - before.columnPackets,
         sections: after.sections - before.sections,
         bytesReceived: after.bytesReceived - before.bytesReceived,
-        stepsTimedOut
+        stepsTimedOut,
+        actions
     };
 };
 
@@ -286,6 +293,20 @@ export const runOnce = async (options: RunOptions): Promise<RunResult> => {
         idleRssBytes = tree.sample().rssBytes;
         log(`idle: ${(idle.cpuMs / 1000).toFixed(1)} CPU s over ${(idle.wallMs / 1000).toFixed(0)} s`);
         phases = { join, travel, idle };
+
+        // After idle, so the idle figures stay comparable with files written before play existed.
+        // Each bot plays where travel left it, so every bot has an area of the world to itself.
+        const playMs = scenario.playMs ?? 0;
+        if (playMs > 0) {
+            const play = await phase(tree, fleet, async () => {
+                fleet.setPlaying(true);
+                await sleep(playMs);
+                fleet.setPlaying(false);
+                return 0;
+            });
+            log(`play: ${(play.cpuMs / 1000).toFixed(1)} CPU s over ${(play.wallMs / 1000).toFixed(0)} s`);
+            phases = { join, travel, idle, play };
+        }
         if (fleet.connectedCount() < scenario.bots) {
             error = `${scenario.bots - fleet.connectedCount()} bots left early: ${fleet.disconnects().join('; ')}`;
         }
