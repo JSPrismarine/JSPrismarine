@@ -712,6 +712,38 @@ static JSModuleDef *host_module(jsh_engine *engine, JSContext *ctx, const char *
 	return module;
 }
 
+/* Asks the host for the name a module specifier reaches, as QuickJS's module normalizer. */
+static char *resolve_module(JSContext *ctx, const char *base, const char *name, void *opaque) {
+	jsh_engine *engine = opaque;
+	writer out = {engine, 0, 0, NULL, 0, 0, 0};
+	write_string(&out, base, strlen(base));
+	write_string(&out, name, strlen(name));
+	if (out.failed) {
+		JS_ThrowInternalError(ctx, "the module name does not fit the host's buffer");
+		return NULL;
+	}
+	JSContext *saved = engine->ctx;
+	engine->ctx = ctx;
+	int32_t length = engine->host(JSH_OP_RESOLVE_MODULE, context_id(engine, ctx), out.length);
+	/* The host's error is thrown in the importing context, like the name it answers for. */
+	if (length == -1) throw_host_error(engine, -1);
+	engine->ctx = saved;
+	if (length == -1) return NULL;
+	reader in = {engine->buffer, length, 0};
+	const char *text;
+	uint32_t text_length;
+	if (length < 0 || length > engine->capacity || read_string(&in, &text, &text_length) < 0 ||
+		in.position != length) {
+		JS_ThrowInternalError(ctx, "the host returned no name for module '%s'", name);
+		return NULL;
+	}
+	char *resolved = js_malloc(ctx, (size_t)text_length + 1);
+	if (!resolved) return NULL;
+	memcpy(resolved, text, (size_t)text_length);
+	resolved[text_length] = 0;
+	return resolved;
+}
+
 static JSModuleDef *load_module(JSContext *ctx, const char *name, void *opaque) {
 	jsh_engine *engine = opaque;
 	size_t name_length = strlen(name);
@@ -1035,7 +1067,7 @@ jsh_engine *jsh_engine_create(jsh_host_fn host, uint8_t *buffer, int32_t capacit
 	JS_SetRuntimeOpaque(engine->rt, engine);
 	if (stack_size > 0) JS_SetMaxStackSize(engine->rt, (size_t)stack_size);
 	JS_SetInterruptHandler(engine->rt, interrupt, engine);
-	JS_SetModuleLoaderFunc(engine->rt, NULL, load_module, engine);
+	JS_SetModuleLoaderFunc(engine->rt, resolve_module, load_module, engine);
 
 	if (add_context(engine) < 0) {
 		JS_FreeRuntime(engine->rt);

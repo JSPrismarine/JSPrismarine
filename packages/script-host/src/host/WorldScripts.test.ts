@@ -1,4 +1,4 @@
-import { rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
@@ -109,6 +109,27 @@ describe.skipIf(!scriptHostAvailable())('WorldScripts', () => {
         const { log } = start([pack]);
         expect(log.lines.filter((line) => line.startsWith('error'))).toEqual([]);
         expect(log.printed()).toEqual(['helper helper']);
+    });
+
+    it('reads a bare import from the scripts folder and evaluates a file once however it is spelled, as BDS does', () => {
+        const pack = writePack(`import { handler } from './events/melee.events.handler';
+            import { item } from 'items/item.handler';
+            console.warn(handler.item === item, handler.again === item);`);
+        mkdirSync(join(pack.directory, 'scripts', 'events'));
+        mkdirSync(join(pack.directory, 'scripts', 'items'));
+        writeFileSync(
+            join(pack.directory, 'scripts', 'events', 'melee.events.handler.js'),
+            `import { item } from 'items/item.handler';
+            import { item as again } from '../items/item.handler.js';
+            export const handler = { item, again };`
+        );
+        writeFileSync(
+            join(pack.directory, 'scripts', 'items', 'item.handler.js'),
+            "console.warn('evaluated'); export const item = {};"
+        );
+        const { log } = start([pack]);
+        expect(log.lines.filter((line) => line.startsWith('error'))).toEqual([]);
+        expect(log.printed()).toEqual(['evaluated', 'true true']);
     });
 
     it('names the pack and the call site of a console call that prints nothing', () => {

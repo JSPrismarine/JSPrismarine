@@ -5,8 +5,8 @@
  */
 import { ScriptHostErrors } from '@jsprismarine/errors/script-host';
 
-import { existsSync, readFileSync, readdirSync, realpathSync } from 'node:fs';
-import { isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { existsSync, readFileSync, readdirSync, realpathSync, statSync } from 'node:fs';
+import { isAbsolute, join, posix, relative, resolve, sep } from 'node:path';
 
 import { isRecord } from '../isRecord';
 import type { ModuleDependency } from '../shape/resolve';
@@ -119,10 +119,36 @@ const packFilePath = (pack: ScriptPack, path: string): string | undefined => {
     return isBelow(realpathSync(root), target) ? target : undefined;
 };
 
+/** The folder of a pack that holds its scripts, which a bare import is read from. */
+const SCRIPTS_FOLDER = 'scripts';
+
+/**
+ * The path of a pack's file that a script's import reaches, as BDS resolves it, with `/` between
+ * folders. A specifier that starts with `.` is read from the importing module's folder, and any
+ * other from the pack's `scripts` folder, so `items/item.handler` imported anywhere is
+ * `scripts/items/item.handler.js`. A path that names no file gains `.js` when that names one, as
+ * `./close_open_vent` reaches `close_open_vent.js`. Every spelling of a file gives the same path,
+ * so the file is one module however it is imported.
+ * @param pack - The pack the importing module belongs to.
+ * @param base - The importing module's path in the pack.
+ * @param specifier - The specifier as the import wrote it, which does not start with `@`.
+ * @returns The path, which names no file when the import reaches none.
+ */
+export const packModulePath = (pack: ScriptPack, base: string, specifier: string): string => {
+    const path = specifier.startsWith('.')
+        ? posix.join(posix.dirname(base), specifier)
+        : posix.join(SCRIPTS_FOLDER, specifier);
+    const isFile = (candidate: string): boolean => {
+        const target = packFilePath(pack, candidate);
+        return target !== undefined && statSync(target).isFile();
+    };
+    return isFile(path) || !isFile(`${path}.js`) ? path : `${path}.js`;
+};
+
 /** Every JavaScript file of a pack's `scripts` folder, by its path relative to the pack. */
 export const packScripts = (pack: ScriptPack): Map<string, string> => {
     const scripts = new Map<string, string>();
-    const root = join(pack.directory, 'scripts');
+    const root = join(pack.directory, SCRIPTS_FOLDER);
     if (!existsSync(root)) return scripts;
     for (const entry of readdirSync(root, { recursive: true, withFileTypes: true })) {
         if (!entry.isFile() || !entry.name.endsWith('.js')) continue;

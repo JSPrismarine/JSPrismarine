@@ -86,7 +86,7 @@ import { GAMETEST_TAG, gametestImplementations } from './serverGametest';
 import type { EntityKey } from './serverObjects';
 import { entityKeyOf, PLAYER, TAG } from './serverObjects';
 import type { ScriptConfig, ScriptModuleConfig, ScriptPack } from './pack';
-import { packLabel, packScripts, readPackBytes, readPackFile } from './pack';
+import { packLabel, packModulePath, packScripts, readPackBytes, readPackFile } from './pack';
 import { PackForms, SERVER_UI } from './PackForms';
 import { DataDrivenUi } from './dataDrivenUi';
 import { ScriptForms } from './ScriptForms';
@@ -741,7 +741,8 @@ export class WorldScripts {
         const watchdog = this.options.watchdog;
         const engine = this.options.library.createEngine({
             ...(watchdog?.memoryLimit === undefined ? {} : { memoryLimit: watchdog.memoryLimit }),
-            loadModule: (name, context) => this.loadModule(name, context)
+            loadModule: (name, context) => this.loadModule(name, context),
+            resolveModule: (base, specifier, context) => this.resolveModule(base, specifier, context)
         });
         // BDS's hang threshold is for a single tick, and no one callback may take more than it either.
         engine.setBudget({ perCallback: this.tickBudget(), perTick: this.tickBudget() });
@@ -1113,10 +1114,14 @@ export class WorldScripts {
             return loaded.placeholders;
         }
         if (name.startsWith('@')) throw unrecognized(name);
-        // BDS resolves an import without an extension, such as `./close_open_vent`, to the `.js`
-        // file beside it, and published packs rely on it. The engine keys the module by the name
-        // as imported, so a file imported both ways evaluates once per spelling.
-        return readPackFile(loaded.pack, name) ?? readPackFile(loaded.pack, `${name}.js`);
+        return readPackFile(loaded.pack, name);
+    }
+
+    /** Names a pack file the way {@link packModulePath} does, and a Script API module by its own name. */
+    private resolveModule(base: string, specifier: string, context: ScriptContextId): string {
+        const loaded = this.byContext.get(context);
+        if (loaded === undefined || specifier.startsWith('@')) return specifier;
+        return packModulePath(loaded.pack, base, specifier);
     }
 
     /**
