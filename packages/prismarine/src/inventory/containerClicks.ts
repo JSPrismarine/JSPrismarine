@@ -7,10 +7,9 @@
  * with a hotbar slot, Q throws, and a double-click gathers every matching stack onto the cursor.
  * Each comes down to the moves of `stackMoves`, over a window the caller lays out.
  *
- * Not yet: a drag across slots, which takes three clicks the server has to remember
- * (`quickCraft`), and a slot the window does not apply clicks to, such as the crafting grid. A
- * click the window does not apply changes nothing, and the caller shows the window back as it
- * stands.
+ * A drag across slots (`quickCraft`) takes a click to start, one per slot it passes and one to
+ * end, which the caller keeps between clicks as a {@link DragState}. A click on a slot the window
+ * does not apply clicks to changes nothing, and the caller shows the window back as it stands.
  * @javaSee AbstractContainerMenu.doClick
  */
 import type { Item } from '../item/Item';
@@ -71,6 +70,109 @@ export interface ClickOutcome {
 }
 
 const NOT_APPLIED: ClickOutcome = { applied: false, thrown: [] };
+
+/** How a drag spreads the carried stack: evenly with the left button, one each with the right, a full stack each with the middle. */
+type DragType = 0 | 1 | 2;
+
+/** A drag across a window's slots in progress, which lasts from its starting click to its last. */
+export interface DragState {
+    /** 0 between drags, 1 while one passes over slots. */
+    status: 0 | 1;
+    type: DragType;
+    /** The window slots the drag passed, in the order it passed them. */
+    readonly slots: Set<number>;
+}
+
+/** A window's state between drags. */
+export const newDragState = (): DragState => ({ status: 0, type: 0, slots: new Set() });
+
+/**
+ * Ends a drag under way, as any click but a drag's own does in vanilla.
+ * @returns Whether a drag was under way, in which case the click that ended it does nothing else.
+ */
+export const endDrag = (drag: DragState): boolean => {
+    const underWay = drag.status !== 0;
+    drag.status = 0;
+    drag.slots.clear();
+    return underWay;
+};
+
+const resetDrag = (drag: DragState): ClickOutcome => {
+    endDrag(drag);
+    return NOT_APPLIED;
+};
+
+/** How many items a drag puts in each slot it passed, on top of what the slot holds. */
+const dragShare = (type: DragType, slots: number, carried: Item): number =>
+    type === 0 ? Math.floor(carried.getAmount() / slots) : type === 1 ? 1 : carried.getMaxAmount();
+
+/** Whether a drag may put the carried stack in a slot: empty, or holding the same item with room. */
+const takesDrag = <S>(window: ClickWindow<S>, slot: S, carried: Item): boolean => {
+    const held = window.read(slot);
+    if (window.capacity(slot, carried) === 0) return false;
+    return held === null || (sameItem(held, carried) && held.getAmount() <= held.getMaxAmount());
+};
+
+/**
+ * One click of a drag: its start names how the stack spreads, each slot it passes is added while the
+ * carried stack has an item for it, and its end spreads the stack over them. A drag over one slot is
+ * a click on it; a middle-button drag is only for a player with infinite materials.
+ * @javaSee AbstractContainerMenu.getQuickCraftPlaceCount
+ */
+const dragClick = <S>(
+    window: ClickWindow<S>,
+    { slot: index, button }: ContainerClick,
+    creative: boolean,
+    drag: DragState
+): ClickOutcome => {
+    const stage = button & 3;
+    const previous = drag.status;
+    // A stage out of order ends the drag: only another slot, or the end, follows a start.
+    if ((previous !== 1 || stage !== 2) && previous !== stage) return resetDrag(drag);
+    const carried = window.read(window.cursor);
+    if (carried === null) return resetDrag(drag);
+    if (stage === 0) {
+        const type = (button >> 2) & 3;
+        if (!(type === 0 || type === 1 || (type === 2 && creative))) return resetDrag(drag);
+        drag.status = 1;
+        drag.type = type;
+        drag.slots.clear();
+        return NOT_APPLIED;
+    }
+    if (stage === 1) {
+        const slot = window.slots[index];
+        if (
+            slot !== undefined &&
+            window.clickable(index) &&
+            takesDrag(window, slot, carried) &&
+            (drag.type === 2 || carried.getAmount() > drag.slots.size)
+        ) {
+            drag.slots.add(index);
+        }
+        return NOT_APPLIED;
+    }
+    const passed = [...drag.slots];
+    const type = drag.type;
+    resetDrag(drag);
+    if (passed.length === 0) return NOT_APPLIED;
+    if (passed.length === 1) {
+        const [only] = passed;
+        return type === 2 ? NOT_APPLIED : pickup(window, { slot: only!, button: type, input: 'pickup' });
+    }
+    let left = carried.getAmount();
+    const share = dragShare(type, passed.length, carried);
+    for (const at of passed) {
+        const slot = window.slots[at];
+        if (slot === undefined || !takesDrag(window, slot, carried)) continue;
+        if (type !== 2 && carried.getAmount() < passed.length) continue;
+        const held = window.read(slot)?.getAmount() ?? 0;
+        const placed = Math.min(share + held, carried.getMaxAmount(), window.capacity(slot, carried));
+        left -= placed - held;
+        window.write(slot, splitOff(carried, placed));
+    }
+    window.write(window.cursor, left > 0 ? carried.withCount(left) : null);
+    return { applied: true, thrown: [] };
+};
 
 /** How many of `item` fit on top of what the slot holds, by its capacity. */
 const roomFor = <S>(window: ClickWindow<S>, slot: S, item: Item): number =>
@@ -223,10 +325,19 @@ const gather = <S>(window: ClickWindow<S>, index: number, button: number): Click
  * @param window - The window.
  * @param click - The click.
  * @param creative - Whether the player has infinite materials, which a middle click copies with.
+ * @param drag - The window's drag under way, kept by the caller between clicks.
  * @returns What it did. A click the window does not apply changes nothing.
  */
-export const clickWindow = <S>(window: ClickWindow<S>, click: ContainerClick, creative: boolean): ClickOutcome => {
+export const clickWindow = <S>(
+    window: ClickWindow<S>,
+    click: ContainerClick,
+    creative: boolean,
+    drag: DragState = newDragState()
+): ClickOutcome => {
     const { slot: index, button, input } = click;
+    if (input === 'quickCraft') return dragClick(window, click, creative, drag);
+    // Any other click while a drag is under way only ends the drag.
+    if (endDrag(drag)) return NOT_APPLIED;
     if (input === 'pickup' && (button === 0 || button === 1)) {
         if (index !== OUTSIDE_WINDOW && !window.clickable(index)) return NOT_APPLIED;
         return pickup(window, click);

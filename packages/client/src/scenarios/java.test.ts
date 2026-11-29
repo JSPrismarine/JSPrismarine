@@ -252,6 +252,33 @@ describe('a Java Edition client', () => {
         expect(inventory.container('cursor').get(0)).toBeNull();
     });
 
+    it('drags the stone it put down evenly over two slots of its main inventory', async () => {
+        const inventory = sessionNamed('Alex').getPlayer().getInventory();
+        const send = (slot: number, button: number, input: 'pickup' | 'quickCraft') =>
+            java.send(ContainerClick, {
+                window: 0,
+                stateId: 1,
+                slot,
+                button,
+                input,
+                changed: [],
+                carried: null
+            });
+        // The four stone from window slot 9 onto the cursor, then a left-button drag over 12 and 13.
+        send(9, 0, 'pickup');
+        send(-999, 0, 'quickCraft');
+        send(12, 1, 'quickCraft');
+        send(13, 1, 'quickCraft');
+        send(-999, 2, 'quickCraft');
+        await loopback.untilJava(
+            () =>
+                inventory.container('inventory').get(12)?.getAmount() === 2 &&
+                inventory.container('inventory').get(13)?.getAmount() === 2,
+            'the drag never spread the stone'
+        );
+        expect([inventory.container('inventory').get(9), inventory.container('cursor').get(0)]).toEqual([null, null]);
+    });
+
     it('opens a chest, takes its sticks out by click and puts them in its inventory, and closes it', async () => {
         const alex = loopback.server
             .getSessionManager()
