@@ -7,6 +7,7 @@
  * The root `package.json` stays the source of truth for the list: a check {@link CHECK_INPUTS} has
  * no entry for runs on every change, and a change to the manifest or the lockfile runs them all. CI's lint job runs every check, so this only trims what the gate repeats locally.
  */
+import { readsDocumentedSubpaths } from './documented-subpaths.mts';
 
 /** Scripts the gate always runs; each lints only the changed files. */
 export const FORMATTER_SCRIPTS: readonly string[] = ['lint:prettier', 'lint:biome'];
@@ -84,7 +85,10 @@ export const CHECK_INPUTS: Readonly<Record<string, (change: ChangedPath) => bool
     'lint:coderabbit-labels': ({ path }) =>
         under('.github/labels.yml', '.coderabbit.yaml', 'scripts/coderabbit-labels.mts')(path),
     'lint:changesets': ({ path }) =>
-        path.startsWith('.changeset/') || MANIFEST.test(path) || path === 'scripts/check-changesets.mts',
+        path.startsWith('.changeset/') ||
+        MANIFEST.test(path) ||
+        path === 'scripts/check-changesets.mts' ||
+        readsDocumentedSubpaths(path),
     'lint:vscode-launch': ({ path }) =>
         /^addons\/[^/]+\/manifest\.json$/.test(path) ||
         under('.vscode/launch.json', 'scripts/script-debug-server.mts')(path),

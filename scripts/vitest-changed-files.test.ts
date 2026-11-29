@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { EXPORTS_MAP_TEST } from './documented-subpaths.mts';
 import { JAVA_TRANSCRIPTIONS_TEST, packagesToRerun, testsToRerun } from './vitest-changed-files.ts';
 
 const roots = ['packages/raknet', 'packages/server', 'tools/client-e2e', 'packages/server/fixtures/pack'];
@@ -57,4 +58,11 @@ describe('testsToRerun', () => {
             ])
         ).toEqual([]);
     });
+
+    it.each(['.changeset/java-light.md', 'docs/guide/addons/install.md', 'packages/prismarine/README.md'])(
+        'selects the exports map test for %s, whose import paths it reads from disk',
+        (file) => {
+            expect(testsToRerun([file])).toEqual([EXPORTS_MAP_TEST]);
+        }
+    );
 });

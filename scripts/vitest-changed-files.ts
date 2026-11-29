@@ -6,6 +6,7 @@ import type { VCSProvider } from 'vitest/node';
 import { GitVCSProvider } from 'vitest/node';
 
 import { isScannedSource } from '../tools/java-classfile/src/sources.mts';
+import { EXPORTS_MAP_TEST, readsDocumentedSubpaths } from './documented-subpaths.mts';
 
 const run = promisify(execFile);
 
@@ -47,13 +48,16 @@ export const JAVA_TRANSCRIPTIONS_TEST = 'packages/parity/src/java.transcriptions
 
 /**
  * The suites a change selects that no import leads to: `java.transcriptions` for any change to a
- * file whose tags it reads.
+ * file whose tags it reads, and Prismarine's exports map test for any change to a changeset, a
+ * guide or a page it reads the documented import paths from.
  *
  * @param changed - Changed files, relative to the repository root, with forward slashes.
  * @returns Test files, relative to the repository root.
  */
-export const testsToRerun = (changed: readonly string[]): string[] =>
-    changed.some(isScannedSource) ? [JAVA_TRANSCRIPTIONS_TEST] : [];
+export const testsToRerun = (changed: readonly string[]): string[] => [
+    ...(changed.some(isScannedSource) ? [JAVA_TRANSCRIPTIONS_TEST] : []),
+    ...(changed.some(readsDocumentedSubpaths) ? [EXPORTS_MAP_TEST] : [])
+];
 
 const git = async (cwd: string, args: readonly string[]): Promise<string[]> => {
     const { stdout } = await run('git', [...args], { cwd, maxBuffer: 64 * 1024 * 1024 });

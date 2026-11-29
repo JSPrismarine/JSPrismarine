@@ -10,12 +10,17 @@
  *
  * `--fix` drops those packages from each changeset and deletes a changeset that names nothing
  * else. The bot's workflow runs it after writing its changeset.
+ *
+ * It also fails on a `@jsprismarine/prismarine/<path>` import that a changeset, a guide or the
+ * package README names and the published exports map lacks, which `--fix` leaves to the author.
+ * The commit gate runs this script, so the check blocks the commit rather than a later CI run.
  */
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { unpublishedSubpaths } from './documented-subpaths.mts';
 import { isRecord } from './isRecord.mts';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -94,6 +99,14 @@ if (import.meta.main) {
             `${relative} names ${skipped.join(', ')}, which Changesets does not release: a private package ` +
                 'with no version, or no workspace package. Remove the line, or run ' +
                 '`node scripts/check-changesets.mts --fix`.'
+        );
+    }
+    for (const { subpath, page } of unpublishedSubpaths(repoRoot)) {
+        failed += 1;
+        console.error(
+            `${page} names @jsprismarine/prismarine/${subpath.slice(2)}, which the published package does ` +
+                'not export: the workspace `exports` map lists it, `publishConfig.exports` does not. ' +
+                'Name a published entry point, or leave the import path out.'
         );
     }
     if (failed > 0) process.exit(1);

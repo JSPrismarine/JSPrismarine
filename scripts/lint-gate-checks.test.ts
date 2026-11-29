@@ -29,7 +29,11 @@ describe('gateScripts', () => {
 
     it('runs the formatters, encoding and docs facts checks for a guide edit', () => {
         const scripts = gateScripts(checks, modified('docs/guide/getting-started.md'));
-        expect(scripts).toEqual([...FORMATTER_SCRIPTS, 'lint:encoding', 'lint:docs-facts']);
+        expect(scripts).toEqual([...FORMATTER_SCRIPTS, 'lint:encoding', 'lint:docs-facts', 'lint:changesets']);
+    });
+
+    it('checks the documented import paths for the Prismarine README', () => {
+        expect(gateScripts(checks, modified('packages/prismarine/README.md'))).toContain('lint:changesets');
     });
 
     it('runs the wire layout check for a protocol packet and not the packet codec check', () => {
