@@ -179,9 +179,6 @@
     "packages/minecraft/src/LevelEvent.ts": {
         "noBarrelFile": 1
     },
-    "packages/minecraft/src/LevelSoundEvent.ts": {
-        "noBarrelFile": 1
-    },
     "packages/minecraft/src/PacketCompressionAlgorithm.ts": {
         "noBarrelFile": 1
     },
@@ -223,10 +220,6 @@
         "noBarrelFile": 1,
         "noReExportAll": 12
     },
-    "packages/protocol/src/index.ts": {
-        "noBarrelFile": 1,
-        "noReExportAll": 112
-    },
     "packages/protocol/src/bedrock/packet/PlayerListPacket.ts": {
         "noBarrelFile": 1
     },
@@ -240,6 +233,10 @@
     },
     "packages/protocol/src/bedrock/payload/palette.ts": {
         "noBarrelFile": 1
+    },
+    "packages/protocol/src/index.ts": {
+        "noBarrelFile": 1,
+        "noReExportAll": 112
     },
     "packages/raknet/src/index.ts": {
         "noBarrelFile": 1,
