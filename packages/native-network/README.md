@@ -13,6 +13,11 @@ TypeScript that binds it:
   owns the socket, and the library sorts each datagram by its bytes before libjuice looks it up:
   RakNet's datagrams go to RakNet through shared-memory rings, and WebRTC's stay in native code.
   [ADR 0008](../../docs/adr/0008-shared-udp-port-in-native-code.md) has the design.
+- `Cfb8`, AES-128 in CFB8 mode, the cipher a Java Edition connection runs after its login. It runs
+  in the linked TLS library, with the CPU's AES instructions where it has them. Bun's
+  `node:crypto` has no `aes-128-cfb8`, so a Bun server encrypts its Java players with this one.
+  `Cfb8.create` returns `undefined` when no library for the machine loads, or the one that loads
+  was built before the cipher.
 
 ## How it is called
 

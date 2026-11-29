@@ -228,6 +228,40 @@ class SharedUdpPortNotBound extends JSPrismarineError {
     }
 }
 
+/**
+ * The native library's AES-CFB8 cipher, which encrypts a Java Edition connection, refused a
+ * key or a call. The number is the library's error code. A key that is not sixteen bytes, or
+ * a cipher used after it was closed, is a bug in the caller.
+ */
+class Cfb8Failed extends JSPrismarineError {
+    public static get code(): 'NATIVE_NETWORK_CFB8_FAILED' {
+        return 'NATIVE_NETWORK_CFB8_FAILED';
+    }
+    public static get domain(): 'native-network' {
+        return 'native-network';
+    }
+    public static get template(): 'The native CFB8 cipher could not {what} (error {result})' {
+        return 'The native CFB8 cipher could not {what} (error {result})';
+    }
+    public static get docs(): 'https://jsprismarine.dev/errors/native-network#native-network-cfb8-failed' {
+        return 'https://jsprismarine.dev/errors/native-network#native-network-cfb8-failed';
+    }
+
+    public override readonly code = 'NATIVE_NETWORK_CFB8_FAILED';
+    public override readonly docs = 'https://jsprismarine.dev/errors/native-network#native-network-cfb8-failed';
+    readonly #params: { readonly what: unknown; readonly result: unknown } & Readonly<Record<string, unknown>>;
+
+    public constructor(params: { readonly what: unknown; readonly result: unknown }, options?: ErrorOptions) {
+        super(`The native CFB8 cipher could not ${String(params?.what)} (error ${String(params?.result)})`, options);
+        this.#params = params ?? { what: undefined, result: undefined };
+    }
+
+    /** The placeholder values the message was built from. */
+    public override get params() {
+        return this.#params;
+    }
+}
+
 /** The native library reported an error on a peer connection. The message is the library's own. */
 class PeerConnectionFailed extends JSPrismarineError {
     public static get code(): 'NATIVE_NETWORK_PEER_CONNECTION_FAILED' {
@@ -267,5 +301,6 @@ export const NativeNetworkErrors = Object.freeze({
     LibraryInterfaceMismatch,
     EventQueueNotOpened,
     SharedUdpPortNotBound,
+    Cfb8Failed,
     PeerConnectionFailed
 });

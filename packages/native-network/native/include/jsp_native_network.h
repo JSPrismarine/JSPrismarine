@@ -149,6 +149,17 @@ JSP_EXPORT int32_t jsp_mux_close(int32_t handle);
 #define JSP_MUX_STAT_COUNT 9
 JSP_EXPORT int32_t jsp_mux_stats(int32_t handle, int32_t *out, int32_t count);
 
+/* AES-128 in CFB8 mode, Java Edition's stream cipher */
+
+/*
+ * Creates one direction of a CFB8 stream from a 16-byte key and a 16-byte initial register, and
+ * returns its handle. encrypt is 1 to encrypt and 0 to decrypt.
+ */
+JSP_EXPORT int32_t jsp_cfb8_create(const uint8_t *key, const uint8_t *iv, int32_t encrypt);
+/* Runs size bytes of the stream through the cipher in place and returns size. */
+JSP_EXPORT int32_t jsp_cfb8_update(int32_t cipher, uint8_t *data, int32_t size);
+JSP_EXPORT int32_t jsp_cfb8_delete(int32_t cipher);
+
 #ifdef __cplusplus
 }
 #endif

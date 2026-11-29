@@ -37,6 +37,12 @@ export const NativeNetworkErrors = defineErrors('native-network', {
      * usually because another process holds the port.
      */
     SharedUdpPortNotBound: 'UDP port {port} cannot be bound for RakNet and NetherNet together (error {handle})',
+    /**
+     * The native library's AES-CFB8 cipher, which encrypts a Java Edition connection, refused a
+     * key or a call. The number is the library's error code. A key that is not sixteen bytes, or
+     * a cipher used after it was closed, is a bug in the caller.
+     */
+    Cfb8Failed: 'The native CFB8 cipher could not {what} (error {result})',
     /** The native library reported an error on a peer connection. The message is the library's own. */
     PeerConnectionFailed: '{message}'
 });

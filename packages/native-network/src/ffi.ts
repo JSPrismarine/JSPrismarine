@@ -53,6 +53,10 @@ export interface NativeSymbols {
     jsp_mux_detach(handle: number, family: number): number;
     jsp_mux_close(handle: number): number;
     jsp_mux_stats(handle: number, out: Uint8Array, count: number): number;
+    /** The CFB8 cipher; missing from a library built before it, like `jsp_pc_round_trip_time`. */
+    jsp_cfb8_create?(key: Uint8Array, iv: Uint8Array, encrypt: number): number;
+    jsp_cfb8_update?(cipher: number, data: Uint8Array, size: number): number;
+    jsp_cfb8_delete?(cipher: number): number;
 }
 
 /** A bound library, and how to take a pointer to shared memory for it. */
@@ -84,7 +88,10 @@ const signatures: { readonly [Name in keyof NativeSymbols]-?: FfiSignature } = {
     jsp_mux_attach: ['i32', ['i32', 'i32', 'pointer', 'i32', 'pointer', 'i32', 'i32']],
     jsp_mux_detach: ['i32', ['i32', 'i32']],
     jsp_mux_close: ['i32', ['i32']],
-    jsp_mux_stats: ['i32', ['i32', 'buffer', 'i32']]
+    jsp_mux_stats: ['i32', ['i32', 'buffer', 'i32']],
+    jsp_cfb8_create: ['i32', ['buffer', 'buffer', 'i32']],
+    jsp_cfb8_update: ['i32', ['i32', 'buffer', 'i32']],
+    jsp_cfb8_delete: ['i32', ['i32']]
 };
 
 /**
@@ -92,7 +99,12 @@ const signatures: { readonly [Name in keyof NativeSymbols]-?: FfiSignature } = {
  * install keeps the published one until the manifest points at a newer one, and the binding
  * leaves each symbol it lacks undefined.
  */
-const optionalSymbols: ReadonlySet<string> = new Set(['jsp_pc_round_trip_time'] satisfies (keyof NativeSymbols)[]);
+const optionalSymbols: ReadonlySet<string> = new Set([
+    'jsp_pc_round_trip_time',
+    'jsp_cfb8_create',
+    'jsp_cfb8_update',
+    'jsp_cfb8_delete'
+] satisfies (keyof NativeSymbols)[]);
 
 /**
  * Opens the library with the running runtime's FFI.
