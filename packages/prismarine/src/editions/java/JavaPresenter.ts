@@ -309,6 +309,13 @@ interface JavaMenuData {
 }
 
 /**
+ * The anvil menu's result slot, and its one property: the levels the result costs.
+ * @javaSee AnvilMenu.cost
+ */
+const JAVA_ANVIL_RESULT_SLOT = 2;
+const JAVA_ANVIL_COST = 0;
+
+/**
  * The properties of each screen that has them. A cook's total is vanilla's default for the
  * station, as a Bedrock client assumes it: a recipe with a cooking time of its own draws its
  * arrow at the default's pace. A brew's is the 400 ticks every vanilla fuel brews at.
@@ -1136,6 +1143,19 @@ export class JavaPresenter implements SessionPresenter {
         for (const property of javaEnchantPropertiesOf(offers, seed)) {
             this.send(ContainerSetData, { window: open.window, ...property });
         }
+    }
+
+    /** Sends the anvil's result slot and its cost, the menu's one property, while the anvil is the open screen. */
+    public async showAnvilResult(window: OpenBlockContainer, result: ShownStack | null, cost: number): Promise<void> {
+        const open = this.openScreen;
+        if (open?.window !== window.windowId || open.screen !== WindowTypes.ANVIL) return;
+        this.send(ContainerSetSlot, {
+            window: open.window,
+            stateId: ++this.stateId,
+            slot: JAVA_ANVIL_RESULT_SLOT,
+            item: this.javaStackOf(result)
+        });
+        this.send(ContainerSetData, { window: open.window, property: JAVA_ANVIL_COST, value: cost });
     }
 
     /**

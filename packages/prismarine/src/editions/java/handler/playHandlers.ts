@@ -22,6 +22,7 @@ import {
     ChatSessionUpdate,
     ClientCommand,
     ContainerButtonClick,
+    RenameItem,
     ContainerClick,
     ContainerCloseServerbound,
     ClientCommandAction,
@@ -368,6 +369,8 @@ export const PLAY_HANDLERS: readonly JavaPacketHandler[] = [
         button,
         input
     })),
+    // The name typed into an open anvil's field.
+    intentHandler(RenameItem, ({ name }) => ({ kind: 'renameItem', name })),
     // A press of one of a window's buttons, such as an enchanting table's rows.
     intentHandler(ContainerButtonClick, ({ window, button }) => ({ kind: 'pressContainerButton', window, button })),
     // A tab the advancements screen opened. Closing the screen changes nothing.

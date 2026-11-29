@@ -55,7 +55,15 @@ describe('javaScreenOf', () => {
         });
     });
 
+    it('opens an anvil under the anvil menu, with its two inputs and its result above the player slots', () => {
+        expect(javaScreenOf('minecraft:chipped_anvil', WindowTypes.ANVIL, 0)).toEqual({
+            menu: 'minecraft:anvil',
+            title: 'container.repair',
+            slots: 3
+        });
+    });
+
     it('opens nothing for a screen with slots and properties of its own', () => {
-        expect(javaScreenOf('minecraft:anvil', WindowTypes.ANVIL, 0)).toBeUndefined();
+        expect(javaScreenOf('minecraft:grindstone', WindowTypes.GRINDSTONE, 0)).toBeUndefined();
     });
 });

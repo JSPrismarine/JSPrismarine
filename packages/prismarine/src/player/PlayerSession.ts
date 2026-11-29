@@ -230,6 +230,11 @@ export interface OpenBlockContainer {
     bookshelfPower: number;
     /** Set when the window is a villager's trade screen rather than a block's container. */
     readonly trade?: OpenTrade;
+    /**
+     * The name the player typed into an anvil's field, or undefined until the client sends one.
+     * A Java client sends it with every change, and with the item's own name as the item goes in.
+     */
+    typedName?: string;
 }
 
 /** What a trade screen needs from the trader it is open on. */

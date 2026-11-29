@@ -20,6 +20,9 @@ import type { ItemStack as PredicateItemStack } from '@jsprismarine/predicates';
 import { spendExperienceLevels } from '../entity/Experience';
 import type { ExperienceHolder } from '../entity/Experience';
 import type { Item } from '../item/Item';
+import type { OpenBlockContainer } from '../player/PlayerSession';
+import type { SessionPresenter } from '../player/presenter/SessionPresenter';
+import { shownStackOf } from '../player/presenter/shownInventory';
 
 /** The component the prior work penalty is kept in. */
 const REPAIR_COST = 'minecraft:repair_cost';
@@ -168,4 +171,41 @@ export const takeFromAnvilSlots = (
         inputs[1] = null;
     }
     return outcome;
+};
+
+/** Who is shown an anvil's result: the session whose presenter draws it. */
+export interface AnvilResultViewer {
+    readonly presenter: Pick<SessionPresenter, 'showAnvilResult'>;
+}
+
+/**
+ * Works an open anvil's result out from its two inputs and the name the player typed, and shows
+ * it with its cost, as vanilla's menu does whenever an input or the name changes. Nothing is
+ * shown in the result slot while the left slot is empty or the anvil refuses the two.
+ *
+ * @param viewer - Who is shown the result.
+ * @param open - The open anvil, whose window keeps the inputs and the typed name.
+ * @param registry - The server's enchantments, which the result is worked out over.
+ * @param unlimitedMaterials - Whether the player has infinite materials, who has no level ceiling.
+ * @javaSee AnvilMenu.createResult
+ */
+export const showAnvilResult = (
+    viewer: AnvilResultViewer,
+    open: OpenBlockContainer,
+    registry: EnchantmentRegistry,
+    unlimitedMaterials: boolean
+): Promise<void> => {
+    const base = open.inputs[0] ?? null;
+    const addition = open.inputs[1] ?? null;
+    const preview =
+        base === null
+            ? undefined
+            : anvilPreview(registry, {
+                  base,
+                  ...(addition === null ? {} : { addition }),
+                  ...(open.typedName === undefined ? {} : { name: open.typedName }),
+                  unlimitedMaterials
+              });
+    const result = preview?.stack ?? null;
+    return viewer.presenter.showAnvilResult(open, shownStackOf(result), result === null ? 0 : (preview?.cost ?? 0));
 };

@@ -600,6 +600,16 @@ export interface SessionPresenter {
      */
     showEnchantOffers(window: OpenBlockContainer, offers: readonly ShownEnchantOffer[], seed: number): Promise<void>;
 
+    /**
+     * Shows an open anvil's result and the levels it costs, as the server works them out from the
+     * two inputs and the typed name, for a client that does not work them out itself.
+     *
+     * @param window - The open anvil.
+     * @param result - The result, or null when the anvil refuses the two inputs.
+     * @param cost - The levels taking the result costs.
+     */
+    showAnvilResult(window: OpenBlockContainer, result: ShownStack | null, cost: number): Promise<void>;
+
     /** Shows the properties of the open screen that changed, by id, which is how a progress bar moves. */
     showContainerData(window: OpenBlockContainer, properties: ReadonlyMap<number, number>): Promise<void>;
 

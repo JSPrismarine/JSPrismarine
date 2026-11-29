@@ -13,6 +13,8 @@ import { sameItem } from '../../inventory/stackMoves';
 import { openContainerContents, openContainerSlots } from '../../inventory/containerStore';
 import type { OpenContainerSlots } from '../../inventory/containerStore';
 import { furnaceWindow } from '../../inventory/furnaceWindow';
+import { ANVIL_OWN_SLOTS_FROM_END, ANVIL_RESULT_SLOT, anvilWindow } from '../../inventory/anvilWindow';
+import { anvilPreview, showAnvilResult, takeFromAnvilSlots } from '../../enchantment/anvil';
 import { ENCHANTING_ITEM_SLOT, enchantingWindow, tableSlotsOf } from '../../inventory/enchantingWindow';
 import { refreshEnchantOptions } from '../../enchantment/enchantingTable';
 import { otherViewersOf, windowBlockOf } from '../../inventory/containerViewers';
@@ -113,7 +115,9 @@ export default class ClickContainerHandler implements IntentHandler<'clickContai
                         ? this.clickWorkbench(session, blockWindow, click, creative, services)
                         : blockWindow.screen === WindowTypes.ENCHANTMENT
                           ? this.clickEnchanting(session, blockWindow, click, creative, step, services)
-                          : this.clickBlock(session, blockWindow, click, creative, step);
+                          : blockWindow.screen === WindowTypes.ANVIL
+                            ? this.clickAnvil(session, blockWindow, click, creative, services)
+                            : this.clickBlock(session, blockWindow, click, creative, step);
             if (thrown.length > 0)
                 step.output(session.getWorld().dropFromPlayer(player, [...thrown], session.runtimeId));
         }
@@ -124,6 +128,16 @@ export default class ClickContainerHandler implements IntentHandler<'clickContai
             step.output(session.presenter.showContainerSlots(blockWindow, this.workbenchSlots(session, services)));
         } else if (blockWindow?.screen === WindowTypes.ENCHANTMENT) {
             step.output(session.presenter.showContainerSlots(blockWindow, tableSlotsOf(blockWindow)));
+        } else if (blockWindow?.screen === WindowTypes.ANVIL) {
+            step.output(session.presenter.showContainerSlots(blockWindow, tableSlotsOf(blockWindow)));
+            step.output(
+                showAnvilResult(
+                    session,
+                    blockWindow,
+                    services.content.enchantments,
+                    player.gamemode === Gametype.CREATIVE
+                )
+            );
         } else if (blockWindow !== undefined) {
             const contents = openContainerContents(session, windowBlockOf(blockWindow), blockWindow.identifier);
             step.output(
@@ -224,6 +238,85 @@ export default class ClickContainerHandler implements IntentHandler<'clickContai
             step.output(refreshEnchantOptions(session, open, services.content.enchantments, session.getWorld()));
         }
         return outcome.thrown;
+    }
+
+    /**
+     * Carries a click out in an anvil's screen, over the two input slots the window keeps. A click
+     * on the result uses the anvil, as vanilla's result slot does: onto an empty cursor with a
+     * click, into the player's slots with a shift-click while it fits, into the world with Q and
+     * into an empty hotbar slot with a number key. The result can be taken only while it costs
+     * something and the player has the levels, or has infinite materials. Known gap: the anvil
+     * does not wear down as it is used ([#3980](https://github.com/JSPrismarine/JSPrismarine/issues/3980)).
+     * @returns What the click threw.
+     * @javaSee AnvilMenu.mayPickup
+     * @javaSee AnvilMenu.onTake
+     */
+    private clickAnvil(
+        session: PlayerSession,
+        open: OpenBlockContainer,
+        { slot, button, input }: ContainerClick,
+        creative: boolean,
+        services: InputContext['services']
+    ): readonly Item[] {
+        const inputs: WindowGrid = {
+            get: (at) => open.inputs[at] ?? null,
+            set: (at, item) => {
+                open.inputs[at] = item;
+            }
+        };
+        const window = anvilWindow(session.getPlayer().getInventory(), inputs);
+        const drag = dragFor(session, open.windowId);
+        if (slot !== ANVIL_RESULT_SLOT) return clickWindow(window, { slot, button, input }, creative, drag).thrown;
+        if (endDrag(drag)) return [];
+
+        const base = open.inputs[0] ?? null;
+        const addition = open.inputs[1] ?? null;
+        const registry = services.content.enchantments;
+        const preview =
+            base === null
+                ? undefined
+                : anvilPreview(registry, {
+                      base,
+                      ...(addition === null ? {} : { addition }),
+                      ...(open.typedName === undefined ? {} : { name: open.typedName }),
+                      unlimitedMaterials: creative
+                  });
+        const result = preview?.stack;
+        const level = Math.trunc(session.getPlayer().getExperience().getLevel());
+        if (result === undefined || preview === undefined || preview.cost <= 0) return [];
+        if (!creative && level < preview.cost) return [];
+
+        const take = (): Item | undefined =>
+            takeFromAnvilSlots(registry, session, open.inputs, open.typedName, creative)?.stack;
+        const carried = window.read(window.cursor);
+        switch (input) {
+            case 'pickup': {
+                if (carried !== null) return [];
+                const taken = take();
+                if (taken !== undefined) window.write(window.cursor, taken);
+                return [];
+            }
+            case 'quickMove': {
+                if (roomInRange(window, result, ANVIL_OWN_SLOTS_FROM_END) < result.getAmount()) return [];
+                const taken = take();
+                if (taken !== undefined) placeInRange(window, taken, ANVIL_OWN_SLOTS_FROM_END);
+                return [];
+            }
+            case 'throw': {
+                if (carried !== null) return [];
+                const taken = take();
+                return taken === undefined ? [] : [taken];
+            }
+            case 'swap': {
+                const target = window.swapSlot(button);
+                if (target === undefined || window.read(target) !== null) return [];
+                const taken = take();
+                if (taken !== undefined) window.write(target, taken);
+                return [];
+            }
+            default:
+                return [];
+        }
     }
 
     /**
