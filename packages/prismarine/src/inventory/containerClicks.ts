@@ -348,11 +348,20 @@ export const clickWindow = <S>(
         case 'quickMove': {
             const held = window.read(slot);
             if (held === null) return NOT_APPLIED;
-            // Each range is tried only when the ones before it took nothing, as vanilla's menus
-            // fall back to the next range only when a move into the first fails outright.
-            for (const range of window.quickMove(index, held)) {
-                moveIntoRange(window, slot, range);
-                if (window.read(slot)?.getAmount() !== held.getAmount()) break;
+            // Vanilla shift-clicks again while the last one moved something and the slot still
+            // holds the same item: a slot that takes one item at a time, such as a brewing
+            // stand's bottle, is filled one pass each. Within a pass each range is tried only
+            // when the ones before it took nothing, as vanilla's menus fall back to the next
+            // range only when a move into the first fails outright.
+            for (let left = window.read(slot); left !== null;) {
+                const before = left.getAmount();
+                for (const range of window.quickMove(index, left)) {
+                    moveIntoRange(window, slot, range);
+                    if (window.read(slot)?.getAmount() !== before) break;
+                }
+                const after = window.read(slot);
+                if (after === null || !sameItem(after, left) || after.getAmount() >= before) break;
+                left = after;
             }
             return { applied: true, thrown: [] };
         }

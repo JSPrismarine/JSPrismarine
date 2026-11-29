@@ -48,7 +48,7 @@ describe('workbenchWindow', () => {
         );
     });
 
-    it('falls back to the hotbar only when the grid took none of the stack, not when it took part of it', () => {
+    it('tops up the grid first, then shift-clicks again and puts the rest in the hotbar, as vanilla repeats it', () => {
         const { inventory, grid, click } = scene();
         grid[0] = new Item({ name: 'minecraft:oak_planks', count: 63 });
         for (let slot = 1; slot < 9; slot++) grid[slot] = new Item({ name: 'minecraft:stone', count: 64 });
@@ -56,11 +56,13 @@ describe('workbenchWindow', () => {
 
         click(MAIN, 0, 'quickMove');
 
+        // The first pass tops the grid's stack up and stops there, since the grid took some; the
+        // second finds the grid full and falls back to the hotbar.
         expect([
             grid[0]?.getAmount(),
-            inventory.container('inventory').get(9)?.getAmount(),
-            inventory.container('inventory').get(0)
-        ]).toEqual([64, 7, null]);
+            inventory.container('inventory').get(9),
+            inventory.container('inventory').get(0)?.getAmount()
+        ]).toEqual([64, null, 7]);
     });
 
     it("moves the grid's stacks into the inventory, and takes no click on the result", () => {
