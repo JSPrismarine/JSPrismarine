@@ -1119,6 +1119,8 @@ export class EntityRuntime implements EntityScene {
     private readonly fuses = new Map<number, FuseState>();
     /** One merchant per trading entity, kept because `persist_trades` means the offers are drawn once. */
     private readonly merchants = new Map<number, Merchant>();
+    /** The profession each villager's brain was built for, so a restore that changes it builds it again. */
+    private readonly brainProfessions = new Map<number, string | undefined>();
     /** The block cells each body's box was in after its last update, and the position it read them at. */
     private readonly touchedBlocks = new Map<
         number,
@@ -1994,6 +1996,14 @@ export class EntityRuntime implements EntityScene {
                 for (const [component] of [...instance.componentState.entries()])
                     if (!states.some(([kept]) => kept === component)) instance.componentState.write(component, null);
                 for (const [component, state] of states) instance.componentState.write(component, state);
+                // A load or an undo that puts a villager's job back builds its brain for the job,
+                // since the brain was built for whatever the groups held before.
+                if (
+                    this.brainProfessions.has(entity.id) &&
+                    this.brainProfessions.get(entity.id) !== villagerProfessionOf(instance)
+                ) {
+                    this.rebuildVillagerBrain(entity);
+                }
                 this.index.refreshBox(entity);
                 this.index.refreshFamilies(entity);
                 return;
@@ -2228,6 +2238,7 @@ export class EntityRuntime implements EntityScene {
             ...(persistentIdentity === undefined ? {} : { persistentIdentity })
         });
         entityForBarter = entity;
+        if (brainMob?.id === 'minecraft:villager') this.brainProfessions.set(entity.id, profession);
         body.onWrite = (field, before, after) => this.store.written(entity, field, before, after);
         body.onSlotWrite = (container, slot, before, after) => {
             if (this.store.hasEntered(entity)) this.store.writtenSlot(id, container, slot, before, after);
@@ -2347,6 +2358,7 @@ export class EntityRuntime implements EntityScene {
         entity.body.onMove = undefined;
         this.pools.delete(id);
         this.merchants.delete(id);
+        this.brainProfessions.delete(id);
         this.touchedBlocks.delete(id);
         this.loveCauses.delete(id);
         this.restocks.delete(id);
@@ -6754,14 +6766,28 @@ export class EntityRuntime implements EntityScene {
             this.report(`${entity.instance.type.identifier} has no job group or event for ${profession}`);
             return;
         }
+        this.rebuildVillagerBrain(entity);
+        this.forgetMerchant(entity);
+    }
+
+    /**
+     * Builds a villager's brain again for the profession its groups hold now, with its memories,
+     * as Java's `refreshBrain` does, and records which profession it was built for.
+     *
+     * @javaSee Villager.refreshBrain
+     */
+    private rebuildVillagerBrain(entity: DataEntity): void {
+        const old = entity.brain;
+        if (old === undefined || entity.brainMob === undefined) return;
+        const profession = villagerProfessionOf(entity.instance);
         const next = entity.brainMob.makeBrain({
             baby: entity.instance.hasComponent('minecraft:is_baby'),
-            ...(profession === 'minecraft:none' ? {} : { variant: profession })
+            ...(profession === undefined ? {} : { variant: profession })
         });
         if (next === undefined) return;
         next.adoptMemoriesOf(old);
         entity.brain = next;
-        this.forgetMerchant(entity);
+        this.brainProfessions.set(entity.id, profession);
     }
 
     /**
@@ -6780,9 +6806,10 @@ export class EntityRuntime implements EntityScene {
         const entity = this.store.get(body.id);
         if (entity === undefined) return undefined;
         const merchant = this.merchant(entity);
-        return merchant === undefined
-            ? { level: 1, experience: 0 }
-            : { level: merchant.level, experience: merchant.experience };
+        if (merchant !== undefined) return { level: merchant.level, experience: merchant.experience };
+        // A saved trader that does not build again has traded as far as anyone knows, so its
+        // standing is unknown rather than a novice's, which keeps its profession.
+        return this.merchantSnapshots.has(entity.id) ? undefined : { level: 1, experience: 0 };
     }
 
     /**
@@ -7148,8 +7175,13 @@ export class EntityRuntime implements EntityScene {
      * @javaSee Villager.setVillagerData
      */
     private forgetMerchant(entity: DataEntity): void {
+        const before = merchantFieldOf(
+            this.merchants.get(entity.id)?.snapshot() ?? this.merchantSnapshots.get(entity.id)
+        );
         this.merchants.delete(entity.id);
         this.merchantSnapshots.delete(entity.id);
+        // Logged, so a unit that fails after the profession changed draws back the same offers.
+        this.store.written(entity, MERCHANT_FIELD, before, null);
         entity.body.tradeTier = undefined;
     }
 
@@ -7175,7 +7207,11 @@ export class EntityRuntime implements EntityScene {
             ...(saved === undefined ? {} : { snapshot: saved }),
             report: (code, message) => this.report(`${entity.identifier} trade table ${code}: ${message}`)
         });
-        if (built === undefined) return undefined;
+        if (built === undefined) {
+            // Kept, so a trader whose saved offers no longer build is still known to have traded.
+            if (saved !== undefined) this.merchantSnapshots.set(entity.id, saved);
+            return undefined;
+        }
         this.merchants.set(entity.id, built);
         // The first ask draws the offers, or the tiers a save did not hold.
         this.store.written(entity, MERCHANT_FIELD, merchantFieldOf(saved), merchantFieldOf(built.snapshot()));
