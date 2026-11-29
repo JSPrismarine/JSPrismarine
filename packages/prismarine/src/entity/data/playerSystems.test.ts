@@ -294,11 +294,21 @@ describe('a store player', () => {
 
         it('lands softly on a block under the feet that breaks a fall', () => {
             const fixture = storePlayerFixture();
-            fixture.world.setBlock({ x: 0, y: FLOOR_Y, z: 0 }, 'minecraft:hay_block');
+            fixture.world.setBlock({ x: 0, y: FLOOR_Y, z: 0 }, 'minecraft:slime');
             const { player } = standingPlayer(fixture);
 
             dropFrom(fixture, player, 10);
             expect(healthOf(player)).toBe(20);
+        });
+
+        it("takes a fifth of the fall's damage on hay, as HayBlock.fallOn deals it", () => {
+            const fixture = storePlayerFixture();
+            fixture.world.setBlock({ x: 0, y: FLOOR_Y, z: 0 }, 'minecraft:hay_block');
+            const { player } = standingPlayer(fixture);
+
+            dropFrom(fixture, player, 10);
+            // floor((10 - 3) * 0.2).
+            expect(healthOf(player)).toBe(19);
         });
 
         it('is not hurt with the fall damage game rule off', () => {

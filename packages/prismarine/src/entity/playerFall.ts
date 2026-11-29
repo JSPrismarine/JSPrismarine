@@ -5,6 +5,7 @@
  * The client owns a player's movement (ADR 0008), so the server cannot know a fall's length
  * except by adding up the positions it is told, which is what {@link trackFall} does.
  */
+import type { FallLanding } from './Environment';
 import { breaksAFall, FALL_GRACE } from './Environment';
 import type { SurvivalPlayer } from './survivalPlayer';
 
@@ -54,12 +55,15 @@ export const cushions = (feet: string | undefined, below: string | undefined): b
  * @param {boolean} fallDamageAllowed - Whether the `fallDamage` game rule is on.
  * @param {() => boolean} cushioned - Whether the landing is cushioned; see {@link cushions}. Read
  *   only for a fall that would hurt.
+ * @param {(fallen: number) => FallLanding} onto - How the block landed on counts the fall, as
+ *   `landingOn` works it out; the whole fall at full damage when it is left out.
  * @returns {number | undefined} The fall damage to deal, in half-hearts, or undefined for none.
  */
 export const land = (
     player: SurvivalPlayer,
     fallDamageAllowed: boolean,
-    cushioned: () => boolean
+    cushioned: () => boolean,
+    onto: (fallen: number) => FallLanding = (fallen) => ({ distance: fallen, multiplier: 1 })
 ): number | undefined => {
     const fallen = player.components.get('vitals.fallDistance');
     player.components.set('vitals.fallDistance', 0);
@@ -67,6 +71,8 @@ export const land = (
     if (fallen <= FALL_GRACE || !player.vulnerable()) return undefined;
     if (!fallDamageAllowed || cushioned()) return undefined;
 
-    const damage = Math.floor(fallen - FALL_GRACE);
+    // `LivingEntity.calculateFallDamage`: the fall past the free blocks, times the block's share.
+    const landing = onto(fallen);
+    const damage = Math.floor((landing.distance - FALL_GRACE) * landing.multiplier);
     return damage > 0 ? damage : undefined;
 };

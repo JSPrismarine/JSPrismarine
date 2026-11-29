@@ -30,13 +30,16 @@ describe('breaksAFall', () => {
         expect(breaksAFall('minecraft:web')).toBe(true);
     });
 
-    it('catches the blocks Java softens a landing with', () => {
+    it('catches the blocks whose Java fallOn deals no damage', () => {
         expect(breaksAFall('minecraft:slime')).toBe(true);
-        expect(breaksAFall('minecraft:honey_block')).toBe(true);
-        expect(breaksAFall('minecraft:hay_block')).toBe(true);
         expect(breaksAFall('minecraft:powder_snow')).toBe(true);
-        expect(breaksAFall('minecraft:bed')).toBe(true);
         expect(breaksAFall('minecraft:sweet_berry_bush')).toBe(true);
+    });
+
+    it('leaves hay, honey and a bed to soften a fall rather than cancel it', () => {
+        expect(breaksAFall('minecraft:hay_block')).toBe(false);
+        expect(breaksAFall('minecraft:honey_block')).toBe(false);
+        expect(breaksAFall('minecraft:bed')).toBe(false);
     });
 
     it('does not catch an ordinary floor', () => {

@@ -343,12 +343,14 @@ const BELL_HEARING_RANGE = 32;
 import type { GameEventListener } from '../../world/GameEventListenerRegistry';
 import {
     FIRE_BLOCK_DAMAGE,
+    LANDING_BLOCK_OFFSET,
     ON_FIRE_DAMAGE,
     ON_FIRE_INTERVAL,
     VOID_DAMAGE,
     VOID_DEPTH,
     VOID_INTERVAL,
-    igniteByContact
+    igniteByContact,
+    landingOn
 } from '../Environment';
 import { cushions } from '../playerFall';
 import type { StatusEffectInput } from '../StatusEffect';
@@ -364,6 +366,26 @@ import type { PlayerShownForm } from '../playerShown';
 import { cancelMeal } from '../playerMeal';
 import type { StorePlayer } from '../storePlayer';
 import { PrismarineEntityErrors } from '@jsprismarine/errors/prismarine/entity';
+
+/**
+ * How far below the feet Java looks for the block under a body, `Entity.getBlockPosBelowThatAffectsMyMovement`.
+ *
+ * @javaSource Entity.getBlockPosBelowThatAffectsMyMovement
+ */
+const BELOW_AFFECTING_MOVEMENT = 0.500001;
+
+/** How far below the feet `Entity.getOnPosLegacy` looks for the block a body stands on. */
+const LEGACY_ON_POS_OFFSET = 0.2;
+
+/** The share of a floor's bounce a body that is not living takes, `Entity.getBlockBounciness`. */
+const NONLIVING_BOUNCE_SHARE = 0.8;
+
+/**
+ * The blocks that never bounce a body, Java's `BlockTags.SUPPRESSES_BOUNCE`.
+ *
+ * @javaSee BlockTags.SUPPRESSES_BOUNCE
+ */
+const SUPPRESSES_BOUNCE_TAG = 'minecraft:suppresses_bounce';
 
 /** The interval between projectile samples, small enough not to skip a target. */
 const PROJECTILE_SWEEP_STEP = 0.25;
@@ -899,6 +921,15 @@ export class EntityRuntime implements EntityScene {
     };
     /** The entities whose coast this tick ran into a wall, as Java's `horizontalCollision` records. */
     private readonly horizontalCollisions = new Set<number>();
+
+    /**
+     * The bodies a floor bounced back up this tick. Java's `Entity.move` sets `onGround` for the
+     * move that hits the floor, so the landing pays for the fall before the bounce carries the
+     * body up again.
+     *
+     * @javaSee Entity.move
+     */
+    private readonly floorBounces = new Set<number>();
     /** What a snow golem's trail and a ravager's leaf breaking read and do. */
     private readonly mobBlockHost: MobBlockHost = {
         mobGriefing: () => ruleIsOn(this.world.level, MOB_GRIEFING),
@@ -2218,6 +2249,7 @@ export class EntityRuntime implements EntityScene {
         // instance was being built moved a body nothing was watching yet, and the index files
         // where the body ended up rather than where it started.
         this.index.add(entity);
+        body.blockJumpFactor = () => this.blockFactorAt(body.position, 'jumpFactor');
         body.onMove = () => {
             this.index.refile(entity);
             const registration = this.gameEventListeners.get(id);
@@ -2325,6 +2357,7 @@ export class EntityRuntime implements EntityScene {
         this.fallingBlocks.delete(id);
         this.projectiles.delete(id);
         this.fallDistances.delete(id);
+        this.floorBounces.delete(id);
         this.frozenTicks.delete(id);
         this.lightningAges.delete(id);
         // Not through `setFuse`: an undo adds the entity back through `restore`, which starts its fuse again.
@@ -2607,6 +2640,7 @@ export class EntityRuntime implements EntityScene {
         const from = { ...entity.position };
         const fromY = from.y;
         this.horizontalCollisions.delete(entity.id);
+        this.floorBounces.delete(entity.id);
         // Java's ender dragon is `noPhysics`: its phases fly it, and nothing pulls it down.
         if (!JAVA_NO_PHYSICS.has(entity.identifier)) this.coast(entity);
         if (entity.removed !== undefined) return;
@@ -7307,6 +7341,54 @@ export class EntityRuntime implements EntityScene {
         );
     }
 
+    /**
+     * A block's speed or jump factor for a body at a position, as Java's
+     * `Entity.getBlockSpeedFactor` and `Entity.getBlockJumpFactor` read it: the block at the feet,
+     * or when that one's factor is 1, the block half a block below them. Water and bubble columns
+     * keep their own factor for the speed, and both are 1 anyway.
+     *
+     * @javaSource Entity.getBlockSpeedFactor
+     */
+    private blockFactorAt(position: EntityPosition, column: 'speedFactor' | 'jumpFactor'): number {
+        const at = (y: number): number => {
+            const block = this.world.blocks.get({
+                x: Math.floor(position.x),
+                y: Math.floor(y),
+                z: Math.floor(position.z)
+            });
+            if (block === undefined) return 1;
+            const { palette, table } = this.content().blocks;
+            if (palette.entry(block.identifier) === undefined) return 1;
+            return table[column][palette.runtimeId(block.identifier, block.states)] ?? 1;
+        };
+        const feet = at(position.y);
+        return feet === 1 ? at(position.y - BELOW_AFFECTING_MOVEMENT) : feet;
+    }
+
+    /**
+     * The bounce a floor gives a body landing on it, Java's `Entity.getBlockBounciness`: the
+     * block's restitution, 0.8 of it for a body that is not living, and none from a block in
+     * `#minecraft:suppresses_bounce`. The floor is the block 0.2 under the feet,
+     * `Entity.getOnPosLegacy`, so the body's feet on a bed's 9/16 top still find the bed.
+     *
+     * @javaSource Entity.getBlockBounciness
+     */
+    private floorBounciness(entity: DataEntity, at: EntityPosition): number {
+        const block = this.world.blocks.get({
+            x: Math.floor(at.x),
+            y: Math.floor(at.y - LEGACY_ON_POS_OFFSET),
+            z: Math.floor(at.z)
+        });
+        if (block === undefined) return 0;
+        const content = this.content();
+        if (content.tags.includes('block', SUPPRESSES_BOUNCE_TAG, block.identifier)) return 0;
+        const { palette, table } = content.blocks;
+        if (palette.entry(block.identifier) === undefined) return 0;
+        const restitution = table.bounceRestitution[palette.runtimeId(block.identifier, block.states)] ?? 0;
+        const living = javaEntityStats(entity.identifier, content.entities.javaStats) !== undefined;
+        return living ? restitution : restitution * NONLIVING_BOUNCE_SHARE;
+    }
+
     /** Reads the Java friction value of the block directly below an entity's feet. */
     private groundFrictionAt(position: EntityPosition): number {
         const block = this.world.blocks.get({
@@ -7400,7 +7482,7 @@ export class EntityRuntime implements EntityScene {
         // The tick's drop counts before the landing it ends in, as `checkFallDamage` adds it first.
         const drop = fromY - entity.position.y;
         const fallen = (this.fallDistances.get(entity.id) ?? 0) + Math.max(0, drop);
-        if (!body.conditions.has('on_ground')) {
+        if (!body.conditions.has('on_ground') && !this.floorBounces.has(entity.id)) {
             if (fallen > 0) this.fallDistances.set(entity.id, fallen);
             return;
         }
@@ -7409,12 +7491,17 @@ export class EntityRuntime implements EntityScene {
 
         const safe = stats.attributes[SAFE_FALL_DISTANCE] ?? DEFAULT_SAFE_FALL_DISTANCE;
         const multiplier = stats.attributes[FALL_DAMAGE_MULTIPLIER] ?? 1;
-        const damage = Math.floor((fallen + FALL_EPSILON - safe) * multiplier);
-        if (damage <= 0) return;
         const { x, y, z } = blockPositionOf(entity.position);
         const feet = this.world.blocks.get({ x, y, z })?.identifier;
         const below = this.world.blocks.get({ x, y: y - 1, z })?.identifier;
         if (cushions(feet, below)) return;
+        const landing = landingOn(
+            this.content(),
+            this.world.blocks.get(blockPositionOf({ ...entity.position, y: entity.position.y - LANDING_BLOCK_OFFSET })),
+            fallen
+        );
+        const damage = Math.floor((landing.distance + FALL_EPSILON - safe) * landing.multiplier * multiplier);
+        if (damage <= 0) return;
         this.blow(entity, undefined, 'fall', damage, {
             route: 'component',
             graced: true,
@@ -7547,19 +7634,30 @@ export class EntityRuntime implements EntityScene {
         if (hitHorizontalX || hitHorizontalZ) this.horizontalCollisions.add(entity.id);
         const nextVertical = moveOnAxis(next, nextY, 'y', canOccupy);
         const hitVerticalCollision = Math.abs(nextVertical.y - nextY) > MOVEMENT_EPSILON;
+        // `Entity.move` scales the horizontal velocity by the block's speed factor after the move,
+        // and the travel then applies its drag.
+        const speedFactor = this.blockFactorAt(position, 'speedFactor');
         const horizontalVelocity = {
-            x: hitHorizontalX ? (bounciness > 0 ? -velocity.x * bounciness : 0) : velocity.x * horizontalDrag,
-            z: hitHorizontalZ ? (bounciness > 0 ? -velocity.z * bounciness : 0) : velocity.z * horizontalDrag
+            x: hitHorizontalX
+                ? bounciness > 0
+                    ? -velocity.x * bounciness
+                    : 0
+                : velocity.x * speedFactor * horizontalDrag,
+            z: hitHorizontalZ
+                ? bounciness > 0
+                    ? -velocity.z * bounciness
+                    : 0
+                : velocity.z * speedFactor * horizontalDrag
         };
         // Java bounces a body off a floor only when it falls faster than one tick of gravity, and a
         // living body then takes the tick's gravity and drag after the bounce, as after any move.
-        const bounced = (stoppedAt: number): number => {
+        const bounced = (stoppedAt: number, restitution = bounciness): number => {
             const restituted = restitutedY(
                 travelY,
                 stoppedAt - position.y,
                 gravity,
                 dragWithModifier(verticalAirDrag, componentFacts.airDragModifier),
-                bounciness
+                restitution
             );
             return componentFacts.movesBeforeGravity ? (restituted - gravity) * verticalDrag : restituted;
         };
@@ -7577,8 +7675,12 @@ export class EntityRuntime implements EntityScene {
                     )
                 };
                 body.position = landed;
-                if (bounciness > 0 && -travelY > gravity) {
-                    body.velocity = { ...horizontalVelocity, y: bounced(landed.y) };
+                // `Entity.restituteMovementAfterCollisions`: a floor bounces a body back with the
+                // larger of its own bounciness and the block's.
+                const restitution = Math.max(bounciness, this.floorBounciness(entity, landed));
+                if (restitution > 0 && -travelY > gravity) {
+                    body.velocity = { ...horizontalVelocity, y: bounced(landed.y, restitution) };
+                    this.floorBounces.add(entity.id);
                     body.conditions.delete('jumping');
                     body.conditions.delete('on_ground');
                 } else {
@@ -8552,6 +8654,7 @@ export class EntityRuntime implements EntityScene {
                 ? { maxDescent: entity.body.airborne ? 0 : CLIMB_SPEED }
                 : {}),
             groundFriction: this.groundFrictionAt(entity.position),
+            speedFactor: this.blockFactorAt(entity.position, 'speedFactor'),
             floorAt: (waypoint) => floorUnder(waypoint, navigation),
             ...(typeof shortest === 'number' && typeof longest === 'number'
                 ? {

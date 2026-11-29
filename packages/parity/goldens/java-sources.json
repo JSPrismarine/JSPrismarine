@@ -96,6 +96,7 @@
         "BiomeSource.findBiomeHorizontal(IIIIILjava/util/function/Predicate;Lnet/minecraft/util/RandomSource;ZLnet/minecraft/world/level/levelgen/RandomState;)Lcom/mojang/datafixers/util/Pair;": "net/minecraft/world/level/biome/BiomeSource.findBiomeHorizontal(IIIIILjava/util/function/Predicate;Lnet/minecraft/util/RandomSource;ZLnet/minecraft/world/level/levelgen/RandomState;)Lcom/mojang/datafixers/util/Pair;",
         "BiomeTags.WATER_ON_MAP_OUTLINES": "net/minecraft/tags/BiomeTags.WATER_ON_MAP_OUTLINES",
         "Block.canSupportCenter": "net/minecraft/world/level/block/Block.canSupportCenter(Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;)Z",
+        "Block.fallOn": "net/minecraft/world/level/block/Block.fallOn(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/entity/Entity;D)V",
         "Block.updateFromNeighbourShapes": "net/minecraft/world/level/block/Block.updateFromNeighbourShapes(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelAccessor;Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/level/block/state/BlockState;",
         "BlockBehaviour.getAnalogOutputSignal": "net/minecraft/world/level/block/state/BlockBehaviour.getAnalogOutputSignal(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;)I",
         "BlockItem.place": "net/minecraft/world/item/BlockItem.place(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/InteractionResult;",
@@ -347,6 +348,9 @@
         "Entity.checkInsideBlocks(Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/entity/InsideBlockEffectApplier$StepBasedCollector;Lit/unimi/dsi/fastutil/longs/LongSet;I)I": "net/minecraft/world/entity/Entity.checkInsideBlocks(Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/entity/InsideBlockEffectApplier$StepBasedCollector;Lit/unimi/dsi/fastutil/longs/LongSet;I)I",
         "Entity.collide": "net/minecraft/world/entity/Entity.collide(Lnet/minecraft/world/phys/Vec3;)Lnet/minecraft/world/phys/Vec3;",
         "Entity.dampensVibrations": "net/minecraft/world/entity/Entity.dampensVibrations()Z",
+        "Entity.getBlockBounciness": "net/minecraft/world/entity/Entity.getBlockBounciness(Lnet/minecraft/world/level/block/Block;)D",
+        "Entity.getBlockPosBelowThatAffectsMyMovement": "net/minecraft/world/entity/Entity.getBlockPosBelowThatAffectsMyMovement()Lnet/minecraft/core/BlockPos;",
+        "Entity.getBlockSpeedFactor": "net/minecraft/world/entity/Entity.getBlockSpeedFactor()F",
         "Entity.getBoundingBox": "net/minecraft/world/entity/Entity.getBoundingBox()Lnet/minecraft/world/phys/AABB;",
         "Entity.getControlledVehicle": "net/minecraft/world/entity/Entity.getControlledVehicle()Lnet/minecraft/world/entity/Entity;",
         "Entity.getDimensionChangingDelay": "net/minecraft/world/entity/Entity.getDimensionChangingDelay()I",
@@ -2677,6 +2681,15 @@
             "26.3": "sha256:317055e27c940a4612c3c0af106fd79a2bd37e6be54b9559606b14c5834f882f",
             "26.4-pre-1": "sha256:317055e27c940a4612c3c0af106fd79a2bd37e6be54b9559606b14c5834f882f"
         },
+        "net/minecraft/world/entity/Entity.getBlockBounciness(Lnet/minecraft/world/level/block/Block;)D": {
+            "26.3": "sha256:af9060499ba5e0bf3a3d2e6e3e0ffd0074e95cd688d949979159afe2932321a7"
+        },
+        "net/minecraft/world/entity/Entity.getBlockPosBelowThatAffectsMyMovement()Lnet/minecraft/core/BlockPos;": {
+            "26.3": "sha256:9abea1419ce928468ff4c611c6cad9d770011be3d55d0b7517c706f7f9c257fa"
+        },
+        "net/minecraft/world/entity/Entity.getBlockSpeedFactor()F": {
+            "26.3": "sha256:8283903429b8c5fea2231e0cc4a710314d269a686f12bcf63dbb7e67e89f2387"
+        },
         "net/minecraft/world/entity/Entity.getBoundingBox()Lnet/minecraft/world/phys/AABB;": {
             "26.3": "sha256:f74e51e4745e18ee0714f37caaf05bd18964d2921dd0da2b354573089353e772",
             "26.4-pre-1": "sha256:f74e51e4745e18ee0714f37caaf05bd18964d2921dd0da2b354573089353e772"
@@ -3634,6 +3647,9 @@
         "net/minecraft/world/level/block/Block.canSupportCenter(Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;)Z": {
             "26.3": "sha256:dc1e40b484472ac3c6fc103c689e8fc59dbb4a90af03f74170e88461d5e63746",
             "26.4-pre-1": "sha256:dc1e40b484472ac3c6fc103c689e8fc59dbb4a90af03f74170e88461d5e63746"
+        },
+        "net/minecraft/world/level/block/Block.fallOn(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/entity/Entity;D)V": {
+            "26.3": "sha256:b5601542756a00b8214dcf2e484ecf612a1e0401cf298d12a2889611421aea19"
         },
         "net/minecraft/world/level/block/Block.updateFromNeighbourShapes(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelAccessor;Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/level/block/state/BlockState;": {
             "26.3": "sha256:c4f6a3062fdf15a53ed8d190016691b80e5fd2dccf73f5d2e7642c74eca398a4",

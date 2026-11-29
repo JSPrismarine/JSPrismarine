@@ -28,7 +28,7 @@ import { DROWNING_DAMAGE, FALL_DAMAGE, NATURAL_REGENERATION, ruleIsOn } from '..
 import type { PlainData } from '../../world/changelog/PlainData';
 import { DamageCause, damageCauseOf } from '../DamageCause';
 import { DamageSource } from '../DamageSource';
-import { SUFFOCATION_DAMAGE } from '../Environment';
+import { LANDING_BLOCK_OFFSET, SUFFOCATION_DAMAGE, landingOn } from '../Environment';
 import { EYE_HEIGHT } from '../playerEyes';
 import { breathe } from '../playerBreath';
 import { PlayerComponents } from '../playerComponents';
@@ -403,13 +403,23 @@ export class PlayerSystems {
         trackFall(survival, from.y, to.y, { onGround: wasOnGround, flying });
         if (wasOnGround || !entity.body.conditions.has('on_ground')) return;
 
-        const damage = land(survival, ruleIsOn(this.ports.level, FALL_DAMAGE), () => {
-            const { x, y, z } = blockPositionOf(to);
-            return cushions(
-                this.ports.blockAt({ x, y, z })?.identifier,
-                this.ports.blockAt({ x, y: y - 1, z })?.identifier
-            );
-        });
+        const damage = land(
+            survival,
+            ruleIsOn(this.ports.level, FALL_DAMAGE),
+            () => {
+                const { x, y, z } = blockPositionOf(to);
+                return cushions(
+                    this.ports.blockAt({ x, y, z })?.identifier,
+                    this.ports.blockAt({ x, y: y - 1, z })?.identifier
+                );
+            },
+            (fallen) =>
+                landingOn(
+                    this.ports.content(),
+                    this.ports.blockAt(blockPositionOf({ ...to, y: to.y - LANDING_BLOCK_OFFSET })),
+                    fallen
+                )
+        );
         if (damage !== undefined) this.hurt(entity, DamageCause.Fall, damage);
     }
 

@@ -1,5 +1,7 @@
 import { behaviorFor } from '@jsprismarine/blocks';
 
+import type { ServerContent } from '../content/ServerContent';
+import type { ContentBlock } from '../content/world/adapter';
 import { GameRules } from '../world/GameRuleManager';
 import { WATER, liquidOf } from '../world/physics/BlockRules';
 import type { World } from '../world/World';
@@ -19,24 +21,55 @@ import { DamageCause } from './DamageCause';
  */
 
 /**
- * The blocks that soften a landing by themselves, rather than by being a liquid or something to
- * climb.
+ * The blocks that make a landing free by themselves, rather than by being a liquid or something
+ * to climb.
  *
  * Java decides this by overriding `Block.fallOn` and publishes no list, so these are written out.
- * Honey and slime cancel the fall outright, a bale of hay and a bed take most of it, and a cobweb
- * and a bush stop the entity before it lands at all; all of them read as a free landing here,
- * which is the distinction `FALL_GRACE` is too coarse to make anyway.
+ * `SlimeBlock.fallOn` deals no damage, `PowderSnowBlock.fallOn` none at all, and a cobweb and a
+ * bush stop the entity before it lands. Hay, honey and a bed only soften a fall, which
+ * {@link landingOn} works out.
  */
 const FALL_BREAKERS: ReadonlySet<string> = new Set([
     'minecraft:slime',
-    'minecraft:honey_block',
-    'minecraft:hay_block',
     'minecraft:powder_snow',
-    'minecraft:bed',
     // `minecraft:cobweb` was listed here and is not a palette name, so nothing ever matched it.
     'minecraft:web',
     'minecraft:sweet_berry_bush'
 ]);
+
+/** `HayBlock.fallOn` and `HoneyBlock.fallOn`: a fall onto them deals a fifth of its damage. */
+const FALL_DAMAGE_SHARES: ReadonlyMap<string, number> = new Map([
+    ['minecraft:hay_block', 0.2],
+    ['minecraft:honey_block', 0.2]
+]);
+
+/** How a landing counts a fall: the distance it measures and the share of its damage it deals. */
+export interface FallLanding {
+    readonly distance: number;
+    readonly multiplier: number;
+}
+
+/**
+ * How landing on a block counts a fall, Java's `Block.fallOn` for it: a bed takes its fall
+ * distance reduction off the fall, half of it, and hay and honey deal a fifth of the damage.
+ *
+ * @param content - The server's content, whose block table holds each state's reduction.
+ * @param block - The block the body lands on, the one 0.2 under its feet.
+ * @param fallen - How far the body fell.
+ * @javaSource Block.fallOn
+ */
+export const landingOn = (content: ServerContent, block: ContentBlock | undefined, fallen: number): FallLanding => {
+    if (block === undefined) return { distance: fallen, multiplier: 1 };
+    const { palette, table } = content.blocks;
+    const reduction =
+        palette.entry(block.identifier) === undefined
+            ? 0
+            : (table.fallDistanceReduction[palette.runtimeId(block.identifier, block.states)] ?? 0);
+    return { distance: fallen * (1 - reduction), multiplier: FALL_DAMAGE_SHARES.get(block.identifier) ?? 1 };
+};
+
+/** How far below the feet Java finds the block a body lands on, `Entity.getOnPosLegacy`. */
+export const LANDING_BLOCK_OFFSET = 0.2;
 
 /**
  * Whether landing in or on a block costs nothing.

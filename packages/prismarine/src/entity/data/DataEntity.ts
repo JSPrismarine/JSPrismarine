@@ -82,6 +82,12 @@ export interface MobBodyStepOptions {
     /** The Java friction of the block under the entity, which a walk on land accelerates against. */
     readonly groundFriction: number;
     /**
+     * The block speed factor under the entity, Java's `Entity.getBlockSpeedFactor`. Absent means 1.
+     *
+     * @javaSee Entity.getBlockSpeedFactor
+     */
+    readonly speedFactor?: number;
+    /**
      * Where a body standing at a waypoint has its feet. A path waypoint sits on top of the cell
      * below it, and a slab or a carpet there holds the feet lower than that.
      */
@@ -295,6 +301,14 @@ export class MobBody {
      * sends to the client, and the body's velocity stays as it was.
      */
     public onImpulse: ((impulse: EntityPosition) => void) | undefined;
+
+    /**
+     * The block jump factor where the body stands, Java's `Entity.getBlockJumpFactor`: 0.5 on
+     * honey, 1 elsewhere. `EntityRuntime` sets it to read the world.
+     *
+     * @javaSee Entity.getBlockJumpFactor
+     */
+    public blockJumpFactor: () => number = () => 1;
 
     /**
      * The boolean facts a brain reads off the body, such as `on_ground` or `aggressive`. The
@@ -947,8 +961,10 @@ export class MobBody {
         }
 
         const params = instance.componentParams('minecraft:jump.static');
+        // `LivingEntity.getJumpPower` scales the jump strength by the block's jump factor.
         const jumpPower =
-            isRecord(params) && typeof params.jumpPower === 'number' ? params.jumpPower : DEFAULT_JUMP_POWER;
+            (isRecord(params) && typeof params.jumpPower === 'number' ? params.jumpPower : DEFAULT_JUMP_POWER) *
+            this.blockJumpFactor();
         this.push({ x: 0, y: jumpPower, z: 0 });
         this.conditions.delete('on_ground');
         this.conditions.add('jumping');
@@ -1179,7 +1195,7 @@ export class MobBody {
                 this.jump();
                 this.takingOff = false;
             }
-            const next = walkStride(this.walkMomentum, speed, grounded, options.groundFriction);
+            const next = walkStride(this.walkMomentum, speed, grounded, options.groundFriction, options.speedFactor);
             this.walkMomentum = next.momentum;
             stride = next.stride;
             // Java's `Entity.move` scales a stuck body's movement and then zeroes its velocity.

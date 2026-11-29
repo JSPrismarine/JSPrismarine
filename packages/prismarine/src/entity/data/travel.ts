@@ -54,13 +54,21 @@ export interface WalkStride {
  * @param speed - The movement attribute times the goal's speed multiplier.
  * @param grounded - Whether the mob stands on the ground at the start of the tick.
  * @param friction - The Java friction of the block under the mob.
+ * @param speedFactor - The block speed factor, Java's `Entity.getBlockSpeedFactor`, which
+ *   `Entity.move` scales the momentum by after the move: 0.4 on soul sand or honey.
  * @returns The stride this tick and the momentum left for the next.
  * @javaSource LivingEntity.travel
  */
-export const walkStride = (momentum: number, speed: number, grounded: boolean, friction: number): WalkStride => {
+export const walkStride = (
+    momentum: number,
+    speed: number,
+    grounded: boolean,
+    friction: number,
+    speedFactor = 1
+): WalkStride => {
     // `aiStep` damps the forward input, and `moveRelative` normalizes an input longer than one block.
     const input = Math.min(speed * INPUT_DAMPING, 1);
     const acceleration = grounded ? input * speed * (FRICTION_SPEED_REFERENCE / friction ** 3) : input * AIR_SPEED;
     const stride = momentum + acceleration;
-    return { stride, momentum: stride * (grounded ? friction * DRAG : DRAG) };
+    return { stride, momentum: stride * speedFactor * (grounded ? friction * DRAG : DRAG) };
 };

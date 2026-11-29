@@ -184,6 +184,84 @@ describe('a body on the ground', () => {
         expect(pig.body.velocity.x / 0.4).toBeCloseTo((1 - 0.4 * 0.3) * (1 - 0.09 * 0.01), 6);
     });
 
+    it("keeps Java's 0.4 of its slide on soul sand, which Entity.move scales before the drag", () => {
+        const slideOn = (floor: string): number => {
+            const world = new TestEntityWorld();
+            for (let x = -1; x <= 3; x += 1) world.setBlock({ x, y: FLOOR_Y, z: 0 }, floor);
+            const { runtime } = runtimeWith({ 'minecraft:pig': PIG }, world);
+            const pig = runtime.spawn('minecraft:pig', { x: 0.5, y: GROUND, z: 0.5 });
+            if (pig === undefined) throw new Error('the fixture declares no pig');
+            runtime.tick(1);
+            pig.body.velocity = { x: 0.4, y: 0, z: 0 };
+            runtime.tick(2);
+            return pig.body.velocity.x;
+        };
+
+        expect(slideOn('minecraft:soul_sand') / slideOn('minecraft:stone')).toBeCloseTo(0.4, 6);
+    });
+
+    it('walks at 0.4 of its pace on soul sand, whose speed factor scales every tick of momentum', () => {
+        const paceOn = (floor: string): number => {
+            const world = new TestEntityWorld();
+            for (let x = -1; x <= 30; x += 1) world.setBlock({ x, y: FLOOR_Y, z: 0 }, floor);
+            const { runtime } = runtimeWith({ 'minecraft:pig': PIG }, world);
+            const pig = runtime.spawn('minecraft:pig', { x: 0.5, y: GROUND, z: 0.5 });
+            if (pig === undefined) throw new Error('the fixture declares no pig');
+            for (let tick = 1; tick <= 40; tick += 1) {
+                pig.body.moveTo({ x: 29.5, y: GROUND, z: 0.5 }, 1);
+                runtime.tick(tick);
+            }
+            const before = pig.position.x;
+            pig.body.moveTo({ x: 29.5, y: GROUND, z: 0.5 }, 1);
+            runtime.tick(41);
+            return pig.position.x - before;
+        };
+
+        // The settled stride: `acceleration / (1 - factor × friction × 0.91)`.
+        const acceleration = 0.98 * 0.25 * 0.25;
+        expect(paceOn('minecraft:stone')).toBeCloseTo(acceleration / (1 - 0.6 * 0.91), 3);
+        expect(paceOn('minecraft:soul_sand')).toBeCloseTo(acceleration / (1 - 0.4 * 0.6 * 0.91), 3);
+    });
+
+    it("bounces a body off slime and a bed by the block's restitution, and not off stone", () => {
+        const bounceOff = (floor: string): number => {
+            const world = new TestEntityWorld();
+            world.setBlock({ x: 0, y: FLOOR_Y, z: 0 }, floor);
+            const { runtime } = runtimeWith({ 'minecraft:pig': PIG }, world);
+            const pig = runtime.spawn('minecraft:pig', { x: 0.5, y: GROUND + 4, z: 0.5 });
+            if (pig === undefined) throw new Error('the fixture declares no pig');
+            for (let tick = 1; tick <= 40; tick += 1) {
+                const falling = pig.body.velocity.y < 0;
+                runtime.tick(tick);
+                if (falling && pig.body.velocity.y > 0) return pig.body.velocity.y;
+            }
+            return 0;
+        };
+
+        // A living body takes the tick's 0.08 gravity and 0.98 drag after the bounce, so the
+        // restitution compares the speed before that.
+        const restituted = (floor: string): number => bounceOff(floor) / 0.98 + 0.08;
+        expect(bounceOff('minecraft:slime')).toBeGreaterThan(0.5);
+        expect(restituted('minecraft:bed') / restituted('minecraft:slime')).toBeCloseTo(0.75, 6);
+        expect(bounceOff('minecraft:stone')).toBe(0);
+    });
+
+    it("jumps half as high a launch off honey, Java's block jump factor", () => {
+        const launchOn = (floor: string): number => {
+            const world = new TestEntityWorld();
+            world.setBlock({ x: 0, y: FLOOR_Y, z: 0 }, floor);
+            const { runtime } = runtimeWith({ 'minecraft:pig': PIG }, world);
+            const pig = runtime.spawn('minecraft:pig', { x: 0.5, y: GROUND, z: 0.5 });
+            if (pig === undefined) throw new Error('the fixture declares no pig');
+            runtime.tick(1);
+            pig.body.jump();
+            return pig.body.velocity.y;
+        };
+
+        expect(launchOn('minecraft:stone')).toBeCloseTo(0.42, 6);
+        expect(launchOn('minecraft:honey_block')).toBeCloseTo(0.21, 6);
+    });
+
     it('walks at a quarter of its stride through a cobweb unless its type is immune to the web', () => {
         const spider = {
             ...PIG,

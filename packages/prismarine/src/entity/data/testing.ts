@@ -48,7 +48,9 @@ import { PrismarineEntityErrors } from '@jsprismarine/errors/prismarine/entity';
  *
  * A floor, an air block to walk through, a lamp to break and a bed, which is
  * the block Java's `PoiTypes` makes a home and so the one the sleep and
- * shelter goals search for, and a ladder and a cobweb to move through.
+ * shelter goals search for, a ladder and a cobweb to move through, and soul
+ * sand, honey and slime, which change how a body moves on them, and hay,
+ * which softens a fall. Every solid one is a full cube here.
  */
 export const FIXTURE_BLOCKS = [
     'minecraft:air',
@@ -56,8 +58,20 @@ export const FIXTURE_BLOCKS = [
     'minecraft:redstone_lamp',
     'minecraft:bed',
     'minecraft:ladder',
-    'minecraft:web'
+    'minecraft:web',
+    'minecraft:soul_sand',
+    'minecraft:honey_block',
+    'minecraft:slime',
+    'minecraft:hay_block'
 ] as const;
+
+/** Java's movement properties of the fixture blocks that change one: speed, jump and bounce. */
+const MOVEMENT_FACTORS: Readonly<Record<string, Readonly<Record<string, number>>>> = {
+    'minecraft:soul_sand': { speed_factor: 0.4 },
+    'minecraft:honey_block': { speed_factor: 0.4, jump_factor: 0.5 },
+    'minecraft:slime': { bounce_restitution: 1 },
+    'minecraft:bed': { bounce_restitution: 0.75, fall_distance_reduction: 0.5 }
+};
 
 /** The y the fixture world's stone floor sits at; everything above it is air. */
 export const FLOOR_Y = 63;
@@ -76,6 +90,7 @@ const blockFile = (identifier: string, hardness: number, passable: boolean): unk
             'minecraft:friction': 0.6,
             'jsprismarine:block_properties': {
                 friction: 0.6,
+                ...MOVEMENT_FACTORS[identifier],
                 random_tick: false,
                 requires_correct_tool: true,
                 push_reaction: 'push_pull',
@@ -85,7 +100,7 @@ const blockFile = (identifier: string, hardness: number, passable: boolean): unk
     }
 });
 
-/** A palette of the three fixture blocks. */
+/** A palette of the fixture blocks. */
 export const entityFixturePalette = (): BlockPalette =>
     new BlockPalette([
         ['minecraft:air', new BlockStateModel([])],
@@ -93,7 +108,11 @@ export const entityFixturePalette = (): BlockPalette =>
         ['minecraft:redstone_lamp', new BlockStateModel([])],
         ['minecraft:bed', new BlockStateModel([])],
         ['minecraft:ladder', new BlockStateModel([])],
-        ['minecraft:web', new BlockStateModel([])]
+        ['minecraft:web', new BlockStateModel([])],
+        ['minecraft:soul_sand', new BlockStateModel([])],
+        ['minecraft:honey_block', new BlockStateModel([])],
+        ['minecraft:slime', new BlockStateModel([])],
+        ['minecraft:hay_block', new BlockStateModel([])]
     ]);
 
 /** One entity file, in the shape a behavior pack writes. */
