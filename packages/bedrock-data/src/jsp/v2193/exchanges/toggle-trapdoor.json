@@ -1,0 +1,25 @@
+{
+    "scenario": "toggle-trapdoor",
+    "protocolVersion": 2193,
+    "server": "1.26.51.1",
+    "packets": [
+        {
+            "name": "LevelSoundEventPacket",
+            "fields": {
+                "sound": 454,
+                "entityType": "",
+                "isBabyMob": false,
+                "disableRelativeVolume": false
+            }
+        },
+        {
+            "name": "LevelSoundEventPacket",
+            "fields": {
+                "sound": 455,
+                "entityType": "",
+                "isBabyMob": false,
+                "disableRelativeVolume": false
+            }
+        }
+    ]
+}

@@ -1,0 +1,25 @@
+{
+    "scenario": "toggle-door",
+    "protocolVersion": 2259,
+    "server": "1.26.70.24",
+    "packets": [
+        {
+            "name": "LevelSoundEventPacket",
+            "fields": {
+                "sound": 452,
+                "entityType": "",
+                "isBabyMob": false,
+                "disableRelativeVolume": false
+            }
+        },
+        {
+            "name": "LevelSoundEventPacket",
+            "fields": {
+                "sound": 453,
+                "entityType": "",
+                "isBabyMob": false,
+                "disableRelativeVolume": false
+            }
+        }
+    ]
+}

@@ -1,0 +1,25 @@
+{
+    "scenario": "step-on-pressure-plate",
+    "protocolVersion": 2225,
+    "server": "1.26.60.6",
+    "packets": [
+        {
+            "name": "LevelSoundEventPacket",
+            "fields": {
+                "sound": 449,
+                "entityType": "",
+                "isBabyMob": false,
+                "disableRelativeVolume": false
+            }
+        },
+        {
+            "name": "LevelSoundEventPacket",
+            "fields": {
+                "sound": 448,
+                "entityType": "",
+                "isBabyMob": false,
+                "disableRelativeVolume": false
+            }
+        }
+    ]
+}
