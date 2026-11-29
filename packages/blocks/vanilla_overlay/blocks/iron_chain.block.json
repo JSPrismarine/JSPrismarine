@@ -22,7 +22,7 @@
                 "origin": [-1.5, 0, -1.5],
                 "size": [3, 16, 3]
             },
-            "jsprismarine:behavior": "jsprismarine:climbing",
+            "jsprismarine:behavior": "jsprismarine:plain_block",
             "jsprismarine:block_properties": {
                 "friction": 0.6,
                 "random_tick": false,

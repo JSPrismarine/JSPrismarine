@@ -207,9 +207,18 @@ describe('candleFamily', () => {
         expect(harness.dimension.stateAt(block, 'lit')).toBe(false);
     });
 
-    it("pops with nothing underneath, as Java's CandleBlock.canSurvive asks for", () => {
+    it("stays with nothing underneath, since Java's CandleBlock.updateShape never asks canSurvive", () => {
         const harness = bindFamily(candleFamily, 'minecraft:candle');
         harness.dimension.set(block, 'minecraft:candle', { candles: 0, lit: false });
+
+        harness.neighborChanged(block, 'down');
+
+        expect(harness.dimension.identifierAt(block)).toBe('minecraft:candle');
+    });
+
+    it("pops a candle cake with nothing underneath, as Java's CandleCakeBlock.updateShape does", () => {
+        const harness = bindFamily(candleFamily, 'minecraft:candle_cake');
+        harness.dimension.set(block, 'minecraft:candle_cake', { lit: false });
 
         harness.neighborChanged(block, 'down');
 

@@ -40,7 +40,9 @@ describe('resolved block state allocation', { tags: ['real-data'] }, () => {
         // the bubble column joined the liquid family and the sulfur spike the dripstone family,
         // so both break without their support, and when the dripstone family took a scheduled
         // tick and a placement guard for its falling stalactites and the lantern family a
-        // placement and its guard for hanging.
-        expect(digest).toBe('f115e704e7e7708b8310f030daa55256ab3224d7ad342c5a7f7b9bdcbb4d6d4b');
+        // placement and its guard for hanging, and when huge mushroom blocks, mangrove roots and
+        // chains left the plant and climbing families for the plain block, which holds no hooks
+        // that set a flag.
+        expect(digest).toBe('e9f73e22fa85cc3b3dc1420c3ef6fa639b118922cfcb3520e07fe0fa5ff5a438');
     });
 });

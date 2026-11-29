@@ -22,7 +22,7 @@
                 "catch_chance_modifier": 5,
                 "destroy_chance_modifier": 20
             },
-            "jsprismarine:behavior": "jsprismarine:flora",
+            "jsprismarine:behavior": "jsprismarine:plain_block",
             "jsprismarine:block_properties": {
                 "friction": 0.6,
                 "random_tick": false,

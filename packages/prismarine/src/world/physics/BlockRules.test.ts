@@ -25,11 +25,14 @@ describe('needsSupport', () => {
             'minecraft:rail',
             'minecraft:golden_rail',
             'minecraft:redstone_wire',
-            'minecraft:white_carpet',
-            'minecraft:flower_pot'
+            'minecraft:white_carpet'
         ]) {
             expect([name, needsSupport(name)]).toEqual([name, true]);
         }
+    });
+
+    it("leaves a flower pot standing, which Java's FlowerPotBlock.canSurvive never refuses", () => {
+        expect(needsSupport('minecraft:flower_pot')).toBe(false);
     });
 
     it('covers the blocks no name list reached', () => {

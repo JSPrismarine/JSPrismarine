@@ -42,7 +42,10 @@ const HANGS_OR_FLOATS: ReadonlySet<string> = new Set([
     'chorus_flower',
     'spore_blossom',
     'shelf_mushroom',
-    'straw_bed'
+    'straw_bed',
+    // Java's flower pot keeps standing when the block under it goes: `FlowerPotBlock.updateShape`
+    // asks `canSurvive`, which the pot leaves at true.
+    'flower_pot'
 ]);
 
 /** The families of the above: a torch and a head go on walls, and coral grows in water. */

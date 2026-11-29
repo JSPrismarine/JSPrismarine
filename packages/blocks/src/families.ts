@@ -98,6 +98,13 @@ export const BLOCK_FAMILIES: readonly BlockFamilyRule[] = [
     },
     { behavior: 'jsprismarine:liquid', exact: ['water', 'flowing_water', 'lava', 'flowing_lava', 'bubble_column'] },
     {
+        // Full blocks whose names the plant and climbing families below would catch: a huge
+        // mushroom's cap and stem, mangrove roots and a chain stand without support in Java, as
+        // their `updateShape` and `canSurvive` decide nothing about it.
+        behavior: 'jsprismarine:plain_block',
+        exact: ['brown_mushroom_block', 'red_mushroom_block', 'mushroom_stem', 'mangrove_roots', 'iron_chain', 'chain']
+    },
+    {
         behavior: 'jsprismarine:portal',
         exact: Object.values(PORTAL_BLOCK_NAMES).flat()
     },
@@ -357,6 +364,5 @@ export const behaviorFor = (identifier: string, archetype?: string): string => {
 
 /** Every behavior name the family rules can produce, plus the default. */
 export const BLOCK_BEHAVIOR_NAMES: readonly string[] = [
-    ...BLOCK_FAMILIES.map((rule) => rule.behavior),
-    DEFAULT_BLOCK_BEHAVIOR
+    ...new Set([...BLOCK_FAMILIES.map((rule) => rule.behavior), DEFAULT_BLOCK_BEHAVIOR])
 ];
