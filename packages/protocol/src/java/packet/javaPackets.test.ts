@@ -162,6 +162,7 @@ import {
     OpenScreen,
     ContainerClose,
     ContainerButtonClick,
+    RenameItem,
     ContainerCloseServerbound,
     ContainerClick,
     SetCursorItem,
@@ -472,6 +473,7 @@ const SAMPLES: readonly Sample[] = [
     sample(ContainerClose, { window: 2 }),
     sample(ContainerCloseServerbound, { window: 2 }),
     sample(ContainerButtonClick, { window: 2, button: 1 }),
+    sample(RenameItem, { name: 'Pick' }),
     sample(ContainerClick, {
         window: 2,
         stateId: 4,
