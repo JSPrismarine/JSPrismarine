@@ -27,6 +27,7 @@ import {
     WIN_GAME,
     ClientCommand,
     ContainerButtonClick,
+    RenameItem,
     ContainerClick,
     ContainerCloseServerbound,
     ClientCommandAction,
@@ -1260,7 +1261,7 @@ const BEHAVIORS: readonly Behavior[] = [
         id: 'anvil',
         area: 'containers',
         java: 'A client names the item in an anvil.',
-        needs: [read('play/serverbound/rename_item')]
+        needs: [decoded(RenameItem, 'name the item in an anvil', { name: 'Edge' }, { kind: 'renameItem' })]
     },
     {
         id: 'trading',
