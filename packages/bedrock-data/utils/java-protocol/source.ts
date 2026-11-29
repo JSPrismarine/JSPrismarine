@@ -138,7 +138,9 @@ export const STATIC_REGISTRIES = [
     'minecraft:consume_effect_type',
     'minecraft:command_argument_type',
     'minecraft:attribute',
-    'minecraft:menu'
+    'minecraft:menu',
+    'minecraft:villager_profession',
+    'minecraft:villager_type'
 ] as const;
 
 /**
@@ -223,7 +225,15 @@ export const STATIC_REGISTRY_CONSTANTS: Readonly<
         doc: 'Command argument parsers, which a `Commands` argument node names by id.'
     },
     'minecraft:attribute': { constant: 'ATTRIBUTES', doc: 'Entity attributes, which `Update Attributes` names by id.' },
-    'minecraft:menu': { constant: 'MENUS', doc: 'Screen types, which `Open Screen` names by id.' }
+    'minecraft:menu': { constant: 'MENUS', doc: 'Screen types, which `Open Screen` names by id.' },
+    'minecraft:villager_profession': {
+        constant: 'VILLAGER_PROFESSIONS',
+        doc: "Villager professions, which a villager's data names by id."
+    },
+    'minecraft:villager_type': {
+        constant: 'VILLAGER_TYPES',
+        doc: "Villager types, the biome a villager dresses for, which a villager's data names by id."
+    }
 };
 
 /**

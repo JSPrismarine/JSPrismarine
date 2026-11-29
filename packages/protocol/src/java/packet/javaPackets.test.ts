@@ -849,7 +849,12 @@ const SAMPLES: readonly Sample[] = [
             { index: 17, serializer: JavaEntityDataSerializer.Int, value: 300 },
             { index: 9, serializer: JavaEntityDataSerializer.Float, value: 0.5 },
             { index: 8, serializer: JavaEntityDataSerializer.ItemStack, value: { item: 1, count: 64 } },
-            { index: 8, serializer: JavaEntityDataSerializer.ItemStack, value: null }
+            { index: 8, serializer: JavaEntityDataSerializer.ItemStack, value: null },
+            {
+                index: 19,
+                serializer: JavaEntityDataSerializer.VillagerData,
+                value: { type: 2, profession: 9, level: 3 }
+            }
         ]
     }),
     sample(
