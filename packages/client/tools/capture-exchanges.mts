@@ -22,6 +22,7 @@ import ClientWorld from '../src/ClientWorld.ts';
 import type { ExchangeCapture, ExchangeDriver } from '../src/exchanges/exchange.ts';
 import { runExchange } from '../src/exchanges/exchange.ts';
 import { EXCHANGE_SCENARIOS, EXCHANGE_SETUP } from '../src/exchanges/scenarios.ts';
+import { waitForSignaling } from '../src/exchanges/waitForSignaling.ts';
 import { playerAuthInput } from '../src/playerAuthInput.ts';
 
 const { values } = parseArgs({
@@ -53,6 +54,9 @@ const TICK_MS = 50;
 
 /** How long `until` waits before it gives up. */
 const UNTIL_TICKS = 600;
+
+/** How long a NetherNet server's signaling port may refuse connections after its ready line. */
+const SIGNALING_TIMEOUT_MS = 60_000;
 
 /** The name the capture's player joins under, which a scenario's command names it by. */
 const NAME = 'ExchangeCapture';
@@ -145,6 +149,11 @@ if (process.env['JSP_EXCHANGE_TRACE'] === '1') {
     });
 }
 for (const line of EXCHANGE_SETUP) await command(line);
+// The pass starts this on the server's ready line, which a NetherNet server prints before its
+// signaling port accepts connections.
+if (values.network === 'nethernet') {
+    await waitForSignaling({ host: values.host, port: Number(values.port) }, { timeoutMs: SIGNALING_TIMEOUT_MS });
+}
 await client.connect();
 await driver.until(() => world.getPosition() !== undefined, 'the client was never placed');
 // Settled into the world before the first scenario, as a player who just joined is.
