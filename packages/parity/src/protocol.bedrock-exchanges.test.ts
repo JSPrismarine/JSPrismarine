@@ -130,7 +130,20 @@ const DEFERRED: readonly { readonly scenario: string; readonly shows: string; re
         scenario: 'open-crafting-table',
         shows: "InventoryContentPacket's containerId",
         issue: 'https://github.com/JSPrismarine/JSPrismarine/issues/3883'
-    }
+    },
+    // BDS sends a brewing stand's properties before the open and again after it, where JSPrismarine
+    // sends them once, after; the ids and values agree. Each difference that order makes is named
+    // whole, so a wrong field on the open, or properties that never come, still fail.
+    ...[
+        'packet 1 is an extra ContainerOpenPacket',
+        "BDS's packet 4, ContainerOpenPacket, is never sent",
+        "BDS's packet 5, ContainerSetDataPacket, is never sent",
+        "BDS's packet 6, ContainerSetDataPacket, is never sent"
+    ].map((shows) => ({
+        scenario: 'open-brewing-stand',
+        shows,
+        issue: 'https://github.com/JSPrismarine/JSPrismarine/issues/3958'
+    }))
 ];
 
 /** Every way a replay differs from its capture, or the one reason it could not be compared. */

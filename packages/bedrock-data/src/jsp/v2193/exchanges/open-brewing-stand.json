@@ -1,0 +1,55 @@
+{
+    "scenario": "open-brewing-stand",
+    "protocolVersion": 2193,
+    "server": "1.26.51.1",
+    "packets": [
+        {
+            "name": "ContainerSetDataPacket",
+            "fields": {
+                "containerId": 4,
+                "id": 0,
+                "value": 0
+            }
+        },
+        {
+            "name": "ContainerSetDataPacket",
+            "fields": {
+                "containerId": 4,
+                "id": 1,
+                "value": 20
+            }
+        },
+        {
+            "name": "ContainerSetDataPacket",
+            "fields": {
+                "containerId": 4,
+                "id": 2,
+                "value": 20
+            }
+        },
+        {
+            "name": "ContainerOpenPacket",
+            "fields": {
+                "windowId": 4,
+                "containerType": 4,
+                "containerEntityId": "-1n"
+            }
+        },
+        {
+            "name": "ContainerSetDataPacket",
+            "fields": {
+                "containerId": 4,
+                "id": 1,
+                "value": 20
+            }
+        },
+        {
+            "name": "ContainerSetDataPacket",
+            "fields": {
+                "containerId": 4,
+                "id": 2,
+                "value": 20
+            }
+        }
+    ]
+}
