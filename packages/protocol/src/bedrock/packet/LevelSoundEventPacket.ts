@@ -1,12 +1,9 @@
 import { Vector3 } from '@jsprismarine/math';
-import { LevelSoundEventName } from '@jsprismarine/minecraft';
+import { LevelSoundEventName, levelSoundEventOf } from '@jsprismarine/minecraft';
 
 import FieldNetworkPacket from '../../FieldNetworkPacket';
 import { layoutAt } from '../../wire/WireLayout';
 import { levelSoundEventPacket } from '../wire/definitions/levelSoundEvent';
-
-/** The `LevelSoundEvent` number behind each name the wire carries, built once. */
-const soundByName = new Map(Object.entries(LevelSoundEventName).map(([value, name]) => [name, Number(value)]));
 
 /**
  * A sound played somewhere in the world.
@@ -75,7 +72,7 @@ export default class LevelSoundEventPacket extends FieldNetworkPacket {
     /** Reads the eight fields in docs order. */
     public decodePayload(): void {
         const read = layoutAt(levelSoundEventPacket, this.codecProtocol).decode(this);
-        this.sound = soundByName.get(read.soundName) ?? -1;
+        this.sound = levelSoundEventOf(read.soundName) ?? -1;
         this.positionX = read.position.x;
         this.positionY = read.position.y;
         this.positionZ = read.position.z;
