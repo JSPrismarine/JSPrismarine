@@ -678,6 +678,15 @@ export const ContainerCloseServerbound = defineJavaPacket('Close Container', 'pl
 });
 
 /**
+ * `Rename Item`: the name the player typed into an anvil's field, which the client sends with
+ * each change, and with the item's own name when an item goes into the anvil.
+ * @javaSource ServerboundRenameItemPacket.<init>(Lnet/minecraft/network/FriendlyByteBuf;)V
+ */
+export const RenameItem = defineJavaPacket('Rename Item', 'play/serverbound/rename_item', {
+    name: javaString(32_767)
+});
+
+/**
  * `Click Container Button`: the client pressed one of a window's buttons, such as an enchanting
  * table's rows, by the id the menu gives it.
  * @javaSource ServerboundContainerButtonClickPacket.STREAM_CODEC
