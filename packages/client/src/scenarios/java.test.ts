@@ -35,6 +35,7 @@ import {
     SetCursorItem,
     SetEntityData,
     SetHeldSlot,
+    Sound,
     UseItemOn,
     WIN_GAME
 } from '@jsprismarine/protocol/java/packet/play';
@@ -689,7 +690,7 @@ describe('a Java Edition client', () => {
         );
     });
 
-    it('hits a Bedrock player, who takes the blow', async () => {
+    it('hits a Bedrock player, who takes the blow and is heard crying out', async () => {
         const sessions = () => loopback.server.getSessionManager().getSessions();
         const named = (name: string) => sessions().find((entry) => entry.getName() === name);
         // Steve joined to chat; he comes to stand where Alex is, within reach of the blow.
@@ -706,9 +707,21 @@ describe('a Java Edition client', () => {
         const steveId = Number(steve.runtimeId);
         await loopback.untilJava(() => shownEntities.includes(steveId), 'Alex was never shown Steve');
         const before = steve.getPlayer().getHealth();
+        let cry: JavaPayload<typeof Sound> | undefined;
+        void java
+            .next(Sound, ({ sound }) => sound.id === 'minecraft:entity.player.hurt')
+            .then(
+                (payload) => (cry = payload),
+                () => {}
+            );
 
         java.send(Attack, { entityId: steveId });
         await loopback.untilJava(() => steve.getPlayer().getHealth() < before, "Alex's blow never landed on Steve");
+        // Java's own hurt sound for the player, which a Java client is told rather than works out.
+        await loopback.untilJava(() => cry !== undefined, 'Alex never heard Steve cry out');
+        expect(cry?.source).toBe('player');
+        const at = steve.getPlayer().getPosition();
+        expect(Math.abs((cry?.x ?? 0) / 8 - at.getX())).toBeLessThan(1);
     });
 
     it('is shown a painting facing out from its wall, the way a Java client can hang it', async () => {
