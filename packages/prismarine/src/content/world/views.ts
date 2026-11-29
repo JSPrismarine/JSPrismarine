@@ -389,6 +389,7 @@ const itemActionsOf = (adapter: () => ServerWorldAdapter, content: ContentLookup
         supports: (action) => items().supports?.(action) ?? true,
         includes: (set, member) => items().includes(set, member),
         transform: (transformer, block, face) => items().transform(transformer, block, face),
+        fertilize: (block) => items().fertilize(block),
         effectsOf: (potion) => items().effectsOf(potion),
         random: () => adapter().random.nextFloat(),
         perform: (action) => items().perform(action)

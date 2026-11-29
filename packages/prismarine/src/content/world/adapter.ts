@@ -382,6 +382,14 @@ export interface ContentItemAccess {
         face: BlockFace
     ): BlockPlacement | undefined;
     /**
+     * Bone meals a block through its family's `onBoneMeal`, Java's `BoneMealItem.useOn`.
+     *
+     * @returns True when the block took the bone meal; false when it is no target.
+     *
+     * @javaSee BoneMealItem.useOn
+     */
+    fertilize(block: ContentBlock & { readonly position: ContentPosition }): boolean;
+    /**
      * The effects one potion identifier applies. Java keeps this table in code, in `Potions`,
      * so the server answers rather than the item package.
      */

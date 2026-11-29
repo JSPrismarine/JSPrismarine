@@ -22,6 +22,7 @@ import type {
     BlockFace,
     BlockPlacement,
     BlockPosition,
+    BlockReference,
     EffectApplication,
     EnvironmentState,
     ItemSource,
@@ -55,7 +56,6 @@ const FIRE = 'minecraft:fire';
 export const WORLD_ITEM_ACTION_KINDS = [
     'place-block',
     'break-block',
-    'fertilize',
     'ignite',
     'play-sound',
     'play-block-sound',
@@ -169,32 +169,35 @@ export const createContentItemGroup = (options: ContentItemGroupOptions): Conten
     const potions = options.potions ?? (() => []);
 
     /**
-     * Bone meal.
+     * Bone meal, Java's `BoneMealItem.useOn`: the block's `onBoneMeal` decides whether it takes
+     * it and what grows, which is each family's `BonemealableBlock` rule.
      *
-     * Java's `BoneMealItem` calls `BonemealableBlock.performBonemeal`, and for
-     * the growables that is the growth step a random tick performs, so the
-     * block's own `onRandomTick` is what runs here. The blocks whose bone meal
-     * outcome is not a growth step - a grass block scattering flowers around
-     * itself - need a hook of their own and do not have one; they decline
-     * rather than growing something wrong.
+     * A family with no `onBoneMeal` yet still gets one growth step from its random tick, which is
+     * as near as it comes, and only a block that random-ticks takes the bone meal at all; a stone
+     * block leaves it in the hand.
+     *
+     * @javaSee BoneMealItem.useOn
      */
-    const fertilize = (action: ItemWorldActionOf<'fertilize'>): void => {
-        const block = blocks.get(action.position);
-        if (!block) return;
+    const fertilize = (target: BlockReference): boolean => {
+        const block = blocks.get(target.position);
+        if (!block) return false;
 
-        const type = content().blocks.types.get(block.identifier);
-        if (!type) return;
+        const hooks = content().blocks.types.get(block.identifier)?.state(block.states).content.hooks;
+        if (!hooks) return false;
 
-        type.state(block.states).content.hooks.dispatch('onRandomTick', {
+        const event = {
             block: {
                 identifier: block.identifier,
-                position: action.position,
+                position: target.position,
                 dimension: level.dimension,
                 level: options.levelName,
                 states: block.states
-            },
-            tick: level.gameTime()
-        });
+            }
+        };
+        if (hooks.has('onBoneMeal')) return hooks.dispatchFirst('onBoneMeal', event) === true;
+        if (!hooks.has('onRandomTick')) return false;
+        hooks.dispatch('onRandomTick', { ...event, tick: level.gameTime() });
+        return true;
     };
 
     const perform = (action: ItemWorldAction): void => {
@@ -206,9 +209,6 @@ export const createContentItemGroup = (options: ContentItemGroupOptions): Conten
                 // No loot: this is a bucket taking a fluid or a shovel taking
                 // the top off, not a block being mined.
                 blocks.set(action.position, AIR, true);
-                return;
-            case 'fertilize':
-                fertilize(action);
                 return;
             case 'ignite': {
                 // The fire goes on the face that was clicked, and only where
@@ -256,6 +256,7 @@ export const createContentItemGroup = (options: ContentItemGroupOptions): Conten
         }),
         includes: (set, member) => holderSetIncludes(content().tags, set, member),
         transform: (transformer, block, face) => transformers(transformer, block, face),
+        fertilize,
         effectsOf: (potion) => potions(potion),
         placeEndCrystal: (base) => options.placeEndCrystal?.(base) ?? false,
         hangPainting: (position, face) => entities.spawn('minecraft:painting', position, { facing: face }) !== 0,

@@ -60,12 +60,16 @@ export interface TestWorldOptions {
     readonly hangPainting?: (position: BlockPosition, face: BlockFace) => boolean;
     /** The action kinds `supports` says no to; everything else is performed. */
     readonly unsupported?: readonly ItemWorldActionKind[];
+    /** Whether a block takes bone meal; every block does when this is left out. */
+    readonly fertilize?: (block: BlockReference) => boolean;
 }
 
 /** The double, which is a {@link WorldActions} plus the log and a few setters. */
 export interface TestWorld extends WorldActions {
     /** Every action performed, in order. */
     readonly actions: readonly ItemWorldAction[];
+    /** Every block bone meal was used on, in order, target or not. */
+    readonly fertilized: readonly BlockReference[];
     /** The actions of one kind, already narrowed to that variant. */
     performed<K extends ItemWorldActionKind>(kind: K): readonly ItemWorldActionOf<K>[];
     /** Whether an action of the kind was performed. */
@@ -106,6 +110,7 @@ const DEFAULT_ENVIRONMENT: EnvironmentState = {
  */
 export const createTestWorld = (options: TestWorldOptions = {}): TestWorld => {
     const actions: ItemWorldAction[] = [];
+    const fertilized: BlockReference[] = [];
     const blocks = new Map<string, BlockReference>((options.blocks ?? []).map((block) => [key(block.position), block]));
     const tags = new Map<string, Set<string>>(
         Object.entries(options.tags ?? {}).map(([name, members]) => [name, new Set(members)])
@@ -124,6 +129,7 @@ export const createTestWorld = (options: TestWorldOptions = {}): TestWorld => {
 
     return {
         actions,
+        fertilized,
         blockAt: (position) => blocks.get(key(position)),
         hardnessOf: (block) => options.hardness?.[block.identifier] ?? 1.5,
         stateOf: () => state,
@@ -133,6 +139,10 @@ export const createTestWorld = (options: TestWorldOptions = {}): TestWorld => {
         includes: (set: HolderSet, member: string) =>
             set.kind === 'tag' ? (tags.get(set.tag)?.has(member) ?? false) : set.entries.includes(member),
         transform: (transformer, block, _face) => transforms.get(`${transformer}|${block.identifier}`),
+        fertilize: (block) => {
+            fertilized.push(block);
+            return options.fertilize?.(block) ?? true;
+        },
         effectsOf: (potion) => potions.get(potion) ?? [],
         random: () => randoms[Math.min(draws++, randoms.length - 1)]!,
         locate: (destination) => structures.get(destination),

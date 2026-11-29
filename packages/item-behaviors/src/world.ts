@@ -266,12 +266,6 @@ export interface ShearEntityAction {
     readonly target: ItemSource;
 }
 
-/** Bone meal a block, whose outcome the block family decides. */
-export interface FertilizeAction {
-    readonly kind: 'fertilize';
-    readonly position: BlockPosition;
-}
-
 /** Set something on fire, which is flint and steel, a fire charge and Flame. */
 export interface IgniteAction {
     readonly kind: 'ignite';
@@ -356,7 +350,6 @@ export type ItemWorldAction =
     | DyeEntityAction
     | EquipAction
     | FeedAction
-    | FertilizeAction
     | FishingAction
     | GiveItemAction
     | GrantExperienceAction
@@ -436,6 +429,15 @@ export interface WorldActions {
      *   for the block.
      */
     transform(transformer: string, block: BlockReference, face: BlockFace): BlockPlacement | undefined;
+    /**
+     * Bone meals a block, as Java's `BoneMealItem.useOn` does: the block's own family grows it.
+     *
+     * @returns True when the block took the bone meal, which spends it even when the block's
+     *   grow roll failed; false when the block is no bone meal target.
+     *
+     * @javaSee BoneMealItem.useOn
+     */
+    fertilize(block: BlockReference): boolean;
     /**
      * The effects one potion identifier applies.
      *

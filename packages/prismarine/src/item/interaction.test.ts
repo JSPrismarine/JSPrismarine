@@ -641,7 +641,20 @@ describe('useItemOnBlock', () => {
 
         expect(click(playerHolding(world, 'minecraft:bone_meal'), { x: 6, y: 64, z: 6 })).toBe('handled');
 
-        expect(world.loadedBlockAt(6, 64, 6)?.states['growth']).toBe(1);
+        // Java's `CropBlock.performBonemeal`: two to five stages at once, whatever the world's roll.
+        const growth = Number(world.loadedBlockAt(6, 64, 6)?.states['growth']);
+        expect(growth).toBeGreaterThanOrEqual(2);
+        expect(growth).toBeLessThanOrEqual(5);
+    });
+
+    it('leaves bone meal in the hand on a block that is no bone meal target', () => {
+        place(chunk, { x: 6, y: 64, z: 6 }, 'minecraft:stone');
+
+        const meal = new Item({ name: 'minecraft:bone_meal', count: 2, content });
+        const player = playerHolding(world, meal);
+        click(player, { x: 6, y: 64, z: 6 });
+
+        expect(player.getInventory().equipment('mainhand')?.getAmount()).toBe(2);
     });
 
     it('tills dirt with a hoe and plays the farmland sound to everyone near, the tiller too', () => {

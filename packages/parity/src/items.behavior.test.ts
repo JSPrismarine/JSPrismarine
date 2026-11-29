@@ -135,6 +135,7 @@ const world: WorldActions = {
     targetOf: (source) => current.targetOf(source),
     includes: (set, member) => holderSetIncludes(serverContent().tags, set, member),
     transform: (transformer, block, face) => current.transform(transformer, block, face),
+    fertilize: (block) => current.fertilize(block),
     effectsOf: (potion) => current.effectsOf(potion),
     random: () => current.random(),
     locate: (destination, origin) => current.locate?.(destination, origin),

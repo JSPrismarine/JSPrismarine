@@ -154,7 +154,8 @@ export const boneMealBehavior: ItemBehaviorSpec = {
     hooks: ['onUseOn'],
     create: (context) => {
         const onUseOn: ItemHooks['onUseOn'] = ({ itemStack, source, block }) => {
-            context.world.perform({ kind: 'fertilize', position: block.position });
+            // Only a target takes it; anything else leaves the bone meal in the hand.
+            if (!context.world.fertilize(block)) return undefined;
             return { stack: consumeOne(itemStack, context.world.stateOf(source).creative) };
         };
 

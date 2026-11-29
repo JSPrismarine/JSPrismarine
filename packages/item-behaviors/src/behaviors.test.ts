@@ -36,6 +36,7 @@ const world: WorldActions = {
     boostMount: (source, item) => current.boostMount?.(source, item) ?? false,
     includes: (set, member) => current.includes(set, member),
     transform: (transformer, block, face) => current.transform(transformer, block, face),
+    fertilize: (block) => current.fertilize(block),
     effectsOf: (potion) => current.effectsOf(potion),
     random: () => current.random(),
     locate: (destination, origin) => current.locate?.(destination, origin),
@@ -575,8 +576,13 @@ describe('fire, fertilizing and the other engine interactions', () => {
     it('fertilizes with bone meal', () => {
         const recording = withWorld();
         const result = useOn(stackOf('minecraft:bone_meal', 8), testBlock('minecraft:wheat'));
-        expect(recording.performed('fertilize')).toEqual([{ kind: 'fertilize', position: { x: 0, y: 64, z: 0 } }]);
+        expect(recording.fertilized.map((block) => block.identifier)).toEqual(['minecraft:wheat']);
         expect(result?.stack?.count).toBe(7);
+    });
+
+    it("keeps the bone meal when the block is no target, as Java's BoneMealItem does", () => {
+        withWorld({ fertilize: () => false });
+        expect(useOn(stackOf('minecraft:bone_meal', 8), testBlock('minecraft:stone'))).toBeUndefined();
     });
 
     it('names an entity with a name tag that has a name', () => {
