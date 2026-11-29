@@ -725,6 +725,17 @@ export const ContainerClick = defineJavaPacket('Click Container', 'play/serverbo
 });
 
 /**
+ * `Set Container Property` (clientbound): one property of a window, by the id its menu gives it,
+ * such as a furnace's progress.
+ * @javaSource ClientboundContainerSetDataPacket.write
+ */
+export const ContainerSetData = defineJavaPacket('Set Container Property', 'play/clientbound/container_set_data', {
+    window: varInt,
+    property: short,
+    value: short
+});
+
+/**
  * `Set Cursor Item` (clientbound): what the cursor carries, apart from any window.
  * @javaSource ClientboundSetCursorItemPacket.STREAM_CODEC
  */
