@@ -142,6 +142,13 @@ export interface IntentPayloads {
     readonly requestAbility: { readonly ability: string; readonly value: boolean | number | null };
     /** The player reported the end credits finished. */
     readonly finishCredits: Record<never, never>;
+    /**
+     * The client opened the loading screen of a world change, by the id the server gave the
+     * screen when it sent the change.
+     */
+    readonly openLoadingScreen: { readonly id: number };
+    /** The client closed the loading screen of a world change, by the id the server gave it. */
+    readonly closeLoadingScreen: { readonly id: number };
     /** The player picked a default game mode for the server, as a `Gametype` id or any number a client sent. */
     readonly setDefaultGameMode: { readonly gamemode: number };
     /**
@@ -414,6 +421,10 @@ export const Intents = {
     requestAbility: { lane: 'input' },
     // Completes a held world change.
     finishCredits: { lane: 'input' },
+    // Lets the arrival columns of a world change go out, which the step waits for.
+    openLoadingScreen: { lane: 'input' },
+    // Finishes a world change, which may file the next one for the input step.
+    closeLoadingScreen: { lane: 'input' },
     setDefaultGameMode: { lane: 'input' },
     setPlayerPermission: { lane: 'input' },
     runCommand: { lane: 'input' },

@@ -44,7 +44,10 @@ import type { World } from '../world/World';
 import Chunk from '../world/chunk/Chunk';
 import Codec2193 from '../network/codec/Codec2193';
 import PlayerAuthInputHandler from '../editions/bedrock/handler/PlayerAuthInputHandler';
-import ServerboundLoadingScreenHandler from '../editions/bedrock/handler/ServerboundLoadingScreenHandler';
+import ServerboundLoadingScreenDecoder from '../editions/bedrock/decoder/ServerboundLoadingScreenDecoder';
+import { viewOf } from '../editions/bedrock/decoder/DecodeView';
+import CloseLoadingScreenHandler from '../input/handlers/CloseLoadingScreenHandler';
+import OpenLoadingScreenHandler from '../input/handlers/OpenLoadingScreenHandler';
 import { playerAuthInputToProtocol } from '../editions/bedrock/PlayerAuthInputAdapter';
 import type { Arrival } from './PlayerSession';
 import type PlayerSession from './PlayerSession';
@@ -357,20 +360,24 @@ describe('PlayerSession.changeWorld', () => {
         return delivered;
     };
 
-    /** Applies a loading screen report as the input step does: the handler, then what it handed over. */
+    /**
+     * Applies a loading screen report as the input step does: the decoder, the handler of each
+     * intent it decoded into, then what the handlers handed over.
+     */
     const reportScreen = async (
-        screens: ServerboundLoadingScreenHandler,
         packet: ServerboundLoadingScreenPacket,
         { session, server }: Pick<ReturnType<typeof fakePlayer>, 'session' | 'server'>
     ) => {
         const { context, settled } = inputContext(session, { log: server.getLogger() });
-        screens.handle(packet, context);
+        for (const intent of new ServerboundLoadingScreenDecoder().decode(packet, viewOf(session, context.log))) {
+            if (intent.kind === 'openLoadingScreen') new OpenLoadingScreenHandler().handle(intent, context);
+            else new CloseLoadingScreenHandler().handle(intent, context);
+        }
         await settled();
     };
 
     it('holds the arrival columns until the client opens the change screen, then sends each once', async () => {
         const { session, server, sent } = fakePlayer();
-        const screens = new ServerboundLoadingScreenHandler();
         const levelChunks = () => sent.filter((p) => p instanceof LevelChunkPacket);
 
         await session.changeWorld(arrivalIn(worldOf(Dimensions.Nether)));
@@ -380,7 +387,7 @@ describe('PlayerSession.changeWorld', () => {
         // A client still switching would file these under the dimension it is leaving.
         expect(levelChunks()).toHaveLength(0);
 
-        await reportScreen(screens, screenOpened(id), { session, server });
+        await reportScreen(screenOpened(id), { session, server });
         const columns = levelChunks().map((p) => `${p.getPacketData()?.chunkX},${p.getPacketData()?.chunkZ}`);
         expect(columns).toHaveLength(queued);
         expect(new Set(columns).size).toBe(columns.length);
@@ -417,7 +424,6 @@ describe('PlayerSession.changeWorld', () => {
 
         it('holds its columns, screen opened or not, until the arrival lands, then sends them', async () => {
             const { session, server, sent, level } = fakePlayer();
-            const screens = new ServerboundLoadingScreenHandler();
             const nether = worldOf(Dimensions.Nether, [], level);
 
             await session.changeWorld(arrivalIn(nether), { holdArrival: true });
@@ -426,7 +432,7 @@ describe('PlayerSession.changeWorld', () => {
             const queued = await drain(session);
             expect(queued).toBeGreaterThan(0);
 
-            await reportScreen(screens, screenOpened(id), { session, server });
+            await reportScreen(screenOpened(id), { session, server });
             session.update(40);
             await session.flush();
             expect(levelChunks(sent)).toHaveLength(0);
@@ -451,13 +457,12 @@ describe('PlayerSession.changeWorld', () => {
 
         it('queues the columns around a landing in another column, and none around where it waited', async () => {
             const { session, server, sent } = fakePlayer();
-            const screens = new ServerboundLoadingScreenHandler();
             const nether = worldOf(Dimensions.Nether);
 
             await session.changeWorld(arrivalIn(nether), { holdArrival: true });
             const id = session.pendingDimensionChange()!.loadingScreenId;
             await drain(session);
-            await reportScreen(screens, screenOpened(id), { session, server });
+            await reportScreen(screenOpened(id), { session, server });
 
             await session.landHeldArrival(id, arrivalIn(nether, { position: new Vector3(1000.5, 40, 1000.5) }));
             await drain(session);
@@ -508,7 +513,6 @@ describe('PlayerSession.changeWorld', () => {
     it('drops the client input until the screen it was given closes, and ignores another id', async () => {
         const { session, player, server, sent, logged, level } = fakePlayer();
         const inputs = new PlayerAuthInputHandler();
-        const screens = new ServerboundLoadingScreenHandler();
 
         await session.changeWorld(arrivalIn(worldOf(Dimensions.Nether, [], level)));
         const id = session.pendingDimensionChange()!.loadingScreenId;
@@ -518,12 +522,12 @@ describe('PlayerSession.changeWorld', () => {
         await applyInput(inputs, inputAt(new Vector3(3, 70, -4)), server, session);
         expect(player.getPosition().getX()).toBe(100.5);
 
-        await reportScreen(screens, screenClosed(id + 7), { session, server });
+        await reportScreen(screenClosed(id + 7), { session, server });
         expect(session.pendingDimensionChange()?.loadingScreenId).toBe(id);
         expect(logged.at(-1)).toContain(`closed loading screen ${id + 7}`);
         expect(sent.filter((p) => p instanceof MovePlayerPacket)).toHaveLength(0);
 
-        await reportScreen(screens, screenClosed(id), { session, server });
+        await reportScreen(screenClosed(id), { session, server });
         expect(session.pendingDimensionChange()).toBeUndefined();
 
         // The change ends with a teleport to the arrival, and the client's first input from

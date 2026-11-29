@@ -26,6 +26,7 @@ import SetPlayerFurnaceOptionsDecoder from './SetPlayerFurnaceOptionsDecoder';
 import SetPlayerGameTypeDecoder from './SetPlayerGameTypeDecoder';
 import SetPlayerInventoryOptionsDecoder from './SetPlayerInventoryOptionsDecoder';
 import SettingsCommandDecoder from './SettingsCommandDecoder';
+import ServerboundLoadingScreenDecoder from './ServerboundLoadingScreenDecoder';
 import ShowCreditsDecoder from './ShowCreditsDecoder';
 import StructureBlockUpdateDecoder from './StructureBlockUpdateDecoder';
 import StructureTemplateDataRequestDecoder from './StructureTemplateDataRequestDecoder';
@@ -65,6 +66,7 @@ export {
     SetPlayerGameTypeDecoder,
     SetPlayerInventoryOptionsDecoder,
     SettingsCommandDecoder,
+    ServerboundLoadingScreenDecoder,
     ShowCreditsDecoder,
     StructureBlockUpdateDecoder,
     StructureTemplateDataRequestDecoder,
