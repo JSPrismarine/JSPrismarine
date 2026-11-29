@@ -76,6 +76,16 @@ describe('flattening block states', () => {
         expect(table.friction[0]).toBeCloseTo(0.989, 5);
     });
 
+    it("carries Java's speed and jump factors, which default to 1", () => {
+        const { table } = flattenOf(
+            definition('test:honey', { 'jsprismarine:block_properties': { speed_factor: 0.4, jump_factor: 0.5 } }),
+            definition('test:stone', {})
+        );
+
+        expect([table.speedFactor[0], table.jumpFactor[0]]).toEqual([expect.closeTo(0.4, 5), expect.closeTo(0.5, 5)]);
+        expect([table.speedFactor[1], table.jumpFactor[1]]).toEqual([1, 1]);
+    });
+
     it('marks a random ticking block from the overlay component', () => {
         const { resolved, table } = flattenOf(
             definition('test:wheat', { 'jsprismarine:block_properties': { random_tick: true } }),

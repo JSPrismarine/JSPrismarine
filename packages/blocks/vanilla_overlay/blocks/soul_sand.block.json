@@ -28,6 +28,7 @@
             "jsprismarine:behavior": "jsprismarine:soil",
             "jsprismarine:block_properties": {
                 "friction": 0.6,
+                "speed_factor": 0.4,
                 "random_tick": false,
                 "requires_correct_tool": false,
                 "push_reaction": "push_pull",

@@ -16,6 +16,28 @@ export interface BedrockBlockProperties {
     readonly blastResistance: number;
     /** Ground friction: 0.6 for almost everything, 0.98 for ice, 0.989 for blue ice. */
     readonly friction: number;
+    /**
+     * How much of its velocity an entity keeps across the block each tick, Java's
+     * `Block.getSpeedFactor`: 0.4 for soul sand and honey, 1 for almost everything else.
+     */
+    readonly speedFactor: number;
+    /**
+     * How much of its jump an entity on the block keeps, Java's `Block.getJumpFactor`: 0.5 for honey.
+     *
+     * @javaSee Block.getJumpFactor
+     */
+    readonly jumpFactor: number;
+    /**
+     * The share of its fall a body landing on the block bounces back up with, Java's
+     * `Block.getBounceRestitution`: 1 for slime, 0.75 for a bed, 0 for almost everything else.
+     */
+    readonly bounceRestitution: number;
+    /**
+     * The share of a fall the block takes off before the fall's damage, Java's `Block.getFallDistanceReduction`: 0.5 for a bed.
+     *
+     * @javaSee Block.getFallDistanceReduction
+     */
+    readonly fallDistanceReduction: number;
     /** Emitted light, 0 to 15. */
     readonly lightEmission: number;
     /** How much light the block swallows, 0 to 15. */

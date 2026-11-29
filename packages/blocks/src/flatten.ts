@@ -75,6 +75,26 @@ export const COLUMNS = {
             state.content.params(blockProperties)?.friction ?? state.content.params(frictionComponent),
         default: 0.6
     },
+    speedFactor: {
+        kind: 'f32',
+        read: (state: BlockState) => state.content.params(blockProperties)?.speedFactor,
+        default: 1
+    },
+    jumpFactor: {
+        kind: 'f32',
+        read: (state: BlockState) => state.content.params(blockProperties)?.jumpFactor,
+        default: 1
+    },
+    bounceRestitution: {
+        kind: 'f32',
+        read: (state: BlockState) => state.content.params(blockProperties)?.bounceRestitution,
+        default: 0
+    },
+    fallDistanceReduction: {
+        kind: 'f32',
+        read: (state: BlockState) => state.content.params(blockProperties)?.fallDistanceReduction,
+        default: 0
+    },
     randomTick: {
         kind: 'u8',
         read: (state: BlockState) =>

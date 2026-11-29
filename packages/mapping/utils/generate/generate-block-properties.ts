@@ -63,6 +63,10 @@ interface PropertyRow {
     hardness: number;
     blastResistance: number;
     friction: number;
+    speedFactor: number;
+    jumpFactor: number;
+    bounceRestitution: number;
+    fallDistanceReduction: number;
     lightEmission: number;
     lightDampening: number;
     requiresCorrectTool: boolean;
@@ -79,6 +83,10 @@ const FIELDS = [
     'hardness',
     'blastResistance',
     'friction',
+    'speedFactor',
+    'jumpFactor',
+    'bounceRestitution',
+    'fallDistanceReduction',
     'lightEmission',
     'lightDampening',
     'requiresCorrectTool',

@@ -198,7 +198,8 @@ number, are listed in `BLOCK_STATE_LOSSES` and travel as the Bedrock value untou
 ## The block property table
 
 `bedrockBlockPropertiesOf(name, states?)` answers the Java-sourced per-state block properties -
-hardness, blast resistance, friction, light emission and dampening, correct-tool requirement,
+hardness, blast resistance, friction, speed and jump factors, bounce restitution, fall distance
+reduction, light emission and dampening, correct-tool requirement,
 random tick, push reaction, fire odds, and the block's Java `MapColor`, which a map draws it with
 unless the map's fluid rule draws the water it holds instead - keyed by Bedrock block state, the server's identity.
 The table is flattened from the Java 26.3 jar dump golden in `@jsprismarine/bedrock-data` through

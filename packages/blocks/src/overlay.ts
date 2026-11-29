@@ -75,6 +75,10 @@ export const BEDROCK_ONLY_FALLBACK: BedrockBlockProperties = {
     hardness: 0,
     blastResistance: 0,
     friction: 0.6,
+    speedFactor: 1,
+    jumpFactor: 1,
+    bounceRestitution: 0,
+    fallDistanceReduction: 0,
     lightEmission: 0,
     lightDampening: 15,
     requiresCorrectTool: false,
@@ -382,6 +386,12 @@ export const generateVanillaOverlay = (
         components['jsprismarine:behavior'] = behavior;
         components['jsprismarine:block_properties'] = {
             friction: row.friction,
+            // Only honey, soul sand, slime, the beds and the shelf mushroom move a body
+            // differently, so the component's defaults stand for everything else.
+            ...(row.speedFactor === 1 ? {} : { speed_factor: row.speedFactor }),
+            ...(row.jumpFactor === 1 ? {} : { jump_factor: row.jumpFactor }),
+            ...(row.bounceRestitution === 0 ? {} : { bounce_restitution: row.bounceRestitution }),
+            ...(row.fallDistanceReduction === 0 ? {} : { fall_distance_reduction: row.fallDistanceReduction }),
             random_tick: row.randomTick,
             requires_correct_tool: row.requiresCorrectTool,
             push_reaction: movement,

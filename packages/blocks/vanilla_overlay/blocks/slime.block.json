@@ -21,6 +21,7 @@
             "jsprismarine:behavior": "jsprismarine:utility",
             "jsprismarine:block_properties": {
                 "friction": 0.8,
+                "bounce_restitution": 1,
                 "random_tick": false,
                 "requires_correct_tool": false,
                 "push_reaction": "push_pull",

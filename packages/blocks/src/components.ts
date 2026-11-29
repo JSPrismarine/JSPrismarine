@@ -574,12 +574,22 @@ export const blockLightAbsorption = define('minecraft:block_light_absorption', i
  * table. Friction is here at full precision because Mojang's
  * `minecraft:friction` caps at 0.9 and Java's blue ice is 0.989, and random
  * ticking is here because `minecraft:random_ticking` is an internal component
- * `Blocks.json` forbids at the top level of a current file.
+ * `Blocks.json` forbids at the top level of a current file. The speed and jump
+ * factors, Java's `Block.getSpeedFactor` and `Block.getJumpFactor`, and the
+ * bounce and fall reduction a landing on the block takes have no Bedrock
+ * component at all.
+ *
+ * @javaSee Block.getSpeedFactor
+ * @javaSee Block.getJumpFactor
  */
 export const blockProperties = define(
     'jsprismarine:block_properties',
     shape({
         friction: field('friction', decimal(0, 1), 0.6),
+        speedFactor: field('speed_factor', decimal(0, 1), 1),
+        jumpFactor: field('jump_factor', decimal(0, 1), 1),
+        bounceRestitution: field('bounce_restitution', decimal(0, 1), 0),
+        fallDistanceReduction: field('fall_distance_reduction', decimal(0, 1), 0),
         randomTick: field('random_tick', boolean, false),
         requiresCorrectTool: field('requires_correct_tool', boolean, false),
         pushReaction: field('push_reaction', oneOf(['push_pull', 'push', 'popped', 'immovable'] as const), 'push_pull'),

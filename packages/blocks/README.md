@@ -82,7 +82,10 @@ writes them under this project's namespace:
   `requires_correct_tool`, `push_reaction` and whether the row came from Java or from the fallback.
   Mojang's `minecraft:friction` caps at 0.9 and Java's blue ice is 0.989;
   `minecraft:random_ticking` is an internal component `Blocks.json` forbids at the top level of a
-  current file.
+  current file. It also carries how a body moves on the block, which Bedrock has no component for:
+  `speed_factor` and `jump_factor` (soul sand and honey), `bounce_restitution` (slime and the beds)
+  and `fall_distance_reduction` (the beds). The overlay writes each only where it differs from its
+  default.
 - `jsprismarine:behavior` names the behavior family. It is the same idea as
   `minecraft:custom_components`, which stays registered so a pack that writes the Mojang key keeps
   working, and sits beside it because Mojang marked that hook deprecated while its version 2 still
@@ -269,6 +272,10 @@ explosion code read, as one typed array per column indexed by the dense runtime 
 | `blastResistance` | `Float32Array` | `minecraft:destructible_by_explosion` |
 | `hardness` | `Float32Array` | `minecraft:destructible_by_mining` |
 | `friction` | `Float32Array` | `jsprismarine:block_properties`, then `minecraft:friction` |
+| `speedFactor` | `Float32Array` | `jsprismarine:block_properties`, 1 when absent |
+| `jumpFactor` | `Float32Array` | `jsprismarine:block_properties`, 1 when absent |
+| `bounceRestitution` | `Float32Array` | `jsprismarine:block_properties`, 0 when absent |
+| `fallDistanceReduction` | `Float32Array` | `jsprismarine:block_properties`, 0 when absent |
 | `randomTick` | `Uint8Array` | `jsprismarine:block_properties`, or any behavior implementing `onRandomTick` |
 
 An id with no value falls back to the column's default and then to a reviewed exception; an id with
