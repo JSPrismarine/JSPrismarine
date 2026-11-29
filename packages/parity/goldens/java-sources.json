@@ -677,6 +677,7 @@
         "RedstoneWireEvaluator.getIncomingWireSignal": "net/minecraft/world/level/redstone/RedstoneWireEvaluator.getIncomingWireSignal(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;)I",
         "RemoteChatSession$Data.STREAM_CODEC": "net/minecraft/network/chat/RemoteChatSession$Data.STREAM_CODEC",
         "RepeaterBlock.getStateForPlacement": "net/minecraft/world/level/block/RepeaterBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;",
+        "ResultSlot.onTake": "net/minecraft/world/inventory/ResultSlot.onTake(Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/item/ItemStack;)V",
         "Rotation.getRotated": "net/minecraft/world/level/block/Rotation.getRotated(Lnet/minecraft/world/level/block/Rotation;)Lnet/minecraft/world/level/block/Rotation;",
         "Rotation.rotate(Lnet/minecraft/core/Direction;)Lnet/minecraft/core/Direction;": "net/minecraft/world/level/block/Rotation.rotate(Lnet/minecraft/core/Direction;)Lnet/minecraft/core/Direction;",
         "RotationSegment.convertToDirection": "net/minecraft/world/level/block/state/properties/RotationSegment.convertToDirection(I)Ljava/util/Optional;",
@@ -3298,6 +3299,9 @@
         },
         "net/minecraft/world/inventory/InventoryMenu.quickMoveStack(Lnet/minecraft/world/entity/player/Player;I)Lnet/minecraft/world/item/ItemStack;": {
             "26.3": "sha256:946e08ac92e480b222b0a6529985301e261b2ca78f1e64cb0c47d50ae5f0a867"
+        },
+        "net/minecraft/world/inventory/ResultSlot.onTake(Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/item/ItemStack;)V": {
+            "26.3": "sha256:e7a3a6dcb22408e143bb8c2db3c9759377a525d75bbf40a853680293c8d73140"
         },
         "net/minecraft/world/item/alchemy/Potions.SWIFTNESS": {
             "26.3": "sha256:917b66727f6dcb436961047a3b8b8b494bf9c83ddaa64ea36eb099e81ab1a7cc"

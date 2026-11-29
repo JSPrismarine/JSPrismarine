@@ -268,6 +268,11 @@ export interface ShownInventory {
     readonly offhand: ShownStack | null;
     /** The hotbar slot the hand holds, 0 to 8. */
     readonly handSlot: number;
+    /**
+     * The inventory's own 2x2 crafting grid, row by row, and the stack it makes, for an edition
+     * whose inventory window shows them. Left out when the grid is empty.
+     */
+    readonly crafting?: { readonly grid: readonly (ShownStack | null)[]; readonly result: ShownStack | null };
 }
 
 /** A player's own health, food level and saturation. */

@@ -13,6 +13,7 @@ import type { StorePlayerActor } from '../entity/data/storePlayers';
 import HumanInventory from '../inventory/HumanInventory';
 import { Item } from '../item/Item';
 import { stub } from '../testing/stub.test.helper';
+import CraftingInput from '../crafting/CraftingInput';
 import { stubPlayerPort } from '../testing/playerPort.test.helper';
 import Device from '../utils/Device';
 import { AddPlayerPacket, MobArmorEquipmentPacket, MobEquipmentPacket } from '@jsprismarine/protocol';
@@ -153,7 +154,9 @@ describe('network', () => {
                         id: 7,
                         getRuntimeId: () => 7n,
                         getInventory: () => human.getInventory(),
-                        getEquipment: () => human.getEquipment()
+                        getEquipment: () => human.getEquipment(),
+                        // An empty crafting grid, which the inventory send reads for its result.
+                        getCraftingInput: () => new CraftingInput()
                     })
                 );
             };

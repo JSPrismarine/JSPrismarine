@@ -1,12 +1,19 @@
 import { Gametype } from '@jsprismarine/minecraft';
 
-import { clickWindow } from '../../inventory/containerClicks';
-import type { ClickWindow, ContainerClick } from '../../inventory/containerClicks';
+import { advancementItemCrafted } from '../../advancement/triggers';
+import CraftingInput from '../../crafting/CraftingInput';
+import { gridCraftOf, spendGridCraft } from '../../crafting/gridCraft';
+import type { GridCraft } from '../../crafting/gridCraft';
+import PlayerCraftEvent from '../../events/player/PlayerCraftEvent';
+import { clickWindow, placeInRange, roomInRange } from '../../inventory/containerClicks';
+import type { ClickWindow, ContainerClick, QuickMoveRange } from '../../inventory/containerClicks';
+import { sameItem } from '../../inventory/stackMoves';
 import { openContainerContents, openContainerSlots } from '../../inventory/containerStore';
 import type { OpenContainerSlots } from '../../inventory/containerStore';
 import { furnaceWindow } from '../../inventory/furnaceWindow';
 import { otherViewersOf, windowBlockOf } from '../../inventory/containerViewers';
-import { inventoryWindow } from '../../inventory/inventoryWindow';
+import { INVENTORY_RESULT_SLOT, inventoryWindow } from '../../inventory/inventoryWindow';
+import type { InventorySlot, WindowGrid } from '../../inventory/inventoryWindow';
 import { isStorageScreen, storageWindow } from '../../inventory/storageWindow';
 import type { StorageSlot } from '../../inventory/storageWindow';
 import { FURNACE_RESULT_SLOT, isCookingStation, stationCooks } from '../../world/cooking';
@@ -20,14 +27,25 @@ import type { IntentHandler } from '../IntentHandler';
 /** The window a client numbers its own inventory screen by. */
 const INVENTORY_WINDOW = 0;
 
+/** The inventory's own crafting grid's slots: the first four of the player's crafting input. */
+const INVENTORY_GRID_SLOTS = CraftingInput.SMALL * CraftingInput.SMALL;
+
+/** The inventory window's main inventory and hotbar, which a shift-clicked result fills from the hotbar's end. */
+const OWN_SLOTS_FROM_END: QuickMoveRange = { start: 9, end: 45, reverse: true };
+
+/** The most crafts one shift-click or Ctrl+Q makes, which a stack's worth of ingredients bounds. */
+const MAX_CRAFTS_AT_ONCE = 64;
+
 /**
  * The player clicked a slot of a window.
  *
  * A click in the player's own inventory, a storage block's screen or a cooking station's moves
  * stacks as vanilla's menus do (`containerClicks`), and throws what it throws into the world. A
- * move in a block's slots reaches every other player with the block open. A click in any other screen moves nothing
- * yet ([#3769](https://github.com/JSPrismarine/JSPrismarine/issues/3769)), and nor does a
- * spectator's, as vanilla's does not.
+ * move in a block's slots reaches every other player with the block open. In the inventory a
+ * click on the crafting grid moves stacks in it, and taking its result crafts (`gridCraft`). A
+ * click in any other screen moves nothing yet
+ * ([#3769](https://github.com/JSPrismarine/JSPrismarine/issues/3769)), and nor does a spectator's,
+ * as vanilla's does not.
  *
  * Whatever the click did, the window is shown back as the server holds it, cursor included: the
  * client moved the stacks on its own screen as it clicked, and a move the server did not make has
@@ -40,7 +58,7 @@ export default class ClickContainerHandler implements IntentHandler<'clickContai
     /** Carries the click out, then shows the window back. */
     public handle(
         { window, slot, button, input }: Intent<'clickContainer'>,
-        { session, step }: InputContext
+        { session, step, services }: InputContext
     ): undefined {
         const player = session.getPlayer();
         const open = session.getOpenBlockContainer();
@@ -50,7 +68,7 @@ export default class ClickContainerHandler implements IntentHandler<'clickContai
             const creative = player.gamemode === Gametype.CREATIVE;
             const thrown =
                 window === INVENTORY_WINDOW
-                    ? clickWindow(inventoryWindow(player.getInventory()), click, creative).thrown
+                    ? this.clickInventory(session, click, creative, services)
                     : blockWindow === undefined
                       ? []
                       : this.clickBlock(session, blockWindow, click, creative, step);
@@ -69,6 +87,121 @@ export default class ClickContainerHandler implements IntentHandler<'clickContai
                 )
             );
         }
+    }
+
+    /**
+     * Carries a click out in the player's own inventory, over its 2x2 crafting grid too. A click on
+     * the grid's result crafts instead of moving a stack.
+     * @returns What the click threw.
+     */
+    private clickInventory(
+        session: PlayerSession,
+        click: ContainerClick,
+        creative: boolean,
+        services: InputContext['services']
+    ): readonly Item[] {
+        const player = session.getPlayer();
+        const input = player.getCraftingInput();
+        input.useGrid(CraftingInput.SMALL);
+        const grid: WindowGrid = {
+            get: (slot) => (slot < INVENTORY_GRID_SLOTS ? input.get(slot) : null),
+            set: (slot, item) => {
+                if (slot < INVENTORY_GRID_SLOTS) input.set(slot, item);
+            }
+        };
+        const window = inventoryWindow(player.getInventory(), undefined, grid);
+        if (click.slot !== INVENTORY_RESULT_SLOT) return clickWindow(window, click, creative).thrown;
+        return this.takeCraft(session, window, grid, click, creative, services);
+    }
+
+    /**
+     * Takes the inventory grid's result, as vanilla's result slot gives it: onto the cursor with a
+     * click, while a whole result still fits the inventory with a shift-click, into the world with Q
+     * (and again with Ctrl+Q while the grid still crafts), into an empty hotbar slot with a number
+     * key, and copied onto an empty cursor with a creative middle click. Each craft spends the grid
+     * and raises `recipe_crafted` and the craft event.
+     * @returns What the click threw.
+     * @javaSee ResultSlot.onTake
+     */
+    private takeCraft(
+        session: PlayerSession,
+        window: ClickWindow<InventorySlot>,
+        grid: WindowGrid,
+        { input, button }: ContainerClick,
+        creative: boolean,
+        services: InputContext['services']
+    ): readonly Item[] {
+        const inventory = session.getPlayer().getInventory();
+        const slots = () => Array.from({ length: INVENTORY_GRID_SLOTS }, (_, slot) => grid.get(slot));
+        const craft = () =>
+            gridCraftOf(services.content, slots(), CraftingInput.SMALL, () => session.getWorld().getLevel());
+        const thrown: Item[] = [];
+        const spend = (made: GridCraft): void => {
+            const spent = spendGridCraft(grid, made, (left) => {
+                const over = inventory.container('inventory').add(left);
+                if (over > 0) thrown.push(left.withCount(over));
+            });
+            advancementItemCrafted(session, made.recipeId, spent);
+            services.events.post(
+                'playerCraft',
+                new PlayerCraftEvent(session, session.getWorld(), made.output, undefined)
+            );
+        };
+        const carried = window.read(window.cursor);
+        switch (input) {
+            case 'pickup': {
+                const made = craft();
+                if (made === undefined) break;
+                if (carried === null) window.write(window.cursor, made.output);
+                else if (
+                    sameItem(carried, made.output) &&
+                    carried.getAmount() + made.output.getAmount() <= carried.getMaxAmount()
+                ) {
+                    window.write(window.cursor, carried.withCount(carried.getAmount() + made.output.getAmount()));
+                } else break;
+                spend(made);
+                break;
+            }
+            case 'quickMove': {
+                for (let crafts = 0; crafts < MAX_CRAFTS_AT_ONCE; crafts++) {
+                    const made = craft();
+                    if (
+                        made === undefined ||
+                        roomInRange(window, made.output, OWN_SLOTS_FROM_END) < made.output.getAmount()
+                    )
+                        break;
+                    placeInRange(window, made.output, OWN_SLOTS_FROM_END);
+                    spend(made);
+                }
+                break;
+            }
+            case 'throw': {
+                if (carried !== null) break;
+                for (let crafts = 0; crafts < (button === 1 ? MAX_CRAFTS_AT_ONCE : 1); crafts++) {
+                    const made = craft();
+                    if (made === undefined) break;
+                    thrown.push(made.output);
+                    spend(made);
+                }
+                break;
+            }
+            case 'swap': {
+                const target = window.swapSlot(button);
+                const made = target === undefined || window.read(target) !== null ? undefined : craft();
+                if (target === undefined || made === undefined) break;
+                window.write(target, made.output);
+                spend(made);
+                break;
+            }
+            case 'clone': {
+                const made = creative && carried === null ? craft() : undefined;
+                if (made !== undefined) window.write(window.cursor, made.output.withCount(made.output.getMaxAmount()));
+                break;
+            }
+            default:
+                break;
+        }
+        return thrown;
     }
 
     /**

@@ -69,6 +69,7 @@ import { entityContainerNamed } from '../inventory/slotLog';
 import { WindowTypes } from '../inventory/WindowTypes';
 import type { Item } from '../item/Item';
 import CraftingInput from '../crafting/CraftingInput';
+import { gridCraftOf } from '../crafting/gridCraft';
 import { KEEP_INVENTORY, gameRuleValue } from '../content/world/gameRules';
 import BlockPosition from '../world/BlockPosition';
 import { Position } from '../world/Position';
@@ -127,6 +128,9 @@ const MAX_QUEUED_CHUNK_BYTES = 8 * 1024 * 1024;
  * looking at when the terrain in front of them has not arrived.
  */
 const URGENT_CHUNK_DISTANCE = 2;
+
+/** The slots of the inventory's own 2x2 crafting grid, the first of the player's crafting input. */
+const INVENTORY_GRID_SLOTS = CraftingInput.SMALL * CraftingInput.SMALL;
 
 /**
  * Where a player lands when {@link PlayerSession.changeWorld} moves them.
@@ -1343,7 +1347,19 @@ export default class PlayerSession {
      * an `ItemStackRequest` was ever sent.
      */
     public sendInventory(): Promise<void> {
-        return this.presenter.showInventory(shownInventoryOf(this.own().getInventory()));
+        const player = this.own();
+        const shown = shownInventoryOf(player.getInventory());
+        const grid = Array.from({ length: INVENTORY_GRID_SLOTS }, (_, slot) => player.getCraftingInput().get(slot));
+        if (grid.every((item) => item === null)) return this.presenter.showInventory(shown);
+        const content = this.server.getContent();
+        const craft =
+            content === undefined
+                ? undefined
+                : gridCraftOf(content, grid, CraftingInput.SMALL, () => this.getWorld().getLevel());
+        return this.presenter.showInventory({
+            ...shown,
+            crafting: { grid: grid.map(shownStackOf), result: shownStackOf(craft?.output ?? null) }
+        });
     }
 
     /**

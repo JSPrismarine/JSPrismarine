@@ -100,6 +100,45 @@ const moveIntoRange = <S>(window: ClickWindow<S>, from: S, { start, end, reverse
     }
 };
 
+/** The window slots of a range, in the order a shift-click fills them. */
+const rangeSlots = <S>(window: ClickWindow<S>, { start, end, reverse }: QuickMoveRange): S[] =>
+    Array.from(
+        { length: Math.max(0, end - start) },
+        (_, step) => window.slots[reverse ? end - 1 - step : start + step]
+    ).filter((slot): slot is S => slot !== undefined);
+
+/**
+ * How many of `item` a range of the window has room for: on top of its stacks of the same item,
+ * and in its empty slots that take it.
+ */
+export const roomInRange = <S>(window: ClickWindow<S>, item: Item, range: QuickMoveRange): number =>
+    rangeSlots(window, range).reduce((room, slot) => {
+        const held = window.read(slot);
+        if (held !== null && !sameItem(held, item)) return room;
+        return room + roomFor(window, slot, item);
+    }, 0);
+
+/**
+ * Puts a stack into a range of the window as a shift-click does: onto its stacks of the same
+ * item first, then into its empty slots.
+ * @returns How many of the stack found no room.
+ */
+export const placeInRange = <S>(window: ClickWindow<S>, item: Item, range: QuickMoveRange): number => {
+    let left = item.getAmount();
+    for (const pass of ['merge', 'empty'] as const) {
+        for (const slot of rangeSlots(window, range)) {
+            if (left <= 0) return 0;
+            const held = window.read(slot);
+            if (pass === 'merge' ? held === null || !sameItem(held, item) : held !== null) continue;
+            const moved = Math.min(roomFor(window, slot, item), left);
+            if (moved <= 0) continue;
+            window.write(slot, held === null ? splitOff(item, moved) : held.withCount(held.getAmount() + moved));
+            left -= moved;
+        }
+    }
+    return left;
+};
+
 /** A left or right click on a slot, or outside the window. */
 const pickup = <S>(window: ClickWindow<S>, { slot: index, button }: ContainerClick): ClickOutcome => {
     const { cursor } = window;
