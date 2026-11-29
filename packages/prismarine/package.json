@@ -3138,7 +3138,7 @@
         "typescript": "7.0.2",
         "vite": "8.4.0",
         "vitest": "5.1.2",
-        "ws": "8.23.0"
+        "ws": "8.23.1"
     },
     "dependencies": {
         "@jsprismarine/addon-tools": "workspace:*",
@@ -3188,7 +3188,7 @@
         "@jsprismarine/worldgen": "workspace:*",
         "jose": "6.2.18",
         "jsonc-parser": "3.3.1",
-        "minimatch": "11.0.1"
+        "minimatch": "11.0.9"
     },
     "optionalDependencies": {
         "@jsprismarine/script-host": "workspace:*"
