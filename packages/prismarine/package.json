@@ -1360,6 +1360,11 @@
                 "import": "./dist/entity/EntitySerializer.js",
                 "module": "./dist/entity/EntitySerializer.js"
             },
+            "./world/portal/gateway": {
+                "types": "./dist/world/portal/gateway.d.ts",
+                "import": "./dist/world/portal/gateway.js",
+                "module": "./dist/world/portal/gateway.js"
+            },
             "./world/portal/rules": {
                 "types": "./dist/world/portal/rules.d.ts",
                 "import": "./dist/world/portal/rules.js",
@@ -2117,6 +2122,10 @@
         "./world/Level": {
             "jsprismarine:dist": "./dist/world/Level.js",
             "default": "./src/world/Level.ts"
+        },
+        "./world/portal/gateway": {
+            "jsprismarine:dist": "./dist/world/portal/gateway.js",
+            "default": "./src/world/portal/gateway.ts"
         },
         "./world/portal/rules": {
             "jsprismarine:dist": "./dist/world/portal/rules.js",

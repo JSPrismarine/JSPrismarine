@@ -22,6 +22,13 @@ import { BLOCK_FACES, PORTAL_BLOCK_NAMES } from '@jsprismarine/blocks';
 import { portalBlockRuleDifferences, replayPortalVector } from '@jsprismarine/block-behaviors/rules/portalVectors';
 import { bedrockDimensionOverlay } from '@jsprismarine/mapping';
 import { PORTAL_COOLDOWN_TICKS } from '@jsprismarine/prismarine/entity/PortalContact';
+import type { GatewayTerrain } from '@jsprismarine/prismarine/world/portal/gateway';
+import {
+    GATEWAY_COOLDOWN_TICKS,
+    GATEWAY_HEIGHT_ABOVE_SURFACE,
+    planExit,
+    returnGatewayOf
+} from '@jsprismarine/prismarine/world/portal/gateway';
 import { DIMENSION_TRAVEL, PORTAL_SEARCH_RADIUS, PORTALS } from '@jsprismarine/prismarine/world/portal/rules';
 import { VANILLA_DIMENSION_TYPE_JSON } from '@jsprismarine/prismarine/world/vanillaDimensionTypes';
 import { expect, it } from 'vitest';
@@ -61,6 +68,11 @@ import { parityCase, reportParityCases } from './trackerCases.ts';
  * differs from the number the research note quotes, and `command-portal:<case>` when a nether
  * portal a command writes into a frame does not stand.
  *
+ * `gateway-exit:<case>` is an end gateway's first exit landing somewhere other than where
+ * Java's `TheEndGatewayBlockEntity.findOrCreateValidTeleportPos` puts it for the same End: the
+ * walk out from 1024 blocks, the end stone it lands on or the island it builds, and the return
+ * gateway ten blocks above the tallest block there.
+ *
  * The row also replays the layouts `packages/block-behaviors/utils/oracle` ran Java's
  * `PortalForcer.createPortal` in: `portal-creation:<layout>` when the port builds somewhere else
  * or writes other blocks, and `portal-block-rule:<block>#<rule>` when it classifies a block the
@@ -96,6 +108,12 @@ const RESEARCH_NOTE = {
     netherPortalCreativeDelay: 0,
     /** `EndPortalBlock` inherits `Portal.getPortalTransitionTime`, which is 0 ("Into the End"). */
     endPortalDelay: 0,
+    /** `EndGatewayBlock` inherits it too ("End gateways"). */
+    gatewayDelay: 0,
+    /** `TheEndGatewayBlockEntity.COOLDOWN_TIME` ("End gateways"). */
+    gatewayCooldown: 40,
+    /** `TheEndGatewayBlockEntity.GATEWAY_HEIGHT_ABOVE_SURFACE` ("End gateways"). */
+    gatewayHeightAboveSurface: 10,
     /** `Entity.getDimensionChangingDelay` ("Cooldown after travel"). */
     entityCooldown: 300,
     /** `Player.getDimensionChangingDelay` and `VehicleEntity.getDimensionChangingDelay` ("Cooldown after travel"). */
@@ -221,14 +239,28 @@ const compareConstants = (): {
             {
                 name: `PORTALS[${block}].delayTicks.survival`,
                 table: rule.delayTicks.survival,
-                note: rule.kind === 'nether' ? RESEARCH_NOTE.netherPortalSurvivalDelay : RESEARCH_NOTE.endPortalDelay
+                note: {
+                    nether: RESEARCH_NOTE.netherPortalSurvivalDelay,
+                    end: RESEARCH_NOTE.endPortalDelay,
+                    gateway: RESEARCH_NOTE.gatewayDelay
+                }[rule.kind]
             },
             {
                 name: `PORTALS[${block}].delayTicks.creative`,
                 table: rule.delayTicks.creative,
-                note: rule.kind === 'nether' ? RESEARCH_NOTE.netherPortalCreativeDelay : RESEARCH_NOTE.endPortalDelay
+                note: {
+                    nether: RESEARCH_NOTE.netherPortalCreativeDelay,
+                    end: RESEARCH_NOTE.endPortalDelay,
+                    gateway: RESEARCH_NOTE.gatewayDelay
+                }[rule.kind]
             }
         ]),
+        { name: 'GATEWAY_COOLDOWN_TICKS', table: GATEWAY_COOLDOWN_TICKS, note: RESEARCH_NOTE.gatewayCooldown },
+        {
+            name: 'GATEWAY_HEIGHT_ABOVE_SURFACE',
+            table: GATEWAY_HEIGHT_ABOVE_SURFACE,
+            note: RESEARCH_NOTE.gatewayHeightAboveSurface
+        },
         {
             name: 'PORTAL_COOLDOWN_TICKS.entity',
             table: PORTAL_COOLDOWN_TICKS.entity,
@@ -252,6 +284,85 @@ const compareConstants = (): {
     );
 
     return { gaps, constants: checks.length, detail, cases };
+};
+
+/** An End of a few end stone blocks, every chunk loaded, with y 0 to 255 as vanilla's. */
+const endOf = (stone: readonly BlockPosition[]): GatewayTerrain => {
+    const blocks = new Set(stone.map(({ x, y, z }) => `${x},${y},${z}`));
+    const inChunk = (cx: number, cz: number): BlockPosition[] =>
+        stone.filter(({ x, z }) => x >> 4 === cx && z >> 4 === cz);
+    return {
+        minY: 0,
+        maxY: 255,
+        blockAt: (x, y, z) =>
+            blocks.has(`${x},${y},${z}`)
+                ? { name: 'minecraft:end_stone', fullBlock: true }
+                : { name: 'minecraft:air', fullBlock: false },
+        columnTop: () => 256,
+        isChunkEmpty: (cx, cz) => inChunk(cx, cz).length === 0,
+        chunkTopY: (cx, cz) => Math.floor(Math.max(0, ...inChunk(cx, cz).map(({ y }) => y)) / 16) * 16 + 15
+    };
+};
+
+/**
+ * Where Java's gateway search sends the first traveler through the gateway 96 blocks out along
+ * +x, worked through `TheEndGatewayBlockEntity`'s bytecode by hand for each End: the return
+ * gateway's position, and the island it builds when it builds one.
+ */
+const GATEWAY_EXIT_CASES: readonly {
+    readonly name: string;
+    readonly gateway: BlockPosition;
+    readonly stone: readonly BlockPosition[];
+    readonly island: BlockPosition | undefined;
+    readonly exit: BlockPosition;
+}[] = [
+    {
+        // Every chunk is void: sixteen chunks forward of 1024 and an island at y 75. The plan is
+        // not built here, so the return gateway measures from the island's center.
+        name: 'void',
+        gateway: { x: 96, y: 75, z: 0 },
+        stone: [],
+        island: { x: 1280, y: 75, z: 0 },
+        exit: { x: 1280, y: 85, z: 0 }
+    },
+    {
+        // Islands from chunk 62 out: back past them to chunk 61, which is void, then one chunk
+        // forward onto the stone in chunk 62. The stone 16 blocks further out is as tall, and the
+        // first column scanned wins.
+        name: 'outer-islands',
+        gateway: { x: 96, y: 75, z: 0 },
+        stone: [
+            { x: 992, y: 60, z: 0 },
+            { x: 1008, y: 60, z: 0 },
+            { x: 1024, y: 60, z: 0 }
+        ],
+        island: undefined,
+        exit: { x: 992, y: 70, z: 0 }
+    },
+    {
+        // A gateway at the origin has no direction, so the walk never leaves chunk (0, 0).
+        name: 'origin',
+        gateway: { x: 0, y: 75, z: 0 },
+        stone: [{ x: 3, y: 60, z: 3 }],
+        island: undefined,
+        exit: { x: 3, y: 70, z: 3 }
+    }
+];
+
+/** Which gateway exits land somewhere other than Java's. */
+const compareGatewayExits = (): { gaps: string[]; cases: ReturnType<typeof parityCase>[] } => {
+    const gaps: string[] = [];
+    const cases = GATEWAY_EXIT_CASES.map(({ name, gateway, stone, island, exit }) => {
+        const end = endOf(stone);
+        const plan = planExit(end, gateway);
+        const matched =
+            !('missing' in plan) &&
+            JSON.stringify(plan.island) === JSON.stringify(island) &&
+            JSON.stringify(returnGatewayOf(end, plan)) === JSON.stringify(exit);
+        if (!matched) gaps.push(`gateway-exit:${name}`);
+        return parityCase(`gateway-exit:${name}`, name, 'End gateway first exit', matched);
+    });
+    return { gaps, cases };
 };
 
 const comparePortalBlocks = (
@@ -383,6 +494,7 @@ describeFamily(FAMILIES.blocksPortals, [REFERENCES.bedrockBlockPalette], () => {
     const constantComparison = compareConstants();
     const commandPortalComparison = compareCommandPortals();
     const creationComparison = comparePortalCreation();
+    const gatewayComparison = compareGatewayExits();
     const { gaps: linkGaps, links } = linkComparison;
     const { gaps: travelGaps, travelRules } = travelComparison;
     const { gaps: constantGaps, constants, detail: constantDetail } = constantComparison;
@@ -392,7 +504,8 @@ describeFamily(FAMILIES.blocksPortals, [REFERENCES.bedrockBlockPalette], () => {
         ...travelGaps,
         ...constantGaps,
         ...commandPortalComparison.gaps,
-        ...creationComparison.gaps
+        ...creationComparison.gaps,
+        ...gatewayComparison.gaps
     ]);
     reportParityCases(FAMILIES.blocksPortals, import.meta.filename, [
         ...portalBlockComparison.cases,
@@ -400,7 +513,8 @@ describeFamily(FAMILIES.blocksPortals, [REFERENCES.bedrockBlockPalette], () => {
         ...travelComparison.cases,
         ...constantComparison.cases,
         ...commandPortalComparison.cases,
-        ...creationComparison.cases
+        ...creationComparison.cases,
+        ...gatewayComparison.cases
     ]);
     const unexpected = (prefix: string): string[] => verdict.unexpected.filter((gap) => gap.startsWith(prefix));
 
@@ -439,6 +553,10 @@ describeFamily(FAMILIES.blocksPortals, [REFERENCES.bedrockBlockPalette], () => {
 
     it("records Bedrock's netherrack beside a forced portal as an intentional difference", () => {
         expect(unexpected('bedrock-forced-portal-netherrack')).toEqual([]);
+    });
+
+    it("finds an end gateway's first exit where Java does", () => {
+        expect(unexpected('gateway-exit:')).toEqual([]);
     });
 
     it('carries no stale allow-list entry', () => {
