@@ -22,6 +22,7 @@
         "AbstractSpreadingStructurePlacement.legacyProbabilityReducerWithDouble": "net/minecraft/world/level/levelgen/structure/placement/AbstractSpreadingStructurePlacement.legacyProbabilityReducerWithDouble(JIIIF)Z",
         "AbstractSpreadingStructurePlacement.probabilityReducer": "net/minecraft/world/level/levelgen/structure/placement/AbstractSpreadingStructurePlacement.probabilityReducer(JIIIF)Z",
         "AbstractThrownPotion.onHit": "net/minecraft/world/entity/projectile/throwableitemprojectile/AbstractThrownPotion.onHit(Lnet/minecraft/world/phys/HitResult;)V",
+        "AcquirePoi.SCAN_RANGE": "net/minecraft/world/entity/ai/behavior/AcquirePoi.SCAN_RANGE",
         "ActivityData.createPriorityPairs": "net/minecraft/world/entity/ai/ActivityData.createPriorityPairs(ILcom/google/common/collect/ImmutableList;)Lcom/google/common/collect/ImmutableList;",
         "AdvancementTree.repositionNodes": "net/minecraft/advancements/AdvancementTree.repositionNodes()V",
         "AdvancementVisibilityEvaluator.evaluateVisibility(Lnet/minecraft/advancements/AdvancementNode;Lit/unimi/dsi/fastutil/Stack;Ljava/util/function/Predicate;Lnet/minecraft/server/advancements/AdvancementVisibilityEvaluator$Output;)Z": "net/minecraft/server/advancements/AdvancementVisibilityEvaluator.evaluateVisibility(Lnet/minecraft/advancements/AdvancementNode;Lit/unimi/dsi/fastutil/Stack;Ljava/util/function/Predicate;Lnet/minecraft/server/advancements/AdvancementVisibilityEvaluator$Output;)Z",
@@ -50,6 +51,7 @@
         "ArmadilloAi$ArmadilloBallUp.start": "net/minecraft/world/entity/animal/armadillo/ArmadilloAi$ArmadilloBallUp.start(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/animal/armadillo/Armadillo;J)V",
         "ArmadilloAi$ArmadilloBallUp.stop": "net/minecraft/world/entity/animal/armadillo/ArmadilloAi$ArmadilloBallUp.stop(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/animal/armadillo/Armadillo;J)V",
         "ArmadilloAi$ArmadilloBallUp.tick": "net/minecraft/world/entity/animal/armadillo/ArmadilloAi$ArmadilloBallUp.tick(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/animal/armadillo/Armadillo;J)V",
+        "AssignProfessionFromJobSite.create": "net/minecraft/world/entity/ai/behavior/AssignProfessionFromJobSite.create()Lnet/minecraft/world/entity/ai/behavior/BehaviorControl;",
         "Avatar.STANDING_DIMENSIONS": "net/minecraft/world/entity/Avatar.STANDING_DIMENSIONS",
         "AvoidEntityGoal.tick": "net/minecraft/world/entity/ai/goal/AvoidEntityGoal.tick()V",
         "AxolotlAi.canSetWalkTargetFromLookTarget": "net/minecraft/world/entity/animal/axolotl/AxolotlAi.canSetWalkTargetFromLookTarget(Lnet/minecraft/world/entity/LivingEntity;)Z",
@@ -441,6 +443,9 @@
         "Goal.reducedTickDelay": "net/minecraft/world/entity/ai/goal/Goal.reducedTickDelay(I)I",
         "GoatAi.initMemories": "net/minecraft/world/entity/animal/goat/GoatAi.initMemories(Lnet/minecraft/world/entity/animal/goat/Goat;Lnet/minecraft/util/RandomSource;)V",
         "GolemSensor.GOLEM_SCAN_RATE": "net/minecraft/world/entity/ai/sensing/GolemSensor.GOLEM_SCAN_RATE",
+        "GoToPotentialJobSite.checkExtraStartConditions": "net/minecraft/world/entity/ai/behavior/GoToPotentialJobSite.checkExtraStartConditions(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/npc/villager/Villager;)Z",
+        "GoToPotentialJobSite.stop": "net/minecraft/world/entity/ai/behavior/GoToPotentialJobSite.stop(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/npc/villager/Villager;J)V",
+        "GoToPotentialJobSite.tick": "net/minecraft/world/entity/ai/behavior/GoToPotentialJobSite.tick(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/npc/villager/Villager;J)V",
         "GrindstoneBlock.canSurvive": "net/minecraft/world/level/block/GrindstoneBlock.canSurvive(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;)Z",
         "GrowingPlantHeadBlock.MAX_AGE": "net/minecraft/world/level/block/GrowingPlantHeadBlock.MAX_AGE",
         "GrowingPlantHeadBlock.randomTick": "net/minecraft/world/level/block/GrowingPlantHeadBlock.randomTick(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/util/RandomSource;)V",
@@ -719,6 +724,7 @@
         "RedstoneWireEvaluator.getIncomingWireSignal": "net/minecraft/world/level/redstone/RedstoneWireEvaluator.getIncomingWireSignal(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;)I",
         "RemoteChatSession$Data.STREAM_CODEC": "net/minecraft/network/chat/RemoteChatSession$Data.STREAM_CODEC",
         "RepeaterBlock.getStateForPlacement": "net/minecraft/world/level/block/RepeaterBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;",
+        "ResetProfession.create": "net/minecraft/world/entity/ai/behavior/ResetProfession.create()Lnet/minecraft/world/entity/ai/behavior/BehaviorControl;",
         "ResultSlot.onTake": "net/minecraft/world/inventory/ResultSlot.onTake(Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/item/ItemStack;)V",
         "Rotation.getRotated": "net/minecraft/world/level/block/Rotation.getRotated(Lnet/minecraft/world/level/block/Rotation;)Lnet/minecraft/world/level/block/Rotation;",
         "Rotation.rotate(Lnet/minecraft/core/Direction;)Lnet/minecraft/core/Direction;": "net/minecraft/world/level/block/Rotation.rotate(Lnet/minecraft/core/Direction;)Lnet/minecraft/core/Direction;",
@@ -943,6 +949,7 @@
         "Villager.startTrading": "net/minecraft/world/entity/npc/villager/Villager.startTrading(Lnet/minecraft/world/entity/player/Player;)V",
         "VillagerGoalPackages.getFullLookBehavior": "net/minecraft/world/entity/ai/behavior/VillagerGoalPackages.getFullLookBehavior()Lcom/mojang/datafixers/util/Pair;",
         "VillagerGoalPackages.getMinimalLookBehavior": "net/minecraft/world/entity/ai/behavior/VillagerGoalPackages.getMinimalLookBehavior()Lcom/mojang/datafixers/util/Pair;",
+        "VillagerProfession.NITWIT": "net/minecraft/world/entity/npc/villager/VillagerProfession.NITWIT",
         "VillagerProfession.NONE": "net/minecraft/world/entity/npc/villager/VillagerProfession.NONE",
         "Vindicator.DOOR_BREAKING_PREDICATE": "net/minecraft/world/entity/monster/illager/Vindicator.DOOR_BREAKING_PREDICATE",
         "WallBannerBlock.canSurvive": "net/minecraft/world/level/block/WallBannerBlock.canSurvive(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;)Z",
@@ -1905,6 +1912,9 @@
             "26.3": "sha256:b8c100ad0fff61bfbec287e5a887feca9c23956774286cec4f73f721ee802919",
             "26.4-pre-1": "sha256:b8c100ad0fff61bfbec287e5a887feca9c23956774286cec4f73f721ee802919"
         },
+        "net/minecraft/world/entity/ai/behavior/AcquirePoi.SCAN_RANGE": {
+            "26.3": "sha256:6eb687059b4c843aab3b3256af4d39c6ad75fe3a81ce4a6aa2d342efcd05bb65"
+        },
         "net/minecraft/world/entity/ai/behavior/AnimalMakeLove.BREED_RANGE": {
             "26.3": "sha256:f9b0660c9cd49b34930218425293cc44c13fde8b49acf4d7b9ede9da82e5846c",
             "26.4-pre-1": "sha256:f9b0660c9cd49b34930218425293cc44c13fde8b49acf4d7b9ede9da82e5846c"
@@ -1916,6 +1926,9 @@
         "net/minecraft/world/entity/ai/behavior/AnimalPanic.PANIC_MIN_DURATION": {
             "26.3": "sha256:3f6e281600cc9c435dda0c4ce1883f92fbd8342295cb5b2792282dc3a006429a",
             "26.4-pre-1": "sha256:3f6e281600cc9c435dda0c4ce1883f92fbd8342295cb5b2792282dc3a006429a"
+        },
+        "net/minecraft/world/entity/ai/behavior/AssignProfessionFromJobSite.create()Lnet/minecraft/world/entity/ai/behavior/BehaviorControl;": {
+            "26.3": "sha256:5b9861890b867edf45957f08dcac734aa891cd8479d45924bbe7a864fa709b80"
         },
         "net/minecraft/world/entity/ai/behavior/BackUpIfTooClose.create(IF)Lnet/minecraft/world/entity/ai/behavior/OneShot;": {
             "26.3": "sha256:f0b6d8d491dfe4351fe01a47715e0c09f4a8dbc13fba4f2308babb6b238b3dcf",
@@ -1981,6 +1994,15 @@
             "26.3": "sha256:08409d11c24995556d26b07983d3e5671030d843fda618ec4d57a2f498700765",
             "26.4-pre-1": "sha256:08409d11c24995556d26b07983d3e5671030d843fda618ec4d57a2f498700765"
         },
+        "net/minecraft/world/entity/ai/behavior/GoToPotentialJobSite.checkExtraStartConditions(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/npc/villager/Villager;)Z": {
+            "26.3": "sha256:90b64d837b2e15e9e14deaa8c3ed687f7248bf53e82514944d4d874cae176093"
+        },
+        "net/minecraft/world/entity/ai/behavior/GoToPotentialJobSite.stop(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/npc/villager/Villager;J)V": {
+            "26.3": "sha256:d8192a4098fc4fa750465cba2ed3eaa35e9d038f317519eff5c8b03461a690d0"
+        },
+        "net/minecraft/world/entity/ai/behavior/GoToPotentialJobSite.tick(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/npc/villager/Villager;J)V": {
+            "26.3": "sha256:d87b0cbb083dcdd1ca36b95a5c2c1feba791acda84d88b4b9cb980b9f6ffc557"
+        },
         "net/minecraft/world/entity/ai/behavior/MoveToTargetSink.MAX_COOLDOWN_BEFORE_RETRYING": {
             "26.3": "sha256:677166e1a140f98efd3ebe7acbdb14aed8239c09fd4fc2a5ff6b9d7e5e4056ef",
             "26.4-pre-1": "sha256:677166e1a140f98efd3ebe7acbdb14aed8239c09fd4fc2a5ff6b9d7e5e4056ef"
@@ -2007,6 +2029,9 @@
         "net/minecraft/world/entity/ai/behavior/RandomStroll.swim(F)Lnet/minecraft/world/entity/ai/behavior/BehaviorControl;": {
             "26.3": "sha256:595c466622b186a23433d944b0256d802ba95ced78470c6366810a4b181e8fb5",
             "26.4-pre-1": "sha256:595c466622b186a23433d944b0256d802ba95ced78470c6366810a4b181e8fb5"
+        },
+        "net/minecraft/world/entity/ai/behavior/ResetProfession.create()Lnet/minecraft/world/entity/ai/behavior/BehaviorControl;": {
+            "26.3": "sha256:b57ea82b6e2f6a7faa78e24eeb75beeb8eb3f998a6cb70106dce27377418776d"
         },
         "net/minecraft/world/entity/ai/behavior/SetHiddenState.create(II)Lnet/minecraft/world/entity/ai/behavior/BehaviorControl;": {
             "26.3": "sha256:8ad84e19bbccc6d94d04437702f59b9a61b82d741c0f2ba5ae90a3a77b406377",
@@ -3276,6 +3301,9 @@
         "net/minecraft/world/entity/npc/villager/Villager.startTrading(Lnet/minecraft/world/entity/player/Player;)V": {
             "26.3": "sha256:e92d3799addc742b84511a45906926cb4acaa3c24eccc060649e5e9604a817ef",
             "26.4-pre-1": "sha256:e92d3799addc742b84511a45906926cb4acaa3c24eccc060649e5e9604a817ef"
+        },
+        "net/minecraft/world/entity/npc/villager/VillagerProfession.NITWIT": {
+            "26.3": "sha256:addadd02bf105def3ea6a3bd7b60a8f11b17cd5f52ec077b7eb95d3dec400046"
         },
         "net/minecraft/world/entity/npc/villager/VillagerProfession.NONE": {
             "26.3": "sha256:47617cc5c36ff54b9a993ef87719f480a8d6c4dbedf13873b37b2166ac1462df",

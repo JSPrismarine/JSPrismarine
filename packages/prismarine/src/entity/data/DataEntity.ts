@@ -1298,8 +1298,11 @@ export class DataEntity {
     /** The brain definition, for one of the twenty mobs Bedrock's JSON cannot express. */
     public readonly brainMob: BrainMobDefinition | undefined;
 
-    /** The live brain, or undefined for a goal-only entity. */
-    public readonly brain: Brain | undefined;
+    /**
+     * The live brain, or undefined for a goal-only entity. A villager's is built again, with its
+     * memories, when it takes or loses a profession.
+     */
+    public brain: Brain | undefined;
 
     /** Why the entity was taken out of the world, or undefined while it is still in it. */
     public removed: string | undefined;

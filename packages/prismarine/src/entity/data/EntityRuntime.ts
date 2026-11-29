@@ -298,6 +298,7 @@ import { fallsThrough } from '../../world/physics/BlockRules';
 import type { EntityItemInteraction } from './itemInteraction';
 import { JAVA_POI_TYPES, PointsOfInterest } from './poi';
 import { ItemSteering } from './itemSteering';
+import { changeVillagerProfession, villagerProfessionOf } from './villagerProfession';
 import { RideIndex } from './riding';
 import type { EntityScene, SpawnOptions } from './scene';
 import {
@@ -2206,10 +2207,10 @@ export class EntityRuntime implements EntityScene {
         this.spawningRunsGoals = true;
 
         let entityForBarter: DataEntity | undefined;
-        const profession = brainMob?.id === 'minecraft:villager' ? professionOf(instance) : undefined;
+        const profession = brainMob?.id === 'minecraft:villager' ? villagerProfessionOf(instance) : undefined;
         const brain = brainMob?.makeBrain({
             baby: instance.hasComponent('minecraft:is_baby'),
-            ...(profession === undefined ? {} : { variant: `minecraft:${profession}` }),
+            ...(profession === undefined ? {} : { variant: profession }),
             ...(brainMob.id === 'minecraft:piglin'
                 ? {
                       onBarter: () => {
@@ -6738,6 +6739,58 @@ export class EntityRuntime implements EntityScene {
      *
      * @javaSource Villager.shouldRestock
      */
+    /**
+     * Gives a villager a profession, `minecraft:none` for none, and builds its brain again for the
+     * profession, with its memories, as Java's `setVillagerData` and `refreshBrain` do. A trader
+     * already drawn for the old profession draws again for the new one.
+     *
+     * @javaSee Villager.refreshBrain
+     */
+    public setVillagerProfession(body: MobBody, profession: string): void {
+        const entity = this.store.get(body.id);
+        const old = entity?.brain;
+        if (entity === undefined || old === undefined || entity.brainMob === undefined) return;
+        if (!changeVillagerProfession(entity.instance, profession)) {
+            this.report(`${entity.instance.type.identifier} has no job group or event for ${profession}`);
+            return;
+        }
+        const next = entity.brainMob.makeBrain({
+            baby: entity.instance.hasComponent('minecraft:is_baby'),
+            ...(profession === 'minecraft:none' ? {} : { variant: profession })
+        });
+        if (next === undefined) return;
+        next.adoptMemoriesOf(old);
+        entity.brain = next;
+        this.forgetMerchant(entity);
+    }
+
+    /**
+     * A villager's profession by its Java id, such as `minecraft:librarian`, or undefined for one
+     * with none, as its job group says.
+     */
+    public villagerProfession(entity: DataEntity): string | undefined {
+        return villagerProfessionOf(entity.instance);
+    }
+
+    /**
+     * A villager's trading level, from one, and the experience its trades earned it, which is what
+     * decides whether it may lose its profession. A villager with no trades has traded nothing.
+     */
+    public villagerStanding(body: MobBody): { readonly level: number; readonly experience: number } | undefined {
+        const entity = this.store.get(body.id);
+        if (entity === undefined) return undefined;
+        const merchant = this.merchant(entity);
+        return merchant === undefined
+            ? { level: 1, experience: 0 }
+            : { level: merchant.level, experience: merchant.experience };
+    }
+
+    /**
+     * Restocks a villager's trades once it works at its job site, at most twice a day and not
+     * while a player trades with it, as Java's `Villager.restock` does.
+     *
+     * @javaSee Villager.restock
+     */
     public villagerRestock(body: MobBody): void {
         const entity = this.store.get(body.id);
         if (entity === undefined || body.tradingPlayer !== undefined) return;
@@ -7086,6 +7139,17 @@ export class EntityRuntime implements EntityScene {
             return;
         }
         this.report(`${source.identifier} triggers ${event} on ${target}, which nothing routes`);
+    }
+
+    /**
+     * Drops the offers a trader drew, so it draws again on the next ask, as Java's `setVillagerData`
+     * does when a villager's profession changes.
+     *
+     * @javaSee Villager.setVillagerData
+     */
+    private forgetMerchant(entity: DataEntity): void {
+        this.merchants.delete(entity.id);
+        this.merchantSnapshots.delete(entity.id);
     }
 
     /**

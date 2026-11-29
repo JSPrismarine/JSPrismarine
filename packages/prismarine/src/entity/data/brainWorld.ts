@@ -609,6 +609,20 @@ export const brainWorldOf = (scene: EntityScene): BrainWorld => {
             const entity = scene.byId(Number(body.id));
             if (entity !== undefined) scene.villagerRestock(entity.body);
         },
+        setVillagerProfession: (body, profession) => {
+            const entity = scene.byId(Number(body.id));
+            if (entity !== undefined) scene.setVillagerProfession(entity.body, profession);
+        },
+        villagerStanding: (body) => {
+            const entity = scene.byId(Number(body.id));
+            return entity === undefined ? undefined : scene.villagerStanding(entity.body);
+        },
+        entityEvent: (body, event) => {
+            // Java's villager happy event, which a client draws as green sparkles about the head.
+            if (event !== HAPPY_VILLAGER_EVENT) return;
+            const { x, y, z } = body.position;
+            scene.world.effects.spawnParticle({ x, y: y + 1.75, z }, 'minecraft:villager_happy');
+        },
         entityById: (id) => brainEntityById(Number(id), scene),
         brainMobOf: (other) => {
             const entity = scene.byId(Number(other.id));
@@ -618,6 +632,9 @@ export const brainWorldOf = (scene: EntityScene): BrainWorld => {
         }
     };
 };
+
+/** Java's entity event for a villager's happy particles. */
+const HAPPY_VILLAGER_EVENT = 14;
 
 /** How far a brain mob sees, squared, which is Java's `followRange` default of 16 blocks. */
 const SIGHT_RANGE_SQUARED = DEFAULT_FOLLOW_RANGE * DEFAULT_FOLLOW_RANGE;
