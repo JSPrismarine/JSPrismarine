@@ -341,6 +341,15 @@ const bedrockKeyed = (source: JavaStatSource): ReadonlyMap<string, JavaEntitySta
 export const javaEntityStats = (identifier: string, source: JavaStatSource | undefined): JavaEntityStats | undefined =>
     source === undefined ? undefined : (source[identifier] ?? bedrockKeyed(source).get(identifier));
 
+/**
+ * Whether the entity a Bedrock identifier spawns is one of Java's `LivingEntity` types, the mobs,
+ * players and armor stands, which are the types Java's attribute dump lists. A type outside the
+ * `minecraft` namespace has no Java row and counts as living, which a pack's own entity is far
+ * more often than not.
+ */
+export const isJavaLivingEntity = (identifier: string, source: JavaStatSource | undefined): boolean =>
+    !identifier.startsWith('minecraft:') || javaEntityStats(identifier, source) !== undefined;
+
 /** The stats Java decides, in the order {@link SHARED_STATS} declares them. */
 const javaDecided = Object.entries(SHARED_STATS).filter(
     (entry): entry is [SharedStat, StatAuthority & { attribute: AttributeName; javaAttribute: string }] =>
