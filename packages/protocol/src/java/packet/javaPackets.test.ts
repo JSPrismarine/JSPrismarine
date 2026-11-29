@@ -164,6 +164,8 @@ import {
     OpenScreen,
     ContainerClose,
     ContainerButtonClick,
+    MerchantOffers,
+    SelectTrade,
     RenameItem,
     ContainerCloseServerbound,
     ContainerClick,
@@ -493,6 +495,40 @@ const SAMPLES: readonly Sample[] = [
     sample(ContainerClose, { window: 2 }),
     sample(ContainerCloseServerbound, { window: 2 }),
     sample(ContainerButtonClick, { window: 2, button: 1 }),
+    sample(SelectTrade, { item: 3 }),
+    sample(MerchantOffers, {
+        window: 2,
+        offers: [
+            {
+                costA: { item: 1, count: 6 },
+                result: { item: 2, count: 1 },
+                costB: null,
+                outOfStock: false,
+                uses: 1,
+                maxUses: 12,
+                xp: 2,
+                specialPrice: -1,
+                priceMultiplier: 0.05000000074505806,
+                demand: 3
+            },
+            {
+                costA: { item: 1, count: 1 },
+                result: { item: 3, count: 4 },
+                costB: { item: 4, count: 2 },
+                outOfStock: true,
+                uses: 12,
+                maxUses: 12,
+                xp: 10,
+                specialPrice: 0,
+                priceMultiplier: 0.20000000298023224,
+                demand: 0
+            }
+        ],
+        villagerLevel: 2,
+        villagerXp: 15,
+        showProgress: true,
+        canRestock: true
+    }),
     sample(RenameItem, { name: 'Pick' }),
     sample(ContainerClick, {
         window: 2,
