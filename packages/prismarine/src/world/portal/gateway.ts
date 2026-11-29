@@ -13,6 +13,7 @@
  * @javaSee TheEndGatewayBlockEntity.getPortalPosition
  */
 import type { BlockPosition } from '@jsprismarine/blocks';
+import { betweenClosed } from '@jsprismarine/features';
 
 import type { ChunkCoordinate } from '../ChunkTickets';
 
@@ -199,7 +200,7 @@ export const findExitPortalXZPosTentative = (
 /**
  * Java's `findValidSpawnInChunk`: the end stone block from y 30 up to the chunk's highest
  * section with two blocks of room above it that is nearest the origin. Ties go to the first in
- * `BlockPos.betweenClosed` order, which runs x fastest, then y, then z. `betweenClosed` takes the
+ * `BlockPos.betweenClosed` order, which {@link betweenClosed} walks. `betweenClosed` takes the
  * smaller and the larger of each pair of corners, so a chunk whose blocks all lie below y 30 is
  * searched from its top section up to 30 instead.
  *
@@ -216,21 +217,16 @@ export const findValidSpawnInChunk = (terrain: GatewayTerrain, chunk: ChunkCoord
     const roomAt = (x: number, y: number, z: number): boolean => terrain.blockAt(x, y, z)?.fullBlock !== true;
     let best: BlockPosition | undefined;
     let bestDistance = 0;
-    const fromY = Math.min(MIN_SPAWN_Y, topY);
-    const toY = Math.max(MIN_SPAWN_Y, topY);
-    for (let z = minZ; z <= minZ + 15; z += 1) {
-        for (let y = fromY; y <= toY; y += 1) {
-            for (let x = minX; x <= minX + 15; x += 1) {
-                if (terrain.blockAt(x, y, z)?.name !== END_STONE) continue;
-                if (!roomAt(x, y + 1, z) || !roomAt(x, y + 2, z)) continue;
+    const corners = betweenClosed({ x: minX, y: MIN_SPAWN_Y, z: minZ }, { x: minX + 15, y: topY, z: minZ + 15 });
+    for (const { x, y, z } of corners) {
+        if (terrain.blockAt(x, y, z)?.name !== END_STONE) continue;
+        if (!roomAt(x, y + 1, z) || !roomAt(x, y + 2, z)) continue;
 
-                // `distToCenterSqr(0, 0, 0)`.
-                const distance = (x + 0.5) ** 2 + (y + 0.5) ** 2 + (z + 0.5) ** 2;
-                if (best !== undefined && distance >= bestDistance) continue;
-                best = { x, y, z };
-                bestDistance = distance;
-            }
-        }
+        // `distToCenterSqr(0, 0, 0)`.
+        const distance = (x + 0.5) ** 2 + (y + 0.5) ** 2 + (z + 0.5) ** 2;
+        if (best !== undefined && distance >= bestDistance) continue;
+        best = { x, y, z };
+        bestDistance = distance;
     }
     return best;
 };
