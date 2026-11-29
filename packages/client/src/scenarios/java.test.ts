@@ -23,6 +23,7 @@ import {
     EntityEvent,
     GameEvent,
     OpenScreen,
+    PickItemFromBlock,
     JavaEntityDataIndex,
     JavaEntityEvent,
     JavaEntityDataSerializer,
@@ -33,6 +34,7 @@ import {
     SetCenterChunk,
     SetCursorItem,
     SetEntityData,
+    SetHeldSlot,
     UseItemOn,
     WIN_GAME
 } from '@jsprismarine/protocol/java/packet/play';
@@ -575,6 +577,23 @@ describe('a Java Edition client', () => {
         expect(pickaxe.getCustomName()).toBe('Spare');
         expect(pickaxe.getMaxDurability() - pickaxe.getDurability()).toBe(30);
         expect(pickaxe.getEnchantmentLevel('minecraft:fortune')).toBe(2);
+        expect((await loopback.command('gamemode survival Alex')).ran).toBe(true);
+    });
+
+    it('picks a block it looks at into its hand in creative, and is told the slot it went to', async () => {
+        const alex = sessionNamed('Alex');
+        const pose = java.getPose()!;
+        const block = { x: Math.floor(pose.x) + 2, y: Math.floor(pose.y), z: Math.floor(pose.z) };
+        expect((await loopback.command(`setblock ${block.x} ${block.y} ${block.z} gold_block`)).ran).toBe(true);
+        expect((await loopback.command('gamemode creative Alex')).ran).toBe(true);
+        const held = java.next(SetHeldSlot);
+
+        java.send(PickItemFromBlock, { position: block, includeData: false });
+
+        const { slot } = await untilReceived(held, 'Alex was never told the slot the gold block went to');
+        const inventory = alex.getPlayer().getInventory();
+        expect(inventory.getHandSlot()).toBe(slot);
+        expect(inventory.container('inventory').get(slot)?.getName()).toBe('minecraft:gold_block');
         expect((await loopback.command('gamemode survival Alex')).ran).toBe(true);
     });
 
