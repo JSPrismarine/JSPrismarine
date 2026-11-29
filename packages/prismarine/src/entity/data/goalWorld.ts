@@ -384,7 +384,8 @@ export const goalWorldOf = (entity: MobBody, scene: EntityScene): Required<GoalW
             blocks.set(at, left, true);
             return true;
         },
-        setDoorOpen: (position, open) => setDoorOpen(scene.world.blocks, blockPositionOf(position), open),
+        setDoorOpen: (position, open) =>
+            setDoorOpen(scene.world.blocks, blockPositionOf(position), open, scene.world.effects),
         horizontalCollision: () => entity.horizontalCollision,
         breakDoor: (position) => {
             const at = blockPositionOf(position);

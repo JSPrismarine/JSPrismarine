@@ -33,6 +33,17 @@ describe('doors', () => {
         expect(world.world.blocks.get(UPPER)?.states['open_bit']).toBe(false);
     });
 
+    it("plays the door's own sound when it moves, and none when it was already that way", () => {
+        const world = withDoor();
+        const heard: string[] = [];
+        const effects = { playBlockSound: (at: { y: number }, sound: string) => void heard.push(`${at.y} ${sound}`) };
+        setDoorOpen(world.world.blocks, UPPER, true, effects);
+        setDoorOpen(world.world.blocks, LOWER, true, effects);
+        setDoorOpen(world.world.blocks, LOWER, false, effects);
+        // At the lower half, whichever half was used.
+        expect(heard).toEqual([`${LOWER.y} door-open`, `${LOWER.y} door-close`]);
+    });
+
     it('leaves a block that is no door alone', () => {
         const world = new TestEntityWorld();
         world.setBlock(LOWER, 'minecraft:stone');

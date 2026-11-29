@@ -6,7 +6,7 @@ import { BlockPalette, vanillaBlockPalette } from '@jsprismarine/blocks';
 import type { HookBlock } from '@jsprismarine/blocks';
 import { Vector3 } from '@jsprismarine/math';
 import type { Logger } from '@jsprismarine/logger';
-import { Difficulty } from '@jsprismarine/minecraft';
+import { Difficulty, LevelSoundEventName } from '@jsprismarine/minecraft';
 import { ByteOrder, NBTReader, NBTWriter } from '@jsprismarine/nbt';
 import { constantRandom } from '@jsprismarine/predicates';
 import { vanillaItemDefinitions } from '@jsprismarine/items';
@@ -184,6 +184,9 @@ const liveWorld = (
             for (const entry of entries) {
                 if (entry.kind !== 'occurrence') continue;
                 if (entry.occurrence === 'named-sound') heard.sounds.push(entry.data.name);
+                // A block's own sound by its event's name, such as `door.open`.
+                if (entry.occurrence === 'block-sound')
+                    heard.sounds.push(LevelSoundEventName[entry.data.sound] ?? String(entry.data.sound));
                 if (entry.occurrence === 'named-particle') heard.particles.push(entry.data.name);
             }
         }
@@ -316,7 +319,7 @@ describe('serverWorldSource', () => {
         // byte, which is the round trip this wiring is for.
         expect(world.loadedBlockAt(2, 64, 2)?.states['open_bit']).toBe(1);
         expect(world.loadedBlockAt(2, 65, 2)?.states['open_bit']).toBe(1);
-        expect(broadcasts.sounds).toContain('open.door');
+        expect(broadcasts.sounds).toContain('door.open');
 
         hooks.dispatch('onPlayerInteract', {
             block: hookBlockAt(world, { x: 2, y: 64, z: 2 }),
@@ -328,7 +331,7 @@ describe('serverWorldSource', () => {
 
         expect(world.loadedBlockAt(2, 64, 2)?.states['open_bit']).toBe(0);
         expect(world.loadedBlockAt(2, 65, 2)?.states['open_bit']).toBe(0);
-        expect(broadcasts.sounds).toContain('close.door');
+        expect(broadcasts.sounds).toContain('door.close');
     });
 
     it('places a chest through the adapter and keeps what it is given', () => {

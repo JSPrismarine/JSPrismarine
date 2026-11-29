@@ -13,7 +13,6 @@
  * the default dimension's `level` while it is still building the registries. So every member
  * resolves its world at call time; see `src/world/contentAdapter.ts`.
  */
-import type { BlockSound } from '@jsprismarine/item-behaviors';
 import { javaBlockStates } from '@jsprismarine/mapping';
 import { Vector3 } from '@jsprismarine/math';
 import { LevelSoundEvent } from '@jsprismarine/minecraft';
@@ -32,7 +31,7 @@ import { worldBlockEntities, worldBlockStorage, worldContentGroups } from '../..
 import type { World } from '../../world/World';
 import { worldKeyOf, worldOfKey } from '../../world/worldKey';
 import type { ServerItemActorPort } from '../../item/actorPort';
-import type { ContentEffectSink, ServerWorldAdapter, ServerWorldSource } from './adapter';
+import type { ContentBlockSound, ContentEffectSink, ServerWorldAdapter, ServerWorldSource } from './adapter';
 import type { ContentLookup } from './views';
 import { EXPERIENCE_ORB } from '../../entity/data/experienceOrbs';
 import { PrismarineContentErrors } from '@jsprismarine/errors/prismarine/content';
@@ -84,9 +83,27 @@ export interface ServerWorldSourceOptions {
     defaultLevel?(): string | undefined;
 }
 
-/** The level sound event each block sound is, which the client plays in the block's material. */
-const BLOCK_SOUND_EVENTS: Readonly<Record<BlockSound, LevelSoundEvent>> = {
-    'item-use-on': LevelSoundEvent.ITEM_USE_ON
+/**
+ * The level sound event each block sound is, which the client plays in the block's material.
+ *
+ * @bdsSee toggle-door
+ * @bdsSee toggle-trapdoor
+ * @bdsSee toggle-fence-gate
+ * @bdsSee press-button
+ * @bdsSee step-on-pressure-plate
+ */
+const BLOCK_SOUND_EVENTS: Readonly<Record<ContentBlockSound, LevelSoundEvent>> = {
+    'item-use-on': LevelSoundEvent.ITEM_USE_ON,
+    'door-open': LevelSoundEvent.DOOR_OPEN,
+    'door-close': LevelSoundEvent.DOOR_CLOSE,
+    'trapdoor-open': LevelSoundEvent.TRAPDOOR_OPEN,
+    'trapdoor-close': LevelSoundEvent.TRAPDOOR_CLOSE,
+    'fence-gate-open': LevelSoundEvent.FENCE_GATE_OPEN,
+    'fence-gate-close': LevelSoundEvent.FENCE_GATE_CLOSE,
+    'button-click-on': LevelSoundEvent.BUTTON_CLICK_ON,
+    'button-click-off': LevelSoundEvent.BUTTON_CLICK_OFF,
+    'pressure-plate-click-on': LevelSoundEvent.PRESSURE_PLATE_CLICK_ON,
+    'pressure-plate-click-off': LevelSoundEvent.PRESSURE_PLATE_CLICK_OFF
 };
 
 /** The `effects` group, which is broadcasts and nothing read back. */

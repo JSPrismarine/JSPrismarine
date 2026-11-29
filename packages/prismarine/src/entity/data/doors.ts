@@ -2,7 +2,7 @@
  * Doors as the entity runtime reads and moves them. Bedrock keeps a door's `open_bit` on its lower
  * half, with `upper_block_bit` set on the half above.
  */
-import type { ContentBlockAccess, ContentPosition } from '../../content/world/adapter';
+import type { ContentBlockAccess, ContentEffectSink, ContentPosition } from '../../content/world/adapter';
 
 import { LevelEvent } from '@jsprismarine/minecraft';
 
@@ -18,12 +18,17 @@ export const isSet = (value: unknown): boolean => value === true || value === 1;
 /**
  * Opens or closes the door at a position, either half. Bedrock reads a door's `open_bit` from its
  * lower half, and this writes it on both, so the upper half's collision box swings with the door,
- * as Java's `DoorBlock.setOpen` sets `OPEN` on both halves. Anything that is not a door is left
- * alone.
+ * as Java's `DoorBlock.setOpen` sets `OPEN` on both halves, and plays the door's own sound
+ * through `effects` when the door moved. Anything that is not a door is left alone.
  *
  * @javaSource DoorBlock.setOpen
  */
-export const setDoorOpen = (blocks: ContentBlockAccess, at: ContentPosition, open: boolean): void => {
+export const setDoorOpen = (
+    blocks: ContentBlockAccess,
+    at: ContentPosition,
+    open: boolean,
+    effects?: Pick<ContentEffectSink, 'playBlockSound'>
+): void => {
     const block = blocks.get(at);
     if (block === undefined || !isDoor(block.identifier)) return;
     const upper = isSet(block.states['upper_block_bit']);
@@ -38,6 +43,7 @@ export const setDoorOpen = (blocks: ContentBlockAccess, at: ContentPosition, ope
     const top = upperAt === at ? block : blocks.get(upperAt);
     if (top?.identifier === block.identifier && isSet(top.states['upper_block_bit']))
         blocks.set(upperAt, { identifier: top.identifier, states: { ...top.states, open_bit: value } }, true);
+    effects?.playBlockSound?.(lowerAt, open ? 'door-open' : 'door-close');
 };
 
 /** Plays one level event at a point, as `EntityHostFacts.levelEvent` does. */
