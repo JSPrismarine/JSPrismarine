@@ -1217,7 +1217,7 @@ const BEHAVIORS: readonly Behavior[] = [
     {
         id: 'pick-block',
         area: 'containers',
-        java: 'A client picks the block or entity it looks at into its hand.',
+        java: 'A client picks the block it looks at into its hand.',
         needs: [
             decoded(
                 PickItemFromBlock,
@@ -1225,9 +1225,18 @@ const BEHAVIORS: readonly Behavior[] = [
                 { position: { x: 0, y: 64, z: 0 }, includeData: false },
                 { kind: 'pickBlock' }
             ),
-            decoded(PickItemFromEntity, 'pick an entity', { entityId: 1, includeData: false }, { kind: 'pickEntity' }),
             // Vanilla's `tryPickItem` answers with the slot the picked item went to.
-            shown('play/clientbound/set_held_slot', 'the picked item in hand', undefined)
+            shown('play/clientbound/set_held_slot', 'the picked item in hand', (presenter) => presenter.showHeldSlot(4))
+        ]
+    },
+    {
+        id: 'pick-entity',
+        area: 'containers',
+        java: "A client picks the entity it looks at into its hand, as the entity's spawn egg.",
+        needs: [
+            decoded(PickItemFromEntity, 'pick an entity', { entityId: 1, includeData: false }, { kind: 'pickEntity' }),
+            // `PickEntityHandler` checks the client was shown the actor and logs: no egg reaches the hand yet.
+            shown('play/clientbound/set_held_slot', 'the picked spawn egg in hand', undefined)
         ]
     },
     {
