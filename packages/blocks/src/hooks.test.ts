@@ -37,6 +37,7 @@ describe('the block hook map', () => {
             [
                 'beforeOnPlayerPlace',
                 'onBlockStateChange',
+                'onBoneMeal',
                 'onBreak',
                 'onEntity',
                 'onEntityFallOn',

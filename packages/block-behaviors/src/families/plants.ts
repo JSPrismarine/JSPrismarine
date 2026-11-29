@@ -3,6 +3,7 @@
  * plants, the climbing blocks, the dripleaves and the eggs.
  */
 import type { BlockFace, HookBlock } from '@jsprismarine/blocks';
+import { javaBlockStateToBedrock } from '@jsprismarine/mapping';
 
 import { defineFamily } from '../family';
 import { CARDINAL_DIRECTIONS, faceOfFacingDirection, offset, opposite } from '../geometry';
@@ -19,6 +20,7 @@ import {
     MAX_CROP_GROWTH,
     SOIL_NAMES
 } from '../rules/growth';
+import { boneMealGrowth } from '../rules/boneMeal';
 import { cutsCleanly } from '../rules/heldItem';
 import {
     breakBlock,
@@ -280,6 +282,7 @@ export const cropFamily = defineFamily(
             if (chance === 0) return;
             advanceCounter(world, event.block, growth.state, growth.max, chance);
         },
+        onBoneMeal: (event, world) => boneMealGrowth(world, event.block),
         onNeighborChanged: (event, world) => {
             const name = bareName(event.block.identifier);
             if (CAVE_VINE_NAMES.has(name)) {
@@ -378,31 +381,98 @@ export const growTree = (world: WorldActions, block: HookBlock, species: string)
     return true;
 };
 
-/** Saplings and the mangrove propagule. */
+/**
+ * The last stage of a hanging mangrove propagule, Java's `MangrovePropaguleBlock.MAX_AGE`.
+ *
+ * @javaSource MangrovePropaguleBlock.MAX_AGE
+ */
+const MAX_PROPAGULE_STAGE = 4;
+
+/** `SaplingBlock.isBonemealSuccess`: the chance bone meal advances a sapling. */
+export const SAPLING_BONE_MEAL_CHANCE = 0.45;
+
+/**
+ * Java's `SaplingBlock.advanceTree`: a young sapling takes its second stage, and one at that
+ * stage grows into its tree. Bedrock's mangrove propagule has no second stage, so it grows at once.
+ *
+ * @javaSource SaplingBlock.advanceTree
+ */
+const advanceSapling = (world: WorldActions, block: HookBlock): void => {
+    if (hasState(block, 'propagule_stage')) {
+        growTree(world, block, 'mangrove');
+        return;
+    }
+    if (!stateBoolean(block, 'age_bit')) {
+        setStates(world, block, { age_bit: true });
+        return;
+    }
+    growTree(world, block, bareName(block.identifier).replace(/_sapling$/, ''));
+};
+
+/** Whether a sapling is Java's bamboo sapling, which grows a bamboo shoot rather than a tree. */
+const isBambooSapling = (block: HookBlock): boolean => bareName(block.identifier) === 'bamboo_sapling';
+
+/** Whether the block above a bamboo sapling is air, which it needs to grow. */
+const hasAirAbove = (world: WorldActions, block: HookBlock): boolean =>
+    (world.getBlock(offset(block.position, 'up'))?.identifier ?? AIR) === AIR;
+
+/**
+ * Java's `BambooSaplingBlock.growBamboo`: a bamboo with small leaves above the sapling. Java's
+ * `BambooSaplingBlock.updateShape` then turns the sapling into plain bamboo once bamboo is above
+ * it, which this does in the same step since the sapling has no shape update here.
+ *
+ * @javaSource BambooSaplingBlock.growBamboo
+ */
+const growBamboo = (world: WorldActions, block: HookBlock): void => {
+    const shoot = javaBlockStateToBedrock('minecraft:bamboo', { age: '0', leaves: 'small', stage: '0' });
+    const stalk = javaBlockStateToBedrock('minecraft:bamboo');
+    if (shoot.kind !== 'mapped' || stalk.kind !== 'mapped') return;
+    world.setBlock(offset(block.position, 'up'), shoot.bedrock.name, shoot.bedrock.states);
+    world.setBlock(block.position, stalk.bedrock.name, stalk.bedrock.states);
+};
+
+/** Saplings, the bamboo sapling and the mangrove propagule. */
 export const saplingFamily = defineFamily(
     'jsprismarine:sapling',
-    'Advances age_bit on a random tick and grows a tree on the next one, ages a hanging mangrove propagule and grows a planted one into a mangrove. The tree shape is provisional until the feature runtime owns it.',
+    'Advances age_bit on one random tick in seven and grows a tree on the next, as bone meal does on 45% of uses; ages a hanging mangrove propagule and grows a planted one into a mangrove; grows bamboo out of a bamboo sapling. The tree shape is provisional until the feature runtime owns it.',
     {
         onRandomTick: (event, world) => {
+            if (isBambooSapling(event.block)) {
+                // Java's `BambooSaplingBlock.randomTick`: one in three, into air lit 9 or more.
+                if (world.random() * 3 >= 1 || !hasAirAbove(world, event.block)) return;
+                if (world.lightLevel(offset(event.block.position, 'up')) >= 9) growBamboo(world, event.block);
+                return;
+            }
             const propagule = hasState(event.block, 'propagule_stage');
             // Java's `MangrovePropaguleBlock.randomTick`: a hanging propagule ages every random
             // tick whatever the light, and only a planted one grows into a tree.
             if (propagule && stateBoolean(event.block, 'hanging')) {
-                advanceCounter(world, event.block, 'propagule_stage', 4, 1);
+                advanceCounter(world, event.block, 'propagule_stage', MAX_PROPAGULE_STAGE, 1);
                 return;
             }
-            if (world.lightLevel(offset(event.block.position, 'up')) < 9) return;
-            if (propagule) {
-                // Bedrock's propagule has no `age_bit` stage, so it grows at its first success.
-                if (world.random() < 1 / 7) growTree(world, event.block, 'mangrove');
-                return;
+            // Java's `SaplingBlock.randomTick` rolls one in seven at either stage.
+            if (world.lightLevel(offset(event.block.position, 'up')) < 9 || world.random() >= 1 / 7) return;
+            advanceSapling(world, event.block);
+        },
+        onBoneMeal: (event, world) => {
+            // `BambooSaplingBlock.isValidBonemealTarget`: air above, and then it always grows.
+            if (isBambooSapling(event.block)) {
+                if (!hasAirAbove(world, event.block)) return undefined;
+                growBamboo(world, event.block);
+                return true;
             }
-            if (!stateBoolean(event.block, 'age_bit')) {
-                setStates(world, event.block, { age_bit: true });
-                return;
+            // Java's `MangrovePropaguleBlock.performBonemeal` ages a hanging propagule until it
+            // is grown, and a grown one is no target.
+            if (hasState(event.block, 'propagule_stage') && stateBoolean(event.block, 'hanging')) {
+                const stage = stateNumber(event.block, 'propagule_stage');
+                if (stage >= MAX_PROPAGULE_STAGE) return undefined;
+                setStates(world, event.block, { propagule_stage: stage + 1 });
+                return true;
             }
-            if (world.random() >= 1 / 7) return;
-            growTree(world, event.block, bareName(event.block.identifier).replace(/_sapling$/, ''));
+            // `SaplingBlock.isBonemealSuccess`: every sapling is a target, and it grows on a 45
+            // percent roll, which spends the bone meal either way.
+            if (world.random() < SAPLING_BONE_MEAL_CHANCE) advanceSapling(world, event.block);
+            return true;
         },
         onNeighborChanged: (event, world) => {
             if (event.face === 'down' && !hasPlantSupport(world, event.block)) popBlock(world, event.block);

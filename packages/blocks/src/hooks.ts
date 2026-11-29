@@ -281,6 +281,9 @@ export interface BlockInteractResult {
     readonly heldItemBecomes?: string;
 }
 
+/** Bone meal used on a block. */
+export type BlockBoneMealEvent = BlockEvent;
+
 /**
  * The hook map `@jsprismarine/content` dispatches for blocks.
  *
@@ -324,6 +327,15 @@ export interface BlockHooks {
      *   undefined to let it go on.
      */
     beforeOnPlayerPlace: (event: BlockPlayerPlaceBeforeEvent) => boolean | undefined;
+    /**
+     * Runs when bone meal is used on the block, Java's `BonemealableBlock`: what
+     * `performBonemeal` grows, when `isBonemealSuccess` rolls it.
+     *
+     * @returns True when the block is a bone meal target (`isValidBonemealTarget`), which
+     *   spends the bone meal whether or not the roll grew anything; undefined to decline,
+     *   which leaves the bone meal in the hand.
+     */
+    onBoneMeal: (event: BlockBoneMealEvent) => boolean | undefined;
 }
 
 /**
@@ -343,7 +355,8 @@ export const BLOCK_HOOK_NAMES = [
     'onEntity',
     'onRedstoneUpdate',
     'onBlockStateChange',
-    'beforeOnPlayerPlace'
+    'beforeOnPlayerPlace',
+    'onBoneMeal'
 ] as const satisfies readonly (keyof BlockHooks)[];
 
 /** One of {@link BLOCK_HOOK_NAMES}. */

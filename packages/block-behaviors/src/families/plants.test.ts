@@ -217,11 +217,16 @@ describe('cropFamily', () => {
 });
 
 describe('saplingFamily', () => {
-    it('ages once and then grows a tree', () => {
+    it("ages on a one-in-seven roll and then grows a tree on another, as Java's randomTick does", () => {
         const harness = bindFamily(saplingFamily, 'minecraft:oak_sapling');
         harness.dimension.set(ground, 'minecraft:dirt');
         harness.dimension.set(plant, 'minecraft:oak_sapling', { age_bit: false });
 
+        harness.dimension.queueRandom(0.5);
+        harness.randomTick(plant);
+        expect(harness.dimension.stateAt(plant, 'age_bit')).toBe(false);
+
+        harness.dimension.queueRandom(0.01);
         harness.randomTick(plant);
 
         expect(harness.dimension.stateAt(plant, 'age_bit')).toBe(true);
@@ -233,6 +238,51 @@ describe('saplingFamily', () => {
         expect(harness.dimension.identifierAt(plant)).toBe('minecraft:oak_log');
         expect(harness.dimension.identifierAt({ x: 0, y: TREE_TRUNK_HEIGHT, z: 0 })).toBe('minecraft:oak_log');
         expect(harness.dimension.identifierAt({ x: 1, y: TREE_TRUNK_HEIGHT, z: 1 })).toBe('minecraft:oak_leaves');
+    });
+
+    it('takes bone meal on a 45 percent roll and spends it on a failed one too', () => {
+        const harness = bindFamily(saplingFamily, 'minecraft:oak_sapling');
+        harness.dimension.set(ground, 'minecraft:dirt');
+        harness.dimension.set(plant, 'minecraft:oak_sapling', { age_bit: false });
+
+        harness.dimension.queueRandom(0.9);
+        expect(harness.boneMeal(plant)).toBe(true);
+        expect(harness.dimension.stateAt(plant, 'age_bit')).toBe(false);
+
+        harness.dimension.queueRandom(0.2);
+        expect(harness.boneMeal(plant)).toBe(true);
+        expect(harness.dimension.stateAt(plant, 'age_bit')).toBe(true);
+    });
+
+    it('grows a bamboo sapling into bamboo with a shoot above it, never into a tree', () => {
+        const harness = bindFamily(saplingFamily, 'minecraft:bamboo_sapling');
+        harness.dimension.set(ground, 'minecraft:dirt');
+        harness.dimension.set(plant, 'minecraft:bamboo_sapling', { age_bit: false });
+        harness.dimension.setLight({ x: 0, y: 2, z: 0 }, 15);
+
+        harness.dimension.queueRandom(0.5);
+        harness.randomTick(plant);
+        expect(harness.dimension.identifierAt(plant)).toBe('minecraft:bamboo_sapling');
+
+        harness.dimension.queueRandom(0.2);
+        harness.randomTick(plant);
+
+        expect(harness.dimension.identifierAt(plant)).toBe('minecraft:bamboo');
+        expect(harness.dimension.identifierAt({ x: 0, y: 2, z: 0 })).toBe('minecraft:bamboo');
+        expect(harness.dimension.stateAt({ x: 0, y: 2, z: 0 }, 'bamboo_leaf_size')).toBe('small_leaves');
+    });
+
+    it('takes bone meal on a bamboo sapling only with air above it', () => {
+        const harness = bindFamily(saplingFamily, 'minecraft:bamboo_sapling');
+        harness.dimension.set(ground, 'minecraft:dirt');
+        harness.dimension.set(plant, 'minecraft:bamboo_sapling', { age_bit: false });
+        harness.dimension.set({ x: 0, y: 2, z: 0 }, 'minecraft:stone');
+
+        expect(harness.boneMeal(plant)).toBeUndefined();
+
+        harness.dimension.set({ x: 0, y: 2, z: 0 }, AIR);
+        expect(harness.boneMeal(plant)).toBe(true);
+        expect(harness.dimension.identifierAt({ x: 0, y: 2, z: 0 })).toBe('minecraft:bamboo');
     });
 
     it('does not grow in the dark', () => {
@@ -426,6 +476,35 @@ describe('leavesFamily', () => {
 
         expect(harness.dimension.stateAt(plant, 'update_bit')).toBe(false);
         expect(harness.dimension.scheduled).toEqual([]);
+    });
+});
+
+describe('cropFamily: bone meal', () => {
+    it("grows wheat two to five stages, as Java's CropBlock does, and refuses a grown crop", () => {
+        const harness = bindFamily(cropFamily, 'minecraft:wheat');
+        const at = { x: 0, y: 1, z: 0 };
+        harness.dimension.set(at, 'minecraft:wheat', { growth: 0 });
+
+        // Mth.nextInt(random, 2, 5) at 0.99 is 5.
+        harness.dimension.queueRandom(0.99);
+        expect(harness.boneMeal(at)).toBe(true);
+        expect(harness.dimension.stateAt(at, 'growth')).toBe(5);
+
+        harness.dimension.queueRandom(0);
+        expect(harness.boneMeal(at)).toBe(true);
+        expect(harness.dimension.stateAt(at, 'growth')).toBe(7);
+
+        expect(harness.boneMeal(at)).toBeUndefined();
+    });
+
+    it('grows a cave vine its berries once', () => {
+        const harness = bindFamily(cropFamily, 'minecraft:cave_vines');
+        const at = { x: 0, y: 1, z: 0 };
+        harness.dimension.set(at, 'minecraft:cave_vines', { growing_plant_age: 0 });
+
+        expect(harness.boneMeal(at)).toBe(true);
+        expect(harness.dimension.identifierAt(at)).toBe('minecraft:cave_vines_head_with_berries');
+        expect(harness.boneMeal(at)).toBeUndefined();
     });
 });
 

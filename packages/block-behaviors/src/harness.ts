@@ -251,6 +251,11 @@ export class FamilyHarness {
         });
     }
 
+    /** Dispatches `onBoneMeal`, as bone meal used on the block does, and says whether it was spent. */
+    public boneMeal(position: BlockPosition): boolean | undefined {
+        return this.handlers.onBoneMeal?.({ block: this.block(position) });
+    }
+
     /** Dispatches `onStepOn`. */
     public stepOn(position: BlockPosition, entity: HookActor = TEST_PLAYER): void {
         this.handlers.onStepOn?.({ block: this.block(position), entity });

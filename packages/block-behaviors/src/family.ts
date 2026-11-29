@@ -8,6 +8,7 @@
  * it is what keeps the dimension out of every family's code.
  */
 import type {
+    BlockBoneMealEvent,
     BlockBreakEvent,
     BlockEntityEvent,
     BlockEntityFallOnEvent,
@@ -68,6 +69,11 @@ export interface FamilyHandlers {
     readonly onBlockStateChange?: (event: BlockStateChangeEvent, world: WorldActions, context: FamilyContext) => void;
     readonly beforeOnPlayerPlace?: (
         event: BlockPlayerPlaceBeforeEvent,
+        world: WorldActions,
+        context: FamilyContext
+    ) => boolean | undefined;
+    readonly onBoneMeal?: (
+        event: BlockBoneMealEvent,
         world: WorldActions,
         context: FamilyContext
     ) => boolean | undefined;
@@ -152,7 +158,8 @@ const bindHandlers = (handlers: FamilyHandlers, context: FamilyContext): Partial
         onEntity,
         onRedstoneUpdate,
         onBlockStateChange,
-        beforeOnPlayerPlace
+        beforeOnPlayerPlace,
+        onBoneMeal
     } = handlers;
 
     // Java's `RotatedPillarBlock` lies along the axis of the face it was placed against, whatever
@@ -185,6 +192,7 @@ const bindHandlers = (handlers: FamilyHandlers, context: FamilyContext): Partial
     if (beforeOnPlayerPlace !== undefined) {
         bound.beforeOnPlayerPlace = (event) => beforeOnPlayerPlace(event, actions(event), context);
     }
+    if (onBoneMeal !== undefined) bound.onBoneMeal = (event) => onBoneMeal(event, actions(event), context);
 
     return bound;
 };
