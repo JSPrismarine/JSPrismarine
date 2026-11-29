@@ -2,6 +2,7 @@ import { ScriptError, ScriptOutOfMemoryError, ScriptTerminatedError } from '@jsp
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 
 import type { ScriptEngine, ScriptEngineOptions, ScriptHostLibrary } from './ScriptEngine';
+import { defaultModuleName } from './ScriptEngine';
 import { loadLibrary, scriptHostAvailable } from './testing/library.test-utils';
 import { ScriptHandle } from './values';
 
@@ -101,6 +102,30 @@ describe.skipIf(!scriptHostAvailable())('a script engine', () => {
             );
 
             expect(engine.get(namespace, 'result')).toBe(42);
+            expect(requested).toEqual(['lib/math.js']);
+            engine.free(namespace);
+        });
+
+        it('loads two specifiers the resolver names alike as one module', () => {
+            const requested: string[] = [];
+            const resolved: string[] = [];
+            const engine = create({
+                resolveModule: (base, specifier) => {
+                    resolved.push(`${base} ${specifier}`);
+                    return specifier === 'math' ? 'lib/math.js' : defaultModuleName(base, specifier);
+                },
+                loadModule: (name) => {
+                    requested.push(name);
+                    return name === 'lib/math.js' ? 'export const shared = {};' : undefined;
+                }
+            });
+            const namespace = engine.evaluateModule(
+                'lib/main.js',
+                'import { shared } from "math"; import { shared as again } from "./math.js"; export const same = shared === again;'
+            );
+
+            expect(engine.get(namespace, 'same')).toBe(true);
+            expect(resolved).toEqual(['lib/main.js math', 'lib/main.js ./math.js']);
             expect(requested).toEqual(['lib/math.js']);
             engine.free(namespace);
         });
@@ -478,5 +503,15 @@ describe.skipIf(!scriptHostAvailable())('a script engine', () => {
         engine.destroy();
 
         expect(() => engine.evaluate('1')).toThrow(/destroyed/);
+    });
+});
+
+describe('defaultModuleName', () => {
+    it('names modules as QuickJS does', () => {
+        expect(defaultModuleName('scripts/main.js', './lib/a.js')).toBe('scripts/lib/a.js');
+        expect(defaultModuleName('scripts/events/b.js', '../items/c')).toBe('scripts/items/c');
+        expect(defaultModuleName('main.js', '../up.js')).toBe('../up.js');
+        expect(defaultModuleName('scripts/main.js', 'bare/name')).toBe('bare/name');
+        expect(defaultModuleName('scripts/main.js', '@minecraft/server')).toBe('@minecraft/server');
     });
 });

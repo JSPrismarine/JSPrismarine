@@ -76,8 +76,16 @@ runs the TypeScript function on the same thread and writes the result into the s
 function may call back into the script it serves. The engine counts host calls and the bytes each
 way, which `engine.stats()` reports.
 
-Module imports go through the same callback: `createEngine({ loadModule })` returns a module's
-source for its name, or an object whose own enumerable properties become the module's exports.
+Module imports go through the same callback in two steps. `createEngine({ resolveModule })` names
+the module a specifier reaches from the importing module, and the engine loads each name once per
+context, so two spellings given one name share a module. QuickJS's own rule, `defaultModuleName`,
+applies when it is absent. `createEngine({ loadModule })` then returns a module's source for its
+name, or an object whose own enumerable properties become the module's exports.
+
+A world's behavior pack scripts resolve as BDS does: a specifier that starts with `.` is read from
+the importing file's folder and any other from the pack's `scripts` folder, and a path that names
+no file gains `.js`. So `items/item.handler`, imported from anywhere in the pack, and
+`../items/item.handler.js`, imported from `scripts/events/`, are one module.
 
 ## Contexts
 

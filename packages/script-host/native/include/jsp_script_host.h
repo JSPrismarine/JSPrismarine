@@ -41,7 +41,7 @@ extern "C" {
 #endif
 
 /* Changes whenever a function, a constant or the byte layout changes meaning. */
-#define JSH_ABI_VERSION 3
+#define JSH_ABI_VERSION 4
 
 /* The steps one jsh_debug_evaluate may take, apart from the budget of the script it stops in. */
 #define JSH_DEBUG_EVALUATE_STEPS 100
@@ -78,8 +78,8 @@ enum jsh_op {
 	 */
 	JSH_OP_CALL = 0,
 	/*
-	 * A script in context `id` imported a module. The transfer buffer holds its normalized
-	 * name, `length` bytes of UTF-8. The host writes one value and returns its length: a string
+	 * A script in context `id` imported a module. The transfer buffer holds the name
+	 * JSH_OP_RESOLVE_MODULE gave it, `length` bytes of UTF-8. The host writes one value and returns its length: a string
 	 * holding the module's source, or a handle to an object whose own enumerable properties
 	 * become the module's exports. Or it writes an error's name and message and returns -1.
 	 */
@@ -102,7 +102,15 @@ enum jsh_op {
 	 * The host reads what the debugger has sent without waiting, such as a pause request or new
 	 * breakpoints, and returns 0.
 	 */
-	JSH_OP_DEBUG_POLL = 4
+	JSH_OP_DEBUG_POLL = 4,
+	/*
+	 * A script in context `id` imported a module, and the engine needs the name it is known by.
+	 * The transfer buffer holds two strings, `length` bytes in all: the name of the importing
+	 * module, then the specifier as written. The host writes the module's name as one string and
+	 * returns its length, or writes an error's name and message and returns -1. Two specifiers
+	 * the host names alike reach one module, which is loaded once.
+	 */
+	JSH_OP_RESOLVE_MODULE = 5
 };
 
 /* Why a script stopped under the debugger. */

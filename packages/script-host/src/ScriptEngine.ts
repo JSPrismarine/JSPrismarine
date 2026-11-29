@@ -10,13 +10,13 @@ import { ScriptHandle, TransferBuffer, ValueReader, ValueWriter } from './values
 import type { ScriptValue } from './values';
 
 /** The C interface version this binding speaks, `JSH_ABI_VERSION` in the header. */
-export const ABI_VERSION = 3;
+export const ABI_VERSION = 4;
 
 /** The `jsh_status` codes an entry returns instead of a handle or a count. */
 const Status = { Thrown: -1, Terminated: -2, OutOfMemory: -3, Invalid: -4 } as const;
 
 /** The `jsh_op` requests the engine sends its callback. */
-const Op = { Call: 0, LoadModule: 1, Grow: 2, DebugPaused: 3, DebugPoll: 4 } as const;
+const Op = { Call: 0, LoadModule: 1, Grow: 2, DebugPaused: 3, DebugPoll: 4, ResolveModule: 5 } as const;
 
 /** The `jsh_stat` counters, by the field of {@link EngineStats} each fills. */
 export const Stat = {
@@ -52,6 +52,43 @@ export const DEFAULT_STACK_SIZE = 256 * 1024;
 export type HostFunction = (...args: ScriptValue[]) => ScriptValue;
 
 /**
+ * Names the module a specifier reaches from the module that imports it. An engine loads each name
+ * once per context, so two specifiers given the same name share one module.
+ * @param base - The name of the importing module.
+ * @param specifier - The specifier as the import wrote it.
+ * @param context - The id of the context that imports it.
+ * @returns The module's name, which the {@link ModuleLoader} is then asked for.
+ */
+export type ModuleResolver = (base: string, specifier: string, context: ScriptContextId) => string;
+
+/**
+ * QuickJS's own module names: a specifier that starts with `.` is joined to the importing
+ * module's folder, its leading `./` and `../` segments resolved, and any other is its own name.
+ * @param base - The name of the importing module.
+ * @param specifier - The specifier as the import wrote it.
+ * @returns The module's name.
+ */
+export const defaultModuleName = (base: string, specifier: string): string => {
+    if (!specifier.startsWith('.')) return specifier;
+    const slash = base.lastIndexOf('/');
+    let folder = slash < 0 ? '' : base.slice(0, slash);
+    let rest = specifier;
+    for (;;) {
+        if (rest.startsWith('./')) {
+            rest = rest.slice(2);
+            continue;
+        }
+        if (!rest.startsWith('../') || folder === '') break;
+        const last = folder.lastIndexOf('/');
+        const segment = folder.slice(last + 1);
+        if (segment === '.' || segment === '..') break;
+        folder = last < 0 ? '' : folder.slice(0, last);
+        rest = rest.slice(3);
+    }
+    return folder === '' ? rest : `${folder}/${rest}`;
+};
+
+/**
  * Returns a module for its normalized name: its source, or an object whose own enumerable
  * properties become its exports. Undefined when there is none.
  * @param name - The normalized module name.
@@ -75,6 +112,8 @@ export interface ScriptEngineOptions {
     readonly bufferSize?: number;
     /** Supplies the source of each module a script imports. */
     readonly loadModule?: ModuleLoader;
+    /** Names the module each import reaches; {@link defaultModuleName} when absent. */
+    readonly resolveModule?: ModuleResolver;
 }
 
 /** How {@link ScriptEngine.attachDebugger} attaches a debugger. */
@@ -155,6 +194,7 @@ export class ScriptEngine {
     private readonly buffer: TransferBuffer;
     private readonly functions = new Map<number, HostFunction>();
     private readonly loadModule: ModuleLoader | undefined;
+    private readonly resolveModule: ModuleResolver;
     private nextFunctionId = 1;
     private debuggerListener: DebuggerListener | undefined;
     /** How many callbacks from the engine are running. */
@@ -168,6 +208,7 @@ export class ScriptEngine {
         this.bound = bound;
         this.native = bound.symbols;
         this.loadModule = options.loadModule;
+        this.resolveModule = options.resolveModule ?? defaultModuleName;
         // The engine is created after the buffer, so the first growth can only come later.
         let engine: NativePointer = 0n;
         this.buffer = new TransferBuffer(options.bufferSize ?? DEFAULT_BUFFER_SIZE, (memory) =>
@@ -482,6 +523,7 @@ export class ScriptEngine {
                 return 0;
             }
             if (op === Op.Call) return this.dispatch(id, length);
+            if (op === Op.ResolveModule) return this.resolve(id, length);
             if (op === Op.LoadModule) return this.load(id, length);
             if (op === Op.DebugPaused) return this.paused(id);
             if (op === Op.DebugPoll) {
@@ -509,6 +551,13 @@ export class ScriptEngine {
         const reason = PauseReason[code];
         if (reason === undefined) throw new ScriptHostErrors.UnknownPauseReason({ code });
         return this.debuggerListener?.paused(reason) === 'terminate' ? -1 : 0;
+    }
+
+    private resolve(context: ScriptContextId, length: number): number {
+        const reader = new ValueReader(this.buffer.bytes, length);
+        const base = reader.string();
+        const specifier = reader.string();
+        return new ValueWriter(this.buffer).string(this.resolveModule(base, specifier, context)).length;
     }
 
     private load(context: ScriptContextId, length: number): number {
