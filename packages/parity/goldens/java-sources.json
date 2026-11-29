@@ -220,6 +220,8 @@
         "ClientboundSetTimePacket.STREAM_CODEC": "net/minecraft/network/protocol/game/ClientboundSetTimePacket.STREAM_CODEC",
         "ClientboundSetTitlesAnimationPacket.STREAM_CODEC": "net/minecraft/network/protocol/game/ClientboundSetTitlesAnimationPacket.STREAM_CODEC",
         "ClientboundSetTitleTextPacket.STREAM_CODEC": "net/minecraft/network/protocol/game/ClientboundSetTitleTextPacket.STREAM_CODEC",
+        "ClientboundSoundEntityPacket.write": "net/minecraft/network/protocol/game/ClientboundSoundEntityPacket.write(Lnet/minecraft/network/RegistryFriendlyByteBuf;)V",
+        "ClientboundSoundPacket.write": "net/minecraft/network/protocol/game/ClientboundSoundPacket.write(Lnet/minecraft/network/RegistryFriendlyByteBuf;)V",
         "ClientboundStatusResponsePacket.STREAM_CODEC": "net/minecraft/network/protocol/status/ClientboundStatusResponsePacket.STREAM_CODEC",
         "ClientboundSystemChatPacket.STREAM_CODEC": "net/minecraft/network/protocol/game/ClientboundSystemChatPacket.STREAM_CODEC",
         "ClientboundTakeItemEntityPacket.STREAM_CODEC": "net/minecraft/network/protocol/game/ClientboundTakeItemEntityPacket.STREAM_CODEC",
@@ -797,6 +799,7 @@
         "SnifferAi$Sniffing.stop": "net/minecraft/world/entity/animal/sniffer/SnifferAi$Sniffing.stop(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/animal/sniffer/Sniffer;J)V",
         "SonicBoom.setCooldown": "net/minecraft/world/entity/ai/behavior/warden/SonicBoom.setCooldown(Lnet/minecraft/world/entity/LivingEntity;I)V",
         "SoundEvent.STREAM_CODEC": "net/minecraft/sounds/SoundEvent.STREAM_CODEC",
+        "SoundSource.$VALUES": "net/minecraft/sounds/SoundSource.$VALUES",
         "SpawnerBlockEntity.setEntityId": "net/minecraft/world/level/block/entity/SpawnerBlockEntity.setEntityId(Lnet/minecraft/world/entity/EntityType;Lnet/minecraft/util/RandomSource;)V",
         "SpearAttack$SpearStatus.$VALUES": "net/minecraft/world/entity/ai/behavior/SpearAttack$SpearStatus.$VALUES",
         "SpeleothemBlock.calculateSpeleothemThickness": "net/minecraft/world/level/block/SpeleothemBlock.calculateSpeleothemThickness(Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;Z)Lnet/minecraft/world/level/block/state/properties/SpeleothemThickness;",
@@ -1439,6 +1442,12 @@
             "26.3": "sha256:d782898e2e64266413dfdabd313a109c2fdd97317105deec3e0a57d24d851519",
             "26.4-pre-1": "sha256:d782898e2e64266413dfdabd313a109c2fdd97317105deec3e0a57d24d851519"
         },
+        "net/minecraft/network/protocol/game/ClientboundSoundEntityPacket.write(Lnet/minecraft/network/RegistryFriendlyByteBuf;)V": {
+            "26.3": "sha256:b19302b79adba1f2c0f74e6aeae154742e2ef4f633bc68d93bfaea687ea2cbcc"
+        },
+        "net/minecraft/network/protocol/game/ClientboundSoundPacket.write(Lnet/minecraft/network/RegistryFriendlyByteBuf;)V": {
+            "26.3": "sha256:4de8c12553189c1863d8cf6b7c351255fb635aa5acebca9d2e01c95954940132"
+        },
         "net/minecraft/network/protocol/game/ClientboundSystemChatPacket.STREAM_CODEC": {
             "26.3": "sha256:0268c4f14c175907475aa3cdb73653ccc19ce0d981cbcee16367950fbe11c4ef",
             "26.4-pre-1": "sha256:0268c4f14c175907475aa3cdb73653ccc19ce0d981cbcee16367950fbe11c4ef"
@@ -1724,6 +1733,9 @@
         },
         "net/minecraft/sounds/SoundEvent.STREAM_CODEC": {
             "26.3": "sha256:9cc20dc6c8c197a05d9b6ebfc2bf434609f75e2437266071002d28113dcc8f2c"
+        },
+        "net/minecraft/sounds/SoundSource.$VALUES": {
+            "26.3": "sha256:f6d377db3bd3c7bd548820aa1a3a1924878a2459c57a6d8573cfed8968362adb"
         },
         "net/minecraft/stats/Stat.buildName(Lnet/minecraft/stats/StatType;Ljava/lang/Object;)Ljava/lang/String;": {
             "26.3": "sha256:1844e1cdef72a63610e18943cee33e98f48b52d09098ba3de2157ad038eb6135"
