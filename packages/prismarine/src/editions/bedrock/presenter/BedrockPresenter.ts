@@ -708,6 +708,9 @@ export class BedrockPresenter implements SessionPresenter {
     /** Sends nothing: a Bedrock client animates the cracks from the replicator's level events. */
     public async showBlockCracks(): Promise<void> {}
 
+    /** Sends nothing: a Bedrock client's sounds go in the replicator's shared batches. */
+    public async playSound(): Promise<void> {}
+
     /** Sends nothing: a Bedrock client's entity data goes in the replicator's shared batches. */
     public async showEntityState(): Promise<void> {}
 

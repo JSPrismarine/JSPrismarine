@@ -15,7 +15,7 @@
 import type { TitleInstruction } from '@jsprismarine/commands';
 import type { Vector3 } from '@jsprismarine/math';
 import type { Weather } from '@jsprismarine/engine-systems';
-import type { Difficulty, Gametype } from '@jsprismarine/minecraft';
+import type { Difficulty, Gametype, LevelSoundEvent } from '@jsprismarine/minecraft';
 import type { StackComponents } from '../../item/stackComponents';
 import type { DamageCause } from '../../entity/DamageCause';
 
@@ -138,6 +138,46 @@ export interface ShownBlockCracks {
     /** How far the cracks have gone, 0 to 9 tenths, or null once they are gone. */
     readonly stage: number | null;
 }
+
+/** Where a sound plays: the point a Bedrock client is told, a block's sound at the block's center. */
+interface ShownSoundAt {
+    readonly x: number;
+    readonly y: number;
+    readonly z: number;
+}
+
+/**
+ * A sound near the client, as plain data, in the Bedrock terms the world makes it in: a level
+ * sound event of an entity or of a block, which a Bedrock client works out the sound of itself,
+ * or a sound by name.
+ */
+export type ShownSound =
+    | (ShownSoundAt & {
+          readonly kind: 'entity';
+          readonly event: LevelSoundEvent;
+          /** The entity's Bedrock type, such as `minecraft:zombie`, or empty for a sound of no type. */
+          readonly entityType: string;
+          /**
+           * The Bedrock runtime id of a block the sound is of, such as the one a client says its
+           * player stepped on, or undefined for none.
+           */
+          readonly block?: number;
+      })
+    | (ShownSoundAt & {
+          readonly kind: 'block';
+          readonly event: LevelSoundEvent;
+          /** The Bedrock runtime id of the block that makes it. */
+          readonly block: number;
+      })
+    | (ShownSoundAt & {
+          readonly kind: 'named';
+          /** A Java sound event, such as `minecraft:item.bottle.fill`, or a Bedrock definition, such as `random.fizz`. */
+          readonly name: string;
+          /** A multiplier on the sound's volume. */
+          readonly volume: number;
+          /** A multiplier on the sound's pitch. */
+          readonly pitch: number;
+      });
 
 /** The dimension a world is, as plain data. */
 export interface ShownDimension {
@@ -547,6 +587,13 @@ export interface SessionPresenter {
      * @param cracks - The blocks near the client whose cracks changed this tick.
      */
     showBlockCracks(cracks: readonly ShownBlockCracks[]): Promise<void>;
+
+    /**
+     * Plays a sound near the client, for a client the shared Bedrock sound packets do not reach.
+     *
+     * @param sound - The sound.
+     */
+    playSound(sound: ShownSound): Promise<void>;
 
     /**
      * Shows the player its whole inventory, for a client the session's Bedrock sends do not reach.

@@ -32,7 +32,7 @@ import { viewOf } from '../editions/bedrock/decoder/DecodeView';
 import LevelSoundEventDecoder from '../editions/bedrock/decoder/LevelSoundEventDecoder';
 import { NetworkWorldReplicator } from './NetworkWorldReplicator';
 import type PlayerSession from '../player/PlayerSession';
-import type { SessionPresenter } from '../player/presenter/SessionPresenter';
+import type { SessionPresenter, ShownSound } from '../player/presenter/SessionPresenter';
 
 /**
  * The occurrences of a sealed tick, sent after it: who receives each, and how many times it is
@@ -589,6 +589,108 @@ describe('network', () => {
                 expect(sounds.map((packet) => [packet.entityType, packet.entityUniqueId])).toStrictEqual([
                     ['minecraft:zombie', 2n],
                     ['', 1n]
+                ]);
+            });
+        });
+
+        describe('sounds for another edition', () => {
+            /** A Java viewer at `x` along the axis, recording the sounds its presenter is asked to play. */
+            const javaListener = (runtimeId: bigint, x = 0) => {
+                const played: ShownSound[] = [];
+                const session = stub<PlayerSession>({
+                    presenter: stub<SessionPresenter>({
+                        edition: 'java',
+                        playSound: async (sound) => void played.push(sound)
+                    }),
+                    runtimeId,
+                    isConnected: () => true,
+                    getViewPosition: () => new Position(x, 64, 0, stub<World>()),
+                    getViewDistance: () => 10,
+                    getConnection: () => stub<ClientConnection>({ codec: Codec2193 }),
+                    send: async () => {}
+                });
+                return { session, played };
+            };
+            const sounds: readonly OccurrenceEntry[] = [
+                {
+                    kind: 'occurrence',
+                    occurrence: 'actor-sound',
+                    data: { entity: 99n, x: 1, y: 64, z: 1, sound: LevelSoundEvent.HURT, type: 'minecraft:zombie' }
+                },
+                {
+                    kind: 'occurrence',
+                    occurrence: 'block-sound',
+                    data: { x: 3, y: 64, z: 4, sound: LevelSoundEvent.PLACE, block: 42, except: null }
+                },
+                {
+                    kind: 'occurrence',
+                    occurrence: 'named-sound',
+                    data: { x: 1, y: 64, z: 1, name: 'random.chestopen', volume: 0.5, pitch: 2 }
+                }
+            ];
+
+            it('hands each sound once to every Java client near it, and the Bedrock clients their packets', async () => {
+                const bedrock = viewer(1n);
+                const java = javaListener(2n);
+                const far = javaListener(3n, 10_000);
+                const replicator = replicatorOver([bedrock.session, java.session, far.session]);
+
+                sealOccurrences(replicator, ...sounds);
+                await replicator.flushOccurrences();
+
+                expect(bedrock.frames).toHaveLength(sounds.length);
+                expect(java.played).toEqual([
+                    { kind: 'entity', event: LevelSoundEvent.HURT, entityType: 'minecraft:zombie', x: 1, y: 64, z: 1 },
+                    { kind: 'block', event: LevelSoundEvent.PLACE, block: 42, x: 3.5, y: 64.5, z: 4.5 },
+                    { kind: 'named', name: 'random.chestopen', volume: 0.5, pitch: 2, x: 1, y: 64, z: 1 }
+                ]);
+                expect(far.played).toEqual([]);
+            });
+
+            it("leaves out the player whose own client plays a block's sound or made a relayed one", async () => {
+                const placer = javaListener(1n);
+                const other = javaListener(2n);
+                const replicator = replicatorOver([placer.session, other.session]);
+
+                sealOccurrences(
+                    replicator,
+                    {
+                        kind: 'occurrence',
+                        occurrence: 'block-sound',
+                        data: { x: 0, y: 64, z: 0, sound: LevelSoundEvent.PLACE, block: 42, except: 1n }
+                    },
+                    {
+                        kind: 'occurrence',
+                        occurrence: 'relayed-sound',
+                        data: {
+                            sender: 1n,
+                            x: 0,
+                            y: 64,
+                            z: 0,
+                            sound: LevelSoundEvent.BREAK,
+                            data: 42,
+                            type: 'minecraft:player',
+                            baby: false,
+                            global: false,
+                            actor: 1n,
+                            firedAt: null
+                        }
+                    }
+                );
+                await replicator.flushOccurrences();
+
+                expect(placer.played).toEqual([]);
+                expect(other.played).toEqual([
+                    { kind: 'block', event: LevelSoundEvent.PLACE, block: 42, x: 0.5, y: 64.5, z: 0.5 },
+                    {
+                        kind: 'entity',
+                        event: LevelSoundEvent.BREAK,
+                        entityType: 'minecraft:player',
+                        block: 42,
+                        x: 0,
+                        y: 64,
+                        z: 0
+                    }
                 ]);
             });
         });

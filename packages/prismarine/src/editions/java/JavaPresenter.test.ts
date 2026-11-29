@@ -1,5 +1,5 @@
 import { Vector3 } from '@jsprismarine/math';
-import { Difficulty, Gametype, WindowTypes } from '@jsprismarine/minecraft';
+import { Difficulty, Gametype, LevelSoundEvent, WindowTypes } from '@jsprismarine/minecraft';
 import type { JavaPacketDefinition, JavaPayload } from '@jsprismarine/protocol/java/packet/JavaPacket';
 import { BLOCK_STATES, CONFIGURATION, ENTITY_TYPES, ITEMS } from '@jsprismarine/protocol/java/versions/newest';
 import { describe, expect, it } from 'vitest';
@@ -228,6 +228,52 @@ describe('JavaPresenter', () => {
             name: 'Synchronize Player Position',
             value: { teleportId: 2, x: 1, y: 64, z: 2, yaw: 90, pitch: 5 }
         });
+    });
+
+    it('plays a sound at its point in eighths of a block, with a new seed each time, and nothing Java lacks', async () => {
+        const { sent, java } = presenter();
+        const stone = BlockRuntimeIds.getByName('minecraft:stone');
+
+        await java.playSound({
+            kind: 'entity',
+            event: LevelSoundEvent.HURT,
+            entityType: 'minecraft:zombie',
+            x: 1.3,
+            y: 64,
+            z: -2.07
+        });
+        await java.playSound({ kind: 'block', event: LevelSoundEvent.PLACE, block: stone, x: 0.5, y: 64.5, z: 0.5 });
+        await java.playSound({ kind: 'named', name: 'no.such.sound', volume: 1, pitch: 1, x: 0, y: 0, z: 0 });
+
+        expect(sent).toEqual([
+            {
+                name: 'Sound Effect',
+                value: {
+                    sound: { id: 'minecraft:entity.zombie.hurt' },
+                    source: 'hostile',
+                    x: 10,
+                    y: 512,
+                    // Toward zero, as vanilla casts it.
+                    z: -16,
+                    volume: 1,
+                    pitch: 1,
+                    seed: 0n
+                }
+            },
+            {
+                name: 'Sound Effect',
+                value: {
+                    sound: { id: 'minecraft:block.stone.place' },
+                    source: 'block',
+                    x: 4,
+                    y: 516,
+                    z: 4,
+                    volume: 1,
+                    pitch: 0.8,
+                    seed: 1n
+                }
+            }
+        ]);
     });
 
     it("sends a section's lone change as a block update in Java's state ids, and a section's several as one", async () => {

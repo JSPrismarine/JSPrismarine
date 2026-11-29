@@ -16,6 +16,7 @@ import { LevelChunkWithLight } from '@jsprismarine/protocol/java/chunk/levelChun
 import {
     AddEntity,
     AwardStats,
+    Sound,
     SelectAdvancementsTab,
     UpdateAdvancements,
     BossEvent,
@@ -96,7 +97,7 @@ import {
     PlayerInfoInitializeChat,
     TeleportEntity
 } from '@jsprismarine/protocol/java/packet/play';
-import { CONFIGURATION, ITEMS } from '@jsprismarine/protocol/java/versions/newest';
+import { BLOCK_STATES, CONFIGURATION, ENTITY_TYPES, ITEMS } from '@jsprismarine/protocol/java/versions/newest';
 import type { JavaText } from '@jsprismarine/protocol/java/wire/javaTypes';
 import { hyphenatedUuid } from '@jsprismarine/protocol/java/wire/javaTypes';
 
@@ -129,6 +130,7 @@ import type {
     ShownObjective,
     ShownRespawn,
     ShownScore,
+    ShownSound,
     ShownStack,
     ShownTicking,
     ShownTime,
@@ -158,6 +160,8 @@ import type { EditionTranslation } from './editionTranslation';
 import { javaCommandNodesOf } from './javaCommands';
 import { javaStatisticsOf } from './javaStatistics';
 import { CLEARED_CRACKS, javaCrackBreakerOf } from './javaMining';
+import { javaSoundOf } from './javaSounds';
+import type { JavaSoundTranslations } from './javaSounds';
 import type { JavaChat } from './javaSecureChat';
 import { javaAdvancementsOf } from './javaAdvancements';
 import type { ShownAdvancements } from '../../advancement/shown';
@@ -693,6 +697,18 @@ export class JavaPresenter implements SessionPresenter {
      */
     private stateId = 0;
 
+    /** The seed of the next sound, which picks among an event's sound files: one more each sound. */
+    private soundSeed = 0n;
+
+    /** How the sounds this client is sent name Bedrock's entity types and blocks. */
+    private readonly soundTranslations: JavaSoundTranslations = {
+        entityTypeOf: (bedrockType) => {
+            const id = this.entities.toJava(bedrockType);
+            return id === undefined ? undefined : ENTITY_TYPES.nameOf(id);
+        },
+        blockOf: (runtimeId) => BLOCK_STATES.stateOf(this.blocks.toJava(runtimeId))?.name
+    };
+
     /** The storage screen open on the client, and how many of its slots are the block's. */
     private openScreen:
         | { readonly window: number; readonly size: number; readonly screen: WindowTypes; totalShown?: boolean }
@@ -1072,6 +1088,26 @@ export class JavaPresenter implements SessionPresenter {
                 position: { x, y, z },
                 stage: stage ?? CLEARED_CRACKS
             });
+    }
+
+    /**
+     * Sends a sound as `Sound Effect`, at its point in eighths of a block, the way vanilla rounds
+     * it. A sound Java has no event for sends nothing.
+     * @javaSource ClientboundSoundPacket.<init>(Lnet/minecraft/core/Holder;Lnet/minecraft/sounds/SoundSource;DDDFFJ)V
+     */
+    public async playSound(sound: ShownSound): Promise<void> {
+        const played = javaSoundOf(sound, this.soundTranslations);
+        if (played === undefined) return;
+        this.send(Sound, {
+            sound: { id: played.id },
+            source: played.source,
+            x: Math.trunc(sound.x * 8),
+            y: Math.trunc(sound.y * 8),
+            z: Math.trunc(sound.z * 8),
+            volume: played.volume,
+            pitch: played.pitch,
+            seed: this.soundSeed++
+        });
     }
 
     /**
