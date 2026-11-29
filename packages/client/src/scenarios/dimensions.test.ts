@@ -3,7 +3,7 @@
 /**
  * What a joined player sees of travel between dimensions: the client e2e scenarios `dimensions`,
  * `portals`, `rejoin` and `spawnpoint-respawn`, played over a loopback pipe against a server
- * stepped by hand.
+ * stepped by hand, and a trip through an end gateway, which stays in the End.
  *
  * The server is the cinnabar suite's: a flat Overworld, a flat Nether and End whose floors top
  * out at y 3, and a custom dimension from a datapack, with natural spawning off. Where cinnabar
@@ -15,8 +15,10 @@
  */
 import { PlayerRespawnState } from '@jsprismarine/minecraft';
 import { PlayerActionPacket, PlayerActionType, RespawnPacket } from '@jsprismarine/protocol';
+import BlockEventPacket from '@jsprismarine/protocol/bedrock/packet/BlockEventPacket';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import type { DecodedPacket } from '../net/ClientPacketRegistry';
 import type { LoopbackPlayer, LoopbackServer } from '../testing/loopbackServer.test-utils';
 import { startLoopbackServer } from '../testing/loopbackServer.test-utils';
 import { EYE_HEIGHT, leaveAndWait } from './scenarioSupport.test-utils';
@@ -113,6 +115,9 @@ beforeAll(async () => {
         name: 'dimension-scenarios',
         files: { ...DATAPACK, ...BEHAVIOR_PACK },
         config: (stateRoot) => ({
+            // For the Java Edition player who goes through an end gateway.
+            'java-enabled': true,
+            'java-port': 0,
             'content-datapacks': [`${stateRoot}/datapack`],
             'content-world-packs': [`${stateRoot}/pack`],
             worlds: {
@@ -300,6 +305,89 @@ describe('portals', { tags: ['real-data'] }, () => {
         ).toBeLessThan(1);
         expect(Math.abs(eyes.y - EYE_HEIGHT - END_ARRIVAL.y)).toBeLessThan(1);
         player.leave();
+        await jsp.tick();
+    });
+});
+
+describe('end-gateways', { tags: ['real-data'] }, () => {
+    /** A gateway set into the End's flat floor, where a player standing on the floor is inside it. */
+    const GATEWAY = { x: 10, y: FLAT_FLOOR_Y + 1, z: 10 } as const;
+    /** The height Java's `findOrCreateValidTeleportPos` builds an island at. */
+    const ISLAND_Y = 75;
+
+    /** Records the block events a client is sent, as `x,y,z type value`. */
+    const blockEvents = (player: LoopbackPlayer): string[] => {
+        const registry = player.client.getRegistry();
+        if (!registry.has(new BlockEventPacket().getId())) registry.register(BlockEventPacket);
+        const events: string[] = [];
+        player.client.on('packet', ({ packet }: DecodedPacket) => {
+            if (!(packet instanceof BlockEventPacket)) return;
+            const event = packet.getPacketData();
+            if (event === null) return;
+            const { x, y, z } = event.blockPosition;
+            events.push(`${x},${y},${z} ${event.eventType} ${event.eventValue}`);
+        });
+        return events;
+    };
+
+    it('sends a player who walks into a gateway with no exit to the island it builds out past the main island', async () => {
+        const player = await jsp.join('GatewayWalker');
+        const events = blockEvents(player);
+        await jsp.command(`execute in minecraft:the_end run teleport ${player.name} 6 ${FLAT_FLOOR_Y + 1} 6`);
+        await settleIn(player, THE_END, 'the client never arrived in the End');
+        await jsp.command(
+            `execute in minecraft:the_end run setblock ${GATEWAY.x} ${GATEWAY.y} ${GATEWAY.z} minecraft:end_gateway`
+        );
+        await jsp.tick(5);
+
+        // The walk into the gateway, which the client reports as its own move.
+        const teleports = player.world.getTeleportCount();
+        await player.input({ position: { x: GATEWAY.x + 0.5, y: GATEWAY.y + EYE_HEIGHT, z: GATEWAY.z + 0.5 } });
+        await jsp.until(() => player.world.getTeleportCount() > teleports, 'the gateway never moved the player', 400);
+        await player.input();
+        await jsp.tick();
+
+        // The gateway's beam, Java's block event 1.
+        expect(events).toContain(`${GATEWAY.x},${GATEWAY.y},${GATEWAY.z} 1 0`);
+        // Every chunk of the flat End holds blocks, so the walk from 1024 blocks out steps back
+        // sixteen chunks to 768 and builds an island there, at y 75, with nothing to land on.
+        const eyes = player.world.getPosition()!;
+        expect(Math.hypot(eyes.x, eyes.z), 'the arrival is on the island 768 blocks out').toBeGreaterThan(740);
+        expect(Math.hypot(eyes.x, eyes.z)).toBeLessThan(800);
+        expect(eyes.y - EYE_HEIGHT, 'the arrival stands on the island').toBeCloseTo(ISLAND_Y + 1);
+        // A teleport within the End, not a dimension change.
+        expect(player.world.getDimension()).toBe(THE_END);
+        expect(player.session()?.getWorld().getDimension().bedrockId).toBe(THE_END);
+        player.leave();
+        await jsp.tick();
+    });
+
+    it('sends a Java Edition player through a gateway the same way, as a teleport its client confirms', async () => {
+        // On the other side of the origin from the Bedrock player's, so it finds an exit of its own.
+        const gateway = { x: -10, y: GATEWAY.y, z: 10 };
+        const java = await jsp.joinJava('GatewayJava');
+        await jsp.command(`execute in minecraft:the_end run teleport GatewayJava -6 ${FLAT_FLOOR_Y + 1} 6`);
+        await jsp.untilJava(
+            () => java.getLogin()?.dimension === 'minecraft:the_end' && java.getPose()?.x === -6,
+            'the Java client never arrived in the End'
+        );
+        await jsp.command(
+            `execute in minecraft:the_end run setblock ${gateway.x} ${gateway.y} ${gateway.z} minecraft:end_gateway`
+        );
+        await jsp.tick(5);
+
+        java.move({ x: gateway.x + 0.5, y: gateway.y, z: gateway.z + 0.5 });
+        await jsp.untilJava(
+            () => Math.hypot(java.getPose()!.x, java.getPose()!.z) > 740,
+            'the gateway never moved the Java player',
+            400
+        );
+
+        const pose = java.getPose()!;
+        expect(Math.hypot(pose.x, pose.z)).toBeLessThan(800);
+        expect(pose.y).toBeCloseTo(ISLAND_Y + 1);
+        expect(java.getLogin()?.dimension).toBe('minecraft:the_end');
+        java.disconnect();
         await jsp.tick();
     });
 });
