@@ -28,6 +28,10 @@ breath that hurts anyone standing in it. It takes off again after several breath
 damage while perched, or when no player comes near the portal. In that last case it dives at the
 nearest player in the arena, if there is one. The dragon saves its current phase, so a reload resumes the same part of the fight.
 
+The dragon heals one point every ten ticks from the nearest end crystal within 32 blocks of it.
+Breaking the crystal that is healing it deals the dragon 10 damage to the head, which the
+dragon takes in full, where a blow to its body is cut to a quarter.
+
 ## Respawning the dragon
 
 Place four end crystals on obsidian or bedrock at the four cardinal positions, three blocks from

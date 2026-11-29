@@ -83,6 +83,14 @@ export interface DamageSourceFacts {
          */
         readonly extra?: { readonly power: number; readonly yaw: number };
     };
+    /**
+     * The part of a multipart mob the blow struck. The ender dragon takes a blow to its head
+     * whole and scales every other one down; with no parts on this server, a blow names the head
+     * only when Java aims it there, as `EnderDragon.onCrystalDestroyed` does.
+     *
+     * @javaSee EnderDragon.hurt(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/boss/enderdragon/EnderDragonPart;Lnet/minecraft/world/damagesource/DamageSource;F)Z
+     */
+    readonly part?: 'head';
     /** Whether a blow that lands shows the hurt animation and sound; true when left out. */
     readonly feedback?: boolean;
     /**

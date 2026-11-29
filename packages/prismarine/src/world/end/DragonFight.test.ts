@@ -553,6 +553,62 @@ describe('the dragon fight over a live End world', () => {
             expect(dragon.instance.attributes.get('health')?.current).toBe(102);
         });
 
+        it('takes ten points to the head when the crystal healing it is destroyed', async () => {
+            const { player } = enterArena(players, 0, 70, 0);
+            const fight = freshFight();
+            await run(fight, 1);
+            const dragon = dragons()[0]!;
+            dragon.instance.attributes.set('health', 100);
+            const crystal = live.runtime.spawn('minecraft:ender_crystal', { x: 0.5, y: 129, z: 0.5 });
+            if (crystal === undefined) throw new Error('the fixture must declare the end crystal');
+            await run(fight, 10);
+            expect(dragon.instance.attributes.get('health')?.current).toBe(101);
+
+            live.runtime.hurt(crystal, Number(player.getRuntimeId()), 'entity_attack', 1);
+
+            expect(crystal.removed).toBeDefined();
+            expect(dragon.instance.attributes.get('health')?.current).toBe(91);
+            await run(fight, 10);
+            expect(dragon.instance.attributes.get('health')?.current).toBe(91);
+        });
+
+        it('spares a new dragon the hit of a crystal that healed the dragon before it', async () => {
+            const { player } = enterArena(players, 0, 70, 0);
+            const fight = freshFight();
+            await run(fight, 1);
+            const old = dragons()[0]!;
+            old.instance.attributes.set('health', 100);
+            const crystal = live.runtime.spawn('minecraft:ender_crystal', { x: 0.5, y: 129, z: 0.5 });
+            if (crystal === undefined) throw new Error('the fixture must declare the end crystal');
+            await run(fight, 10);
+            expect(old.instance.attributes.get('health')?.current).toBe(101);
+
+            // Gone without dying, so the next tick spawns and adopts a new dragon.
+            live.runtime.remove(old.id, 'despawn');
+            await run(fight, 1);
+            const next = dragons()[0]!;
+            expect(next.persistentIdentity).not.toBe(old.persistentIdentity);
+
+            live.runtime.hurt(crystal, Number(player.getRuntimeId()), 'entity_attack', 1);
+
+            expect(crystal.removed).toBeDefined();
+            expect(next.instance.attributes.get('health')?.current).toBe(200);
+        });
+
+        it('takes nothing when a crystal that was not healing it is destroyed', async () => {
+            enterArena(players, 0, 70, 0);
+            const fight = freshFight();
+            await run(fight, 1);
+            const dragon = dragons()[0]!;
+            dragon.instance.attributes.set('health', 100);
+            const crystal = live.runtime.spawn('minecraft:ender_crystal', { x: 0.5, y: 129, z: 0.5 });
+            if (crystal === undefined) throw new Error('the fixture must declare the end crystal');
+
+            live.runtime.remove(crystal.id, 'death');
+
+            expect(dragon.instance.attributes.get('health')?.current).toBe(100);
+        });
+
         it('turns a circling dragon on the player nearest a crystal that was destroyed', async () => {
             const breaker = enterArena(players, 10, 70, 0);
             const fight = freshFight();
@@ -791,11 +847,12 @@ describe('the dragon fight over a live End world', () => {
     });
 
     describe('respawning the dragon', () => {
+        /** A crystal on the podium's bedrock rim, where a player places it: on the rim's top face. */
         const addRespawnCrystal = (x: number, z: number): DataEntity | undefined => {
-            world.setLoadedBlockRuntimeId(x, FLOOR_Y + 1, z, idOf('minecraft:bedrock'));
+            world.setLoadedBlockRuntimeId(x, FLOOR_Y, z, idOf('minecraft:bedrock'));
             return live.runtime.spawn('minecraft:ender_crystal', {
                 x: x + 0.5,
-                y: FLOOR_Y + 2,
+                y: FLOOR_Y + 1,
                 z: z + 0.5
             });
         };

@@ -35,7 +35,7 @@ import type { DamageSensing, FilterEntityView } from '@jsprismarine/entities';
 import { DamageCause } from '../DamageCause';
 import { armorFactor, protectionFactor, resistanceFactor } from '../Damage';
 import type { DataEntity } from './DataEntity';
-import type { DamageGuard, DamageIntent, DamageModifierSlot } from './damagePipeline';
+import type { DamageGuard, DamageIntent, DamageModifierSlot, DamageSourceFacts } from './damagePipeline';
 import { PASS, VETO, replaceAmount } from './damagePipeline';
 
 /** The grace period of one entity: ticks left and the blow it is measuring against. */
@@ -120,8 +120,12 @@ const FIRE_RULE_CAUSES: ReadonlySet<string> = new Set(['fire_tick']);
 /** Java's floor under a hit on the dragon. */
 const DRAGON_MINIMUM_DAMAGE = 0.01;
 
-/** The dragon's scaling of one blow, Java's body hit: a quarter of it plus the amount capped at one. */
-const dragonScaled = (amount: number): number => amount / 4 + Math.min(amount, 1);
+/**
+ * The dragon's scaling of one blow. A head hit lands whole; a body hit, which is every other
+ * blow, is a quarter of it plus the amount capped at one.
+ */
+const dragonScaled = (amount: number, part: DamageSourceFacts['part']): number =>
+    part === 'head' ? amount : amount / 4 + Math.min(amount, 1);
 
 /**
  * The sensing of the run in progress.
@@ -243,7 +247,7 @@ export const damageGuards = (reads: DamageStageReads, sensing: DamageSensingSlot
             const isExplosion = intent.cause === 'entity_explosion' || intent.cause === 'block_explosion';
             const fromPlayer = intent.attacker !== undefined && reads.isPlayer(intent.attacker);
             if (!isExplosion && !fromPlayer) return VETO;
-            return dragonScaled(intent.amount) < DRAGON_MINIMUM_DAMAGE ? VETO : PASS;
+            return dragonScaled(intent.amount, intent.source.part) < DRAGON_MINIMUM_DAMAGE ? VETO : PASS;
         }
     },
     {
@@ -367,8 +371,8 @@ export const damageModifiers = (reads: DamageStageReads, sensing: DamageSensingS
                 if (target === undefined || amount <= 0 || !target.instance.families().includes('dragon'))
                     return undefined;
                 if (intent.cause === DamageCause.SelfDestruct) return undefined;
-                // With no head part on this server every hit is a body hit.
-                return { operation: 'multiply', value: dragonScaled(amount) / amount };
+                if (intent.source.part === 'head') return undefined;
+                return { operation: 'multiply', value: dragonScaled(amount, intent.source.part) / amount };
             }
         },
         {
