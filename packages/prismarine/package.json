@@ -1405,6 +1405,16 @@
                 "import": "./dist/world/cooking.js",
                 "module": "./dist/world/cooking.js"
             },
+            "./world/brewing": {
+                "types": "./dist/world/brewing.d.ts",
+                "import": "./dist/world/brewing.js",
+                "module": "./dist/world/brewing.js"
+            },
+            "./crafting/potionStacks": {
+                "types": "./dist/crafting/potionStacks.d.ts",
+                "import": "./dist/crafting/potionStacks.js",
+                "module": "./dist/crafting/potionStacks.js"
+            },
             "./world/lootLevel": {
                 "types": "./dist/world/lootLevel.d.ts",
                 "import": "./dist/world/lootLevel.js",
@@ -2947,6 +2957,14 @@
         "./world/cooking": {
             "jsprismarine:dist": "./dist/world/cooking.js",
             "default": "./src/world/cooking.ts"
+        },
+        "./world/brewing": {
+            "jsprismarine:dist": "./dist/world/brewing.js",
+            "default": "./src/world/brewing.ts"
+        },
+        "./crafting/potionStacks": {
+            "jsprismarine:dist": "./dist/crafting/potionStacks.js",
+            "default": "./src/crafting/potionStacks.ts"
         },
         "./world/lootLevel": {
             "jsprismarine:dist": "./dist/world/lootLevel.js",

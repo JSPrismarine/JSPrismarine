@@ -47,6 +47,7 @@ import { experienceOrbScenarios } from './experienceOrbScenarios.ts';
 import { itemEntityScenarios } from './itemEntityScenarios.ts';
 import { furnaceExperienceScenarios } from './furnaceExperienceScenarios.ts';
 import { furnaceShiftClickScenarios } from './furnaceShiftClickScenarios.ts';
+import { brewingScenarios } from './brewingScenarios.ts';
 import { scoreboardCriterionScenario } from './scoreboardCriteriaScenarios.ts';
 import { describeFamily } from './measure.ts';
 import { REFERENCES } from './references.ts';
@@ -714,6 +715,7 @@ describeFamily(
                 scenarioGroup(itemEntityScenarios),
                 scenarioGroup(furnaceExperienceScenarios),
                 scenarioGroup(furnaceShiftClickScenarios),
+                scenarioGroup(brewingScenarios),
                 scenarioGroup([scoreboardCriterionScenario])
             );
 
