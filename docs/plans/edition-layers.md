@@ -179,6 +179,15 @@ Progress:
   differs from BDS's ([#3958](https://github.com/JSPrismarine/JSPrismarine/issues/3958)). An
   ingredient leaves no crafting remainder yet
   ([#3960](https://github.com/JSPrismarine/JSPrismarine/issues/3960)).
+- Slice 5.7, the enchanting table: under review. A Java client opens it under
+  `minecraft:enchantment` and `container.enchant`, and a click applies over `enchantingWindow`,
+  numbered as vanilla's enchantment menu: the item slot holds one item, the lapis slot only lapis,
+  and a shift-click puts lapis in its slot and one item in an empty item slot. The three rows go
+  through the presenter's `showEnchantOffers`, which a Java client is sent as the menu's ten
+  container properties and a Bedrock client as `PlayerEnchantOptions`. A row's button, decoded
+  from `Click Container Button` into the `pressContainerButton` intent, enchants the item and
+  spends its lapis and levels as vanilla's `clickMenuButton` does. The table plays no sound for a
+  Java client yet ([#3972](https://github.com/JSPrismarine/JSPrismarine/issues/3972)).
 
 ## Problem
 
