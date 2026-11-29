@@ -16,6 +16,7 @@ import { blocksTable } from '@jsprismarine/mapping/tables';
 import { blockLootTableOf } from '@jsprismarine/prismarine/block/blockLoot';
 import { DYE_INDEX_FIELD, blockEntityIdFor } from '@jsprismarine/prismarine/blockentity/contentRecord';
 import { needsSupport } from '@jsprismarine/prismarine/world/physics/BlockRules';
+import { placementStateOf } from '@jsprismarine/prismarine/item/placementState';
 import { isJavaLiquidContainer } from '@jsprismarine/prismarine/content/world/fluidReplacement';
 import { expect, it } from 'vitest';
 
@@ -283,7 +284,13 @@ const vectorMismatchesOf = (javaId: string): readonly PlacementMismatch[] => {
     const cached = placementVectorMismatches.get(javaId);
     if (cached !== undefined) return cached;
     const entry = PLACEMENT_VECTOR_BLOCKS.get(javaId);
-    const mismatches = entry === undefined ? [] : placementMismatches(entry.group, entry.member);
+    const mismatches =
+        entry === undefined
+            ? []
+            : placementMismatches(entry.group, entry.member, {
+                  decide: (held, input) => placementStateOf(serverContent(), held, input),
+                  familyOf: familyOfBedrock
+              });
     placementVectorMismatches.set(javaId, mismatches);
     return mismatches;
 };
@@ -1215,9 +1222,9 @@ const blockScenarios: readonly BehaviorScenario<BlockSubject>[] = [
     },
     {
         name: 'placement-vectors',
-        java: "A block a player places takes the state Java's getStateForPlacement gives it, or is refused where Java's item refuses it, for every click, look, neighbor layout, water and sneak the placement vectors record.",
+        java: "A block a player places takes the state Java's getStateForPlacement gives it, or is refused where Java's item refuses it, for every click, look, neighbor layout, water and sneak the placement vectors record; a block whose placement the port copies no rule for goes down through the server's own placement decision.",
         reference:
-            "packages/block-behaviors/vectors/26.3/placement.json, Java's getStateForPlacement run against the pinned server jar",
+            "packages/block-behaviors/vectors/26.3/placement.json, Java's getStateForPlacement run against the pinned server jar; issue #3997",
         subjects: () => [...PLACEMENT_VECTOR_BLOCKS.keys()].flatMap((javaId) => subjectOf(javaId) ?? []),
         idOf: (subject) => subject.javaId,
         run: (subject) => {
