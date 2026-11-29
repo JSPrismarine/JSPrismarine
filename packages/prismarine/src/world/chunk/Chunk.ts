@@ -13,7 +13,7 @@ import SubChunkHeightmapData, {
 } from '@jsprismarine/protocol/bedrock/structure/SubChunkHeightmapData';
 import type { Block } from '../../block/Block';
 import type { BlockEntity } from '../../blockentity/BlockEntity';
-import { Furnace, MobSpawner } from '../../blockentity/BlockEntities';
+import { BrewingStand, Furnace, MobSpawner } from '../../blockentity/BlockEntities';
 import { Dimensions } from '../DimensionType';
 import { maxSubChunk, maxY, minSubChunk, subChunkCount } from '../Dimension';
 import type { DimensionType } from '../DimensionType';
@@ -212,12 +212,18 @@ export default class Chunk {
     /** The filing order each removed block entity had, so an undo can put it back in its place. */
     private readonly removedBlockEntityOrder = new Map<number, number>();
     private readonly furnaces: Array<{ readonly index: number; readonly order: number; readonly entity: Furnace }> = [];
+    private readonly brewingStands: Array<{
+        readonly index: number;
+        readonly order: number;
+        readonly entity: BrewingStand;
+    }> = [];
     private readonly mobSpawners: Array<{
         readonly index: number;
         readonly order: number;
         readonly entity: MobSpawner;
     }> = [];
     private cachedFurnaces: readonly Furnace[] | undefined;
+    private cachedBrewingStands: readonly BrewingStand[] | undefined;
     private cachedMobSpawners: readonly MobSpawner[] | undefined;
     private blockEntityRevision = 0;
 
@@ -984,15 +990,21 @@ export default class Chunk {
             this.removedBlockEntityOrder.delete(index);
         } else if (previous instanceof Furnace) {
             this.removeIndexedBlockEntity(this.furnaces, index);
+        } else if (previous instanceof BrewingStand) {
+            this.removeIndexedBlockEntity(this.brewingStands, index);
         } else if (previous instanceof MobSpawner) {
             this.removeIndexedBlockEntity(this.mobSpawners, index);
         }
 
         if (previous instanceof Furnace || blockEntity instanceof Furnace) this.cachedFurnaces = undefined;
+        if (previous instanceof BrewingStand || blockEntity instanceof BrewingStand)
+            this.cachedBrewingStands = undefined;
         if (previous instanceof MobSpawner || blockEntity instanceof MobSpawner) this.cachedMobSpawners = undefined;
         this.blockEntities.set(index, blockEntity);
         if (blockEntity instanceof Furnace)
             this.insertIndexedBlockEntity(this.furnaces, { index, order, entity: blockEntity });
+        else if (blockEntity instanceof BrewingStand)
+            this.insertIndexedBlockEntity(this.brewingStands, { index, order, entity: blockEntity });
         else if (blockEntity instanceof MobSpawner)
             this.insertIndexedBlockEntity(this.mobSpawners, { index, order, entity: blockEntity });
 
@@ -1036,6 +1048,9 @@ export default class Chunk {
             if (removedEntity instanceof Furnace) {
                 this.removeIndexedBlockEntity(this.furnaces, index);
                 this.cachedFurnaces = undefined;
+            } else if (removedEntity instanceof BrewingStand) {
+                this.removeIndexedBlockEntity(this.brewingStands, index);
+                this.cachedBrewingStands = undefined;
             } else if (removedEntity instanceof MobSpawner) {
                 this.removeIndexedBlockEntity(this.mobSpawners, index);
                 this.cachedMobSpawners = undefined;
@@ -1174,6 +1189,12 @@ export default class Chunk {
         return snapshot[Symbol.iterator]();
     }
 
+    /** Brewing stands in their original insertion order, without scanning unrelated entities. */
+    public getBrewingStands(): IterableIterator<BrewingStand> {
+        const snapshot = (this.cachedBrewingStands ??= this.brewingStands.map(({ entity }) => entity));
+        return snapshot[Symbol.iterator]();
+    }
+
     /** Spawners in their original insertion order, without scanning unrelated entities. */
     public getMobSpawners(): IterableIterator<MobSpawner> {
         const snapshot = (this.cachedMobSpawners ??= this.mobSpawners.map(({ entity }) => entity));
@@ -1182,7 +1203,7 @@ export default class Chunk {
 
     /** Number of block entities with a per-tick update. */
     public getTickableBlockEntityCount(): number {
-        return this.furnaces.length + this.mobSpawners.length;
+        return this.furnaces.length + this.brewingStands.length + this.mobSpawners.length;
     }
 
     private insertIndexedBlockEntity<T extends BlockEntity>(
