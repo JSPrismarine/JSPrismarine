@@ -29,7 +29,7 @@ import { EnchantType } from './generated/EnchantType';
 import { PlayerRespawnState } from './generated/PlayerRespawnState';
 import { TitleType } from './generated/TitleType';
 import { LevelEvent } from './LevelEvent';
-import { LevelSoundEvent, LevelSoundEventName } from './LevelSoundEvent';
+import { LevelSoundEvent, LevelSoundEventName, levelSoundEventOf } from './LevelSoundEvent';
 import { PacketCompressionAlgorithm } from './PacketCompressionAlgorithm';
 import { PlayerPermissionLevel } from './PlayerPermissionLevel';
 import { PlayerPositionMode } from './PlayerPositionMode';
@@ -73,6 +73,7 @@ export {
     TitleType,
     LevelSoundEvent,
     LevelSoundEventName,
+    levelSoundEventOf,
     PacketCompressionAlgorithm,
     PlayerPermissionLevel,
     PlayerPositionMode,
