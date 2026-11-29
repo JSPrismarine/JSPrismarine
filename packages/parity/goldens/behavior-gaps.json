@@ -3968,7 +3968,23 @@
             "reference": "Java 26.4-pre-1"
         }
     },
-    "protocol.bedrock-exchanges": {},
+    "protocol.bedrock-exchanges": {
+        "v2193:open-brewing-stand": {
+            "kind": "deferred",
+            "reason": "JSPrismarine sends ContainerOpen and then each property once; BDS sends the three properties before the open and the nonzero ones again after it. The ids and values agree.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3958"
+        },
+        "v2225:open-brewing-stand": {
+            "kind": "deferred",
+            "reason": "JSPrismarine sends ContainerOpen and then each property once; BDS sends the three properties before the open and the nonzero ones again after it. The ids and values agree.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3958"
+        },
+        "v2259:open-brewing-stand": {
+            "kind": "deferred",
+            "reason": "JSPrismarine sends ContainerOpen and then each property once; BDS sends the three properties before the open and the nonzero ones again after it. The ids and values agree.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3958"
+        }
+    },
     "protocol.java-client": {
         "combat:attack-entities": {
             "kind": "deferred",

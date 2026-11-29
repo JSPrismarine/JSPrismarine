@@ -335,6 +335,30 @@ const burnInLava = burnDroppedItem('burn-item-in-lava', 'minecraft:lava', true, 
 /** A stack burning away in fire. */
 const burnInFire = burnDroppedItem('burn-item-in-fire', 'minecraft:fire', false, 'A stack of dirt drops into fire.');
 
+/**
+ * A brewing stand's screen: the open, and the properties it shows. The stand holds two blaze
+ * powders and nothing to brew, so the only property that moves is the fuel it burns.
+ */
+const openBrewingStand: ExchangeScenario = {
+    id: 'open-brewing-stand',
+    description: 'A player right-clicks a brewing stand that holds two blaze powders as fuel.',
+    subjects: { ...OPENED, ContainerSetDataPacket: ['containerId', 'id', 'value'] },
+    settleTicks: 10,
+    run: async (driver) => {
+        const at = besideFeet(driver, 5);
+        await place(driver, at, 'minecraft:brewing_stand');
+        await driver.command(`replaceitem block ${at.x} ${at.y} ${at.z} slot.container 4 minecraft:blaze_powder 2`);
+        // The stand burns a powder on the tick it next runs, before anyone opens it.
+        await driver.wait(5);
+        driver.record();
+        await clickBlock(driver, at);
+        await driver.until(() => driver.world.getOpenContainer() !== undefined, 'the brewing stand never opened');
+        await driver.wait(5);
+        await closeScreen(driver);
+        await driver.command(`setblock ${at.x} ${at.y} ${at.z} minecraft:air`);
+    }
+};
+
 /** The `Action Type` of an entity transaction that interacts with the entity, rather than attacks it. */
 const INTERACT_WITH_ENTITY = 0;
 
@@ -510,6 +534,7 @@ export const EXCHANGE_SCENARIOS: readonly ExchangeScenario[] = [
     stepOnPressurePlate,
     burnInLava,
     burnInFire,
+    openBrewingStand,
     openTrade,
     death,
     respawn,
