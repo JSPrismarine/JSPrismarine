@@ -223,16 +223,16 @@ const javaPlacementClassOf = (javaId: string): string | undefined =>
         ?.split('.')[0];
 
 /**
- * The first block of each group the placement vectors record, by Java id. The blocks of a group
- * place alike, and `javaPlacement.vectors.test.ts` in block-behaviors places every one of them;
- * the row places one, so the family stays inside its time.
+ * Every block the placement vectors record, by Java id, with its group. The blocks of a group
+ * place alike in Java, and each still has its own row, since the port may bind them to different
+ * families or Bedrock blocks.
  */
 const PLACEMENT_VECTOR_BLOCKS = new Map(
-    placementVectors.blocks.flatMap(
-        (group): (readonly [string, { group: PlacementGroup; member: PlacementMember }])[] => {
-            const member = group.blocks[0];
-            return member === undefined ? [] : [[member.block, { group, member }]];
-        }
+    placementVectors.blocks.flatMap((group) =>
+        group.blocks.map((member): readonly [string, { group: PlacementGroup; member: PlacementMember }] => [
+            member.block,
+            { group, member }
+        ])
     )
 );
 
