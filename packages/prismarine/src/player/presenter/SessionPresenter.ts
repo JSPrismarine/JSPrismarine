@@ -640,8 +640,11 @@ export interface SessionPresenter {
     /**
      * Opens the screen of the trader `window.trade` names, which the session has recorded as
      * `window`, with the trader's offers as they stand.
+     *
+     * @param window - The trade screen.
+     * @param inventory - The player's own inventory, for an edition whose screen shows it below the payment.
      */
-    openTrade(window: OpenBlockContainer): Promise<void>;
+    openTrade(window: OpenBlockContainer, inventory: ShownInventory): Promise<void>;
 
     /** Shows the open trade screen the trader's offers as they stand, after a trade or a restock. */
     showTradeOffers(window: OpenBlockContainer): Promise<void>;

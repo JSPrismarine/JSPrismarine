@@ -78,6 +78,9 @@ export const loggedMerchantSource = (
     tierRequirements: () => current().tierRequirements(),
     get level() {
         return current().level;
+    },
+    get experience() {
+        return current().experience;
     }
 });
 

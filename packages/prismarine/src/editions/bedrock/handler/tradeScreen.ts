@@ -9,33 +9,17 @@
  * {@link TradeSelection.commit}, which the handler runs once the whole request has passed, so a
  * request refused halfway leaves the villager exactly as it was.
  */
-import type { TradeResult, TradeStack } from '@jsprismarine/trading';
-
 import type { ServerContent } from '../../../content/ServerContent';
-import { addExperiencePoints } from '../../../entity/Experience';
-import type { StorePlayer } from '../../../entity/storePlayer';
-import { Item } from '../../../item/Item';
-import { stackComponentsOf } from '../../../item/stackComponents';
+import { takeMerchantOffer } from '../../../inventory/merchantTrade';
+import type { MerchantTake, Trader } from '../../../inventory/merchantTrade';
 import { tradeIndexOf } from '../tradeOffers';
 import type { OpenBlockContainer } from '../../../player/PlayerSession';
 
 /** An offer the player asked for, ready to be spent on and taken. */
-export interface TradeSelection {
-    /** The finished stack, which the client takes out of the result slot. */
-    readonly stack: Item;
-    /** How much each payment slot has to give up, by slot. */
-    readonly owed: Map<number, number>;
-    /** Moves the trader's state and pays the player's experience; run once the request has passed. */
-    readonly commit: () => TradeResult;
-}
+export type TradeSelection = MerchantTake;
 
 /** The player as a trade reads it: the components that hold the experience an offer pays. */
-export type Trader = Pick<StorePlayer, 'getComponents'>;
-
-/** Whether a payment stack is what the offer wants: the same item and the same aux value. */
-const pays = (held: Item, want: TradeStack): boolean =>
-    held.getName() === want.item &&
-    held.meta === ((want.components.get('minecraft:aux_value') as number | undefined) ?? held.meta); // an aux value is a whole number by the function that writes it
+export type { Trader };
 
 /**
  * Picks the offer a request names and checks the payment against its price.
@@ -53,54 +37,7 @@ export const selectTrade = (
     netId: number,
     content: ServerContent
 ): TradeSelection | undefined => {
-    const trade = open.trade;
-    if (trade === undefined) return undefined;
-
-    const context = trade.context();
-    const offers = trade.source.offers(context);
-    const index = tradeIndexOf(netId, offers.length);
-    const live = index === undefined ? undefined : offers[index];
-    if (index === undefined || live === undefined || !live.available) return undefined;
-
-    // Each wanted stack is matched to a payment slot of its own, in either order, because the
-    // client puts the first want in the first slot but nothing here relies on it.
-    const owed = new Map<number, number>();
-    for (const want of live.wants) {
-        const slot = open.inputs.findIndex(
-            (held, candidate) =>
-                held !== null && !owed.has(candidate) && pays(held, want) && held.getAmount() >= want.count
-        );
-        if (slot === -1) return undefined;
-        owed.set(slot, want.count);
-    }
-
-    const [give] = live.offer.gives;
-    if (give === undefined) return undefined;
-    const aux = give.components.get('minecraft:aux_value');
-    const enchantments = give.components.get('minecraft:enchantments');
-    const mapId = give.components.get('minecraft:map_id');
-    const stack = new Item({
-        name: give.item,
-        count: give.count,
-        content,
-        ...(typeof aux === 'number' ? { meta: aux } : {}),
-        ...(typeof mapId === 'number' && Number.isSafeInteger(mapId) ? { mapId } : {}),
-        ...(typeof enchantments === 'object' && enchantments !== null
-            ? { enchantments: enchantments as Record<string, number> } // keys are Java enchantment ids by the function's contract
-            : {}),
-        components: stackComponentsOf(give.components)
-    });
-
-    return {
-        stack,
-        owed,
-        commit: () => {
-            const result = trade.source.trade(index, context);
-            if (result.traded && result.playerExperience > 0) {
-                addExperiencePoints(player.getComponents().experience(), result.playerExperience);
-            }
-            trade.traded?.(result);
-            return result;
-        }
-    };
+    const count = open.trade?.source.offers(open.trade.context()).length ?? 0;
+    const index = tradeIndexOf(netId, count);
+    return index === undefined ? undefined : takeMerchantOffer(player, open, index, content);
 };

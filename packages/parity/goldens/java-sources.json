@@ -186,6 +186,7 @@
         "ClientboundLoginDisconnectPacket.STREAM_CODEC": "net/minecraft/network/protocol/login/ClientboundLoginDisconnectPacket.STREAM_CODEC",
         "ClientboundLoginFinishedPacket.STREAM_CODEC": "net/minecraft/network/protocol/login/ClientboundLoginFinishedPacket.STREAM_CODEC",
         "ClientboundLoginPacket.STREAM_CODEC": "net/minecraft/network/protocol/game/ClientboundLoginPacket.STREAM_CODEC",
+        "ClientboundMerchantOffersPacket.write": "net/minecraft/network/protocol/game/ClientboundMerchantOffersPacket.write(Lnet/minecraft/network/RegistryFriendlyByteBuf;)V",
         "ClientboundOpenScreenPacket.STREAM_CODEC": "net/minecraft/network/protocol/game/ClientboundOpenScreenPacket.STREAM_CODEC",
         "ClientboundPlayerChatPacket.STREAM_CODEC": "net/minecraft/network/protocol/game/ClientboundPlayerChatPacket.STREAM_CODEC",
         "ClientboundPlayerCombatKillPacket.STREAM_CODEC": "net/minecraft/network/protocol/game/ClientboundPlayerCombatKillPacket.STREAM_CODEC",
@@ -460,6 +461,7 @@
         "Item.getDestroySpeed": "net/minecraft/world/item/Item.getDestroySpeed(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/level/block/state/BlockState;)F",
         "Item.mineBlock": "net/minecraft/world/item/Item.mineBlock(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/level/Level;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/entity/LivingEntity;)Z",
         "ItemCommands.applyModifier": "net/minecraft/server/commands/item/ItemCommands.applyModifier(Lnet/minecraft/commands/CommandSourceStack;Lnet/minecraft/world/level/storage/loot/functions/LootItemFunction;)Ljava/util/function/UnaryOperator;",
+        "ItemCost.STREAM_CODEC": "net/minecraft/world/item/trading/ItemCost.STREAM_CODEC",
         "ItemEnchantments.STREAM_CODEC": "net/minecraft/world/item/enchantment/ItemEnchantments.STREAM_CODEC",
         "ItemStack.isSameItemSameComponents": "net/minecraft/world/item/ItemStack.isSameItemSameComponents(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/item/ItemStack;)Z",
         "ItemStack.OPTIONAL_STREAM_CODEC": "net/minecraft/world/item/ItemStack.OPTIONAL_STREAM_CODEC",
@@ -543,6 +545,11 @@
         "MapItemSavedData.scaled": "net/minecraft/world/level/saveddata/maps/MapItemSavedData.scaled()Lnet/minecraft/world/level/saveddata/maps/MapItemSavedData;",
         "MeleeAttackGoal.canUse": "net/minecraft/world/entity/ai/goal/MeleeAttackGoal.canUse()Z",
         "MemorySlot.NEVER_EXPIRE": "net/minecraft/world/entity/ai/memory/MemorySlot.NEVER_EXPIRE",
+        "MerchantMenu.tryMoveItems": "net/minecraft/world/inventory/MerchantMenu.tryMoveItems(I)V",
+        "MerchantOffer.getModifiedCostCount": "net/minecraft/world/item/trading/MerchantOffer.getModifiedCostCount(Lnet/minecraft/world/item/trading/ItemCost;)I",
+        "MerchantOffer.satisfiedBy": "net/minecraft/world/item/trading/MerchantOffer.satisfiedBy(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/item/ItemStack;)Z",
+        "MerchantOffer.writeToStream": "net/minecraft/world/item/trading/MerchantOffer.writeToStream(Lnet/minecraft/network/RegistryFriendlyByteBuf;Lnet/minecraft/world/item/trading/MerchantOffer;)V",
+        "MerchantOffers.getRecipeFor": "net/minecraft/world/item/trading/MerchantOffers.getRecipeFor(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/item/ItemStack;I)Lnet/minecraft/world/item/trading/MerchantOffer;",
         "MessageSignature.checksum": "net/minecraft/network/chat/MessageSignature.checksum()I",
         "MessageSignature.pack": "net/minecraft/network/chat/MessageSignature.pack(Lnet/minecraft/network/chat/MessageSignatureCache;)Lnet/minecraft/network/chat/MessageSignature$Packed;",
         "MessageSignature$Packed.write": "net/minecraft/network/chat/MessageSignature$Packed.write(Lio/netty/buffer/ByteBuf;Lnet/minecraft/network/chat/MessageSignature$Packed;)V",
@@ -750,6 +757,7 @@
         "ServerboundResourcePackPacket.STREAM_CODEC": "net/minecraft/network/protocol/common/ServerboundResourcePackPacket.STREAM_CODEC",
         "ServerboundSeenAdvancementsPacket.STREAM_CODEC": "net/minecraft/network/protocol/game/ServerboundSeenAdvancementsPacket.STREAM_CODEC",
         "ServerboundSelectKnownPacks.STREAM_CODEC": "net/minecraft/network/protocol/configuration/ServerboundSelectKnownPacks.STREAM_CODEC",
+        "ServerboundSelectTradePacket.write": "net/minecraft/network/protocol/game/ServerboundSelectTradePacket.write(Lnet/minecraft/network/FriendlyByteBuf;)V",
         "ServerboundSetCarriedItemPacket.STREAM_CODEC": "net/minecraft/network/protocol/game/ServerboundSetCarriedItemPacket.STREAM_CODEC",
         "ServerboundSetCommandBlockPacket.write": "net/minecraft/network/protocol/game/ServerboundSetCommandBlockPacket.write(Lnet/minecraft/network/FriendlyByteBuf;)V",
         "ServerboundSetCommandMinecartPacket.write": "net/minecraft/network/protocol/game/ServerboundSetCommandMinecartPacket.write(Lnet/minecraft/network/FriendlyByteBuf;)V",
@@ -1334,6 +1342,9 @@
         "net/minecraft/network/protocol/game/ClientboundLoginPacket.STREAM_CODEC": {
             "26.3": "sha256:644d083767089263141240c4728f5336000544af4fa72422fe45b51e7a7c4425"
         },
+        "net/minecraft/network/protocol/game/ClientboundMerchantOffersPacket.write(Lnet/minecraft/network/RegistryFriendlyByteBuf;)V": {
+            "26.3": "sha256:e4411ec8f8dab3f732f817df25503ebf74f6b0143e7b023d910b00369b71f84a"
+        },
         "net/minecraft/network/protocol/game/ClientboundOpenScreenPacket.STREAM_CODEC": {
             "26.3": "sha256:c33bb22eaaea18bb69c06b1f5a4dcf0136c0148844f2175abf1593ec0da301b2"
         },
@@ -1587,6 +1598,9 @@
         },
         "net/minecraft/network/protocol/game/ServerboundSeenAdvancementsPacket.STREAM_CODEC": {
             "26.3": "sha256:a3e94f5e1c725f0bcc543ce5442c5df055989b6a103ec52bd1e741df901546e0"
+        },
+        "net/minecraft/network/protocol/game/ServerboundSelectTradePacket.write(Lnet/minecraft/network/FriendlyByteBuf;)V": {
+            "26.3": "sha256:d4b46f301e01cb72fd13eb1b72b16f7b4e72022fe30c40df9e04e451062a11ae"
         },
         "net/minecraft/network/protocol/game/ServerboundSetCarriedItemPacket.STREAM_CODEC": {
             "26.3": "sha256:0365f3e62e6a8dc4940723d31f5fd7fc3f37f85571ff41682f814c16ac6895b5",
@@ -3392,6 +3406,9 @@
         "net/minecraft/world/inventory/InventoryMenu.quickMoveStack(Lnet/minecraft/world/entity/player/Player;I)Lnet/minecraft/world/item/ItemStack;": {
             "26.3": "sha256:946e08ac92e480b222b0a6529985301e261b2ca78f1e64cb0c47d50ae5f0a867"
         },
+        "net/minecraft/world/inventory/MerchantMenu.tryMoveItems(I)V": {
+            "26.3": "sha256:52dfbabbb6411e86bfaeb1a19fe016de622094da3128b9510ee5f51cb5e94be7"
+        },
         "net/minecraft/world/inventory/ResultSlot.onTake(Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/item/ItemStack;)V": {
             "26.3": "sha256:e7a3a6dcb22408e143bb8c2db3c9759377a525d75bbf40a853680293c8d73140"
         },
@@ -3514,6 +3531,21 @@
         "net/minecraft/world/item/StandingAndWallBlockItem.getPlacementState(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;": {
             "26.3": "sha256:88020f0c9b788b5133ef2cc8ac3619168d2aa46e55077c3cc378fcff561229bb",
             "26.4-pre-1": "sha256:88020f0c9b788b5133ef2cc8ac3619168d2aa46e55077c3cc378fcff561229bb"
+        },
+        "net/minecraft/world/item/trading/ItemCost.STREAM_CODEC": {
+            "26.3": "sha256:19899049f3dbad9f68c9d4dcd5bee45533584c9f8fb289792fbea6547c630937"
+        },
+        "net/minecraft/world/item/trading/MerchantOffer.getModifiedCostCount(Lnet/minecraft/world/item/trading/ItemCost;)I": {
+            "26.3": "sha256:4f2c07a994db1c68b418d9add783b867ef9e70a769ea867381b35eacdcfe6bb1"
+        },
+        "net/minecraft/world/item/trading/MerchantOffer.satisfiedBy(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/item/ItemStack;)Z": {
+            "26.3": "sha256:5cf1c0a335d17561d8083903ce936e786b6d64b7aca1885bd2e5b98a9be28e0f"
+        },
+        "net/minecraft/world/item/trading/MerchantOffer.writeToStream(Lnet/minecraft/network/RegistryFriendlyByteBuf;Lnet/minecraft/world/item/trading/MerchantOffer;)V": {
+            "26.3": "sha256:87554765067a133353335684f682a1e84658f8179e0c2e4ea65b90f8c3a2d779"
+        },
+        "net/minecraft/world/item/trading/MerchantOffers.getRecipeFor(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/item/ItemStack;I)Lnet/minecraft/world/item/trading/MerchantOffer;": {
+            "26.3": "sha256:6d2c1b9d149a669669553bb38601bdb88953935817a24fb62322a7d6236cb40c"
         },
         "net/minecraft/world/level/BaseCommandBlock.performCommand(Lnet/minecraft/server/level/ServerLevel;)Z": {
             "26.3": "sha256:808789c5a87f179dc8eff79a63dec09bc3676a8ad87aecf88316608a266cf093",

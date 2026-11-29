@@ -235,6 +235,11 @@ export interface OpenBlockContainer {
      * A Java client sends it with every change, and with the item's own name as the item goes in.
      */
     typedName?: string;
+    /**
+     * The offer of a trade screen the player picked, by its place in the offers, or undefined until
+     * a Java client picks one. A pick past the first is the only offer its payment pays for.
+     */
+    pickedOffer?: number;
 }
 
 /** What a trade screen needs from the trader it is open on. */
@@ -253,6 +258,8 @@ export interface TradeSource {
     tierRequirements(): readonly number[];
     /** The trader's level, from one. */
     readonly level: number;
+    /** The experience the trader has earned, which a Java client draws the level bar from. */
+    readonly experience: number;
 }
 
 /** What a trade screen reads of its trader: the actor the screen is bound to, and its name for the title. */
@@ -1503,7 +1510,7 @@ export default class PlayerSession {
 
         try {
             this.tradeOpenedAtTick = this.server.getTick();
-            await this.presenter.openTrade(opened);
+            await this.presenter.openTrade(opened, shownInventoryOf(this.own().getInventory()));
         } catch (error) {
             this.openWindows.delete(windowId);
             if (this.blockContainer === opened) this.blockContainer = undefined;

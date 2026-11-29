@@ -11,6 +11,7 @@ import type { Difficulty } from '@jsprismarine/minecraft';
 import { Gametype, WindowTypes } from '@jsprismarine/minecraft';
 import type { JavaPacketDefinition, JavaPayload } from '@jsprismarine/protocol/java/packet/JavaPacket';
 import type { JavaItemStack } from '@jsprismarine/protocol/java/packet/itemStack';
+import type { TradeStack } from '@jsprismarine/trading';
 import type { JavaChatSession, JavaEntityDataEntry, SectionBlock } from '@jsprismarine/protocol/java/packet/play';
 import { LevelChunkWithLight } from '@jsprismarine/protocol/java/chunk/levelChunk';
 import {
@@ -49,6 +50,7 @@ import {
     ContainerSetContent,
     ContainerSetData,
     ContainerSetSlot,
+    MerchantOffers,
     OpenScreen,
     SetCursorItem,
     PlayerCombatKill,
@@ -147,6 +149,8 @@ import type { Item } from '../../item/Item';
 import type { OpenBlockContainer } from '../../player/PlayerSession';
 import { shownStackOf } from '../../player/presenter/shownInventory';
 import { javaEnchantPropertiesOf } from './javaEnchanting';
+import { javaMerchantOfferOf, javaTradeTitleOf } from './javaMerchant';
+import { tradeItemOf } from '../../inventory/merchantTrade';
 import { javaScreenOf } from './javaScreens';
 import { INVENTORY_RESULT_SLOT } from '../../inventory/inventoryWindow';
 import {
@@ -318,6 +322,9 @@ interface JavaMenuData {
  */
 const JAVA_ANVIL_RESULT_SLOT = 2;
 const JAVA_ANVIL_COST = 0;
+
+/** The merchant menu's slots before the player's: the two payments and the result. */
+const MERCHANT_SLOTS = 3;
 
 /**
  * The properties of each screen that has them. A cook's total is vanilla's default for the
@@ -1187,11 +1194,47 @@ export class JavaPresenter implements SessionPresenter {
         });
     }
 
-    /** Sends nothing: no trade screen is open on a Java client; see {@link openContainer}. */
-    public async openTrade(): Promise<void> {}
+    /**
+     * Sends `Open Screen` for the merchant menu under the trader's title, then the offers, then the
+     * screen's slots: the two payments, an empty result, and the player's own below them.
+     */
+    public async openTrade(window: OpenBlockContainer, inventory: ShownInventory): Promise<void> {
+        const trade = window.trade;
+        if (trade === undefined) return;
+        const javaType = this.entities.toJava(trade.trader.getType());
+        const title = javaTradeTitleOf(trade.title, javaType === undefined ? undefined : ENTITY_TYPES.nameOf(javaType));
+        this.openScreen = { window: window.windowId, size: MERCHANT_SLOTS, screen: WindowTypes.TRADE };
+        this.send(OpenScreen, { window: window.windowId, menu: 'minecraft:merchant', title: { translate: title } });
+        await this.showTradeOffers(window);
+        this.showScreen(window.windowId, [...window.inputs.slice(0, 2), null].map(shownStackOf), inventory, null);
+    }
 
-    /** Sends nothing: no trade screen is open on a Java client; see {@link openContainer}. */
-    public async showTradeOffers(): Promise<void> {}
+    /**
+     * Sends `Merchant Offers`, the offers the merchant screen draws, with the trader's level and
+     * experience for its bar. A villager shows its progress and restocks; a wandering trader does
+     * neither.
+     * @javaSee Merchant.openTradingScreen
+     */
+    public async showTradeOffers(window: OpenBlockContainer): Promise<void> {
+        const trade = window.trade;
+        if (trade === undefined || this.openScreen?.window !== window.windowId) return;
+        // A stack no Java item stands for is shown as a barrier rather than left out, so each offer keeps its place.
+        const stackOf = (stack: TradeStack): JavaItemStack =>
+            this.javaStackOf(shownStackOf(tradeItemOf(stack))) ?? {
+                item: ITEMS.idOf('minecraft:barrier') ?? 0,
+                count: stack.count
+            };
+        const offers = trade.source.offers(trade.context()).map((live) => javaMerchantOfferOf(live, stackOf));
+        const villager = trade.title?.startsWith('entity.villager.') ?? false;
+        this.send(MerchantOffers, {
+            window: window.windowId,
+            offers,
+            villagerLevel: trade.source.level,
+            villagerXp: trade.source.experience,
+            showProgress: villager,
+            canRestock: villager
+        });
+    }
 
     /** Sends the enchantment menu's ten `Set Container Property` values, while the table is the open screen. */
     public async showEnchantOffers(
