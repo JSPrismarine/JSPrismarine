@@ -75,8 +75,16 @@ const DUMPERS = [
         file: 'placement.json',
         takes: 'file',
         extra: placementClasses
-    }
+    },
+    { name: 'shape', className: 'DumpShapeVectors', file: 'shape.json', takes: 'file', extra: [] }
 ];
+
+// `--only <name>` runs one dumper, such as `--only shape`, and leaves the other vectors as they are.
+const onlyAt = process.argv.indexOf('--only');
+const only = onlyAt === -1 ? undefined : process.argv[onlyAt + 1];
+if (only !== undefined && !DUMPERS.some(({ name }) => name === only)) {
+    throw new Error(`--only ${only} names no dumper; the dumpers are ${DUMPERS.map(({ name }) => name).join(', ')}`);
+}
 
 const classesDir = path.join(cacheDir, 'block-behaviors-vector-classes');
 const outputDir = path.join(cacheDir, 'block-behaviors-vector-out');
@@ -100,6 +108,7 @@ fs.mkdirSync(vectorsDir, { recursive: true });
 fs.mkdirSync(outputDir, { recursive: true });
 const written = [];
 for (const { name, className, file, takes, extra } of DUMPERS) {
+    if (only !== undefined && name !== only) continue;
     console.log(`Running the ${name} dumper...`);
     const output = path.join(outputDir, file);
     // Mojang's logger writes a `logs/` directory into the working directory, so the dumper runs

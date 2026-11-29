@@ -206,6 +206,27 @@ Refresh the vectors with `pnpm --filter @jsprismarine/block-behaviors run vector
 `-- --java <release>` for a pinned release other than the default. The command prepares the pinned
 jar and needs the JDK the jar's `version.json` declares.
 
+## Neighbor updates against Java
+
+`vectors/<release>/shape.json` records what Java leaves a block in when one of its neighbors
+changes, for every block whose class overrides `updateShape`. The dumper tells the block of the
+neighbor through `neighborChanged` first and then asks `updateShape`, as `Level.setBlock` does. It
+runs each of the block's states, or its default state alone when it has more than the dumper's
+`MAX_STATES`, from each side, with air or stone on the other
+five sides and the changed neighbor becoming air, stone or the block itself. Two kinds of update
+are spelled `~` and not compared. One is an update where the block could not stand before the
+change, because Java would already change it from one of the unchanged sides. The other is one
+that schedules a tick on the block itself, since the block decides in that tick. Blocks whose
+update reads what the dumper's world does not hold, such as a crop's light, are listed under
+`skipped`.
+
+`vectors/shape.ts` builds each update in a voxel world. It runs the block's family and then the
+caller's engine step, which in the parity suite is the server's pop of a plant with nothing under
+it. It then compares the block left at the position with Java's answer, in Bedrock's palette. The
+parity suite's `shape-vectors` row shows each block, and issue #3993 tracks the differences.
+`pnpm --filter @jsprismarine/block-behaviors run vectors -- --only shape` refreshes only these
+vectors.
+
 ## Values come from the block
 
 Where a behavior needs a number, it reads it off the block rather than carrying its own copy.
@@ -306,7 +327,7 @@ basalt, deepslate, bone blocks, chains and froglights turn like logs whatever fa
 | `soil` | <!-- fact:blockBehaviors.blocks.soil -->39<!-- /fact --> | <!-- fact:blockBehaviors.hooks.soil -->onPlace, onBreak, onNeighborChanged, onRandomTick, onTick, onEntityFallOn<!-- /fact --> | Falls when it is sand, gravel or a suspicious block, keeps farmland moisture from nearby water, turns farmland back to dirt when something lands on it, spreads grass onto dirt, and turns grass or mycelium to dirt under a dark cover that blocks light. |
 | `concrete_powder` | <!-- fact:blockBehaviors.blocks.concrete_powder -->16<!-- /fact --> | <!-- fact:blockBehaviors.hooks.concrete_powder -->onPlace, onBreak, onNeighborChanged, onTick<!-- /fact --> | Falls when nothing holds it up, and turns into concrete of its color when water touches any side but below, or when it falls into water. |
 | `glass` | <!-- fact:blockBehaviors.blocks.glass -->35<!-- /fact --> | <!-- fact:blockBehaviors.hooks.glass -->onBreak<!-- /fact --> | Drops itself to a silk touch tool and shatters into nothing otherwise. |
-| `candle` | <!-- fact:blockBehaviors.blocks.candle -->34<!-- /fact --> | <!-- fact:blockBehaviors.hooks.candle -->onPlace, onBreak, onNeighborChanged, onPlayerInteract<!-- /fact --> | Stacks up to four candles in one block, lights to flint and steel, snuffs to a bare hand, and goes out when water reaches it. |
+| `candle` | <!-- fact:blockBehaviors.blocks.candle -->34<!-- /fact --> | <!-- fact:blockBehaviors.hooks.candle -->onPlace, onBreak, onNeighborChanged, onPlayerInteract<!-- /fact --> | Stacks up to four candles in one block, lights to flint and steel, snuffs to a bare hand, goes out when water reaches it, and on a cake pops without a block underneath. |
 | `wall` | <!-- fact:blockBehaviors.blocks.wall -->32<!-- /fact --> | <!-- fact:blockBehaviors.hooks.wall -->onPlace, onBreak, onNeighborChanged<!-- /fact --> | Recomputes the four wall_connection_type states and wall_post_bit from its neighbors and what sits on it. |
 | `redstone` | <!-- fact:blockBehaviors.blocks.redstone -->32<!-- /fact --> | <!-- fact:blockBehaviors.hooks.redstone -->onPlace, onBreak, onNeighborChanged, onTick, onPlayerInteract, onRedstoneUpdate, onBlockStateChange<!-- /fact --> | Branches by name over the 31 redstone blocks: initializes wire and diode state, handles piston placement and movement, schedules repeater and comparator delays, pulses the observer, updates lit and unlit pairs and triggered containers, and primes TNT with flint and steel. |
 | `container` | <!-- fact:blockBehaviors.blocks.container -->22<!-- /fact --> | <!-- fact:blockBehaviors.hooks.container -->onPlace, onBreak, onPlayerInteract<!-- /fact --> | Gives a container its block entity, pairs a chest with a same-facing chest to its side or, for a sneaking placer, only with the chest clicked, spills its contents on break unless it is a shulker box, and marks a barrel open while a player uses it. |

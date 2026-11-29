@@ -122,7 +122,9 @@ const forMember = (state: string, member: PlacementMember): string => {
 };
 
 /** `minecraft:ladder[facing=north,waterlogged=false]` as its id and properties. */
-const parseJavaState = (state: string): { readonly name: string; readonly properties: Record<string, string> } => {
+export const parseJavaState = (
+    state: string
+): { readonly name: string; readonly properties: Record<string, string> } => {
     const open = state.indexOf('[');
     if (open < 0) return { name: state, properties: {} };
     const properties: Record<string, string> = {};
@@ -134,7 +136,7 @@ const parseJavaState = (state: string): { readonly name: string; readonly proper
 };
 
 /** The Bedrock block a Java state maps to. */
-const bedrockOf = (state: string): NonNullable<Placed> => {
+export const bedrockOf = (state: string): NonNullable<Placed> => {
     const java = parseJavaState(state);
     const mapped = javaBlockStateToBedrock(java.name, java.properties);
     if (mapped.kind !== 'mapped' && mapped.kind !== 'loss') throw new RangeError(`${state} maps to no Bedrock block`);

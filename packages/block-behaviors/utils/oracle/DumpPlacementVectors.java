@@ -490,13 +490,14 @@ public final class DumpPlacementVectors {
      * `getBlockState` from the map, air elsewhere, the fluid from the block state the way a
      * chunk does, the overworld's build height, a default world border, and no entities.
      * Everything else a placement reads, such as `hasNeighborSignal`, is `Level`'s own code
-     * over those answers. The abstract members a placement never reaches throw.
+     * over those answers. The abstract members a placement never reaches throw. The shape
+     * dumper extends it with block writes.
      */
-    public static final class MapLevel extends Level {
+    public static class MapLevel extends Level {
         Map<BlockPos, BlockState> blocks = Map.of();
         private static final WorldBorder BORDER = new WorldBorder();
 
-        private MapLevel() {
+        protected MapLevel() {
             super(null, null, null, null, false, false, 0L, 0);
         }
 
