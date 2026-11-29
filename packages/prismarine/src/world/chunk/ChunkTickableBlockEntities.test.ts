@@ -52,4 +52,21 @@ describe('chunk tickable block-entity indexes', () => {
         expect([...chunk.getFurnaces()]).toEqual([]);
         expect(chunk.getTickableBlockEntityCount()).toBe(0);
     });
+
+    it('indexes brewing stands apart from furnaces as entries change type', () => {
+        const chunk = new Chunk(0, 0);
+        chunk.setBlockEntity(entityAt('BrewingStand', 0));
+        chunk.setBlockEntity(entityAt('Furnace', 1));
+        chunk.setBlockEntity(entityAt('BrewingStand', 2));
+
+        expect([...chunk.getBrewingStands()].map(xOf)).toEqual([0, 2]);
+        expect([...chunk.getFurnaces()].map(xOf)).toEqual([1]);
+        expect(chunk.getTickableBlockEntityCount()).toBe(3);
+
+        chunk.setBlockEntity(entityAt('Chest', 0));
+        expect([...chunk.getBrewingStands()].map(xOf)).toEqual([2]);
+        expect(chunk.removeBlockEntity(2, 64, 0)).toBe(true);
+        expect([...chunk.getBrewingStands()]).toEqual([]);
+        expect(chunk.getTickableBlockEntityCount()).toBe(1);
+    });
 });

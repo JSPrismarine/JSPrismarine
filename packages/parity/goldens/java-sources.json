@@ -116,6 +116,10 @@
         "BreezeAi$SlideToTargetSink.start": "net/minecraft/world/entity/monster/breeze/BreezeAi$SlideToTargetSink.start(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/Mob;J)V",
         "BreezeAi$SlideToTargetSink.stop": "net/minecraft/world/entity/monster/breeze/BreezeAi$SlideToTargetSink.stop(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/Mob;J)V",
         "BreezeUtil.randomPointBehindTarget": "net/minecraft/world/entity/monster/breeze/BreezeUtil.randomPointBehindTarget(Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/util/RandomSource;)Lnet/minecraft/world/phys/Vec3;",
+        "BrewingStandBlockEntity.doBrew": "net/minecraft/world/level/block/entity/BrewingStandBlockEntity.doBrew(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/entity/BrewingStandBlockEntity;)V",
+        "BrewingStandBlockEntity.getPotionBits": "net/minecraft/world/level/block/entity/BrewingStandBlockEntity.getPotionBits()[Z",
+        "BrewingStandBlockEntity.isBrewable": "net/minecraft/world/level/block/entity/BrewingStandBlockEntity.isBrewable(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/level/block/entity/BrewingStandBlockEntity;)Z",
+        "BrewingStandBlockEntity.serverTick": "net/minecraft/world/level/block/entity/BrewingStandBlockEntity.serverTick(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/block/entity/BrewingStandBlockEntity;)V",
         "BubbleColumnBlock.getFluidState": "net/minecraft/world/level/block/BubbleColumnBlock.getFluidState(Lnet/minecraft/world/level/block/state/BlockState;)Lnet/minecraft/world/level/material/FluidState;",
         "BubbleColumnBlock.updateColumn(Lnet/minecraft/world/level/block/Block;Lnet/minecraft/world/level/LevelAccessor;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/block/state/BlockState;)V": "net/minecraft/world/level/block/BubbleColumnBlock.updateColumn(Lnet/minecraft/world/level/block/Block;Lnet/minecraft/world/level/LevelAccessor;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/block/state/BlockState;)V",
         "BuriedTreasurePieces$BuriedTreasurePiece.isLiquid": "net/minecraft/world/level/levelgen/structure/structures/BuriedTreasurePieces$BuriedTreasurePiece.isLiquid(Lnet/minecraft/world/level/block/state/BlockState;)Z",
@@ -657,6 +661,7 @@
         "PortalShape.MAX_WIDTH": "net/minecraft/world/level/portal/PortalShape.MAX_WIDTH",
         "PortalShape.MIN_HEIGHT": "net/minecraft/world/level/portal/PortalShape.MIN_HEIGHT",
         "PortalShape.MIN_WIDTH": "net/minecraft/world/level/portal/PortalShape.MIN_WIDTH",
+        "PotionIngredient.isPotionInput": "net/minecraft/world/item/crafting/PotionIngredient.isPotionInput(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/item/crafting/RecipeAccess;)Z",
         "Potions.SWIFTNESS": "net/minecraft/world/item/alchemy/Potions.SWIFTNESS",
         "Raid.DEFAULT_MAX_RAID_OMEN_LEVEL": "net/minecraft/world/entity/raid/Raid.DEFAULT_MAX_RAID_OMEN_LEVEL",
         "Raid.getNumGroups": "net/minecraft/world/entity/raid/Raid.getNumGroups(Lnet/minecraft/world/Difficulty;)I",
@@ -3338,6 +3343,9 @@
             "26.3": "sha256:fe7f0dd7b1084536630575c2f21e223f8ef34b49d9f55aae41867279f7dc872a",
             "26.4-pre-1": "sha256:fe7f0dd7b1084536630575c2f21e223f8ef34b49d9f55aae41867279f7dc872a"
         },
+        "net/minecraft/world/item/crafting/PotionIngredient.isPotionInput(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/item/crafting/RecipeAccess;)Z": {
+            "26.3": "sha256:b686e76937ebb2c81c3b79b3d38ef6645712d4d10255c09ca9fc5e44e48d7f7a"
+        },
         "net/minecraft/world/item/CrossbowItem.getDefaultProjectileRange()I": {
             "26.3": "sha256:292945e624342c005855dd08cdda682da6ba187deaa7ca8dd32afec8d51fa46c",
             "26.4-pre-1": "sha256:292945e624342c005855dd08cdda682da6ba187deaa7ca8dd32afec8d51fa46c"
@@ -3603,6 +3611,18 @@
         "net/minecraft/world/level/block/entity/BellBlockEntity.updateEntities()V": {
             "26.3": "sha256:2b4abfabd4e864b9c2e1ca1875c9e89b0a5eda3ef30f9bf3f9c0dbe9adcdbae5",
             "26.4-pre-1": "sha256:2b4abfabd4e864b9c2e1ca1875c9e89b0a5eda3ef30f9bf3f9c0dbe9adcdbae5"
+        },
+        "net/minecraft/world/level/block/entity/BrewingStandBlockEntity.doBrew(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/entity/BrewingStandBlockEntity;)V": {
+            "26.3": "sha256:b04a3cfdc33d59fbfea1680df41bfbfe5f17f687ac468254aff7ea0e50d0f729"
+        },
+        "net/minecraft/world/level/block/entity/BrewingStandBlockEntity.getPotionBits()[Z": {
+            "26.3": "sha256:3ac69397290315114b09e56a9aaeeedd7490c2b4819fff3f30e1dc2c6c6fb072"
+        },
+        "net/minecraft/world/level/block/entity/BrewingStandBlockEntity.isBrewable(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/level/block/entity/BrewingStandBlockEntity;)Z": {
+            "26.3": "sha256:82b85e9e65edf89df149798736e5ada03670ae9c394d16815ebd6bc1523789ee"
+        },
+        "net/minecraft/world/level/block/entity/BrewingStandBlockEntity.serverTick(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/block/entity/BrewingStandBlockEntity;)V": {
+            "26.3": "sha256:cfde71ac5251693ecf683af95f7d8f3f46a399170972cfa90f99fbf9eaea4938"
         },
         "net/minecraft/world/level/block/entity/CommandBlockEntity.scheduleTick()V": {
             "26.3": "sha256:50d4e305f1cc51b1c242bd376e33af7db205925e970a5edf3f80408a3fa74d04",

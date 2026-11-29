@@ -128,6 +128,39 @@ export class Furnace extends Container {
 }
 
 /**
+ * A brewing stand: its three bottles, its ingredient and its fuel, and Bedrock's three timers,
+ * which `world/brewing.ts` advances.
+ *
+ * `CookTime` is the brew's ticks left, `FuelAmount` the brews the fuel has left and `FuelTotal`
+ * what the last fuel item started with, which is what Bedrock's screen draws the fuel bar as a
+ * fraction of.
+ */
+export class BrewingStand extends Container {
+    public static override readonly ID = 'BrewingStand';
+
+    /** Reads a brewing stand, keeping its timers and items in the compound they came in. */
+    public static fromNBT(nbt: NBTTagCompound): BrewingStand {
+        const { position, extra } = this.takeCommon(nbt);
+        return new BrewingStand(position, extra);
+    }
+
+    /** The ticks the brew under way has left, or zero when nothing brews. */
+    public getBrewTime(): number {
+        return this.extra.getShort('CookTime', 0);
+    }
+
+    /** How many brews the fuel already burned has left. */
+    public getFuelAmount(): number {
+        return this.extra.getShort('FuelAmount', 0);
+    }
+
+    /** How many brews the last fuel item gave, which the fuel bar is a fraction of. */
+    public getFuelTotal(): number {
+        return this.extra.getShort('FuelTotal', 0);
+    }
+}
+
+/**
  * A sign's text.
  *
  * Since 1.19.80 vanilla keeps the front and back faces in their own compounds, with the text

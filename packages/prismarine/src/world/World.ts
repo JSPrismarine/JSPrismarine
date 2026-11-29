@@ -36,7 +36,7 @@ import { storedItemActorOf } from '../entity/EntitySerializer';
 import type { StoredActor } from '../entity/EntitySerializer';
 import type { StatusEffect, StatusEffectChange } from '../entity/StatusEffect';
 import { PLAYER_IDENTIFIER } from '../entity/playerOverlay';
-import { storedInventory, storedItem } from '../inventory/persistence';
+import { itemOfDrop, storedInventory, storedItem } from '../inventory/persistence';
 import type PlayerSession from '../player/PlayerSession';
 import { keyOfPlayer } from '../playerIdentity';
 import { playerRecordOf } from './playerRecord';
@@ -100,6 +100,7 @@ import { outsideTick } from './TickContext';
 import { currentTickWaitTracker } from './TickWaits';
 import { ChunkTickets } from './ChunkTickets';
 import { isPortalBlock } from './portal/rules';
+import { bottlesDiffer, brewingBottlesOf, brewingScreenData, tickBrewingStand } from './brewing';
 import { furnaceScreenData, takeFurnaceExperience, tickFurnace } from './cooking';
 import { tickInhabitedTime } from './inhabitedTime';
 import type { InhabitingPlayer } from './inhabitedTime';
@@ -1078,6 +1079,62 @@ export class World implements Service {
     }
 
     /**
+     * Advances the brewing stands in chunks that are currently simulated, and shows whoever has
+     * one open its progress and the stacks a brew changed.
+     *
+     * The block shows a bottle in each slot that holds one, as Java's stand sets its
+     * `has_bottle` states on every tick, so a bottle a player puts in shows before anything brews.
+     * @javaSee BrewingStandBlockEntity.serverTick
+     */
+    private tickBrewingStands(playerChunkRefCounts: PlayerChunkRefCounts): void {
+        const content = this.server.getContent?.();
+        if (content === undefined) return;
+
+        for (const chunk of this.simulationChunks(playerChunkRefCounts)) {
+            for (const blockEntity of chunk.getBrewingStands()) {
+                const position = blockEntity.getPosition();
+                const x = position.getX();
+                const y = position.getY();
+                const z = position.getZ();
+                const state = chunk.getBlock(x, y, z);
+                const ticked = tickBrewingStand(content, blockEntity);
+                const bottles = ticked?.bottles ?? brewingBottlesOf(blockEntity);
+                const blockChanged = bottlesDiffer(state.properties, bottles);
+                if (blockChanged) {
+                    this.setLoadedBlockState(
+                        x,
+                        y,
+                        z,
+                        { name: state.name, states: { ...state.properties, ...bottles } },
+                        false
+                    );
+                }
+                if (ticked === undefined) {
+                    // A new state is a new runtime id, which takes the block entity out of the
+                    // chunk, so a stand that only showed a bottle is written back as it was.
+                    if (blockChanged) writeBlockEntity(this, blockEntity.toNBT());
+                    this.sendCookingProgress({ x, y, z }, brewingScreenData(blockEntity));
+                    if (blockChanged) notifyContentNeighbors(this, { x, y, z });
+                    continue;
+                }
+
+                writeBlockEntity(this, ticked.tags);
+                this.sendCookingProgress({ x, y, z }, brewingScreenData(ticked.tags));
+                const inventoryChanged = ticked.changedSlots.length > 0;
+                if (inventoryChanged) this.sendCookingSlots({ x, y, z }, ticked.changedSlots);
+                // Java's level event 1035, which plays the stand's brewing sound.
+                if (ticked.brewed) this.playNamedSound(x, y, z, 'minecraft:block.brewing_stand.brew');
+                if (ticked.drops.length > 0)
+                    this.dropFromBlock(
+                        { x, y, z },
+                        ticked.drops.map((drop) => itemOfDrop(drop, content))
+                    );
+                if (blockChanged || inventoryChanged) notifyContentNeighbors(this, { x, y, z });
+            }
+        }
+    }
+
+    /**
      * Hands one cooking station's progress to every player with that station open.
      *
      * Fire and forget for the same reason the rest of the tick's sends are: the tick decides
@@ -1423,6 +1480,7 @@ export class World implements Service {
         const playerChunkRefCounts = this.getPlayerChunkRefCounts();
         playerChunkRefCounts.synchronize(this.players);
         this.tickCookingStations(playerChunkRefCounts);
+        this.tickBrewingStands(playerChunkRefCounts);
         this.tickSpawners(playerChunkRefCounts);
         tickInhabitedTime(this.simulationChunks(playerChunkRefCounts), this.inhabitingPlayers());
         // Java ticks an entity only in a chunk whose light is done. A mob that burns in daylight
