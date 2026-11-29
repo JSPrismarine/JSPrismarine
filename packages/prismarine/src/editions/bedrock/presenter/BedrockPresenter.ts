@@ -1,6 +1,7 @@
 import type { Weather } from '@jsprismarine/engine-systems';
 import ContainerSetDataPacket from '@jsprismarine/protocol/bedrock/packet/ContainerSetDataPacket';
 import PlayerStartItemCooldownPacket from '@jsprismarine/protocol/bedrock/packet/PlayerStartItemCooldownPacket';
+import PlayerEnchantOptionsPacket from '@jsprismarine/protocol/bedrock/packet/PlayerEnchantOptionsPacket';
 import UpdateTradePacket from '@jsprismarine/protocol/bedrock/packet/UpdateTradePacket';
 import { blockSlotName } from '../../../inventory/containerSlots';
 import type { OpenBlockContainer } from '../../../player/PlayerSession';
@@ -82,6 +83,7 @@ import { titlePacketOf } from './bedrockTitle';
 import { weatherPacketsOf } from './bedrockWeather';
 import { commandTelemetryOf, killTelemetryOf } from './bedrockTelemetry';
 import { playerListAddOf } from './bedrockPlayerList';
+import { enchantOptionsOf } from './enchantOptions';
 import type {
     BossBarChange,
     MessageKind,
@@ -92,6 +94,7 @@ import type {
     ShownActorData,
     ShownBossBar,
     ShownContainer,
+    ShownEnchantOffer,
     ShownDeath,
     ShownMessage,
     ShownMove,
@@ -503,6 +506,11 @@ export class BedrockPresenter implements SessionPresenter {
                 data: tradeOffersPayload(offers, trade.source.tierRequirements())
             })
         );
+    }
+
+    /** Sends `PlayerEnchantOptions`, whose empty list clears the table. */
+    public async showEnchantOffers(_window: OpenBlockContainer, offers: readonly ShownEnchantOffer[]): Promise<void> {
+        await this.connection.sendDataPacket(new PlayerEnchantOptionsPacket({ options: enchantOptionsOf(offers) }));
     }
 
     /** Sends one `ContainerSetData` per property, which is how a progress bar moves. */

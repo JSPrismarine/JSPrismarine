@@ -12,9 +12,7 @@ import type { World } from '../world/World';
 import { AttributeIds, Attributes } from '@jsprismarine/protocol/bedrock/wire/structures/Attribute';
 import { Item } from '../item/Item';
 import type NetworkPacket from '@jsprismarine/protocol/NetworkPacket';
-import PlayerEnchantOptionsPacket, {
-    EnchantType
-} from '@jsprismarine/protocol/bedrock/packet/PlayerEnchantOptionsPacket';
+import { EnchantType } from '@jsprismarine/protocol/bedrock/packet/PlayerEnchantOptionsPacket';
 import { fakePlayer } from '../testing/fakePlayer.test.helper';
 import { stub } from '../testing/stub.test.helper';
 import { experienceIn } from '../testing/storePlayer.test.helper';
@@ -22,12 +20,17 @@ import { playerKeyOf } from '../playerIdentity';
 import { bookshelfPowerAround } from './bookshelves';
 import {
     enchantingRows,
-    enchantOptionsOf,
     enchantmentSeedOf,
+    refreshEnchantOptions,
     rerollEnchantmentSeed,
-    showEnchantingTable,
+    shownEnchantOffersOf,
     takeEnchantingRow
 } from './enchantingTable';
+import { enchantOptionsOf } from '../editions/bedrock/presenter/enchantOptions';
+import type { OpenBlockContainer } from '../player/PlayerSession';
+import type { SessionPresenter, ShownEnchantOffer } from '../player/presenter/SessionPresenter';
+import { Vector3 } from '@jsprismarine/math';
+import { WindowTypes } from '@jsprismarine/minecraft';
 import { anvilPreview, takeFromAnvil } from './anvil';
 
 /**
@@ -128,6 +131,7 @@ let nextRuntimeId = 1n << 40n;
 
 const scene = (built: ServerContent, world = worldOf(), random: () => number = () => 0.5) => {
     const sent: NetworkPacket[] = [];
+    const shown: { offers: readonly ShownEnchantOffer[]; seed: number }[] = [];
     const attributes = new Attributes(Attributes.getPlayerDefaults());
 
     const runtimeId = nextRuntimeId++;
@@ -155,11 +159,14 @@ const scene = (built: ServerContent, world = worldOf(), random: () => number = (
         isFlying: () => false,
         getFood: () => 20,
         getSaturation: () => 5,
-        send: async (packet: NetworkPacket) => void sent.push(packet)
+        send: async (packet: NetworkPacket) => void sent.push(packet),
+        presenter: stub<SessionPresenter>({
+            showEnchantOffers: async (_window, offers, seed) => void shown.push({ offers, seed })
+        })
     });
 
     attributes.setValue(AttributeIds.PlayerLevel, 30);
-    return { player, sent, attributes };
+    return { player, sent, shown, attributes };
 };
 
 const pickaxe = () => new Item({ name: 'minecraft:diamond_pickaxe' });
@@ -251,7 +258,7 @@ describe('the enchanting table', () => {
     it('turns the rows into options the client can draw', () => {
         const registry = content().enchantments;
         const rows = enchantingRows(registry, pickaxe(), 1234, 15);
-        const options = enchantOptionsOf(registry, rows);
+        const options = enchantOptionsOf(shownEnchantOffersOf(registry, rows));
 
         expect(options.length).toBeGreaterThan(0);
         for (const option of options) {
@@ -359,29 +366,33 @@ describe('the enchanting table', () => {
         });
     });
 
-    describe('sending the table to the client', () => {
-        it('sends real options for an enchantable stack', async () => {
-            const { player, sent } = scene(content());
-            rerollEnchantmentSeed(player.keyed());
+    describe('showing the table', () => {
+        const table = (stack: Item | null): OpenBlockContainer => ({
+            windowId: 1,
+            position: new Vector3(0, 64, 0),
+            identifier: 'minecraft:enchanting_table',
+            screen: WindowTypes.ENCHANTMENT,
+            inputs: [stack, null],
+            bookshelfPower: 0
+        });
+        const noShelves = { loadedBlockAt: () => undefined };
 
-            await showEnchantingTable(player, pickaxe(), { x: 0, y: 64, z: 0 });
+        it('shows the rows for an enchantable stack, with the seed that drew them', async () => {
+            const { player, shown } = scene(content());
+            const seed = rerollEnchantmentSeed(player.keyed());
 
-            const packet = sent.find(
-                (entry): entry is PlayerEnchantOptionsPacket => entry instanceof PlayerEnchantOptionsPacket
-            );
-            expect(packet).toBeDefined();
-            expect(packet?.getPacketData()?.options.length ?? 0).toBeGreaterThan(0);
+            await refreshEnchantOptions(player, table(pickaxe()), content().enchantments, noShelves);
+
+            expect(shown.at(-1)?.seed).toBe(seed);
+            expect(shown.at(-1)?.offers.some((offer) => offer.cost > 0 && offer.clue !== undefined)).toBe(true);
         });
 
         it('clears the table for an empty slot', async () => {
-            const { player, sent } = scene(content());
+            const { player, shown } = scene(content());
 
-            await showEnchantingTable(player, undefined, { x: 0, y: 64, z: 0 });
+            await refreshEnchantOptions(player, table(null), content().enchantments, noShelves);
 
-            const packet = sent.at(-1);
-            expect(packet).toBeInstanceOf(PlayerEnchantOptionsPacket);
-            if (!(packet instanceof PlayerEnchantOptionsPacket)) return;
-            expect(packet.getPacketData()?.options).toEqual([]);
+            expect(shown.at(-1)?.offers).toEqual([]);
         });
     });
 });

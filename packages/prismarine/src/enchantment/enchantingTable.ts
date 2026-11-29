@@ -23,42 +23,31 @@ import type { AdvancementPlayer } from '../advancement/triggers';
 import type { AnnouncingWorld } from '../advancement/raise';
 import { restoredItem, storedItem } from '../inventory/persistence';
 import type { Item } from '../item/Item';
-import PlayerEnchantOptionsPacket from '@jsprismarine/protocol/bedrock/packet/PlayerEnchantOptionsPacket';
-import type {
-    EnchantmentInstance,
-    ItemEnchantOption
-} from '@jsprismarine/protocol/bedrock/packet/PlayerEnchantOptionsPacket';
-import { bedrockEnchantType } from './bedrockIds';
 import { bookshelfPowerAround } from './bookshelves';
-import type { BlockPosition, BookshelfWorld } from './bookshelves';
+import type { BookshelfWorld } from './bookshelves';
 import { randomOf } from '../utils/Random';
 import type { KeyedPlayer, PlayerKeySource } from '../keyedPlayer';
 import { playerKeyFrom } from '../keyedPlayer';
 import type Server from '../Server';
-import type PlayerSession from '../player/PlayerSession';
+import type { OpenBlockContainer } from '../player/PlayerSession';
+import type { SessionPresenter, ShownEnchantOffer } from '../player/presenter/SessionPresenter';
+import type { World } from '../world/World';
 
-/** Where the three rows go: the player's session. */
-type EnchantOptionsRecipient = Pick<PlayerSession, 'send'>;
+/** Who is shown a table's rows: the session whose presenter draws them, and the key its seed is kept under. */
+export interface EnchantOffersViewer extends Pick<AdvancementPlayer, 'keyed'> {
+    readonly presenter: Pick<SessionPresenter, 'showEnchantOffers'>;
+}
 
 /**
  * What the table reads of the player at it: the session the rows go to, the world its bookshelves
  * stand in, the key its seed is kept under, and the experience a row costs.
  */
-export interface EnchantingPlayer extends AdvancementPlayer, EnchantOptionsRecipient {
+export interface EnchantingPlayer extends AdvancementPlayer, EnchantOffersViewer {
     getWorld(): AnnouncingWorld & BookshelfWorld;
 }
 
 /** An enchanting table always shows three rows, even when some of them are empty. */
 export const ENCHANTING_SLOTS = 3;
-
-/**
- * The slot groups Bedrock calls equipment-activated: the ones that do their
- * work while the item is worn rather than held.
- */
-const WORN_GROUPS: ReadonlySet<string> = new Set(['armor', 'head', 'chest', 'legs', 'feet', 'body', 'saddle']);
-
-/** The groups that work while the item is in a hand. */
-const HELD_GROUPS: ReadonlySet<string> = new Set(['mainhand', 'offhand', 'hand']);
 
 /**
  * Each player's enchantment seed, by the player's key (`playerKeyOf`). The seed is read from the
@@ -106,29 +95,6 @@ export const forgetEnchantmentSeed = (player: PlayerKeySource): void => {
     seeds.delete(playerKeyFrom(player));
 };
 
-/** Where an offer's enchantments go in the three lists the packet carries. */
-const splitBySlot = (registry: EnchantmentRegistry, picks: readonly { enchantment: string; level: number }[]) => {
-    const equipActivatedEnchants: EnchantmentInstance[] = [];
-    const heldActivatedEnchants: EnchantmentInstance[] = [];
-    const selfActivatedEnchants: EnchantmentInstance[] = [];
-
-    for (const pick of picks) {
-        const enchantType = bedrockEnchantType(pick.enchantment);
-        // Nothing to send for an enchantment the client's registry does not
-        // list. The draw still happened and taking the row still applies it;
-        // the client simply cannot draw that line of the tooltip.
-        if (enchantType === undefined) continue;
-
-        const instance = { enchantType, enchantLevel: pick.level };
-        const slots = registry.get(pick.enchantment)?.slots ?? [];
-        if (slots.some((slot) => WORN_GROUPS.has(slot))) equipActivatedEnchants.push(instance);
-        else if (slots.some((slot) => HELD_GROUPS.has(slot))) heldActivatedEnchants.push(instance);
-        else selfActivatedEnchants.push(instance);
-    }
-
-    return { equipActivatedEnchants, heldActivatedEnchants, selfActivatedEnchants };
-};
-
 /**
  * Redraws one row's picks.
  *
@@ -155,6 +121,8 @@ export const enchantmentsForRow = (
 /** One row of the table, ready to send and ready to pay for. */
 export interface EnchantingRow {
     readonly cost: number;
+    /** The one enchantment the table shows as the row's hint, or undefined for an empty row. */
+    readonly clue?: { readonly enchantment: string; readonly level: number };
     readonly picks: readonly { enchantment: string; level: number }[];
 }
 
@@ -174,69 +142,67 @@ export const enchantingRows = (
 ): readonly EnchantingRow[] =>
     enchantingOffers(registry, stack.asPredicateStack(), { seed, bookshelfPower }).map((offer, row) => ({
         cost: offer.cost,
+        ...(offer.clue === undefined ? {} : { clue: offer.clue }),
         picks: offer.cost <= 0 ? [] : enchantmentsForRow(registry, stack, seed, row, offer.cost)
     }));
 
 /**
- * The rows as `PlayerEnchantOptionsPacket` carries them.
- *
- * The net ids count from one within this set, which is what the client sends
- * back to pick a row; {@link takeEnchantingRow} reads one back out.
+ * The rows as a presenter shows them: each pick with the slot groups it works in, which Bedrock's
+ * tooltip sorts them by.
  */
-export const enchantOptionsOf = (registry: EnchantmentRegistry, rows: readonly EnchantingRow[]): ItemEnchantOption[] =>
-    rows.flatMap((row, slot) =>
-        row.cost <= 0
-            ? []
-            : [
-                  {
-                      cost: row.cost,
-                      enchants: { slot, ...splitBySlot(registry, row.picks) },
-                      // Shown in the Standard Galactic Alphabet, so it is
-                      // decoration rather than information; vanilla draws it
-                      // from a list of made-up words.
-                      enchantName: '',
-                      enchantNetId: slot + 1
-                  }
-              ]
-    );
+export const shownEnchantOffersOf = (
+    registry: EnchantmentRegistry,
+    rows: readonly EnchantingRow[]
+): ShownEnchantOffer[] =>
+    rows.map((row) => ({
+        cost: row.cost,
+        ...(row.clue === undefined ? {} : { clue: row.clue }),
+        picks: row.picks.map((pick) => ({ ...pick, slots: registry.get(pick.enchantment)?.slots ?? [] }))
+    }));
 
 /**
- * Sends the three rows to one player, or clears the table when there is
- * nothing to offer.
+ * The blocks around a table as the bookshelf count reads them, from loaded chunks only. A block
+ * whose chunk is not loaded reads as air, so it holds no shelf: the count never loads a chunk.
  */
-export const sendEnchantOptions = async (
-    player: EnchantOptionsRecipient,
-    options: readonly ItemEnchantOption[]
-): Promise<void> => {
-    const packet = new PlayerEnchantOptionsPacket({ options: [...options] });
-    await player.send(packet);
-};
+const loadedShelves = (world: Pick<World, 'loadedBlockAt'>): BookshelfWorld => ({
+    getBlockState: async (x, y, z) => ({ name: world.loadedBlockAt(x, y, z)?.name ?? 'minecraft:air' })
+});
 
 /**
- * Works out the three rows for a player at a table and sends them.
+ * Redraws an open enchanting table's three rows for whatever is now in it, and shows them.
  *
- * This is the whole call the interaction path needs: a right-click on a
- * `minecraft:enchanting_table` that puts a stack in the table's input slot
- * calls this, and the client draws real offers rather than the placeholders
- * its own preview would compute. It is also what has to be called again each
- * time the input slot changes, because the rows depend on the stack.
+ * Called when the table opens and after anything moved into or out of it, because the rows are
+ * a function of the stack. The bookshelf power is worked out here and kept on the window, so
+ * that the rows the player is shown and the row a take later applies are drawn from the same
+ * number rather than from two walks of the same bookshelves.
  *
- * @param stack - What is in the table's input slot, or undefined to clear it.
+ * @param viewer - Who is shown the rows, and whose seed draws them.
+ * @param open - The open table.
+ * @param enchantments - The server's enchantments, which the rows are drawn from.
+ * @param world - The world the table stands in, whose loaded blocks hold the bookshelves.
+ * @javaSee EnchantmentMenu.slotsChanged
  */
-export const showEnchantingTable = async (
-    player: EnchantingPlayer,
-    stack: Item | undefined,
-    at: BlockPosition
+export const refreshEnchantOptions = async (
+    viewer: EnchantOffersViewer,
+    open: OpenBlockContainer,
+    enchantments: EnchantmentRegistry,
+    world: Pick<World, 'loadedBlockAt'>
 ): Promise<void> => {
-    const registry = player.getServer().getContent().enchantments;
-    if (!stack || stack.getName() === 'minecraft:air') {
-        await sendEnchantOptions(player, []);
+    const seed = enchantmentSeedOf(viewer.keyed());
+    const stack = open.inputs[0];
+    if (stack === null || stack === undefined || stack.getName() === 'minecraft:air') {
+        await viewer.presenter.showEnchantOffers(open, [], seed);
         return;
     }
 
-    const power = await bookshelfPowerAround(player.getWorld(), at);
-    const rows = enchantingRows(registry, stack, enchantmentSeedOf(player.keyed()), power);
-    await sendEnchantOptions(player, enchantOptionsOf(registry, rows));
+    open.bookshelfPower = await bookshelfPowerAround(loadedShelves(world), {
+        x: open.position.getX(),
+        y: open.position.getY(),
+        z: open.position.getZ()
+    });
+
+    const rows = enchantingRows(enchantments, stack, seed, open.bookshelfPower);
+    await viewer.presenter.showEnchantOffers(open, shownEnchantOffersOf(enchantments, rows), seed);
 };
 
 /** What taking a row produced. */

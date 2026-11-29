@@ -32,7 +32,7 @@ import { advancementBlockUsed, advancementItemUsedOnBlock, advancementPlacedBloc
 import { blockFromContent } from '../block/Block';
 import { mayEditCommandBlocks } from '../command/commandBlockAccess';
 import { BlockRuntimeIds } from '../block/state/BlockRuntimeIds';
-import { showEnchantingTable } from '../enchantment/enchantingTable';
+import { refreshEnchantOptions } from '../enchantment/enchantingTable';
 import { blockContainerOf } from '../inventory/blockContainers';
 import { isRespawnBlock, respawnBlockWorksIn } from '../world/RespawnPoint';
 import { fillContainerLoot } from '../inventory/containerLoot';
@@ -571,9 +571,9 @@ const openContainer = (interaction: BlockInteraction, block: HookBlock): boolean
 
         // A table's offers depend on the stack in its input slot, and nothing is in it the
         // moment it opens - so this clears the rows rather than leaving the client's own
-        // placeholders, and `showEnchantingTable` is called again once something goes in.
-        if (container.screen === WindowTypes.ENCHANTMENT) {
-            await showEnchantingTable(player, undefined, interaction.position);
+        // placeholders, and `refreshEnchantOptions` is called again once something goes in.
+        if (container.screen === WindowTypes.ENCHANTMENT && opened !== undefined) {
+            await refreshEnchantOptions(session, opened, interaction.content.enchantments, session.getWorld());
         }
     })().catch((error: unknown) => player.getServer().getLogger().error(error));
 

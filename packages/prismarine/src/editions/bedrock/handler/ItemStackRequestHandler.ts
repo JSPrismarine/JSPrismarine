@@ -41,8 +41,8 @@ import { FURNACE_RESULT_SLOT, isCookingStation } from '../../../world/cooking';
 import type { HandlerLog, HandlerServices, InputContext } from '../../../player/context/HandlerContext';
 import type { InputLaneHandler } from '../../../player/context/SessionHandler';
 import { selectTrade } from './tradeScreen';
+import { refreshEnchantOptions } from '../../../enchantment/enchantingTable';
 import {
-    refreshEnchantOptions,
     takeAnvilResult,
     takeEnchantOption,
     WORKSTATION_ITEM,
@@ -367,7 +367,7 @@ export default class ItemStackRequestHandler implements InputLaneHandler<ItemSta
                 for (const work of after) await work();
 
                 // Redrawn whenever the item in the table changed, which is what
-                // `showEnchantingTable` says it has to be called for: the three rows are a
+                // `refreshEnchantOptions` says it has to be called for: the three rows are a
                 // function of the stack. The bookshelf count it keeps on the window can be set
                 // after a later request of the same step has run, and that is the count to read
                 // then: a row the client picks comes from the rows it was sent, and this send

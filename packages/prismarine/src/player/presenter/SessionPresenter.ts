@@ -52,6 +52,22 @@ export type MessageKind = 'raw' | 'chat' | 'translation' | 'system' | 'announcem
  */
 export type MoveMode = 'normal' | 'respawn' | 'teleport' | 'headRotation';
 
+/** One enchantment at one level, by its namespaced id. */
+export interface ShownEnchantment {
+    readonly enchantment: string;
+    readonly level: number;
+}
+
+/** One of an enchanting table's three rows, as a presenter shows it. */
+export interface ShownEnchantOffer {
+    /** The level the row asks for, or 0 for a row the table shows empty. */
+    readonly cost: number;
+    /** The one enchantment the row shows as its hint, or undefined for an empty row. */
+    readonly clue?: ShownEnchantment;
+    /** Every enchantment taking the row applies, with the slot groups each one works in. */
+    readonly picks: readonly (ShownEnchantment & { readonly slots: readonly string[] })[];
+}
+
 /** One player's place and facing, as a session's client is told it. */
 export interface ShownMove {
     readonly runtimeId: bigint;
@@ -574,6 +590,15 @@ export interface SessionPresenter {
 
     /** Shows the open trade screen the trader's offers as they stand, after a trade or a restock. */
     showTradeOffers(window: OpenBlockContainer): Promise<void>;
+
+    /**
+     * Shows an open enchanting table's three rows, or clears them when `offers` is empty.
+     *
+     * @param window - The open table.
+     * @param offers - The rows, cheapest first.
+     * @param seed - The player's enchantment seed, which a Java client draws the rows' runes from.
+     */
+    showEnchantOffers(window: OpenBlockContainer, offers: readonly ShownEnchantOffer[], seed: number): Promise<void>;
 
     /** Shows the properties of the open screen that changed, by id, which is how a progress bar moves. */
     showContainerData(window: OpenBlockContainer, properties: ReadonlyMap<number, number>): Promise<void>;

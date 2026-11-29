@@ -116,6 +116,7 @@ import type {
     ShownChatSender,
     ShownCommands,
     ShownContainer,
+    ShownEnchantOffer,
     ShownDeath,
     ShownDimension,
     ShownEntityMove,
@@ -143,6 +144,7 @@ import { HOTBAR_SIZE } from '../../inventory/EntityInventory';
 import type { Item } from '../../item/Item';
 import type { OpenBlockContainer } from '../../player/PlayerSession';
 import { shownStackOf } from '../../player/presenter/shownInventory';
+import { javaEnchantPropertiesOf } from './javaEnchanting';
 import { javaScreenOf } from './javaScreens';
 import { INVENTORY_RESULT_SLOT } from '../../inventory/inventoryWindow';
 import {
@@ -1122,6 +1124,19 @@ export class JavaPresenter implements SessionPresenter {
 
     /** Sends nothing: no trade screen is open on a Java client; see {@link openContainer}. */
     public async showTradeOffers(): Promise<void> {}
+
+    /** Sends the enchantment menu's ten `Set Container Property` values, while the table is the open screen. */
+    public async showEnchantOffers(
+        window: OpenBlockContainer,
+        offers: readonly ShownEnchantOffer[],
+        seed: number
+    ): Promise<void> {
+        const open = this.openScreen;
+        if (open?.window !== window.windowId || open.screen !== WindowTypes.ENCHANTMENT) return;
+        for (const property of javaEnchantPropertiesOf(offers, seed)) {
+            this.send(ContainerSetData, { window: open.window, ...property });
+        }
+    }
 
     /**
      * Sends `Set Container Property` for each property of the open cooking station or brewing
