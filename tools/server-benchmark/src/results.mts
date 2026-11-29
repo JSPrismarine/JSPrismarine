@@ -72,6 +72,11 @@ export interface RunResult {
     readonly startedAt: string;
     /** Load averages just before the server started and just after it exited. */
     readonly load: { readonly before: LoadAverages; readonly after: LoadAverages };
+    /**
+     * Cores the whole machine kept busy just before the server started, over two seconds. Absent
+     * in files written before it was recorded.
+     */
+    readonly busyBefore?: number;
     /** From starting the process to the first bot standing in the world. Indicative only. */
     readonly startupMs: number | null;
     /** CPU the server's process tree used from starting until the first bot joined. */
@@ -149,7 +154,12 @@ export interface RoundResult {
     readonly round: number;
     readonly order: readonly ServerId[];
     readonly load: { readonly start: LoadAverages; readonly end: LoadAverages };
-    /** One minute load at most {@link BenchmarkResults.quietLoadLimit} at both ends. */
+    /** Cores the machine kept busy at the round's start and end. Absent in files written before it was recorded. */
+    readonly busy?: { readonly start: number; readonly end: number };
+    /**
+     * At most {@link BenchmarkResults.quietBusyLimit} cores busy at both ends, or in a file written
+     * before that was recorded, a one minute load at most {@link BenchmarkResults.quietLoadLimit}.
+     */
     readonly quiet: boolean;
 }
 
@@ -180,11 +190,21 @@ export interface BenchmarkResults {
     /** The servers this file measured; a run on a host without one of them leaves it out. */
     readonly servers: Readonly<Partial<Record<ServerId, ServerDescription>>>;
     readonly scenarios: readonly ScenarioDescription[];
-    /** The one minute load a round may show at either end and still count as quiet. */
+    /**
+     * The one minute load a quiet round shows at most at either end: a quarter of the logical CPUs,
+     * and at least 1. Files written before {@link BenchmarkResults.quietBusyLimit} judged rounds by it.
+     */
     readonly quietLoadLimit: number;
+    /**
+     * The cores the machine may keep busy at either end of a round, and before a run starts, for
+     * the round to count as quiet. Absent in files written before it, which judged by the load.
+     */
+    readonly quietBusyLimit?: number;
     readonly harness: {
-        /** The longest wait before a run for the one minute load to fall to {@link BenchmarkResults.quietLoadLimit}. */
+        /** The longest wait before a run for the machine to settle. */
         readonly cooldownMaxMs: number;
+        /** How long each reading of the machine's busy cores watched it. Absent in older files. */
+        readonly busyWindowMs?: number;
         /** How long no terrain may arrive before a step counts as settled. */
         readonly settleQuietMs: number;
         /** How often memory is sampled. */

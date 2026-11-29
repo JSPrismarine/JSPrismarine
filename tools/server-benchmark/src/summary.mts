@@ -188,12 +188,13 @@ export const median = (values: readonly number[]): number | null => {
     return sorted.length % 2 === 0 ? (sorted[middle - 1]! + upper) / 2 : upper;
 };
 
-/** Whether a reading is quiet: the one minute load at most the limit. */
-export const isQuietLoad = (oneMinute: number, limit: number): boolean => oneMinute <= limit;
+/** Whether a reading is quiet: at most `limit` cores of the machine busy. */
+export const isQuietBusy = (busyCores: number, limit: number): boolean => busyCores <= limit;
 
 /**
- * The one minute load a quiet reading may show: a quarter of the logical CPUs, and at least 1,
- * the criterion `packages/worldgen/benchmarks/run.mts` uses.
+ * How busy a quiet machine may be, in cores, and the one minute load a quiet reading showed in
+ * files written before the busy cores were recorded: a quarter of the logical CPUs, and at least
+ * 1, the criterion `packages/worldgen/benchmarks/run.mts` uses.
  */
 export const quietLoadLimit = (logicalCpus: number): number => Math.max(1, logicalCpus / 4);
 

@@ -5,23 +5,23 @@ env:
     GIT_CONFIG_KEY_0: init.defaultBranch
     GIT_CONFIG_VALUE_0: master
     # At most this many push or scheduled runs measure in any window of this many hours, so pushes
-    # never queue hour-long runs back to back. A run past the limit finishes in seconds without
-    # measuring; the next push or the weekly run after the window measures the newest master. A
+    # never queue runs back to back. A run past the limit finishes in seconds without measuring; the
+    # next push or the daily run after the window measures the newest master. A
     # dispatch from the Actions tab is never held back and does not count toward the limit. Each run
     # writes its own results file, so every run that measures on one day stays in the history.
     BENCHMARK_MAX_RUNS: '1'
-    BENCHMARK_WINDOW_HOURS: '6'
+    BENCHMARK_WINDOW_HOURS: '2'
 
 # Runs JSPrismarine, Pumpkin and the pinned Bedrock Dedicated Server under one bot workload and
-# records what each costs, for the benchmark page on the docs site. A run takes more than an hour,
-# so it never runs on pull requests. It runs when master changes something that can move the
-# figures, weekly, and on demand; push and scheduled runs measure no more often than the limit
+# records what each costs, for the benchmark page on the docs site. A run takes most of an hour, so
+# it never runs on pull requests. It runs when master changes something that can move the figures,
+# daily, and on demand; push and scheduled runs measure no more often than the limit
 # above. A scheduled or push run whose inputs match the newest results file's ends without
 # measuring. The workflow commits each results file straight to master. Bedrock Dedicated Server ships for Linux x86-64 only, which is why this runs on a Linux
 # x86-64 runner, where all three servers run natively.
 on:
     schedule:
-        - cron: '23 3 * * 1'
+        - cron: '23 3 * * *'
     push:
         branches:
             - master
@@ -44,7 +44,7 @@ on:
             rounds:
                 description: Rounds to run; each runs every server once per scenario.
                 required: false
-                default: '5'
+                default: '3'
                 type: string
 
 # One run at a time, and a push never cancels a run that is measuring. GitHub keeps one pending
@@ -146,9 +146,9 @@ jobs:
         # A fixed image rather than `ubuntu-latest`, so runs compare on the same system. The CPU
         # model still varies between GitHub's machines; every results file records the one it got.
         runs-on: ubuntu-26.04
-        timeout-minutes: 300
+        timeout-minutes: 120
         env:
-            ROUNDS: ${{ inputs.rounds || '5' }}
+            ROUNDS: ${{ inputs.rounds || '3' }}
         outputs:
             measured: ${{ steps.bench.outcome == 'success' }}
         steps:

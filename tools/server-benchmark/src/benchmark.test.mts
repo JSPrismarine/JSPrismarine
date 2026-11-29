@@ -4,7 +4,7 @@ import path from 'node:path';
 
 import { beforeAll, describe, expect, it } from 'vitest';
 
-import { roundOrder, runOnce, stepTarget } from './benchmark.mts';
+import { busyCoresBetween, roundOrder, runOnce, stepTarget } from './benchmark.mts';
 import { PLAY_BEHAVIORS } from './fleet.mts';
 import { SERVERS } from './servers.mts';
 
@@ -22,6 +22,34 @@ describe('roundOrder', () => {
         for (const position of [0, 1, 2]) {
             expect(new Set(orders.map((order) => order[position]))).toEqual(new Set(servers));
         }
+    });
+});
+
+describe('busyCoresBetween', () => {
+    it("sums each CPU's busy share, so a core's worth of work reads 1 however it is spread", () => {
+        const before = [
+            { busy: 0, total: 0 },
+            { busy: 0, total: 0 }
+        ];
+
+        expect(
+            busyCoresBetween(before, [
+                { busy: 1_000, total: 1_000 },
+                { busy: 0, total: 1_000 }
+            ])
+        ).toBe(1);
+        expect(
+            busyCoresBetween(before, [
+                { busy: 500, total: 1_000 },
+                { busy: 500, total: 1_000 }
+            ])
+        ).toBe(1);
+        expect(
+            busyCoresBetween(before, [
+                { busy: 100, total: 1_000 },
+                { busy: 0, total: 1_000 }
+            ])
+        ).toBe(0.1);
     });
 });
 
@@ -69,7 +97,7 @@ describe('runOnce against JSPrismarine', { tags: ['performance'] }, () => {
                 readyTimeoutMs: 240_000,
                 loginTimeoutMs: 60_000,
                 stopTimeoutMs: 60_000,
-                quietLoadLimit: Number.POSITIVE_INFINITY,
+                quietBusyLimit: Number.POSITIVE_INFINITY,
                 cooldownMs: 60_000,
                 log: () => {}
             });
