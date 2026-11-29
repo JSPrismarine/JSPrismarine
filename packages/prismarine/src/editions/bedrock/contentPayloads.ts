@@ -41,6 +41,7 @@ import {
 } from '@jsprismarine/protocol/bedrock/payload';
 
 import { canonicalItemData } from '../../network/codec/itemData';
+import { recordPackItemIds } from '../../item/packItemIds';
 import { isRecord } from '../../utils/isRecord';
 import { blockTranslationFor } from '../../network/codec/blockTranslation';
 import { assertContentPaletteAgrees } from './contentPalette';
@@ -537,6 +538,12 @@ const remember = (
         cache.set(content, byVersion);
     }
     byVersion.set(versionOf(options), built);
+    const { table } = options.itemData ?? canonicalItemData;
+    recordPackItemIds(
+        content,
+        versionOf(options),
+        built.items.filter((entry) => table[entry.name] === undefined)
+    );
 
     return built;
 };

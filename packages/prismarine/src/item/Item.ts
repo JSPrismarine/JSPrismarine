@@ -41,6 +41,7 @@ import type { ProtocolContext } from '@jsprismarine/protocol';
 import NetworkPacket from '@jsprismarine/protocol/NetworkPacket';
 import { storedItem } from '../inventory/persistence';
 import { holderSetIncludes } from './holderSets';
+import { packItemIdOf } from './packItemIds';
 import type { TagLookup } from './holderSets';
 import { itemUserDataTag } from './userData';
 import { stackComponentsOf } from './stackComponents';
@@ -343,13 +344,14 @@ export class Item {
     }
 
     /**
-     * This item's number under one protocol version's table, falling back to the number the
-     * stack was constructed with for a name no captured table has - which is how an item this
-     * server invented reaches a client at all. A vanilla item the version lacks goes out as the
-     * substitute {@link wireRuntimeIdOf} names.
+     * This item's number under one protocol version's table. A name no captured table has is a
+     * pack item, which goes out under the number the join payloads gave it, or the number the
+     * stack was constructed with when its content has no payloads for that version. A vanilla
+     * item the version lacks goes out as the substitute {@link wireRuntimeIdOf} names.
      */
     private runtimeIdIn(itemData: ProtocolItemData): number {
-        return wireRuntimeIdOf(itemData, this.name, this.runtimeId);
+        const packId = packItemIdOf(this.content, itemData.protocolVersion, this.name);
+        return wireRuntimeIdOf(itemData, this.name, packId ?? this.runtimeId);
     }
 
     /** The stack's damage or variant value, which the wire carries beside the id. */
