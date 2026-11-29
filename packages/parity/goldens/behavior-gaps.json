@@ -4021,11 +4021,6 @@
             "reason": "In Java: A client sees an entity hurt, the direction it was hurt from, and the arm swings and critical hits of others. For a Java client here: play/clientbound/hurt_animation is never sent; play/clientbound/damage_event is never sent; play/clientbound/animate is never sent; play/clientbound/swing_animation is never sent.",
             "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3767"
         },
-        "containers:anvil": {
-            "kind": "deferred",
-            "reason": "In Java: A client names the item in an anvil. For a Java client here: play/serverbound/rename_item is not read.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3769"
-        },
         "containers:beacon": {
             "kind": "deferred",
             "reason": "In Java: A client chooses a beacon's effects. For a Java client here: play/serverbound/set_beacon is not read.",
