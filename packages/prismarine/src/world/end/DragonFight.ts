@@ -8,6 +8,7 @@
  * is spent and the experience is paid. Four crystals can start the pillar-reset sequence that
  * summons the dragon again.
  */
+import type { BlockPosition } from '@jsprismarine/blocks';
 import type { EntityPosition } from '@jsprismarine/entities';
 import { dragonPhaseState } from '@jsprismarine/entity-goals/goals/dragonPhases';
 import { blockState, endGateway, endPodium, endSpike, endSpikesForSeed, shuffledCopy } from '@jsprismarine/features';
@@ -73,22 +74,58 @@ const FIRST_KILL_EXPERIENCE = 12000;
 /** Experience for every kill after the first. */
 const REPEAT_KILL_EXPERIENCE = 500;
 
-/** The dragon heals one point this often while a crystal is near, Java's `checkCrystals` cadence. */
+/** The dragon heals one point this often from the crystal it holds, Java's `checkCrystals` cadence. */
 const CRYSTAL_HEAL_INTERVAL = 10;
 
-/** How close a crystal must be to heal the dragon, Java's `nearestCrystal` search radius. */
-const CRYSTAL_HEAL_RADIUS = 32;
+/** How far past the dragon's box a crystal may stand to heal it, Java's `inflate(32.0)` search. */
+const CRYSTAL_HEAL_REACH = 32;
 
 /** How far a crystal's breaker may stand from it, Java's `CRYSTAL_DESTROY_TARGETING` range. */
 const CRYSTAL_BREAKER_REACH = 64;
 
-/** The four crystals sit three blocks from the podium center, Java's respawn portal shape. */
-const RESPAWN_CRYSTAL_OFFSETS = [
-    { x: 3, z: 0 },
-    { x: -3, z: 0 },
-    { x: 0, z: 3 },
-    { x: 0, z: -3 }
-] as const;
+/**
+ * The four cells a respawn crystal must touch, two blocks out from the exit portal's center and
+ * one up, over the portal's end portal ring. A crystal placed on the bedrock rim three blocks out
+ * stands half a block into one of them, since it is two blocks wide.
+ *
+ * @param origin - The exit portal's center, the podium's rim level.
+ * @javaSee EnderDragonFight.tryRespawn
+ */
+export const respawnCrystalCells = (origin: BlockPosition): BlockPosition[] =>
+    [
+        { x: 2, z: 0 },
+        { x: -2, z: 0 },
+        { x: 0, z: 2 },
+        { x: 0, z: -2 }
+    ].map(({ x, z }) => ({ x: origin.x + x, y: origin.y + 1, z: origin.z + z }));
+
+/**
+ * Whether an entity's box overlaps a block cell, as Java's `getEntitiesOfClass` over
+ * `new AABB(pos)` finds it. A box that only touches the cell's face does not count.
+ *
+ * @param feet - The entity's feet, the bottom center of its box.
+ */
+export const boxOverlapsCell = (
+    feet: EntityPosition,
+    box: { readonly width: number; readonly height: number },
+    cell: BlockPosition
+): boolean => {
+    const half = box.width / 2;
+    return (
+        feet.x - half < cell.x + 1 &&
+        feet.x + half > cell.x &&
+        feet.y < cell.y + 1 &&
+        feet.y + box.height > cell.y &&
+        feet.z - half < cell.z + 1 &&
+        feet.z + half > cell.z
+    );
+};
+
+/** How many crystals start a respawn, one per side of the exit portal. */
+const RESPAWN_CRYSTAL_COUNT = 4;
+
+/** How much a crystal's breaking hurts the dragon it was healing, Java's `onCrystalDestroyed`. */
+const CRYSTAL_DESTROYED_DAMAGE = 10;
 
 /** Java waits 100 ticks before the pillars start moving. */
 const RESPAWN_PREPARE_TICKS = 100;
@@ -162,6 +199,13 @@ export class DragonFight {
     private playerNear = false;
     /** The percent last sent, so health that did not change costs no packet. */
     private lastBarPercent: number | undefined;
+    /**
+     * The runtime id of the crystal healing the dragon, Java's `EnderDragon.nearestCrystal`. Its
+     * breaking hurts the dragon; see {@link DragonFight.onCrystalDestroyed}.
+     *
+     * @javaSee EnderDragon.nearestCrystal
+     */
+    private healingCrystal: number | undefined;
     /** Whether the missing dragon type has been reported, so the log says it once. */
     private reportedMissingDragonType = false;
     /** A saved respawn first waits for its portal chunks before checking the crystal identities. */
@@ -246,7 +290,7 @@ export class DragonFight {
         this.resolveDragon();
         if (this.dragon === undefined) return;
 
-        if (this.ticks % CRYSTAL_HEAL_INTERVAL === 0) this.healFromCrystals(this.dragon);
+        if (this.ticks % CRYSTAL_HEAL_INTERVAL === 0) this.checkCrystals(this.dragon);
         this.updateBar(this.dragon);
     }
 
@@ -342,10 +386,10 @@ export class DragonFight {
         const origin = this.fight.exitPortalLocation;
         if (origin === undefined) return false;
 
-        const crystals = RESPAWN_CRYSTAL_OFFSETS.map(({ x, z }) =>
-            this.findCrystalAt({ x: origin.x + x, y: origin.y + 2, z: origin.z + z })
-        ).filter((crystal) => crystal !== undefined);
-        if (crystals.length !== RESPAWN_CRYSTAL_OFFSETS.length) return false;
+        const crystals = respawnCrystalCells(origin)
+            .map((cell) => this.findCrystalTouching(cell))
+            .filter((crystal) => crystal !== undefined);
+        if (crystals.length !== RESPAWN_CRYSTAL_COUNT) return false;
 
         this.fight.respawnCrystalIds = crystals.map((crystal) => crystal.persistentIdentity);
         this.fight.respawnStage = 'start';
@@ -357,52 +401,83 @@ export class DragonFight {
 
     /**
      * Aborts when a driving crystal is destroyed; chunk unloads remain resumable. Any other
-     * crystal destroyed while the dragon lives turns a circling dragon on a player, Java's
-     * `EnderDragon.onCrystalDestroyed`.
+     * crystal destroyed while the dragon lives answers as Java's `EnderDragon.onCrystalDestroyed`
+     * does: the crystal that was healing the dragon hurts it, and a circling dragon turns on a
+     * player.
+     *
+     * @javaSee EnderDragon.onCrystalDestroyed
      */
     public onCrystalDestroyed(crystal: DataEntity, reason: string): void {
         const destroyed = reason === 'death' || reason === 'death_behavior' || reason === 'explosion';
+        const healing = this.healingCrystal === crystal.id;
+        if (healing) this.healingCrystal = undefined;
         if (this.fight.respawnCrystalIds.includes(crystal.persistentIdentity)) {
             if (destroyed) this.abortRespawn();
             return;
         }
-        if (destroyed) this.turnDragonOnCrystalBreaker(crystal);
+        if (!destroyed) return;
+
+        const dragon = this.dragon;
+        if (dragon === undefined || dragon.removed !== undefined) return;
+        const breaker = this.crystalBreaker(crystal);
+        if (healing) this.hurtByCrystal(dragon, breaker);
+        if (breaker !== undefined) this.turnDragonOn(dragon, breaker);
     }
 
     /**
-     * Java's `EnderDragon.onCrystalDestroyed` and `DragonHoldingPatternPhase.onCrystalDestroyed`:
-     * the player who broke the crystal, or the player nearest it within 64 blocks, becomes the
-     * target of a strafe, if the dragon is circling. The dragon's phase is its saved component
-     * state, which its phase goals read.
+     * The player Java's `EnderDragon.onCrystalDestroyed` holds answerable for a broken crystal:
+     * the player who broke it, or the player nearest it within 64 blocks.
      *
      * @javaSource EnderDragon.onCrystalDestroyed
      */
-    private turnDragonOnCrystalBreaker(crystal: DataEntity): void {
-        const dragon = this.dragon;
-        if (dragon === undefined || dragon.removed !== undefined) return;
+    private crystalBreaker(crystal: DataEntity): number | undefined {
+        const players = this.world.dataEntities().runtime.host.players();
+        const breaker = crystal.body.damage.last()?.sourceId;
+        if (players.some((candidate) => candidate.id === breaker)) return breaker;
+
+        let nearest = CRYSTAL_BREAKER_REACH * CRYSTAL_BREAKER_REACH;
+        let player: number | undefined;
+        for (const candidate of players) {
+            const dx = candidate.position.x - crystal.position.x;
+            const dy = candidate.position.y - crystal.position.y;
+            const dz = candidate.position.z - crystal.position.z;
+            const away = dx * dx + dy * dy + dz * dz;
+            if (away <= nearest) {
+                nearest = away;
+                player = candidate.id;
+            }
+        }
+        return player;
+    }
+
+    /**
+     * The blow a dragon takes when the crystal healing it breaks: ten points of explosion damage
+     * to the head, which lands whole, from the crystal's breaker.
+     *
+     * @javaSee EnderDragon.onCrystalDestroyed
+     */
+    private hurtByCrystal(dragon: DataEntity, breaker: number | undefined): void {
+        this.world.dataEntities().runtime.damage({
+            target: dragon.id,
+            ...(breaker === undefined ? {} : { attacker: breaker }),
+            cause: 'entity_explosion',
+            amount: CRYSTAL_DESTROYED_DAMAGE,
+            source: { route: 'mob_attack', part: 'head' }
+        });
+    }
+
+    /**
+     * `DragonHoldingPatternPhase.onCrystalDestroyed`: a circling dragon strafes the crystal's
+     * breaker. The dragon's phase is its saved component state, which its phase goals read.
+     *
+     * @javaSee DragonHoldingPatternPhase.onCrystalDestroyed
+     */
+    private turnDragonOn(dragon: DataEntity, player: number): void {
+        if (dragon.removed !== undefined) return;
         const phase = dragon.instance.componentState.get(dragonPhaseState);
         if ((phase?.phase ?? 'holding_pattern') !== 'holding_pattern') return;
 
-        const { runtime } = this.world.dataEntities();
-        const players = runtime.host.players();
-        const breaker = crystal.body.damage.last()?.sourceId;
-        let player = players.find((candidate) => candidate.id === breaker);
-        if (player === undefined) {
-            let nearest = CRYSTAL_BREAKER_REACH * CRYSTAL_BREAKER_REACH;
-            for (const candidate of players) {
-                const dx = candidate.position.x - crystal.position.x;
-                const dy = candidate.position.y - crystal.position.y;
-                const dz = candidate.position.z - crystal.position.z;
-                const away = dx * dx + dy * dy + dz * dz;
-                if (away <= nearest) {
-                    nearest = away;
-                    player = candidate;
-                }
-            }
-        }
-        if (player === undefined) return;
-
-        dragon.body.target = player.id;
+        dragon.body.target = player;
         dragon.instance.componentState.set(dragonPhaseState, {
             phase: 'strafe_player',
             flameCount: phase?.flameCount ?? 0,
@@ -491,15 +566,10 @@ export class DragonFight {
         this.fight.respawnTime = 0;
     }
 
-    /** Finds a crystal whose feet occupy one exact block cell. */
-    private findCrystalAt(at: { x: number; y: number; z: number }): DataEntity | undefined {
+    /** The first crystal whose box overlaps one block cell; see {@link boxOverlapsCell}. */
+    private findCrystalTouching(cell: BlockPosition): DataEntity | undefined {
         for (const entity of this.world.dataEntities().runtime.entities())
-            if (
-                entity.identifier === CRYSTAL_IDENTIFIER &&
-                Math.floor(entity.position.x) === at.x &&
-                entity.position.y === at.y &&
-                Math.floor(entity.position.z) === at.z
-            )
+            if (entity.identifier === CRYSTAL_IDENTIFIER && boxOverlapsCell(entity.position, entity.facts.box, cell))
                 return entity;
         return undefined;
     }
@@ -510,7 +580,7 @@ export class DragonFight {
         for (const entity of this.world.dataEntities().runtime.entities())
             if (entity.identifier === CRYSTAL_IDENTIFIER) liveIds.add(entity.persistentIdentity);
         return (
-            this.fight.respawnCrystalIds.length === RESPAWN_CRYSTAL_OFFSETS.length &&
+            this.fight.respawnCrystalIds.length === RESPAWN_CRYSTAL_COUNT &&
             this.fight.respawnCrystalIds.every((id) => liveIds.has(id))
         );
     }
@@ -838,7 +908,9 @@ export class DragonFight {
         return undefined;
     }
 
+    /** Tracks a dragon, which holds no healing crystal of its own until its next crystal check. */
     private adopt(dragon: DataEntity): void {
+        if (this.dragon?.persistentIdentity !== dragon.persistentIdentity) this.healingCrystal = undefined;
         this.dragon = dragon;
         this.fight.dragonUniqueId = dragon.persistentIdentity;
         this.sent(this.bar.setActorUniqueId(this.actorIdOf(dragon)));
@@ -849,25 +921,49 @@ export class DragonFight {
         return BigInt(dragon.id);
     }
 
-    /** Java's `checkCrystals`: one point of health per ten ticks while a crystal is within 32. */
-    private healFromCrystals(dragon: DataEntity): void {
+    /**
+     * Java's `checkCrystals`: the dragon holds the nearest crystal within 32 blocks of its box and
+     * heals one point from it every ten ticks. Java draws a new nearest crystal on a one-in-ten
+     * roll each tick; this fight looks again on each ten-tick check instead, which is the same
+     * cadence on average and makes no draw.
+     *
+     * @javaSee EnderDragon.checkCrystals
+     */
+    private checkCrystals(dragon: DataEntity): void {
+        this.healingCrystal = this.nearestCrystal(dragon)?.id;
+        if (this.healingCrystal === undefined) return;
+
         const health = dragon.instance.attributes.get('health');
         if (health === undefined || health.current <= 0 || health.current >= health.max) return;
-        if (!this.crystalNear(dragon)) return;
-
         dragon.instance.attributes.set('health', health.current + 1);
     }
 
-    private crystalNear(dragon: DataEntity): boolean {
-        const radiusSquared = CRYSTAL_HEAL_RADIUS * CRYSTAL_HEAL_RADIUS;
+    /** The crystal nearest the dragon's position whose box meets the dragon's grown by 32 blocks. */
+    private nearestCrystal(dragon: DataEntity): DataEntity | undefined {
+        const reachX = dragon.facts.box.width / 2 + CRYSTAL_HEAL_REACH;
+        const below = CRYSTAL_HEAL_REACH;
+        const above = dragon.facts.box.height + CRYSTAL_HEAL_REACH;
+        let nearest: DataEntity | undefined;
+        let nearestDistance = Number.POSITIVE_INFINITY;
         for (const entity of this.world.dataEntities().runtime.entities()) {
-            if (entity.identifier !== CRYSTAL_IDENTIFIER) continue;
+            if (entity.identifier !== CRYSTAL_IDENTIFIER || entity.removed !== undefined) continue;
+            const half = entity.facts.box.width / 2;
             const dx = entity.position.x - dragon.position.x;
             const dy = entity.position.y - dragon.position.y;
             const dz = entity.position.z - dragon.position.z;
-            if (dx * dx + dy * dy + dz * dz <= radiusSquared) return true;
+            const overlaps =
+                Math.abs(dx) < reachX + half &&
+                Math.abs(dz) < reachX + half &&
+                dy < above &&
+                dy + entity.facts.box.height > -below;
+            if (!overlaps) continue;
+            const distance = dx * dx + dy * dy + dz * dz;
+            if (distance < nearestDistance) {
+                nearestDistance = distance;
+                nearest = entity;
+            }
         }
-        return false;
+        return nearest;
     }
 
     /** Follows the dragon's health onto the bar, sending only when the percent moved. */
