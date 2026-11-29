@@ -34,7 +34,7 @@ one. It is a `BlockWorld`, described below.
 | Group | Methods |
 | --- | --- |
 | Blocks | `getBlock`, `setBlock`, `propertiesOf`, `lightDampeningOf`, `flammabilityOf`, `hasBlockTag`, `hasSturdyTopFace`, `isSolid`, `isFaceSturdy` |
-| Items and entities | `dropItem`, `destroyBlock`, `spawnEntity`, `removeEntity`, `entitiesAt` |
+| Items and entities | `dropItem`, `destroyBlock`, `spawnEntity`, `removeEntity`, `entitiesAt`, `isLivingEntity` |
 | Effects | `playSound`, `spawnParticle` |
 | Scheduling | `scheduleTick(position, delay, kind?, priority?)`, `willTickThisTick` |
 | Block entities | `getBlockData`, `setBlockData` |
@@ -313,7 +313,7 @@ basalt, deepslate, bone blocks, chains and froglights turn like logs whatever fa
 | `door` | <!-- fact:blockBehaviors.blocks.door -->22<!-- /fact --> | onPlace, onBreak, onNeighborChanged, onRandomTick, onPlayerInteract, onRedstoneUpdate | Places the upper half, picks the hinge from its neighbors, toggles both halves on interact unless it is iron or the player sneaks with an item, lets sneaking wax or scrape copper doors, follows redstone, and breaks with its other half. |
 | `trapdoor` | <!-- fact:blockBehaviors.blocks.trapdoor -->22<!-- /fact --> | onBreak, onRandomTick, onPlayerInteract, onRedstoneUpdate | Toggles open_bit on interact unless it is iron or the player sneaks with an item, lets sneaking wax or scrape copper trapdoors, follows redstone, and oxidizes when it is copper. |
 | `ore` | <!-- fact:blockBehaviors.blocks.ore -->20<!-- /fact --> | onBreak | Drops the ore item and its experience; an unlisted ore drops itself. |
-| `pressure_plate` | <!-- fact:blockBehaviors.blocks.pressure_plate -->17<!-- /fact --> | onPlace, onNeighborChanged, onTick, onStepOn | Checks support on placement and puts out redstone_signal while something stands on it, with the weighted plates counting entities, and releases on a scheduled tick. |
+| `pressure_plate` | <!-- fact:blockBehaviors.blocks.pressure_plate -->17<!-- /fact --> | onPlace, onNeighborChanged, onTick, onStepOn, beforeOnPlayerPlace | Refuses a placement without a rigid or center-holding block below and pops when it loses one, puts out redstone_signal while something it senses stands on it, with the stone plates sensing only mobs and the weighted plates counting entities, and releases on a scheduled tick. |
 | `button` | <!-- fact:blockBehaviors.blocks.button -->15<!-- /fact --> | onPlace, onNeighborChanged, onTick, onPlayerInteract | Checks support on placement, presses on interact, powers for 30 ticks on wood and 20 on stone, then releases on the scheduled tick. |
 | `fence` | <!-- fact:blockBehaviors.blocks.fence -->15<!-- /fact --> | onPlace, onBreak, onNeighborChanged, onRandomTick, onPlayerInteract | Recomputes the four minecraft:connection states, and waxes, scrapes and oxidizes when it is copper. Iron bars follow the pane rule, which refuses fences. |
 | `crop` | <!-- fact:blockBehaviors.blocks.crop -->15<!-- /fact --> | onBreak, onNeighborChanged, onRandomTick, onPlayerInteract | Advances growth on a random tick at a chance the farmland moisture sets, pops off anything but farmland, and harvests the berry blocks on interact. |

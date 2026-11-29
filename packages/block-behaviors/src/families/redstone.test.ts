@@ -520,6 +520,79 @@ describe('pressurePlateFamily', () => {
     });
 });
 
+describe('pressurePlateFamily: sensitivity', () => {
+    const below = { x: 0, y: -1, z: 0 };
+    const plateWith = (identifier: string, entity: string) => {
+        const harness = bindFamily(pressurePlateFamily, identifier);
+        harness.dimension.livingEntities = new Set(['minecraft:player', 'minecraft:pig']);
+        harness.dimension.set(below, 'minecraft:stone');
+        harness.dimension.set(origin, identifier, { redstone_signal: 0 });
+        harness.dimension.addEntity(entity, origin);
+        harness.stepOn(origin, { identifier: entity, position: origin });
+        return harness;
+    };
+
+    it.each(['minecraft:stone_pressure_plate', 'minecraft:polished_blackstone_pressure_plate'])(
+        'leaves %s up under a dropped item and pushes it down under a mob',
+        (identifier) => {
+            const item = plateWith(identifier, 'minecraft:item');
+            expect(item.dimension.stateAt(origin, 'redstone_signal')).toBe(0);
+            expect(item.dimension.scheduled).toEqual([]);
+            expect(item.dimension.blockSounds).toEqual([]);
+
+            const pig = plateWith(identifier, 'minecraft:pig');
+            expect(pig.dimension.stateAt(origin, 'redstone_signal')).toBe(15);
+        }
+    );
+
+    it('releases a stone plate a mob left even while an item still lies on it', () => {
+        const harness = plateWith('minecraft:stone_pressure_plate', 'minecraft:pig');
+        harness.dimension.addEntity('minecraft:item', origin);
+        harness.dimension.removeEntity(1);
+
+        harness.tick(origin);
+
+        expect(harness.dimension.stateAt(origin, 'redstone_signal')).toBe(0);
+    });
+
+    it.each(['minecraft:wooden_pressure_plate', 'minecraft:light_weighted_pressure_plate'])(
+        'pushes %s down under a dropped item',
+        (identifier) => {
+            expect(
+                plateWith(identifier, 'minecraft:item').dimension.stateAt(origin, 'redstone_signal')
+            ).toBeGreaterThan(0);
+        }
+    );
+});
+
+describe('pressurePlateFamily: support', () => {
+    const below = { x: 0, y: -1, z: 0 };
+    const plate = 'minecraft:stone_pressure_plate';
+
+    it('refuses a placement on another pressure plate and allows one on stone', () => {
+        const harness = bindFamily(pressurePlateFamily, plate);
+        harness.dimension.defineProperties(plate, { pushReaction: 'popped' });
+        harness.dimension.set(below, plate, { redstone_signal: 0 });
+        harness.dimension.set(origin, plate, { redstone_signal: 0 });
+
+        expect(harness.beforePlace(origin)).toBe(true);
+
+        harness.dimension.set(below, 'minecraft:stone');
+        expect(harness.beforePlace(origin)).toBe(false);
+    });
+
+    it('pops when the block below goes', () => {
+        const harness = bindFamily(pressurePlateFamily, plate);
+        harness.dimension.set(below, 'minecraft:stone');
+        harness.dimension.set(origin, plate, { redstone_signal: 0 });
+        harness.dimension.set(below, AIR);
+
+        harness.neighborChanged(origin, 'down');
+
+        expect(harness.dimension.identifierAt(origin)).toBe(AIR);
+    });
+});
+
 describe('railFamily', () => {
     it('pops without a block below and follows the power on a powered rail', () => {
         const harness = bindFamily(railFamily, 'minecraft:golden_rail');

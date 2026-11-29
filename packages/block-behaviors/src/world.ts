@@ -360,6 +360,12 @@ export interface WorldActions {
     /** Every entity whose position is inside the block at a position. */
     entitiesAt(position: BlockPosition): readonly WorldEntity[];
     /**
+     * Whether an entity type is one of Java's `LivingEntity` types, the mobs, players and armor
+     * stands a stone pressure plate senses, as opposed to an item, an arrow or a minecart.
+     * Absent on a world that cannot tell, where every entity counts as living.
+     */
+    isLivingEntity?(identifier: string): boolean;
+    /**
      * Moves an entity by an offset, as a piston carries one in front of the blocks it pushes.
      * Absent on a world that cannot move its entities, where a push leaves them standing.
      */
