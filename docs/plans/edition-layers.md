@@ -166,7 +166,7 @@ Progress:
   has an item for it, and its end spreads the stack over them. A drag over one slot is a click on
   it, and any other click while one is under way only ends it. `ClickContainerHandler` keeps each
   player's drag between clicks, per window.
-- Slice 5.5, the brewing stand: under review. A brewing stand brews for both editions
+- Slice 5.5, the brewing stand: merged in [#3964](https://github.com/JSPrismarine/JSPrismarine/pull/3964). A brewing stand brews for both editions
   (`world/brewing.ts`): blaze powder burns for the brews its `minecraft:brewing_fuel` gives, a
   brew counts down 400 ticks, and its last tick turns every bottle the ingredient brews and uses
   one ingredient up. A Java client opens it under `minecraft:brewing_stand` and
@@ -179,7 +179,16 @@ Progress:
   differs from BDS's ([#3958](https://github.com/JSPrismarine/JSPrismarine/issues/3958)). An
   ingredient leaves no crafting remainder yet
   ([#3960](https://github.com/JSPrismarine/JSPrismarine/issues/3960)).
-- Slice 5.7, the enchanting table: under review. A Java client opens it under
+- Slice 5.6, pick block: under review. A block pick puts the block's item in the hand for both
+  editions, as vanilla's `tryPickItem` does: a stack of it in the hotbar is selected, one elsewhere
+  in the inventory trades places with a suitable hotbar slot's, and a player in creative is given
+  one there. `item/blockItems.ts` names the item a block is picked as, which is the block's own
+  for most blocks and the standing one's for a torch, a sign, a banner, a head or a coral fan on a
+  wall. `showHeldSlot` tells the client its hand, with `Set Held Slot` or `PlayerHotbar`. A pick
+  that asks for the block's data does not copy the block entity's data yet
+  ([#3969](https://github.com/JSPrismarine/JSPrismarine/issues/3969)).
+- Slice 5.7, the enchanting table: merged in
+  [#3973](https://github.com/JSPrismarine/JSPrismarine/pull/3973). A Java client opens it under
   `minecraft:enchantment` and `container.enchant`, and a click applies over `enchantingWindow`,
   numbered as vanilla's enchantment menu: the item slot holds one item, the lapis slot only lapis,
   and a shift-click puts lapis in its slot and one item in an empty item slot. The three rows go
