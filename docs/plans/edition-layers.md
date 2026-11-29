@@ -153,7 +153,12 @@ Progress:
   stack it makes, and taking that stack crafts it as vanilla's result slot does: onto the cursor,
   into the inventory with a shift-click while a whole result fits, into the world with Q, or into
   an empty hotbar slot with a number key. `gridCraft` matches the grid and spends a craft, over the
-  result stacks Bedrock's `ItemStackRequest` builds (`craftedStacks`). The crafting table is next.
+  result stacks Bedrock's `ItemStackRequest` builds (`craftedStacks`).
+- Slice 5.4, part 4: under review. A crafting table opens for a Java client under the crafting
+  menu, its window numbered as vanilla's: the result, the 3x3 grid and then the player's own
+  slots. A click on the grid moves stacks in the player's crafting input, a shift-click puts a
+  stack in the grid first, the result and the grid are shown back after each click, and taking
+  the result crafts as in the inventory, with the craft event naming the table.
 
 ## Problem
 

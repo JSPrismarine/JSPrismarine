@@ -13,6 +13,11 @@ import { WindowTypes } from '@jsprismarine/minecraft';
 export interface JavaScreen {
     readonly menu: string;
     readonly title: string;
+    /**
+     * How many of the window's slots come before the player's, for a screen whose block stores
+     * none of them: a crafting table's result and its 3x3 grid.
+     */
+    readonly slots?: number;
 }
 
 /** The bare name of a namespaced identifier: `minecraft:chest` is `chest`. */
@@ -40,6 +45,7 @@ const STORAGE_TITLES: Readonly<Record<string, string>> = {
  * @javaSee HopperBlockEntity.getDefaultName
  * @javaSee DispenserBlockEntity.getDefaultName
  * @javaSee DropperBlockEntity.getDefaultName
+ * @javaSee CraftingTableBlock.CONTAINER_TITLE
  * @javaSee FurnaceBlockEntity.getDefaultName
  * @javaSee BlastFurnaceBlockEntity.getDefaultName
  * @javaSee SmokerBlockEntity.getDefaultName
@@ -59,6 +65,8 @@ export const javaScreenOf = (identifier: string, screen: WindowTypes, slots: num
             const double = rows === 6 && title === 'container.chest';
             return { menu: `minecraft:generic_9x${rows}`, title: double ? 'container.chestDouble' : title };
         }
+        case WindowTypes.WORKBENCH:
+            return { menu: 'minecraft:crafting', title: 'container.crafting', slots: 10 };
         case WindowTypes.FURNACE:
             return { menu: 'minecraft:furnace', title: 'container.furnace' };
         case WindowTypes.BLAST_FURNACE:

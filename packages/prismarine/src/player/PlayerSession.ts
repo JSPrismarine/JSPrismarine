@@ -1350,7 +1350,9 @@ export default class PlayerSession {
         const player = this.own();
         const shown = shownInventoryOf(player.getInventory());
         const grid = Array.from({ length: INVENTORY_GRID_SLOTS }, (_, slot) => player.getCraftingInput().get(slot));
-        if (grid.every((item) => item === null)) return this.presenter.showInventory(shown);
+        // A crafting table's 3x3 grid is shown in its own screen, not as the inventory's 2x2 one.
+        const small = player.getCraftingInput().gridSize() === CraftingInput.SMALL;
+        if (!small || grid.every((item) => item === null)) return this.presenter.showInventory(shown);
         const content = this.server.getContent();
         const craft =
             content === undefined

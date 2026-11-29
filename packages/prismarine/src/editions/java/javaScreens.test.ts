@@ -40,8 +40,16 @@ describe('javaScreenOf', () => {
         expect(javaScreenOf('minecraft:smoker', WindowTypes.SMOKER, 3)?.title).toBe('container.smoker');
     });
 
+    it('opens a crafting table under the crafting menu, with its result and grid before the player', () => {
+        expect(javaScreenOf('minecraft:crafting_table', WindowTypes.WORKBENCH, 0)).toEqual({
+            menu: 'minecraft:crafting',
+            title: 'container.crafting',
+            slots: 10
+        });
+    });
+
     it('opens nothing for a screen with slots and properties of its own', () => {
         expect(javaScreenOf('minecraft:brewing_stand', WindowTypes.BREWING_STAND, 5)).toBeUndefined();
-        expect(javaScreenOf('minecraft:crafting_table', WindowTypes.WORKBENCH, 0)).toBeUndefined();
+        expect(javaScreenOf('minecraft:anvil', WindowTypes.ANVIL, 0)).toBeUndefined();
     });
 });

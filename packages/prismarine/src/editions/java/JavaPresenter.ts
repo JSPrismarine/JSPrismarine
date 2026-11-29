@@ -1047,9 +1047,11 @@ export class JavaPresenter implements SessionPresenter {
     ): Promise<void> {
         const screen = javaScreenOf(window.identifier, window.screen, contents.length);
         if (screen === undefined) return;
-        this.openScreen = { window: window.windowId, size: contents.length, screen: window.screen };
+        // A crafting table's slots are the player's grid, which is empty as the screen opens.
+        const slots = Array.from({ length: screen.slots ?? contents.length }, (_, slot) => contents[slot] ?? null);
+        this.openScreen = { window: window.windowId, size: slots.length, screen: window.screen };
         this.send(OpenScreen, { window: window.windowId, menu: screen.menu, title: { translate: screen.title } });
-        this.showScreen(window.windowId, contents.map(shownStackOf), inventory, null);
+        this.showScreen(window.windowId, slots.map(shownStackOf), inventory, null);
     }
 
     /**
