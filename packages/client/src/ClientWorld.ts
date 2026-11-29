@@ -27,6 +27,7 @@ import {
     UpdateBlockPacket
 } from '@jsprismarine/protocol';
 
+import UpdateSubChunkBlocksPacket from '@jsprismarine/protocol/bedrock/packet/UpdateSubChunkBlocksPacket';
 import UpdateTradePacket from '@jsprismarine/protocol/bedrock/packet/UpdateTradePacket';
 import type { Attribute, ItemStackDescriptorData, NetworkPacket, Text } from '@jsprismarine/protocol';
 import type Client from './Client';
@@ -120,7 +121,8 @@ export default class ClientWorld {
         TextPacket,
         UpdateAttributesPacket,
         UpdateTradePacket,
-        UpdateBlockPacket
+        UpdateBlockPacket,
+        UpdateSubChunkBlocksPacket
     ];
 
     private position: WorldPosition | undefined;
@@ -248,7 +250,10 @@ export default class ClientWorld {
         return true;
     }
 
-    /** The runtime id of the block an `UpdateBlock` last set at this position, on the normal layer. */
+    /**
+     * The runtime id of the block an `UpdateBlock` or `UpdateSubChunkBlocks` last set at this
+     * position, on the normal layer.
+     */
     public blockAt(x: number, y: number, z: number): number | undefined {
         return this.blocks.get(`${x},${y},${z}`);
     }
@@ -389,6 +394,11 @@ export default class ClientWorld {
                 this.chunks.add(`${chunk.chunkX},${chunk.chunkZ}`);
         } else if (packet instanceof UpdateBlockPacket) {
             if (packet.layer === 0) this.blocks.set(`${packet.x},${packet.y},${packet.z}`, packet.blockRuntimeId);
+        } else if (packet instanceof UpdateSubChunkBlocksPacket) {
+            // A server batches a tick's changes in one sub chunk this way, as a door's two halves.
+            for (const { position, runtimeId } of packet.getPacketData()?.blocksChanged.standards ?? []) {
+                this.blocks.set(`${position.x},${position.y},${position.z}`, runtimeId);
+            }
         } else if (packet instanceof InventoryContentPacket) {
             this.inventories.set(packet.windowId, [...packet.items]);
         } else if (packet instanceof InventorySlotPacket) {

@@ -1,0 +1,25 @@
+{
+    "scenario": "toggle-fence-gate",
+    "protocolVersion": 2225,
+    "server": "1.26.60.6",
+    "packets": [
+        {
+            "name": "LevelSoundEventPacket",
+            "fields": {
+                "sound": 456,
+                "entityType": "",
+                "isBabyMob": false,
+                "disableRelativeVolume": false
+            }
+        },
+        {
+            "name": "LevelSoundEventPacket",
+            "fields": {
+                "sound": 457,
+                "entityType": "",
+                "isBabyMob": false,
+                "disableRelativeVolume": false
+            }
+        }
+    ]
+}

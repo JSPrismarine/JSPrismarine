@@ -48,6 +48,23 @@ const besideFeet = ({ world }: ExchangeDriver, east = 2): BlockAt => {
     return { x: Math.floor(eyes.x) + east, y: Math.floor(eyes.y - EYE_HEIGHT), z: Math.floor(eyes.z) };
 };
 
+/**
+ * The block `south` blocks in front of the player's feet. The client's input always faces south,
+ * and a server checks that a player looks toward a block it uses, so a block the player clicks
+ * goes here rather than beside it.
+ */
+const inFront = (driver: ExchangeDriver, south = 2): BlockAt => {
+    const feet = besideFeet(driver, 0);
+    return { x: feet.x, y: feet.y, z: feet.z + south };
+};
+
+/**
+ * Puts stone under `at`, so a block that needs support has some whatever the floor's height is
+ * where this run's spawn put the player.
+ */
+const support = (driver: ExchangeDriver, at: BlockAt): Promise<void> =>
+    driver.command(`setblock ${at.x} ${at.y - 1} ${at.z} minecraft:stone`);
+
 /** Places `block` at `at` and waits until the client has been sent it. */
 const place = async (driver: ExchangeDriver, at: BlockAt, block: string): Promise<void> => {
     await driver.command(`setblock ${at.x} ${at.y} ${at.z} ${block}`);
@@ -61,11 +78,23 @@ const playerPosition = ({ world }: ExchangeDriver): Vector3 => {
     return new Vector3(eyes.x, eyes.y, eyes.z);
 };
 
+/** A face a click lands on, and where on the block it lands. */
+interface ClickedFace {
+    readonly face: number;
+    readonly click: BlockAt;
+}
+
+/** The top of a block, at its center. */
+const TOP: ClickedFace = { face: 1, click: { x: 0.5, y: 1, z: 0.5 } };
+
+/** The north side of a block, which faces a player standing north of it, at its center. */
+const NORTH: ClickedFace = { face: 2, click: { x: 0.5, y: 0.5, z: 0 } };
+
 /**
- * Right-clicks the top of a block with the empty hotbar slot 0, as a retail client's item use
+ * Right-clicks a face of a block, the top unless told otherwise, with the empty hotbar slot 0, as a retail client's item use
  * transaction does.
  */
-const clickBlock = async (driver: ExchangeDriver, at: BlockAt): Promise<void> => {
+const clickBlock = async (driver: ExchangeDriver, at: BlockAt, face: ClickedFace = TOP): Promise<void> => {
     await driver.client.getSession().send(
         new InventoryTransactionPacket({
             legacyRequest: { legacyRequestId: 0, legacySlotChanges: [] },
@@ -77,12 +106,12 @@ const clickBlock = async (driver: ExchangeDriver, at: BlockAt): Promise<void> =>
                 actionType: ItemUseActionType.PLACE,
                 triggerType: 1,
                 blockPosition: new Vector3(at.x, at.y, at.z),
-                blockFace: 1,
+                blockFace: face.face,
                 hotbarSlot: 0,
                 hand: HandSlot.MAINHAND,
                 itemInHand: emptyItemStackDescriptor(),
                 playerPosition: playerPosition(driver),
-                clickPosition: new Vector3(0.5, 1, 0.5),
+                clickPosition: new Vector3(face.click.x, face.click.y, face.click.z),
                 blockRuntimeId: driver.world.blockAt(at.x, at.y, at.z) ?? 0,
                 clientInteractPrediction: 1,
                 clientCooldownState: 0
@@ -147,6 +176,114 @@ const openChest: ExchangeScenario = {
             });
         }
         await closeScreen(driver);
+        await driver.command(`setblock ${at.x} ${at.y} ${at.z} minecraft:air`);
+    }
+};
+
+/**
+ * The sounds a block makes, by every packet a server could send one with, and the fields of each
+ * both servers decide alike: not the position, which is where this run's spawn put the block.
+ */
+const BLOCK_SOUNDS = {
+    // Not `extraData`, the block's runtime id: a door's sound carries the state before its click
+    // and a trapdoor's the state after, and either way the client plays the block's material.
+    LevelSoundEventPacket: ['sound', 'entityType', 'isBabyMob', 'disableRelativeVolume'],
+    PlaySoundPacket: ['name'],
+    LevelEventPacket: ['eventId', 'data']
+} as const;
+
+/** A block a player opens and closes again with two clicks, and the sound of each. */
+const toggleTwice = (id: string, block: string, description: string, face = TOP): ExchangeScenario => ({
+    id,
+    description,
+    subjects: BLOCK_SOUNDS,
+    settleTicks: 10,
+    run: async (driver) => {
+        const at = inFront(driver);
+        await support(driver, at);
+        await place(driver, at, block);
+        // A server refuses a click on a block it placed in the same moment, and resends the blocks around it.
+        await driver.wait(20);
+        const placed = driver.world.blockAt(at.x, at.y, at.z);
+        driver.record();
+        await clickBlock(driver, at, face);
+        await driver.until(() => driver.world.blockAt(at.x, at.y, at.z) !== placed, `the ${block} never opened`);
+        const opened = driver.world.blockAt(at.x, at.y, at.z);
+        // A server may send the sound some ticks after the block, so each click waits it out.
+        await driver.wait(20);
+        await clickBlock(driver, at, face);
+        await driver.until(() => driver.world.blockAt(at.x, at.y, at.z) !== opened, `the ${block} never closed`);
+        await driver.wait(20);
+        // Both blocks at once, so a door's upper half is not left to break on its own.
+        await driver.command(`fill ${at.x} ${at.y} ${at.z} ${at.x} ${at.y + 1} ${at.z} minecraft:air`);
+    }
+});
+
+/** A wooden door's open and close. */
+// On its side: the door's upper half covers the top of the lower one.
+const toggleDoor = toggleTwice(
+    'toggle-door',
+    'minecraft:wooden_door',
+    'A player opens a wooden door and closes it.',
+    NORTH
+);
+
+/** A wooden trapdoor's open and close. */
+const toggleTrapdoor = toggleTwice(
+    'toggle-trapdoor',
+    'minecraft:trapdoor',
+    'A player opens a wooden trapdoor and closes it.'
+);
+
+/** An oak fence gate's open and close. */
+const toggleFenceGate = toggleTwice(
+    'toggle-fence-gate',
+    'minecraft:fence_gate',
+    'A player opens an oak fence gate and closes it.'
+);
+
+/** A stone button, pressed, and the release when its time runs out. */
+const pressButton: ExchangeScenario = {
+    id: 'press-button',
+    description: 'A player presses a stone button, which releases on its own.',
+    subjects: BLOCK_SOUNDS,
+    settleTicks: 10,
+    run: async (driver) => {
+        const at = inFront(driver);
+        await support(driver, at);
+        // On the floor, facing up, so the top face the click lands on is the button's.
+        await place(driver, at, 'minecraft:stone_button ["facing_direction"=1]');
+        await driver.wait(20);
+        const released = driver.world.blockAt(at.x, at.y, at.z);
+        driver.record();
+        await clickBlock(driver, at);
+        await driver.until(() => driver.world.blockAt(at.x, at.y, at.z) !== released, 'the button never pressed');
+        await driver.until(() => driver.world.blockAt(at.x, at.y, at.z) === released, 'the button never released');
+        await driver.wait(5);
+        await driver.command(`setblock ${at.x} ${at.y} ${at.z} minecraft:air`);
+    }
+};
+
+/** A stone pressure plate a player steps onto, then off, and the click of each. */
+const stepOnPressurePlate: ExchangeScenario = {
+    id: 'step-on-pressure-plate',
+    description: 'A player is teleported onto a stone pressure plate and off it again.',
+    subjects: BLOCK_SOUNDS,
+    settleTicks: 10,
+    run: async (driver) => {
+        const feet = besideFeet(driver, 0);
+        const at = inFront(driver);
+        await support(driver, at);
+        await place(driver, at, 'minecraft:stone_pressure_plate');
+        await driver.wait(20);
+        const released = driver.world.blockAt(at.x, at.y, at.z);
+        driver.record();
+        await driver.command(`tp ${driver.name} ${at.x + 0.5} ${at.y} ${at.z + 0.5}`);
+        await driver.until(() => driver.world.blockAt(at.x, at.y, at.z) !== released, 'the plate never pressed');
+        await driver.wait(20);
+        await driver.command(`tp ${driver.name} ${feet.x + 0.5} ${feet.y} ${feet.z + 0.5}`);
+        await driver.until(() => driver.world.blockAt(at.x, at.y, at.z) === released, 'the plate never released');
+        await driver.wait(20);
         await driver.command(`setblock ${at.x} ${at.y} ${at.z} minecraft:air`);
     }
 };
@@ -319,6 +456,11 @@ export const EXCHANGE_SETUP: readonly string[] = [
 export const EXCHANGE_SCENARIOS: readonly ExchangeScenario[] = [
     openChest,
     openCraftingTable,
+    toggleDoor,
+    toggleTrapdoor,
+    toggleFenceGate,
+    pressButton,
+    stepOnPressurePlate,
     openTrade,
     death,
     respawn,

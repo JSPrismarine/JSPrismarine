@@ -21,6 +21,9 @@ import {
     v2193,
     v2225
 } from '@jsprismarine/protocol';
+import LevelEventPacket from '@jsprismarine/protocol/bedrock/packet/LevelEventPacket';
+import LevelSoundEventPacket from '@jsprismarine/protocol/bedrock/packet/LevelSoundEventPacket';
+import PlaySoundPacket from '@jsprismarine/protocol/bedrock/packet/PlaySoundPacket';
 import * as v2259 from '@jsprismarine/protocol/bedrock/wire/versions/v2259';
 import { EventEmitter } from 'node:events';
 import Credits, { ShowCreditsPacket } from './Credits';
@@ -177,6 +180,10 @@ export default class Client extends EventEmitter {
             ShowCreditsPacket,
             // The server's keep-alive ping.
             NetworkStackLatencyPacket,
+            // The sounds and world events a server plays, which a listener may read.
+            LevelSoundEventPacket,
+            PlaySoundPacket,
+            LevelEventPacket,
             // A behavior pack's data-driven `@minecraft/server-ui` screens.
             ...DataDrivenScreens.PACKETS
         ]);
