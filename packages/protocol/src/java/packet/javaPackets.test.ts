@@ -164,6 +164,7 @@ import {
     ContainerCloseServerbound,
     ContainerClick,
     SetCursorItem,
+    ContainerSetData,
     Cooldown,
     SetObjective,
     SetScore,
@@ -490,6 +491,7 @@ const SAMPLES: readonly Sample[] = [
         carried: { item: 'minecraft:stick', count: 1, added: [], removed: [] }
     }),
     sample(SetCursorItem, { item: null }),
+    sample(ContainerSetData, { window: 3, property: 2, value: 140 }),
     sample(Cooldown, { cooldownGroup: 'minecraft:shield', duration: 100 }),
     sample(SetCarriedItem, { slot: 3 }),
     sample(
