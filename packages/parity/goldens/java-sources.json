@@ -445,6 +445,7 @@
         "HopperBlock.getStateForPlacement": "net/minecraft/world/level/block/HopperBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;",
         "Identifier.bySeparator": "net/minecraft/resources/Identifier.bySeparator(Ljava/lang/String;C)Lnet/minecraft/resources/Identifier;",
         "Identifier.read(Ljava/lang/String;)Lcom/mojang/serialization/DataResult;": "net/minecraft/resources/Identifier.read(Ljava/lang/String;)Lcom/mojang/serialization/DataResult;",
+        "Inventory.getSuitableHotbarSlot": "net/minecraft/world/entity/player/Inventory.getSuitableHotbarSlot()I",
         "InventoryMenu.quickMoveStack": "net/minecraft/world/inventory/InventoryMenu.quickMoveStack(Lnet/minecraft/world/entity/player/Player;I)Lnet/minecraft/world/item/ItemStack;",
         "IronGolem.doHurtTarget": "net/minecraft/world/entity/animal/golem/IronGolem.doHurtTarget(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/Entity;)Z",
         "Item.DEFAULT_MAX_STACK_SIZE": "net/minecraft/world/item/Item.DEFAULT_MAX_STACK_SIZE",
@@ -748,6 +749,7 @@
         "ServerboundUseItemPacket.STREAM_CODEC": "net/minecraft/network/protocol/game/ServerboundUseItemPacket.STREAM_CODEC",
         "ServerChunkCache.tickChunks()V": "net/minecraft/server/level/ServerChunkCache.tickChunks()V",
         "ServerGamePacketListenerImpl.handleSetCommandBlock": "net/minecraft/server/network/ServerGamePacketListenerImpl.handleSetCommandBlock(Lnet/minecraft/network/protocol/game/ServerboundSetCommandBlockPacket;)V",
+        "ServerGamePacketListenerImpl.tryPickItem": "net/minecraft/server/network/ServerGamePacketListenerImpl.tryPickItem(Lnet/minecraft/world/item/ItemStack;)V",
         "ServerLevel.END_SPAWN_POINT": "net/minecraft/server/level/ServerLevel.END_SPAWN_POINT",
         "ServerLevel.getFreeMapId": "net/minecraft/server/level/ServerLevel.getFreeMapId()Lnet/minecraft/world/level/saveddata/maps/MapId;",
         "ServerLevel.setMapData": "net/minecraft/server/level/ServerLevel.setMapData(Lnet/minecraft/world/level/saveddata/maps/MapId;Lnet/minecraft/world/level/saveddata/maps/MapItemSavedData;)V",
@@ -1693,6 +1695,9 @@
         "net/minecraft/server/network/ServerGamePacketListenerImpl.handleSetCommandBlock(Lnet/minecraft/network/protocol/game/ServerboundSetCommandBlockPacket;)V": {
             "26.3": "sha256:2c34830cea879af1209e5a084d33a16eb66a1c131efbd12ba441e1aec2b8b4d6",
             "26.4-pre-1": "sha256:2c34830cea879af1209e5a084d33a16eb66a1c131efbd12ba441e1aec2b8b4d6"
+        },
+        "net/minecraft/server/network/ServerGamePacketListenerImpl.tryPickItem(Lnet/minecraft/world/item/ItemStack;)V": {
+            "26.3": "sha256:1f140e61b4c3a709d020bb6a32b605c800c7ee1b7eafdb3ece9961f5c46eca50"
         },
         "net/minecraft/server/PlayerAdvancements.flushDirty(Lnet/minecraft/server/level/ServerPlayer;Z)V": {
             "26.3": "sha256:c048079c078d44dff7cf43278f376ba878cca41e98f2c1b96cbcefa44860160a"
@@ -3189,6 +3194,9 @@
         "net/minecraft/world/entity/npc/villager/VillagerProfession.NONE": {
             "26.3": "sha256:47617cc5c36ff54b9a993ef87719f480a8d6c4dbedf13873b37b2166ac1462df",
             "26.4-pre-1": "sha256:47617cc5c36ff54b9a993ef87719f480a8d6c4dbedf13873b37b2166ac1462df"
+        },
+        "net/minecraft/world/entity/player/Inventory.getSuitableHotbarSlot()I": {
+            "26.3": "sha256:0cf165806bb0e7ff0b1795cd8cb49deb2adf4f0c5a8508e7ac45e66978585c12"
         },
         "net/minecraft/world/entity/player/Player.aiStep()V": {
             "26.3": "sha256:fa19c95007cbc7f9487094ca0aafb10e3b63cafda595bd22171940a92230759f"

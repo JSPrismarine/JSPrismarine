@@ -24,7 +24,6 @@ import { ATTRIBUTES } from '@jsprismarine/entities/attributes';
 import type { AttributeName, AttributeSpec } from '@jsprismarine/entities/attributes';
 
 import { getGametypeId, getGametypeName } from '@jsprismarine/minecraft';
-import PlayerHotbarPacket from '@jsprismarine/protocol/bedrock/packet/PlayerHotbarPacket';
 import SpawnParticleEffectPacket from '@jsprismarine/protocol/bedrock/packet/SpawnParticleEffectPacket';
 import { readMcStructure } from '@jsprismarine/structures/bedrockTemplate';
 import { Vector3 } from '@jsprismarine/math';
@@ -34,7 +33,6 @@ import type { ContentItemDrop } from '../content/world/adapter';
 import { ENTITY_EYE_HEIGHT_FRACTION } from '../entity/data/position';
 import type { StoreActor } from '../entity/data/storeActors';
 import { EYE_HEIGHT } from '../entity/playerEyes';
-import { WindowIds } from '../inventory/WindowIds';
 import type { MobEquipmentSlot } from '../entity/equipment';
 import { mobEquipmentSlotOf } from '../entity/equipment';
 import type { Item } from '../item/Item';
@@ -585,15 +583,7 @@ export const levelScriptAccess = (server: Server, level: Level): ScriptLevelAcce
             const session = sessionOf(id);
             if (session === undefined) return;
             session.getPlayer().getInventory().setHandSlot(slot);
-            session.released(
-                session.send(
-                    new PlayerHotbarPacket({
-                        selectedSlot: slot,
-                        containerId: WindowIds.INVENTORY,
-                        shouldSelectSlot: true
-                    })
-                )
-            );
+            session.released(session.presenter.showHeldSlot(slot));
         },
         applyDamage: (id, amount, source) => {
             const actor = actorOf(id);

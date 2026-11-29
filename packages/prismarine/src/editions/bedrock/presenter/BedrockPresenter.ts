@@ -2,6 +2,7 @@ import type { Weather } from '@jsprismarine/engine-systems';
 import ContainerSetDataPacket from '@jsprismarine/protocol/bedrock/packet/ContainerSetDataPacket';
 import PlayerStartItemCooldownPacket from '@jsprismarine/protocol/bedrock/packet/PlayerStartItemCooldownPacket';
 import PlayerEnchantOptionsPacket from '@jsprismarine/protocol/bedrock/packet/PlayerEnchantOptionsPacket';
+import PlayerHotbarPacket from '@jsprismarine/protocol/bedrock/packet/PlayerHotbarPacket';
 import UpdateTradePacket from '@jsprismarine/protocol/bedrock/packet/UpdateTradePacket';
 import { blockSlotName } from '../../../inventory/containerSlots';
 import type { OpenBlockContainer } from '../../../player/PlayerSession';
@@ -335,6 +336,13 @@ export class BedrockPresenter implements SessionPresenter {
      */
     public async showInventory(): Promise<void> {
         await this.sendOwnInventory(WindowIds.INVENTORY);
+    }
+
+    /** Sends `PlayerHotbar`, which selects the slot rather than only reporting it. */
+    public async showHeldSlot(slot: number): Promise<void> {
+        await this.connection.sendDataPacket(
+            new PlayerHotbarPacket({ selectedSlot: slot, containerId: WindowIds.INVENTORY, shouldSelectSlot: true })
+        );
     }
 
     /**

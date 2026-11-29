@@ -488,9 +488,10 @@ export const Intents = {
     setSleeping: { lane: 'input' },
     // Raised on the input lane so the scripts hear it in the tick it arrived in.
     holdButtons: { lane: 'input' },
-    // A pick reads the block or the actor picked. Picking is not implemented, so the handlers
-    // only log, and the entity pick checks the player was shown the actor.
-    pickBlock: { lane: 'read' },
+    // Writes the inventory and the hand slot.
+    pickBlock: { lane: 'input' },
+    // Reads the actor picked. Picking an actor is not implemented, so the handler checks the
+    // player was shown the actor and logs.
     pickEntity: { lane: 'read' },
     // Reads the block at the lectern's position; the page is not stored.
     turnLecternPage: { lane: 'read' }
