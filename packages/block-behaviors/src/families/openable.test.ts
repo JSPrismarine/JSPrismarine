@@ -100,6 +100,9 @@ describe('doorFamily', () => {
 
         expect(harness.dimension.stateAt(lower, 'open_bit')).toBe(false);
         expect(harness.dimension.stateAt(upper, 'open_bit')).toBe(false);
+        // The door's own sound, which the edition plays in its material, rather than a named one.
+        expect(harness.dimension.blockSounds.map(({ name }) => name)).toEqual(['door-open', 'door-close']);
+        expect(harness.dimension.sounds).toEqual([]);
     });
 
     it('refuses a bare hand on an iron door but follows redstone', () => {
@@ -303,5 +306,22 @@ describe('fenceGateFamily', () => {
         harness.neighborChanged(lower, 'east');
 
         expect(harness.dimension.stateAt(lower, 'in_wall_bit')).toBe(true);
+    });
+
+    it('opens and closes on redstone with its sound, and stays silent when power does not move it', () => {
+        const harness = bindFamily(fenceGateFamily, 'minecraft:fence_gate');
+        harness.dimension.set(lower, 'minecraft:fence_gate', {
+            open_bit: false,
+            in_wall_bit: false,
+            'minecraft:cardinal_direction': 'south'
+        });
+
+        harness.redstone(lower, 15);
+        harness.redstone(lower, 10);
+        expect(harness.dimension.stateAt(lower, 'open_bit')).toBe(true);
+        harness.redstone(lower, 0);
+        expect(harness.dimension.stateAt(lower, 'open_bit')).toBe(false);
+
+        expect(harness.dimension.blockSounds.map(({ name }) => name)).toEqual(['fence-gate-open', 'fence-gate-close']);
     });
 });

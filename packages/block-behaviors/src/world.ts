@@ -203,6 +203,25 @@ export interface CommandRun {
 }
 
 /**
+ * A sound a block makes of its own material when it moves: a door, a trapdoor or a fence gate
+ * opening or closing, and a button or a pressure plate clicking on or off.
+ *
+ * Bedrock plays each as a level sound event with the block's runtime id, and has no named sound
+ * for most of them, so a family names the event rather than a sound.
+ */
+export type BlockSound =
+    | 'door-open'
+    | 'door-close'
+    | 'trapdoor-open'
+    | 'trapdoor-close'
+    | 'fence-gate-open'
+    | 'fence-gate-close'
+    | 'button-click-on'
+    | 'button-click-off'
+    | 'pressure-plate-click-on'
+    | 'pressure-plate-click-off';
+
+/**
  * Everything a block does to the world, for one dimension.
  *
  * Every position is in world coordinates and in this instance's dimension.
@@ -347,6 +366,11 @@ export interface WorldActions {
     moveEntity?(entity: number, by: BlockPosition): void;
     /** Plays a sound event, such as `block.door.open`. */
     playSound(position: BlockPosition, sound: string): void;
+    /**
+     * Plays the sound of the block at a position, in whatever the block is made of: an oak door
+     * and an iron one open with different sounds, and the edition picks it from the block.
+     */
+    playBlockSound(position: BlockPosition, sound: BlockSound): void;
     /**
      * Tells the living entities around a bell that it rang, Java's `BellBlockEntity.onHit`.
      *

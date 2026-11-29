@@ -455,6 +455,7 @@ describe('buttonFamily', () => {
         harness.tick(origin);
 
         expect(harness.dimension.stateAt(origin, 'button_pressed_bit')).toBe(false);
+        expect(harness.dimension.blockSounds.map(({ name }) => name)).toEqual(['button-click-on', 'button-click-off']);
     });
 
     it('holds a wooden button down longer', () => {
@@ -496,6 +497,10 @@ describe('pressurePlateFamily', () => {
         harness.tick(origin);
 
         expect(harness.dimension.stateAt(origin, 'redstone_signal')).toBe(0);
+        expect(harness.dimension.blockSounds.map(({ name }) => name)).toEqual([
+            'pressure-plate-click-on',
+            'pressure-plate-click-off'
+        ]);
     });
 
     it('counts entities on the weighted plates', () => {
@@ -506,6 +511,12 @@ describe('pressurePlateFamily', () => {
         harness.stepOn(origin);
 
         expect(harness.dimension.stateAt(origin, 'redstone_signal')).toBe(3);
+
+        // More weight changes the signal but not whether the plate is down, so it clicks once.
+        for (let count = 0; count < 25; count += 1) harness.dimension.addEntity('minecraft:item', origin);
+        harness.tick(origin);
+        expect(harness.dimension.stateAt(origin, 'redstone_signal')).toBe(5);
+        expect(harness.dimension.blockSounds.map(({ name }) => name)).toEqual(['pressure-plate-click-on']);
     });
 });
 
