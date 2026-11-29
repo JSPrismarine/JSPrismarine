@@ -117,7 +117,7 @@ const intraTickDrainOrder = (a: ScheduledTick, b: ScheduledTick): number =>
  * stricter one: it runs the oldest ticks first.
  */
 export class TickList {
-    private readonly queue: ScheduledTick[] = [];
+    private queue: ScheduledTick[] = [];
     private readonly queued = new Set<string>();
     /** The live ticks of each chunk, Java's `LevelChunkTicks`, so a chunk's ticks are found without reading the queue. */
     private readonly byChunk = new Map<string, Set<ScheduledTick>>();
@@ -127,6 +127,15 @@ export class TickList {
      * chunk costs its own ticks rather than a pass over every queued one.
      */
     private readonly removed = new Set<ScheduledTick>();
+    /**
+     * Due ticks of chunks that could not tick when they came due, each chunk's in drain order, out
+     * of the queue. Java keeps such ticks in the chunk's own container and asks once a game tick
+     * whether the chunk may tick; holding them in the queue instead re-sorted and re-asked about
+     * every one of them every game tick. A player at the edge of the loaded world leaves thousands
+     * of fluid ticks waiting there for chunks that are not loaded yet.
+     */
+    private readonly held = new Map<string, ScheduledTick[]>();
+    private heldCount = 0;
     private batch: ScheduledTick[] = [];
     private readonly batchIdentities = new Set<string>();
     private subTickCounter = 0;
@@ -182,6 +191,7 @@ export class TickList {
             ? this.queue.findIndex((tick) => !this.removed.has(tick) && identity(tick) === key)
             : -1;
         if (index !== -1) this.unindex(this.queue.splice(index, 1)[0]!);
+        else if (this.queued.has(key)) this.takeHeld((tick) => identity(tick) === key, chunkKeyOf(at.x, at.z));
         if (timing === null) {
             this.queued.delete(key);
             return;
@@ -210,7 +220,7 @@ export class TickList {
 
     /** How many ticks are queued. */
     count(): number {
-        return this.queue.length - this.removed.size;
+        return this.queue.length - this.removed.size + this.heldCount;
     }
 
     /**
@@ -252,9 +262,13 @@ export class TickList {
         const ticks = this.byChunk.get(key);
         if (ticks === undefined) return 0;
         this.byChunk.delete(key);
+        // Held ticks leave with their chunk's entry; the queue's are skipped until the next tick.
+        const held = new Set(this.held.get(key));
+        this.heldCount -= held.size;
+        this.held.delete(key);
         for (const tick of ticks) {
             this.queued.delete(identity(tick));
-            this.removed.add(tick);
+            if (!held.has(tick)) this.removed.add(tick);
             this.observer?.({ at: tick.at, type: tick.type, before: timingOf(tick), after: null });
         }
         return ticks.size;
@@ -267,14 +281,22 @@ export class TickList {
      * so callers cannot mutate a queued tick through the returned state.
      */
     snapshot(): readonly ScheduledTick[] {
-        return this.queue
-            .filter((tick) => !this.removed.has(tick))
+        return [...this.queue.filter((tick) => !this.removed.has(tick)), ...[...this.held.values()].flat()]
             .sort(drainOrder)
             .map((tick) => ({ ...tick, at: { ...tick.at } }));
     }
 
     /** Remove every queued tick at one position, which a destroyed block needs. */
     clearAt(at: BlockPosition): void {
+        this.takeHeld(
+            (tick) => tick.at.x === at.x && tick.at.y === at.y && tick.at.z === at.z,
+            chunkKeyOf(at.x, at.z),
+            (tick) => {
+                this.queued.delete(identity(tick));
+                this.unindex(tick);
+                this.observer?.({ at: tick.at, type: tick.type, before: timingOf(tick), after: null });
+            }
+        );
         for (let i = this.queue.length - 1; i >= 0; i--) {
             const tick = this.queue[i]!;
             if (this.removed.has(tick)) continue;
@@ -321,20 +343,54 @@ export class TickList {
         }
         this.queue.sort(drainOrder);
 
-        const collected: ScheduledTick[] = [];
-        const held: ScheduledTick[] = [];
+        // Whether each chunk may tick, asked once a game tick: the answer cannot change while the
+        // ticks are collected, and a chunk can hold thousands of due ticks.
+        const verdicts = new Map<string, boolean>();
+        const mayTick = (key: string, x: number, z: number): boolean => {
+            if (canTick === undefined) return true;
+            let verdict = verdicts.get(key);
+            if (verdict === undefined) {
+                verdict = canTick(x >> 4, z >> 4);
+                verdicts.set(key, verdict);
+            }
+            return verdict;
+        };
+
+        // Every due tick that may run: those of held chunks that may tick now, and the queue's own.
+        const ready: ScheduledTick[] = [];
+        let released = false;
+        for (const [key, ticks] of this.held) {
+            const first = ticks[0]!;
+            if (!mayTick(key, first.at.x, first.at.z)) continue;
+            this.held.delete(key);
+            this.heldCount -= ticks.length;
+            for (const tick of ticks) ready.push(tick);
+            released = true;
+        }
         let dueCount = 0;
-        while (collected.length < maxTicks) {
+        for (;;) {
             const next = this.queue[dueCount];
             if (next === undefined || next.triggerTick > currentTick) break;
             dueCount++;
-            if (canTick === undefined || canTick(next.at.x >> 4, next.at.z >> 4)) collected.push(next);
+            const key = chunkKeyOf(next.at.x, next.at.z);
+            if (mayTick(key, next.at.x, next.at.z)) {
+                ready.push(next);
+                continue;
+            }
+            // Later in drain order than any tick its chunk already holds, which came due earlier.
+            const held = this.held.get(key);
+            if (held === undefined) this.held.set(key, [next]);
             else held.push(next);
+            this.heldCount++;
         }
+        this.queue.splice(0, dueCount);
 
-        // A single prefix splice moves the remaining queue once; shifting each due tick moves it
-        // repeatedly. The held ticks go back in front, still in drain order.
-        this.queue.splice(0, dueCount, ...held);
+        // The oldest due ticks run first, up to the budget, as one drain-ordered queue would take
+        // them; the rest stay at the front of the queue, still due.
+        // The queue's own come out in drain order already, so only released held ticks need merging.
+        if (released) ready.sort(drainOrder);
+        const collected = ready.length > maxTicks ? ready.slice(0, maxTicks) : ready;
+        if (collected !== ready) this.queue = ready.slice(maxTicks).concat(this.queue);
         for (const tick of collected) {
             this.queued.delete(identity(tick));
             this.unindex(tick);
@@ -356,6 +412,27 @@ export class TickList {
         this.batch = [];
         this.batchIdentities.clear();
         return ran;
+    }
+
+    /**
+     * Takes the held ticks of one chunk that match, keeping the rest held.
+     * @param matches - Which ticks to take.
+     * @param key - The chunk's key.
+     * @param taken - Called with each tick taken.
+     */
+    private takeHeld(
+        matches: (tick: ScheduledTick) => boolean,
+        key: string,
+        taken?: (tick: ScheduledTick) => void
+    ): void {
+        const ticks = this.held.get(key);
+        if (ticks === undefined) return;
+        const kept = ticks.filter((tick) => !matches(tick));
+        if (kept.length === ticks.length) return;
+        for (const tick of ticks) if (matches(tick)) taken?.(tick);
+        this.heldCount -= ticks.length - kept.length;
+        if (kept.length === 0) this.held.delete(key);
+        else this.held.set(key, kept);
     }
 
     /** Files a queued tick under its chunk. */
