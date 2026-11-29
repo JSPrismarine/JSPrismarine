@@ -24,6 +24,7 @@ import { isLiquid } from '@jsprismarine/block-behaviors';
 import { BlockRuntimeIds } from '../block/state/BlockRuntimeIds';
 
 import Chunk from './chunk/Chunk';
+import type { ReadonlySubChunk } from './chunk/SubChunk';
 import type { ReadonlyBlockStorage } from './chunk/BlockStorage';
 import { maxY, minSubChunk, subChunkCount } from './Dimension';
 import type { DimensionType } from './DimensionType';
@@ -88,6 +89,19 @@ export interface RandomTickChunk {
     readonly z: number;
     /** Sub chunk indices, as the dimension numbers them: the Overworld runs -4 to 19. */
     readonly sections: Iterable<number>;
+    /**
+     * The chunk itself, when the world has it at hand, so each section's draws read the sub chunk
+     * it already found rather than looking the chunk up by its coordinates once per section.
+     */
+    readonly chunk?: Pick<Chunk, 'getSubChunk'>;
+}
+
+/**
+ * A random tick section's corner, with the sub chunk it stands for when the world handed one over.
+ * The engine passes it back to {@link WorldSystemsAccess.sectionRandomTickIds} as it was given.
+ */
+export interface RandomTickSectionOrigin extends SectionOrigin {
+    readonly section?: ReadonlySubChunk | null;
 }
 
 /** A chunk section's runtime-id palette and the revision that owns it. */
@@ -679,9 +693,16 @@ export class WorldSystems {
         const known = typeof list === 'object' ? this.sectionOrigins.get(list) : undefined;
         if (known !== undefined && known.x === chunk.x && known.z === chunk.z) return known.origins;
 
-        const origins: SectionOrigin[] = [];
+        // A chunk hands out a new list whenever it swaps a sub chunk or a write changes which
+        // sections tick, so a sub chunk kept with the list's corners is the one at that index.
+        const origins: RandomTickSectionOrigin[] = [];
         for (const section of list) {
-            origins.push({ x: chunk.x * SECTION_SIZE, y: section * SECTION_SIZE, z: chunk.z * SECTION_SIZE });
+            origins.push({
+                x: chunk.x * SECTION_SIZE,
+                y: section * SECTION_SIZE,
+                z: chunk.z * SECTION_SIZE,
+                section: chunk.chunk?.getSubChunk(section)
+            });
         }
         if (typeof list === 'object') this.sectionOrigins.set(list, { x: chunk.x, z: chunk.z, origins });
         return origins;

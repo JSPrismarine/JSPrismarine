@@ -183,7 +183,7 @@ describe('contentRandomTickHandlers', () => {
         });
 
         // The Overworld is twenty-four sections tall and this chunk has one block in it.
-        expect(world.randomTickChunks()).toEqual([{ x: 0, z: 0, sections: [SOIL_Y >> 4] }]);
+        expect(world.randomTickChunks()).toEqual([{ x: 0, z: 0, sections: [SOIL_Y >> 4], chunk }]);
     });
 
     it('skips a chunk whose light is still flooding, as Java ticks a chunk only once it is lit', () => {
@@ -207,7 +207,7 @@ describe('contentRandomTickHandlers', () => {
         expect(world.randomTickChunks()).toEqual([]);
 
         world.getSystems().lighting.flush();
-        expect(world.randomTickChunks()).toEqual([{ x: 0, z: 0, sections: [SOIL_Y >> 4] }]);
+        expect(world.randomTickChunks()).toEqual([{ x: 0, z: 0, sections: [SOIL_Y >> 4], chunk }]);
     });
 
     it('names every block the content answers a random tick for, and nothing else', () => {
