@@ -28,6 +28,7 @@ import {
     ClientCommand,
     ContainerButtonClick,
     RenameItem,
+    SelectTrade,
     ContainerClick,
     ContainerCloseServerbound,
     ClientCommandAction,
@@ -1284,7 +1285,10 @@ const BEHAVIORS: readonly Behavior[] = [
         id: 'trading',
         area: 'containers',
         java: "A client is shown a villager's offers and chooses one.",
-        needs: [sent('play/clientbound/merchant_offers'), read('play/serverbound/select_trade')]
+        needs: [
+            sent('play/clientbound/merchant_offers'),
+            decoded(SelectTrade, 'pick an offer', { item: 2 }, { kind: 'selectTrade' })
+        ]
     },
     {
         id: 'beacon',
