@@ -64,6 +64,7 @@
         "BaseCoralPlantTypeBlock.getStateForPlacement": "net/minecraft/world/level/block/BaseCoralPlantTypeBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;",
         "BaseCoralWallFanBlock.canSurvive": "net/minecraft/world/level/block/BaseCoralWallFanBlock.canSurvive(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;)Z",
         "BaseCoralWallFanBlock.getStateForPlacement": "net/minecraft/world/level/block/BaseCoralWallFanBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;",
+        "BasePressurePlateBlock.canSurvive": "net/minecraft/world/level/block/BasePressurePlateBlock.canSurvive(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;)Z",
         "Bee$BeeWanderGoal.findPos": "net/minecraft/world/entity/animal/bee/Bee$BeeWanderGoal.findPos()Lnet/minecraft/world/phys/Vec3;",
         "BeehiveBlock.getStateForPlacement": "net/minecraft/world/level/block/BeehiveBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;",
         "Behavior.DEFAULT_DURATION": "net/minecraft/world/entity/ai/behavior/Behavior.DEFAULT_DURATION",
@@ -3479,6 +3480,9 @@
         "net/minecraft/world/level/block/BaseCoralWallFanBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;": {
             "26.3": "sha256:569d20a9b0ae8732b411f06493ca935d4dbbf178f73a3763544335dd1a0c77e2",
             "26.4-pre-1": "sha256:569d20a9b0ae8732b411f06493ca935d4dbbf178f73a3763544335dd1a0c77e2"
+        },
+        "net/minecraft/world/level/block/BasePressurePlateBlock.canSurvive(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;)Z": {
+            "26.3": "sha256:3f1a9096527636db38d12bdaa007eb29d4deabe4921b0b8ac878e87b4e9d1467"
         },
         "net/minecraft/world/level/block/BeehiveBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;": {
             "26.3": "sha256:3b1148e90b0894ce90ff97685d6e079245e3bf4f86380b43391b7dbbc5bc6d8b",

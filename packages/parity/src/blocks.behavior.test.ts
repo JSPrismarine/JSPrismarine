@@ -4,12 +4,14 @@ import { createVoxelWorld } from '@jsprismarine/block-behaviors';
 import { performPull, performPush, planPush } from '@jsprismarine/block-behaviors/rules/piston';
 import { spreadLiquid } from '@jsprismarine/block-behaviors/rules/fluid';
 import { PLACEMENT_RULE_NAMES, placementRuleOf } from '@jsprismarine/block-behaviors/rules/javaPlacement';
-import { isFullCube, isSolid } from '@jsprismarine/engine-systems';
+import { isFaceSturdy, isFullCube, isSolid } from '@jsprismarine/engine-systems';
+import { isJavaLivingEntity } from '@jsprismarine/entities/javaStats';
 import { blockProperties } from '@jsprismarine/blocks/components';
 import { faceOccludesIn } from '@jsprismarine/blocks/geometry';
 import { behaviorFor } from '@jsprismarine/blocks';
 import type { BlockFace } from '@jsprismarine/blocks';
 import { bedrockBlockEntityDyeIndexOf, javaBlockStateToBedrock } from '@jsprismarine/mapping';
+import type { SupportType } from '@jsprismarine/mapping';
 import { blocksTable } from '@jsprismarine/mapping/tables';
 import { blockLootTableOf } from '@jsprismarine/prismarine/block/blockLoot';
 import { DYE_INDEX_FIELD, blockEntityIdFor } from '@jsprismarine/prismarine/blockentity/contentRecord';
@@ -347,6 +349,57 @@ const blockScenarios: readonly BehaviorScenario<BlockSubject>[] = [
             harness.tick(ORIGIN);
             if (harness.dimension.stateAt(ORIGIN, 'redstone_signal') !== 0)
                 return 'it stayed powered with nothing on it';
+            return undefined;
+        }
+    },
+    {
+        name: 'pressure-plate-sensitivity',
+        java: 'A stone or polished blackstone pressure plate senses only living entities, so a dropped item leaves it up, while every other plate senses any entity.',
+        reference: 'Java PressurePlateBlock.getSignalStrength and BlockSetType pressurePlateSensitivity',
+        subjects: () => tagMembers('minecraft:pressure_plates'),
+        idOf: (subject) => subject.javaId,
+        run: (subject) => {
+            const harness = bind(subject);
+            Object.assign(harness.dimension, {
+                isLivingEntity: (identifier: string) =>
+                    isJavaLivingEntity(identifier, serverContent().entities.javaStats)
+            });
+            harness.dimension.set(BELOW, 'minecraft:stone');
+            harness.dimension.set(ORIGIN, subject.bedrock, subject.states);
+            harness.dimension.addEntity('minecraft:item', ORIGIN);
+            harness.stepOn(ORIGIN, { identifier: 'minecraft:item', position: ORIGIN });
+            const powered = harness.dimension.stateAt(ORIGIN, 'redstone_signal') !== 0;
+            const mobsOnly = /^minecraft:(stone|polished_blackstone)_pressure_plate$/.test(subject.javaId);
+            if (mobsOnly && powered) return 'a dropped item powered it, Java senses only living entities';
+            if (!mobsOnly && !powered) return 'a dropped item did not power it';
+            return undefined;
+        }
+    },
+    {
+        name: 'pressure-plate-needs-ground',
+        java: 'A pressure plate goes only on a block whose top face is rigid or holds a post at its center: stone or a fence, never another pressure plate.',
+        reference: 'Java BasePressurePlateBlock.canSurvive',
+        subjects: () => tagMembers('minecraft:pressure_plates'),
+        idOf: (subject) => subject.javaId,
+        run: (subject) => {
+            const harness = bind(subject);
+            type Block = { identifier: string; states: Readonly<Record<string, string | number | boolean>> };
+            // The server's own sturdiness, from the captured collision shapes.
+            Object.assign(harness.dimension, {
+                isFaceSturdy: (block: Block, face: BlockFace, type: SupportType) =>
+                    isFaceSturdy({ name: block.identifier, states: block.states }, face, type)
+            });
+            harness.dimension.set(ORIGIN, subject.bedrock, subject.states);
+            const grounds: readonly (readonly [string, boolean])[] = [
+                ['minecraft:stone', true],
+                ['minecraft:oak_fence', true],
+                [subject.bedrock, false]
+            ];
+            for (const [ground, holds] of grounds) {
+                harness.dimension.set(BELOW, ground);
+                if (harness.beforePlace(ORIGIN) === holds)
+                    return holds ? `it refused to go on ${ground}` : `it went on ${ground}`;
+            }
             return undefined;
         }
     },
@@ -1488,6 +1541,8 @@ const SCENARIO_ASPECTS: Readonly<Record<string, readonly string[]>> = {
     'hand-toggle': ['interaction'],
     'button-pulse': ['interaction', 'scheduled-tick'],
     'pressure-plate-trigger': ['entity-contact', 'scheduled-tick'],
+    'pressure-plate-sensitivity': ['entity-contact'],
+    'pressure-plate-needs-ground': ['support'],
     'detector-rail-trigger': ['entity-contact', 'scheduled-tick'],
     'plant-needs-ground': ['support'],
     'mushroom-needs-dark-or-mycelium': ['support'],
