@@ -19,6 +19,8 @@ import { needsSupport } from '@jsprismarine/prismarine/world/physics/BlockRules'
 import { isJavaLiquidContainer } from '@jsprismarine/prismarine/content/world/fluidReplacement';
 import { expect, it } from 'vitest';
 
+import type { ShapeGroup, ShapeMismatch } from '../../block-behaviors/vectors/shape.ts';
+import { describeUpdate, shapeMismatches, shapeVectors, updateCount } from '../../block-behaviors/vectors/shape.ts';
 import type { PlacementGroup, PlacementMember, PlacementMismatch } from '../../block-behaviors/vectors/placement.ts';
 import {
     describePlacement,
@@ -206,10 +208,11 @@ const FAMILY_BY_TAG: readonly (readonly [string, string])[] = [
 
 /**
  * The Java block classes that stay with nothing around them: farmland and a dirt path, whose
- * `canSurvive` asks only that nothing solid sits on top, and a grindstone, whose `canSurvive`
- * answers yes everywhere.
+ * `canSurvive` asks only that nothing solid sits on top, a grindstone, whose `canSurvive`
+ * answers yes everywhere, and a candle, whose `canSurvive` guards only its placement since its
+ * `updateShape` never asks it. A candle cake is a `CandleCakeBlock` and does break.
  */
-const SURVIVES_IN_AIR: readonly string[] = ['FarmlandBlock', 'PathBlock', 'GrindstoneBlock'];
+const SURVIVES_IN_AIR: readonly string[] = ['FarmlandBlock', 'PathBlock', 'GrindstoneBlock', 'CandleBlock'];
 
 /** A state value as the palette holds it, where a boolean is 0 or 1. */
 const paletteValue = (value: string | number | boolean | undefined): string | number | undefined =>
@@ -235,6 +238,43 @@ const PLACEMENT_VECTOR_BLOCKS = new Map(
         ])
     )
 );
+
+/** Every block the shape vectors record, by Java id, with its group. */
+const SHAPE_VECTOR_BLOCKS = new Map(
+    shapeVectors.blocks.flatMap((group) => group.blocks.map((member): readonly [string, ShapeGroup] => [member, group]))
+);
+
+/** The family the server binds a Bedrock block to, as the content runtime does. */
+const familyOfBedrock = (identifier: string) => {
+    const name = behaviorFor(identifier);
+    return VANILLA_BLOCK_FAMILIES.find((candidate) => candidate.name === name);
+};
+
+const shapeVectorMismatches = new Map<string, readonly ShapeMismatch[]>();
+
+/** A shape vector block's updates that differ from Java's, computed once for the row and its classification. */
+const shapeMismatchesOf = (javaId: string): readonly ShapeMismatch[] => {
+    const cached = shapeVectorMismatches.get(javaId);
+    if (cached !== undefined) return cached;
+    const group = SHAPE_VECTOR_BLOCKS.get(javaId);
+    const mismatches =
+        group === undefined
+            ? []
+            : shapeMismatches(group, javaId, {
+                  familyOf: familyOfBedrock,
+                  // The server's BlockPhysics pops a block that rests on the ground once nothing
+                  // is under it, beside what the block's family does.
+                  engine: (dimension, at) => {
+                      const block = dimension.block(at);
+                      const below = dimension.block({ ...at, y: at.y - 1 });
+                      if (needsSupport(block.identifier) && below.identifier === 'minecraft:air') {
+                          dimension.set(at, 'minecraft:air', {});
+                      }
+                  }
+              });
+    shapeVectorMismatches.set(javaId, mismatches);
+    return mismatches;
+};
 
 const placementVectorMismatches = new Map<string, readonly PlacementMismatch[]>();
 
@@ -1200,6 +1240,22 @@ const blockScenarios: readonly BehaviorScenario<BlockSubject>[] = [
         }
     },
     {
+        name: 'shape-vectors',
+        java: "A block whose neighbor changes takes the state Java's neighborChanged and updateShape give it, or breaks where Java's break it, in each of its states, from each side, with air or stone around and the neighbor becoming air, stone or the block itself, wherever the block could stand before the change.",
+        reference:
+            "packages/block-behaviors/vectors/26.3/shape.json, Java's neighborChanged and updateShape run against the pinned server jar; issue #3993",
+        subjects: () => [...SHAPE_VECTOR_BLOCKS.keys()].flatMap((javaId) => subjectOf(javaId) ?? []),
+        idOf: (subject) => subject.javaId,
+        run: (subject) => {
+            const mismatches = shapeMismatchesOf(subject.javaId);
+            const first = mismatches[0];
+            if (first === undefined) return undefined;
+            const group = SHAPE_VECTOR_BLOCKS.get(subject.javaId);
+            const total = group === undefined ? 0 : updateCount(group);
+            return `${mismatches.length} of ${total} updates differ, first ${describeUpdate(first.update)}: Java ${first.java}, port ${first.port}`;
+        }
+    },
+    {
         name: 'speleothem-placement',
         java: "Pointed dripstone points away from where its placer looks, or the other way when only that way has support, and takes the column's thickness: base, middle, frustum and tip, or a merged tip where two tips meet.",
         reference: 'Java SpeleothemBlock.getStateForPlacement, calculateTipDirection and calculateSpeleothemThickness',
@@ -1663,6 +1719,7 @@ const SCENARIO_ASPECTS: Readonly<Record<string, readonly string[]>> = {
     'stairs-placement': ['placement'],
     'speleothem-placement': ['placement', 'neighbor-update'],
     'placement-vectors': ['placement'],
+    'shape-vectors': ['neighbor-update'],
     'placement-rule-matches-java-class': ['placement'],
     'stalactite-falls': ['support', 'falling', 'scheduled-tick'],
     'lantern-placement': ['placement'],
