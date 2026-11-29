@@ -86,7 +86,9 @@ const BLOCKS = [
     'minecraft:short_grass',
     'minecraft:trapdoor',
     'minecraft:lantern',
-    'minecraft:cauldron'
+    'minecraft:cauldron',
+    'minecraft:oak_slab',
+    'minecraft:oak_double_slab'
 ] as const;
 
 /** The items the fixture declares, which is one of each family the tests reach. */
@@ -108,6 +110,7 @@ const ITEMS = [
     'minecraft:end_portal_frame',
     'minecraft:ender_eye',
     'minecraft:oak_stairs',
+    'minecraft:oak_slab',
     'minecraft:crafting_table',
     'minecraft:piston',
     'minecraft:redstone',
@@ -645,6 +648,31 @@ describe('useItemOnBlock', () => {
         const growth = Number(world.loadedBlockAt(6, 64, 6)?.states['growth']);
         expect(growth).toBeGreaterThanOrEqual(2);
         expect(growth).toBeLessThanOrEqual(5);
+    });
+
+    it("stacks a slab onto the top face of a bottom slab into the double block, as Java's SlabBlock does", () => {
+        place(chunk, { x: 6, y: 64, z: 6 }, 'minecraft:oak_slab', { 'minecraft:vertical_half': 'bottom' });
+        world.getSystems().onChunkLoaded(0, 0);
+
+        expect(click(playerHolding(world, 'minecraft:oak_slab'), { x: 6, y: 64, z: 6 })).toBe('handled');
+
+        expect(world.loadedBlockAt(6, 64, 6)?.name).toBe('minecraft:oak_double_slab');
+        expect(world.loadedBlockAt(6, 65, 6)?.name).toBe('minecraft:air');
+    });
+
+    it('puts a slab clicked against the lower half of a bottom slab beside it rather than into it', () => {
+        place(chunk, { x: 6, y: 64, z: 6 }, 'minecraft:oak_slab', { 'minecraft:vertical_half': 'bottom' });
+        world.getSystems().onChunkLoaded(0, 0);
+
+        // Face 2 is north; the click lands below the side's middle.
+        click(playerHolding(world, 'minecraft:oak_slab'), { x: 6, y: 64, z: 6 }, 2, undefined, {
+            x: 0.5,
+            y: 0.25,
+            z: 0
+        });
+
+        expect(world.loadedBlockAt(6, 64, 6)?.name).toBe('minecraft:oak_slab');
+        expect(world.loadedBlockAt(6, 64, 5)?.name).toBe('minecraft:oak_slab');
     });
 
     it('leaves bone meal in the hand on a block that is no bone meal target', () => {

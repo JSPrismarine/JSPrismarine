@@ -19,12 +19,11 @@
  */
 import { BLOCK_FACES, collisionBox, containerOpenSound } from '@jsprismarine/blocks';
 import type { BlockFace, BlockStateValue, FaceLocation, HookBlock } from '@jsprismarine/blocks';
-import { facingFromYaw, opposite } from '@jsprismarine/block-behaviors';
-import { placedStateOf, withClickedHalf } from '@jsprismarine/block-behaviors/rules/javaPlacement';
 import { relative } from '@jsprismarine/engine-systems';
 import { consumable, food } from '@jsprismarine/items';
 import type { ItemSource } from '@jsprismarine/items';
-import { bedrockBlockStates, javaBlockStateToBedrock } from '@jsprismarine/mapping';
+import { stacksOnto } from '@jsprismarine/block-behaviors/rules/javaPlacement';
+import { javaBlockStateToBedrock } from '@jsprismarine/mapping';
 import { Vector3 } from '@jsprismarine/math';
 import { Gametype, LevelSoundEvent, WindowTypes } from '@jsprismarine/minecraft';
 
@@ -41,6 +40,7 @@ import type { ContentPosition } from '../content/world/adapter';
 import type { ServerContent } from '../content/ServerContent';
 import type { ServerItemActorPort } from './actorPort';
 import { contentStackOf } from './contentStack';
+import { placementStateOf } from './placementState';
 import PlayerBlockInteractedEvent from '../events/player/PlayerBlockInteractedEvent';
 import PlayerEntityInteractedEvent from '../events/player/PlayerEntityInteractedEvent';
 import PlayerInteractBlockEvent from '../events/player/PlayerInteractBlockEvent';
@@ -144,14 +144,6 @@ const hookBlockAt = (player: InteractingPlayer, dimension: string, at: ContentPo
     );
 };
 
-/** Blocks whose Java placement state faces away from their support. */
-const TORCH_BLOCKS = new Set([
-    'minecraft:torch',
-    'minecraft:redstone_torch',
-    'minecraft:soul_torch',
-    'minecraft:copper_torch'
-]);
-
 /** A block's implicit `minecraft:collision_box` when the component is omitted. */
 const FULL_BLOCK_COLLISION_BOX = { origin: [-8, 0, -8], size: [16, 16, 16] } as const;
 
@@ -172,59 +164,6 @@ const placedBlockOf = (content: ServerContent, placed: Item): string | undefined
     if (BlockRuntimeIds.tryGetByName(identifier) === null) return undefined;
     if (blockFromContent(identifier, content)?.canBePlaced() !== true) return undefined;
     return identifier;
-};
-
-/** The block's default states, with placement-facing states set from the player's view. */
-const placementStatesOf = (
-    content: ServerContent,
-    identifier: string,
-    rotation: InteractionRotation,
-    face: BlockFace
-) => {
-    const type = content.blocks.types.get(identifier);
-    if (type === undefined) return {};
-
-    const trait = type.definition.description.traits.find(
-        (candidate) => candidate.name === 'minecraft:placement_direction'
-    );
-    const states: Record<string, BlockStateValue> = { ...type.state().values };
-
-    const enabledStates = new Set(trait?.enabledStates ?? []);
-    const offset = trait?.parameters.y_rotation_offset;
-    const yRotationOffset = typeof offset === 'number' && Number.isFinite(offset) ? offset : 0;
-    const yaw = rotation.yaw - yRotationOffset;
-    const facing = Math.abs(rotation.pitch) > 45 ? (rotation.pitch < 0 ? 'up' : 'down') : facingFromYaw(yaw);
-
-    if (identifier === 'minecraft:piston' || identifier === 'minecraft:sticky_piston') {
-        // Java pistons point opposite the nearest direction the player looks. Convert that
-        // Java-facing state through the block-specific table; Bedrock's legacy piston values
-        // reverse horizontal directions but keep up and down as written.
-        Object.assign(states, bedrockBlockStates(identifier, { facing_direction: opposite(facing) }));
-    } else if (TORCH_BLOCKS.has(identifier)) {
-        // A wall torch's Java facing points away from its support, while the click face already
-        // names that direction. `bedrockBlockStates` translates the two editions' opposing
-        // state vocabularies before the behavior hook checks the support block.
-        if (face !== 'down') {
-            const torchFacing = face === 'up' ? 'top' : face;
-            Object.assign(states, bedrockBlockStates(identifier, { torch_facing_direction: torchFacing }));
-        }
-    } else {
-        if (
-            enabledStates.has('minecraft:cardinal_direction') ||
-            enabledStates.has('minecraft:corner_and_cardinal_direction')
-        ) {
-            states['minecraft:cardinal_direction'] = facingFromYaw(yaw);
-        }
-
-        if (enabledStates.has('minecraft:facing_direction')) states['minecraft:facing_direction'] = facing;
-    }
-
-    if (enabledStates.has('minecraft:sixteen_way_rotation')) {
-        const step = Math.round(yaw / 22.5);
-        states['minecraft:sixteen_way_rotation'] = ((step % 16) + 16) % 16;
-    }
-
-    return states;
 };
 
 /** Whether one resolved block collision box intersects the player's body. */
@@ -300,32 +239,36 @@ const placeBlock = (
     const clicked = world.loadedBlockAt(interaction.position.x, interaction.position.y, interaction.position.z);
     if (clicked === undefined || clicked.name === 'minecraft:air') return undefined;
 
-    const target = canReplace(clicked) ? interaction.position : relative(interaction.position, face);
+    // Java's `canBeReplaced` also lets a slab, a candle or snow take more of itself, which
+    // depends on the click and the item in hand.
+    const stacks = (block: SystemBlock, replacingClicked: boolean): boolean =>
+        stacksOnto({ identifier: block.name, states: block.states }, held, {
+            face,
+            faceLocation: interaction.faceLocation,
+            sneaking: player.isSneaking(),
+            replacingClicked
+        });
+    const target =
+        canReplace(clicked) || stacks(clicked, true) ? interaction.position : relative(interaction.position, face);
 
     // Undefined outside the dimension's height as well as in a chunk that is not in memory.
     const standing = world.loadedBlockAt(target.x, target.y, target.z);
-    if (standing === undefined || !canReplace(standing)) return undefined;
+    if (standing === undefined || !(canReplace(standing) || stacks(standing, target === interaction.position)))
+        return undefined;
 
-    // Java's `getStateForPlacement`: which way the block faces, whether it goes on a wall, and
-    // whether it can go here at all. A block no rule there decides keeps the states the trait
-    // and the special cases above give it.
     const replacingClicked = target === interaction.position;
-    const decided = placedStateOf(held, placementStatesOf(content, held, rotation, face), {
+    const decided = placementStateOf(content, held, {
         world: blocks,
         position: target,
         face,
         yaw: rotation.yaw,
         pitch: rotation.pitch,
         sneaking: player.isSneaking(),
-        replacingClicked
+        replacingClicked,
+        faceLocation: interaction.faceLocation
     });
     if (decided === null) return undefined;
-    const identifier = decided?.identifier ?? held;
-    const states = withClickedHalf(
-        decided?.states ?? placementStatesOf(content, held, rotation, face),
-        face,
-        interaction.faceLocation
-    );
+    const { identifier, states } = decided;
     if (placementOverlapsPlayer(content, player, target, identifier, states)) return undefined;
 
     const playerPosition = player.getPosition();

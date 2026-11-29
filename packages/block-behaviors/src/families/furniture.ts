@@ -41,9 +41,6 @@ export const TORCH_SUPPORT: Readonly<Record<string, BlockFace>> = {
 /** The face a torch's support is on, falling back to the floor. */
 export const torchSupport = (facing: string): BlockFace => TORCH_SUPPORT[facing] ?? 'down';
 
-/** How many candles fit in one block. */
-export const MAX_CANDLES = 4;
-
 /**
  * Pops a sign or banner its Java survival rule no longer holds: a standing one needs a block
  * below it and a wall one a block behind it that Java calls solid, and a ceiling hanging sign the
@@ -222,15 +219,8 @@ export const cakeFamily = defineFamily(
 /** Candles, up to four per block, lit by flint and steel and snuffed by hand. */
 export const candleFamily = defineFamily(
     'jsprismarine:candle',
-    'Stacks up to four candles in one block, lights to flint and steel, snuffs to a bare hand, goes out when water reaches it, and on a cake pops without a block underneath.',
+    'Lights to flint and steel, snuffs to a bare hand, goes out when water reaches it, and on a cake pops without a block underneath; the placement stacks up to four candles in one block.',
     {
-        onPlace: (event, world) => {
-            const previous = event.previous;
-            if (previous === undefined || previous.identifier !== event.block.identifier) return;
-            const candles = stateNumber(previous, 'candles');
-            if (candles + 1 >= MAX_CANDLES) return;
-            setStates(world, event.block, { candles: candles + 1, lit: stateBoolean(previous, 'lit') });
-        },
         onPlayerInteract: (event, world) => {
             if (!hasState(event.block, 'lit')) return undefined;
             if (stateBoolean(event.block, 'lit')) {

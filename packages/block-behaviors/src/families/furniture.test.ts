@@ -170,20 +170,6 @@ describe('cakeFamily', () => {
 });
 
 describe('candleFamily', () => {
-    it('stacks onto the candle it replaced and stops at four', () => {
-        const harness = bindFamily(candleFamily, 'minecraft:candle');
-        harness.dimension.set(block, 'minecraft:candle', { candles: 0, lit: false });
-
-        harness.place(block, { previous: { identifier: 'minecraft:candle', states: { candles: 0, lit: true } } });
-
-        expect(harness.dimension.stateAt(block, 'candles')).toBe(1);
-        expect(harness.dimension.stateAt(block, 'lit')).toBe(true);
-
-        harness.place(block, { previous: { identifier: 'minecraft:candle', states: { candles: 3, lit: false } } });
-
-        expect(harness.dimension.stateAt(block, 'candles')).toBe(1);
-    });
-
     it('lights to flint and steel, snuffs by hand, and goes out in water', () => {
         const harness = bindFamily(candleFamily, 'minecraft:candle');
         harness.dimension.set({ ...block, y: block.y - 1 }, 'minecraft:stone');

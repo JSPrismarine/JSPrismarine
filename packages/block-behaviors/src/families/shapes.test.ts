@@ -24,30 +24,7 @@ describe('doubleSlabName and singleSlabName', () => {
     });
 });
 
-describe('slabFamily', () => {
-    it('merges with the slab it replaced in the other half', () => {
-        const harness = bindFamily(slabFamily, 'minecraft:oak_slab');
-        harness.dimension.set(position, 'minecraft:oak_slab', { 'minecraft:vertical_half': 'bottom' });
-
-        harness.place(position, {
-            previous: { identifier: 'minecraft:oak_slab', states: { 'minecraft:vertical_half': 'top' } }
-        });
-
-        expect(harness.dimension.identifierAt(position)).toBe('minecraft:oak_double_slab');
-        expect(harness.dimension.stateAt(position, 'minecraft:vertical_half')).toBe('bottom');
-    });
-
-    it('does not merge with the same half or with another slab', () => {
-        const harness = bindFamily(slabFamily, 'minecraft:oak_slab');
-        harness.dimension.set(position, 'minecraft:oak_slab', { 'minecraft:vertical_half': 'top' });
-
-        harness.place(position, {
-            previous: { identifier: 'minecraft:oak_slab', states: { 'minecraft:vertical_half': 'top' } }
-        });
-
-        expect(harness.dimension.identifierAt(position)).toBe('minecraft:oak_slab');
-    });
-});
+describe('slabFamily', () => {});
 
 describe('slabFamily halves', () => {
     const placedHalfFor = (face: 'up' | 'down' | 'north', faceLocation?: { x: number; y: number; z: number }) => {
@@ -65,19 +42,6 @@ describe('slabFamily halves', () => {
     it('takes the half the click landed in on a side face', () => {
         expect(placedHalfFor('north', { x: 0.5, y: 0.9, z: 0 })).toBe('top');
         expect(placedHalfFor('north', { x: 0.5, y: 0.1, z: 0 })).toBe('bottom');
-    });
-
-    it('merges into the double slab when the click picks the free half', () => {
-        const harness = bindFamily(slabFamily, 'minecraft:oak_slab');
-        harness.dimension.set(position, 'minecraft:oak_slab', { 'minecraft:vertical_half': 'bottom' });
-
-        harness.place(position, {
-            face: 'north',
-            faceLocation: { x: 0.5, y: 0.9, z: 0 },
-            previous: { identifier: 'minecraft:oak_slab', states: { 'minecraft:vertical_half': 'bottom' } }
-        });
-
-        expect(harness.dimension.identifierAt(position)).toBe('minecraft:oak_double_slab');
     });
 
     it('waxes a copper slab with honeycomb', () => {

@@ -43,21 +43,15 @@ const VERTICAL_HALF = 'minecraft:vertical_half';
  */
 export const slabFamily = defineFamily(
     'jsprismarine:slab',
-    'Takes its half from where the click landed, merges with the slab it replaced into the double block, and oxidizes when it is copper.',
+    'Takes its half from where the click landed, waxes and scrapes, and oxidizes when it is copper; the placement decides a merge into the double block.',
     {
         onPlace: (event, world) => {
+            // A slab put where the same slab stands is already the double block by now: the
+            // placement's `stackedStateOf` decides that, as Java's `getStateForPlacement` does.
+            // A copper double slab, such as `exposed_double_cut_copper_slab`, ends in `_slab` and
+            // lands in this family; it has no half to take.
+            if (bareName(event.block.identifier).includes('double_')) return;
             const half = placedHalf(event) ?? stateString(event.block, VERTICAL_HALF, 'bottom');
-            const previous = event.previous;
-
-            if (previous !== undefined && previous.identifier === event.block.identifier) {
-                if (stateString(previous, VERTICAL_HALF) === half) return;
-                world.setBlock(event.block.position, doubleSlabName(event.block.identifier), {
-                    [VERTICAL_HALF]: 'bottom'
-                });
-                world.playSound(event.block.position, 'use.stone');
-                return;
-            }
-
             if (!hasState(event.block, VERTICAL_HALF)) return;
             if (stateString(event.block, VERTICAL_HALF) === half) return;
             setStates(world, event.block, { [VERTICAL_HALF]: half });

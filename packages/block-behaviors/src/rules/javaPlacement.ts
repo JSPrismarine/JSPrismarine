@@ -879,3 +879,99 @@ export const withClickedHalf = (
         ...('upside_down_bit' in states ? { upside_down_bit: half === 'top' } : {})
     };
 };
+
+/** A block as stacking reads it: its Bedrock identity and states. */
+export interface StackedBlock {
+    readonly identifier: string;
+    readonly states: Readonly<Record<string, BlockStateValue>>;
+}
+
+/** What a stacking click knows: the face clicked, where on it, the sneak, and which block was clicked. */
+export interface StackInput {
+    readonly face: BlockFace;
+    readonly faceLocation: FaceLocation | undefined;
+    readonly sneaking: boolean;
+    /** Whether the block clicked is the one stacked onto, rather than a block beside it. */
+    readonly replacingClicked: boolean;
+}
+
+/**
+ * The Java properties that count what one block holds, and the most it holds: a candle's
+ * candles, a sea pickle's pickles, a turtle egg's eggs, and a flower bed's or leaf litter's
+ * segments.
+ */
+const STACK_COUNTS: Readonly<Record<string, number>> = {
+    candles: 4,
+    pickles: 4,
+    eggs: 4,
+    flower_amount: 4,
+    segment_amount: 4
+};
+
+/** The most layers a snow block holds, `SnowLayerBlock.MAX_HEIGHT`. */
+const MAX_SNOW_LAYERS = 8;
+
+/**
+ * Whether a held block stacks onto the same block standing where it goes, Java's
+ * `canBeReplaced` for the blocks that take more of themselves.
+ *
+ * A slab takes its other half: a bottom slab from its top face or the upper half of a side, a
+ * top slab from its underside or the lower half of a side, and either from a click beside it.
+ * Snow takes a layer from its top face, or from a click beside it. A candle, a sea pickle, a
+ * turtle egg and a flower bed take one more while the placer does not sneak.
+ *
+ * @javaSource SlabBlock.canBeReplaced
+ */
+export const stacksOnto = (existing: StackedBlock | undefined, held: string, input: StackInput): boolean => {
+    if (existing === undefined || existing.identifier !== held) return false;
+    const java = bedrockBlockStateToJava(existing.identifier, existing.states);
+    if (java.kind !== 'mapped') return false;
+    const { name, properties } = java.java;
+    if (name.endsWith('_slab')) {
+        const type = properties['type'];
+        if (type === 'double') return false;
+        if (!input.replacingClicked) return true;
+        const upper = (input.faceLocation?.y ?? 0) > UPPER_HALF;
+        const sideways = input.face !== 'up' && input.face !== 'down';
+        return type === 'bottom'
+            ? input.face === 'up' || (upper && sideways)
+            : input.face === 'down' || (!upper && sideways);
+    }
+    const layers = properties['layers'];
+    if (layers !== undefined) {
+        return Number(layers) < MAX_SNOW_LAYERS && (!input.replacingClicked || input.face === 'up');
+    }
+    if (input.sneaking) return false;
+    return Object.entries(STACK_COUNTS).some(
+        ([property, most]) => properties[property] !== undefined && Number(properties[property]) < most
+    );
+};
+
+/** Where a click on a side counts as the upper half of the block, `SlabBlock.canBeReplaced`'s 0.5. */
+const UPPER_HALF = 0.5;
+
+/**
+ * The state a block stacked onto the same block takes, Java's `getStateForPlacement` reading
+ * the block already there: a slab becomes the double block, snow takes a layer, and a candle, a
+ * sea pickle, a turtle egg or a flower bed one more of what it holds.
+ *
+ * @returns The stacked state, or undefined for a block that does not stack.
+ * @javaSource SlabBlock.getStateForPlacement
+ */
+export const stackedStateOf = (existing: StackedBlock): PlacedState | undefined => {
+    const java = bedrockBlockStateToJava(existing.identifier, existing.states);
+    if (java.kind !== 'mapped') return undefined;
+    const { name, properties } = java.java;
+    const next: Record<string, string> = { ...properties };
+    if (name.endsWith('_slab')) next['type'] = 'double';
+    else if (properties['layers'] !== undefined) {
+        next['layers'] = String(Math.min(MAX_SNOW_LAYERS, Number(properties['layers']) + 1));
+    } else {
+        const counted = Object.keys(STACK_COUNTS).find((property) => properties[property] !== undefined);
+        if (counted === undefined) return undefined;
+        next[counted] = String(Math.min(STACK_COUNTS[counted] ?? 1, Number(properties[counted]) + 1));
+    }
+    const bedrock = javaBlockStateToBedrock(name, next);
+    if (bedrock.kind !== 'mapped' && bedrock.kind !== 'loss') return undefined;
+    return { identifier: bedrock.bedrock.name, states: { ...bedrock.bedrock.states } };
+};

@@ -9,6 +9,8 @@ import {
     orderedByNearest,
     placedStateOf,
     placementRuleOf,
+    stackedStateOf,
+    stacksOnto,
     withClickedHalf
 } from './javaPlacement';
 
@@ -186,5 +188,54 @@ describe('placementRuleOf', () => {
         expect(placementRuleOf('minecraft:oak_sign')).toBe('StandingSignBlock');
         expect(placementRuleOf('minecraft:oak_wall_hanging_sign')).toBe('WallHangingSignBlock');
         expect(placementRuleOf('minecraft:piston_head')).toBeUndefined();
+    });
+});
+
+describe('stacking onto the same block', () => {
+    const slab = (half: 'bottom' | 'top') => ({
+        identifier: 'minecraft:oak_slab',
+        states: { 'minecraft:vertical_half': half }
+    });
+    const click = (face: BlockFace, y = 0.5, replacingClicked = true) => ({
+        face,
+        faceLocation: { x: 0.5, y, z: 0.5 },
+        sneaking: false,
+        replacingClicked
+    });
+
+    it("takes a bottom slab's other half from its top face or the upper half of a side, as SlabBlock.canBeReplaced does", () => {
+        expect(stacksOnto(slab('bottom'), 'minecraft:oak_slab', click('up', 1))).toBe(true);
+        expect(stacksOnto(slab('bottom'), 'minecraft:oak_slab', click('north', 0.75))).toBe(true);
+        expect(stacksOnto(slab('bottom'), 'minecraft:oak_slab', click('north', 0.25))).toBe(false);
+        expect(stacksOnto(slab('bottom'), 'minecraft:oak_slab', click('down', 0))).toBe(false);
+        expect(stacksOnto(slab('top'), 'minecraft:oak_slab', click('down', 0))).toBe(true);
+        expect(stacksOnto(slab('bottom'), 'minecraft:oak_slab', click('down', 0, false))).toBe(true);
+        expect(stacksOnto(slab('bottom'), 'minecraft:birch_slab', click('up', 1))).toBe(false);
+    });
+
+    it('makes the double slab from a slab stacked onto one', () => {
+        expect(stackedStateOf(slab('bottom'))?.identifier).toBe('minecraft:oak_double_slab');
+    });
+
+    it('adds a candle up to four, and never while the placer sneaks', () => {
+        const candles = (count: number) => ({
+            identifier: 'minecraft:candle',
+            states: { candles: count - 1, lit: true }
+        });
+        expect(stacksOnto(candles(3), 'minecraft:candle', click('up', 1))).toBe(true);
+        expect(stacksOnto(candles(4), 'minecraft:candle', click('up', 1))).toBe(false);
+        expect(stacksOnto(candles(1), 'minecraft:candle', { ...click('up', 1), sneaking: true })).toBe(false);
+        expect(stackedStateOf(candles(2))?.states).toEqual({ candles: 2, lit: 1 });
+    });
+
+    it('adds a snow layer from the top face, up to eight', () => {
+        const snow = (layers: number) => ({
+            identifier: 'minecraft:snow_layer',
+            states: { height: layers - 1, covered_bit: false }
+        });
+        expect(stacksOnto(snow(3), 'minecraft:snow_layer', click('up', 1))).toBe(true);
+        expect(stacksOnto(snow(3), 'minecraft:snow_layer', click('north', 0.25))).toBe(false);
+        expect(stacksOnto(snow(8), 'minecraft:snow_layer', click('up', 1))).toBe(false);
+        expect(stackedStateOf(snow(3))?.states['height']).toBe(3);
     });
 });
