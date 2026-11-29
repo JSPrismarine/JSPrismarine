@@ -844,7 +844,7 @@ export const buttonFamily = defineFamily(
         onPlayerInteract: (event, world, context) => {
             if (stateBoolean(event.block, 'button_pressed_bit')) return true;
             setStates(world, event.block, { button_pressed_bit: true });
-            world.playSound(event.block.position, 'random.click');
+            world.playBlockSound(event.block.position, 'button-click-on');
             world.notifyNeighbors(event.block.position);
             const name = bareName(context.identifier);
             const wooden = !name.startsWith('stone_') && !name.startsWith('polished_blackstone_');
@@ -866,7 +866,7 @@ export const buttonFamily = defineFamily(
         onTick: (event, world) => {
             if (!stateBoolean(event.block, 'button_pressed_bit')) return;
             setStates(world, event.block, { button_pressed_bit: false });
-            world.playSound(event.block.position, 'random.click');
+            world.playBlockSound(event.block.position, 'button-click-off');
             world.notifyNeighbors(event.block.position);
         },
         onNeighborChanged: (event, world) => {
@@ -892,6 +892,7 @@ export const pressurePlateFamily = defineFamily(
             const previousPower = stateNumber(event.block, 'redstone_signal');
             if (signal === previousPower) return;
             setStates(world, event.block, { redstone_signal: signal });
+            if (previousPower === 0) world.playBlockSound(event.block.position, 'pressure-plate-click-on');
             world.notifyNeighbors(event.block.position);
             world.scheduleTick(event.block.position, PRESSURE_PLATE_RELEASE_TICKS);
             world.redstoneActivated?.({
@@ -913,6 +914,8 @@ export const pressurePlateFamily = defineFamily(
                 return;
             }
             setStates(world, event.block, { redstone_signal: signal });
+            if (signal === 0) world.playBlockSound(event.block.position, 'pressure-plate-click-off');
+            else if (previousPower === 0) world.playBlockSound(event.block.position, 'pressure-plate-click-on');
             world.notifyNeighbors(event.block.position);
             world.redstoneActivated?.({
                 kind: 'pressurePlate',

@@ -15,6 +15,7 @@ import { AIR } from './identifiers';
 import type {
     BlockEntityData,
     BlockProperties,
+    BlockSound,
     BlockStates,
     BlockWorld,
     CommandRun,
@@ -77,6 +78,8 @@ export class VoxelDimension implements WorldActions {
     public readonly drops: RecordedDrop[] = [];
     /** Every sound played, in order. */
     public readonly sounds: RecordedEffect[] = [];
+    /** The block sounds played, by event, such as `door-open`. */
+    public readonly blockSounds: RecordedEffect[] = [];
     /** Every bell rung, in order. */
     public readonly bells: BlockPosition[] = [];
     /** Every particle emitted, in order. */
@@ -317,7 +320,6 @@ export class VoxelDimension implements WorldActions {
             .map((entity) => ({ id: entity.id, identifier: entity.identifier, position: entity.position }));
     }
 
-    /** Records a sound. */
     /** Records a bell that rang. */
     public ringBell(position: BlockPosition): void {
         this.bells.push(position);
@@ -326,6 +328,11 @@ export class VoxelDimension implements WorldActions {
     /** Records a sound played at a position. */
     public playSound(position: BlockPosition, sound: string): void {
         this.sounds.push({ position, name: sound });
+    }
+
+    /** Records a block's own sound, by its event, in `blockSounds`. */
+    public playBlockSound(position: BlockPosition, sound: BlockSound): void {
+        this.blockSounds.push({ position, name: sound });
     }
 
     /** Records a particle. */

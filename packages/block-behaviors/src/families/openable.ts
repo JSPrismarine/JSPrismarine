@@ -64,7 +64,7 @@ const setDoorOpen = (world: WorldActions, block: HookBlock, open: boolean): void
     if (other !== undefined && other.identifier === block.identifier) {
         setStates(world, other, { open_bit: open });
     }
-    world.playSound(block.position, open ? 'open.door' : 'close.door');
+    world.playBlockSound(block.position, open ? 'door-open' : 'door-close');
 };
 
 /** Doors: two blocks, a hinge, and an iron variant that only redstone opens. */
@@ -203,14 +203,14 @@ export const trapdoorFamily = defineFamily(
             if (isIronOperated(context.identifier)) return undefined;
             const open = !stateBoolean(event.block, 'open_bit');
             setStates(world, event.block, { open_bit: open });
-            world.playSound(event.block.position, open ? 'open.trapdoor' : 'close.trapdoor');
+            world.playBlockSound(event.block.position, open ? 'trapdoor-open' : 'trapdoor-close');
             return true;
         },
         onRedstoneUpdate: (event, world) => {
             const open = event.power > 0;
             if (open === stateBoolean(event.block, 'open_bit')) return;
             setStates(world, event.block, { open_bit: open });
-            world.playSound(event.block.position, open ? 'open.trapdoor' : 'close.trapdoor');
+            world.playBlockSound(event.block.position, open ? 'trapdoor-open' : 'trapdoor-close');
         },
         onRandomTick: (event, world) => {
             weatherOnRandomTick(world, event.block);
@@ -241,13 +241,14 @@ export const fenceGateFamily = defineFamily(
         onPlayerInteract: (event, world) => {
             const open = !stateBoolean(event.block, 'open_bit');
             setStates(world, event.block, { open_bit: open });
-            world.playSound(event.block.position, open ? 'open.fencegate' : 'close.fencegate');
+            world.playBlockSound(event.block.position, open ? 'fence-gate-open' : 'fence-gate-close');
             return true;
         },
         onRedstoneUpdate: (event, world) => {
             const open = event.power > 0;
             if (open === stateBoolean(event.block, 'open_bit')) return;
             setStates(world, event.block, { open_bit: open });
+            world.playBlockSound(event.block.position, open ? 'fence-gate-open' : 'fence-gate-close');
         },
         onNeighborChanged: (event, world) => {
             if (!hasState(event.block, 'in_wall_bit')) return;
