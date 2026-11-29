@@ -4041,9 +4041,9 @@
             "reason": "In Java: A client opens a block's or an entity's container, sees its progress bars and is told when it closes. For a Java client here: play/serverbound/container_slot_state_changed is not read.",
             "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3769"
         },
-        "containers:pick-block": {
+        "containers:pick-entity": {
             "kind": "deferred",
-            "reason": "In Java: A client picks the block or entity it looks at into its hand. For a Java client here: play/clientbound/set_held_slot (the picked item in hand) has no presenter call that sends it.",
+            "reason": "In Java: A client picks the entity it looks at into its hand, as the entity's spawn egg. For a Java client here: play/clientbound/set_held_slot (the picked spawn egg in hand) has no presenter call that sends it.",
             "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3769"
         },
         "containers:recipe-book": {
