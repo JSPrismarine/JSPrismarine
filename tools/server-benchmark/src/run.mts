@@ -16,6 +16,7 @@ import { parseArgs } from 'node:util';
 import { PROTOCOL_VERSION } from '@jsprismarine/client';
 
 import {
+    BUSY_WINDOW_MS,
     MEMORY_SAMPLE_MS,
     SETTLE_QUIET_MS,
     coolDown,
@@ -29,7 +30,7 @@ import { readInputs } from './inputs.mts';
 import { RESULTS_SCHEMA, SCENARIO_IDS, SERVER_IDS, failedJspRuns, mergeSettings } from './results.mts';
 import { resultsDirName } from './resultsFiles.mts';
 import { DEFAULT_PORT, REPO, SERVERS, bdsPin, useJspExecutable } from './servers.mts';
-import { isQuietLoad, quietLoadLimit } from './summary.mts';
+import { isQuietBusy, quietLoadLimit } from './summary.mts';
 
 import type {
     BenchmarkResults,
@@ -43,7 +44,7 @@ import type {
 
 const HELP = `Usage: pnpm run bench:servers [options]
 
-  --rounds <n>            Rounds; each runs every server once per scenario (5).
+  --rounds <n>            Rounds; each runs every server once per scenario (3).
   --servers <list>        Servers, comma separated: ${SERVER_IDS.join(', ')} (all).
   --scenarios <list>      Scenarios, comma separated: ${SCENARIO_IDS.join(', ')} (all).
   --flat-bots <n>         Bots in the flat scenario (10).
@@ -51,12 +52,12 @@ const HELP = `Usage: pnpm run bench:servers [options]
   --view-distance <n>     View distance every server is given and every bot asks for (10).
   --steps <n>             Teleports per bot in the travel phase (6).
   --step-blocks <n>       Blocks per teleport (64).
-  --idle <seconds>        Length of the idle phase (30).
+  --idle <seconds>        Length of the idle phase (20).
   --play <seconds>        Length of the play phase, in which the bots walk, look around and
-                          break blocks; 0 leaves it out (60).
+                          break blocks; 0 leaves it out (40).
   --seed <n>              World seed on every server (1).
   --port <n>              Port every server listens on (19132, each server's default).
-  --cooldown <seconds>    Longest wait for the load to settle before a run (180).
+  --cooldown <seconds>    Longest wait for the machine to settle before a run (180).
   --skip-unavailable      Leave out a server this host cannot run instead of stopping.
   --out <file>            Results file (docs/research/benchmarks/<start time>/results.json).
   --work <dir>            Directory for the servers' data (a new temporary directory).
@@ -65,7 +66,7 @@ const HELP = `Usage: pnpm run bench:servers [options]
 `;
 
 const OPTIONS = {
-    rounds: { type: 'string', default: '5' },
+    rounds: { type: 'string', default: '3' },
     servers: { type: 'string', default: SERVER_IDS.join(',') },
     scenarios: { type: 'string', default: SCENARIO_IDS.join(',') },
     'flat-bots': { type: 'string', default: '10' },
@@ -73,8 +74,8 @@ const OPTIONS = {
     'view-distance': { type: 'string', default: '10' },
     steps: { type: 'string', default: '6' },
     'step-blocks': { type: 'string', default: '64' },
-    idle: { type: 'string', default: '30' },
-    play: { type: 'string', default: '60' },
+    idle: { type: 'string', default: '20' },
+    play: { type: 'string', default: '40' },
     seed: { type: 'string', default: '1' },
     port: { type: 'string', default: String(DEFAULT_PORT) },
     cooldown: { type: 'string', default: '180' },
@@ -237,7 +238,13 @@ const main = async (): Promise<void> => {
             servers: descriptions,
             scenarios,
             quietLoadLimit: limit,
-            harness: { cooldownMaxMs: cooldownMs, settleQuietMs: SETTLE_QUIET_MS, memorySampleMs: MEMORY_SAMPLE_MS },
+            quietBusyLimit: limit,
+            harness: {
+                cooldownMaxMs: cooldownMs,
+                busyWindowMs: BUSY_WINDOW_MS,
+                settleQuietMs: SETTLE_QUIET_MS,
+                memorySampleMs: MEMORY_SAMPLE_MS
+            },
             rounds: roundResults,
             runs
         };
@@ -260,7 +267,7 @@ const main = async (): Promise<void> => {
     for (let round = 0; round < rounds; round++) {
         const order = roundOrder(servers, round);
         log(`round ${round + 1} of ${rounds}: ${order.join(', ')}`);
-        let roundStart: RoundResult['load']['start'] | undefined;
+        let roundStart: { load: RoundResult['load']['start']; busy: number } | undefined;
         for (const scenario of scenarios) {
             for (const [position, id] of order.entries()) {
                 log(`${scenario.id} on ${SERVERS[id].name}`);
@@ -275,7 +282,7 @@ const main = async (): Promise<void> => {
                     readyTimeoutMs: 600_000,
                     loginTimeoutMs: 60_000,
                     stopTimeoutMs: 120_000,
-                    quietLoadLimit: limit,
+                    quietBusyLimit: limit,
                     cooldownMs,
                     log: (line) => log(`  ${SERVERS[id].name}: ${line}`),
                     onPrepared: (prepared) => {
@@ -287,7 +294,7 @@ const main = async (): Promise<void> => {
                         };
                     }
                 });
-                roundStart ??= run.load.before;
+                roundStart ??= { load: run.load.before, busy: run.busyBefore ?? 0 };
                 runs.push(run);
                 write();
                 // Fails fast: the runs after a failed JSPrismarine run would spend the rest of the
@@ -300,14 +307,15 @@ const main = async (): Promise<void> => {
                 }
             }
         }
-        // Measured after the last run's load has had the same chance to decay as before a run.
+        // Measured once the machine has had the same chance to settle as before a run.
         const end = await coolDown(limit, cooldownMs);
         const start = roundStart ?? end;
         roundResults.push({
             round,
             order,
-            load: { start, end },
-            quiet: isQuietLoad(start[0], limit) && isQuietLoad(end[0], limit)
+            load: { start: start.load, end: end.load },
+            busy: { start: start.busy, end: end.busy },
+            quiet: isQuietBusy(start.busy, limit) && isQuietBusy(end.busy, limit)
         });
         write();
     }

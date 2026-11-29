@@ -40,8 +40,12 @@ its resident memory throughout, and counts the chunks and bytes the bots receive
 turns and breaks they send. The bots tick on a timer of their own, so every server is given the same
 input whatever it does with it. It runs two
 scenarios, a flat world and each server's default terrain, over several rounds. Each round runs the
-servers in a rotated order. Before every run the harness waits, up to a limit, for the one minute
-load average to fall to a quarter of the logical CPUs and for the port to be free. The step
+servers in a rotated order. Before every run, and at the end of each round, the harness waits, up
+to a limit, until the machine keeps at most a quarter of its logical CPUs busy over two seconds,
+and for the port to be free. A round counts as quiet when the machine passed that test at both
+ends. It reads the CPUs rather than the one minute load average, which takes minutes to decay
+after a server stops and kept every run waiting for a machine that had nothing left to do; the
+load average is still recorded beside each run. The step
 distance, step count, idle and play time, round count and cooldown are options with defaults that
 `pnpm run bench:servers --help` lists; every results file records the values its run used.
 
@@ -68,9 +72,9 @@ unpacked and every measured start finds the directory warm.
 bot counts, the view distance, the steps and the idle and play times. The harness downloads the pinned Pumpkin
 release into `node_modules/.cache/jsprismarine/pumpkin/` and checks its SHA-256 before every run.
 
-A full run takes more than an hour. The [Server benchmark workflow](../../.github/workflows/benchmark.yml)
+A full run takes most of an hour. The [Server benchmark workflow](../../.github/workflows/benchmark.yml)
 runs it on one fixed GitHub-hosted Linux x86-64 runner image when master changes a package, the
-harness or the lockfile, every week, and on demand. `BENCHMARK_MAX_RUNS` and
+harness or the lockfile, every day, and on demand. `BENCHMARK_MAX_RUNS` and
 `BENCHMARK_WINDOW_HOURS` at the top of the workflow cap how many push and scheduled runs measure in
 a window, so pushes never queue runs back to back; a run past the cap ends without measuring. A
 scheduled or push run also ends without measuring when nothing that can move a figure has changed

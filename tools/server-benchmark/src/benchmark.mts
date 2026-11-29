@@ -12,7 +12,7 @@ import { execFileSync } from 'node:child_process';
 import { createSocket } from 'node:dgram';
 import { mkdirSync, rmSync } from 'node:fs';
 import { createServer } from 'node:net';
-import { loadavg } from 'node:os';
+import { cpus, loadavg } from 'node:os';
 import path from 'node:path';
 
 import { BenchmarkFleet } from './fleet.mts';
@@ -46,14 +46,63 @@ export const readLoad = (): LoadAverages => {
     return [round(one), round(five), round(fifteen)];
 };
 
+/** How long one reading of the machine's busy cores watches it. */
+export const BUSY_WINDOW_MS = 2000;
+
+/** What each logical CPU has spent so far: busy, and in all, in milliseconds. */
+export type CpuTimes = readonly { readonly busy: number; readonly total: number }[];
+
+/** Each logical CPU's times now, from `os.cpus()`. */
+export const readCpuTimes = (): CpuTimes =>
+    cpus().map(({ times }) => {
+        const busy = times.user + times.nice + times.sys + times.irq;
+        return { busy, total: busy + times.idle };
+    });
+
 /**
- * Waits until the one minute load is at or under `limit`, or `maxMs` passes. Runs one after
- * another, so without the wait each server would start while the last one's load still decays.
+ * How many cores were busy between two readings: each logical CPU's busy share of the time
+ * between them, summed, so 1 is one core's worth of work spread over any of them.
  */
-export const coolDown = async (limit: number, maxMs: number): Promise<LoadAverages> => {
+export const busyCoresBetween = (before: CpuTimes, after: CpuTimes): number => {
+    let cores = 0;
+    for (const [index, end] of after.entries()) {
+        const start = before[index];
+        if (start === undefined) continue;
+        const total = end.total - start.total;
+        if (total > 0) cores += (end.busy - start.busy) / total;
+    }
+    return Number(cores.toFixed(2));
+};
+
+/** The cores the whole machine kept busy over the next {@link BUSY_WINDOW_MS}. */
+export const readBusyCores = async (): Promise<number> => {
+    const before = readCpuTimes();
+    await sleep(BUSY_WINDOW_MS);
+    return busyCoresBetween(before, readCpuTimes());
+};
+
+/** What the machine was doing when a run or a round started or ended. */
+export interface MachineState {
+    readonly load: LoadAverages;
+    /** Cores busy over {@link BUSY_WINDOW_MS}. */
+    readonly busy: number;
+}
+
+/**
+ * Waits until the machine keeps at most `limit` cores busy, or `maxMs` passes. Runs one after
+ * another, so without the wait a server could start while the last one, or something else on the
+ * machine, still works.
+ *
+ * It reads what the CPUs do now rather than the one minute load average. The average decays
+ * over minutes after a server stops, so waiting for it kept every run idle for a minute or more on
+ * a machine that had nothing left to do, which was a third of a benchmark's time.
+ */
+export const coolDown = async (limit: number, maxMs: number): Promise<MachineState> => {
     const deadline = performance.now() + maxMs;
-    while (readLoad()[0] > limit && performance.now() < deadline) await sleep(1000);
-    return readLoad();
+    for (;;) {
+        const busy = await readBusyCores();
+        if (busy <= limit || performance.now() >= deadline) return { load: readLoad(), busy };
+    }
 };
 
 /**
@@ -121,9 +170,9 @@ export interface RunOptions {
     readonly readyTimeoutMs: number;
     readonly loginTimeoutMs: number;
     readonly stopTimeoutMs: number;
-    /** The one minute load the harness waits for before it starts the server. */
-    readonly quietLoadLimit: number;
-    /** The longest wait for the load to settle and for the port to be free. */
+    /** The cores the machine may keep busy before a run starts; see {@link coolDown}. */
+    readonly quietBusyLimit: number;
+    /** The longest wait for the machine to settle and for the port to be free. */
     readonly cooldownMs: number;
     readonly log: (line: string) => void;
     /** Called with the command line and the setting changes once the data directory is written. */
@@ -192,6 +241,7 @@ export const runOnce = async (options: RunOptions): Promise<RunResult> => {
     mkdirSync(dir, { recursive: true });
     const startedAt = new Date().toISOString();
     let loadBefore = readLoad();
+    let busyBefore: number | undefined;
     const fleet = new BenchmarkFleet({
         host: '127.0.0.1',
         port: options.port,
@@ -230,8 +280,10 @@ export const runOnce = async (options: RunOptions): Promise<RunResult> => {
         if (!(await waitForFreePort(options.port, options.cooldownMs))) {
             log(`port ${options.port} is still in use; starting anyway`);
         }
-        loadBefore = await coolDown(options.quietLoadLimit, options.cooldownMs);
-        log(`load ${loadBefore.join(' ')}`);
+        const before = await coolDown(options.quietBusyLimit, options.cooldownMs);
+        loadBefore = before.load;
+        busyBefore = before.busy;
+        log(`load ${loadBefore.join(' ')}, ${busyBefore} cores busy`);
         serverProcess = new ServerProcess(prepared.launch, path.join(dir, 'server.log'));
         monitor = new TreeMonitor(serverProcess.pid);
         monitor.start(MEMORY_SAMPLE_MS);
@@ -327,6 +379,7 @@ export const runOnce = async (options: RunOptions): Promise<RunResult> => {
         ...(error === undefined ? {} : { error }),
         startedAt,
         load: { before: loadBefore, after: readLoad() },
+        ...(busyBefore === undefined ? {} : { busyBefore }),
         startupMs,
         startupCpuMs,
         phases,

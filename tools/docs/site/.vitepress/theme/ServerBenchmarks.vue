@@ -25,6 +25,21 @@ import type { ChartLine, ChartRule } from './BenchmarkHistoryChart.vue';
 const props = defineProps<{ data: BenchmarkPageData | null }>();
 
 const results = computed(() => props.data?.results ?? null);
+/**
+ * What makes a round quiet, as a clause in the past and the present tense: at most so many cores of
+ * the machine busy, or in a file from before those were recorded, a one minute load at most so high.
+ */
+const quietTest = computed(() => {
+    const busy = results.value?.quietBusyLimit;
+    if (busy !== undefined) {
+        const cores = `at most ${number(2).format(busy)} cores busy`;
+        return { past: `the machine kept ${cores}`, present: `the machine keeps ${cores}` };
+    }
+    const load = `at most ${number(2).format(results.value?.quietLoadLimit ?? 0)}`;
+    return { past: `the one minute load was ${load}`, present: `the one minute load is ${load}` };
+});
+const capitalized = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
 /** How long the bots played, from the first scenario, or 0 for a file from before the play phase. */
 const playMs = computed(() => results.value?.scenarios[0]?.playMs ?? 0);
 const summary = computed(() => props.data?.summary ?? null);
@@ -412,15 +427,14 @@ const ratioCaption = (metric: MetricId) =>
             <div class="bench-state" :class="summary.quiet ? 'is-quiet' : 'is-indicative'">
                 <strong>{{ summary.quiet ? 'Quiet' : 'Indicative' }}</strong>
                 <span v-if="summary.quiet">
-                    The one minute load stayed at or under {{ number(2).format(results.quietLoadLimit) }} at both ends
-                    of all {{ rounds(summary.rounds) }}, a quarter of the machine's
+                    {{ capitalized(quietTest.past) }} at both ends of all {{ rounds(summary.rounds) }}, a quarter of its
                     {{ results.environment.logicalCpus }}
                     logical CPUs. CPU times are still single-machine figures; read them as ratios, not as absolutes.
                 </span>
                 <span v-else>
-                    {{ summary.quietRounds }} of {{ summary.rounds }} rounds stayed at or under a one minute load of
-                    {{ number(2).format(results.quietLoadLimit) }} at both ends. Other work on the machine may account
-                    for some of the differences below, so none of them is a verdict.
+                    {{ summary.quietRounds }} of {{ summary.rounds }} rounds passed the quiet test at both ends:
+                    {{ quietTest.past }}. Other work on the machine may account for some of the differences below, so
+                    none of them is a verdict.
                 </span>
             </div>
             <dl class="bench-facts">
@@ -644,9 +658,11 @@ const ratioCaption = (metric: MetricId) =>
             <p>
                 Each round runs every server once per scenario, one at a time. The order rotates from round to round, so
                 no server always runs first or last, and load on the machine falls on all three alike. Before each run
-                the harness waits up to {{ results.harness.cooldownMaxMs / 1000 }} seconds for the one minute load to
-                fall to {{ number(2).format(results.quietLoadLimit) }}, and it records the load before and after every
-                run.
+                the harness waits up to {{ results.harness.cooldownMaxMs / 1000 }} seconds until {{ quietTest.present
+                }}<template v-if="results.quietBusyLimit !== undefined"
+                    >, reading what the CPUs did over {{ (results.harness.busyWindowMs ?? 0) / 1000 }} seconds rather
+                    than the one minute load, which takes minutes to decay after a server stops</template
+                >, and it records the one minute load before and after every run.
             </p>
             <p>
                 A run starts the server from an empty data directory and waits for the line that says it listens. The
