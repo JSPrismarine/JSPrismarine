@@ -27,12 +27,13 @@ import {
     WIN_GAME,
     ClientCommand,
     ContainerButtonClick,
+    JavaEntityDataIndex,
+    JavaEntityDataSerializer,
     RenameItem,
     SelectTrade,
     ContainerClick,
     ContainerCloseServerbound,
     ClientCommandAction,
-    JavaEntityDataSerializer,
     PlayerAction,
     PlayerActionStatus,
     PlayerCommand,
@@ -1397,6 +1398,33 @@ const BEHAVIORS: readonly Behavior[] = [
                     sleeping: false,
                     invisible: false
                 })
+            ),
+            shown(
+                'play/clientbound/set_entity_data',
+                "a villager's type, profession and level",
+                (presenter) =>
+                    presenter.showEntityState(9n, {
+                        onFire: false,
+                        sneaking: false,
+                        sprinting: false,
+                        swimming: false,
+                        gliding: false,
+                        sleeping: false,
+                        invisible: false,
+                        villager: { type: 'minecraft:plains', profession: 'minecraft:librarian', level: 2 }
+                    }),
+                (payload) =>
+                    isRecord(payload) &&
+                    Array.isArray(payload['entries']) &&
+                    payload['entries'].some(
+                        (entry) =>
+                            isRecord(entry) &&
+                            entry['index'] === JavaEntityDataIndex.VillagerData &&
+                            entry['serializer'] === JavaEntityDataSerializer.VillagerData &&
+                            // Plains and librarian, by their places in 26.3's villager_type and
+                            // villager_profession registries.
+                            JSON.stringify(entry['value']) === JSON.stringify({ type: 2, profession: 9, level: 2 })
+                    )
             ),
             shown('play/clientbound/player_info_update', 'a player listed as it comes into view', showAndHidePlayer),
             shown('play/clientbound/player_info_remove', 'a player unlisted as it leaves view', showAndHidePlayer)
