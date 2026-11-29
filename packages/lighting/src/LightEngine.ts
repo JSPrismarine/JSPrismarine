@@ -2,7 +2,7 @@ import type { BlockLightProperties, BlockLightView, LightSectionHint } from './B
 import { CHUNK_COLUMN_COUNT, CHUNK_SIZE, chunkOf, columnKeyOf, heightmapIndexOf } from './coordinates';
 import { LightQueue } from './LightQueue';
 import type { LightNode } from './LightQueue';
-import { LightSection, MAX_LIGHT_LEVEL } from './LightSection';
+import { LightSection, MAX_LIGHT_LEVEL, SECTION_SIZE, SECTION_VOLUME } from './LightSection';
 import { LightingErrors } from '@jsprismarine/errors/lighting';
 
 /** A world block position. */
@@ -163,6 +163,50 @@ export class LightEngine {
         const column = this.columnAt(x, z);
 
         return column === undefined ? 0 : this.read(SKY_LAYER, column, x, y, z);
+    }
+
+    /**
+     * One section's light, every level {@link LightEngine.getSkyLight} or
+     * {@link LightEngine.getBlockLight} would return for its 4096 blocks, read in one call.
+     *
+     * A Java Edition chunk carries both layers for every section, and reading them one block at a
+     * time cost a column lookup and a call per block, which made sending chunks to a Java player
+     * most of what a busy server did.
+     * @param {'sky' | 'block'} layer - Which layer.
+     * @param {number} chunkX - The chunk x.
+     * @param {number} sectionY - The section's y, the block y shifted right by 4.
+     * @param {number} chunkZ - The chunk z.
+     * @returns {Uint8Array | undefined} 4096 levels, one a byte, y slowest, then z, then x, as
+     *   Java orders a section; or undefined when every one is 0, which is also the answer for a
+     *   column the engine has not been told about.
+     */
+    public getSectionLight(
+        layer: 'sky' | 'block',
+        chunkX: number,
+        sectionY: number,
+        chunkZ: number
+    ): Uint8Array | undefined {
+        if (layer === 'sky' && !this.view.hasSkyLight) return undefined;
+        const column = this.columns.get(columnKeyOf(chunkX, chunkZ));
+        if (column === undefined) return undefined;
+        const section = (layer === 'sky' ? column.skySections : column.blockSections).get(sectionY);
+        const baseY = sectionY << 4;
+        const levels = new Uint8Array(SECTION_VOLUME);
+        let lit = false;
+        for (let x = 0; x < SECTION_SIZE; x++) {
+            for (let z = 0; z < SECTION_SIZE; z++) {
+                // Sky light at and above the heightmap is 15 and never stored; see `read`.
+                const open = layer === 'sky' ? column.heightmap[heightmapIndexOf(x, z)]! - baseY : SECTION_SIZE;
+                const stored = (x << 8) | (z << 4);
+                for (let y = 0; y < SECTION_SIZE; y++) {
+                    const level = y >= open ? MAX_LIGHT_LEVEL : (section?.getAtIndex(stored | y) ?? 0);
+                    if (level === 0) continue;
+                    levels[(y << 8) | (z << 4) | x] = level;
+                    lit = true;
+                }
+            }
+        }
+        return lit ? levels : undefined;
     }
 
     /**

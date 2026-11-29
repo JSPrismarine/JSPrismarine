@@ -25,12 +25,16 @@ export const JAVA_SECTION_KINDS: JavaSectionKinds = {
 };
 
 /**
- * The world's light, at world positions. Without one, sky light is worked out from each column's
- * height and there is no block light.
+ * The world's light, one section at a time: 4096 levels, y slowest, then z, then x, or undefined
+ * for a section dark throughout. Without one, sky light is worked out from each column's height
+ * and there is no block light.
+ *
+ * A section rather than a block, because a column carries both layers for every section and a
+ * read a block paid the light engine's bookkeeping 4096 times a section.
  */
 export interface JavaChunkLight {
-    sky(x: number, y: number, z: number): number;
-    block(x: number, y: number, z: number): number;
+    sky(chunkX: number, sectionY: number, chunkZ: number): Uint8Array | undefined;
+    block(chunkX: number, sectionY: number, chunkZ: number): Uint8Array | undefined;
 }
 
 /** A section lit 15 throughout, shared, since the sky above the ground is the same everywhere. */
@@ -123,22 +127,16 @@ export class JavaChunkTranslator {
     }
 
     /**
-     * One section's light from a light source, or undefined when every block of it is dark.
-     * @param level - The light at a world position.
+     * One section's light from a light source, packed as Java packs it, or undefined when every
+     * block of it is dark.
+     * @param layer - The section's levels, as {@link JavaChunkLight} reads them.
+     * @param chunkX - The chunk x.
+     * @param baseY - The section's lowest block y.
+     * @param chunkZ - The chunk z.
      */
-    private lightOf(
-        level: (x: number, y: number, z: number) => number,
-        worldX: number,
-        baseY: number,
-        worldZ: number
-    ): Buffer | undefined {
-        let lit = false;
-        const array = nibbles((i) => {
-            const value = level(worldX + (i & 15), baseY + (i >> 8), worldZ + ((i >> 4) & 15));
-            if (value !== 0) lit = true;
-            return value;
-        });
-        return lit ? array : undefined;
+    private lightOf(layer: JavaChunkLight['sky'], chunkX: number, baseY: number, chunkZ: number): Buffer | undefined {
+        const levels = layer(chunkX, baseY >> 4, chunkZ);
+        return levels === undefined ? undefined : nibbles((i) => levels[i]!);
     }
 
     /**
@@ -163,13 +161,13 @@ export class JavaChunkTranslator {
         const heights = Array.from({ length: 256 }, (_, i) => bedrockHeights[(i & 15) * 16 + (i >> 4)] ?? 0);
 
         const air = BlockRuntimeIds.getByName('minecraft:air');
-        const worldX = chunk.getX() * 16;
-        const worldZ = chunk.getZ() * 16;
         const highest = minY + Math.max(0, ...heights);
         // Every light source is a block, and light falls off by one a block, so no block light
         // reaches past 15 above the highest block; those sections are dark without a read.
         const blockLightOf = (baseY: number): Buffer | undefined =>
-            light === undefined || baseY > highest + 15 ? undefined : this.lightOf(light.block, worldX, baseY, worldZ);
+            light === undefined || baseY > highest + 15
+                ? undefined
+                : this.lightOf(light.block, chunk.getX(), baseY, chunk.getZ());
         /** Each section's sky and block light, undefined where the section is dark. */
         const sky: (Buffer | undefined)[] = [];
         const block: (Buffer | undefined)[] = [];
@@ -212,7 +210,7 @@ export class JavaChunkTranslator {
             sky.push(
                 light === undefined
                     ? nibbles((i) => (baseY + (i >> 8) >= minY + (heights[i & 255] ?? 0) ? 15 : 0))
-                    : this.lightOf(light.sky, worldX, baseY, worldZ)
+                    : this.lightOf(light.sky, chunk.getX(), baseY, chunk.getZ())
             );
             block.push(blockLightOf(baseY));
         }

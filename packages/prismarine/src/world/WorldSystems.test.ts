@@ -540,6 +540,45 @@ describe('world', () => {
                 expect(systems.lighting.pending.queued).toBe(queued);
             });
 
+            it('reads a section of an unlit chunk as reading each of its blocks does', () => {
+                const sceneOf = () => {
+                    const { blocks, systemsOf } = worldOf();
+                    for (let x = 0; x < 12; x++) for (let z = 0; z < 12; z++) blocks.set(key(x, 44, z), STONE);
+                    blocks.set(key(5, 38, 6), GLOWSTONE);
+                    return systemsOf();
+                };
+                // Section 2 holds y 32 to 47: the roof, the glowstone and the light under them.
+                const blockByBlock = sceneOf();
+                const expected = (layer: 'sky' | 'block') =>
+                    Array.from({ length: 4096 }, (_, i) => {
+                        const [x, y, z] = [i & 15, 32 + (i >> 8), (i >> 4) & 15];
+                        return layer === 'sky'
+                            ? blockByBlock.getSkyLight(x, y, z)
+                            : blockByBlock.getBlockLight(x, y, z);
+                    });
+                const sections = sceneOf();
+
+                for (const layer of ['sky', 'block'] as const) {
+                    expect(Array.from(sections.getSectionLight(layer, 0, 2, 0) ?? [])).toEqual(expected(layer));
+                }
+            });
+
+            it('settles the chunk once for a section read, as for one block, not once for each of its 4096', () => {
+                /** How many times the light engine is asked whether it holds a chunk during a read. */
+                const lookupsOf = (read: (systems: WorldSystems) => void): number => {
+                    const systems = worldOf().systemsOf();
+                    const lookups = vi.spyOn(systems.lighting, 'hasChunk');
+                    read(systems);
+                    const count = lookups.mock.calls.length;
+                    lookups.mockRestore();
+                    return count;
+                };
+
+                expect(lookupsOf((systems) => systems.getSectionLight('sky', 0, 2, 0))).toBe(
+                    lookupsOf((systems) => systems.getSkyLight(0, 32, 0))
+                );
+            });
+
             it('takes the same few chunks into the light model each tick, whatever the size of the ring', () => {
                 const small = ringOf(2);
                 const large = ringOf(5);

@@ -644,8 +644,8 @@ export class JavaPresenter implements SessionPresenter {
         send: async (chunks, session, progress) => {
             const systems = session.getWorld().getSystems();
             const light: JavaChunkLight = {
-                sky: (x, y, z) => systems.getSkyLight(x, y, z),
-                block: (x, y, z) => systems.getBlockLight(x, y, z)
+                sky: (chunkX, sectionY, chunkZ) => systems.getSectionLight('sky', chunkX, sectionY, chunkZ),
+                block: (chunkX, sectionY, chunkZ) => systems.getSectionLight('block', chunkX, sectionY, chunkZ)
             };
             this.send(ChunkBatchStart, {});
             for (const [index, { chunk }] of chunks.entries()) {

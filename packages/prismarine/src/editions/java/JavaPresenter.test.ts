@@ -483,7 +483,10 @@ describe('JavaPresenter', () => {
         const session = stub<PlayerSession>({
             getWorld: () =>
                 stub<World>({
-                    getSystems: () => stub<WorldSystems>({ getSkyLight: () => 15, getBlockLight: () => 0 })
+                    getSystems: () =>
+                        stub<WorldSystems>({
+                            getSectionLight: (layer) => (layer === 'sky' ? new Uint8Array(4096).fill(15) : undefined)
+                        })
                 })
         });
 

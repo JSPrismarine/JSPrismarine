@@ -323,8 +323,7 @@ const sendChunkBatch: PresenterCall = async (presenter) => {
             stub<ReturnType<PlayerSession['getWorld']>>({
                 getSystems: () =>
                     stub<ReturnType<ReturnType<PlayerSession['getWorld']>['getSystems']>>({
-                        getSkyLight: () => 15,
-                        getBlockLight: () => 0
+                        getSectionLight: (layer) => (layer === 'sky' ? new Uint8Array(4096).fill(15) : undefined)
                     })
             })
     });

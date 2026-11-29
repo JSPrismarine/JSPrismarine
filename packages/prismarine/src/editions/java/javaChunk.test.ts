@@ -79,9 +79,18 @@ describe('JavaChunkTranslator', () => {
     it("carries the world's light, listing each dark section as empty", () => {
         const chunk = flatChunk();
         // A torch's glow at one block just above the grass, at x 3, z 4.
+        /** One section's levels, y slowest, then z, then x, from a level at each world position. */
+        const section =
+            (level: (x: number, y: number, z: number) => number) =>
+            (chunkX: number, sectionY: number, chunkZ: number) => {
+                const levels = Uint8Array.from({ length: 4096 }, (_, i) =>
+                    level((chunkX << 4) + (i & 15), (sectionY << 4) + (i >> 8), (chunkZ << 4) + ((i >> 4) & 15))
+                );
+                return levels.some((value) => value > 0) ? levels : undefined;
+            };
         const column = new JavaChunkTranslator().columnOf(chunk, {
-            sky: (_x, y) => (y >= -60 ? 15 : 0),
-            block: (x, y, z) => (x === 3 && y === -60 && z === -12 ? 14 : 0)
+            sky: section((_x, y) => (y >= -60 ? 15 : 0)),
+            block: section((x, y, z) => (x === 3 && y === -60 && z === -12 ? 14 : 0))
         });
 
         expect(column.blockMask).toEqual([1]);
