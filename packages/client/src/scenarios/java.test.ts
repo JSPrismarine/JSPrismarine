@@ -16,6 +16,7 @@ import {
     CommandSuggestions,
     Commands,
     ContainerSetContent,
+    ContainerSetData,
     ContainerClick,
     ContainerCloseServerbound,
     ContainerSetSlot,
@@ -41,6 +42,7 @@ import type { JavaPayload } from '@jsprismarine/protocol/java/packet/JavaPacket'
 import { CUSTOM_STATS, ENTITY_TYPES, ITEMS, STAT_TYPES } from '@jsprismarine/protocol/java/versions/newest';
 import type { JavaText } from '@jsprismarine/protocol/java/wire/javaTypes';
 import { Vector3 } from '@jsprismarine/math';
+import ContainerSetDataPacket from '@jsprismarine/protocol/bedrock/packet/ContainerSetDataPacket';
 import InventorySlotPacket from '@jsprismarine/protocol/bedrock/packet/InventorySlotPacket';
 import LevelSoundEventPacket from '@jsprismarine/protocol/bedrock/packet/LevelSoundEventPacket';
 import SetActorDataPacket from '@jsprismarine/protocol/bedrock/packet/SetActorDataPacket';
@@ -403,6 +405,95 @@ describe('a Java Edition client', () => {
 
         java.send(ContainerCloseServerbound, { window });
         await loopback.untilJava(() => alex.getOpenBlockContainer() === undefined, 'the blast furnace never closed');
+        expect((await loopback.command(`setblock ${at} air`)).ran).toBe(true);
+    });
+
+    it('opens a brewing stand under its menu and title, and is shown the fuel it burns', async () => {
+        const alex = sessionNamed('Alex');
+        const pose = java.getPose()!;
+        const stand = { x: Math.floor(pose.x) + 2, y: Math.floor(pose.y), z: Math.floor(pose.z) - 1 };
+        const at = `${stand.x} ${stand.y} ${stand.z}`;
+        expect((await loopback.command(`setblock ${at} brewing_stand`)).ran).toBe(true);
+        expect((await loopback.command(`replaceitem block ${at} slot.container 4 blaze_powder 2`)).ran).toBe(true);
+
+        // The stand burns one powder for 20 brews whether or not anything brews, which needs no
+        // recipe; a brew itself needs the recipes only the real-data job has.
+        const opened = java.next(OpenScreen);
+        const fuel = java.next(ContainerSetData, ({ property, value }) => property === 1 && value === 20);
+        const fuelTotal = java.next(ContainerSetData, ({ property, value }) => property === 3 && value === 20);
+        const brewTotal = java.next(ContainerSetData, ({ property }) => property === 2);
+        java.send(UseItemOn, {
+            hand: 0,
+            position: stand,
+            face: 1,
+            cursorX: 0.5,
+            cursorY: 1,
+            cursorZ: 0.5,
+            inside: false,
+            worldBorderHit: false,
+            sequence: 3
+        });
+        const { window, menu, title } = await untilReceived(opened, 'the brewing stand never opened');
+        expect([menu, title]).toEqual(['minecraft:brewing_stand', { translate: 'container.brewing' }]);
+        await untilReceived(fuel, "the stand's fuel was never shown");
+        await untilReceived(fuelTotal, "the stand's fuel total was never shown");
+        expect((await untilReceived(brewTotal, "the brew's total was never shown")).value).toBe(400);
+
+        // Steve, a Bedrock player beside Alex, opens the same stand and is shown its fuel under
+        // Bedrock's ids: 1 the brews left, 2 the last powder's whole.
+        expect((await loopback.command('tp Steve Alex')).ran).toBe(true);
+        const toldSteve = new Map<number, number>();
+        steveClient.client.on('packet', ({ packet }) => {
+            if (packet instanceof ContainerSetDataPacket) toldSteve.set(packet.id, packet.value);
+        });
+        const steve = sessionNamed('Steve');
+        const steveWindow = await steve.openBlockContainer(
+            new Vector3(stand.x, stand.y, stand.z),
+            'minecraft:brewing_stand'
+        );
+        if (steveWindow === undefined) throw new Error("Steve's brewing stand never opened");
+        await loopback.untilJava(
+            () => toldSteve.get(1) === 20 && toldSteve.get(2) === 20,
+            "Steve was never shown the stand's fuel"
+        );
+        steve.closeWindow(steveWindow.windowId);
+
+        // The powder left in the fuel slot onto the cursor, which the server keeps.
+        const carried = java.next(SetCursorItem, ({ item }) => item !== null);
+        java.send(ContainerClick, {
+            window,
+            stateId: 1,
+            slot: 4,
+            button: 0,
+            input: 'pickup',
+            changed: [{ slot: 4, stack: null }],
+            carried: { item: 'minecraft:blaze_powder', count: 1, added: [], removed: [] }
+        });
+        const { item: onCursor } = await untilReceived(carried, 'the blaze powder never came onto the cursor');
+        expect([onCursor?.item, onCursor?.count]).toEqual([ITEMS.idOf('minecraft:blaze_powder'), 1]);
+
+        java.send(ContainerCloseServerbound, { window });
+        await loopback.untilJava(() => alex.getOpenBlockContainer() === undefined, 'the brewing stand never closed');
+        expect((await loopback.command(`setblock ${at} air`)).ran).toBe(true);
+    });
+
+    it('keeps a bottle in a stand with nothing to brew it with, and shows it on the stand', async () => {
+        const world = sessionNamed('Alex').getWorld();
+        const pose = java.getPose()!;
+        const stand = { x: Math.floor(pose.x) + 2, y: Math.floor(pose.y), z: Math.floor(pose.z) - 2 };
+        const at = `${stand.x} ${stand.y} ${stand.z}`;
+        expect((await loopback.command(`setblock ${at} brewing_stand`)).ran).toBe(true);
+        // A water bottle, and no ingredient or fuel: the stand ticks idle, and only its bottle bit changes.
+        expect((await loopback.command(`replaceitem block ${at} slot.container 0 potion 1`)).ran).toBe(true);
+        const chunk = () => world.getLoadedChunk(stand.x >> 4, stand.z >> 4);
+
+        await loopback.untilJava(
+            () => chunk()?.getBlock(stand.x, stand.y, stand.z).properties['brewing_stand_slot_a_bit'] === 1,
+            'the stand never showed its bottle'
+        );
+        await loopback.tick(5);
+        const items = chunk()?.getBlockEntity(stand.x, stand.y, stand.z)?.toNBT().getList('Items', false);
+        expect(items?.size).toBe(1);
         expect((await loopback.command(`setblock ${at} air`)).ran).toBe(true);
     });
 
