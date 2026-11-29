@@ -5,7 +5,7 @@ import type { CraftingData, ItemStackData } from '@jsprismarine/protocol';
 import type { RecipeInput, RecipeItemStack } from '@jsprismarine/recipes';
 import { ingredientAccepts, recipeIngredients, recipeResult } from '@jsprismarine/recipes';
 import type { Ingredient as JavaIngredient } from '@jsprismarine/recipes';
-import { WindowTypes } from '@jsprismarine/minecraft';
+import { Gametype, WindowTypes } from '@jsprismarine/minecraft';
 
 import type PlayerSession from '../../../player/PlayerSession';
 import { advancementItemCrafted } from '../../../advancement/triggers';
@@ -716,7 +716,8 @@ export default class ItemStackRequestHandler implements InputLaneHandler<ItemSta
                                 player,
                                 open,
                                 action.recipeNetId ?? 0,
-                                services.content.enchantments
+                                services.content.enchantments,
+                                context.session.getPlayer().gamemode === Gametype.CREATIVE
                             );
                             if (enchanted === undefined) return deny('the enchanting table refused the row');
 
