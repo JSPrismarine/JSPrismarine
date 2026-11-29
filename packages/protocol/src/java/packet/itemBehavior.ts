@@ -58,7 +58,7 @@ const optionalFloat = optional(float);
  * id and its optional range. A sound with a range, or one the release lacks, goes inline.
  * @javaSource SoundEvent.STREAM_CODEC
  */
-const soundEvent = custom<JavaSoundEvent>(
+export const soundEvent = custom<JavaSoundEvent>(
     'Sound Event',
     (s, { id, range }) => {
         const registered = range === undefined ? SOUND_EVENTS.idOf(id) : undefined;

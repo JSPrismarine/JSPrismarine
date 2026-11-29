@@ -47,6 +47,8 @@ import {
     BlockUpdate,
     BossEvent,
     ChangeDifficulty,
+    Sound,
+    SoundEntity,
     ChatCommand,
     ChatMessage,
     ChatAck,
@@ -436,6 +438,24 @@ const SAMPLES: readonly Sample[] = [
     }),
     sample(BlockChangedAck, { sequence: 4 }),
     sample(BlockDestruction, { breaker: -7, position: { x: 3, y: -60, z: -2 }, stage: 255 }),
+    sample(Sound, {
+        sound: { id: 'minecraft:entity.zombie.hurt' },
+        source: 'hostile',
+        x: -100,
+        y: 12,
+        z: 7,
+        volume: 0.5,
+        pitch: 1.25,
+        seed: -3n
+    }),
+    sample(SoundEntity, {
+        sound: { id: 'loopback:gulp', range: 8 },
+        source: 'player',
+        entityId: 9,
+        volume: 1,
+        pitch: 0.5,
+        seed: 1_234_567_890_123n
+    }),
     sample(UpdateAttributes, {
         entityId: 1,
         attributes: [

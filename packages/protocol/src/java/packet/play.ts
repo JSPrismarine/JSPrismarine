@@ -33,6 +33,7 @@ import {
     RESOURCE_PACK_RESPONSE
 } from './configuration';
 import { commandNode } from './commandNodes';
+import { soundEvent } from './itemBehavior';
 import { itemStack, itemStackTemplate, untrustedItemStack } from './itemStack';
 import type { JavaItemStack } from './itemStack';
 import { defineJavaPacket } from './JavaPacket';
@@ -550,6 +551,60 @@ export const BlockDestruction = defineJavaPacket('Set Block Destroy Stage', 'pla
     breaker: varInt,
     position: blockPosition,
     stage: uint8
+});
+
+/**
+ * The categories a client sets a volume for, by `SoundSource`'s ids, which a sound names to be
+ * played at that category's volume.
+ * @javaSource SoundSource.$VALUES
+ */
+export const JAVA_SOUND_SOURCES = [
+    'master',
+    'music',
+    'record',
+    'weather',
+    'block',
+    'hostile',
+    'neutral',
+    'player',
+    'ambient',
+    'voice',
+    'ui'
+] as const;
+
+/** One of {@link JAVA_SOUND_SOURCES}. */
+export type JavaSoundSource = (typeof JAVA_SOUND_SOURCES)[number];
+
+const soundSource = enumOf('Sound Source', JAVA_SOUND_SOURCES);
+
+/**
+ * `Sound Effect` (clientbound): a sound at a point, in eighths of a block. The seed picks which of
+ * the event's sound files plays, and the client draws the same one for the same seed.
+ * @javaSource ClientboundSoundPacket.write
+ */
+export const Sound = defineJavaPacket('Sound Effect', 'play/clientbound/sound', {
+    sound: soundEvent,
+    source: soundSource,
+    x: int,
+    y: int,
+    z: int,
+    volume: float,
+    pitch: float,
+    seed: long
+});
+
+/**
+ * `Entity Sound Effect` (clientbound): a sound that follows an entity, by the entity's id, for as
+ * long as it plays.
+ * @javaSource ClientboundSoundEntityPacket.write
+ */
+export const SoundEntity = defineJavaPacket('Entity Sound Effect', 'play/clientbound/sound_entity', {
+    sound: soundEvent,
+    source: soundSource,
+    entityId: varInt,
+    volume: float,
+    pitch: float,
+    seed: long
 });
 
 /** One block of a section's update: its state id, and its place within the section. */
