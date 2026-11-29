@@ -85,6 +85,16 @@ export const METRICS = [
                 : (100 * run.phases.idle.cpuMs) / run.phases.idle.wallMs
     },
     {
+        id: 'playCpuPercent',
+        kind: 'cpu',
+        better: 'lower',
+        measure: (run) => {
+            const phase = run.phases?.play;
+            return phase === undefined || phase.wallMs === 0 ? null : (100 * phase.cpuMs) / phase.wallMs;
+        }
+    },
+    { id: 'playColumns', kind: 'count', better: 'neither', measure: (run) => run.phases?.play?.columns ?? null },
+    {
         id: 'peakRssMiB',
         kind: 'count',
         better: 'lower',

@@ -25,6 +25,8 @@ import type { ChartLine, ChartRule } from './BenchmarkHistoryChart.vue';
 const props = defineProps<{ data: BenchmarkPageData | null }>();
 
 const results = computed(() => props.data?.results ?? null);
+/** How long the bots played, from the first scenario, or 0 for a file from before the play phase. */
+const playMs = computed(() => results.value?.scenarios[0]?.playMs ?? 0);
 const summary = computed(() => props.data?.summary ?? null);
 
 const repository = 'https://github.com/JSPrismarine/JSPrismarine';
@@ -60,6 +62,18 @@ const METRIC_COPY: Record<MetricId, MetricCopy> = {
         explain:
             "What the bots received while traveling, divided by the chunk columns. It counts every packet in that time, after each server's own compression.",
         format: bytes
+    },
+    playCpuPercent: {
+        label: 'CPU while playing',
+        explain:
+            'CPU time during the play phase as a share of one core, while every bot walks, looks around and breaks the block underfoot in an area of the world of its own.',
+        format: (value) => `${number(1).format(value)}%`
+    },
+    playColumns: {
+        label: 'Chunks delivered while playing',
+        explain:
+            'Distinct chunk columns the bots received while they walked. The play figures compare like with like only where these are close.',
+        format: (value) => number(0).format(value)
     },
     idleCpuPercent: {
         label: 'CPU while idle',
@@ -106,8 +120,13 @@ const BETTER_LABEL = {
     neither: 'Should match'
 } as const;
 
-/** Metrics in reading order: what delivering terrain costs first, then idle, memory and startup. */
+/**
+ * Metrics in reading order: what playing costs first, then delivering terrain, idle, memory and
+ * startup.
+ */
 const METRIC_ORDER: readonly MetricId[] = [
+    'playCpuPercent',
+    'playColumns',
     'columnsPerCpuSecond',
     'columns',
     'bytesPerColumn',
@@ -172,6 +191,13 @@ const measured = (scenario: ScenarioDescription['id'], server: ServerId, id: Met
     return values?.median == null ? null : values;
 };
 
+/**
+ * The metrics a scenario has a figure for on some server. A file written before a phase existed,
+ * such as play, measured nothing for it, and listing every server as not measured says nothing.
+ */
+const metricsFor = (scenario: ScenarioDescription['id']): MetricId[] =>
+    METRIC_ORDER.filter((metric) => servers.value.some((server) => measured(scenario, server, metric) !== null));
+
 /** How a server's median compares with JSPrismarine's over the same transport, and which the metric favors. */
 const comparisonText = (scenario: ScenarioDescription['id'], id: MetricId, server: ServerId): string | null => {
     const baseline = baselineOf(server);
@@ -231,6 +257,17 @@ const runResult = (run: RunResult) => {
 const scenariosNote = (scenarios: readonly ScenarioDescription['id'][] | undefined) => {
     if (scenarios === undefined || scenarios.length === results.value?.scenarios.length) return null;
     return scenarios.map((scenario) => SCENARIO_TITLE[scenario]).join(' and ');
+};
+
+/** The play phase's CPU time in seconds, or a dash for a run that did not play. */
+const playCpu = (run: RunResult) => seconds(run.phases?.play?.cpuMs);
+
+/** The moves, turns and breaks the bots sent while playing. */
+const playActions = (run: RunResult): string => {
+    const actions = run.phases?.play?.actions;
+    if (actions === undefined) return '–';
+    const count = (action: string) => number(0).format(actions[action] ?? 0);
+    return `${count('move')} moves, ${count('look')} turns, ${count('break')} breaks`;
 };
 
 const runCpu = (run: RunResult) => seconds(run.phases?.travel.cpuMs);
@@ -424,6 +461,10 @@ const ratioCaption = (metric: MetricId) =>
                 {{ scenario.bots }} bots, view distance {{ scenario.viewDistance }}, simulation distance
                 {{ scenario.simulationDistance }}. Each bot is teleported {{ scenario.steps }} times,
                 {{ scenario.stepBlocks }} blocks a step, then stands still for {{ scenario.idleMs / 1000 }} seconds.
+                <template v-if="scenario.playMs">
+                    Then each bot plays for {{ scenario.playMs / 1000 }} seconds where its last step left it: it walks
+                    at a player's pace, turns its head and breaks the block underfoot every two seconds.
+                </template>
                 <template v-if="scenario.id === 'terrain'">
                     Every server generates its own default terrain: Bedrock Dedicated Server makes Bedrock Edition
                     terrain, and JSPrismarine and Pumpkin make Java Edition terrain, so these figures compare different
@@ -431,7 +472,7 @@ const ratioCaption = (metric: MetricId) =>
                 </template>
             </p>
             <div class="bench-grid">
-                <article v-for="metric in METRIC_ORDER" :key="metric" class="bench-metric">
+                <article v-for="metric in metricsFor(scenario.id)" :key="metric" class="bench-metric">
                     <header>
                         <h3>{{ METRIC_COPY[metric].label }}</h3>
                         <p class="bench-tags">
@@ -613,9 +654,14 @@ const ratioCaption = (metric: MetricId) =>
                 {{ results.scenarios[0]?.viewDistance }}. Once their first views arrive the server's console teleports
                 them all to the origin, and from there along a heading of their own, one step at a time. After every
                 step the harness waits until no terrain has arrived for
-                {{ results.harness.settleQuietMs / 1000 }} seconds. The bots then stand still for the idle phase, and
-                the console stops the server. Memory is sampled every {{ results.harness.memorySampleMs }} ms
-                throughout.
+                {{ results.harness.settleQuietMs / 1000 }} seconds. The bots then stand still for the idle
+                phase<template v-if="playMs"
+                    >, and play for {{ playMs / 1000 }} seconds: each walks a random path at a player's pace from where
+                    its last step left it, so every bot streams terrain and ticks an area of the world of its own, turns
+                    its head now and then, and breaks the block underfoot every two seconds. The console then stops the
+                    server</template
+                ><template v-else>, and the console stops the server</template>. Memory is sampled every
+                {{ results.harness.memorySampleMs }} ms throughout.
             </p>
             <p>
                 The bots are JSPrismarine's own client, the same for all three servers. They speak Bedrock
@@ -626,10 +672,12 @@ const ratioCaption = (metric: MetricId) =>
                 the chunks and bytes the bots receive.
             </p>
             <p>
-                The chunk figures come from the travel phase alone. The join phase also loads each server's own spawn
-                area, which is in a different place on each server, so its chunk counts differ by design. Counts and
-                memory are the same on any machine. CPU time moves a little from run to run and more from machine to
-                machine. Wall clock times are marked indicative: they move with everything else running on the machine.
+                The terrain delivery figures come from the travel phase alone. The join phase also loads each server's
+                own spawn area, which is in a different place on each server, so its chunk counts differ by design. The
+                bots tick on a timer of their own, so a server is given the same input whatever it does with it; the raw
+                data lists how many moves, turns and breaks each run sent. Counts and memory are the same on any
+                machine. CPU time moves a little from run to run and more from machine to machine. Wall clock times are
+                marked indicative: they move with everything else running on the machine.
             </p>
 
             <h3>What this comparison leaves out</h3>
@@ -655,9 +703,11 @@ const ratioCaption = (metric: MetricId) =>
                     page shows no tick figure for any server rather than one for JSPrismarine alone.
                 </li>
                 <li>
-                    The bots are not game clients. They render nothing, do not walk but are teleported, and do not break
-                    or place blocks. A world with mobs, redstone and players building costs every server more than this
-                    one.
+                    The bots are not game clients. They render nothing and have no physics: a walking bot keeps the
+                    height its last step left it at and walks through what is in its way, which a server may correct.
+                    They break blocks but never place them, play in creative mode, so nothing attacks them, and send no
+                    chat or commands. Mobs spawn as each server's defaults allow. A world with redstone, farms and
+                    players building costs every server more than this one.
                 </li>
                 <li v-if="jspExecutable">
                     JSPrismarine runs as the Bun AOT executable the nightly ships, compiled from the measured commit, so
@@ -746,6 +796,10 @@ const ratioCaption = (metric: MetricId) =>
                                 <th scope="col">Load after</th>
                                 <th scope="col">Travel CPU s</th>
                                 <th scope="col">Travel chunks</th>
+                                <template v-if="playMs">
+                                    <th scope="col">Play CPU s</th>
+                                    <th scope="col">What the bots did while playing</th>
+                                </template>
                                 <th scope="col">Result</th>
                             </tr>
                         </thead>
@@ -758,6 +812,10 @@ const ratioCaption = (metric: MetricId) =>
                                 <td>{{ load(run.load.after) }}</td>
                                 <td>{{ runCpu(run) }}</td>
                                 <td>{{ run.phases ? number(0).format(run.phases.travel.columns) : '–' }}</td>
+                                <template v-if="playMs">
+                                    <td>{{ playCpu(run) }}</td>
+                                    <td>{{ playActions(run) }}</td>
+                                </template>
                                 <td>{{ runResult(run) }}</td>
                             </tr>
                         </tbody>

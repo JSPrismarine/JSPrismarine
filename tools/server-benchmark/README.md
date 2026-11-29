@@ -20,7 +20,7 @@ second JSPrismarine run would make each round a third longer. The page compares 
 NetherNet run, and Bedrock Dedicated Server with the RakNet run when there is one and the NetherNet
 run otherwise.
 
-A run has four phases:
+A run has five phases:
 
 1. **Startup**: the server starts and prints that it listens. The startup figures end when the
    first bot stands in the world, and include that bot's login.
@@ -29,13 +29,20 @@ A run has four phases:
 3. **Travel**: every bot is teleported outward along its own heading, a fixed distance per step,
    and the harness waits after each step until no terrain has arrived for a quiet period.
 4. **Idle**: the bots stand still for a fixed time.
+5. **Play**: each bot plays where its last step left it, so every bot has an area of the world to
+   itself: it walks a random path at a player's pace, turns its head now and then and breaks the
+   block underfoot every two seconds, with the client's `walk`, `look` and `break` behaviors. Play
+   runs after idle so the idle figures stay comparable with files written before it existed.
+   `--play 0` leaves it out.
 
 The harness reads the CPU time of the server's whole process tree at each phase boundary, samples
-its resident memory throughout, and counts the chunks and bytes the bots receive. It runs two
+its resident memory throughout, and counts the chunks and bytes the bots receive and the moves,
+turns and breaks they send. The bots tick on a timer of their own, so every server is given the same
+input whatever it does with it. It runs two
 scenarios, a flat world and each server's default terrain, over several rounds. Each round runs the
 servers in a rotated order. Before every run the harness waits, up to a limit, for the one minute
 load average to fall to a quarter of the logical CPUs and for the port to be free. The step
-distance, step count, idle time, round count and cooldown are options with defaults that
+distance, step count, idle and play time, round count and cooldown are options with defaults that
 `pnpm run bench:servers --help` lists; every results file records the values its run used.
 
 ## Run it
@@ -58,7 +65,7 @@ executable once on a flat world of its own before the first measured run, so the
 unpacked and every measured start finds the directory warm.
 
 `pnpm run bench:servers --help` lists the options: the rounds, servers and scenarios to run, the
-bot counts, the view distance, the steps and the idle time. The harness downloads the pinned Pumpkin
+bot counts, the view distance, the steps and the idle and play times. The harness downloads the pinned Pumpkin
 release into `node_modules/.cache/jsprismarine/pumpkin/` and checks its SHA-256 before every run.
 
 A full run takes more than an hour. The [Server benchmark workflow](../../.github/workflows/benchmark.yml)

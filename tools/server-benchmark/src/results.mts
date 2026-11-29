@@ -50,6 +50,13 @@ export interface PhaseMeasurement {
     readonly bytesReceived: number;
     /** Steps that ran out of time before the bots' views settled. */
     readonly stepsTimedOut: number;
+    /**
+     * What the bots did, by action, such as `move` and `break`. The bots tick on their own timer and
+     * skip a tick while the last one still waits on a send, so the counts say how much input a
+     * server was given and can differ a little between servers. Absent in files written before it
+     * was recorded.
+     */
+    readonly actions?: Readonly<Record<string, number>>;
 }
 
 /** One server, one scenario, one round. */
@@ -73,6 +80,8 @@ export interface RunResult {
         readonly join: PhaseMeasurement;
         readonly travel: PhaseMeasurement;
         readonly idle: PhaseMeasurement;
+        /** The bots playing: absent in files written before the phase existed, or when it was off. */
+        readonly play?: PhaseMeasurement;
     } | null;
     /** The largest resident memory of the whole process tree seen during the run, sampled four times a second. */
     readonly peakRssBytes: number;
@@ -124,6 +133,13 @@ export interface ScenarioDescription {
     readonly stepBlocks: number;
     readonly teleportY: number;
     readonly idleMs: number;
+    /**
+     * How long the bots play after the idle phase, 0 for no play phase. Absent in files written
+     * before the phase existed.
+     */
+    readonly playMs?: number;
+    /** What every bot does while it plays, by the client's behavior names. */
+    readonly playBehaviors?: readonly string[];
     /** How long a step may wait for the bots' views to settle. */
     readonly stepTimeoutMs: number;
 }

@@ -5,6 +5,7 @@ import path from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import { roundOrder, runOnce, stepTarget } from './benchmark.mts';
+import { PLAY_BEHAVIORS } from './fleet.mts';
 import { SERVERS } from './servers.mts';
 
 import type { RunResult } from './results.mts';
@@ -56,6 +57,8 @@ describe('runOnce against JSPrismarine', { tags: ['performance'] }, () => {
                     stepBlocks: 64,
                     teleportY: -60,
                     idleMs: 1_000,
+                    playMs: 3_000,
+                    playBehaviors: PLAY_BEHAVIORS,
                     stepTimeoutMs: 60_000
                 },
                 round: 0,
@@ -84,6 +87,15 @@ describe('runOnce against JSPrismarine', { tags: ['performance'] }, () => {
     it('counts the columns and bytes the bot received while it traveled', () => {
         expect(result.phases?.travel.columns).toBeGreaterThan(0);
         expect(result.phases?.travel.bytesReceived).toBeGreaterThan(0);
+    });
+
+    it('has the bot walk, look around and break blocks in the play phase alone', () => {
+        expect(result.phases?.play?.actions).toEqual({
+            move: expect.any(Number),
+            look: expect.any(Number),
+            break: expect.any(Number)
+        });
+        expect(result.phases?.idle.actions).toEqual({});
     });
 
     it('samples the memory of the server process', () => {

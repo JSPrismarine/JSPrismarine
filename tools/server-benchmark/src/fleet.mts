@@ -8,7 +8,7 @@
  * sent almost nothing. The bots never turn on the client blob cache, so every server sends full
  * terrain rather than hashes.
  */
-import { Bot, Random } from '@jsprismarine/client';
+import { Bot, createBehaviors, Random } from '@jsprismarine/client';
 import { Logger } from '@jsprismarine/logger';
 import {
     ChunkRadiusUpdatedPacket,
@@ -18,7 +18,7 @@ import {
     SubChunkRequestResult
 } from '@jsprismarine/protocol';
 
-import type { Behavior } from '@jsprismarine/client';
+import type { Behavior, BehaviorContext } from '@jsprismarine/client';
 
 import type { Transport } from './results.mts';
 
@@ -26,11 +26,33 @@ import type { Transport } from './results.mts';
 const OVERWORLD_MIN_SUB_CHUNK = -4;
 const OVERWORLD = 0;
 
-/** Sends an input every tick, standing still, as a retail client does whether or not it moves. */
-const stand: Behavior = {
-    name: 'stand',
-    tick: (context) => context.input()
-};
+/**
+ * What every bot does in the play phase, by the client's behavior names: walk, turn its head and
+ * break the block underfoot, as a player exploring does. Walking streams terrain at a walking
+ * pace and moves the player through the server's entity tracking, and breaking writes blocks
+ * that their neighbors, the light and every nearby player hear about.
+ */
+export const PLAY_BEHAVIORS = ['walk', 'look', 'break'] as const;
+
+/**
+ * Stands still and sends an input every tick, as a retail client does whether or not it moves,
+ * until the play phase starts; then runs {@link PLAY_BEHAVIORS}.
+ */
+class Activity implements Behavior {
+    public readonly name = 'benchmark';
+    public playing = false;
+    private readonly play = createBehaviors(PLAY_BEHAVIORS);
+
+    public async tick(context: BehaviorContext): Promise<void> {
+        if (!this.playing) {
+            context.input();
+            return;
+        }
+        for (const behavior of this.play) await behavior.tick(context);
+        // A tick on which no behavior moved or turned still sends its input.
+        context.input();
+    }
+}
 
 /** What every bot of a fleet has received so far, summed. */
 export interface FleetCounters {
@@ -38,6 +60,8 @@ export interface FleetCounters {
     readonly columnPackets: number;
     readonly sections: number;
     readonly bytesReceived: number;
+    /** What the bots' behaviors did, by action. */
+    readonly actions: Readonly<Record<string, number>>;
 }
 
 /** One bot and what it received. */
@@ -59,6 +83,7 @@ class BenchmarkBot {
     public leaving = false;
 
     public readonly name: string;
+    public readonly activity = new Activity();
 
     public constructor(
         name: string,
@@ -77,7 +102,7 @@ class BenchmarkBot {
             port: options.port,
             network: options.network,
             displayName: name,
-            behaviors: [stand],
+            behaviors: [this.activity],
             random: new Random(options.seed),
             logger: new Logger('error'),
             viewDistance: options.viewDistance,
@@ -229,17 +254,27 @@ export class BenchmarkFleet {
         bot.bot.start();
     }
 
-    /** What the bots have received so far. */
+    /** What the bots have received so far, and what they did. */
     public counters(): FleetCounters {
+        const actions: Record<string, number> = {};
+        for (const bot of this.bots) {
+            for (const [action, count] of bot.bot.actions) actions[action] = (actions[action] ?? 0) + count;
+        }
         return this.bots.reduce(
             (sum, bot) => ({
+                ...sum,
                 columns: sum.columns + bot.columnCount,
                 columnPackets: sum.columnPackets + bot.columnPackets,
                 sections: sum.sections + bot.sections,
                 bytesReceived: sum.bytesReceived + bot.bytesReceived
             }),
-            { columns: 0, columnPackets: 0, sections: 0, bytesReceived: 0 }
+            { columns: 0, columnPackets: 0, sections: 0, bytesReceived: 0, actions }
         );
+    }
+
+    /** Starts or stops every bot playing; see {@link PLAY_BEHAVIORS}. */
+    public setPlaying(playing: boolean): void {
+        for (const bot of this.bots) bot.activity.playing = playing;
     }
 
     /** How many bots have logged in, whether or not they are still connected. */
