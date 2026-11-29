@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { burnTimeOf, flattenItemFacts } from './facts';
+import { brewingSpeedOf, brewingUsesOf, burnTimeOf, flattenItemFacts, isBrewingFuel } from './facts';
 import { loadItemTypes } from './itemTypes';
 import { FAST_COOKING_CONTEXT } from './numberProvider';
 
@@ -44,5 +44,19 @@ describe('the flattened item facts', () => {
         for (const [identifier, type] of types) {
             expect(facts.burnTimeTicks[idOf(identifier)]).toBe(burnTimeOf(type));
         }
+    });
+
+    it('resolves a brewing fuel through its 26.3 provider references', () => {
+        const blazePowder = types.get('minecraft:blaze_powder')!;
+        expect(isBrewingFuel(blazePowder)).toBe(true);
+        expect(brewingUsesOf(blazePowder)).toBe(20);
+        expect(brewingSpeedOf(blazePowder)).toBe(1);
+    });
+
+    it('gives an item that is not a brewing fuel no uses and the plain speed', () => {
+        const coal = types.get('minecraft:coal')!;
+        expect(isBrewingFuel(coal)).toBe(false);
+        expect(brewingUsesOf(coal)).toBe(0);
+        expect(brewingSpeedOf(coal)).toBe(1);
     });
 });
