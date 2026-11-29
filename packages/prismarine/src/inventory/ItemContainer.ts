@@ -17,7 +17,7 @@ const isNothing = (item: Item): boolean => item.getName() === AIR || item.getAmo
  *
  * @javaSource ItemStack.isSameItemSameComponents
  */
-const stacksWith = (held: Item, incoming: Item): boolean => {
+export const stacksWith = (held: Item, incoming: Item): boolean => {
     if (held.getName() !== incoming.getName() || held.meta !== incoming.meta) return false;
     const left = dropOfItem(held);
     const right = dropOfItem(incoming);

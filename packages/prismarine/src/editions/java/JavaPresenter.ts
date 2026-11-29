@@ -1174,6 +1174,11 @@ export class JavaPresenter implements SessionPresenter {
         }
     }
 
+    /** Sends `Set Held Slot`. */
+    public async showHeldSlot(slot: number): Promise<void> {
+        this.send(SetHeldSlot, { slot });
+    }
+
     /** Sends nothing: a Java client opens its own inventory without the server. */
     public async openOwnInventory(): Promise<void> {}
 

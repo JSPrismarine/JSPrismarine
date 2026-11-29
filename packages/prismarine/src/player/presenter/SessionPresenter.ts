@@ -566,6 +566,14 @@ export interface SessionPresenter {
     showOwnSlot(container: ShownContainer, slot: number, stack: ShownStack | null): Promise<void>;
 
     /**
+     * Moves the player's hand to a hotbar slot the server chose, such as the one a picked block
+     * went to.
+     *
+     * @param slot - The hotbar slot, 0 to 8.
+     */
+    showHeldSlot(slot: number): Promise<void>;
+
+    /**
      * Opens the player's own inventory screen, as the client asked. A client that opens it without
      * the server, as Java's does, has nothing to send.
      */
