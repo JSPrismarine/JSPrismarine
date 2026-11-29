@@ -99,6 +99,7 @@
         "BlockBehaviour.getAnalogOutputSignal": "net/minecraft/world/level/block/state/BlockBehaviour.getAnalogOutputSignal(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;)I",
         "BlockPlaceContext.getNearestLookingDirections": "net/minecraft/world/item/context/BlockPlaceContext.getNearestLookingDirections()[Lnet/minecraft/core/Direction;",
         "BlockPlaceContext.getNearestLookingVerticalDirection": "net/minecraft/world/item/context/BlockPlaceContext.getNearestLookingVerticalDirection()Lnet/minecraft/core/Direction;",
+        "BlockPos.asLong(III)J": "net/minecraft/core/BlockPos.asLong(III)J",
         "BlockPos.betweenClosed(Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/BlockPos;)Ljava/lang/Iterable;": "net/minecraft/core/BlockPos.betweenClosed(Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/BlockPos;)Ljava/lang/Iterable;",
         "BlockPos.containing(DDD)Lnet/minecraft/core/BlockPos;": "net/minecraft/core/BlockPos.containing(DDD)Lnet/minecraft/core/BlockPos;",
         "BlockPos.rotate": "net/minecraft/core/BlockPos.rotate(Lnet/minecraft/world/level/block/Rotation;)Lnet/minecraft/core/BlockPos;",
@@ -856,6 +857,16 @@
         "TargetGoal.<init>(Lnet/minecraft/world/entity/Mob;ZZ)V": "net/minecraft/world/entity/ai/goal/target/TargetGoal.<init>(Lnet/minecraft/world/entity/Mob;ZZ)V",
         "TemptGoal.DEFAULT_STOP_DISTANCE": "net/minecraft/world/entity/ai/goal/TemptGoal.DEFAULT_STOP_DISTANCE",
         "TemptingSensor.forAnimal": "net/minecraft/world/entity/ai/sensing/TemptingSensor.forAnimal()Lnet/minecraft/world/entity/ai/sensing/TemptingSensor;",
+        "TheEndGatewayBlockEntity.COOLDOWN_TIME": "net/minecraft/world/level/block/entity/TheEndGatewayBlockEntity.COOLDOWN_TIME",
+        "TheEndGatewayBlockEntity.findExitPortalXZPosTentative": "net/minecraft/world/level/block/entity/TheEndGatewayBlockEntity.findExitPortalXZPosTentative(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/phys/Vec3;",
+        "TheEndGatewayBlockEntity.findExitPosition": "net/minecraft/world/level/block/entity/TheEndGatewayBlockEntity.findExitPosition(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;)Lnet/minecraft/core/BlockPos;",
+        "TheEndGatewayBlockEntity.findOrCreateValidTeleportPos": "net/minecraft/world/level/block/entity/TheEndGatewayBlockEntity.findOrCreateValidTeleportPos(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;)Lnet/minecraft/core/BlockPos;",
+        "TheEndGatewayBlockEntity.findTallestBlock": "net/minecraft/world/level/block/entity/TheEndGatewayBlockEntity.findTallestBlock(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;IZ)Lnet/minecraft/core/BlockPos;",
+        "TheEndGatewayBlockEntity.findValidSpawnInChunk": "net/minecraft/world/level/block/entity/TheEndGatewayBlockEntity.findValidSpawnInChunk(Lnet/minecraft/world/level/chunk/LevelChunk;)Lnet/minecraft/core/BlockPos;",
+        "TheEndGatewayBlockEntity.GATEWAY_HEIGHT_ABOVE_SURFACE": "net/minecraft/world/level/block/entity/TheEndGatewayBlockEntity.GATEWAY_HEIGHT_ABOVE_SURFACE",
+        "TheEndGatewayBlockEntity.getPortalPosition": "net/minecraft/world/level/block/entity/TheEndGatewayBlockEntity.getPortalPosition(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/phys/Vec3;",
+        "TheEndGatewayBlockEntity.isCoolingDown": "net/minecraft/world/level/block/entity/TheEndGatewayBlockEntity.isCoolingDown()Z",
+        "TheEndGatewayBlockEntity.triggerCooldown": "net/minecraft/world/level/block/entity/TheEndGatewayBlockEntity.triggerCooldown(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/block/entity/TheEndGatewayBlockEntity;)V",
         "ThrowableProjectile.tick": "net/minecraft/world/entity/projectile/ThrowableProjectile.tick()V",
         "ThrownEnderpearl.onHit": "net/minecraft/world/entity/projectile/throwableitemprojectile/ThrownEnderpearl.onHit(Lnet/minecraft/world/phys/HitResult;)V",
         "ThrownSplashPotion.onHitAsPotion": "net/minecraft/world/entity/projectile/throwableitemprojectile/ThrownSplashPotion.onHitAsPotion(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/phys/HitResult;)V",
@@ -979,6 +990,9 @@
         "net/minecraft/commands/functions/MacroFunction.stringify(Lnet/minecraft/nbt/Tag;)Ljava/lang/String;": {
             "26.3": "sha256:c7b2faebd6692d5f79b5bcbaf2236798f724cc91c1172f2877e9f9d037139028",
             "26.4-pre-1": "sha256:c7b2faebd6692d5f79b5bcbaf2236798f724cc91c1172f2877e9f9d037139028"
+        },
+        "net/minecraft/core/BlockPos.asLong(III)J": {
+            "26.3": "sha256:86ca7b11bd159ee5cfcc8033989f88904488083ec545a5cbc570aef8cca3aacf"
         },
         "net/minecraft/core/BlockPos.betweenClosed(Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/BlockPos;)Ljava/lang/Iterable;": {
             "26.3": "sha256:cc5e38e3fc47c4580e9effaf6e224098ca202a11fd3126fa50dd994972af4d79",
@@ -3671,6 +3685,36 @@
         "net/minecraft/world/level/block/entity/SpawnerBlockEntity.setEntityId(Lnet/minecraft/world/entity/EntityType;Lnet/minecraft/util/RandomSource;)V": {
             "26.3": "sha256:6b567ccd7c90023dba1d5aea6d4e4b7facbf4b2caf1c076f371dc76361b11a9f",
             "26.4-pre-1": "sha256:6b567ccd7c90023dba1d5aea6d4e4b7facbf4b2caf1c076f371dc76361b11a9f"
+        },
+        "net/minecraft/world/level/block/entity/TheEndGatewayBlockEntity.COOLDOWN_TIME": {
+            "26.3": "sha256:a1a43009accfca97edbb9c80050546f814afa9d19a2164e07bb27bd475c9dd35"
+        },
+        "net/minecraft/world/level/block/entity/TheEndGatewayBlockEntity.findExitPortalXZPosTentative(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/phys/Vec3;": {
+            "26.3": "sha256:53b03954c563dd637c36c45533925c60302d2c87e947620f3b04d2ba5bb556ce"
+        },
+        "net/minecraft/world/level/block/entity/TheEndGatewayBlockEntity.findExitPosition(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;)Lnet/minecraft/core/BlockPos;": {
+            "26.3": "sha256:0b11c6f26a9df6bac7dabfa3399cf06f03a0d88a59c5988f9cb38b3c96e3038d"
+        },
+        "net/minecraft/world/level/block/entity/TheEndGatewayBlockEntity.findOrCreateValidTeleportPos(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;)Lnet/minecraft/core/BlockPos;": {
+            "26.3": "sha256:fdb8ffbbef008754f21038647c662ad8943fddfbb5d40b087c1a884b074835e6"
+        },
+        "net/minecraft/world/level/block/entity/TheEndGatewayBlockEntity.findTallestBlock(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;IZ)Lnet/minecraft/core/BlockPos;": {
+            "26.3": "sha256:150744e3e8d24abf8fa7bb46248001b83fade07224a47210a7977f6f5a0be5b2"
+        },
+        "net/minecraft/world/level/block/entity/TheEndGatewayBlockEntity.findValidSpawnInChunk(Lnet/minecraft/world/level/chunk/LevelChunk;)Lnet/minecraft/core/BlockPos;": {
+            "26.3": "sha256:a032ef9d40f1c96d35d0e5a598928919f5886c2813eb5792be563b5e805a2791"
+        },
+        "net/minecraft/world/level/block/entity/TheEndGatewayBlockEntity.GATEWAY_HEIGHT_ABOVE_SURFACE": {
+            "26.3": "sha256:353e52dd2c405baa3bf8abbc6be4125caafeec15dbedfb718382c807dcca01a2"
+        },
+        "net/minecraft/world/level/block/entity/TheEndGatewayBlockEntity.getPortalPosition(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/phys/Vec3;": {
+            "26.3": "sha256:799010704d4b1092e880ebd2480e5488cc55aafc369e9449297748587b033920"
+        },
+        "net/minecraft/world/level/block/entity/TheEndGatewayBlockEntity.isCoolingDown()Z": {
+            "26.3": "sha256:f53a690396bfecf15e7280440d7bc88b700b481437149e38937b8087e9b84428"
+        },
+        "net/minecraft/world/level/block/entity/TheEndGatewayBlockEntity.triggerCooldown(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/block/entity/TheEndGatewayBlockEntity;)V": {
+            "26.3": "sha256:b17eaf1af85acda999d226f493e3d7f315e94181c1f637a89472650fc496a445"
         },
         "net/minecraft/world/level/block/FaceAttachedHorizontalDirectionalBlock.canAttach(Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;)Z": {
             "26.3": "sha256:7f5309fc62f4102056691ab935b3c0798bf381e02a7eac86847384228ce839f6",
