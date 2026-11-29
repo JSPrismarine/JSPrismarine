@@ -494,6 +494,26 @@ export class WorldSystems {
         return this.lighting.getSkyLight(x, y, z);
     }
 
+    /**
+     * Reads one section's light, and finishes the chunk's light first as
+     * {@link WorldSystems.getSkyLight} does. The levels are the ones a read of each of its blocks
+     * gives, and the chunk is settled once rather than once a block.
+     * @param layer - Which layer.
+     * @param chunkX - The chunk x.
+     * @param sectionY - The section's y, the block y shifted right by 4.
+     * @param chunkZ - The chunk z.
+     * @returns 4096 levels, y slowest, then z, then x, or undefined when every one is 0.
+     */
+    public getSectionLight(
+        layer: 'sky' | 'block',
+        chunkX: number,
+        sectionY: number,
+        chunkZ: number
+    ): Uint8Array | undefined {
+        this.ensureLightForRead(chunkX << 4, sectionY << 4, chunkZ << 4);
+        return this.lighting.getSectionLight(layer, chunkX, sectionY, chunkZ);
+    }
+
     /** Drops a chunk's light. The neighbors keep what it gave them until something changes. */
     public onChunkUnloaded(chunkX: number, chunkZ: number): void {
         this.lighting.onChunkUnloaded(chunkX, chunkZ);

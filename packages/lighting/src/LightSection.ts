@@ -54,6 +54,17 @@ export class LightSection {
         return (index & 1) === 0 ? byte & 0xf : byte >> 4;
     }
 
+    /**
+     * The light level at a cell index, with no bounds check, for a caller that walks every cell.
+     * @param {number} index - `(x << 8) | (z << 4) | y`, 0 to 4095.
+     * @returns {number} The level, 0 to 15.
+     */
+    public getAtIndex(index: number): number {
+        const byte = this.levels[index >> 1]!;
+
+        return (index & 1) === 0 ? byte & 0xf : byte >> 4;
+    }
+
     /** Whether every cell is dark, for border passes that need only re-seed lit sections. */
     public isEmpty(): boolean {
         return this.litBlocks === 0;
