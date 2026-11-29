@@ -161,6 +161,7 @@ import {
     SetHeldSlot,
     OpenScreen,
     ContainerClose,
+    ContainerButtonClick,
     ContainerCloseServerbound,
     ContainerClick,
     SetCursorItem,
@@ -470,6 +471,7 @@ const SAMPLES: readonly Sample[] = [
     sample(OpenScreen, { window: 2, menu: 'minecraft:generic_9x3', title: { translate: 'container.chest' } }),
     sample(ContainerClose, { window: 2 }),
     sample(ContainerCloseServerbound, { window: 2 }),
+    sample(ContainerButtonClick, { window: 2, button: 1 }),
     sample(ContainerClick, {
         window: 2,
         stateId: 4,
