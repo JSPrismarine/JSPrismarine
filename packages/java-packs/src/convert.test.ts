@@ -39,6 +39,21 @@ const pack = (name: string, files: Record<string, Uint8Array | string | object>)
     )
 });
 
+/** A pack's files that count how often each one is read. */
+class ReadCountingFiles extends Map<string, Uint8Array> {
+    private readonly reads = new Map<string, number>();
+
+    public override get(path: string): Uint8Array | undefined {
+        this.reads.set(path, this.readsOf(path) + 1);
+        return super.get(path);
+    }
+
+    /** How often a file was read. */
+    public readsOf(path: string): number {
+        return this.reads.get(path) ?? 0;
+    }
+}
+
 const text = (bytes: Uint8Array | undefined): unknown =>
     bytes === undefined ? undefined : JSON.parse(new TextDecoder().decode(bytes));
 
@@ -676,5 +691,26 @@ describe('the custom content pack', () => {
             sources: [{ type: 'single', resource: 'bedrock:lamps/shade' }]
         });
         expect(converted.report[0]?.converted).toMatchObject({ items: 1, blocks: 1, textures: 0 });
+    });
+
+    it('reads the texture names file once, however many states draw from it', () => {
+        const reads = (states: number): number => {
+            const files = new ReadCountingFiles(lamps.files);
+            const counted: BedrockResourcePack = { name: lamps.name, files };
+            convertCustomContent([counted], target, {
+                blocks: [
+                    {
+                        block: 'minecraft:note_block',
+                        states: Array.from({ length: states }, (_, note) => ({
+                            variant: `instrument=harp,note=${note},powered=true`,
+                            model: `lamps:block/shade_${note}`,
+                            materials: { '*': 'shade' }
+                        }))
+                    }
+                ]
+            });
+            return files.readsOf('textures/terrain_texture.json');
+        };
+        expect([reads(1), reads(20)]).toEqual([1, 1]);
     });
 });
