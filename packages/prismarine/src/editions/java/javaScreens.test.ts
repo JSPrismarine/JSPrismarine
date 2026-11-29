@@ -48,8 +48,14 @@ describe('javaScreenOf', () => {
         });
     });
 
+    it('opens a brewing stand under its menu and title', () => {
+        expect(javaScreenOf('minecraft:brewing_stand', WindowTypes.BREWING_STAND, 5)).toEqual({
+            menu: 'minecraft:brewing_stand',
+            title: 'container.brewing'
+        });
+    });
+
     it('opens nothing for a screen with slots and properties of its own', () => {
-        expect(javaScreenOf('minecraft:brewing_stand', WindowTypes.BREWING_STAND, 5)).toBeUndefined();
         expect(javaScreenOf('minecraft:anvil', WindowTypes.ANVIL, 0)).toBeUndefined();
     });
 });
