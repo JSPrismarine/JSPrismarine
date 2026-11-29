@@ -1997,6 +1997,48 @@ export const lifecycleScenarios: readonly BehaviorScenario<EntitySubject>[] = [
         }
     },
     {
+        name: 'villager-jobs',
+        java: 'A villager without a profession claims a job site it stands by and takes the profession that works there, and loses it again once the site is gone, while it has not traded.',
+        reference:
+            "Java VillagerGoalPackages.getCorePackage's AcquirePoi, AssignProfessionFromJobSite and ResetProfession, and VillagerProfession's job sites",
+        subjects: () =>
+            entitiesDeclaring('minecraft:dweller').filter((subject) => subject.javaId === 'minecraft:villager'),
+        idOf: (subject) => subject.javaId,
+        aspects: () => ['minecraft:dweller'],
+        run: (subject) => {
+            const { runtime, world } = realStack();
+            const at = freshSpot();
+            const villager = spawnLive(subject.bedrock, at);
+            const lectern = { x: Math.floor(at.x) + 1, y: Math.floor(at.y), z: Math.floor(at.z) };
+            try {
+                const profession = () => runtime.villagerProfession(villager);
+                const tickUntil = (done: () => boolean, ticks: number): boolean => {
+                    for (let tick = 0; tick < ticks && !done(); tick++) runtime.tick(tick + 1);
+                    return done();
+                };
+                // A spawn may give it a profession, which it has no job site for and loses at once.
+                if (!tickUntil(() => profession() === undefined, 20)) {
+                    return `it keeps the ${profession()} profession it spawned with, with no job site, where Java's ResetProfession takes it away`;
+                }
+                world.setBlock(lectern, 'minecraft:lectern');
+                runtime.invalidateBlockCaches();
+                if (!tickUntil(() => profession() === 'minecraft:librarian', 200)) {
+                    return `standing by a lectern it is ${profession() ?? 'still unemployed'}, where Java makes it a librarian`;
+                }
+                world.setBlock(lectern, 'minecraft:air');
+                runtime.invalidateBlockCaches();
+                if (!tickUntil(() => profession() === undefined, 200)) {
+                    return 'it stays a librarian once its lectern is gone, where Java takes the profession away from a villager that never traded';
+                }
+                return undefined;
+            } finally {
+                world.setBlock(lectern, 'minecraft:air');
+                runtime.invalidateBlockCaches();
+                cleanUp([villager]);
+            }
+        }
+    },
+    {
         name: 'schedules',
         java: "A villager's day follows Java's villager_schedule timeline, and a fox's scheduled events only pick its ambient sound.",
         reference:
