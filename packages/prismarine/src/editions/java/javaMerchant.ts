@@ -45,14 +45,15 @@ export const javaMerchantOfferOf = (
     stackOf: (stack: TradeStack) => JavaItemStack
 ): JavaMerchantOffer => {
     const [baseA, baseB] = live.offer.wants;
-    const [nowA] = live.wants;
+    const [nowA, nowB] = live.wants;
     const [give] = live.offer.gives;
     const priceMultiplier = live.offer.priceMultipliers[0] ?? 0;
     const base = baseA?.count ?? 1;
     return {
         costA: baseA === undefined ? stackOf(STAND_IN) : stackOf(baseA),
         result: give === undefined ? null : stackOf(give),
-        costB: baseB === undefined ? null : stackOf(baseB),
+        // Java prices only the first want itself, so the second goes out at the count paid now.
+        costB: baseB === undefined ? null : stackOf({ ...baseB, count: nowB?.count ?? baseB.count }),
         outOfStock: !live.available,
         uses: live.uses,
         maxUses: live.offer.maxUses,

@@ -44,6 +44,28 @@ describe('javaMerchantOfferOf', () => {
     });
 });
 
+it('sends the second want at the count paid now, which a Java client does not price itself', () => {
+    const live: LiveOffer = {
+        offer: {
+            tier: 0,
+            wants: [stack('minecraft:emerald', 5), stack('minecraft:book', 1)],
+            gives: [stack('minecraft:enchanted_book', 1)],
+            priceMultipliers: [0.2, 0.2],
+            traderExp: 5,
+            maxUses: 12,
+            rewardExp: true
+        },
+        uses: 0,
+        demand: 5,
+        available: true,
+        wants: [stack('minecraft:emerald', 10), stack('minecraft:book', 2)]
+    };
+
+    const java = javaMerchantOfferOf(live, ({ item, count }) => ({ item: item === 'minecraft:book' ? 3 : 1, count }));
+
+    expect(java.costB).toEqual({ item: 3, count: 2 });
+});
+
 describe('javaTradeTitleOf', () => {
     it('titles a villager by its profession and any other trader by its Java name', () => {
         expect(javaTradeTitleOf('entity.villager.librarian', 'minecraft:villager')).toBe(

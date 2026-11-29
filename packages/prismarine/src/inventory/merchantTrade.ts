@@ -26,10 +26,26 @@ export interface MerchantTake {
 /** The player as a trade reads it: the components that hold the experience an offer pays. */
 export type Trader = Pick<StorePlayer, 'getComponents'>;
 
-/** Whether a payment stack is what an offer wants: the same item and the same aux value. */
-export const paysFor = (held: Item, want: TradeStack): boolean =>
-    held.getName() === want.item &&
-    held.meta === ((want.components.get('minecraft:aux_value') as number | undefined) ?? held.meta); // an aux value is a whole number by the function that writes it
+/** The component a Bedrock want names its data value by, which a stack keeps as its meta. */
+const AUX_VALUE = 'minecraft:aux_value';
+
+/**
+ * Whether a payment stack is what an offer wants: the same item, the same aux value, and every
+ * other component the want names with the same value, as Java's `ItemCost` tests a payment
+ * against its exact components.
+ * @javaSee ItemCost.test
+ */
+export const paysFor = (held: Item, want: TradeStack): boolean => {
+    if (held.getName() !== want.item) return false;
+    const aux = want.components.get(AUX_VALUE);
+    if (typeof aux === 'number' && held.meta !== aux) return false;
+    const components = held.asPredicateStack().components;
+    for (const [name, value] of want.components) {
+        if (name === AUX_VALUE) continue;
+        if (JSON.stringify(components.get(name)) !== JSON.stringify(value)) return false;
+    }
+    return true;
+};
 
 /** Whether a payment slot covers an offer's want: what it wants, as many as it wants. */
 const covers = (held: Item | null, want: TradeStack): boolean =>
@@ -96,13 +112,38 @@ export const merchantOfferFor = (
 };
 
 /**
+ * What each payment slot gives up for an offer's wants, or undefined when the slots do not pay
+ * for it. Each want takes a slot of its own, in either order, as vanilla's result slot tries the
+ * two slots both ways round, so two wants of one item take whichever slot covers each.
+ * @param wants - The offer's wants, at the price paid now.
+ * @param inputs - The payment slots.
+ * @javaSee MerchantResultSlot.onTake
+ */
+const paymentFor = (
+    wants: readonly TradeStack[],
+    inputs: readonly (Item | null)[]
+): Map<number, number> | undefined => {
+    const assign = (from: number, taken: ReadonlyMap<number, number>): Map<number, number> | undefined => {
+        const want = wants[from];
+        if (want === undefined) return new Map(taken);
+        for (let slot = 0; slot < inputs.length; slot++) {
+            if (taken.has(slot) || !covers(inputs[slot] ?? null, want)) continue;
+            const found = assign(from + 1, new Map([...taken, [slot, want.count]]));
+            if (found !== undefined) return found;
+        }
+        return undefined;
+    };
+    return assign(0, new Map());
+};
+
+/**
  * Takes one offer of an open trade screen: checks that the payment in the slots covers its price
  * now, in either order, builds the stack it gives, and says what each slot gives up.
  *
  * @param player - The trading player, who is paid the offer's experience.
  * @param open - The open trade screen, with the payment in `inputs`.
  * @param index - The offer, by its place in the offers.
- * @param content - The server's content, which the given stack is built from.
+ * @param content - The server's content, which the given stack is built from, when there is one.
  * @returns The take, or undefined when the offer does not exist, is sold out, or the payment does
  *   not cover its price now.
  * @javaSee MerchantResultSlot.onTake
@@ -111,7 +152,7 @@ export const takeMerchantOffer = (
     player: Trader,
     open: OpenBlockContainer,
     index: number,
-    content: ServerContent
+    content?: ServerContent
 ): MerchantTake | undefined => {
     const trade = open.trade;
     if (trade === undefined) return undefined;
@@ -120,14 +161,8 @@ export const takeMerchantOffer = (
     const live = trade.source.offers(context)[index];
     if (live === undefined || !live.available) return undefined;
 
-    // Each wanted stack is matched to a payment slot of its own, in either order, as vanilla's
-    // result slot tries the two slots both ways round.
-    const owed = new Map<number, number>();
-    for (const want of live.wants) {
-        const slot = open.inputs.findIndex((held, candidate) => !owed.has(candidate) && covers(held, want));
-        if (slot === -1) return undefined;
-        owed.set(slot, want.count);
-    }
+    const owed = paymentFor(live.wants, open.inputs);
+    if (owed === undefined) return undefined;
 
     const [give] = live.offer.gives;
     if (give === undefined) return undefined;
