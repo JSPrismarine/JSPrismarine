@@ -13,6 +13,7 @@ import { NBTTagCompound, Types } from '@jsprismarine/nbt';
 import type { BlockEntity } from '../../../blockentity/BlockEntity';
 import { BlockEntityRegistry } from '../../../blockentity/BlockEntityRegistry';
 import { bedrockBlockEntityIdForJavaType } from '../../../blockentity/bedrockBlockEntityIds';
+import { writeEndGatewayExact, writeEndGatewayExit } from '../../../blockentity/endGateway';
 import { applyJavaBlockEntityContent } from '../../../blockentity/javaBlockEntityContent';
 import { bedrockLootPathOf } from '../../../content/lootTablePaths';
 import type { EntitySpawn } from '../../EntitySpawn';
@@ -73,14 +74,7 @@ const addRequestedFields = (nbt: NBTTagCompound, placed: RegionBlockEntity, seed
         nbt.addValue('Delay', new Types.ShortVal(0));
     }
 
-    if (request.exitPortal !== undefined) {
-        const exit = new NBTTagCompound('ExitPortal');
-        exit.addValue('X', new Types.NumberVal(request.exitPortal.x));
-        exit.addValue('Y', new Types.NumberVal(request.exitPortal.y));
-        exit.addValue('Z', new Types.NumberVal(request.exitPortal.z));
-        nbt.addChild(exit);
-        nbt.addValue('Age', new Types.LongVal(0n));
-    }
+    if (request.exitPortal !== undefined) writeEndGatewayExit(nbt, request.exitPortal);
 
     // Everything a structure template saved beyond the fields above: a banner's color and
     // layers, a sign's text, a pot's sherds, a vault's key, a container's stacks.
@@ -94,7 +88,7 @@ const addRequestedFields = (nbt: NBTTagCompound, placed: RegionBlockEntity, seed
         // Bedrock's end gateway has no such field. It is written anyway because the generic
         // block entity carries unmodeled tags back out untouched, so the gateway keeps the
         // exactness the feature asked for instead of losing it at the first save.
-        nbt.addValue('ExactTeleport', new Types.ByteVal(request.exactTeleport ? 1 : 0));
+        writeEndGatewayExact(nbt, request.exactTeleport);
     }
 };
 
