@@ -273,7 +273,9 @@ so nothing can finish them. `adventure/sleep_in_bed`, `adventure/hero_of_the_vil
 The remaining missing subsystems are the whole explanation. The server now tracks active status
 effects, supports `/effect`, applies item actions and configured `minecraft:healable` effects, and
 reads them in entity filters. Periodic effect behavior and advancement hooks are still missing, so
-`effects_changed`, `levitation` and `used_totem` cannot fire. There is no brewing, beacon, fishing,
+`effects_changed`, `levitation` and `used_totem` cannot fire. Brewing stands brew, but taking a
+potion out fires no `brewed_potion`
+([#3959](https://github.com/JSPrismarine/JSPrismarine/issues/3959)). There is no beacon, fishing,
 breeding, taming, riding, trading, shearing or sleeping. There is no container loot generation,
 so `player_generates_container_loot` has nothing to report.
 

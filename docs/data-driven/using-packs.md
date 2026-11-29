@@ -134,8 +134,7 @@ A brewing mix names its potions as `minecraft:potion_type:<name>` and applies to
 splash potion and the lingering potion alike. Each potion resolves to the Java potion it maps to,
 so `minecraft:potion_type:nightvision` is Java's `minecraft:night_vision`. A brewing container
 recipe, such as gunpowder turning a potion into a splash potion, keeps whatever potion the bottle
-holds. The server does not run brewing stands yet, for these or for Java's own brewing recipes;
-[issue #3841](https://github.com/JSPrismarine/JSPrismarine/issues/3841) tracks it. A smithing trim takes its pattern from each template's name, as Java's do:
+holds. A brewing stand brews these alongside Java's own brewing recipes. A smithing trim takes its pattern from each template's name, as Java's do:
 `minecraft:coast_armor_trim_smithing_template` writes the `minecraft:coast` pattern.
 
 A material reduction breaks an item into Education Edition elements, which Java has no items for,
