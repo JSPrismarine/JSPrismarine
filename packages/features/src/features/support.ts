@@ -61,7 +61,9 @@ export const outsideBuildHeight = (world: FeatureWorld, y: number): boolean =>
     y < world.minY || y >= world.minY + world.height;
 
 /**
- * Iterates every position of an inclusive box, in Java's `BlockPos.betweenClosed` order.
+ * Iterates every position of an inclusive box, in Java's `BlockPos.betweenClosed` order: x
+ * fastest, then y, then z, as `BlockPos$4.computeNext` splits its index. A feature that draws from
+ * its random once per position picks the same cells as Java only in this order.
  *
  * @javaSource BlockPos.betweenClosed(Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/BlockPos;)Ljava/lang/Iterable;
  */
@@ -72,9 +74,9 @@ export const betweenClosed = function* (from: BlockPos, to: BlockPos): Generator
     const maxX = Math.max(from.x, to.x);
     const maxY = Math.max(from.y, to.y);
     const maxZ = Math.max(from.z, to.z);
-    for (let x = minX; x <= maxX; x++) {
+    for (let z = minZ; z <= maxZ; z++) {
         for (let y = minY; y <= maxY; y++) {
-            for (let z = minZ; z <= maxZ; z++) yield { x, y, z };
+            for (let x = minX; x <= maxX; x++) yield { x, y, z };
         }
     }
 };
