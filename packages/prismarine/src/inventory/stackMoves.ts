@@ -11,6 +11,7 @@
  * slot type and reads and writes through {@link StackSlots}.
  */
 import type { Item } from '../item/Item';
+import { stacksWith } from './ItemContainer';
 
 /** The slots a move reads and writes, named however the caller names them. */
 export interface StackSlots<S> {
@@ -22,12 +23,14 @@ export interface StackSlots<S> {
     takesNothing?(slot: S): boolean;
 }
 
-/** Two stacks that can be one: the same item in the same variant, and the same map for a filled map. */
+/**
+ * Two stacks that can be one: the same item in the same variant, with the same name, enchantments
+ * and other components, and the same map for a filled map, as Java's `isSameItemSameComponents`
+ * asks before a click merges two stacks. A named stack takes in no plain one.
+ * @javaSee ItemStack.isSameItemSameComponents
+ */
 export const sameItem = (a: Item, b: Item): boolean =>
-    a.getName() === b.getName() &&
-    a.meta === b.meta &&
-    a.getBlockRuntimeId() === b.getBlockRuntimeId() &&
-    a.getMapId() === b.getMapId();
+    a.getBlockRuntimeId() === b.getBlockRuntimeId() && a.getMapId() === b.getMapId() && stacksWith(a, b);
 
 /**
  * `count` of a stack as a new stack: the same item, enchantments, name and durability.

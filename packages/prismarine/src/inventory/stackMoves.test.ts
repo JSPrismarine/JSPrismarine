@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { Item } from '../item/Item';
-import { moveStack, swapStacks, takeStack } from './stackMoves';
+import { moveStack, sameItem, swapStacks, takeStack } from './stackMoves';
 import type { StackSlots } from './stackMoves';
 
 /** Slots by name, with `result` a slot that only gives items out. */
@@ -91,5 +91,14 @@ describe('takeStack', () => {
         expect(takeStack(slots, 'a')?.getAmount()).toBe(3);
 
         expect(shown(slots.held)).toEqual({ a: null });
+    });
+});
+
+describe('sameItem', () => {
+    it('keeps a named stack apart from a plain one of the same item', () => {
+        const plain = new Item({ name: 'minecraft:emerald', count: 1 });
+        const named = new Item({ name: 'minecraft:emerald', count: 1, customName: 'Lucky' });
+
+        expect([sameItem(plain, plain.withCount(5)), sameItem(plain, named)]).toEqual([true, false]);
     });
 });
