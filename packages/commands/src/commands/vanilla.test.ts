@@ -108,10 +108,11 @@ describe('the command set', () => {
         // `execute if slots <slots> <item>` does.
         // `execute if slots` then took Java's block and entity forms, and `minecraft:slot_source`,
         // a string to Bedrock, read SNBT with spaces in it.
+        // `/gamerule` then took the Bedrock-only rules, such as `showtags`, by their Bedrock names.
         // `/fill … replace` then took Bedrock's `Replace` enum and the filter block after it.
         // `/scoreboard players list` then ran without a target, and `players operation` named its
         // first holder `targets`, as Java's command data has them.
-        expect(digest).toBe('128d51f4da29874b6b254ad8281d76eaca8ce08a');
+        expect(digest).toBe('876b983f04974eb467e1e8c25d9fcc6425b5d7bc');
     });
 });
 
@@ -758,6 +759,23 @@ describe('the world commands', () => {
             { name: 'minecraft:fire_spread_radius_around_player', value: false },
             { name: 'minecraft:fire_spread_radius_around_player', value: true },
             { name: 'minecraft:fire_spread_radius_around_player', value: 16 }
+        ]);
+    });
+
+    it('/gamerule takes a Bedrock-only rule by its Bedrock name', () => {
+        const set: unknown[] = [];
+        const world = {
+            setGameRule: (name: string, value: boolean | number) => {
+                set.push({ name, value });
+                return true;
+            }
+        };
+        run('gamerule showtags false', { world });
+        run('gamerule functioncommandlimit 500', { world });
+
+        expect(set).toEqual([
+            { name: 'showtags', value: false },
+            { name: 'functioncommandlimit', value: 500 }
         ]);
     });
 

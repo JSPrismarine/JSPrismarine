@@ -6,7 +6,7 @@
  *
  * `/gamerule` reads its rule names from {@link JAVA_GAME_RULES}, so a rule's
  * 1.21.11 id, its pre-1.21.11 camelCase name and Bedrock's lowercase name all
- * parse.
+ * parse, and the Bedrock-only rules from Bedrock's own enums.
  */
 import type { ArgumentType } from '@jsprismarine/brigadier';
 import { javaIdentifiersTable } from '@jsprismarine/mapping/tables';
@@ -25,7 +25,7 @@ import {
     timeArgument
 } from '../argumentTypes';
 import type { GameRule } from '../gamerules';
-import { JAVA_GAME_RULES, bedrockGameRuleNames } from '../gamerules';
+import { JAVA_GAME_RULES, bedrockGameRuleNames, bedrockOnlyGameRuleNames } from '../gamerules';
 import type { BlockRef, CommandSource } from '../host';
 import { suggestFromData } from '../suggestions';
 import type { CommandRegistry, ContentRegistryIds } from '../tree';
@@ -262,9 +262,10 @@ const BEDROCK_BOOLEAN_RULES: ReadonlySet<string> = new Set(bedrockGameRuleNames(
  * One `/gamerule` branch: the bare name reads the rule, and a value after it writes it.
  *
  * @param spelling - The literal the player types, one of the rule's names.
- * @param rule - The rule it reads and writes, reported by its 1.21.11 id.
+ * @param rule - The rule it reads and writes, reported by its name: a Java rule's 1.21.11 id, or a
+ *   Bedrock-only rule's Bedrock name.
  */
-const gameRuleNode = (spelling: string, rule: GameRule) => {
+const gameRuleNode = (spelling: string, rule: Pick<GameRule, 'name' | 'type' | 'min'>) => {
     const takesBoolean = rule.type === 'boolean' || BEDROCK_BOOLEAN_RULES.has(spelling.toLowerCase());
     const valueType: ArgumentType<string | number> = takesBoolean
         ? enumArgument('BoolGameRuleValue', ['true', 'false'] as const)
@@ -468,6 +469,11 @@ export const registerWorldCommands = (registry: CommandRegistry<CommandSource>):
             ...(rule.bedrockName === undefined ? [] : [rule.bedrockName])
         ]);
         for (const spelling of spellings) gamerule.then(gameRuleNode(spelling, rule));
+    }
+    // A Bedrock-only rule, such as `showtags`, has its Bedrock name alone, which the world stores
+    // it by. Behavior pack functions set these at load.
+    for (const name of bedrockOnlyGameRuleNames()) {
+        gamerule.then(gameRuleNode(name, { name, type: BEDROCK_BOOLEAN_RULES.has(name) ? 'boolean' : 'integer' }));
     }
     registry.register(gamerule, { description: 'Reads and writes gamerules.', ...CHEATS });
 
