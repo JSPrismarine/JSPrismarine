@@ -287,9 +287,10 @@ export const creativeGroupName = (group: string): string =>
  *
  * That server walks the packs' content in an order of its own, which decides the order of the
  * headings it opens and whether an entry with no group finds a nameless heading or opens one.
- * This walks the placements tab by tab, construction first, and within a tab the grouped
- * placements before the rest, so a tab a pack gives a named group still ends with a nameless
- * heading for the pack's other entries, as the captures show.
+ * The order is not stable: captures of the same server have filed an entry with no group before
+ * a named group of its tab and after it, whatever the entry's identifier or file name. This walks
+ * the placements tab by tab, construction first, and within a tab the grouped placements before
+ * the rest, which the earlier captures matched.
  *
  * @param catalog - The catalog to add to: the vanilla one, with any pack item catalogs merged in.
  * @param placements - The packs' blocks and items, in the order to file them. An identifier

@@ -9,6 +9,13 @@
  * packs' headings sit among the vanilla ones: a pack's item catalog can file a heading inside a
  * tab, where a `menu_category` heading goes after every vanilla one.
  *
+ * The server's walk order over `menu_category` entries is not stable between captures, so no
+ * fixture puts an entry with no group in a tab where another `menu_category` entry opens a named
+ * heading: whether the entry joins a nameless heading or opens one after the named one would
+ * depend on that order. An item catalog's headings are merged before any of them.
+ * `parity:creative_item` goes in the equipment tab for that reason, where it joins the tab's last
+ * vanilla heading.
+ *
  * This module imports nothing beyond node and relative paths, so the capture script runs it
  * under plain node.
  */
