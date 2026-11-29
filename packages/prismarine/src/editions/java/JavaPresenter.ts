@@ -145,6 +145,12 @@ import type { OpenBlockContainer } from '../../player/PlayerSession';
 import { shownStackOf } from '../../player/presenter/shownInventory';
 import { javaScreenOf } from './javaScreens';
 import { INVENTORY_RESULT_SLOT } from '../../inventory/inventoryWindow';
+import {
+    BREW_TICKS,
+    BREWING_DATA_BREW_TIME,
+    BREWING_DATA_FUEL_AMOUNT,
+    BREWING_DATA_FUEL_TOTAL
+} from '../../world/brewing';
 import { FURNACE_DATA_BURN_DURATION, FURNACE_DATA_BURN_REMAINING, FURNACE_DATA_COOK_TICKS } from '../../world/cooking';
 import type { EditionTranslation } from './editionTranslation';
 import { javaCommandNodesOf } from './javaCommands';
@@ -276,15 +282,47 @@ const JAVA_FURNACE_PROPERTIES: ReadonlyMap<number, number> = new Map([
 const JAVA_COOK_TOTAL = 3;
 
 /**
- * How long a cook takes at each station, which a Java client divides the cook so far by. The
- * station reports no total, so a Java client is told vanilla's default, as a Bedrock client
- * assumes it: a recipe with a cooking time of its own draws its arrow at the default's pace.
+ * A brewing stand's properties by the ids a Java brewing stand menu gives them, from the ids the
+ * stand reports them under: the brew's ticks left, the fuel's brews left and the last fuel's whole.
+ * @javaSee BrewingStandBlockEntity$1.get
+ */
+const JAVA_BREWING_PROPERTIES: ReadonlyMap<number, number> = new Map([
+    [BREWING_DATA_BREW_TIME, 0],
+    [BREWING_DATA_FUEL_AMOUNT, 1],
+    [BREWING_DATA_FUEL_TOTAL, 3]
+]);
+
+/** The Java brewing stand menu's property for how long the brew takes, which its arrow is a fraction of. */
+const JAVA_BREW_TOTAL = 2;
+
+/**
+ * How a Java menu with properties numbers them, and the total its progress arrow is a fraction
+ * of, which the block does not report and the client is told once.
+ */
+interface JavaMenuData {
+    /** The menu's id of each property, by the id the block reports it under. */
+    readonly properties: ReadonlyMap<number, number>;
+    /** The menu's property for the total, and the total. */
+    readonly total: { readonly property: number; readonly value: number };
+}
+
+/**
+ * The properties of each screen that has them. A cook's total is vanilla's default for the
+ * station, as a Bedrock client assumes it: a recipe with a cooking time of its own draws its
+ * arrow at the default's pace. A brew's is the 400 ticks every vanilla fuel brews at.
  * @javaSee AbstractCookingRecipe.cookingTime()I
  */
-const JAVA_COOK_TOTALS: ReadonlyMap<WindowTypes, number> = new Map([
-    [WindowTypes.FURNACE, 200],
-    [WindowTypes.BLAST_FURNACE, 100],
-    [WindowTypes.SMOKER, 100]
+const JAVA_MENU_DATA: ReadonlyMap<WindowTypes, JavaMenuData> = new Map([
+    [WindowTypes.FURNACE, { properties: JAVA_FURNACE_PROPERTIES, total: { property: JAVA_COOK_TOTAL, value: 200 } }],
+    [
+        WindowTypes.BLAST_FURNACE,
+        { properties: JAVA_FURNACE_PROPERTIES, total: { property: JAVA_COOK_TOTAL, value: 100 } }
+    ],
+    [WindowTypes.SMOKER, { properties: JAVA_FURNACE_PROPERTIES, total: { property: JAVA_COOK_TOTAL, value: 100 } }],
+    [
+        WindowTypes.BREWING_STAND,
+        { properties: JAVA_BREWING_PROPERTIES, total: { property: JAVA_BREW_TOTAL, value: BREW_TICKS } }
+    ]
 ]);
 
 /** The player's own inventory window, which the client always has. */
@@ -633,7 +671,7 @@ export class JavaPresenter implements SessionPresenter {
 
     /** The storage screen open on the client, and how many of its slots are the block's. */
     private openScreen:
-        | { readonly window: number; readonly size: number; readonly screen: WindowTypes; cookTotalShown?: boolean }
+        | { readonly window: number; readonly size: number; readonly screen: WindowTypes; totalShown?: boolean }
         | undefined;
 
     /** A stack in Java's terms; an item Java has nothing for shows as an empty slot. */
@@ -1036,8 +1074,7 @@ export class JavaPresenter implements SessionPresenter {
 
     /**
      * Sends `Open Screen` for a storage block's window, then the window's slots: the block's,
-     * then the player's main inventory and hotbar. A furnace, a brewing stand and every
-     * workstation open nothing yet ([#3769](https://github.com/JSPrismarine/JSPrismarine/issues/3769)),
+     * then the player's main inventory and hotbar. Every workstation opens nothing yet ([#3769](https://github.com/JSPrismarine/JSPrismarine/issues/3769)),
      * nor does a villager's trades.
      */
     public async openContainer(
@@ -1086,18 +1123,21 @@ export class JavaPresenter implements SessionPresenter {
     /** Sends nothing: no trade screen is open on a Java client; see {@link openContainer}. */
     public async showTradeOffers(): Promise<void> {}
 
-    /** Sends nothing: no screen is open on a Java client; see {@link openContainer}. */
+    /**
+     * Sends `Set Container Property` for each property of the open cooking station or brewing
+     * stand under the Java menu's id, and the total its arrow is a fraction of the first time.
+     */
     public async showContainerData(window: OpenBlockContainer, properties: ReadonlyMap<number, number>): Promise<void> {
         const open = this.openScreen;
-        const total = open === undefined ? undefined : JAVA_COOK_TOTALS.get(open.screen);
-        if (open?.window !== window.windowId || total === undefined) return;
+        const menu = open === undefined ? undefined : JAVA_MENU_DATA.get(open.screen);
+        if (open?.window !== window.windowId || menu === undefined) return;
         for (const [id, value] of properties) {
-            const property = JAVA_FURNACE_PROPERTIES.get(id);
+            const property = menu.properties.get(id);
             if (property !== undefined) this.send(ContainerSetData, { window: open.window, property, value });
         }
-        if (open.cookTotalShown !== true) {
-            open.cookTotalShown = true;
-            this.send(ContainerSetData, { window: open.window, property: JAVA_COOK_TOTAL, value: total });
+        if (open.totalShown !== true) {
+            open.totalShown = true;
+            this.send(ContainerSetData, { window: open.window, ...menu.total });
         }
     }
 

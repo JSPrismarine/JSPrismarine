@@ -171,11 +171,35 @@ describe('JavaPresenter', () => {
             ]);
         });
 
+        it("shows a brewing stand's brew and fuel under the Java menu's ids, and the brew's total once", async () => {
+            const { sent, java } = presenter();
+            const stand = { ...chest, identifier: 'minecraft:brewing_stand', screen: WindowTypes.BREWING_STAND };
+            await java.openContainer(stand, [null, null, null, null, null], inventory);
+            sent.length = 0;
+
+            // The stand's own ids: 0 the brew's ticks left, 1 the fuel's brews left, 2 the last fuel's whole.
+            await java.showContainerData(
+                stand,
+                new Map([
+                    [0, 399],
+                    [1, 19],
+                    [2, 20]
+                ])
+            );
+
+            expect(sent.map(({ value }) => (isRecord(value) ? [value.property, value.value] : undefined))).toEqual([
+                [0, 399],
+                [1, 19],
+                [3, 20],
+                [2, 400]
+            ]);
+        });
+
         it('opens nothing for a screen a Java client is not shown yet', async () => {
             const { sent, java } = presenter();
 
             await java.openContainer(
-                { ...chest, identifier: 'minecraft:brewing_stand', screen: WindowTypes.BREWING_STAND },
+                { ...chest, identifier: 'minecraft:anvil', screen: WindowTypes.ANVIL },
                 [],
                 inventory
             );
