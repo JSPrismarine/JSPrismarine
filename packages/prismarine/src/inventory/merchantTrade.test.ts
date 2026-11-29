@@ -2,7 +2,10 @@ import type { LiveOffer, TradeStack } from '@jsprismarine/trading';
 import { describe, expect, it } from 'vitest';
 
 import { Item } from '../item/Item';
-import { merchantOfferFor } from './merchantTrade';
+import type { OpenBlockContainer } from '../player/PlayerSession';
+import { stub } from '../testing/stub.test.helper';
+import { merchantOfferFor, takeMerchantOffer } from './merchantTrade';
+import type { Trader } from './merchantTrade';
 
 const stack = (item: string, count: number): TradeStack => ({ item, count, components: new Map() });
 
@@ -48,5 +51,46 @@ describe('merchantOfferFor', () => {
         expect(merchantOfferFor(OFFERS, [item('minecraft:emerald', 5), null], 3)).toBe(3);
         expect(merchantOfferFor(OFFERS, [item('minecraft:emerald', 1), null], 3)).toBeUndefined();
         expect(merchantOfferFor(OFFERS, [item('minecraft:emerald', 5), null], 0)).toBe(0);
+    });
+});
+
+describe('takeMerchantOffer', () => {
+    /** A trade screen open on a trader with one offer, holding `payment` in its two slots. */
+    const screen = (live: LiveOffer, payment: (Item | null)[]) =>
+        stub<OpenBlockContainer>({
+            inputs: payment,
+            trade: stub<NonNullable<OpenBlockContainer['trade']>>({
+                context: () => ({}),
+                source: stub<NonNullable<OpenBlockContainer['trade']>['source']>({ offers: () => [live] })
+            })
+        });
+    const trader = stub<Trader>({});
+
+    it('finds the slot each want takes, whichever slot covers it, for two wants of one item', () => {
+        const live = offer([stack('minecraft:emerald', 1), stack('minecraft:emerald', 2)]);
+
+        const take = takeMerchantOffer(
+            trader,
+            screen(live, [item('minecraft:emerald', 2), item('minecraft:emerald', 1)]),
+            0,
+            undefined
+        );
+
+        expect([...(take?.owed ?? [])]).toEqual([
+            [1, 1],
+            [0, 2]
+        ]);
+    });
+
+    it('takes no payment that lacks a component the want names', () => {
+        const named: TradeStack = {
+            item: 'minecraft:emerald',
+            count: 1,
+            components: new Map([['minecraft:rarity', 'epic']])
+        };
+
+        expect(
+            takeMerchantOffer(trader, screen(offer([named]), [item('minecraft:emerald', 1), null]), 0, undefined)
+        ).toBeUndefined();
     });
 });
