@@ -188,6 +188,14 @@ Progress:
   from `Click Container Button` into the `pressContainerButton` intent, enchants the item and
   spends its lapis and levels as vanilla's `clickMenuButton` does. The table plays no sound for a
   Java client yet ([#3972](https://github.com/JSPrismarine/JSPrismarine/issues/3972)).
+- Slice 5.8, the anvil: under review. A Java client opens it under `minecraft:anvil` and
+  `container.repair`, and a click applies over `anvilWindow`, numbered as vanilla's anvil menu:
+  either input takes any stack, and a shift-click moves a player's stack into the inputs.
+  `Rename Item` decodes into the `renameItem` intent, which keeps the typed name on the window.
+  After each click and each name, the result and its cost go through the presenter's
+  `showAnvilResult`, and taking the result spends the inputs and the levels as vanilla's
+  `onTake` does. The anvil does not wear down yet
+  ([#3980](https://github.com/JSPrismarine/JSPrismarine/issues/3980)).
 
 ## Problem
 
