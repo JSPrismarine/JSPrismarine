@@ -1,5 +1,17 @@
 # @jsprismarine/advancements
 
+## 0.27.0
+
+### Patch Changes
+
+- [#3913](https://github.com/JSPrismarine/JSPrismarine/pull/3913) [`dc69470`](https://github.com/JSPrismarine/JSPrismarine/commit/dc69470c91ee1a66886dfd81d170a28bab98ffdf) Thanks [@filiphsps](https://github.com/filiphsps)! - `advancementPositions` places each advancement in its tab as vanilla's tree layout does, `evaluateVisibility` decides which advancements a player is shown by vanilla's rule, and `PlayerAdvancements.takeChanged` names the advancements whose progress changed since it was last asked. `./layout`, `./tree` and `./visibility` are exported on their own.
+
+- [#3743](https://github.com/JSPrismarine/JSPrismarine/pull/3743) [`ddbf63c`](https://github.com/JSPrismarine/JSPrismarine/commit/ddbf63cd7d5c971e4ef224f11c72f5227acc5816) Thanks [@renovate](https://github.com/apps/renovate)! - chore(deps): update all non-major dependencies
+
+- [#3758](https://github.com/JSPrismarine/JSPrismarine/pull/3758) [`f71822e`](https://github.com/JSPrismarine/JSPrismarine/commit/f71822e9a631edf44c55b8fbe70dfc9a728e78cc) Thanks [@renovate](https://github.com/apps/renovate)! - chore(deps): update all non-major dependencies
+- Updated dependencies [[`ddbf63c`](https://github.com/JSPrismarine/JSPrismarine/commit/ddbf63cd7d5c971e4ef224f11c72f5227acc5816), [`f71822e`](https://github.com/JSPrismarine/JSPrismarine/commit/f71822e9a631edf44c55b8fbe70dfc9a728e78cc)]:
+  - @jsprismarine/predicates@0.27.0
+
 ## 0.26.0
 
 ### Patch Changes
