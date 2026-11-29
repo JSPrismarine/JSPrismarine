@@ -96,6 +96,6 @@
     },
     "dependencies": {
         "@jsprismarine/errors": "workspace:*",
-        "ws": "8.23.0"
+        "ws": "8.23.1"
     }
 }
