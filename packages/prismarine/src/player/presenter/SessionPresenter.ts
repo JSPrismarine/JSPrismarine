@@ -310,6 +310,18 @@ export interface ShownEntityState {
     readonly invisible: boolean;
     readonly gliding: boolean;
     readonly sleeping: boolean;
+    /** What a villager's outfit and badge are drawn from, for an edition that sends them apart. */
+    readonly villager?: ShownVillager;
+}
+
+/** A villager as a client draws it: the biome it dresses for, its profession and its level. */
+export interface ShownVillager {
+    /** The Java villager type, such as `minecraft:desert`. */
+    readonly type: string;
+    /** The Java profession, `minecraft:none` for none. */
+    readonly profession: string;
+    /** Its trading level, from one. */
+    readonly level: number;
 }
 
 /** The containers of a player's own inventory that a client shows. */

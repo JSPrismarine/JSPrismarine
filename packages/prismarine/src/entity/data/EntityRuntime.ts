@@ -7150,6 +7150,7 @@ export class EntityRuntime implements EntityScene {
     private forgetMerchant(entity: DataEntity): void {
         this.merchants.delete(entity.id);
         this.merchantSnapshots.delete(entity.id);
+        entity.body.tradeTier = undefined;
     }
 
     /**
@@ -7178,6 +7179,7 @@ export class EntityRuntime implements EntityScene {
         this.merchants.set(entity.id, built);
         // The first ask draws the offers, or the tiers a save did not hold.
         this.store.written(entity, MERCHANT_FIELD, merchantFieldOf(saved), merchantFieldOf(built.snapshot()));
+        entity.body.tradeTier = built.level - 1;
         return built;
     }
 
@@ -7199,6 +7201,8 @@ export class EntityRuntime implements EntityScene {
         const before = merchantFieldOf(merchant.snapshot());
         const result = change();
         this.store.written(entity, MERCHANT_FIELD, before, merchantFieldOf(merchant.snapshot()));
+        // A trade can level a trader up, which its badge shows.
+        if (entity.body.tradeTier !== merchant.level - 1) entity.body.tradeTier = merchant.level - 1;
         return result;
     }
 

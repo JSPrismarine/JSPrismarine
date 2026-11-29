@@ -118,6 +118,7 @@ export interface DataEntityRecord {
     readonly invulnerable?: boolean;
     /** Remaining ticks on an active component-defined explosion fuse. */
     readonly fuseTicks?: number;
+    readonly tradeTier?: number;
     /** Remaining ticks an entity stays on fire. */
     readonly fireTicks?: number;
     /** Ticks since a living entity died, Java's `DeathTime`, for one saved during its death. */
@@ -196,6 +197,7 @@ export const dataEntityRecordOf = (
         ...(body.canPickUpLoot === undefined ? {} : { canPickUpLoot: body.canPickUpLoot }),
         ...(body.invulnerable ? { invulnerable: true } : {}),
         ...(body.fuseTicks === undefined ? {} : { fuseTicks: body.fuseTicks }),
+        ...(body.tradeTier === undefined ? {} : { tradeTier: body.tradeTier }),
         ...(body.fireTicks <= 0 ? {} : { fireTicks: body.fireTicks }),
         ...(body.deathTime <= 0 ? {} : { deathTime: body.deathTime }),
         ...(instance.hasComponent('minecraft:projectile')
@@ -461,6 +463,9 @@ export const dataEntityRecordFrom = (parsed: unknown): DataEntityRecord | undefi
         ...(typeof parsed['fuseTicks'] === 'number' && Number.isFinite(parsed['fuseTicks'])
             ? { fuseTicks: Math.max(0, Math.trunc(parsed['fuseTicks'])) }
             : {}),
+        ...(typeof parsed['tradeTier'] === 'number' && Number.isFinite(parsed['tradeTier'])
+            ? { tradeTier: Math.max(0, Math.trunc(parsed['tradeTier'])) }
+            : {}),
         ...(typeof parsed['fireTicks'] === 'number' && Number.isFinite(parsed['fireTicks'])
             ? { fireTicks: Math.max(0, Math.trunc(parsed['fireTicks'])) }
             : {}),
@@ -524,6 +529,7 @@ export const applyDataEntityRecord = (entity: DataEntity, record: DataEntityReco
     body.canPickUpLoot = record.canPickUpLoot;
     body.invulnerable = record.invulnerable === true;
     body.fuseTicks = record.fuseTicks;
+    body.tradeTier = record.tradeTier;
     body.fireTicks = record.fireTicks ?? 0;
     body.deathTime = record.deathTime ?? 0;
     if (body.fireTicks > 0) body.conditions.add('on_fire');

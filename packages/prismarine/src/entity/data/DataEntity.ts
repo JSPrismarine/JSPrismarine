@@ -179,6 +179,8 @@ export interface LoggedBodyState {
     canPickUpLoot: boolean | undefined;
     invulnerable: boolean;
     fuseTicks: number | undefined;
+    /** A trader's level, from zero, or undefined for an entity that has not drawn offers. */
+    tradeTier: number | undefined;
     fireTicks: number;
     /** Ticks since the entity died, Java's `DeathTime`; 0 while it lives. */
     deathTime: number;
@@ -389,6 +391,18 @@ export class MobBody {
 
     public set fuseTicks(fuseTicks: number | undefined) {
         this.write('fuseTicks', fuseTicks);
+    }
+
+    /**
+     * A trader's level, from zero for a novice, which a villager's badge shows, or undefined for an
+     * entity that has drawn no offers.
+     */
+    public get tradeTier(): number | undefined {
+        return this.logged.tradeTier;
+    }
+
+    public set tradeTier(tradeTier: number | undefined) {
+        this.write('tradeTier', tradeTier);
     }
 
     /**
@@ -790,6 +804,7 @@ export class MobBody {
             canPickUpLoot: undefined,
             invulnerable: false,
             fuseTicks: undefined,
+            tradeTier: undefined,
             fireTicks: 0,
             deathTime: 0,
             owner: undefined,

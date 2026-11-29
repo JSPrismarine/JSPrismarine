@@ -55,7 +55,7 @@ import type PlayerSession from '../../player/PlayerSession';
 import type { EntityRef, HeldEntity, MembershipChange, PlayerIdOf, ShownKind } from './EntityReplica';
 import type { EntityReplica } from './EntityReplica';
 import { equipmentPackets, firstSightPackets } from './firstSight';
-import type { SessionPresenter } from '../../player/presenter/SessionPresenter';
+import type { SessionPresenter, ShownEntityState, ShownVillager } from '../../player/presenter/SessionPresenter';
 import { shownEntityStateOf } from '../../player/presenter/shownEntityState';
 import { shownEquipmentOf } from '../../player/presenter/shownInventory';
 import type { FirstSight, SightIdentity } from './firstSight';
@@ -108,7 +108,15 @@ type Shown = {
     equipment: ViewableEquipment;
     /** A player's breath as its viewers were last told it, which is sent in steps. */
     breath: ShownBreath | undefined;
+    /** A villager's outfit and badge as its viewers were last shown them. */
+    villager: ShownVillager | undefined;
 };
+
+/** The state a presenter of another edition shows, from the shown metadata and the villager data. */
+const shownStateOf = (shown: Pick<Shown, 'metadata' | 'villager'>): ShownEntityState => ({
+    ...shownEntityStateOf(shown.metadata),
+    ...(shown.villager === undefined ? {} : { villager: shown.villager })
+});
 
 /** What entity replication needs of its world and server. */
 export interface EntityReplicationPorts {
@@ -390,6 +398,8 @@ export class EntityReplication {
             shown.projection = projection;
             changed = true;
         }
+        // Its profession, biome and level each change the projection too, so this goes out with it.
+        shown.villager = view.villager;
         if (player !== undefined) {
             const { metadata } = shown;
             const canFly = mayFlyIn(player.gamemode);
@@ -424,9 +434,7 @@ export class EntityReplication {
             })
         ];
         sends.push(
-            this.ports.presentToTracked(entity, (presenter) =>
-                presenter.showEntityState(entity, shownEntityStateOf(metadata))
-            )
+            this.ports.presentToTracked(entity, (presenter) => presenter.showEntityState(entity, shownStateOf(shown)))
         );
         const own = this.ports.viewerOf(entity);
         if (own !== undefined)
@@ -541,7 +549,8 @@ export class EntityReplication {
             headYaw: player?.headYaw,
             health: view.health,
             equipment: kind === 'item' ? {} : this.equipmentOf(held, player),
-            breath: undefined
+            breath: undefined,
+            villager: view.villager
         };
         applyActorMetadataProjection(shown, projection);
         if (player !== undefined) this.showMetadata(shown, view, player);
@@ -585,7 +594,7 @@ export class EntityReplication {
                     ...(facing === undefined ? {} : { facing }),
                     feet: { x: view.pose.x, y: view.pose.y, z: view.pose.z },
                     equipment: shownEquipmentOf(equipment),
-                    ...(known === undefined ? {} : { state: shownEntityStateOf(known.metadata) }),
+                    ...(known === undefined ? {} : { state: shownStateOf(known) }),
                     yaw: view.pose.yaw,
                     pitch: view.pose.pitch,
                     headYaw: view.pose.headYaw,

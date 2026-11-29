@@ -16,21 +16,71 @@ const JOB_COMPONENT = 'minecraft:variant';
 const NO_JOB_GROUP = 'unskilled';
 const NO_PROFESSION = 'minecraft:none';
 
+/** Each definition's job groups, worked out once, since every view of every entity asks. */
+const jobGroups = new WeakMap<EntityDefinition, ReadonlySet<string>>();
+
 /** The groups of a villager's definition that are jobs. */
-const jobGroupsOf = (definition: EntityDefinition): ReadonlySet<string> =>
-    new Set(
+const jobGroupsOf = (definition: EntityDefinition): ReadonlySet<string> => {
+    const known = jobGroups.get(definition);
+    if (known !== undefined) return known;
+    const found = new Set(
         [...definition.componentGroups].filter(([, components]) => components.has(JOB_COMPONENT)).map(([name]) => name)
     );
+    jobGroups.set(definition, found);
+    return found;
+};
+
+/** A villager's profession by its Java id, or undefined for none, from the groups it has. */
+const professionInGroups = (definition: EntityDefinition, groups: readonly string[]): string | undefined => {
+    const jobs = jobGroupsOf(definition);
+    const job = groups.find((group) => jobs.has(group));
+    return job === undefined || job === NO_JOB_GROUP ? undefined : `minecraft:${job}`;
+};
 
 /**
  * A villager's profession by its Java id, such as `minecraft:librarian` or `minecraft:nitwit`, or
  * undefined for a villager with none, from the job group it has.
  * @param instance - The villager.
  */
-export const villagerProfessionOf = (instance: EntityInstance): string | undefined => {
-    const jobs = jobGroupsOf(instance.type.entity);
-    const job = instance.activeComponentGroups().find((group) => jobs.has(group));
-    return job === undefined || job === NO_JOB_GROUP ? undefined : `minecraft:${job}`;
+export const villagerProfessionOf = (instance: EntityInstance): string | undefined =>
+    professionInGroups(instance.type.entity, instance.activeComponentGroups());
+
+/** The groups that dress a villager for a biome, `desert_villager` for the desert, by their ending. */
+const BIOME_GROUP = /^([a-z]+)_villager$/;
+
+/** The villager type a villager dresses as when no biome group says otherwise, as Java's default is. */
+const DEFAULT_TYPE = 'minecraft:plains';
+
+/** What a client is shown of a villager: the biome it dresses for, its profession and its level. */
+export interface VillagerView {
+    /** The Java villager type, such as `minecraft:desert`. */
+    readonly type: string;
+    /** The Java profession, `minecraft:none` for none. */
+    readonly profession: string;
+    /** Its trading level, from one, which the badge on its belt shows. */
+    readonly level: number;
+}
+
+/**
+ * What a client is shown of a villager, from the groups it has and its trading tier, or undefined
+ * for an entity whose definition has no job groups.
+ * @param definition - The entity's definition.
+ * @param groups - Its active component groups.
+ * @param tradeTier - Its trading tier, from zero, when it has traded or been asked for offers.
+ * @javaSee VillagerData.STREAM_CODEC
+ */
+export const villagerViewOf = (
+    definition: EntityDefinition,
+    groups: readonly string[],
+    tradeTier: number | undefined
+): VillagerView | undefined => {
+    if (jobGroupsOf(definition).size === 0) return undefined;
+    const biome = groups.map((group) => group.match(BIOME_GROUP)?.[1]).find((name) => name !== undefined);
+    return {
+        type: biome === undefined ? DEFAULT_TYPE : `minecraft:${biome}`,
+        profession: professionInGroups(definition, groups) ?? NO_PROFESSION,
+        level: (tradeTier ?? 0) + 1
+    };
 };
 
 /** What the events that give a villager a profession are called before the profession. */

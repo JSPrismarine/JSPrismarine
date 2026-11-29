@@ -75,6 +75,7 @@ const BODY_FIELDS: { readonly [K in keyof LoggedBodyState]: (value: PlainData) =
     canPickUpLoot: optionalBoolean('canPickUpLoot'),
     invulnerable: booleanField('invulnerable'),
     fuseTicks: optionalNumberField('fuseTicks'),
+    tradeTier: optionalNumberField('tradeTier'),
     fireTicks: numberField('fireTicks'),
     deathTime: numberField('deathTime'),
     owner: optionalNumberField('owner'),
