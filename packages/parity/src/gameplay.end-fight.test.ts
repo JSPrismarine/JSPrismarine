@@ -8,6 +8,7 @@ import {
     WorldgenRandom
 } from '@jsprismarine/features';
 import { javaEntityTypeToBedrock } from '@jsprismarine/mapping';
+import { boxOverlapsCell, respawnCrystalCells } from '@jsprismarine/prismarine/world/end/DragonFight';
 import { expect, it } from 'vitest';
 
 import { FAMILIES } from './families.ts';
@@ -69,6 +70,40 @@ describeFamily(
             expect(numberField(dragonHealth, 'max')).toBe(200);
             expect(numberField(boss, 'hud_range')).toBe(125);
             expect(javaDragon?.attributes['minecraft:max_health']).toBe(200);
+        });
+
+        it('starts a respawn from four crystals a player places on the active podium rim', () => {
+            // Java's `tryRespawn` takes a crystal touching each cell two out and one up from the
+            // portal's center, which a crystal on the rim three out reaches with its two-wide box.
+            const world = new TestFeatureWorld({ minY: 0, height: 256, blocks: createTestOracle() });
+            const origin = { x: 0, y: 64, z: 0 };
+            endPodium(true).place(world, new WorldgenRandom(9n), origin);
+            const collision = loadVanillaEntityTypes()
+                .registry.get('minecraft:ender_crystal')
+                ?.entity.components.get('minecraft:collision_box');
+            const box = { width: numberField(collision, 'width') ?? 0, height: numberField(collision, 'height') ?? 0 };
+
+            // `EndCrystalItem.useOn` places a crystal on obsidian or bedrock with air above it.
+            const placeable = world
+                .positionsOf('minecraft:bedrock')
+                .filter(({ x, y, z }) => y === origin.y && Math.abs(x) + Math.abs(z) === 3 && (x === 0 || z === 0))
+                .filter(({ x, y, z }) => world.getBlock({ x, y: y + 1, z }).name === 'minecraft:air');
+            const crystals = placeable.map(({ x, y, z }) => ({ x: x + 0.5, y: y + 1, z: z + 0.5 }));
+            const held = respawnCrystalCells(origin).every((cell) =>
+                crystals.some((feet) => boxOverlapsCell(feet, box, cell))
+            );
+            reportParityCases(FAMILIES.gameplayEndFight, import.meta.filename, [
+                {
+                    id: 'minecraft:ender_crystal/respawn-cells',
+                    title: 'minecraft:ender_crystal',
+                    context:
+                        'Four crystals on the exit podium rim start the dragon respawn, Java EnderDragonFight.tryRespawn',
+                    status: placeable.length === 4 && held ? 'passed' : 'failed'
+                }
+            ]);
+
+            expect(placeable).toHaveLength(4);
+            expect(held).toBe(true);
         });
 
         it('classifies crystals and cushions outside the mob damage path', () => {
