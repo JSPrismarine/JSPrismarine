@@ -33,8 +33,9 @@
  * The other 41 have no call site, and the reason is nearly always that the
  * subsystem which would know the event does not exist. There is no status
  * effect system, so `effects_changed`, `levitation` and `used_totem` cannot
- * fire. There is no brewing, beacon, fishing, breeding, taming, riding,
- * trading, shearing or sleeping, so none of those can. There is no recipe
+ * fire. Taking a brewed potion raises no `brewed_potion` yet (#3959), and
+ * there is no beacon, fishing, breeding, taming, riding, trading, shearing or
+ * sleeping, so none of those can. There is no recipe
  * book, so `recipe_unlocked` has nothing to unlock, and no container loot
  * generation, so `player_generates_container_loot` has nothing to report.
  */

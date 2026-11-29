@@ -148,23 +148,37 @@ Progress:
   in its input and what burns in its fuel, the fuel slot takes only fuel and an empty bucket, and
   the result takes nothing. Taking from the result pays out the experience of what it cooked, as
   Bedrock's `ItemStackRequest` does.
-- Slice 5.4, part 3: under review. A Java player crafts in the inventory's 2x2 grid. A click on
+- Slice 5.4, part 3: merged in [#3957](https://github.com/JSPrismarine/JSPrismarine/pull/3957). A Java player crafts in the inventory's 2x2 grid. A click on
   the grid moves stacks in the player's crafting input, the inventory window shows the grid and the
   stack it makes, and taking that stack crafts it as vanilla's result slot does: onto the cursor,
   into the inventory with a shift-click while a whole result fits, into the world with Q, or into
   an empty hotbar slot with a number key. `gridCraft` matches the grid and spends a craft, over the
   result stacks Bedrock's `ItemStackRequest` builds (`craftedStacks`).
-- Slice 5.4, part 4: under review. A crafting table opens for a Java client under the crafting
+- Slice 5.4, part 4: merged in [#3961](https://github.com/JSPrismarine/JSPrismarine/pull/3961). A crafting table opens for a Java client under the crafting
   menu, its window numbered as vanilla's: the result, the 3x3 grid and then the player's own
   slots. A click on the grid moves stacks in the player's crafting input, a shift-click puts a
   stack in the grid first, the result and the grid are shown back after each click, and taking
   the result crafts as in the inventory, with the craft event naming the table.
-- Slice 5.3, Java's clicks, part 3: under review. A drag across slots applies as vanilla's
+- Slice 5.3, Java's clicks, part 3: merged in
+  [#3963](https://github.com/JSPrismarine/JSPrismarine/pull/3963). A drag across slots applies as vanilla's
   `quickCraft` does: its start names whether the stack spreads evenly, one item each or, for a
   player with infinite materials, a full stack each, each slot it passes is kept while the stack
   has an item for it, and its end spreads the stack over them. A drag over one slot is a click on
   it, and any other click while one is under way only ends it. `ClickContainerHandler` keeps each
   player's drag between clicks, per window.
+- Slice 5.5, the brewing stand: under review. A brewing stand brews for both editions
+  (`world/brewing.ts`): blaze powder burns for the brews its `minecraft:brewing_fuel` gives, a
+  brew counts down 400 ticks, and its last tick turns every bottle the ingredient brews and uses
+  one ingredient up. A Java client opens it under `minecraft:brewing_stand` and
+  `container.brewing`, `Set Container Property` shows the brew and the fuel under the Java menu's
+  ids, and a click applies over `brewingWindow`, numbered as vanilla's brewing stand menu: a
+  bottle slot takes one brewing input, the ingredient slot a reagent and the fuel slot a brewing
+  fuel. A shift-click repeats while it moves the same item, as vanilla's does, which fills the
+  three bottle slots in one click. A Bedrock client is shown the same progress under the ids the
+  pinned servers send, which the `open-brewing-stand` exchange captured; the order they arrive in
+  differs from BDS's ([#3958](https://github.com/JSPrismarine/JSPrismarine/issues/3958)). An
+  ingredient leaves no crafting remainder yet
+  ([#3960](https://github.com/JSPrismarine/JSPrismarine/issues/3960)).
 
 ## Problem
 
