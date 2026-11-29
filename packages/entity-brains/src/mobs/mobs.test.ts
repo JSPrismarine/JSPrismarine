@@ -1183,15 +1183,73 @@ describe('the camel and the happy ghast, the two mobs that run both AI systems',
 describe('the villager', () => {
     it('goes to work when the schedule says 2000 and it has a job site', () => {
         const world = new TestWorld({ dayTime: 1000 });
-        world.addPoi({ x: 2, y: 64, z: 0 }, 'minecraft:farmer');
+        // Within two blocks of its middle, where a villager takes the site it claimed.
+        world.addPoi({ x: 1, y: 64, z: 0 }, 'minecraft:farmer');
         const { body, brain } = spawn(VILLAGER_BRAIN, { world, brain: { variant: 'minecraft:farmer' } });
         run(body, VILLAGER_BRAIN, 40);
-        expect(brain.getMemory(MemoryModuleTypes.JOB_SITE)?.pos).toEqual({ x: 2, y: 64, z: 0 });
+        expect(brain.getMemory(MemoryModuleTypes.JOB_SITE)?.pos).toEqual({ x: 1, y: 64, z: 0 });
 
         world.dayTimeTicks = 2000;
         world.time += 100;
         VILLAGER_BRAIN.updateActivity(body.context);
         expect(brain.getActiveNonCoreActivity()).toBe(Activities.WORK);
+    });
+
+    it('claims any job site while unemployed, walks up to it and takes the profession that works there', () => {
+        const world = new TestWorld({ dayTime: 3000 });
+        world.addPoi({ x: 1, y: 64, z: 0 }, 'minecraft:librarian');
+        const { body, brain } = spawn(VILLAGER_BRAIN, { world });
+
+        // The host builds the brain again for the profession, which this world does not, so only
+        // the first change is the one the claim made.
+        run(body, VILLAGER_BRAIN, 1);
+        expect(brain.getMemory(MemoryModuleTypes.JOB_SITE)?.pos).toEqual({ x: 1, y: 64, z: 0 });
+        expect(brain.getMemory(MemoryModuleTypes.POTENTIAL_JOB_SITE)).toBeUndefined();
+        expect(world.professionChanges[0]).toEqual({ body: body.id, profession: 'minecraft:librarian' });
+        expect(world.entityEvents).toContainEqual({ body: body.id, event: 14 });
+    });
+
+    it('claims a job site as only a potential one until it is within two blocks of it', () => {
+        const world = new TestWorld({ dayTime: 3000 });
+        world.addPoi({ x: 10, y: 64, z: 0 }, 'minecraft:librarian');
+        const { body, brain } = spawn(VILLAGER_BRAIN, { world });
+
+        run(body, VILLAGER_BRAIN, 40);
+
+        expect(brain.getMemory(MemoryModuleTypes.POTENTIAL_JOB_SITE)?.pos).toEqual({ x: 10, y: 64, z: 0 });
+        expect(brain.getMemory(MemoryModuleTypes.JOB_SITE)).toBeUndefined();
+        expect(world.professionChanges).toEqual([]);
+    });
+
+    it('never claims a job site as a nitwit', () => {
+        const world = new TestWorld({ dayTime: 3000 });
+        world.addPoi({ x: 1, y: 64, z: 0 }, 'minecraft:librarian');
+        const { body, brain } = spawn(VILLAGER_BRAIN, { world, brain: { variant: 'minecraft:nitwit' } });
+
+        run(body, VILLAGER_BRAIN, 40);
+
+        expect(brain.getMemory(MemoryModuleTypes.POTENTIAL_JOB_SITE)).toBeUndefined();
+        expect(world.professionChanges).toEqual([]);
+    });
+
+    it('loses a profession it has no job site for while it has not traded past the first level', () => {
+        const world = new TestWorld({ dayTime: 3000 });
+        const { body } = spawn(VILLAGER_BRAIN, { world, brain: { variant: 'minecraft:farmer' } });
+        world.standing = { level: 1, experience: 0 };
+
+        run(body, VILLAGER_BRAIN, 1);
+
+        expect(world.professionChanges[0]).toEqual({ body: body.id, profession: 'minecraft:none' });
+    });
+
+    it('keeps a profession it has traded with, job site or not', () => {
+        const world = new TestWorld({ dayTime: 3000 });
+        const { body } = spawn(VILLAGER_BRAIN, { world, brain: { variant: 'minecraft:farmer' } });
+        world.standing = { level: 1, experience: 10 };
+
+        run(body, VILLAGER_BRAIN, 2);
+
+        expect(world.professionChanges).toEqual([]);
     });
 
     it('asks its host to restock its trades once it works at the job site', () => {

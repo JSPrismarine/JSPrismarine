@@ -70,8 +70,19 @@ export const VILLAGER = {
     hiddenState: { seconds: 15, closeEnough: 3 },
     hideSearchDistance: 32,
     raidHideSearchDistance: 24,
-    /** `AcquirePoi.create(..., Optional.of((byte)14))`: the home and meeting acquisition range. */
-    poiAcquireRange: 14,
+    /**
+     * `AcquirePoi.SCAN_RANGE`: how far a villager looks for a bed, a bell or a job site. The `14`
+     * the home and meeting `AcquirePoi.create` calls pass is the entity event the claim plays, the
+     * villager's happy particles, not a range.
+     * @javaSource AcquirePoi.SCAN_RANGE
+     */
+    poiAcquireRange: 48,
+    /** `AssignProfessionFromJobSite`: how close a villager has to be to the site it claims to take it. */
+    jobSiteTakeDistance: 2,
+    /** `GoToPotentialJobSite`'s duration, after which a villager gives up on a site it did not reach. */
+    goToJobSiteTicks: 1200,
+    /** The entity event a villager plays as it takes a job site: its happy particles. */
+    happyVillagerEvent: 14,
     jobSiteWalkRange: 9,
     homeWalkRange: 1,
     meetingWalkRange: 6
@@ -108,26 +119,97 @@ export const BABY_VILLAGER_SCHEDULE: Schedule = {
     ]
 };
 
+/**
+ * The point-of-interest types a villager works at, one for each profession that has a job site,
+ * as Java's `PoiTypes` names them.
+ * @javaSee PoiTypes.bootstrap
+ */
+export const JOB_SITE_POI_TYPES: readonly string[] = [
+    'minecraft:armorer',
+    'minecraft:butcher',
+    'minecraft:cartographer',
+    'minecraft:cleric',
+    'minecraft:farmer',
+    'minecraft:fisherman',
+    'minecraft:fletcher',
+    'minecraft:leatherworker',
+    'minecraft:librarian',
+    'minecraft:mason',
+    'minecraft:shepherd',
+    'minecraft:toolsmith',
+    'minecraft:weaponsmith'
+];
+
 /** What the brain needs to know about a villager profession. */
 export interface VillagerProfession {
     /** The profession id, such as `minecraft:farmer`. */
     readonly id: string;
-    /** The point-of-interest type the profession works at, such as `minecraft:farmer`. */
-    readonly jobSitePoi: string;
+    /** Whether a point-of-interest type is the job site the profession keeps, such as `minecraft:farmer`. */
+    heldJobSite(poiType: string): boolean;
+    /** Whether a villager of the profession claims a point-of-interest type as a job site. */
+    acquirableJobSite(poiType: string): boolean;
     /** The blocks `SecondaryPoiSensor` looks for, such as farmland for the farmer. */
     readonly secondaryPoiBlocks: ReadonlySet<string>;
 }
 
 /**
- * Java's `VillagerProfession.NONE`, the profession an unemployed villager carries.
+ * Java's `VillagerProfession.NONE`, the profession an unemployed villager carries: it keeps no job
+ * site, and claims any of them.
  *
  * @javaSource VillagerProfession.NONE
+ * @javaSee VillagerProfession.ALL_ACQUIRABLE_JOBS
  */
 export const NO_PROFESSION: VillagerProfession = {
     id: 'minecraft:none',
-    jobSitePoi: 'minecraft:none',
+    heldJobSite: () => false,
+    acquirableJobSite: (poiType) => JOB_SITE_POI_TYPES.includes(poiType),
     secondaryPoiBlocks: new Set()
 };
+
+/**
+ * Java's `VillagerProfession.NITWIT`, which never works: it keeps and claims no job site.
+ *
+ * @javaSource VillagerProfession.NITWIT
+ */
+export const NITWIT: VillagerProfession = {
+    id: 'minecraft:nitwit',
+    heldJobSite: () => false,
+    acquirableJobSite: () => false,
+    secondaryPoiBlocks: new Set()
+};
+
+/** The blocks a farmer looks for besides its composter. */
+const FARMER_SECONDARY_POI: ReadonlySet<string> = new Set(['minecraft:farmland']);
+
+/**
+ * A profession by its id, as Java's `VillagerProfession.bootstrap` registers it: each profession
+ * with a job site keeps and claims the point-of-interest type of its own name, and the farmer
+ * also looks for farmland.
+ *
+ * @param id - The profession id, such as `minecraft:librarian`, or undefined for an unemployed villager.
+ * @javaSee VillagerProfession.bootstrap
+ */
+export const villagerProfession = (id: string | undefined): VillagerProfession => {
+    if (id === undefined || id === NO_PROFESSION.id) return NO_PROFESSION;
+    if (id === NITWIT.id) return NITWIT;
+    const own = (poiType: string): boolean => poiType === id;
+    return {
+        id,
+        heldJobSite: own,
+        acquirableJobSite: own,
+        secondaryPoiBlocks: id === 'minecraft:farmer' ? FARMER_SECONDARY_POI : new Set()
+    };
+};
+
+/**
+ * The middle of a block, which Java's `BlockPos.closerToCenterThan` measures from.
+ * @javaSee Vec3i.closerToCenterThan
+ */
+const centerOf = (pos: BlockPos) => ({ x: pos.x + 0.5, y: pos.y + 0.5, z: pos.z + 0.5 });
+
+/** The profession whose job site a point-of-interest type is, as `AssignProfessionFromJobSite` finds it. */
+const professionWorkingAt = (poiType: string): string | undefined =>
+    JOB_SITE_POI_TYPES.includes(poiType) ? poiType : undefined;
 
 /**
  * Java's `VillagerGoalPackages.getFullLookBehavior`, at priority 5.
@@ -173,39 +255,133 @@ function minimalLookBehavior(): PrioritizedBehavior {
  *
  * It is the behavior that makes a villager take a job or a bed, and it is also the one that makes
  * two villagers compete: the ticket is taken through {@link BrainWorld.claimPoi}, and the second
- * villager to reach the bed gets nothing.
+ * villager to reach the bed gets nothing. A job site is claimed as a potential one, which
+ * `AssignProfessionFromJobSite` makes the villager's once it reaches it, so a villager with either
+ * memory looks for none.
+ *
+ * @param poiType - Which point-of-interest types it claims.
+ * @param memory - The memory the claim is for, which has to be empty.
+ * @param range - How far it looks.
+ * @param potentialMemory - The memory the claim is written to first, when it is not `memory`.
+ * @javaSee AcquirePoi.create(Ljava/util/function/Predicate;Lnet/minecraft/world/entity/ai/memory/MemoryModuleType;Lnet/minecraft/world/entity/ai/memory/MemoryModuleType;ZLjava/util/Optional;Ljava/util/function/BiPredicate;)Lnet/minecraft/world/entity/ai/behavior/BehaviorControl;
  */
 function acquirePoi(
-    poiType: string,
+    poiType: (type: string) => boolean,
     memory: typeof MemoryModuleTypes.HOME,
     range: number,
     potentialMemory?: typeof MemoryModuleTypes.POTENTIAL_JOB_SITE
 ): BehaviorControl {
-    return behavior('AcquirePoi')
-        .absent(memory)
+    const written = potentialMemory ?? memory;
+    const builder = behavior('AcquirePoi').absent(memory);
+    return (potentialMemory === undefined ? builder : builder.absent(potentialMemory)).build((context) => {
+        const found = context.world.pointsOfInterest(blockContaining(context.body.position), range, poiType);
+        const free = found.find((poi) => poi.hasSpace);
+        if (free === undefined) {
+            return false;
+        }
+        if (!context.world.claimPoi(free.pos, context.body)) {
+            return false;
+        }
+        context.body.brain.setMemory(written, { dimension: context.world.dimension, pos: free.pos });
+        return true;
+    });
+}
+
+/**
+ * Java's `GoToPotentialJobSite`: walks to the job site a villager claimed, while it idles, works or
+ * plays. A villager that stops before it takes the site gives the site up, for another to claim.
+ *
+ * @javaSource GoToPotentialJobSite.checkExtraStartConditions
+ * @javaSource GoToPotentialJobSite.tick
+ * @javaSource GoToPotentialJobSite.stop
+ */
+function goToPotentialJobSite(speedModifier: number): BehaviorControl {
+    const walking = (context: BrainContext): boolean => {
+        const activity = context.body.brain.getActiveNonCoreActivity();
+        return (
+            activity === undefined ||
+            activity === Activities.IDLE ||
+            activity === Activities.WORK ||
+            activity === Activities.PLAY
+        );
+    };
+    return new Behavior(
+        'GoToPotentialJobSite',
+        conditions([MemoryModuleTypes.POTENTIAL_JOB_SITE, 'value_present']),
+        {
+            checkExtraStartConditions: walking,
+            canStillUse: walking,
+            tick: (context) => {
+                const site = context.body.brain.getMemory(MemoryModuleTypes.POTENTIAL_JOB_SITE);
+                if (site === undefined) return;
+                context.body.brain.setMemory(MemoryModuleTypes.LOOK_TARGET, blockPosTracker(site.pos));
+                context.body.brain.setMemory(MemoryModuleTypes.WALK_TARGET, {
+                    target: blockPosTracker(site.pos),
+                    speedModifier,
+                    closeEnoughDist: 1
+                });
+            },
+            stop: (context) => {
+                const site = context.body.brain.getMemory(MemoryModuleTypes.POTENTIAL_JOB_SITE);
+                if (site !== undefined && site.dimension === context.world.dimension) {
+                    context.world.releasePoi(site.pos, context.body);
+                }
+                context.body.brain.eraseMemory(MemoryModuleTypes.POTENTIAL_JOB_SITE);
+            }
+        },
+        { minDuration: VILLAGER.goToJobSiteTicks }
+    );
+}
+
+/**
+ * Java's `AssignProfessionFromJobSite`: a villager within reach of the job site it claimed makes it
+ * its own, with its happy particles, and an unemployed villager takes the profession that works
+ * there, which rebuilds its brain for the work.
+ *
+ * @javaSource AssignProfessionFromJobSite.create
+ */
+function assignProfessionFromJobSite(profession: VillagerProfession): BehaviorControl {
+    return behavior('AssignProfessionFromJobSite')
+        .present(MemoryModuleTypes.POTENTIAL_JOB_SITE)
+        .registered(MemoryModuleTypes.JOB_SITE)
+        .build((context, potential, jobSite) => {
+            const site = potential.get();
+            if (distanceSquared(centerOf(site.pos), context.body.position) >= VILLAGER.jobSiteTakeDistance ** 2) {
+                return false;
+            }
+            potential.erase();
+            jobSite.set(site);
+            context.world.entityEvent?.(context.body, VILLAGER.happyVillagerEvent);
+            if (profession.id !== NO_PROFESSION.id) return true;
+            const poiType = context.world
+                .pointsOfInterest(site.pos, 0, () => true)
+                .find((poi) => poi.pos.x === site.pos.x && poi.pos.y === site.pos.y && poi.pos.z === site.pos.z)?.type;
+            const working = poiType === undefined ? undefined : professionWorkingAt(poiType);
+            if (working !== undefined) context.world.setVillagerProfession?.(context.body, working);
+            return true;
+        });
+}
+
+/**
+ * Java's `ResetProfession`: a villager with a profession but no job site, which has not traded its
+ * way past the first level, goes back to having none. A nitwit never had one to lose.
+ *
+ * @javaSource ResetProfession.create
+ */
+function resetProfession(profession: VillagerProfession): BehaviorControl {
+    return behavior('ResetProfession')
+        .absent(MemoryModuleTypes.JOB_SITE)
         .build((context) => {
-            const found = context.world.pointsOfInterest(
-                blockContaining(context.body.position),
-                range,
-                (type) => type === poiType
-            );
-            const free = found.find((poi) => poi.hasSpace);
-            if (free === undefined) {
-                return false;
-            }
-            if (!context.world.claimPoi(free.pos, context.body)) {
-                return false;
-            }
-            context.body.brain.setMemory(memory, { dimension: context.world.dimension, pos: free.pos });
-            if (potentialMemory !== undefined) {
-                context.body.brain.eraseMemory(potentialMemory);
-            }
+            if (profession.id === NO_PROFESSION.id || profession.id === NITWIT.id) return false;
+            const standing = context.world.villagerStanding?.(context.body);
+            if (standing === undefined || standing.experience !== 0 || standing.level > 1) return false;
+            context.world.setVillagerProfession?.(context.body, NO_PROFESSION.id);
             return true;
         });
 }
 
 /** Java's `ValidateNearbyPoi`: forgets a point of interest whose block is no longer the right one. */
-function validateNearbyPoi(poiType: string, memory: typeof MemoryModuleTypes.HOME): BehaviorControl {
+function validateNearbyPoi(poiType: (type: string) => boolean, memory: typeof MemoryModuleTypes.HOME): BehaviorControl {
     return behavior('ValidateNearbyPoi')
         .present(memory)
         .build((context, slot) => {
@@ -215,7 +391,7 @@ function validateNearbyPoi(poiType: string, memory: typeof MemoryModuleTypes.HOM
                 return true;
             }
             const stillThere = context.world
-                .pointsOfInterest(poi.pos, 1, (type) => type === poiType)
+                .pointsOfInterest(poi.pos, 1, poiType)
                 .some((found) => found.pos.x === poi.pos.x && found.pos.y === poi.pos.y && found.pos.z === poi.pos.z);
             if (!stillThere) {
                 context.world.releasePoi(poi.pos, context.body);
@@ -579,8 +755,8 @@ export function corePackage(profession: VillagerProfession, speedModifier: numbe
         [0, wakeUp()],
         [0, reactToBell()],
         [0, setRaidStatus()],
-        [0, validateNearbyPoi(profession.jobSitePoi, MemoryModuleTypes.JOB_SITE)],
-        [0, validateNearbyPoi(profession.jobSitePoi, MemoryModuleTypes.POTENTIAL_JOB_SITE)],
+        [0, validateNearbyPoi(profession.heldJobSite, MemoryModuleTypes.JOB_SITE)],
+        [0, validateNearbyPoi(profession.acquirableJobSite, MemoryModuleTypes.POTENTIAL_JOB_SITE)],
         [1, moveToTargetSink()],
         [2, timedState('PoiCompetitorScan', 1)],
         [3, timedState('LookAndFollowTradingPlayerSink', 1)],
@@ -588,18 +764,25 @@ export function corePackage(profession: VillagerProfession, speedModifier: numbe
         [
             6,
             acquirePoi(
-                profession.jobSitePoi,
+                profession.acquirableJobSite,
                 MemoryModuleTypes.JOB_SITE,
                 VILLAGER.poiAcquireRange,
                 MemoryModuleTypes.POTENTIAL_JOB_SITE
             )
         ],
-        [7, timedState('GoToPotentialJobSite', 1)],
+        [7, goToPotentialJobSite(speedModifier)],
         [8, timedState('YieldJobSite', 1)],
-        [10, acquirePoi('minecraft:home', MemoryModuleTypes.HOME, VILLAGER.poiAcquireRange)],
-        [10, acquirePoi('minecraft:meeting', MemoryModuleTypes.MEETING_POINT, VILLAGER.poiAcquireRange)],
-        [10, timedState('AssignProfessionFromJobSite', 1)],
-        [10, timedState('ResetProfession', 1)]
+        [10, acquirePoi((type) => type === 'minecraft:home', MemoryModuleTypes.HOME, VILLAGER.poiAcquireRange)],
+        [
+            10,
+            acquirePoi(
+                (type) => type === 'minecraft:meeting',
+                MemoryModuleTypes.MEETING_POINT,
+                VILLAGER.poiAcquireRange
+            )
+        ],
+        [10, assignProfessionFromJobSite(profession)],
+        [10, resetProfession(profession)]
     ];
 }
 
@@ -690,7 +873,7 @@ export function playPackage(speedModifier: number): readonly PrioritizedBehavior
 export function restPackage(speedModifier: number): readonly PrioritizedBehavior[] {
     return [
         [2, setWalkTargetFromBlockMemory(MemoryModuleTypes.HOME, speedModifier, VILLAGER.homeWalkRange, 150, 1200)],
-        [3, validateNearbyPoi('minecraft:home', MemoryModuleTypes.HOME)],
+        [3, validateNearbyPoi((type) => type === 'minecraft:home', MemoryModuleTypes.HOME)],
         [3, sleepInBed()],
         [
             5,
@@ -739,7 +922,7 @@ export function meetPackage(speedModifier: number): readonly PrioritizedBehavior
             )
         ],
         [3, giveGiftToHero()],
-        [3, validateNearbyPoi('minecraft:meeting', MemoryModuleTypes.MEETING_POINT)],
+        [3, validateNearbyPoi((type) => type === 'minecraft:meeting', MemoryModuleTypes.MEETING_POINT)],
         [
             3,
             new GateBehavior('ordered', 'run_one', [[tradeWithVillager(), 1]], {
@@ -935,12 +1118,7 @@ export const VILLAGER_BRAIN: BrainMobDefinition = {
     ],
     alsoRunsGoals: false,
     makeBrain: (options?: BrainMobOptions) =>
-        makeVillagerBrain(
-            options?.variant === undefined
-                ? NO_PROFESSION
-                : { id: options.variant, jobSitePoi: options.variant, secondaryPoiBlocks: new Set() },
-            options?.baby ?? false
-        ),
+        makeVillagerBrain(villagerProfession(options?.variant), options?.baby ?? false),
     /**
      * The villager is the one mob whose activity comes from its schedule rather than from a
      * priority list, which is why this reads the time of day instead of calling

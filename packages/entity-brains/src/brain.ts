@@ -287,6 +287,19 @@ export class Brain {
     }
 
     /** Empties every registered memory without unregistering any. */
+    /**
+     * Takes over every memory of another brain, its value and its expiry, as Java's
+     * `refreshBrain` packs a villager's old brain and builds the new one for its new profession
+     * from what it packed.
+     *
+     * @param other - The brain being replaced, which is not used again.
+     * @javaSee Brain.pack
+     */
+    public adoptMemoriesOf(other: Brain): void {
+        for (const [memory, slot] of other.memories) this.memories.set(memory, slot);
+    }
+
+    /** Empties every memory, as Java's `clearMemories` does when a mob is given a fresh start. */
     public clearMemories(): void {
         for (const slot of this.memories.values()) {
             slot.clear();
