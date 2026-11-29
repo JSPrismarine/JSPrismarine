@@ -329,7 +329,7 @@ describe('a Java Edition client', () => {
         expect((await loopback.command(`setblock ${chest.x} ${chest.y} ${chest.z} air`)).ran).toBe(true);
     });
 
-    it('opens a blast furnace under its own menu and title, with its three slots', async () => {
+    it('opens a blast furnace under its own menu and title, and takes its fuel out by click', async () => {
         const alex = sessionNamed('Alex');
         const pose = java.getPose()!;
         const furnace = { x: Math.floor(pose.x) + 2, y: Math.floor(pose.y), z: Math.floor(pose.z) + 1 };
@@ -355,6 +355,20 @@ describe('a Java Edition client', () => {
         expect([menu, title]).toEqual(['minecraft:blast_furnace', { translate: 'container.blast_furnace' }]);
         const { items } = await untilReceived(shown, "the blast furnace's slots never came");
         expect([items.length, items[1]?.count]).toEqual([3 + 36, 1]);
+
+        // The coal off the fuel slot and onto the cursor, which the server keeps.
+        const carried = java.next(SetCursorItem, ({ item }) => item?.count === 1);
+        java.send(ContainerClick, {
+            window,
+            stateId: 1,
+            slot: 1,
+            button: 0,
+            input: 'pickup',
+            changed: [{ slot: 1, stack: null }],
+            carried: { item: 'minecraft:coal', count: 1, added: [], removed: [] }
+        });
+        await untilReceived(carried, 'the coal never came onto the cursor');
+        expect(alex.getPlayer().getInventory().container('cursor').get(0)?.getName()).toBe('minecraft:coal');
 
         java.send(ContainerCloseServerbound, { window });
         await loopback.untilJava(() => alex.getOpenBlockContainer() === undefined, 'the blast furnace never closed');
