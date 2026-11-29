@@ -704,24 +704,34 @@ const writeAtlases = (
 };
 
 /**
- * The texture path a short name in a texture names file gives, `textures/item_texture.json` or
- * `textures/terrain_texture.json`, from the highest pack that names it: a string, the first of a
- * list, or an object's `path`.
+ * A lookup of the texture path a short name in a texture names file gives,
+ * `textures/item_texture.json` or `textures/terrain_texture.json`, from the highest pack that
+ * names it: a string, the first of a list, or an object's `path`. Each pack's file is read once,
+ * on the first lookup that reaches it, however many names are looked up.
  */
-const textureNamed = (
+const textureNames = (
     stack: readonly BedrockResourcePack[],
-    file: string,
-    name: string
-): { readonly pack: number; readonly texture: string } | undefined => {
-    for (const [pack, { files }] of stack.entries()) {
-        const data = readJson(files.get(file));
-        const entry = isRecord(data) && isRecord(data.texture_data) ? data.texture_data[name] : undefined;
-        const textures = isRecord(entry) ? entry.textures : undefined;
-        const first = Array.isArray(textures) ? textures[0] : textures;
-        const texture = isRecord(first) ? first.path : first;
-        if (typeof texture === 'string') return { pack, texture: withoutExtension(texture) };
-    }
-    return undefined;
+    file: string
+): ((name: string) => { readonly pack: number; readonly texture: string } | undefined) => {
+    const read = new Map<number, Record<string, unknown> | undefined>();
+    const namesOf = (pack: number): Record<string, unknown> | undefined => {
+        if (read.has(pack)) return read.get(pack);
+        const data = readJson(stack[pack]!.files.get(file));
+        const names = isRecord(data) && isRecord(data.texture_data) ? data.texture_data : undefined;
+        read.set(pack, names);
+        return names;
+    };
+    return (name) => {
+        for (const pack of stack.keys()) {
+            const names = namesOf(pack);
+            const entry = names !== undefined && Object.hasOwn(names, name) ? names[name] : undefined;
+            const textures = isRecord(entry) ? entry.textures : undefined;
+            const first = Array.isArray(textures) ? textures[0] : textures;
+            const texture = isRecord(first) ? first.path : first;
+            if (typeof texture === 'string') return { pack, texture: withoutExtension(texture) };
+        }
+        return undefined;
+    };
 };
 
 const ITEM_TEXTURES = 'textures/item_texture.json';
@@ -751,6 +761,7 @@ const convertCustomItems = (
     note: Note
 ): string[] => {
     const used: string[] = [];
+    const textureNamed = textureNames(stack, ITEM_TEXTURES);
     for (const { model, icon, block } of [...items].sort((a, b) =>
         a.model < b.model ? -1 : a.model > b.model ? 1 : 0
     )) {
@@ -764,7 +775,7 @@ const convertCustomItems = (
             if (block !== undefined) definition(block);
             continue;
         }
-        const found = textureNamed(stack, ITEM_TEXTURES, icon);
+        const found = textureNamed(icon);
         const texture = found === undefined ? undefined : textures.get(found.texture);
         if (found === undefined || texture === undefined) {
             const top = reports[found?.pack ?? 0];
@@ -853,6 +864,7 @@ const convertCustomBlocks = (
     let geometries: ReturnType<typeof blockGeometriesOf> | undefined;
     const geometryNamed = (identifier: string) => (geometries ??= blockGeometriesOf(stack)).get(identifier);
     const top = reports[0];
+    const textureNamed = textureNames(stack, TERRAIN_TEXTURES);
     /** The texture short name a state gives a material instance: its own, or the state's `*`. */
     const materialOf = (state: JavaCustomBlockState, material: string): string | undefined =>
         Object.hasOwn(state.materials, material)
@@ -863,7 +875,7 @@ const convertCustomBlocks = (
     /** The Java texture a material instance draws, noted against the pack that lacks it. */
     const textureOf = (state: JavaCustomBlockState, material: string): string | undefined => {
         const name = materialOf(state, material) ?? '';
-        const found = textureNamed(stack, TERRAIN_TEXTURES, name);
+        const found = textureNamed(name);
         const texture = found === undefined ? undefined : textures.get(found.texture);
         if (found === undefined || texture === undefined) {
             const report = reports[found?.pack ?? 0];
