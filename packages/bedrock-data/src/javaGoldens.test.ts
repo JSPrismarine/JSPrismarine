@@ -226,3 +226,50 @@ describe('entity_navigation.json', () => {
         });
     });
 });
+
+interface SoundsGolden {
+    soundTypes: Record<string, Record<string, unknown>>;
+    blocks: Record<string, string>;
+    entities: Record<string, { source: string; volume: number } & Record<string, unknown>>;
+}
+
+describe('sounds.json', () => {
+    const sounds = readGolden('sounds.json') as SoundsGolden;
+
+    it("gives each block the sound type block_properties.json's default state has", () => {
+        for (const [block, entry] of blockEntries) expect(sounds.blocks[block], block).toBe(entry.base.soundType);
+    });
+
+    it('gives every sound type a block names its five events', () => {
+        for (const type of new Set(Object.values(sounds.blocks))) {
+            expect(Object.keys(sounds.soundTypes[type] ?? {}).sort(), type).toEqual([
+                'break',
+                'fall',
+                'hit',
+                'pitch',
+                'place',
+                'step',
+                'volume'
+            ]);
+        }
+    });
+
+    it("plays a zombie's own sounds as hostile, and a mooshroom's cow sounds as neutral", () => {
+        expect(sounds.entities['minecraft:zombie']).toEqual({
+            source: 'hostile',
+            volume: 1,
+            ambient: 'minecraft:entity.zombie.ambient',
+            hurt: 'minecraft:entity.zombie.hurt',
+            death: 'minecraft:entity.zombie.death'
+        });
+        expect(sounds.entities['minecraft:mooshroom']).toMatchObject({
+            source: 'neutral',
+            ambient: 'minecraft:entity.cow.ambient'
+        });
+    });
+
+    it('covers every living entity type with attributes but the player', () => {
+        const living = entityEntries.map(([type]) => type).filter((type) => type !== 'minecraft:player');
+        expect(Object.keys(sounds.entities).sort()).toEqual(living.sort());
+    });
+});
