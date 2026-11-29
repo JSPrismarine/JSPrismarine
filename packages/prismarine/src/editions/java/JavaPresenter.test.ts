@@ -676,6 +676,43 @@ describe('JavaPresenter', () => {
         ]);
     });
 
+    it("turns the dragon's yaw around for a Java client, which draws it facing its yRot's tail", async () => {
+        const { sent, java } = presenter();
+        const shown = (runtimeId: bigint, type: string): ShownEntity => ({
+            getRuntimeId: () => runtimeId,
+            getPosition: () => ({ getX: () => 0, getY: () => 128, getZ: () => 0 }),
+            getTrackingRange: () => 8,
+            spawnTo: async () => {},
+            describe: () => ({ type, feet: { x: 0, y: 128, z: 0 }, yaw: 30, pitch: 0, headYaw: -150 })
+        });
+        const move = (runtimeId: bigint) => ({
+            runtimeId,
+            position: { x: 1, y: 128, z: 0 },
+            yaw: 90,
+            pitch: 0,
+            headYaw: 90,
+            onGround: false
+        });
+
+        await java.showEntity(shown(20n, 'minecraft:ender_dragon'));
+        await java.showEntity(shown(21n, 'minecraft:zombie'));
+        await java.moveEntities([move(20n), move(21n)]);
+
+        const values = (name: string) => sent.filter((packet) => packet.name === name).map(({ value }) => value);
+        expect(values('Spawn Entity')).toEqual([
+            expect.objectContaining({ entityId: 20, yaw: -150, headYaw: 30 }),
+            expect.objectContaining({ entityId: 21, yaw: 30, headYaw: -150 })
+        ]);
+        expect(values('Teleport Entity')).toEqual([
+            expect.objectContaining({ entityId: 20, yaw: -90 }),
+            expect.objectContaining({ entityId: 21, yaw: 90 })
+        ]);
+        expect(values('Set Head Rotation').slice(-2)).toEqual([
+            { entityId: 20, headYaw: -90 },
+            { entityId: 21, headYaw: 90 }
+        ]);
+    });
+
     it("shows an entity's equipment with its spawn, the filled slots only, and every slot on a change", async () => {
         const { sent, java } = presenter();
         const zombie: ShownEntity = {
