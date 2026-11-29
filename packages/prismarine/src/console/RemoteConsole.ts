@@ -164,10 +164,14 @@ export class RemoteConsole implements Service {
                 void this.runCommand(message.id, message.line);
                 return;
             case 'complete': {
-                const registry = this.server.getCommandManager().getVanillaCommands();
-                const names = registry
-                    .getNames()
-                    .flatMap((name) => [name, ...(registry.getMetadata(name)?.aliases ?? [])]);
+                // Both editions' names: a command only the other edition has runs in its tree.
+                const manager = this.server.getCommandManager();
+                const names = (['java', 'bedrock'] as const).flatMap((dialect) => {
+                    const registry = manager.getVanillaCommands(dialect);
+                    return registry
+                        .getNames()
+                        .flatMap((name) => [name, ...(registry.getMetadata(name)?.aliases ?? [])]);
+                });
                 const [completions, replace] = completeCommand(names, message.line.slice(0, message.cursor));
                 this.send({ type: 'complete.result', v: PROTOCOL_VERSION, id: message.id, completions, replace });
                 return;

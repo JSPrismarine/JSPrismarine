@@ -39,8 +39,8 @@ const measure = <T>(label: string, operation: () => T): { readonly medianMs: num
     return { medianMs, result };
 };
 
-const registry = registerVanillaCommands();
-measure('registerVanillaCommands', () => registerVanillaCommands());
+const registry = registerVanillaCommands('bedrock');
+measure('registerVanillaCommands', () => registerVanillaCommands('bedrock'));
 
 const resource = resourceArgument(
     'minecraft:item',

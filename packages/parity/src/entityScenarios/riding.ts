@@ -282,7 +282,7 @@ export const ridingScenarios: readonly BehaviorScenario<EntitySubject>[] = [
                         onError: (message) => said.push(message)
                     });
                     try {
-                        registerVanillaCommands().getDispatcher().execute(line, source);
+                        registerVanillaCommands('java').getDispatcher().execute(line, source);
                     } catch (error) {
                         if (!(error instanceof CommandSyntaxException)) throw error;
                         return error.getMessage();

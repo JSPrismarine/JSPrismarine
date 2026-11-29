@@ -8,11 +8,13 @@ import { CommandPermissionLevel } from '@jsprismarine/minecraft';
 import { flattenCommandTree } from '../flatten';
 import type { CommandHost, CommandSource, EntityRef, TickCommandHost, WorldCommandHost } from '../host';
 import { createCommandSource } from '../host';
+import { commandGraph } from '../commandGraph';
 import { buildAvailableCommands } from '../packet';
 import { parseSelector } from '../selector';
 import type { TestCommandHostOverrides } from '../testing';
 import { testCommandHost, testEntity } from '../testing';
 import type { ContentRegistryIds } from '../tree';
+import type { SelectorDialect } from '../selector';
 import { CommandRegistry } from '../tree';
 import { EXECUTE_CONDITIONS, EXECUTE_ON_RELATIONS, EXECUTE_STORE_TARGETS, EXECUTE_SUBCOMMANDS } from './execute';
 import {
@@ -26,14 +28,24 @@ import {
 const run = (
     line: string,
     overrides: TestCommandHostOverrides = {},
-    extra: { entity?: EntityRef; feedback?: string[]; errors?: string[]; content?: ContentRegistryIds } = {}
+    extra: {
+        entity?: EntityRef;
+        feedback?: string[];
+        errors?: string[];
+        content?: ContentRegistryIds;
+        /** The edition the line is written in, Java's by default. */
+        dialect?: SelectorDialect;
+    } = {}
 ): { results: unknown[]; host: CommandHost; registry: CommandRegistry<CommandSource> } => {
     const host = testCommandHost(overrides);
+    const dialect = extra.dialect ?? 'java';
     const registry = registerVanillaCommands(
+        dialect,
         extra.content === undefined ? undefined : new CommandRegistry<CommandSource>({ content: extra.content })
     );
     const source = createCommandSource({
         host,
+        dialect,
         ...(extra.entity === undefined ? {} : { entity: extra.entity }),
         permissionLevel: 4,
         onFeedback: (message) => extra.feedback?.push(message),
@@ -44,7 +56,12 @@ const run = (
 
 describe('the command set', () => {
     it('registers every shared, Java-only and Bedrock-only command', () => {
-        const names = registerVanillaCommands().getNames().sort();
+        const names = [
+            ...new Set([
+                ...registerVanillaCommands('java').getNames(),
+                ...registerVanillaCommands('bedrock').getNames()
+            ])
+        ].sort();
         const declared = [...SHARED_COMMAND_NAMES, ...JAVA_ONLY_COMMAND_NAMES, ...BEDROCK_ONLY_COMMAND_NAMES].sort();
 
         expect(names).toEqual(declared);
@@ -54,7 +71,7 @@ describe('the command set', () => {
     });
 
     it('answers to the aliases Java gives the same command', () => {
-        const registry = registerVanillaCommands();
+        const registry = registerVanillaCommands('java');
 
         expect(registry.getAliasOwner('tp')).toBe('teleport');
         expect(registry.getAliasOwner('msg')).toBe('tell');
@@ -63,7 +80,7 @@ describe('the command set', () => {
     });
 
     it('flattens the whole set into a packet without dropping a command', () => {
-        const registry = registerVanillaCommands();
+        const registry = registerVanillaCommands('bedrock');
         const { payload, notes } = buildAvailableCommands(registry);
 
         expect(payload.commands.map((command) => command.name).sort()).toEqual(registry.getNames().sort());
@@ -71,8 +88,8 @@ describe('the command set', () => {
         expect(notes.every((note) => note.severity === 'degraded' || note.reason === 'overload-limit')).toBe(true);
     });
 
-    it('keeps the Java command packet, notes, and usage strings at the 26.3 baseline', () => {
-        const registry = registerVanillaCommands();
+    it('keeps the Bedrock command packet, notes, and usage strings at their baseline', () => {
+        const registry = registerVanillaCommands('bedrock');
         const { payload, notes } = buildAvailableCommands(registry);
         const source = createCommandSource({
             host: testCommandHost(),
@@ -115,7 +132,35 @@ describe('the command set', () => {
         // `/event entity <target> <eventName>` then joined the Bedrock-only commands.
         // `/clone … filtered` then took Bedrock's `<cloneMode> <tileName>` beside Java's `<filter>`.
         // `/summon` then took Bedrock's `<spawnPos> <yRot> <xRot> [spawnEvent] [nameTag]` overload.
-        expect(digest).toBe('8978d2a20c77282921dfc62413971cb989445e81');
+        // The packet then came from Bedrock's own tree: no Java-only commands, and no argument
+        // retyped by the Java signatures, which join only Java's tree now. `/time set` then took
+        // Bedrock's `CLOCK_TIMEMARKER_NAME` for a marker.
+        expect(digest).toBe('2c67b93720be4031bca7bec472b31494d8133730');
+    });
+
+    it("keeps the Java command graph and usage strings at Java 26.3's baseline", () => {
+        const registry = registerVanillaCommands('java');
+        const graph = commandGraph(
+            registry.getRoot(),
+            new Set(
+                registry
+                    .getRoot()
+                    .getChildren()
+                    .map((node) => node.getName())
+            )
+        );
+        const source = createCommandSource({
+            host: testCommandHost(),
+            permissionLevel: CommandPermissionLevel.OWNER
+        });
+        const usages = registry.getDispatcher().getAllUsage(registry.getRoot(), source, false);
+        const digest = createHash('sha1')
+            .update(JSON.stringify({ graph, usage: usages }))
+            .digest('hex');
+
+        // Covers every node a Java client is sent, its parser and redirect, and the usage walk.
+        // The hand-written `/summon` carries Bedrock's `<yRot> <xRot> [spawnEvent] [nameTag]` too.
+        expect(digest).toBe('a140a406815930986c9d15c406a2d545ebecffba');
     });
 });
 
@@ -282,7 +327,7 @@ describe('the entity commands', () => {
         const feedback: string[] = [];
         const errors: string[] = [];
         const host = testCommandHost({ entities: { summon: () => undefined } });
-        const registry = registerVanillaCommands();
+        const registry = registerVanillaCommands('java');
         const source = createCommandSource({
             host,
             permissionLevel: 4,
@@ -379,7 +424,7 @@ describe('the entity commands', () => {
         });
 
         it("offers the pack ids to the client on top of Mojang's enum", () => {
-            const registry = registerVanillaCommands(new CommandRegistry<CommandSource>({ content }));
+            const registry = registerVanillaCommands('bedrock', new CommandRegistry<CommandSource>({ content }));
             const summonCommand = flattenCommandTree(registry).commands.find((entry) => entry.name === 'summon');
             const parameter = summonCommand?.overloads[0]?.parameters[0];
 
@@ -528,7 +573,7 @@ describe('the entity commands', () => {
         const host = testCommandHost({
             entities: { select: () => [testEntity()], countItems: () => 0 }
         });
-        const registry = registerVanillaCommands();
+        const registry = registerVanillaCommands('java');
         const source = createCommandSource({
             host,
             permissionLevel: 4,
@@ -1063,7 +1108,7 @@ describe('/locate', () => {
         ]) {
             const host = testCommandHost();
             const captured: string[] = [];
-            const registry = registerVanillaCommands();
+            const registry = registerVanillaCommands('java');
             const source = createCommandSource({
                 host,
                 permissionLevel: 4,
@@ -1089,7 +1134,7 @@ describe('/locate', () => {
         const host = testCommandHost({
             world: { locateNames: (kind) => (kind === 'structure' ? ['mypack:keep', '#minecraft:village'] : []) }
         });
-        const dispatcher = registerVanillaCommands().getDispatcher();
+        const dispatcher = registerVanillaCommands('java').getDispatcher();
         const source = createCommandSource({ host, permissionLevel: 4 });
 
         const ids = await dispatcher.getCompletionSuggestions(
@@ -1119,7 +1164,7 @@ describe('/locate', () => {
         const host = testCommandHost({
             world: { locateNames: (kind) => (kind === 'biome' ? ['minecraft:plains', '#minecraft:is_ocean'] : []) }
         });
-        const dispatcher = registerVanillaCommands().getDispatcher();
+        const dispatcher = registerVanillaCommands('java').getDispatcher();
         const source = createCommandSource({ host, permissionLevel: 4 });
 
         const suggestions = await dispatcher.getCompletionSuggestions(dispatcher.parse('locate biome ', source));
@@ -2085,7 +2130,7 @@ describe('the chat and administration commands', () => {
 
 describe('/execute as a real subcommand chain', () => {
     it('builds the declared subcommands as children of the execute node', () => {
-        const registry = registerVanillaCommands();
+        const registry = registerVanillaCommands('java');
         const execute = [...registry.getRoot().getChildren()].find((node) => node.getName() === 'execute');
         const children = [...(execute?.getChildren() ?? [])].map((node) => node.getName());
 
@@ -2184,7 +2229,7 @@ describe('/execute as a real subcommand chain', () => {
 
     it('suggests the dimensions the host has for `in`', async () => {
         const host = testCommandHost({ world: { dimensions: () => ['minecraft:overworld', 'mypack:skylands'] } });
-        const dispatcher = registerVanillaCommands().getDispatcher();
+        const dispatcher = registerVanillaCommands('java').getDispatcher();
         const source = createCommandSource({ host, permissionLevel: 4 });
 
         const suggestions = await dispatcher.getCompletionSuggestions(dispatcher.parse('execute in my', source));
@@ -2381,7 +2426,7 @@ describe('/execute as a real subcommand chain', () => {
     });
 
     it('flattens to the chained-subcommand shape Mojang spells, not a redirect', () => {
-        const registry = registerVanillaCommands();
+        const registry = registerVanillaCommands('bedrock');
         const { commands, notes } = flattenCommandTree(registry);
         const execute = commands.find((command) => command.name === 'execute')!;
 

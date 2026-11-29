@@ -40,6 +40,11 @@ const fakeServer = (
         getNames: () => ['help', 'stop', 'say'],
         getMetadata: () => undefined
     });
+    // Bedrock's tree has a command Java's lacks.
+    const bedrockCommands = stub<CommandRegistry<CommandSource>>({
+        getNames: () => ['help', 'stop', 'say', 'testfor'],
+        getMetadata: () => undefined
+    });
     let players = overrides.players ?? 0;
     let tps = 20;
     let tickRate = 20;
@@ -57,7 +62,7 @@ const fakeServer = (
         getCommandManager: () =>
             stub<CommandManager>({
                 dispatchCommand,
-                getVanillaCommands: () => commands,
+                getVanillaCommands: (dialect) => (dialect === 'bedrock' ? bedrockCommands : commands),
                 commandReference: () => [
                     { name: 'stop', description: 'Stops the server.', aliases: [], usage: ['stop'], usageWords: [[]] }
                 ]
@@ -69,7 +74,7 @@ const fakeServer = (
                         stub<PlayerSession>({ identity: identityNamed(`player-${index + 1}`) })
                     )
             }),
-        getConfig: () => stub<Config>({ getMaxPlayers: () => 20 }),
+        getConfig: () => stub<Config>({ getMaxPlayers: () => 20, getConsoleCommandDialect: () => 'java' }),
         getLogger: () => stub<Logger>({ info }),
         on: (id, callback) => {
             events.on(id, callback);
@@ -215,6 +220,25 @@ describe('RemoteConsole', () => {
         await setImmediate();
 
         expect(received.at(-1)).toEqual({ type: 'complete.result', v, id: 'k1', completions: ['stop'], replace: 'st' });
+        await remote.disable();
+    });
+
+    it("completes a command only the other edition has, which the console runs in that edition's tree", async () => {
+        const { server } = fakeServer();
+        const { serverEnd, consoleEnd, received } = linked();
+        const remote = new RemoteConsole(server, serverEnd, new RemoteLogTransport(serverEnd));
+        await remote.enable();
+
+        consoleEnd.send({ type: 'complete', v, id: 'k2', line: 'testf', cursor: 5 });
+        await setImmediate();
+
+        expect(received.at(-1)).toEqual({
+            type: 'complete.result',
+            v,
+            id: 'k2',
+            completions: ['testfor'],
+            replace: 'testf'
+        });
         await remote.disable();
     });
 

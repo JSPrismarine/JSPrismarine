@@ -46,7 +46,7 @@ const compareCommandTree = (): {
     detail: string[];
     cases: ReturnType<typeof parityCase>[];
 } => {
-    const registry = registerVanillaCommands();
+    const registry = registerVanillaCommands('bedrock');
     const flattened = flattenCommandTree(registry);
     const javaOnly = new Set<string>(JAVA_ONLY_COMMAND_NAMES);
     const gaps: string[] = [];
@@ -143,7 +143,7 @@ const compareSummonEnum = (): { gaps: string[]; detail: string[]; cases: ReturnT
     // The overlay loads over the vanilla pack, so its definition wins where both declare a type.
     const loaded: EntityTypes[] = [loadVanillaEntityTypes(), loadOverlayEntityTypes()];
     const types = new Map(loaded.flatMap((entityTypes) => [...entityTypes.registry.entries()]));
-    const registry = buildVanillaCommands({
+    const registry = buildVanillaCommands('bedrock', {
         entityTypes: [...new Set(loaded.flatMap((entityTypes) => summonableEntityTypes(entityTypes.registry)))]
     });
 
@@ -199,7 +199,7 @@ const compareCommandNames = (): { gaps: string[]; detail: string[]; cases: Retur
         )
     );
 
-    const { payload } = buildAvailableCommands(registerVanillaCommands());
+    const { payload } = buildAvailableCommands(registerVanillaCommands('bedrock'));
     const enumNamed = (name: string) =>
         payload.enums.find((entry) => entry.name === name)?.valueIndexes.map((index) => payload.enumValues[index]);
     const listed = new Set(enumNamed(COMMAND_NAME_ENUM));

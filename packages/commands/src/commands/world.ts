@@ -22,7 +22,8 @@ import {
     positionArgument,
     resourceArgument,
     stringArgument,
-    timeArgument
+    timeArgument,
+    timeMarkerArgument
 } from '../argumentTypes';
 import type { GameRule } from '../gamerules';
 import { JAVA_GAME_RULES, bedrockGameRuleNames, bedrockOnlyGameRuleNames } from '../gamerules';
@@ -443,13 +444,12 @@ export const registerWorldCommands = (registry: CommandRegistry<CommandSource>):
                     )
                     .then(
                         // Named after Java's `timemarker` argument, so the Java 26.3 route
-                        // that merges over this one binds here and not to `amount`. That
-                        // route parses a resource location, so `minecraft:noon` arrives too,
-                        // and so does any other word, which Bedrock 1.26.60 looks up as a
-                        // marker of the source's dimension and refuses by name. A word that
-                        // starts like a number, such as `1.5`, is neither a tick count nor a
-                        // marker name there, and is refused as a syntax error.
-                        arg('timemarker', enumArgument('TimeSpec', TIME_SPECS)).executes(
+                        // that merges over this one binds here and not to `amount`. Any word
+                        // parses, `minecraft:noon` included, and is looked up as a marker of the
+                        // source's dimension; one the dimension lacks is refused by name. A word
+                        // that starts like a number, such as `1.5`, is neither a tick count nor a
+                        // marker name, and is refused as a syntax error.
+                        arg('timemarker', timeMarkerArgument()).executes(
                             command((context) => {
                                 const word = value<string>(context, 'timemarker');
                                 const marker = word.replace(/^minecraft:/, '');

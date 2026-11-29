@@ -188,11 +188,18 @@ The tab list and chat show plain usernames.
       its own edition's dialect. A command block saves the edition of the client that set it.
       Nothing parses by the source's dialect yet, so a player sees no change until the next
       slice. A command block minecart's dialect is still to do.
-- [ ] **Two trees.** Split `registerVanillaCommands` into the Java and Bedrock registries over
-      shared node builders, pick the registry by dialect, and send each client its own tree. The
-      two command packet digests each pin one tree, and `packages/parity`'s `commands.tree` family
-      compares each tree with its edition's table. A loopback scenario checks that a Java player's
-      `@e[type=pig,limit=1]` and a Bedrock player's `@e[type=pig,c=1]` both resolve.
+- [x] **Two trees, from the hand-written commands.** `registerVanillaCommands(dialect)` builds
+      one tree per edition, and the dialect picks which one parses a line. Java's is the
+      hand-written commands without Bedrock's own, with Java's signatures merged in. Bedrock's is
+      the hand-written commands without the Java-only ones, and the Java merge no longer retypes
+      its arguments. A Java client is sent Java's tree as its command graph and a Bedrock client
+      Bedrock's as its packet, and each is pinned by its own digest.
+- [ ] **Bedrock's tree from Bedrock's data.** Build Bedrock's tree from `tables/bedrockCommands.json`
+      the way Java's signatures come from Java's report, each overload running the hand-written
+      form it matches, and send the packet from the table, so it matches Mojang's by
+      construction. `packages/parity`'s `commands.tree` family then compares each overload with
+      the table, and a loopback scenario checks that a Java player's `@e[type=pig,limit=1]` and a
+      Bedrock player's `@e[type=pig,c=1]` both resolve.
 - [ ] **Keyed feedback.** Add `CommandMessage`, render it in both presenters and the console, and
       move `/scoreboard` to it as the first command. Capture Bedrock's `/scoreboard` answers with a
       `@bdsSee` exchange scenario for each pinned protocol, and check the Java keys against

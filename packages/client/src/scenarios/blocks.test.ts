@@ -125,7 +125,7 @@ const serverBlockName = ({ x, y, z }: BlockAt): string | undefined => {
  * @returns Whether `testforblock` found it.
  */
 const found = async ({ x, y, z }: BlockAt, block: string): Promise<boolean> => {
-    const { messages } = await jsp.command(`testforblock ${x} ${y} ${z} ${block}`);
+    const { messages } = await jsp.command(`testforblock ${x} ${y} ${z} ${block}`, 'bedrock');
     return messages.some((line) => /Found the block at/.test(line));
 };
 
@@ -325,7 +325,7 @@ describe('falling-block-water', { tags: ['real-data'] }, () => {
 
         // The bug this guards against: the block landed on the surface, fell again, and kept a
         // falling block alive every other tick for as long as the chunk stayed loaded.
-        const { messages } = await jsp.command('testfor @e[type=minecraft:falling_block]');
+        const { messages } = await jsp.command('testfor @e[type=minecraft:falling_block]', 'bedrock');
         expect(messages.join('\n')).toMatch(/No entity was found|Found 0/);
         expect(player.world.actorsOfType('minecraft:falling_block')).toEqual([]);
 
@@ -426,7 +426,10 @@ describe('creative-break-container', { tags: ['real-data'] }, () => {
 
         const chest = { x: 142, y: -60, z: 140 };
         await place(chest, 'minecraft:chest');
-        await jsp.command(`replaceitem block ${chest.x} ${chest.y} ${chest.z} slot.container 0 minecraft:stick 3`);
+        await jsp.command(
+            `replaceitem block ${chest.x} ${chest.y} ${chest.z} slot.container 0 minecraft:stick 3`,
+            'bedrock'
+        );
         const before = player.world.actorsOfType('minecraft:item').length;
 
         // The pinned server of protocol 2225 disconnects a client that puts the creative break in
@@ -615,7 +618,10 @@ describe('pressure-plate-rules', { tags: ['real-data'] }, () => {
         await standAt(player, STAND);
         await clearItems(player);
         await place(PLATE, 'minecraft:stone_pressure_plate');
-        await jsp.command(`replaceitem entity ${player.name} slot.hotbar 0 minecraft:stone_pressure_plate 1`);
+        await jsp.command(
+            `replaceitem entity ${player.name} slot.hotbar 0 minecraft:stone_pressure_plate 1`,
+            'bedrock'
+        );
         const held = () => player.session()?.getInventory().equipment('mainhand');
         await jsp.until(
             () => held()?.getName() === 'minecraft:stone_pressure_plate',
@@ -747,7 +753,7 @@ describe('bucket-pickup-place', { tags: ['real-data'] }, () => {
         await jsp.command(`gamemode survival ${player.name}`);
         await standAt(player, STAND);
         await clearItems(player);
-        await jsp.command(`replaceitem entity ${player.name} slot.hotbar 0 minecraft:bucket 1`);
+        await jsp.command(`replaceitem entity ${player.name} slot.hotbar 0 minecraft:bucket 1`, 'bedrock');
         const held = () => player.session()?.getInventory().equipment('mainhand')?.getName();
         await jsp.until(() => held() === 'minecraft:bucket', `${player.name} was never handed the bucket`);
 

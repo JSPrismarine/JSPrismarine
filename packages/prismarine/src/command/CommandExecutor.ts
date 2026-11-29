@@ -1,3 +1,5 @@
+import type { SelectorDialect } from '@jsprismarine/commands/selector';
+
 import type Server from '../Server';
 
 /**
@@ -36,6 +38,12 @@ export interface CommandExecutor {
      * @returns {Server} The server instance.
      */
     getServer(): Server;
+
+    /**
+     * The edition whose command syntax the executor's lines are written in. Left out, as the
+     * console leaves it, the `console-command-dialect` setting decides.
+     */
+    getCommandDialect?(): SelectorDialect;
 }
 
 /**
