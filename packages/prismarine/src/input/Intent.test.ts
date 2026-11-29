@@ -35,6 +35,7 @@ describe('input/Intent', () => {
             'pickEntity',
             'playSound',
             'playerInitialized',
+            'pressContainerButton',
             'pressRespawn',
             'queryBossBar',
             'releaseItem',

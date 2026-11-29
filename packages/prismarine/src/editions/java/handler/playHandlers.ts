@@ -21,6 +21,7 @@ import {
     ChatCommandSigned,
     ChatSessionUpdate,
     ClientCommand,
+    ContainerButtonClick,
     ContainerClick,
     ContainerCloseServerbound,
     ClientCommandAction,
@@ -367,6 +368,8 @@ export const PLAY_HANDLERS: readonly JavaPacketHandler[] = [
         button,
         input
     })),
+    // A press of one of a window's buttons, such as an enchanting table's rows.
+    intentHandler(ContainerButtonClick, ({ window, button }) => ({ kind: 'pressContainerButton', window, button })),
     // A tab the advancements screen opened. Closing the screen changes nothing.
     intentHandler(SeenAdvancements, ({ seen }) =>
         seen.action === JavaSeenAdvancementsAction.OpenedTab

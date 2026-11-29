@@ -192,6 +192,11 @@ export interface IntentPayloads {
      * moves stacks, which the server works out the moves of as vanilla's container menu does.
      */
     readonly clickContainer: ContainerClick & { readonly window: number };
+    /**
+     * The player pressed one of a window's buttons, by window id and the id the screen gives the
+     * button: an enchanting table's rows are 0 to 2.
+     */
+    readonly pressContainerButton: { readonly window: number; readonly button: number };
     /** The player moved its hand to a hotbar slot, 0 to 8. */
     readonly selectHotbarSlot: { readonly slot: number };
     /**
@@ -431,6 +436,8 @@ export const Intents = {
     closeContainer: { lane: 'input' },
     // Moves stacks between the player's slots and a block's, and may throw some into the world.
     clickContainer: { lane: 'input' },
+    // Enchants the stack in a table, spending the player's levels and lapis.
+    pressContainerButton: { lane: 'input' },
     // Writes the hand slot, which replication shows the players that see the sender.
     selectHotbarSlot: { lane: 'input' },
     // Breaks blocks and times the mining in the world.

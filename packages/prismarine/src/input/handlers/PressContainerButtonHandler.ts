@@ -1,0 +1,65 @@
+import { Gametype, WindowTypes } from '@jsprismarine/minecraft';
+
+import {
+    ENCHANTING_SLOTS,
+    enchantmentSeedOf,
+    refreshEnchantOptions,
+    takeEnchantingRow
+} from '../../enchantment/enchantingTable';
+import { ENCHANTING_ITEM_SLOT, ENCHANTING_LAPIS_SLOT, LAPIS, tableSlotsOf } from '../../inventory/enchantingWindow';
+import type { InputContext } from '../../player/context/HandlerContext';
+import type { Intent } from '../Intent';
+import type { IntentHandler } from '../IntentHandler';
+
+/**
+ * The player pressed a button of an open screen.
+ *
+ * An enchanting table's buttons are its three rows. Pressing one enchants the item in the table
+ * as vanilla's menu does: the row has to hold something, the player has to have one lapis for the
+ * top row, two for the middle and three for the bottom, and the row's cost in levels, unless it
+ * has infinite materials, which also keeps its lapis. The rows are then drawn again from the seed
+ * the enchanting rerolled, and the table's slots shown back. A press on any other screen, or on a
+ * window that is not the open one, does nothing. Known gap: the table's sound does not play for a
+ * Java client ([#3972](https://github.com/JSPrismarine/JSPrismarine/issues/3972)).
+ * @javaSee EnchantmentMenu.clickMenuButton
+ */
+export default class PressContainerButtonHandler implements IntentHandler<'pressContainerButton'> {
+    public static readonly Kind = 'pressContainerButton';
+
+    /** Takes the enchanting table's row, then shows the table's slots and its new rows. */
+    public handle({ window, button }: Intent<'pressContainerButton'>, context: InputContext): undefined {
+        const { session, step, services, log } = context;
+        const open = session.getOpenBlockContainer();
+        if (open?.windowId !== window || open.screen !== WindowTypes.ENCHANTMENT) return;
+        if (!Number.isInteger(button) || button < 0 || button >= ENCHANTING_SLOTS) {
+            log.verbose(`Dropped a press of button ${button} of an enchanting table from ${session.identity.name}`);
+            return;
+        }
+
+        const player = session.getPlayer();
+        const infinite = player.gamemode === Gametype.CREATIVE;
+        const stack = open.inputs[ENCHANTING_ITEM_SLOT] ?? null;
+        const lapis = open.inputs[ENCHANTING_LAPIS_SLOT] ?? null;
+        const paid = lapis !== null && lapis.getName() === LAPIS && lapis.getAmount() >= button + 1;
+        if (stack === null || (!paid && !infinite)) return;
+
+        const result = takeEnchantingRow(
+            services.content.enchantments,
+            session,
+            stack,
+            enchantmentSeedOf(session.keyed()),
+            open.bookshelfPower,
+            button,
+            infinite
+        );
+        if (result === undefined) return;
+
+        open.inputs[ENCHANTING_ITEM_SLOT] = result.stack;
+        if (!infinite && lapis !== null) {
+            const left = lapis.getAmount() - (button + 1);
+            open.inputs[ENCHANTING_LAPIS_SLOT] = left > 0 ? lapis.withCount(left) : null;
+        }
+        step.output(session.presenter.showContainerSlots(open, tableSlotsOf(open)));
+        step.output(refreshEnchantOptions(session, open, services.content.enchantments, session.getWorld()));
+    }
+}

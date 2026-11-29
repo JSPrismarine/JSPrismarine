@@ -2,9 +2,10 @@
  * The Java screen a block's window opens as: the menu type a client draws, and the title vanilla
  * gives it.
  *
- * The storage screens, the cooking stations and the brewing stand are here, whose window is the
- * block's slots above the player's own inventory. Every workstation lays out slots and properties
- * of its own, and opens nothing for a Java client yet
+ * The storage screens, the cooking stations, the brewing stand, the crafting table and the
+ * enchanting table are here, whose window is the block's or the player's slots above the
+ * player's own inventory. Every other workstation lays out slots and properties of its own, and
+ * opens nothing for a Java client yet
  * ([#3769](https://github.com/JSPrismarine/JSPrismarine/issues/3769)).
  */
 import { WindowTypes } from '@jsprismarine/minecraft';
@@ -50,6 +51,7 @@ const STORAGE_TITLES: Readonly<Record<string, string>> = {
  * @javaSee BlastFurnaceBlockEntity.getDefaultName
  * @javaSee SmokerBlockEntity.getDefaultName
  * @javaSee BrewingStandBlockEntity.getDefaultName
+ * @javaSee EnchantingTableBlockEntity.DEFAULT_NAME
  * @param identifier - The block the window is open on.
  * @param screen - The screen the server opened it as.
  * @param slots - How many slots the block shows: 54 for a double chest.
@@ -76,6 +78,8 @@ export const javaScreenOf = (identifier: string, screen: WindowTypes, slots: num
             return { menu: 'minecraft:smoker', title: 'container.smoker' };
         case WindowTypes.BREWING_STAND:
             return { menu: 'minecraft:brewing_stand', title: 'container.brewing' };
+        case WindowTypes.ENCHANTMENT:
+            return { menu: 'minecraft:enchantment', title: 'container.enchant', slots: 2 };
         case WindowTypes.HOPPER:
             return { menu: 'minecraft:hopper', title: 'container.hopper' };
         case WindowTypes.DISPENSER:
