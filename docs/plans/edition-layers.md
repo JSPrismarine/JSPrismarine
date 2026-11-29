@@ -129,13 +129,19 @@ Progress:
   creative middle click copies. It applies in the player's own inventory window, and an armor
   slot takes only its own piece. A block's window, a drag and the crafting grid apply nothing
   yet, and every click is shown back as the server holds the window, with `Set Cursor Item`.
-- Slice 5.3, Java's clicks, part 2: under review. A click in a storage block's screen, a chest's,
+- Slice 5.3, Java's clicks, part 2: merged in
+  [#3943](https://github.com/JSPrismarine/JSPrismarine/pull/3943). A click in a storage block's screen, a chest's,
   a barrel's, an ender chest's, a shulker box's, a hopper's, a dispenser's or a dropper's, applies
   over `storageWindow`, which numbers the block's slots above the player's own as vanilla's menus
   do, shift-clicks between the two, and keeps a shulker box out of a shulker box. What it moves
   in the block is kept there, and every other player with the block open is shown the slots that
   changed through their own presenter. `otherViewersOf` finds them for Bedrock's
   `ItemStackRequest` too.
+- Slice 5.4, screens of their own, part 1: under review. A furnace, a blast furnace and a smoker
+  open for a Java client under their menus and titles, and `Set Container Property` shows the
+  fuel's burn and the cook under the Java menu's ids, with the cook's total, which the station
+  does not report: vanilla's default for the station, as a Bedrock client assumes it. A click in
+  their screens moves nothing yet, since taking a smelt's result pays its experience out.
 
 ## Problem
 

@@ -4017,7 +4017,7 @@
         },
         "containers:open-containers": {
             "kind": "deferred",
-            "reason": "In Java: A client opens a block's or an entity's container, sees its progress bars and is told when it closes. For a Java client here: play/clientbound/container_set_data has no layout; play/serverbound/container_button_click is not read; play/serverbound/container_slot_state_changed is not read.",
+            "reason": "In Java: A client opens a block's or an entity's container, sees its progress bars and is told when it closes. For a Java client here: play/serverbound/container_button_click is not read; play/serverbound/container_slot_state_changed is not read.",
             "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3769"
         },
         "containers:pick-block": {

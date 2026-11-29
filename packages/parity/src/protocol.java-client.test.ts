@@ -1156,7 +1156,24 @@ const BEHAVIORS: readonly Behavior[] = [
                     { inventory: Array.from({ length: 36 }, () => null), armor: [], offhand: null, handSlot: 0 }
                 )
             ),
-            sent('play/clientbound/container_set_data'),
+            shown('play/clientbound/container_set_data', "a furnace's progress", async (presenter) => {
+                const furnace = {
+                    windowId: 3,
+                    // The Java screen reads no position.
+                    position: stub<OpenBlockContainer['position']>({}),
+                    identifier: 'minecraft:furnace',
+                    screen: WindowTypes.FURNACE,
+                    inputs: [],
+                    bookshelfPower: 0
+                };
+                await presenter.openContainer(furnace, [null, null, null], {
+                    inventory: Array.from({ length: 36 }, () => null),
+                    armor: [],
+                    offhand: null,
+                    handSlot: 0
+                });
+                await presenter.showContainerData(furnace, new Map([[0, 40]]));
+            }),
             sent('play/clientbound/container_close'),
             read('play/serverbound/container_button_click'),
             read('play/serverbound/container_slot_state_changed')
