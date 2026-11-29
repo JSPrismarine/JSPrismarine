@@ -5,6 +5,7 @@ import ChangeGameModeHandler from './handlers/ChangeGameModeHandler';
 import ChatHandler from './handlers/ChatHandler';
 import ClickContainerHandler from './handlers/ClickContainerHandler';
 import PressContainerButtonHandler from './handlers/PressContainerButtonHandler';
+import RenameItemHandler from './handlers/RenameItemHandler';
 import CloseContainerHandler from './handlers/CloseContainerHandler';
 import CompleteCommandHandler from './handlers/CompleteCommandHandler';
 import DamageAnvilHandler from './handlers/DamageAnvilHandler';
@@ -68,6 +69,7 @@ export {
     ChatHandler,
     ClickContainerHandler,
     PressContainerButtonHandler,
+    RenameItemHandler,
     CloseContainerHandler,
     CompleteCommandHandler,
     DamageAnvilHandler,

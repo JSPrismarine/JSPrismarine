@@ -513,6 +513,12 @@ export class BedrockPresenter implements SessionPresenter {
         await this.connection.sendDataPacket(new PlayerEnchantOptionsPacket({ options: enchantOptionsOf(offers) }));
     }
 
+    /**
+     * Sends nothing: a Bedrock client works an anvil's result out itself, and names the name it
+     * typed in the request that takes it.
+     */
+    public async showAnvilResult(): Promise<void> {}
+
     /** Sends one `ContainerSetData` per property, which is how a progress bar moves. */
     public async showContainerData(window: OpenBlockContainer, properties: ReadonlyMap<number, number>): Promise<void> {
         await Promise.all(

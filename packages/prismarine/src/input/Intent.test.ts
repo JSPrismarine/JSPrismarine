@@ -39,6 +39,7 @@ describe('input/Intent', () => {
             'pressRespawn',
             'queryBossBar',
             'releaseItem',
+            'renameItem',
             'requestAbility',
             'requestGameRules',
             'requestStatistics',

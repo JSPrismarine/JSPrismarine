@@ -199,7 +199,7 @@ describe('JavaPresenter', () => {
             const { sent, java } = presenter();
 
             await java.openContainer(
-                { ...chest, identifier: 'minecraft:anvil', screen: WindowTypes.ANVIL },
+                { ...chest, identifier: 'minecraft:grindstone', screen: WindowTypes.GRINDSTONE },
                 [],
                 inventory
             );

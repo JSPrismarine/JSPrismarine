@@ -42,6 +42,7 @@
         "AnimalPanic.PANIC_MIN_DURATION": "net/minecraft/world/entity/ai/behavior/AnimalPanic.PANIC_MIN_DURATION",
         "AnvilBlock.getStateForPlacement": "net/minecraft/world/level/block/AnvilBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;",
         "AnvilMenu.onTake": "net/minecraft/world/inventory/AnvilMenu.onTake(Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/item/ItemStack;)V",
+        "AnvilMenu.setItemName": "net/minecraft/world/inventory/AnvilMenu.setItemName(Ljava/lang/String;)Z",
         "AreaEffectCloud.serverTick": "net/minecraft/world/entity/AreaEffectCloud.serverTick(Lnet/minecraft/server/level/ServerLevel;)V",
         "Armadillo.isScaredBy": "net/minecraft/world/entity/animal/armadillo/Armadillo.isScaredBy(Lnet/minecraft/world/entity/LivingEntity;)Z",
         "ArmadilloAi$ArmadilloBallUp.canStillUse": "net/minecraft/world/entity/animal/armadillo/ArmadilloAi$ArmadilloBallUp.canStillUse(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/animal/armadillo/Armadillo;J)Z",
@@ -732,6 +733,7 @@
         "ServerboundPlayerInputPacket.STREAM_CODEC": "net/minecraft/network/protocol/game/ServerboundPlayerInputPacket.STREAM_CODEC",
         "ServerboundPlayerLoadedPacket.STREAM_CODEC": "net/minecraft/network/protocol/game/ServerboundPlayerLoadedPacket.STREAM_CODEC",
         "ServerboundRecipeBookChangeSettingsPacket.write": "net/minecraft/network/protocol/game/ServerboundRecipeBookChangeSettingsPacket.write(Lnet/minecraft/network/FriendlyByteBuf;)V",
+        "ServerboundRenameItemPacket.<init>(Lnet/minecraft/network/FriendlyByteBuf;)V": "net/minecraft/network/protocol/game/ServerboundRenameItemPacket.<init>(Lnet/minecraft/network/FriendlyByteBuf;)V",
         "ServerboundResourcePackPacket.STREAM_CODEC": "net/minecraft/network/protocol/common/ServerboundResourcePackPacket.STREAM_CODEC",
         "ServerboundSeenAdvancementsPacket.STREAM_CODEC": "net/minecraft/network/protocol/game/ServerboundSeenAdvancementsPacket.STREAM_CODEC",
         "ServerboundSelectKnownPacks.STREAM_CODEC": "net/minecraft/network/protocol/configuration/ServerboundSelectKnownPacks.STREAM_CODEC",
@@ -820,6 +822,7 @@
         "Strider$StriderGoToLavaGoal.getMoveToTarget": "net/minecraft/world/entity/monster/Strider$StriderGoToLavaGoal.getMoveToTarget()Lnet/minecraft/core/BlockPos;",
         "Strider$StriderGoToLavaGoal.isValidTarget": "net/minecraft/world/entity/monster/Strider$StriderGoToLavaGoal.isValidTarget(Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;)Z",
         "Strider$StriderGoToLavaGoal.shouldRecalculatePath": "net/minecraft/world/entity/monster/Strider$StriderGoToLavaGoal.shouldRecalculatePath()Z",
+        "StringUtil.isAllowedChatCharacter": "net/minecraft/util/StringUtil.isAllowedChatCharacter(I)Z",
         "StrollAroundPoi.MIN_TIME_BETWEEN_STROLLS": "net/minecraft/world/entity/ai/behavior/StrollAroundPoi.MIN_TIME_BETWEEN_STROLLS",
         "StrongholdPieces$FillerCorridor.findPieceBox": "net/minecraft/world/level/levelgen/structure/structures/StrongholdPieces$FillerCorridor.findPieceBox(Lnet/minecraft/world/level/levelgen/structure/pieces/StructurePiecesBuilder;Lnet/minecraft/util/RandomSource;IIILnet/minecraft/core/Direction;)Lnet/minecraft/world/level/levelgen/structure/BoundingBox;",
         "Structure.getLowestY(Lnet/minecraft/world/level/levelgen/structure/Structure$GenerationContext;IIII)I": "net/minecraft/world/level/levelgen/structure/Structure.getLowestY(Lnet/minecraft/world/level/levelgen/structure/Structure$GenerationContext;IIII)I",
@@ -1542,6 +1545,9 @@
         "net/minecraft/network/protocol/game/ServerboundRecipeBookChangeSettingsPacket.write(Lnet/minecraft/network/FriendlyByteBuf;)V": {
             "26.3": "sha256:5a15b472bdf3b281698ca4c93a27cfb98c908efd51a0403674be85e1f70f16b5"
         },
+        "net/minecraft/network/protocol/game/ServerboundRenameItemPacket.<init>(Lnet/minecraft/network/FriendlyByteBuf;)V": {
+            "26.3": "sha256:40f488c5893066dbe564faaa47ba991f62857c20312a9cf530190f475bd91bb2"
+        },
         "net/minecraft/network/protocol/game/ServerboundSeenAdvancementsPacket.STREAM_CODEC": {
             "26.3": "sha256:a3e94f5e1c725f0bcc543ce5442c5df055989b6a103ec52bd1e741df901546e0"
         },
@@ -1769,6 +1775,9 @@
         "net/minecraft/util/random/WeightedList.getRandomOrThrow(Lnet/minecraft/util/RandomSource;)Ljava/lang/Object;": {
             "26.3": "sha256:8ee507911c14f55cf243e0c27990a2fd34939f960c7a2adcfa6119e4a39e8f1b",
             "26.4-pre-1": "sha256:8ee507911c14f55cf243e0c27990a2fd34939f960c7a2adcfa6119e4a39e8f1b"
+        },
+        "net/minecraft/util/StringUtil.isAllowedChatCharacter(I)Z": {
+            "26.3": "sha256:260f20b1a1e17c9ddbd7db83e0b676244a731312693a9c1d007718d0d09e199f"
         },
         "net/minecraft/util/TimeUtil.rangeOfSeconds(II)Lnet/minecraft/util/valueproviders/UniformInt;": {
             "26.3": "sha256:7648f46895b9feba5948f8c752b875cd30d0644a3469e167cf1b3c759b273103",
@@ -3312,6 +3321,9 @@
         },
         "net/minecraft/world/inventory/AnvilMenu.onTake(Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/item/ItemStack;)V": {
             "26.3": "sha256:1536bed226b32eba0d954182463f5acc979f2c64f890dd12c77af9a70695b157"
+        },
+        "net/minecraft/world/inventory/AnvilMenu.setItemName(Ljava/lang/String;)Z": {
+            "26.3": "sha256:d76e326eed43dbf587d4cfba1eb3e1f332fbb217c1115810051d26ff892ab769"
         },
         "net/minecraft/world/inventory/ChestMenu.quickMoveStack(Lnet/minecraft/world/entity/player/Player;I)Lnet/minecraft/world/item/ItemStack;": {
             "26.3": "sha256:0e78f2b8d721cc8aca8a203111503d23e999fa21321c0b084eb928c6ba6387cb"
