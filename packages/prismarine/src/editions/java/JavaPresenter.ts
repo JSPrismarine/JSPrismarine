@@ -144,6 +144,7 @@ import type { Item } from '../../item/Item';
 import type { OpenBlockContainer } from '../../player/PlayerSession';
 import { shownStackOf } from '../../player/presenter/shownInventory';
 import { javaScreenOf } from './javaScreens';
+import { INVENTORY_RESULT_SLOT } from '../../inventory/inventoryWindow';
 import { FURNACE_DATA_BURN_DURATION, FURNACE_DATA_BURN_REMAINING, FURNACE_DATA_COOK_TICKS } from '../../world/cooking';
 import type { EditionTranslation } from './editionTranslation';
 import { javaCommandNodesOf } from './javaCommands';
@@ -288,6 +289,9 @@ const JAVA_COOK_TOTALS: ReadonlyMap<WindowTypes, number> = new Map([
 
 /** The player's own inventory window, which the client always has. */
 const INVENTORY_WINDOW = 0;
+
+/** The inventory window's first crafting grid slot, after the result at 0. */
+const INVENTORY_GRID_FIRST = 1;
 
 /**
  * Each horizontal facing as Java's 3D data value, which `Spawn Entity` carries as a hanging
@@ -998,9 +1002,16 @@ export class JavaPresenter implements SessionPresenter {
             });
     }
 
-    /** Sends the inventory window's whole content, then the hotbar slot the hand holds. */
-    public async showInventory({ inventory, armor, offhand, handSlot }: ShownInventory): Promise<void> {
+    /**
+     * Sends the inventory window's whole content, its crafting grid and the grid's result among
+     * it, then the hotbar slot the hand holds.
+     */
+    public async showInventory({ inventory, armor, offhand, handSlot, crafting }: ShownInventory): Promise<void> {
         const items = new Array<JavaItemStack | null>(WINDOW_SLOTS).fill(null);
+        if (crafting !== undefined) {
+            items[INVENTORY_RESULT_SLOT] = this.javaStackOf(crafting.result);
+            crafting.grid.forEach((stack, slot) => (items[INVENTORY_GRID_FIRST + slot] = this.javaStackOf(stack)));
+        }
         inventory.forEach((stack, slot) => (items[javaWindowSlotOf('inventory', slot)] = this.javaStackOf(stack)));
         armor.forEach((stack, slot) => (items[javaWindowSlotOf('armor', slot)] = this.javaStackOf(stack)));
         items[javaWindowSlotOf('offhand', 0)] = this.javaStackOf(offhand);

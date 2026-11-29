@@ -159,6 +159,30 @@ describe('clickWindow in the player inventory', () => {
         expect(held(cursor())).toEqual(['minecraft:stick', 64]);
     });
 
+    it('moves stacks into a crafting grid it is given, shift-clicks them back out, and takes no click on its result', () => {
+        const inventory = new HumanInventory();
+        const held: (Item | null)[] = [null, null, null, null];
+        const window = inventoryWindow(inventory, undefined, {
+            get: (slot) => held[slot] ?? null,
+            set: (slot, item) => {
+                held[slot] = item;
+            }
+        });
+        inventory.container('inventory').set(9, new Item({ name: 'minecraft:oak_planks', count: 4 }));
+        const click = (slot: number, button: number, input: ContainerClick['input'] = 'pickup') =>
+            clickWindow(window, { slot, button, input }, false);
+
+        click(9, 0);
+        click(1, 1);
+        click(4, 1);
+        click(9, 0);
+        expect(held.map((item) => item?.getAmount() ?? 0)).toEqual([1, 0, 0, 1]);
+
+        click(4, 0, 'quickMove');
+        expect([held[3], inventory.container('inventory').get(9)?.getAmount()]).toEqual([null, 3]);
+        expect(click(0, 0).applied).toBe(false);
+    });
+
     it('applies no click on the crafting grid or its result, nor a drag', () => {
         const { put, click } = scene();
         put(MAIN, 'minecraft:stick', 1);

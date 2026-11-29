@@ -143,11 +143,17 @@ Progress:
   fuel's burn and the cook under the Java menu's ids, with the cook's total, which the station
   does not report: vanilla's default for the station, as a Bedrock client assumes it. A click in
   their screens moves nothing yet, since taking a smelt's result pays its experience out.
-- Slice 5.4, part 2: under review. A click in a cooking station's screen applies over
+- Slice 5.4, part 2: merged in [#3950](https://github.com/JSPrismarine/JSPrismarine/pull/3950). A click in a cooking station's screen applies over
   `furnaceWindow`, numbered as vanilla's furnace menu: a shift-click puts what the station cooks
   in its input and what burns in its fuel, the fuel slot takes only fuel and an empty bucket, and
   the result takes nothing. Taking from the result pays out the experience of what it cooked, as
   Bedrock's `ItemStackRequest` does.
+- Slice 5.4, part 3: under review. A Java player crafts in the inventory's 2x2 grid. A click on
+  the grid moves stacks in the player's crafting input, the inventory window shows the grid and the
+  stack it makes, and taking that stack crafts it as vanilla's result slot does: onto the cursor,
+  into the inventory with a shift-click while a whole result fits, into the world with Q, or into
+  an empty hotbar slot with a number key. `gridCraft` matches the grid and spends a craft, over the
+  result stacks Bedrock's `ItemStackRequest` builds (`craftedStacks`). The crafting table is next.
 
 ## Problem
 

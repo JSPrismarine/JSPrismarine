@@ -1,0 +1,105 @@
+/**
+ * What a crafting grid makes, and taking it: the recipe the grid's stacks match, the stack it
+ * makes, and what taking that stack spends from the grid and leaves in it.
+ *
+ * Java's crafting result slot works this way: the result is worked out again whenever the grid
+ * changes, and taking it spends one craft's ingredients. Bedrock's client names its crafts by
+ * recipe instead, through `ItemStackRequest`, and its server side builds on the same stacks
+ * (`craftedStacks`).
+ * @javaSee ResultSlot.onTake
+ */
+import type { RecipeItemStack } from '@jsprismarine/recipes';
+
+import type { ServerContent } from '../content/ServerContent';
+import type { Item } from '../item/Item';
+import type { Level } from '../world/Level';
+import { builtInResult, javaStackOf, postProcessedMap, transmuted } from './craftedStacks';
+
+/** One craft a grid makes. */
+export interface GridCraft {
+    /** The recipe matched. */
+    readonly recipeId: string;
+    /** The stack taking the result gives. */
+    readonly output: Item;
+    /** How many items one craft takes from each grid slot, row by row. */
+    readonly consumed: readonly number[];
+    /** What one craft leaves in each grid slot, such as the bucket a milk bucket leaves. */
+    readonly remainder: readonly (Item | null)[];
+}
+
+/**
+ * The craft a square grid makes, or undefined when its stacks match no recipe.
+ * @param content - The server's content, whose recipes are matched.
+ * @param slots - The grid's slots, row by row.
+ * @param size - The grid's side: 2 for the inventory's, 3 for a crafting table's.
+ * @param level - The level a crafted map is saved in.
+ */
+export const gridCraftOf = (
+    content: ServerContent,
+    slots: readonly (Item | null)[],
+    size: number,
+    level: () => Level
+): GridCraft | undefined => {
+    const inputs = slots.map((item) => (item === null || item.getName() === 'minecraft:air' ? null : item));
+    if (inputs.every((item) => item === null)) return undefined;
+    const stacks: (RecipeItemStack | null)[] = [];
+    for (const item of inputs) {
+        const stack = item === null ? null : javaStackOf(item);
+        // A stack with no Java identity matches no recipe.
+        if (stack === undefined) return undefined;
+        stacks.push(stack);
+    }
+    const [matched] = content.recipes.matchAll({
+        station: 'crafting',
+        grid: { width: size, height: size, slots: stacks }
+    });
+    if (matched === undefined) return undefined;
+    const made = builtInResult(matched.result, inputs, content);
+    if (made === undefined) return undefined;
+    const output = postProcessedMap(
+        matched.recipe.type === 'minecraft:crafting_transmute' ? transmuted(made, matched.recipe.input, inputs) : made,
+        level
+    );
+    return {
+        recipeId: matched.recipe.id,
+        output,
+        consumed: matched.consumed,
+        remainder: matched.remainder.map((stack) =>
+            stack === null ? null : (builtInResult(stack, [], content) ?? null)
+        )
+    };
+};
+
+/**
+ * Spends one craft from a grid: takes what the craft consumes from each slot, then leaves what it
+ * leaves, in the slot when the slot is empty or holds the same item, or else through `elsewhere`,
+ * as vanilla puts it in the inventory or drops it.
+ * @param grid - The grid's slots, read and written by index.
+ * @param craft - The craft.
+ * @param elsewhere - Takes a remainder the grid has no room for.
+ * @returns The stacks the craft spent, for the advancement that hears of it.
+ * @javaSource ResultSlot.onTake
+ */
+export const spendGridCraft = (
+    grid: { get(slot: number): Item | null; set(slot: number, item: Item | null): void },
+    craft: GridCraft,
+    elsewhere: (item: Item) => void
+): Item[] => {
+    const spent: Item[] = [];
+    craft.consumed.forEach((count, slot) => {
+        const held = grid.get(slot);
+        if (count <= 0 || held === null) return;
+        spent.push(held);
+        const left = held.getAmount() - count;
+        grid.set(slot, left > 0 ? held.withCount(left) : null);
+    });
+    craft.remainder.forEach((left, slot) => {
+        if (left === null) return;
+        const held = grid.get(slot);
+        if (held === null) grid.set(slot, left);
+        else if (held.getName() === left.getName() && held.getAmount() + left.getAmount() <= held.getMaxAmount()) {
+            grid.set(slot, held.withCount(held.getAmount() + left.getAmount()));
+        } else elsewhere(left);
+    });
+    return spent;
+};

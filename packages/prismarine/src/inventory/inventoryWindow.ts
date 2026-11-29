@@ -3,9 +3,9 @@
  * inventory menu numbers it: 0 the crafting result, 1 to 4 the crafting grid, 5 to 8 the armor
  * from the head down, 9 to 35 the main inventory, 36 to 44 the hotbar and 45 the off hand.
  *
- * The crafting grid and its result take no clicks yet: a click there needs the grid matched
- * against the recipes and the result shown, which Java's crafting does not do yet
- * ([#3769](https://github.com/JSPrismarine/JSPrismarine/issues/3769)).
+ * The grid's slots are the player's crafting grid, as its first four, when the window is given
+ * one. The result is no slot a click moves stacks through: taking it crafts, which the caller
+ * carries out (`gridCraft`).
  * @javaSee InventoryMenu.<init>
  */
 import { mobEquipmentSlotOf } from '../entity/equipment';
@@ -19,10 +19,23 @@ export interface OwnSlot {
     readonly slot: number;
 }
 
+/** A slot of the inventory window: one of the player's own, or one of its crafting grid's. */
+export type InventorySlot = OwnSlot | { readonly container: 'crafting'; readonly slot: number };
+
+/** The crafting grid a window reads and writes, by grid slot. */
+export interface WindowGrid {
+    get(slot: number): Item | null;
+    set(slot: number, item: Item | null): void;
+}
+
+/** The window slot of the crafting result, which no click moves stacks through. */
+export const INVENTORY_RESULT_SLOT = 0;
+
 /** The armor slots from the head down, which window slots 5 to 8 show. */
 const ARMOR = ['head', 'chest', 'legs', 'feet'] as const;
 
 /** Where each part of the window starts. */
+const FIRST_GRID = 1;
 const FIRST_ARMOR = 5;
 const FIRST_MAIN = 9;
 const FIRST_HOTBAR = 36;
@@ -51,10 +64,11 @@ const ownSlotAt = (index: number): OwnSlot | undefined => {
     return undefined;
 };
 
-/** Every window slot in order; the crafting grid and result are slots nothing reads. */
-const SLOTS: readonly OwnSlot[] = Array.from(
-    { length: WINDOW_SLOTS },
-    (_, index) => ownSlotAt(index) ?? { container: 'cursor', slot: -1 - index }
+/** Every window slot in order; the result is a slot nothing reads. */
+const SLOTS: readonly InventorySlot[] = Array.from({ length: WINDOW_SLOTS }, (_, index) =>
+    index >= FIRST_GRID && index < FIRST_ARMOR
+        ? { container: 'crafting', slot: index - FIRST_GRID }
+        : (ownSlotAt(index) ?? { container: 'cursor', slot: -1 - index })
 );
 const CURSOR: OwnSlot = { container: 'cursor', slot: 0 };
 
@@ -79,10 +93,10 @@ const armorSlotOf = (wornIn: WornIn, item: Item): number | undefined => {
  * @javaSource InventoryMenu.quickMoveStack
  */
 const quickMoveOf =
-    (read: (slot: OwnSlot) => Item | null, wornIn: WornIn) =>
+    (read: (slot: InventorySlot) => Item | null, wornIn: WornIn) =>
     (index: number, item: Item): readonly QuickMoveRange[] => {
         const range = (start: number, end: number): QuickMoveRange => ({ start, end, reverse: false });
-        if (index >= FIRST_ARMOR && index < FIRST_MAIN) return [range(FIRST_MAIN, WINDOW_SLOTS)];
+        if (index >= FIRST_GRID && index < FIRST_MAIN) return [range(FIRST_MAIN, WINDOW_SLOTS)];
         const armor = armorSlotOf(wornIn, item);
         if (armor !== undefined && read({ container: 'armor', slot: armor }) === null) {
             return [range(FIRST_ARMOR + armor, FIRST_ARMOR + armor + 1)];
@@ -104,28 +118,36 @@ const quickMoveOf =
  * The player's own inventory as a window.
  * @param inventory - The player's inventory.
  * @param wornIn - Where an item is worn, which decides what an armor slot takes.
+ * @param grid - The player's crafting grid, or undefined for a window whose grid takes no clicks.
  */
 export const inventoryWindow = (
     inventory: Pick<HumanInventory, 'container'>,
-    wornIn: WornIn = equippableSlot
-): ClickWindow<OwnSlot> => {
-    const read = ({ container, slot }: OwnSlot): Item | null =>
-        slot < 0 ? null : inventory.container(container).get(slot);
+    wornIn: WornIn = equippableSlot,
+    grid?: WindowGrid
+): ClickWindow<InventorySlot> => {
+    const read = (at: InventorySlot): Item | null => {
+        if (at.container === 'crafting') return grid?.get(at.slot) ?? null;
+        return at.slot < 0 ? null : inventory.container(at.container).get(at.slot);
+    };
     return {
         slots: SLOTS,
         cursor: CURSOR,
         read,
-        write: ({ container, slot }, item) => {
-            if (slot >= 0) inventory.container(container).set(slot, item);
+        write: (at, item) => {
+            if (at.container === 'crafting') grid?.set(at.slot, item);
+            else if (at.slot >= 0) inventory.container(at.container).set(at.slot, item);
         },
-        clickable: (index) => ownSlotAt(index) !== undefined,
+        clickable: (index) =>
+            ownSlotAt(index) !== undefined || (grid !== undefined && index >= FIRST_GRID && index < FIRST_ARMOR),
         capacity: ({ container, slot }, item) => {
+            if (container === 'crafting') return grid === undefined ? 0 : item.getMaxAmount();
             if (slot < 0) return 0;
             if (container !== 'armor') return item.getMaxAmount();
             return armorSlotOf(wornIn, item) === slot ? ARMOR_SLOT_CAPACITY : 0;
         },
         swapSlot: ownSwapSlot,
         quickMove: quickMoveOf(read, wornIn),
+        // Not out of the crafting grid, as vanilla's inventory menu gathers nothing from it.
         gathersFrom: (index) => ownSlotAt(index) !== undefined
     };
 };
