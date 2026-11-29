@@ -20,7 +20,7 @@ import type { BlockPosition, HookBlock } from '@jsprismarine/blocks';
 import { defineFamily } from '../family';
 import { faceOfFacingDirection, offset } from '../geometry';
 import { bareName, sibling, stateBoolean, stateNumber } from '../state';
-import type { BlockEntityData, WorldActions } from '../world';
+import type { BlockEntityData, CommandDialect, WorldActions } from '../world';
 
 /** The record field a command block's state is kept under. */
 export const COMMAND_BLOCK_FIELD = 'commandBlock';
@@ -37,6 +37,11 @@ export const DEFAULT_COMMAND_BLOCK_NAME = '!';
 /** What a command block keeps besides its block. */
 export interface CommandBlockState {
     readonly command: string;
+    /**
+     * The edition of the client that last set the command, whose syntax it runs in. A block no
+     * Java client set is Bedrock's, as the world format is.
+     */
+    readonly dialect: CommandDialect;
     /** The name it runs as; empty for {@link DEFAULT_COMMAND_BLOCK_NAME}. */
     readonly customName: string;
     readonly lastOutput: string;
@@ -79,6 +84,7 @@ export const commandBlockIdentifier = (mode: CommandBlockMode, like = 'minecraft
 /** A new block's state: no command, and always active for a chain block, as Java places one. */
 export const defaultCommandBlockState = (mode: CommandBlockMode): CommandBlockState => ({
     command: '',
+    dialect: 'bedrock',
     customName: '',
     lastOutput: '',
     trackOutput: true,
@@ -106,6 +112,7 @@ export const commandBlockStateOf = (
     const count = (value: unknown, fallback: number): number => (typeof value === 'number' ? value : fallback);
     return {
         command: text(stored.command, defaults.command),
+        dialect: stored.dialect === 'java' ? 'java' : defaults.dialect,
         customName: text(stored.customName, defaults.customName),
         lastOutput: text(stored.lastOutput, defaults.lastOutput),
         trackOutput: flag(stored.trackOutput, defaults.trackOutput),
@@ -174,7 +181,7 @@ const markConditionMet = (world: WorldActions, located: Located): boolean => {
  * @javaSource BaseCommandBlock.performCommand
  */
 const perform = (world: WorldActions, located: Located): void => {
-    const { command, customName, trackOutput } = located.state;
+    const { command, customName, trackOutput, dialect } = located.state;
     if (command.trim() === '') {
         update(world, located, { successCount: 0 });
         return;
@@ -182,7 +189,8 @@ const perform = (world: WorldActions, located: Located): void => {
     const run = world.runCommand?.(
         located.block.position,
         command,
-        customName === '' ? DEFAULT_COMMAND_BLOCK_NAME : customName
+        customName === '' ? DEFAULT_COMMAND_BLOCK_NAME : customName,
+        dialect
     );
     update(world, located, {
         successCount: run?.successCount ?? 0,
@@ -276,6 +284,8 @@ export interface CommandBlockEdit {
     /** Bedrock's "Needs Redstone"; off is always active. */
     readonly needsRedstone: boolean;
     readonly command: string;
+    /** The edition of the client that made the edit. Absent, the block keeps the one it has. */
+    readonly dialect?: CommandDialect;
     /** Absent, as Java's screen sends none, the block keeps the name it has. */
     readonly customName?: string;
     readonly trackOutput: boolean;
@@ -306,6 +316,7 @@ export const editCommandBlock = (world: WorldActions, position: BlockPosition, e
         state: {
             ...before.state,
             command: edit.command,
+            dialect: edit.dialect ?? before.state.dialect,
             customName: edit.customName ?? before.state.customName,
             trackOutput: edit.trackOutput,
             lastOutput: edit.trackOutput ? before.state.lastOutput : '',

@@ -27,6 +27,7 @@ import type {
     MinecartContents
 } from '@jsprismarine/block-behaviors';
 import type { CommandHost } from '@jsprismarine/commands';
+import type { SelectorDialect } from '@jsprismarine/commands/selector';
 import type { Difficulty, TickKind, Weather } from '@jsprismarine/engine-systems';
 import type { EntityActuator, EntityInstance } from '@jsprismarine/entities';
 import type { FeatureWorld } from '@jsprismarine/features';
@@ -434,12 +435,19 @@ export interface ContentLevelFacts {
      * Runs a command as a command block at a position, from the middle of the block.
      *
      * @param name - The name the command runs as.
+     * @param dialect - The edition whose syntax the command is written in.
      * @param entityId - The runtime id of the entity the command runs as, a command block
      *   minecart, which also places it; left out for a command block.
      * @returns What it reported, or undefined where command blocks do not run: no command layer
      *   stands behind the level, or its `commandblocksenabled` game rule is off.
      */
-    runCommand?(at: ContentPosition, command: string, name: string, entityId?: number): CommandRun | undefined;
+    runCommand?(
+        at: ContentPosition,
+        command: string,
+        name: string,
+        dialect: SelectorDialect,
+        entityId?: number
+    ): CommandRun | undefined;
 }
 
 /**

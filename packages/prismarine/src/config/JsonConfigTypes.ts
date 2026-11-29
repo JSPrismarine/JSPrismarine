@@ -188,6 +188,8 @@ export interface ConfigFile {
     'education-features'?: boolean;
     /** Which edition decides what flowing water and lava wash away. */
     'fluid-replacement'?: 'java' | 'bedrock';
+    /** Which edition's command syntax the console reads. */
+    'console-command-dialect'?: 'java' | 'bedrock';
     /** Chunks past view distance before an entity leaves a player's screen. @minimum 0 */
     'entity-tracking-hysteresis'?: number;
     /** Ticks between entity visibility passes. @asType integer @minimum 1 */
@@ -362,6 +364,7 @@ export const CONFIG_KEY_ORDER = [
     'server-authoritative-block-breaking',
     'education-features',
     'fluid-replacement',
+    'console-command-dialect',
     'entity-tracking-hysteresis',
     'entity-tracking-interval',
     'keep-alive-interval',

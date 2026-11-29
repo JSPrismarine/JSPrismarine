@@ -9,6 +9,7 @@
  * what is left is compiling each file and presenting the tags in the shape
  * `@jsprismarine/mcfunction` reads.
  */
+import type { SelectorDialect } from '@jsprismarine/commands/selector';
 import type { Diagnostic, FunctionTag, FunctionTagLookup } from '@jsprismarine/mcfunction';
 import { FunctionRegistry, compileFunction } from '@jsprismarine/mcfunction';
 import type { Definition } from '@jsprismarine/packs';
@@ -31,6 +32,8 @@ export interface FunctionContent {
     readonly functions: ReadonlyMap<string, Definition>;
     /** The merged tags, read for the `function` registry alone. */
     readonly tags?: Pick<ContentTags, 'has' | 'members' | 'tags'>;
+    /** The ids of the functions a behavior pack holds, whose lines are Bedrock commands. */
+    readonly bedrock?: ReadonlySet<string>;
 }
 
 /** What a pack stack's function half amounts to. */
@@ -43,6 +46,11 @@ export interface ServerFunctions {
     readonly tagIds: readonly string[];
     /** Everything compiling reported. A file that did not compile is left out. */
     readonly diagnostics: readonly Diagnostic[];
+    /**
+     * The edition a function's lines are written in: `bedrock` for a behavior pack's function,
+     * `java` for a datapack's.
+     */
+    dialectOf(functionId: string): SelectorDialect;
 }
 
 /**
@@ -80,11 +88,13 @@ export const loadServerFunctions = (content: FunctionContent): ServerFunctions =
         if (compiled.function) functions.add(compiled.function, definition.pack);
     }
 
+    const bedrock = content.bedrock ?? new Set<string>();
     return {
         functions,
         tags: tagLookupOf(content.tags),
         tagIds: content.tags?.tags(FUNCTION_TAG_REGISTRY) ?? [],
-        diagnostics
+        diagnostics,
+        dialectOf: (functionId) => (bedrock.has(functionId) ? 'bedrock' : 'java')
     };
 };
 

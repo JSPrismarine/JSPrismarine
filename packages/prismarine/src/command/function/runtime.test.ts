@@ -11,6 +11,8 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import type { CommandSource } from '@jsprismarine/commands';
+import { createCommandSource } from '@jsprismarine/commands';
+import { testCommandHost } from '@jsprismarine/commands/testing';
 import type { Diagnostic } from '@jsprismarine/mcfunction';
 import { load } from '@jsprismarine/packs';
 import { afterAll, describe, expect, it } from 'vitest';
@@ -57,11 +59,8 @@ const runtimeOver = (content: FunctionContent, forksPerLine = 1) => {
     return { runtime, lines, diagnostics };
 };
 
-/** A source whose only live method is the one the runtime calls. */
-const source = (): CommandSource => {
-    const stack = { withSilent: () => stack } as unknown as CommandSource;
-    return stack;
-};
+/** A source over a host that answers nothing; the runtime only derives sources from it. */
+const source = (): CommandSource => createCommandSource({ host: testCommandHost() });
 
 describe('the function runtime over a datapack', () => {
     it('runs the lines of a function the loader routed', () => {

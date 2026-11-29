@@ -144,11 +144,16 @@ const pistonArmFromNbt = (nbt: NBTTagCompound): NonNullable<BlockEntityData['pis
 const COMMAND_BLOCK_ID = 'CommandBlock';
 
 /**
+ * The tag a command block a Java client set keeps its dialect under. Neither edition writes it.
+ */
+const COMMAND_DIALECT_TAG = 'JSPrismarineCommandDialect';
+
+/**
  * Each field of a command block's state and the Bedrock tag that holds it, as the game writes a
  * `CommandBlock` compound and the client reads one to fill its command block screen.
  */
 const COMMAND_BLOCK_TAGS: readonly {
-    readonly field: keyof CommandBlockState;
+    readonly field: Exclude<keyof CommandBlockState, 'dialect'>;
     readonly tag: string;
     readonly width: 'string' | 'byte' | 'int';
 }[] = [
@@ -171,6 +176,7 @@ const COMMAND_BLOCK_TAGS: readonly {
 const commandBlockFromNbt = (nbt: NBTTagCompound): Partial<Record<keyof CommandBlockState, unknown>> | undefined => {
     if (nbt.getString('id', '') !== COMMAND_BLOCK_ID) return undefined;
     const state: Partial<Record<keyof CommandBlockState, unknown>> = {};
+    if (nbt.getString(COMMAND_DIALECT_TAG, '') === 'java') state.dialect = 'java';
     for (const { field, tag, width } of COMMAND_BLOCK_TAGS) {
         if (!nbt.has(tag)) continue;
         state[field] =
@@ -186,6 +192,9 @@ const commandBlockFromNbt = (nbt: NBTTagCompound): Partial<Record<keyof CommandB
 /** Writes a command block's state under the compound's own tags. */
 const applyCommandBlockToNbt = (nbt: NBTTagCompound, state: unknown): void => {
     if (typeof state !== 'object' || state === null) return;
+    // Only a Java command needs the tag, so a block Bedrock wrote keeps the compound Bedrock writes.
+    if (Reflect.get(state, 'dialect') === 'java') nbt.addValue(COMMAND_DIALECT_TAG, new Types.StringVal('java'));
+    else nbt.remove(COMMAND_DIALECT_TAG);
     for (const { field, tag, width } of COMMAND_BLOCK_TAGS) {
         const value: unknown = Reflect.get(state, field);
         if (width === 'string' && typeof value === 'string') nbt.addValue(tag, new Types.StringVal(value));

@@ -1087,7 +1087,13 @@ export class EntityRuntime implements EntityScene {
             // As the cart, from where it stands, as Java's `MinecartCommandBase` source is, so `@s`
             // is the cart.
             activateMinecartCommand(entity, this.world.level.gameTime(), (command, name) =>
-                this.world.level.runCommand?.(blockPositionOf(entity.body.position), command, name, entity.id)
+                this.world.level.runCommand?.(
+                    blockPositionOf(entity.body.position),
+                    command,
+                    name,
+                    'bedrock',
+                    entity.id
+                )
             );
         }
     };

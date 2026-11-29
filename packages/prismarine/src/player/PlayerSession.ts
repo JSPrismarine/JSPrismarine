@@ -1,3 +1,4 @@
+import type { SelectorDialect } from '@jsprismarine/commands/selector';
 import type { GenerationPriority } from '@jsprismarine/chunkgen';
 import { CombatTracker } from './combatTracker';
 import { Vector3 } from '@jsprismarine/math';
@@ -3272,6 +3273,11 @@ export default class PlayerSession {
     /** The command level the player runs at: the `level` meta, or 4 for an operator. */
     public getCommandLevel(): CommandPermissionLevel {
         return this.server.getPermissionManager().commandLevelOf(this.identity);
+    }
+
+    /** The edition of the player's client, whose command syntax what they type is read in. */
+    public getCommandDialect(): SelectorDialect {
+        return this.presenter.edition;
     }
 
     /**

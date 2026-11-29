@@ -246,6 +246,23 @@ describe('config', () => {
             }
         });
 
+        it("reads the console's commands in Java's syntax unless told to read Bedrock's", async () => {
+            expect(config.getConsoleCommandDialect()).toBe('java');
+
+            for (const [configured, expected] of [
+                ['"java"', 'java'],
+                ['"bedrock"', 'bedrock'],
+                ['"pocket"', 'java']
+            ] as const) {
+                writeFileSync(path.join(configDirectory, 'config.json'), `{"console-command-dialect":${configured}}`);
+
+                const reconfigured = new Config();
+                await reconfigured.enable();
+
+                expect(reconfigured.getConsoleCommandDialect(), configured).toBe(expected);
+            }
+        });
+
         it('leaves Education Edition features off unless config.json turns them on', async () => {
             expect(config.getEducationFeatures()).toBe(false);
 

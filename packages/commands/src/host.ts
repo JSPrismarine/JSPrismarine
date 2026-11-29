@@ -853,7 +853,11 @@ export interface CommandSource {
     readonly permissionLevel: number;
     /** True inside a function, where output does not reach chat. */
     readonly silent: boolean;
-    /** Which grammar a selector in this command's arguments is read with. */
+    /**
+     * The edition whose command language this source's text is written in: a player's client
+     * edition, `bedrock` for a script or a behavior pack function, `java` for a datapack function.
+     * Where a command line came from decides it, never who reads the output.
+     */
     readonly dialect: SelectorDialect;
     /** The `execute store` sinks waiting for this command's result. */
     readonly stores: readonly CommandResultSink[];
@@ -864,6 +868,8 @@ export interface CommandSource {
     withDimension(dimension: string): CommandSource;
     withAnchor(anchor: EntityAnchor): CommandSource;
     withSilent(silent: boolean): CommandSource;
+    /** The same source running text of another edition, as `/function` does for the lines of a function. */
+    withDialect(dialect: SelectorDialect): CommandSource;
     /** Adds an `execute store` sink, keeping the ones already attached. */
     withStore(sink: CommandResultSink): CommandSource;
 
@@ -992,6 +998,10 @@ class StackCommandSource implements CommandSource {
 
     public withSilent(silent: boolean): CommandSource {
         return this.derive({ silent });
+    }
+
+    public withDialect(dialect: SelectorDialect): CommandSource {
+        return dialect === this.state.dialect ? this : this.derive({ dialect });
     }
 
     public withStore(sink: CommandResultSink): CommandSource {

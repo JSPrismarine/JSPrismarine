@@ -103,6 +103,8 @@ export const withBehaviorPackFunctions = (content: FunctionContent, packs: Behav
         registry === FUNCTION_TAG_REGISTRY && tag === TICK_FUNCTION_TAG && packs.tick.length > 0;
     return {
         functions: new Map([...content.functions, ...packs.functions]),
+        // A pack's file replaces a datapack function of the same id, so its id is Bedrock's.
+        bedrock: new Set([...(content.bedrock ?? []), ...packs.functions.keys()]),
         tags: {
             has: (registry, tag) => addsTick(registry, tag) || (tags?.has(registry, tag) ?? false),
             members: (registry, tag) => {

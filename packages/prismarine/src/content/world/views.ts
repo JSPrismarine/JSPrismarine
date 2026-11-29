@@ -331,7 +331,7 @@ const blockActionsOf = (
         playRecord: (position, record) => adapter.effects.playRecord?.(position, record),
         ringBell: (position) => adapter.entities.ringBell?.(position),
         redstoneActivated: (activation) => adapter.effects.redstoneActivated?.(activation),
-        runCommand: (position, command, name) => adapter.level.runCommand?.(position, command, name),
+        runCommand: (position, command, name, dialect) => adapter.level.runCommand?.(position, command, name, dialect),
         spawnParticle: (position, particle) => adapter.effects.spawnParticle(position, particle),
         // The block hook carries no tick type, so the tick is scheduled for whatever stands
         // at the position now, which is what Java's `Block.scheduleTick` does too.

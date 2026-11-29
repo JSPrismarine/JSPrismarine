@@ -2,6 +2,9 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import type { CommandSource } from '@jsprismarine/commands';
+import { createCommandSource } from '@jsprismarine/commands';
+import { testCommandHost } from '@jsprismarine/commands/testing';
+import type { Definition } from '@jsprismarine/packs';
 import { afterAll, describe, expect, it } from 'vitest';
 
 import { readBehaviorPackFunctions, withBehaviorPackFunctions } from './behaviorPackFunctions';
@@ -29,27 +32,35 @@ const write = (root: string, files: Record<string, string>): void => {
     }
 };
 
-/** The runtime over the packs' functions, plus the command lines its dispatcher was handed. */
-const runtimeOver = (directories: readonly string[]) => {
+/**
+ * The runtime over the packs' functions and any datapack functions given, plus the command lines
+ * its dispatcher was handed and the dialect each was handed in.
+ */
+const runtimeOver = (directories: readonly string[], datapack: ReadonlyMap<string, Definition> = new Map()) => {
     const lines: string[] = [];
+    const dialects: string[] = [];
     const runtime = new FunctionRuntime({
         loaded: loadServerFunctions(
-            withBehaviorPackFunctions({ functions: new Map() }, readBehaviorPackFunctions(directories))
+            withBehaviorPackFunctions({ functions: datapack }, readBehaviorPackFunctions(directories))
         ),
-        dispatch: (commandLine) => {
+        dispatch: (commandLine, source) => {
             lines.push(commandLine);
+            dialects.push(source.dialect);
             return { result: 1, forks: 1 };
         },
         report: () => {}
     });
-    return { runtime, lines };
+    return { runtime, lines, dialects };
 };
 
-/** A source whose only live method is the one the runtime calls. */
-const source = (): CommandSource => {
-    const stack = { withSilent: () => stack } as unknown as CommandSource;
-    return stack;
-};
+/** A datapack function, as the pack loader files one. */
+const datapackFunction = (identifier: string, data: string): [string, Definition] => [
+    identifier,
+    { identifier, registry: 'functions', pack: 'datapack', path: `${identifier}.mcfunction`, data }
+];
+
+/** The source a tick or `/function` starts a function with, in Java's dialect. */
+const source = (): CommandSource => createCommandSource({ host: testCommandHost(), dialect: 'java' });
 
 describe('behavior pack functions', () => {
     it('runs a function by its path under functions/', () => {
@@ -58,6 +69,19 @@ describe('behavior pack functions', () => {
 
         expect(runtime.run('minecraft:init/ouch', source()).commands).toBe(1);
         expect(lines).toEqual(['say ouch']);
+    });
+
+    it('runs a behavior pack function’s lines as Bedrock commands, whoever called it', () => {
+        const pack = behaviorPack({ 'functions/init/ouch.mcfunction': 'say ouch\n' });
+        const { runtime, lines, dialects } = runtimeOver(
+            [pack],
+            new Map([datapackFunction('fixture:outer', 'say before\nfunction minecraft:init/ouch\nsay after\n')])
+        );
+
+        runtime.run('fixture:outer', source());
+
+        expect(lines).toEqual(['say before', 'say ouch', 'say after']);
+        expect(dialects).toEqual(['java', 'bedrock', 'java']);
     });
 
     it('runs what an edited file says once the files are read again, as /reload does', () => {
