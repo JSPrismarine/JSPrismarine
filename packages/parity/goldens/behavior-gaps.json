@@ -3817,6 +3817,16 @@
             "reason": "MapItemSavedData.scaled changed its bytecode in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/prismarine/src/world/savedMap.ts then.",
             "reference": "Java 26.4-pre-1"
         },
+        "preview:MerchantOffer.getModifiedCostCount": {
+            "kind": "deferred",
+            "reason": "MerchantOffer.getModifiedCostCount changed its bytecode in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/prismarine/src/editions/java/javaMerchant.ts then.",
+            "reference": "Java 26.4-pre-1"
+        },
+        "preview:MerchantOffer.satisfiedBy": {
+            "kind": "deferred",
+            "reason": "MerchantOffer.satisfiedBy changed its bytecode in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/prismarine/src/inventory/merchantTrade.ts then.",
+            "reference": "Java 26.4-pre-1"
+        },
         "preview:Mth.cos": {
             "kind": "deferred",
             "reason": "Mth.cos changed its bytecode in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/entity-goals/src/javaMth.ts then.",
@@ -4064,11 +4074,6 @@
         "containers:recipe-book": {
             "kind": "deferred",
             "reason": "In Java: A client is sent the recipes it knows, fills the crafting grid from its recipe book and keeps its settings. For a Java client here: play/clientbound/update_recipes is never sent; play/clientbound/recipe_book_add is never sent; play/clientbound/recipe_book_remove is never sent; play/clientbound/recipe_book_settings is never sent; play/serverbound/place_recipe is not read; play/clientbound/place_ghost_recipe is never sent; play/serverbound/recipe_book_change_settings is not read; play/serverbound/recipe_book_seen_recipe is not read.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3769"
-        },
-        "containers:trading": {
-            "kind": "deferred",
-            "reason": "In Java: A client is shown a villager's offers and chooses one. For a Java client here: play/clientbound/merchant_offers is never sent; play/serverbound/select_trade is not read.",
             "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3769"
         },
         "containers:use-items": {
