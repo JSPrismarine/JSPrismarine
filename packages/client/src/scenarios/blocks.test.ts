@@ -582,6 +582,78 @@ describe('walking-into-fire', { tags: ['real-data'] }, () => {
     });
 });
 
+describe('pressure-plate-rules', { tags: ['real-data'] }, () => {
+    const STAND = { x: 220.5, y: -60, z: 220.5 };
+    const PLATE = { x: 222, y: -60, z: 220 };
+    const LAMP = { x: 223, y: -60, z: 220 };
+
+    it('leaves a stone plate up under a dropped item, as Java senses only living entities', async () => {
+        const player = await jsp.join('ItemDropper');
+        // Out of pickup reach of the plate, so the item stays where it lands.
+        await standAt(player, { x: 216.5, y: -60, z: 220.5 });
+        await clearItems(player);
+        await place(PLATE, 'minecraft:stone_pressure_plate');
+        await place(LAMP, 'minecraft:redstone_lamp');
+        // A shaft of glass over the plate, so the item a block broken above it drops falls onto it.
+        await jsp.command(
+            `fill ${PLATE.x - 1} ${PLATE.y} ${PLATE.z - 1} ${PLATE.x + 1} ${PLATE.y + 3} ${PLATE.z + 1} minecraft:glass keep`
+        );
+        await place({ ...PLATE, y: PLATE.y + 1 }, 'minecraft:air');
+        await place({ ...PLATE, y: PLATE.y + 2 }, 'minecraft:stone');
+        await jsp.command(`setblock ${PLATE.x} ${PLATE.y + 2} ${PLATE.z} minecraft:air destroy`);
+        const onPlate = () =>
+            overworld()
+                .getActors()
+                .some((actor) => {
+                    if (actor.getType() !== 'minecraft:item') return false;
+                    const position = actor.getPosition();
+                    return Math.floor(position.getY()) === PLATE.y && Math.floor(position.getX()) === PLATE.x;
+                });
+        await jsp.until(onPlate, 'the dropped stone never landed on the plate');
+
+        await jsp.tick(20);
+
+        expect(onPlate(), 'the item still lies on the plate').toBe(true);
+        expect(serverBlockName(LAMP), 'the lamp stays unlit with only an item on the plate').toBe(
+            'minecraft:redstone_lamp'
+        );
+        expect(await found(PLATE, 'minecraft:stone_pressure_plate ["redstone_signal"=0]')).toBe(true);
+
+        await clearItems(player);
+        await jsp.command(
+            `fill ${PLATE.x - 1} ${PLATE.y} ${PLATE.z - 1} ${PLATE.x + 1} ${PLATE.y + 3} ${PLATE.z + 1} minecraft:air`
+        );
+        player.leave();
+        await jsp.tick();
+    });
+
+    it('refuses a pressure plate placed on top of another one', async () => {
+        const player = await jsp.join('PlateStacker');
+        await jsp.command(`gamemode survival ${player.name}`);
+        await standAt(player, STAND);
+        await clearItems(player);
+        await place(PLATE, 'minecraft:stone_pressure_plate');
+        await jsp.command(`replaceitem entity ${player.name} slot.hotbar 0 minecraft:stone_pressure_plate 1`);
+        const held = () => player.session()?.getInventory().equipment('mainhand');
+        await jsp.until(
+            () => held()?.getName() === 'minecraft:stone_pressure_plate',
+            `${player.name} was never handed the plate`
+        );
+
+        await useItemOn(player, PLATE);
+        await jsp.tick(5);
+
+        expect(serverBlockName({ ...PLATE, y: PLATE.y + 1 }), 'nothing stands on the plate').toBe('minecraft:air');
+        expect(serverBlockName(PLATE)).toBe('minecraft:stone_pressure_plate');
+        expect(held()?.getAmount(), 'the plate stays in hand').toBe(1);
+        expect(player.world.actorsOfType('minecraft:item'), 'no plate popped off').toHaveLength(0);
+
+        await jsp.command(`setblock ${PLATE.x} ${PLATE.y} ${PLATE.z} minecraft:air`);
+        player.leave();
+        await jsp.tick();
+    });
+});
+
 describe('block-toggle-sounds', { tags: ['real-data'] }, () => {
     const STAND = { x: 180.5, y: -60, z: 180.5 };
     const AT = { x: 180, y: -60, z: 182 };
