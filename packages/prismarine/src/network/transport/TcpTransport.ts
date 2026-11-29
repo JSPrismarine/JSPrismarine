@@ -80,6 +80,12 @@ export class TcpTransportConnection implements TransportConnection {
         };
     }
 
+    /** Frees the ciphers, once the socket has closed. */
+    public closed(): void {
+        this.cipher?.out.close?.();
+        this.cipher?.in.close?.();
+    }
+
     /** The bytes the socket read, decrypted once the stream is encrypted. */
     public decrypt(chunk: Buffer): Buffer {
         return this.cipher === undefined ? chunk : this.cipher.in.update(chunk);
@@ -205,6 +211,9 @@ export class TcpTransport extends KeyedTransport<TcpTransportConnection, Socket>
         };
         socket.on('data', read);
         if (first !== undefined) read(first);
-        socket.once('close', () => this.forget(socket, 'closed'));
+        socket.once('close', () => {
+            this.forget(socket, 'closed');
+            connection.closed();
+        });
     }
 }
