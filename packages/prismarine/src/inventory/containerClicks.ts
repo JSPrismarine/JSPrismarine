@@ -55,7 +55,10 @@ export interface ClickWindow<S> extends StackSlots<S> {
     capacity(slot: S, item: Item): number;
     /** The slot a number key's `swap` trades with: a hotbar slot, or the off hand for 40. */
     swapSlot(button: number): S | undefined;
-    /** Where a shift-click moves the stack in a slot, in the order vanilla tries them. */
+    /**
+     * Where a shift-click moves the stack in a slot: ranges in the order vanilla tries them, each
+     * tried only when every one before it took nothing.
+     */
     quickMove(index: number, item: Item): readonly QuickMoveRange[];
     /** Whether a double-click gathers from the slot. */
     gathersFrom(index: number): boolean;
@@ -234,9 +237,11 @@ export const clickWindow = <S>(window: ClickWindow<S>, click: ContainerClick, cr
         case 'quickMove': {
             const held = window.read(slot);
             if (held === null) return NOT_APPLIED;
+            // Each range is tried only when the ones before it took nothing, as vanilla's menus
+            // fall back to the next range only when a move into the first fails outright.
             for (const range of window.quickMove(index, held)) {
                 moveIntoRange(window, slot, range);
-                if (window.read(slot) === null) break;
+                if (window.read(slot)?.getAmount() !== held.getAmount()) break;
             }
             return { applied: true, thrown: [] };
         }

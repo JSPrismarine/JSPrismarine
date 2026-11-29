@@ -1,4 +1,5 @@
-import { Gametype } from '@jsprismarine/minecraft';
+import type { Vector3 } from '@jsprismarine/math';
+import { Gametype, WindowTypes } from '@jsprismarine/minecraft';
 
 import { advancementItemCrafted } from '../../advancement/triggers';
 import CraftingInput from '../../crafting/CraftingInput';
@@ -15,6 +16,12 @@ import { otherViewersOf, windowBlockOf } from '../../inventory/containerViewers'
 import { INVENTORY_RESULT_SLOT, inventoryWindow } from '../../inventory/inventoryWindow';
 import type { InventorySlot, WindowGrid } from '../../inventory/inventoryWindow';
 import { isStorageScreen, storageWindow } from '../../inventory/storageWindow';
+import {
+    WORKBENCH_GRID_SLOTS,
+    WORKBENCH_OWN_SLOTS_FROM_END,
+    WORKBENCH_RESULT_SLOT,
+    workbenchWindow
+} from '../../inventory/workbenchWindow';
 import type { StorageSlot } from '../../inventory/storageWindow';
 import { FURNACE_RESULT_SLOT, isCookingStation, stationCooks } from '../../world/cooking';
 import type { Item } from '../../item/Item';
@@ -32,6 +39,18 @@ const INVENTORY_GRID_SLOTS = CraftingInput.SMALL * CraftingInput.SMALL;
 
 /** The inventory window's main inventory and hotbar, which a shift-clicked result fills from the hotbar's end. */
 const OWN_SLOTS_FROM_END: QuickMoveRange = { start: 9, end: 45, reverse: true };
+
+/** A window with a crafting grid in it, and what taking its result reads. */
+interface CraftingWindow {
+    readonly window: ClickWindow<InventorySlot>;
+    readonly grid: WindowGrid;
+    /** The grid's side: 2 for the inventory's, 3 for a crafting table's. */
+    readonly side: number;
+    /** The player's slots a shift-clicked result fills. */
+    readonly own: QuickMoveRange;
+    /** The crafting table's position, which the craft event names, or undefined for the inventory's grid. */
+    readonly station: Vector3 | undefined;
+}
 
 /** The most crafts one shift-click or Ctrl+Q makes, which a stack's worth of ingredients bounds. */
 const MAX_CRAFTS_AT_ONCE = 64;
@@ -71,14 +90,18 @@ export default class ClickContainerHandler implements IntentHandler<'clickContai
                     ? this.clickInventory(session, click, creative, services)
                     : blockWindow === undefined
                       ? []
-                      : this.clickBlock(session, blockWindow, click, creative, step);
+                      : blockWindow.screen === WindowTypes.WORKBENCH
+                        ? this.clickWorkbench(session, blockWindow, click, creative, services)
+                        : this.clickBlock(session, blockWindow, click, creative, step);
             if (thrown.length > 0)
                 step.output(session.getWorld().dropFromPlayer(player, [...thrown], session.runtimeId));
         }
 
         step.output(session.sendInventory());
         step.output(session.sendOwnSlot('cursor', 0));
-        if (blockWindow !== undefined) {
+        if (blockWindow?.screen === WindowTypes.WORKBENCH) {
+            step.output(session.presenter.showContainerSlots(blockWindow, this.workbenchSlots(session, services)));
+        } else if (blockWindow !== undefined) {
             const contents = openContainerContents(session, windowBlockOf(blockWindow), blockWindow.identifier);
             step.output(
                 session.presenter.showContainerSlots(
@@ -111,7 +134,54 @@ export default class ClickContainerHandler implements IntentHandler<'clickContai
         };
         const window = inventoryWindow(player.getInventory(), undefined, grid);
         if (click.slot !== INVENTORY_RESULT_SLOT) return clickWindow(window, click, creative).thrown;
-        return this.takeCraft(session, window, grid, click, creative, services);
+        return this.takeCraft(
+            session,
+            { window, grid, side: CraftingInput.SMALL, own: OWN_SLOTS_FROM_END, station: undefined },
+            click,
+            creative,
+            services
+        );
+    }
+
+    /**
+     * Carries a click out in a crafting table's screen, over the player's 3x3 crafting grid. A click
+     * on the grid's result crafts instead of moving a stack.
+     * @returns What the click threw.
+     */
+    private clickWorkbench(
+        session: PlayerSession,
+        open: OpenBlockContainer,
+        click: ContainerClick,
+        creative: boolean,
+        services: InputContext['services']
+    ): readonly Item[] {
+        const player = session.getPlayer();
+        const input = player.getCraftingInput();
+        input.useGrid(CraftingInput.LARGE);
+        const grid: WindowGrid = { get: (slot) => input.get(slot), set: (slot, item) => input.set(slot, item) };
+        const window = workbenchWindow(player.getInventory(), grid);
+        if (click.slot !== WORKBENCH_RESULT_SLOT) return clickWindow(window, click, creative).thrown;
+        return this.takeCraft(
+            session,
+            { window, grid, side: CraftingInput.LARGE, own: WORKBENCH_OWN_SLOTS_FROM_END, station: open.position },
+            click,
+            creative,
+            services
+        );
+    }
+
+    /**
+     * The crafting table's grid and the stack it makes, by the window slot the client shows each in:
+     * 0 the result, then the grid from 1.
+     */
+    private workbenchSlots(session: PlayerSession, services: InputContext['services']) {
+        const input = session.getPlayer().getCraftingInput();
+        const grid = Array.from({ length: WORKBENCH_GRID_SLOTS }, (_, slot) => input.get(slot));
+        const made = gridCraftOf(services.content, grid, CraftingInput.LARGE, () => session.getWorld().getLevel());
+        return [
+            { slot: WORKBENCH_RESULT_SLOT, item: made?.output ?? null },
+            ...grid.map((item, slot) => ({ slot: WORKBENCH_RESULT_SLOT + 1 + slot, item }))
+        ];
     }
 
     /**
@@ -125,16 +195,14 @@ export default class ClickContainerHandler implements IntentHandler<'clickContai
      */
     private takeCraft(
         session: PlayerSession,
-        window: ClickWindow<InventorySlot>,
-        grid: WindowGrid,
+        { window, grid, side, own, station }: CraftingWindow,
         { input, button }: ContainerClick,
         creative: boolean,
         services: InputContext['services']
     ): readonly Item[] {
         const inventory = session.getPlayer().getInventory();
-        const slots = () => Array.from({ length: INVENTORY_GRID_SLOTS }, (_, slot) => grid.get(slot));
-        const craft = () =>
-            gridCraftOf(services.content, slots(), CraftingInput.SMALL, () => session.getWorld().getLevel());
+        const slots = () => Array.from({ length: side * side }, (_, slot) => grid.get(slot));
+        const craft = () => gridCraftOf(services.content, slots(), side, () => session.getWorld().getLevel());
         const thrown: Item[] = [];
         const spend = (made: GridCraft): void => {
             const spent = spendGridCraft(grid, made, (left) => {
@@ -144,7 +212,7 @@ export default class ClickContainerHandler implements IntentHandler<'clickContai
             advancementItemCrafted(session, made.recipeId, spent);
             services.events.post(
                 'playerCraft',
-                new PlayerCraftEvent(session, session.getWorld(), made.output, undefined)
+                new PlayerCraftEvent(session, session.getWorld(), made.output, station)
             );
         };
         const carried = window.read(window.cursor);
@@ -165,12 +233,8 @@ export default class ClickContainerHandler implements IntentHandler<'clickContai
             case 'quickMove': {
                 for (let crafts = 0; crafts < MAX_CRAFTS_AT_ONCE; crafts++) {
                     const made = craft();
-                    if (
-                        made === undefined ||
-                        roomInRange(window, made.output, OWN_SLOTS_FROM_END) < made.output.getAmount()
-                    )
-                        break;
-                    placeInRange(window, made.output, OWN_SLOTS_FROM_END);
+                    if (made === undefined || roomInRange(window, made.output, own) < made.output.getAmount()) break;
+                    placeInRange(window, made.output, own);
                     spend(made);
                 }
                 break;
