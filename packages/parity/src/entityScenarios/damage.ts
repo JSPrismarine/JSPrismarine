@@ -38,6 +38,7 @@ import { javaEntityTypeToBedrock } from '@jsprismarine/mapping';
 
 const LIVING = 'net/minecraft/world/entity/LivingEntity';
 const ENTITY = 'net/minecraft/world/entity/Entity';
+const BASE_FIRE_BLOCK = 'net/minecraft/world/level/block/BaseFireBlock';
 
 /** One method of a pinned Java class, which a scenario reads its constants from. */
 const javaMethod = (className: string, method: string) => {
@@ -833,6 +834,40 @@ export const damageScenarios: readonly BehaviorScenario<EntitySubject>[] = [
             return differences.length === 0 ? undefined : differences.join('; ');
         }
     },
+    ...(['minecraft:lava', 'minecraft:fire'] as const).map((medium) => ({
+        name: medium === 'minecraft:lava' ? 'lava-ignites' : 'fire-ignites',
+        java:
+            medium === 'minecraft:lava'
+                ? "A living entity in lava catches fire for Java's fifteen seconds, unless its type is fireImmune."
+                : "A living entity in a fire block catches fire for Java's eight seconds, unless its type is fireImmune.",
+        reference:
+            medium === 'minecraft:lava'
+                ? 'Java Entity.lavaIgnite (igniteForSeconds unless fireImmune), read from the pinned jar'
+                : 'Java BaseFireBlock.fireIgnite (igniteForSeconds unless fireImmune), read from the pinned jar',
+        subjects: lavaSubjects,
+        idOf: (subject: EntitySubject) => subject.javaId,
+        aspects: lavaAspects,
+        run: (subject: EntitySubject) => {
+            const seconds =
+                medium === 'minecraft:lava'
+                    ? javaNumber(ENTITY, 'lavaIgnite', '.igniteForSeconds', 'before')
+                    : javaNumber(BASE_FIRE_BLOCK, 'fireIgnite', '.igniteForSeconds', 'before');
+            const immune = javaFireImmune(subject.javaId);
+            const run = inSandbox(subject.bedrock, medium, (sandbox) => {
+                let burned = 0;
+                sandbox.tick(3, () => {
+                    burned = Math.max(burned, sandbox.entity.body.fireTicks);
+                });
+                return burned;
+            });
+            if (typeof run === 'string') return run;
+            const java = immune ? 0 : seconds * 20;
+            if (run === java) return undefined;
+            return immune
+                ? `it burns for ${run} ticks, where Java's fireImmune never sets it alight`
+                : `it burns for ${run} ticks, where Java sets it alight for ${java}`;
+        }
+    })),
     {
         name: 'water-hurts',
         java: "A living entity Java makes sensitive to water takes Java's drowning blow in water every half second, and no other entity is hurt by water before its air runs out.",
