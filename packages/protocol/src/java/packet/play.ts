@@ -1222,7 +1222,22 @@ export enum JavaEntityDataSerializer {
     Int = 1,
     Float = 3,
     ItemStack = 7,
+    /**
+     * A villager's type, profession and level.
+     * @javaSee EntityDataSerializers.VILLAGER_DATA
+     */
+    VillagerData = 18,
     Pose = 20
+}
+
+/**
+ * A villager's data: its type, the biome it dresses for, its profession, by their ids in the
+ * `minecraft:villager_type` and `minecraft:villager_profession` registries, and its level.
+ */
+export interface JavaVillagerData {
+    readonly type: number;
+    readonly profession: number;
+    readonly level: number;
 }
 
 /**
@@ -1243,6 +1258,11 @@ export type JavaEntityDataEntry =
           readonly index: number;
           readonly serializer: JavaEntityDataSerializer.ItemStack;
           readonly value: JavaItemStack | null;
+      }
+    | {
+          readonly index: number;
+          readonly serializer: JavaEntityDataSerializer.VillagerData;
+          readonly value: JavaVillagerData;
       };
 
 /** The byte that ends an entity's data. */
@@ -1256,7 +1276,11 @@ const entityData = custom<JavaEntityDataEntry[]>(
             s.writeByte(entry.index);
             varInt.write(s, entry.serializer);
             if (entry.serializer === JavaEntityDataSerializer.ItemStack) itemStack.write(s, entry.value);
-            else if (entry.serializer === JavaEntityDataSerializer.Byte) s.writeByte(entry.value);
+            else if (entry.serializer === JavaEntityDataSerializer.VillagerData) {
+                varInt.write(s, entry.value.type);
+                varInt.write(s, entry.value.profession);
+                varInt.write(s, entry.value.level);
+            } else if (entry.serializer === JavaEntityDataSerializer.Byte) s.writeByte(entry.value);
             else if (entry.serializer === JavaEntityDataSerializer.Float) float.write(s, entry.value);
             else varInt.write(s, entry.value);
         }
@@ -1271,7 +1295,11 @@ const entityData = custom<JavaEntityDataEntry[]>(
                 entries.push({ index, serializer, value: float.read(s) });
             else if (serializer === JavaEntityDataSerializer.ItemStack)
                 entries.push({ index, serializer, value: itemStack.read(s) });
-            else if (serializer === JavaEntityDataSerializer.Int || serializer === JavaEntityDataSerializer.Pose) {
+            else if (serializer === JavaEntityDataSerializer.VillagerData) {
+                const type = varInt.read(s);
+                const profession = varInt.read(s);
+                entries.push({ index, serializer, value: { type, profession, level: varInt.read(s) } });
+            } else if (serializer === JavaEntityDataSerializer.Int || serializer === JavaEntityDataSerializer.Pose) {
                 entries.push({ index, serializer, value: varInt.read(s) });
             } else throw new ProtocolWireErrors.JavaEntityDataSerializerUnread({ serializer });
         }
@@ -1358,7 +1386,12 @@ export enum JavaEntityDataIndex {
      * sleeves, the trouser legs and the hat. A client draws none of them until it is set.
      * @javaSee Avatar.DATA_PLAYER_MODE_CUSTOMISATION
      */
-    PlayerModeCustomisation = 16
+    PlayerModeCustomisation = 16,
+    /**
+     * A villager's type, profession and level, which its outfit and its badge are drawn from.
+     * @javaSee Villager.DATA_VILLAGER_DATA
+     */
+    VillagerData = 19
 }
 
 /**

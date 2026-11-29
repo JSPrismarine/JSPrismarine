@@ -20,7 +20,9 @@ import {
     CONSUME_EFFECT_TYPES as RELEASE_CONSUME_EFFECT_TYPES,
     COMMAND_ARGUMENT_TYPES as RELEASE_COMMAND_ARGUMENT_TYPES,
     ATTRIBUTES as RELEASE_ATTRIBUTES,
-    MENUS as RELEASE_MENUS
+    MENUS as RELEASE_MENUS,
+    VILLAGER_PROFESSIONS as RELEASE_VILLAGER_PROFESSIONS,
+    VILLAGER_TYPES as RELEASE_VILLAGER_TYPES
 } from './26.3/registries';
 
 /** Every block state's id, by block and property values. */
@@ -67,6 +69,12 @@ export const ATTRIBUTES = RELEASE_ATTRIBUTES;
 
 /** Screen types, which `Open Screen` names by id. */
 export const MENUS = RELEASE_MENUS;
+
+/** Villager professions, which a villager's data names by id. */
+export const VILLAGER_PROFESSIONS = RELEASE_VILLAGER_PROFESSIONS;
+
+/** Villager types, the biome a villager dresses for, which a villager's data names by id. */
+export const VILLAGER_TYPES = RELEASE_VILLAGER_TYPES;
 
 /** The packet ids, by phase, direction and Mojang's name, which the packet paths are checked against. */
 export type NewestPackets = typeof PACKETS;

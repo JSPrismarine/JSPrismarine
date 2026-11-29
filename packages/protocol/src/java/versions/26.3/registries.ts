@@ -38,3 +38,9 @@ export const ATTRIBUTES = new JavaRegistry(registries.attribute);
 
 /** Screen types, which `Open Screen` names by id. */
 export const MENUS = new JavaRegistry(registries.menu);
+
+/** Villager professions, which a villager's data names by id. */
+export const VILLAGER_PROFESSIONS = new JavaRegistry(registries.villager_profession);
+
+/** Villager types, the biome a villager dresses for, which a villager's data names by id. */
+export const VILLAGER_TYPES = new JavaRegistry(registries.villager_type);
