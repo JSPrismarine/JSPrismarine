@@ -1,0 +1,16 @@
+{
+    "scenario": "burn-item-in-lava",
+    "protocolVersion": 2193,
+    "server": "1.26.51.1",
+    "packets": [
+        {
+            "name": "LevelSoundEventPacket",
+            "fields": {
+                "sound": 27,
+                "entityType": "",
+                "isBabyMob": false,
+                "disableRelativeVolume": false
+            }
+        }
+    ]
+}
