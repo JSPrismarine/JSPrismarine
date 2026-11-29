@@ -10,7 +10,7 @@ import { blockProperties } from '@jsprismarine/blocks/components';
 import { faceOccludesIn } from '@jsprismarine/blocks/geometry';
 import { behaviorFor } from '@jsprismarine/blocks';
 import type { BlockFace } from '@jsprismarine/blocks';
-import { bedrockBlockEntityDyeIndexOf, javaBlockStateToBedrock } from '@jsprismarine/mapping';
+import { bedrockBlockEntityDyeIndexOf, bedrockBlockStateToJava, javaBlockStateToBedrock } from '@jsprismarine/mapping';
 import type { SupportType } from '@jsprismarine/mapping';
 import { blocksTable } from '@jsprismarine/mapping/tables';
 import { blockLootTableOf } from '@jsprismarine/prismarine/block/blockLoot';
@@ -95,6 +95,38 @@ const weatheringCopper = (): readonly CopperChain[] =>
     });
 
 const BELOW = { x: 0, y: 4, z: 0 } as const;
+
+/** The bone meal targets that grow on farmland, which the scenario plants there. */
+const FARMLAND_PLANTS: ReadonlySet<string> = new Set(
+    ['wheat', 'carrots', 'potatoes', 'beetroots', 'torchflower_crop', 'pitcher_crop', 'melon_stem', 'pumpkin_stem'].map(
+        (name) => `minecraft:${name}`
+    )
+);
+
+/**
+ * The Java properties one bone meal leaves on a block in its default state when every roll draws
+ * 0.4, from each block's `performBonemeal`. A target absent here only has to change.
+ */
+const BONE_MEAL_GROWTH: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+    'minecraft:wheat': { age: '3' },
+    'minecraft:carrots': { age: '3' },
+    'minecraft:potatoes': { age: '3' },
+    'minecraft:melon_stem': { age: '3' },
+    'minecraft:pumpkin_stem': { age: '3' },
+    // `BeetrootBlock.getBonemealAgeIncrease`: three stages divided by three.
+    'minecraft:beetroots': { age: '1' },
+    'minecraft:torchflower_crop': { age: '1' },
+    'minecraft:cocoa': { age: '1' },
+    'minecraft:sweet_berry_bush': { age: '1' },
+    'minecraft:cave_vines': { berries: 'true' },
+    'minecraft:cave_vines_plant': { berries: 'true' },
+    ...Object.fromEntries(
+        ['oak', 'spruce', 'birch', 'jungle', 'acacia', 'cherry', 'dark_oak', 'pale_oak', 'poplar'].map((wood) => [
+            `minecraft:${wood}_sapling`,
+            { stage: '1' }
+        ])
+    )
+};
 
 /** How far the stone floor reaches: past water's slope search, so no edge offers a shorter way down. */
 const FLOOR_REACH = 6;
@@ -755,6 +787,51 @@ const blockScenarios: readonly BehaviorScenario<BlockSubject>[] = [
             harness.randomTicks(ORIGIN, 16);
             if (harness.dimension.identifierAt(ORIGIN) === subject.bedrock) return 'it never grew into a tree';
             return undefined;
+        }
+    },
+    {
+        name: 'bone-meal-grows',
+        java: "Bone meal on a block whose Java class is a BonemealableBlock runs that block's performBonemeal: a crop grows two to five stages, a beetroot a third of that, cocoa and a sweet berry bush one, a cave vine grows berries and a sapling advances a stage 45% of the time.",
+        reference:
+            'Java BonemealableBlock.performBonemeal, CropBlock.getBonemealAgeIncrease and SaplingBlock; issue #3989',
+        subjects: () =>
+            Object.keys(javaBlockRows())
+                .filter((javaId) => javaBlockBehaviors(javaId).some(({ kind }) => kind.aspect === 'bonemeal'))
+                .flatMap((javaId) => subjectOf(javaId) ?? []),
+        idOf: (subject) => subject.javaId,
+        run: (subject) => {
+            const harness = bind(subject);
+            harness.dimension.set(
+                BELOW,
+                FARMLAND_PLANTS.has(subject.javaId) ? 'minecraft:farmland' : 'minecraft:grass_block'
+            );
+            harness.dimension.set(ORIGIN, subject.bedrock, subject.states);
+            harness.dimension.setLight(ORIGIN, 15);
+            // One draw of 0.4 for every roll: `Mth.nextInt(random, 2, 5)` is 3, and the sapling's
+            // `random.nextFloat() < 0.45` passes.
+            harness.dimension.queueRandom(...Array.from({ length: 64 }, () => 0.4));
+            const before = JSON.stringify(harness.block(ORIGIN));
+            if (harness.boneMeal(ORIGIN) !== true) return 'bone meal does nothing to it';
+            // `BambooSaplingBlock.growBamboo`: bamboo above, which `updateShape` turns the sapling into too.
+            if (subject.javaId === 'minecraft:bamboo_sapling') {
+                const grown = [ORIGIN, { ...ORIGIN, y: ORIGIN.y + 1 }].map((at) => harness.dimension.identifierAt(at));
+                return grown.every((identifier) => identifier === 'minecraft:bamboo')
+                    ? undefined
+                    : `it left ${grown.join(' under ')}, Java grows bamboo out of it`;
+            }
+            const expected = BONE_MEAL_GROWTH[subject.javaId];
+            const after = harness.block(ORIGIN);
+            if (expected === undefined) {
+                return JSON.stringify(after) === before ? 'bone meal is spent but nothing grows' : undefined;
+            }
+            const java = bedrockBlockStateToJava(after.identifier, after.states);
+            if (java.kind !== 'mapped') return `it became ${after.identifier}, which has no Java state`;
+            const wrong = Object.entries(expected).filter(([name, value]) => java.java.properties[name] !== value);
+            return wrong.length === 0
+                ? undefined
+                : wrong
+                      .map(([name, value]) => `${name} is ${java.java.properties[name]}, Java gives ${value}`)
+                      .join('; ');
         }
     },
     {
@@ -1564,6 +1641,7 @@ const SCENARIO_ASPECTS: Readonly<Record<string, readonly string[]>> = {
     'tnt-ignites-on-power': ['neighbor-update'],
     'stalk-grows-upward': ['random-tick'],
     'sapling-grows-tree': ['random-tick'],
+    'bone-meal-grows': ['bonemeal'],
     'cake-bites': ['interaction'],
     'lever-toggles': ['interaction'],
     'copper-oxidizes': ['random-tick'],

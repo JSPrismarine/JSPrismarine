@@ -1,5 +1,225 @@
 {
     "blocks.behavior": {
+        "bone-meal-grows:minecraft:azalea": {
+            "kind": "defect",
+            "reason": "Bone meal on a block whose Java class is a BonemealableBlock runs that block's performBonemeal: a crop grows two to five stages, a beetroot a third of that, cocoa and a sweet berry bush one, a cave vine grows berries and a sapling advances a stage 45% of the time. Observed: bone meal does nothing to it.",
+            "reference": "Java BonemealableBlock.performBonemeal, CropBlock.getBonemealAgeIncrease and SaplingBlock; issue #3989"
+        },
+        "bone-meal-grows:minecraft:bamboo": {
+            "kind": "defect",
+            "reason": "Bone meal on a block whose Java class is a BonemealableBlock runs that block's performBonemeal: a crop grows two to five stages, a beetroot a third of that, cocoa and a sweet berry bush one, a cave vine grows berries and a sapling advances a stage 45% of the time. Observed: bone meal does nothing to it.",
+            "reference": "Java BonemealableBlock.performBonemeal, CropBlock.getBonemealAgeIncrease and SaplingBlock; issue #3989"
+        },
+        "bone-meal-grows:minecraft:big_dripleaf": {
+            "kind": "defect",
+            "reason": "Bone meal on a block whose Java class is a BonemealableBlock runs that block's performBonemeal: a crop grows two to five stages, a beetroot a third of that, cocoa and a sweet berry bush one, a cave vine grows berries and a sapling advances a stage 45% of the time. Observed: bone meal does nothing to it.",
+            "reference": "Java BonemealableBlock.performBonemeal, CropBlock.getBonemealAgeIncrease and SaplingBlock; issue #3989"
+        },
+        "bone-meal-grows:minecraft:big_dripleaf_stem": {
+            "kind": "defect",
+            "reason": "Bone meal on a block whose Java class is a BonemealableBlock runs that block's performBonemeal: a crop grows two to five stages, a beetroot a third of that, cocoa and a sweet berry bush one, a cave vine grows berries and a sapling advances a stage 45% of the time. Observed: bone meal does nothing to it.",
+            "reference": "Java BonemealableBlock.performBonemeal, CropBlock.getBonemealAgeIncrease and SaplingBlock; issue #3989"
+        },
+        "bone-meal-grows:minecraft:brown_mushroom": {
+            "kind": "defect",
+            "reason": "Bone meal on a block whose Java class is a BonemealableBlock runs that block's performBonemeal: a crop grows two to five stages, a beetroot a third of that, cocoa and a sweet berry bush one, a cave vine grows berries and a sapling advances a stage 45% of the time. Observed: bone meal does nothing to it.",
+            "reference": "Java BonemealableBlock.performBonemeal, CropBlock.getBonemealAgeIncrease and SaplingBlock; issue #3989"
+        },
+        "bone-meal-grows:minecraft:bush": {
+            "kind": "defect",
+            "reason": "Bone meal on a block whose Java class is a BonemealableBlock runs that block's performBonemeal: a crop grows two to five stages, a beetroot a third of that, cocoa and a sweet berry bush one, a cave vine grows berries and a sapling advances a stage 45% of the time. Observed: bone meal does nothing to it.",
+            "reference": "Java BonemealableBlock.performBonemeal, CropBlock.getBonemealAgeIncrease and SaplingBlock; issue #3989"
+        },
+        "bone-meal-grows:minecraft:crimson_fungus": {
+            "kind": "defect",
+            "reason": "Bone meal on a block whose Java class is a BonemealableBlock runs that block's performBonemeal: a crop grows two to five stages, a beetroot a third of that, cocoa and a sweet berry bush one, a cave vine grows berries and a sapling advances a stage 45% of the time. Observed: bone meal does nothing to it.",
+            "reference": "Java BonemealableBlock.performBonemeal, CropBlock.getBonemealAgeIncrease and SaplingBlock; issue #3989"
+        },
+        "bone-meal-grows:minecraft:crimson_nylium": {
+            "kind": "defect",
+            "reason": "Bone meal on a block whose Java class is a BonemealableBlock runs that block's performBonemeal: a crop grows two to five stages, a beetroot a third of that, cocoa and a sweet berry bush one, a cave vine grows berries and a sapling advances a stage 45% of the time. Observed: bone meal does nothing to it.",
+            "reference": "Java BonemealableBlock.performBonemeal, CropBlock.getBonemealAgeIncrease and SaplingBlock; issue #3989"
+        },
+        "bone-meal-grows:minecraft:fern": {
+            "kind": "defect",
+            "reason": "Bone meal on a block whose Java class is a BonemealableBlock runs that block's performBonemeal: a crop grows two to five stages, a beetroot a third of that, cocoa and a sweet berry bush one, a cave vine grows berries and a sapling advances a stage 45% of the time. Observed: bone meal does nothing to it.",
+            "reference": "Java BonemealableBlock.performBonemeal, CropBlock.getBonemealAgeIncrease and SaplingBlock; issue #3989"
+        },
+        "bone-meal-grows:minecraft:firefly_bush": {
+            "kind": "defect",
+            "reason": "Bone meal on a block whose Java class is a BonemealableBlock runs that block's performBonemeal: a crop grows two to five stages, a beetroot a third of that, cocoa and a sweet berry bush one, a cave vine grows berries and a sapling advances a stage 45% of the time. Observed: bone meal does nothing to it.",
+            "reference": "Java BonemealableBlock.performBonemeal, CropBlock.getBonemealAgeIncrease and SaplingBlock; issue #3989"
+        },
+        "bone-meal-grows:minecraft:flowering_azalea": {
+            "kind": "defect",
+            "reason": "Bone meal on a block whose Java class is a BonemealableBlock runs that block's performBonemeal: a crop grows two to five stages, a beetroot a third of that, cocoa and a sweet berry bush one, a cave vine grows berries and a sapling advances a stage 45% of the time. Observed: bone meal does nothing to it.",
+            "reference": "Java BonemealableBlock.performBonemeal, CropBlock.getBonemealAgeIncrease and SaplingBlock; issue #3989"
+        },
+        "bone-meal-grows:minecraft:glow_lichen": {
+            "kind": "defect",
+            "reason": "Bone meal on a block whose Java class is a BonemealableBlock runs that block's performBonemeal: a crop grows two to five stages, a beetroot a third of that, cocoa and a sweet berry bush one, a cave vine grows berries and a sapling advances a stage 45% of the time. Observed: bone meal does nothing to it.",
+            "reference": "Java BonemealableBlock.performBonemeal, CropBlock.getBonemealAgeIncrease and SaplingBlock; issue #3989"
+        },
+        "bone-meal-grows:minecraft:grass_block": {
+            "kind": "defect",
+            "reason": "Bone meal on a block whose Java class is a BonemealableBlock runs that block's performBonemeal: a crop grows two to five stages, a beetroot a third of that, cocoa and a sweet berry bush one, a cave vine grows berries and a sapling advances a stage 45% of the time. Observed: bone meal does nothing to it.",
+            "reference": "Java BonemealableBlock.performBonemeal, CropBlock.getBonemealAgeIncrease and SaplingBlock; issue #3989"
+        },
+        "bone-meal-grows:minecraft:kelp": {
+            "kind": "defect",
+            "reason": "Bone meal on a block whose Java class is a BonemealableBlock runs that block's performBonemeal: a crop grows two to five stages, a beetroot a third of that, cocoa and a sweet berry bush one, a cave vine grows berries and a sapling advances a stage 45% of the time. Observed: bone meal does nothing to it.",
+            "reference": "Java BonemealableBlock.performBonemeal, CropBlock.getBonemealAgeIncrease and SaplingBlock; issue #3989"
+        },
+        "bone-meal-grows:minecraft:kelp_plant": {
+            "kind": "defect",
+            "reason": "Bone meal on a block whose Java class is a BonemealableBlock runs that block's performBonemeal: a crop grows two to five stages, a beetroot a third of that, cocoa and a sweet berry bush one, a cave vine grows berries and a sapling advances a stage 45% of the time. Observed: bone meal does nothing to it.",
+            "reference": "Java BonemealableBlock.performBonemeal, CropBlock.getBonemealAgeIncrease and SaplingBlock; issue #3989"
+        },
+        "bone-meal-grows:minecraft:lilac": {
+            "kind": "defect",
+            "reason": "Bone meal on a block whose Java class is a BonemealableBlock runs that block's performBonemeal: a crop grows two to five stages, a beetroot a third of that, cocoa and a sweet berry bush one, a cave vine grows berries and a sapling advances a stage 45% of the time. Observed: bone meal does nothing to it.",
+            "reference": "Java BonemealableBlock.performBonemeal, CropBlock.getBonemealAgeIncrease and SaplingBlock; issue #3989"
+        },
+        "bone-meal-grows:minecraft:mangrove_leaves": {
+            "kind": "defect",
+            "reason": "Bone meal on a block whose Java class is a BonemealableBlock runs that block's performBonemeal: a crop grows two to five stages, a beetroot a third of that, cocoa and a sweet berry bush one, a cave vine grows berries and a sapling advances a stage 45% of the time. Observed: bone meal does nothing to it.",
+            "reference": "Java BonemealableBlock.performBonemeal, CropBlock.getBonemealAgeIncrease and SaplingBlock; issue #3989"
+        },
+        "bone-meal-grows:minecraft:moss_block": {
+            "kind": "defect",
+            "reason": "Bone meal on a block whose Java class is a BonemealableBlock runs that block's performBonemeal: a crop grows two to five stages, a beetroot a third of that, cocoa and a sweet berry bush one, a cave vine grows berries and a sapling advances a stage 45% of the time. Observed: bone meal does nothing to it.",
+            "reference": "Java BonemealableBlock.performBonemeal, CropBlock.getBonemealAgeIncrease and SaplingBlock; issue #3989"
+        },
+        "bone-meal-grows:minecraft:netherrack": {
+            "kind": "defect",
+            "reason": "Bone meal on a block whose Java class is a BonemealableBlock runs that block's performBonemeal: a crop grows two to five stages, a beetroot a third of that, cocoa and a sweet berry bush one, a cave vine grows berries and a sapling advances a stage 45% of the time. Observed: bone meal does nothing to it.",
+            "reference": "Java BonemealableBlock.performBonemeal, CropBlock.getBonemealAgeIncrease and SaplingBlock; issue #3989"
+        },
+        "bone-meal-grows:minecraft:pale_hanging_moss": {
+            "kind": "defect",
+            "reason": "Bone meal on a block whose Java class is a BonemealableBlock runs that block's performBonemeal: a crop grows two to five stages, a beetroot a third of that, cocoa and a sweet berry bush one, a cave vine grows berries and a sapling advances a stage 45% of the time. Observed: bone meal does nothing to it.",
+            "reference": "Java BonemealableBlock.performBonemeal, CropBlock.getBonemealAgeIncrease and SaplingBlock; issue #3989"
+        },
+        "bone-meal-grows:minecraft:pale_moss_block": {
+            "kind": "defect",
+            "reason": "Bone meal on a block whose Java class is a BonemealableBlock runs that block's performBonemeal: a crop grows two to five stages, a beetroot a third of that, cocoa and a sweet berry bush one, a cave vine grows berries and a sapling advances a stage 45% of the time. Observed: bone meal does nothing to it.",
+            "reference": "Java BonemealableBlock.performBonemeal, CropBlock.getBonemealAgeIncrease and SaplingBlock; issue #3989"
+        },
+        "bone-meal-grows:minecraft:pale_moss_carpet": {
+            "kind": "defect",
+            "reason": "Bone meal on a block whose Java class is a BonemealableBlock runs that block's performBonemeal: a crop grows two to five stages, a beetroot a third of that, cocoa and a sweet berry bush one, a cave vine grows berries and a sapling advances a stage 45% of the time. Observed: bone meal does nothing to it.",
+            "reference": "Java BonemealableBlock.performBonemeal, CropBlock.getBonemealAgeIncrease and SaplingBlock; issue #3989"
+        },
+        "bone-meal-grows:minecraft:peony": {
+            "kind": "defect",
+            "reason": "Bone meal on a block whose Java class is a BonemealableBlock runs that block's performBonemeal: a crop grows two to five stages, a beetroot a third of that, cocoa and a sweet berry bush one, a cave vine grows berries and a sapling advances a stage 45% of the time. Observed: bone meal does nothing to it.",
+            "reference": "Java BonemealableBlock.performBonemeal, CropBlock.getBonemealAgeIncrease and SaplingBlock; issue #3989"
+        },
+        "bone-meal-grows:minecraft:pink_petals": {
+            "kind": "defect",
+            "reason": "Bone meal on a block whose Java class is a BonemealableBlock runs that block's performBonemeal: a crop grows two to five stages, a beetroot a third of that, cocoa and a sweet berry bush one, a cave vine grows berries and a sapling advances a stage 45% of the time. Observed: bone meal does nothing to it.",
+            "reference": "Java BonemealableBlock.performBonemeal, CropBlock.getBonemealAgeIncrease and SaplingBlock; issue #3989"
+        },
+        "bone-meal-grows:minecraft:pitcher_crop": {
+            "kind": "defect",
+            "reason": "Bone meal on a block whose Java class is a BonemealableBlock runs that block's performBonemeal: a crop grows two to five stages, a beetroot a third of that, cocoa and a sweet berry bush one, a cave vine grows berries and a sapling advances a stage 45% of the time. Observed: bone meal does nothing to it.",
+            "reference": "Java BonemealableBlock.performBonemeal, CropBlock.getBonemealAgeIncrease and SaplingBlock; issue #3989"
+        },
+        "bone-meal-grows:minecraft:red_mushroom": {
+            "kind": "defect",
+            "reason": "Bone meal on a block whose Java class is a BonemealableBlock runs that block's performBonemeal: a crop grows two to five stages, a beetroot a third of that, cocoa and a sweet berry bush one, a cave vine grows berries and a sapling advances a stage 45% of the time. Observed: bone meal does nothing to it.",
+            "reference": "Java BonemealableBlock.performBonemeal, CropBlock.getBonemealAgeIncrease and SaplingBlock; issue #3989"
+        },
+        "bone-meal-grows:minecraft:red_shrub": {
+            "kind": "defect",
+            "reason": "Bone meal on a block whose Java class is a BonemealableBlock runs that block's performBonemeal: a crop grows two to five stages, a beetroot a third of that, cocoa and a sweet berry bush one, a cave vine grows berries and a sapling advances a stage 45% of the time. Observed: bone meal does nothing to it.",
+            "reference": "Java BonemealableBlock.performBonemeal, CropBlock.getBonemealAgeIncrease and SaplingBlock; issue #3989"
+        },
+        "bone-meal-grows:minecraft:rooted_dirt": {
+            "kind": "defect",
+            "reason": "Bone meal on a block whose Java class is a BonemealableBlock runs that block's performBonemeal: a crop grows two to five stages, a beetroot a third of that, cocoa and a sweet berry bush one, a cave vine grows berries and a sapling advances a stage 45% of the time. Observed: bone meal does nothing to it.",
+            "reference": "Java BonemealableBlock.performBonemeal, CropBlock.getBonemealAgeIncrease and SaplingBlock; issue #3989"
+        },
+        "bone-meal-grows:minecraft:rose_bush": {
+            "kind": "defect",
+            "reason": "Bone meal on a block whose Java class is a BonemealableBlock runs that block's performBonemeal: a crop grows two to five stages, a beetroot a third of that, cocoa and a sweet berry bush one, a cave vine grows berries and a sapling advances a stage 45% of the time. Observed: bone meal does nothing to it.",
+            "reference": "Java BonemealableBlock.performBonemeal, CropBlock.getBonemealAgeIncrease and SaplingBlock; issue #3989"
+        },
+        "bone-meal-grows:minecraft:sea_pickle": {
+            "kind": "defect",
+            "reason": "Bone meal on a block whose Java class is a BonemealableBlock runs that block's performBonemeal: a crop grows two to five stages, a beetroot a third of that, cocoa and a sweet berry bush one, a cave vine grows berries and a sapling advances a stage 45% of the time. Observed: bone meal does nothing to it.",
+            "reference": "Java BonemealableBlock.performBonemeal, CropBlock.getBonemealAgeIncrease and SaplingBlock; issue #3989"
+        },
+        "bone-meal-grows:minecraft:seagrass": {
+            "kind": "defect",
+            "reason": "Bone meal on a block whose Java class is a BonemealableBlock runs that block's performBonemeal: a crop grows two to five stages, a beetroot a third of that, cocoa and a sweet berry bush one, a cave vine grows berries and a sapling advances a stage 45% of the time. Observed: bone meal does nothing to it.",
+            "reference": "Java BonemealableBlock.performBonemeal, CropBlock.getBonemealAgeIncrease and SaplingBlock; issue #3989"
+        },
+        "bone-meal-grows:minecraft:shelf_mushroom": {
+            "kind": "defect",
+            "reason": "Bone meal on a block whose Java class is a BonemealableBlock runs that block's performBonemeal: a crop grows two to five stages, a beetroot a third of that, cocoa and a sweet berry bush one, a cave vine grows berries and a sapling advances a stage 45% of the time. Observed: bone meal does nothing to it.",
+            "reference": "Java BonemealableBlock.performBonemeal, CropBlock.getBonemealAgeIncrease and SaplingBlock; issue #3989"
+        },
+        "bone-meal-grows:minecraft:short_dry_grass": {
+            "kind": "defect",
+            "reason": "Bone meal on a block whose Java class is a BonemealableBlock runs that block's performBonemeal: a crop grows two to five stages, a beetroot a third of that, cocoa and a sweet berry bush one, a cave vine grows berries and a sapling advances a stage 45% of the time. Observed: bone meal does nothing to it.",
+            "reference": "Java BonemealableBlock.performBonemeal, CropBlock.getBonemealAgeIncrease and SaplingBlock; issue #3989"
+        },
+        "bone-meal-grows:minecraft:short_grass": {
+            "kind": "defect",
+            "reason": "Bone meal on a block whose Java class is a BonemealableBlock runs that block's performBonemeal: a crop grows two to five stages, a beetroot a third of that, cocoa and a sweet berry bush one, a cave vine grows berries and a sapling advances a stage 45% of the time. Observed: bone meal does nothing to it.",
+            "reference": "Java BonemealableBlock.performBonemeal, CropBlock.getBonemealAgeIncrease and SaplingBlock; issue #3989"
+        },
+        "bone-meal-grows:minecraft:small_dripleaf": {
+            "kind": "defect",
+            "reason": "Bone meal on a block whose Java class is a BonemealableBlock runs that block's performBonemeal: a crop grows two to five stages, a beetroot a third of that, cocoa and a sweet berry bush one, a cave vine grows berries and a sapling advances a stage 45% of the time. Observed: bone meal does nothing to it.",
+            "reference": "Java BonemealableBlock.performBonemeal, CropBlock.getBonemealAgeIncrease and SaplingBlock; issue #3989"
+        },
+        "bone-meal-grows:minecraft:sunflower": {
+            "kind": "defect",
+            "reason": "Bone meal on a block whose Java class is a BonemealableBlock runs that block's performBonemeal: a crop grows two to five stages, a beetroot a third of that, cocoa and a sweet berry bush one, a cave vine grows berries and a sapling advances a stage 45% of the time. Observed: bone meal does nothing to it.",
+            "reference": "Java BonemealableBlock.performBonemeal, CropBlock.getBonemealAgeIncrease and SaplingBlock; issue #3989"
+        },
+        "bone-meal-grows:minecraft:tall_dry_grass": {
+            "kind": "defect",
+            "reason": "Bone meal on a block whose Java class is a BonemealableBlock runs that block's performBonemeal: a crop grows two to five stages, a beetroot a third of that, cocoa and a sweet berry bush one, a cave vine grows berries and a sapling advances a stage 45% of the time. Observed: bone meal does nothing to it.",
+            "reference": "Java BonemealableBlock.performBonemeal, CropBlock.getBonemealAgeIncrease and SaplingBlock; issue #3989"
+        },
+        "bone-meal-grows:minecraft:twisting_vines": {
+            "kind": "defect",
+            "reason": "Bone meal on a block whose Java class is a BonemealableBlock runs that block's performBonemeal: a crop grows two to five stages, a beetroot a third of that, cocoa and a sweet berry bush one, a cave vine grows berries and a sapling advances a stage 45% of the time. Observed: bone meal does nothing to it.",
+            "reference": "Java BonemealableBlock.performBonemeal, CropBlock.getBonemealAgeIncrease and SaplingBlock; issue #3989"
+        },
+        "bone-meal-grows:minecraft:twisting_vines_plant": {
+            "kind": "defect",
+            "reason": "Bone meal on a block whose Java class is a BonemealableBlock runs that block's performBonemeal: a crop grows two to five stages, a beetroot a third of that, cocoa and a sweet berry bush one, a cave vine grows berries and a sapling advances a stage 45% of the time. Observed: bone meal does nothing to it.",
+            "reference": "Java BonemealableBlock.performBonemeal, CropBlock.getBonemealAgeIncrease and SaplingBlock; issue #3989"
+        },
+        "bone-meal-grows:minecraft:warped_fungus": {
+            "kind": "defect",
+            "reason": "Bone meal on a block whose Java class is a BonemealableBlock runs that block's performBonemeal: a crop grows two to five stages, a beetroot a third of that, cocoa and a sweet berry bush one, a cave vine grows berries and a sapling advances a stage 45% of the time. Observed: bone meal does nothing to it.",
+            "reference": "Java BonemealableBlock.performBonemeal, CropBlock.getBonemealAgeIncrease and SaplingBlock; issue #3989"
+        },
+        "bone-meal-grows:minecraft:warped_nylium": {
+            "kind": "defect",
+            "reason": "Bone meal on a block whose Java class is a BonemealableBlock runs that block's performBonemeal: a crop grows two to five stages, a beetroot a third of that, cocoa and a sweet berry bush one, a cave vine grows berries and a sapling advances a stage 45% of the time. Observed: bone meal does nothing to it.",
+            "reference": "Java BonemealableBlock.performBonemeal, CropBlock.getBonemealAgeIncrease and SaplingBlock; issue #3989"
+        },
+        "bone-meal-grows:minecraft:weeping_vines": {
+            "kind": "defect",
+            "reason": "Bone meal on a block whose Java class is a BonemealableBlock runs that block's performBonemeal: a crop grows two to five stages, a beetroot a third of that, cocoa and a sweet berry bush one, a cave vine grows berries and a sapling advances a stage 45% of the time. Observed: bone meal does nothing to it.",
+            "reference": "Java BonemealableBlock.performBonemeal, CropBlock.getBonemealAgeIncrease and SaplingBlock; issue #3989"
+        },
+        "bone-meal-grows:minecraft:weeping_vines_plant": {
+            "kind": "defect",
+            "reason": "Bone meal on a block whose Java class is a BonemealableBlock runs that block's performBonemeal: a crop grows two to five stages, a beetroot a third of that, cocoa and a sweet berry bush one, a cave vine grows berries and a sapling advances a stage 45% of the time. Observed: bone meal does nothing to it.",
+            "reference": "Java BonemealableBlock.performBonemeal, CropBlock.getBonemealAgeIncrease and SaplingBlock; issue #3989"
+        },
+        "bone-meal-grows:minecraft:wildflowers": {
+            "kind": "defect",
+            "reason": "Bone meal on a block whose Java class is a BonemealableBlock runs that block's performBonemeal: a crop grows two to five stages, a beetroot a third of that, cocoa and a sweet berry bush one, a cave vine grows berries and a sapling advances a stage 45% of the time. Observed: bone meal does nothing to it.",
+            "reference": "Java BonemealableBlock.performBonemeal, CropBlock.getBonemealAgeIncrease and SaplingBlock; issue #3989"
+        },
         "breaking-drops-loot:minecraft:cave_vines_plant": {
             "kind": "intentional",
             "reason": "Bedrock merges a vine or kelp body into its head block, and both tables drop the same item.",
@@ -3346,6 +3566,7 @@
             "reference": "Java 26.3 minecraft:villager_profession registry; Bedrock trading/*_trades.json"
         }
     },
+    "items.behavior": {},
     "java.transcriptions": {
         "preview:AbstractArrow.tick": {
             "kind": "deferred",
