@@ -358,7 +358,7 @@ import { playerAbilityNames } from '../playerAbilities';
 import { javaPotionEffects } from '../../item/potions';
 import { EYE_HEIGHT } from '../playerEyes';
 import { normalizedItemIdentifier } from '@jsprismarine/entities/components/shared';
-import { Gametype } from '@jsprismarine/minecraft';
+import { Gametype, levelSoundEventOf } from '@jsprismarine/minecraft';
 import type { PlayerMining } from '../playerComponents';
 import type { PlayerShownForm } from '../playerShown';
 import { cancelMeal } from '../playerMeal';
@@ -2081,7 +2081,7 @@ export class EntityRuntime implements EntityScene {
                 },
                 broadcastAnger: (entity, request) => this.broadcastAnger(entity, request),
                 effects: {
-                    playSound: (_source, sound) => this.world.effects.playSound(blockPositionOf(body.position), sound),
+                    playSound: (_source, sound) => this.playEntitySound(id, body.position, sound),
                     emitParticle: (_source, particle) =>
                         this.world.effects.spawnParticle(blockPositionOf(body.position), particle),
                     emitVibration: (_source, vibration) =>
@@ -2233,6 +2233,21 @@ export class EntityRuntime implements EntityScene {
         return entity;
     }
 
+    /**
+     * Plays a sound an entity file names for one entity. A level sound event's name, such as
+     * `ambient` or `plop`, plays as the entity's own event, which a Bedrock client plays in the
+     * entity type's voice and has no sound definition for by that name; any other name is a sound
+     * definition played where the entity stands.
+     * @param id - The entity's runtime id.
+     * @param at - Where it stands.
+     * @param sound - The name the file gives.
+     */
+    private playEntitySound(id: number, at: EntityPosition, sound: string): void {
+        const event = levelSoundEventOf(sound);
+        if (event !== undefined && this.host.entitySound !== undefined) this.host.entitySound(id, event);
+        else this.world.effects.playSound(blockPositionOf(at), sound);
+    }
+
     /** Creates the child or item requested by an active entity component. */
     private spawnFromComponent(source: EntityInstance, request: EntitySpawnRequest): boolean {
         const parent = this.byInstance.get(source);
@@ -2262,7 +2277,7 @@ export class EntityRuntime implements EntityScene {
             }
 
             if (request.sound !== undefined && request.sound.length > 0)
-                this.world.effects.playSound(blockPositionOf(at), request.sound);
+                this.playEntitySound(parent.id, at, request.sound);
         }
 
         return spawned;
@@ -5974,7 +5989,7 @@ export class EntityRuntime implements EntityScene {
             }
             if (admire === true || barter === true)
                 this.startPiglinInteraction(entity, itemIdentifier, admire === true, barter === true);
-            for (const sound of playSounds ?? []) this.world.effects.playSound(blockPositionOf(entity.position), sound);
+            for (const sound of playSounds ?? []) this.playEntitySound(entity.id, entity.position, sound);
             if (spawnItems !== undefined) this.dropInteractionLoot(spawnItems, entity, owner, itemIdentifier);
             if (repairEntityItem !== undefined) this.repairInteractionSlot(entity, repairEntityItem);
             if (dropItemSlot !== undefined) this.dropInteractionSlot(entity, dropItemSlot, dropItemYOffset ?? 0);

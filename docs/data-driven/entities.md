@@ -345,6 +345,13 @@ its 850 events; `queue_command` is documented and unused by vanilla. Six of the 
 entities package through an effects seam the host fills, and `set_home_position`, `stop_movement`
 and `reset_target` are carried out inside the package.
 
+The sound `play_sound` names, like the `spawn_sound` of `minecraft:spawn_entity`, the
+`angry_sound` of `minecraft:angry`, the `play_sounds` of an interaction and the `event_name` of
+`minecraft:ambient_sound_interval`, is a level sound event such as `ambient`, `mad` or `milk`. The
+server plays it as the entity's own event, which a Bedrock client voices by the entity's type and a
+Java client hears as the Java sound event for that type, such as `minecraft:entity.cow.ambient`. A
+name that is no level sound event plays as a sound definition where the entity stands.
+
 The prismarine host routes emitted game events through a per-world Java-style listener registry.
 It searches only loaded chunks within the event's notification range, applies each listener's own
 radius, and delivers distance-ordered listeners nearest first. Active vibration listeners on data-
