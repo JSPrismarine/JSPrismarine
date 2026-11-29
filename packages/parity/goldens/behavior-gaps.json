@@ -3402,6 +3402,11 @@
             "reason": "BiomeTags.WATER_ON_MAP_OUTLINES changed its bytecode in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/prismarine/src/world/World.ts then.",
             "reference": "Java 26.4-pre-1"
         },
+        "preview:BlockItem.place": {
+            "kind": "deferred",
+            "reason": "BlockItem.place changed its bytecode in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/prismarine/src/editions/java/javaSounds.ts then.",
+            "reference": "Java 26.4-pre-1"
+        },
         "preview:BlockPos.rotate": {
             "kind": "deferred",
             "reason": "BlockPos.rotate changed its bytecode in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/prismarine/src/world/generators/datadriven/javaStructureEndCity.ts, packages/prismarine/src/world/generators/datadriven/javaStructureMansion.ts then.",
@@ -3627,6 +3632,11 @@
             "reason": "Entity.move changed its bytecode in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/prismarine/src/entity/data/collision.ts, packages/prismarine/src/entity/data/droppedItems.ts then.",
             "reference": "Java 26.4-pre-1"
         },
+        "preview:Entity.playStepSound": {
+            "kind": "deferred",
+            "reason": "Entity.playStepSound changed its bytecode in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/prismarine/src/editions/java/javaSounds.ts then.",
+            "reference": "Java 26.4-pre-1"
+        },
         "preview:EquipmentSlot.SADDLE": {
             "kind": "deferred",
             "reason": "EquipmentSlot.SADDLE changed its bytecode in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/prismarine/src/inventory/slotAddress.ts then.",
@@ -3765,6 +3775,11 @@
         "preview:LivingEntity.jumpInLiquid": {
             "kind": "deferred",
             "reason": "LivingEntity.jumpInLiquid resolves to net/minecraft/world/entity/LivingEntity.jumpInLiquid(Ljava/util/List;)V, the golden says net/minecraft/world/entity/LivingEntity.jumpInLiquid(Lnet/minecraft/tags/TagKey;)V in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/prismarine/src/entity/data/DataEntity.ts then.",
+            "reference": "Java 26.4-pre-1"
+        },
+        "preview:LivingEntity.playBlockFallSound": {
+            "kind": "deferred",
+            "reason": "LivingEntity.playBlockFallSound changed its bytecode in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/prismarine/src/editions/java/javaSounds.ts then.",
             "reference": "Java 26.4-pre-1"
         },
         "preview:LivingEntity.tick": {
@@ -4288,7 +4303,7 @@
         },
         "world:sounds": {
             "kind": "deferred",
-            "reason": "In Java: A client hears sounds at positions and from entities, and `/stopsound` stops them. For a Java client here: play/clientbound/sound is never sent; play/clientbound/sound_entity is never sent; play/clientbound/stop_sound is never sent.",
+            "reason": "In Java: A client hears sounds at positions and from entities, and `/stopsound` stops them. For a Java client here: play/clientbound/sound_entity is never sent; play/clientbound/stop_sound is never sent.",
             "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3813"
         },
         "world:transient-blocks": {

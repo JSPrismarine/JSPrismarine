@@ -66,7 +66,8 @@ import type {
     SessionPresenter,
     ShownBlockChange,
     ShownBlockCracks,
-    ShownEntityMove
+    ShownEntityMove,
+    ShownSound
 } from '../player/presenter/SessionPresenter';
 import { BlockCracks } from './BlockCracks';
 import { deathAnimationPacket } from '../editions/bedrock/deathAnimation';
@@ -476,17 +477,14 @@ export class NetworkWorldReplicator implements WorldChangeSink {
                 this.sendBlockEvent(entry.data);
                 return undefined;
             case 'block-sound':
-                this.sendBlockSound(entry.data);
-                return undefined;
+                return this.sendBlockSound(entry.data);
             case 'named-sound':
-                this.sendNamedSound(entry.data);
-                return undefined;
+                return this.sendNamedSound(entry.data);
             case 'named-particle':
                 this.sendNamedParticle(entry.data);
                 return undefined;
             case 'actor-sound':
-                this.sendActorSound(entry.data);
-                return undefined;
+                return this.sendActorSound(entry.data);
             case 'actor-event':
                 return this.sendActorEvent(entry.data);
             case 'death':
@@ -499,8 +497,7 @@ export class NetworkWorldReplicator implements WorldChangeSink {
                     .viewerOf(entry.data.entity)
                     ?.sendMotion(new Vector3(entry.data.x, entry.data.y, entry.data.z));
             case 'relayed-sound':
-                this.sendRelayedSound(entry.data);
-                return undefined;
+                return this.sendRelayedSound(entry.data);
             case 'emote':
                 return this.sendToTrackedEntity(entry.data.entity, () => [emotePacketOf(entry.data)]);
             case 'status-effect':
@@ -852,7 +849,7 @@ export class NetworkWorldReplicator implements WorldChangeSink {
     }
 
     /** A block's noise, to the players near it but the one whose own client plays it. */
-    private sendBlockSound({ x, y, z, sound, block, except }: OccurrenceKinds['block-sound']): void {
+    private sendBlockSound({ x, y, z, sound, block, except }: OccurrenceKinds['block-sound']): Promise<void> {
         const packetFor = (toClient: (runtimeId: number) => number): LevelSoundEventPacket => {
             const packet = new LevelSoundEventPacket();
             packet.sound = sound;
@@ -871,9 +868,18 @@ export class NetworkWorldReplicator implements WorldChangeSink {
             return packet;
         };
 
-        this.sendBlockAround(new Vector3(x, y, z), packetFor, {
+        const audience: AudienceOptions = {
             radius: SOUND_RADIUS,
             ...(except === null ? {} : { exclude: { getRuntimeId: () => except } })
+        };
+        this.sendBlockAround(new Vector3(x, y, z), packetFor, audience);
+        return this.playSoundAround(new Vector3(x, y, z), audience, {
+            kind: 'block',
+            event: sound,
+            block,
+            x: x + 0.5,
+            y: y + 0.5,
+            z: z + 0.5
         });
     }
 
@@ -885,7 +891,7 @@ export class NetworkWorldReplicator implements WorldChangeSink {
      * definition for. A Java sound event goes out as the Bedrock definition it plays as, and a
      * name that is none, such as Bedrock's own `random.fizz`, goes out as it is.
      */
-    private sendNamedSound({ x, y, z, name, volume, pitch }: OccurrenceKinds['named-sound']): void {
+    private sendNamedSound({ x, y, z, name, volume, pitch }: OccurrenceKinds['named-sound']): Promise<void> {
         const position = new Vector3(x, y, z);
         const packet = new PlaySoundPacket();
         packet.name = javaSoundToBedrock(name) ?? name;
@@ -894,6 +900,11 @@ export class NetworkWorldReplicator implements WorldChangeSink {
         packet.pitch = pitch;
 
         this.sendAround(position, packet, { radius: SOUND_RADIUS });
+        return this.playSoundAround(
+            position,
+            { radius: SOUND_RADIUS },
+            { kind: 'named', name, volume, pitch, x, y, z }
+        );
     }
 
     /** A particle effect by name, to the players near it. */
@@ -908,7 +919,7 @@ export class NetworkWorldReplicator implements WorldChangeSink {
     }
 
     /** A sound a client made, to the players near it but that client. */
-    private sendRelayedSound(relayed: OccurrenceKinds['relayed-sound']): void {
+    private sendRelayedSound(relayed: OccurrenceKinds['relayed-sound']): Promise<void> {
         const packet = new LevelSoundEventPacket();
         packet.sound = relayed.sound;
         packet.positionX = relayed.x;
@@ -922,14 +933,25 @@ export class NetworkWorldReplicator implements WorldChangeSink {
         packet.fireAtPosition =
             relayed.firedAt === null ? null : new Vector3(relayed.firedAt.x, relayed.firedAt.y, relayed.firedAt.z);
 
-        this.sendAround(new Vector3(relayed.x, relayed.y, relayed.z), packet, {
-            radius: SOUND_RADIUS,
-            exclude: { getRuntimeId: () => relayed.sender }
+        const position = new Vector3(relayed.x, relayed.y, relayed.z);
+        const audience: AudienceOptions = { radius: SOUND_RADIUS, exclude: { getRuntimeId: () => relayed.sender } };
+        this.sendAround(position, packet, audience);
+        // Only a sound of the server's enum has a name to look up, and only a positive extra
+        // data can be the block a step or a placement is of.
+        if (relayed.sound < 0) return allSent([]);
+        return this.playSoundAround(position, audience, {
+            kind: 'entity',
+            event: relayed.sound,
+            entityType: relayed.type,
+            ...(relayed.data > 0 ? { block: relayed.data } : {}),
+            x: relayed.x,
+            y: relayed.y,
+            z: relayed.z
         });
     }
 
     /** An entity's noise, to the players near where it stood. */
-    private sendActorSound({ entity, x, y, z, sound, type }: OccurrenceKinds['actor-sound']): void {
+    private sendActorSound({ entity, x, y, z, sound, type }: OccurrenceKinds['actor-sound']): Promise<void> {
         const packet = new LevelSoundEventPacket();
         packet.sound = sound;
         packet.positionX = x;
@@ -949,6 +971,23 @@ export class NetworkWorldReplicator implements WorldChangeSink {
         packet.disableRelativeVolume = false;
 
         this.sendAround(new Vector3(x, y, z), packet, { radius: SOUND_RADIUS });
+        return this.playSoundAround(
+            new Vector3(x, y, z),
+            { radius: SOUND_RADIUS },
+            { kind: 'entity', event: sound, entityType: type, x, y, z }
+        );
+    }
+
+    /**
+     * Plays a sound through the presenter of every client of another edition near it, which the
+     * Bedrock sound packets sent beside it do not reach.
+     */
+    private playSoundAround(position: Vector3, audience: AudienceOptions, sound: ShownSound): Promise<void> {
+        return allSent(
+            this.getViewers(position, audience)
+                .filter((session) => session.presenter.edition !== 'bedrock')
+                .map((session) => session.presenter.playSound(sound))
+        );
     }
 
     /** A numbered level event, at a point or to the whole world. */

@@ -3,7 +3,7 @@ import { isDeepStrictEqual } from 'node:util';
 
 import type { CommandGraph } from '@jsprismarine/commands/commandGraph';
 import { commandGraph } from '@jsprismarine/commands/commandGraph';
-import { Difficulty, Gametype, WindowTypes } from '@jsprismarine/minecraft';
+import { Difficulty, Gametype, LevelSoundEvent, WindowTypes } from '@jsprismarine/minecraft';
 import { buildVanillaCommands } from '@jsprismarine/prismarine/command/vanillaCommands';
 import { JAVA_HANDLERS } from '@jsprismarine/prismarine/editions/java/JavaConnections';
 import { JavaPresenter } from '@jsprismarine/prismarine/editions/java/JavaPresenter';
@@ -962,7 +962,16 @@ const BEHAVIORS: readonly Behavior[] = [
         area: 'world',
         java: 'A client hears sounds at positions and from entities, and `/stopsound` stops them.',
         needs: [
-            sent('play/clientbound/sound'),
+            shown('play/clientbound/sound', 'a sound at a point', (presenter) =>
+                presenter.playSound({
+                    kind: 'entity',
+                    event: LevelSoundEvent.HURT,
+                    entityType: 'minecraft:zombie',
+                    x: 1,
+                    y: 64,
+                    z: 1
+                })
+            ),
             sent('play/clientbound/sound_entity'),
             sent('play/clientbound/stop_sound')
         ]
