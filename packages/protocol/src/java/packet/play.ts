@@ -677,6 +677,20 @@ export const ContainerCloseServerbound = defineJavaPacket('Close Container', 'pl
     window: varInt
 });
 
+/**
+ * `Click Container Button`: the client pressed one of a window's buttons, such as an enchanting
+ * table's rows, by the id the menu gives it.
+ * @javaSource ServerboundContainerButtonClickPacket.STREAM_CODEC
+ */
+export const ContainerButtonClick = defineJavaPacket(
+    'Click Container Button',
+    'play/serverbound/container_button_click',
+    {
+        window: varInt,
+        button: varInt
+    }
+);
+
 /** How a `Click Container` click moves stacks, by id. */
 export const JAVA_CONTAINER_INPUTS = [
     'pickup',
