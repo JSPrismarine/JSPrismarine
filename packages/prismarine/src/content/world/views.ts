@@ -28,6 +28,7 @@ import {
 } from '@jsprismarine/engine-systems';
 import type { BlockRef, WorldAccess } from '@jsprismarine/engine-systems';
 import type { BlockTickPriority } from '@jsprismarine/block-behaviors';
+import { isJavaLivingEntity } from '@jsprismarine/entities/javaStats';
 import type { EntityActuator, EntityInstance } from '@jsprismarine/entities';
 import type { BrainWorld } from '@jsprismarine/entity-brains';
 import type { GoalWorld } from '@jsprismarine/entity-goals';
@@ -300,6 +301,7 @@ const blockActionsOf = (
                 identifier: entity.identifier,
                 position: entity.position
             })),
+        isLivingEntity: (identifier) => isJavaLivingEntity(identifier, content().entities.javaStats),
         playSound: (position, sound) => adapter.effects.playSound(position, sound),
         playBlockSound: (position, sound) => adapter.effects.playBlockSound?.(position, sound),
         ringBell: (position) => adapter.entities.ringBell?.(position),
