@@ -3,6 +3,7 @@ import { join } from 'node:path';
 
 import { VANILLA_BLOCK_FAMILIES, bindFamily, heldItem } from '@jsprismarine/block-behaviors';
 import { behaviorFor } from '@jsprismarine/blocks';
+import { javaRandom, selectEnchantments } from '@jsprismarine/enchantments';
 import { BehaviorRegistry } from '@jsprismarine/content';
 import {
     deferredItemFactory,
@@ -278,6 +279,31 @@ const scenarios: readonly BehaviorScenario<ItemSubject>[] = [
             return empty === -1
                 ? undefined
                 : `row ${empty + 1} offers ${rows[empty]?.cost ?? 0} levels and ${rows[empty]?.picks.length ?? 0} enchantments`;
+        }
+    },
+    {
+        name: 'enchanting-table-books',
+        aspects: () => ['minecraft:enchantable'],
+        java: 'An enchanting table offers a book one enchantment fewer than it draws, whenever it draws more than one.',
+        reference: 'Java EnchantmentMenu.getEnchantmentList',
+        subjects: () => withComponent('minecraft:enchantable').filter((item) => item.javaId === 'minecraft:book'),
+        idOf: (subject) => subject.javaId,
+        run: (subject) => {
+            const content = serverContent();
+            const book = new Item({ name: subject.bedrock, content });
+            const seed = 12_345;
+            const rows = enchantingRows(content.enchantments, book, seed, 15);
+            const wrong = rows.findIndex((row, index) => {
+                if (row.cost <= 0) return false;
+                const drawn = selectEnchantments(
+                    content.enchantments,
+                    javaRandom(seed + index),
+                    book.asPredicateStack(),
+                    row.cost
+                ).length;
+                return row.picks.length !== (drawn > 1 ? drawn - 1 : drawn);
+            });
+            return wrong === -1 ? undefined : `row ${wrong + 1} keeps all ${rows[wrong]?.picks.length} it drew`;
         }
     },
     {

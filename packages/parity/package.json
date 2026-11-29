@@ -37,6 +37,7 @@
         "@jsprismarine/client": "workspace:*",
         "@jsprismarine/commands": "workspace:*",
         "@jsprismarine/content": "workspace:*",
+        "@jsprismarine/enchantments": "workspace:*",
         "@jsprismarine/engine-systems": "workspace:*",
         "@jsprismarine/entities": "workspace:*",
         "@jsprismarine/entity-brains": "workspace:*",
