@@ -85,6 +85,13 @@ const SOUND_ACTOR_TYPE: Partial<Record<LevelSoundEvent, string>> = {
     [SoundEvent.BREAK]: ':'
 };
 
+/**
+ * The actor sounds a Bedrock client plays itself and is never sent: an actor's hurt sound, which
+ * it plays with the hurt animation's actor event. A client of another edition is still handed it.
+ * @bdsSee hurt-and-kill-mob
+ */
+const CLIENT_PLAYED_ACTOR_SOUNDS: ReadonlySet<LevelSoundEvent> = new Set([SoundEvent.HURT]);
+
 /** A block change waiting for the end of the tick. */
 interface BlockChange {
     position: Vector3;
@@ -970,7 +977,8 @@ export class NetworkWorldReplicator implements WorldChangeSink {
         packet.isBabyMob = false;
         packet.disableRelativeVolume = false;
 
-        this.sendAround(new Vector3(x, y, z), packet, { radius: SOUND_RADIUS });
+        if (!CLIENT_PLAYED_ACTOR_SOUNDS.has(sound))
+            this.sendAround(new Vector3(x, y, z), packet, { radius: SOUND_RADIUS });
         return this.playSoundAround(
             new Vector3(x, y, z),
             { radius: SOUND_RADIUS },
@@ -1090,8 +1098,32 @@ export class NetworkWorldReplicator implements WorldChangeSink {
             sends.push(this.sendToTrackedEntity(entity, () => [deathAnimationPacket(entity)]));
             const own = this.world.viewerOf(entity);
             if (own !== undefined) sends.push(own.presenter.showEntityDying(entity));
+            sends.push(this.playDeathSound(entity));
         }
         return allSent(sends);
+    }
+
+    /**
+     * Plays an entity's death sound to the clients of another edition near it. A Bedrock client
+     * plays it with the death animation, and is sent none.
+     * @bdsSee hurt-and-kill-mob
+     */
+    private playDeathSound(entity: EntityId): Promise<void> {
+        const dying = this.world.getActor(entity);
+        if (dying === null) return allSent([]);
+        const at = dying.getPosition();
+        return this.playSoundAround(
+            new Vector3(at.getX(), at.getY(), at.getZ()),
+            { radius: SOUND_RADIUS },
+            {
+                kind: 'entity',
+                event: SoundEvent.DEATH,
+                entityType: dying.getType(),
+                x: at.getX(),
+                y: at.getY(),
+                z: at.getZ()
+            }
+        );
     }
 
     /** Shows a change through the presenter of every client of another edition that tracks an entity, but its own. */

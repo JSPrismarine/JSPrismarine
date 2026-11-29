@@ -24,6 +24,7 @@ import { stub } from '../testing/stub.test.helper';
 import { Dimensions } from '../world/DimensionType';
 import { Position } from '../world/Position';
 import type { World } from '../world/World';
+import type { StoreActor } from '../entity/data/storeActors';
 import type ClientConnection from './ClientConnection';
 import Codec2193 from './codec/Codec2193';
 import Codec2225 from './codec/Codec2225';
@@ -91,8 +92,9 @@ const viewer = (
     return { session, sent, frames, motions };
 };
 
-const replicatorOver = (viewers: PlayerSession[]) => {
+const replicatorOver = (viewers: PlayerSession[], actors: ReadonlyMap<bigint, StoreActor> = new Map()) => {
     const world = stub<World>({
+        getActor: (runtimeId) => actors.get(runtimeId) ?? null,
         getName: () => 'test',
         getDimension: () => Dimensions.Nether,
         getViewers: () => viewers,
@@ -136,7 +138,7 @@ describe('network', () => {
             {
                 kind: 'occurrence',
                 occurrence: 'actor-sound',
-                data: { entity: 99n, x: 1, y: 64, z: 1, sound: LevelSoundEvent.HURT, type: 'minecraft:cow' }
+                data: { entity: 99n, x: 1, y: 64, z: 1, sound: LevelSoundEvent.AMBIENT, type: 'minecraft:cow' }
             },
             {
                 kind: 'occurrence',
@@ -575,12 +577,26 @@ describe('network', () => {
                     {
                         kind: 'occurrence',
                         occurrence: 'actor-sound',
-                        data: { entity: 2n, x: 1, y: 64, z: 1, sound: LevelSoundEvent.HURT, type: 'minecraft:zombie' }
+                        data: {
+                            entity: 2n,
+                            x: 1,
+                            y: 64,
+                            z: 1,
+                            sound: LevelSoundEvent.AMBIENT,
+                            type: 'minecraft:zombie'
+                        }
                     },
                     {
                         kind: 'occurrence',
                         occurrence: 'actor-sound',
-                        data: { entity: 1n, x: 1, y: 64, z: 1, sound: LevelSoundEvent.HURT, type: 'minecraft:player' }
+                        data: {
+                            entity: 1n,
+                            x: 1,
+                            y: 64,
+                            z: 1,
+                            sound: LevelSoundEvent.ATTACK_STRONG,
+                            type: 'minecraft:player'
+                        }
                     }
                 );
                 await replicator.flushOccurrences();
@@ -600,9 +616,11 @@ describe('network', () => {
                 const session = stub<PlayerSession>({
                     presenter: stub<SessionPresenter>({
                         edition: 'java',
-                        playSound: async (sound) => void played.push(sound)
+                        playSound: async (sound) => void played.push(sound),
+                        showEntityDying: async () => {}
                     }),
                     runtimeId,
+                    tracks: () => false,
                     isConnected: () => true,
                     getViewPosition: () => new Position(x, 64, 0, stub<World>()),
                     getViewDistance: () => 10,
@@ -638,13 +656,36 @@ describe('network', () => {
                 sealOccurrences(replicator, ...sounds);
                 await replicator.flushOccurrences();
 
-                expect(bedrock.frames).toHaveLength(sounds.length);
+                // A Bedrock client plays the hurt sound with the hurt animation, and is sent none.
+                expect(bedrock.frames).toHaveLength(sounds.length - 1);
                 expect(java.played).toEqual([
                     { kind: 'entity', event: LevelSoundEvent.HURT, entityType: 'minecraft:zombie', x: 1, y: 64, z: 1 },
                     { kind: 'block', event: LevelSoundEvent.PLACE, block: 42, x: 3.5, y: 64.5, z: 4.5 },
                     { kind: 'named', name: 'random.chestopen', volume: 0.5, pitch: 2, x: 1, y: 64, z: 1 }
                 ]);
                 expect(far.played).toEqual([]);
+            });
+
+            it('plays a dying entity its death sound to the Java clients near it, and to no Bedrock client', async () => {
+                const bedrock = viewer(1n, { tracked: [5n] });
+                const java = javaListener(2n);
+                const zombie = stub<StoreActor>({
+                    getType: () => 'minecraft:zombie',
+                    getPosition: () => new Position(1, 64, 2, stub<World>())
+                });
+                const replicator = replicatorOver([bedrock.session, java.session], new Map([[5n, zombie]]));
+
+                sealOccurrences(replicator, {
+                    kind: 'occurrence',
+                    occurrence: 'death',
+                    data: { entity: 5n, stage: 'dying' }
+                });
+                await replicator.flushOccurrences();
+
+                expect(java.played).toEqual([
+                    { kind: 'entity', event: LevelSoundEvent.DEATH, entityType: 'minecraft:zombie', x: 1, y: 64, z: 2 }
+                ]);
+                expect(bedrock.sent.filter((packet) => packet instanceof LevelSoundEventPacket)).toEqual([]);
             });
 
             it("leaves out the player whose own client plays a block's sound or made a relayed one", async () => {
