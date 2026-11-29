@@ -109,11 +109,12 @@ describe('GameRuleManager', () => {
 
     it('serializes the defaults as a varuint count and one camelCase rule each', () => {
         const expected = Buffer.concat([
-            Buffer.from([30]),
+            Buffer.from([37]),
             rule('commandBlockOutput', true, [0x01, 0x01]),
             rule('doDayLightCycle', true, [0x01, 0x01]),
             rule('doEntityDrops', true, [0x01, 0x01]),
             rule('doFireTick', true, [0x01, 0x01]),
+            rule('recipesUnlock', true, [0x01, 0x01]),
             rule('doLimitedCrafting', true, [0x01, 0x00]),
             rule('doMobLoot', true, [0x01, 0x01]),
             rule('doMobSpawning', true, [0x01, 0x01]),
@@ -126,6 +127,7 @@ describe('GameRuleManager', () => {
             rule('mobGriefing', true, [0x01, 0x01]),
             rule('pvp', true, [0x01, 0x01]),
             rule('showCoordinates', true, [0x01, 0x00]),
+            rule('showDaysPlayed', true, [0x01, 0x00]),
             rule('naturalRegeneration', true, [0x01, 0x01]),
             rule('tntExplodes', true, [0x01, 0x01]),
             rule('sendCommandFeedback', true, [0x01, 0x01]),
@@ -136,8 +138,13 @@ describe('GameRuleManager', () => {
             rule('randomTickSpeed', true, [0x02, 0x03, 0x00, 0x00, 0x00]),
             rule('doImmediateRespawn', true, [0x01, 0x00]),
             rule('showDeathMessages', true, [0x01, 0x01]),
+            rule('functionCommandLimit', true, [0x02, 0x10, 0x27, 0x00, 0x00]),
             rule('spawnRadius', true, [0x02, 0x0a, 0x00, 0x00, 0x00]),
+            rule('showTags', true, [0x01, 0x01]),
             rule('freezeDamage', true, [0x01, 0x01]),
+            rule('respawnBlocksExplode', true, [0x01, 0x01]),
+            rule('showBorderEffect', true, [0x01, 0x01]),
+            rule('showRecipeMessages', true, [0x01, 0x01]),
             rule('playersSleepingPercentage', true, [0x02, 0x64, 0x00, 0x00, 0x00]),
             rule('projectilesCanBreakBlocks', true, [0x01, 0x01]),
             rule('tntExplosionDropDecay', true, [0x01, 0x00])
@@ -147,10 +154,10 @@ describe('GameRuleManager', () => {
     });
 
     it('writes a negative integer rather than throwing', () => {
-        gameRuleManager.setGameRule('functionCommandLimit', -1, true);
+        gameRuleManager.setGameRule('ruleNegative', -1, true);
 
         const bytes = serialize(gameRuleManager);
-        const tail = rule('functionCommandLimit', true, [0x02, 0xff, 0xff, 0xff, 0xff]);
+        const tail = rule('ruleNegative', true, [0x02, 0xff, 0xff, 0xff, 0xff]);
 
         expect(bytes.subarray(bytes.length - tail.length)).toEqual(tail);
     });
