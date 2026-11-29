@@ -39,12 +39,12 @@ const entityEntries = (flags: Record<string, boolean>) =>
 const implemented = [...SHARED_COMMAND_NAMES, ...JAVA_ONLY_COMMAND_NAMES, ...BEDROCK_ONLY_COMMAND_NAMES];
 
 describe('the vanilla command set this server runs', () => {
-    const registry = buildVanillaCommands({});
+    const registry = buildVanillaCommands('java', {});
 
     it('accounts for every command the package implements', () => {
         // The whole point of the split: a name is either dispatchable or
         // explained, and a command that is neither is one the audit missed.
-        const wired = registry.getNames();
+        const wired = [...new Set([...registry.getNames(), ...buildVanillaCommands('bedrock', {}).getNames()])];
         const unwired = Object.keys(UNWIRED_COMMANDS);
 
         expect([...wired, ...unwired].sort()).toEqual([...implemented].sort());
@@ -55,7 +55,7 @@ describe('the vanilla command set this server runs', () => {
         // `/loot` and `/recipe` used to be held back until the pack stack was
         // turned on. The stack is no longer optional, so the two are offered
         // even when a caller passes no registry ids at all.
-        const withoutIds = buildVanillaCommands();
+        const withoutIds = buildVanillaCommands('java');
 
         expect(withoutIds.getMetadata('loot')).toBeDefined();
         expect(withoutIds.getMetadata('recipe')).toBeDefined();
@@ -106,7 +106,11 @@ describe('the vanilla command set this server runs', () => {
 
     it('leaves the package itself holding everything', () => {
         // A host that can answer every verb gets every command declared by the package.
-        expect(registerVanillaCommands().getNames().sort()).toEqual([...implemented].sort());
+        const names = new Set([
+            ...registerVanillaCommands('java').getNames(),
+            ...registerVanillaCommands('bedrock').getNames()
+        ]);
+        expect([...names].sort()).toEqual([...implemented].sort());
     });
 
     it('reads the validated registries off the content build', () => {
@@ -154,7 +158,7 @@ describe('the vanilla command set this server runs', () => {
         const registry = stub<Registry<EntityType>>({
             entries: () => entityEntries({ 'minecraft:fishing_hook': false, 'jsprismarine:inert_actor': false })
         });
-        const commands = buildVanillaCommands({ entityTypes: summonableEntityTypes(registry) });
+        const commands = buildVanillaCommands('java', { entityTypes: summonableEntityTypes(registry) });
 
         for (const type of ['minecraft:fishing_hook', 'jsprismarine:inert_actor', 'minecraft:villager_v2']) {
             expect(() => commands.getDispatcher().execute(`summon ${type} 0 0 0`, source), type).toThrow();
@@ -166,7 +170,7 @@ describe('the vanilla command set this server runs', () => {
         // The registry argument validated against Mojang's frozen enum, so
         // `/summon mypack:dragon` was refused before it reached the host.
         const source = createCommandSource({ host: testCommandHost(), permissionLevel: 4 });
-        const withPack = buildVanillaCommands({ entityTypes: ['mypack:dragon'] });
+        const withPack = buildVanillaCommands('java', { entityTypes: ['mypack:dragon'] });
 
         expect(() => withPack.getDispatcher().execute('summon mypack:dragon 0 0 0', source)).not.toThrow();
         expect(() => registry.getDispatcher().execute('summon mypack:dragon 0 0 0', source)).toThrow(

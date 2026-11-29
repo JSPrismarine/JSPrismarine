@@ -90,7 +90,8 @@ afterAll(async () => {
 }, 120_000);
 
 /** The lines a console command answered with, joined into one string. */
-const reply = async (line: string): Promise<string> => (await jsp.command(line)).messages.join('\n');
+const reply = async (line: string, dialect?: 'java' | 'bedrock'): Promise<string> =>
+    (await jsp.command(line, dialect)).messages.join('\n');
 
 /**
  * Puts the player on the flat surface at the origin. The cinnabar client fell there from the
@@ -136,7 +137,7 @@ describe('natural-spawn-placement', { tags: ['real-data'] }, () => {
     }, 120_000);
 
     it('spawns cows on grass and shows one to the client', async () => {
-        expect(await reply('testfor @e[type=cow]'), 'the server found no natural cow').toMatch(
+        expect(await reply('testfor @e[type=cow]', 'bedrock'), 'the server found no natural cow').toMatch(
             /Found [1-9]\d* entities/
         );
 

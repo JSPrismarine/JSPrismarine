@@ -8,7 +8,7 @@ import { buildVanillaCommands } from '../../command/vanillaCommands';
 import { javaCommandNodesOf } from './javaCommands';
 
 describe('javaCommandNodesOf', () => {
-    const registry = buildVanillaCommands();
+    const registry = buildVanillaCommands('java');
     const names = registry.getNames();
     const graph = commandGraph(registry.getRoot(), new Set(names));
 

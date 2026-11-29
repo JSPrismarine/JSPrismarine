@@ -19,7 +19,7 @@ const PARSE_CASES = [
     { name: 'invalid-coordinate-rejection', line: 'tp @s ~ ~1 nope' }
 ] as const;
 
-const dispatcher = registerVanillaCommands().getDispatcher();
+const dispatcher = registerVanillaCommands('bedrock').getDispatcher();
 const source = createCommandSource({ host: testCommandHost(), permissionLevel: 5 });
 const reader = new StringReader('tp @s ~ ~1 ~');
 const exceptionType = CommandSyntaxException.BUILT_IN_EXCEPTIONS.dispatcherUnknownCommand();

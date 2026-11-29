@@ -56,7 +56,7 @@ describe('command', () => {
             const commandManager = new CommandManager(server);
             await commandManager.enable();
 
-            const names = commandManager.getVanillaCommands().getNames();
+            const names = commandManager.getVanillaCommands('bedrock').getNames();
             for (const name of Object.keys(JSPRISMARINE_COMMAND_PERMISSIONS)) expect(names).toContain(name);
             expect(names).toContain('teleport');
             expect(commandManager.vanillaName('about')).toBe('version');
@@ -71,10 +71,10 @@ describe('command', () => {
 
         it('keeps pre-enable tree access and reuses one flattened list', () => {
             const commandManager = new CommandManager(server);
-            const tree = commandManager.getVanillaCommands();
+            const tree = commandManager.getVanillaCommands('bedrock');
             const commands = commandManager.getVanillaCommandList();
 
-            expect(commandManager.getVanillaCommands()).toBe(tree);
+            expect(commandManager.getVanillaCommands('bedrock')).toBe(tree);
             expect(commandManager.getVanillaCommandList()).toBe(commands);
             expect(commands.map(({ name }) => name)).toContain('teleport');
         });
@@ -357,7 +357,8 @@ describe('command', () => {
             const reference = commandManager.commandReference();
             const names = reference.map(({ name }) => name);
             expect(names).toEqual(
-                [...commandManager.getVanillaCommands().getNames()].sort((a, b) => a.localeCompare(b))
+                // The console's, which reads Java's syntax by default.
+                [...commandManager.getVanillaCommands('java').getNames()].sort((a, b) => a.localeCompare(b))
             );
             for (const command of reference) {
                 expect(command.usage.length, command.name).toBeGreaterThan(0);
@@ -525,6 +526,22 @@ describe('command', () => {
             expect(sendMessage.mock.calls.map(([message]) => message)).toEqual([`§c${expected}`]);
         });
 
+        it("runs a command only the other edition has at the console in that edition's tree", async () => {
+            const commandManager = managerOver({});
+            await commandManager.enable();
+            const console = new Console(server);
+            const sendMessage = vi.spyOn(console, 'sendMessage').mockImplementation(() => {});
+
+            // The console reads Java's syntax, and `/testfor` and `/daylock` are Bedrock's alone.
+            await commandManager.dispatchCommand(console, console, '/testfor @a');
+            await commandManager.dispatchCommand(console, console, '/daylock true');
+            // A name neither edition has is still unknown.
+            await commandManager.dispatchCommand(console, console, '/nonsense');
+
+            const said = sendMessage.mock.calls.map(([message]) => message);
+            expect(said.filter((message) => message.includes('Unknown command'))).toHaveLength(1);
+        });
+
         it('tells the sender of a failure in the work a command started, and answers false', async () => {
             // `/debug loadWorld` loads the level after the dispatcher has answered, so the config
             // lookup that fails does so in the work the body parked.
@@ -682,6 +699,7 @@ describe('command', () => {
                     }
                 });
                 const server: Server = stub<Server>({
+                    getConfig: () => stub<Config>({ getConsoleCommandDialect: () => 'java' }),
                     // Empty registries rather than no content: `enable` builds the vanilla
                     // command set from them, so the arguments validate against Mojang's lists
                     // alone, which is what a server with no pack stack offers.

@@ -6,8 +6,8 @@ category: Guides
 
 # Commands and functions
 
-JSPrismarine dispatches commands through a Java-shaped Brigadier tree and publishes that tree to
-Bedrock clients as the flat overload list their client expects. It also runs Java `.mcfunction`
+JSPrismarine dispatches commands through one Brigadier tree per edition. A Java client is sent
+Java's tree, and a Bedrock client is sent Bedrock's as the flat overload list its client expects. It also runs Java `.mcfunction`
 files out of a datapack, with function tags, macros and `/schedule`, and the `.mcfunction` files of
 the world's behavior packs.
 
@@ -19,7 +19,14 @@ The code is in three places: `packages/commands/` holds the command set and the 
 `packages/mcfunction/` holds the function runtime, and `packages/prismarine/src/command/` joins
 both to the running server.
 
-## Two command sets, one tree
+## Two command sets, two trees
+
+A command line runs against the tree of the edition it was written in. What a player types uses
+their client's edition. A behavior pack's functions and scripts use Bedrock's, and a datapack's
+functions use Java's, whoever calls them. The console uses the `console-command-dialect` setting,
+`java` by default, except for a command only the other edition has, such as `/testfor` at a console
+that reads Java's syntax, which runs in that edition's tree. So `/scoreboard` on a Java client takes Java's form, and the same name on a
+Bedrock client takes Bedrock's, and each client is only offered its own edition's commands.
 
 Java 26.3 has 94 root commands. Its command graph is 2475 nodes, 1 root plus 1197 literal and 1277
 argument nodes, built from 59 distinct argument parsers. The shape matters more than the size.
@@ -87,11 +94,11 @@ all six shapes is in [the commands package README](../../packages/commands/READM
 
 <!-- fact:commands.registered.list -->
 ```
-execute summon kill teleport damage effect enchant gamemode give clear xp ride tag setblock fill
-clone time weather gamerule difficulty setworldspawn spawnpoint locate particle playsound stopsound
-spreadplayers data item loot function return schedule scoreboard random say me tell tellraw title op
-deop kick list stop reload transfer tick help recipe testfor event testforblock testforblocks
-daylock titleraw tickingarea allowlist replaceitem camerashake fog playanimation
+allowlist camerashake clear clone damage data daylock deop difficulty effect enchant event execute
+fill fog function gamemode gamerule give help item kick kill list locate loot me op particle
+playanimation playsound random recipe reload replaceitem return ride say schedule scoreboard
+setblock setworldspawn spawnpoint spreadplayers stop stopsound summon tag teleport tell tellraw
+testfor testforblock testforblocks tick tickingarea time title titleraw transfer weather xp
 ```
 <!-- /fact -->
 

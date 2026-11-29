@@ -99,7 +99,7 @@ describe('level-transfer', () => {
     it('creates a level, moves the player into it with a fresh inventory and back, and detaches it', async () => {
         const player = await jsp.join('Transferred');
         countChanges(player);
-        await jsp.command(`replaceitem entity ${player.name} slot.hotbar 0 minecraft:diamond 3`);
+        await jsp.command(`replaceitem entity ${player.name} slot.hotbar 0 minecraft:diamond 3`, 'bedrock');
         await jsp.tick(5);
         expect(await diamonds(player), 'the player holds the diamonds before leaving').toBe(3);
 

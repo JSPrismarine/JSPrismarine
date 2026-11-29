@@ -15,6 +15,8 @@ import { repoRoot } from './project.mts';
 /** One command the server registers. */
 export interface CommandData {
     name: string;
+    /** The editions whose command set holds it. */
+    editions: ('java' | 'bedrock')[];
     /** The one-line description the Bedrock client shows, or empty when the command has none. */
     description: string;
     /** The permission level's name, such as `admin`. */
@@ -54,18 +56,28 @@ export async function loadCommands() {
     const server = await import('../../packages/prismarine/src/command/vanillaCommands.ts');
     const { CommandPermissionLevel } = await import('../../packages/minecraft/src/index.ts');
 
-    const implemented = new commands.CommandRegistry();
-    commands.registerVanillaCommands(implemented);
-    const registry = server.buildVanillaCommands();
-    // With `restricted` off the dispatcher never asks the source whether it may run a branch, so no real
-    // command source is needed; the empty object only fills the parameter the type demands.
-    const usageLines: string[] = registry.getDispatcher().getAllUsage(registry.getRoot(), {} as never, false);
+    const implemented = new Set([
+        ...commands.registerVanillaCommands('java').getNames(),
+        ...commands.registerVanillaCommands('bedrock').getNames()
+    ]);
+    const editions = (['java', 'bedrock'] as const).map((edition) => {
+        const registry = server.buildVanillaCommands(edition);
+        // With `restricted` off the dispatcher never asks the source whether it may run a branch, so no real
+        // command source is needed; the empty object only fills the parameter the type demands.
+        const usageLines: string[] = registry.getDispatcher().getAllUsage(registry.getRoot(), {} as never, false);
+        return { edition, registry, usageLines };
+    });
+    const names = [...new Set(editions.flatMap(({ registry }) => registry.getNames()))].sort();
 
-    const registered: CommandData[] = registry.getNames().map((name: string) => {
+    const registered: CommandData[] = names.map((name: string) => {
+        const holding = editions.filter(({ registry }) => registry.getMetadata(name) !== undefined);
+        // Java's tree for a command both editions have, since its usage is Mojang's published one.
+        const { registry, usageLines } = holding[0]!;
         const metadata = registry.getMetadata(name);
         const description = metadata?.description ?? '';
         return {
             name,
+            editions: holding.map(({ edition }) => edition),
             // An unset description is a translation key the client resolves, not text to show.
             description: description.startsWith('commands.') ? '' : description,
             level: String(CommandPermissionLevel[metadata?.permissionLevel ?? 0] ?? '')
@@ -78,7 +90,7 @@ export async function loadCommands() {
         };
     });
     return {
-        implemented: implemented.getNames().length,
+        implemented: implemented.size,
         registered,
         unwired: Object.entries<string>(server.UNWIRED_COMMANDS)
     };
@@ -118,11 +130,15 @@ export async function loadServerCommands(): Promise<ServerCommandData[]> {
     const { commandPermissionOf } = await import('../../packages/prismarine/src/command/CommandManager.ts');
     const { DEFAULT_PLAYER_PERMISSIONS } = await import('../../packages/prismarine/src/permission/PermissionsFile.ts');
 
-    const registry = buildVanillaCommands();
-    // Registering only builds the tree; the server is read when a command runs, which never happens here.
-    registerJsprismarineCommands(registry, {} as never);
-    return registry.getNames().map((name: string) => {
-        const metadata = registry.getMetadata(name);
+    const registries = (['java', 'bedrock'] as const).map((edition) => {
+        const registry = buildVanillaCommands(edition);
+        // Registering only builds the tree; the server is read when a command runs, which never happens here.
+        registerJsprismarineCommands(registry, {} as never);
+        return registry;
+    });
+    const names = [...new Set(registries.flatMap((registry) => registry.getNames()))];
+    return names.map((name: string) => {
+        const metadata = registries.find((registry) => registry.getMetadata(name) !== undefined)?.getMetadata(name);
         const permission = commandPermissionOf(name);
         return {
             name,
