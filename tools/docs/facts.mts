@@ -133,6 +133,18 @@ import {
     GENERATION_DATA_VERSION,
     OLD_GENERATION_BELOW_DATA_VERSION
 } from '../../packages/worldgen/src/blending/generationVersion.ts';
+import { PORTAL_COOLDOWN_TICKS } from '../../packages/prismarine/src/entity/PortalContact.ts';
+import {
+    EXIT_POSITION_RADIUS,
+    EXIT_SEARCH_DISTANCE,
+    EXIT_SEARCH_STEPS,
+    GATEWAY_BEAM_EVENT,
+    GATEWAY_COOLDOWN_TICKS,
+    GATEWAY_HEIGHT_ABOVE_SURFACE,
+    ISLAND_Y,
+    MIN_SPAWN_Y,
+    SPAWN_SEARCH_RADIUS
+} from '../../packages/prismarine/src/world/portal/gateway.ts';
 import { cardStyles } from './site/.vitepress/og/cardImage.ts';
 import { brandPurposes } from './site/.vitepress/theme/brandCatalog.ts';
 import { palette } from './site/.vitepress/theme/tokens.ts';
@@ -937,6 +949,23 @@ function blendingFacts() {
     };
 }
 
+/** The numbers an end gateway's exit search and its travel run on, read from the code that uses them. */
+function gatewayFacts() {
+    return {
+        'gateway.searchDistance': String(EXIT_SEARCH_DISTANCE),
+        'gateway.searchSteps': String(EXIT_SEARCH_STEPS),
+        'gateway.minSpawnY': String(MIN_SPAWN_Y),
+        'gateway.islandY': String(ISLAND_Y),
+        'gateway.spawnSearchRadius': String(SPAWN_SEARCH_RADIUS),
+        'gateway.heightAboveSurface': String(GATEWAY_HEIGHT_ABOVE_SURFACE),
+        'gateway.exitPositionRadius': String(EXIT_POSITION_RADIUS),
+        'gateway.cooldownTicks': String(GATEWAY_COOLDOWN_TICKS),
+        'gateway.beamEvent': String(GATEWAY_BEAM_EVENT.type),
+        'portal.playerCooldownTicks': String(PORTAL_COOLDOWN_TICKS.player),
+        'portal.entityCooldownTicks': String(PORTAL_COOLDOWN_TICKS.entity)
+    };
+}
+
 /**
  * How far clients follow an entity, and how the chunk admission step shares its turns, read off the
  * constants that decide them.
@@ -1707,6 +1736,7 @@ export async function loadFacts(): Promise<Facts> {
             ...generationFacts(),
             ...fluidFacts(),
             ...replicationFacts(),
+            ...gatewayFacts(),
             ...blendingFacts(),
             ...packCacheFacts(),
             ...nativeWorldgenFacts(),

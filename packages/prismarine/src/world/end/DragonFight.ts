@@ -788,8 +788,8 @@ export class DragonFight {
      * Java's `spawnNewGateway`: pops the last index of the shuffled list and places the
      * `end_gateway` feature at that spot of the 20-position ring 96 blocks out, at y 75.
      *
-     * The gateway carries no exit, so its block entity records no destination: the teleport is
-     * a later slice, and the blocks are what this kill owes the world. The death waits for the
+     * The gateway carries no exit, as Java's `END_GATEWAY_DELAYED` does: the first trip through
+     * it finds one (`EndGatewayTravel`), and the blocks are what this kill owes the world. The death waits for the
      * chunks the feature spans ({@link deathChunks}), because nothing else ever loads the ring.
      */
     private spawnNewGateway(): void {

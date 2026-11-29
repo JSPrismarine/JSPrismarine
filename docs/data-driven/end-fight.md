@@ -11,7 +11,7 @@ arena around (0, 128, 0), the service checks for the exit podium, creates it if 
 the dragon if the world has not recorded a kill. The End's generated spike pillars and crystals
 are part of the arena, and the server sends a boss bar while the player is nearby.
 
-When the dragon dies, the server opens the podium's portal, places a gateway block, and drops the
+When the dragon dies, the server opens the podium's portal, places an end gateway, and drops the
 dragon egg on the world's first kill. It drops its experience as orbs for the players nearby to
 collect, and hides the boss bar.
 Entering the exit portal starts credits on a player's first exit from that save. The transfer to
@@ -42,7 +42,9 @@ after the final 100-tick phase. The full sequence takes 601 game ticks. Destroyi
 crystal aborts the sequence and restores the active exit podium. A reload resumes only while all
 four saved crystals are present.
 
-The gateway block is placed at dragon death, but stepping into a gateway does not teleport yet.
+Each kill places one of the twenty gateways that ring the main island. Stepping into one sends you
+to an outer island, which the first trip finds or builds along with a gateway back; see
+[dimensions.md](dimensions.md#end-gateways).
 
 ## Light in the End and Nether
 
