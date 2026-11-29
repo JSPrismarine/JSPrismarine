@@ -19,7 +19,7 @@ import SetActorDataPacket from '@jsprismarine/protocol/bedrock/packet/SetActorDa
 import UpdateAttributesPacket from '@jsprismarine/protocol/bedrock/packet/UpdateAttributesPacket';
 import { Vector3 } from '@jsprismarine/math';
 import { AttributeIds } from '@jsprismarine/protocol/bedrock/wire/structures/Attribute';
-import { Metadata } from '@jsprismarine/protocol/bedrock/wire/structures/Metadata';
+import { Metadata, MetadataFlag } from '@jsprismarine/protocol/bedrock/wire/structures/Metadata';
 import type { SyncedProperties } from '@jsprismarine/protocol/bedrock/wire/structures/SyncedProperties';
 
 import type { ServerContent } from '../../content/ServerContent';
@@ -79,7 +79,14 @@ const UNSHOWN_FIELDS: ReadonlySet<string> = new Set([
 ]);
 
 /** What a dropped stack's metadata projects to: nothing beyond its box. */
-const NO_PROJECTION: ActorMetadataProjection = { flags: [], properties: [] };
+/**
+ * What a dropped stack shows of its metadata: whether it burns, which a client draws on it, and
+ * nothing else, as the rest of an item's flags are the client's own.
+ */
+const itemProjectionOf = (projection: ActorMetadataProjection): ActorMetadataProjection => ({
+    flags: projection.flags.filter(({ flag }) => flag === MetadataFlag.ONFIRE),
+    properties: []
+});
 
 /** One first-sight batch, encoded or compressing, with the packet to name if it fails. */
 type FirstSightBatch = {
@@ -346,7 +353,11 @@ export class EntityReplication {
 
         // An entity visited with nothing written is one whose leash holder came or went.
         const leashOnly = fields.size === 0 && slots.size === 0;
-        if (known.kind !== 'item' && (leashOnly || some(fields, (field) => !UNSHOWN_FIELDS.has(field)))) {
+        if (
+            known.kind === 'item'
+                ? fields.has('fireTicks')
+                : leashOnly || some(fields, (field) => !UNSHOWN_FIELDS.has(field))
+        ) {
             const changed = this.showMetadata(known, view, player);
             if (changed) sends.push(this.sendMetadata(entity, known));
         }
@@ -373,9 +384,10 @@ export class EntityReplication {
     /** Writes a changed projection and a player's own state into the shown metadata. @returns Whether to send it. */
     private showMetadata(shown: Shown, view: EntityView, player: ShownPlayerState | undefined): boolean {
         let changed = false;
-        if (!sameActorMetadataProjection(shown.projection, view.metadata)) {
-            applyActorMetadataProjection(shown, view.metadata);
-            shown.projection = view.metadata;
+        const projection = shown.kind === 'item' ? itemProjectionOf(view.metadata) : view.metadata;
+        if (!sameActorMetadataProjection(shown.projection, projection)) {
+            applyActorMetadataProjection(shown, projection);
+            shown.projection = projection;
             changed = true;
         }
         if (player !== undefined) {
@@ -519,7 +531,7 @@ export class EntityReplication {
         const metadata = new Metadata();
         const { width, height } = boxOf(this.ports.content().entities.registry, held.identifier);
         metadata.setBoundingBox(width, height);
-        const projection = kind === 'item' ? NO_PROJECTION : view.metadata;
+        const projection = kind === 'item' ? itemProjectionOf(view.metadata) : view.metadata;
         const shown: Shown = {
             kind,
             metadata,

@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { ContentEntity } from '../../content/world/adapter';
 import { DamageCause } from '../DamageCause';
+import { LAVA_BURN_TICKS } from '../Environment';
 import type { DataEntity } from './DataEntity';
 import type { ItemStart } from './droppedItems';
 import { itemViewOf } from './droppedItems';
@@ -509,6 +510,47 @@ describe('dropped items in the store', () => {
 
             expect(stone.removed).toBe('death');
             expect(netherite.removed).toBe(undefined);
+            // One hiss, as the lava takes the stone, and none for the netherite it cannot burn.
+            expect(fixture.world.burnedAway).toEqual([stone.id]);
+        });
+
+        it('catches fire in lava, which clients draw on it, unless it resists fire', () => {
+            const fixture = entityFixture(new TestEntityWorld(), { itemDefinitions: vanillaItemDefinitions() });
+            fixture.world.setBlock({ x: 0, y: SURFACE, z: 0 }, 'minecraft:lava');
+            const stone = drop(fixture, 0.5, SURFACE, 0.5);
+            fixture.world.setBlock({ x: 4, y: SURFACE, z: 0 }, 'minecraft:lava');
+            const netherite = drop(fixture, 4.5, SURFACE, 0.5, {
+                stack: { name: 'minecraft:netherite_ingot', count: 1 }
+            });
+
+            step(fixture);
+
+            expect(stone.body.fireTicks).toBe(LAVA_BURN_TICKS);
+            expect(netherite.body.fireTicks).toBe(0);
+        });
+
+        it('keeps burning out of the fire until water puts it out', () => {
+            const fixture = fixtureOf();
+            const item = drop(fixture, 0.5, SURFACE, 0.5);
+            item.body.fireTicks = 40;
+
+            step(fixture, 5);
+            expect(item.body.fireTicks).toBe(35);
+
+            fixture.world.setBlock({ x: 0, y: SURFACE, z: 0 }, 'minecraft:water');
+            step(fixture);
+            expect(item.body.fireTicks).toBe(0);
+        });
+
+        it('burns away in fire without a hiss', () => {
+            const fixture = fixtureOf();
+            fixture.world.setBlock({ x: 0, y: SURFACE, z: 0 }, 'minecraft:fire');
+            const item = drop(fixture, 0.5, SURFACE, 0.5);
+
+            step(fixture, 200);
+
+            expect(item.removed).toBe('death');
+            expect(fixture.world.burnedAway).toEqual([]);
         });
 
         it('is pricked to nothing against a cactus', () => {

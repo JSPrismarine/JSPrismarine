@@ -507,6 +507,8 @@ const liveHost = (
         const player = players.of(playerId);
         if (player !== undefined) takeExperienceOrb(options, runtime(), player, value);
     },
+    itemBurnedAway: (itemId, at) =>
+        options.liveWorld()?.playEntitySoundAt(BigInt(itemId), new Vector3(at.x, at.y, at.z), LevelSoundEvent.FIZZ),
     itemStackChanged: (itemId, count) => {
         const world = options.liveWorld();
         const body = actors.actorOf(itemId);

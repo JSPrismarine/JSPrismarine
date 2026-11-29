@@ -341,7 +341,15 @@ const PREVENT_MOB_SPAWNING_INSIDE = 'minecraft:prevent_mob_spawning_inside';
 /** How far from a bell's center a living entity hears it ring, `BellBlockEntity`'s `closerToCenterThan(32)`. */
 const BELL_HEARING_RANGE = 32;
 import type { GameEventListener } from '../../world/GameEventListenerRegistry';
-import { VOID_DAMAGE, VOID_DEPTH, VOID_INTERVAL } from '../Environment';
+import {
+    FIRE_BLOCK_DAMAGE,
+    ON_FIRE_DAMAGE,
+    ON_FIRE_INTERVAL,
+    VOID_DAMAGE,
+    VOID_DEPTH,
+    VOID_INTERVAL,
+    igniteByContact
+} from '../Environment';
 import { cushions } from '../playerFall';
 import type { StatusEffectInput } from '../StatusEffect';
 import { mergeStatusEffect, normalizeStatusEffectId, removeStatusEffectFromMap } from '../StatusEffect';
@@ -662,6 +670,8 @@ interface BodyContents extends MediumCache {
     readonly lava: boolean;
     readonly powderSnow: boolean;
     readonly cobweb: boolean;
+    /** The most `inFire` damage of the fire blocks in the box, or 0 when it is in none. */
+    readonly fire: number;
 }
 
 /** The fuse length in seconds, sampled when a component declares a range. */
@@ -1306,7 +1316,8 @@ export class EntityRuntime implements EntityScene {
             },
             give: (playerId, itemId, stack) =>
                 this.host.givePlayerItem?.(playerId, itemId, itemDropOf(stack)) ?? stack.count,
-            stackChanged: (itemId, count) => this.host.itemStackChanged?.(itemId, count)
+            stackChanged: (itemId, count) => this.host.itemStackChanged?.(itemId, count),
+            burnedAway: (itemId, at) => this.host.itemBurnedAway?.(itemId, at)
         });
         this.evokerFangs = new EvokerFangs({
             withinBox: (min, max) => this.index.withinBox(min, max),
@@ -2558,6 +2569,8 @@ export class EntityRuntime implements EntityScene {
         else if (entity.runsGoals) updateControlFlags(entity, this);
         entity.instance.tick(entity.runsGoals);
         this.tickDaylightBurn(entity);
+        // After the burn's own tick, as Java's `Entity.baseTick` burns before `lavaIgnite`.
+        this.tickFireContact(entity);
         this.tickVoid(entity);
         if (entity.removed !== undefined) return;
         this.tickFreezing(entity, tick);
@@ -2947,12 +2960,14 @@ export class EntityRuntime implements EntityScene {
         let lava = false;
         let powderSnow = false;
         let cobweb = false;
+        let fire = 0;
         bodyTouchesBlock(position, entity.facts.box, (cell) => {
             const identifier = navigation.blockAt(cell);
             water ||= isWaterIdentifier(identifier);
             lava ||= isLavaIdentifier(identifier);
             powderSnow ||= identifier === POWDER_SNOW;
             cobweb ||= identifier === COBWEB;
+            fire = Math.max(fire, identifier === undefined ? 0 : (FIRE_BLOCK_DAMAGE[identifier] ?? 0));
             return false;
         });
         const contents = {
@@ -2963,7 +2978,8 @@ export class EntityRuntime implements EntityScene {
             water,
             lava,
             powderSnow,
-            cobweb
+            cobweb,
+            fire
         };
         if (blockRevision !== undefined) this.contentsByEntity.set(entity, contents);
         return contents;
@@ -7114,6 +7130,37 @@ export class EntityRuntime implements EntityScene {
     }
 
     /**
+     * Sets an entity alight in the lava or the fire it stands in, and burns it in the fire.
+     *
+     * Java's `Entity.lavaIgnite` gives fifteen seconds of fire in lava and `BaseFireBlock.fireIgnite`
+     * eight in a fire block, the longer of those and what is left, and `BaseFireBlock.entityInside`
+     * hurts with `inFire` every tick inside, which the grace after a blow spaces out. Lava's own
+     * blow is the `minecraft:hurt_on_condition` rule's. A fire-immune type never catches, and a
+     * creative or spectator player burns for a tick at most, as Java's `Player.setRemainingFireTicks`
+     * caps it.
+     *
+     * @javaSee Entity.lavaIgnite
+     * @javaSee BaseFireBlock.fireIgnite
+     * @javaSee Player.setRemainingFireTicks
+     */
+    private tickFireContact(entity: DataEntity): void {
+        const { body, instance } = entity;
+        if (instance.hasComponent('minecraft:fire_immune')) return;
+        const { lava: inLava, fire: inFire } = this.contentsOf(entity);
+        if (!inLava && inFire === 0) return;
+
+        const player = clientOwnsMovement(entity.identifier) ? this.host.playerById(entity.id) : undefined;
+        const ignited = igniteByContact(body.fireTicks, inLava, inFire > 0);
+        body.fireTicks = player?.creative === true || player?.spectator === true ? Math.min(ignited, 1) : ignited;
+        if (inFire > 0)
+            this.hurt(entity, undefined, 'fire', inFire, {
+                route: 'fire',
+                graced: true,
+                mitigated: clientOwnsMovement(entity.identifier)
+            });
+    }
+
+    /**
      * Keeps sunlight fires alive, extinguishes wet entities, and applies their fire ticks.
      *
      * A fire-immune entity never catches fire in the sun, whatever its definition says: Java's
@@ -7151,8 +7198,8 @@ export class EntityRuntime implements EntityScene {
         setCondition(body.conditions, 'on_fire', body.fireTicks > 0);
         if (ignited) instance.trigger('minecraft:on_ignite');
         // `fireDamage` is the pipeline's game-rule guard.
-        if (body.conditions.has('on_fire') && this.world.level.gameTime() % FIRE_DAMAGE_INTERVAL_TICKS === 0)
-            this.hurt(entity, undefined, 'fire_tick', FIRE_DAMAGE_AMOUNT, { route: 'fire' });
+        if (body.conditions.has('on_fire') && this.world.level.gameTime() % ON_FIRE_INTERVAL === 0)
+            this.hurt(entity, undefined, 'fire_tick', ON_FIRE_DAMAGE, { route: 'fire' });
     }
 
     /**
@@ -9083,9 +9130,6 @@ const BLOCK_PLACE_EVENT = 'minecraft:block_place';
 /** Java's block tag of the fire blocks, which `Cushion.destroyIfInFire` looks for. */
 const FIRE_TAG = 'minecraft:fire';
 
-/** How often a burning entity takes fire damage, in ticks. */
-const FIRE_DAMAGE_INTERVAL_TICKS = 20;
-
 /** Java's `Villager` allows two restocks a day, at least this many ticks apart. */
 const RESTOCKS_PER_DAY = 2;
 
@@ -9123,9 +9167,6 @@ const NEARBY_CURED_RANGE = 16;
 const VILLAGER_BREED_COOLDOWN_TICKS = 6000;
 const RESTOCK_GAP_TICKS = 2400;
 const TICKS_PER_DAY = 24000;
-
-/** Damage from one fire tick, in half-hearts. */
-const FIRE_DAMAGE_AMOUNT = 1;
 
 /** Java's horizontal drag in water, applied once per tick. */
 const WATER_DRAG = 0.8;

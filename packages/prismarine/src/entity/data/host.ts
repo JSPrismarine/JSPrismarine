@@ -151,6 +151,8 @@ export interface EntityHostFacts {
     takeExperienceOrb?(playerId: number, orbId: number, value: number): void;
     /** Tells clients that a dropped stack now holds `count` items, after a merge or a partial take. */
     itemStackChanged?(itemId: number, count: number): void;
+    /** Plays the hiss of a dropped stack that lava burned away, at the point it lay. */
+    itemBurnedAway?(itemId: number, at: EntityPosition): void;
     /**
      * The item a store player holds in its main hand, by identifier, or undefined for an empty
      * hand. Left out by a host that keeps no inventory for store players, such as a test's.
