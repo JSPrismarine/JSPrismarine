@@ -520,8 +520,39 @@ spends no respawn anchor charge, which matches Java although charging is not mod
 Anything else lands one block above the Overworld spawn. On the first exit, the server starts the
 credits and waits for the client's reply before transferring the player; later exits skip them.
 The End dragon fight opens the exit portal on death, drops an egg on the world's first kill, and
-places a gateway block. Gateway teleporting is not implemented yet; see
-[end-fight.md](end-fight.md) for the fight and respawn sequence.
+places an end gateway; see [end-fight.md](end-fight.md) for the fight and respawn sequence.
+
+### End gateways
+
+An end gateway moves whatever steps into it to another place in the same dimension. It is a
+teleport, with no dimension change and no loading screen, and both Bedrock and Java players take it
+on their next tick in the gateway. The gateway's block entity records where it leads.
+
+The first trip through a gateway in the End that records no exit finds one the way Java's
+`TheEndGatewayBlockEntity` does. It starts <!-- fact:gateway.searchDistance -->1024<!-- /fact --> blocks out from
+(0, 0) along the gateway's direction, steps back a chunk at a time while the chunk holds blocks and
+then forward while it holds none, at most <!-- fact:gateway.searchSteps -->16<!-- /fact --> chunks each way. In the
+chunk it stops in, it picks the end stone at y <!-- fact:gateway.minSpawnY -->30<!-- /fact --> or above with two
+blocks of room over it that is nearest (0, 0). When the chunk has none, it builds an end island at
+y <!-- fact:gateway.islandY -->75<!-- /fact --> there. The return gateway goes
+<!-- fact:gateway.heightAboveSurface -->10<!-- /fact --> blocks above the tallest block within
+<!-- fact:gateway.spawnSearchRadius -->16<!-- /fact --> columns, leading back, and the first gateway records it, so
+every later trip reuses it. The search waits for the chunks it reads to load without holding up a
+tick, so the first trip lands a few ticks after the traveler steps in.
+
+A traveler lands on the tallest block within <!-- fact:gateway.exitPositionRadius -->5<!-- /fact --> columns of the
+exit that is not bedrock, which keeps it off the return gateway's frame. A gateway whose block
+entity sets `ExactTeleport` lands it on the exit block itself. A gateway with no exit outside the
+End, such as one a command placed in the Overworld, leads nowhere.
+
+A gateway that was used refuses travelers for <!-- fact:gateway.cooldownTicks -->40<!-- /fact --> ticks, and the
+clients near it are sent block event <!-- fact:gateway.beamEvent -->1<!-- /fact -->, which a Bedrock client draws as
+the gateway's beam. Java clients do not see block events yet
+([#3813](https://github.com/JSPrismarine/JSPrismarine/issues/3813)). A player keeps their facing and
+refuses portals for <!-- fact:portal.playerCooldownTicks -->10<!-- /fact --> ticks after the trip; anything else
+refuses them for <!-- fact:portal.entityCooldownTicks -->300<!-- /fact --> ticks and arrives at rest. A gateway's age,
+its creation beam and the beam it flashes on its own are not modeled
+([#3975](https://github.com/JSPrismarine/JSPrismarine/issues/3975)).
 
 ### Where a player comes back
 

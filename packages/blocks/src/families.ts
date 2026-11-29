@@ -36,7 +36,7 @@ export interface BlockFamilyRule {
  * nether portal, which is an end portal frame and which fire lights a frame,
  * so the family rule and the geometry rules name the blocks once. The end
  * gateway is here rather than in the inert bucket because it teleports, which
- * is portal work, even though no hook handles it yet.
+ * is portal work. No family hook handles it; the server's travel does.
  */
 export const PORTAL_BLOCK_NAMES = {
     /** The lit nether portal block, `minecraft:portal` on Bedrock. */

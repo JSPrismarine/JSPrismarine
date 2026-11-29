@@ -39,25 +39,25 @@ export const GATEWAY_HEIGHT_ABOVE_SURFACE = 10;
 export const GATEWAY_BEAM_EVENT = { type: 1, value: 0 } as const;
 
 /** `findExitPortalXZPosTentative`'s `sipush 1024`: how far out the walk starts. */
-const EXIT_SEARCH_DISTANCE = 1024;
+export const EXIT_SEARCH_DISTANCE = 1024;
 
 /** The walk's step, one chunk's width (`ldc2_w double 16` and `-16`). */
 const EXIT_SEARCH_STEP = 16;
 
 /** How many steps each half of the walk may take (`bipush 16`). */
-const EXIT_SEARCH_STEPS = 16;
+export const EXIT_SEARCH_STEPS = 16;
 
 /** `findValidSpawnInChunk`'s `bipush 30`: the lowest end stone it lands on. */
-const MIN_SPAWN_Y = 30;
+export const MIN_SPAWN_Y = 30;
 
 /** `findOrCreateValidTeleportPos`'s `ldc2_w double 75`: the height of an island it has to build. */
-const ISLAND_Y = 75;
+export const ISLAND_Y = 75;
 
 /** `findOrCreateValidTeleportPos`'s `bipush 16`: the radius it looks for a taller block in. */
-const SPAWN_SEARCH_RADIUS = 16;
+export const SPAWN_SEARCH_RADIUS = 16;
 
 /** `findExitPosition`'s `iconst_5`: the radius around a known exit a traveler is set down in. */
-const EXIT_POSITION_RADIUS = 5;
+export const EXIT_POSITION_RADIUS = 5;
 
 /** `Vec3.normalize`'s threshold, `ldc2_w double 0.000009999999747378752`. */
 const NORMALIZE_EPSILON = 0.000009999999747378752;

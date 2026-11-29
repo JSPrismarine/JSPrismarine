@@ -6,8 +6,9 @@ player can reach the End, see the ten spike pillars with crystals and the dragon
 bar, kill it (no flight AI needed; the placeholder goals that hold it in place are enough as long
 as it is visible, damageable and killable), watch the exit portal open with the egg on the first
 kill, enter the portal, see the credits, return to their spawn point, and respawn the dragon with
-four crystals on the portal's edges. Gateway teleports are deferred (fight note section 10): the
-blocks are placed, the teleport is a later slice.
+four crystals on the portal's edges. Gateway teleports were deferred (fight note section 10) and
+have since landed in `world/portal/EndGatewayTravel.ts`; the fight still places each gateway with
+no exit, which the first trip through it finds.
 
 Each chunk is sized for one agent, lands as one or a few Conventional Commits
 (`type(scope): subject`, imperative, 72 characters), and leaves the tree typechecking and green.
