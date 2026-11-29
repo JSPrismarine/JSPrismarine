@@ -3,7 +3,7 @@ import { Gametype, WindowTypes } from '@jsprismarine/minecraft';
 
 import { advancementItemCrafted } from '../../advancement/triggers';
 import CraftingInput from '../../crafting/CraftingInput';
-import { gridCraftOf, spendGridCraft } from '../../crafting/gridCraft';
+import { gridCraftOf, spendGridCraft, takenOutputOf } from '../../crafting/gridCraft';
 import type { GridCraft } from '../../crafting/gridCraft';
 import PlayerCraftEvent from '../../events/player/PlayerCraftEvent';
 import { clickWindow, placeInRange, roomInRange } from '../../inventory/containerClicks';
@@ -177,7 +177,7 @@ export default class ClickContainerHandler implements IntentHandler<'clickContai
     private workbenchSlots(session: PlayerSession, services: InputContext['services']) {
         const input = session.getPlayer().getCraftingInput();
         const grid = Array.from({ length: WORKBENCH_GRID_SLOTS }, (_, slot) => input.get(slot));
-        const made = gridCraftOf(services.content, grid, CraftingInput.LARGE, () => session.getWorld().getLevel());
+        const made = gridCraftOf(services.content, grid, CraftingInput.LARGE);
         return [
             { slot: WORKBENCH_RESULT_SLOT, item: made?.output ?? null },
             ...grid.map((item, slot) => ({ slot: WORKBENCH_RESULT_SLOT + 1 + slot, item }))
@@ -202,7 +202,9 @@ export default class ClickContainerHandler implements IntentHandler<'clickContai
     ): readonly Item[] {
         const inventory = session.getPlayer().getInventory();
         const slots = () => Array.from({ length: side * side }, (_, slot) => grid.get(slot));
-        const craft = () => gridCraftOf(services.content, slots(), side, () => session.getWorld().getLevel());
+        const craft = () => gridCraftOf(services.content, slots(), side);
+        // Post-processed only as it is taken, so a crafted map is saved once, and never for a take that did not happen.
+        const taken = (made: GridCraft): Item => takenOutputOf(made, () => session.getWorld().getLevel());
         const thrown: Item[] = [];
         const spend = (made: GridCraft): void => {
             const spent = spendGridCraft(grid, made, (left) => {
@@ -220,7 +222,7 @@ export default class ClickContainerHandler implements IntentHandler<'clickContai
             case 'pickup': {
                 const made = craft();
                 if (made === undefined) break;
-                if (carried === null) window.write(window.cursor, made.output);
+                if (carried === null) window.write(window.cursor, taken(made));
                 else if (
                     sameItem(carried, made.output) &&
                     carried.getAmount() + made.output.getAmount() <= carried.getMaxAmount()
@@ -234,7 +236,7 @@ export default class ClickContainerHandler implements IntentHandler<'clickContai
                 for (let crafts = 0; crafts < MAX_CRAFTS_AT_ONCE; crafts++) {
                     const made = craft();
                     if (made === undefined || roomInRange(window, made.output, own) < made.output.getAmount()) break;
-                    placeInRange(window, made.output, own);
+                    placeInRange(window, taken(made), own);
                     spend(made);
                 }
                 break;
@@ -244,7 +246,7 @@ export default class ClickContainerHandler implements IntentHandler<'clickContai
                 for (let crafts = 0; crafts < (button === 1 ? MAX_CRAFTS_AT_ONCE : 1); crafts++) {
                     const made = craft();
                     if (made === undefined) break;
-                    thrown.push(made.output);
+                    thrown.push(taken(made));
                     spend(made);
                 }
                 break;
@@ -253,7 +255,7 @@ export default class ClickContainerHandler implements IntentHandler<'clickContai
                 const target = window.swapSlot(button);
                 const made = target === undefined || window.read(target) !== null ? undefined : craft();
                 if (target === undefined || made === undefined) break;
-                window.write(target, made.output);
+                window.write(target, taken(made));
                 spend(made);
                 break;
             }
