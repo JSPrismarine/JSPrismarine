@@ -217,8 +217,35 @@ const pipelineBlow = (bedrock: string, cause: string, amount: number): number | 
     return taken;
 };
 
+/** The blow `EnderDragon.onCrystalDestroyed` deals the dragon when the crystal healing it breaks. */
+const CRYSTAL_DESTROYED_DAMAGE = 10;
+
 /** The scenarios that compare what an entity is immune to. */
 const immunityScenarios: readonly BehaviorScenario<EntitySubject>[] = [
+    {
+        name: 'dragon-crystal-head-hit',
+        java: 'A broken end crystal that was healing the ender dragon hurts the dragon 10 points through its head, which takes a blow whole, where a body blow is a quarter of it plus at most one.',
+        reference:
+            'Java EnderDragon.onCrystalDestroyed and EnderDragon.hurt(ServerLevel, EnderDragonPart, DamageSource, float), read from the pinned jar',
+        subjects: () => livingSubjects().filter((subject) => javaHurtOnlyByPlayers(subject.javaId)),
+        idOf: (subject) => subject.javaId,
+        aspects: () => ['minecraft:health'],
+        run: (subject) => {
+            const taken = inSandbox(subject.bedrock, 'air', ({ stack, entity }) => {
+                const outcome = stack.runtime.damage({
+                    target: entity.id,
+                    cause: 'entity_explosion',
+                    amount: CRYSTAL_DESTROYED_DAMAGE,
+                    source: { route: 'component', feedback: false, remembered: false, part: 'head' }
+                });
+                return outcome.committed ? outcome.taken : 0;
+            });
+            if (typeof taken === 'string') return taken;
+            return taken === CRYSTAL_DESTROYED_DAMAGE
+                ? undefined
+                : `a ${CRYSTAL_DESTROYED_DAMAGE}-point head hit from a broken crystal takes ${taken}, where Java takes ${CRYSTAL_DESTROYED_DAMAGE}`;
+        }
+    },
     {
         name: 'effect-immunity',
         java: "A living entity refuses exactly the status effects Java's canBeAffected refuses its type: the poison of a spider, the wither of a wither skeleton, the poison and regeneration of the undead, and the rest.",
