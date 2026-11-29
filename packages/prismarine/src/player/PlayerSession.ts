@@ -1354,10 +1354,7 @@ export default class PlayerSession {
         const small = player.getCraftingInput().gridSize() === CraftingInput.SMALL;
         if (!small || grid.every((item) => item === null)) return this.presenter.showInventory(shown);
         const content = this.server.getContent();
-        const craft =
-            content === undefined
-                ? undefined
-                : gridCraftOf(content, grid, CraftingInput.SMALL, () => this.getWorld().getLevel());
+        const craft = content === undefined ? undefined : gridCraftOf(content, grid, CraftingInput.SMALL);
         return this.presenter.showInventory({
             ...shown,
             crafting: { grid: grid.map(shownStackOf), result: shownStackOf(craft?.output ?? null) }

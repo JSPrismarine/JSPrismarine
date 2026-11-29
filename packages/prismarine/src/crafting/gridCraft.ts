@@ -19,7 +19,10 @@ import { builtInResult, javaStackOf, postProcessedMap, transmuted } from './craf
 export interface GridCraft {
     /** The recipe matched. */
     readonly recipeId: string;
-    /** The stack taking the result gives. */
+    /**
+     * The stack the result shows, which {@link takenOutputOf} turns into the one taking it gives:
+     * a map the grid extends is only saved once it is taken.
+     */
     readonly output: Item;
     /** How many items one craft takes from each grid slot, row by row. */
     readonly consumed: readonly number[];
@@ -32,13 +35,11 @@ export interface GridCraft {
  * @param content - The server's content, whose recipes are matched.
  * @param slots - The grid's slots, row by row.
  * @param size - The grid's side: 2 for the inventory's, 3 for a crafting table's.
- * @param level - The level a crafted map is saved in.
  */
 export const gridCraftOf = (
     content: ServerContent,
     slots: readonly (Item | null)[],
-    size: number,
-    level: () => Level
+    size: number
 ): GridCraft | undefined => {
     const inputs = slots.map((item) => (item === null || item.getName() === 'minecraft:air' ? null : item));
     if (inputs.every((item) => item === null)) return undefined;
@@ -56,10 +57,8 @@ export const gridCraftOf = (
     if (matched === undefined) return undefined;
     const made = builtInResult(matched.result, inputs, content);
     if (made === undefined) return undefined;
-    const output = postProcessedMap(
-        matched.recipe.type === 'minecraft:crafting_transmute' ? transmuted(made, matched.recipe.input, inputs) : made,
-        level
-    );
+    const output =
+        matched.recipe.type === 'minecraft:crafting_transmute' ? transmuted(made, matched.recipe.input, inputs) : made;
     return {
         recipeId: matched.recipe.id,
         output,
@@ -69,6 +68,15 @@ export const gridCraftOf = (
         )
     };
 };
+
+/**
+ * The stack taking a craft gives: its output after Java's post-processing of a crafted map, which
+ * saves an extended map's new data in the level. Called once a take is certain, never for a
+ * result that is only shown.
+ * @param craft - The craft taken.
+ * @param level - The level a crafted map is saved in.
+ */
+export const takenOutputOf = (craft: GridCraft, level: () => Level): Item => postProcessedMap(craft.output, level);
 
 /**
  * Spends one craft from a grid: takes what the craft consumes from each slot, then leaves what it
