@@ -581,6 +581,19 @@ export const javaTextOf = ({ message, kind, parameters, needsTranslation, source
 /** What a chunk queued for a Java client counts against the session's queue limit, as an estimate. */
 const JAVA_QUEUED_CHUNK_BYTES = 64 * 1024;
 
+/**
+ * The entity types a Java client draws facing the other way from their yaw: the ender dragon,
+ * whose Java `yRot` points at its tail, since `EnderDragon.aiStep` flies it along the negative z
+ * of its own facing. The server keeps every entity's yaw the way it faces, which is what Bedrock
+ * draws, so a Java client is sent the dragon's turned half a circle.
+ *
+ * @javaSee EnderDragon.aiStep
+ */
+const TAIL_FACING_TYPES: ReadonlySet<string> = new Set(['minecraft:ender_dragon']);
+
+/** A yaw turned half a circle, kept within -180 to 180. */
+const turnedAround = (yaw: number): number => (yaw >= 0 ? yaw - 180 : yaw + 180);
+
 /** One Java client's half of a session. */
 export class JavaPresenter implements SessionPresenter {
     public readonly edition = 'java';
@@ -595,6 +608,8 @@ export class JavaPresenter implements SessionPresenter {
     private readonly itemStacks = new Map<bigint, ShownStack>();
     /** The dead entities whose bodies vanished at the end of their death animation, which the client no longer holds. */
     private readonly vanished = new Set<bigint>();
+    /** The shown entities whose yaw a Java client reads turned around; see {@link TAIL_FACING_TYPES}. */
+    private readonly tailFacing = new Set<bigint>();
     /** The client's own player's UUID, once its tab list entry was sent. */
     private ownUuid: string | undefined;
     /** The objectives the client was told of, with the display name it was last sent. */
@@ -840,6 +855,11 @@ export class JavaPresenter implements SessionPresenter {
             this.shownPlayers.set(runtimeId, facts.player.uuid);
         }
         this.vanished.delete(runtimeId);
+        const turned = TAIL_FACING_TYPES.has(facts.type);
+        if (turned) this.tailFacing.add(runtimeId);
+        else this.tailFacing.delete(runtimeId);
+        const yaw = turned ? turnedAround(facts.yaw) : facts.yaw;
+        const headYaw = turned ? turnedAround(facts.headYaw) : facts.headYaw;
         this.send(AddEntity, {
             entityId: Number(runtimeId),
             uuid: facts.player?.uuid ?? entityUuidOf(runtimeId),
@@ -849,11 +869,11 @@ export class JavaPresenter implements SessionPresenter {
             z: facts.feet.z,
             velocity: null,
             pitch: facts.pitch,
-            yaw: facts.yaw,
-            headYaw: facts.headYaw,
+            yaw,
+            headYaw,
             data: facts.facing === undefined ? 0 : JAVA_DIRECTION[facts.facing]
         });
-        this.send(RotateHead, { entityId: Number(runtimeId), headYaw: facts.headYaw });
+        this.send(RotateHead, { entityId: Number(runtimeId), headYaw });
         if (facts.player !== undefined) await this.showSkinParts(runtimeId, facts.player.skinParts ?? ALL_SKIN_PARTS);
         // Only what it has: a client shows an entity it was just told of with empty hands.
         const equipment = this.javaEquipmentOf(facts.equipment ?? {}).filter(({ item }) => item !== null);
@@ -943,6 +963,7 @@ export class JavaPresenter implements SessionPresenter {
     public async hideEntity(runtimeId: bigint): Promise<void> {
         this.entityData.delete(runtimeId);
         this.itemStacks.delete(runtimeId);
+        this.tailFacing.delete(runtimeId);
         if (!this.vanished.delete(runtimeId)) this.send(RemoveEntities, { entityIds: [Number(runtimeId)] });
         const uuid = this.shownPlayers.get(runtimeId);
         if (uuid === undefined) return;
@@ -986,7 +1007,11 @@ export class JavaPresenter implements SessionPresenter {
 
     /** Sends each move as `Teleport Entity` and the head's facing; a player's eyes become its feet. */
     public async moveEntities(moves: readonly ShownEntityMove[]): Promise<void> {
-        for (const { runtimeId, position, yaw, pitch, headYaw, onGround } of moves) {
+        for (const move of moves) {
+            const { runtimeId, position, pitch, onGround } = move;
+            const turned = this.tailFacing.has(runtimeId);
+            const yaw = turned ? turnedAround(move.yaw) : move.yaw;
+            const headYaw = turned ? turnedAround(move.headYaw) : move.headYaw;
             const lift = this.shownPlayers.has(runtimeId) ? EYE_HEIGHT : 0;
             this.send(TeleportEntity, {
                 entityId: Number(runtimeId),
