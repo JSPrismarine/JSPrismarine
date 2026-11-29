@@ -141,7 +141,8 @@ describe('TerrainProtoCache', () => {
         const files = readdirSync(root);
         const heldBytes = files.reduce((total, file) => total + statSync(join(root, file)).size, 0);
         expect(heldBytes).toBeLessThanOrEqual(firstSize * 2);
-        expect(files).toHaveLength(2);
+        // The eviction frees the budget down to three quarters, which here holds one record: the newest.
+        expect(files).toHaveLength(1);
         expect(events).toContain('evict');
         await expect(cache.read(key(3), identity(3, 0))).resolves.toMatchObject({ chunkX: 3 });
     });
@@ -159,6 +160,30 @@ describe('TerrainProtoCache', () => {
         const heldBytes = files.reduce((total, file) => total + statSync(join(root, file)).size, 0);
         expect(heldBytes).toBeLessThanOrEqual(recordSize * 3);
         await expect(cache.read(key(8), identity(8, 0))).resolves.toMatchObject({ chunkX: 8 });
+    });
+
+    it('frees room for many writes once full, rather than scanning the directory for each', async () => {
+        const root = directory();
+        const calibration = new TerrainProtoCache({ directory: root, maxBytes: 1024 * 1024 });
+        await calibration.write(key(0), payload(0, 0));
+        const recordSize = statSync(join(root, readdirSync(root)[0]!)).size;
+        let scans = 0;
+        const cache = new TerrainProtoCache({
+            directory: root,
+            maxBytes: recordSize * 20,
+            onEvent: ({ type }) => {
+                if (type === 'scan') scans += 1;
+            }
+        });
+
+        // Twenty records fill the budget; the forty after it each need room.
+        for (let chunkX = 1; chunkX <= 60; chunkX++) await cache.write(key(chunkX), payload(chunkX, 0));
+
+        // Evicting only one record's room scanned once for every write past the budget.
+        expect(scans).toBeLessThanOrEqual(40 / 4);
+        const heldBytes = readdirSync(root).reduce((total, file) => total + statSync(join(root, file)).size, 0);
+        expect(heldBytes).toBeLessThanOrEqual(recordSize * 20);
+        await expect(cache.read(key(60), identity(60, 0))).resolves.toMatchObject({ chunkX: 60 });
     });
 
     it('hashes a large input the same as its pieces written one at a time', () => {

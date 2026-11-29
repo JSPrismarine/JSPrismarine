@@ -25,6 +25,11 @@ const CACHE_FILE = /^terrain-[a-f0-9]{64}\.bin$/;
 // Writes between full directory scans. Between them the budget is tracked in memory, since
 // listing and statting every record on each write grows with the cache.
 const WRITES_PER_SCAN = 256;
+// The share of the budget an eviction frees the cache down to. Evicting only what one write
+// needed left a full cache full, so the next write was over budget again and listed and statted
+// every record once more: a server whose cache had filled scanned its five thousand records for
+// every tile it generated, which was an eighth of its main thread while players explored.
+const EVICT_TO_SHARE = 0.75;
 // Text gathered before it is handed to the hash.
 const HASH_CHUNK_CHARS = 1 << 16;
 
@@ -43,7 +48,7 @@ export interface TerrainProtoIdentity {
 /** Events from an opt-in terrain proto cache, suitable for workload measurements. */
 export interface TerrainProtoCacheEvent {
     /** Whether the cache used, skipped, or removed a record. */
-    readonly type: 'hit' | 'miss' | 'corrupt' | 'invalidate' | 'write' | 'skip' | 'evict';
+    readonly type: 'hit' | 'miss' | 'corrupt' | 'invalidate' | 'write' | 'skip' | 'evict' | 'scan';
     /** Record size for reads and writes, or file size for an eviction. */
     readonly bytes?: number;
 }
@@ -264,8 +269,15 @@ export class TerrainProtoCache {
         } catch {
             return false;
         }
+        this.emit('scan');
 
         let bytesHeld = files.reduce((total, file) => total + file.size, 0);
+        // Over budget, evict down to the low-water mark so the writes after this one fit without
+        // another scan; under it, evict nothing.
+        const evictTo =
+            bytesHeld + incomingBytes > this.options.maxBytes
+                ? Math.floor(this.options.maxBytes * EVICT_TO_SHARE)
+                : this.options.maxBytes;
 
         // Keep recency in memory so a cache hit never rewrites the record or its timestamp.
         const oldestFirst = files
@@ -276,7 +288,7 @@ export class TerrainProtoCache {
                     left.modified - right.modified
             );
         for (const file of oldestFirst) {
-            if (bytesHeld + incomingBytes <= this.options.maxBytes) break;
+            if (bytesHeld + incomingBytes <= evictTo) break;
             if (!(await this.remove(file.path))) return false;
             bytesHeld -= file.size;
             this.emit('evict', file.size);
