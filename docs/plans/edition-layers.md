@@ -197,7 +197,8 @@ Progress:
   from `Click Container Button` into the `pressContainerButton` intent, enchants the item and
   spends its lapis and levels as vanilla's `clickMenuButton` does. The table plays no sound for a
   Java client yet ([#3972](https://github.com/JSPrismarine/JSPrismarine/issues/3972)).
-- Slice 5.8, the anvil: under review. A Java client opens it under `minecraft:anvil` and
+- Slice 5.8, the anvil: merged in
+  [#3981](https://github.com/JSPrismarine/JSPrismarine/pull/3981). A Java client opens it under `minecraft:anvil` and
   `container.repair`, and a click applies over `anvilWindow`, numbered as vanilla's anvil menu:
   either input takes any stack, and a shift-click moves a player's stack into the inputs.
   `Rename Item` decodes into the `renameItem` intent, which keeps the typed name on the window.
@@ -205,6 +206,14 @@ Progress:
   `showAnvilResult`, and taking the result spends the inputs and the levels as vanilla's
   `onTake` does. The anvil does not wear down yet
   ([#3980](https://github.com/JSPrismarine/JSPrismarine/issues/3980)).
+- Slice 5.9, trading: under review. A Java client opens a trader's screen under
+  `minecraft:merchant` and the trader's Java title, and is sent `Merchant Offers`: each offer at
+  its base price, with a special price that brings the price the client works out to the one the
+  player pays now, and the trader's level and experience. `Select Trade` decodes into the
+  `selectTrade` intent, which moves the payment for the picked offer in from the inventory as
+  vanilla's `tryMoveItems` does, and a click applies over `merchantWindow`, numbered as vanilla's
+  merchant menu. Taking the result trades through `takeMerchantOffer`, which Bedrock's
+  `ItemStackRequest` takes through too.
 
 ## Problem
 
