@@ -21,6 +21,9 @@ import { spendExperienceLevels } from '../entity/Experience';
 import type { ExperienceHolder } from '../entity/Experience';
 import type { Item } from '../item/Item';
 
+/** The component the prior work penalty is kept in. */
+const REPAIR_COST = 'minecraft:repair_cost';
+
 /** Levels at or above which the anvil refuses, unless the player has unlimited materials. */
 export const ANVIL_LEVEL_CEILING = 40;
 
@@ -49,9 +52,12 @@ const stackOf = (base: Item, output: PredicateItemStack | undefined): Item | und
     // The name the player typed, which the rule writes as `minecraft:custom_name`. An absent
     // component is a name the anvil removed, which is what clearing the field does.
     const named = output.components.get('minecraft:custom_name');
+    // The prior work penalty the rule raised, which the next use of the stack pays on top.
+    const repairCost = output.components.get(REPAIR_COST);
     const result = base
         .withEnchantments(enchantmentsOf(output))
-        .withDisplay(typeof named === 'string' ? named : undefined);
+        .withDisplay(typeof named === 'string' ? named : undefined)
+        .withComponents({ [REPAIR_COST]: typeof repairCost === 'number' && repairCost > 0 ? repairCost : undefined });
     result.count = output.count;
 
     const limit = result.getMaxDurability();
@@ -89,6 +95,8 @@ export interface AnvilOutcome {
     readonly cost: number;
     /** How many of the right stack a material repair consumed. */
     readonly materialCost: number;
+    /** Whether the name was all the anvil changed, which leaves the right stack in place. */
+    readonly onlyRenaming: boolean;
 }
 
 /**
@@ -114,5 +122,50 @@ export const takeFromAnvil = (
     const holder = player.getExperience();
     if (!unlimited && preview.cost > 0 && !spendExperienceLevels(holder, preview.cost)) return undefined;
 
-    return { stack: preview.stack, cost: preview.cost, materialCost: preview.materialCost };
+    return {
+        stack: preview.stack,
+        cost: preview.cost,
+        materialCost: preview.materialCost,
+        onlyRenaming: preview.onlyRenaming
+    };
+};
+
+/**
+ * Takes the result of an anvil's two slots and spends them as vanilla's anvil does: the left
+ * stack always, and the right one by what the result used of it. A material repair uses that
+ * many of the stack and leaves the rest, a pure rename leaves the right stack where it is, and
+ * anything else uses it up.
+ *
+ * @param inputs - The anvil's two slots, left then right, which are written back.
+ * @param name - The name the player typed, or undefined when the field was not touched.
+ * @param unlimitedMaterials - Whether the player has infinite materials, who pays no levels.
+ * @returns Undefined, with nothing spent, when {@link takeFromAnvil} refuses.
+ * @javaSource AnvilMenu.onTake
+ */
+export const takeFromAnvilSlots = (
+    registry: EnchantmentRegistry,
+    player: { getExperience(): ExperienceHolder },
+    inputs: (Item | null)[],
+    name?: string,
+    unlimitedMaterials = false
+): AnvilOutcome | undefined => {
+    const base = inputs[0] ?? null;
+    if (base === null) return undefined;
+    const addition = inputs[1] ?? null;
+    const outcome = takeFromAnvil(registry, player, {
+        base,
+        ...(addition === null ? {} : { addition }),
+        ...(name === undefined ? {} : { name }),
+        unlimitedMaterials
+    });
+    if (outcome === undefined) return undefined;
+
+    inputs[0] = null;
+    if (outcome.materialCost > 0) {
+        const left = (addition?.getAmount() ?? 0) - outcome.materialCost;
+        inputs[1] = addition !== null && left > 0 ? addition.withCount(left) : null;
+    } else if (!outcome.onlyRenaming) {
+        inputs[1] = null;
+    }
+    return outcome;
 };

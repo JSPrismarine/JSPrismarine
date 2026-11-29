@@ -10,7 +10,8 @@ import { ContainerUiId, WindowTypes } from '@jsprismarine/minecraft';
 
 import { enchantmentSeedOf, takeEnchantingRow } from '../../../enchantment/enchantingTable';
 import type { EnchantingPlayer } from '../../../enchantment/enchantingTable';
-import { takeFromAnvil } from '../../../enchantment/anvil';
+import { takeFromAnvilSlots } from '../../../enchantment/anvil';
+import type { takeFromAnvil } from '../../../enchantment/anvil';
 import type { Item } from '../../../item/Item';
 import type { KeyedPlayerHolder } from '../../../keyedPlayer';
 import type { OpenBlockContainer } from '../../../player/PlayerSession';
@@ -114,6 +115,7 @@ export const takeEnchantOption = (
  * The name comes off `Strings To Filter`, which is where a `CRAFTING_RECIPE_OPTIONAL` carries
  * the text a player typed into the anvil's field, indexed by the action's `Filter String Index`.
  *
+ * @param infinite - Whether the player has infinite materials, who pays no levels.
  * @returns Undefined when there is nothing in the base slot, the combination does nothing, or
  *   the player cannot pay.
  */
@@ -121,16 +123,9 @@ export const takeAnvilResult = (
     player: WorkstationPlayer,
     open: OpenBlockContainer,
     registry: EnchantmentRegistry,
-    name?: string
+    name?: string,
+    infinite = false
 ): WorkstationCraft | undefined => {
-    const base = open.inputs[WORKSTATION_ITEM];
-    if (base === null || base === undefined) return undefined;
-
-    const addition = open.inputs[WORKSTATION_MATERIAL] ?? undefined;
-    const outcome = takeFromAnvil(registry, player, { base, addition, name });
-    if (outcome === undefined) return undefined;
-
-    open.inputs[WORKSTATION_ITEM] = null;
-    open.inputs[WORKSTATION_MATERIAL] = null;
-    return { stack: outcome.stack, cost: outcome.cost };
+    const outcome = takeFromAnvilSlots(registry, player, open.inputs, name, infinite);
+    return outcome === undefined ? undefined : { stack: outcome.stack, cost: outcome.cost };
 };

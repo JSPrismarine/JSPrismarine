@@ -31,7 +31,7 @@ import type { OpenBlockContainer } from '../player/PlayerSession';
 import type { SessionPresenter, ShownEnchantOffer } from '../player/presenter/SessionPresenter';
 import { Vector3 } from '@jsprismarine/math';
 import { WindowTypes } from '@jsprismarine/minecraft';
-import { anvilPreview, takeFromAnvil } from './anvil';
+import { anvilPreview, takeFromAnvil, takeFromAnvilSlots } from './anvil';
 
 /**
  * The enchanting table and the anvil, reachable at last.
@@ -98,6 +98,10 @@ const tagDefinitions = () =>
             definitionOf('tags', 'item/minecraft:enchantable/mining', { values: ['minecraft:diamond_pickaxe'] })
         ],
         [
+            'item/minecraft:diamond_tool_materials',
+            definitionOf('tags', 'item/minecraft:diamond_tool_materials', { values: ['minecraft:diamond'] })
+        ],
+        [
             'enchantment/minecraft:in_enchanting_table',
             definitionOf('tags', 'enchantment/minecraft:in_enchanting_table', {
                 values: ['minecraft:efficiency', 'minecraft:unbreaking']
@@ -114,7 +118,9 @@ const content = (): ServerContent =>
         blockPalette: fixtureBlockPalette(),
         itemDefinitions: [
             ...fixtureItemDefinitions(),
-            ...vanillaItemDefinitions().filter(({ identifier }) => identifier === 'minecraft:book')
+            ...vanillaItemDefinitions().filter(
+                ({ identifier }) => identifier === 'minecraft:book' || identifier === 'minecraft:diamond'
+            )
         ]
     });
 
@@ -485,5 +491,40 @@ describe('the anvil', () => {
 
         expect(outcome).toBeUndefined();
         expect(attributes.getValue(AttributeIds.PlayerLevel)).toBe(0);
+    });
+
+    it('keeps the work penalty it raised on the result, so the next combination costs more', () => {
+        const registry = content().enchantments;
+        const merge = (base: Item) =>
+            anvilPreview(registry, { base, addition: pickaxe().withEnchantments({ 'minecraft:unbreaking': 1 }) });
+        const first = merge(pickaxe().withEnchantments({ 'minecraft:unbreaking': 1 }));
+
+        expect(first.stack?.getComponents()['minecraft:repair_cost']).toBe(1);
+        expect(merge(first.stack!.withEnchantments({ 'minecraft:unbreaking': 1 })).cost).toBeGreaterThan(first.cost);
+    });
+
+    it('spends the materials a repair used and leaves the rest in the right slot', () => {
+        const { player } = scene(content());
+        const registry = content().enchantments;
+        const base = pickaxe();
+        base.durability = 1;
+        const inputs: (Item | null)[] = [base, new Item({ name: 'minecraft:diamond', count: 10, content: content() })];
+
+        const outcome = takeFromAnvilSlots(registry, player, inputs);
+
+        expect(outcome?.materialCost).toBeGreaterThan(0);
+        expect([inputs[0], inputs[1]?.getAmount()]).toEqual([null, 10 - outcome!.materialCost]);
+    });
+
+    it('uses up the right stack in a merge, and pays no levels for a player with infinite materials', () => {
+        const { player, attributes } = scene(content());
+        const registry = content().enchantments;
+        const inputs: (Item | null)[] = [
+            pickaxe().withEnchantments({ 'minecraft:unbreaking': 2 }),
+            pickaxe().withEnchantments({ 'minecraft:unbreaking': 2 })
+        ];
+
+        expect(takeFromAnvilSlots(registry, player, inputs, undefined, true)).toBeDefined();
+        expect([inputs[0], inputs[1], attributes.getValue(AttributeIds.PlayerLevel)]).toEqual([null, null, 30]);
     });
 });
