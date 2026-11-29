@@ -41,6 +41,7 @@
         "AnimalPanic.PANIC_DISTANCE_HORIZONTAL": "net/minecraft/world/entity/ai/behavior/AnimalPanic.PANIC_DISTANCE_HORIZONTAL",
         "AnimalPanic.PANIC_MIN_DURATION": "net/minecraft/world/entity/ai/behavior/AnimalPanic.PANIC_MIN_DURATION",
         "AnvilBlock.getStateForPlacement": "net/minecraft/world/level/block/AnvilBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;",
+        "AnvilMenu.onTake": "net/minecraft/world/inventory/AnvilMenu.onTake(Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/item/ItemStack;)V",
         "AreaEffectCloud.serverTick": "net/minecraft/world/entity/AreaEffectCloud.serverTick(Lnet/minecraft/server/level/ServerLevel;)V",
         "Armadillo.isScaredBy": "net/minecraft/world/entity/animal/armadillo/Armadillo.isScaredBy(Lnet/minecraft/world/entity/LivingEntity;)Z",
         "ArmadilloAi$ArmadilloBallUp.canStillUse": "net/minecraft/world/entity/animal/armadillo/ArmadilloAi$ArmadilloBallUp.canStillUse(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/animal/armadillo/Armadillo;J)Z",
@@ -3308,6 +3309,9 @@
         },
         "net/minecraft/world/inventory/AbstractContainerMenu.moveItemStackTo(Lnet/minecraft/world/item/ItemStack;IIZ)Z": {
             "26.3": "sha256:5589573ca700aa5ed56980f46bc966e346ec4bff2bad34b1b0d53de1a888be47"
+        },
+        "net/minecraft/world/inventory/AnvilMenu.onTake(Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/item/ItemStack;)V": {
+            "26.3": "sha256:1536bed226b32eba0d954182463f5acc979f2c64f890dd12c77af9a70695b157"
         },
         "net/minecraft/world/inventory/ChestMenu.quickMoveStack(Lnet/minecraft/world/entity/player/Player;I)Lnet/minecraft/world/item/ItemStack;": {
             "26.3": "sha256:0e78f2b8d721cc8aca8a203111503d23e999fa21321c0b084eb928c6ba6387cb"

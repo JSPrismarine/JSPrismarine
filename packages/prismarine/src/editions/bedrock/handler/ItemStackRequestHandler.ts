@@ -1022,7 +1022,8 @@ export default class ItemStackRequestHandler implements InputLaneHandler<ItemSta
                             player,
                             open,
                             services.content.enchantments,
-                            typed === '' ? undefined : typed
+                            typed === '' ? undefined : typed,
+                            context.session.getPlayer().gamemode === Gametype.CREATIVE
                         );
                         if (result === undefined) return deny('the anvil refused the combination');
 
