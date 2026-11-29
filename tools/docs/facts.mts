@@ -56,6 +56,8 @@ import {
 import { releaseDownloadUrl } from '../../packages/addon-tools/src/build.ts';
 import { DEFAULT_CREATED_PRESET } from '../../packages/prismarine/src/world/LevelRegistry.ts';
 import { BLOCK_BEHAVIOR_NAMES } from '../../packages/blocks/src/families.ts';
+import { familyHooks } from '../../packages/block-behaviors/src/family.ts';
+import { VANILLA_BLOCK_FAMILIES } from '../../packages/block-behaviors/src/families/registry.ts';
 import { PLAYER_DATA_PARTS } from '../../packages/prismarine/src/world/playerDataGroups.ts';
 import {
     ADDON_SOURCE_ENTRIES,
@@ -1503,6 +1505,13 @@ function blockBehaviorFacts() {
             BLOCK_BEHAVIOR_NAMES.map((behavior) => [
                 `blockBehaviors.blocks.${behavior.replace(/^jsprismarine:/, '')}`,
                 String(report.behaviorCounts[behavior] ?? 0)
+            ])
+        ),
+        // The hooks each family implements, read from its handlers, or `none` for an inert one.
+        ...Object.fromEntries(
+            VANILLA_BLOCK_FAMILIES.map((family) => [
+                `blockBehaviors.hooks.${family.name.replace(/^jsprismarine:/, '')}`,
+                familyHooks(family).join(', ') || 'none'
             ])
         )
     };
