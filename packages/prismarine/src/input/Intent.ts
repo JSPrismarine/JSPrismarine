@@ -199,6 +199,8 @@ export interface IntentPayloads {
      * moves stacks, which the server works out the moves of as vanilla's container menu does.
      */
     readonly clickContainer: ContainerClick & { readonly window: number };
+    /** The player picked an offer on an open trade screen, by its place in the offers. */
+    readonly selectTrade: { readonly index: number };
     /** The player typed a name into an open anvil's field: the whole field as it stands. */
     readonly renameItem: { readonly name: string };
     /**
@@ -453,6 +455,8 @@ export const Intents = {
     pressContainerButton: { lane: 'input' },
     // Keeps the name on the open anvil, which the result it shows is worked out from.
     renameItem: { lane: 'input' },
+    // Moves the payment for the picked offer between the player's slots and the trade screen's.
+    selectTrade: { lane: 'input' },
     // Writes the hand slot, which replication shows the players that see the sender.
     selectHotbarSlot: { lane: 'input' },
     // Breaks blocks and times the mining in the world.

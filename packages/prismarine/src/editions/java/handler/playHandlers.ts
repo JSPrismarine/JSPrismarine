@@ -23,6 +23,7 @@ import {
     ClientCommand,
     ContainerButtonClick,
     RenameItem,
+    SelectTrade,
     ContainerClick,
     ContainerCloseServerbound,
     ClientCommandAction,
@@ -369,6 +370,8 @@ export const PLAY_HANDLERS: readonly JavaPacketHandler[] = [
         button,
         input
     })),
+    // The offer picked on an open trade screen.
+    intentHandler(SelectTrade, ({ item }) => ({ kind: 'selectTrade', index: item })),
     // The name typed into an open anvil's field.
     intentHandler(RenameItem, ({ name }) => ({ kind: 'renameItem', name })),
     // A press of one of a window's buttons, such as an enchanting table's rows.

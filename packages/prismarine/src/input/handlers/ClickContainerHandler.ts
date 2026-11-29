@@ -13,6 +13,8 @@ import { sameItem } from '../../inventory/stackMoves';
 import { openContainerContents, openContainerSlots } from '../../inventory/containerStore';
 import type { OpenContainerSlots } from '../../inventory/containerStore';
 import { furnaceWindow } from '../../inventory/furnaceWindow';
+import { MERCHANT_OWN_SLOTS_FROM_END, MERCHANT_RESULT_SLOT, merchantWindow } from '../../inventory/merchantWindow';
+import { merchantOfferFor, merchantSlotsOf, takeMerchantOffer } from '../../inventory/merchantTrade';
 import { ANVIL_OWN_SLOTS_FROM_END, ANVIL_RESULT_SLOT, anvilWindow } from '../../inventory/anvilWindow';
 import { anvilPreview, showAnvilResult, takeFromAnvilSlots } from '../../enchantment/anvil';
 import { ENCHANTING_ITEM_SLOT, enchantingWindow, tableSlotsOf } from '../../inventory/enchantingWindow';
@@ -117,7 +119,9 @@ export default class ClickContainerHandler implements IntentHandler<'clickContai
                           ? this.clickEnchanting(session, blockWindow, click, creative, step, services)
                           : blockWindow.screen === WindowTypes.ANVIL
                             ? this.clickAnvil(session, blockWindow, click, creative, services)
-                            : this.clickBlock(session, blockWindow, click, creative, step);
+                            : blockWindow.screen === WindowTypes.TRADE
+                              ? this.clickTrade(session, blockWindow, click, creative, services)
+                              : this.clickBlock(session, blockWindow, click, creative, step);
             if (thrown.length > 0)
                 step.output(session.getWorld().dropFromPlayer(player, [...thrown], session.runtimeId));
         }
@@ -128,6 +132,10 @@ export default class ClickContainerHandler implements IntentHandler<'clickContai
             step.output(session.presenter.showContainerSlots(blockWindow, this.workbenchSlots(session, services)));
         } else if (blockWindow?.screen === WindowTypes.ENCHANTMENT) {
             step.output(session.presenter.showContainerSlots(blockWindow, tableSlotsOf(blockWindow)));
+        } else if (blockWindow?.screen === WindowTypes.TRADE) {
+            step.output(
+                session.presenter.showContainerSlots(blockWindow, merchantSlotsOf(blockWindow, services.content))
+            );
         } else if (blockWindow?.screen === WindowTypes.ANVIL) {
             step.output(session.presenter.showContainerSlots(blockWindow, tableSlotsOf(blockWindow)));
             step.output(
@@ -238,6 +246,91 @@ export default class ClickContainerHandler implements IntentHandler<'clickContai
             step.output(refreshEnchantOptions(session, open, services.content.enchantments, session.getWorld()));
         }
         return outcome.thrown;
+    }
+
+    /**
+     * Carries a click out in a trade screen, over the two payment slots the window keeps. A click on
+     * the result trades, as vanilla's result slot does: onto the cursor with a click, into the
+     * player's slots with a shift-click, again and again while the payment still pays and the
+     * trade still fits, into the world with Q and into an empty hotbar slot with a number key.
+     * @returns What the click threw.
+     * @javaSee MerchantResultSlot.onTake
+     * @javaSee MerchantMenu.quickMoveStack
+     */
+    private clickTrade(
+        session: PlayerSession,
+        open: OpenBlockContainer,
+        { slot, button, input }: ContainerClick,
+        creative: boolean,
+        services: InputContext['services']
+    ): readonly Item[] {
+        const payment: WindowGrid = {
+            get: (at) => open.inputs[at] ?? null,
+            set: (at, item) => {
+                open.inputs[at] = item;
+            }
+        };
+        const window = merchantWindow(session.getPlayer().getInventory(), payment);
+        const drag = dragFor(session, open.windowId);
+        if (slot !== MERCHANT_RESULT_SLOT) return clickWindow(window, { slot, button, input }, creative, drag).thrown;
+        if (endDrag(drag)) return [];
+
+        const trade = open.trade;
+        if (trade === undefined) return [];
+        /** The offer the payment pays for now, ready to take, or undefined when it pays for none. */
+        const offered = () => {
+            const offers = trade.source.offers(trade.context());
+            const index = merchantOfferFor(offers, [payment.get(0), payment.get(1)], open.pickedOffer);
+            return index === undefined
+                ? undefined
+                : takeMerchantOffer(session.getPlayer(), open, index, services.content);
+        };
+        /** Spends the payment the take owes and moves the trader, then gives the stack. */
+        const take = (made: NonNullable<ReturnType<typeof offered>>): Item => {
+            for (const [at, count] of made.owed) {
+                const held = payment.get(at);
+                const left = (held?.getAmount() ?? 0) - count;
+                payment.set(at, held !== null && left > 0 ? held.withCount(left) : null);
+            }
+            made.commit();
+            return made.stack;
+        };
+        const carried = window.read(window.cursor);
+        switch (input) {
+            case 'pickup': {
+                const made = offered();
+                if (made === undefined) return [];
+                if (carried === null) window.write(window.cursor, take(made));
+                else if (
+                    sameItem(carried, made.stack) &&
+                    carried.getAmount() + made.stack.getAmount() <= carried.getMaxAmount()
+                ) {
+                    window.write(window.cursor, carried.withCount(carried.getAmount() + take(made).getAmount()));
+                }
+                return [];
+            }
+            case 'quickMove': {
+                for (let trades = 0; trades < MAX_CRAFTS_AT_ONCE; trades++) {
+                    const made = offered();
+                    if (made === undefined) break;
+                    if (roomInRange(window, made.stack, MERCHANT_OWN_SLOTS_FROM_END) < made.stack.getAmount()) break;
+                    placeInRange(window, take(made), MERCHANT_OWN_SLOTS_FROM_END);
+                }
+                return [];
+            }
+            case 'throw': {
+                const made = carried === null ? offered() : undefined;
+                return made === undefined ? [] : [take(made)];
+            }
+            case 'swap': {
+                const target = window.swapSlot(button);
+                const made = target === undefined || window.read(target) !== null ? undefined : offered();
+                if (target !== undefined && made !== undefined) window.write(target, take(made));
+                return [];
+            }
+            default:
+                return [];
+        }
     }
 
     /**

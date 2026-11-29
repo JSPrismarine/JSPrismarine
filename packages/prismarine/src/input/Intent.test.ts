@@ -50,6 +50,7 @@ describe('input/Intent', () => {
             'scriptMessage',
             'selectAdvancementsTab',
             'selectHotbarSlot',
+            'selectTrade',
             'setCreativeSlot',
             'setDefaultGameMode',
             'setFlying',
