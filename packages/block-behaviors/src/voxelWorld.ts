@@ -18,6 +18,7 @@ import type {
     BlockSound,
     BlockStates,
     BlockWorld,
+    CommandDialect,
     CommandRun,
     EntitySpawnOptions,
     ItemDrop,
@@ -105,8 +106,12 @@ export class VoxelDimension implements WorldActions {
     /** Every notice to one block, with the neighbor it named, in order. */
     public readonly notifiedOne: { readonly position: BlockPosition; readonly from: BlockPosition }[] = [];
     /** Every command a command block ran, in order. */
-    public readonly commands: { readonly position: BlockPosition; readonly command: string; readonly name: string }[] =
-        [];
+    public readonly commands: {
+        readonly position: BlockPosition;
+        readonly command: string;
+        readonly name: string;
+        readonly dialect: CommandDialect;
+    }[] = [];
     /** What a command reports; a test replaces it to make one fail. Every command succeeds once by default. */
     public commandResult: (command: string) => CommandRun = () => ({ successCount: 1, output: '' });
     /** The entity types {@link VoxelDimension.isLivingEntity} answers yes for; every type until a test names some. */
@@ -428,8 +433,8 @@ export class VoxelDimension implements WorldActions {
     }
 
     /** Records a command and answers with {@link VoxelDimension.commandResult}. */
-    public runCommand(position: BlockPosition, command: string, name: string): CommandRun {
-        this.commands.push({ position, command, name });
+    public runCommand(position: BlockPosition, command: string, name: string, dialect: CommandDialect): CommandRun {
+        this.commands.push({ position, command, name, dialect });
         return this.commandResult(command);
     }
 

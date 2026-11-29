@@ -15,6 +15,7 @@ import { bedrockSyntaxError } from '@jsprismarine/commands/syntaxError';
 import { select } from '@jsprismarine/commands/commands/support';
 import type { EntityRef } from '@jsprismarine/commands/host';
 import { parseSelector } from '@jsprismarine/commands/selector';
+import type { SelectorDialect } from '@jsprismarine/commands/selector';
 import { SelectorSyntaxError } from '@jsprismarine/errors/commands';
 import { MinecraftErrors } from '@jsprismarine/errors/minecraft';
 import { PrismarineServerErrors } from '@jsprismarine/errors/prismarine/server';
@@ -64,6 +65,8 @@ export interface PlayerCommandSender extends CommandExecutor, ReferencedEntity {
     getPermissions(): string[];
     /** The level the sender runs commands at: the `level` meta, or 4 for an operator. */
     getCommandLevel(): CommandPermissionLevel;
+    /** The edition of the sender's client, whose command syntax what they type is read in. */
+    getCommandDialect(): SelectorDialect;
 }
 
 /**
@@ -433,6 +436,7 @@ export class CommandManager implements Service {
      * park finishes outside the tick, and a failure there is logged.
      *
      * @param name - The name the command speaks as, the block's custom name or Bedrock's `!`.
+     * @param dialect - The edition whose syntax the command is written in, which the block saved.
      * @param entityId - The runtime id of a command block minecart running it, which the command
      *   runs as and from, as Java's `MinecartCommandBase` source has it, so `@s` is the cart.
      * @returns What it reported, or undefined while the `commandblocksenabled` game rule is off.
@@ -443,6 +447,7 @@ export class CommandManager implements Service {
         at: ContentPosition,
         command: string,
         name: string,
+        dialect: SelectorDialect,
         entityId?: number
     ): CommandRun | undefined {
         if (gameRuleValue(world.getGameRuleManager(), COMMAND_BLOCKS_WORK) === false) return undefined;
@@ -456,6 +461,7 @@ export class CommandManager implements Service {
             ...(entity === undefined ? { position: { x: at.x + 0.5, y: at.y + 0.5, z: at.z + 0.5 } } : { entity }),
             dimension: dimensionIdOf(world),
             permissionLevel: CommandPermissionLevel.GAME_DIRECTORS,
+            dialect,
             onFeedback: (message) => {
                 output = message;
             },
@@ -541,6 +547,8 @@ export class CommandManager implements Service {
             dimension: dimensionIdOf(this.server.getWorldManager().getEntryWorld()),
             permissionLevel: CommandPermissionLevel.INTERNAL,
             silent: true,
+            // Each function's lines then run in their own edition's syntax.
+            dialect: 'java',
             onError: (message) => this.server.getLogger().debug(`function: ${message}`)
         });
     }
@@ -1004,7 +1012,7 @@ export class CommandManager implements Service {
             // `sendCommandFeedback` is Java's switch for exactly this: the
             // success message, never the failure.
             silent: world.getGameRuleManager()?.getGameRule('sendCommandFeedback')?.[0] !== true,
-            dialect: player === undefined ? 'java' : 'bedrock',
+            dialect: player?.getCommandDialect() ?? this.server.getConfig().getConsoleCommandDialect(),
             onFeedback: (message) => deferCommandWork(Promise.resolve(sender.sendMessage(message))),
             onError: (message) => deferCommandWork(Promise.resolve(sender.sendMessage(`§c${message}`)))
         });

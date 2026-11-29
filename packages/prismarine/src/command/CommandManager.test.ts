@@ -48,6 +48,7 @@ describe('command', () => {
             // No content build, which is what decides whether the commands
             // whose subsystem is the pack stack are registered at all.
             getContent: () => testContent(),
+            getConfig: () => ({ getConsoleCommandDialect: () => 'java' }),
             on: vi.fn(),
             emit: vi.fn().mockResolvedValue({})
         }))();
@@ -147,7 +148,8 @@ describe('command', () => {
                     world,
                     { x: 1, y: 2, z: 3 },
                     '/gamerule fallDamage false',
-                    '!'
+                    '!',
+                    'bedrock'
                 );
 
                 expect(run?.successCount).toBe(1);
@@ -160,7 +162,13 @@ describe('command', () => {
                 await commandManager.enable();
                 rules.set('falldamage', [false, true]);
 
-                const run = commandManager.runCommandBlock(world, { x: 0, y: 0, z: 0 }, 'gamerule fallDamage', '!');
+                const run = commandManager.runCommandBlock(
+                    world,
+                    { x: 0, y: 0, z: 0 },
+                    'gamerule fallDamage',
+                    '!',
+                    'bedrock'
+                );
 
                 expect(run?.successCount).toBe(1);
             });
@@ -173,7 +181,8 @@ describe('command', () => {
                     world,
                     { x: 0, y: 0, z: 0 },
                     'gamerule fallDamage maybe',
-                    '!'
+                    '!',
+                    'bedrock'
                 );
 
                 expect(run?.successCount).toBe(0);
@@ -185,7 +194,13 @@ describe('command', () => {
                 await commandManager.enable();
 
                 expect(
-                    commandManager.runCommandBlock(world, { x: 0, y: 0, z: 0 }, 'gamerule fallDamage false', '!')
+                    commandManager.runCommandBlock(
+                        world,
+                        { x: 0, y: 0, z: 0 },
+                        'gamerule fallDamage false',
+                        '!',
+                        'bedrock'
+                    )
                 ).toBeUndefined();
                 expect(rules.get('falldamage')?.[0]).toBe(true);
             });
@@ -514,7 +529,9 @@ describe('command', () => {
         it('tells the sender of a failure in the work a command started, and answers false', async () => {
             // `/debug loadWorld` loads the level after the dispatcher has answered, so the config
             // lookup that fails does so in the work the body parked.
-            const commandManager = managerOver({ getConfig: () => stub<Config>({ getWorlds: () => ({}) }) });
+            const commandManager = managerOver({
+                getConfig: () => stub<Config>({ getWorlds: () => ({}), getConsoleCommandDialect: () => 'java' })
+            });
             await commandManager.enable();
 
             const console = new Console(server);
