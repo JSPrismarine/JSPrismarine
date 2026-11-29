@@ -8,20 +8,11 @@
 import type { EnchantmentRegistry } from '@jsprismarine/enchantments';
 import { ContainerUiId, WindowTypes } from '@jsprismarine/minecraft';
 
-import { bookshelfPowerAround } from '../../../enchantment/bookshelves';
-import type { BookshelfWorld } from '../../../enchantment/bookshelves';
-import {
-    enchantingRows,
-    enchantmentSeedOf,
-    enchantOptionsOf,
-    sendEnchantOptions,
-    takeEnchantingRow
-} from '../../../enchantment/enchantingTable';
+import { enchantmentSeedOf, takeEnchantingRow } from '../../../enchantment/enchantingTable';
 import type { EnchantingPlayer } from '../../../enchantment/enchantingTable';
 import { takeFromAnvil } from '../../../enchantment/anvil';
 import type { Item } from '../../../item/Item';
 import type { KeyedPlayerHolder } from '../../../keyedPlayer';
-import type { World } from '../../../world/World';
 import type { OpenBlockContainer } from '../../../player/PlayerSession';
 
 /** The slot the item being worked on sits in. */
@@ -74,49 +65,6 @@ export interface WorkstationCraft {
     /** Experience levels spent. */
     readonly cost: number;
 }
-
-/**
- * The blocks around a table as the bookshelf count reads them, from loaded chunks only. A block
- * whose chunk is not loaded reads as air, so it holds no shelf: the count never loads a chunk.
- */
-const loadedShelves = (world: Pick<World, 'loadedBlockAt'>): BookshelfWorld => ({
-    getBlockState: async (x, y, z) => ({ name: world.loadedBlockAt(x, y, z)?.name ?? 'minecraft:air' })
-});
-
-/**
- * Redraws an open enchanting table's three rows for whatever is now in it.
- *
- * Called after any request that moved something into or out of the table, because the rows are
- * a function of the stack. The bookshelf power is worked out here and kept on the window, so
- * that the rows the player is shown and the row {@link takeEnchantOption} later applies are
- * drawn from the same number rather than from two walks of the same bookshelves.
- *
- * @param player - Who is shown the rows, and whose seed draws them.
- * @param open - The open table.
- * @param enchantments - The server's enchantments, which the rows are drawn from.
- * @param world - The world the table stands in, whose loaded blocks hold the bookshelves.
- */
-export const refreshEnchantOptions = async (
-    player: WorkstationPlayer,
-    open: OpenBlockContainer,
-    enchantments: EnchantmentRegistry,
-    world: Pick<World, 'loadedBlockAt'>
-): Promise<void> => {
-    const stack = open.inputs[WORKSTATION_ITEM];
-    if (stack === null || stack === undefined || stack.getName() === 'minecraft:air') {
-        await sendEnchantOptions(player, []);
-        return;
-    }
-
-    open.bookshelfPower = await bookshelfPowerAround(loadedShelves(world), {
-        x: open.position.getX(),
-        y: open.position.getY(),
-        z: open.position.getZ()
-    });
-
-    const rows = enchantingRows(enchantments, stack, enchantmentSeedOf(player.keyed()), open.bookshelfPower);
-    await sendEnchantOptions(player, enchantOptionsOf(enchantments, rows));
-};
 
 /**
  * Takes one of an enchanting table's three rows.

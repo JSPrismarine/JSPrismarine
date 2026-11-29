@@ -36,11 +36,11 @@ import ItemStackRequestPacket from '@jsprismarine/protocol/bedrock/packet/ItemSt
 import ItemStackResponsePacket, {
     ItemStackResponseResult
 } from '@jsprismarine/protocol/bedrock/packet/ItemStackResponsePacket';
-import PlayerEnchantOptionsPacket from '@jsprismarine/protocol/bedrock/packet/PlayerEnchantOptionsPacket';
 import type { ItemStackRequest, ItemStackRequestSlotInfo } from '@jsprismarine/protocol';
 import { ItemStackRequestActionType } from '@jsprismarine/protocol';
 import ItemStackRequestHandler from './ItemStackRequestHandler';
-import { refreshEnchantOptions } from './workstation';
+import { refreshEnchantOptions } from '../../../enchantment/enchantingTable';
+import type { SessionPresenter, ShownEnchantOffer } from '../../../player/presenter/SessionPresenter';
 
 /** Both enchantments are mainhand mining ones, which is what a pickaxe can take. */
 const MINING = {
@@ -131,6 +131,8 @@ const scene = (open: OpenBlockContainer) => {
     const inventory = new HumanInventory();
     const attributes = new Attributes(Attributes.getPlayerDefaults());
     const sent: NetworkPacket[] = [];
+    /** Each set of rows the table was shown. */
+    const shown: (readonly ShownEnchantOffer[])[] = [];
 
     const server = stub<Server>({
         getLogger: () => stub<Logger>({ debug: () => {}, info: () => {}, warn: () => {}, error: () => {} }),
@@ -168,7 +170,8 @@ const scene = (open: OpenBlockContainer) => {
         // What the request's steps move.
         getPlayer: () => stubPlayerPort({ getInventory: () => inventory, getCraftingInput: () => new CraftingInput() }),
         getOpenBlockContainer: () => open,
-        send: async (packet: NetworkPacket) => void sent.push(packet)
+        send: async (packet: NetworkPacket) => void sent.push(packet),
+        presenter: stub<SessionPresenter>({ showEnchantOffers: async (_window, offers) => void shown.push(offers) })
     });
     const session = player;
 
@@ -201,7 +204,7 @@ const scene = (open: OpenBlockContainer) => {
         return index + 1;
     };
 
-    return { player, inventory, attributes, sent, run, open, filledRow };
+    return { player, inventory, attributes, sent, shown, run, open, filledRow };
 };
 
 /** One request moving the stack in slot 0 into the workstation's item slot. */
@@ -222,7 +225,7 @@ const placeInWorkstation = (containerId: number): ItemStackRequest => ({
 describe('a workstation screen', () => {
     describe('the enchanting table', () => {
         it('takes a stack into its input slot and redraws the rows', async () => {
-            const { inventory, run, open, sent } = scene(openScreen(WindowTypes.ENCHANTMENT));
+            const { inventory, run, open, shown } = scene(openScreen(WindowTypes.ENCHANTMENT));
             inventory.container('inventory').set(0, pickaxe().withCount(1));
 
             const response = await run([placeInWorkstation(ContainerUiId.ENCHANTING_INPUT_CONTAINER)]);
@@ -232,9 +235,7 @@ describe('a workstation screen', () => {
             expect(inventory.container('inventory').get(0)).toBeNull();
 
             // The table's offers are a function of the stack, so putting one in redraws them.
-            const options = sent.find((packet) => packet instanceof PlayerEnchantOptionsPacket);
-            expect(options).toBeInstanceOf(PlayerEnchantOptionsPacket);
-            expect(options?.getPacketData()?.options.length ?? 0).toBeGreaterThan(0);
+            expect(shown.at(-1)?.some((offer) => offer.cost > 0)).toBe(true);
 
             // And the answer names the container the client knows that slot by.
             const named = response.responses[0]?.containers.map((container) => container.container.containerId);
@@ -250,14 +251,14 @@ describe('a workstation screen', () => {
             const asked: string[] = [];
 
             await refreshEnchantOptions(player, open, enchantments, {
-                loadedBlockAt: (x, y, z) => void asked.push(`${x} ${y} ${z}`)
+                loadedBlockAt: (x: number, y: number, z: number) => void asked.push(`${x} ${y} ${z}`)
             });
             expect(open.bookshelfPower).toBe(0);
             expect(asked.length).toBeGreaterThan(0);
 
             // A full ring two blocks out, with the gap around the table empty.
             await refreshEnchantOptions(player, open, enchantments, {
-                loadedBlockAt: (x, _y, z) => ({
+                loadedBlockAt: (x: number, _y: number, z: number) => ({
                     name: Math.max(Math.abs(x), Math.abs(z)) === 2 ? 'minecraft:bookshelf' : 'minecraft:air',
                     states: {}
                 })
