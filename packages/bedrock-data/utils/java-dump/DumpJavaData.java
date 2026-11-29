@@ -34,8 +34,11 @@ import net.minecraft.server.Bootstrap;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.debug.ServerDebugSubscribers;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.item.Item;
@@ -61,9 +64,9 @@ import net.minecraft.world.level.storage.WorldData;
 import net.minecraft.server.ServerScoreboard;
 
 /**
- * Dumps the block properties, block support facts, entity attributes and navigation Java Edition
- * keeps in code and publishes in no report. Run against the unobfuscated server jar on the
- * classpath; writes four JSON files into the output directory given as the only argument. The runner script beside this
+ * Dumps the block properties, block support facts, entity attributes, navigation and sounds Java
+ * Edition keeps in code and publishes in no report. Run against the unobfuscated server jar on the
+ * classpath; writes five JSON files into the output directory given as the only argument. The runner script beside this
  * file compiles and invokes it; docs/research/java-code-only-behavior.md section 1 describes the
  * approach.
  */
@@ -83,6 +86,7 @@ public final class DumpJavaData {
         write(out.resolve("block_support.json"), dumpBlockSupport());
         write(out.resolve("entity_attributes.json"), dumpEntities());
         write(out.resolve("entity_navigation.json"), dumpEntityNavigation());
+        write(out.resolve("sounds.json"), dumpSounds());
     }
 
     private static void write(Path file, String json) throws IOException {
@@ -379,6 +383,127 @@ public final class DumpJavaData {
                     "Could not extract Java entity navigation for: " + String.join(", ", unavailable));
         }
         return root.toString() + "\n";
+    }
+
+    /**
+     * Dumps the sounds Java's code picks: each block `SoundType`'s events, each block's type, and
+     * each living entity's sound source, volume and the ambient, hurt and death sounds its class
+     * returns.
+     */
+    private static String dumpSounds() throws Exception {
+        Json root = new Json();
+        root.raw("soundTypes", dumpSoundTypes());
+        Map<Object, String> soundNames = soundTypeNames();
+        Map<String, String> blocks = new TreeMap<>();
+        for (Block block : BuiltInRegistries.BLOCK) {
+            blocks.put(
+                    BuiltInRegistries.BLOCK.getKey(block).toString(),
+                    Json.string(soundName(block.defaultBlockState(), soundNames)));
+        }
+        root.object("blocks", blocks);
+        root.raw("entities", dumpEntitySounds());
+        return root.toString() + "\n";
+    }
+
+    /**
+     * 26.3's `SoundType` constants and the events each plays. 26.4 moved them into the data-driven
+     * `block_sound_set` registry, which the data generator writes, so the object is empty there.
+     */
+    private static String dumpSoundTypes() throws Exception {
+        Json types = new Json();
+        Class<?> soundType;
+        try {
+            soundType = Class.forName("net.minecraft.world.level.block.SoundType");
+        } catch (ClassNotFoundException absent) {
+            return types.toString();
+        }
+        for (Map.Entry<String, Object> constant : invert(soundTypeNames()).entrySet()) {
+            Object type = constant.getValue();
+            Map<String, String> events = new LinkedHashMap<>();
+            events.put("volume", Json.number((float) soundType.getMethod("getVolume").invoke(type)));
+            events.put("pitch", Json.number((float) soundType.getMethod("getPitch").invoke(type)));
+            for (String event : List.of("Break", "Step", "Place", "Hit", "Fall")) {
+                SoundEvent sound = (SoundEvent) soundType.getMethod("get" + event + "Sound").invoke(type);
+                events.put(event.toLowerCase(), Json.string(sound.location().toString()));
+            }
+            types.object(constant.getKey(), events);
+        }
+        return types.toString();
+    }
+
+    /** Each constant by its name, in name order. */
+    private static Map<String, Object> invert(Map<Object, String> names) {
+        Map<String, Object> inverted = new TreeMap<>();
+        for (Map.Entry<Object, String> entry : names.entrySet()) inverted.put(entry.getValue(), entry.getKey());
+        return inverted;
+    }
+
+    /**
+     * Each living entity type's sounds, read from an instance the probe level builds. A sound its
+     * class returns null for, or reads state the probe never set, such as a variant's, is left out.
+     * The player is left out too: the probe cannot build one.
+     */
+    private static String dumpEntitySounds() throws Exception {
+        Field factoryField = EntityType.class.getDeclaredField("factory");
+        factoryField.setAccessible(true);
+        Method ambient = Mob.class.getDeclaredMethod("getAmbientSound");
+        ambient.setAccessible(true);
+        Method hurt = LivingEntity.class.getDeclaredMethod("getHurtSound", DamageSource.class);
+        hurt.setAccessible(true);
+        Method death = LivingEntity.class.getDeclaredMethod("getDeathSound");
+        death.setAccessible(true);
+        Method volume = LivingEntity.class.getDeclaredMethod("getSoundVolume");
+        volume.setAccessible(true);
+        ProbeLevel level = (ProbeLevel) allocate(ProbeLevel.class);
+
+        Json root = new Json();
+        for (EntityType<?> type : BuiltInRegistries.ENTITY_TYPE) {
+            if (!DefaultAttributes.hasSupplier(type)) continue;
+            Entity entity;
+            try {
+                @SuppressWarnings("unchecked")
+                EntityType.EntityFactory<Entity> factory =
+                        (EntityType.EntityFactory<Entity>) factoryField.get(type);
+                entity = factory.create((EntityType<Entity>) type, level);
+            } catch (Throwable unavailable) {
+                continue;
+            }
+            if (!(entity instanceof LivingEntity living)) continue;
+            Map<String, String> values = new LinkedHashMap<>();
+            values.put("source", Json.string(entity.getSoundSource().getName()));
+            values.put("volume", Json.number((float) volume.invoke(living)));
+            if (living instanceof Mob) putSound(values, "ambient", ambient, living);
+            // No damage source the probe could build: the classes whose hurt sound reads it are left out.
+            putSound(values, "hurt", hurt, living, (Object) null);
+            putSound(values, "death", death, living);
+            root.object(BuiltInRegistries.ENTITY_TYPE.getKey(type).toString(), values);
+        }
+        return root.toString();
+    }
+
+    /** How many draws a sound that a class returns only some of the time gets to show itself. */
+    private static final int SOUND_DRAWS = 16;
+
+    /**
+     * Puts the sound a method returns under `key`, or nothing when it returns null or throws.
+     *
+     * Some classes return a sound only on a random draw, as a resting bat's ambient sound does three
+     * times in four. The entity's random is reseeded first and the method asked up to
+     * {@link #SOUND_DRAWS} times, so every run of the dump writes the same sound.
+     */
+    private static void putSound(Map<String, String> values, String key, Method method, Entity target, Object... arguments) {
+        target.getRandom().setSeed(0L);
+        try {
+            for (int draw = 0; draw < SOUND_DRAWS; draw++) {
+                Object sound = method.invoke(target, arguments);
+                if (sound instanceof SoundEvent event) {
+                    values.put(key, Json.string(event.location().toString()));
+                    return;
+                }
+            }
+        } catch (ReflectiveOperationException | RuntimeException unavailable) {
+            // A sound that reads state the probe never set, such as a variant's.
+        }
     }
 
     private static Object allocate(Class<?> type) throws Exception {

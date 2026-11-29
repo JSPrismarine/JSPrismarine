@@ -154,6 +154,7 @@ export const biome_definitions_network: Buffer = toBuffer(biome_definitions_netw
 import java_entity_attributes_data from './jsp/java/entity_attributes';
 import java_entity_navigation_data from './jsp/java/entity_navigation';
 import java_entity_goals_data from './jsp/java/entity_goals';
+import java_sounds_data from './jsp/java/sounds';
 
 /** One Java entity type's hitbox, the attributes its class declares and its peaceful rule. */
 export interface JavaEntityAttributes {
@@ -257,3 +258,47 @@ export interface JavaEntityGoal {
  * whose AI is a brain, or that registers no goals, is absent.
  */
 export const java_entity_goals: Readonly<Record<string, readonly JavaEntityGoal[]>> = java_entity_goals_data;
+
+/** The events one Java block `SoundType` plays, and the volume and pitch it plays them at. */
+export interface JavaBlockSoundType {
+    volume: number;
+    pitch: number;
+    /** Each a Java sound event id, such as `minecraft:block.stone.break`. */
+    break: string;
+    step: string;
+    place: string;
+    hit: string;
+    fall: string;
+}
+
+/** The sounds one Java living entity's class picks, as an instance the dumper built returns them. */
+export interface JavaEntitySounds {
+    /** The `SoundSource` it plays its sounds in, such as `hostile` or `neutral`. */
+    source: string;
+    /** `LivingEntity.getSoundVolume`: 1 for most, 0.4 for a cow, 5 for a ghast. */
+    volume: number;
+    /**
+     * The sound events it plays, each absent where its class returns none or reads state the
+     * dumper's instance lacks, such as a variant's.
+     */
+    ambient?: string;
+    hurt?: string;
+    death?: string;
+}
+
+/** The sounds Java Edition's code picks, which no report publishes. */
+export interface JavaSounds {
+    /** Every block `SoundType` constant by its name in lower case, such as `stone`. */
+    soundTypes: Record<string, JavaBlockSoundType>;
+    /** Each Java block's sound type, by the name {@link JavaSounds.soundTypes} keys it under. */
+    blocks: Record<string, string>;
+    /** Each living entity type's sounds, keyed by Java entity identifier. The player is absent. */
+    entities: Record<string, JavaEntitySounds>;
+}
+
+/**
+ * The block sound types and entity sounds of the pinned Java release, dumped from the server jar
+ * by `utils/java-dump/run.mjs`. A server that shows the world to a Java client plays these where
+ * a Bedrock client works its sounds out itself.
+ */
+export const java_sounds: JavaSounds = java_sounds_data;
