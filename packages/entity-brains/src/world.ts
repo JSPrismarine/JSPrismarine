@@ -398,6 +398,22 @@ export interface BrainWorld {
     claimPoi(pos: BlockPos, claimant: BrainEntity): boolean;
     /** Releases a ticket taken by {@link BrainWorld.claimPoi}. */
     releasePoi(pos: BlockPos, claimant: BrainEntity): void;
+    /**
+     * Plays an entity event on a body for the clients that see it, such as a villager's happy
+     * particles as it takes a job site.
+     *
+     * @javaSee ServerLevel.broadcastEntityEvent
+     */
+    entityEvent?(body: BrainMob, event: number): void;
+    /**
+     * Gives a villager a profession, `minecraft:none` for none, and builds its brain again for it,
+     * keeping its memories, as Java's `setVillagerData` and `refreshBrain` do.
+     *
+     * @javaSee Villager.refreshBrain
+     */
+    setVillagerProfession?(body: BrainMob, profession: string): void;
+    /** A villager's trading level, from one, and the experience its trades earned it. */
+    villagerStanding?(body: BrainMob): { readonly level: number; readonly experience: number } | undefined;
     /** Plays a sound event at a position, for the behaviors whose whole effect is a sound. */
     playSound(sound: string, pos: Vec3): void;
     /** Emits a game event at a position, which is what a warden's vibration listener hears. */

@@ -611,6 +611,28 @@ export class TestWorld implements BrainWorld {
         this.villagerRestocks.push(body.id);
     }
 
+    /** Every profession a villager was given, in order, as `body professions` pairs. */
+    public readonly professionChanges: { readonly body: string; readonly profession: string }[] = [];
+    /** Every entity event a body played, in order. */
+    public readonly entityEvents: { readonly body: string; readonly event: number }[] = [];
+    /** The trading standing every villager reports, which a test sets. */
+    public standing: { level: number; experience: number } = { level: 1, experience: 0 };
+
+    /** Records the profession a villager was given. */
+    public setVillagerProfession(body: BrainMob, profession: string): void {
+        this.professionChanges.push({ body: body.id, profession });
+    }
+
+    /** Records an entity event a body played. */
+    public entityEvent(body: BrainMob, event: number): void {
+        this.entityEvents.push({ body: body.id, event });
+    }
+
+    /** The standing the test set. */
+    public villagerStanding(): { readonly level: number; readonly experience: number } {
+        return this.standing;
+    }
+
     /** Where the farmer's next piece of farming is, which a test sets. */
     public farmSpot: BlockPos | undefined;
     /** Every villager task the host was asked to carry out, in order. */
