@@ -42,6 +42,10 @@ import { CUSTOM_STATS, ENTITY_TYPES, ITEMS, STAT_TYPES } from '@jsprismarine/pro
 import type { JavaText } from '@jsprismarine/protocol/java/wire/javaTypes';
 import { Vector3 } from '@jsprismarine/math';
 import InventorySlotPacket from '@jsprismarine/protocol/bedrock/packet/InventorySlotPacket';
+import LevelSoundEventPacket from '@jsprismarine/protocol/bedrock/packet/LevelSoundEventPacket';
+import SetActorDataPacket from '@jsprismarine/protocol/bedrock/packet/SetActorDataPacket';
+import { ActorFlags } from '@jsprismarine/minecraft/ActorFlags';
+import { LevelSoundEvent } from '@jsprismarine/minecraft';
 import { FACINGS, hangingState } from '@jsprismarine/prismarine/entity/data/hangingEntities';
 import { paintingState } from '@jsprismarine/prismarine/entity/data/paintings';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -761,5 +765,42 @@ describe('a Java Edition client', () => {
         java.off('disconnect', hungUp);
         java.off('close', hungUp);
         bedrockAlex.leave();
+    });
+
+    it('drops a stack into lava, which a Bedrock player nearby sees catch fire and hears hiss as it burns away', async () => {
+        expect((await loopback.command('replaceitem entity Alex slot.weapon.mainhand 0 minecraft:stone 1')).ran).toBe(
+            true
+        );
+        // Facing south, with a pool of lava in the floor in front, out to where a throw lands.
+        java.move({ yaw: 0, pitch: 0 });
+        const pose = java.getPose()!;
+        const x = Math.floor(pose.x);
+        const y = Math.floor(pose.y) - 1;
+        const z = Math.floor(pose.z);
+        const pool = `${x - 2} ${y} ${z + 1} ${x + 2} ${y} ${z + 6}`;
+        expect((await loopback.command(`fill ${pool} minecraft:lava`)).ran).toBe(true);
+        expect((await loopback.command(`teleport Steve ${pose.x + 2} ${pose.y} ${pose.z}`)).ran).toBe(true);
+
+        const registry = steveClient.client.getRegistry();
+        if (!registry.has(new SetActorDataPacket().getId())) registry.register(SetActorDataPacket);
+        const items = () => new Set(steveClient.world.actorsOfType('minecraft:item').map(({ runtimeId }) => runtimeId));
+        let hissed = 0;
+        let shownAlight = false;
+        const listener = ({ packet }: { packet: unknown }) => {
+            if (packet instanceof LevelSoundEventPacket && packet.sound === LevelSoundEvent.FIZZ) hissed += 1;
+            if (packet instanceof SetActorDataPacket && items().has(packet.runtimeEntityId))
+                shownAlight ||= packet.metadata.getGenericFlag(ActorFlags.ONFIRE);
+        };
+        steveClient.client.on('packet', listener);
+        try {
+            // The drop key, which the server decodes into the `dropHeldItem` intent.
+            java.dropHeldItem();
+            await loopback.untilJava(() => hissed > 0, 'Steve never heard the stack burn in the lava', 400);
+            expect(hissed).toBe(1);
+            expect(shownAlight, 'Steve never saw the stack burning').toBe(true);
+        } finally {
+            steveClient.client.off('packet', listener);
+            await loopback.command(`fill ${pool} minecraft:stone`);
+        }
     });
 });
