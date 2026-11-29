@@ -15,6 +15,12 @@ import type { StatusEffect } from '../StatusEffect';
 import { actorMetadataProjection } from './actorMetadata';
 import type { ActorMetadataProjection } from './actorMetadata';
 import type { DataEntity } from './DataEntity';
+import { villagerViewOf } from './villagerProfession';
+import type { VillagerView } from './villagerProfession';
+
+/** A view's villager field, left out for an entity that is no villager. */
+export const villagerFieldOf = (villager: VillagerView | undefined): { readonly villager?: VillagerView } =>
+    villager === undefined ? {} : { villager };
 
 /** Where an entity stands and faces, which a move is measured from. */
 export interface ShownPose {
@@ -73,6 +79,8 @@ export type EntityView = {
     readonly health: ShownHealth | undefined;
     readonly properties: SyncedProperties;
     readonly statusEffects: readonly StatusEffect[];
+    /** What a villager's outfit and badge are drawn from, or undefined for any other entity. */
+    readonly villager?: VillagerView;
 };
 
 /**
@@ -91,6 +99,7 @@ export const entityViewOf = (entity: DataEntity, leashHolderId?: number): Entity
         metadata: actorMetadataProjection(entity, leashHolderId),
         health: health === undefined ? undefined : { current: health.current, max: health.max },
         properties: syncedPropertiesOf(instance.properties),
-        statusEffects: [...body.statusEffects.values()]
+        statusEffects: [...body.statusEffects.values()],
+        ...villagerFieldOf(villagerViewOf(instance.type.entity, instance.activeComponentGroups(), body.tradeTier))
     };
 };

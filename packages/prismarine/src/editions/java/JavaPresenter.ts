@@ -12,7 +12,12 @@ import { Gametype, WindowTypes } from '@jsprismarine/minecraft';
 import type { JavaPacketDefinition, JavaPayload } from '@jsprismarine/protocol/java/packet/JavaPacket';
 import type { JavaItemStack } from '@jsprismarine/protocol/java/packet/itemStack';
 import type { TradeStack } from '@jsprismarine/trading';
-import type { JavaChatSession, JavaEntityDataEntry, SectionBlock } from '@jsprismarine/protocol/java/packet/play';
+import type {
+    JavaChatSession,
+    JavaEntityDataEntry,
+    JavaVillagerData,
+    SectionBlock
+} from '@jsprismarine/protocol/java/packet/play';
 import { LevelChunkWithLight } from '@jsprismarine/protocol/java/chunk/levelChunk';
 import {
     AddEntity,
@@ -99,7 +104,14 @@ import {
     PlayerInfoInitializeChat,
     TeleportEntity
 } from '@jsprismarine/protocol/java/packet/play';
-import { BLOCK_STATES, CONFIGURATION, ENTITY_TYPES, ITEMS } from '@jsprismarine/protocol/java/versions/newest';
+import {
+    BLOCK_STATES,
+    CONFIGURATION,
+    ENTITY_TYPES,
+    ITEMS,
+    VILLAGER_PROFESSIONS,
+    VILLAGER_TYPES
+} from '@jsprismarine/protocol/java/versions/newest';
 import type { JavaText } from '@jsprismarine/protocol/java/wire/javaTypes';
 import { hyphenatedUuid } from '@jsprismarine/protocol/java/wire/javaTypes';
 
@@ -124,6 +136,7 @@ import type {
     ShownDimension,
     ShownEntityMove,
     ShownEntityState,
+    ShownVillager,
     ShownEquipment,
     ShownExperience,
     ShownInventory,
@@ -408,10 +421,42 @@ export const javaEntityDataOf = (state: ShownEntityState): JavaEntityDataEntry[]
             : state.sneaking
               ? JavaPose.Crouching
               : JavaPose.Standing;
+    const villager = state.villager === undefined ? undefined : javaVillagerDataOf(state.villager);
+    const villagerData: JavaEntityDataEntry[] =
+        villager === undefined
+            ? []
+            : [
+                  {
+                      index: JavaEntityDataIndex.VillagerData,
+                      serializer: JavaEntityDataSerializer.VillagerData,
+                      value: villager
+                  }
+              ];
     return [
         { index: JavaEntityDataIndex.SharedFlags, serializer: JavaEntityDataSerializer.Byte, value: flags },
-        { index: JavaEntityDataIndex.Pose, serializer: JavaEntityDataSerializer.Pose, value: pose }
+        { index: JavaEntityDataIndex.Pose, serializer: JavaEntityDataSerializer.Pose, value: pose },
+        ...villagerData
     ];
+};
+
+/**
+ * What a client is told of an entity it has just been shown, as {@link JavaPresenter.showEntityState}
+ * compares it: no flags and standing, which a client draws a new entity with, so a state that is
+ * no more than that needs no send.
+ */
+const NEW_ENTITY_DATA = JSON.stringify([0, 0]);
+
+/**
+ * A villager's data by the ids a Java client knows its type and its profession by, or undefined
+ * for one this release has no entry for.
+ * @javaSee Villager.DATA_VILLAGER_DATA
+ */
+const javaVillagerDataOf = ({ type, profession, level }: ShownVillager): JavaVillagerData | undefined => {
+    const typeId = VILLAGER_TYPES.idOf(type);
+    const professionId = VILLAGER_PROFESSIONS.idOf(profession);
+    return typeId === undefined || professionId === undefined
+        ? undefined
+        : { type: typeId, profession: professionId, level };
 };
 
 /** Every part of a skin shown: the cape, the jacket, both sleeves, both trouser legs and the hat. */
@@ -930,8 +975,8 @@ export class JavaPresenter implements SessionPresenter {
      */
     public async showEntityState(runtimeId: bigint, state: ShownEntityState): Promise<void> {
         const entries = javaEntityDataOf(state);
-        const shown = entries.map(({ value }) => value).join(',');
-        if ((this.entityData.get(runtimeId) ?? '0,0') === shown) return;
+        const shown = JSON.stringify(entries.map(({ value }) => value));
+        if ((this.entityData.get(runtimeId) ?? NEW_ENTITY_DATA) === shown) return;
         this.entityData.set(runtimeId, shown);
         this.send(SetEntityData, { entityId: Number(runtimeId), entries });
     }

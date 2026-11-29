@@ -22,6 +22,8 @@ import type { ComponentView } from '../../entity/data/actorMetadata';
 import { componentMetadataFacts, projectActorMetadata } from '../../entity/data/actorMetadata';
 import { orbValueOf } from '../../entity/data/experienceOrbs';
 import type { EntityView, ShownHealth } from '../../entity/data/actorView';
+import { villagerFieldOf } from '../../entity/data/actorView';
+import { villagerViewOf } from '../../entity/data/villagerProfession';
 import { conditionField } from '../../entity/data/DataEntity';
 import { ITEM_COMPONENT } from '../../entity/data/droppedItems';
 import {
@@ -289,6 +291,7 @@ export class EntityReplica {
                 onFire: bodyFieldValue('fireTicks', value('fireTicks')) > 0,
                 inWater: booleanField('condition')(value(conditionField('in_water'))),
                 fuseTicks: bodyFieldValue('fuseTicks', value('fuseTicks')),
+                tradeTier: bodyFieldValue('tradeTier', value('tradeTier')),
                 owned: bodyFieldValue('owner', value('owner')) !== undefined,
                 leashHolderId: this.holderOf(identityIn('leash', value('leash')), playerIdOf),
                 nameTag: bodyFieldValue('nameTag', value('nameTag')),
@@ -324,7 +327,12 @@ export class EntityReplica {
             metadata,
             health: shownHealth,
             properties: syncedPropertiesOf(propertiesOf(type?.entity.description.properties, held.fields)),
-            statusEffects: statusEffectsIn(value('statusEffects'))
+            statusEffects: statusEffectsIn(value('statusEffects')),
+            ...villagerFieldOf(
+                type === undefined
+                    ? undefined
+                    : villagerViewOf(type.entity, groups, bodyFieldValue('tradeTier', value('tradeTier')))
+            )
         };
     }
 

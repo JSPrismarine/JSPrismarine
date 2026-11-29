@@ -207,6 +207,8 @@ export interface ActorMetadataState {
     readonly onFire: boolean;
     readonly inWater: boolean;
     readonly fuseTicks: number | undefined;
+    /** A trader's level, from zero, or undefined for one that has drawn no offers. */
+    readonly tradeTier?: number;
     readonly owned: boolean;
     readonly leashHolderId: number | undefined;
     readonly nameTag: string | undefined;
@@ -236,6 +238,7 @@ export const actorMetadataStateOf = (entity: DataEntity, leashHolderId?: number)
         onFire: body.fireTicks > 0,
         inWater: body.conditions.has('in_water'),
         fuseTicks: body.fuseTicks,
+        tradeTier: body.tradeTier,
         owned: body.owner !== undefined,
         leashHolderId,
         nameTag: body.nameTag,
@@ -324,6 +327,9 @@ export const projectActorMetadata = (
         { kind: 'string', id: MetadataFlag.NAMETAG, value: state.nameTag ?? '' },
         { kind: 'string', id: ActorDataID.INTERACT_TEXT, value: facts.interactText }
     ];
+    // A villager's level, which a Bedrock client draws the badge on its belt from.
+    if (state.tradeTier !== undefined)
+        properties.push({ kind: 'int', id: ActorDataID.TRADE_TIER, value: state.tradeTier });
 
     // The client draws an end crystal's beam at the BLOCK_TARGET block and treats the zero
     // position as no beam, so the key only goes out while a target is set.

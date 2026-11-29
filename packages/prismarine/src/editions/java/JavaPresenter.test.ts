@@ -793,6 +793,44 @@ describe('JavaPresenter', () => {
         });
     });
 
+    it("sends a villager's type, profession and level, again as its profession changes", async () => {
+        const { sent, java } = presenter();
+        const standing = {
+            onFire: false,
+            sneaking: false,
+            sprinting: false,
+            swimming: false,
+            invisible: false,
+            gliding: false,
+            sleeping: false
+        };
+        const villager = { type: 'minecraft:desert', profession: 'minecraft:none', level: 1 };
+
+        await java.showEntityState(9n, { ...standing, villager });
+        await java.showEntityState(9n, { ...standing, villager });
+        await java.showEntityState(9n, { ...standing, villager: { ...villager, profession: 'minecraft:librarian' } });
+
+        const villagerData = sent.map(({ value }) =>
+            isRecord(value) && Array.isArray(value['entries'])
+                ? value['entries'].find((entry) => entry.index === 19)
+                : undefined
+        );
+        expect(villagerData).toEqual([
+            {
+                index: 19,
+                serializer: 18,
+                // Desert and none, the first entries of 26.3's villager_type and villager_profession.
+                value: { type: 0, profession: 0, level: 1 }
+            },
+            {
+                index: 19,
+                serializer: 18,
+                // The librarian, tenth in 26.3's villager_profession registry.
+                value: { type: 0, profession: 9, level: 1 }
+            }
+        ]);
+    });
+
     it("sends an entity's flags and pose when they change, and nothing for a state the client already has", async () => {
         const { sent, java } = presenter();
         const standing = {
