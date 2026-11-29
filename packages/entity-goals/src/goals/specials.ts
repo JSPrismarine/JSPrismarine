@@ -262,28 +262,46 @@ export const squidFlee = goal<GoalBody>({
     }
 });
 
+/** How long a squid swims up off the sea floor before another goal may take the move, in ticks. */
+const SQUID_LIFT_TICKS = 20;
+
+/** How far above the sea floor a squid swims, in blocks. */
+const SQUID_LIFT_BLOCKS = 4;
+
 /**
  * `minecraft:behavior.squid_move_away_from_ground`, which pushes a squid off
  * the sea floor so it does not get stuck there.
+ *
+ * It steers the squid straight up rather than asking the navigator for a path. Java's squid has no
+ * path finder and swims along its movement vector (see {@link squidFlee}), and a path four blocks
+ * straight up through open water almost never resolved: the goal then stopped at once and started
+ * again the next tick, a full path search for every squid on the sea floor on every tick, which
+ * was a tenth of a populated server's main thread. Held for {@link SQUID_LIFT_TICKS}, the squid
+ * has drifted off the floor by the time the goal can start again.
  */
 export const squidMoveAwayFromGround = goal<GoalBody>({
     name: 'minecraft:behavior.squid_move_away_from_ground',
     controlFlags: ['move'],
     schema: bodySchema((body) => body),
-    create: (_params, support) => ({
-        canStart: () => support.flag('in_water') && support.flag('on_ground'),
-        canContinue: () => support.navigator.walking,
-        start: () => {
-            const here = support.position();
-            support.navigator.moveTo({ ...here, y: here.y + 4 }, 1, 1);
-        },
-        tick: () => {
-            support.navigator.tick();
-        },
-        stop: () => {
-            support.navigator.stop();
-        }
-    })
+    create: (_params, support) => {
+        let remaining = 0;
+        return {
+            canStart: () => support.flag('in_water') && support.flag('on_ground'),
+            canContinue: () => remaining > 0 && support.flag('in_water'),
+            start: () => {
+                remaining = SQUID_LIFT_TICKS;
+                const here = support.position();
+                support.actuator?.moveTo({ ...here, y: here.y + SQUID_LIFT_BLOCKS }, 1);
+            },
+            tick: () => {
+                remaining -= 1;
+            },
+            stop: () => {
+                remaining = 0;
+                support.actuator?.stopMoving();
+            }
+        };
+    }
 });
 
 /**

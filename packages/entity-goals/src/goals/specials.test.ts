@@ -300,6 +300,23 @@ describe('the squid states', () => {
         expect(wet.holderOf('move')).toBe('minecraft:behavior.squid_idle');
     });
 
+    it('swim a squid up off the sea floor without searching for a path, once per lift', () => {
+        const harness = new GoalHarness({
+            goals: { 'minecraft:behavior.squid_move_away_from_ground': { priority: 1 } },
+            flags: { in_water: true, on_ground: true },
+            at: { x: 0, y: 40, z: 0 }
+        });
+
+        // The squid never leaves the floor here, so the goal restarts once each lift runs out.
+        harness.actuator.follow = false;
+        harness.tick(40);
+
+        expect(harness.actuator.log.filter((call) => call.startsWith('moveTo'))).toEqual([
+            'moveTo 0,44,0 @1',
+            'moveTo 0,44,0 @1'
+        ]);
+    });
+
     it('flop a beached squid instead of pathing it', () => {
         const harness = new GoalHarness({
             goals: { 'minecraft:behavior.squid_out_of_water': { priority: 1 } },
