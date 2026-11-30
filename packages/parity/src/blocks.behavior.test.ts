@@ -48,6 +48,7 @@ import { WindowTypes } from '@jsprismarine/minecraft';
 import { Dimensions } from '@jsprismarine/prismarine/world/DimensionType';
 import { respawnBlockExplodesIn, respawnBlockWorksIn } from '@jsprismarine/prismarine/world/RespawnPoint';
 import { placementStateOf } from '@jsprismarine/prismarine/item/placementState';
+import { isUnwrittenItemAction } from '@jsprismarine/prismarine/item/actorPort';
 import { isJavaLiquidContainer } from '@jsprismarine/prismarine/content/world/fluidReplacement';
 import { expect, it } from 'vitest';
 
@@ -2021,6 +2022,22 @@ const blockScenarios: readonly BehaviorScenario<BlockSubject>[] = [
         }
     },
     {
+        name: 'brushing-uncovers',
+        java: 'A brush works suspicious sand and gravel a stage at a time, uncovering the item from its archaeology loot table, and a block left unbrushed settles back a stage on its tick.',
+        reference: 'Java BrushItem, BrushableBlock.tick and BrushableBlockEntity.brush',
+        subjects: () =>
+            Object.keys(blocksTable.blocks)
+                .filter((javaId) => javaBlockIsA(javaId, 'BrushableBlock'))
+                .flatMap((javaId) => subjectOf(javaId) ?? []),
+        idOf: (subject) => subject.javaId,
+        classify: () => ({
+            kind: 'defect',
+            reason: 'The server has no brushing system: a brush asks for the brush action and nothing performs it.',
+            reference: 'https://github.com/JSPrismarine/JSPrismarine/issues/4011'
+        }),
+        run: () => (isUnwrittenItemAction('brush') ? 'the server performs no brush action' : undefined)
+    },
+    {
         name: 'lamp-follows-power',
         java: 'A redstone lamp lights when powered and goes out when power is removed.',
         reference: 'Java RedstoneLampBlock neighborChanged',
@@ -3054,6 +3071,7 @@ const SCENARIO_ASPECTS: Readonly<Record<string, readonly string[]>> = {
     'cauldron-takes-a-drip': ['scheduled-tick'],
     'speleothem-grows': ['random-tick'],
     'lamp-follows-power': ['neighbor-update'],
+    'brushing-uncovers': ['scheduled-tick'],
     'copper-bulb-latch': ['neighbor-update'],
     'vegetation-needs-light': ['neighbor-update'],
     'wire-fades-from-its-source': ['neighbor-update'],

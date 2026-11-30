@@ -475,6 +475,16 @@
             "reason": "Bedrock merges a vine or kelp body into its head block, and both tables drop the same item.",
             "reference": "Java block loot tables, data/minecraft/loot_table/blocks; issue #2914"
         },
+        "brushing-uncovers:minecraft:suspicious_gravel": {
+            "kind": "defect",
+            "reason": "The server has no brushing system: a brush asks for the brush action and nothing performs it.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4011"
+        },
+        "brushing-uncovers:minecraft:suspicious_sand": {
+            "kind": "defect",
+            "reason": "The server has no brushing system: a brush asks for the brush action and nothing performs it.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4011"
+        },
         "carries-block-entity:minecraft:potent_sulfur": {
             "kind": "intentional",
             "reason": "Bedrock has no counterpart for Java's potent_sulfur block entity, so the block it maps to carries none.",
