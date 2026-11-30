@@ -39,6 +39,28 @@ describe("a lightning bolt's strike", () => {
     });
 });
 
+describe("a lightning bolt's strike on copper", () => {
+    it("strips the copper it strikes bare and scrapes a stage off copper beside it, as Java's LightningBolt does", () => {
+        const world = createVoxelWorld().overworld;
+        world.set({ x: 0, y: 0, z: 0 }, 'minecraft:oxidized_copper');
+        world.set({ x: 1, y: 0, z: 0 }, 'minecraft:weathered_copper');
+        // Three walks of one step each, every step landing on the east neighbor.
+        world.queueRandom(0, ...Array.from({ length: 3 }, () => [0, 0.99, 0.5, 0.5]).flat());
+
+        strikeLightning(world, { x: 0, y: 1, z: 0 }, false);
+
+        expect(world.identifierAt({ x: 0, y: 0, z: 0 })).toBe('minecraft:copper_block');
+        expect(world.identifierAt({ x: 1, y: 0, z: 0 })).toBe('minecraft:copper_block');
+    });
+
+    it('keeps waxed copper as it is', () => {
+        const world = createVoxelWorld().overworld;
+        world.set({ x: 0, y: 0, z: 0 }, 'minecraft:waxed_oxidized_copper');
+        strikeLightning(world, { x: 0, y: 1, z: 0 }, false);
+        expect(world.identifierAt({ x: 0, y: 0, z: 0 })).toBe('minecraft:waxed_oxidized_copper');
+    });
+});
+
 describe('lightningRodFamily', () => {
     it('lets go of its power on its scheduled tick, and redstone never powers it', () => {
         const harness = bindFamily(lightningRodFamily, 'minecraft:lightning_rod');

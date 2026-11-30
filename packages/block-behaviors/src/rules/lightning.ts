@@ -1,6 +1,6 @@
 /**
  * What a lightning bolt does to the blocks where it strikes: it sets fire around itself on normal
- * and hard, and powers the lightning rod it hit.
+ * and hard, powers the lightning rod it hit, and strips the copper it hit.
  *
  * The bolt is an entity, so the entity runtime decides when it strikes and whether fire may
  * spread there; this is the half of the strike that is the blocks'.
@@ -12,6 +12,7 @@ import { AIR } from '../identifiers';
 import { bareName, setStates, stateNumber } from '../state';
 import type { WorldActions } from '../world';
 import { canFireSurvive, FIRE } from './fire';
+import { copperIdentifier, parseCopperName, scrapedIdentifier } from './weathering';
 
 /** How long a struck rod stays powered, `LightningRodBlock.onLightningStrike`'s scheduled 8 ticks. */
 export const ROD_POWER_TICKS = 8;
@@ -62,10 +63,64 @@ const lightFire = (world: WorldActions, at: BlockPosition): void => {
     if (canFireSurvive(world, at)) world.setBlock(at, FIRE);
 };
 
+/** Whether a block is copper that weathers, which is unwaxed weathering copper. */
+const weathers = (identifier: string): boolean => {
+    const copper = parseCopperName(identifier);
+    return copper !== undefined && !copper.waxed;
+};
+
+/** A random step to a neighbor within a block on each axis, `BlockPos.randomInCube`'s offsets. */
+const randomNeighbor = (world: WorldActions, from: BlockPosition): BlockPosition => ({
+    x: from.x + Math.floor(world.random() * 3) - 1,
+    y: from.y + Math.floor(world.random() * 3) - 1,
+    z: from.z + Math.floor(world.random() * 3) - 1
+});
+
+/**
+ * One step of a strike's walk through copper: the first of ten random neighbors that weathers is
+ * scraped a stage, and the walk goes on from it.
+ *
+ * @javaSource LightningBolt.randomStepCleaningCopper
+ */
+const scrapeStep = (world: WorldActions, from: BlockPosition): BlockPosition | undefined => {
+    for (let attempt = 0; attempt < 10; attempt += 1) {
+        const at = randomNeighbor(world, from);
+        const block = world.getBlock(at);
+        if (block === undefined || !weathers(block.identifier)) continue;
+        const scraped = scrapedIdentifier(block.identifier);
+        if (scraped !== undefined) world.setBlock(at, scraped, block.states);
+        return at;
+    }
+    return undefined;
+};
+
+/**
+ * Lightning strips weathering copper it strikes back to bare copper, and three to five walks of one
+ * to eight steps each scrape a stage off the copper round it. Waxed copper keeps its stage, though
+ * the walks still go out from it.
+ *
+ * @javaSource LightningBolt.clearCopperOnLightningStrike
+ */
+const clearCopper = (world: WorldActions, at: BlockPosition): void => {
+    const struck = world.getBlock(at);
+    const copper = struck === undefined ? undefined : parseCopperName(struck.identifier);
+    if (struck === undefined || copper === undefined) return;
+    if (!copper.waxed) {
+        const bare = copperIdentifier(struck.identifier, { ...copper, stage: 0 });
+        if (bare !== struck.identifier) world.setBlock(at, bare, struck.states);
+    }
+    const walks = 3 + Math.floor(world.random() * 3);
+    for (let walk = 0; walk < walks; walk += 1) {
+        const steps = 1 + Math.floor(world.random() * 8);
+        let from: BlockPosition | undefined = at;
+        for (let step = 0; step < steps && from !== undefined; step += 1) from = scrapeStep(world, from);
+    }
+};
+
 /**
  * The strike of a bolt standing at a block: a fire there and four more within a block of it when
- * `fire` holds, which the runtime decides from the difficulty and the fire rule, and the rod under
- * it powered.
+ * `fire` holds, which the runtime decides from the difficulty and the fire rule, the rod under it
+ * powered, and the copper under it stripped.
  *
  * @javaSource LightningBolt.spawnFire
  * @javaSource LightningBolt.powerLightningRod
@@ -82,4 +137,5 @@ export const strikeLightning = (world: WorldActions, bolt: BlockPosition, fire: 
     }
     const struck = world.getBlock(offset(bolt, 'down'));
     if (struck !== undefined && isLightningRod(struck.identifier)) strikeRod(world, struck);
+    clearCopper(world, offset(bolt, 'down'));
 };

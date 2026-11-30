@@ -534,7 +534,9 @@
         "LevelTicks.removeContainer": "net/minecraft/world/ticks/LevelTicks.removeContainer(Lnet/minecraft/world/level/ChunkPos;)V",
         "LeverBlock.onExplosionHit": "net/minecraft/world/level/block/LeverBlock.onExplosionHit(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/Explosion;Ljava/util/function/BiConsumer;)V",
         "LightEngine.MAX_LEVEL": "net/minecraft/world/level/lighting/LightEngine.MAX_LEVEL",
+        "LightningBolt.clearCopperOnLightningStrike": "net/minecraft/world/entity/LightningBolt.clearCopperOnLightningStrike(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;)V",
         "LightningBolt.powerLightningRod": "net/minecraft/world/entity/LightningBolt.powerLightningRod()V",
+        "LightningBolt.randomStepCleaningCopper": "net/minecraft/world/entity/LightningBolt.randomStepCleaningCopper(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;)Ljava/util/Optional;",
         "LightningBolt.spawnFire": "net/minecraft/world/entity/LightningBolt.spawnFire(I)V",
         "LightningBolt.tick": "net/minecraft/world/entity/LightningBolt.tick()V",
         "LightningRodBlock.getStateForPlacement": "net/minecraft/world/level/block/LightningRodBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;",
@@ -2886,8 +2888,14 @@
         "net/minecraft/world/entity/Leashable.tickLeash(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/Entity;)V": {
             "26.3": "sha256:d555301ea073826c8db35ae31f754ede03f5303aae9e42745ff3f9f4c81288e9"
         },
+        "net/minecraft/world/entity/LightningBolt.clearCopperOnLightningStrike(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;)V": {
+            "26.3": "sha256:94e0a5e19b0320fee7dfffacf06e9d8514f0df153986df0eb0674cc2ed86a5e5"
+        },
         "net/minecraft/world/entity/LightningBolt.powerLightningRod()V": {
             "26.3": "sha256:1f2b83e23d47c2ac07a8acc7a008c6dc36eaabe0893f6daed717c816d57e537e"
+        },
+        "net/minecraft/world/entity/LightningBolt.randomStepCleaningCopper(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;)Ljava/util/Optional;": {
+            "26.3": "sha256:6928d13907bff87bb4d5fafdf160a40bc29bbbefe223b1b31e1868fa787f1a70"
         },
         "net/minecraft/world/entity/LightningBolt.spawnFire(I)V": {
             "26.3": "sha256:0d7133be5f5e7949c1244d060ba8e5de2facfae58a8b8900ff7e5be434272ae7"
