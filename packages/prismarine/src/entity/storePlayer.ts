@@ -432,9 +432,9 @@ export class StorePlayer implements PlayerRecordSource, PlayerRecordTarget {
         return this.components.get('movement.sneaking');
     }
 
-    /** Whether the client has reported the player asleep in a bed. */
+    /** Whether the player lies in a bed, which its entity keeps as the bed it sleeps in. */
     public isSleeping(): boolean {
-        return this.components.get('movement.sleeping');
+        return this.entity?.body.sleepingPos !== undefined;
     }
 
     /**

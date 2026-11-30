@@ -110,6 +110,8 @@ export interface DataEntityRecord {
     readonly breedCooldown: number;
     /** The block an end crystal's beam points at. */
     readonly beamTarget?: EntityPosition;
+    /** The bed the entity lies in, Java's `sleeping_pos`. */
+    readonly sleepingPos?: EntityPosition;
     /** Whether an end crystal draws its base plate; absent keeps the default, true. */
     readonly showBottom?: boolean;
     /** Whether a mob that picks up by chance rolled that it may, Java's `CanPickUpLoot`. */
@@ -193,6 +195,7 @@ export const dataEntityRecordOf = (
         loveTicks: body.loveTicks,
         breedCooldown: body.breedCooldown,
         ...(body.beamTarget === undefined ? {} : { beamTarget: { ...body.beamTarget } }),
+        ...(body.sleepingPos === undefined ? {} : { sleepingPos: { ...body.sleepingPos } }),
         ...(body.showBottom === undefined ? {} : { showBottom: body.showBottom }),
         ...(body.canPickUpLoot === undefined ? {} : { canPickUpLoot: body.canPickUpLoot }),
         ...(body.invulnerable ? { invulnerable: true } : {}),
@@ -422,6 +425,7 @@ export const dataEntityRecordFrom = (parsed: unknown): DataEntityRecord | undefi
 
     const home = positionOf(parsed['home']);
     const beamTarget = positionOf(parsed['beamTarget']);
+    const sleepingPos = positionOf(parsed['sleepingPos']);
     const spawnData = isObject(parsed['spawnData']) ? parsed['spawnData'] : undefined;
     const equipment = equipmentOf(parsed['equipment']);
     const equipmentInventorySlots = equipmentInventorySlotsOf(parsed['equipmentInventorySlots']);
@@ -457,6 +461,7 @@ export const dataEntityRecordFrom = (parsed: unknown): DataEntityRecord | undefi
         loveTicks: numberOf(parsed['loveTicks'], 0),
         breedCooldown: numberOf(parsed['breedCooldown'], 0),
         ...(beamTarget === undefined ? {} : { beamTarget }),
+        ...(sleepingPos === undefined ? {} : { sleepingPos }),
         ...(typeof parsed['showBottom'] === 'boolean' ? { showBottom: parsed['showBottom'] } : {}),
         ...(typeof parsed['canPickUpLoot'] === 'boolean' ? { canPickUpLoot: parsed['canPickUpLoot'] } : {}),
         ...(parsed['invulnerable'] === true ? { invulnerable: true } : {}),
@@ -525,6 +530,7 @@ export const applyDataEntityRecord = (entity: DataEntity, record: DataEntityReco
     body.loveTicks = record.loveTicks;
     body.breedCooldown = record.breedCooldown;
     body.beamTarget = record.beamTarget;
+    body.sleepingPos = record.sleepingPos;
     body.showBottom = record.showBottom;
     body.canPickUpLoot = record.canPickUpLoot;
     body.invulnerable = record.invulnerable === true;

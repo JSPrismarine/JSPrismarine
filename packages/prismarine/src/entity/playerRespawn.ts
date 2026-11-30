@@ -37,6 +37,6 @@ export const respawnVitals = (player: SurvivalPlayer): void => {
     components.set('movement.sprinting', false);
     components.set('movement.sneaking', false);
     components.set('movement.sneakingSince', null);
-    components.set('movement.sleeping', false);
+    components.set('movement.sleepTimer', 0);
     components.set('abilities.flying', false);
 };

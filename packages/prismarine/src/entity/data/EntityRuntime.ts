@@ -334,6 +334,7 @@ import { bedrockEntityIdentifierOf } from '../identifierMapping';
 import { DEFAULT_FUSE_TICKS, randomShortFuse } from '../fuse';
 import { isDay } from '../../world/DayCycle';
 import { overworldSkyDarken } from '../../world/skyDarken';
+import { startSleeping, stopSleeping } from './bedSleep';
 import { PhantomSpawner } from './phantomSpawner';
 import { LIGHTNING_ROD_REACH, tickThunder } from '../../world/thunder';
 import { canTargetPlayer } from './playerTargets';
@@ -3998,6 +3999,8 @@ export class EntityRuntime implements EntityScene {
         const entity = this.store.get(intent.target);
         if (entity === undefined) return { taken: 0, died: false };
         const source = intent.source;
+        // `hurtServer` gets a sleeper out of bed before anything else the blow does.
+        if (entity.body.sleepingPos !== undefined) this.wakeHurt(entity);
 
         // `hurtServer` runs what a raised shield does before the blow, and a blow it took whole
         // pushes nothing.
@@ -4211,6 +4214,36 @@ export class EntityRuntime implements EntityScene {
         entity.body.teleportTo(position);
         this.playerSystems.teleported(entity);
         return true;
+    }
+
+    /**
+     * Lays a body down in a bed: see `bedSleep.startSleeping`.
+     *
+     * @param bed - The bed's head, which the body lies in.
+     * @returns Whether it lay down, which it does only in a bed.
+     */
+    public startSleeping(entity: DataEntity, bed: EntityPosition): boolean {
+        return startSleeping(this.world, entity, bed);
+    }
+
+    /**
+     * Gets a hurt sleeper out of bed at once: a player through its world, which shows it getting
+     * up and counts the sleepers again, and any other body here.
+     * @javaSee LivingEntity.hurtServer
+     * @javaSee Player.stopSleeping
+     */
+    private wakeHurt(entity: DataEntity): void {
+        if (clientOwnsMovement(entity.identifier) && this.host.wakePlayer?.(entity.id) === true) return;
+        this.stopSleeping(entity);
+    }
+
+    /**
+     * Gets a body out of bed: see `bedSleep.stopSleeping`.
+     *
+     * @returns Where it stood up, or undefined when it was not in bed or its bed was gone.
+     */
+    public stopSleeping(entity: DataEntity): EntityPosition | undefined {
+        return stopSleeping(this.world, this.navigation(), entity);
     }
 
     /**

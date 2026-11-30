@@ -675,6 +675,21 @@
                 "import": "./dist/world/RespawnPoint.js",
                 "module": "./dist/world/RespawnPoint.js"
             },
+            "./entity/data/bedSleep": {
+                "types": "./dist/entity/data/bedSleep.d.ts",
+                "import": "./dist/entity/data/bedSleep.js",
+                "module": "./dist/entity/data/bedSleep.js"
+            },
+            "./world/bedRule": {
+                "types": "./dist/world/bedRule.d.ts",
+                "import": "./dist/world/bedRule.js",
+                "module": "./dist/world/bedRule.js"
+            },
+            "./world/sleeping": {
+                "types": "./dist/world/sleeping.d.ts",
+                "import": "./dist/world/sleeping.js",
+                "module": "./dist/world/sleeping.js"
+            },
             "./command/CommandExecutor": {
                 "types": "./dist/command/CommandExecutor.d.ts",
                 "import": "./dist/command/CommandExecutor.js",
@@ -2569,6 +2584,18 @@
         "./world/RespawnPoint": {
             "jsprismarine:dist": "./dist/world/RespawnPoint.js",
             "default": "./src/world/RespawnPoint.ts"
+        },
+        "./entity/data/bedSleep": {
+            "jsprismarine:dist": "./dist/entity/data/bedSleep.js",
+            "default": "./src/entity/data/bedSleep.ts"
+        },
+        "./world/bedRule": {
+            "jsprismarine:dist": "./dist/world/bedRule.js",
+            "default": "./src/world/bedRule.ts"
+        },
+        "./world/sleeping": {
+            "jsprismarine:dist": "./dist/world/sleeping.js",
+            "default": "./src/world/sleeping.ts"
         },
         "./command/CommandExecutor": {
             "jsprismarine:dist": "./dist/command/CommandExecutor.js",

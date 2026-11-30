@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { JAVA_GAME_RULES } from '@jsprismarine/commands/gamerules';
-import type { Difficulty } from '@jsprismarine/engine-systems';
+import type { Difficulty, Weather } from '@jsprismarine/engine-systems';
 import { pointsForNextLevel } from '@jsprismarine/prismarine/entity/Experience';
 import { effectHealthChange } from '@jsprismarine/prismarine/entity/StatusEffectTick';
 import { PlayerComponents } from '@jsprismarine/prismarine/entity/playerComponents';
@@ -32,11 +32,17 @@ import { MAP_SIZE } from '@jsprismarine/prismarine/world/savedMap';
 import { STATION_BY_TYPE, recipeIngredients, recipeResult } from '@jsprismarine/recipes';
 import type { Ingredient, Recipe, RecipeInput, RecipeItemStack } from '@jsprismarine/recipes';
 import { Attributes } from '@jsprismarine/protocol/bedrock/wire/structures/Attribute';
+import { isDarkOutside } from '@jsprismarine/prismarine/entity/data/bedSleep';
+import { bedRuleAllows, bedRuleOf } from '@jsprismarine/prismarine/world/bedRule';
+import { PLAYER_REST_PREVENTERS, morningAfter, sleepersNeeded } from '@jsprismarine/prismarine/world/sleeping';
+import { VANILLA_DIMENSION_TYPES } from '@jsprismarine/prismarine/world/vanillaDimensionTypes';
 import { expect, it } from 'vitest';
 
 import type { BehaviorScenario } from './behaviorScenarios.ts';
 import { measureScenarios, reportCoverage, scenarioGroup } from './behaviorScenarios.ts';
 import { FAMILIES } from './families.ts';
+import { javaClassChain, javaEntityClassName } from './entityScenarios/javaEntityCode.ts';
+import { javaEntityClasses } from './javaEntityClasses.ts';
 import { gameplayAspects, gameplayId, javaDatapackEntries, javaGameplayUniverse } from './javaGameplay.ts';
 import { experienceOrbScenarios } from './experienceOrbScenarios.ts';
 import { thunderScenarios } from './thunderScenarios.ts';
@@ -525,12 +531,49 @@ const missingStationScenarios: readonly BehaviorScenario<GameplaySubject>[] = [
         subjects: () => [subject('mechanic', 'sleeping')],
         idOf: (entry) => entry.id,
         aspects: () => ['behavior'],
-        classify: () => ({
-            kind: 'defect',
-            reason: 'Nothing counts the sleepers or moves the clock, so sleeping never skips the night.',
-            reference: 'https://github.com/JSPrismarine/JSPrismarine/issues/4019'
-        }),
-        run: () => 'the server never skips the night for sleepers'
+        run: () => {
+            // The morning the skip moves the clock to is the day timeline's own marker.
+            const day: unknown = JSON.parse(
+                readFileSync(join(unpackVanillaDatapack(), 'data/minecraft/timeline/day.json'), 'utf8')
+            );
+            const markers = isRecord(day) && isRecord(day['time_markers']) ? day['time_markers'] : {};
+            const wake = markers['minecraft:wake_up_from_sleep'];
+            const period = isRecord(day) ? day['period_ticks'] : undefined;
+            if (typeof wake !== 'number' || typeof period !== 'number')
+                return "Java's day timeline has no wake-up marker";
+            for (const at of [13_000, 18_000, period * 5 + 23_000]) {
+                const java = at + ((((wake - (at % period)) % period) + period) % period || period);
+                if (morningAfter(at) !== java) return `a skip at ${at} wakes at ${morningAfter(at)}, Java ${java}`;
+            }
+            // The Overworld's rule lets a player lie down at night and in a storm, and not by day.
+            const rule = bedRuleOf('minecraft:bed', VANILLA_DIMENSION_TYPES['minecraft:overworld'].attributes);
+            const dark = (dayTime: number, weather: Weather) =>
+                bedRuleAllows(
+                    rule.canSleep,
+                    isDarkOutside({ hasFixedTime: false, dayTime: () => dayTime, weather: () => weather })
+                );
+            if (dark(6000, 'clear')) return 'a bed takes a sleeper at noon';
+            if (!dark(18_000, 'clear')) return 'a bed refuses a sleeper at midnight';
+            if (!dark(6000, 'thunder')) return 'a bed refuses a sleeper in a thunderstorm';
+            // The monsters that keep a player up are the types whose Java class is a `Monster`.
+            const monsters = [...javaEntityClasses()]
+                .filter(([id, name]) =>
+                    javaClassChain(name ?? javaEntityClassName(id)).some((javaClass) =>
+                        javaClass.name.endsWith('/Monster')
+                    )
+                )
+                .map(([id]) => id)
+                .sort();
+            const server = [...PLAYER_REST_PREVENTERS].sort();
+            const missing = monsters.filter((id) => !PLAYER_REST_PREVENTERS.has(id));
+            const extra = server.filter((id) => !monsters.includes(id));
+            if (missing.length + extra.length > 0)
+                return `the monsters that keep a player up miss ${missing.join(', ') || 'none'} and add ${extra.join(', ') || 'none'}`;
+            // The share the rule names, rounded up and at least one.
+            if (sleepersNeeded(50, 3) !== 2 || sleepersNeeded(0, 4) !== 1)
+                return 'the sleepers needed are not the rule share';
+            return undefined;
+        }
     },
     {
         name: 'grindstone-disenchants',

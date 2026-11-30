@@ -394,6 +394,10 @@ export class EntityReplication {
         let changed = false;
         const projection = shown.kind === 'item' ? itemProjectionOf(view.metadata) : view.metadata;
         if (!sameActorMetadataProjection(shown.projection, projection)) {
+            // The type's box under the projection, which a sleeper's box overrides while it lies
+            // in bed and gives back when it gets up.
+            const { width, height } = boxOf(this.ports.content().entities.registry, view.identifier);
+            shown.metadata.setBoundingBox(width, height);
             applyActorMetadataProjection(shown, projection);
             shown.projection = projection;
             changed = true;

@@ -27,7 +27,23 @@ import { FlagType, MetadataFlag } from '@jsprismarine/protocol/bedrock/wire/stru
 import type { Metadata } from '@jsprismarine/protocol/bedrock/wire/structures/Metadata';
 import { blockStatesOf } from './blockStatesOf';
 import type { DataEntity } from './DataEntity';
+import { PLAYER_IDENTIFIER } from '../playerOverlay';
 import { EXPERIENCE_ORB_COMPONENT, orbValueOf } from './experienceOrbs';
+
+/**
+ * The width and the height of a sleeper's box, Java's `LivingEntity.SLEEPING_DIMENSIONS`, which
+ * Bedrock Dedicated Server sends a sleeper too.
+ * @javaSee LivingEntity.SLEEPING_DIMENSIONS
+ * @bdsSee sleep-through-night
+ */
+const SLEEPING_BOX = 0.2;
+
+/**
+ * The bit of a player's own `PLAYER_FLAGS` that says it sleeps, which Bedrock Dedicated Server
+ * sets as it lays the player down and clears as it gets up.
+ * @bdsSee sleep-through-night
+ */
+const PLAYER_FLAG_SLEEP = 2;
 
 /** One actor flag and the value the component state projects onto it. */
 export interface ActorFlagProjection {
@@ -209,6 +225,10 @@ export interface ActorMetadataState {
     readonly fuseTicks: number | undefined;
     /** A trader's level, from zero, or undefined for one that has drawn no offers. */
     readonly tradeTier?: number;
+    /** The bed the entity lies in, by its block, or undefined while it is up. */
+    readonly sleepingPos?: { readonly x: number; readonly y: number; readonly z: number };
+    /** Whether the entity is a player, whose own flags carry the sleep a second time. */
+    readonly player?: boolean;
     readonly owned: boolean;
     readonly leashHolderId: number | undefined;
     readonly nameTag: string | undefined;
@@ -239,6 +259,8 @@ export const actorMetadataStateOf = (entity: DataEntity, leashHolderId?: number)
         inWater: body.conditions.has('in_water'),
         fuseTicks: body.fuseTicks,
         tradeTier: body.tradeTier,
+        ...(body.sleepingPos === undefined ? {} : { sleepingPos: body.sleepingPos }),
+        player: entity.identifier === PLAYER_IDENTIFIER,
         owned: body.owner !== undefined,
         leashHolderId,
         nameTag: body.nameTag,
@@ -318,7 +340,8 @@ export const projectActorMetadata = (
         { flag: ActorFlags.SHEARED, value: facts.sheared },
         // Java's DATA_SHOW_BOTTOM defaults to true, so an unset record keeps the end
         // crystal's base plate; only the crystal's render controller reads the flag.
-        { flag: ActorFlags.SHOW_BOTTOM, value: state.showBottom }
+        { flag: ActorFlags.SHOW_BOTTOM, value: state.showBottom },
+        { flag: ActorFlags.SLEEPING, value: state.sleepingPos !== undefined }
     ];
     const properties: ActorPropertyProjection[] = [
         { kind: 'float', id: MetadataFlag.SCALE, value: facts.scale },
@@ -327,6 +350,24 @@ export const projectActorMetadata = (
         { kind: 'string', id: MetadataFlag.NAMETAG, value: state.nameTag ?? '' },
         { kind: 'string', id: ActorDataID.INTERACT_TEXT, value: facts.interactText }
     ];
+    // A sleeper lies in its bed's block, in the 0.2 by 0.2 box Java's `SLEEPING_DIMENSIONS` gives
+    // it, and a player says so again in its own flags. The box goes out only while it sleeps: the
+    // type's own box is written under every projection, and stands again once this is gone.
+    if (state.sleepingPos !== undefined) {
+        const { x, y, z } = state.sleepingPos;
+        properties.push(
+            { kind: 'position', id: ActorDataID.BED_POSITION, value: { x, y, z } },
+            { kind: 'float', id: MetadataFlag.BOUNDINGBOX_WIDTH, value: SLEEPING_BOX },
+            { kind: 'float', id: MetadataFlag.BOUNDINGBOX_HEIGHT, value: SLEEPING_BOX }
+        );
+    }
+    if (state.player === true)
+        properties.push({
+            kind: 'byte',
+            id: ActorDataID.PLAYER_FLAGS,
+            value: state.sleepingPos === undefined ? 0 : PLAYER_FLAG_SLEEP
+        });
+
     // A villager's level, which a Bedrock client draws the badge on its belt from.
     if (state.tradeTier !== undefined)
         properties.push({ kind: 'int', id: ActorDataID.TRADE_TIER, value: state.tradeTier });

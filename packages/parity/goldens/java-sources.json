@@ -5,7 +5,9 @@
         "AbstractArrow.doKnockback": "net/minecraft/world/entity/projectile/arrow/AbstractArrow.doKnockback(Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/world/damagesource/DamageSource;)V",
         "AbstractArrow.tick": "net/minecraft/world/entity/projectile/arrow/AbstractArrow.tick()V",
         "AbstractBedBlock.getStateForPlacement": "net/minecraft/world/level/block/AbstractBedBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;",
+        "AbstractBedBlock.kickVillagerOutOfBed": "net/minecraft/world/level/block/AbstractBedBlock.kickVillagerOutOfBed(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;)Z",
         "AbstractBedBlock.playerWillDestroy": "net/minecraft/world/level/block/AbstractBedBlock.playerWillDestroy(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/entity/player/Player;)Lnet/minecraft/world/level/block/state/BlockState;",
+        "AbstractBedBlock.useWithoutItem": "net/minecraft/world/level/block/AbstractBedBlock.useWithoutItem(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/phys/BlockHitResult;)Lnet/minecraft/world/InteractionResult;",
         "AbstractBoat.getDefaultGravity": "net/minecraft/world/entity/vehicle/boat/AbstractBoat.getDefaultGravity()D",
         "AbstractCandleBlock.onExplosionHit": "net/minecraft/world/level/block/AbstractCandleBlock.onExplosionHit(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/Explosion;Ljava/util/function/BiConsumer;)V",
         "AbstractCandleBlock.onProjectileHit": "net/minecraft/world/level/block/AbstractCandleBlock.onProjectileHit(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/phys/BlockHitResult;Lnet/minecraft/world/entity/projectile/Projectile;)V",
@@ -579,6 +581,7 @@
         "LeavesBlock.updateDistance": "net/minecraft/world/level/block/LeavesBlock.updateDistance(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelAccessor;Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/level/block/state/BlockState;",
         "LecternBlock.getStateForPlacement": "net/minecraft/world/level/block/LecternBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;",
         "Level.isBrightOutside": "net/minecraft/world/level/Level.isBrightOutside()Z",
+        "Level.isDarkOutside": "net/minecraft/world/level/Level.isDarkOutside()Z",
         "Level.isRainingAt": "net/minecraft/world/level/Level.isRainingAt(Lnet/minecraft/core/BlockPos;)Z",
         "Level.removeBlock": "net/minecraft/world/level/Level.removeBlock(Lnet/minecraft/core/BlockPos;Z)Z",
         "LevelChunk.postProcessGeneration": "net/minecraft/world/level/chunk/LevelChunk.postProcessGeneration(Lnet/minecraft/server/level/ServerLevel;)V",
@@ -621,6 +624,8 @@
         "LivingEntity.onClimbable": "net/minecraft/world/entity/LivingEntity.onClimbable()Z",
         "LivingEntity.playBlockFallSound": "net/minecraft/world/entity/LivingEntity.playBlockFallSound()V",
         "LivingEntity.pushEntities": "net/minecraft/world/entity/LivingEntity.pushEntities()V",
+        "LivingEntity.startSleeping": "net/minecraft/world/entity/LivingEntity.startSleeping(Lnet/minecraft/core/BlockPos;)Z",
+        "LivingEntity.stopSleeping": "net/minecraft/world/entity/LivingEntity.stopSleeping()V",
         "LivingEntity.tick": "net/minecraft/world/entity/LivingEntity.tick()V",
         "LivingEntity.tickDeath": "net/minecraft/world/entity/LivingEntity.tickDeath()V",
         "LivingEntity.travel": "net/minecraft/world/entity/LivingEntity.travel(Lnet/minecraft/world/phys/Vec3;)V",
@@ -912,10 +917,15 @@
         "ServerLevel.getFreeMapId": "net/minecraft/server/level/ServerLevel.getFreeMapId()Lnet/minecraft/world/level/saveddata/maps/MapId;",
         "ServerLevel.setMapData": "net/minecraft/server/level/ServerLevel.setMapData(Lnet/minecraft/world/level/saveddata/maps/MapId;Lnet/minecraft/world/level/saveddata/maps/MapItemSavedData;)V",
         "ServerLevel.tickThunder": "net/minecraft/server/level/ServerLevel.tickThunder(Lnet/minecraft/world/level/chunk/LevelChunk;)V",
+        "ServerLevel.updateSleepingPlayerList": "net/minecraft/server/level/ServerLevel.updateSleepingPlayerList()V",
+        "ServerLevel.wakeUpAllPlayers": "net/minecraft/server/level/ServerLevel.wakeUpAllPlayers()V",
         "ServerPlayer.doTick": "net/minecraft/server/level/ServerPlayer.doTick()V",
         "ServerPlayer.isReachableBedBlock": "net/minecraft/server/level/ServerPlayer.isReachableBedBlock(Lnet/minecraft/core/BlockPos;)Z",
         "ServerPlayer.restoreFrom": "net/minecraft/server/level/ServerPlayer.restoreFrom(Lnet/minecraft/server/level/ServerPlayer;Z)V",
         "ServerPlayer.setExperiencePoints": "net/minecraft/server/level/ServerPlayer.setExperiencePoints(I)V",
+        "ServerPlayer.setRespawnPosition": "net/minecraft/server/level/ServerPlayer.setRespawnPosition(Lnet/minecraft/server/level/ServerPlayer$RespawnConfig;Z)V",
+        "ServerPlayer.startSleepInBed": "net/minecraft/server/level/ServerPlayer.startSleepInBed(Lnet/minecraft/world/level/block/AbstractBedBlock;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/attribute/BedRule;Lnet/minecraft/core/BlockPos;)Lcom/mojang/datafixers/util/Either;",
+        "ServerPlayer.stopSleepInBed": "net/minecraft/server/level/ServerPlayer.stopSleepInBed(ZZ)V",
         "ServerPlayer.tellNeutralMobsThatIDied": "net/minecraft/server/level/ServerPlayer.tellNeutralMobsThatIDied()V",
         "ServerPlayerGameMode.incrementDestroyProgress": "net/minecraft/server/level/ServerPlayerGameMode.incrementDestroyProgress(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/core/BlockPos;I)F",
         "SetHiddenState.create": "net/minecraft/world/entity/ai/behavior/SetHiddenState.create(II)Lnet/minecraft/world/entity/ai/behavior/BehaviorControl;",
@@ -1922,6 +1932,12 @@
         "net/minecraft/server/level/ServerLevel.tickThunder(Lnet/minecraft/world/level/chunk/LevelChunk;)V": {
             "26.3": "sha256:53abb7ae9ba4afae0d06a4caa3ed4502aa1bdd53138c00d93db4f8fa165898ba"
         },
+        "net/minecraft/server/level/ServerLevel.updateSleepingPlayerList()V": {
+            "26.3": "sha256:8deaed282d15453ab932463dd1f5801ac7672c8ad32d8a5091a659ff1f022d4a"
+        },
+        "net/minecraft/server/level/ServerLevel.wakeUpAllPlayers()V": {
+            "26.3": "sha256:d33e70d14bc38118bed171abba458a4c630b671668d33597ccd36a09b2050359"
+        },
         "net/minecraft/server/level/ServerPlayer.doTick()V": {
             "26.3": "sha256:e14ad77e171447b8c0d09c1cf62809d0515f86c240547994853ab42e35aa8f1e",
             "26.4-pre-1": "sha256:e14ad77e171447b8c0d09c1cf62809d0515f86c240547994853ab42e35aa8f1e"
@@ -1935,6 +1951,15 @@
         },
         "net/minecraft/server/level/ServerPlayer.setExperiencePoints(I)V": {
             "26.3": "sha256:13991d8ff78e5894578807f5afdbca499e8486c0e65f11427ba2ea678705301c"
+        },
+        "net/minecraft/server/level/ServerPlayer.setRespawnPosition(Lnet/minecraft/server/level/ServerPlayer$RespawnConfig;Z)V": {
+            "26.3": "sha256:204bf04c51b1cfefa79a84f73c6ec71d25deeffb5de303c583d093e4bbc63453"
+        },
+        "net/minecraft/server/level/ServerPlayer.startSleepInBed(Lnet/minecraft/world/level/block/AbstractBedBlock;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/attribute/BedRule;Lnet/minecraft/core/BlockPos;)Lcom/mojang/datafixers/util/Either;": {
+            "26.3": "sha256:3dbb36073079d059237a50fecca74c117752a565c105541825cd1ef0ce820d5e"
+        },
+        "net/minecraft/server/level/ServerPlayer.stopSleepInBed(ZZ)V": {
+            "26.3": "sha256:995daf90fe8e94df2ad3cbce8f5891aa03bd8db19924e33caf8cf07f5b85ba5e"
         },
         "net/minecraft/server/level/ServerPlayer.tellNeutralMobsThatIDied()V": {
             "26.3": "sha256:a2f48165105aa325e83b268334166f40d813c2d16b4c8b14dad1c01db218a936"
@@ -3131,6 +3156,12 @@
         "net/minecraft/world/entity/LivingEntity.pushEntities()V": {
             "26.3": "sha256:56a72606c8b317f94313c33ea741030925865b92ef4f55d6acd6ab05e086b761"
         },
+        "net/minecraft/world/entity/LivingEntity.startSleeping(Lnet/minecraft/core/BlockPos;)Z": {
+            "26.3": "sha256:46878192298f0e6a721fa2abc0ce5373f7dd2e51720a640d86d1c1494ee1cd65"
+        },
+        "net/minecraft/world/entity/LivingEntity.stopSleeping()V": {
+            "26.3": "sha256:40db92863e4122fba39a40be9703a5de4bfd92524125f47266396fca9c07f8ca"
+        },
         "net/minecraft/world/entity/LivingEntity.tick()V": {
             "26.3": "sha256:1af6edd592a97050e42d614e531ad8a9ec74e2b1086041d2a62082d7f4a40033"
         },
@@ -3893,8 +3924,14 @@
             "26.3": "sha256:ce6224c6c8e863d3c0d82666fcbf2c2ef76bdac9d85da406acc9dc8da729e2c2",
             "26.4-pre-1": "sha256:ce6224c6c8e863d3c0d82666fcbf2c2ef76bdac9d85da406acc9dc8da729e2c2"
         },
+        "net/minecraft/world/level/block/AbstractBedBlock.kickVillagerOutOfBed(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;)Z": {
+            "26.3": "sha256:25b1f13c6688b2c20a9f37b89c3f2aab3b8387a3ae0561185b3a814bc19cb2c5"
+        },
         "net/minecraft/world/level/block/AbstractBedBlock.playerWillDestroy(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/entity/player/Player;)Lnet/minecraft/world/level/block/state/BlockState;": {
             "26.3": "sha256:4517a1144e361aa6d9f9a5e6b6f7a50abb12a8558e3cecb47219fd744696199a"
+        },
+        "net/minecraft/world/level/block/AbstractBedBlock.useWithoutItem(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/phys/BlockHitResult;)Lnet/minecraft/world/InteractionResult;": {
+            "26.3": "sha256:3dcfa60a971b0e2567e7c25022d0dabbde8854aecb9e5baba8d11e7315461132"
         },
         "net/minecraft/world/level/block/AbstractCandleBlock.onExplosionHit(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/Explosion;Ljava/util/function/BiConsumer;)V": {
             "26.3": "sha256:95decc0b42c367fb2c900cec3c15dbae15f67848aca971bfebcc222b2e2c4f08"
@@ -4857,6 +4894,9 @@
         "net/minecraft/world/level/Level.isBrightOutside()Z": {
             "26.3": "sha256:0cffcc6fe02b4ca07b1d0e63fe383760f4609a20830699d6fff991845109c15f",
             "26.4-pre-1": "sha256:0cffcc6fe02b4ca07b1d0e63fe383760f4609a20830699d6fff991845109c15f"
+        },
+        "net/minecraft/world/level/Level.isDarkOutside()Z": {
+            "26.3": "sha256:2499a9a392633d194e4cf323ffb5c43b8070a5403d39a380eb7375be93f2a9b9"
         },
         "net/minecraft/world/level/Level.isRainingAt(Lnet/minecraft/core/BlockPos;)Z": {
             "26.3": "sha256:4c3e2691df222f60400275053fa22f35de6008364aa544c5c8b0286012238760",

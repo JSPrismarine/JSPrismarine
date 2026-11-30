@@ -35,6 +35,7 @@ const RECORD_BODY_FIELDS = [
     'loveTicks',
     'breedCooldown',
     'beamTarget',
+    'sleepingPos',
     'showBottom',
     'invulnerable',
     'fuseTicks',
