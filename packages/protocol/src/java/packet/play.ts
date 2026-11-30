@@ -22,7 +22,7 @@ import {
     varInt,
     varLong
 } from '../wire/javaTypes';
-import type { JavaText } from '../wire/javaTypes';
+import type { JavaBlockPosition, JavaText } from '../wire/javaTypes';
 import { profileProperty } from './login';
 import {
     CLIENT_INFORMATION,
@@ -1223,6 +1223,11 @@ export enum JavaEntityDataSerializer {
     Float = 3,
     ItemStack = 7,
     /**
+     * A block position or none, such as the bed a living entity lies in.
+     * @javaSee EntityDataSerializers.OPTIONAL_BLOCK_POS
+     */
+    OptionalBlockPos = 11,
+    /**
      * A villager's type, profession and level.
      * @javaSee EntityDataSerializers.VILLAGER_DATA
      */
@@ -1263,6 +1268,11 @@ export type JavaEntityDataEntry =
           readonly index: number;
           readonly serializer: JavaEntityDataSerializer.VillagerData;
           readonly value: JavaVillagerData;
+      }
+    | {
+          readonly index: number;
+          readonly serializer: JavaEntityDataSerializer.OptionalBlockPos;
+          readonly value: JavaBlockPosition | null;
       };
 
 /** The byte that ends an entity's data. */
@@ -1280,6 +1290,9 @@ const entityData = custom<JavaEntityDataEntry[]>(
                 varInt.write(s, entry.value.type);
                 varInt.write(s, entry.value.profession);
                 varInt.write(s, entry.value.level);
+            } else if (entry.serializer === JavaEntityDataSerializer.OptionalBlockPos) {
+                bool.write(s, entry.value !== null);
+                if (entry.value !== null) blockPosition.write(s, entry.value);
             } else if (entry.serializer === JavaEntityDataSerializer.Byte) s.writeByte(entry.value);
             else if (entry.serializer === JavaEntityDataSerializer.Float) float.write(s, entry.value);
             else varInt.write(s, entry.value);
@@ -1299,6 +1312,8 @@ const entityData = custom<JavaEntityDataEntry[]>(
                 const type = varInt.read(s);
                 const profession = varInt.read(s);
                 entries.push({ index, serializer, value: { type, profession, level: varInt.read(s) } });
+            } else if (serializer === JavaEntityDataSerializer.OptionalBlockPos) {
+                entries.push({ index, serializer, value: bool.read(s) ? blockPosition.read(s) : null });
             } else if (serializer === JavaEntityDataSerializer.Int || serializer === JavaEntityDataSerializer.Pose) {
                 entries.push({ index, serializer, value: varInt.read(s) });
             } else throw new ProtocolWireErrors.JavaEntityDataSerializerUnread({ serializer });
@@ -1381,6 +1396,12 @@ export enum JavaEntityDataIndex {
      * @javaSee LivingEntity.DATA_HEALTH_ID
      */
     LivingEntityHealth = 9,
+    /**
+     * The bed a living entity lies in, or none while it is up, which a client lays the body
+     * down in and turns it the way the bed faces by.
+     * @javaSee LivingEntity.SLEEPING_POS_ID
+     */
+    LivingEntitySleepingPos = 14,
     /**
      * Which parts of a player's skin are shown, one bit each: the cape, then the jacket, the
      * sleeves, the trouser legs and the hat. A client draws none of them until it is set.

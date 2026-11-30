@@ -854,7 +854,13 @@ const SAMPLES: readonly Sample[] = [
                 index: 19,
                 serializer: JavaEntityDataSerializer.VillagerData,
                 value: { type: 2, profession: 9, level: 3 }
-            }
+            },
+            {
+                index: 14,
+                serializer: JavaEntityDataSerializer.OptionalBlockPos,
+                value: { x: -3, y: 64, z: 12 }
+            },
+            { index: 14, serializer: JavaEntityDataSerializer.OptionalBlockPos, value: null }
         ]
     }),
     sample(
