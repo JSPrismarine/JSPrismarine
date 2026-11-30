@@ -32,6 +32,8 @@ import { blocksTable } from '@jsprismarine/mapping/tables';
 import { blockLootTableOf } from '@jsprismarine/prismarine/block/blockLoot';
 import { DYE_INDEX_FIELD, blockEntityIdFor } from '@jsprismarine/prismarine/blockentity/contentRecord';
 import { needsSupport } from '@jsprismarine/prismarine/world/physics/BlockRules';
+import { blockContainerOf } from '@jsprismarine/prismarine/inventory/blockContainers';
+import { WindowTypes } from '@jsprismarine/minecraft';
 import { Dimensions } from '@jsprismarine/prismarine/world/DimensionType';
 import { respawnBlockExplodesIn, respawnBlockWorksIn } from '@jsprismarine/prismarine/world/RespawnPoint';
 import { placementStateOf } from '@jsprismarine/prismarine/item/placementState';
@@ -119,6 +121,35 @@ const weatheringCopper = (): readonly CopperChain[] =>
     });
 
 const BELOW = { x: 0, y: 4, z: 0 } as const;
+
+/** The Java block classes that open a menu, a subclass before its superclass, and the screen each opens. */
+const MENU_SCREENS: readonly (readonly [string, (javaId: string) => WindowTypes | undefined])[] = [
+    ['ChestBlock', () => WindowTypes.CONTAINER],
+    ['EnderChestBlock', () => WindowTypes.CONTAINER],
+    ['BarrelBlock', () => WindowTypes.CONTAINER],
+    ['ShulkerBoxBlock', () => WindowTypes.CONTAINER],
+    // The smithing, cartography and fletching tables are crafting tables to Java's class tree,
+    // so they come first; the fletching table opens nothing.
+    ['SmithingTableBlock', () => WindowTypes.SMITHING_TABLE],
+    ['CartographyTableBlock', () => WindowTypes.CARTOGRAPHY],
+    ['FletchingTableBlock', () => undefined],
+    ['CraftingTableBlock', () => WindowTypes.WORKBENCH],
+    ['BlastFurnaceBlock', () => WindowTypes.BLAST_FURNACE],
+    ['SmokerBlock', () => WindowTypes.SMOKER],
+    ['FurnaceBlock', () => WindowTypes.FURNACE],
+    ['AnvilBlock', () => WindowTypes.ANVIL],
+    ['GrindstoneBlock', () => WindowTypes.GRINDSTONE],
+    ['StonecutterBlock', () => WindowTypes.STONECUTTER],
+    ['LoomBlock', () => WindowTypes.LOOM],
+    ['EnchantingTableBlock', () => WindowTypes.ENCHANTMENT],
+    ['BrewingStandBlock', () => WindowTypes.BREWING_STAND],
+    ['DropperBlock', () => WindowTypes.DROPPER],
+    ['DispenserBlock', () => WindowTypes.DISPENSER],
+    ['HopperBlock', () => WindowTypes.HOPPER],
+    ['BeaconBlock', () => WindowTypes.BEACON],
+    ['CrafterBlock', () => WindowTypes.CRAFTER],
+    ['CommandBlock', () => WindowTypes.COMMAND_BLOCK]
+];
 
 /** What each plant the random-growth row tries stands on, and for cocoa what surrounds it. */
 const RANDOM_GROWTH_GROUND: Readonly<
@@ -884,6 +915,22 @@ const blockScenarios: readonly BehaviorScenario<BlockSubject>[] = [
                 return differences;
             });
             return wrong.length === 0 ? undefined : wrong.join('; ');
+        }
+    },
+    {
+        name: 'opens-its-menu',
+        java: "Using a block whose Java class opens a menu opens that menu's screen: a chest, barrel, ender chest or shulker box its container, a furnace, smoker or blast furnace its own, and each workstation, dispenser, hopper, beacon, crafter and command block the screen of its kind.",
+        reference: 'Each Java block class useWithoutItem that calls Player.openMenu',
+        subjects: () =>
+            Object.keys(blocksTable.blocks)
+                .filter((javaId) => MENU_SCREENS.some(([simple]) => javaBlockIsA(javaId, simple)))
+                .flatMap((javaId) => subjectOf(javaId) ?? []),
+        idOf: (subject) => subject.javaId,
+        run: (subject) => {
+            const expected = MENU_SCREENS.find(([simple]) => javaBlockIsA(subject.javaId, simple))?.[1](subject.javaId);
+            const screen = blockContainerOf(subject.bedrock)?.screen;
+            if (screen === expected) return undefined;
+            return `it opens ${screen === undefined ? 'nothing' : WindowTypes[screen]}, Java ${expected === undefined ? 'nothing' : WindowTypes[expected]}`;
         }
     },
     {
@@ -1984,6 +2031,7 @@ const SCENARIO_ASPECTS: Readonly<Record<string, readonly string[]>> = {
     'door-needs-ground': ['support'],
     'falls-without-support': ['falling'],
     'crop-growth': ['random-tick'],
+    'opens-its-menu': ['interaction'],
     'bed-follows-dimension-rule': ['interaction'],
     'chest-blocked-from-above': ['interaction'],
     'potted-plant-returns': ['interaction'],
