@@ -514,6 +514,50 @@ const javaNeighbor = (input: PlacementInput, face: BlockFace): JavaState | undef
 };
 
 /**
+ * A pale moss carpet's four sides: low against a block it can cover, tall under a carpet whose
+ * same side shows, and none over a carpet whose same side does not, unless it is the carpet's top.
+ * A new carpet or one on the ground takes every side it can; a top keeps the sides it has.
+ *
+ * @javaSource MossyCarpetBlock.getUpdatedState
+ * @javaSource MossyCarpetBlock.canSupportAtFace
+ */
+const mossyCarpetSides = (input: PlacementInput, carpet: JavaState, createSides: boolean): JavaState => {
+    const base = carpet.properties['bottom'] === 'true';
+    const create = createSides || base;
+    const above = javaNeighbor(input, 'up');
+    const below = javaNeighbor(input, 'down');
+    const sides: Record<string, string> = {};
+    for (const side of ['north', 'east', 'south', 'west'] as const) {
+        let wall = multifaceAttachesTo(input.world, input.position, side)
+            ? create
+                ? 'low'
+                : (carpet.properties[side] ?? 'none')
+            : 'none';
+        if (wall === 'low') {
+            if (
+                above?.name === carpet.name &&
+                above.properties[side] !== 'none' &&
+                above.properties['bottom'] !== 'true'
+            ) {
+                wall = 'tall';
+            }
+            if (!base && below?.name === carpet.name && below.properties[side] === 'none') wall = 'none';
+        }
+        sides[side] = wall;
+    }
+    return withProperties(carpet, sides);
+};
+
+/**
+ * A pale moss carpet comes down on the ground with every side it can take.
+ *
+ * @javaSource MossyCarpetBlock.getStateForPlacement
+ * @javaVerified vectors
+ */
+const mossyCarpet: PlacementRule = (input, java) =>
+    mossyCarpetSides(input, withProperties(java, { bottom: 'true' }), true);
+
+/**
  * Whether a vine can hang on a side of a position: against a block whose face there it can cover,
  * or on a side the vine above already hangs on.
  *
@@ -822,7 +866,8 @@ const RULES = {
     HugeMushroomBlock: hugeMushroom,
     JigsawBlock: jigsaw,
     TripWireBlock: tripwire,
-    VineBlock: vine
+    VineBlock: vine,
+    MossyCarpetBlock: mossyCarpet
 } as const satisfies Readonly<Record<string, PlacementRule>>;
 
 /** The name of a Java class with a rule here. */
@@ -888,7 +933,8 @@ const EXACT: Readonly<Record<string, PlacementRuleName>> = {
     mushroom_stem: 'HugeMushroomBlock',
     jigsaw: 'JigsawBlock',
     tripwire: 'TripWireBlock',
-    vine: 'VineBlock'
+    vine: 'VineBlock',
+    pale_moss_carpet: 'MossyCarpetBlock'
 };
 
 /** Suffix rules, longest first so a wall variant wins over its standing block. */

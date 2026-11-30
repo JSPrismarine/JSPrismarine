@@ -592,6 +592,9 @@
         "MobEffectInstance.endsWithin": "net/minecraft/world/effect/MobEffectInstance.endsWithin(I)Z",
         "MobEffectInstance.STREAM_CODEC": "net/minecraft/world/effect/MobEffectInstance.STREAM_CODEC",
         "MobEffectInstance$Details.STREAM_CODEC": "net/minecraft/world/effect/MobEffectInstance$Details.STREAM_CODEC",
+        "MossyCarpetBlock.canSupportAtFace": "net/minecraft/world/level/block/MossyCarpetBlock.canSupportAtFace(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;)Z",
+        "MossyCarpetBlock.getStateForPlacement": "net/minecraft/world/level/block/MossyCarpetBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;",
+        "MossyCarpetBlock.getUpdatedState": "net/minecraft/world/level/block/MossyCarpetBlock.getUpdatedState(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;Z)Lnet/minecraft/world/level/block/state/BlockState;",
         "MoveToBlockGoal.nextStartTick(Lnet/minecraft/world/entity/PathfinderMob;)I": "net/minecraft/world/entity/ai/goal/MoveToBlockGoal.nextStartTick(Lnet/minecraft/world/entity/PathfinderMob;)I",
         "MoveToTargetSink.MAX_COOLDOWN_BEFORE_RETRYING": "net/minecraft/world/entity/ai/behavior/MoveToTargetSink.MAX_COOLDOWN_BEFORE_RETRYING",
         "MoveToTargetSink.tryComputePath": "net/minecraft/world/entity/ai/behavior/MoveToTargetSink.tryComputePath(Lnet/minecraft/world/entity/Mob;Lnet/minecraft/world/entity/ai/memory/WalkTarget;J)Z",
@@ -4003,6 +4006,15 @@
         "net/minecraft/world/level/block/Mirror.LEFT_RIGHT": {
             "26.3": "sha256:839ba9bf703e91ef999e1a58f71a7b3a0e3c3f04b826b229ee5d53a02ab9ae30",
             "26.4-pre-1": "sha256:839ba9bf703e91ef999e1a58f71a7b3a0e3c3f04b826b229ee5d53a02ab9ae30"
+        },
+        "net/minecraft/world/level/block/MossyCarpetBlock.canSupportAtFace(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;)Z": {
+            "26.3": "sha256:ff5081ec4b0e5ac5e49a0036788b3e03cb3c18fae1d69545e28a7ea2a645a926"
+        },
+        "net/minecraft/world/level/block/MossyCarpetBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;": {
+            "26.3": "sha256:4f1654b9d1f9648b3f5c9890811b77959ec11848fcfad91c744496f34305f760"
+        },
+        "net/minecraft/world/level/block/MossyCarpetBlock.getUpdatedState(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;Z)Lnet/minecraft/world/level/block/state/BlockState;": {
+            "26.3": "sha256:3214a83665493fa1b1e3c41ad01f01bd0fdc40e798feba140e3cc2881b0caece"
         },
         "net/minecraft/world/level/block/MultifaceBlock.canAttachTo(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/Direction;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;)Z": {
             "26.3": "sha256:6231ccec10321be0ed03699e69b76c7dd7a3fe7d71b091849c057b691e015b7b"
