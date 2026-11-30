@@ -358,7 +358,95 @@ const javaBow = () => {
     return { fullDraw: fullDraw?.kind === 'number' ? fullDraw.value : undefined, least, scale, inaccuracy };
 };
 
+/** The Java item classes that put an entity down, by the aspect their placing hook is. */
+const PLACING_CLASSES: Readonly<Record<string, 'use' | 'use-on-block'>> = {
+    BoatItem: 'use',
+    MinecartItem: 'use-on-block',
+    ArmorStandItem: 'use-on-block',
+    CushionItem: 'use-on-block'
+};
+
+/** The placing class a Java item's class is, if any. */
+const placingClassOf = (javaId: string): string | undefined =>
+    Object.keys(PLACING_CLASSES).find((simple) => javaClassIsA(javaItemClassOf(javaId), simple));
+
 const scenarios: readonly BehaviorScenario<ItemSubject>[] = [
+    {
+        name: 'places-its-entity-like-java',
+        aspects: (subject) => {
+            const placing = placingClassOf(subject.javaId);
+            return placing === undefined ? [] : [PLACING_CLASSES[placing] ?? 'use'];
+        },
+        java: 'A boat lands where the click hit, a minecart only on a rail at its bottom center raised a sixteenth (half a block more on a slope), an armor stand at the bottom center of the cell against the face, and a cushion only on top of a block.',
+        reference: 'Java BoatItem.use, MinecartItem.useOn, ArmorStandItem.useOn and CushionItem.useOn',
+        subjects: () => javaItems().filter((item) => placingClassOf(item.javaId) !== undefined),
+        idOf: (subject) => subject.javaId,
+        run: (subject) => {
+            const placing = placingClassOf(subject.javaId);
+            const entity = javaEntityTypeToBedrock(subject.javaId);
+            const expected = entity.kind === 'mapped' ? entity.bedrock : undefined;
+            const place = (
+                block: ReturnType<typeof testBlock>,
+                face: 'up' | 'north',
+                faceLocation: { x: number; y: number; z: number }
+            ) => {
+                current = createTestWorld();
+                const stack = stackOf(subject.bedrock);
+                const used = stack.type.hooks.dispatchFirst('onUseOn', {
+                    itemStack: stack,
+                    source: player,
+                    useDuration: 0,
+                    block,
+                    blockFace: face,
+                    faceLocation
+                });
+                return { used, spawned: current.performed('spawn-entity')[0] };
+            };
+            const at = (
+                spawned: { readonly position: { x: number; y: number; z: number } } | undefined,
+                x: number,
+                y: number,
+                z: number
+            ) =>
+                spawned !== undefined &&
+                spawned.position.x === x &&
+                spawned.position.y === y &&
+                spawned.position.z === z;
+            const where = (spawned: { readonly position: { x: number; y: number; z: number } } | undefined) =>
+                spawned === undefined ? 'nothing' : `${spawned.position.x},${spawned.position.y},${spawned.position.z}`;
+            const stone = testBlock('minecraft:stone');
+            if (placing === 'MinecartItem') {
+                if (place(stone, 'up', { x: 0.5, y: 1, z: 0.5 }).spawned !== undefined)
+                    return 'it puts a cart on stone, Java only on a rail';
+                const flat = place(testBlock('minecraft:rail'), 'up', { x: 0.5, y: 0.1, z: 0.5 }).spawned;
+                if (flat === undefined) return 'it puts no cart on a rail';
+                if (expected !== undefined && flat.identifier !== expected)
+                    return `it puts a ${flat.identifier} down, Java a ${expected}`;
+                if (!at(flat, 0.5, 64.0625, 0.5)) return `a cart on a flat rail lands at ${where(flat)}`;
+                const slope = place(testBlock('minecraft:rail', undefined, { rail_direction: 2 }), 'up', {
+                    x: 0.5,
+                    y: 0.5,
+                    z: 0.5
+                }).spawned;
+                return at(slope, 0.5, 64.5625, 0.5) ? undefined : `a cart on a slope lands at ${where(slope)}`;
+            }
+            if (placing === 'ArmorStandItem') {
+                const stand = place(stone, 'north', { x: 0.25, y: 0.5, z: 0 }).spawned;
+                return at(stand, 0.5, 64, -0.5) ? undefined : `a stand on a north face lands at ${where(stand)}`;
+            }
+            if (placing === 'CushionItem') {
+                if (place(stone, 'north', { x: 0.25, y: 0.5, z: 0 }).spawned !== undefined)
+                    return 'it puts a cushion on a side face, Java only on top';
+                const cushion = place(stone, 'up', { x: 0.25, y: 1, z: 0.75 }).spawned;
+                return at(cushion, 0.5, 65, 0.5) ? undefined : `a cushion lands at ${where(cushion)}`;
+            }
+            const boat = place(stone, 'up', { x: 0.25, y: 1, z: 0.75 });
+            if (!at(boat.spawned, 0.25, 65, 0.75)) return `a boat lands at ${where(boat.spawned)}, Java at the click`;
+            return boat.used?.stack?.count === 0 || boat.used?.stack === undefined
+                ? undefined
+                : 'placing it keeps the boat';
+        }
+    },
     {
         name: 'bucket-fills-and-pours',
         aspects: () => ['use'],
