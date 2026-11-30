@@ -21,6 +21,7 @@ import {
     ItemStack,
     burnTimeOf,
     loadItemTypes,
+    projectItemToBedrock,
     speedMultiplierOf,
     vanillaItemDefinitions
 } from '@jsprismarine/items';
@@ -161,6 +162,9 @@ const registry = (): ItemRegistry => {
 };
 
 const stackOf = (identifier: string): ItemStack => new ItemStack(registry().holder(identifier), 1);
+
+/** Every vanilla item type, resolved once for the scenarios that read a type's Bedrock projection. */
+let loadedItemTypes: ReturnType<typeof loadItemTypes>['types'] | undefined;
 
 /** One entity runtime over every vanilla item, which the dropped stack scenarios share. */
 let droppedStackRuntime: ReturnType<typeof entityFixture>['runtime'] | undefined;
@@ -730,6 +734,30 @@ const scenarios: readonly BehaviorScenario<ItemSubject>[] = [
             if (spent.amount !== expected)
                 return `mining a block cost ${spent.amount}, Java's tool component says ${String(expected)}`;
             return undefined;
+        }
+    },
+    {
+        name: 'consume-time-and-animation',
+        aspects: () => ['minecraft:consumable'],
+        java: 'Eating or drinking a consumable takes the seconds its minecraft:consumable names, 1.6 when it names none, and shows its eat or drink animation; the client times the use by what the server tells it.',
+        reference: 'Java Consumable.consumeSeconds and animation, read from data/minecraft/items',
+        subjects: () => withComponent('minecraft:consumable'),
+        idOf: (subject) => subject.javaId,
+        run: (subject) => {
+            const component = subject.components['minecraft:consumable'];
+            const seconds = field(component, 'consume_seconds');
+            const javaTicks = Math.round((typeof seconds === 'number' ? seconds : 1.6) * 20);
+            const animation = field(component, 'animation');
+            const javaAnimation = typeof animation === 'string' ? animation : 'eat';
+            const type = (loadedItemTypes ??= loadItemTypes().types).get(subject.bedrock);
+            if (type === undefined) return `the server has no item ${subject.bedrock}`;
+            const projected = projectItemToBedrock(type);
+            const ticks = projected['minecraft:use_duration'];
+            const shown = projected['minecraft:use_animation']?.value;
+            if (ticks !== javaTicks) return `it takes ${String(ticks)} ticks, Java ${javaTicks}`;
+            return shown === javaAnimation
+                ? undefined
+                : `it shows the ${String(shown)} animation, Java ${javaAnimation}`;
         }
     },
     {
