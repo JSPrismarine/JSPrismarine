@@ -114,7 +114,12 @@ const END_CRYSTAL = 'minecraft:ender_crystal';
 /** Causes whose `cannot_be_attacked` and type rules are asked, which is every blow an entity deals. */
 const ATTACK_CAUSES: ReadonlySet<string> = new Set(['entity_attack', 'entity_explosion', 'projectile']);
 
-/** Causes `fireDamage` turns aside. Only the burning tick asked it before the pipeline existed. */
+/** Java's damage type tag of the burning blows: fire, the burning tick, lava, fireballs, a magma block. */
+const IS_FIRE = 'minecraft:is_fire';
+
+/** The causes that stand for {@link IS_FIRE} when a blow names no damage type. */
+const FIRE_CAUSES: ReadonlySet<string> = new Set(['fire', 'fire_tick', 'lava']);
+
 /** The game rules that spare a player one kind of blow when off. */
 export type PlayerDamageRule = 'drowningDamage' | 'fallDamage' | 'fireDamage' | 'freezeDamage';
 
@@ -131,7 +136,7 @@ const PLAYER_DAMAGE_RULES: ReadonlyArray<{
 }> = [
     { rule: 'drowningDamage', tag: 'minecraft:is_drowning', causes: new Set(['drowning']) },
     { rule: 'fallDamage', tag: 'minecraft:is_fall', causes: new Set(['fall']) },
-    { rule: 'fireDamage', tag: 'minecraft:is_fire', causes: new Set(['fire', 'fire_tick', 'lava']) },
+    { rule: 'fireDamage', tag: IS_FIRE, causes: FIRE_CAUSES },
     { rule: 'freezeDamage', tag: 'minecraft:is_freezing', causes: new Set(['freezing']) }
 ];
 
@@ -214,6 +219,18 @@ export const damageGuards = (reads: DamageStageReads, sensing: DamageSensingSlot
         name: 'invulnerable',
         stage: 'pack',
         check: (intent) => (reads.target(intent.target)?.body.invulnerable === true ? VETO : PASS)
+    },
+    {
+        // Java's `LivingEntity.hurtServer` turns every `is_fire` blow aside while the target is
+        // under Fire Resistance, before armor or a shield is asked.
+        name: 'fire_resistance',
+        stage: 'pack',
+        check: (intent) => {
+            const target = reads.target(intent.target);
+            if (target === undefined || !target.body.statusEffects.has('minecraft:fire_resistance')) return PASS;
+            const tags = intent.source.tags;
+            return (tags === undefined ? FIRE_CAUSES.has(intent.cause) : tags.includes(IS_FIRE)) ? VETO : PASS;
+        }
     },
     {
         name: 'game_mode',

@@ -104,6 +104,27 @@ describe('the damage pipeline', () => {
             expect(cow.instance.attributes.get('health')?.current).toBe(9);
         });
 
+        it('turns a burning blow aside under Fire Resistance, and lets any other through', () => {
+            const { runtime } = entityFixture();
+            const cow = runtime.spawn('minecraft:cow', GROUND);
+            if (cow === undefined) throw new Error('the fixture declares no minecraft:cow');
+            cow.body.statusEffects.set('minecraft:fire_resistance', {
+                id: 'minecraft:fire_resistance',
+                amplifier: 0,
+                durationTicks: 600,
+                ambient: false,
+                showParticles: true,
+                showIcon: true
+            });
+
+            const burned = runtime.damage(blow(cow.id, 1, { cause: 'fire_tick', source: { route: 'fire' } }));
+            expect(burned).toMatchObject({ committed: false, rejectedBy: 'fire_resistance' });
+            expect(cow.instance.attributes.get('health')?.current).toBe(10);
+
+            runtime.damage(blow(cow.id, 1));
+            expect(cow.instance.attributes.get('health')?.current).toBe(9);
+        });
+
         it('at a before-hook stops compute and commit and logs only a rejection', () => {
             const { runtime } = entityFixture();
             const cow = runtime.spawn('minecraft:cow', GROUND);
