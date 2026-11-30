@@ -16,7 +16,7 @@
  * seed comes from the configuration, which is where the world would have got it.
  */
 import { isLiquid } from '@jsprismarine/block-behaviors';
-import { DIFFICULTIES } from '@jsprismarine/engine-systems';
+import { DIFFICULTIES, isSolid } from '@jsprismarine/engine-systems';
 import { bedrockBiomeToJava } from '@jsprismarine/mapping';
 import type { Definition } from '@jsprismarine/packs';
 import type { RandomSource } from '@jsprismarine/predicates';
@@ -60,6 +60,7 @@ export type WorldBlockGroup = Pick<
     | 'lightReady'
     | 'isLoaded'
     | 'surfaceY'
+    | 'motionBlockingY'
     | 'biome'
     | 'biomeTags'
 >;
@@ -300,6 +301,20 @@ export const worldContentGroups = (options: WorldContentGroupOptions): WorldCont
             }
 
             return undefined;
+        },
+        // Java's `Heightmap.Types.MOTION_BLOCKING`: a block that blocks motion, which is the
+        // legacy solid test Java's `blocksMotion` reads, or one holding a fluid.
+        motionBlockingY: (x, z) => {
+            const chunk = live().getLoadedChunk(x >> 4, z >> 4);
+            if (chunk === null) return undefined;
+            const highest = chunk.getHighestBlockAt(x & 0xf, z & 0xf);
+            const floor = type().minY;
+            if (highest === null) return floor;
+            for (let y = highest; y >= floor; y -= 1) {
+                const block = chunk.getBlock(x & 0xf, y, z & 0xf);
+                if (isSolid({ name: block.name, states: block.properties }) || isLiquid(block.name)) return y + 1;
+            }
+            return floor;
         },
         biome: biomeAt,
         // Bedrock keeps a biome's tags in its own definition, so the answer is the tags of

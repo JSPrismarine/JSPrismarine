@@ -504,6 +504,8 @@ export class TestEntityWorld {
     public players: readonly ContentEntity[];
     /** The tags of the one biome the world is, which a test changes between ticks; the plains' name alone by default. */
     public biomeTags: readonly string[] = ['minecraft:plains'];
+    /** The weather, which a test changes between ticks; clear by default. */
+    public weather: 'clear' | 'rain' | 'thunder' = 'clear';
     /** The world difficulty, which a test changes between ticks. */
     public difficulty: Difficulty;
     /** Game rules a test set after building the world, read before {@link TestWorldOptions.gameRules}. */
@@ -582,7 +584,7 @@ export class TestEntityWorld {
                 dayTime: () => this.dayTimeTicks,
                 difficulty: () => this.difficulty,
                 inhabitedTime: () => this.options.inhabitedTime ?? 0,
-                weather: () => 'clear',
+                weather: () => this.weather,
                 isRainingAt: () => false,
                 spawnPosition: () => ({ x: 0, y: FLOOR_Y + 1, z: 0 }),
                 gameRule: (name) => this.gameRuleOf(name),

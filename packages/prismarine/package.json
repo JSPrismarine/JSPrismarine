@@ -1555,6 +1555,11 @@
                 "import": "./dist/block/contentAdapter.js",
                 "module": "./dist/block/contentAdapter.js"
             },
+            "./world/thunder": {
+                "types": "./dist/world/thunder.d.ts",
+                "import": "./dist/world/thunder.js",
+                "module": "./dist/world/thunder.js"
+            },
             "./package.json": "./package.json"
         }
     },
@@ -2172,6 +2177,10 @@
         "./world/TickContext": {
             "jsprismarine:dist": "./dist/world/TickContext.js",
             "default": "./src/world/TickContext.ts"
+        },
+        "./world/thunder": {
+            "jsprismarine:dist": "./dist/world/thunder.js",
+            "default": "./src/world/thunder.ts"
         },
         "./world/vanillaDimensionTypes": {
             "jsprismarine:dist": "./dist/world/vanillaDimensionTypes.js",

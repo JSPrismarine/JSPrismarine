@@ -1467,6 +1467,7 @@ export class World implements Service {
         // itself.
         const endSystemsProfile = startProfile?.(`World.systems:${this.name}`);
         try {
+            this.tickThunder();
             this.systems.tick(this.getTicks());
             this.releaseSettledChunks(tick);
             this.getRaidManager()?.tick();
@@ -3842,6 +3843,26 @@ export class World implements Service {
         }
 
         return visited;
+    }
+
+    /**
+     * A storm's lightning: each chunk the world ticks rolls for a strike while it thunders, as
+     * Java's `ServerLevel.tickChunk` starts with `tickThunder`. Only the chunks whose light is
+     * done, which are the ones Java ticks.
+     *
+     * @javaSee ServerLevel.tickChunk
+     */
+    private tickThunder(): void {
+        if (this.level.getWeather().current() !== 'thunder') return;
+        const playerChunkRefCounts = this.getPlayerChunkRefCounts();
+        playerChunkRefCounts.synchronize(this.players);
+        if (this.players.size === 0) return;
+        const { runtime } = this.dataEntities();
+        for (const chunk of this.simulationChunks(playerChunkRefCounts)) {
+            const x = chunk.getX();
+            const z = chunk.getZ();
+            if (this.systems.isLightReady(x, z)) runtime.tickThunder(x, z);
+        }
     }
 
     private getPlayerChunkRefCounts(): PlayerChunkRefCounts {

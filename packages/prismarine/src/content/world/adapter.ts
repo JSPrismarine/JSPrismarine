@@ -212,6 +212,12 @@ export interface ContentBlockAccess {
      */
     surfaceY(x: number, z: number): number | undefined;
     /**
+     * Java's `MOTION_BLOCKING` heightmap for one column: one above the highest block that blocks
+     * motion or holds a fluid, leaves included, and the dimension's floor in an empty column.
+     * Undefined when the column is not loaded, and left out by a host with no chunks.
+     */
+    motionBlockingY?(x: number, z: number): number | undefined;
+    /**
      * The namespaced Bedrock biome identifier at a position, such as `minecraft:mesa`.
      *
      * Undefined when the chunk is not loaded, and when the chunk holds a biome number the

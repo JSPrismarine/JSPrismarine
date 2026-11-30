@@ -326,6 +326,7 @@ import { DEFAULT_FUSE_TICKS, randomShortFuse } from '../fuse';
 import { isDay } from '../../world/DayCycle';
 import { overworldSkyDarken } from '../../world/skyDarken';
 import { PhantomSpawner } from './phantomSpawner';
+import { tickThunder } from '../../world/thunder';
 import { canTargetPlayer } from './playerTargets';
 
 /** The dimension Java runs its `PhantomSpawner` in, the overworld's only custom spawners being there. */
@@ -2854,6 +2855,64 @@ export class EntityRuntime implements EntityScene {
                 this.spawn(PHANTOM, { x: at.x + 0.5, y: at.y, z: at.z + 0.5 });
             }
         });
+    }
+
+    /**
+     * Rolls one chunk's storm for this tick and strikes when the roll comes up, Java's
+     * `ServerLevel.tickThunder`. The world calls it for each chunk it ticks while it thunders.
+     *
+     * @returns Whether a bolt struck.
+     * @javaSee ServerLevel.tickThunder
+     */
+    public tickThunder(chunkX: number, chunkZ: number): boolean {
+        const { level, blocks } = this.world;
+        const underSky = (at: EntityPosition): boolean => (blocks.skyLight?.(at) ?? 0) >= FULL_SKY_LIGHT;
+        const blockOf = (position: EntityPosition): EntityPosition => ({
+            x: Math.floor(position.x),
+            y: Math.floor(position.y),
+            z: Math.floor(position.z)
+        });
+        return tickThunder(
+            {
+                random: this.world.random,
+                thundering: () => level.weather() === 'thunder',
+                minY: () => level.minY,
+                maxY: () => level.maxY,
+                motionBlockingY: (x, z) => blocks.motionBlockingY?.(x, z) ?? blocks.surfaceY(x, z) ?? level.minY,
+                livingUnderSky: (min, max) =>
+                    this.inBox(min, max)
+                        .filter(
+                            (entity) =>
+                                (entity.instance.attributes.get('health')?.current ?? 0) > 0 &&
+                                underSky(blockOf(entity.position))
+                        )
+                        .map((entity) => blockOf(entity.position)),
+                isRainingAt: (at) => level.hasSkyLight && level.weather() !== 'clear' && underSky(at),
+                regionalDifficulty: (at) => regionalDifficulty(this.regionalDifficultyInputs(at)),
+                spawnsMobs: () => ruleIsOn(level, SPAWN_MOBS),
+                isLightningRod: (at) => {
+                    const block = blocks.get(at);
+                    return (
+                        block !== undefined &&
+                        javaBlockTagsForBedrock(this.content().tags, block.identifier, block.states).includes(
+                            LIGHTNING_RODS_TAG
+                        )
+                    );
+                },
+                spawnSkeletonTrap: (at) => {
+                    this.spawn(SKELETON_HORSE, { ...at }, { event: 'minecraft:set_trap' });
+                },
+                spawnLightning: (at, visualOnly) => {
+                    this.spawn(
+                        LIGHTNING_BOLT,
+                        { x: at.x + 0.5, y: at.y, z: at.z + 0.5 },
+                        visualOnly ? { data: { visual_only: true } } : {}
+                    );
+                }
+            },
+            chunkX,
+            chunkZ
+        );
     }
 
     /**
@@ -9320,6 +9379,12 @@ const REPLACEABLE_TAG = 'minecraft:replaceable';
 
 /** The entity a lightning strike is. */
 const LIGHTNING_BOLT = 'minecraft:lightning_bolt';
+
+/** The horse a storm's trap spawns under its visual bolt. */
+const SKELETON_HORSE = 'minecraft:skeleton_horse';
+
+/** The block tag a bolt over which springs no trap. */
+const LIGHTNING_RODS_TAG = 'minecraft:lightning_rods';
 
 /**
  * Java's `Entity.thunderHit`: 5 lightning damage, and 8 seconds of fire.

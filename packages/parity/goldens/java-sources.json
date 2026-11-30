@@ -822,8 +822,10 @@
         "ServerGamePacketListenerImpl.handleSetCommandBlock": "net/minecraft/server/network/ServerGamePacketListenerImpl.handleSetCommandBlock(Lnet/minecraft/network/protocol/game/ServerboundSetCommandBlockPacket;)V",
         "ServerGamePacketListenerImpl.tryPickItem": "net/minecraft/server/network/ServerGamePacketListenerImpl.tryPickItem(Lnet/minecraft/world/item/ItemStack;)V",
         "ServerLevel.END_SPAWN_POINT": "net/minecraft/server/level/ServerLevel.END_SPAWN_POINT",
+        "ServerLevel.findLightningTargetAround": "net/minecraft/server/level/ServerLevel.findLightningTargetAround(Lnet/minecraft/core/BlockPos;)Lnet/minecraft/core/BlockPos;",
         "ServerLevel.getFreeMapId": "net/minecraft/server/level/ServerLevel.getFreeMapId()Lnet/minecraft/world/level/saveddata/maps/MapId;",
         "ServerLevel.setMapData": "net/minecraft/server/level/ServerLevel.setMapData(Lnet/minecraft/world/level/saveddata/maps/MapId;Lnet/minecraft/world/level/saveddata/maps/MapItemSavedData;)V",
+        "ServerLevel.tickThunder": "net/minecraft/server/level/ServerLevel.tickThunder(Lnet/minecraft/world/level/chunk/LevelChunk;)V",
         "ServerPlayer.doTick": "net/minecraft/server/level/ServerPlayer.doTick()V",
         "ServerPlayer.restoreFrom": "net/minecraft/server/level/ServerPlayer.restoreFrom(Lnet/minecraft/server/level/ServerPlayer;Z)V",
         "ServerPlayer.setExperiencePoints": "net/minecraft/server/level/ServerPlayer.setExperiencePoints(I)V",
@@ -1788,6 +1790,9 @@
             "26.3": "sha256:405f03c7f64c167e57234de4b862fc785cf104cdf2a566f4fe35b71d885e1ba1",
             "26.4-pre-1": "sha256:405f03c7f64c167e57234de4b862fc785cf104cdf2a566f4fe35b71d885e1ba1"
         },
+        "net/minecraft/server/level/ServerLevel.findLightningTargetAround(Lnet/minecraft/core/BlockPos;)Lnet/minecraft/core/BlockPos;": {
+            "26.3": "sha256:2c3fbfc5c6333c23da796d34b16a13953b26b29051c56cfc5516f9b9341a5389"
+        },
         "net/minecraft/server/level/ServerLevel.getFreeMapId()Lnet/minecraft/world/level/saveddata/maps/MapId;": {
             "26.3": "sha256:d9bd784d2e5a5b3e4c7c078ac43f72fd182152d0e76924e39dd0c638cd7b0a7a",
             "26.4-pre-1": "sha256:d9bd784d2e5a5b3e4c7c078ac43f72fd182152d0e76924e39dd0c638cd7b0a7a"
@@ -1795,6 +1800,9 @@
         "net/minecraft/server/level/ServerLevel.setMapData(Lnet/minecraft/world/level/saveddata/maps/MapId;Lnet/minecraft/world/level/saveddata/maps/MapItemSavedData;)V": {
             "26.3": "sha256:8ed3070ee0bd7604886e87a085f5909e86ea9f708477f84f103b264d4dede5b7",
             "26.4-pre-1": "sha256:8ed3070ee0bd7604886e87a085f5909e86ea9f708477f84f103b264d4dede5b7"
+        },
+        "net/minecraft/server/level/ServerLevel.tickThunder(Lnet/minecraft/world/level/chunk/LevelChunk;)V": {
+            "26.3": "sha256:53abb7ae9ba4afae0d06a4caa3ed4502aa1bdd53138c00d93db4f8fa165898ba"
         },
         "net/minecraft/server/level/ServerPlayer.doTick()V": {
             "26.3": "sha256:e14ad77e171447b8c0d09c1cf62809d0515f86c240547994853ab42e35aa8f1e",
