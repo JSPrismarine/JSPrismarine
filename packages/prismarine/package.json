@@ -1540,6 +1540,11 @@
                 "import": "./dist/item/placementState.js",
                 "module": "./dist/item/placementState.js"
             },
+            "./inventory/blockContainers": {
+                "types": "./dist/inventory/blockContainers.d.ts",
+                "import": "./dist/inventory/blockContainers.js",
+                "module": "./dist/inventory/blockContainers.js"
+            },
             "./editions/bedrock/decoder/DecodeView": {
                 "types": "./dist/editions/bedrock/decoder/DecodeView.d.ts",
                 "import": "./dist/editions/bedrock/decoder/DecodeView.js",
@@ -3067,6 +3072,10 @@
         "./item/placementState": {
             "jsprismarine:dist": "./dist/item/placementState.js",
             "default": "./src/item/placementState.ts"
+        },
+        "./inventory/blockContainers": {
+            "jsprismarine:dist": "./dist/inventory/blockContainers.js",
+            "default": "./src/inventory/blockContainers.ts"
         },
         "./editions/bedrock/decoder/DecodeView": {
             "jsprismarine:dist": "./dist/editions/bedrock/decoder/DecodeView.js",

@@ -88,11 +88,13 @@ const STORES_NOTHING: ReadonlySet<WindowTypes> = new Set([
  */
 export const blockContainerOf = (identifier: string): BlockContainer | undefined => {
     const name = bareName(identifier);
-    const screen = name.endsWith('shulker_box')
-        ? WindowTypes.CONTAINER
-        : name.endsWith('anvil')
-          ? WindowTypes.ANVIL
-          : SCREENS[name];
+    // Every shulker box and every copper chest, weathered or waxed, opens the plain container.
+    const screen =
+        name.endsWith('shulker_box') || name.endsWith('copper_chest')
+            ? WindowTypes.CONTAINER
+            : name.endsWith('anvil')
+              ? WindowTypes.ANVIL
+              : SCREENS[name];
 
     if (screen === undefined) return undefined;
 
