@@ -902,6 +902,37 @@ const smithingScenario: BehaviorScenario<GameplaySubject> = {
     }
 };
 
+const mobGriefingScenario: BehaviorScenario<GameplaySubject> = {
+    name: 'creeper-griefing-rule',
+    java: 'A creeper that explodes carves a hole while mob_griefing holds, and with the rule off breaks nothing, though the blast still goes off.',
+    reference: 'Java Creeper.explodeCreeper and the mob_griefing game rule',
+    subjects: () => [subject('game_rule', 'minecraft:mob_griefing'), subject('mechanic', 'mob-griefing')],
+    idOf: (entry) => entry.id,
+    aspects: (entry) => (entry.id.startsWith('mechanic/') ? ['behavior'] : ['effect']),
+    run: () => {
+        const { runtime, world } = realStack();
+        const floor = { x: 71_000, y: 63, z: 71_000 };
+        const carved = (on: boolean) => {
+            world.gameRules.set('minecraft:mob_griefing', on);
+            world.setBlock(floor, 'minecraft:dirt');
+            const creeper = runtime.spawn('minecraft:creeper', { x: floor.x + 0.5, y: floor.y + 1, z: floor.z + 0.5 });
+            if (creeper === undefined) return undefined;
+            runtime.explode(creeper.body);
+            if (creeper.removed === undefined) runtime.remove(creeper.id, 'parity griefing scenario complete');
+            return world.world.blocks.get(floor)?.identifier !== 'minecraft:dirt';
+        };
+        try {
+            const on = carved(true);
+            if (on === undefined) return 'the server spawned no creeper';
+            if (!on) return 'an exploding creeper broke nothing with the rule on';
+            return carved(false) ? 'an exploding creeper broke the dirt with the rule off' : undefined;
+        } finally {
+            world.gameRules.delete('minecraft:mob_griefing');
+            world.setBlock(floor, 'minecraft:air');
+        }
+    }
+};
+
 const mapScenario: BehaviorScenario<GameplaySubject> = {
     name: 'map-fills-in',
     java: 'A held map fills in over sixteen ticks from the loaded chunks around its holder, flat grass at normal brightness, leaves the rest blank, and draws the holder as an arrow at its position.',
@@ -2334,6 +2365,7 @@ describeFamily(
                 scenarioGroup([freezingScenario]),
                 scenarioGroup([anvilScenario]),
                 scenarioGroup([smithingScenario]),
+                scenarioGroup([mobGriefingScenario]),
                 scenarioGroup([enchantingScenario]),
                 scenarioGroup([stationScenario]),
                 scenarioGroup([hurtExhaustionScenario]),
