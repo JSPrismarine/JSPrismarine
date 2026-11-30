@@ -23,7 +23,7 @@ import {
 } from '../geometry';
 import { AIR } from '../identifiers';
 import { analogOutputOf } from '../rules/analog';
-import { containerSignal } from '../rules/container';
+import { containerSignal, spillContainer } from '../rules/container';
 import { isIgniter } from '../rules/heldItem';
 import { performPull, performPush, planPush } from '../rules/piston';
 import {
@@ -834,6 +834,9 @@ export const redstoneFamily = defineFamily(
             world.notifyNeighbors(event.block.position);
         },
         onBreak: (event, world) => {
+            // A hopper, a dispenser, a dropper or a crafter spills what it holds, which Java's
+            // container block entities do as they go, `BlockEntity.preRemoveSideEffects`.
+            spillContainer(world, event.brokenBlock);
             dropSelf(world, event.brokenBlock);
         }
     }
