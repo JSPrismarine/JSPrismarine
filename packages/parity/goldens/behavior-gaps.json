@@ -2905,11 +2905,6 @@
             "reason": "The server takes no beacon payment and applies no beacon or conduit power.",
             "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4017"
         },
-        "brewing-ingredient-remainder:mechanic/brewing": {
-            "kind": "deferred",
-            "reason": "The recipe book has no crafting remainder lookup, so the last dragon's breath of a brew leaves nothing where Java leaves a glass bottle.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3960"
-        },
         "cartography-table-copies-maps:mechanic/cartography": {
             "kind": "defect",
             "reason": "The server takes the cartography table's action only with an anvil open, so it does nothing.",

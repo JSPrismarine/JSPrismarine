@@ -1047,6 +1047,32 @@ const shieldScenario: BehaviorScenario<GameplaySubject> = {
     }
 };
 
+const craftRemainderScenario: BehaviorScenario<GameplaySubject> = {
+    name: 'craft-leaves-remainders',
+    java: 'A cake crafted from three milk buckets leaves the three buckets in the grid.',
+    reference:
+        'Java Item.getCraftingRemainder (Items.MILK_BUCKET leaves Items.BUCKET) and CraftingRecipe.getRemainingItems',
+    subjects: () => [subject('mechanic', 'crafting')],
+    idOf: (entry) => entry.id,
+    aspects: () => ['behavior'],
+    run: () => {
+        const stack = (id: string) => ({ id, count: 1 });
+        const slots = [
+            ...['minecraft:milk_bucket', 'minecraft:milk_bucket', 'minecraft:milk_bucket'],
+            ...['minecraft:sugar', 'minecraft:egg', 'minecraft:sugar'],
+            ...['minecraft:wheat', 'minecraft:wheat', 'minecraft:wheat']
+        ].map(stack);
+        const cake = serverContent()
+            .recipes.matchAll({ station: 'crafting', grid: { width: 3, height: 3, slots } })
+            .find((match) => match.result.id === 'minecraft:cake');
+        if (cake === undefined) return 'the grid makes no cake';
+        const left = cake.remainder.slice(0, 3).map((remainder) => remainder?.id);
+        return left.every((id) => id === 'minecraft:bucket')
+            ? undefined
+            : `the milk buckets leave ${JSON.stringify(left)}, Java three buckets`;
+    }
+};
+
 const mapScenario: BehaviorScenario<GameplaySubject> = {
     name: 'map-fills-in',
     java: 'A held map fills in over sixteen ticks from the loaded chunks around its holder, flat grass at normal brightness, leaves the rest blank, and draws the holder as an arrow at its position.',
@@ -2484,6 +2510,7 @@ describeFamily(
                 scenarioGroup([shieldScenario]),
                 scenarioGroup([enchantingScenario]),
                 scenarioGroup([stationScenario]),
+                scenarioGroup([craftRemainderScenario]),
                 scenarioGroup([hurtExhaustionScenario]),
                 scenarioGroup([difficultyScenario]),
                 scenarioGroup([damageTypeScenario]),
