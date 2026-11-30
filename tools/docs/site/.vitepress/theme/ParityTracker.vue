@@ -221,6 +221,11 @@ const percentage = trackerProgressPercent;
                         >{{ count.format(behavior.passed) }} of {{ count.format(behavior.tracked) }} tracked behavior
                         comparisons passing.</span
                     >
+                    <!-- One row per system, so a whole missing system shows here where the headline hides it. -->
+                    <span v-if="summary.systems"
+                        >{{ summary.systems.passed }} of Java's {{ summary.systems.tracked }} gameplay systems, such as
+                        eating, fishing and sleeping, match it.</span
+                    >
                 </div>
             </div>
             <!-- The bar shows the headline figure, gameplay behavior, not the all-comparisons rate under it. -->
@@ -273,6 +278,11 @@ const percentage = trackerProgressPercent;
                 known-defect rows; intentional differences are excluded. Every block, item and entity is listed once per
                 behavior it has, such as each component an entity declares, and a behavior no scenario compared with
                 Java is not measured, not passing.
+            </p>
+            <p>
+                Because most rows are one block, item or entity each, a gameplay system the server lacks moves the
+                headline by a row. The systems count under it lists each of Java's gameplay systems once, such as
+                eating, fishing, the loom and sleeping, and counts the ones that match it.
             </p>
         </details>
 
