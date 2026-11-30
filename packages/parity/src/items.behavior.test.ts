@@ -602,6 +602,40 @@ const scenarios: readonly BehaviorScenario<ItemSubject>[] = [
         }
     },
     {
+        name: 'jukebox-plays-disc',
+        aspects: () => ['minecraft:jukebox_playable', 'use-on-block'],
+        java: 'A music disc used on an empty jukebox goes in, one of the stack spent, and plays the song its minecraft:jukebox_playable names; using the jukebox again pops it out.',
+        reference:
+            'Java JukeboxBlock.useItemOn and useWithoutItem, JukeboxPlayable.tryInsertIntoJukebox and the jukebox_song registry',
+        subjects: () => withComponent('minecraft:jukebox_playable'),
+        idOf: (subject) => subject.javaId,
+        run: (subject) => {
+            // 26.3 writes the song's id as the component itself; older data wrapped it in `song`.
+            const component = subject.components['minecraft:jukebox_playable'];
+            const song = typeof component === 'string' ? component : field(component, 'song');
+            if (typeof song !== 'string') return 'its Java component names no song';
+            const java = `minecraft:music_disc.${song.replace(/^minecraft:/, '')}`;
+            const expected = javaSoundToBedrock(java);
+            const family = VANILLA_BLOCK_FAMILIES.find(
+                (candidate) => candidate.name === behaviorFor('minecraft:jukebox')
+            );
+            if (family === undefined) return 'no block family runs the jukebox';
+            const harness = bindFamily(family, 'minecraft:jukebox');
+            const at = { x: 0, y: 1, z: 0 };
+            harness.dimension.set(at, 'minecraft:jukebox');
+            harness.dimension.setBlockData(at, { items: [undefined], capacity: 1 });
+            const inserted = harness.interact(at, { itemStack: heldItem(subject.bedrock) });
+            if (typeof inserted !== 'object' || inserted.consumesHeldItem !== true)
+                return 'the jukebox did not take it';
+            const played = harness.dimension.records[0]?.record;
+            if (played !== expected) return `it plays ${String(played)}, Java's ${java} is ${String(expected)}`;
+            harness.interact(at);
+            return harness.dimension.drops.some((drop) => drop.drop.identifier === subject.bedrock)
+                ? undefined
+                : 'using the jukebox again kept it';
+        }
+    },
+    {
         name: 'damage-resistant-stack',
         aspects: () => ['minecraft:damage_resistant'],
         java: 'A dropped stack of an item whose minecraft:damage_resistant names a damage type tag takes no damage of that kind: netherite lies in lava and fire, a nether star through a blast.',
