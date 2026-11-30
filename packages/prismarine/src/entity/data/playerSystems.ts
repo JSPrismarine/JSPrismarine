@@ -28,7 +28,7 @@ import { DROWNING_DAMAGE, FALL_DAMAGE, NATURAL_REGENERATION, ruleIsOn } from '..
 import type { PlainData } from '../../world/changelog/PlainData';
 import { DamageCause, damageCauseOf } from '../DamageCause';
 import { DamageSource } from '../DamageSource';
-import { LANDING_BLOCK_OFFSET, SUFFOCATION_DAMAGE, landingOn } from '../Environment';
+import { FALL_GRACE, LANDING_BLOCK_OFFSET, SUFFOCATION_DAMAGE, landingOn } from '../Environment';
 import { EYE_HEIGHT } from '../playerEyes';
 import { breathe } from '../playerBreath';
 import { PlayerComponents } from '../playerComponents';
@@ -44,7 +44,7 @@ import {
     peacefulRecovery,
     spendExhaustion
 } from '../playerHunger';
-import { cushions, land, trackFall } from '../playerFall';
+import { FALL_STOPPING_EFFECTS, cushions, jumpBoostFallAllowance, land, trackFall } from '../playerFall';
 import { beginMeal, cancelMeal, dueMeal } from '../playerMeal';
 import { mineTick, stopCracking } from '../playerMining';
 import { diedVitals, respawnVitals } from '../playerRespawn';
@@ -400,7 +400,10 @@ export class PlayerSystems {
         const flying = survival.components.get('abilities.flying');
 
         addMovementExhaustion(survival, from, to, flying);
+        const effects = entity.body.statusEffects;
         trackFall(survival, from.y, to.y, { onGround: wasOnGround, flying });
+        if (FALL_STOPPING_EFFECTS.some((effect) => effects.has(effect)))
+            survival.components.set('vitals.fallDistance', 0);
         if (wasOnGround || !entity.body.conditions.has('on_ground')) return;
 
         const damage = land(
@@ -418,7 +421,8 @@ export class PlayerSystems {
                     this.ports.content(),
                     this.ports.blockAt(blockPositionOf({ ...to, y: to.y - LANDING_BLOCK_OFFSET })),
                     fallen
-                )
+                ),
+            FALL_GRACE + jumpBoostFallAllowance(effects.get('minecraft:jump_boost'))
         );
         if (damage !== undefined) this.hurt(entity, DamageCause.Fall, damage);
     }

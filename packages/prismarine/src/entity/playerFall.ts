@@ -10,6 +10,32 @@ import { breaksAFall, FALL_GRACE } from './Environment';
 import type { SurvivalPlayer } from './survivalPlayer';
 
 /**
+ * What `LivingEntity.calculateFallPower` adds to a fall, so a fall of exactly a whole block counts it.
+ *
+ * @javaSee LivingEntity.calculateFallPower
+ */
+export const FALL_EPSILON = 1e-6;
+
+/**
+ * The blocks Jump Boost adds to a fall that costs nothing: one a level, the
+ * `safe_fall_distance` modifier Java's `MobEffects` gives the effect, which scales with the
+ * amplifier.
+ *
+ * @param jumpBoost - The Jump Boost the faller has, or undefined for none.
+ * @javaSee MobEffects.JUMP_BOOST
+ */
+export const jumpBoostFallAllowance = (jumpBoost: { readonly amplifier: number } | undefined): number =>
+    jumpBoost === undefined ? 0 : jumpBoost.amplifier + 1;
+
+/**
+ * The effects that end a fall in progress: Java's `LivingEntity.travel` resets a falling body's
+ * distance under them.
+ *
+ * @javaSee LivingEntity.travel
+ */
+export const FALL_STOPPING_EFFECTS: readonly string[] = ['minecraft:slow_falling', 'minecraft:levitation'];
+
+/**
  * Adds a step the client reported to the fall in progress.
  *
  * Rising resets it, which is what makes the fall start at the top of a jump rather than at the
@@ -57,22 +83,25 @@ export const cushions = (feet: string | undefined, below: string | undefined): b
  *   only for a fall that would hurt.
  * @param {(fallen: number) => FallLanding} onto - How the block landed on counts the fall, as
  *   `landingOn` works it out; the whole fall at full damage when it is left out.
+ * @param {number} safeFallDistance - How far the player falls for free: three, and one more a level
+ *   of Jump Boost, as {@link jumpBoostFallAllowance} counts it.
  * @returns {number | undefined} The fall damage to deal, in half-hearts, or undefined for none.
  */
 export const land = (
     player: SurvivalPlayer,
     fallDamageAllowed: boolean,
     cushioned: () => boolean,
-    onto: (fallen: number) => FallLanding = (fallen) => ({ distance: fallen, multiplier: 1 })
+    onto: (fallen: number) => FallLanding = (fallen) => ({ distance: fallen, multiplier: 1 }),
+    safeFallDistance: number = FALL_GRACE
 ): number | undefined => {
     const fallen = player.components.get('vitals.fallDistance');
     player.components.set('vitals.fallDistance', 0);
 
-    if (fallen <= FALL_GRACE || !player.vulnerable()) return undefined;
+    if (fallen <= safeFallDistance || !player.vulnerable()) return undefined;
     if (!fallDamageAllowed || cushioned()) return undefined;
 
     // `LivingEntity.calculateFallDamage`: the fall past the free blocks, times the block's share.
     const landing = onto(fallen);
-    const damage = Math.floor((landing.distance - FALL_GRACE) * landing.multiplier);
+    const damage = Math.floor((landing.distance + FALL_EPSILON - safeFallDistance) * landing.multiplier);
     return damage > 0 ? damage : undefined;
 };

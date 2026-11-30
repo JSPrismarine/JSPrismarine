@@ -364,7 +364,7 @@ import {
     igniteByContact,
     landingOn
 } from '../Environment';
-import { cushions } from '../playerFall';
+import { FALL_EPSILON, FALL_STOPPING_EFFECTS, cushions, jumpBoostFallAllowance } from '../playerFall';
 import type { StatusEffectInput } from '../StatusEffect';
 import { mergeStatusEffect, normalizeStatusEffectId, removeStatusEffectFromMap } from '../StatusEffect';
 import { clientOwnsMovement, FALLBACK_PLAYER_FILE, PLAYER_IDENTIFIER } from '../playerOverlay';
@@ -7783,8 +7783,7 @@ export class EntityRuntime implements EntityScene {
         const effects = body.statusEffects;
         if (
             body.conditions.has('in_water') ||
-            effects.has('minecraft:levitation') ||
-            effects.has('minecraft:slow_falling') ||
+            FALL_STOPPING_EFFECTS.some((effect) => effects.has(effect)) ||
             this.onClimbable(entity.position)
         ) {
             this.fallDistances.delete(entity.id);
@@ -7800,7 +7799,8 @@ export class EntityRuntime implements EntityScene {
         this.fallDistances.delete(entity.id);
         if (fallen <= 0 || !ruleIsOn(this.world.level, FALL_DAMAGE)) return;
 
-        const safe = stats.attributes[SAFE_FALL_DISTANCE] ?? DEFAULT_SAFE_FALL_DISTANCE;
+        const base = stats.attributes[SAFE_FALL_DISTANCE] ?? DEFAULT_SAFE_FALL_DISTANCE;
+        const safe = base + jumpBoostFallAllowance(effects.get('minecraft:jump_boost'));
         const multiplier = stats.attributes[FALL_DAMAGE_MULTIPLIER] ?? 1;
         const { x, y, z } = blockPositionOf(entity.position);
         const feet = this.world.blocks.get({ x, y, z })?.identifier;
@@ -7819,7 +7819,7 @@ export class EntityRuntime implements EntityScene {
             mitigated: true,
             // A type whose Java class sets its own safe fall has had its fall measured by it,
             // which the pack's own fall modifier, such as the camel's -4, stands in for.
-            measured: safe !== DEFAULT_SAFE_FALL_DISTANCE || multiplier !== 1
+            measured: base !== DEFAULT_SAFE_FALL_DISTANCE || multiplier !== 1
         });
     }
 
@@ -9478,9 +9478,6 @@ const DEFAULT_SAFE_FALL_DISTANCE = 3;
 
 /** Java's attribute that scales fall damage. */
 const FALL_DAMAGE_MULTIPLIER = 'minecraft:fall_damage_multiplier';
-
-/** What `LivingEntity.calculateFallPower` adds to a fall, so a fall of exactly a whole block counts it. */
-const FALL_EPSILON = 1e-6;
 
 /** The item names a component field holds, one or a list, with the names the files write from before a rename replaced. */
 const itemsNamed = (value: unknown): readonly string[] =>
