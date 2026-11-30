@@ -2,6 +2,7 @@
  * Everything that grows: crops, saplings, leaves, flowers, the segmented
  * plants, the climbing blocks, the dripleaves and the eggs.
  */
+import { BLOCK_FACES } from '@jsprismarine/blocks';
 import type { BlockFace, BlockPosition, HookBlock } from '@jsprismarine/blocks';
 import { bedrockBlockStateToJava, javaBlockStateToBedrock } from '@jsprismarine/mapping';
 
@@ -634,6 +635,30 @@ const inWaterAt = (world: WorldActions, position: BlockPosition, there: HookBloc
     return isWaterOrWaterPlant(there?.identifier ?? AIR) || (liquid !== undefined && isWater(liquid));
 };
 
+/**
+ * Whether living coral has water to live on: water it stands in, or water on any of its six sides.
+ *
+ * @javaSource BaseCoralPlantTypeBlock.scanForWater
+ * @javaSource CoralBlock.scanForWater
+ */
+const coralHasWater = (world: WorldActions, coral: HookBlock): boolean => {
+    if (inWaterAt(world, coral.position, undefined)) return true;
+    return BLOCK_FACES.some((face) => {
+        const position = offset(coral.position, face);
+        return inWaterAt(world, position, world.getBlock(position));
+    });
+};
+
+/**
+ * Gives living coral out of water the 60 to 99 ticks it has before it dies.
+ *
+ * @javaSource BaseCoralPlantTypeBlock.tryScheduleDieTick
+ */
+const scheduleCoralDeath = (world: WorldActions, coral: HookBlock): void => {
+    if (bareName(coral.identifier).startsWith('dead_') || coralHasWater(world, coral)) return;
+    world.scheduleTick(coral.position, 60 + Math.floor(world.random() * 40));
+};
+
 /** The stalks and the water plants: bamboo, kelp, chorus, coral and sea pickles. */
 export const bambooFamily = defineFamily(
     'jsprismarine:bamboo',
@@ -656,6 +681,10 @@ export const bambooFamily = defineFamily(
                 ? true
                 : undefined,
         onPlace: (event, world) => {
+            if (bareName(event.block.identifier).includes('coral')) {
+                scheduleCoralDeath(world, event.block);
+                return;
+            }
             // Java's sea pickle is alive only waterlogged, which Bedrock spells as `dead_bit`
             // off: one placed into water lives, and one placed in the air does not.
             if (bareName(event.block.identifier) !== 'sea_pickle') return;
@@ -694,9 +723,7 @@ export const bambooFamily = defineFamily(
                         : 'down';
                     if (event.face === attached && popWithoutAttachment(world, event.block, attached, 'full')) return;
                 }
-                if (event.face !== 'up') return;
-                const wet = isWater(world.getBlock(offset(event.block.position, 'up'))?.identifier ?? AIR);
-                if (!wet && !name.startsWith('dead_')) world.scheduleTick(event.block.position, 60);
+                scheduleCoralDeath(world, event.block);
                 return;
             }
             if (event.face !== 'down') return;
@@ -726,9 +753,14 @@ export const bambooFamily = defineFamily(
             }
             popWithoutGround(world, event.block, SOIL_NAMES);
         },
+        /**
+         * Coral still out of water when its tick comes dies; coral that found water lives on.
+         *
+         * @javaSource CoralBlock.tick
+         */
         onTick: (event, world) => {
             const name = bareName(event.block.identifier);
-            if (!name.includes('coral') || name.startsWith('dead_')) return;
+            if (!name.includes('coral') || name.startsWith('dead_') || coralHasWater(world, event.block)) return;
             world.setBlock(event.block.position, sibling(event.block.identifier, `dead_${name}`), event.block.states);
         },
         onBreak: (event, world) => {

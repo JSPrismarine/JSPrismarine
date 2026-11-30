@@ -1435,6 +1435,52 @@ const blockScenarios: readonly BehaviorScenario<BlockSubject>[] = [
         }
     },
     {
+        name: 'coral-dies-dry',
+        java: 'Living coral with no water in it or on any side gets 60 to 99 ticks after it is placed or a neighbor changes, and its tick turns it into its dead form unless it found water in the meantime.',
+        reference:
+            'Java BaseCoralPlantTypeBlock.tryScheduleDieTick and scanForWater, and CoralBlock, CoralPlantBlock, CoralFanBlock and CoralWallFanBlock tick',
+        subjects: () => [
+            ...tagMembers('minecraft:coral_blocks'),
+            ...tagMembers('minecraft:corals'),
+            ...tagMembers('minecraft:wall_corals')
+        ],
+        idOf: (subject) => subject.javaId,
+        run: (subject) => {
+            const dead = subjectOf(subject.javaId.replace('minecraft:', 'minecraft:dead_'));
+            if (dead === undefined) return `${subject.javaId} has no dead form`;
+            const grown = () => {
+                const harness = bind(subject);
+                // Stone below and round it holds up a plant, a fan and a wall fan whichever way it faces.
+                for (const [x, y, z] of [
+                    [0, -1, 0],
+                    [0, 0, -1],
+                    [0, 0, 1],
+                    [1, 0, 0],
+                    [-1, 0, 0]
+                ] as const) {
+                    harness.dimension.set({ x: ORIGIN.x + x, y: ORIGIN.y + y, z: ORIGIN.z + z }, 'minecraft:stone');
+                }
+                harness.dimension.set(ORIGIN, subject.bedrock, subject.states);
+                return harness;
+            };
+
+            const dry = grown();
+            dry.dimension.queueRandom(0.99);
+            dry.neighborChanged(ORIGIN, 'up');
+            const delay = dry.dimension.scheduled.find((tick) => tick.position.y === ORIGIN.y)?.delay;
+            if (delay !== 99) return `dry coral got ${delay ?? 'no'} ticks, not 99`;
+            dry.tick(ORIGIN);
+            if (dry.dimension.identifierAt(ORIGIN) !== dead.bedrock) return 'dry coral lived through its tick';
+
+            const wet = grown();
+            wet.dimension.set({ ...ORIGIN, y: ORIGIN.y + 1 }, 'minecraft:water');
+            wet.neighborChanged(ORIGIN, 'up');
+            if (wet.dimension.scheduled.length > 0) return 'coral beside water was given ticks to die';
+            wet.tick(ORIGIN);
+            return wet.dimension.identifierAt(ORIGIN) === subject.bedrock ? undefined : 'coral beside water died';
+        }
+    },
+    {
         name: 'lamp-follows-power',
         java: 'A redstone lamp lights when powered and goes out when power is removed.',
         reference: 'Java RedstoneLampBlock neighborChanged',
@@ -2444,6 +2490,7 @@ const SCENARIO_ASPECTS: Readonly<Record<string, readonly string[]>> = {
     'growing-plant-head': ['random-tick'],
     'leaves-decay': ['random-tick'],
     'leaves-distance': ['scheduled-tick', 'neighbor-update'],
+    'coral-dies-dry': ['scheduled-tick'],
     'lamp-follows-power': ['neighbor-update'],
     'wire-fades-from-its-source': ['neighbor-update'],
     'wire-climbs-a-step': ['neighbor-update'],

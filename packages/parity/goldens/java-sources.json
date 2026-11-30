@@ -70,6 +70,8 @@
         "BaseCommandBlock.performCommand": "net/minecraft/world/level/BaseCommandBlock.performCommand(Lnet/minecraft/server/level/ServerLevel;)Z",
         "BaseCoralPlantTypeBlock.canSurvive": "net/minecraft/world/level/block/BaseCoralPlantTypeBlock.canSurvive(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;)Z",
         "BaseCoralPlantTypeBlock.getStateForPlacement": "net/minecraft/world/level/block/BaseCoralPlantTypeBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;",
+        "BaseCoralPlantTypeBlock.scanForWater": "net/minecraft/world/level/block/BaseCoralPlantTypeBlock.scanForWater(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;)Z",
+        "BaseCoralPlantTypeBlock.tryScheduleDieTick": "net/minecraft/world/level/block/BaseCoralPlantTypeBlock.tryScheduleDieTick(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/world/level/ScheduledTickAccess;Lnet/minecraft/util/RandomSource;Lnet/minecraft/core/BlockPos;)V",
         "BaseCoralWallFanBlock.canSurvive": "net/minecraft/world/level/block/BaseCoralWallFanBlock.canSurvive(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;)Z",
         "BaseCoralWallFanBlock.getStateForPlacement": "net/minecraft/world/level/block/BaseCoralWallFanBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;",
         "BasePressurePlateBlock.canSurvive": "net/minecraft/world/level/block/BasePressurePlateBlock.canSurvive(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;)Z",
@@ -271,6 +273,8 @@
         "CopperChestBlock.getLeastOxidizedChestOfConnectedBlocks": "net/minecraft/world/level/block/CopperChestBlock.getLeastOxidizedChestOfConnectedBlocks(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/level/block/state/BlockState;",
         "CopperChestBlock.updateShape": "net/minecraft/world/level/block/CopperChestBlock.updateShape(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/world/level/ScheduledTickAccess;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/util/RandomSource;)Lnet/minecraft/world/level/block/state/BlockState;",
         "CopperGolemStatueBlock.getStateForPlacement": "net/minecraft/world/level/block/CopperGolemStatueBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;",
+        "CoralBlock.scanForWater": "net/minecraft/world/level/block/CoralBlock.scanForWater(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;)Z",
+        "CoralBlock.tick": "net/minecraft/world/level/block/CoralBlock.tick(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/util/RandomSource;)V",
         "CrafterBlock.getStateForPlacement": "net/minecraft/world/level/block/CrafterBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;",
         "Creaking.checkCanMove": "net/minecraft/world/entity/monster/creaking/Creaking.checkCanMove()Z",
         "Creeper.explodeCreeper": "net/minecraft/world/entity/monster/Creeper.explodeCreeper()V",
@@ -3763,6 +3767,12 @@
         "net/minecraft/world/level/block/BaseCoralPlantTypeBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;": {
             "26.3": "sha256:98dd068fc8951ec82449b0b393bbde965583977ea88c0f2dc7e999335663c71b"
         },
+        "net/minecraft/world/level/block/BaseCoralPlantTypeBlock.scanForWater(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;)Z": {
+            "26.3": "sha256:875bb5bd7f1060ee47863cc8b8c7933a811aecfe80be10c0b5814a7027a1709c"
+        },
+        "net/minecraft/world/level/block/BaseCoralPlantTypeBlock.tryScheduleDieTick(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/world/level/ScheduledTickAccess;Lnet/minecraft/util/RandomSource;Lnet/minecraft/core/BlockPos;)V": {
+            "26.3": "sha256:082667ab155bded3338bb0765aa19e9a65f822bd814934dceca1df0e0b586834"
+        },
         "net/minecraft/world/level/block/BaseCoralWallFanBlock.canSurvive(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;)Z": {
             "26.3": "sha256:3b6440b17d526767025f0df9c2bd760ed7ece96d1bbefe50ad0d3bc97c805a9f",
             "26.4-pre-1": "sha256:3b6440b17d526767025f0df9c2bd760ed7ece96d1bbefe50ad0d3bc97c805a9f"
@@ -3894,6 +3904,12 @@
         },
         "net/minecraft/world/level/block/CopperGolemStatueBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;": {
             "26.3": "sha256:12b8854e09ce5a0001aea0ce981e4f46999e2736c1e0d9c9dfb2f5b6a030f891"
+        },
+        "net/minecraft/world/level/block/CoralBlock.scanForWater(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;)Z": {
+            "26.3": "sha256:775e65109abcc3cac6cb3abc387673043e2a0bdc23232438209e2e0e525658a7"
+        },
+        "net/minecraft/world/level/block/CoralBlock.tick(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/util/RandomSource;)V": {
+            "26.3": "sha256:d2c533b76989378e95120d7ac931c0c3c6e8930e00076036675fbcbca48ce83a"
         },
         "net/minecraft/world/level/block/CrafterBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;": {
             "26.3": "sha256:9e50c16db53aeac2d395aabac566944c2ba84d0131f217b6d4a085cfa772c96c",

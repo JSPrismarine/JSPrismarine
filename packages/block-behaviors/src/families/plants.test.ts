@@ -873,15 +873,30 @@ describe('bambooFamily', () => {
         expect(harness.dimension.identifierAt(plant)).toBe('minecraft:bamboo');
     });
 
-    it('only schedules coral when its upper neighbor changes', () => {
+    it("gives coral out of water 60 to 99 ticks whichever neighbor changed, as Java's CoralBlock does", () => {
         const harness = bindFamily(bambooFamily, 'minecraft:brain_coral');
         harness.dimension.set(plant, 'minecraft:brain_coral');
+        harness.dimension.queueRandom(0.99);
 
         harness.neighborChanged(plant, 'west');
-        expect(harness.dimension.scheduled).toEqual([]);
 
-        harness.neighborChanged(plant, 'up');
-        expect(harness.dimension.scheduled.map((tick) => tick.position)).toEqual([plant]);
+        expect(harness.dimension.scheduled).toEqual([{ position: plant, delay: 99 }]);
+    });
+
+    it('spares coral with water on any side, and coral that found water before its tick', () => {
+        const wet = bindFamily(bambooFamily, 'minecraft:brain_coral');
+        wet.dimension.set(plant, 'minecraft:brain_coral');
+        wet.dimension.set({ x: 1, y: 1, z: 0 }, 'minecraft:water');
+        wet.neighborChanged(plant, 'east');
+        expect(wet.dimension.scheduled).toEqual([]);
+
+        wet.tick(plant);
+        expect(wet.dimension.identifierAt(plant)).toBe('minecraft:brain_coral');
+
+        const dry = bindFamily(bambooFamily, 'minecraft:brain_coral');
+        dry.dimension.set(plant, 'minecraft:brain_coral');
+        dry.tick(plant);
+        expect(dry.dimension.identifierAt(plant)).toBe('minecraft:dead_brain_coral');
     });
 });
 
