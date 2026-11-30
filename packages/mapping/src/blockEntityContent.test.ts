@@ -5,6 +5,7 @@ import {
     bedrockBlockEntityDyeIndexOf,
     bedrockDyeIndexOf,
     bedrockSignTextColorOf,
+    javaSignTextColorOf,
     isOminousBannerPattern,
     javaBannerPatternToBedrock,
     javaBannerPatternsWithBedrockCodes,
@@ -184,5 +185,16 @@ describe('the dye index a Bedrock block entity holds', () => {
 
     it('has no Java block for an index outside the sixteen', () => {
         expect(javaBlockOfBedrockDyeIndex('minecraft:bed', 16)).toBeUndefined();
+    });
+});
+
+describe('javaSignTextColorOf', () => {
+    it("reads back every dye's color, and Bedrock's own white as white", () => {
+        for (const color of ['white', 'red', 'black', 'light_blue']) {
+            const argb = bedrockSignTextColorOf(color);
+            expect(argb === undefined ? undefined : javaSignTextColorOf(argb)).toBe(color);
+        }
+        expect(javaSignTextColorOf(0xfff0f0f0 | 0)).toBe('white');
+        expect(javaSignTextColorOf(0x12345678)).toBeUndefined();
     });
 });

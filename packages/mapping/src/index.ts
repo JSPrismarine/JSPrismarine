@@ -20,6 +20,7 @@ export {
     javaBannerPatternToBedrock,
     javaBannerPatternsWithBedrockCodes,
     javaBlockOfBedrockDyeIndex,
+    javaSignTextColorOf,
     type BannerLayer
 } from './blockEntityContent';
 export { bedrockBlockStates, javaBlockStates, type BlockStateValue } from './blockStates';

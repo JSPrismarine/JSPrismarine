@@ -304,3 +304,18 @@ const SIGN_TEXT_COLORS: Readonly<Record<string, number>> = {
  *   dyes.
  */
 export const bedrockSignTextColorOf = (javaColor: string): number | undefined => SIGN_TEXT_COLORS[javaColor];
+
+/** Bedrock's own white, a shade darker than Java's, which a sign dyed on a Bedrock client carries. */
+const BEDROCK_SIGN_WHITE = 0xfff0f0f0 | 0;
+
+/**
+ * The Java dye color a `SignTextColor` is, the inverse of {@link bedrockSignTextColorOf}, with
+ * Bedrock's own white read as white too.
+ *
+ * @param argb - The signed 32-bit ARGB a sign's face carries.
+ * @returns The dye color word, or undefined for a color no dye writes.
+ */
+export const javaSignTextColorOf = (argb: number): string | undefined => {
+    if ((argb | 0) === BEDROCK_SIGN_WHITE) return 'white';
+    return Object.entries(SIGN_TEXT_COLORS).find(([, value]) => value === (argb | 0))?.[0];
+};
