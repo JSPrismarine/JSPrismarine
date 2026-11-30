@@ -21,7 +21,8 @@ import {
     ItemStack,
     burnTimeOf,
     loadItemTypes,
-    speedMultiplierOf
+    speedMultiplierOf,
+    vanillaItemDefinitions
 } from '@jsprismarine/items';
 import type { ItemHooks, ItemRegistry } from '@jsprismarine/items';
 import { itemTypesTable } from '@jsprismarine/items/tables';
@@ -34,6 +35,7 @@ import { blockFromContent } from '@jsprismarine/prismarine/block/Block';
 import { anvilPreview } from '@jsprismarine/prismarine/enchantment/anvil';
 import { enchantingRows } from '@jsprismarine/prismarine/enchantment/enchantingTable';
 import { Item } from '@jsprismarine/prismarine/item/Item';
+import { entityFixture, FLOOR_Y, TestEntityWorld } from '@jsprismarine/prismarine/entity/data/testing';
 import { instrumentSoundOf } from '@jsprismarine/prismarine/item/instruments';
 import { BlockRuntimeIds } from '@jsprismarine/prismarine/block/state/BlockRuntimeIds';
 import { expect, it } from 'vitest';
@@ -159,6 +161,9 @@ const registry = (): ItemRegistry => {
 };
 
 const stackOf = (identifier: string): ItemStack => new ItemStack(registry().holder(identifier), 1);
+
+/** One entity runtime over every vanilla item, which the dropped stack scenarios share. */
+let droppedStackRuntime: ReturnType<typeof entityFixture>['runtime'] | undefined;
 
 const player = testSource();
 
@@ -594,6 +599,33 @@ const scenarios: readonly BehaviorScenario<ItemSubject>[] = [
             return at.x === x + 0.5 && at.y === y && at.z === z + 0.5
                 ? undefined
                 : `it spawned at ${at.x}, ${at.y}, ${at.z}, Java spawns in the water at ${x + 0.5}, ${y}, ${z + 0.5}`;
+        }
+    },
+    {
+        name: 'damage-resistant-stack',
+        aspects: () => ['minecraft:damage_resistant'],
+        java: 'A dropped stack of an item whose minecraft:damage_resistant names a damage type tag takes no damage of that kind: netherite lies in lava and fire, a nether star through a blast.',
+        reference: 'Java ItemEntity.hurtServer and the data/minecraft/items damage_resistant component',
+        subjects: () => withComponent('minecraft:damage_resistant'),
+        idOf: (subject) => subject.javaId,
+        run: (subject) => {
+            const types = field(subject.components['minecraft:damage_resistant'], 'types');
+            const causes: Readonly<Record<string, readonly string[]>> = {
+                '#minecraft:is_fire': ['lava', 'fire'],
+                '#minecraft:is_explosion': ['entity_explosion']
+            };
+            const resisted = typeof types === 'string' ? causes[types] : undefined;
+            if (resisted === undefined) return `no server damage is mapped for Java's ${String(types)}`;
+            const runtime = (droppedStackRuntime ??= entityFixture(new TestEntityWorld(), {
+                itemDefinitions: vanillaItemDefinitions()
+            }).runtime);
+            const stack = runtime.droppedItems.spawn(
+                { x: 0.5, y: FLOOR_Y + 1, z: 0.5 },
+                { stack: { name: subject.bedrock, count: 1 } }
+            );
+            if (stack === undefined) return `${subject.bedrock} does not drop as an item`;
+            const lost = resisted.filter((cause) => !runtime.droppedItems.resistsDamage(stack, cause));
+            return lost.length === 0 ? undefined : `a dropped stack of it takes ${lost.join(' and ')} damage`;
         }
     },
     {
