@@ -840,10 +840,29 @@ describe('placement', () => {
         });
     });
 
-    it('spawns the entity a minecart or stand names outright', () => {
+    it('puts a minecart only on a rail, as the entity its item names, raised on a slope', () => {
+        const recording = withWorld({ tags: { 'minecraft:rails': ['minecraft:rail', 'minecraft:golden_rail'] } });
+        expect(useOn(stackOf('minecraft:hopper_minecart'))).toBeUndefined();
+
+        useOn(stackOf('minecraft:hopper_minecart'), testBlock('minecraft:rail', { x: 2, y: 64, z: 3 }));
+        useOn(
+            stackOf('minecraft:minecart'),
+            testBlock('minecraft:golden_rail', { x: 0, y: 64, z: 0 }, { rail_direction: 2 })
+        );
+        expect(recording.performed('spawn-entity')).toMatchObject([
+            { identifier: 'minecraft:hopper_minecart', position: { x: 2.5, y: 64.0625, z: 3.5 } },
+            { identifier: 'minecraft:minecart', position: { x: 0.5, y: 64.5625, z: 0.5 } }
+        ]);
+    });
+
+    it('lands a boat where the click hit, an armor stand centered, and a cushion only on top', () => {
         const recording = withWorld();
-        useOn(stackOf('minecraft:hopper_minecart'));
-        expect(recording.performed('spawn-entity').map((action) => action.identifier)).toEqual(['minecraft:minecart']);
+        useOn(stackOf('minecraft:oak_boat'), testBlock('minecraft:stone'), 'up', { x: 0.25, y: 1, z: 0.75 });
+        useOn(stackOf('minecraft:armor_stand'), testBlock('minecraft:stone'), 'north', { x: 0.25, y: 0.5, z: 0 });
+        expect(recording.performed('spawn-entity')).toMatchObject([
+            { identifier: 'minecraft:boat', position: { x: 0.25, y: 65, z: 0.75 } },
+            { identifier: 'minecraft:armor_stand', position: { x: 0.5, y: 64, z: -0.5 } }
+        ]);
     });
 
     it('lets the host validate end crystal placement before consuming the stack', () => {

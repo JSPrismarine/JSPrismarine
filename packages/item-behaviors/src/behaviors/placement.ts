@@ -58,7 +58,6 @@ const PLACED_BASES: readonly (readonly [base: string, entity: string])[] = [
     ['chest_raft', 'chest_boat'],
     ['boat', 'boat'],
     ['raft', 'boat'],
-    ['minecart', 'minecart'],
     ['cushion', 'cushion']
 ];
 
@@ -75,6 +74,8 @@ export const placedEntityOf = (identifier: string): { readonly entity: string; r
     if (override !== undefined) return { entity: override };
 
     const bare = identifier.replace(/^minecraft:/, '');
+    // Each minecart is an entity of its own in Bedrock, named as its item is.
+    if (bare.endsWith('minecart')) return { entity: identifier };
     for (const [base, entity] of PLACED_BASES) {
         if (bare === base) return { entity: `minecraft:${entity}` };
         if (bare.endsWith(`_${base}`)) {
@@ -132,7 +133,17 @@ export const spawnEggBehavior: ItemBehaviorSpec = {
     }
 };
 
-/** Boats, rafts, minecarts, cushions, end crystals, armor stands and paintings. */
+/** How far above its rail's cell a placed minecart starts. */
+const MINECART_RAIL_LIFT = 0.0625;
+
+/**
+ * Boats, rafts, minecarts, cushions, end crystals, armor stands and paintings.
+ *
+ * @javaSee MinecartItem.useOn
+ * @javaSee BoatItem.use
+ * @javaSee ArmorStandItem.useOn
+ * @javaSee CushionItem.useOn
+ */
 export const entityPlacementBehavior: ItemBehaviorSpec = {
     name: 'vanilla:entity_placement',
     hooks: ['onUseOn'],
@@ -161,11 +172,50 @@ export const entityPlacementBehavior: ItemBehaviorSpec = {
             return { onUseOn };
         }
 
-        const onUseOn: ItemHooks['onUseOn'] = ({ itemStack, source, block, blockFace }) => {
+        if (context.identifier.endsWith('minecart')) {
+            // Java's `MinecartItem.useOn` puts a cart only on a rail, at the bottom center of the
+            // rail's cell, raised a sixteenth, and half a block more on a slope.
+            const onUseOn: ItemHooks['onUseOn'] = ({ itemStack, source, block }) => {
+                if (!context.world.includes({ kind: 'tag', tag: 'minecraft:rails' }, block.identifier))
+                    return undefined;
+                const direction = block.states['rail_direction'];
+                const slope = typeof direction === 'number' && direction >= 2 && direction <= 5 ? 0.5 : 0;
+                context.world.perform({
+                    kind: 'spawn-entity',
+                    identifier: placed.entity,
+                    position: {
+                        x: block.position.x + 0.5,
+                        y: block.position.y + MINECART_RAIL_LIFT + slope,
+                        z: block.position.z + 0.5
+                    }
+                });
+                return { stack: consumeOne(itemStack, context.world.stateOf(source).creative) };
+            };
+
+            return { onUseOn };
+        }
+
+        // An armor stand stands at the bottom center of the cell against the face; a cushion
+        // goes only on top of a block, centered, at the height the click hit; a boat lands
+        // where the click hit the block.
+        const onUseOn: ItemHooks['onUseOn'] = ({ itemStack, source, block, blockFace, faceLocation }) => {
+            const cushion = placed.entity === 'minecraft:cushion';
+            if (cushion && blockFace !== 'up') return undefined;
+            const cell = againstFace(block, blockFace);
+            const position =
+                placed.entity === 'minecraft:armor_stand'
+                    ? { x: cell.x + 0.5, y: cell.y, z: cell.z + 0.5 }
+                    : cushion
+                      ? { x: block.position.x + 0.5, y: block.position.y + faceLocation.y, z: block.position.z + 0.5 }
+                      : {
+                            x: block.position.x + faceLocation.x,
+                            y: block.position.y + faceLocation.y,
+                            z: block.position.z + faceLocation.z
+                        };
             context.world.perform({
                 kind: 'spawn-entity',
                 identifier: placed.entity,
-                position: againstFace(block, blockFace),
+                position,
                 ...(placed.variant === undefined ? {} : { data: { variant: placed.variant } })
             });
             return { stack: consumeOne(itemStack, context.world.stateOf(source).creative) };
