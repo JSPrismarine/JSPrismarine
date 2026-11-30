@@ -951,10 +951,10 @@ const placedAt = (type: string) => ({
 
 const enchantmentEffectScenario: BehaviorScenario<GameplaySubject> = {
     name: 'enchantment-damage-and-protection',
-    java: "Each damage enchantment adds its file's damage at each level to a blow against the mobs it names and nothing against others, and each protection enchantment adds its file's protection at each level against the damage it names and nothing against other damage.",
+    java: "Knockback adds its file's knockback levels to a blow, each damage enchantment adds its file's damage at each level to a blow against the mobs it names and nothing against others, and each protection enchantment adds its file's protection at each level against the damage it names and nothing against other damage.",
     reference: 'Java EnchantmentHelper.modifyDamage and getDamageProtection over data/minecraft/enchantment',
     subjects: () =>
-        [...Object.keys(MELEE_ENCHANTMENTS), ...Object.keys(PROTECTION_ENCHANTMENTS)].map((id) =>
+        [...Object.keys(MELEE_ENCHANTMENTS), ...Object.keys(PROTECTION_ENCHANTMENTS), 'minecraft:knockback'].map((id) =>
             subject('enchantment', id)
         ),
     idOf: (entry) => entry.id,
@@ -962,6 +962,25 @@ const enchantmentEffectScenario: BehaviorScenario<GameplaySubject> = {
     run: (entry) => {
         const id = entry.id.slice('enchantment/'.length);
         const content = serverContent();
+        if (id === 'minecraft:knockback') {
+            const java = javaEnchantmentLinear(id, 'minecraft:knockback');
+            if (java === undefined) return 'the vanilla knockback file gives no linear knockback';
+            for (let level = 1; level <= 2; level++) {
+                const weapon = new Item({ name: 'minecraft:diamond_sword', enchantments: { [id]: level } });
+                const levels = meleeEnchantmentBonus(
+                    {
+                        content,
+                        weapon,
+                        victim: placedAt('minecraft:cow'),
+                        source: { cause: DamageCause.Attack, attacker: null, projectile: null }
+                    },
+                    7
+                ).knockbackLevels;
+                if (Math.abs(levels - java(level)) > 1e-6)
+                    return `level ${level} adds ${levels} knockback, Java ${java(level)}`;
+            }
+            return undefined;
+        }
         const reaches = MELEE_ENCHANTMENTS[id];
         if (reaches !== undefined) {
             const java = javaEnchantmentLinear(id, 'minecraft:damage');
