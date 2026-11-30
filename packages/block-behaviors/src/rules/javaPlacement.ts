@@ -185,6 +185,17 @@ const horizontalFacing =
     (input, java) =>
         withProperties(java, { facing: turn(horizontalDirection(input.yaw)) });
 
+/**
+ * A rail lies along the axis the placer faces, Java's `BaseRailBlock.getStateForPlacement`:
+ * east to west facing either of those, north to south otherwise. Its neighbors bend it after.
+ *
+ * @javaSource BaseRailBlock.getStateForPlacement
+ */
+const rail: PlacementRule = (input, java) => {
+    const facing = horizontalDirection(input.yaw);
+    return withProperties(java, { shape: facing === 'east' || facing === 'west' ? 'east_west' : 'north_south' });
+};
+
 /** A rule that sets `facing` from the direction nearest to the look, in all six directions. */
 const nearestFacing =
     (turn: (face: BlockFace) => BlockFace): PlacementRule =>
@@ -678,6 +689,8 @@ const RULES = {
     StonecutterBlock: horizontalFacing(opposite),
     TripWireHookBlock: firstWall(opposite, onSturdyWall),
     VaultBlock: horizontalFacing(opposite),
+    BaseRailBlock: rail,
+    CopperChestBlock: horizontalFacing(opposite),
     BaseCoralWallFanBlock: firstWall(opposite, onSturdyWall),
     WallBannerBlock: firstWall(opposite, onSolidWall),
     WallHangingSignBlock: wallHangingSign,
@@ -736,6 +749,10 @@ const EXACT: Readonly<Record<string, PlacementRuleName>> = {
     stonecutter: 'StonecutterBlock',
     tripwire_hook: 'TripWireHookBlock',
     vault: 'VaultBlock',
+    rail: 'BaseRailBlock',
+    powered_rail: 'BaseRailBlock',
+    detector_rail: 'BaseRailBlock',
+    activator_rail: 'BaseRailBlock',
     mangrove_propagule: 'MangrovePropaguleBlock',
     wall_torch: 'WallTorchBlock',
     soul_wall_torch: 'WallTorchBlock',
@@ -766,7 +783,8 @@ const SUFFIXES: readonly (readonly [string, PlacementRuleName])[] = [
     ['_leaves', 'LeavesBlock'],
     ['_shelf', 'ShelfBlock'],
     ['_bed', 'AbstractBedBlock'],
-    ['anvil', 'AnvilBlock']
+    ['anvil', 'AnvilBlock'],
+    ['copper_chest', 'CopperChestBlock']
 ];
 
 /**

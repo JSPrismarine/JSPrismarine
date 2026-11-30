@@ -195,6 +195,14 @@ export const soilFamily = defineFamily(
     {
         onPlace: (event, world) => {
             if (isFallingBlock(event.block.identifier)) scheduleFall(world, event.block);
+            // Java's `FarmBlock` and `DirtPathBlock.getStateForPlacement` give dirt under a block
+            // that would crush them.
+            const name = bareName(event.block.identifier);
+            if ((name === 'farmland' || name === 'grass_path') && event.placedBy !== undefined) {
+                if (isSolidSupport(world, offset(event.block.position, 'up'))) {
+                    world.setBlock(event.block.position, sibling(event.block.identifier, 'dirt'), {});
+                }
+            }
         },
         onNeighborChanged: (event, world) => {
             if (isFallingBlock(event.block.identifier)) {

@@ -638,3 +638,15 @@ describe('railFamily', () => {
         expect(harness.dimension.stateAt(origin, 'rail_data_bit')).toBe(false);
     });
 });
+
+describe('redstone lamp placement', () => {
+    it("lights a lamp placed beside power, as Java's RedstoneLampBlock.getStateForPlacement does", () => {
+        const harness = bindFamily(redstoneFamily, 'minecraft:redstone_lamp');
+        harness.dimension.set(origin, 'minecraft:redstone_lamp');
+        harness.dimension.setPower(origin, 15);
+
+        harness.place(origin);
+
+        expect(harness.dimension.identifierAt(origin)).toBe('minecraft:lit_redstone_lamp');
+    });
+});

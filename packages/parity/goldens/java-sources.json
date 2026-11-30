@@ -68,6 +68,7 @@
         "BaseCoralWallFanBlock.canSurvive": "net/minecraft/world/level/block/BaseCoralWallFanBlock.canSurvive(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;)Z",
         "BaseCoralWallFanBlock.getStateForPlacement": "net/minecraft/world/level/block/BaseCoralWallFanBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;",
         "BasePressurePlateBlock.canSurvive": "net/minecraft/world/level/block/BasePressurePlateBlock.canSurvive(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;)Z",
+        "BaseRailBlock.getStateForPlacement": "net/minecraft/world/level/block/BaseRailBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;",
         "BaseTorchBlock.canSurvive": "net/minecraft/world/level/block/BaseTorchBlock.canSurvive(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;)Z",
         "Bee$BeeWanderGoal.findPos": "net/minecraft/world/entity/animal/bee/Bee$BeeWanderGoal.findPos()Lnet/minecraft/world/phys/Vec3;",
         "BeehiveBlock.getStateForPlacement": "net/minecraft/world/level/block/BeehiveBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;",
@@ -3631,6 +3632,9 @@
         },
         "net/minecraft/world/level/block/BasePressurePlateBlock.canSurvive(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;)Z": {
             "26.3": "sha256:3f1a9096527636db38d12bdaa007eb29d4deabe4921b0b8ac878e87b4e9d1467"
+        },
+        "net/minecraft/world/level/block/BaseRailBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;": {
+            "26.3": "sha256:8ebdd63c9c739ebfb6122a727b9a005ee0799dc040853353c66d1ab052576d5c"
         },
         "net/minecraft/world/level/block/BaseTorchBlock.canSurvive(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;)Z": {
             "26.3": "sha256:713521d67787a5da7d707cacc7184b05b7f67c6a23479dc600ad4bceca55f040"

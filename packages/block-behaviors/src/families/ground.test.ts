@@ -634,3 +634,15 @@ describe('dripstoneFamily', () => {
         ]);
     });
 });
+
+describe('soilFamily placement', () => {
+    it("turns farmland placed under a solid block to dirt, as Java's FarmBlock.getStateForPlacement does", () => {
+        const harness = bindFamily(soilFamily, 'minecraft:farmland');
+        harness.dimension.set({ x: 0, y: 5, z: 0 }, 'minecraft:stone');
+        harness.dimension.set(origin, 'minecraft:farmland', { moisturized_amount: 0 });
+
+        harness.place(origin);
+
+        expect(harness.dimension.identifierAt(origin)).toBe('minecraft:dirt');
+    });
+});

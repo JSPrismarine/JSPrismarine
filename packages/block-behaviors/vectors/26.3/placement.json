@@ -12856,7 +12856,7 @@
         },
         {
             "class": "BaseRailBlock",
-            "ported": false,
+            "ported": true,
             "blocks": [
                 {
                     "block": "minecraft:powered_rail"
@@ -14127,7 +14127,7 @@
         },
         {
             "class": "BaseRailBlock",
-            "ported": false,
+            "ported": true,
             "blocks": [
                 {
                     "block": "minecraft:rail"

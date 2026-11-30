@@ -559,6 +559,11 @@ export const redstoneFamily = defineFamily(
         onPlace: (event, world) => {
             const block = event.block;
             const name = bareName(block.identifier);
+            // Java's `RedstoneLampBlock.getStateForPlacement` lights a lamp placed beside power.
+            if (name === LAMP_PAIR.off && event.placedBy !== undefined && world.redstonePower(block.position) > 0) {
+                swapPair(world, block, LAMP_PAIR, true);
+                return;
+            }
             if (name === TORCH_PAIR.on || name === TORCH_PAIR.off) {
                 if (popWithoutSupport(world, block, torchSupportFace(block))) return;
                 scheduleTorchToggle(world, block);

@@ -10,7 +10,7 @@ import { defineFamily } from '../family';
 import type { HorizontalFace } from '../geometry';
 import { axisOfFace, compassDirectionOf, HORIZONTAL_FACES, offset, opposite } from '../geometry';
 import { placementFacing } from '../rules/placement';
-import { isWater } from '../identifiers';
+import { AIR, isWater, isWaterOrWaterPlant } from '../identifiers';
 import { emptyContainer, slotsOf, spillContainer } from '../rules/container';
 import { fallOneStep, isFallingBlock, scheduleFall } from '../rules/gravity';
 import { bucketContents, bucketOf, isEmptyBucket, isGlassBottle, isIgniter, isWaterBottle } from '../rules/heldItem';
@@ -229,6 +229,15 @@ export const furnaceFamily = defineFamily(
                     const cardinal = bareName(event.block.identifier).endsWith('campfire') ? facing : opposite(facing);
                     setStates(world, event.block, { 'minecraft:cardinal_direction': cardinal });
                 }
+            }
+            // Java's `CampfireBlock.getStateForPlacement` lights a campfire only out of water.
+            if (
+                hasState(event.block, 'extinguished') &&
+                !stateBoolean(event.block, 'extinguished') &&
+                isWaterOrWaterPlant(event.previous?.identifier ?? AIR)
+            ) {
+                // The facing written above is in the world, not in the event's block.
+                setStates(world, world.getBlock(event.block.position) ?? event.block, { extinguished: true });
             }
             const previousVariant =
                 event.previous === undefined ? undefined : furnaceVariant(event.previous.identifier);

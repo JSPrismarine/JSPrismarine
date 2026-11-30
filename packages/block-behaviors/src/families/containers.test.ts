@@ -516,3 +516,23 @@ describe('utilityFamily', () => {
         expect(harness.dimension.scheduled).toHaveLength(1);
     });
 });
+
+describe('campfire placement', () => {
+    it("puts out a campfire placed into water and keeps the placer's facing, as Java's CampfireBlock does", () => {
+        const at = { x: 0, y: 1, z: 0 };
+        const harness = bindFamily(furnaceFamily, 'minecraft:campfire');
+        harness.dimension.set(at, 'minecraft:campfire', {
+            extinguished: false,
+            'minecraft:cardinal_direction': 'south'
+        });
+
+        // Yaw 90 looks west.
+        harness.place(at, {
+            previous: { identifier: 'minecraft:water', states: { liquid_depth: 0 } },
+            placedBy: { identifier: 'minecraft:player', position: { x: 0.5, y: 2, z: 0.5 }, yaw: 90, pitch: 0 }
+        });
+
+        expect(harness.dimension.stateAt(at, 'extinguished')).toBe(true);
+        expect(harness.dimension.stateAt(at, 'minecraft:cardinal_direction')).toBe('west');
+    });
+});

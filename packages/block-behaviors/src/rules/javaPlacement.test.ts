@@ -239,3 +239,15 @@ describe('stacking onto the same block', () => {
         expect(stackedStateOf(snow(3))?.states['height']).toBe(3);
     });
 });
+
+describe('rail placement', () => {
+    it("lies along the axis the placer faces, as Java's BaseRailBlock.getStateForPlacement does", () => {
+        // Yaw 90 looks west.
+        expect(place('minecraft:rail', input(worldWith('down'), 'up', { yaw: 90 }))).toEqual(
+            bedrock('minecraft:rail', { shape: 'east_west' })
+        );
+        expect(place('minecraft:rail', input(worldWith('down'), 'up', { yaw: 0 }))).toEqual(
+            bedrock('minecraft:rail', { shape: 'north_south' })
+        );
+    });
+});
