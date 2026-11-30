@@ -320,6 +320,76 @@ describe('a workstation screen', () => {
         });
     });
 
+    describe('the grindstone', () => {
+        it('merges two worn tools of one kind with 5 % of the maximum besides, and spends both', async () => {
+            const { inventory, run, open } = scene(openScreen(WindowTypes.GRINDSTONE));
+            const max = pickaxe().getMaxDurability();
+            const worn = () => {
+                const tool = pickaxe();
+                tool.durability = 100;
+                return tool;
+            };
+            inventory.container('inventory').set(0, worn());
+            inventory.container('inventory').set(1, worn());
+
+            await run([placeInWorkstation(ContainerUiId.GRINDSTONE_INPUT_CONTAINER)]);
+            await run([
+                {
+                    requestId: -7,
+                    actions: [
+                        {
+                            type: ItemStackRequestActionType.PLACE,
+                            count: 1,
+                            source: slot(1),
+                            destination: slot(0, ContainerUiId.GRINDSTONE_ADDITIONAL_CONTAINER)
+                        }
+                    ],
+                    filterStrings: [],
+                    filterStringCause: 0
+                }
+            ]);
+            const response = await run([
+                {
+                    requestId: -9,
+                    actions: [
+                        { type: ItemStackRequestActionType.CRAFT_REPAIR_AND_DISENCHANT, repetitions: 1 },
+                        {
+                            type: ItemStackRequestActionType.PLACE,
+                            count: 1,
+                            source: slot(0, ContainerUiId.CREATED_OUTPUT),
+                            destination: slot(9)
+                        }
+                    ],
+                    filterStrings: [],
+                    filterStringCause: 0
+                }
+            ]);
+
+            expect(response.responses.at(-1)?.result).toBe(ItemStackResponseResult.OK);
+            // Java's `GrindstoneMenu.mergeItems`: both durabilities and `max * 5 / 100`.
+            expect(inventory.container('inventory').get(9)?.getDurability()).toBe(
+                Math.min(max, 200 + Math.trunc((max * 5) / 100))
+            );
+            expect(open.inputs[0]).toBeNull();
+            expect(open.inputs[1]).toBeNull();
+        });
+
+        it('refuses a grindstone craft with no grindstone open', async () => {
+            const { run } = scene(openScreen(WindowTypes.ANVIL));
+
+            const response = await run([
+                {
+                    requestId: -11,
+                    actions: [{ type: ItemStackRequestActionType.CRAFT_REPAIR_AND_DISENCHANT, repetitions: 1 }],
+                    filterStrings: [],
+                    filterStringCause: 0
+                }
+            ]);
+
+            expect(response.responses[0]?.result).toBe(ItemStackResponseResult.ERROR);
+        });
+    });
+
     describe('the anvil', () => {
         it('repairs two of the same item and gives it the typed name', async () => {
             const { inventory, run, open } = scene(openScreen(WindowTypes.ANVIL));

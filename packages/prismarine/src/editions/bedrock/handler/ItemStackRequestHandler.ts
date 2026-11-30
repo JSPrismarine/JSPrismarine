@@ -45,6 +45,7 @@ import { refreshEnchantOptions } from '../../../enchantment/enchantingTable';
 import {
     takeAnvilResult,
     takeEnchantOption,
+    takeGrindstoneResult,
     WORKSTATION_ITEM,
     WORKSTATION_MATERIAL,
     workstationContainerId,
@@ -1030,6 +1031,32 @@ export default class ItemStackRequestHandler implements InputLaneHandler<ItemSta
                         created = result.stack;
                         for (const slot of [WORKSTATION_ITEM, WORKSTATION_MATERIAL]) {
                             touch([WORKSTATION, slot, workstationContainerId(open, slot), 0]);
+                        }
+                        break;
+                    }
+
+                    case ItemStackRequestActionType.CRAFT_REPAIR_AND_DISENCHANT: {
+                        // The grindstone: both inputs go into what comes out, and the experience
+                        // the enchantments taken off were worth drops at the block as orbs.
+                        if (open?.screen !== WindowTypes.GRINDSTONE) return deny('no grindstone is open');
+                        const world = context.session.getWorld();
+                        const result = takeGrindstoneResult(open, services.content, (bound) =>
+                            Math.floor(world.getServer().getRandom()() * bound)
+                        );
+                        if (result === undefined) return deny('the grindstone makes nothing of its inputs');
+
+                        created = result.stack;
+                        for (const slot of [WORKSTATION_ITEM, WORKSTATION_MATERIAL]) {
+                            touch([WORKSTATION, slot, workstationContainerId(open, slot), 0]);
+                        }
+                        if (result.experience > 0) {
+                            const at = open.position;
+                            world
+                                .dataEntities()
+                                .runtime.experienceOrbs.award(
+                                    { x: at.getX() + 0.5, y: at.getY() + 0.5, z: at.getZ() + 0.5 },
+                                    result.experience
+                                );
                         }
                         break;
                     }
