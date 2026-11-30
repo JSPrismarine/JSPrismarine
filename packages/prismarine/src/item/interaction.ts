@@ -36,6 +36,7 @@ import { refreshEnchantOptions } from '../enchantment/enchantingTable';
 import { blockContainerOf } from '../inventory/blockContainers';
 import { isRespawnBlock, respawnBlockExplodesIn, respawnBlockWorksIn } from '../world/RespawnPoint';
 import { fillContainerLoot } from '../inventory/containerLoot';
+import { luckOf } from '../entity/luck';
 import { openContainerContents, restorePlacedContents } from '../inventory/containerStore';
 import type { ContentPosition } from '../content/world/adapter';
 import type { ServerContent } from '../content/ServerContent';
@@ -498,7 +499,13 @@ const openContainer = (interaction: BlockInteraction, block: HookBlock): boolean
     const at = new Vector3(interaction.position.x, interaction.position.y, interaction.position.z);
     // Before the read, because this is the open that fills a generated chest: a structure
     // leaves the table and the seed on the block entity and the first open rolls them.
-    fillContainerLoot(interaction.content, player.getWorld(), interaction.position, block.identifier);
+    fillContainerLoot(
+        interaction.content,
+        player.getWorld(),
+        interaction.position,
+        block.identifier,
+        luckOf(player.getStatusEffects?.() ?? [])
+    );
 
     // Read through the same module the request path writes through, so the slots a player is
     // shown and the slots they can then move a stack through are one list in one order.

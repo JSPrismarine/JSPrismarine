@@ -1105,6 +1105,11 @@
                 "import": "./dist/content/world/views.js",
                 "module": "./dist/content/world/views.js"
             },
+            "./entity/luck": {
+                "types": "./dist/entity/luck.d.ts",
+                "import": "./dist/entity/luck.js",
+                "module": "./dist/entity/luck.js"
+            },
             "./entity/criticalHit": {
                 "types": "./dist/entity/criticalHit.d.ts",
                 "import": "./dist/entity/criticalHit.js",
@@ -2832,6 +2837,10 @@
         "./content/world/views": {
             "jsprismarine:dist": "./dist/content/world/views.js",
             "default": "./src/content/world/views.ts"
+        },
+        "./entity/luck": {
+            "jsprismarine:dist": "./dist/entity/luck.js",
+            "default": "./src/entity/luck.ts"
         },
         "./entity/criticalHit": {
             "jsprismarine:dist": "./dist/entity/criticalHit.js",

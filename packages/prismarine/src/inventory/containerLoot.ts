@@ -151,7 +151,13 @@ const storedSeed = (nbt: NBTTagCompound): bigint =>
     nbt.has(LOOT_SEED_TAG) ? BigInt(nbt.getLong(LOOT_SEED_TAG, BigInt(nbt.getNumber(LOOT_SEED_TAG, 0)))) : 0n;
 
 /** Fills one block entity, or leaves it alone when it carries no unrolled table. */
-const fillOne = (content: ServerContent, world: ContainerLootWorld, at: ContentPosition, slots: number): boolean => {
+const fillOne = (
+    content: ServerContent,
+    world: ContainerLootWorld,
+    at: ContentPosition,
+    slots: number,
+    luck: number
+): boolean => {
     const chunk = world.getLoadedChunk(at.x >> 4, at.z >> 4);
     const standing = chunk?.getBlockEntity(at.x, at.y, at.z);
     if (chunk === null || chunk === undefined || standing === null || standing === undefined) return false;
@@ -170,7 +176,9 @@ const fillOne = (content: ServerContent, world: ContainerLootWorld, at: ContentP
         parameters: { origin: { x: at.x, y: at.y, z: at.z } },
         // What points a shipwreck's or a buried treasure's map at a structure of this world.
         level: lootLevelOf(world),
-        random: seededRandom(source)
+        random: seededRandom(source),
+        // The opener's luck, as Java's `RandomizableContainer.unpackLootTable` passes it.
+        luck
     });
 
     const record = blockEntityRecord(nbt);
@@ -202,24 +210,26 @@ const fillOne = (content: ServerContent, world: ContainerLootWorld, at: ContentP
  *
  * @param at - The block whose screen is opening.
  * @param identifier - The block standing there, which decides how many slots it has.
+ * @param luck - The opener's luck, which weights the entries a table gives a `quality`.
  * @returns Whether anything was rolled, so a caller that sends the contents knows they changed.
  */
 export const fillContainerLoot = (
     content: ServerContent,
     world: ContainerLootWorld,
     at: ContentPosition,
-    identifier: string
+    identifier: string,
+    luck = 0
 ): boolean => {
     // The same answer the open itself uses, so a workstation whose slots live in the player's
     // own window - a crafting table, a grindstone - is not offered a chest's 27 to fill.
     const slots = blockContainerOf(identifier)?.slots ?? 0;
     if (slots === 0) return false;
 
-    const filled = fillOne(content, world, at, slots);
+    const filled = fillOne(content, world, at, slots, luck);
 
     const chunk = world.getLoadedChunk(at.x >> 4, at.z >> 4);
     const standing = chunk?.getBlockEntity(at.x, at.y, at.z);
     const partner = standing ? pairedPosition(blockEntityRecord(standing.toNBT())) : undefined;
 
-    return (partner === undefined ? false : fillOne(content, world, partner, slots)) || filled;
+    return (partner === undefined ? false : fillOne(content, world, partner, slots, luck)) || filled;
 };
