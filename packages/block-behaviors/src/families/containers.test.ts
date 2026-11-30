@@ -112,6 +112,62 @@ describe('containerFamily', () => {
         });
     });
 
+    describe('copper chests', () => {
+        const placer = { identifier: 'minecraft:player', position: origin, yaw: 0 };
+        const east = { x: origin.x + 1, y: origin.y, z: origin.z };
+        const facingNorth = { 'minecraft:cardinal_direction': 'north' };
+        const pairWith = (placed: string, partner: string) => {
+            const harness = bindFamily(containerFamily, placed);
+            harness.dimension.set(east, partner, facingNorth);
+            harness.dimension.setBlockData(east, { capacity: 27, items: [] });
+            harness.dimension.set(origin, placed, { 'minecraft:cardinal_direction': 'south' });
+            harness.place(origin, { placedBy: placer, face: 'up' });
+            return harness;
+        };
+
+        it("pairs with a copper chest of another stage and becomes the less oxidized, as Java's CopperChestBlock does", () => {
+            const harness = pairWith('minecraft:weathered_copper_chest', 'minecraft:exposed_copper_chest');
+
+            expect(pairedPosition(harness.dimension.getBlockData(origin))).toEqual(east);
+            expect(harness.dimension.identifierAt(origin)).toBe('minecraft:exposed_copper_chest');
+        });
+
+        it('comes down unwaxed when only one of the pair was waxed', () => {
+            const harness = pairWith('minecraft:waxed_copper_chest', 'minecraft:oxidized_copper_chest');
+
+            expect(harness.dimension.identifierAt(origin)).toBe('minecraft:copper_chest');
+        });
+
+        it('never pairs a copper chest with a wooden one', () => {
+            const harness = pairWith('minecraft:copper_chest', 'minecraft:chest');
+
+            expect(pairedPosition(harness.dimension.getBlockData(origin))).toBeUndefined();
+        });
+
+        it('turns into what its partner became, so a pair waxes and oxidizes as one', () => {
+            const harness = pairWith('minecraft:copper_chest', 'minecraft:copper_chest');
+            harness.dimension.set(origin, 'minecraft:waxed_copper_chest', facingNorth);
+
+            harness.neighborChanged(east, 'west');
+
+            expect(harness.dimension.identifierAt(east)).toBe('minecraft:waxed_copper_chest');
+        });
+
+        it('oxidizes the left half of a pair on a random tick and leaves the right half to follow', () => {
+            // Both face north, so the chest at the origin has its partner clockwise, to the east,
+            // which makes it Java's left half.
+            const harness = pairWith('minecraft:copper_chest', 'minecraft:copper_chest');
+
+            harness.dimension.queueRandom(0);
+            harness.randomTick(east);
+            expect(harness.dimension.identifierAt(east)).toBe('minecraft:copper_chest');
+
+            harness.dimension.queueRandom(0);
+            harness.randomTick(origin);
+            expect(harness.dimension.identifierAt(origin)).toBe('minecraft:exposed_copper_chest');
+        });
+    });
+
     it('spills a chest and keeps a shulker box packed', () => {
         const chest = bindFamily(containerFamily, 'minecraft:chest');
         chest.dimension.set(origin, 'minecraft:chest');

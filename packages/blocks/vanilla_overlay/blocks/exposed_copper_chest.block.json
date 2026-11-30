@@ -22,14 +22,15 @@
                 "origin": [-7.6, 0, -7.6],
                 "size": [15.2, 15.2, 15.2]
             },
-            "jsprismarine:behavior": "jsprismarine:copper",
+            "jsprismarine:behavior": "jsprismarine:container",
             "jsprismarine:block_properties": {
                 "friction": 0.6,
                 "random_tick": true,
                 "requires_correct_tool": true,
                 "push_reaction": "push_pull",
                 "source": "java"
-            }
+            },
+            "jsprismarine:container_open_sound": "random.chestopen"
         }
     }
 }

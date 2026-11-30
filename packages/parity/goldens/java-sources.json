@@ -258,6 +258,9 @@
         "ComponentUtils.DEFAULT_SEPARATOR_TEXT": "net/minecraft/network/chat/ComponentUtils.DEFAULT_SEPARATOR_TEXT",
         "Consumable.STREAM_CODEC": "net/minecraft/world/item/component/Consumable.STREAM_CODEC",
         "ConsumeEffect.STREAM_CODEC": "net/minecraft/world/item/consume_effects/ConsumeEffect.STREAM_CODEC",
+        "CopperChestBlock.chestCanConnectTo": "net/minecraft/world/level/block/CopperChestBlock.chestCanConnectTo(Lnet/minecraft/world/level/block/state/BlockState;)Z",
+        "CopperChestBlock.getLeastOxidizedChestOfConnectedBlocks": "net/minecraft/world/level/block/CopperChestBlock.getLeastOxidizedChestOfConnectedBlocks(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/level/block/state/BlockState;",
+        "CopperChestBlock.updateShape": "net/minecraft/world/level/block/CopperChestBlock.updateShape(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/world/level/ScheduledTickAccess;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/util/RandomSource;)Lnet/minecraft/world/level/block/state/BlockState;",
         "CopperGolemStatueBlock.getStateForPlacement": "net/minecraft/world/level/block/CopperGolemStatueBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;",
         "CrafterBlock.getStateForPlacement": "net/minecraft/world/level/block/CrafterBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;",
         "Creaking.checkCanMove": "net/minecraft/world/entity/monster/creaking/Creaking.checkCanMove()Z",
@@ -3761,6 +3764,15 @@
         "net/minecraft/world/level/block/CommandBlock.tick(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/util/RandomSource;)V": {
             "26.3": "sha256:c778484264ff35dd69789bb83942b708949966178839f745b72fa93cdf2958dd",
             "26.4-pre-1": "sha256:c778484264ff35dd69789bb83942b708949966178839f745b72fa93cdf2958dd"
+        },
+        "net/minecraft/world/level/block/CopperChestBlock.chestCanConnectTo(Lnet/minecraft/world/level/block/state/BlockState;)Z": {
+            "26.3": "sha256:4f8bd368dbf54223d055b2f8362a387976fa3c5d244b9ff4aa83ae66751eafc9"
+        },
+        "net/minecraft/world/level/block/CopperChestBlock.getLeastOxidizedChestOfConnectedBlocks(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/level/block/state/BlockState;": {
+            "26.3": "sha256:9c21ccdbb02389e20006b6391f57cc1b296409c6501265d829ccaa96088b690a"
+        },
+        "net/minecraft/world/level/block/CopperChestBlock.updateShape(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/world/level/ScheduledTickAccess;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/util/RandomSource;)Lnet/minecraft/world/level/block/state/BlockState;": {
+            "26.3": "sha256:d2e180037cad602fd84513b3562a00fc680d41c99573b3fe34419509d2a6f4fd"
         },
         "net/minecraft/world/level/block/CopperGolemStatueBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;": {
             "26.3": "sha256:12b8854e09ce5a0001aea0ce981e4f46999e2736c1e0d9c9dfb2f5b6a030f891"

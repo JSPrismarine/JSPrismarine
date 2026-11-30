@@ -188,6 +188,9 @@ export const BLOCK_FAMILIES: readonly BlockFamilyRule[] = [
     // family weathers, waxes and scrapes as copper.
     { behavior: 'jsprismarine:torch', suffix: ['torch'] },
     { behavior: 'jsprismarine:lantern', contains: ['lantern'] },
+    // Ahead of copper: a copper chest is a chest that the container family pairs, fills and
+    // spills, and weathers, waxes and scrapes as copper.
+    { behavior: 'jsprismarine:container', contains: ['copper_chest'] },
     { behavior: 'jsprismarine:copper', contains: ['copper'] },
     { behavior: 'jsprismarine:candle', contains: ['candle'] },
     { behavior: 'jsprismarine:cake', contains: ['cake'] },

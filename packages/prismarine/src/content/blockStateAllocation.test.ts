@@ -45,7 +45,9 @@ describe('resolved block state allocation', { tags: ['real-data'] }, () => {
         // that set a flag, and when the bamboo and kelp blocks did the same and the bamboo shelf
         // joined the other shelves, and when every family with an `onPlace` or neighbor rule
         // took the `survivesPlacement` check, and when the ore family took a use, a step and a
-        // random tick for the redstone ores and the egg family a use for the dragon egg.
-        expect(digest).toBe('102903a97274213bd3ed3215235b3ca0ddd85d6ad633d0b192cef303ab0f0e49');
+        // random tick for the redstone ores and the egg family a use for the dragon egg, and when
+        // the copper chests joined the container family, which took a random tick and a neighbor
+        // rule for them.
+        expect(digest).toBe('26a5c319d0fbf1941c25a23af46f4453a4f83159a90ae4f38cb755e19eddd7c7');
     });
 });

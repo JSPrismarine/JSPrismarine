@@ -8,7 +8,7 @@ import { DEFAULT_PROVIDER_CONTEXT, evaluateNumberProvider } from '@jsprismarine/
 
 import { defineFamily } from '../family';
 import type { HorizontalFace } from '../geometry';
-import { axisOfFace, compassDirectionOf, HORIZONTAL_FACES, offset, opposite } from '../geometry';
+import { axisOfFace, compassDirectionOf, HORIZONTAL_FACES, offset, opposite, samePosition } from '../geometry';
 import { placementFacing } from '../rules/placement';
 import { AIR, isWater, isWaterOrWaterPlant } from '../identifiers';
 import { emptyContainer, slotsOf, spillContainer } from '../rules/container';
@@ -17,7 +17,8 @@ import { fallOneStep, isFallingBlock, scheduleFall } from '../rules/gravity';
 import { bucketContents, bucketOf, isEmptyBucket, isGlassBottle, isIgniter, isWaterBottle } from '../rules/heldItem';
 import { bareName, hasState, setStates, stateBoolean, stateNumber, stateString } from '../state';
 import type { BlockEntityData, WorldActions } from '../world';
-import { dropSelf } from './shared';
+import { copperIdentifier, parseCopperName } from '../rules/weathering';
+import { dropSelf, weatherOnRandomTick } from './shared';
 
 /**
  * The position a chest's block entity records as its pair, or undefined when
@@ -104,10 +105,50 @@ const chestFacingOf = (block: HookBlock): HorizontalFace | undefined => {
     return HORIZONTAL_FACES.find((face) => face === facing);
 };
 
-/** A chest of a kind at a position that has no partner yet, which is Java's single chest. */
+/** Whether a block is one of the copper chests, at any stage of oxidation, waxed or not. */
+const isCopperChest = (identifier: string): boolean => parseCopperName(identifier)?.shape === 'copper_chest';
+
+/**
+ * Whether a chest pairs with another block: a chest of its own kind, or for a copper chest any
+ * copper chest, whatever its oxidation or wax.
+ *
+ * @javaSource CopperChestBlock.chestCanConnectTo
+ */
+const chestsConnect = (chest: string, other: string): boolean =>
+    chest === other || (isCopperChest(chest) && isCopperChest(other));
+
+/**
+ * The copper chest a placed one becomes when it pairs: the less oxidized of the two, the placed
+ * one on a tie, unwaxed when only one of the two was waxed.
+ *
+ * @javaSource CopperChestBlock.getLeastOxidizedChestOfConnectedBlocks
+ */
+const leastOxidizedChestOf = (placed: string, partner: string): string => {
+    const own = parseCopperName(placed);
+    const other = parseCopperName(partner);
+    if (own === undefined || other === undefined) return placed;
+    const waxed = own.waxed === other.waxed && own.waxed;
+    return copperIdentifier(placed, { ...(own.stage <= other.stage ? own : other), waxed });
+};
+
+/**
+ * Turns a copper chest into the copper chest its partner became, so a pair waxes, scrapes and
+ * oxidizes as one: the half that changed tells its neighbors, and the other half follows it.
+ *
+ * @javaSource CopperChestBlock.updateShape
+ */
+const followCopperPartner = (world: WorldActions, chest: HookBlock, neighbor: HookBlock): void => {
+    if (!isCopperChest(chest.identifier) || !isCopperChest(neighbor.identifier)) return;
+    if (neighbor.identifier === chest.identifier) return;
+    const partner = pairedPosition(world.getBlockData(chest.position));
+    if (partner === undefined || !samePosition(partner, neighbor.position)) return;
+    world.setBlock(chest.position, neighbor.identifier, chest.states);
+};
+
+/** A chest that pairs with the given kind at a position and has no partner yet, Java's single chest. */
 const singleChestAt = (world: WorldActions, position: BlockPosition, identifier: string): HookBlock | undefined => {
     const block = world.getBlock(position);
-    if (block === undefined || block.identifier !== identifier) return undefined;
+    if (block === undefined || !chestsConnect(identifier, block.identifier)) return undefined;
     return world.getBlockData(position)?.['pairedWith'] === undefined ? block : undefined;
 };
 
@@ -155,9 +196,19 @@ const chestPartnerOf = (
  */
 export const containerFamily = defineFamily(
     'jsprismarine:container',
-    'Gives a container its block entity, pairs a chest with a same-facing chest to its side or, for a sneaking placer, only with the chest clicked, spills its contents on break unless it is a shulker box, and marks a barrel open while a player uses it.',
+    'Gives a container its block entity, pairs a chest with a same-facing chest to its side or, for a sneaking placer, only with the chest clicked, spills its contents on break unless it is a shulker box, marks a barrel open while a player uses it, and waxes, scrapes and oxidizes a copper chest with its partner.',
     {
         onPlace: (event, world) => {
+            // A copper chest waxed, scraped or oxidized into another is the same chest to Java,
+            // whose block entity outlives a change of block of its own type: it keeps what it
+            // holds and its partner.
+            if (
+                event.previous !== undefined &&
+                isCopperChest(event.previous.identifier) &&
+                isCopperChest(event.block.identifier)
+            ) {
+                return;
+            }
             if (event.placedBy !== undefined && hasState(event.block, 'minecraft:cardinal_direction')) {
                 // Java's `ChestBlock.getStateForPlacement` opposes the placer's horizontal
                 // direction, so the chest faces the player, and the identity state mapping
@@ -193,6 +244,18 @@ export const containerFamily = defineFamily(
                 pairedWith: placed.position
             });
             world.setBlockData(placed.position, { ...emptyContainer(placed.identifier), pairedWith: partner.position });
+
+            // A copper chest pairs with any copper chest and becomes the less oxidized of the
+            // two; the partner follows it through `onNeighborChanged`.
+            const other = world.getBlock(partner.position);
+            if (other === undefined || !isCopperChest(placed.identifier)) return;
+            const chest = leastOxidizedChestOf(placed.identifier, other.identifier);
+            if (chest !== placed.identifier) {
+                world.setBlock(placed.position, chest, world.getBlock(placed.position)?.states ?? placed.states);
+            }
+        },
+        onNeighborChanged: (event, world) => {
+            followCopperPartner(world, event.block, event.neighbor);
         },
         onPlayerInteract: (event, world) => {
             if (hasState(event.block, 'open_bit')) {
@@ -200,6 +263,18 @@ export const containerFamily = defineFamily(
                 return true;
             }
             return undefined;
+        },
+        onRandomTick: (event, world) => {
+            if (!isCopperChest(event.block.identifier)) return;
+            // Java weathers a single chest or the left half of a pair, and the right half follows.
+            // The right half is the one whose partner stands counterclockwise of its facing,
+            // `ChestBlock.getConnectedDirection`.
+            const partner = pairedPosition(world.getBlockData(event.block.position));
+            const facing = chestFacingOf(event.block);
+            if (partner !== undefined && facing !== undefined) {
+                if (samePosition(partner, offset(event.block.position, opposite(CLOCKWISE[facing])))) return;
+            }
+            weatherOnRandomTick(world, event.block);
         },
         onBreak: (event, world) => {
             const partner = pairedPosition(world.getBlockData(event.brokenBlock.position));

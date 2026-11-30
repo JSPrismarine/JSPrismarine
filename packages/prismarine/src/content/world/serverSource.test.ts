@@ -48,6 +48,8 @@ const BLOCKS = [
     'minecraft:wheat',
     'minecraft:wooden_door',
     'minecraft:chest',
+    'minecraft:copper_chest',
+    'minecraft:waxed_copper_chest',
     // The three a column has to be made of before the spawn floor is worth asking about: the
     // ground, the leaves over it and the grass growing out of it.
     'minecraft:grass_block',
@@ -357,6 +359,22 @@ describe('serverWorldSource', () => {
         expect(adapter.getBlockData(at)?.items?.[0]).toEqual({ identifier: 'minecraft:stick', count: 3 });
         expect(adapter.getBlockData(at)?.items).toHaveLength(27);
         expect(adapter.getBlockData(at)?.['pairedWith']).toEqual({ x: 5, y: 64, z: 4 });
+    });
+
+    it('keeps what a copper chest holds when it is waxed, and waxes its partner with it', () => {
+        const at = { x: 4, y: 64, z: 4 };
+        const beside = { x: 5, y: 64, z: 4 };
+        const adapter = content.world.blockWorld.at(DIMENSION);
+        const blocks = content.world.engineWorld;
+        blocks.setBlock(at, { name: 'minecraft:copper_chest', states: {} }, false);
+        blocks.setBlock(beside, { name: 'minecraft:copper_chest', states: {} }, false);
+        adapter.setBlockData(at, { ...adapter.getBlockData(at), items: [{ identifier: 'minecraft:stick', count: 3 }] });
+
+        adapter.setBlock(at, 'minecraft:waxed_copper_chest', adapter.getBlock(at)?.states ?? {});
+
+        expect(adapter.getBlockData(at)?.items?.[0]).toEqual({ identifier: 'minecraft:stick', count: 3 });
+        expect(adapter.getBlockData(at)?.['pairedWith']).toEqual(beside);
+        expect(world.loadedBlockAt(5, 64, 4)?.name).toBe('minecraft:waxed_copper_chest');
     });
 
     it('keeps a chest full of sticks across a save and a reload', () => {
