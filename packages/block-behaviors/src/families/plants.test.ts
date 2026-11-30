@@ -430,14 +430,22 @@ describe('leavesFamily', () => {
         expect(harness.dimension.identifierAt(plant)).toBe('minecraft:oak_leaves');
     });
 
-    it('drops a sapling when the chance comes up', () => {
+    it("decays through the world's own destruction, so its loot table decides the sapling, sticks and apple", () => {
         const harness = bindFamily(leavesFamily, 'minecraft:birch_leaves');
         harness.dimension.set(plant, 'minecraft:birch_leaves', { persistent_bit: false, update_bit: false });
-        harness.dimension.queueRandom(0.01);
+        const destroyed: (typeof plant)[] = [];
+        Object.assign(harness.dimension, {
+            destroyBlock: (position: typeof plant) => {
+                destroyed.push(position);
+                harness.dimension.set(position, AIR);
+                return true;
+            }
+        });
 
         harness.randomTick(plant);
 
-        expect(harness.dimension.drops.map((entry) => entry.drop.identifier)).toEqual(['minecraft:birch_sapling']);
+        expect(destroyed).toEqual([plant]);
+        expect(harness.dimension.drops).toEqual([]);
     });
 
     it('comes away whole to shears or silk touch and shreds otherwise', () => {

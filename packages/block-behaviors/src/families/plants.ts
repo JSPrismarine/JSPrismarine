@@ -504,9 +504,6 @@ export const saplingFamily = defineFamily(
     }
 );
 
-/** The chance a decaying leaf block drops a sapling. */
-export const SAPLING_DROP_CHANCE = 1 / 20;
-
 /**
  * Leaves, which decay when no log is within six blocks and come away to shears.
  *
@@ -524,16 +521,16 @@ export const leavesFamily = defineFamily(
     'jsprismarine:leaves',
     'Decays on a random tick when no log is within six blocks through other leaves, unless persistent_bit is set, drops a sapling by chance, and drops itself to shears or silk touch.',
     {
+        /**
+         * Leaves out of reach of a log decay, and what they drop is their loot table's: a sapling
+         * or a propagule by chance, sticks, and an oak's apple.
+         *
+         * @javaSource LeavesBlock.randomTick
+         */
         onRandomTick: (event, world) => {
             if (stateBoolean(event.block, 'persistent_bit')) return;
             if (hasNearbyLog(world, event.block)) return;
-
-            const species = bareName(event.block.identifier).replace(/_leaves$/, '');
-            const drops =
-                world.random() < SAPLING_DROP_CHANCE
-                    ? [{ identifier: sibling(event.block.identifier, `${species}_sapling`), count: 1 }]
-                    : [];
-            breakBlock(world, event.block, drops);
+            popBlock(world, event.block);
         },
         onBreak: (event, world) => {
             // Leaves come away whole to shears or silk touch; anything else

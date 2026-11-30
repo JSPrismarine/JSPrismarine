@@ -521,6 +521,7 @@
         "LeavesBlock.DECAY_DISTANCE": "net/minecraft/world/level/block/LeavesBlock.DECAY_DISTANCE",
         "LeavesBlock.getOptionalDistanceAt": "net/minecraft/world/level/block/LeavesBlock.getOptionalDistanceAt(Lnet/minecraft/world/level/block/state/BlockState;)Ljava/util/OptionalInt;",
         "LeavesBlock.getStateForPlacement": "net/minecraft/world/level/block/LeavesBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;",
+        "LeavesBlock.randomTick": "net/minecraft/world/level/block/LeavesBlock.randomTick(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/util/RandomSource;)V",
         "LeavesBlock.updateDistance": "net/minecraft/world/level/block/LeavesBlock.updateDistance(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelAccessor;Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/level/block/state/BlockState;",
         "LecternBlock.getStateForPlacement": "net/minecraft/world/level/block/LecternBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;",
         "Level.isBrightOutside": "net/minecraft/world/level/Level.isBrightOutside()Z",
@@ -4049,6 +4050,9 @@
         },
         "net/minecraft/world/level/block/LeavesBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;": {
             "26.3": "sha256:69e6e3d23c49c74f32c9c5ce83e4b838af33d2441be1e35276fbaeb7c658d6d4"
+        },
+        "net/minecraft/world/level/block/LeavesBlock.randomTick(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/util/RandomSource;)V": {
+            "26.3": "sha256:81a050b5b98d692a3953f1a0ef7190fe06c1b84ce25d4968e8e8d8a1fe2d1cd8"
         },
         "net/minecraft/world/level/block/LeavesBlock.updateDistance(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelAccessor;Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/level/block/state/BlockState;": {
             "26.3": "sha256:8d9661fab41e316c8750516c710022a0592c72f35de0e54293bdf36c33a62b7e",

@@ -138,9 +138,10 @@ const canopyKinds = new Map<string, CanopyKind>();
 const canopyKindOf = (identifier: string): CanopyKind => {
     let kind = canopyKinds.get(identifier);
     if (kind === undefined) {
+        // Java counts any `LeavesBlock`, which Bedrock spells `azalea_leaves_flowered` once.
         kind = isLogName(identifier)
             ? CanopyKind.Log
-            : bareName(identifier).endsWith('leaves')
+            : bareName(identifier).includes('leaves')
               ? CanopyKind.Leaves
               : CanopyKind.Other;
         canopyKinds.set(identifier, kind);
