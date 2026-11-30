@@ -18,6 +18,7 @@ import {
 } from '@jsprismarine/prismarine/crafting/recipeBook';
 import HumanInventory from '@jsprismarine/prismarine/inventory/HumanInventory';
 import { Item } from '@jsprismarine/prismarine/item/Item';
+import { DamageCause } from '@jsprismarine/prismarine/entity/DamageCause';
 import type PlayerSession from '@jsprismarine/prismarine/player/PlayerSession';
 import type { Server } from '@jsprismarine/prismarine';
 import { sessionOnPrototype } from '@jsprismarine/prismarine/testing/storePlayer.test.helper';
@@ -57,6 +58,8 @@ import { isRecord } from './isRecord.ts';
 import { buildRealStack, realStack, serverContent } from './serverStack.ts';
 import { TestEntityWorld } from '@jsprismarine/prismarine/entity/data/testing';
 import { noEffects } from '@jsprismarine/entities';
+import { meleeEnchantmentBonus } from '@jsprismarine/prismarine/enchantment/melee';
+import { enchantmentProtection } from '@jsprismarine/prismarine/enchantment/mitigation';
 import { bindFamily, VANILLA_BLOCK_FAMILIES } from '@jsprismarine/block-behaviors';
 import { behaviorFor } from '@jsprismarine/blocks';
 import { canCriticalAttack } from '@jsprismarine/prismarine/entity/criticalHit';
@@ -903,6 +906,109 @@ const tntExplodesRuleScenario: BehaviorScenario<GameplaySubject> = {
     }
 };
 
+/** The `linear` value of an enchantment file's first effect of a component, read from the vanilla datapack. */
+const javaEnchantmentLinear = (id: string, component: string): ((level: number) => number) | undefined => {
+    const file = join(
+        unpackVanillaDatapack(),
+        'data',
+        'minecraft',
+        'enchantment',
+        `${id.replace(/^minecraft:/, '')}.json`
+    );
+    // Parsed JSON boundary: a vanilla enchantment file.
+    const data = JSON.parse(readFileSync(file, 'utf-8')) as {
+        readonly effects?: Readonly<Record<string, ReadonlyArray<{ readonly effect?: { readonly value?: unknown } }>>>;
+    };
+    const value = data.effects?.[component]?.[0]?.effect?.value;
+    if (typeof value === 'number') return () => value;
+    if (typeof value !== 'object' || value === null) return undefined;
+    const base = Reflect.get(value, 'base');
+    const step = Reflect.get(value, 'per_level_above_first');
+    return typeof base === 'number' && typeof step === 'number' ? (level) => base + step * (level - 1) : undefined;
+};
+
+/** Each damage enchantment, with a mob its bonus reaches. */
+const MELEE_ENCHANTMENTS: Readonly<Record<string, string>> = {
+    'minecraft:sharpness': 'minecraft:cow',
+    'minecraft:smite': 'minecraft:zombie',
+    'minecraft:bane_of_arthropods': 'minecraft:spider',
+    'minecraft:impaling': 'minecraft:cod'
+};
+
+/** Each protection enchantment, with a cause it answers and one it does not, where there is one. */
+const PROTECTION_ENCHANTMENTS: Readonly<Record<string, readonly [DamageCause, DamageCause | undefined]>> = {
+    'minecraft:protection': [DamageCause.Attack, undefined],
+    'minecraft:fire_protection': [DamageCause.Fire, DamageCause.Attack],
+    'minecraft:blast_protection': [DamageCause.Explosion, DamageCause.Attack],
+    'minecraft:projectile_protection': [DamageCause.Projectile, DamageCause.Attack],
+    'minecraft:feather_falling': [DamageCause.Fall, DamageCause.Attack]
+};
+
+const placedAt = (type: string) => ({
+    getType: () => type,
+    getPosition: () => ({ getX: () => 0, getY: () => 64, getZ: () => 0 })
+});
+
+const enchantmentEffectScenario: BehaviorScenario<GameplaySubject> = {
+    name: 'enchantment-damage-and-protection',
+    java: "Each damage enchantment adds its file's damage at each level to a blow against the mobs it names and nothing against others, and each protection enchantment adds its file's protection at each level against the damage it names and nothing against other damage.",
+    reference: 'Java EnchantmentHelper.modifyDamage and getDamageProtection over data/minecraft/enchantment',
+    subjects: () =>
+        [...Object.keys(MELEE_ENCHANTMENTS), ...Object.keys(PROTECTION_ENCHANTMENTS)].map((id) =>
+            subject('enchantment', id)
+        ),
+    idOf: (entry) => entry.id,
+    aspects: () => ['effect'],
+    run: (entry) => {
+        const id = entry.id.slice('enchantment/'.length);
+        const content = serverContent();
+        const reaches = MELEE_ENCHANTMENTS[id];
+        if (reaches !== undefined) {
+            const java = javaEnchantmentLinear(id, 'minecraft:damage');
+            if (java === undefined) return `the vanilla ${id} file gives no linear damage`;
+            for (let level = 1; level <= 5; level++) {
+                const weapon = new Item({ name: 'minecraft:diamond_sword', enchantments: { [id]: level } });
+                const bonusOn = (victim: string) =>
+                    meleeEnchantmentBonus(
+                        {
+                            content,
+                            weapon,
+                            victim: placedAt(victim),
+                            source: { cause: DamageCause.Attack, attacker: null, projectile: null }
+                        },
+                        7
+                    ).damage;
+                if (Math.abs(bonusOn(reaches) - java(level)) > 1e-6)
+                    return `level ${level} adds ${bonusOn(reaches)} against ${reaches}, Java ${java(level)}`;
+                if (id !== 'minecraft:sharpness' && bonusOn('minecraft:cow') !== 0)
+                    return `level ${level} adds ${bonusOn('minecraft:cow')} against a cow, Java nothing`;
+            }
+            return undefined;
+        }
+        const causes = PROTECTION_ENCHANTMENTS[id];
+        if (causes === undefined) return 'no case is recorded for this enchantment';
+        const java = javaEnchantmentLinear(id, 'minecraft:damage_protection');
+        if (java === undefined) return `the vanilla ${id} file gives no linear protection`;
+        for (let level = 1; level <= 4; level++) {
+            const equipment = {
+                chest: new Item({ name: 'minecraft:diamond_chestplate', enchantments: { [id]: level } })
+            };
+            const against = (cause: DamageCause) =>
+                enchantmentProtection({
+                    content,
+                    victim: placedAt('minecraft:player'),
+                    equipment,
+                    source: { cause, attacker: null, projectile: null }
+                });
+            if (Math.abs(against(causes[0]) - java(level)) > 1e-6)
+                return `level ${level} protects ${against(causes[0])} against ${causes[0]}, Java ${java(level)}`;
+            if (causes[1] !== undefined && against(causes[1]) !== 0)
+                return `level ${level} protects ${against(causes[1])} against ${causes[1]}, Java nothing`;
+        }
+        return undefined;
+    }
+};
+
 /** Java's `Player.hurtServer` scaling of a mob's blow, per difficulty. */
 const JAVA_DIFFICULTY_SCALING: Readonly<Record<Difficulty, (amount: number) => number>> = {
     peaceful: () => 0,
@@ -1180,6 +1286,7 @@ describeFamily(
                 scenarioGroup([pearlsVanishRuleScenario]),
                 scenarioGroup([forgiveRuleScenario]),
                 scenarioGroup([tntExplodesRuleScenario]),
+                scenarioGroup([enchantmentEffectScenario]),
                 scenarioGroup(experienceOrbScenarios),
                 scenarioGroup(thunderScenarios),
                 scenarioGroup(itemEntityScenarios),

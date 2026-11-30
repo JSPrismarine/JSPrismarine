@@ -765,10 +765,20 @@
                 "import": "./dist/enchantment/enchantingTable.js",
                 "module": "./dist/enchantment/enchantingTable.js"
             },
+            "./enchantment/melee": {
+                "types": "./dist/enchantment/melee.d.ts",
+                "import": "./dist/enchantment/melee.js",
+                "module": "./dist/enchantment/melee.js"
+            },
             "./enchantment/mending": {
                 "types": "./dist/enchantment/mending.d.ts",
                 "import": "./dist/enchantment/mending.js",
                 "module": "./dist/enchantment/mending.js"
+            },
+            "./enchantment/mitigation": {
+                "types": "./dist/enchantment/mitigation.d.ts",
+                "import": "./dist/enchantment/mitigation.js",
+                "module": "./dist/enchantment/mitigation.js"
             },
             "./world/physics/BlockRules": {
                 "types": "./dist/world/physics/BlockRules.d.ts",
@@ -2584,9 +2594,17 @@
             "jsprismarine:dist": "./dist/enchantment/enchantingTable.js",
             "default": "./src/enchantment/enchantingTable.ts"
         },
+        "./enchantment/melee": {
+            "jsprismarine:dist": "./dist/enchantment/melee.js",
+            "default": "./src/enchantment/melee.ts"
+        },
         "./enchantment/mending": {
             "jsprismarine:dist": "./dist/enchantment/mending.js",
             "default": "./src/enchantment/mending.ts"
+        },
+        "./enchantment/mitigation": {
+            "jsprismarine:dist": "./dist/enchantment/mitigation.js",
+            "default": "./src/enchantment/mitigation.ts"
         },
         "./world/physics/BlockRules": {
             "jsprismarine:dist": "./dist/world/physics/BlockRules.js",
