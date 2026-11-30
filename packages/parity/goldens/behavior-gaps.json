@@ -440,11 +440,6 @@
             "reason": "Bedrock has no counterpart for Java's potent_sulfur block entity, so the block it maps to carries none.",
             "reference": "Java EntityBlock.newBlockEntity and LevelChunk.setBlockState"
         },
-        "creative-break-spills-container:minecraft:bamboo_shelf": {
-            "kind": "deferred",
-            "reason": "minecraft:bamboo_shelf's block family drops only the block on break, so what it held is lost in every game mode.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3825"
-        },
         "creative-break-spills-container:minecraft:copper_chest": {
             "kind": "deferred",
             "reason": "minecraft:copper_chest's block family drops only the block on break, so what it held is lost in every game mode.",
@@ -1470,11 +1465,6 @@
             "reason": "A block a player places takes the state Java's getStateForPlacement gives it, or is refused where Java's item refuses it, for every click, look, neighbor layout, water and sneak the placement vectors record; a block whose placement the port copies no rule for goes down through the server's own placement decision. Observed: 3504 of 5184 placements differ, first down face, click -0.25, yaw 0, pitch 0, stone clicked, air around, air in place: Java refused, port minecraft:copper_door {\"door_hinge_bit\":0,\"minecraft:cardinal_direction\":\"west\",\"open_bit\":0,\"upper_block_bit\":0}.",
             "reference": "packages/block-behaviors/vectors/26.3/placement.json, Java's getStateForPlacement run against the pinned server jar; issue #3997"
         },
-        "placement-vectors:minecraft:copper_wall_torch": {
-            "kind": "defect",
-            "reason": "A block a player places takes the state Java's getStateForPlacement gives it, or is refused where Java's item refuses it, for every click, look, neighbor layout, water and sneak the placement vectors record; a block whose placement the port copies no rule for goes down through the server's own placement decision. Observed: 2976 of 5184 placements differ, first down face, click -0.25, yaw 0, pitch 0, stone clicked, air around, air in place: Java refused, port minecraft:copper_torch {\"torch_facing_direction\":\"unknown\"}.",
-            "reference": "packages/block-behaviors/vectors/26.3/placement.json, Java's getStateForPlacement run against the pinned server jar; issue #3997"
-        },
         "placement-vectors:minecraft:crimson_door": {
             "kind": "defect",
             "reason": "A block a player places takes the state Java's getStateForPlacement gives it, or is refused where Java's item refuses it, for every click, look, neighbor layout, water and sneak the placement vectors record; a block whose placement the port copies no rule for goes down through the server's own placement decision. Observed: 3504 of 5184 placements differ, first down face, click -0.25, yaw 0, pitch 0, stone clicked, air around, air in place: Java refused, port minecraft:crimson_door {\"door_hinge_bit\":0,\"minecraft:cardinal_direction\":\"west\",\"open_bit\":0,\"upper_block_bit\":0}.",
@@ -1610,11 +1600,6 @@
             "reason": "A block a player places takes the state Java's getStateForPlacement gives it, or is refused where Java's item refuses it, for every click, look, neighbor layout, water and sneak the placement vectors record; a block whose placement the port copies no rule for goes down through the server's own placement decision. Observed: 576 of 5184 placements differ, first down face, click -0.25, yaw 0, pitch 0, stone clicked, redstone_block around, air in place: Java minecraft:jungle_fence_gate {\"in_wall_bit\":0,\"minecraft:cardinal_direction\":\"south\",\"open_bit\":1}, port minecraft:jungle_fence_gate {\"in_wall_bit\":0,\"minecraft:cardinal_direction\":\"south\",\"open_bit\":0}.",
             "reference": "packages/block-behaviors/vectors/26.3/placement.json, Java's getStateForPlacement run against the pinned server jar; issue #3997"
         },
-        "placement-vectors:minecraft:large_fern": {
-            "kind": "defect",
-            "reason": "A block a player places takes the state Java's getStateForPlacement gives it, or is refused where Java's item refuses it, for every click, look, neighbor layout, water and sneak the placement vectors record; a block whose placement the port copies no rule for goes down through the server's own placement decision. Observed: 3168 of 5184 placements differ, first down face, click -0.25, yaw 0, pitch 0, stone clicked, air around, air in place: Java refused, port minecraft:large_fern {\"upper_block_bit\":0}.",
-            "reference": "packages/block-behaviors/vectors/26.3/placement.json, Java's getStateForPlacement run against the pinned server jar; issue #3997"
-        },
         "placement-vectors:minecraft:light_blue_concrete_powder": {
             "kind": "defect",
             "reason": "A block a player places takes the state Java's getStateForPlacement gives it, or is refused where Java's item refuses it, for every click, look, neighbor layout, water and sneak the placement vectors record; a block whose placement the port copies no rule for goes down through the server's own placement decision. Observed: 2304 of 5184 placements differ, first down face, click -0.25, yaw 0, pitch 0, stone clicked, air around, air in place, in water: Java minecraft:light_blue_concrete {}, port minecraft:light_blue_concrete_powder {}.",
@@ -1633,11 +1618,6 @@
         "placement-vectors:minecraft:light_gray_stained_glass_pane": {
             "kind": "defect",
             "reason": "A block a player places takes the state Java's getStateForPlacement gives it, or is refused where Java's item refuses it, for every click, look, neighbor layout, water and sneak the placement vectors record; a block whose placement the port copies no rule for goes down through the server's own placement decision. Observed: 4032 of 5184 placements differ, first down face, click -0.25, yaw 0, pitch 0, stone clicked, stone around, air in place: Java minecraft:light_gray_stained_glass_pane {\"minecraft:connection_east\":1,\"minecraft:connection_north\":1,\"minecraft:connection_south\":1,\"minecraft:connection_west\":1}, port minecraft:light_gray_stained_glass_pane {\"minecraft:connection_east\":0,\"minecraft:connection_north\":0,\"minecraft:connection_south\":0,\"minecraft:connection_west\":0}.",
-            "reference": "packages/block-behaviors/vectors/26.3/placement.json, Java's getStateForPlacement run against the pinned server jar; issue #3997"
-        },
-        "placement-vectors:minecraft:lilac": {
-            "kind": "defect",
-            "reason": "A block a player places takes the state Java's getStateForPlacement gives it, or is refused where Java's item refuses it, for every click, look, neighbor layout, water and sneak the placement vectors record; a block whose placement the port copies no rule for goes down through the server's own placement decision. Observed: 3168 of 5184 placements differ, first down face, click -0.25, yaw 0, pitch 0, stone clicked, air around, air in place: Java refused, port minecraft:lilac {\"upper_block_bit\":0}.",
             "reference": "packages/block-behaviors/vectors/26.3/placement.json, Java's getStateForPlacement run against the pinned server jar; issue #3997"
         },
         "placement-vectors:minecraft:lime_concrete_powder": {
@@ -1745,11 +1725,6 @@
             "reason": "A block a player places takes the state Java's getStateForPlacement gives it, or is refused where Java's item refuses it, for every click, look, neighbor layout, water and sneak the placement vectors record; a block whose placement the port copies no rule for goes down through the server's own placement decision. Observed: 576 of 5184 placements differ, first down face, click -0.25, yaw 0, pitch 0, stone clicked, redstone_block around, air in place: Java minecraft:pale_oak_fence_gate {\"in_wall_bit\":0,\"minecraft:cardinal_direction\":\"south\",\"open_bit\":1}, port minecraft:pale_oak_fence_gate {\"in_wall_bit\":0,\"minecraft:cardinal_direction\":\"south\",\"open_bit\":0}.",
             "reference": "packages/block-behaviors/vectors/26.3/placement.json, Java's getStateForPlacement run against the pinned server jar; issue #3997"
         },
-        "placement-vectors:minecraft:peony": {
-            "kind": "defect",
-            "reason": "A block a player places takes the state Java's getStateForPlacement gives it, or is refused where Java's item refuses it, for every click, look, neighbor layout, water and sneak the placement vectors record; a block whose placement the port copies no rule for goes down through the server's own placement decision. Observed: 3168 of 5184 placements differ, first down face, click -0.25, yaw 0, pitch 0, stone clicked, air around, air in place: Java refused, port minecraft:peony {\"upper_block_bit\":0}.",
-            "reference": "packages/block-behaviors/vectors/26.3/placement.json, Java's getStateForPlacement run against the pinned server jar; issue #3997"
-        },
         "placement-vectors:minecraft:pink_concrete_powder": {
             "kind": "defect",
             "reason": "A block a player places takes the state Java's getStateForPlacement gives it, or is refused where Java's item refuses it, for every click, look, neighbor layout, water and sneak the placement vectors record; a block whose placement the port copies no rule for goes down through the server's own placement decision. Observed: 2304 of 5184 placements differ, first down face, click -0.25, yaw 0, pitch 0, stone clicked, air around, air in place, in water: Java minecraft:pink_concrete {}, port minecraft:pink_concrete_powder {}.",
@@ -1758,11 +1733,6 @@
         "placement-vectors:minecraft:pink_stained_glass_pane": {
             "kind": "defect",
             "reason": "A block a player places takes the state Java's getStateForPlacement gives it, or is refused where Java's item refuses it, for every click, look, neighbor layout, water and sneak the placement vectors record; a block whose placement the port copies no rule for goes down through the server's own placement decision. Observed: 4032 of 5184 placements differ, first down face, click -0.25, yaw 0, pitch 0, stone clicked, stone around, air in place: Java minecraft:pink_stained_glass_pane {\"minecraft:connection_east\":1,\"minecraft:connection_north\":1,\"minecraft:connection_south\":1,\"minecraft:connection_west\":1}, port minecraft:pink_stained_glass_pane {\"minecraft:connection_east\":0,\"minecraft:connection_north\":0,\"minecraft:connection_south\":0,\"minecraft:connection_west\":0}.",
-            "reference": "packages/block-behaviors/vectors/26.3/placement.json, Java's getStateForPlacement run against the pinned server jar; issue #3997"
-        },
-        "placement-vectors:minecraft:pitcher_plant": {
-            "kind": "defect",
-            "reason": "A block a player places takes the state Java's getStateForPlacement gives it, or is refused where Java's item refuses it, for every click, look, neighbor layout, water and sneak the placement vectors record; a block whose placement the port copies no rule for goes down through the server's own placement decision. Observed: 3168 of 5184 placements differ, first down face, click -0.25, yaw 0, pitch 0, stone clicked, air around, air in place: Java refused, port minecraft:pitcher_plant {\"upper_block_bit\":0}.",
             "reference": "packages/block-behaviors/vectors/26.3/placement.json, Java's getStateForPlacement run against the pinned server jar; issue #3997"
         },
         "placement-vectors:minecraft:polished_blackstone_brick_wall": {
@@ -1860,11 +1830,6 @@
             "reason": "A block a player places takes the state Java's getStateForPlacement gives it, or is refused where Java's item refuses it, for every click, look, neighbor layout, water and sneak the placement vectors record; a block whose placement the port copies no rule for goes down through the server's own placement decision. Observed: 576 of 5184 placements differ, first down face, click -0.25, yaw 0, pitch 0, stone clicked, redstone_block around, air in place: Java minecraft:lit_redstone_lamp {}, port minecraft:redstone_lamp {}.",
             "reference": "packages/block-behaviors/vectors/26.3/placement.json, Java's getStateForPlacement run against the pinned server jar; issue #3997"
         },
-        "placement-vectors:minecraft:redstone_wall_torch": {
-            "kind": "defect",
-            "reason": "A block a player places takes the state Java's getStateForPlacement gives it, or is refused where Java's item refuses it, for every click, look, neighbor layout, water and sneak the placement vectors record; a block whose placement the port copies no rule for goes down through the server's own placement decision. Observed: 2976 of 5184 placements differ, first down face, click -0.25, yaw 0, pitch 0, stone clicked, air around, air in place: Java refused, port minecraft:air {}.",
-            "reference": "packages/block-behaviors/vectors/26.3/placement.json, Java's getStateForPlacement run against the pinned server jar; issue #3997"
-        },
         "placement-vectors:minecraft:redstone_wire": {
             "kind": "defect",
             "reason": "A block a player places takes the state Java's getStateForPlacement gives it, or is refused where Java's item refuses it, for every click, look, neighbor layout, water and sneak the placement vectors record; a block whose placement the port copies no rule for goes down through the server's own placement decision. Observed: 4608 of 5184 placements differ, first down face, click -0.25, yaw 0, pitch 0, stone clicked, air around, air in place: Java refused, port minecraft:air {}.",
@@ -1878,11 +1843,6 @@
         "placement-vectors:minecraft:resin_clump": {
             "kind": "defect",
             "reason": "A block a player places takes the state Java's getStateForPlacement gives it, or is refused where Java's item refuses it, for every click, look, neighbor layout, water and sneak the placement vectors record; a block whose placement the port copies no rule for goes down through the server's own placement decision. Observed: 3456 of 5184 placements differ, first down face, click -0.25, yaw 0, pitch 0, stone clicked, air around, air in place: Java minecraft:resin_clump {\"multi_face_direction_bits\":2}, port minecraft:resin_clump {\"multi_face_direction_bits\":0}.",
-            "reference": "packages/block-behaviors/vectors/26.3/placement.json, Java's getStateForPlacement run against the pinned server jar; issue #3997"
-        },
-        "placement-vectors:minecraft:rose_bush": {
-            "kind": "defect",
-            "reason": "A block a player places takes the state Java's getStateForPlacement gives it, or is refused where Java's item refuses it, for every click, look, neighbor layout, water and sneak the placement vectors record; a block whose placement the port copies no rule for goes down through the server's own placement decision. Observed: 3168 of 5184 placements differ, first down face, click -0.25, yaw 0, pitch 0, stone clicked, air around, air in place: Java refused, port minecraft:rose_bush {\"upper_block_bit\":0}.",
             "reference": "packages/block-behaviors/vectors/26.3/placement.json, Java's getStateForPlacement run against the pinned server jar; issue #3997"
         },
         "placement-vectors:minecraft:sandstone_wall": {
@@ -1900,24 +1860,9 @@
             "reason": "A block a player places takes the state Java's getStateForPlacement gives it, or is refused where Java's item refuses it, for every click, look, neighbor layout, water and sneak the placement vectors record; a block whose placement the port copies no rule for goes down through the server's own placement decision. Observed: 3456 of 5184 placements differ, first down face, click -0.25, yaw 0, pitch 0, stone clicked, air around, air in place: Java minecraft:sculk_vein {\"multi_face_direction_bits\":2}, port minecraft:sculk_vein {\"multi_face_direction_bits\":0}.",
             "reference": "packages/block-behaviors/vectors/26.3/placement.json, Java's getStateForPlacement run against the pinned server jar; issue #3997"
         },
-        "placement-vectors:minecraft:sea_pickle": {
-            "kind": "defect",
-            "reason": "A block a player places takes the state Java's getStateForPlacement gives it, or is refused where Java's item refuses it, for every click, look, neighbor layout, water and sneak the placement vectors record; a block whose placement the port copies no rule for goes down through the server's own placement decision. Observed: 1872 of 5184 placements differ, first down face, click -0.25, yaw 0, pitch 0, stone clicked, air around, air in place: Java refused, port minecraft:sea_pickle {\"cluster_count\":0,\"dead_bit\":0}.",
-            "reference": "packages/block-behaviors/vectors/26.3/placement.json, Java's getStateForPlacement run against the pinned server jar; issue #3997"
-        },
-        "placement-vectors:minecraft:seagrass": {
-            "kind": "defect",
-            "reason": "A block a player places takes the state Java's getStateForPlacement gives it, or is refused where Java's item refuses it, for every click, look, neighbor layout, water and sneak the placement vectors record; a block whose placement the port copies no rule for goes down through the server's own placement decision. Observed: 2304 of 5184 placements differ, first down face, click -0.25, yaw 0, pitch 0, stone clicked, air around, air in place: Java refused, port minecraft:seagrass {\"sea_grass_type\":\"default\"}.",
-            "reference": "packages/block-behaviors/vectors/26.3/placement.json, Java's getStateForPlacement run against the pinned server jar; issue #3997"
-        },
         "placement-vectors:minecraft:soul_campfire": {
             "kind": "defect",
             "reason": "A block a player places takes the state Java's getStateForPlacement gives it, or is refused where Java's item refuses it, for every click, look, neighbor layout, water and sneak the placement vectors record; a block whose placement the port copies no rule for goes down through the server's own placement decision. Observed: 2304 of 5184 placements differ, first down face, click -0.25, yaw 0, pitch 0, stone clicked, air around, air in place, in water: Java minecraft:soul_campfire {\"extinguished\":1,\"minecraft:cardinal_direction\":\"south\"}, port minecraft:soul_campfire {\"extinguished\":0,\"minecraft:cardinal_direction\":\"south\"}.",
-            "reference": "packages/block-behaviors/vectors/26.3/placement.json, Java's getStateForPlacement run against the pinned server jar; issue #3997"
-        },
-        "placement-vectors:minecraft:soul_wall_torch": {
-            "kind": "defect",
-            "reason": "A block a player places takes the state Java's getStateForPlacement gives it, or is refused where Java's item refuses it, for every click, look, neighbor layout, water and sneak the placement vectors record; a block whose placement the port copies no rule for goes down through the server's own placement decision. Observed: 2976 of 5184 placements differ, first down face, click -0.25, yaw 0, pitch 0, stone clicked, air around, air in place: Java refused, port minecraft:soul_torch {\"torch_facing_direction\":\"unknown\"}.",
             "reference": "packages/block-behaviors/vectors/26.3/placement.json, Java's getStateForPlacement run against the pinned server jar; issue #3997"
         },
         "placement-vectors:minecraft:spruce_door": {
@@ -1945,16 +1890,6 @@
             "reason": "A block a player places takes the state Java's getStateForPlacement gives it, or is refused where Java's item refuses it, for every click, look, neighbor layout, water and sneak the placement vectors record; a block whose placement the port copies no rule for goes down through the server's own placement decision. Observed: 2880 of 5184 placements differ, first down face, click -0.25, yaw 0, pitch 0, stone clicked, stone around, air in place: Java minecraft:sulfur_wall {\"wall_connection_type_east\":\"tall\",\"wall_connection_type_north\":\"tall\",\"wall_connection_type_south\":\"tall\",\"wall_connection_type_west\":\"tall\",\"wall_post_bit\":0}, port minecraft:sulfur_wall {\"wall_connection_type_east\":\"tall\",\"wall_connection_type_north\":\"tall\",\"wall_connection_type_south\":\"tall\",\"wall_connection_type_west\":\"tall\",\"wall_post_bit\":1}.",
             "reference": "packages/block-behaviors/vectors/26.3/placement.json, Java's getStateForPlacement run against the pinned server jar; issue #3997"
         },
-        "placement-vectors:minecraft:sunflower": {
-            "kind": "defect",
-            "reason": "A block a player places takes the state Java's getStateForPlacement gives it, or is refused where Java's item refuses it, for every click, look, neighbor layout, water and sneak the placement vectors record; a block whose placement the port copies no rule for goes down through the server's own placement decision. Observed: 3168 of 5184 placements differ, first down face, click -0.25, yaw 0, pitch 0, stone clicked, air around, air in place: Java refused, port minecraft:sunflower {\"upper_block_bit\":0}.",
-            "reference": "packages/block-behaviors/vectors/26.3/placement.json, Java's getStateForPlacement run against the pinned server jar; issue #3997"
-        },
-        "placement-vectors:minecraft:tall_grass": {
-            "kind": "defect",
-            "reason": "A block a player places takes the state Java's getStateForPlacement gives it, or is refused where Java's item refuses it, for every click, look, neighbor layout, water and sneak the placement vectors record; a block whose placement the port copies no rule for goes down through the server's own placement decision. Observed: 3168 of 5184 placements differ, first down face, click -0.25, yaw 0, pitch 0, stone clicked, air around, air in place: Java refused, port minecraft:tall_grass {\"upper_block_bit\":0}.",
-            "reference": "packages/block-behaviors/vectors/26.3/placement.json, Java's getStateForPlacement run against the pinned server jar; issue #3997"
-        },
         "placement-vectors:minecraft:tripwire": {
             "kind": "defect",
             "reason": "A block a player places takes the state Java's getStateForPlacement gives it, or is refused where Java's item refuses it, for every click, look, neighbor layout, water and sneak the placement vectors record; a block whose placement the port copies no rule for goes down through the server's own placement decision. Observed: 4608 of 5184 placements differ, first down face, click -0.25, yaw 0, pitch 0, stone clicked, air around, air in place: Java minecraft:trip_wire {\"attached_bit\":0,\"disarmed_bit\":0,\"minecraft:connection_east\":0,\"minecraft:connection_north\":0,\"minecraft:connection_south\":0,\"minecraft:connection_west\":0,\"powered_bit\":0,\"suspended_bit\":1}, port minecraft:trip_wire {\"attached_bit\":0,\"disarmed_bit\":0,\"minecraft:connection_east\":0,\"minecraft:connection_north\":0,\"minecraft:connection_south\":0,\"minecraft:connection_west\":0,\"powered_bit\":0,\"suspended_bit\":0}.",
@@ -1973,11 +1908,6 @@
         "placement-vectors:minecraft:vine": {
             "kind": "defect",
             "reason": "A block a player places takes the state Java's getStateForPlacement gives it, or is refused where Java's item refuses it, for every click, look, neighbor layout, water and sneak the placement vectors record; a block whose placement the port copies no rule for goes down through the server's own placement decision. Observed: 2832 of 5184 placements differ, first down face, click -0.25, yaw 0, pitch 0, stone clicked, stone around, short_grass in place: Java minecraft:vine {\"vine_direction_bits\":1}, port minecraft:vine {\"vine_direction_bits\":0}.",
-            "reference": "packages/block-behaviors/vectors/26.3/placement.json, Java's getStateForPlacement run against the pinned server jar; issue #3997"
-        },
-        "placement-vectors:minecraft:wall_torch": {
-            "kind": "defect",
-            "reason": "A block a player places takes the state Java's getStateForPlacement gives it, or is refused where Java's item refuses it, for every click, look, neighbor layout, water and sneak the placement vectors record; a block whose placement the port copies no rule for goes down through the server's own placement decision. Observed: 2976 of 5184 placements differ, first down face, click -0.25, yaw 0, pitch 0, stone clicked, air around, air in place: Java refused, port minecraft:torch {\"torch_facing_direction\":\"unknown\"}.",
             "reference": "packages/block-behaviors/vectors/26.3/placement.json, Java's getStateForPlacement run against the pinned server jar; issue #3997"
         },
         "placement-vectors:minecraft:warped_door": {
@@ -2103,11 +2033,6 @@
         "shape-vectors:minecraft:bamboo_door": {
             "kind": "defect",
             "reason": "A block whose neighbor changes takes the state Java's neighborChanged and updateShape give it, or breaks where Java's break it, in each of its states, from each side, with air or stone around and the neighbor becoming air, stone or the block itself, wherever the block could stand before the change. Observed: 2 of 48 updates differ, first minecraft:bamboo_door[facing=north,half=lower,hinge=left,open=false,powered=false] with stone around, the up neighbor becoming self: Java minecraft:air {}, port minecraft:bamboo_door {\"door_hinge_bit\":0,\"minecraft:cardinal_direction\":\"east\",\"open_bit\":0,\"upper_block_bit\":0}.",
-            "reference": "packages/block-behaviors/vectors/26.3/shape.json, Java's neighborChanged and updateShape run against the pinned server jar; issue #3993"
-        },
-        "shape-vectors:minecraft:bamboo_shelf": {
-            "kind": "defect",
-            "reason": "A block whose neighbor changes takes the state Java's neighborChanged and updateShape give it, or breaks where Java's break it, in each of its states, from each side, with air or stone around and the neighbor becoming air, stone or the block itself, wherever the block could stand before the change. Observed: 4 of 48 updates differ, first minecraft:bamboo_shelf[facing=north,powered=false,side_chain=unconnected,waterlogged=false] with air around, the down neighbor becoming air: Java minecraft:bamboo_shelf {\"minecraft:cardinal_direction\":\"north\",\"powered_bit\":0,\"powered_shelf_type\":0}, port minecraft:air {}.",
             "reference": "packages/block-behaviors/vectors/26.3/shape.json, Java's neighborChanged and updateShape run against the pinned server jar; issue #3993"
         },
         "shape-vectors:minecraft:big_dripleaf": {

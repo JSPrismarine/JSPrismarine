@@ -268,18 +268,21 @@ const placeByServer = (
         yaw: placement.yaw,
         pitch: placement.pitch
     };
-    if (harness.beforePlace(at, placement.face, placedBy)) return null;
+    if (harness.beforePlace(at, placement.face, placedBy, decided)) return null;
     // What stood here, which a slab, a candle or an egg stacks onto.
     const previous = harness.dimension.block(at);
-    harness.dimension.set(at, decided.identifier, decided.states);
-    harness.place(at, {
+    const options = {
         placedBy,
         previous: { identifier: previous.identifier, states: { ...previous.states } },
         face: placement.face,
         faceLocation: faceLocationOf(placement),
         sneaking: placement.sneaking,
         replacingClicked: input.replacingClicked
-    });
+    };
+    harness.dimension.set(at, decided.identifier, decided.states);
+    // Java's `BlockItem.canPlace`: a block that could not stay where it goes is refused.
+    if (harness.survivesPlacement(at, options) === false) return null;
+    harness.place(at, options);
     const block = harness.dimension.block(at);
     return { identifier: block.identifier, states: { ...block.states } };
 };

@@ -159,9 +159,18 @@ public final class DumpPlacementVectors {
         List<String> skipped = new ArrayList<>();
         for (Block block : BuiltInRegistries.BLOCK) {
             String declaring = placementClassOf(block);
+            Item placing = block.asItem();
+            // A standing-and-wall item's own block, such as a torch, is placed through the item
+            // even where its class decides nothing itself.
+            if (declaring == null && all && placing instanceof StandingAndWallBlockItem both && both.getBlock() == block) {
+                declaring = block.getClass().getSimpleName();
+            }
             if (declaring == null || !(all || classes.contains(declaring))) continue;
             // A block no item places, such as fire or a piston head, is never placed by a player.
-            if (block.asItem() == net.minecraft.world.item.Items.AIR) continue;
+            if (placing == net.minecraft.world.item.Items.AIR) continue;
+            // Nor is a wall variant whose item places its standing block, such as a wall torch:
+            // the standing block's entry covers what that item puts down.
+            if (all && !classes.contains(declaring) && placing instanceof BlockItem held && held.getBlock() != block) continue;
             found.addAll(hierarchyOf(block.getClass()));
             System.out.println("Placing " + BuiltInRegistries.BLOCK.getKey(block) + " through " + declaring);
             Group run;
