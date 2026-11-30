@@ -723,6 +723,50 @@ const scheduleCoralDeath = (world: WorldActions, coral: HookBlock): void => {
     world.scheduleTick(coral.position, 60 + Math.floor(world.random() * 40));
 };
 
+/** Whether a block holds a chorus plant from below, Java's `supports_chorus_plant`, end stone without tags. */
+const supportsChorus = (world: WorldActions, block: HookBlock | undefined): boolean =>
+    block !== undefined &&
+    (world.hasBlockTag?.(block, 'minecraft:supports_chorus_plant') ?? bareName(block.identifier) === 'end_stone');
+
+/**
+ * Whether a chorus plant can stay: on more chorus or end stone, or beside a chorus plant that
+ * stands on either, unless blocks above and below shut it in, which no side branch survives.
+ *
+ * @javaSource ChorusPlantBlock.canSurvive
+ * @javaSource ChorusPlantBlock.tick
+ */
+const chorusSurvives = (world: WorldActions, plant: HookBlock): boolean => {
+    const below = world.getBlock(offset(plant.position, 'down'));
+    const above = world.getBlock(offset(plant.position, 'up'));
+    const shutIn = (above?.identifier ?? AIR) !== AIR && (below?.identifier ?? AIR) !== AIR;
+    for (const face of HORIZONTAL_FACES) {
+        const side = offset(plant.position, face);
+        if (world.getBlock(side)?.identifier !== plant.identifier) continue;
+        if (shutIn) return false;
+        const underSide = world.getBlock(offset(side, 'down'));
+        if (underSide?.identifier === plant.identifier || supportsChorus(world, underSide)) return true;
+    }
+    return below?.identifier === plant.identifier || supportsChorus(world, below);
+};
+
+/**
+ * A chorus plant that lost its hold breaks a tick later; one that holds connects toward the side
+ * that changed when more chorus or a chorus flower is there, or end stone below it.
+ *
+ * @javaSource ChorusPlantBlock.updateShape
+ */
+const updateChorusPlant = (world: WorldActions, plant: HookBlock, face: BlockFace): void => {
+    if (!chorusSurvives(world, plant)) {
+        world.scheduleTick(plant.position, 1);
+        return;
+    }
+    const neighbor = world.getBlock(offset(plant.position, face));
+    const name = neighbor === undefined ? '' : bareName(neighbor.identifier);
+    const connects =
+        name === 'chorus_plant' || name === 'chorus_flower' || (face === 'down' && supportsChorus(world, neighbor));
+    setStates(world, plant, { [`minecraft:connection_${face}`]: connects });
+};
+
 /** The stalks and the water plants: bamboo, kelp, chorus, coral and sea pickles. */
 export const bambooFamily = defineFamily(
     'jsprismarine:bamboo',
@@ -779,6 +823,10 @@ export const bambooFamily = defineFamily(
         onNeighborChanged: (event, world) => {
             if (checkGrowingPlantLater(world, event.block, event.face)) return;
             const name = bareName(event.block.identifier);
+            if (name === 'chorus_plant') {
+                updateChorusPlant(world, event.block, event.face);
+                return;
+            }
             if (name.includes('coral')) {
                 // Java's coral plants and fans need a sturdy face below, and a wall fan the wall it
                 // hangs on, which is behind the way it faces; dead or alive.
@@ -839,6 +887,11 @@ export const bambooFamily = defineFamily(
         onTick: (event, world) => {
             if (popUnsupportedGrowingPlant(world, event.block)) return;
             const name = bareName(event.block.identifier);
+            // A chorus plant still without its hold on the tick its update gave it breaks.
+            if (name === 'chorus_plant') {
+                if (!chorusSurvives(world, event.block)) popBlock(world, event.block);
+                return;
+            }
             if (!name.includes('coral') || name.startsWith('dead_') || coralHasWater(world, event.block)) return;
             world.setBlock(event.block.position, sibling(event.block.identifier, `dead_${name}`), event.block.states);
         },

@@ -1386,3 +1386,35 @@ describe('wall and soil support', () => {
         expect(harness.dimension.identifierAt(at)).toBe(AIR);
     });
 });
+
+describe('chorus plants', () => {
+    const at = { x: 0, y: 1, z: 0 };
+    const ground = { x: 0, y: 0, z: 0 };
+
+    it('connects down to end stone and breaks a tick after losing it', () => {
+        const harness = bindFamily(bambooFamily, 'minecraft:chorus_plant');
+        harness.dimension.set(ground, 'minecraft:end_stone');
+        harness.dimension.set(at, 'minecraft:chorus_plant');
+
+        harness.neighborChanged(at, 'down');
+        expect(harness.dimension.stateAt(at, 'minecraft:connection_down')).toBe(true);
+
+        harness.dimension.set(ground, AIR);
+        harness.neighborChanged(at, 'down');
+        expect(harness.dimension.identifierAt(at)).toBe('minecraft:chorus_plant');
+        harness.tick(at);
+        expect(harness.dimension.identifierAt(at)).toBe(AIR);
+    });
+
+    it('stays beside a chorus plant that stands on end stone', () => {
+        const harness = bindFamily(bambooFamily, 'minecraft:chorus_plant');
+        const side = { x: 1, y: 1, z: 0 };
+        harness.dimension.set({ x: 1, y: 0, z: 0 }, 'minecraft:end_stone');
+        harness.dimension.set(side, 'minecraft:chorus_plant');
+        harness.dimension.set(at, 'minecraft:chorus_plant');
+
+        harness.neighborChanged(at, 'east');
+        expect(harness.dimension.stateAt(at, 'minecraft:connection_east')).toBe(true);
+        expect(harness.dimension.scheduled).toEqual([]);
+    });
+});
