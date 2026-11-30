@@ -70,7 +70,7 @@ const PLAYER_CONTAINERS = new Set<number>([
 
 /** What a request reads of the server: the content, the creative menu and the log. */
 interface RequestServices {
-    readonly services: Pick<HandlerServices, 'content' | 'creativeInventory'> &
+    readonly services: Pick<HandlerServices, 'content' | 'creativeInventory' | 'random'> &
         Partial<Pick<HandlerServices, 'events'>>;
     readonly log: HandlerLog;
 }
@@ -1041,7 +1041,7 @@ export default class ItemStackRequestHandler implements InputLaneHandler<ItemSta
                         if (open?.screen !== WindowTypes.GRINDSTONE) return deny('no grindstone is open');
                         const world = context.session.getWorld();
                         const result = takeGrindstoneResult(open, services.content, (bound) =>
-                            Math.floor(world.getServer().getRandom()() * bound)
+                            Math.floor(services.random() * bound)
                         );
                         if (result === undefined) return deny('the grindstone makes nothing of its inputs');
 

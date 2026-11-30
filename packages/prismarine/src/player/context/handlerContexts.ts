@@ -34,6 +34,7 @@ export type ContextSource = Pick<
     | 'getScripts'
     | 'getPacketHandlerRegistry'
     | 'getResourcePacks'
+    | 'getRandom'
 >;
 
 /**
@@ -98,6 +99,7 @@ const servicesOf = (server: ContextSource): HandlerServices => ({
     get updates() {
         return server.getKernel().get(updatesToken);
     },
+    random: () => server.getRandom()(),
     get intents() {
         return server.getPacketHandlerRegistry().getIntentHandlers();
     },

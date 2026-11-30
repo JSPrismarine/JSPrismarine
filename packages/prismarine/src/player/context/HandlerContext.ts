@@ -25,6 +25,7 @@ import type SessionManager from '../../SessionManager';
 import type { WorldReplicators } from '../../network/NetworkWorldReplicator';
 import type PlayerSession from '../PlayerSession';
 import type { Updates } from '../../modules/updates';
+import type { Random } from '../../utils/Random';
 
 /** The logger levels a handler writes at. */
 export type HandlerLog = Pick<Logger, 'silly' | 'debug' | 'verbose' | 'info' | 'warn' | 'error'>;
@@ -114,6 +115,11 @@ export interface HandlerServices {
     readonly updates: Pick<Updates, 'welcome'>;
     /** The resource packs the server offers, which a client downloads before it joins. */
     readonly resourcePacks: Pick<ServedResourcePacks, 'offered' | 'find' | 'chosenSubpack'>;
+    /**
+     * The server's random source, a draw in [0, 1), for a handler whose outcome is a roll, such
+     * as the experience a grindstone gives back. A replay restores the same stream.
+     */
+    readonly random: Random;
 }
 
 /** The behavior pack scripts' side of a form a client answers. */
