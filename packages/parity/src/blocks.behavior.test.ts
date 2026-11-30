@@ -32,6 +32,8 @@ import { blocksTable } from '@jsprismarine/mapping/tables';
 import { blockLootTableOf } from '@jsprismarine/prismarine/block/blockLoot';
 import { DYE_INDEX_FIELD, blockEntityIdFor } from '@jsprismarine/prismarine/blockentity/contentRecord';
 import { needsSupport } from '@jsprismarine/prismarine/world/physics/BlockRules';
+import { Dimensions } from '@jsprismarine/prismarine/world/DimensionType';
+import { respawnBlockExplodesIn, respawnBlockWorksIn } from '@jsprismarine/prismarine/world/RespawnPoint';
 import { placementStateOf } from '@jsprismarine/prismarine/item/placementState';
 import { isJavaLiquidContainer } from '@jsprismarine/prismarine/content/world/fluidReplacement';
 import { expect, it } from 'vitest';
@@ -851,6 +853,37 @@ const blockScenarios: readonly BehaviorScenario<BlockSubject>[] = [
             if (chestOpeningBlocked(harness.dimension, harness.block(ORIGIN))) return 'it stays shut under air';
             harness.dimension.set({ ...ORIGIN, y: ORIGIN.y + 1 }, 'minecraft:stone');
             return chestOpeningBlocked(harness.dimension, harness.block(ORIGIN)) ? undefined : 'it opens under stone';
+        }
+    },
+    {
+        name: 'bed-follows-dimension-rule',
+        java: "Using a bed in each vanilla dimension does what that dimension type's rule for the bed's class says: a BedBlock follows bed_rule and a StrawBedBlock straw_bed_rule, setting a spawn unless can_set_spawn is never and blowing up where destroy_on_use is set.",
+        reference: 'Java BedBlock.useWithoutItem and the 26.3 dimension_type bed_rule and straw_bed_rule attributes',
+        subjects: () =>
+            Object.keys(blocksTable.blocks)
+                .filter((javaId) => javaBlockIsA(javaId, 'AbstractBedBlock'))
+                .flatMap((javaId) => subjectOf(javaId) ?? []),
+        idOf: (subject) => subject.javaId,
+        run: (subject) => {
+            const attribute = javaBlockIsA(subject.javaId, 'StrawBedBlock')
+                ? 'minecraft:gameplay/straw_bed_rule'
+                : 'minecraft:gameplay/bed_rule';
+            const wrong = Object.entries(Dimensions).flatMap(([name, type]) => {
+                const rule = type.java.attributes.get(attribute);
+                const fields: Readonly<Record<string, unknown>> =
+                    typeof rule === 'object' && rule !== null ? Object.fromEntries(Object.entries(rule)) : {};
+                const setsSpawn = fields['can_set_spawn'] !== 'never';
+                const explodes = fields['destroy_on_use'] === true;
+                const differences: string[] = [];
+                if (respawnBlockWorksIn(subject.bedrock, type.java.attributes) !== setsSpawn) {
+                    differences.push(`${name} ${setsSpawn ? 'sets no spawn' : 'sets a spawn'}`);
+                }
+                if (respawnBlockExplodesIn(subject.bedrock, type.java.attributes) !== explodes) {
+                    differences.push(`${name} ${explodes ? 'does not blow up' : 'blows up'}`);
+                }
+                return differences;
+            });
+            return wrong.length === 0 ? undefined : wrong.join('; ');
         }
     },
     {
@@ -1951,6 +1984,7 @@ const SCENARIO_ASPECTS: Readonly<Record<string, readonly string[]>> = {
     'door-needs-ground': ['support'],
     'falls-without-support': ['falling'],
     'crop-growth': ['random-tick'],
+    'bed-follows-dimension-rule': ['interaction'],
     'chest-blocked-from-above': ['interaction'],
     'potted-plant-returns': ['interaction'],
     'ages-on-random-tick': ['random-tick'],
