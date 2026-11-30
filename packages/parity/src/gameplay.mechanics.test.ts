@@ -62,6 +62,7 @@ import { attributeContributionOf } from '@jsprismarine/prismarine/enchantment/at
 import { meleeEnchantmentBonus } from '@jsprismarine/prismarine/enchantment/melee';
 import { enchantmentProtection } from '@jsprismarine/prismarine/enchantment/mitigation';
 import { bindFamily, VANILLA_BLOCK_FAMILIES } from '@jsprismarine/block-behaviors';
+import { applyUnbreaking } from '@jsprismarine/item-behaviors';
 import { behaviorFor } from '@jsprismarine/blocks';
 import { canCriticalAttack } from '@jsprismarine/prismarine/entity/criticalHit';
 import { armorReduced, INVULNERABILITY_TICKS } from '@jsprismarine/prismarine/entity/Damage';
@@ -1139,6 +1140,39 @@ const enchantmentAttributeScenario: BehaviorScenario<GameplaySubject> = {
     }
 };
 
+const unbreakingScenario: BehaviorScenario<GameplaySubject> = {
+    name: 'unbreaking-chance',
+    java: 'Unbreaking spares each point of wear at the chance its file gives at each level, one fraction for armor and another for everything else.',
+    reference: 'Java RemoveBinomial over data/minecraft/enchantment/unbreaking.json',
+    subjects: () => [subject('enchantment', 'minecraft:unbreaking')],
+    idOf: (entry) => entry.id,
+    aspects: () => ['effect'],
+    run: () => {
+        const file = join(unpackVanillaDatapack(), 'data', 'minecraft', 'enchantment', 'unbreaking.json');
+        // Parsed JSON boundary: a vanilla enchantment file.
+        const data = JSON.parse(readFileSync(file, 'utf-8')) as {
+            readonly max_level: number;
+            readonly effects: {
+                readonly 'minecraft:item_damage': ReadonlyArray<{
+                    readonly effect: { readonly chance: unknown };
+                    readonly requirements: { readonly type: string };
+                }>;
+            };
+        };
+        for (const entry of data.effects['minecraft:item_damage']) {
+            const armor = entry.requirements.type !== 'minecraft:inverted';
+            for (let level = 1; level <= data.max_level; level++) {
+                const chance = javaLevelValue(entry.effect.chance, level);
+                if (chance === undefined) return 'the vanilla unbreaking chance is not one this test reads';
+                const spent = (draw: number) => applyUnbreaking(1, level, armor, () => draw);
+                if (spent(chance - 1e-4) !== 0 || spent(chance + 1e-4) !== 1)
+                    return `level ${level} ${armor ? 'armor' : 'gear'} spares wear at another chance than Java's ${chance}`;
+            }
+        }
+        return undefined;
+    }
+};
+
 /** Java's `Player.hurtServer` scaling of a mob's blow, per difficulty. */
 const JAVA_DIFFICULTY_SCALING: Readonly<Record<Difficulty, (amount: number) => number>> = {
     peaceful: () => 0,
@@ -1418,6 +1452,7 @@ describeFamily(
                 scenarioGroup([tntExplodesRuleScenario]),
                 scenarioGroup([enchantmentEffectScenario]),
                 scenarioGroup([enchantmentAttributeScenario]),
+                scenarioGroup([unbreakingScenario]),
                 scenarioGroup(experienceOrbScenarios),
                 scenarioGroup(thunderScenarios),
                 scenarioGroup(itemEntityScenarios),
