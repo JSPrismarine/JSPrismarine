@@ -1,0 +1,46 @@
+{
+    "scenario": "sleep-through-night",
+    "protocolVersion": 2259,
+    "server": "1.26.70.24",
+    "packets": [
+        {
+            "name": "TextPacket",
+            "fields": {
+                "type": 10,
+                "message": "{\"rawtext\":[{\"text\":\"§7\"},{\"translate\":\"tile.bed.respawnSet\"}]}\n"
+            }
+        },
+        {
+            "name": "SetActorDataPacket",
+            "fields": {
+                "metadata.flag76": true,
+                "metadata.26": 2,
+                "metadata.28": {
+                    "x": 0,
+                    "y": -59,
+                    "z": 2
+                }
+            }
+        },
+        {
+            "name": "AnimatePacket",
+            "fields": {
+                "action": 3
+            }
+        },
+        {
+            "name": "SyncWorldClocksPacket",
+            "fields": {
+                "data.type": 0,
+                "data.clocks.0.time": 24000
+            }
+        },
+        {
+            "name": "SetActorDataPacket",
+            "fields": {
+                "metadata.flag76": false,
+                "metadata.26": 0
+            }
+        }
+    ]
+}

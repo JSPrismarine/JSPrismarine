@@ -1,0 +1,14 @@
+{
+    "scenario": "bed-by-day",
+    "protocolVersion": 2225,
+    "server": "1.26.60.6",
+    "packets": [
+        {
+            "name": "TextPacket",
+            "fields": {
+                "type": 10,
+                "message": "{\"rawtext\":[{\"text\":\"§7\"},{\"translate\":\"tile.bed.noSleep\"}]}\n"
+            }
+        }
+    ]
+}

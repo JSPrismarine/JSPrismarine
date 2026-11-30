@@ -10,6 +10,8 @@
  */
 import { ClientErrors } from '@jsprismarine/errors/client';
 import type NetworkPacket from '@jsprismarine/protocol/NetworkPacket';
+import { ActorDataID } from '@jsprismarine/minecraft/ActorDataID';
+import { Metadata } from '@jsprismarine/protocol/bedrock/wire/structures/Metadata';
 
 import type Client from '../Client';
 import type ClientWorld from '../ClientWorld';
@@ -52,6 +54,12 @@ export interface ExchangeScenario {
     run(driver: ExchangeDriver): Promise<void>;
     /** How many ticks to keep recording after the steps, for answers that come late. */
     readonly settleTicks: number;
+    /**
+     * Which of the subject packets to keep, for a scenario about one entity among packets every
+     * entity sends, such as one villager's change of outfit among every mob's `SetActorData`. A
+     * scenario without it keeps every subject packet.
+     */
+    keeps?(packet: ExchangedPacket, payload: unknown): boolean;
 }
 
 /** One packet a server sent, as an exchange compares it. */
@@ -84,6 +92,9 @@ const plain = (value: unknown): unknown => {
     return Object.fromEntries(Object.entries(value).map(([key, entry]) => [key, plain(entry)]));
 };
 
+/** How many actor flags one flag word holds: the first word the flags below it, the second the rest. */
+const FLAGS_PER_WORD = 64;
+
 /** The payload a packet decoded to: its packet data, or its own fields for a packet that keeps them. */
 const payloadOf = (packet: NetworkPacket): unknown => packet.getPacketData() ?? packet;
 
@@ -94,6 +105,20 @@ const valueAt = (payload: unknown, path: string): unknown => {
         if (value === null || value === undefined) return undefined;
         if (segment === 'length' && Array.isArray(value)) return value.length;
         if (typeof value !== 'object') return undefined;
+        // Actor metadata by property id, `metadata.2` for the variant, as the packet keys it, and
+        // one actor flag by its number, `metadata.flag76` for `SLEEPING`, read from the flag word
+        // that holds it, which a packet without that word leaves undefined.
+        if (value instanceof Metadata && /^\d+$/.test(segment)) {
+            value = value.getPropertyValue(Number(segment)) ?? undefined;
+            continue;
+        }
+        const flag = value instanceof Metadata ? /^flag(\d+)$/.exec(segment) : null;
+        if (value instanceof Metadata && flag !== null) {
+            const id = Number(flag[1]);
+            const word = id >= FLAGS_PER_WORD ? ActorDataID.RESERVED_092 : ActorDataID.RESERVED_0;
+            value = value.getPropertyValue(word) === null ? undefined : value.getGenericFlag(id);
+            continue;
+        }
         value = Reflect.get(value, segment);
     }
     return value;
@@ -130,7 +155,8 @@ export const runExchange = async (scenario: ExchangeScenario, driver: ExchangeDr
     const listener = ({ packet }: DecodedPacket): void => {
         if (!recording) return;
         const exchanged = exchangedPacketOf(scenario, packet);
-        if (exchanged !== undefined) recorded.push(exchanged);
+        if (exchanged !== undefined && (scenario.keeps?.(exchanged, payloadOf(packet)) ?? true))
+            recorded.push(exchanged);
     };
     driver.client.on('packet', listener);
     try {

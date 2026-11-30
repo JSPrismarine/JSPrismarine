@@ -21,9 +21,13 @@ import {
     v2193,
     v2225
 } from '@jsprismarine/protocol';
+import ActorEventPacket from '@jsprismarine/protocol/bedrock/packet/ActorEventPacket';
+import AnimatePacket from '@jsprismarine/protocol/bedrock/packet/AnimatePacket';
 import LevelEventPacket from '@jsprismarine/protocol/bedrock/packet/LevelEventPacket';
 import LevelSoundEventPacket from '@jsprismarine/protocol/bedrock/packet/LevelSoundEventPacket';
 import PlaySoundPacket from '@jsprismarine/protocol/bedrock/packet/PlaySoundPacket';
+import SetTimePacket from '@jsprismarine/protocol/bedrock/packet/SetTimePacket';
+import SyncWorldClocksPacket from '@jsprismarine/protocol/bedrock/packet/SyncWorldClocksPacket';
 import * as v2259 from '@jsprismarine/protocol/bedrock/wire/versions/v2259';
 import { EventEmitter } from 'node:events';
 import Credits, { ShowCreditsPacket } from './Credits';
@@ -184,6 +188,12 @@ export default class Client extends EventEmitter {
             LevelSoundEventPacket,
             PlaySoundPacket,
             LevelEventPacket,
+            // The clock, by either packet a server keeps it with, and what an entity does where
+            // everybody sees it, such as getting out of bed.
+            SetTimePacket,
+            SyncWorldClocksPacket,
+            AnimatePacket,
+            ActorEventPacket,
             // A behavior pack's data-driven `@minecraft/server-ui` screens.
             ...DataDrivenScreens.PACKETS
         ]);

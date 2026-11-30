@@ -4791,15 +4791,30 @@
             "reason": "JSPrismarine sends ContainerOpen and then each property once; BDS sends the three properties before the open and the nonzero ones again after it. The ids and values agree.",
             "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3958"
         },
+        "v2193:sleep-through-night": {
+            "kind": "deferred",
+            "reason": "packet 4 is an extra SetTimePacket; BDS's packet 4, SyncWorldClocksPacket, is never sent",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4023"
+        },
         "v2225:open-brewing-stand": {
             "kind": "deferred",
             "reason": "JSPrismarine sends ContainerOpen and then each property once; BDS sends the three properties before the open and the nonzero ones again after it. The ids and values agree.",
             "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3958"
         },
+        "v2225:sleep-through-night": {
+            "kind": "deferred",
+            "reason": "packet 4 is an extra SetTimePacket; BDS's packet 4, SyncWorldClocksPacket, is never sent",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4023"
+        },
         "v2259:open-brewing-stand": {
             "kind": "deferred",
             "reason": "JSPrismarine sends ContainerOpen and then each property once; BDS sends the three properties before the open and the nonzero ones again after it. The ids and values agree.",
             "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3958"
+        },
+        "v2259:sleep-through-night": {
+            "kind": "deferred",
+            "reason": "packet 4 is an extra SetTimePacket; BDS's packet 4, SyncWorldClocksPacket, is never sent",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4023"
         }
     },
     "protocol.java-client": {
