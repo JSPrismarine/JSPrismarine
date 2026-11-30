@@ -25,6 +25,7 @@ import { cutsCleanly } from '../rules/heldItem';
 import {
     breakBlock,
     hasSupportedAttachment,
+    isFaceSturdyAt,
     isSolidSupport,
     MULTI_FACE_STATE,
     popBlock,
@@ -203,6 +204,14 @@ const hasPlantSupport = (world: WorldActions, block: HookBlock): boolean => {
 
     const name = bareName(block.identifier);
     if (MUSHROOM_NAMES.has(name)) return mushroomHasSupport(world, block, below);
+    // Java's `CactusFlowerBlock.mayPlaceOn`: a block in its override tag, or one whose top
+    // holds its center.
+    if (name === 'cactus_flower') {
+        return (
+            world.hasBlockTag?.(below, 'minecraft:support_override_cactus_flower') === true ||
+            isFaceSturdyAt(world, below.position, 'up', 'center')
+        );
+    }
     // Java's WaterlilyBlock and FrogspawnBlock sit on water; a lily pad takes ice as well.
     if (name === 'waterlily' || name === 'frog_spawn') {
         return isWater(below.identifier) || (name === 'waterlily' && bareName(below.identifier).endsWith('ice'));
@@ -646,6 +655,14 @@ export const bambooFamily = defineFamily(
             }
             if (event.face !== 'down') return;
             const below = world.getBlock(offset(event.block.position, 'down'));
+            // Java's `SeaPickleBlock.mayPlaceOn` and `SeagrassBlock.mayPlaceOn`: any block whose
+            // top face holds them, stone as much as sand, not only soil.
+            if (name === 'sea_pickle' || name === 'seagrass') {
+                const held =
+                    below !== undefined && (world.hasSturdyTopFace?.(below) ?? isSolidSupport(world, below.position));
+                if (!held) popBlock(world, event.block);
+                return;
+            }
             if (below !== undefined && below.identifier === event.block.identifier) return;
             if (name === 'kelp') {
                 const supported =
@@ -659,14 +676,6 @@ export const bambooFamily = defineFamily(
                     (world.hasBlockTag?.(below, 'minecraft:supports_bamboo') ??
                         SOIL_NAMES.has(bareName(below.identifier)));
                 if (!supported) popBlock(world, event.block);
-                return;
-            }
-            // Java's `SeaPickleBlock.mayPlaceOn` and `SeagrassBlock.mayPlaceOn`: any block whose
-            // top face holds them, stone as much as sand, not only soil.
-            if (name === 'sea_pickle' || name === 'seagrass') {
-                const held =
-                    below !== undefined && (world.hasSturdyTopFace?.(below) ?? isSolidSupport(world, below.position));
-                if (!held) popBlock(world, event.block);
                 return;
             }
             popWithoutGround(world, event.block, SOIL_NAMES);

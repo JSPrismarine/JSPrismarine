@@ -834,6 +834,7 @@
         "SnifferAi$Sniffing.checkExtraStartConditions": "net/minecraft/world/entity/animal/sniffer/SnifferAi$Sniffing.checkExtraStartConditions(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/animal/sniffer/Sniffer;)Z",
         "SnifferAi$Sniffing.start": "net/minecraft/world/entity/animal/sniffer/SnifferAi$Sniffing.start(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/animal/sniffer/Sniffer;J)V",
         "SnifferAi$Sniffing.stop": "net/minecraft/world/entity/animal/sniffer/SnifferAi$Sniffing.stop(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/animal/sniffer/Sniffer;J)V",
+        "SnowLayerBlock.canSurvive": "net/minecraft/world/level/block/SnowLayerBlock.canSurvive(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;)Z",
         "SonicBoom.setCooldown": "net/minecraft/world/entity/ai/behavior/warden/SonicBoom.setCooldown(Lnet/minecraft/world/entity/LivingEntity;I)V",
         "SoundEvent.STREAM_CODEC": "net/minecraft/sounds/SoundEvent.STREAM_CODEC",
         "SoundSource.$VALUES": "net/minecraft/sounds/SoundSource.$VALUES",
@@ -4040,6 +4041,9 @@
         "net/minecraft/world/level/block/SmallDripleafBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;": {
             "26.3": "sha256:02aac27dbc3cd794359e88c8395b90b950f105cb9ec7587731df8b363b63557e",
             "26.4-pre-1": "sha256:02aac27dbc3cd794359e88c8395b90b950f105cb9ec7587731df8b363b63557e"
+        },
+        "net/minecraft/world/level/block/SnowLayerBlock.canSurvive(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;)Z": {
+            "26.3": "sha256:513ea284fa2468b2848cd1f029088c34b27fe608c526ad7e6a19f01e23cb3312"
         },
         "net/minecraft/world/level/block/SpeleothemBlock.calculateSpeleothemThickness(Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;Z)Lnet/minecraft/world/level/block/state/properties/SpeleothemThickness;": {
             "26.3": "sha256:5a30960280a860e9a77f784a7c0a7fb01780c5d7f469daa179d604bc5d7bafd1",
