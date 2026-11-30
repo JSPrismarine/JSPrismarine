@@ -2910,24 +2910,14 @@
             "reason": "The recipe book has no crafting remainder lookup, so the last dragon's breath of a brew leaves nothing where Java leaves a glass bottle.",
             "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3960"
         },
-        "effect-attribute-modifiers:mob_effect/minecraft:luck": {
+        "effect-luck:mob_effect/minecraft:luck": {
             "kind": "defect",
-            "reason": "The server applies no effect attribute modifiers, so these effects change nothing.",
+            "reason": "The server gives no luck attribute from these effects, so loot rolls ignore them.",
             "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4016"
         },
-        "effect-attribute-modifiers:mob_effect/minecraft:slowness": {
+        "effect-luck:mob_effect/minecraft:unluck": {
             "kind": "defect",
-            "reason": "The server applies no effect attribute modifiers, so these effects change nothing.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4016"
-        },
-        "effect-attribute-modifiers:mob_effect/minecraft:speed": {
-            "kind": "defect",
-            "reason": "The server applies no effect attribute modifiers, so these effects change nothing.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4016"
-        },
-        "effect-attribute-modifiers:mob_effect/minecraft:unluck": {
-            "kind": "defect",
-            "reason": "The server applies no effect attribute modifiers, so these effects change nothing.",
+            "reason": "The server gives no luck attribute from these effects, so loot rolls ignore them.",
             "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4016"
         },
         "fishing:enchantment/minecraft:luck_of_the_sea": {

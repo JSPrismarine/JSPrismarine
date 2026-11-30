@@ -433,21 +433,45 @@ const effectScenarios: readonly BehaviorScenario<GameplaySubject>[] = [
         }
     },
     {
-        name: 'effect-attribute-modifiers',
-        java: 'Speed and Slowness scale movement_speed, and Luck and Bad Luck move luck, by their MobEffects attribute modifiers.',
-        reference: 'Java MobEffects.SPEED, SLOWNESS, LUCK and UNLUCK',
-        subjects: () =>
-            ['minecraft:speed', 'minecraft:slowness', 'minecraft:luck', 'minecraft:unluck'].map((id) =>
-                subject('mob_effect', id)
-            ),
+        name: 'effect-movement-speed',
+        java: "Speed scales a mob's movement_speed by 1 + 0.2 a level and Slowness by 1 - 0.15 a level, each of the total.",
+        reference: 'Java MobEffects.SPEED and SLOWNESS, add_multiplied_total modifiers on movement_speed',
+        subjects: () => ['minecraft:speed', 'minecraft:slowness'].map((id) => subject('mob_effect', id)),
+        idOf: (entry) => entry.id,
+        aspects: () => ['effect'],
+        run: (entry) => {
+            const { runtime } = realStack();
+            const zombie = runtime.spawn('minecraft:zombie', { x: 65_000.5, y: 64, z: 65_000.5 });
+            if (zombie === undefined) return 'the server spawned no zombie';
+            try {
+                const id = entry.id.slice('mob_effect/'.length);
+                const base = zombie.body.movement;
+                const perLevel = id === 'minecraft:speed' ? 0.2 : -0.15;
+                for (const amplifier of [0, 2]) {
+                    zombie.body.statusEffects.set(id, effectOf(id, amplifier));
+                    const java = base * (1 + perLevel * (amplifier + 1));
+                    if (Math.abs(zombie.body.movement - java) > 1e-9)
+                        return `level ${amplifier + 1} moves at ${zombie.body.movement}, Java ${java}`;
+                }
+                return undefined;
+            } finally {
+                if (zombie.removed === undefined) runtime.remove(zombie.id, 'parity movement effect scenario complete');
+            }
+        }
+    },
+    {
+        name: 'effect-luck',
+        java: 'Luck adds 1 luck a level and Bad Luck takes 1 a level, which loot tables with quality weights read.',
+        reference: 'Java MobEffects.LUCK and UNLUCK, add_value modifiers on luck',
+        subjects: () => ['minecraft:luck', 'minecraft:unluck'].map((id) => subject('mob_effect', id)),
         idOf: (entry) => entry.id,
         aspects: () => ['effect'],
         classify: () => ({
             kind: 'defect',
-            reason: 'The server applies no effect attribute modifiers, so these effects change nothing.',
+            reason: 'The server gives no luck attribute from these effects, so loot rolls ignore them.',
             reference: 'https://github.com/JSPrismarine/JSPrismarine/issues/4016'
         }),
-        run: () => 'the server applies no attribute modifier for the effect'
+        run: () => 'the server gives no luck from the effect'
     }
 ];
 
