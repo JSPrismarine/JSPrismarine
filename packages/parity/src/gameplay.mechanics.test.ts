@@ -59,6 +59,7 @@ import { meleeEnchantmentBonus, meleePostAttackEffects } from '@jsprismarine/pri
 import { enchantmentProtection } from '@jsprismarine/prismarine/enchantment/mitigation';
 import { bindFamily, VANILLA_BLOCK_FAMILIES } from '@jsprismarine/block-behaviors';
 import { applyUnbreaking, miningSpeed } from '@jsprismarine/item-behaviors';
+import { RAIN_DELAY, RAIN_DURATION, THUNDER_DELAY, THUNDER_DURATION } from '@jsprismarine/engine-systems';
 import { rollBlockDrops } from '@jsprismarine/prismarine/block/blockLoot';
 import { isUnwrittenItemAction } from '@jsprismarine/prismarine/item/actorPort';
 import { lootDamageSource, rollMobDrops } from '@jsprismarine/prismarine/entity/mobLoot';
@@ -600,6 +601,45 @@ const suffocationScenario: BehaviorScenario<GameplaySubject> = {
             world.setBlock(eyes, 'minecraft:air');
             if (player.removed === undefined) runtime.remove(player.id, 'parity suffocation scenario complete');
         }
+    }
+};
+
+const weatherScenario: BehaviorScenario<GameplaySubject> = {
+    name: 'weather-cycle-ranges',
+    java: 'Clear spells last 12000 to 180000 ticks before rain, rain 12000 to 24000, quiet skies 12000 to 180000 before thunder, and thunder 3600 to 15600.',
+    reference:
+        "Java ServerLevel.RAIN_DELAY, RAIN_DURATION, THUNDER_DELAY and THUNDER_DURATION, read from the class's static initializer",
+    subjects: () => [subject('mechanic', 'weather')],
+    idOf: (entry) => entry.id,
+    aspects: () => ['behavior'],
+    run: () => {
+        const init = pinnedJavaClass('net/minecraft/server/level/ServerLevel').find(
+            (method) => method.name === '<clinit>'
+        );
+        const operations = init === undefined ? [] : javaOperations(init);
+        const rangeOf = (field: string): readonly [number, number] | undefined => {
+            const at = operations.findIndex(
+                (operation) =>
+                    operation.kind === 'field' && operation.write && operation.target === `ServerLevel.${field}`
+            );
+            const numbers = operations
+                .slice(0, at)
+                .flatMap((operation) => (operation.kind === 'number' ? [operation.value] : []))
+                .slice(-2);
+            return at < 0 || numbers.length < 2 ? undefined : [numbers[0] ?? 0, numbers[1] ?? 0];
+        };
+        for (const [field, server] of [
+            ['RAIN_DELAY', RAIN_DELAY],
+            ['RAIN_DURATION', RAIN_DURATION],
+            ['THUNDER_DELAY', THUNDER_DELAY],
+            ['THUNDER_DURATION', THUNDER_DURATION]
+        ] as const) {
+            const java = rangeOf(field);
+            if (java === undefined) return `Java's ${field} did not read`;
+            if (server.min !== java[0] || server.max !== java[1])
+                return `${field} is ${server.min} to ${server.max}, Java ${java[0]} to ${java[1]}`;
+        }
+        return undefined;
     }
 };
 
@@ -1997,6 +2037,7 @@ describeFamily(
                 scenarioGroup(missingStationScenarios),
                 scenarioGroup([knockbackScenario]),
                 scenarioGroup([suffocationScenario]),
+                scenarioGroup([weatherScenario]),
                 scenarioGroup([hurtExhaustionScenario]),
                 scenarioGroup([difficultyScenario]),
                 scenarioGroup([damageTypeScenario]),
