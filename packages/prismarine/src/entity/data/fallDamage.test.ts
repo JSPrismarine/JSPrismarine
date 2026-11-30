@@ -1,6 +1,8 @@
+import { BlockPalette, BlockStateModel } from '@jsprismarine/blocks';
 import { describe, expect, it } from 'vitest';
 
-import { FLOOR_Y, TestEntityWorld, entityFixture } from './testing';
+import { definitionOf } from '../../content/ContentOptions';
+import { FIXTURE_BLOCKS, FLOOR_Y, TestEntityWorld, entityFixture, entityFixtureStack } from './testing';
 
 /** A camel as Mojang's pack writes its fall: a sensor that takes four off the blow. */
 const camel = {
@@ -67,6 +69,59 @@ describe("a living body's fall", () => {
 
     it('costs nothing on slime, which bounces the body back up', () => {
         expect(drop('minecraft:pig', 20, {}, 'minecraft:slime').falls).toEqual([]);
+    });
+
+    it('hurts on landing in glow lichen or hanging roots, just like a player', () => {
+        for (const block of ['minecraft:glow_lichen', 'minecraft:hanging_roots']) {
+            const world = new TestEntityWorld();
+            world.setBlock({ x: 0, y: FLOOR_Y + 1, z: 0 }, block);
+            const stack = entityFixtureStack({ 'minecraft:pig': pig });
+            const palette = new BlockPalette(
+                [...FIXTURE_BLOCKS, block].map((id) => [id, new BlockStateModel([])] as const)
+            );
+            const blocks = new Map(stack.blocks);
+            blocks.set(
+                block,
+                definitionOf('blocks', block, {
+                    format_version: '1.26.20',
+                    'minecraft:block': {
+                        description: { identifier: block },
+                        components: {
+                            'minecraft:collision_box': false,
+                            'minecraft:light_dampening': 0,
+                            'jsprismarine:block_properties': {
+                                friction: 0.6,
+                                random_tick: false,
+                                requires_correct_tool: false,
+                                push_reaction: 'destroy',
+                                source: 'java'
+                            }
+                        }
+                    }
+                })
+            );
+            const fixture = entityFixture(
+                world,
+                {
+                    load: () => ({ definitions: { ...stack, blocks }, diagnostics: [] }),
+                    blockPalette: palette
+                },
+                { 'minecraft:pig': pig }
+            );
+            const entity = fixture.runtime.spawn('minecraft:pig', { x: 0.5, y: FLOOR_Y + 11, z: 0.5 });
+            if (entity === undefined) throw new Error('the fixture declares minecraft:pig');
+            for (let tick = 1; tick <= 60; tick += 1) {
+                world.advance();
+                fixture.runtime.tick(tick);
+            }
+            const falls = world.commits.filter(
+                (commit) => commit.target.id === entity.id && commit.intent.cause === 'fall'
+            );
+            expect(
+                falls.map((commit) => commit.taken),
+                block
+            ).toEqual([7]);
+        }
     });
 
     it('costs nothing when the fallDamage game rule is off', () => {

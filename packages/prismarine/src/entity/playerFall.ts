@@ -5,6 +5,7 @@
  * The client owns a player's movement (ADR 0008), so the server cannot know a fall's length
  * except by adding up the positions it is told, which is what {@link trackFall} does.
  */
+import type { ContentTags } from '../content/tags';
 import type { FallLanding } from './Environment';
 import { breaksAFall, FALL_GRACE } from './Environment';
 import type { SurvivalPlayer } from './survivalPlayer';
@@ -68,11 +69,12 @@ export const trackFall = (
  * {@link breaksAFall} names from inside or underneath.
  * @param {string | undefined} feet - The block the feet are in, or undefined when its chunk is not loaded.
  * @param {string | undefined} below - The block under it, or undefined when its chunk is not loaded.
+ * @param {ContentTags | undefined} tags - The server's merged content tags, for `#minecraft:climbable`.
  * @returns {boolean} Whether the landing is cushioned. A block nobody can read cushions it: not
  *   being able to answer is not a reason to hurt the player, and nothing is loaded to find out.
  */
-export const cushions = (feet: string | undefined, below: string | undefined): boolean =>
-    feet === undefined || below === undefined || breaksAFall(feet) || breaksAFall(below);
+export const cushions = (feet: string | undefined, below: string | undefined, tags: ContentTags | undefined): boolean =>
+    feet === undefined || below === undefined || breaksAFall(feet, tags) || breaksAFall(below, tags);
 
 /**
  * Ends the fall in progress and says what the landing costs: one half-heart per block past the

@@ -8,13 +8,20 @@ import { Gametype, LevelEvent } from '@jsprismarine/minecraft';
 import { describe, expect, it } from 'vitest';
 
 import { PLAYER_IDENTIFIER } from '../playerOverlay';
-import { enteredStorePlayer, fieldsOf, logged, storePlayerFixture } from '../../testing/storePlayer.test.helper';
+import {
+    enteredStorePlayer,
+    fieldsOf,
+    logged,
+    SHIPPED_PLAYER,
+    storePlayerFixture
+} from '../../testing/storePlayer.test.helper';
 import UUID from '@jsprismarine/protocol/bedrock/wire/structures/UUID';
 
+import { definitionOf } from '../../content/ContentOptions';
 import { moveStorePlayer, spawnStorePlayer, StorePlayers } from './storePlayers';
 import type { DataEntity } from './DataEntity';
 import type { EntityFixture } from './testing';
-import { FLOOR_Y, TestEntityWorld } from './testing';
+import { entityFixtureStack, FLOOR_Y, TestEntityWorld } from './testing';
 import { beginMeasuredTick } from '../../testing/changeTicks.test.helper';
 
 /** A store player standing on the fixture's floor, and its components. */
@@ -299,6 +306,41 @@ describe('a store player', () => {
 
             dropFrom(fixture, player, 10);
             expect(healthOf(player)).toBe(20);
+        });
+
+        it('lands softly in a block of #minecraft:climbable, not in glow lichen or hanging roots', () => {
+            const withClimbable = {
+                load: () => {
+                    const stack = entityFixtureStack({ [PLAYER_IDENTIFIER]: SHIPPED_PLAYER });
+                    return {
+                        definitions: {
+                            ...stack,
+                            tags: new Map([
+                                ...stack.tags,
+                                [
+                                    'block/minecraft:climbable',
+                                    definitionOf('tags', 'block/minecraft:climbable', { values: ['minecraft:ladder'] })
+                                ]
+                            ])
+                        },
+                        diagnostics: []
+                    };
+                }
+            };
+
+            const climbable = storePlayerFixture(undefined, withClimbable);
+            climbable.world.setBlock({ x: 0, y: FLOOR_Y + 1, z: 0 }, 'minecraft:ladder');
+            const { player: climber } = standingPlayer(climbable);
+            dropFrom(climbable, climber, 10);
+            expect(healthOf(climber)).toBe(20);
+
+            for (const nonClimbable of ['minecraft:glow_lichen', 'minecraft:hanging_roots']) {
+                const fixture = storePlayerFixture(undefined, withClimbable);
+                fixture.world.setBlock({ x: 0, y: FLOOR_Y + 1, z: 0 }, nonClimbable);
+                const { player } = standingPlayer(fixture);
+                dropFrom(fixture, player, 10);
+                expect(healthOf(player), nonClimbable).toBe(13);
+            }
         });
 
         it("takes a fifth of the fall's damage on hay, as HayBlock.fallOn deals it", () => {
