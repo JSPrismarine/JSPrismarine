@@ -71,6 +71,9 @@ export const NATURAL_REGENERATION = idOf('naturalRegeneration');
 /** `minecraft:fire_damage`: whether fire hurts players. */
 export const FIRE_DAMAGE = idOf('fireDamage');
 
+/** `minecraft:ender_pearls_vanish_on_death`: whether a dead player's thrown pearls vanish. */
+export const ENDER_PEARLS_VANISH_ON_DEATH = idOf('enderPearlsVanishOnDeath');
+
 /** `minecraft:max_entity_cramming`: how many bodies one may share space with before it is crushed. */
 export const MAX_ENTITY_CRAMMING = idOf('maxEntityCramming');
 

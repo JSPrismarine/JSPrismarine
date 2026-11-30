@@ -1036,6 +1036,7 @@
         "TheEndGatewayBlockEntity.triggerCooldown": "net/minecraft/world/level/block/entity/TheEndGatewayBlockEntity.triggerCooldown(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/block/entity/TheEndGatewayBlockEntity;)V",
         "ThrowableProjectile.tick": "net/minecraft/world/entity/projectile/ThrowableProjectile.tick()V",
         "ThrownEnderpearl.onHit": "net/minecraft/world/entity/projectile/throwableitemprojectile/ThrownEnderpearl.onHit(Lnet/minecraft/world/phys/HitResult;)V",
+        "ThrownEnderpearl.tick": "net/minecraft/world/entity/projectile/throwableitemprojectile/ThrownEnderpearl.tick()V",
         "ThrownSplashPotion.onHitAsPotion": "net/minecraft/world/entity/projectile/throwableitemprojectile/ThrownSplashPotion.onHitAsPotion(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/phys/HitResult;)V",
         "TimeUtil.rangeOfSeconds": "net/minecraft/util/TimeUtil.rangeOfSeconds(II)Lnet/minecraft/util/valueproviders/UniformInt;",
         "TntBlock.onProjectileHit": "net/minecraft/world/level/block/TntBlock.onProjectileHit(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/phys/BlockHitResult;Lnet/minecraft/world/entity/projectile/Projectile;)V",
@@ -3531,6 +3532,9 @@
         "net/minecraft/world/entity/projectile/throwableitemprojectile/ThrownEnderpearl.onHit(Lnet/minecraft/world/phys/HitResult;)V": {
             "26.3": "sha256:ffb596d06b0a0702b3d00c47c09f79ff2f443d66760276e21616b25b1add7943",
             "26.4-pre-1": "sha256:ffb596d06b0a0702b3d00c47c09f79ff2f443d66760276e21616b25b1add7943"
+        },
+        "net/minecraft/world/entity/projectile/throwableitemprojectile/ThrownEnderpearl.tick()V": {
+            "26.3": "sha256:ad15aa45e771e1a9ab0f68df7960ac6510da1f1d3115dd66af71b1085a4a67bd"
         },
         "net/minecraft/world/entity/projectile/throwableitemprojectile/ThrownSplashPotion.onHitAsPotion(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/phys/HitResult;)V": {
             "26.3": "sha256:69f96c1e0e5dce606badd0a5b5708dfdb729051522d799f1a1afd73f14ef8ede",

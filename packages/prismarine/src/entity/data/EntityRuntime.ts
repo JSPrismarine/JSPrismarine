@@ -120,6 +120,7 @@ import {
     FALL_DAMAGE,
     FIRE_DAMAGE,
     FREEZE_DAMAGE as FREEZE_DAMAGE_RULE,
+    ENDER_PEARLS_VANISH_ON_DEATH,
     MAX_ENTITY_CRAMMING,
     MOB_DROPS,
     FIRE_SPREAD_RADIUS,
@@ -4034,7 +4035,10 @@ export class EntityRuntime implements EntityScene {
         if (result.amount > 0 && !result.died) this.brainWasHurt(entity, intent);
         if (result.died) {
             this.setDying(entity.id, true);
-            if (clientOwnsMovement(entity.identifier)) this.playerSystems.died(entity);
+            if (clientOwnsMovement(entity.identifier)) {
+                this.playerSystems.died(entity);
+                this.vanishPearlsOf(entity);
+            }
             if (damager !== undefined) this.notifyAttackTargetKilled(entity, damager);
         }
 
@@ -9103,6 +9107,24 @@ export class EntityRuntime implements EntityScene {
             if (pushableSecond) second.body.push(impulse);
         }
         this.cram(first, crowd, unmounted);
+    }
+
+    /**
+     * The ender pearls a player threw vanish when the player dies, while
+     * `ender_pearls_vanish_on_death` holds, so a death does not end in a teleport.
+     *
+     * @javaSource ThrownEnderpearl.tick
+     */
+    private vanishPearlsOf(player: DataEntity): void {
+        if (!ruleIsOn(this.world.level, ENDER_PEARLS_VANISH_ON_DEATH)) return;
+        for (const entity of this.entities()) {
+            if (
+                entity.identifier === 'minecraft:ender_pearl' &&
+                entity.body.owner === player.id &&
+                entity.removed === undefined
+            )
+                this.remove(entity.id, 'its thrower died');
+        }
     }
 
     /**

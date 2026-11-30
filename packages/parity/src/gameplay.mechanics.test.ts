@@ -795,6 +795,38 @@ const crammingRuleScenario: BehaviorScenario<GameplaySubject> = {
     }
 };
 
+const pearlsVanishRuleScenario: BehaviorScenario<GameplaySubject> = {
+    name: 'pearls-vanish-on-death-rule',
+    java: 'The ender pearls a player threw vanish when the player dies while ender_pearls_vanish_on_death holds, and fly on once it is off.',
+    reference: 'Java ThrownEnderpearl.tick and the ender_pearls_vanish_on_death game rule',
+    subjects: () => [subject('game_rule', 'minecraft:ender_pearls_vanish_on_death')],
+    idOf: (entry) => entry.id,
+    aspects: () => ['effect'],
+    run: () => {
+        const { runtime, world } = realStack();
+        const pearlLeft = (on: boolean, x: number) => {
+            world.gameRules.set('minecraft:ender_pearls_vanish_on_death', on);
+            const player = runtime.spawn('minecraft:player', { x, y: 64, z: 50_000.5 });
+            const pearl = runtime.spawn('minecraft:ender_pearl', { x, y: 80, z: 50_000.5 });
+            if (player === undefined || pearl === undefined) return undefined;
+            pearl.body.owner = player.id;
+            runtime.damage({ target: player.id, cause: 'self_destruct', amount: 1000, source: { route: 'command' } });
+            const left = pearl.removed === undefined;
+            for (const entity of [player, pearl])
+                if (entity.removed === undefined) runtime.remove(entity.id, 'parity pearl scenario complete');
+            return left;
+        };
+        try {
+            const on = pearlLeft(true, 50_000.5);
+            if (on === undefined) return 'the server spawned no player or pearl';
+            if (on) return "a dead player's pearl flew on with the rule on";
+            return pearlLeft(false, 50_010.5) ? undefined : "a dead player's pearl vanished with the rule off";
+        } finally {
+            world.gameRules.delete('minecraft:ender_pearls_vanish_on_death');
+        }
+    }
+};
+
 /** Java's `Player.hurtServer` scaling of a mob's blow, per difficulty. */
 const JAVA_DIFFICULTY_SCALING: Readonly<Record<Difficulty, (amount: number) => number>> = {
     peaceful: () => 0,
@@ -1069,6 +1101,7 @@ describeFamily(
                 scenarioGroup([regenerationRuleScenario]),
                 scenarioGroup([mobDropsRuleScenario]),
                 scenarioGroup([crammingRuleScenario]),
+                scenarioGroup([pearlsVanishRuleScenario]),
                 scenarioGroup(experienceOrbScenarios),
                 scenarioGroup(thunderScenarios),
                 scenarioGroup(itemEntityScenarios),
