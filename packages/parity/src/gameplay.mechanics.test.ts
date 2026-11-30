@@ -49,6 +49,7 @@ import { describeFamily } from './measure.ts';
 import { REFERENCES } from './references.ts';
 import { unpackVanillaDatapack } from './javaDatapack.ts';
 import { isRecord } from './isRecord.ts';
+import { loadJavaEntityAttributes } from './goldens.ts';
 import { heldMapOverGrass } from './mapFixture.ts';
 import { buildRealStack, realStack, serverContent } from './serverStack.ts';
 import { TestEntityWorld } from '@jsprismarine/prismarine/entity/data/testing';
@@ -65,7 +66,8 @@ import { behaviorFor } from '@jsprismarine/blocks';
 import { canCriticalAttack } from '@jsprismarine/prismarine/entity/criticalHit';
 import { armorReduced, INVULNERABILITY_TICKS } from '@jsprismarine/prismarine/entity/Damage';
 import { damageSourceOfType } from '@jsprismarine/prismarine/entity/damageTypes';
-import { VOID_DAMAGE, VOID_DEPTH, VOID_INTERVAL } from '@jsprismarine/prismarine/entity/Environment';
+import { FALL_GRACE, VOID_DAMAGE, VOID_DEPTH, VOID_INTERVAL } from '@jsprismarine/prismarine/entity/Environment';
+import { jumpBoostFallAllowance, land, trackFall } from '@jsprismarine/prismarine/entity/playerFall';
 import { effectAttackDamage } from '@jsprismarine/prismarine/entity/effectAttackDamage';
 import { javaOperations, pinnedJavaClass } from './javaClassFile.ts';
 
@@ -222,6 +224,40 @@ const explorationMapScenario: BehaviorScenario<{ readonly id: string }> = {
             if (map !== undefined) return explorerMapDifference(map);
         }
         return 'no roll in a hundred produced a map';
+    }
+};
+
+const fallDamageScenario: BehaviorScenario<GameplaySubject> = {
+    name: 'player-fall-damage',
+    java: "A player landing pays a half-heart for each block fallen past the player's safe fall distance, floored, and Jump Boost adds a block of safe fall a level.",
+    reference:
+        "Java LivingEntity.calculateFallDamage and calculateFallPower, the player's safe_fall_distance attribute, and MobEffects.JUMP_BOOST's modifier",
+    subjects: () => [subject('mechanic', 'fall-damage')],
+    idOf: (entry) => entry.id,
+    aspects: () => ['behavior'],
+    run: () => {
+        const attributes = loadJavaEntityAttributes()['minecraft:player']?.attributes ?? {};
+        const safe = attributes['minecraft:safe_fall_distance'] ?? 3;
+        const multiplier = attributes['minecraft:fall_damage_multiplier'] ?? 1;
+        if (FALL_GRACE !== safe) return `the server lets a player fall ${FALL_GRACE} blocks free, Java ${safe}`;
+        for (const [blocks, jumpBoost] of [
+            [3, undefined],
+            [4, undefined],
+            [11.5, undefined],
+            [6, 1],
+            [9, 0]
+        ] as const) {
+            const player = playerAt(20, 20, 5);
+            trackFall(player, 200, 200 - blocks, { onGround: false, flying: false });
+            const boost = jumpBoost === undefined ? undefined : { amplifier: jumpBoost };
+            const free = FALL_GRACE + jumpBoostFallAllowance(boost);
+            const paid = land(player, true, () => false, undefined, free) ?? 0;
+            const javaFree = safe + (jumpBoost === undefined ? 0 : jumpBoost + 1);
+            const java = Math.max(0, Math.floor((blocks + 1e-6 - javaFree) * multiplier));
+            if (paid !== java)
+                return `a ${blocks}-block fall${boost === undefined ? '' : ` with Jump Boost ${boost.amplifier + 1}`} costs ${paid}, Java ${java}`;
+        }
+        return undefined;
     }
 };
 
@@ -1612,6 +1648,7 @@ describeFamily(
                 scenarioGroup([recipeBookScenario, recipeFromSlotScenario]),
                 scenarioGroup([explorationMapScenario]),
                 scenarioGroup([mapScenario]),
+                scenarioGroup([fallDamageScenario]),
                 scenarioGroup([hurtExhaustionScenario]),
                 scenarioGroup([difficultyScenario]),
                 scenarioGroup([damageTypeScenario]),
