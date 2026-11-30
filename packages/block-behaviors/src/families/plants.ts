@@ -780,6 +780,25 @@ export const bambooFamily = defineFamily(
                 scheduleCoralDeath(world, event.block);
                 return;
             }
+            // Tall seagrass is Bedrock's seagrass with a `sea_grass_type` of `double_bot` or
+            // `double_top`. Each half needs the other on its far side, or it goes, as Java's
+            // DoublePlantBlock.updateShape takes it.
+            const half = name === 'seagrass' ? stateString(event.block, 'sea_grass_type', 'default') : 'default';
+            if (half !== 'default') {
+                const partnerFace = half === 'double_bot' ? 'up' : 'down';
+                if (event.face === partnerFace) {
+                    const partner = world.getBlock(offset(event.block.position, partnerFace));
+                    const wanted = half === 'double_bot' ? 'double_top' : 'double_bot';
+                    if (
+                        partner?.identifier !== event.block.identifier ||
+                        stateString(partner, 'sea_grass_type', 'default') !== wanted
+                    ) {
+                        popBlock(world, event.block);
+                    }
+                    return;
+                }
+                if (half === 'double_top') return;
+            }
             if (event.face !== 'down') return;
             const below = world.getBlock(offset(event.block.position, 'down'));
             // Java's `SeaPickleBlock.mayPlaceOn` and `SeagrassBlock.mayPlaceOn`: any block whose

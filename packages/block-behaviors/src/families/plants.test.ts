@@ -776,6 +776,23 @@ describe('bambooFamily', () => {
         expect(harness.dimension.identifierAt(fan)).toBe('minecraft:air');
     });
 
+    it('breaks either half of tall seagrass whose other half is gone', () => {
+        const harness = bindFamily(bambooFamily, 'minecraft:seagrass');
+        const top = { ...plant, y: plant.y + 1 };
+        harness.dimension.set({ ...plant, y: plant.y - 1 }, 'minecraft:sand');
+        harness.dimension.set(plant, 'minecraft:seagrass', { sea_grass_type: 'double_bot' });
+        harness.dimension.set(top, 'minecraft:seagrass', { sea_grass_type: 'double_top' });
+
+        harness.neighborChanged(plant, 'up');
+        harness.neighborChanged(top, 'down');
+        expect(harness.dimension.identifierAt(plant)).toBe('minecraft:seagrass');
+        expect(harness.dimension.identifierAt(top)).toBe('minecraft:seagrass');
+
+        harness.dimension.set(top, 'minecraft:water', { liquid_depth: 0 });
+        harness.neighborChanged(plant, 'up');
+        expect(harness.dimension.identifierAt(plant)).not.toBe('minecraft:seagrass');
+    });
+
     it('breaks kelp a tick after it loses its ground, and never holds it on magma', () => {
         const harness = bindFamily(bambooFamily, 'minecraft:kelp');
         const ground = { x: 0, y: 0, z: 0 };
