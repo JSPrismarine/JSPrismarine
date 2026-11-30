@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import { FLOOR_Y, TestEntityWorld, entityFixture } from './testing';
+import { definitionOf } from '../../content/ContentOptions';
+import { Item } from '../../item/Item';
+import { FLOOR_Y, TestEntityWorld, entityFixture, entityFixtureStack } from './testing';
 
 const body = (extra: Record<string, unknown> = {}) => ({
     components: {
@@ -13,20 +15,25 @@ const body = (extra: Record<string, unknown> = {}) => ({
 const AT = { x: 0.5, y: FLOOR_Y + 1, z: 0.5 };
 
 /** Stands one entity in powder snow for `ticks` and answers the freezing blows it took. */
-const freeze = (identifier: string, ticks: number, snow = true) => {
+const freeze = (identifier: string, ticks: number, snow = true, boots?: string) => {
     const world = new TestEntityWorld();
-    const fixture = entityFixture(
-        world,
-        {},
-        {
-            'minecraft:pig': body(),
-            'minecraft:strider': body({ 'minecraft:freezing_vulnerable': {} }),
-            'minecraft:creeper': body({ 'minecraft:freezing_immune': {} })
-        }
-    );
+    const extra = {
+        'minecraft:pig': body(),
+        'minecraft:strider': body({ 'minecraft:freezing_vulnerable': {} }),
+        'minecraft:creeper': body({ 'minecraft:freezing_immune': {} })
+    };
+    // The fixture's own definitions, with Java's tag of what keeps the cold out added.
+    const stack = entityFixtureStack(extra);
+    const wearables = 'item/minecraft:freeze_immune_wearables';
+    const tags = new Map([
+        ...stack.tags,
+        [wearables, definitionOf('tags', wearables, { values: ['minecraft:leather_boots'] })]
+    ]);
+    const fixture = entityFixture(world, { load: () => ({ definitions: { ...stack, tags }, diagnostics: [] }) }, extra);
     if (snow) for (const y of [0, 1]) world.setBlock({ x: 0, y: FLOOR_Y + 1 + y, z: 0 }, 'minecraft:powder_snow');
     const entity = fixture.runtime.spawn(identifier, AT);
     if (entity === undefined) throw new Error(`the fixture declares ${identifier}`);
+    if (boots !== undefined) entity.body.inventory.setEquipment('feet', new Item({ name: boots }));
     for (let tick = 1; tick <= ticks; tick += 1) {
         world.advance();
         fixture.runtime.tick(tick);
@@ -55,6 +62,15 @@ describe('powder snow', () => {
 
         expect(blows).toEqual([]);
         expect(fixture.runtime.frozenTicksOf(entity.id)).toBe(0);
+    });
+
+    it("keeps a body in leather boots warm, as Java's freeze_immune_wearables do, and not one in iron", () => {
+        const leather = freeze('minecraft:pig', 200, true, 'minecraft:leather_boots');
+        expect(leather.blows).toEqual([]);
+        expect(leather.fixture.runtime.frozenTicksOf(leather.entity.id)).toBe(0);
+
+        const iron = freeze('minecraft:pig', 160, true, 'minecraft:iron_boots');
+        expect(iron.blows.map((blow) => blow.taken)).toEqual([1]);
     });
 
     it('lets a body out of the snow warm by two a tick', () => {

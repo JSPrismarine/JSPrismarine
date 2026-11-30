@@ -7769,6 +7769,20 @@ export class EntityRuntime implements EntityScene {
     }
 
     /**
+     * Whether a body wears anything that keeps the cold out, Java's `LivingEntity.canFreeze`: a
+     * piece of `#minecraft:freeze_immune_wearables`, which is leather armor, in an armor slot.
+     *
+     * @javaSource LivingEntity.canFreeze
+     */
+    private wearsFreezeImmune(entity: DataEntity): boolean {
+        const { tags } = this.content();
+        return FREEZE_ARMOR_SLOTS.some((slot) => {
+            const worn = entity.body.inventory.equipment(slot);
+            return worn !== null && tags.includes('item', FREEZE_IMMUNE_WEARABLES, worn.getName());
+        });
+    }
+
+    /**
      * Runs one tick of powder snow's cold on a living body, as Java's `LivingEntity.aiStep` does.
      *
      * A body whose box is in powder snow and that can freeze takes a tick of cold, up to
@@ -7785,7 +7799,8 @@ export class EntityRuntime implements EntityScene {
         const frozen = this.frozenTicks.get(entity.id) ?? 0;
         const inSnow = this.contentsOf(entity).powderSnow;
         if (!inSnow && frozen === 0) return;
-        const canFreeze = !entity.instance.senseDamage({ cause: 'freezing', amount: 1 }).blocked;
+        const canFreeze =
+            !this.wearsFreezeImmune(entity) && !entity.instance.senseDamage({ cause: 'freezing', amount: 1 }).blocked;
         this.setFrozenTicks(entity.id, inSnow && canFreeze ? frozen + 1 : frozen - 2);
         if (!canFreeze || this.frozenTicksOf(entity.id) < TICKS_REQUIRED_TO_FREEZE) return;
         if (tick % FREEZE_HURT_INTERVAL !== 0) return;
@@ -9507,6 +9522,16 @@ const FREEZE_HURT_INTERVAL = 40;
 /** The freezing blow, and the blow on a type in {@link FREEZE_HURTS_EXTRA_TAG}. */
 const FREEZE_DAMAGE = 1;
 const FREEZE_EXTRA_DAMAGE = 5;
+
+/** Java's item tag of what keeps the cold out when worn: leather armor. */
+const FREEZE_IMMUNE_WEARABLES = 'minecraft:freeze_immune_wearables';
+
+/**
+ * The slots of Java's `EquipmentSlotGroup.ARMOR`, which `canFreeze` reads.
+ *
+ * @javaSee EquipmentSlotGroup.ARMOR
+ */
+const FREEZE_ARMOR_SLOTS = ['head', 'chest', 'legs', 'feet', 'body'] as const;
 
 /** Java's entity type tag of the types the cold hurts five times over. */
 const FREEZE_HURTS_EXTRA_TAG = 'minecraft:freeze_hurts_extra_types';
