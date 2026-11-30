@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { VANILLA_BLOCK_FAMILIES, bindFamily, heldItem } from '@jsprismarine/block-behaviors';
+import { VANILLA_BLOCK_FAMILIES, bindFamily, createVoxelWorld, heldItem } from '@jsprismarine/block-behaviors';
 import { behaviorFor } from '@jsprismarine/blocks';
 import { javaRandom, selectEnchantments } from '@jsprismarine/enchantments';
 import { BehaviorRegistry } from '@jsprismarine/content';
@@ -36,6 +36,7 @@ import { blockFromContent } from '@jsprismarine/prismarine/block/Block';
 import { anvilPreview } from '@jsprismarine/prismarine/enchantment/anvil';
 import { enchantingRows } from '@jsprismarine/prismarine/enchantment/enchantingTable';
 import { Item } from '@jsprismarine/prismarine/item/Item';
+import { restorePlacedContents } from '@jsprismarine/prismarine/inventory/containerStore';
 import { signStateOf } from '@jsprismarine/block-behaviors/rules/sign';
 import { entityFixture, FLOOR_Y, TestEntityWorld } from '@jsprismarine/prismarine/entity/data/testing';
 import { instrumentSoundOf } from '@jsprismarine/prismarine/item/instruments';
@@ -735,6 +736,28 @@ const scenarios: readonly BehaviorScenario<ItemSubject>[] = [
             if (spent.amount !== expected)
                 return `mining a block cost ${spent.amount}, Java's tool component says ${String(expected)}`;
             return undefined;
+        }
+    },
+    {
+        name: 'container-item-places-its-contents',
+        aspects: () => ['minecraft:container'],
+        java: 'A block item whose minecraft:container holds stacks places a block holding them in the same slots.',
+        reference: 'Java BlockItem.updateCustomBlockEntityTag and BaseContainerBlockEntity.applyImplicitComponents',
+        subjects: () => withComponent('minecraft:container'),
+        idOf: (subject) => subject.javaId,
+        run: (subject) => {
+            const placed = javaBlockStateToBedrock(subject.javaId, {});
+            if (placed.kind !== 'mapped' && placed.kind !== 'loss') return `${subject.javaId} maps to no Bedrock block`;
+            const block = placed.bedrock.name;
+            const world = createVoxelWorld().overworld;
+            const at = { x: 0, y: 1, z: 0 };
+            world.set(at, block);
+            const stick = new Item({ name: 'minecraft:stick', count: 3 });
+            restorePlacedContents(world, at, block, new Item({ name: subject.bedrock }).withContents([stick]));
+            const held = world.getBlockData(at)?.items?.[0];
+            return held?.identifier === 'minecraft:stick' && held.count === 3
+                ? undefined
+                : `the placed ${block} holds ${JSON.stringify(held)} in its first slot, not the item's three sticks`;
         }
     },
     {
