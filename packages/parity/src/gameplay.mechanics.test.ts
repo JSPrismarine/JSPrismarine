@@ -295,6 +295,48 @@ const drowningScenario: BehaviorScenario<GameplaySubject> = {
     }
 };
 
+const burningScenario: BehaviorScenario<GameplaySubject> = {
+    name: 'burning',
+    java: 'A mob set alight for 8 seconds takes 1 fire damage a second until it goes out, 8 in all, and none under Fire Resistance.',
+    reference: 'Java Entity.baseTick (remainingFireTicks % 20) and the is_fire damage type tag Fire Resistance blocks',
+    subjects: () => [subject('mechanic', 'burning')],
+    idOf: (entry) => entry.id,
+    aspects: () => ['behavior'],
+    run: () => {
+        const { runtime, world } = realStack();
+        const burnFor = (fireResistant: boolean) => {
+            const pig = runtime.spawn('minecraft:pig', { x: 63_000.5, y: 64, z: 63_000.5 });
+            if (pig === undefined) return undefined;
+            try {
+                if (fireResistant)
+                    pig.body.statusEffects.set('minecraft:fire_resistance', {
+                        id: 'minecraft:fire_resistance',
+                        amplifier: 0,
+                        durationTicks: 1000,
+                        ambient: false,
+                        showParticles: false,
+                        showIcon: false
+                    });
+                const before = pig.instance.attributes.get('health')?.current ?? 0;
+                // Eight seconds of fire, as a fire block leaves behind.
+                pig.body.fireTicks = 160;
+                for (let tick = 1; tick <= 200; tick++) {
+                    world.advance();
+                    runtime.tick(tick);
+                }
+                return before - (pig.instance.attributes.get('health')?.current ?? 0);
+            } finally {
+                if (pig.removed === undefined) runtime.remove(pig.id, 'parity burning scenario complete');
+            }
+        };
+        const burned = burnFor(false);
+        if (burned === undefined) return 'the server spawned no pig';
+        if (burned !== 8) return `8 seconds of fire cost ${burned}, Java 8`;
+        const resisted = burnFor(true);
+        return resisted === 0 ? undefined : `Fire Resistance let the fire cost ${resisted}`;
+    }
+};
+
 const mapScenario: BehaviorScenario<GameplaySubject> = {
     name: 'map-fills-in',
     java: 'A held map fills in over sixteen ticks from the loaded chunks around its holder, flat grass at normal brightness, leaves the rest blank, and draws the holder as an arrow at its position.',
@@ -1684,6 +1726,7 @@ describeFamily(
                 scenarioGroup([mapScenario]),
                 scenarioGroup([fallDamageScenario]),
                 scenarioGroup([drowningScenario]),
+                scenarioGroup([burningScenario]),
                 scenarioGroup([hurtExhaustionScenario]),
                 scenarioGroup([difficultyScenario]),
                 scenarioGroup([damageTypeScenario]),
