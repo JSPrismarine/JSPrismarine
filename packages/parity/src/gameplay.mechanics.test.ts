@@ -63,6 +63,7 @@ import { meleeEnchantmentBonus } from '@jsprismarine/prismarine/enchantment/mele
 import { enchantmentProtection } from '@jsprismarine/prismarine/enchantment/mitigation';
 import { bindFamily, VANILLA_BLOCK_FAMILIES } from '@jsprismarine/block-behaviors';
 import { applyUnbreaking } from '@jsprismarine/item-behaviors';
+import { rollBlockDrops } from '@jsprismarine/prismarine/block/blockLoot';
 import { behaviorFor } from '@jsprismarine/blocks';
 import { canCriticalAttack } from '@jsprismarine/prismarine/entity/criticalHit';
 import { armorReduced, INVULNERABILITY_TICKS } from '@jsprismarine/prismarine/entity/Damage';
@@ -1173,6 +1174,58 @@ const unbreakingScenario: BehaviorScenario<GameplaySubject> = {
     }
 };
 
+/** A seeded stream of draws, mulberry32, for loot rolls a scenario wants to repeat exactly. */
+const seededRandom = (seed: number) => {
+    let state = seed >>> 0;
+    const nextFloat = (): number => {
+        state = (state + 0x6d_2b_79_f5) >>> 0;
+        let t = state;
+        t = Math.imul(t ^ (t >>> 15), t | 1);
+        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+        return ((t ^ (t >>> 14)) >>> 0) / 4_294_967_296;
+    };
+    return { nextFloat, nextInt: (bound: number) => Math.floor(nextFloat() * bound) };
+};
+
+const lootEnchantmentScenario: BehaviorScenario<GameplaySubject> = {
+    name: 'silk-touch-and-fortune',
+    java: "Silk touch takes diamond ore and stone themselves rather than a diamond and cobblestone; Fortune III multiplies diamond ore's one diamond by one plus max(0, nextInt(5) - 1), so 1 to 4 with a mean of 2.2.",
+    reference: 'Java ApplyBonusCount ore_drops and the silk touch branches of data/minecraft/loot_table/blocks',
+    subjects: () => ['minecraft:silk_touch', 'minecraft:fortune'].map((id) => subject('enchantment', id)),
+    idOf: (entry) => entry.id,
+    aspects: () => ['effect'],
+    run: (entry) => {
+        const content = serverContent();
+        const tool = (enchantments: Record<string, number>) =>
+            new Item({ name: 'minecraft:diamond_pickaxe', enchantments }).asPredicateStack();
+        const roll = (block: string, enchantments: Record<string, number>, random = seededRandom(7)) =>
+            rollBlockDrops(content, { identifier: block, states: {} }, { tool: tool(enchantments), random });
+        if (entry.id.endsWith('silk_touch')) {
+            for (const [block, plain] of [
+                ['minecraft:diamond_ore', 'diamond'],
+                ['minecraft:stone', 'cobblestone']
+            ] as const) {
+                const silk = roll(block, { 'minecraft:silk_touch': 1 }).map((drop) => drop.identifier);
+                if (!silk.some((name) => name === block)) return `silk touch on ${block} dropped ${silk.join(', ')}`;
+                const bare = roll(block, {}).map((drop) => drop.identifier);
+                if (!bare.some((name) => name.endsWith(plain)))
+                    return `a plain pickaxe on ${block} dropped ${bare.join(', ')}`;
+            }
+            return undefined;
+        }
+        const random = seededRandom(11);
+        const counts = Array.from({ length: 2000 }, () =>
+            roll('minecraft:diamond_ore', { 'minecraft:fortune': 3 }, random)
+                .filter((drop) => drop.identifier.endsWith('diamond'))
+                .reduce((total, drop) => total + drop.count, 0)
+        );
+        const mean = counts.reduce((total, count) => total + count, 0) / counts.length;
+        if (Math.min(...counts) !== 1 || Math.max(...counts) !== 4)
+            return `Fortune III dropped ${Math.min(...counts)} to ${Math.max(...counts)} diamonds, Java 1 to 4`;
+        return Math.abs(mean - 2.2) < 0.1 ? undefined : `Fortune III dropped ${mean} diamonds on average, Java 2.2`;
+    }
+};
+
 /** Java's `Player.hurtServer` scaling of a mob's blow, per difficulty. */
 const JAVA_DIFFICULTY_SCALING: Readonly<Record<Difficulty, (amount: number) => number>> = {
     peaceful: () => 0,
@@ -1453,6 +1506,7 @@ describeFamily(
                 scenarioGroup([enchantmentEffectScenario]),
                 scenarioGroup([enchantmentAttributeScenario]),
                 scenarioGroup([unbreakingScenario]),
+                scenarioGroup([lootEnchantmentScenario]),
                 scenarioGroup(experienceOrbScenarios),
                 scenarioGroup(thunderScenarios),
                 scenarioGroup(itemEntityScenarios),
