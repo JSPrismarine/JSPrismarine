@@ -508,8 +508,7 @@ export class PlayerSystems {
      */
     private tickRest(entity: DataEntity): void {
         const { rest } = this.playerOf(entity);
-        const sleeping = this.componentsOf(entity).get('movement.sleeping');
-        rest.set(sleeping ? 0 : Math.min(MAX_STAT_VALUE, rest.get() + 1));
+        rest.set(entity.body.sleepingPos !== undefined ? 0 : Math.min(MAX_STAT_VALUE, rest.get() + 1));
     }
 
     private tickSuffocation(entity: DataEntity): void {

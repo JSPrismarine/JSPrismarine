@@ -15,7 +15,13 @@
  *
  * @javaSee ServerLevel.advanceWeatherCycle
  */
-import { CLEAR_WEATHER, advanceWeatherCycle, weatherCommandState, weatherOf } from '@jsprismarine/engine-systems';
+import {
+    CLEAR_WEATHER,
+    advanceWeatherCycle,
+    resetWeatherCycle,
+    weatherCommandState,
+    weatherOf
+} from '@jsprismarine/engine-systems';
 import type { Weather, WeatherState } from '@jsprismarine/engine-systems';
 
 /** What {@link WorldWeather} needs from the world it belongs to. */
@@ -198,6 +204,20 @@ export class WorldWeather {
         }
         this.state = state;
 
+        const now = weatherOf(this.state);
+        this.announce(this.announced, now);
+        this.announced = now;
+        this.changed(previous);
+    }
+
+    /**
+     * What a night slept through does to the weather: the rain and the storm stop, and the next
+     * tick books the dry spell that follows. Announced at once, as the players wake to it.
+     * @see resetWeatherCycle
+     */
+    public resetCycle(): void {
+        const previous = weatherOf(this.state);
+        this.state = resetWeatherCycle(this.state);
         const now = weatherOf(this.state);
         this.announce(this.announced, now);
         this.announced = now;

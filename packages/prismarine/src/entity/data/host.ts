@@ -238,6 +238,14 @@ export interface EntityHostFacts {
      */
     hurtFeedback?(id: number): void;
     /**
+     * Gets a player out of bed the way anything but morning wakes it, as a blow does: the players
+     * that see it watch it get up, its client is put beside the bed, and the count of sleepers
+     * is told again.
+     * @param id - The player's runtime id.
+     * @returns Whether the player's world woke it; a player in no world is left to the runtime.
+     */
+    wakePlayer?(id: number): boolean;
+    /**
      * Runs the `onStepOn` hook of the block at `at`, which a body's box has just moved into, as
      * Java's `Entity.checkInsideBlocks` calls `entityInside`.
      * @param at - The block's position.

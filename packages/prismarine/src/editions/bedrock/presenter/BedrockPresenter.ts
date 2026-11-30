@@ -64,6 +64,7 @@ import MovePlayerPacket from '@jsprismarine/protocol/bedrock/packet/MovePlayerPa
 import RemoveActorPacket from '@jsprismarine/protocol/bedrock/packet/RemoveActorPacket';
 import SetDefaultGameTypePacket from '@jsprismarine/protocol/bedrock/packet/SetDefaultGameTypePacket';
 import SetPlayerGameTypePacket from '@jsprismarine/protocol/bedrock/packet/SetPlayerGameTypePacket';
+import AnimatePacket, { AnimateAction } from '@jsprismarine/protocol/bedrock/packet/AnimatePacket';
 import TextPacket from '@jsprismarine/protocol/bedrock/packet/TextPacket';
 import TransferPacket from '@jsprismarine/protocol/bedrock/packet/TransferPacket';
 import UpdateAdventureSettingsPacket from '@jsprismarine/protocol/bedrock/packet/UpdateAdventureSettingsPacket';
@@ -124,6 +125,34 @@ const TEXT_TYPE: Readonly<Record<MessageKind, TextPacketType>> = {
     whisper: TextPacketType.Whisper,
     rawText: TextPacketType.TextObject
 };
+
+/** Bedrock's translation key for each thing a bed tells a player, by Java's key for it. */
+const BEDROCK_BED_KEYS: ReadonlyMap<string, string> = new Map([
+    ['block.minecraft.bed.too_far_away', 'tile.bed.tooFar'],
+    ['block.minecraft.bed.obstructed', 'tile.bed.obstructed'],
+    ['block.minecraft.bed.not_safe', 'tile.bed.notSafe'],
+    ['block.minecraft.bed.occupied', 'tile.bed.occupied'],
+    ['block.minecraft.bed.no_sleep', 'tile.bed.noSleep'],
+    ['block.minecraft.set_spawn', 'tile.bed.respawnSet']
+]);
+
+/**
+ * A line a bed tells a Bedrock player: a gray `rawtext` object around its translation, as Bedrock
+ * Dedicated Server sends it, down to the line break after the object.
+ * @bdsSee sleep-through-night
+ * @bdsSee bed-by-day
+ */
+const bedNoticePacket = (javaKey: string): TextPacket =>
+    new TextPacket({
+        type: TextPacketType.TextObject,
+        needsTranslation: false,
+        sourceName: '',
+        message: `${JSON.stringify({ rawtext: [{ text: '§7' }, { translate: BEDROCK_BED_KEYS.get(javaKey) ?? javaKey }] })}\n`,
+        parameters: [],
+        xuid: '',
+        platformChatId: '',
+        filtered: ''
+    });
 
 /** The `MovePlayer` mode for each kind of movement. */
 const POSITION_MODE: Readonly<Record<MoveMode, PositionMode>> = {
@@ -1023,6 +1052,41 @@ export class BedrockPresenter implements SessionPresenter {
             })
         );
     }
+
+    /** Sends the bed's line; see {@link bedNoticePacket}. */
+    public async showBedNotice(key: string): Promise<void> {
+        await this.connection.sendDataPacket(bedNoticePacket(key));
+    }
+
+    /** Sends the bed's line that the spawn moved; see {@link bedNoticePacket}. */
+    public async showSpawnSet(): Promise<void> {
+        await this.connection.sendDataPacket(bedNoticePacket('block.minecraft.set_spawn'));
+    }
+
+    /**
+     * Sends nothing: Bedrock Dedicated Server tells a player who sleeps alone nothing of the count,
+     * and the client draws its own sleep screen.
+     * @bdsSee sleep-through-night
+     */
+    public async showSleepStatus(): Promise<void> {}
+
+    /**
+     * Sends `Animate` with `WakeUp`, to the sleeper's own client as well as to the others.
+     * @bdsSee sleep-through-night
+     */
+    public async showWakeUp(runtimeId: bigint): Promise<void> {
+        const packet = new AnimatePacket();
+        packet.runtimeEntityId = runtimeId;
+        packet.action = AnimateAction.WakeUp;
+        await this.connection.sendDataPacket(packet);
+    }
+
+    /**
+     * Sends nothing: a Bedrock client stands its own player up beside the bed, and Bedrock
+     * Dedicated Server sends it no move.
+     * @bdsSee sleep-through-night
+     */
+    public async showStoodUp(): Promise<void> {}
 
     /** Sends `BossEvent`; see {@link bossEventOf}. */
     public async showBossBar(change: BossBarChange, bar: ShownBossBar): Promise<void> {

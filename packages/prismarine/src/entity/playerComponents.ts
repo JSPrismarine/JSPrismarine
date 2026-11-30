@@ -95,8 +95,11 @@ export type PlayerComponentValues = {
      * player raises a shield by sneaking, so this is when a raised shield went up.
      */
     'movement.sneakingSince': number | null;
-    /** Whether the client reported the player asleep in a bed. */
-    'movement.sleeping': boolean;
+    /**
+     * How long the player has slept, up to 100 ticks, and after it gets up how long it has been
+     * awake, up to 110, when it starts again from 0. Java's `SleepTimer`.
+     */
+    'movement.sleepTimer': number;
     /** Whether the player is sprinting. */
     'movement.sprinting': boolean;
     /** Absorption, the extra hearts spent before health. */
@@ -143,7 +146,7 @@ const initialState = () => ({
     'abilities.gamemode': Gametype.SURVIVAL,
     'movement.sneaking': false,
     'movement.sneakingSince': null,
-    'movement.sleeping': false,
+    'movement.sleepTimer': 0,
     'respawn.spawnPoint': null,
     'respawn.seenCredits': false,
     'itemUse.startedAt': null,
@@ -297,7 +300,7 @@ const FIELDS: { readonly [F in PlayerComponentField]: FieldDescriptor<PlayerComp
     'abilities.gamemode': own('abilities.gamemode', gamemodeIn),
     'movement.sneaking': own('movement.sneaking', booleanField('movement.sneaking')),
     'movement.sneakingSince': own('movement.sneakingSince', sneakingSinceIn),
-    'movement.sleeping': own('movement.sleeping', booleanField('movement.sleeping')),
+    'movement.sleepTimer': own('movement.sleepTimer', numberField('movement.sleepTimer')),
     'movement.sprinting': metadataFlag(
         (metadata) => metadata.sprinting,
         (metadata, sprinting) => metadata.setSprinting(sprinting),

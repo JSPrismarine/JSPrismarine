@@ -756,7 +756,7 @@ const BEHAVIORS: readonly Behavior[] = [
                 { kind: 'setSneaking', sneaking: true }
             ),
             decoded(PlayerInput, 'let go of sneak', { flags: 0 }, { kind: 'setSneaking', sneaking: false }),
-            playerCommand(PlayerCommandAction.StopSleeping, 'get out of bed', { kind: 'setSleeping', sleeping: false })
+            playerCommand(PlayerCommandAction.StopSleeping, 'get out of bed', { kind: 'leaveBed' })
         ]
     },
     {

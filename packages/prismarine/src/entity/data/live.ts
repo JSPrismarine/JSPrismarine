@@ -611,6 +611,13 @@ const liveHost = (
         world.sendActorEvent(target, ActorEvent.HURT_ANIMATION);
         world.sendActorSound(target, LevelSoundEvent.HURT);
     },
+    wakePlayer: (id) => {
+        const world = options.liveWorld();
+        const session = world?.viewerOf(BigInt(id));
+        if (world === undefined || session === undefined) return false;
+        world.getSleep().wake(session, true, true);
+        return true;
+    },
     entitySound: (id, event) => {
         const world = options.liveWorld();
         const target = actors.actorOf(id);

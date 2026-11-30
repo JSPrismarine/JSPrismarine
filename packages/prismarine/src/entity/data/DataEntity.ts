@@ -175,6 +175,8 @@ export interface LoggedBodyState {
     loveTicks: number;
     breedCooldown: number;
     beamTarget: EntityPosition | undefined;
+    /** The bed a body lies in, or undefined while it is up: see {@link DataEntity.sleepingPos}. */
+    sleepingPos: EntityPosition | undefined;
     showBottom: boolean | undefined;
     canPickUpLoot: boolean | undefined;
     invulnerable: boolean;
@@ -424,6 +426,21 @@ export class MobBody {
 
     public set beamTarget(beamTarget: EntityPosition | undefined) {
         this.write('beamTarget', beamTarget);
+    }
+
+    /**
+     * The bed the entity lies in, by the block of it the body was put in, or undefined while it
+     * is up. Its presence is what being asleep in a bed means; a fox's or a cat's nap is
+     * {@link sleeping}, which lies in no bed.
+     * @javaSee LivingEntity.getSleepingPos
+     * @javaSee LivingEntity.isSleeping
+     */
+    public get sleepingPos(): EntityPosition | undefined {
+        return this.logged.sleepingPos;
+    }
+
+    public set sleepingPos(sleepingPos: EntityPosition | undefined) {
+        this.write('sleepingPos', sleepingPos);
     }
 
     /**
@@ -806,6 +823,7 @@ export class MobBody {
             loveTicks: 0,
             breedCooldown: 0,
             beamTarget: undefined,
+            sleepingPos: undefined,
             showBottom: undefined,
             canPickUpLoot: undefined,
             invulnerable: false,

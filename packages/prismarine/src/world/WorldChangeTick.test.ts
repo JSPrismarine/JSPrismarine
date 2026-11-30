@@ -225,9 +225,9 @@ const PLAYER_COMPONENT_WRITES: readonly {
         alsoWrites: ['movement.sneakingSince']
     },
     {
-        field: 'movement.sleeping',
-        write: (player) => player.getPlayer().getComponents().set('movement.sleeping', true),
-        read: (player) => player.getPlayer().isSleeping()
+        field: 'movement.sleepTimer',
+        write: (player) => player.getPlayer().getComponents().set('movement.sleepTimer', 40),
+        read: (player) => player.getPlayer().getComponents().get('movement.sleepTimer')
     },
     {
         field: 'respawn.spawnPoint',

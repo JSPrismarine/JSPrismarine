@@ -327,6 +327,11 @@ export interface ContentLevelFacts {
     readonly hasSkyLight: boolean;
     /** Whether the dimension clock is fixed, which prevents Java from being bright outside. */
     readonly hasFixedTime?: boolean;
+    /**
+     * The dimension type's environment attributes, such as `minecraft:gameplay/bed_rule`, keyed by
+     * their identifiers, as `DimensionTypeDefinition` carries them.
+     */
+    readonly attributes?: ReadonlyMap<string, unknown>;
     /** The dimension's minimum ambient brightness, from its Java `ambient_light` value. */
     readonly ambientLight?: number;
     /** The visual contribution of sky light, when the dimension type defines one. */

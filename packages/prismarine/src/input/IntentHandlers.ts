@@ -24,6 +24,7 @@ import OpenLoadingScreenHandler from './handlers/OpenLoadingScreenHandler';
 import HoldButtonsHandler from './handlers/HoldButtonsHandler';
 import InteractEntityHandler from './handlers/InteractEntityHandler';
 import JumpHandler from './handlers/JumpHandler';
+import LeaveBedHandler from './handlers/LeaveBedHandler';
 import MineBlockHandler from './handlers/MineBlockHandler';
 import MoveHandler from './handlers/MoveHandler';
 import OpenInventoryHandler from './handlers/OpenInventoryHandler';
@@ -50,7 +51,6 @@ import SetFlyingHandler from './handlers/SetFlyingHandler';
 import SetGameRulesHandler from './handlers/SetGameRulesHandler';
 import SetPlayerPermissionHandler from './handlers/SetPlayerPermissionHandler';
 import SetRecipeBookHandler from './handlers/SetRecipeBookHandler';
-import SetSleepingHandler from './handlers/SetSleepingHandler';
 import SetSneakingHandler from './handlers/SetSneakingHandler';
 import SetSprintingHandler from './handlers/SetSprintingHandler';
 import SetViewDistanceHandler from './handlers/SetViewDistanceHandler';
@@ -93,6 +93,7 @@ export {
     HoldButtonsHandler,
     InteractEntityHandler,
     JumpHandler,
+    LeaveBedHandler,
     MineBlockHandler,
     MoveHandler,
     OpenInventoryHandler,
@@ -118,7 +119,6 @@ export {
     SetGameRulesHandler,
     SetPlayerPermissionHandler,
     SetRecipeBookHandler,
-    SetSleepingHandler,
     SetSneakingHandler,
     SetSprintingHandler,
     SetViewDistanceHandler,

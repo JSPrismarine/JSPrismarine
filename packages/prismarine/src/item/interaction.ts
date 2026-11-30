@@ -34,7 +34,9 @@ import { mayEditCommandBlocks } from '../command/commandBlockAccess';
 import { BlockRuntimeIds } from '../block/state/BlockRuntimeIds';
 import { refreshEnchantOptions } from '../enchantment/enchantingTable';
 import { blockContainerOf } from '../inventory/blockContainers';
-import { isRespawnBlock, respawnBlockExplodesIn, respawnBlockWorksIn } from '../world/RespawnPoint';
+import { isRespawnBlock, respawnBlockExplodesIn, respawnBlockKind, respawnBlockWorksIn } from '../world/RespawnPoint';
+import type { Sleeper } from '../world/WorldSleep';
+import type { SessionPresenter } from '../player/presenter/SessionPresenter';
 import { fillContainerLoot } from '../inventory/containerLoot';
 import { luckOf } from '../entity/luck';
 import { openContainerContents, restorePlacedContents } from '../inventory/containerStore';
@@ -79,7 +81,12 @@ export interface InteractingPlayer
         Pick<
             PlayerSession,
             'send' | 'sendInventory' | 'sendMessage' | 'getOpenBlockContainer' | 'openBlockContainer' | 'isOp'
-        > {
+        >,
+        Sleeper {
+    readonly presenter: Pick<
+        SessionPresenter,
+        'showEnchantOffers' | 'showBedNotice' | 'showSpawnSet' | 'showSleepStatus' | 'showStoodUp'
+    >;
     getRuntimeId(): bigint;
     getServer(): Server;
     getWorld(): World;
@@ -545,14 +552,12 @@ const openContainer = (interaction: BlockInteraction, block: HookBlock): boolean
 };
 
 /**
- * Moves the player's spawn point to a bed or a respawn anchor they clicked.
+ * Lays the player down in a bed they clicked, or moves their spawn point to a respawn anchor.
  *
  * This is the server's job rather than a block behavior's for the same reason the screens are:
- * a behavior family has no player to move the spawn of and no client to tell. The bed family's
- * own `onPlayerInteract` does the block half, setting `occupied_bit` when it is dark enough.
- *
- * Vanilla moves the point on use, day or night, and says so. Sleeping itself is not modeled, so
- * nothing here waits for morning.
+ * a behavior family has no player to put in a bed or move the spawn of, and no client to tell.
+ * A bed's click goes to the world's sleep (`WorldSleep.useBed`), which checks the bed the way
+ * Java does, sets the spawn and lays the player down.
  *
  * A bed sets a spawn only where the dimension type's bed rule allows it, and an anchor only
  * where `respawn_anchor_works` is set: the Overworld and the Nether respectively for the
@@ -596,14 +601,18 @@ const claimRespawnBlock = (interaction: BlockInteraction, block: HookBlock): boo
         blowUpRespawnBlock(interaction, block);
         return true;
     }
-    // A straw bed in the Overworld, say, takes the click and sets no spawn.
+    if (respawnBlockKind(block.identifier) === 'bed') {
+        useBed(interaction, block);
+        return true;
+    }
+    // An anchor where anchors do not work and it holds no charge takes the click and sets no spawn.
     if (!respawnBlockWorksIn(block.identifier, type.java.attributes)) return true;
 
     const already = player.getSpawnPoint();
     const dimension = type.name;
     player.setSpawnPoint({ x: position.x, y: position.y, z: position.z, dimension });
 
-    // Only when it moved. Vanilla says it once, and a player clicking the same bed twice is the
+    // Only when it moved. Vanilla says it once, and a player clicking the same anchor twice is the
     // ordinary way to find out whether it took.
     const moved =
         already === undefined ||
@@ -618,6 +627,30 @@ const claimRespawnBlock = (interaction: BlockInteraction, block: HookBlock): boo
         .catch((error: unknown) => player.getServer().getLogger().error(error));
 
     return true;
+};
+
+/**
+ * Offers a clicked bed to the world's sleep by both its halves: the head the sleeper lies in,
+ * found the way the bed faces when the foot was clicked. A half whose other half is gone is no
+ * bed to lie in.
+ * @javaSee AbstractBedBlock.useWithoutItem
+ */
+const useBed = (interaction: BlockInteraction, block: HookBlock): void => {
+    const { player, position } = interaction;
+    const other = bedOtherHalfOf(block);
+    if (other === undefined) return;
+    const world = player.getWorld();
+    const otherBlock = world.loadedBlockAt(other.x, other.y, other.z);
+    if (otherBlock?.name !== block.identifier) return;
+    const clickedHead = block.states['head_piece_bit'] === true;
+    const head = clickedHead ? position : other;
+    const headStates = clickedHead ? block.states : otherBlock.states;
+    world.getSleep().useBed(player, {
+        identifier: block.identifier,
+        head: { x: head.x, y: head.y, z: head.z },
+        foot: clickedHead ? { x: other.x, y: other.y, z: other.z } : { x: position.x, y: position.y, z: position.z },
+        occupied: headStates['occupied_bit'] === true
+    });
 };
 
 /**

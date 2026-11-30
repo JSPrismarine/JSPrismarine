@@ -57,6 +57,7 @@ import type { ShownActor, ShownEntity } from './ShownActor';
 import { byRuntimeId } from './runtimeIdOrder';
 import type { NamedSoundOptions, WorldChangeSink } from './WorldChangeSink';
 import { NULL_WORLD_CHANGE_SINK } from './WorldChangeSink';
+import { WorldSleep } from './WorldSleep';
 import { Dimensions } from './DimensionType';
 import { maxY } from './Dimension';
 import { placePlayerSpawn, SPAWN_RELOCATION_RANGE } from './SpawnPlacement';
@@ -822,6 +823,27 @@ export class World implements Service {
      */
     private changes: WorldChangeSink = NULL_WORLD_CHANGE_SINK;
 
+    /** The sleep of this world's players, which the night's skip runs on. */
+    private readonly sleep = new WorldSleep({
+        sessions: () => this.players.values(),
+        runtime: () => (this.server.hasEntityRuntime?.() === true ? this.dataEntities().runtime : undefined),
+        dimension: () => this.getDimension().name,
+        attributes: () => this.getDimension().java.attributes,
+        hasClock: () => this.getDimension().java.defaultClock !== undefined,
+        hasFixedTime: () => this.getDimension().java.hasFixedTime,
+        gameRule: (name) => this.getGameRuleManager().getGameRule(name)?.[0],
+        dayTime: () => this.getDayTime(),
+        setDayTime: (time) => {
+            this.setDayTime(time);
+            this.syncTime();
+        },
+        weather: () => this.getWeather(),
+        raining: () => this.level.getWeather().raining(),
+        resetWeatherCycle: () => this.level.getWeather().resetCycle(),
+        blockAt: (at) => this.loadedBlockAt(at.x, at.y, at.z)?.name,
+        showWakeUp: (runtimeId) => this.showWakeUp(runtimeId)
+    });
+
     public constructor({
         name,
         server,
@@ -1440,6 +1462,10 @@ export class World implements Service {
         if (this.closing) return;
 
         const startProfile = profileSpanStarter(this.server);
+
+        // After the level's weather, as `ServerLevel.tick` skips the night once it has advanced
+        // the weather cycle, and before the entities.
+        this.sleep.tick();
 
         // TODO: tick chunks
 
@@ -2718,6 +2744,26 @@ export class World implements Service {
      */
     public relayAnimation(animation: OccurrenceKinds['animate']): void {
         this.occurred({ kind: 'occurrence', occurrence: 'animate', data: animation });
+    }
+
+    /** The sleep of this world's players: who lies in a bed, and the night they sleep through. */
+    public getSleep(): WorldSleep {
+        return this.sleep;
+    }
+
+    /**
+     * Shows a sleeper getting out of bed to its own client and to the players that see it, at
+     * once rather than with the tick's changes. Bedrock Dedicated Server sends the animation ahead
+     * of the clock a night's skip moved and of the sleeper's actor data, and replication sends a
+     * tick's actor data before what happened in it.
+     * @param {bigint} runtimeId - The sleeper.
+     * @bdsSee sleep-through-night
+     */
+    public showWakeUp(runtimeId: bigint): void {
+        for (const session of this.getViewers()) {
+            if (session.runtimeId === runtimeId || session.tracks(runtimeId))
+                session.released(session.presenter.showWakeUp(runtimeId));
+        }
     }
 
     /**
@@ -4506,6 +4552,9 @@ export class World implements Service {
     public removePlayer(session: PlayerSession): void {
         const id = Number(session.runtimeId);
         const { runtime } = this.dataEntities();
+        // Out of bed first, while its entity is still here, as `ServerPlayer.disconnect` gets a
+        // sleeper up; the count is told again once it has gone.
+        this.sleep.wake(session, true, false);
         this.players.delete(id);
         // Recounted without the player, so a chest they had open does not stay open.
         const open = session.getOpenBlockContainer();
@@ -4514,6 +4563,7 @@ export class World implements Service {
             showContainerLid(this, { x: at.getX(), y: at.getY(), z: at.getZ() }, open.identifier);
         }
         leaveStore(runtime, session.getPlayer(), 'left_world');
+        this.sleep.update();
         // The undo of the caller's unit adds the entity back and the runtime hands it to the store
         // player again, but the player map is not in the log.
         runtime.store.undoWith(() => {

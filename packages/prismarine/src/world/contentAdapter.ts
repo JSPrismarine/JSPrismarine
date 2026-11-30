@@ -231,6 +231,9 @@ export const worldContentGroups = (options: WorldContentGroupOptions): WorldCont
         get hasFixedTime() {
             return type().java.hasFixedTime;
         },
+        get attributes() {
+            return type().java.attributes;
+        },
         get ambientLight() {
             return type().java.ambientLight;
         },

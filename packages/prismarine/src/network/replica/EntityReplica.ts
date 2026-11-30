@@ -21,6 +21,7 @@ import type { ServerContent } from '../../content/ServerContent';
 import type { ComponentView } from '../../entity/data/actorMetadata';
 import { componentMetadataFacts, projectActorMetadata } from '../../entity/data/actorMetadata';
 import { orbValueOf } from '../../entity/data/experienceOrbs';
+import { PLAYER_IDENTIFIER } from '../../entity/playerOverlay';
 import type { EntityView, ShownHealth } from '../../entity/data/actorView';
 import { villagerFieldOf } from '../../entity/data/actorView';
 import { villagerViewOf } from '../../entity/data/villagerProfession';
@@ -285,6 +286,7 @@ export class EntityReplica {
         const groups = stringsIn('groups', value('groups'));
         const position = bodyFieldValue('position', value('position'));
         const beam = bodyFieldValue('beamTarget', value('beamTarget'));
+        const sleepingPos = bodyFieldValue('sleepingPos', value('sleepingPos'));
         const metadata = projectActorMetadata(
             componentMetadataFacts(this.componentView(held.identifier, type, groups)),
             {
@@ -292,6 +294,8 @@ export class EntityReplica {
                 inWater: booleanField('condition')(value(conditionField('in_water'))),
                 fuseTicks: bodyFieldValue('fuseTicks', value('fuseTicks')),
                 tradeTier: bodyFieldValue('tradeTier', value('tradeTier')),
+                ...(sleepingPos === undefined ? {} : { sleepingPos }),
+                player: held.identifier === PLAYER_IDENTIFIER,
                 owned: bodyFieldValue('owner', value('owner')) !== undefined,
                 leashHolderId: this.holderOf(identityIn('leash', value('leash')), playerIdOf),
                 nameTag: bodyFieldValue('nameTag', value('nameTag')),

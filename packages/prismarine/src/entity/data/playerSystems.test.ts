@@ -539,17 +539,17 @@ describe('a store player', () => {
     describe('rest', () => {
         it("counts Java's time since rest every tick awake, and holds it at 0 asleep and after a death", () => {
             const fixture = storePlayerFixture();
-            const { player, components } = standingPlayer(fixture);
+            const { player } = standingPlayer(fixture);
             const rest = () => fixture.runtime.playerSystems.timeSinceRestOf(player);
 
             ticks(fixture, 5);
             expect(rest()).toBe(5);
 
-            components.set('movement.sleeping', true);
+            player.body.sleepingPos = { x: 0, y: 64, z: 0 };
             ticks(fixture, 3, 6);
             expect(rest()).toBe(0);
 
-            components.set('movement.sleeping', false);
+            player.body.sleepingPos = undefined;
             ticks(fixture, 4, 9);
             expect(rest()).toBe(4);
 

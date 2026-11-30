@@ -85,6 +85,16 @@ export interface ShownMove {
     readonly inputTick: bigint;
 }
 
+/** How the night's sleep stands in a dimension, as its players are told it. */
+export interface ShownSleepStatus {
+    /** The players asleep. */
+    readonly sleeping: number;
+    /** How many have to be for the night to pass. */
+    readonly needed: number;
+    /** Whether that many are, so the night passes once they have slept long enough. */
+    readonly skipping: boolean;
+}
+
 /** One message for a session's client. */
 export interface ShownMessage {
     /** The text, or the translation key when `needsTranslation` is set. */
@@ -310,6 +320,11 @@ export interface ShownEntityState {
     readonly invisible: boolean;
     readonly gliding: boolean;
     readonly sleeping: boolean;
+    /**
+     * The bed the entity lies in, or null for one that has lain in a bed and got up, for an
+     * edition that turns a sleeper the way its bed faces. Left out for an entity that never slept.
+     */
+    readonly bed?: { readonly x: number; readonly y: number; readonly z: number } | null;
     /** What a villager's outfit and badge are drawn from, for an edition that sends them apart. */
     readonly villager?: ShownVillager;
 }
@@ -909,6 +924,41 @@ export interface SessionPresenter {
      * @param message - The message, which the session has checked is not empty.
      */
     sendMessage(message: ShownMessage): Promise<void>;
+
+    /**
+     * Tells the player why a bed would not take it, or that someone else lies in it.
+     *
+     * @param key - Java's translation key for it, such as `block.minecraft.bed.too_far_away`,
+     *   which a Bedrock client is told under its own.
+     */
+    showBedNotice(key: string): Promise<void>;
+
+    /** Tells the player that using a bed moved its spawn there. */
+    showSpawnSet(): Promise<void>;
+
+    /**
+     * Tells the player how the night's sleep stands in its dimension, each time it changes while
+     * somebody sleeps.
+     *
+     * @param status - How many sleep, how many have to, and whether that is enough already.
+     */
+    showSleepStatus(status: ShownSleepStatus): Promise<void>;
+
+    /**
+     * Plays a sleeper getting out of bed, on another player or on the client's own one, whose
+     * screen comes out of the dark with it.
+     *
+     * @param runtimeId - The sleeper.
+     */
+    showWakeUp(runtimeId: bigint): Promise<void>;
+
+    /**
+     * Puts the client's own player where it stood up from a bed, for a client that does not stand
+     * itself up.
+     *
+     * @param move - Where it stands and which way it faces.
+     */
+    showStoodUp(move: ShownMove): Promise<void>;
 
     /**
      * Shows the client a change to a boss bar at the top of its screen.

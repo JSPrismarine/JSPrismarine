@@ -21,6 +21,8 @@
  */
 import { Vector3 } from '@jsprismarine/math';
 
+import { bedRuleOf } from './bedRule';
+
 /** Where a player comes back, as the player record carries it. */
 export interface StoredSpawnPoint {
     readonly x: number;
@@ -107,16 +109,6 @@ export const respawnBlockKind = (identifier: string): RespawnBlockKind | undefin
 /** Whether a block holds a player's spawn point when they use it: see {@link respawnBlockKind}. */
 export const isRespawnBlock = (identifier: string): boolean => respawnBlockKind(identifier) !== undefined;
 
-/** The `dimension_type` environment attribute that says whether a bed can set a spawn there. */
-const BED_RULE_ATTRIBUTE = 'minecraft:gameplay/bed_rule';
-/** The rule a straw bed follows instead, which never sets a spawn in the vanilla types. */
-const STRAW_BED_RULE_ATTRIBUTE = 'minecraft:gameplay/straw_bed_rule';
-
-/** A bed's rule in a dimension: the straw bed's own rule for a straw bed, the bed rule otherwise. */
-const bedRuleOf = (identifier: string, attributes: ReadonlyMap<string, unknown>): object | undefined => {
-    const rule = attributes.get(bareName(identifier) === 'straw_bed' ? STRAW_BED_RULE_ATTRIBUTE : BED_RULE_ATTRIBUTE);
-    return typeof rule === 'object' && rule !== null ? rule : undefined;
-};
 /** The `dimension_type` environment attribute that says whether a respawn anchor works there. */
 const RESPAWN_ANCHOR_WORKS_ATTRIBUTE = 'minecraft:gameplay/respawn_anchor_works';
 
@@ -137,11 +129,8 @@ const RESPAWN_ANCHOR_WORKS_ATTRIBUTE = 'minecraft:gameplay/respawn_anchor_works'
  */
 export const respawnBlockWorksIn = (identifier: string, attributes: ReadonlyMap<string, unknown>): boolean => {
     switch (respawnBlockKind(identifier)) {
-        case 'bed': {
-            const rule = bedRuleOf(identifier, attributes);
-            if (rule === undefined || !('can_set_spawn' in rule)) return true;
-            return rule.can_set_spawn !== 'never';
-        }
+        case 'bed':
+            return bedRuleOf(identifier, attributes).canSetSpawn !== 'never';
         case 'respawn_anchor':
             return attributes.get(RESPAWN_ANCHOR_WORKS_ATTRIBUTE) === true;
         default:
@@ -160,10 +149,8 @@ export const respawnBlockWorksIn = (identifier: string, attributes: ReadonlyMap<
  */
 export const respawnBlockExplodesIn = (identifier: string, attributes: ReadonlyMap<string, unknown>): boolean => {
     switch (respawnBlockKind(identifier)) {
-        case 'bed': {
-            const rule = bedRuleOf(identifier, attributes);
-            return rule !== undefined && 'destroy_on_use' in rule && rule.destroy_on_use === true;
-        }
+        case 'bed':
+            return bedRuleOf(identifier, attributes).destroyOnUse;
         case 'respawn_anchor':
             return attributes.get(RESPAWN_ANCHOR_WORKS_ATTRIBUTE) !== true;
         default:

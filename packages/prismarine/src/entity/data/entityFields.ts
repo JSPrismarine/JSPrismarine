@@ -71,6 +71,7 @@ const BODY_FIELDS: { readonly [K in keyof LoggedBodyState]: (value: PlainData) =
     loveTicks: numberField('loveTicks'),
     breedCooldown: numberField('breedCooldown'),
     beamTarget: optionalPosition('beamTarget'),
+    sleepingPos: optionalPosition('sleepingPos'),
     showBottom: optionalBoolean('showBottom'),
     canPickUpLoot: optionalBoolean('canPickUpLoot'),
     invulnerable: booleanField('invulnerable'),

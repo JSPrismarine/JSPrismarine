@@ -21,12 +21,12 @@ export const MOVEMENT_INTENTS_OF: ReadonlyMap<number, Intent<MovementIntentKind>
     [PlayerActionType.StopSneaking, { kind: 'setSneaking', sneaking: false }],
     [PlayerActionType.StartFlying, { kind: 'setFlying', flying: true }],
     [PlayerActionType.StopFlying, { kind: 'setFlying', flying: false }],
-    [PlayerActionType.StartSleeping, { kind: 'setSleeping', sleeping: true }],
-    [PlayerActionType.StopSleeping, { kind: 'setSleeping', sleeping: false }]
+    // Not `StartSleeping`: the server lays a player down when it uses a bed, not on its say-so.
+    [PlayerActionType.StopSleeping, { kind: 'leaveBed' }]
 ]);
 
 /** The intents a movement action decodes into. */
-type MovementIntentKind = 'jump' | 'setSprinting' | 'setSneaking' | 'setFlying' | 'setSleeping';
+type MovementIntentKind = 'jump' | 'setSprinting' | 'setSneaking' | 'setFlying' | 'leaveBed';
 
 /**
  * The actions that are steps of mining a block, as the `mineBlock` intent names them. Only these

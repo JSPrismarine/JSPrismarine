@@ -372,8 +372,11 @@ export interface IntentPayloads {
     readonly setSneaking: { readonly sneaking: boolean };
     /** The player started or stopped flying, which the server allows or refuses. */
     readonly setFlying: { readonly flying: boolean };
-    /** The player lay down in a bed or got out of one. */
-    readonly setSleeping: { readonly sleeping: boolean };
+    /**
+     * The player asked to get out of the bed it lies in. Lying down is the server's to decide,
+     * when the player uses a bed.
+     */
+    readonly leaveBed: Record<never, never>;
     /** Which of the buttons scripts hear of the player holds: the jump and sneak buttons. */
     readonly holdButtons: { readonly jump: boolean; readonly sneak: boolean };
     /**
@@ -507,7 +510,7 @@ export const Intents = {
     setSprinting: { lane: 'input' },
     setSneaking: { lane: 'input' },
     setFlying: { lane: 'input' },
-    setSleeping: { lane: 'input' },
+    leaveBed: { lane: 'input' },
     // Raised on the input lane so the scripts hear it in the tick it arrived in.
     holdButtons: { lane: 'input' },
     // Writes the inventory and the hand slot.

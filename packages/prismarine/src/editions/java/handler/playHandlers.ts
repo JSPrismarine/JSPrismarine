@@ -400,7 +400,7 @@ export const PLAY_HANDLERS: readonly JavaPacketHandler[] = [
             case PlayerCommandAction.StopSprinting:
                 return { kind: 'setSprinting', sprinting: false };
             case PlayerCommandAction.StopSleeping:
-                return { kind: 'setSleeping', sleeping: false };
+                return { kind: 'leaveBed' };
             default:
                 return undefined;
         }

@@ -20,6 +20,7 @@ import type {
 } from '@jsprismarine/protocol/java/packet/play';
 import { LevelChunkWithLight } from '@jsprismarine/protocol/java/chunk/levelChunk';
 import {
+    Animate,
     AddEntity,
     AwardStats,
     Sound,
@@ -73,6 +74,7 @@ import {
     RotateHead,
     EntityEvent,
     JavaEntityEvent,
+    JavaAnimation,
     JavaEntityDataIndex,
     JavaEntityDataSerializer,
     JavaEntityFlag,
@@ -140,8 +142,10 @@ import type {
     ShownEquipment,
     ShownExperience,
     ShownInventory,
+    ShownActorData,
     ShownMessage,
     ShownMove,
+    ShownSleepStatus,
     ShownObjective,
     ShownRespawn,
     ShownScore,
@@ -173,6 +177,9 @@ import {
     BREWING_DATA_FUEL_TOTAL
 } from '../../world/brewing';
 import { FURNACE_DATA_BURN_DURATION, FURNACE_DATA_BURN_REMAINING, FURNACE_DATA_COOK_TICKS } from '../../world/cooking';
+import { SLEEP_STATUS_MESSAGES, SPAWN_SET_MESSAGE } from '../../world/sleeping';
+import { shownEntityStateOf } from '../../player/presenter/shownEntityState';
+import type { Metadata } from '@jsprismarine/protocol/bedrock/wire/structures/Metadata';
 import type { EditionTranslation } from './editionTranslation';
 import { javaCommandNodesOf } from './javaCommands';
 import { javaStatisticsOf } from './javaStatistics';
@@ -432,9 +439,22 @@ export const javaEntityDataOf = (state: ShownEntityState): JavaEntityDataEntry[]
                       value: villager
                   }
               ];
+    // Only for an entity that has lain in a bed, which a living entity alone does: the index is
+    // `LivingEntity`'s, and a client reads it as some other field of anything else.
+    const bed: JavaEntityDataEntry[] =
+        state.bed === undefined
+            ? []
+            : [
+                  {
+                      index: JavaEntityDataIndex.LivingEntitySleepingPos,
+                      serializer: JavaEntityDataSerializer.OptionalBlockPos,
+                      value: state.bed
+                  }
+              ];
     return [
         { index: JavaEntityDataIndex.SharedFlags, serializer: JavaEntityDataSerializer.Byte, value: flags },
         { index: JavaEntityDataIndex.Pose, serializer: JavaEntityDataSerializer.Pose, value: pose },
+        ...bed,
         ...villagerData
     ];
 };
@@ -1407,8 +1427,17 @@ export class JavaPresenter implements SessionPresenter {
      */
     public async showMotion(): Promise<void> {}
 
-    /** Sends nothing: a Java client is shown an entity's state as plain values, through `showEntityState`. */
-    public async showActorData(): Promise<void> {}
+    /**
+     * Sends the client's own player's state, its pose and the bed it lies in among it, as a Java
+     * server sends a player its own entity data with everyone else's. Another entity's state goes
+     * out through `showEntityState`.
+     * @javaSee ServerEntity.sendDirtyEntityData
+     */
+    public async showActorData(entity: ShownActorData, metadata?: Metadata): Promise<void> {
+        const runtimeId = entity.getRuntimeId();
+        if (runtimeId !== this.ownRuntimeId) return;
+        await this.showEntityState(runtimeId, shownEntityStateOf(metadata ?? entity.metadata));
+    }
 
     /** Sends nothing: a Java client comes back alive with the `Respawn` that {@link showRespawn} sends. */
     public async showRespawned(): Promise<void> {}
@@ -1529,6 +1558,53 @@ export class JavaPresenter implements SessionPresenter {
      * author's client signed it, from an author the client lists, and disguised chat under the
      * author's name otherwise, as a Bedrock player's always is. Any other line, and every line
      * without secure chat, is a system message.
+     */
+    /**
+     * Sends the line over the hotbar a bed tells a player with.
+     * @javaSee AbstractBedBlock.useWithoutItem
+     */
+    public async showBedNotice(key: string): Promise<void> {
+        this.send(SystemChat, { content: { translate: key }, overlay: true });
+    }
+
+    /**
+     * Sends the chat line that the spawn moved.
+     * @javaSee ServerPlayer.setRespawnPosition
+     */
+    public async showSpawnSet(): Promise<void> {
+        this.send(SystemChat, { content: { translate: SPAWN_SET_MESSAGE }, overlay: false });
+    }
+
+    /**
+     * Sends the count over the hotbar, or that the night is passing once enough sleep.
+     * @javaSee ServerLevel.announceSleepStatus
+     */
+    public async showSleepStatus({ sleeping, needed, skipping }: ShownSleepStatus): Promise<void> {
+        const content: JavaText = skipping
+            ? { translate: SLEEP_STATUS_MESSAGES.skipping }
+            : { translate: SLEEP_STATUS_MESSAGES.counting, with: [String(sleeping), String(needed)] };
+        this.send(SystemChat, { content, overlay: true });
+    }
+
+    /**
+     * Sends `Animate` with `WakeUp`, to the sleeper's own client as well as to the others.
+     * @javaSee ServerPlayer.stopSleepInBed
+     */
+    public async showWakeUp(runtimeId: bigint): Promise<void> {
+        this.send(Animate, { entityId: Number(runtimeId), action: JavaAnimation.WakeUp });
+    }
+
+    /**
+     * Teleports the player to where it stood up, as a Java server does once a sleeper is up.
+     * @javaSee ServerPlayer.stopSleepInBed
+     */
+    public async showStoodUp(move: ShownMove): Promise<void> {
+        await this.sendMove(move);
+    }
+
+    /**
+     * Sends a chat line as `Player Chat` when the client signs its chat and the line is a
+     * player's, and every other message as `System Chat`.
      */
     public async sendMessage(message: ShownMessage): Promise<void> {
         const { sender } = message;
