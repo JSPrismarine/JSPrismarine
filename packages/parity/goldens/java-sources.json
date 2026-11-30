@@ -403,6 +403,7 @@
         "Entity.getSoundSource": "net/minecraft/world/entity/Entity.getSoundSource()Lnet/minecraft/sounds/SoundSource;",
         "Entity.getTicksRequiredToFreeze": "net/minecraft/world/entity/Entity.getTicksRequiredToFreeze()I",
         "Entity.hurt": "net/minecraft/world/entity/Entity.hurt(Lnet/minecraft/world/damagesource/DamageSource;F)V",
+        "Entity.igniteForTicks": "net/minecraft/world/entity/Entity.igniteForTicks(I)V",
         "Entity.isInWall": "net/minecraft/world/entity/Entity.isInWall()Z",
         "Entity.mirror": "net/minecraft/world/entity/Entity.mirror(Lnet/minecraft/world/level/block/Mirror;)F",
         "Entity.move": "net/minecraft/world/entity/Entity.move(Lnet/minecraft/world/entity/MoverType;Lnet/minecraft/world/phys/Vec3;)V",
@@ -2898,6 +2899,9 @@
         "net/minecraft/world/entity/Entity.hurt(Lnet/minecraft/world/damagesource/DamageSource;F)V": {
             "26.3": "sha256:db7ae4ffc684d16647c961ea8b5c37925cc62d09df4a261e0bd7acbcbf5e275d",
             "26.4-pre-1": "sha256:db7ae4ffc684d16647c961ea8b5c37925cc62d09df4a261e0bd7acbcbf5e275d"
+        },
+        "net/minecraft/world/entity/Entity.igniteForTicks(I)V": {
+            "26.3": "sha256:1c5c929692d7837eb06cd2e2cd2ca9c35028fbd606aec5fb276c38b5f308d41a"
         },
         "net/minecraft/world/entity/Entity.isInWall()Z": {
             "26.3": "sha256:25c99dcc74f3edddac1e5fea76a735df1d0dba60b100f338929dcae7a84e0d4a",

@@ -59,7 +59,7 @@ import { buildRealStack, realStack, serverContent } from './serverStack.ts';
 import { TestEntityWorld } from '@jsprismarine/prismarine/entity/data/testing';
 import { noEffects } from '@jsprismarine/entities';
 import { attributeContributionOf } from '@jsprismarine/prismarine/enchantment/attributes';
-import { meleeEnchantmentBonus } from '@jsprismarine/prismarine/enchantment/melee';
+import { meleeEnchantmentBonus, meleePostAttackEffects } from '@jsprismarine/prismarine/enchantment/melee';
 import { enchantmentProtection } from '@jsprismarine/prismarine/enchantment/mitigation';
 import { bindFamily, VANILLA_BLOCK_FAMILIES } from '@jsprismarine/block-behaviors';
 import { applyUnbreaking } from '@jsprismarine/item-behaviors';
@@ -1264,6 +1264,60 @@ const lootingScenario: BehaviorScenario<GameplaySubject> = {
     }
 };
 
+const postAttackScenario: BehaviorScenario<GameplaySubject> = {
+    name: 'post-attack-enchantments',
+    java: "A landed blow from a Fire Aspect weapon sets the victim alight for its file's 4 seconds a level, and Thorns on the victim's armor hurts the attacker for 1 to 5 at a chance of 15 percent a level.",
+    reference:
+        'Java EnchantmentHelper.doPostAttackEffects over data/minecraft/enchantment fire_aspect.json and thorns.json',
+    subjects: () => ['minecraft:fire_aspect', 'minecraft:thorns'].map((id) => subject('enchantment', id)),
+    idOf: (entry) => entry.id,
+    aspects: () => ['effect'],
+    run: (entry) => {
+        const content = serverContent();
+        const source = { cause: DamageCause.Attack, attacker: null, projectile: null };
+        if (entry.id.endsWith('fire_aspect')) {
+            for (const level of [1, 2]) {
+                const weapon = new Item({
+                    name: 'minecraft:diamond_sword',
+                    enchantments: { 'minecraft:fire_aspect': level }
+                });
+                const runs = meleePostAttackEffects({ content, weapon, victim: placedAt('minecraft:zombie'), source });
+                const ignite = runs.find((run) => run.effect.type === 'ignite');
+                if (ignite === undefined || ignite.affected !== 'victim')
+                    return `Fire Aspect ${level} set nothing alight`;
+                if (ignite.effect.type === 'ignite' && ignite.effect.duration !== 4 * level)
+                    return `Fire Aspect ${level} burns ${ignite.effect.duration} seconds, Java ${4 * level}`;
+            }
+            return undefined;
+        }
+        const chest = new Item({ name: 'minecraft:diamond_chestplate', enchantments: { 'minecraft:thorns': 3 } });
+        let hits = 0;
+        const trials = 4000;
+        const random = seededRandom(13);
+        for (let trial = 0; trial < trials; trial++) {
+            const runs = meleePostAttackEffects(
+                {
+                    content,
+                    weapon: undefined,
+                    victim: placedAt('minecraft:player'),
+                    victimEquipment: { chest },
+                    source
+                },
+                random
+            );
+            const hurt = runs.find((run) => run.effect.type === 'damage_entity');
+            if (hurt === undefined) continue;
+            if (hurt.affected !== 'attacker') return 'Thorns hurt someone other than the attacker';
+            if (hurt.effect.type === 'damage_entity' && (hurt.effect.minDamage !== 1 || hurt.effect.maxDamage !== 5))
+                return `Thorns hurts for ${hurt.effect.minDamage} to ${hurt.effect.maxDamage}, Java 1 to 5`;
+            hits++;
+        }
+        return Math.abs(hits / trials - 0.45) < 0.04
+            ? undefined
+            : `Thorns III hurt the attacker ${hits / trials} of the time, Java 0.45`;
+    }
+};
+
 /** Java's `Player.hurtServer` scaling of a mob's blow, per difficulty. */
 const JAVA_DIFFICULTY_SCALING: Readonly<Record<Difficulty, (amount: number) => number>> = {
     peaceful: () => 0,
@@ -1546,6 +1600,7 @@ describeFamily(
                 scenarioGroup([unbreakingScenario]),
                 scenarioGroup([lootEnchantmentScenario]),
                 scenarioGroup([lootingScenario]),
+                scenarioGroup([postAttackScenario]),
                 scenarioGroup(experienceOrbScenarios),
                 scenarioGroup(thunderScenarios),
                 scenarioGroup(itemEntityScenarios),

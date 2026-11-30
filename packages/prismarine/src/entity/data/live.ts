@@ -992,6 +992,20 @@ export class LiveEntityRuntime {
     }
 
     /**
+     * Sets a store entity on fire for some seconds, as Java's `Entity.igniteForSeconds` does,
+     * never shortening a fire already burning longer.
+     *
+     * @returns Whether it is a store entity.
+     * @javaSource Entity.igniteForTicks
+     */
+    public igniteEntity(target: StoreActor, seconds: number): boolean {
+        const entity = this.storeEntityOf(target);
+        if (entity === undefined) return false;
+        entity.body.fireTicks = Math.max(entity.body.fireTicks, Math.round(seconds * 20));
+        return true;
+    }
+
+    /**
      * Kills a data-driven entity through the store's damage pipeline, with a blow of its whole
      * health that ignores armor and the grace period, which is what `/kill` deals.
      *

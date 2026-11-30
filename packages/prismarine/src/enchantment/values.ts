@@ -21,10 +21,16 @@
  * something this repository's pinned sources settle. A fold that was applied to
  * the wrong term would be worse than the gap.
  */
-import type { EffectComponentType, EnchantmentRegistry } from '@jsprismarine/enchantments';
+import type {
+    EffectComponentType,
+    EffectSink,
+    EnchantmentRegistry,
+    EnchantmentTarget
+} from '@jsprismarine/enchantments';
 import { enchantmentsOf } from '@jsprismarine/enchantments';
 import type {
     DamageSource as PredicateDamageSource,
+    RandomSource,
     EntityView,
     ItemStack as PredicateItemStack,
     Vec3
@@ -60,6 +66,30 @@ const parametersOf = (context: EnchantedDamageContext) => ({
         direct_attacking_entity: context.damageSource.directEntity ?? context.damageSource.sourceEntity
     }
 });
+
+/**
+ * Runs the `post_attack` effects of the enchanted items on one side of a blow: the weapon's for
+ * the attacker, the worn armor's for the victim. Each entry that names another side is skipped.
+ *
+ * @javaSee EnchantmentHelper.doPostAttackEffects
+ */
+export const runPostAttackEffects = (
+    registry: EnchantmentRegistry,
+    stacks: Iterable<PredicateItemStack>,
+    enchanted: EnchantmentTarget,
+    context: EnchantedDamageContext,
+    sink: EffectSink,
+    random?: RandomSource
+): void => {
+    // Thorns rolls its chance through `random_chance`, which with no source would draw 0.5
+    // every time and never land below Thorns III's 0.45.
+    const options = { ...parametersOf(context), ...(random === undefined ? {} : { random }) };
+    for (const stack of stacks) {
+        const enchantments = enchantmentsOf(stack);
+        if (enchantments.size === 0) continue;
+        registry.runEffects('post_attack', { enchantments, context: options, enchanted }, sink);
+    }
+};
 
 /**
  * Folds one value component over a starting number, one stack at a time.

@@ -1,6 +1,7 @@
 import type { Vector3 } from '@jsprismarine/math';
 import { LevelEvent, LevelSoundEvent } from '@jsprismarine/minecraft';
-import { meleeEnchantmentBonus } from '../enchantment/melee';
+import { meleeEnchantmentBonus, meleePostAttackEffects } from '../enchantment/melee';
+import type { Item } from '../item/Item';
 import { GameRules } from '../world/GameRuleManager';
 import type { StoreActor } from './data/storeActors';
 import { AttributeIds } from '@jsprismarine/protocol/bedrock/wire/structures/Attribute';
@@ -120,6 +121,41 @@ export const canHarm = (attacker: StoreActor, target: StoreActor): boolean => {
 };
 
 /**
+ * What a landed blow's enchantments do after it: a Fire Aspect weapon sets the victim alight,
+ * and Thorns on the victim's armor hurts the attacker.
+ *
+ * @javaSee EnchantmentHelper.doPostAttackEffects
+ */
+const applyPostAttackEffects = (attacker: StoreActor, target: StoreActor, weapon: Item | undefined): void => {
+    const draw = attacker.getServer().getRandom();
+    const runs = meleePostAttackEffects(
+        {
+            content: attacker.getServer().getContent(),
+            weapon,
+            victim: target,
+            victimEquipment: target.getEquipment(),
+            source: { cause: DamageCause.Attack, attacker, projectile: null }
+        },
+        { nextFloat: draw, nextInt: (bound) => Math.floor(draw() * bound) }
+    );
+    const entities = attacker.getWorld().dataEntities();
+    for (const run of runs) {
+        const affected = run.affected === 'victim' ? target : attacker;
+        const effect = run.effect;
+        if (effect.type === 'ignite') entities.igniteEntity(affected, effect.duration);
+        else if (effect.type === 'damage_entity') {
+            const amount = effect.minDamage + draw() * (effect.maxDamage - effect.minDamage);
+            const source = new DamageSource({
+                cause: DamageCause.Thorns,
+                attacker: affected === attacker ? target : attacker,
+                damageType: effect.damageType
+            });
+            entities.damageEntity(affected, amount, source, 'interaction');
+        }
+    }
+};
+
+/**
  * Swings at something, and hurts it if the swing connects.
  *
  * Returns `false` for every way a swing can fail to land - out of reach, refused by the rules,
@@ -185,6 +221,7 @@ export const meleeAttack = (attacker: StoreActor, target: StoreActor, options: M
     }
 
     world.sendActorSound(attacker, critical ? LevelSoundEvent.ATTACK_STRONG : LevelSoundEvent.ATTACK);
+    applyPostAttackEffects(attacker, target, weapon);
 
     // On the target rather than on the attacker: the stars burst around what was hit.
     if (critical) world.sendWorldEvent(target.getPosition(), LevelEvent.PARTICLES_CRIT, 0);

@@ -10,7 +10,9 @@
  * `this_entity` even though the enchantment is on the attacker's weapon. That
  * is Java's own arrangement, not a convenience.
  */
-import { enchantedDamageOf, knockbackBonusOf } from './values';
+import { enchantedDamageOf, knockbackBonusOf, runPostAttackEffects } from './values';
+import type { EffectRun } from '@jsprismarine/enchantments';
+import type { RandomSource } from '@jsprismarine/predicates';
 import { enchantedDamageContext } from './mitigation';
 import type { ServerContent } from '../content/ServerContent';
 import type { Item } from '../item/Item';
@@ -70,4 +72,40 @@ export const meleeEnchantmentBonus = (input: MeleeEnchantmentInput, base: number
         damage: enchantedDamageOf(registry, stack, base, context) - base,
         knockbackLevels: knockbackBonusOf(registry, stack, context)
     };
+};
+
+/**
+ * The `post_attack` effects a landed blow sets off: the weapon's, which Fire Aspect's ignite is
+ * among, and the victim's armor's, which Thorns' hurt is among.
+ *
+ * @returns Each effect with the side it acts on.
+ * @javaSee EnchantmentHelper.doPostAttackEffects
+ */
+export const meleePostAttackEffects = (input: MeleeEnchantmentInput, random?: RandomSource): readonly EffectRun[] => {
+    const registry = input.content?.enchantments;
+    if (registry === undefined) return [];
+    const context = enchantedDamageContext({
+        content: input.content,
+        victim: input.victim,
+        equipment: input.victimEquipment ?? {},
+        source: input.source
+    });
+    if (context === undefined) return [];
+    const runs: EffectRun[] = [];
+    if (input.weapon !== undefined) {
+        runPostAttackEffects(
+            registry,
+            [input.weapon.asPredicateStack()],
+            'attacker',
+            context,
+            (run) => runs.push(run),
+            random
+        );
+    }
+    const worn = (['head', 'chest', 'legs', 'feet'] as const).flatMap((slot) => {
+        const stack = input.victimEquipment?.[slot];
+        return stack === undefined ? [] : [stack.asPredicateStack()];
+    });
+    runPostAttackEffects(registry, worn, 'victim', context, (run) => runs.push(run), random);
+    return runs;
 };
