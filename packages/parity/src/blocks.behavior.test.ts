@@ -933,6 +933,48 @@ const blockScenarios: readonly BehaviorScenario<BlockSubject>[] = [
         }
     },
     {
+        name: 'component-toggles',
+        java: 'Using a comparator flips it between comparing and subtracting, using a daylight detector turns it between the day and the night sensor, and using a jukebox that holds a record pops the record out, while an empty one takes no click.',
+        reference:
+            'Java ComparatorBlock.useWithoutItem, DaylightDetectorBlock.useWithoutItem and JukeboxBlock.useWithoutItem',
+        subjects: () =>
+            Object.keys(blocksTable.blocks)
+                .filter((javaId) =>
+                    ['ComparatorBlock', 'DaylightDetectorBlock', 'JukeboxBlock'].some((simple) =>
+                        javaBlockIsA(javaId, simple)
+                    )
+                )
+                .flatMap((javaId) => subjectOf(javaId) ?? []),
+        idOf: (subject) => subject.javaId,
+        run: (subject) => {
+            const harness = bind(subject);
+            harness.dimension.set(BELOW, 'minecraft:stone');
+            harness.dimension.set(ORIGIN, subject.bedrock, subject.states);
+            if (javaBlockIsA(subject.javaId, 'ComparatorBlock')) {
+                const before = harness.dimension.stateAt(ORIGIN, 'output_subtract_bit');
+                harness.interact(ORIGIN);
+                return harness.dimension.stateAt(ORIGIN, 'output_subtract_bit') !== before
+                    ? undefined
+                    : 'using it left its mode as it was';
+            }
+            if (javaBlockIsA(subject.javaId, 'DaylightDetectorBlock')) {
+                harness.interact(ORIGIN);
+                return harness.dimension.identifierAt(ORIGIN) !== subject.bedrock
+                    ? undefined
+                    : 'using it left it the same sensor';
+            }
+            if (harness.interact(ORIGIN) !== undefined) return 'an empty jukebox took the click';
+            harness.dimension.setBlockData(ORIGIN, {
+                items: [{ identifier: 'minecraft:music_disc_cat', count: 1 }],
+                capacity: 1
+            });
+            harness.interact(ORIGIN);
+            return harness.dimension.drops.some((drop) => drop.drop.identifier === 'minecraft:music_disc_cat')
+                ? undefined
+                : 'using it kept its record';
+        }
+    },
+    {
         name: 'fence-ties-leads',
         java: 'Clicking a fence ties the mobs the player leads near it to a knot on the fence, whatever the hand holds; with nothing tied the click is left to the item.',
         reference: 'Java FenceBlock.useWithoutItem and LeadItem.bindPlayerMobs',
@@ -2376,6 +2418,7 @@ const SCENARIO_ASPECTS: Readonly<Record<string, readonly string[]>> = {
     'projectile-hit-reactions': ['projectile'],
     'sign-applicators': ['interaction'],
     'fence-ties-leads': ['interaction'],
+    'component-toggles': ['interaction'],
     'hand-toggle': ['interaction'],
     'button-pulse': ['interaction', 'scheduled-tick'],
     'pressure-plate-trigger': ['entity-contact', 'scheduled-tick'],
