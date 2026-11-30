@@ -50,6 +50,7 @@ import {
     glassFamily,
     hugeMushroomFamily,
     inertFamily,
+    infestedFamily,
     logFamily,
     oreFamily,
     plainBlockFamily
@@ -60,6 +61,7 @@ import { copperFamily, liquidFamily, portalFamily, sculkFamily } from './world';
 export const VANILLA_BLOCK_FAMILIES: readonly BlockFamily[] = [
     plainBlockFamily,
     hugeMushroomFamily,
+    infestedFamily,
     inertFamily,
     glassFamily,
     logFamily,

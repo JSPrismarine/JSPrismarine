@@ -3,10 +3,11 @@
  * engine blocks that do nothing, glass, pillars, ores and the Education
  * chemistry set.
  */
-import type { BlockFace, HookBlock } from '@jsprismarine/blocks';
+import type { BlockFace, BlockPosition, HookBlock } from '@jsprismarine/blocks';
 import { bedrockBlockStateToJava, javaBlockStateToBedrock } from '@jsprismarine/mapping';
 
 import { defineFamily } from '../family';
+import { bottomCenterOf } from '../geometry';
 import { dropBlockExperience } from '../rules/experience';
 import type { ExperienceRange } from '../rules/experience';
 import { hasSilkTouch } from '../rules/heldItem';
@@ -103,6 +104,35 @@ export const plainBlockFamily = defineFamily(
     {
         onBreak: (event, world) => {
             dropSelf(world, event.brokenBlock);
+        }
+    }
+);
+
+/**
+ * Releases a silverfish from an infested block where it stood, unless the tool's enchantments
+ * keep it in, as silk touch does. A break gives one only where it would give the block's
+ * experience, which no creative break does; a blast always does.
+ *
+ * @javaSource InfestedBlock.spawnInfestation
+ */
+const releaseSilverfish = (world: WorldActions, position: BlockPosition): void => {
+    world.spawnEntity(bottomCenterOf(position), 'minecraft:silverfish');
+};
+
+/** The infested blocks, which hold a silverfish. */
+export const infestedFamily = defineFamily(
+    'jsprismarine:infested',
+    'Releases a silverfish when broken without silk touch or caught in a blast, and proposes the block as its drop for the loot table to decide.',
+    {
+        /** @javaSource InfestedBlock.spawnAfterBreak */
+        onBreak: (event, world) => {
+            if (event.dropsExperience !== false && !hasSilkTouch(event.itemStack)) {
+                releaseSilverfish(world, event.brokenBlock.position);
+            }
+            dropSelf(world, event.brokenBlock);
+        },
+        onExplosionHit: (event, world) => {
+            releaseSilverfish(world, event.block.position);
         }
     }
 );

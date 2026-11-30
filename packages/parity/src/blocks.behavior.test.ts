@@ -1926,6 +1926,44 @@ const blockScenarios: readonly BehaviorScenario<BlockSubject>[] = [
         }
     },
     {
+        name: 'infested-releases-silverfish',
+        java: 'An infested block broken without silk touch, or caught in a blast, releases a silverfish at its bottom center; silk touch and a creative break release none.',
+        reference:
+            'Java InfestedBlock.spawnAfterBreak and spawnInfestation, and the prevents_infested_spawns enchantment tag',
+        subjects: () =>
+            Object.keys(blocksTable.blocks)
+                .filter((javaId) => javaBlockIsA(javaId, 'InfestedBlock'))
+                .flatMap((javaId) => subjectOf(javaId) ?? []),
+        idOf: (subject) => subject.javaId,
+        run: (subject) => {
+            const silverfish = (act: (harness: FamilyHarness) => void) => {
+                const harness = bind(subject);
+                harness.dimension.set(ORIGIN, subject.bedrock, subject.states);
+                act(harness);
+                return harness.dimension.entities.filter((entity) => entity.identifier === 'minecraft:silverfish');
+            };
+            const broken = silverfish((harness) =>
+                harness.breakBlock(ORIGIN, { itemStack: heldItem('minecraft:iron_pickaxe'), dropsExperience: true })
+            );
+            const at = broken[0]?.position;
+            if (broken.length !== 1 || at?.x !== ORIGIN.x + 0.5 || at.y !== ORIGIN.y || at.z !== ORIGIN.z + 0.5)
+                return 'a survival break did not release one silverfish at its bottom center';
+            const silk = heldItem('minecraft:iron_pickaxe', {
+                'minecraft:enchantments': { 'minecraft:silk_touch': 1 }
+            });
+            if (
+                silverfish((harness) => harness.breakBlock(ORIGIN, { itemStack: silk, dropsExperience: true })).length >
+                0
+            )
+                return 'silk touch released a silverfish';
+            if (silverfish((harness) => harness.breakBlock(ORIGIN, { dropsExperience: false })).length > 0)
+                return 'a creative break released a silverfish';
+            return silverfish((harness) => harness.explosionHit(ORIGIN)).length === 1
+                ? undefined
+                : 'a blast released none';
+        }
+    },
+    {
         name: 'lamp-follows-power',
         java: 'A redstone lamp lights when powered and goes out when power is removed.',
         reference: 'Java RedstoneLampBlock neighborChanged',
@@ -2953,6 +2991,7 @@ const SCENARIO_ASPECTS: Readonly<Record<string, readonly string[]>> = {
     'rod-strike-pulse': ['scheduled-tick'],
     'growing-plant-falls-a-tick-later': ['scheduled-tick'],
     'experience-after-break': ['breaking'],
+    'infested-releases-silverfish': ['breaking'],
     'creative-break-takes-other-half': ['breaking'],
     'cauldron-takes-a-drip': ['scheduled-tick'],
     'speleothem-grows': ['random-tick'],

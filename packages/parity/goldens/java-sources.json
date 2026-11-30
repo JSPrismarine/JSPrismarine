@@ -524,6 +524,8 @@
         "HugeMushroomBlock.updateShape": "net/minecraft/world/level/block/HugeMushroomBlock.updateShape(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/world/level/ScheduledTickAccess;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/util/RandomSource;)Lnet/minecraft/world/level/block/state/BlockState;",
         "Identifier.bySeparator": "net/minecraft/resources/Identifier.bySeparator(Ljava/lang/String;C)Lnet/minecraft/resources/Identifier;",
         "Identifier.read(Ljava/lang/String;)Lcom/mojang/serialization/DataResult;": "net/minecraft/resources/Identifier.read(Ljava/lang/String;)Lcom/mojang/serialization/DataResult;",
+        "InfestedBlock.spawnAfterBreak": "net/minecraft/world/level/block/InfestedBlock.spawnAfterBreak(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/item/ItemStack;Z)V",
+        "InfestedBlock.spawnInfestation": "net/minecraft/world/level/block/InfestedBlock.spawnInfestation(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;)V",
         "InkSacItem.tryApplyToSign": "net/minecraft/world/item/InkSacItem.tryApplyToSign(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/level/block/entity/SignBlockEntity;Lnet/minecraft/world/level/block/entity/SignTextSlot;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/entity/player/Player;)Z",
         "Inventory.getSuitableHotbarSlot": "net/minecraft/world/entity/player/Inventory.getSuitableHotbarSlot()I",
         "InventoryMenu.quickMoveStack": "net/minecraft/world/inventory/InventoryMenu.quickMoveStack(Lnet/minecraft/world/entity/player/Player;I)Lnet/minecraft/world/item/ItemStack;",
@@ -4227,6 +4229,12 @@
         },
         "net/minecraft/world/level/block/HugeMushroomBlock.updateShape(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/world/level/ScheduledTickAccess;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/util/RandomSource;)Lnet/minecraft/world/level/block/state/BlockState;": {
             "26.3": "sha256:0cc7d0d70da0bc31b85f194cbc00c63be07ff57381730a8d672469bf6fa17374"
+        },
+        "net/minecraft/world/level/block/InfestedBlock.spawnAfterBreak(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/item/ItemStack;Z)V": {
+            "26.3": "sha256:b836160da0b0f98d860e243ca9b4bfd552e74b07efe378e6ff18c8b4eac77116"
+        },
+        "net/minecraft/world/level/block/InfestedBlock.spawnInfestation(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;)V": {
+            "26.3": "sha256:e393a01998c110826c54bbf4f27637ba83acfb311744f5c0d31a0f1425b5313d"
         },
         "net/minecraft/world/level/block/JigsawBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;": {
             "26.3": "sha256:93b0fe30ff30f80fac8f29dc9da78a2afa5e64b3aef3db415eb667d050c7aa52"

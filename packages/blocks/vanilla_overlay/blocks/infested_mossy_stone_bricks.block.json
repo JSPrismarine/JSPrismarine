@@ -18,7 +18,7 @@
                 "movement_type": "push_pull"
             },
             "minecraft:display_name": "tile.monster_egg.mossybrick.name",
-            "jsprismarine:behavior": "jsprismarine:soil",
+            "jsprismarine:behavior": "jsprismarine:infested",
             "jsprismarine:block_properties": {
                 "friction": 0.6,
                 "random_tick": false,

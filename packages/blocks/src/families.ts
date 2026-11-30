@@ -97,6 +97,7 @@ export const BLOCK_FAMILIES: readonly BlockFamilyRule[] = [
         contains: ['hard_glass', 'hard_', 'chemistry_table', 'colored_torch_', 'underwater_torch', 'underwater_tnt']
     },
     { behavior: 'jsprismarine:liquid', exact: ['water', 'flowing_water', 'lava', 'flowing_lava', 'bubble_column'] },
+    { behavior: 'jsprismarine:infested', prefix: ['infested_'] },
     // Ahead of the plant family, which would catch a huge mushroom's cap and stem by name.
     { behavior: 'jsprismarine:huge_mushroom', exact: ['brown_mushroom_block', 'red_mushroom_block', 'mushroom_stem'] },
     {

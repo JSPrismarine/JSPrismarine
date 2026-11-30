@@ -3993,6 +3993,11 @@
             "reason": "HoneycombItem.tryApplyToSign changed its bytecode in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/block-behaviors/src/rules/sign.ts then.",
             "reference": "Java 26.4-pre-1"
         },
+        "preview:InfestedBlock.spawnAfterBreak": {
+            "kind": "deferred",
+            "reason": "InfestedBlock.spawnAfterBreak resolves to net/minecraft/world/level/block/InfestedBlock.spawnAfterBreak(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/item/ItemStack;ZLnet/minecraft/world/entity/Entity;)V, the golden says net/minecraft/world/level/block/InfestedBlock.spawnAfterBreak(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/item/ItemStack;Z)V in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/block-behaviors/src/families/simple.ts then.",
+            "reference": "Java 26.4-pre-1"
+        },
         "preview:InkSacItem.tryApplyToSign": {
             "kind": "deferred",
             "reason": "InkSacItem.tryApplyToSign changed its bytecode in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/block-behaviors/src/rules/sign.ts then.",
