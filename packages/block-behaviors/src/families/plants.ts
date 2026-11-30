@@ -22,6 +22,7 @@ import {
     SOIL_NAMES
 } from '../rules/growth';
 import { boneMealGrowth, setJavaState } from '../rules/boneMeal';
+import { clearLowerHalfQuietly } from '../rules/doublePlant';
 import { fallOneStep, scheduleFall } from '../rules/gravity';
 import { cutsCleanly } from '../rules/heldItem';
 import {
@@ -405,6 +406,7 @@ export const cropFamily = defineFamily(
             return true;
         },
         onBreak: (event, world) => {
+            clearLowerHalfQuietly(world, event);
             dropSelf(world, event.brokenBlock);
         }
     }
@@ -679,6 +681,7 @@ export const floraFamily = defineFamily(
             world.spawnParticle(event.entity.position, 'minecraft:wither_boss_particle');
         },
         onBreak: (event, world) => {
+            clearLowerHalfQuietly(world, event);
             dropSelf(world, event.brokenBlock);
         }
     }
@@ -896,6 +899,13 @@ export const bambooFamily = defineFamily(
             world.setBlock(event.block.position, sibling(event.block.identifier, `dead_${name}`), event.block.states);
         },
         onBreak: (event, world) => {
+            clearLowerHalfQuietly(world, event);
+            // Only the stalks take the run above them along at once; kelp, chorus and tall
+            // seagrass each answer their own neighbor change.
+            if (MAX_STALK_HEIGHT[bareName(event.brokenBlock.identifier)] === undefined) {
+                world.dropItem(event.brokenBlock.position, { identifier: event.brokenBlock.identifier, count: 1 });
+                return;
+            }
             let height = 1;
             for (;;) {
                 const above = world.getBlock(offset(event.brokenBlock.position, 'up', height));
@@ -1096,6 +1106,10 @@ export const dripleafFamily = defineFamily(
                 return;
             }
             popWithoutSupport(world, event.block);
+        },
+        onBreak: (event, world) => {
+            clearLowerHalfQuietly(world, event);
+            dropSelf(world, event.brokenBlock);
         }
     }
 );

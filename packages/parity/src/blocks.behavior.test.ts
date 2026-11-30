@@ -1835,6 +1835,44 @@ const blockScenarios: readonly BehaviorScenario<BlockSubject>[] = [
         }
     },
     {
+        name: 'creative-break-takes-other-half',
+        java: "A creative player breaking a bed's foot or a tall plant's upper half takes the other half away at once, before it could break for losing its partner and drop; tall seagrass leaves its water. A survival break leaves the other half to its own neighbor update.",
+        reference:
+            'Java AbstractBedBlock.playerWillDestroy and DoublePlantBlock.playerWillDestroy and preventDropFromBottomPart',
+        subjects: () =>
+            Object.keys(blocksTable.blocks)
+                .filter(
+                    (javaId) => javaBlockIsA(javaId, 'AbstractBedBlock') || javaBlockIsA(javaId, 'DoublePlantBlock')
+                )
+                .flatMap((javaId) => subjectOf(javaId) ?? []),
+        idOf: (subject) => subject.javaId,
+        run: (subject) => {
+            const bed = javaBlockIsA(subject.javaId, 'AbstractBedBlock');
+            const spelled = (properties: Readonly<Record<string, string>>) => {
+                const mapped = javaBlockStateToBedrock(subject.javaId, properties);
+                return mapped.kind === 'mapped' ? mapped.bedrock : undefined;
+            };
+            // The half a creative break starts from, and the half it takes along.
+            const broken = bed ? spelled({ part: 'foot', facing: 'north' }) : spelled({ half: 'upper' });
+            const other = bed ? spelled({ part: 'head', facing: 'north' }) : spelled({ half: 'lower' });
+            if (broken === undefined || other === undefined) return 'its halves have no Bedrock spelling';
+            const brokenAt = bed ? ORIGIN : { ...ORIGIN, y: ORIGIN.y + 1 };
+            const otherAt = bed ? { ...ORIGIN, z: ORIGIN.z - 1 } : ORIGIN;
+            const run = (preventsDrops: boolean) => {
+                const harness = bind(subject);
+                harness.dimension.set({ ...ORIGIN, y: ORIGIN.y - 1 }, 'minecraft:grass_block');
+                harness.dimension.set(otherAt, other.name, other.states);
+                harness.dimension.set(brokenAt, broken.name, broken.states);
+                harness.breakBlock(brokenAt, { preventsDrops });
+                return harness.dimension.identifierAt(otherAt);
+            };
+            if (run(false) !== other.name) return 'a survival break took the other half along at once';
+            const left = run(true);
+            const wanted = javaBlockIsA(subject.javaId, 'TallSeagrassBlock') ? 'minecraft:water' : 'minecraft:air';
+            return left === wanted ? undefined : `a creative break left ${left} where Java leaves ${wanted}`;
+        }
+    },
+    {
         name: 'lamp-follows-power',
         java: 'A redstone lamp lights when powered and goes out when power is removed.',
         reference: 'Java RedstoneLampBlock neighborChanged',
@@ -2861,6 +2899,7 @@ const SCENARIO_ASPECTS: Readonly<Record<string, readonly string[]>> = {
     'rod-strike-pulse': ['scheduled-tick'],
     'growing-plant-falls-a-tick-later': ['scheduled-tick'],
     'experience-after-break': ['breaking'],
+    'creative-break-takes-other-half': ['breaking'],
     'cauldron-takes-a-drip': ['scheduled-tick'],
     'speleothem-grows': ['random-tick'],
     'lamp-follows-power': ['neighbor-update'],

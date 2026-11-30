@@ -219,6 +219,7 @@ export class FamilyHarness {
             readonly brokenBy?: HookActor | undefined;
             readonly itemStack?: HookItem;
             readonly dropsExperience?: boolean;
+            readonly preventsDrops?: boolean;
         } = {}
     ): void {
         const broken = this.block(position);
@@ -228,7 +229,8 @@ export class FamilyHarness {
             brokenBlock: broken,
             brokenBy: 'brokenBy' in options ? options.brokenBy : TEST_PLAYER,
             itemStack: options.itemStack,
-            ...(options.dropsExperience === undefined ? {} : { dropsExperience: options.dropsExperience })
+            ...(options.dropsExperience === undefined ? {} : { dropsExperience: options.dropsExperience }),
+            ...(options.preventsDrops === undefined ? {} : { preventsDrops: options.preventsDrops })
         });
     }
 

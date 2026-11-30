@@ -10,7 +10,7 @@ import { bedrockBlockStateToJava } from '@jsprismarine/mapping';
 
 import { defineFamily } from '../family';
 import { faceOfFacingDirection, offset, opposite } from '../geometry';
-import { isWater } from '../identifiers';
+import { AIR, isWater } from '../identifiers';
 import { isIgniter } from '../rules/heldItem';
 import { placedRotationSegment } from '../rules/javaPlacement';
 import { placementFacing, placementLookingVertical } from '../rules/placement';
@@ -221,7 +221,24 @@ export const bedFamily = defineFamily(
             }
             // A bed needs nothing under it: Java's `BedBlock` has no `canSurvive` of its own.
         },
+        /**
+         * A creative player breaking a bed's foot takes its head away quietly, so the head drops no
+         * bed for losing its foot.
+         *
+         * @javaSource AbstractBedBlock.playerWillDestroy
+         */
         onBreak: (event, world) => {
+            if (event.preventsDrops === true && !stateBoolean(event.brokenBlock, 'head_piece_bit')) {
+                const half = bedOtherHalfOf(event.brokenBlock);
+                const head = half === undefined ? undefined : world.getBlock(half);
+                if (
+                    half !== undefined &&
+                    head?.identifier === event.brokenBlock.identifier &&
+                    stateBoolean(head, 'head_piece_bit')
+                ) {
+                    world.setBlock(half, AIR);
+                }
+            }
             dropSelf(world, event.brokenBlock);
         }
     }

@@ -3828,6 +3828,11 @@
             "reason": "DefaultRedstoneWireEvaluator.updatePowerStrength changed its bytecode in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/block-behaviors/src/families/redstone.ts then.",
             "reference": "Java 26.4-pre-1"
         },
+        "preview:DoublePlantBlock.preventDropFromBottomPart": {
+            "kind": "deferred",
+            "reason": "DoublePlantBlock.preventDropFromBottomPart changed its bytecode in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/block-behaviors/src/rules/doublePlant.ts then.",
+            "reference": "Java 26.4-pre-1"
+        },
         "preview:DragonSittingScanningPhase.doServerTick": {
             "kind": "deferred",
             "reason": "DragonSittingScanningPhase.doServerTick changed its bytecode in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/entity-goals/src/goals/dragonPhases.ts then.",

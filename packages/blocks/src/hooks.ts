@@ -181,6 +181,13 @@ export interface BlockBreakEvent extends BlockEvent {
      * host does not say.
      */
     readonly dropsExperience?: boolean;
+    /**
+     * Whether the breaker takes nothing the block would drop: a creative player. A two-block block
+     * takes its other half away quietly then.
+     *
+     * @javaSee Player.preventsBlockDrops
+     */
+    readonly preventsDrops?: boolean;
 }
 
 /**

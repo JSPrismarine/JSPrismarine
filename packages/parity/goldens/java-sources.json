@@ -5,6 +5,7 @@
         "AbstractArrow.doKnockback": "net/minecraft/world/entity/projectile/arrow/AbstractArrow.doKnockback(Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/world/damagesource/DamageSource;)V",
         "AbstractArrow.tick": "net/minecraft/world/entity/projectile/arrow/AbstractArrow.tick()V",
         "AbstractBedBlock.getStateForPlacement": "net/minecraft/world/level/block/AbstractBedBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;",
+        "AbstractBedBlock.playerWillDestroy": "net/minecraft/world/level/block/AbstractBedBlock.playerWillDestroy(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/entity/player/Player;)Lnet/minecraft/world/level/block/state/BlockState;",
         "AbstractBoat.getDefaultGravity": "net/minecraft/world/entity/vehicle/boat/AbstractBoat.getDefaultGravity()D",
         "AbstractCandleBlock.onExplosionHit": "net/minecraft/world/level/block/AbstractCandleBlock.onExplosionHit(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/Explosion;Ljava/util/function/BiConsumer;)V",
         "AbstractCandleBlock.onProjectileHit": "net/minecraft/world/level/block/AbstractCandleBlock.onProjectileHit(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/phys/BlockHitResult;Lnet/minecraft/world/entity/projectile/Projectile;)V",
@@ -327,6 +328,8 @@
         "DoorBlock.getHinge": "net/minecraft/world/level/block/DoorBlock.getHinge(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/properties/DoorHingeSide;",
         "DoorBlock.onExplosionHit": "net/minecraft/world/level/block/DoorBlock.onExplosionHit(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/Explosion;Ljava/util/function/BiConsumer;)V",
         "DoorBlock.setOpen": "net/minecraft/world/level/block/DoorBlock.setOpen(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/level/Level;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/core/BlockPos;Z)V",
+        "DoublePlantBlock.playerWillDestroy": "net/minecraft/world/level/block/DoublePlantBlock.playerWillDestroy(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/entity/player/Player;)Lnet/minecraft/world/level/block/state/BlockState;",
+        "DoublePlantBlock.preventDropFromBottomPart": "net/minecraft/world/level/block/DoublePlantBlock.preventDropFromBottomPart(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/entity/player/Player;)V",
         "DragonChargePlayerPhase.CHARGE_RECOVERY_TIME": "net/minecraft/world/entity/boss/enderdragon/phases/DragonChargePlayerPhase.CHARGE_RECOVERY_TIME",
         "DragonChargePlayerPhase.doServerTick": "net/minecraft/world/entity/boss/enderdragon/phases/DragonChargePlayerPhase.doServerTick(Lnet/minecraft/server/level/ServerLevel;)V",
         "DragonEggBlock.teleport": "net/minecraft/world/level/block/DragonEggBlock.teleport(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;)V",
@@ -3778,6 +3781,9 @@
             "26.3": "sha256:ce6224c6c8e863d3c0d82666fcbf2c2ef76bdac9d85da406acc9dc8da729e2c2",
             "26.4-pre-1": "sha256:ce6224c6c8e863d3c0d82666fcbf2c2ef76bdac9d85da406acc9dc8da729e2c2"
         },
+        "net/minecraft/world/level/block/AbstractBedBlock.playerWillDestroy(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/entity/player/Player;)Lnet/minecraft/world/level/block/state/BlockState;": {
+            "26.3": "sha256:4517a1144e361aa6d9f9a5e6b6f7a50abb12a8558e3cecb47219fd744696199a"
+        },
         "net/minecraft/world/level/block/AbstractCandleBlock.onExplosionHit(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/Explosion;Ljava/util/function/BiConsumer;)V": {
             "26.3": "sha256:95decc0b42c367fb2c900cec3c15dbae15f67848aca971bfebcc222b2e2c4f08"
         },
@@ -4014,6 +4020,12 @@
         "net/minecraft/world/level/block/DoorBlock.setOpen(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/level/Level;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/core/BlockPos;Z)V": {
             "26.3": "sha256:05c6a8e18c6bcf8c75d551a2b4f66967cc95f796055053ba3e7daf6fee1d6737",
             "26.4-pre-1": "sha256:05c6a8e18c6bcf8c75d551a2b4f66967cc95f796055053ba3e7daf6fee1d6737"
+        },
+        "net/minecraft/world/level/block/DoublePlantBlock.playerWillDestroy(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/entity/player/Player;)Lnet/minecraft/world/level/block/state/BlockState;": {
+            "26.3": "sha256:ee71917795215dcfc9917ff561b415f9fb8ae6ed5fbb9e26c700a707d24e8cfa"
+        },
+        "net/minecraft/world/level/block/DoublePlantBlock.preventDropFromBottomPart(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/entity/player/Player;)V": {
+            "26.3": "sha256:241292d43816b151dec862525195428312cfc7993d54ac753a18b1184e3ed32a"
         },
         "net/minecraft/world/level/block/DragonEggBlock.teleport(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;)V": {
             "26.3": "sha256:ad23cd5c2d424203b8df358e8bb437d036e739897cc21dac83c718cdbb494416"

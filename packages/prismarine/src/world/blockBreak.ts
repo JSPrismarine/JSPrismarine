@@ -325,7 +325,8 @@ export const breakBlockWithContent = (breaking: BlockBreak): Array<Block | Item>
                 correctTool,
                 // Java's `ServerPlayerGameMode.destroyBlock` runs `playerDestroy`, which gives the
                 // experience, only for a survival player able to harvest the block.
-                dropsExperience: player !== undefined && player.gamemode !== Gametype.CREATIVE && correctTool
+                dropsExperience: player !== undefined && player.gamemode !== Gametype.CREATIVE && correctTool,
+                preventsDrops: player?.gamemode === Gametype.CREATIVE
             });
         });
 
