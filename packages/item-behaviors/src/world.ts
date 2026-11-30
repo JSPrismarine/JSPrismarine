@@ -78,6 +78,12 @@ export interface EnvironmentState {
     readonly timeOfDay: number;
     /** The world spawn point, which a compass points at. */
     readonly spawnPosition: BlockPosition;
+    /**
+     * Whether water poured here evaporates, as it does in the Nether. Left out reads as false.
+     *
+     * @javaSee EnvironmentAttributes.WATER_EVAPORATES
+     */
+    readonly waterEvaporates?: boolean;
 }
 
 /** Which map operation a {@link MapAction} asks for. */

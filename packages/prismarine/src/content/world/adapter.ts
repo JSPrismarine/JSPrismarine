@@ -331,6 +331,11 @@ export interface ContentLevelFacts {
     readonly ambientLight?: number;
     /** The visual contribution of sky light, when the dimension type defines one. */
     readonly skyLightFactor?: number;
+    /**
+     * Whether water poured here evaporates, the dimension type's `minecraft:gameplay/water_evaporates`
+     * attribute, which only the Nether sets. Left out reads as false.
+     */
+    readonly waterEvaporates?: boolean;
     /** The sea level, which worldgen's `relative_to_sea_level` anchors resolve against. */
     readonly seaLevel: number;
     /** The world seed. */

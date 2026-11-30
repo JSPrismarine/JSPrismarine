@@ -626,6 +626,24 @@ describe('buckets', () => {
         expect(result?.stack?.identifier).toBe('minecraft:bucket');
     });
 
+    it('pours water away where it evaporates, but still pours lava and releases a fish', () => {
+        const nether = { environment: { waterEvaporates: true } };
+        const water = withWorld(nether);
+        const emptied = useOn(stackOf('minecraft:water_bucket'), testBlock('minecraft:netherrack'));
+        expect(water.did('place-block')).toBe(false);
+        expect(water.performed('play-sound')[0]?.sound).toBe('minecraft:block.fire.extinguish');
+        expect(emptied?.stack?.identifier).toBe('minecraft:bucket');
+
+        const fish = withWorld(nether);
+        useOn(stackOf('minecraft:cod_bucket'), testBlock('minecraft:netherrack'));
+        expect(fish.did('place-block')).toBe(false);
+        expect(fish.performed('spawn-entity')[0]?.identifier).toBe('minecraft:cod');
+
+        const lava = withWorld(nether);
+        useOn(stackOf('minecraft:lava_bucket'), testBlock('minecraft:netherrack'));
+        expect(lava.performed('place-block')[0]?.placement.identifier).toBe('minecraft:lava');
+    });
+
     it('fills a glass bottle from water', () => {
         withWorld();
         expect(useOn(stackOf('minecraft:glass_bottle'), testBlock('minecraft:water'))?.stack?.identifier).toBe(

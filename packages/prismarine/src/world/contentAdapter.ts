@@ -234,6 +234,9 @@ export const worldContentGroups = (options: WorldContentGroupOptions): WorldCont
         get ambientLight() {
             return type().java.ambientLight;
         },
+        get waterEvaporates() {
+            return type().java.attributes.get('minecraft:gameplay/water_evaporates') === true;
+        },
         get skyLightFactor() {
             const factor = type().java.attributes.get('minecraft:visual/sky_light_factor');
             return typeof factor === 'number' ? factor : type().java.hasSkylight ? 1 : 0;

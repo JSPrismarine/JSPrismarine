@@ -91,6 +91,8 @@ const swapHeld = (
  * against the face it was used on. Java's rule for which side the fluid lands
  * on is "inside the block when it is replaceable, otherwise against the
  * face"; the world decides replaceability, so this asks it for the block.
+ *
+ * @javaSee BucketItem.emptyContents
  */
 export const bucketBehavior: ItemBehaviorSpec = {
     name: 'vanilla:bucket',
@@ -112,12 +114,18 @@ export const bucketBehavior: ItemBehaviorSpec = {
             }
 
             const position = placementPosition(block, blockFace);
-            context.world.perform({
-                kind: 'place-block',
-                position,
-                placement: { identifier: contents.block, states: {} }
-            });
-            context.world.perform({ kind: 'play-sound', sound: contents.sound, position });
+            if (contents.block === 'minecraft:water' && context.world.environment().waterEvaporates === true) {
+                // Java's `BucketItem.emptyContents` empties the bucket into nothing where water
+                // evaporates, with a fizz in place of the splash.
+                context.world.perform({ kind: 'play-sound', sound: 'minecraft:block.fire.extinguish', position });
+            } else {
+                context.world.perform({
+                    kind: 'place-block',
+                    position,
+                    placement: { identifier: contents.block, states: {} }
+                });
+                context.world.perform({ kind: 'play-sound', sound: contents.sound, position });
+            }
             const swapped = swapHeld(context, itemStack, source, 'minecraft:bucket');
             return swapped === undefined ? undefined : { stack: swapped };
         };
@@ -140,7 +148,15 @@ export const mobBucketBehavior: ItemBehaviorSpec = {
         const onUseOn: ItemHooks['onUseOn'] = ({ itemStack, source, block, blockFace }) => {
             const position = placementPosition(block, blockFace);
             const fluid = MOB_BUCKET_FLUIDS[context.identifier] ?? 'minecraft:water';
-            context.world.perform({ kind: 'place-block', position, placement: { identifier: fluid, states: {} } });
+            // The water evaporates as a plain water bucket's does, and the mob comes out anyway.
+            if (fluid === 'minecraft:water' && context.world.environment().waterEvaporates === true)
+                context.world.perform({ kind: 'play-sound', sound: 'minecraft:block.fire.extinguish', position });
+            else
+                context.world.perform({
+                    kind: 'place-block',
+                    position,
+                    placement: { identifier: fluid, states: {} }
+                });
 
             const data = itemStack.params(bucketEntityData);
             context.world.perform({

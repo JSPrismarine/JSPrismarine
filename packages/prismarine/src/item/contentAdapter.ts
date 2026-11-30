@@ -272,7 +272,8 @@ export const createContentItemGroup = (options: ContentItemGroupOptions): Conten
         environment: (): EnvironmentState => ({
             dimension: level.dimension,
             timeOfDay: level.dayTime(),
-            spawnPosition: level.spawnPosition()
+            spawnPosition: level.spawnPosition(),
+            waterEvaporates: level.waterEvaporates === true
         }),
         includes: (set, member) => holderSetIncludes(content().tags, set, member),
         transform: (transformer, block, face) => transformers(transformer, block, face),

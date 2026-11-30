@@ -173,7 +173,12 @@ describe('item', () => {
                 }),
                 entities: unwired.entities,
                 effects: unwired.effects,
-                level: { ...unwired.level, dayTime: () => 6000, spawnPosition: () => ({ x: 8, y: 64, z: 8 }) },
+                level: {
+                    ...unwired.level,
+                    dayTime: () => 6000,
+                    spawnPosition: () => ({ x: 8, y: 64, z: 8 }),
+                    waterEvaporates: true
+                },
                 actors: { stateOf: () => idle, targetOf: () => undefined, perform: () => undefined },
                 content: () => content
             });
@@ -181,7 +186,8 @@ describe('item', () => {
             expect(items.environment()).toEqual({
                 dimension: 'minecraft:overworld',
                 timeOfDay: 6000,
-                spawnPosition: { x: 8, y: 64, z: 8 }
+                spawnPosition: { x: 8, y: 64, z: 8 },
+                waterEvaporates: true
             });
         });
 
