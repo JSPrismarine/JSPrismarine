@@ -52,7 +52,7 @@ const AGE_GROWTH: Readonly<Record<string, AgeGrowth>> = {
 const CAVE_VINES: ReadonlySet<string> = new Set(['minecraft:cave_vines', 'minecraft:cave_vines_plant']);
 
 /** Writes one Java state over a block, as the Bedrock state it maps to. */
-const setJavaState = (
+export const setJavaState = (
     world: WorldActions,
     block: HookBlock,
     name: string,

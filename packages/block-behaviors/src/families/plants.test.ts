@@ -1182,3 +1182,24 @@ describe('eggFamily', () => {
         expect(harness.dimension.identifierAt(plant)).toBe(AIR);
     });
 });
+
+describe('picking and moving', () => {
+    it("picks a glow berry off a cave vine and leaves it without berries, as Java's CaveVines.use does", () => {
+        const harness = bindFamily(cropFamily, 'minecraft:cave_vines_head_with_berries');
+        harness.dimension.set(plant, 'minecraft:cave_vines_head_with_berries', { growing_plant_age: 0 });
+
+        expect(harness.interact(plant)).toBe(true);
+        expect(harness.dimension.drops.map((entry) => entry.drop)).toEqual([
+            { identifier: 'minecraft:glow_berries', count: 1 }
+        ]);
+        expect(harness.dimension.identifierAt(plant)).toBe('minecraft:cave_vines');
+    });
+
+    it("moves a dragon egg to air nearby when used, as Java's DragonEggBlock.teleport does", () => {
+        const harness = bindFamily(eggFamily, 'minecraft:dragon_egg');
+        harness.dimension.set(plant, 'minecraft:dragon_egg');
+
+        expect(harness.interact(plant)).toBe(true);
+        expect(harness.dimension.identifierAt(plant)).toBe(AIR);
+    });
+});

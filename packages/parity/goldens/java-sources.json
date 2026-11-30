@@ -301,6 +301,7 @@
         "DoorBlock.setOpen": "net/minecraft/world/level/block/DoorBlock.setOpen(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/level/Level;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/core/BlockPos;Z)V",
         "DragonChargePlayerPhase.CHARGE_RECOVERY_TIME": "net/minecraft/world/entity/boss/enderdragon/phases/DragonChargePlayerPhase.CHARGE_RECOVERY_TIME",
         "DragonChargePlayerPhase.doServerTick": "net/minecraft/world/entity/boss/enderdragon/phases/DragonChargePlayerPhase.doServerTick(Lnet/minecraft/server/level/ServerLevel;)V",
+        "DragonEggBlock.teleport": "net/minecraft/world/level/block/DragonEggBlock.teleport(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;)V",
         "DragonFlightHistory.get(I)Lnet/minecraft/world/entity/boss/enderdragon/DragonFlightHistory$Sample;": "net/minecraft/world/entity/boss/enderdragon/DragonFlightHistory.get(I)Lnet/minecraft/world/entity/boss/enderdragon/DragonFlightHistory$Sample;",
         "DragonFlightHistory.record": "net/minecraft/world/entity/boss/enderdragon/DragonFlightHistory.record(DF)V",
         "DragonHoldingPatternPhase.findNewTarget": "net/minecraft/world/entity/boss/enderdragon/phases/DragonHoldingPatternPhase.findNewTarget(Lnet/minecraft/server/level/ServerLevel;)V",
@@ -712,6 +713,7 @@
         "RandomStroll.swim": "net/minecraft/world/entity/ai/behavior/RandomStroll.swim(F)Lnet/minecraft/world/entity/ai/behavior/BehaviorControl;",
         "RandomStrollGoal.DEFAULT_INTERVAL": "net/minecraft/world/entity/ai/goal/RandomStrollGoal.DEFAULT_INTERVAL",
         "Ravager.roar": "net/minecraft/world/entity/monster/Ravager.roar()V",
+        "RedStoneOreBlock.interact": "net/minecraft/world/level/block/RedStoneOreBlock.interact(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;)V",
         "RedstoneWireEvaluator.getIncomingWireSignal": "net/minecraft/world/level/redstone/RedstoneWireEvaluator.getIncomingWireSignal(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;)I",
         "RemoteChatSession$Data.STREAM_CODEC": "net/minecraft/network/chat/RemoteChatSession$Data.STREAM_CODEC",
         "RepeaterBlock.getStateForPlacement": "net/minecraft/world/level/block/RepeaterBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;",
@@ -3751,6 +3753,9 @@
             "26.3": "sha256:05c6a8e18c6bcf8c75d551a2b4f66967cc95f796055053ba3e7daf6fee1d6737",
             "26.4-pre-1": "sha256:05c6a8e18c6bcf8c75d551a2b4f66967cc95f796055053ba3e7daf6fee1d6737"
         },
+        "net/minecraft/world/level/block/DragonEggBlock.teleport(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;)V": {
+            "26.3": "sha256:ad23cd5c2d424203b8df358e8bb437d036e739897cc21dac83c718cdbb494416"
+        },
         "net/minecraft/world/level/block/DriedGhastBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;": {
             "26.3": "sha256:773a39576ce648bdac9f73540db80c35af972bc2540e237200bca283386fabb5"
         },
@@ -3955,6 +3960,9 @@
         "net/minecraft/world/level/block/piston/PistonMovingBlockEntity.moveCollidedEntities(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;FLnet/minecraft/world/level/block/piston/PistonMovingBlockEntity;)V": {
             "26.3": "sha256:9b5e5fd9a81cb919a432f2732e77f05a962e69dba824954ac51c1958698890db",
             "26.4-pre-1": "sha256:9b5e5fd9a81cb919a432f2732e77f05a962e69dba824954ac51c1958698890db"
+        },
+        "net/minecraft/world/level/block/RedStoneOreBlock.interact(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;)V": {
+            "26.3": "sha256:e134afcc098c49f885f610f7c2628f8ea9c3ddf6d08e61d7d5c6d9bd65a6d537"
         },
         "net/minecraft/world/level/block/RepeaterBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;": {
             "26.3": "sha256:15b732bc25e6f95afad731138b6b4afdad40575663b528f39dec8a200ea61b3d",

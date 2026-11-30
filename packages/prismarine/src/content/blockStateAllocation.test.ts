@@ -44,7 +44,8 @@ describe('resolved block state allocation', { tags: ['real-data'] }, () => {
         // chains left the plant and climbing families for the plain block, which holds no hooks
         // that set a flag, and when the bamboo and kelp blocks did the same and the bamboo shelf
         // joined the other shelves, and when every family with an `onPlace` or neighbor rule
-        // took the `survivesPlacement` check.
-        expect(digest).toBe('70a5d99694fa365af80db74c3519a0fddb3bc598f224db83de7bdd8615319547');
+        // took the `survivesPlacement` check, and when the ore family took a use, a step and a
+        // random tick for the redstone ores and the egg family a use for the dragon egg.
+        expect(digest).toBe('102903a97274213bd3ed3215235b3ca0ddd85d6ad633d0b192cef303ab0f0e49');
     });
 });

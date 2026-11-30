@@ -3,7 +3,7 @@
  * plants, the climbing blocks, the dripleaves and the eggs.
  */
 import type { BlockFace, BlockPosition, HookBlock } from '@jsprismarine/blocks';
-import { javaBlockStateToBedrock } from '@jsprismarine/mapping';
+import { bedrockBlockStateToJava, javaBlockStateToBedrock } from '@jsprismarine/mapping';
 
 import { defineFamily } from '../family';
 import { CARDINAL_DIRECTIONS, faceOfFacingDirection, offset, opposite } from '../geometry';
@@ -20,7 +20,7 @@ import {
     MAX_CROP_GROWTH,
     SOIL_NAMES
 } from '../rules/growth';
-import { boneMealGrowth } from '../rules/boneMeal';
+import { boneMealGrowth, setJavaState } from '../rules/boneMeal';
 import { cutsCleanly } from '../rules/heldItem';
 import {
     breakBlock,
@@ -323,9 +323,20 @@ export const cropFamily = defineFamily(
             ) {
                 return undefined;
             }
+            if (name !== 'sweet_berry_bush') {
+                // Java's `CaveVines.use`: one glow berry, and the vine keeps growing without them.
+                world.dropItem(event.block.position, { identifier: 'minecraft:glow_berries', count: 1 });
+                const java = bedrockBlockStateToJava(event.block.identifier, event.block.states);
+                if (java.kind === 'mapped') {
+                    setJavaState(world, event.block, java.java.name, { ...java.java.properties, berries: 'false' });
+                }
+                return true;
+            }
             const growth = stateNumber(event.block, 'growth');
-            if (name === 'sweet_berry_bush' && growth < 2) return undefined;
-            world.dropItem(event.block.position, { identifier: 'minecraft:sweet_berries', count: growth >= 3 ? 3 : 1 });
+            if (growth < 2) return undefined;
+            // Java's `SweetBerryBushBlock.useWithoutItem`: one or two berries, and one more when ripe.
+            const count = 1 + Math.floor(world.random() * 2) + (growth >= 3 ? 1 : 0);
+            world.dropItem(event.block.position, { identifier: 'minecraft:sweet_berries', count });
             setStates(world, event.block, { growth: 1 });
             return true;
         },
@@ -839,11 +850,40 @@ export const dripleafFamily = defineFamily(
     }
 );
 
-/** Turtle eggs, sniffer eggs and frogspawn. */
+/** How many spots a dragon egg tries before it gives up moving, Java's 1000. */
+const DRAGON_EGG_TRIES = 1000;
+
+/**
+ * Moves a dragon egg to the first air within 15 blocks across and 7 up or down, Java's
+ * `DragonEggBlock.teleport`, which a use or an attack runs.
+ *
+ * @javaSource DragonEggBlock.teleport
+ */
+const teleportDragonEgg = (world: WorldActions, block: HookBlock): void => {
+    const step = (spread: number): number => Math.floor(world.random() * spread) - Math.floor(world.random() * spread);
+    for (let tries = 0; tries < DRAGON_EGG_TRIES; tries++) {
+        const target = {
+            x: block.position.x + step(16),
+            y: block.position.y + step(8),
+            z: block.position.z + step(16)
+        };
+        if ((world.getBlock(target)?.identifier ?? AIR) !== AIR) continue;
+        world.setBlock(target, block.identifier, block.states);
+        world.setBlock(block.position, AIR, {});
+        return;
+    }
+};
+
+/** Turtle eggs, sniffer eggs and frogspawn, and the dragon egg. */
 export const eggFamily = defineFamily(
     'jsprismarine:egg',
-    'Cracks through cracked_state on a random tick and hatches the entity when it is fully cracked.',
+    'Cracks through cracked_state on a random tick and hatches the entity when it is fully cracked, and a dragon egg teleports away when used.',
     {
+        onPlayerInteract: (event, world) => {
+            if (bareName(event.block.identifier) !== 'dragon_egg') return undefined;
+            teleportDragonEgg(world, event.block);
+            return true;
+        },
         onRandomTick: (event, world) => {
             if (bareName(event.block.identifier) === 'frogspawn') {
                 if (world.random() >= 1 / 100) return;

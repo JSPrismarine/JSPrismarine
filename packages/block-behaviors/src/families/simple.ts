@@ -3,10 +3,12 @@
  * engine blocks that do nothing, glass, pillars, ores and the Education
  * chemistry set.
  */
+import type { HookBlock } from '@jsprismarine/blocks';
+
 import { defineFamily } from '../family';
 import { hasSilkTouch } from '../rules/heldItem';
-import { bareName } from '../state';
-import type { ItemDrop } from '../world';
+import { bareName, sibling } from '../state';
+import type { ItemDrop, WorldActions } from '../world';
 import { dropAll, dropSelf } from './shared';
 
 /**
@@ -93,11 +95,46 @@ export const logFamily = defineFamily(
     }
 );
 
+/** The unlit and lit forms of the redstone ores, Bedrock's own block for each. */
+const REDSTONE_ORE_LIGHTS: Readonly<Record<string, string>> = {
+    redstone_ore: 'lit_redstone_ore',
+    deepslate_redstone_ore: 'lit_deepslate_redstone_ore'
+};
+
+/** The unlit form of a lit redstone ore. */
+const REDSTONE_ORE_DARKS: Readonly<Record<string, string>> = Object.fromEntries(
+    Object.entries(REDSTONE_ORE_LIGHTS).map(([dark, lit]) => [lit, dark])
+);
+
+/**
+ * Lights a redstone ore, Java's `RedStoneOreBlock.interact`, which a use, a step and an attack
+ * each run.
+ *
+ * @javaSource RedStoneOreBlock.interact
+ */
+const lightRedstoneOre = (world: WorldActions, block: HookBlock): void => {
+    const lit = REDSTONE_ORE_LIGHTS[bareName(block.identifier)];
+    if (lit !== undefined) world.setBlock(block.position, sibling(block.identifier, lit), {});
+};
+
 /** Ores, which drop an item and some experience rather than themselves. */
 export const oreFamily = defineFamily(
     'jsprismarine:ore',
-    'Drops the ore item and its experience; an unlisted ore drops itself.',
+    'Drops the ore item and its experience, an unlisted ore drops itself, and a redstone ore lights when used or stepped on and goes dark on a random tick.',
     {
+        // The ore lights and the click goes on, so a block in hand still goes against it, as
+        // Java's `useItemOn` answers `TRY_WITH_EMPTY_HAND` for a placeable block.
+        onPlayerInteract: (event, world) => {
+            lightRedstoneOre(world, event.block);
+            return undefined;
+        },
+        onStepOn: (event, world) => {
+            lightRedstoneOre(world, event.block);
+        },
+        onRandomTick: (event, world) => {
+            const dark = REDSTONE_ORE_DARKS[bareName(event.block.identifier)];
+            if (dark !== undefined) world.setBlock(event.block.position, sibling(event.block.identifier, dark), {});
+        },
         onBreak: (event, world) => {
             const drop = ORE_DROPS[bareName(event.brokenBlock.identifier)];
             if (drop === undefined) {
