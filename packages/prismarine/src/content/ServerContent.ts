@@ -8,6 +8,7 @@
  * resolves each domain's definitions into types, and flattens the hot
  * per-state columns, in the one order those steps allow.
  */
+import { itemTypesTable } from '@jsprismarine/items/tables';
 import { createHash } from 'node:crypto';
 
 import { AdvancementEngine, parseAdvancement } from '@jsprismarine/advancements';
@@ -549,7 +550,10 @@ export const buildServerContent = (options: ContentOptions = {}): ServerContent 
                 return limit === undefined || limit <= 0 ? undefined : limit;
             },
             dyeColorRgb: dyeTextureRgb,
-            dyeFireworkRgb
+            dyeFireworkRgb,
+            // What a craft or a brew leaves of a milk bucket or a dragon's breath, which Java
+            // sets in code and the item table reads out of the server jar.
+            remainderOf: (javaId) => itemTypesTable.craftRemainders[javaId]
         }
     );
     // `@jsprismarine/recipes` reports against the recipe id and a field path rather than
