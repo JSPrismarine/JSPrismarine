@@ -75,18 +75,33 @@ describe('the damage pipeline', () => {
 
         it('at the game-rule stage stops compute and commit and logs only a rejection', () => {
             const { runtime } = entityFixture(new TestEntityWorld({ gameRules: { fireDamage: false } }));
-            const cow = runtime.spawn('minecraft:cow', GROUND);
-            if (cow === undefined) throw new Error('the fixture declares no minecraft:cow');
+            const player = runtime.spawn('minecraft:player', GROUND);
+            if (player === undefined) throw new Error('the fixture declares no minecraft:player');
+            const health = player.instance.attributes.get('health')?.current;
 
             let outcome: ReturnType<typeof runtime.damage> | undefined;
             const entries = logged(
                 runtime.store,
-                () => (outcome = runtime.damage(blow(cow.id, 1, { cause: 'fire_tick', source: { route: 'fire' } })))
+                () => (outcome = runtime.damage(blow(player.id, 1, { cause: 'fire_tick', source: { route: 'fire' } })))
             );
 
-            expect(outcome).toMatchObject({ committed: false, rejectedBy: 'fire_damage', stage: 'game_rule' });
-            expect(cow.instance.attributes.get('health')?.current).toBe(10);
+            expect(outcome).toMatchObject({
+                committed: false,
+                rejectedBy: 'player_damage_rules',
+                stage: 'game_rule'
+            });
+            expect(player.instance.attributes.get('health')?.current).toBe(health);
             expect(entries.map((entry) => entry.kind)).toEqual(['occurrence']);
+        });
+
+        it("leaves a mob to burn with fireDamage off, which Java's rule spares only players", () => {
+            const { runtime } = entityFixture(new TestEntityWorld({ gameRules: { fireDamage: false } }));
+            const cow = runtime.spawn('minecraft:cow', GROUND);
+            if (cow === undefined) throw new Error('the fixture declares no minecraft:cow');
+
+            runtime.damage(blow(cow.id, 1, { cause: 'fire_tick', source: { route: 'fire' } }));
+
+            expect(cow.instance.attributes.get('health')?.current).toBe(9);
         });
 
         it('at a before-hook stops compute and commit and logs only a rejection', () => {

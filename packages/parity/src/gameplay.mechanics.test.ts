@@ -636,6 +636,61 @@ const damageTypeScenario: BehaviorScenario<GameplaySubject> = {
     }
 };
 
+/** The damage rules, each with a damage type whose blows it covers. */
+const PLAYER_DAMAGE_RULE_TYPES: Readonly<Record<string, string>> = {
+    'minecraft:drowning_damage': 'minecraft:drown',
+    'minecraft:fall_damage': 'minecraft:fall',
+    'minecraft:fire_damage': 'minecraft:in_fire',
+    'minecraft:freeze_damage': 'minecraft:freeze'
+};
+
+const damageRuleScenario: BehaviorScenario<GameplaySubject> = {
+    name: 'damage-rule-spares-players',
+    java: 'With drowning_damage, fall_damage, fire_damage or freeze_damage off, a player takes no blow of the damage types in its tag; a mob takes them whatever the rule says.',
+    reference: 'Java Player.isInvulnerableTo and the is_drowning, is_fall, is_fire and is_freezing damage type tags',
+    subjects: () => Object.keys(PLAYER_DAMAGE_RULE_TYPES).map((id) => subject('game_rule', id)),
+    idOf: (entry) => entry.id,
+    aspects: () => ['effect'],
+    run: (entry) => {
+        const rule = entry.id.slice('game_rule/'.length);
+        const type = PLAYER_DAMAGE_RULE_TYPES[rule];
+        if (type === undefined) return 'no damage type is recorded for this rule';
+        const { runtime, world } = realStack();
+        const player = runtime.spawn('minecraft:player', { x: 44_000.5, y: 64, z: 44_000.5 });
+        const zombie = runtime.spawn('minecraft:zombie', { x: 44_003.5, y: 64, z: 44_000.5 });
+        const source = damageSourceOfType(serverContent(), type);
+        const blowTo = (target: NonNullable<typeof player>) => {
+            target.instance.attributes.set('health', 20);
+            runtime.damage({
+                target: target.id,
+                cause: source.cause,
+                amount: 4,
+                source: {
+                    route: 'command',
+                    damageType: type,
+                    ...(source.tags === undefined ? {} : { tags: [...source.tags] })
+                }
+            });
+            return 20 - (target.instance.attributes.get('health')?.current ?? 20);
+        };
+        try {
+            if (player === undefined || zombie === undefined) return 'the server spawned no player or zombie';
+            world.gameRules.set(rule, false);
+            if (blowTo(player) !== 0) return `a ${type} blow hurt a player with ${rule} off`;
+            if (blowTo(zombie) === 0)
+                return `a ${type} blow spared a zombie with ${rule} off, which Java's rule does not`;
+            world.gameRules.set(rule, true);
+            return blowTo(player) > 0 ? undefined : `a ${type} blow spared a player with ${rule} on`;
+        } finally {
+            world.gameRules.delete(rule);
+            for (const entity of [player, zombie]) {
+                if (entity !== undefined && entity.removed === undefined)
+                    runtime.remove(entity.id, 'parity damage rule scenario complete');
+            }
+        }
+    }
+};
+
 /** Java's `Player.hurtServer` scaling of a mob's blow, per difficulty. */
 const JAVA_DIFFICULTY_SCALING: Readonly<Record<Difficulty, (amount: number) => number>> = {
     peaceful: () => 0,
@@ -906,6 +961,7 @@ describeFamily(
                 scenarioGroup([hurtExhaustionScenario]),
                 scenarioGroup([difficultyScenario]),
                 scenarioGroup([damageTypeScenario]),
+                scenarioGroup([damageRuleScenario]),
                 scenarioGroup(experienceOrbScenarios),
                 scenarioGroup(thunderScenarios),
                 scenarioGroup(itemEntityScenarios),

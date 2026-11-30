@@ -115,9 +115,11 @@ import type { ContentEntity, ContentItemDrop } from '../../content/world/adapter
 import { leashSnapDistance } from './leash';
 import {
     BLOCK_DROPS,
+    DROWNING_DAMAGE,
     ENTITY_DROPS,
     FALL_DAMAGE,
     FIRE_DAMAGE,
+    FREEZE_DAMAGE as FREEZE_DAMAGE_RULE,
     MOB_DROPS,
     FIRE_SPREAD_RADIUS,
     fireSpreadRadius,
@@ -276,7 +278,7 @@ import { damageCauseOf } from '../DamageCause';
 import { damageCauseOfType, damageCausesInTag, damageScalingOf, foodExhaustionOf } from '../damageTypes';
 import { scaleForDifficulty } from '../Difficulty';
 import { damageTagsOf } from '../mobLoot';
-import type { HitGrace } from './damageStages';
+import type { HitGrace, PlayerDamageRule } from './damageStages';
 import { BASE_KNOCKBACK, KNOCKBACK_PER_LEVEL, behind, livingKnockback } from '../knockback';
 import { SULFUR_CUBE_KNOCKBACK, sulfurCubeKnockback } from './sulfurCubeKnockback';
 import { blockDelayTicks, blockedDamage, blockingAngle, disableTicks, strongKnockback } from './itemBlocking';
@@ -877,6 +879,14 @@ const shownAsOf = (shownAs: string | undefined): { readonly shownAs?: string } =
 const shownPlayerOf = (form: PlayerShownForm | undefined): { readonly player?: PlainRecord } =>
     form === undefined ? {} : { player: { fields: form.fields, slots: form.slots } };
 
+/** The game rule id each player damage rule reads. */
+const PLAYER_DAMAGE_RULE_IDS: Readonly<Record<PlayerDamageRule, string>> = {
+    drowningDamage: DROWNING_DAMAGE,
+    fallDamage: FALL_DAMAGE,
+    fireDamage: FIRE_DAMAGE,
+    freezeDamage: FREEZE_DAMAGE_RULE
+};
+
 /** The live entities of one dimension, and the AI that drives them. */
 export class EntityRuntime implements EntityScene {
     public readonly world: EntityWorldFacts;
@@ -1299,7 +1309,7 @@ export class EntityRuntime implements EntityScene {
                 );
             },
             damagerView: (id: number) => this.mobById(id)?.view(),
-            gameRule: (rule: 'fireDamage') => rule === 'fireDamage' && ruleIsOn(this.world.level, FIRE_DAMAGE),
+            gameRule: (rule: PlayerDamageRule) => ruleIsOn(this.world.level, PLAYER_DAMAGE_RULE_IDS[rule]),
             grace: (id: number) => this.hitGraces.get(id),
             mitigation: (target: DataEntity, intent: DamageIntent) => this.host.damageMitigation?.(target, intent),
             canAttack: (attacker: DataEntity, target: DataEntity) =>

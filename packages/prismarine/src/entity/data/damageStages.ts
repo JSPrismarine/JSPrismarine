@@ -68,7 +68,7 @@ export interface DamageStageReads {
     /** The filter view of whoever dealt a blow, for the sensor's filters. */
     damagerView(id: number): FilterEntityView | undefined;
     /** Whether a game rule is on. */
-    gameRule(rule: 'fireDamage'): boolean;
+    gameRule(rule: PlayerDamageRule): boolean;
     /** The target's grace period, or undefined when none is running. */
     grace(id: number): HitGrace | undefined;
     /** What the target wears against this blow. Undefined means nothing. */
@@ -115,7 +115,25 @@ const END_CRYSTAL = 'minecraft:ender_crystal';
 const ATTACK_CAUSES: ReadonlySet<string> = new Set(['entity_attack', 'entity_explosion', 'projectile']);
 
 /** Causes `fireDamage` turns aside. Only the burning tick asked it before the pipeline existed. */
-const FIRE_RULE_CAUSES: ReadonlySet<string> = new Set(['fire_tick']);
+/** The game rules that spare a player one kind of blow when off. */
+export type PlayerDamageRule = 'drowningDamage' | 'fallDamage' | 'fireDamage' | 'freezeDamage';
+
+/**
+ * Each rule and the damage type tag whose blows it covers, with the causes that stand for that
+ * tag when a blow names no damage type.
+ *
+ * @javaSee Player.isInvulnerableTo
+ */
+const PLAYER_DAMAGE_RULES: ReadonlyArray<{
+    readonly rule: PlayerDamageRule;
+    readonly tag: string;
+    readonly causes: ReadonlySet<string>;
+}> = [
+    { rule: 'drowningDamage', tag: 'minecraft:is_drowning', causes: new Set(['drowning']) },
+    { rule: 'fallDamage', tag: 'minecraft:is_fall', causes: new Set(['fall']) },
+    { rule: 'fireDamage', tag: 'minecraft:is_fire', causes: new Set(['fire', 'fire_tick', 'lava']) },
+    { rule: 'freezeDamage', tag: 'minecraft:is_freezing', causes: new Set(['freezing']) }
+];
 
 /** Java's floor under a hit on the dragon. */
 const DRAGON_MINIMUM_DAMAGE = 0.01;
@@ -256,9 +274,19 @@ export const damageGuards = (reads: DamageStageReads, sensing: DamageSensingSlot
         check: (intent) => (sensing.of(intent)?.blocked === true ? replaceAmount(0) : PASS)
     },
     {
-        name: 'fire_damage',
+        // Java's `Player.isInvulnerableTo` spares a player the drowning, falling, burning and
+        // freezing blows whose rule is off. A mob takes them whatever the rules say.
+        name: 'player_damage_rules',
         stage: 'game_rule',
-        check: (intent) => (FIRE_RULE_CAUSES.has(intent.cause) && !reads.gameRule('fireDamage') ? VETO : PASS)
+        check: (intent) => {
+            if (reads.target(intent.target)?.identifier !== 'minecraft:player') return PASS;
+            const tags = intent.source.tags;
+            const off = PLAYER_DAMAGE_RULES.some(
+                ({ rule, tag, causes }) =>
+                    (tags === undefined ? causes.has(intent.cause) : tags.includes(tag)) && !reads.gameRule(rule)
+            );
+            return off ? VETO : PASS;
+        }
     }
 ];
 

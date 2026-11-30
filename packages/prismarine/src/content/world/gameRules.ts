@@ -68,8 +68,11 @@ export const FALL_DAMAGE = idOf('fallDamage');
 /** `minecraft:natural_health_regeneration`: whether a well-fed player heals. */
 export const NATURAL_REGENERATION = idOf('naturalRegeneration');
 
-/** `minecraft:fire_damage`: whether fire hurts entities. */
+/** `minecraft:fire_damage`: whether fire hurts players. */
 export const FIRE_DAMAGE = idOf('fireDamage');
+
+/** `minecraft:freeze_damage`: whether powder snow's cold hurts players. */
+export const FREEZE_DAMAGE = idOf('freezeDamage');
 
 /** `minecraft:water_source_conversion`: whether adjacent water sources create another source. */
 export const WATER_SOURCE_CONVERSION = idOf('waterSourceConversion');
