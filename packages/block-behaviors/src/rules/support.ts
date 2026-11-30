@@ -12,7 +12,7 @@ import type { BlockFace, BlockPosition, HookBlock } from '@jsprismarine/blocks';
 import type { SupportType } from '@jsprismarine/mapping';
 
 import { CARDINAL_DIRECTIONS, offset, opposite } from '../geometry';
-import { stateNumber, stateString } from '../state';
+import { setStates, stateNumber, stateString } from '../state';
 import { AIR, isLiquid, isReplaceable } from '../identifiers';
 import type { ItemDrop, WorldActions } from '../world';
 
@@ -217,13 +217,16 @@ export type FaceBit = { readonly face: BlockFace; readonly bit: number };
 /** The state Bedrock packs a lichen's, a vein's or a resin clump's faces into. */
 export const MULTI_FACE_STATE = 'multi_face_direction_bits';
 
-/** The six faces Bedrock packs into {@link MULTI_FACE_STATE}. */
+/**
+ * The six faces Bedrock packs into {@link MULTI_FACE_STATE}, in Bedrock's direction order, which
+ * puts south before west and north: the bits the state mapping gives Java's face properties.
+ */
 const MULTI_FACE_BITS = [
     { face: 'down', bit: 1 },
     { face: 'up', bit: 2 },
-    { face: 'north', bit: 4 },
-    { face: 'south', bit: 8 },
-    { face: 'west', bit: 16 },
+    { face: 'south', bit: 4 },
+    { face: 'west', bit: 8 },
+    { face: 'north', bit: 16 },
     { face: 'east', bit: 32 }
 ] as const satisfies readonly FaceBit[];
 
@@ -239,16 +242,38 @@ export const hasSupportedAttachment = (
 };
 
 /**
- * Breaks a multiface block, Java's `MultifaceBlock` (glow lichen, a sculk vein, a resin clump),
- * once the neighbor that changed was on one of its faces and no face it covers is held any more.
+ * Whether a multiface block at a position can cover the face of the block beside it on a side:
+ * that face is full in the block's support shape or in its collision shape, which lets it cover
+ * leaves.
+ *
+ * @javaSource MultifaceBlock.canAttachTo(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/Direction;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;)Z
+ */
+export const multifaceAttachesTo = (world: WorldActions, position: BlockPosition, side: BlockFace): boolean => {
+    const beside = offset(position, side);
+    const block = world.getBlock(beside);
+    if (block === undefined) return false;
+    return isFaceSturdyAt(world, beside, opposite(side)) || world.isFullCube?.(block) === true;
+};
+
+/**
+ * Takes a face off a multiface block, Java's `MultifaceBlock` (glow lichen, a sculk vein, a resin
+ * clump), once the block on that face no longer holds it, and breaks the block when it has no face
+ * left.
  *
  * @param changed - The face whose neighbor changed.
  * @returns True when the block popped.
+ * @javaSource MultifaceBlock.updateShape
  */
 export const popUnsupportedMultiface = (world: WorldActions, block: HookBlock, changed: BlockFace): boolean => {
     const bit = MULTI_FACE_BITS.find(({ face }) => face === changed)?.bit;
-    if (bit === undefined || (stateNumber(block, MULTI_FACE_STATE) & bit) === 0) return false;
-    if (hasSupportedAttachment(world, block, MULTI_FACE_STATE, MULTI_FACE_BITS)) return false;
+    const bits = stateNumber(block, MULTI_FACE_STATE);
+    if (bit === undefined || (bits & bit) === 0) return false;
+    if (multifaceAttachesTo(world, block.position, changed)) return false;
+    const rest = bits & ~bit;
+    if (rest !== 0) {
+        setStates(world, block, { [MULTI_FACE_STATE]: rest });
+        return false;
+    }
     popBlock(world, block);
     return true;
 };

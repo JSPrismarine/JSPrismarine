@@ -28,7 +28,7 @@ import type { WorldActions } from '../world';
 import { isLogName } from './growth';
 import { placedHalf } from './placement';
 import type { AttachmentNeed } from './support';
-import { isAttachedToward, isFaceSturdyAt, isSolidSupport } from './support';
+import { isAttachedToward, isFaceSturdyAt, isSolidSupport, multifaceAttachesTo } from './support';
 
 /** What one placement knows: the world, the position, the click and the placer's view. */
 export interface PlacementInput {
@@ -481,6 +481,32 @@ const wallHangingSign: PlacementRule = (input, java) => {
     return null;
 };
 
+/**
+ * Glow lichen, a sculk vein or a resin clump covers the first face nearest the look that has a
+ * block to cover, adding it to the same block already in place.
+ *
+ * @javaSource MultifaceBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;
+ * @javaSource MultifaceBlock.isValidStateForPlacement
+ * @javaVerified vectors
+ */
+const multiface: PlacementRule = (input, java) => {
+    const here = input.world.getBlock(input.position);
+    const existing = here === undefined ? undefined : javaStateOf(here.identifier, here.states);
+    // Java starts a new one from its default state, which covers no face; the held block may
+    // map to one that covers them all, as Bedrock's default glow lichen does.
+    const base =
+        existing?.name === java.name
+            ? existing
+            : withProperties(java, Object.fromEntries(BLOCK_FACES.map((face) => [face, 'false'])));
+    for (const direction of nearestLookingDirections(input)) {
+        if (base.properties[direction] === 'true') continue;
+        if (multifaceAttachesTo(input.world, input.position, direction)) {
+            return withProperties(base, { [direction]: 'true' });
+        }
+    }
+    return null;
+};
+
 /** The Java state of the block beside a position, or undefined for one no Java block maps onto. */
 const javaNeighbor = (input: PlacementInput, face: BlockFace): JavaState | undefined => {
     const block = input.world.getBlock(offset(input.position, face));
@@ -700,7 +726,8 @@ const RULES = {
     WallSkullBlock: wallSkull,
     AbstractBedBlock: bed,
     BaseCoralPlantTypeBlock: coralPlant,
-    MangrovePropaguleBlock: (_input, java) => withProperties(java, { age: '4' })
+    MangrovePropaguleBlock: (_input, java) => withProperties(java, { age: '4' }),
+    MultifaceBlock: multiface
 } as const satisfies Readonly<Record<string, PlacementRule>>;
 
 /** The name of a Java class with a rule here. */
@@ -757,7 +784,10 @@ const EXACT: Readonly<Record<string, PlacementRuleName>> = {
     wall_torch: 'WallTorchBlock',
     soul_wall_torch: 'WallTorchBlock',
     copper_wall_torch: 'WallTorchBlock',
-    redstone_wall_torch: 'RedstoneWallTorchBlock'
+    redstone_wall_torch: 'RedstoneWallTorchBlock',
+    glow_lichen: 'MultifaceBlock',
+    resin_clump: 'MultifaceBlock',
+    sculk_vein: 'MultifaceBlock'
 };
 
 /** Suffix rules, longest first so a wall variant wins over its standing block. */

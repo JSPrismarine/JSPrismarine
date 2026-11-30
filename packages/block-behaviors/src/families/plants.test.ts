@@ -954,18 +954,18 @@ describe('climbingFamily', () => {
         expect(harness.dimension.drops).toEqual([]);
     });
 
-    it('keeps lichen when one of two attached faces loses support', () => {
+    it("takes off only the face that lost its support, as Java's MultifaceBlock.updateShape does", () => {
         const harness = bindFamily(climbingFamily, 'minecraft:glow_lichen');
         const east = { x: 1, y: 1, z: 0 };
         const west = { x: -1, y: 1, z: 0 };
-        harness.dimension.set(plant, 'minecraft:glow_lichen', { multi_face_direction_bits: 48 });
-        harness.dimension.set(east, 'minecraft:jungle_log');
+        // East is 32 and west 8 in Bedrock's direction order.
+        harness.dimension.set(plant, 'minecraft:glow_lichen', { multi_face_direction_bits: 40 });
         harness.dimension.set(west, 'minecraft:jungle_log');
-        harness.dimension.set(east, AIR);
 
         harness.neighborChanged(plant, 'east');
 
         expect(harness.dimension.identifierAt(plant)).toBe('minecraft:glow_lichen');
+        expect(harness.dimension.stateAt(plant, 'multi_face_direction_bits')).toBe(8);
     });
 
     it('pops lichen when its last attached face loses support', () => {

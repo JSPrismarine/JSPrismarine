@@ -605,6 +605,10 @@
         "Mth.sin": "net/minecraft/util/Mth.sin(D)F",
         "Mth.wrapDegrees(D)D": "net/minecraft/util/Mth.wrapDegrees(D)D",
         "Mth.wrapDegrees(F)F": "net/minecraft/util/Mth.wrapDegrees(F)F",
+        "MultifaceBlock.canAttachTo(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/Direction;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;)Z": "net/minecraft/world/level/block/MultifaceBlock.canAttachTo(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/Direction;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;)Z",
+        "MultifaceBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;": "net/minecraft/world/level/block/MultifaceBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;",
+        "MultifaceBlock.isValidStateForPlacement": "net/minecraft/world/level/block/MultifaceBlock.isValidStateForPlacement(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;)Z",
+        "MultifaceBlock.updateShape": "net/minecraft/world/level/block/MultifaceBlock.updateShape(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/world/level/ScheduledTickAccess;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/util/RandomSource;)Lnet/minecraft/world/level/block/state/BlockState;",
         "MushroomBlock.canSurvive": "net/minecraft/world/level/block/MushroomBlock.canSurvive(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;)Z",
         "NautilusAi.findNearestValidAttackTarget": "net/minecraft/world/entity/animal/nautilus/NautilusAi.findNearestValidAttackTarget(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/animal/nautilus/AbstractNautilus;)Ljava/util/Optional;",
         "NautilusAi.initMemories": "net/minecraft/world/entity/animal/nautilus/NautilusAi.initMemories(Lnet/minecraft/world/entity/animal/nautilus/AbstractNautilus;Lnet/minecraft/util/RandomSource;)V",
@@ -3980,6 +3984,18 @@
         "net/minecraft/world/level/block/Mirror.LEFT_RIGHT": {
             "26.3": "sha256:839ba9bf703e91ef999e1a58f71a7b3a0e3c3f04b826b229ee5d53a02ab9ae30",
             "26.4-pre-1": "sha256:839ba9bf703e91ef999e1a58f71a7b3a0e3c3f04b826b229ee5d53a02ab9ae30"
+        },
+        "net/minecraft/world/level/block/MultifaceBlock.canAttachTo(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/Direction;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;)Z": {
+            "26.3": "sha256:6231ccec10321be0ed03699e69b76c7dd7a3fe7d71b091849c057b691e015b7b"
+        },
+        "net/minecraft/world/level/block/MultifaceBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;": {
+            "26.3": "sha256:4d976cfb48ca717840d04136a58e759c446a0eec911a22a97beb111f1987c8d3"
+        },
+        "net/minecraft/world/level/block/MultifaceBlock.isValidStateForPlacement(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;)Z": {
+            "26.3": "sha256:aa22bf7280eb83674aaf535103094f743749066bc265b326c444db37b04655e5"
+        },
+        "net/minecraft/world/level/block/MultifaceBlock.updateShape(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/world/level/ScheduledTickAccess;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/util/RandomSource;)Lnet/minecraft/world/level/block/state/BlockState;": {
+            "26.3": "sha256:905870f7e9d053fa76347daf4bed544e55c8d70fc8f9bd3d14ce18303b08fb69"
         },
         "net/minecraft/world/level/block/MushroomBlock.canSurvive(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;)Z": {
             "26.3": "sha256:9c12fee920f6e3a46d17d4d129ce0573b07420d16a988a1e5e495d57860047c4"
