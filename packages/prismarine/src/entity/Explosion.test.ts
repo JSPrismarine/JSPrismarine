@@ -102,7 +102,8 @@ const scene = ({ griefing = true, solid = false, block = '', content = emptyCont
         playNamedSound: () => {},
         getGameRuleManager: () =>
             stub<ReturnType<World['getGameRuleManager']>>({
-                getGameRule: (name: string) => [name === GameRules.MobGriefing ? griefing : true, true]
+                getGameRule: (name: string) => [name === GameRules.MobGriefing ? griefing : true, true],
+                findGameRule: (name: string) => [name === GameRules.MobGriefing ? griefing : true, true]
             }),
         getEntityIndex: () => store.index,
         loadedBlockAt: () => ({ name: blockName, states: {} }),
