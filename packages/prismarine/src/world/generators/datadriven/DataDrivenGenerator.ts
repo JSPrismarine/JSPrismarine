@@ -426,7 +426,44 @@ export interface TerrainTaskInput extends ChunkTaskInput {
      * {@link OldChunks.recordsAround}. Absent for the common case of none.
      */
     readonly blending?: readonly OldChunkRecord[];
+    /** Where the worker reads this tile's persistent cache record from and writes it to. */
+    readonly persistentCache?: PersistentTerrainCacheRequest;
 }
+
+/**
+ * A terrain tile's record in the persistent terrain cache, for the worker that builds the tile to
+ * read and write itself.
+ *
+ * The main thread used to read every cached tile off disk, check and decode it, and then encode it
+ * again for the generation host that runs the feature passes, and to encode and write every tile a
+ * worker built. A server whose players explored spent a fifth of its main thread moving tiles
+ * between the disk and the host. The worker that builds a tile now reads the record first and
+ * writes it after, and the host keeps the tile for the feature passes either way.
+ */
+export interface PersistentTerrainCacheRequest {
+    readonly directory: string;
+    readonly maxBytes: number;
+    /** The record's key, from {@link terrainProtoCacheKey}. */
+    readonly key: string;
+}
+
+/** Whether a task's persistent cache request is one, checked at the thread boundary. */
+export const isPersistentTerrainCacheRequest = (value: unknown): value is PersistentTerrainCacheRequest =>
+    typeof value === 'object' &&
+    value !== null &&
+    'directory' in value &&
+    typeof value.directory === 'string' &&
+    'maxBytes' in value &&
+    typeof value.maxBytes === 'number' &&
+    'key' in value &&
+    typeof value.key === 'string';
+
+/**
+ * Writes between directory scans for a worker's view of the persistent cache. Every worker counts
+ * only its own writes between scans, so this bounds how far eight of them can run past the budget
+ * together, to about 32 records each, and the scans run on the workers.
+ */
+const WORKER_CACHE_WRITES_PER_SCAN = 32;
 
 /**
  * The dimension as a chunk task carries it: the bounds every chunk takes and the two ids the
@@ -926,6 +963,8 @@ export class DataDrivenGenerator implements Generator {
     private stagePool: GenerationTransport | undefined;
     /** Each terrain tile's key as a reusable feature input; see {@link tileKeyOf}. */
     private readonly tileKeys = new WeakMap<GenerationRegion, string>();
+    /** A worker's view of each persistent cache directory a task named; see {@link buildTerrainTile}. */
+    private readonly workerTerrainCaches = new Map<string, TerrainProtoCache>();
     private nextTileKey = 0;
     /** The candidate starts each structure-start task lays out, by its input, so a later request can promote it. */
     private readonly structureStartTaskKeys = new WeakMap<object, ReadonlySet<string>>();
@@ -1659,8 +1698,10 @@ export class DataDrivenGenerator implements Generator {
      * @param junctions - The jigsaw junctions to add after all piece contributions.
      * @param key - The stem's settings and dimension. Defaults to the instance's own.
      * @param blending - The old chunks within the blender's reach, when there are any.
-     * @returns The tile and the buffers to transfer. The tile is spent: its bytes belong to the
-     * receiving thread.
+     * @param persistent - The tile's persistent cache record, which this reads before it builds
+     * and writes after; see {@link PersistentTerrainCacheRequest}.
+     * @returns The tile and the buffers to transfer, with `cached` set on a tile read from the
+     * persistent cache. The tile is spent: its bytes belong to the receiving thread.
      */
     public async buildTerrainTile(
         cx: number,
@@ -1669,17 +1710,67 @@ export class DataDrivenGenerator implements Generator {
         beard: readonly BeardPiece[],
         junctions: readonly BeardJunction[] = [],
         key: PipelineKey = this.defaultKey,
-        blending?: readonly OldChunkRecord[]
+        blending?: readonly OldChunkRecord[],
+        persistent?: PersistentTerrainCacheRequest
     ): Promise<GenerationRegionTransfer> {
         const pipeline = this.pipelineFor(key, seed);
-        const region = await this.buildTerrain(cx, cz, pipeline, beard, junctions, blending);
-        // A blended tile already holds its blended biomes, which the sampled cells would contradict.
-        // Any other tile carries its cells, so the threads that read it next start with its biomes.
-        if (region.biomeSection(0) === undefined) {
-            region.setBiomeCells(region.biomeCells() ?? this.sampleBiomeCells(cx, cz, pipeline));
-            region.setBiomeSections(this.packBiomeSections(cx, cz, pipeline));
+        const cache = persistent === undefined ? undefined : this.workerTerrainCacheFor(persistent);
+        if (cache !== undefined && persistent !== undefined) {
+            const payload = await cache.read(persistent.key, {
+                chunkX: cx,
+                chunkZ: cz,
+                minY: pipeline.dimension.minY,
+                height: pipeline.dimension.height
+            });
+            let cached: GenerationRegion | undefined;
+            if (payload !== undefined) {
+                try {
+                    cached = this.adoptRegion(payload, pipeline);
+                } catch {
+                    await cache.invalidate(persistent.key);
+                }
+            }
+            if (cached !== undefined) {
+                this.withBiomesForTransfer(cached, cx, cz, pipeline);
+                const transfer = cached.transfer();
+                return { ...transfer, payload: { ...transfer.payload, cached: true } };
+            }
         }
+
+        // The thread that asked counts the build, from the `cached` this leaves unset.
+        const region = await this.buildTerrain(cx, cz, pipeline, beard, junctions, blending);
+        this.withBiomesForTransfer(region, cx, cz, pipeline);
+        // Written before the transfer below hands the buffers away, and waited for: a pool worker
+        // blocks its thread between tasks, so a write left running would not finish until the next
+        // task arrived, or at all if the worker is stopped first, and would leave its temporary
+        // file behind.
+        if (cache !== undefined && persistent !== undefined) await cache.write(persistent.key, region.workerInput());
         return region.transfer();
+    }
+
+    /**
+     * Gives a tile its biomes before it leaves the thread that built or read it. A blended tile
+     * already holds its blended biomes, which the sampled cells would contradict. Any other tile
+     * carries its cells, so the threads that read it next start with its biomes.
+     */
+    private withBiomesForTransfer(region: GenerationRegion, cx: number, cz: number, pipeline: SeededPipeline): void {
+        if (region.biomeSection(0) !== undefined) return;
+        region.setBiomeCells(region.biomeCells() ?? this.sampleBiomeCells(cx, cz, pipeline));
+        region.setBiomeSections(this.packBiomeSections(cx, cz, pipeline));
+    }
+
+    /** This thread's view of a persistent cache directory a task named, made on first use. */
+    private workerTerrainCacheFor(request: PersistentTerrainCacheRequest): TerrainProtoCache {
+        let cache = this.workerTerrainCaches.get(request.directory);
+        if (cache === undefined) {
+            cache = new TerrainProtoCache({
+                directory: request.directory,
+                maxBytes: request.maxBytes,
+                writesPerScan: WORKER_CACHE_WRITES_PER_SCAN
+            });
+            this.workerTerrainCaches.set(request.directory, cache);
+        }
+        return cache;
     }
 
     /** @inheritDoc */
@@ -2110,9 +2201,20 @@ export class DataDrivenGenerator implements Generator {
             this.oldChunksOf(pipeline)?.anyWithin(chunk.chunkX, chunk.chunkZ, BLENDING_RECORD_RADIUS) === true;
         const cache = blended ? undefined : this.terrainProtoCache;
         const key = cache === undefined ? undefined : this.terrainCacheKey(chunk.chunkX, chunk.chunkZ, pipeline);
+        const cacheOptions = this.options.persistentProtoCache;
+        // With a stage pool, the worker that builds the tile reads and writes its record, so the
+        // tile's bytes never pass through this thread on their way to the disk or to the host. A
+        // terrain-only pool keeps the record here: this thread lays the structure starts out
+        // before it sends a terrain task, which a hit read here skips and a hit on the worker
+        // would not, while a stage pool's workers lay them out themselves.
+        const persistent =
+            key !== undefined && cacheOptions !== undefined && this.stagePool !== undefined
+                ? { directory: cacheOptions.directory, maxBytes: cacheOptions.maxBytes, key }
+                : undefined;
+        let persisted = false;
         let tile: GenerationRegion | undefined;
 
-        if (cache !== undefined && key !== undefined) {
+        if (cache !== undefined && key !== undefined && persistent === undefined) {
             const payload = await cache.read(key, {
                 chunkX: chunk.chunkX,
                 chunkZ: chunk.chunkZ,
@@ -2130,8 +2232,10 @@ export class DataDrivenGenerator implements Generator {
 
         if (tile === undefined) {
             const build = async (): Promise<GenerationRegion> => {
-                const generated = await this.terrainTileFor(chunk.chunkX, chunk.chunkZ, pipeline);
-                this.recordTerrainTileBuild(chunk.chunkX, chunk.chunkZ, pipeline);
+                const built = await this.terrainTileFor(chunk.chunkX, chunk.chunkZ, pipeline, persistent);
+                persisted = built.persisted;
+                if (!built.cached) this.recordTerrainTileBuild(chunk.chunkX, chunk.chunkZ, pipeline);
+                const generated = built.tile;
                 // A stored tile is read back by another thread or a later run, which then starts
                 // with its biomes. A worker's tile already carries them.
                 if (
@@ -2159,7 +2263,7 @@ export class DataDrivenGenerator implements Generator {
                     tile = await build();
                 }
             }
-            if (cache !== undefined && key !== undefined) await cache.write(key, tile.workerInput());
+            if (cache !== undefined && key !== undefined && !persisted) await cache.write(key, tile.workerInput());
         }
 
         // Terrain is immutable across neighboring feature passes; derived patches remain local.
@@ -2245,7 +2349,33 @@ export class DataDrivenGenerator implements Generator {
      * {@link installWorkerStructurePlans} and this thread only reads the installed plans, so a
      * jigsaw start that takes a second to assemble no longer stalls the server tick.
      */
-    private async terrainTileFor(cx: number, cz: number, pipeline: SeededPipeline): Promise<GenerationRegion> {
+    private async terrainTileFor(
+        cx: number,
+        cz: number,
+        pipeline: SeededPipeline,
+        persistent?: PersistentTerrainCacheRequest
+    ): Promise<{ readonly tile: GenerationRegion; readonly cached: boolean; readonly persisted: boolean }> {
+        // Built here after all: the record is read here first, since the worker that would have
+        // read it never ran, and a tile built here is written by the caller.
+        const local = async (build: () => Promise<GenerationRegion>) => {
+            const cache = this.terrainProtoCache;
+            if (persistent !== undefined && cache !== undefined) {
+                const payload = await cache.read(persistent.key, {
+                    chunkX: cx,
+                    chunkZ: cz,
+                    minY: pipeline.dimension.minY,
+                    height: pipeline.dimension.height
+                });
+                if (payload !== undefined) {
+                    try {
+                        return { tile: this.adoptRegion(payload, pipeline), cached: true, persisted: true };
+                    } catch {
+                        await cache.invalidate(persistent.key);
+                    }
+                }
+            }
+            return { tile: await build(), cached: false, persisted: false };
+        };
         const urgency = this.dependentUrgency(pipeline, cx, cz, TERRAIN_READ_RADIUS);
         if (this.stagePool !== undefined) {
             try {
@@ -2260,7 +2390,8 @@ export class DataDrivenGenerator implements Generator {
         const blending = this.oldChunksOf(pipeline)?.recordsAround(cx, cz);
         const stagePool = this.stagePool;
         const pool = stagePool ?? this.pool;
-        if (pool === undefined) return this.buildTerrain(cx, cz, pipeline, beard.pieces, beard.junctions, blending);
+        if (pool === undefined)
+            return local(() => this.buildTerrain(cx, cz, pipeline, beard.pieces, beard.junctions, blending));
 
         // A generation host keeps the tile it builds under the key it will be named by, so the
         // feature and merge tasks that read it send the key alone rather than the tile back.
@@ -2277,7 +2408,8 @@ export class DataDrivenGenerator implements Generator {
                         ...this.taskInput(pipeline),
                         beard: beard.pieces,
                         junctions: beard.junctions,
-                        ...(blending === undefined ? {} : { blending })
+                        ...(blending === undefined ? {} : { blending }),
+                        ...(persistent === undefined ? {} : { persistentCache: persistent })
                     } satisfies TerrainTaskInput,
                     keepResult
                 },
@@ -2290,7 +2422,7 @@ export class DataDrivenGenerator implements Generator {
             const canFallback = stagePool === undefined ? this.abandonPool(error) : this.abandonStagePool(error);
             if (!canFallback) throw error;
 
-            return this.buildTerrain(cx, cz, pipeline, beard.pieces, beard.junctions, blending);
+            return local(() => this.buildTerrain(cx, cz, pipeline, beard.pieces, beard.junctions, blending));
         }
 
         // The worker's own payload, arriving across a thread boundary the compiler cannot
@@ -2298,7 +2430,7 @@ export class DataDrivenGenerator implements Generator {
         const payload = result.payload as GenerationRegionPayload;
         const tile = this.adoptRegion(payload, pipeline);
         this.tileKeys.set(tile, keepResult.key);
-        return tile;
+        return { tile, cached: payload.cached === true, persisted: persistent !== undefined };
     }
 
     /**

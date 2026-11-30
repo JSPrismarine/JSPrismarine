@@ -10,7 +10,7 @@
  * pnpm --filter @jsprismarine/prismarine exec vitest run src/world/generators
  * ```
  */
-import { mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { parseWorldPreset } from '@jsprismarine/worldgen';
@@ -22,7 +22,7 @@ import type Chunk from '../../chunk/Chunk';
 import { PLAINS_BIOME } from '../../chunk/ChunkBiomes';
 import { dimensionByName, Dimensions } from '../../DimensionType';
 import { GenerationStopped } from '../../Generator';
-import { DataDrivenGenerator } from './DataDrivenGenerator';
+import { DataDrivenGenerator, defaultChunkPipeline } from './DataDrivenGenerator';
 import { bedrockBiomeIdOf } from './javaTranslation';
 import { findJavaWorldgenSources } from './javaWorldgenSources';
 import { loadJavaWorldgenRegistries } from './javaWorldgenData';
@@ -95,6 +95,52 @@ describe.skipIf(!enabled)('the data-driven overworld', { tags: ['real-data'] }, 
             },
             CHUNK_TIMEOUT
         );
+
+        it('leaves a worker to read and write the records, and keeps their tiles off this thread', async () => {
+            const directory = mkdtempSync(join(root, 'workers-'));
+            /** Generates one chunk, with a stage worker or without, and reports what this thread saw. */
+            const generate = async (workers: boolean) => {
+                const events: string[] = [];
+                const built: string[] = [];
+                const generator = new DataDrivenGenerator({
+                    registries,
+                    decorate: false,
+                    carve: false,
+                    ...(workers ? { stages: { pipeline: defaultChunkPipeline(), workers: 1 } } : {}),
+                    onTerrainTileBuild: (_dimension, _seed, cx, cz) => built.push(`${cx},${cz}`),
+                    persistentProtoCache: {
+                        directory,
+                        maxBytes: 64 * 1024 * 1024,
+                        onEvent: ({ type }) => events.push(type)
+                    }
+                });
+                try {
+                    const chunk = await generator.generateChunk(5, 7, SEED);
+                    return { events, built, column: columnOf(chunk, 4, 4) };
+                } finally {
+                    generator.stopGenerating();
+                }
+            };
+            const hasRecord = () =>
+                existsSync(directory) && readdirSync(directory).some((name) => name.endsWith('.bin'));
+
+            const written = await generate(true);
+            expect(written.events).toEqual([]);
+            expect(written.built).toEqual(['5,7']);
+            expect(hasRecord()).toBe(true);
+
+            // The worker reads the record it wrote, so nothing is built.
+            const read = await generate(true);
+            expect(read.events).toEqual([]);
+            expect(read.built).toEqual([]);
+            expect(read.column).toEqual(written.column);
+
+            // And this thread reads the same record when it has no worker.
+            const here = await generate(false);
+            expect(here.events).toContain('hit');
+            expect(here.built).toEqual([]);
+            expect(here.column).toEqual(written.column);
+        });
 
         it("caches a tile in every dimension of Java's normal preset", async () => {
             // The cache key hashes each dimension's settings, so a settings field the hash

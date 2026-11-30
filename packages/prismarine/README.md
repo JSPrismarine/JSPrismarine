@@ -166,7 +166,9 @@ Callers that construct `DataDrivenGenerator` can opt into a bounded disk cache f
 `terrain` status tiles with `persistentProtoCache`. The default stays off. Records are keyed by the
 seed, dimension, worldgen settings, effective datapack registries, template contents, generator
 version, cache schema, and chunk position. A corrupt or incompatible record is removed, then the
-generator rebuilds that terrain tile. Choose a dedicated directory and a byte limit for it.
+generator rebuilds that terrain tile. Choose a dedicated directory and a byte limit for it. With a
+stage worker pool, the worker that builds a tile reads its record first and writes it after, so cached tiles never pass through the generator's own thread on their way to or from the
+disk.
 
 ```ts
 const generator = new DataDrivenGenerator({

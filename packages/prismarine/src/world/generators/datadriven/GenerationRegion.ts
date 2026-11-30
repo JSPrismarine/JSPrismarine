@@ -205,6 +205,11 @@ export interface GenerationRegionPayload {
     readonly entitySpawns: readonly RegionEntitySpawn[];
     /** The fluid positions to tick once the chunk is in a world; see {@link GenerationRegion.scheduleFluidTick}. */
     readonly fluidTicks?: readonly RegionFluidTick[];
+    /**
+     * Set on a terrain task's result when the worker read the tile from the persistent terrain
+     * cache rather than building it, so the thread that asked counts only the tiles really built.
+     */
+    readonly cached?: true;
 }
 
 /**
@@ -213,7 +218,8 @@ export interface GenerationRegionPayload {
  */
 export const TRANSFER_ONLY_FIELDS = [
     'biomeSections',
-    'biomeSectionOffsets'
+    'biomeSectionOffsets',
+    'cached'
 ] as const satisfies readonly (keyof GenerationRegionPayload)[];
 
 /**
