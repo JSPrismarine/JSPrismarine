@@ -4243,6 +4243,11 @@
             "reason": "ServerChunkCache.tickChunks()V changed its bytecode in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/prismarine/src/world/World.ts, packages/prismarine/src/world/WorldSystems.ts then.",
             "reference": "Java 26.4-pre-1"
         },
+        "preview:ServerLevel.findLightningTargetAround": {
+            "kind": "deferred",
+            "reason": "ServerLevel.findLightningTargetAround changed its bytecode in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/prismarine/src/world/thunder.ts, packages/prismarine/src/world/thunder.ts then.",
+            "reference": "Java 26.4-pre-1"
+        },
         "preview:ServerPlayer.setExperiencePoints": {
             "kind": "deferred",
             "reason": "ServerPlayer.setExperiencePoints changed its bytecode in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/prismarine/src/command/host/entities.ts then.",
