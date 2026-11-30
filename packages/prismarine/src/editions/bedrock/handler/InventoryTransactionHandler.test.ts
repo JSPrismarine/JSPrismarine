@@ -139,6 +139,8 @@ const fake = (
         getInventory: () => inventory,
         isOnGround: () => true,
         isFlying: () => false,
+        // No strength or weakness, so the blow is the held item's own damage.
+        getStatusEffects: () => [],
         getComponents: () => components,
         beginItemUse: (tick) => void itemUse.push(`begin ${tick}`),
         takeItemUseTicks: (tick) => {
