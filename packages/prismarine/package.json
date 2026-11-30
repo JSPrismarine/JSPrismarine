@@ -1560,6 +1560,11 @@
                 "import": "./dist/world/thunder.js",
                 "module": "./dist/world/thunder.js"
             },
+            "./inventory/containerStore": {
+                "types": "./dist/inventory/containerStore.d.ts",
+                "import": "./dist/inventory/containerStore.js",
+                "module": "./dist/inventory/containerStore.js"
+            },
             "./package.json": "./package.json"
         }
     },
@@ -2485,6 +2490,10 @@
         "./world/redstoneUpdates": {
             "jsprismarine:dist": "./dist/world/redstoneUpdates.js",
             "default": "./src/world/redstoneUpdates.ts"
+        },
+        "./inventory/containerStore": {
+            "jsprismarine:dist": "./dist/inventory/containerStore.js",
+            "default": "./src/inventory/containerStore.ts"
         },
         "./inventory/persistence": {
             "jsprismarine:dist": "./dist/inventory/persistence.js",
