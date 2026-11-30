@@ -197,7 +197,7 @@ export const bedFamily = defineFamily(
                     return;
                 }
             }
-            popWithoutSupport(world, event.block);
+            // A bed needs nothing under it: Java's `BedBlock` has no `canSurvive` of its own.
         },
         onBreak: (event, world) => {
             dropSelf(world, event.brokenBlock);

@@ -22,7 +22,7 @@ import {
 import { AIR, isReplaceable } from '../identifiers';
 import type { BlockHalf } from '../rules/placement';
 import { placedHalf, placementFacing } from '../rules/placement';
-import { isSolidSupport, popBlock } from '../rules/support';
+import { isFaceSturdyAt, isSolidSupport, popBlock } from '../rules/support';
 import { bareName, hasState, setStates, stateBoolean, stateString } from '../state';
 import type { WorldActions } from '../world';
 import { dropSelf, isIronOperated, waxOrScrapeOnInteract, weatherOnRandomTick } from './shared';
@@ -121,15 +121,19 @@ export const doorFamily = defineFamily(
             setDoorOpen(world, event.block, open);
         },
         onNeighborChanged: (event, world) => {
+            // Java's `DoorBlock.updateShape`: the other half has to be the same door's other half,
+            // and the lower half, by `canSurvive`, a sturdy top below it.
             const other = world.getBlock(otherHalf(event.block));
-            if (other === undefined || other.identifier !== event.block.identifier) {
+            const upper = stateBoolean(event.block, 'upper_block_bit');
+            if (
+                other === undefined ||
+                other.identifier !== event.block.identifier ||
+                stateBoolean(other, 'upper_block_bit') === upper
+            ) {
                 popBlock(world, event.block);
                 return;
             }
-            if (
-                !stateBoolean(event.block, 'upper_block_bit') &&
-                !isSolidSupport(world, offset(event.block.position, 'down'))
-            ) {
+            if (!upper && !isFaceSturdyAt(world, offset(event.block.position, 'down'), 'up', 'full')) {
                 popBlock(world, event.block);
             }
         },
