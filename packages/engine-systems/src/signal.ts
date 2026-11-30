@@ -16,34 +16,15 @@
  * through the one-less rule in `RedstoneWireEvaluator.getIncomingWireSignal`.
  */
 
+import { bedrockBlockStateToJava } from '@jsprismarine/mapping';
+
 import { hasSturdyTopFace, isFullCube, isRedstoneConductor } from './blockRules';
 import type { BlockPosition, BlockRef, Direction, HorizontalDirection, WorldAccess } from './world';
 import { DIRECTIONS, clockWise, counterClockWise, opposite, relative } from './world';
 
-const BUTTON_PRESSED_STATE = 'button_pressed_bit';
-const LEVER_OPEN_STATE = 'open_bit';
-const LEVER_DIRECTION_STATE = 'lever_direction';
-const OBSERVER_POWERED_STATE = 'powered_bit';
-const SIGNAL_STATE = 'redstone_signal';
-const FACING_STATE = 'facing_direction';
-const TORCH_FACING_STATE = 'torch_facing_direction';
-const REDSTONE_WIRE = 'minecraft:redstone_wire';
-const REDSTONE_BLOCK = 'minecraft:redstone_block';
-const REDSTONE_TORCH = { lit: 'minecraft:redstone_torch', unlit: 'minecraft:unlit_redstone_torch' } as const;
-const REPEATER = { powered: 'minecraft:powered_repeater', unpowered: 'minecraft:unpowered_repeater' } as const;
-const COMPARATOR = { powered: 'minecraft:powered_comparator', unpowered: 'minecraft:unpowered_comparator' } as const;
-const OBSERVER = 'minecraft:observer';
-/** Java's `DetectorRailBlock`, which keeps its `POWERED` in Bedrock's `rail_data_bit`. */
-const DETECTOR_RAIL = 'minecraft:detector_rail';
-const RAIL_POWERED_STATE = 'rail_data_bit';
-const LEVER = 'minecraft:lever';
-const DIRECTIONS_BY_NAME: Readonly<Record<string, Direction | undefined>> = {
-    down: 'down',
-    up: 'up',
-    north: 'north',
-    south: 'south',
-    west: 'west',
-    east: 'east'
+const booleanState = (block: BlockRef, state: string): boolean => {
+    const value = block.states[state];
+    return value === true || value === 1;
 };
 
 const numberState = (block: BlockRef, state: string): number => {
@@ -51,66 +32,72 @@ const numberState = (block: BlockRef, state: string): number => {
     return typeof value === 'number' ? value : 0;
 };
 
-const booleanState = (block: BlockRef, state: string): boolean => {
-    const value = block.states[state];
-    return value === true || value === 1;
-};
+const SIGNAL_STATE = 'redstone_signal';
+const REDSTONE_WIRE = 'minecraft:redstone_wire';
 
-const directionState = (block: BlockRef, state: string, fallback: Direction): Direction => {
-    const value = block.states[state];
-    const direction = typeof value === 'string' ? DIRECTIONS_BY_NAME[value] : undefined;
-    return direction ?? fallback;
-};
+/** A block's Java state: its id without the namespace and its properties. */
+interface JavaSignalState {
+    readonly name: string;
+    readonly properties: Readonly<Record<string, string>>;
+}
 
-const facingOf = (block: BlockRef): Direction => directionState(block, FACING_STATE, 'north');
+const NOT_MAPPED: JavaSignalState = { name: '', properties: {} };
 
-/**
- * Bedrock's `facing_direction` values, in its order: 0 is down and 5 is east. A button's names the
- * face it points out of, away from the block it is mounted on.
- */
-const FACING_DIRECTION_VALUES: readonly Direction[] = ['down', 'up', 'north', 'south', 'west', 'east'];
+/** Java states by Bedrock state, since the signal rules ask the same few states over and over. */
+const javaStates = new Map<string, JavaSignalState>();
 
 /**
- * The direction from a redstone torch to the block it stands on or hangs from.
- *
- * Bedrock's `torch_facing_direction` names that direction itself for a wall torch, the opposite of
- * Java's `facing`, which is why the generated state vocabulary swaps north with south and west with
- * east. A torch on the floor says `top`, or `unknown` before it is placed, and rests on the block
- * below.
+ * The Java state a Bedrock block stands for. The signal rules are Java's, written over Java's
+ * property words: a Bedrock state's own spelling differs block to block, as a floor lever facing
+ * south keeps its power in an inverted `open_bit`, and reading it through the mapping keeps one
+ * reading for every block.
  */
-const torchSupportOf = (block: BlockRef): Direction => directionState(block, TORCH_FACING_STATE, 'down');
-/**
- * The direction from a lever's support block to the lever, which is the one way it powers that
- * block strongly. Bedrock names it in `lever_direction`: a wall lever by the way it faces, and a
- * floor or ceiling lever by the axis it swings on.
- */
-const leverConnectedDirection = (block: BlockRef): Direction => {
-    const value = block.states[LEVER_DIRECTION_STATE];
-    if (typeof value !== 'string') return 'up';
-    if (value.startsWith('up_')) return 'up';
-    if (value.startsWith('down_')) return 'down';
-    return DIRECTIONS_BY_NAME[value] ?? 'up';
+const javaOf = (block: BlockRef): JavaSignalState => {
+    const key = `${block.name}${JSON.stringify(block.states)}`;
+    const cached = javaStates.get(key);
+    if (cached !== undefined) return cached;
+    const mapped = bedrockBlockStateToJava(block.name, block.states);
+    const java =
+        mapped.kind === 'mapped'
+            ? { name: mapped.java.name.replace(/^minecraft:/, ''), properties: mapped.java.properties }
+            : NOT_MAPPED;
+    javaStates.set(key, java);
+    return java;
 };
 
-/**
- * The direction from a button's support block to the button, which is the one way it powers that
- * block strongly. A floor button faces up and a ceiling button down, as Java's connected direction
- * does; a wall button faces the way it points out of its wall.
- */
-const buttonConnectedDirection = (block: BlockRef): Direction => {
-    const value = block.states[FACING_STATE];
-    return (typeof value === 'number' ? FACING_DIRECTION_VALUES[value] : undefined) ?? 'up';
+const powered = (java: JavaSignalState): boolean => java.properties['powered'] === 'true';
+const lit = (java: JavaSignalState): boolean => java.properties['lit'] === 'true';
+const power = (java: JavaSignalState): number => Number(java.properties['power'] ?? 0);
+const javaFacing = (java: JavaSignalState): Direction | undefined => {
+    const facing = java.properties['facing'];
+    return facing === 'down' ||
+        facing === 'up' ||
+        facing === 'north' ||
+        facing === 'south' ||
+        facing === 'west' ||
+        facing === 'east'
+        ? facing
+        : undefined;
 };
 
-const connectedDirectionOf = (block: BlockRef): Direction =>
-    block.name === LEVER ? leverConnectedDirection(block) : buttonConnectedDirection(block);
 const isButton = (name: string): boolean => name.endsWith('_button');
+const isWeightedPlate = (name: string): boolean => name.endsWith('weighted_pressure_plate');
 const isPressurePlate = (name: string): boolean => name.endsWith('_pressure_plate');
-const isDaylightDetector = (name: string): boolean =>
-    name === 'minecraft:daylight_detector' || name === 'minecraft:daylight_detector_inverted';
-const isRepeater = (name: string): boolean => name === REPEATER.powered || name === REPEATER.unpowered;
-const isComparator = (name: string): boolean => name === COMPARATOR.powered || name === COMPARATOR.unpowered;
-const isDiode = (name: string): boolean => isRepeater(name) || isComparator(name);
+const isLightningRod = (name: string): boolean => name.endsWith('lightning_rod');
+const isSculkSensor = (name: string): boolean => name === 'sculk_sensor' || name === 'calibrated_sculk_sensor';
+const isRedstoneTorch = (name: string): boolean => name === 'redstone_torch' || name === 'redstone_wall_torch';
+const isDiode = (name: string): boolean => name === 'repeater' || name === 'comparator';
+
+/**
+ * The direction from a lever's or button's support to it, the one way it powers strongly:
+ * up on a floor, down from a ceiling, and the way it faces on a wall.
+ */
+const attachedDirectionOf = (java: JavaSignalState): Direction => {
+    const face = java.properties['face'];
+    if (face === 'floor') return 'up';
+    if (face === 'ceiling') return 'down';
+    return javaFacing(java) ?? 'up';
+};
 
 /** The strongest signal redstone carries, which is Java's `Redstone.SIGNAL_MAX`. */
 export const SIGNAL_MAX = 15;
@@ -120,38 +107,66 @@ export const SIGNAL_NONE = 0;
 
 /** Java's `BlockState.getOwnSignal`: the power a block emits before direction is considered. */
 export const ownSignalOf = (world: WorldAccess, at: BlockPosition, block: BlockRef): number => {
-    const { name } = block;
-    if (name === REDSTONE_WIRE) return numberState(block, SIGNAL_STATE);
-    if (name === REDSTONE_BLOCK) return SIGNAL_MAX;
-    if (name === REDSTONE_TORCH.lit) return SIGNAL_MAX;
-    if (name === REDSTONE_TORCH.unlit) return SIGNAL_NONE;
-    if (name === LEVER) return booleanState(block, LEVER_OPEN_STATE) ? SIGNAL_MAX : SIGNAL_NONE;
-    if (isButton(name)) return booleanState(block, BUTTON_PRESSED_STATE) ? SIGNAL_MAX : SIGNAL_NONE;
-    if (isPressurePlate(name) || isDaylightDetector(name)) return numberState(block, SIGNAL_STATE);
-    if (name === OBSERVER) return booleanState(block, OBSERVER_POWERED_STATE) ? SIGNAL_MAX : SIGNAL_NONE;
-    if (name === DETECTOR_RAIL) return booleanState(block, RAIL_POWERED_STATE) ? SIGNAL_MAX : SIGNAL_NONE;
-    if (name === REPEATER.powered) return SIGNAL_MAX;
-    if (name === COMPARATOR.powered) return world.getBlockEntityData(at)?.comparatorOutput ?? SIGNAL_NONE;
+    if (block.name === REDSTONE_WIRE) return numberState(block, SIGNAL_STATE);
+    const java = javaOf(block);
+    const { name } = java;
+    if (name === 'redstone_block') return SIGNAL_MAX;
+    if (isRedstoneTorch(name)) return lit(java) ? SIGNAL_MAX : SIGNAL_NONE;
+    if (isWeightedPlate(name) || name === 'daylight_detector' || name === 'target' || isSculkSensor(name)) {
+        return power(java);
+    }
+    // A Bedrock lever keeps its power in `open_bit` whichever way it faces, where the mapping
+    // inverts the bit for a floor or ceiling lever facing south or east to draw Java's model.
+    if (name === 'lever') return booleanState(block, 'open_bit') ? SIGNAL_MAX : SIGNAL_NONE;
+    if (
+        isButton(name) ||
+        isPressurePlate(name) ||
+        name === 'observer' ||
+        name === 'detector_rail' ||
+        name === 'repeater' ||
+        isLightningRod(name) ||
+        name === 'tripwire_hook' ||
+        name === 'lectern'
+    ) {
+        return powered(java) ? SIGNAL_MAX : SIGNAL_NONE;
+    }
+    if (name === 'comparator') return world.getBlockEntityData(at)?.comparatorOutput ?? SIGNAL_NONE;
     return SIGNAL_NONE;
 };
 
 /** Java's `BlockState.isSignalSource`. */
 export const isSignalSource = (block: BlockRef): boolean => {
-    const { name } = block;
-    if (name === REDSTONE_WIRE || name === REDSTONE_BLOCK || name === OBSERVER || name === LEVER) return true;
-    if (name === DETECTOR_RAIL) return true;
-    if (name === REDSTONE_TORCH.lit || name === REDSTONE_TORCH.unlit) return true;
-    return isButton(name) || isPressurePlate(name) || isDaylightDetector(name) || isDiode(name);
+    if (block.name === REDSTONE_WIRE) return true;
+    const { name } = javaOf(block);
+    return (
+        name === 'redstone_block' ||
+        name === 'observer' ||
+        name === 'lever' ||
+        name === 'detector_rail' ||
+        name === 'daylight_detector' ||
+        name === 'target' ||
+        name === 'tripwire_hook' ||
+        name === 'lectern' ||
+        name === 'jukebox' ||
+        name === 'trapped_chest' ||
+        isRedstoneTorch(name) ||
+        isButton(name) ||
+        isPressurePlate(name) ||
+        isDiode(name) ||
+        isLightningRod(name) ||
+        isSculkSensor(name)
+    );
 };
 
 /** Whether a wire next to a block connects to it, Java's `shouldRedstoneWireConnectTo`. */
 export const connectsToWire = (block: BlockRef, direction: Direction | undefined): boolean => {
     if (block.name === REDSTONE_WIRE) return true;
-    if (isRepeater(block.name)) {
-        const facing = facingOf(block);
-        return facing === direction || opposite(facing) === direction;
+    const java = javaOf(block);
+    if (java.name === 'repeater') {
+        const facing = javaFacing(java);
+        return facing !== undefined && (facing === direction || opposite(facing) === direction);
     }
-    if (block.name === OBSERVER) return direction === facingOf(block);
+    if (java.name === 'observer') return direction === javaFacing(java);
     return isSignalSource(block) && direction !== undefined;
 };
 
@@ -168,28 +183,34 @@ export const weakSignalOf = (
     wiresSignal = true
 ): number => {
     const block = world.getBlock(at);
-    const { name } = block;
 
-    if (name === REDSTONE_WIRE) {
+    if (block.name === REDSTONE_WIRE) {
         if (!wiresSignal || direction === 'down') return SIGNAL_NONE;
-        const power = numberState(block, SIGNAL_STATE);
-        if (power === 0) return SIGNAL_NONE;
-        if (direction === 'up') return power;
+        const wirePower = numberState(block, SIGNAL_STATE);
+        if (wirePower === 0) return SIGNAL_NONE;
+        if (direction === 'up') return wirePower;
         // Read from the neighbors rather than from the wire's stored shape, so a wire saved before
         // the shape was written, or by a host that never writes it, still powers what it points into.
         const side = opposite(direction);
         if (side === 'up' || side === 'down') return SIGNAL_NONE;
-        return wireShapeOf(world, at)[side] === 'none' ? SIGNAL_NONE : power;
+        return wireShapeOf(world, at)[side] === 'none' ? SIGNAL_NONE : wirePower;
     }
 
-    if (name === REDSTONE_TORCH.lit || name === REDSTONE_TORCH.unlit) {
-        return direction === opposite(torchSupportOf(block)) ? SIGNAL_NONE : ownSignalOf(world, at, block);
+    const java = javaOf(block);
+    const { name } = java;
+    // `RedstoneTorchBlock.getSignal` gives nothing up, and `RedstoneWallTorchBlock.getSignal`
+    // nothing toward the way it faces, which is into the block it hangs on.
+    if (name === 'redstone_torch') return direction === 'up' ? SIGNAL_NONE : ownSignalOf(world, at, block);
+    if (name === 'redstone_wall_torch') {
+        return direction === javaFacing(java) ? SIGNAL_NONE : ownSignalOf(world, at, block);
     }
-
-    if (isDiode(name) || name === OBSERVER) {
-        return facingOf(block) === direction ? ownSignalOf(world, at, block) : SIGNAL_NONE;
+    if (isDiode(name) || name === 'observer') {
+        return javaFacing(java) === direction ? ownSignalOf(world, at, block) : SIGNAL_NONE;
     }
-
+    // `CalibratedSculkSensorBlock.getSignal` gives nothing toward the way it faces.
+    if (name === 'calibrated_sculk_sensor') {
+        return javaFacing(java) === direction ? SIGNAL_NONE : ownSignalOf(world, at, block);
+    }
     return ownSignalOf(world, at, block);
 };
 
@@ -201,19 +222,23 @@ export const strongSignalOf = (
     wiresSignal = true
 ): number => {
     const block = world.getBlock(at);
-    const { name } = block;
+    if (block.name === REDSTONE_WIRE) return weakSignalOf(world, at, direction, wiresSignal);
 
-    if (name === REDSTONE_WIRE) return weakSignalOf(world, at, direction, wiresSignal);
-    if (name === REDSTONE_TORCH.lit || name === REDSTONE_TORCH.unlit) {
-        return direction === 'down' ? weakSignalOf(world, at, direction) : SIGNAL_NONE;
+    const java = javaOf(block);
+    const { name } = java;
+    if (isRedstoneTorch(name)) return direction === 'down' ? weakSignalOf(world, at, direction) : SIGNAL_NONE;
+    if (name === 'lever' || isButton(name)) {
+        return attachedDirectionOf(java) === direction ? ownSignalOf(world, at, block) : SIGNAL_NONE;
     }
-    if (name === LEVER || isButton(name)) {
-        return connectedDirectionOf(block) === direction ? ownSignalOf(world, at, block) : SIGNAL_NONE;
+    // Each powers strongly only the block it faces or rests on.
+    if (isLightningRod(name) || name === 'tripwire_hook') {
+        return javaFacing(java) === direction ? ownSignalOf(world, at, block) : SIGNAL_NONE;
     }
-    // Both power the block they rest on strongly, `getDirectSignal` with `Direction.UP`.
-    if (isPressurePlate(name) || name === DETECTOR_RAIL)
+    if (isPressurePlate(name) || name === 'detector_rail' || name === 'lectern') {
         return direction === 'up' ? ownSignalOf(world, at, block) : SIGNAL_NONE;
-    if (isDiode(name) || name === OBSERVER) return weakSignalOf(world, at, direction);
+    }
+    if (isSculkSensor(name)) return direction === 'up' ? weakSignalOf(world, at, direction) : SIGNAL_NONE;
+    if (isDiode(name) || name === 'observer') return weakSignalOf(world, at, direction);
     return SIGNAL_NONE;
 };
 

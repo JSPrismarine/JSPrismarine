@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 
-import { bestNeighborSignal, blockSignalToWire, directSignalTo, hasNeighborSignal, weakSignalOf } from './signal';
+import {
+    bestNeighborSignal,
+    blockSignalToWire,
+    directSignalTo,
+    hasNeighborSignal,
+    isSignalSource,
+    strongSignalOf,
+    weakSignalOf
+} from './signal';
 import { createTestWorld } from './testWorld';
 import { block } from './world';
 
@@ -190,5 +198,30 @@ describe('a redstone wire', () => {
         arranged.place({ x: 1, y: 1, z: 0 }, block('minecraft:redstone_block'));
 
         expect(blockSignalToWire(arranged, at)).toBe(15);
+    });
+});
+
+describe('the sources read through their Java state', () => {
+    const at = { x: 0, y: 1, z: 0 };
+    const alone = (name: string, states: Record<string, string | number | boolean>) => {
+        const world = createTestWorld();
+        world.place(at, block(name, states));
+        return world;
+    };
+
+    it("powers out of an observer's face as its palette state names it, Java's ObserverBlock.getSignal", () => {
+        const world = alone('minecraft:observer', { 'minecraft:facing_direction': 'east', powered_bit: true });
+
+        expect(weakSignalOf(world, at, 'east')).toBe(15);
+        expect(weakSignalOf(world, at, 'north')).toBe(0);
+    });
+
+    it('powers a lightning rod struck by lightning to every side and strongly toward its tip', () => {
+        const world = alone('minecraft:lightning_rod', { facing_direction: 1, powered_bit: true });
+
+        expect(isSignalSource(world.getBlock(at))).toBe(true);
+        expect(weakSignalOf(world, at, 'north')).toBe(15);
+        expect(strongSignalOf(world, at, 'up')).toBe(15);
+        expect(strongSignalOf(world, at, 'north')).toBe(0);
     });
 });
