@@ -68,8 +68,9 @@ import { armorReduced, INVULNERABILITY_TICKS } from '@jsprismarine/prismarine/en
 import { damageSourceOfType } from '@jsprismarine/prismarine/entity/damageTypes';
 import { FALL_GRACE, VOID_DAMAGE, VOID_DEPTH, VOID_INTERVAL } from '@jsprismarine/prismarine/entity/Environment';
 import { jumpBoostFallAllowance, land, trackFall } from '@jsprismarine/prismarine/entity/playerFall';
+import { breathe } from '@jsprismarine/prismarine/entity/playerBreath';
 import { effectAttackDamage } from '@jsprismarine/prismarine/entity/effectAttackDamage';
-import { javaOperations, pinnedJavaClass } from './javaClassFile.ts';
+import { javaOperations, numericConstants, pinnedJavaClass } from './javaClassFile.ts';
 
 /** One Java mechanic named by a Java registry entry. */
 interface Mechanic {
@@ -258,6 +259,39 @@ const fallDamageScenario: BehaviorScenario<GameplaySubject> = {
                 return `a ${blocks}-block fall${boost === undefined ? '' : ` with Jump Boost ${boost.amplifier + 1}`} costs ${paid}, Java ${java}`;
         }
         return undefined;
+    }
+};
+
+const drowningScenario: BehaviorScenario<GameplaySubject> = {
+    name: 'player-drowning',
+    java: 'A player underwater loses a tick of air a tick from a full bar, takes 2 drowning damage when air reaches -20 and every 20 ticks after, regains its increaseAirSupply amount a tick out of water, and under Water Breathing refills underwater instead.',
+    reference: 'Java LivingEntity.baseTick, decreaseAirSupply, increaseAirSupply and getMaxAirSupply',
+    subjects: () => [subject('mechanic', 'drowning')],
+    idOf: (entry) => entry.id,
+    aspects: () => ['behavior'],
+    run: () => {
+        const increase = pinnedJavaClass('net/minecraft/world/entity/LivingEntity').find(
+            (method) => method.name === 'increaseAirSupply'
+        );
+        const regain = increase === undefined ? undefined : numericConstants(increase)[0];
+        if (regain === undefined) return "Java's air regain did not read";
+        const player = playerAt(20, 20, 5);
+        const full = player.components.maxAir();
+        if (full !== 300) return `a player's lungs hold ${full} ticks, Java 300`;
+        const blows: number[] = [];
+        for (let tick = 1; tick <= 340 && blows.length < 2; tick++) {
+            if (breathe(player, 'minecraft:water', true) !== undefined) blows.push(tick);
+        }
+        if (blows[0] !== 320 || blows[1] !== 340)
+            return `drowning hurts on ticks ${blows.join(', ')}, Java 320 and 340`;
+        player.components.set('vitals.air', 100);
+        breathe(player, 'minecraft:air', true);
+        if (player.components.get('vitals.air') !== 100 + regain)
+            return `a tick out of water regains ${player.components.get('vitals.air') - 100}, Java ${regain}`;
+        breathe(player, 'minecraft:water', true, { waterBreathing: true });
+        return player.components.get('vitals.air') === 100 + 2 * regain
+            ? undefined
+            : 'Water Breathing does not keep the bar filling underwater';
     }
 };
 
@@ -1649,6 +1683,7 @@ describeFamily(
                 scenarioGroup([explorationMapScenario]),
                 scenarioGroup([mapScenario]),
                 scenarioGroup([fallDamageScenario]),
+                scenarioGroup([drowningScenario]),
                 scenarioGroup([hurtExhaustionScenario]),
                 scenarioGroup([difficultyScenario]),
                 scenarioGroup([damageTypeScenario]),
