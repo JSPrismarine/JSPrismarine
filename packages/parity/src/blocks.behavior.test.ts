@@ -819,6 +819,33 @@ const blockScenarios: readonly BehaviorScenario<BlockSubject>[] = [
         }
     },
     {
+        name: 'falling-block-tick',
+        java: 'A falling block schedules a tick two ticks out when a neighbor changes, and on that tick falls if the block under it lets it and stays if not.',
+        reference: 'Java FallingBlock.updateShape, getDelayAfterPlace (2) and tick',
+        subjects: () =>
+            Object.keys(blocksTable.blocks)
+                .filter((javaId) => javaBlockIsA(javaId, 'FallingBlock') && !javaBlockIsA(javaId, 'BrushableBlock'))
+                .flatMap((javaId) => subjectOf(javaId) ?? []),
+        idOf: (subject) => subject.javaId,
+        run: (subject) => {
+            const loose = bind(subject);
+            loose.dimension.set(ORIGIN, subject.bedrock, subject.states);
+            loose.neighborChanged(ORIGIN, 'down');
+            const scheduled = loose.dimension.scheduled.at(-1);
+            if (scheduled?.delay !== 2) return `a neighbor change scheduled ${String(scheduled?.delay)} ticks, Java 2`;
+            loose.tick(ORIGIN);
+            const fell =
+                loose.dimension.identifierAt(ORIGIN) !== subject.bedrock || loose.dimension.entities.length > 0;
+            if (!fell) return 'its tick left it in the air';
+
+            const held = bind(subject);
+            held.dimension.set(BELOW, 'minecraft:stone');
+            held.dimension.set(ORIGIN, subject.bedrock, subject.states);
+            held.tick(ORIGIN);
+            return held.dimension.identifierAt(ORIGIN) === subject.bedrock ? undefined : 'it fell off stone';
+        }
+    },
+    {
         name: 'crop-growth',
         java: 'A crop on moist farmland advances its growth stage on random ticks.',
         reference: 'Java CropBlock randomTick',
@@ -2243,6 +2270,7 @@ const SCENARIO_ASPECTS: Readonly<Record<string, readonly string[]>> = {
     'mushroom-needs-dark-or-mycelium': ['support'],
     'door-needs-ground': ['support'],
     'falls-without-support': ['falling'],
+    'falling-block-tick': ['scheduled-tick', 'falling'],
     'crop-growth': ['random-tick'],
     'single-block-use': ['interaction'],
     'opens-its-menu': ['interaction'],
