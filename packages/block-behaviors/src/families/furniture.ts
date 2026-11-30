@@ -189,12 +189,23 @@ export const bedFamily = defineFamily(
         },
         onNeighborChanged: (event, world) => {
             // The head lies the way the bed faces from its foot.
+            // Java's `BedBlock.updateShape`: the other half has to be this bed's other half, and
+            // this half takes whether the bed is occupied from it.
             const half = bedOtherHalfOf(event.block);
             if (half !== undefined) {
                 const other = world.getBlock(half);
-                if (other === undefined || other.identifier !== event.block.identifier) {
+                const head = stateBoolean(event.block, 'head_piece_bit');
+                if (
+                    other === undefined ||
+                    other.identifier !== event.block.identifier ||
+                    stateBoolean(other, 'head_piece_bit') === head
+                ) {
                     breakBlock(world, event.block);
                     return;
+                }
+                const occupied = stateBoolean(other, 'occupied_bit');
+                if (stateBoolean(event.block, 'occupied_bit') !== occupied) {
+                    setStates(world, event.block, { occupied_bit: occupied });
                 }
             }
             // A bed needs nothing under it: Java's `BedBlock` has no `canSurvive` of its own.
