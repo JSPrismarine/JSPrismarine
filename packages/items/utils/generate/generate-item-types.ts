@@ -30,6 +30,8 @@ import { format, resolveConfig } from 'prettier';
 // The pair resolver of the package that owns `sources.json`; generator scripts are not published.
 import { resolveJavaBedrockPair } from '../../../bedrock-data/utils/java/release.ts';
 import { worldgenCachePaths } from '../../../bedrock-data/utils/java/worldgen-cache.ts';
+import { javaCraftRemainders } from '../../../bedrock-data/utils/java/craftRemainders.ts';
+import { pinnedServerJar, readServerClasses } from '../../../bedrock-data/utils/java-goals/run.ts';
 import { ITEM_TABLE_EXCEPTIONS } from '../../src/exceptions.ts';
 
 const packageDir = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
@@ -310,6 +312,13 @@ for (const merge of computedMerges) {
 // Emit
 // ---------------------------------------------------------------------------
 
+// The remainders are code in the server jar, which `fetch:sources` caches beside the reports.
+const jar = await pinnedServerJar(process.argv);
+if (!jar.exists)
+    throw new Error(
+        `${jar.path} is missing. Run \`pnpm --filter @jsprismarine/bedrock-data run fetch:sources\` first.`
+    );
+
 const table = {
     javaVersion,
     bedrockVersion,
@@ -320,6 +329,11 @@ const table = {
     javaItemCount: javaItemIds.length,
     exceptedJavaItems: [...computed].sort(),
     providers: Object.fromEntries(Object.entries(providers).sort(([left], [right]) => left.localeCompare(right))),
+    craftRemainders: Object.fromEntries(
+        [...javaCraftRemainders(readServerClasses(readFileSync(jar.path)))].sort(([left], [right]) =>
+            left.localeCompare(right)
+        )
+    ),
     items: rows
 };
 

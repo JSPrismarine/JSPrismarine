@@ -33,6 +33,11 @@ export interface ItemTypesTable {
     exceptedJavaItems: string[];
     /** The `context_int_provider` and `context_float_provider` definitions item components reference. */
     providers: Record<string, unknown>;
+    /**
+     * What each Java item that has one leaves behind when a craft or a brew uses it, by Java item
+     * identifier: a milk bucket leaves a bucket. Read from the server jar, since it is code.
+     */
+    craftRemainders: Record<string, string>;
     /** One row per Bedrock item identifier. */
     items: Record<string, ItemTableRow>;
 }
