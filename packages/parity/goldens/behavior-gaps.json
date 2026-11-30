@@ -3663,6 +3663,11 @@
             "reason": "AbstractHurtingProjectile.tick changed its bytecode in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/prismarine/src/entity/data/projectileFlight.ts then.",
             "reference": "Java 26.4-pre-1"
         },
+        "preview:AmethystBlock.onProjectileHit": {
+            "kind": "deferred",
+            "reason": "AmethystBlock.onProjectileHit changed its bytecode in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/block-behaviors/src/families/ground.ts then.",
+            "reference": "Java 26.4-pre-1"
+        },
         "preview:AmethystClusterBlock.getStateForPlacement": {
             "kind": "deferred",
             "reason": "AmethystClusterBlock.getStateForPlacement does not resolve: AmethystClusterBlock.getStateForPlacement: net/minecraft/world/level/block/AmethystClusterBlock declares no getStateForPlacement in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/block-behaviors/src/rules/javaPlacement.ts then.",

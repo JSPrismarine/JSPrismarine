@@ -905,6 +905,54 @@ const blockScenarios: readonly BehaviorScenario<BlockSubject>[] = [
         }
     },
     {
+        name: 'projectile-hit-reactions',
+        java: 'A burning projectile lights a candle and a campfire and primes TNT; a fast thrown trident breaks pointed dripstone; a projectile that may break blocks breaks a chorus flower; a projectile rings a bell and amethyst and tips a big dripleaf over.',
+        reference:
+            'Java onProjectileHit of AbstractCandleBlock, CampfireBlock, TntBlock, SpeleothemBlock, ChorusFlowerBlock, BellBlock, AmethystBlock and BigDripleafBlock',
+        subjects: () =>
+            Object.keys(blocksTable.blocks)
+                .filter((javaId) => PROJECTILE_REACTING.some((simple) => javaBlockIsA(javaId, simple)))
+                .flatMap((javaId) => subjectOf(javaId) ?? []),
+        idOf: (subject) => subject.javaId,
+        run: (subject) => {
+            const harness = bind(subject);
+            harness.dimension.set(BELOW, 'minecraft:stone');
+            harness.dimension.set(ORIGIN, subject.bedrock, subject.states);
+            const is = (simple: string): boolean => javaBlockIsA(subject.javaId, simple);
+            const state = (name: string) => harness.dimension.stateAt(ORIGIN, name);
+            const gone = (): boolean => harness.dimension.identifierAt(ORIGIN) === 'minecraft:air';
+            if (is('AbstractCandleBlock')) {
+                harness.dimension.set(ORIGIN, subject.bedrock, { ...subject.states, lit: false });
+                harness.projectileHit(ORIGIN, { onFire: true });
+                return state('lit') === true ? undefined : 'a burning arrow left it unlit';
+            }
+            if (is('CampfireBlock')) {
+                harness.dimension.set(ORIGIN, subject.bedrock, { ...subject.states, extinguished: true });
+                harness.projectileHit(ORIGIN, { onFire: true });
+                return state('extinguished') === false ? undefined : 'a burning arrow left it out';
+            }
+            if (is('TntBlock')) {
+                harness.projectileHit(ORIGIN, { onFire: true });
+                return gone() ? undefined : 'a burning arrow did not prime it';
+            }
+            if (is('SpeleothemBlock')) {
+                harness.projectileHit(ORIGIN, { projectile: 'minecraft:thrown_trident', speed: 1 });
+                return gone() ? undefined : 'a fast trident did not break it';
+            }
+            if (is('ChorusFlowerBlock')) {
+                harness.projectileHit(ORIGIN);
+                return gone() ? undefined : 'an arrow did not break it';
+            }
+            harness.projectileHit(ORIGIN);
+            if (is('BellBlock')) return harness.dimension.bells.length === 1 ? undefined : 'an arrow did not ring it';
+            if (is('BigDripleafBlock'))
+                return state('big_dripleaf_tilt') === 'full_tilt' ? undefined : 'an arrow left it up';
+            return harness.dimension.sounds.some((sound) => sound.name === 'block.amethyst_block.chime')
+                ? undefined
+                : 'an arrow did not ring it';
+        }
+    },
+    {
         name: 'egg-hatches',
         java: 'Frogspawn hatches two to five tadpoles into its water on a scheduled tick 3600 to 12000 ticks after it is placed; a sniffer egg cracks twice on scheduled ticks and hatches a baby sniffer; a turtle egg on sand cracks twice on random ticks and hatches a baby turtle for each egg.',
         reference: 'Java FrogspawnBlock.onPlace and tick, SnifferEggBlock.onPlace and tick, TurtleEggBlock.randomTick',
@@ -2157,6 +2205,18 @@ const blockScenarios: readonly BehaviorScenario<BlockSubject>[] = [
  * The aspects each block scenario compares, by the Java behavior kind it exercises: the hooks of
  * the Java class it names in its reference, or the property it reads.
  */
+/** The classes whose `onProjectileHit` the server runs; a target block and a decorated pot are still open. */
+const PROJECTILE_REACTING = [
+    'AbstractCandleBlock',
+    'CampfireBlock',
+    'TntBlock',
+    'SpeleothemBlock',
+    'ChorusFlowerBlock',
+    'BellBlock',
+    'AmethystBlock',
+    'BigDripleafBlock'
+] as const;
+
 /** The classes whose `onExplosionHit` acts on a blast that triggers blocks, a wind charge's. */
 const WIND_TRIGGERED = [
     'ButtonBlock',
@@ -2172,6 +2232,7 @@ const SCENARIO_ASPECTS: Readonly<Record<string, readonly string[]>> = {
     'family-matches-java-group': [],
     'wind-burst-triggers': ['breaking'],
     'egg-hatches': ['scheduled-tick', 'random-tick'],
+    'projectile-hit-reactions': ['projectile'],
     'hand-toggle': ['interaction'],
     'button-pulse': ['interaction', 'scheduled-tick'],
     'pressure-plate-trigger': ['entity-contact', 'scheduled-tick'],
