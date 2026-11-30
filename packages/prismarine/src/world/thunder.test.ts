@@ -18,6 +18,7 @@ const storm = (draws: number[], overrides: Partial<ThunderWorld> = {}) => {
         minY: () => -64,
         maxY: () => 320,
         motionBlockingY: () => 64,
+        lightningRodNear: () => undefined,
         livingUnderSky: () => [],
         isRainingAt: () => true,
         regionalDifficulty: () => 1.5,
@@ -71,6 +72,18 @@ describe("a storm's lightning", () => {
             ]
         ]);
         expect(struck[0]?.at).toEqual(cow);
+    });
+
+    it('draws the bolt to the top of the closest lightning rod in reach, ahead of any entity', () => {
+        const rod = { x: 40, y: 80, z: -20 };
+        const { world, struck } = storm([0, 0, 0, 0.99], {
+            lightningRodNear: () => rod,
+            livingUnderSky: () => [{ x: 1, y: 64, z: 1 }]
+        });
+
+        tickThunder(world, 0, 0);
+
+        expect(struck[0]?.at).toEqual({ x: 40, y: 81, z: -20 });
     });
 
     it('makes the strike a skeleton horse trap one roll in a hundred per point of regional difficulty', () => {

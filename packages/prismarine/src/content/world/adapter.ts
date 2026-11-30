@@ -218,6 +218,14 @@ export interface ContentBlockAccess {
      */
     motionBlockingY?(x: number, z: number): number | undefined;
     /**
+     * The closest lightning rod within `radius` blocks of a position that is the highest block of
+     * its column, Java's `ServerLevel.findLightningRod`, in the loaded chunks. Left out by a host
+     * with no chunks.
+     *
+     * @javaSee ServerLevel.findLightningRod
+     */
+    lightningRodNear?(at: ContentPosition, radius: number): ContentPosition | undefined;
+    /**
      * The namespaced Bedrock biome identifier at a position, such as `minecraft:mesa`.
      *
      * Undefined when the chunk is not loaded, and when the chunk holds a biome number the

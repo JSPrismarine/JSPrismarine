@@ -16,6 +16,7 @@
  * seed comes from the configuration, which is where the world would have got it.
  */
 import { isLiquid } from '@jsprismarine/block-behaviors';
+import { isLightningRod } from '@jsprismarine/block-behaviors/rules/lightning';
 import { DIFFICULTIES, isSolid } from '@jsprismarine/engine-systems';
 import { bedrockBiomeToJava } from '@jsprismarine/mapping';
 import type { Definition } from '@jsprismarine/packs';
@@ -44,6 +45,7 @@ import { timeOfDay } from './DayCycle';
 import { Dimensions, dimensionByName } from './DimensionType';
 import { maxY } from './Dimension';
 import type { DimensionType } from './DimensionType';
+import type Chunk from './chunk/Chunk';
 import type { World } from './World';
 import { PrismarineWorldErrors } from '@jsprismarine/errors/prismarine/world';
 
@@ -61,9 +63,19 @@ export type WorldBlockGroup = Pick<
     | 'isLoaded'
     | 'surfaceY'
     | 'motionBlockingY'
+    | 'lightningRodNear'
     | 'biome'
     | 'biomeTags'
 >;
+
+/** Whether any section of a chunk holds a lightning rod, by its palettes. */
+const holdsLightningRod = (chunk: Chunk): boolean => {
+    for (const subChunk of chunk.getSubChunks().values()) {
+        const palette = subChunk.getBlockStorage(0)?.getPalette() ?? [];
+        if (palette.some((runtimeId) => isLightningRod(BlockRuntimeIds.getState(runtimeId)?.name ?? ''))) return true;
+    }
+    return false;
+};
 
 /** The four groups of `ServerWorldAdapter` the world subsystem owns. */
 export interface WorldContentGroups {
@@ -315,6 +327,33 @@ export const worldContentGroups = (options: WorldContentGroupOptions): WorldCont
                 if (isSolid({ name: block.name, states: block.properties }) || isLiquid(block.name)) return y + 1;
             }
             return floor;
+        },
+        // Java's `ServerLevel.findLightningRod`: the rod closest to the position within the radius
+        // whose column has nothing above it. A chunk whose sections hold no rod in their palettes
+        // costs one look at each palette.
+        lightningRodNear: (at, radius) => {
+            const world = live();
+            let best: ContentPosition | undefined;
+            let bestDistance = radius * radius;
+            for (let chunkX = (at.x - radius) >> 4; chunkX <= (at.x + radius) >> 4; chunkX += 1) {
+                for (let chunkZ = (at.z - radius) >> 4; chunkZ <= (at.z + radius) >> 4; chunkZ += 1) {
+                    const chunk = world.getLoadedChunk(chunkX, chunkZ);
+                    if (chunk === null || !holdsLightningRod(chunk)) continue;
+                    for (let localX = 0; localX < 16; localX += 1) {
+                        for (let localZ = 0; localZ < 16; localZ += 1) {
+                            const y = chunk.getHighestBlockAt(localX, localZ);
+                            if (y === null || !isLightningRod(chunk.getBlock(localX, y, localZ).name)) continue;
+                            const x = chunkX * 16 + localX;
+                            const z = chunkZ * 16 + localZ;
+                            const distance = (x - at.x) ** 2 + (y - at.y) ** 2 + (z - at.z) ** 2;
+                            if (distance > bestDistance) continue;
+                            best = { x, y, z };
+                            bestDistance = distance;
+                        }
+                    }
+                }
+            }
+            return best;
         },
         biome: biomeAt,
         // Bedrock keeps a biome's tags in its own definition, so the answer is the tags of

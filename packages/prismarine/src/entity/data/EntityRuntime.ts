@@ -329,7 +329,7 @@ import { DEFAULT_FUSE_TICKS, randomShortFuse } from '../fuse';
 import { isDay } from '../../world/DayCycle';
 import { overworldSkyDarken } from '../../world/skyDarken';
 import { PhantomSpawner } from './phantomSpawner';
-import { tickThunder } from '../../world/thunder';
+import { LIGHTNING_ROD_REACH, tickThunder } from '../../world/thunder';
 import { canTargetPlayer } from './playerTargets';
 
 /** The dimension Java runs its `PhantomSpawner` in, the overworld's only custom spawners being there. */
@@ -2882,6 +2882,7 @@ export class EntityRuntime implements EntityScene {
                 minY: () => level.minY,
                 maxY: () => level.maxY,
                 motionBlockingY: (x, z) => blocks.motionBlockingY?.(x, z) ?? blocks.surfaceY(x, z) ?? level.minY,
+                lightningRodNear: (at) => blocks.lightningRodNear?.(at, LIGHTNING_ROD_REACH),
                 livingUnderSky: (min, max) =>
                     this.inBox(min, max)
                         .filter(

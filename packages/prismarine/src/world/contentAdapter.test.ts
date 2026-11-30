@@ -421,3 +421,36 @@ describe('the level facts a dimension answers', () => {
         expect(level).toMatchObject({ minY: 0, maxY: 128, hasSkyLight: false });
     });
 });
+
+describe("a storm's targets in the chunks", () => {
+    const groups = (blocks: ReadonlyArray<readonly [number, number, number, string]>) => {
+        const chunk = new Chunk(0, 0, new Map(), Dimensions.Overworld);
+        for (const [x, y, z, identifier] of blocks) {
+            chunk.setBlockRuntimeId(x, y, z, BlockRuntimeIds.getByName(identifier));
+        }
+        return groupsOver(chunk, contentWith({}, blocksThatAre({ 'minecraft:stone': true }), [])).blocks;
+    };
+
+    it("finds the closest rod that tops its column, as Java's ServerLevel.findLightningRod does", () => {
+        const blocks = groups([
+            [2, 63, 2, 'minecraft:stone'],
+            [2, 64, 2, 'minecraft:lightning_rod'],
+            [12, 70, 12, 'minecraft:lightning_rod'],
+            // A rod under a roof draws nothing.
+            [5, 64, 5, 'minecraft:lightning_rod'],
+            [5, 65, 5, 'minecraft:stone']
+        ]);
+
+        expect(blocks.lightningRodNear?.({ x: 4, y: 64, z: 4 }, 128)).toEqual({ x: 2, y: 64, z: 2 });
+        expect(blocks.lightningRodNear?.({ x: 4, y: 64, z: 4 }, 2)).toBeUndefined();
+        expect(groups([[3, 64, 3, 'minecraft:stone']]).lightningRodNear?.({ x: 3, y: 64, z: 3 }, 128)).toBeUndefined();
+    });
+
+    it("tops a column at the highest block that blocks motion, Java's MOTION_BLOCKING", () => {
+        const blocks = groups([
+            [3, 62, 9, 'minecraft:stone'],
+            [3, 63, 9, 'minecraft:stone']
+        ]);
+        expect(blocks.motionBlockingY?.(3, 9)).toBe(64);
+    });
+});
