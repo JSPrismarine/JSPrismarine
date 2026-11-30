@@ -69,6 +69,7 @@ import { armorReduced, INVULNERABILITY_TICKS } from '@jsprismarine/prismarine/en
 import { damageSourceOfType } from '@jsprismarine/prismarine/entity/damageTypes';
 import { FALL_GRACE, VOID_DAMAGE, VOID_DEPTH, VOID_INTERVAL } from '@jsprismarine/prismarine/entity/Environment';
 import { jumpBoostFallAllowance, land, trackFall } from '@jsprismarine/prismarine/entity/playerFall';
+import { luckOf } from '@jsprismarine/prismarine/entity/luck';
 import { breathe } from '@jsprismarine/prismarine/entity/playerBreath';
 import { effectAttackDamage } from '@jsprismarine/prismarine/entity/effectAttackDamage';
 import { javaOperations, numericConstants, pinnedJavaClass } from './javaClassFile.ts';
@@ -462,17 +463,31 @@ const effectScenarios: readonly BehaviorScenario<GameplaySubject>[] = [
     },
     {
         name: 'effect-luck',
-        java: 'Luck adds 1 luck a level and Bad Luck takes 1 a level, which loot tables with quality weights read.',
-        reference: 'Java MobEffects.LUCK and UNLUCK, add_value modifiers on luck',
+        java: 'Luck adds 1 luck a level and Bad Luck takes 1 a level, which a chest a player opens rolls its loot with.',
+        reference:
+            'Java MobEffects.LUCK and UNLUCK, add_value modifiers on luck, and RandomizableContainer.unpackLootTable',
         subjects: () => ['minecraft:luck', 'minecraft:unluck'].map((id) => subject('mob_effect', id)),
         idOf: (entry) => entry.id,
         aspects: () => ['effect'],
-        classify: () => ({
-            kind: 'defect',
-            reason: 'The server gives no luck attribute from these effects, so loot rolls ignore them.',
-            reference: 'https://github.com/JSPrismarine/JSPrismarine/issues/4016'
-        }),
-        run: () => 'the server gives no luck from the effect'
+        run: (entry) => {
+            const id = entry.id.slice('mob_effect/'.length);
+            const init = pinnedJavaClass('net/minecraft/world/effect/MobEffects').find(
+                (method) => method.name === '<clinit>'
+            );
+            const operations = init === undefined ? [] : javaOperations(init);
+            const named = operations.findIndex(
+                (operation) =>
+                    operation.kind === 'string' && operation.value === `effect.${id.slice('minecraft:'.length)}`
+            );
+            const amount = operations.slice(named).find((operation) => operation.kind === 'number');
+            if (named < 0 || amount?.kind !== 'number') return `Java's ${id} modifier did not read`;
+            for (const amplifier of [0, 2]) {
+                const server = luckOf([{ id, amplifier }]);
+                const java = amount.value * (amplifier + 1);
+                if (server !== java) return `level ${amplifier + 1} gives ${server} luck, Java ${java}`;
+            }
+            return undefined;
+        }
     }
 ];
 

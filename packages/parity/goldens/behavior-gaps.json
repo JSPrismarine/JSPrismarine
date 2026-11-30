@@ -2910,16 +2910,6 @@
             "reason": "The recipe book has no crafting remainder lookup, so the last dragon's breath of a brew leaves nothing where Java leaves a glass bottle.",
             "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3960"
         },
-        "effect-luck:mob_effect/minecraft:luck": {
-            "kind": "defect",
-            "reason": "The server gives no luck attribute from these effects, so loot rolls ignore them.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4016"
-        },
-        "effect-luck:mob_effect/minecraft:unluck": {
-            "kind": "defect",
-            "reason": "The server gives no luck attribute from these effects, so loot rolls ignore them.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4016"
-        },
         "fishing:enchantment/minecraft:luck_of_the_sea": {
             "kind": "defect",
             "reason": "The server has no fishing system: a fishing rod asks for the fishing action and nothing performs it.",
