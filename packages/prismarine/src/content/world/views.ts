@@ -290,7 +290,9 @@ const blockActionsOf = (
         // Left out rather than made to throw when the adapter cannot destroy, because a
         // family that cannot reach the table still has its own drop to fall back on.
         destroyBlock: destroy && ((position, options) => destroy(position, options)),
-        spawnEntity: (position, identifier, data) => adapter.entities.spawn(identifier, position, data),
+        spawnEntity: (position, identifier, data, options) =>
+            adapter.entities.spawn(identifier, position, data, options),
+        dayTime: () => adapter.level.dayTime(),
         removeEntity: (entity) => adapter.entities.remove(entity),
         ...(adapter.entities.move === undefined
             ? {}

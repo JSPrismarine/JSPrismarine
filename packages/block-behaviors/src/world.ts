@@ -221,6 +221,17 @@ export type BlockSound =
     | 'pressure-plate-click-on'
     | 'pressure-plate-click-off';
 
+/** How an entity a block spawns starts out. */
+export interface EntitySpawnOptions {
+    /**
+     * The event the entity runs as it spawns, such as Bedrock's `minecraft:entity_born`, which
+     * starts a hatchling as a baby.
+     */
+    readonly event?: string;
+    /** The way it faces, in degrees. */
+    readonly yaw?: number;
+}
+
 /**
  * Everything a block does to the world, for one dimension.
  *
@@ -354,9 +365,20 @@ export interface WorldActions {
      *   a family passes the point Java spawns at, such as {@link import('./geometry').bottomCenterOf}.
      * @param data - The entity's own data, such as the block a falling block
      *   entity carries.
+     * @param options - How the entity starts: the event it runs as it spawns and the way it faces.
      * @returns The id {@link WorldActions.removeEntity} takes.
      */
-    spawnEntity(position: BlockPosition, identifier: string, data?: BlockEntityData): number;
+    spawnEntity(
+        position: BlockPosition,
+        identifier: string,
+        data?: BlockEntityData,
+        options?: EntitySpawnOptions
+    ): number;
+    /**
+     * The time of the day, 0 to 23999 from sunrise, which the day timeline's tracks are keyed by.
+     * Absent where the host keeps no time, which a family reads as the middle of the day.
+     */
+    dayTime?(): number;
     /** Removes an entity by the id {@link WorldActions.spawnEntity} returned. */
     removeEntity(entity: number): void;
     /** Every entity whose position is inside the block at a position. */

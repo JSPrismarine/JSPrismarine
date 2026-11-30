@@ -243,9 +243,15 @@ export interface ContentEntityAccess {
      *   corner, so a caller spawning on a block passes the point Java uses, such as the middle of
      *   its floor.
      * @param data - The entity's own stored data, such as the block a falling block carries.
+     * @param options - How the entity starts: the event it runs as it spawns and the way it faces.
      * @returns The runtime id {@link ContentEntityAccess.remove} takes.
      */
-    spawn(identifier: string, at: ContentPosition, data?: BlockEntityData): number;
+    spawn(
+        identifier: string,
+        at: ContentPosition,
+        data?: BlockEntityData,
+        options?: { readonly event?: string; readonly yaw?: number }
+    ): number;
     /** Removes an entity by its runtime id. */
     remove(id: number): void;
     /** Moves an entity by an offset, as a piston carries one. Absent where entities cannot be moved. */

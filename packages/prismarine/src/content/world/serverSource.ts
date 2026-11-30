@@ -187,7 +187,7 @@ const adapterFor = (
     const entities = worldEntityAccess({
         world,
         content,
-        spawnDataDriven: (identifier, at, data) => {
+        spawnDataDriven: (identifier, at, data, spawnOptions) => {
             if (identifier === 'minecraft:item' || identifier === 'minecraft:player') return undefined;
 
             const live = options.entityRuntimes?.at(dimension, levelName);
@@ -200,7 +200,13 @@ const adapterFor = (
             if (identifier === EXPERIENCE_ORB && typeof value === 'number')
                 return live.runtime.experienceOrbs.award(at, value)[0]?.id ?? 0;
 
-            return live.runtime.spawn(identifier, at, data === undefined ? {} : { data })?.id ?? 0;
+            return (
+                live.runtime.spawn(identifier, at, {
+                    ...(data === undefined ? {} : { data }),
+                    ...(spawnOptions?.event === undefined ? {} : { event: spawnOptions.event }),
+                    ...(spawnOptions?.yaw === undefined ? {} : { yaw: spawnOptions.yaw })
+                })?.id ?? 0
+            );
         },
         ringBell: (at) => options.entityRuntimes?.at(dimension, levelName)?.runtime.ringBell(at)
     });

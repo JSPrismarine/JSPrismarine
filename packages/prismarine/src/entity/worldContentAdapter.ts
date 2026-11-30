@@ -42,7 +42,12 @@ export interface WorldEntityAccessOptions {
      * Undefined means no live runtime owns the type. Zero means the runtime owns the type but
      * refused this spawn.
      */
-    readonly spawnDataDriven?: (identifier: string, at: ContentPosition, data?: BlockEntityData) => number | undefined;
+    readonly spawnDataDriven?: (
+        identifier: string,
+        at: ContentPosition,
+        data?: BlockEntityData,
+        options?: { readonly event?: string; readonly yaw?: number }
+    ) => number | undefined;
     /** Tells the live runtime's entities around a bell that it rang. */
     readonly ringBell?: (at: ContentPosition) => void;
 }
@@ -153,11 +158,11 @@ export const worldEntityAccess = (options: WorldEntityAccessOptions): ContentEnt
                               }
                           ];
                 }),
-        spawn: (identifier, at, data) => {
+        spawn: (identifier, at, data, spawnOptions) => {
             const loaded = live();
             // Where the entity stands, as the caller gives it: the live runtime's group takes the
             // same point, and a block behavior passes the one Java spawns at.
-            const runtimeId = options.spawnDataDriven?.(identifier, at, data);
+            const runtimeId = options.spawnDataDriven?.(identifier, at, data, spawnOptions);
             if (runtimeId === undefined) {
                 loaded.getServer().getLogger().debug(`${identifier} has no data runtime to spawn it`);
                 return 0;

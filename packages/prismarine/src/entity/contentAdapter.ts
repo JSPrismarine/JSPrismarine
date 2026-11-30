@@ -79,10 +79,12 @@ const entityAccessOf = (runtime: EntityRuntime): ContentEntityAccess => ({
             .toArray(),
     near: (center, radius) => runtime.near(center, radius).map(contentEntityOf),
     players: () => runtime.host.players(),
-    spawn: (identifier, at, data) => {
+    spawn: (identifier, at, data, options) => {
         return (
             runtime.spawn(identifier, at, {
-                ...(data === undefined ? {} : { data })
+                ...(data === undefined ? {} : { data }),
+                ...(options?.event === undefined ? {} : { event: options.event }),
+                ...(options?.yaw === undefined ? {} : { yaw: options.yaw })
             })?.id ?? 0
         );
     },

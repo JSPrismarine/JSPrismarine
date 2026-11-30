@@ -19,6 +19,7 @@ import type {
     BlockStates,
     BlockWorld,
     CommandRun,
+    EntitySpawnOptions,
     ItemDrop,
     WorldActions,
     WorldEntity
@@ -55,6 +56,8 @@ export interface RecordedEntity {
     /** Where it stands, which {@link WorldActions.moveEntity} changes. */
     position: BlockPosition;
     readonly data: BlockEntityData | undefined;
+    /** How the spawn started it, when the behavior said. */
+    readonly options?: EntitySpawnOptions;
     /** True once {@link WorldActions.removeEntity} took it out of the world. */
     removed: boolean;
 }
@@ -291,8 +294,27 @@ export class VoxelDimension implements WorldActions {
     }
 
     /** Records a spawn and returns the id it can be removed by. */
-    public spawnEntity(position: BlockPosition, identifier: string, data?: BlockEntityData): number {
-        return this.addEntity(identifier, position, data);
+    public spawnEntity(
+        position: BlockPosition,
+        identifier: string,
+        data?: BlockEntityData,
+        options?: EntitySpawnOptions
+    ): number {
+        const id = this.addEntity(identifier, position, data);
+        if (options !== undefined) {
+            const index = this.entities.findIndex((entity) => entity.id === id);
+            const recorded = this.entities[index];
+            if (recorded !== undefined) this.entities[index] = { ...recorded, options };
+        }
+        return id;
+    }
+
+    /** The time of day {@link WorldActions.dayTime} reports, which a test sets. */
+    public time = 6000;
+
+    /** Reports {@link VoxelDimension.time}. */
+    public dayTime(): number {
+        return this.time;
     }
 
     /** Marks an entity gone, keeping it in the recorded list. */
