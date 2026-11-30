@@ -55,6 +55,8 @@ import { REFERENCES } from './references.ts';
 import { unpackVanillaDatapack } from './javaDatapack.ts';
 import { isRecord } from './isRecord.ts';
 import { realStack, serverContent } from './serverStack.ts';
+import { effectAttackDamage } from '@jsprismarine/prismarine/entity/effectAttackDamage';
+import { javaOperations, pinnedJavaClass } from './javaClassFile.ts';
 
 /** One Java mechanic named by a Java registry entry. */
 interface Mechanic {
@@ -344,6 +346,36 @@ const playerScenarios: readonly BehaviorScenario<GameplaySubject>[] = [
                         }
                     }
                 }
+            }
+            return undefined;
+        }
+    },
+    {
+        name: 'effect-attack-damage',
+        java: "Strength adds 3 attack damage a level and weakness takes 4 away, as ADD_VALUE modifiers on the attacker's ATTACK_DAMAGE that the attack's damage is read from.",
+        reference: 'Java MobEffects registrations, read from the pinned jar, and MobEffect.addAttributeModifiers',
+        subjects: () => ['minecraft:strength', 'minecraft:weakness'].map((id) => subject('mob_effect', id)),
+        idOf: (entry) => entry.id,
+        aspects: () => ['effect'],
+        run: (entry) => {
+            const id = entry.id.slice('mob_effect/'.length);
+            const init = pinnedJavaClass('net/minecraft/world/effect/MobEffects').find(
+                (method) => method.name === '<clinit>'
+            );
+            if (init === undefined) return 'the pinned MobEffects has no static initializer';
+            const operations = javaOperations(init);
+            // The modifier's id is `effect.<name>`, and its amount is the first number after it.
+            const named = operations.findIndex(
+                (operation) =>
+                    operation.kind === 'string' && operation.value === `effect.${id.slice('minecraft:'.length)}`
+            );
+            const amount =
+                named === -1 ? undefined : operations.slice(named).find((operation) => operation.kind === 'number');
+            if (amount?.kind !== 'number') return `the pinned MobEffects gives ${id} no attack damage modifier`;
+            for (let amplifier = 0; amplifier <= 4; amplifier++) {
+                const server = effectAttackDamage([{ id, amplifier }]);
+                if (server !== amount.value * (amplifier + 1))
+                    return `level ${amplifier + 1} adds ${server} attack damage, Java ${amount.value * (amplifier + 1)}`;
             }
             return undefined;
         }

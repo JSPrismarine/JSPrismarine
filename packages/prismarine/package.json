@@ -740,6 +740,11 @@
                 "import": "./dist/entity/storePlayer.js",
                 "module": "./dist/entity/storePlayer.js"
             },
+            "./entity/effectAttackDamage": {
+                "types": "./dist/entity/effectAttackDamage.d.ts",
+                "import": "./dist/entity/effectAttackDamage.js",
+                "module": "./dist/entity/effectAttackDamage.js"
+            },
             "./entity/StatusEffect": {
                 "types": "./dist/entity/StatusEffect.d.ts",
                 "import": "./dist/entity/StatusEffect.js",
@@ -2538,6 +2543,10 @@
         "./entity/storePlayer": {
             "jsprismarine:dist": "./dist/entity/storePlayer.js",
             "default": "./src/entity/storePlayer.ts"
+        },
+        "./entity/effectAttackDamage": {
+            "jsprismarine:dist": "./dist/entity/effectAttackDamage.js",
+            "default": "./src/entity/effectAttackDamage.ts"
         },
         "./entity/StatusEffect": {
             "jsprismarine:dist": "./dist/entity/StatusEffect.js",

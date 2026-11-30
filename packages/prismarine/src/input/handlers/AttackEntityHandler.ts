@@ -7,6 +7,7 @@ import { Item } from '../../item/Item';
 import type { InputContext } from '../../player/context/HandlerContext';
 import type { Intent } from '../Intent';
 import type { IntentHandler } from '../IntentHandler';
+import { effectAttackDamage } from '../../entity/effectAttackDamage';
 
 /**
  * What sprinting is worth in knockback levels.
@@ -52,8 +53,9 @@ export default class AttackEntityHandler implements IntentHandler<'attackEntity'
             reach: player.gamemode === Gametype.CREATIVE ? CREATIVE_REACH : SURVIVAL_REACH,
 
             // What they are holding, not their attack attribute: in vanilla the weapon *is*
-            // the number, and an empty hand is one point rather than none.
-            damage: (held ?? Item.air()).getAttackDamage(),
+            // the number, and an empty hand is one point rather than none. Strength and
+            // weakness move the attack damage attribute, which Java keeps at 0 or more.
+            damage: Math.max(0, (held ?? Item.air()).getAttackDamage() + effectAttackDamage(player.getStatusEffects())),
 
             // Falling, and actually descending: a player on the way up through a jump is off
             // the ground too, and vanilla does not let them crit from there.
