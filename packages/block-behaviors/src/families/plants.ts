@@ -211,6 +211,16 @@ const PLANT_SUPPORT_TAGS: Readonly<Record<string, string>> = {
     wither_rose: 'minecraft:supports_wither_rose'
 };
 
+/** The crops a ravager breaks by walking through them, Java's `CropBlock`s and the pitcher crop. */
+const RAVAGER_TRAMPLED: ReadonlySet<string> = new Set([
+    'wheat',
+    'carrots',
+    'potatoes',
+    'beetroot',
+    'torchflower_crop',
+    'pitcher_crop'
+]);
+
 /** Java's `CropBlock`s, which need light to stay as well as farmland. */
 const LIGHT_NEEDING_CROPS: ReadonlySet<string> = new Set([
     'wheat',
@@ -368,6 +378,17 @@ export const cropFamily = defineFamily(
             advanceCounter(world, event.block, growth.state, growth.max, chance);
         },
         onBoneMeal: (event, world) => boneMealGrowth(world, event.block),
+        /**
+         * A ravager walking through crops breaks them while mobs may change blocks.
+         *
+         * @javaSource CropBlock.entityInside
+         * @javaSource PitcherCropBlock.entityInside
+         */
+        onStepOn: (event, world) => {
+            if (!RAVAGER_TRAMPLED.has(bareName(event.block.identifier))) return;
+            if (bareName(event.entity.identifier) !== 'ravager' || world.mobGriefing?.() === false) return;
+            breakBlock(world, event.block);
+        },
         onTick: (event, world) => {
             popUnsupportedGrowingPlant(world, event.block);
         },

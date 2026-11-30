@@ -1447,3 +1447,21 @@ describe('light a plant needs', () => {
         expect(harness.dimension.identifierAt(at)).toBe(AIR);
     });
 });
+
+describe('cropFamily: ravagers', () => {
+    const at = { x: 0, y: 1, z: 0 };
+    const ravager = { identifier: 'minecraft:ravager', position: at };
+
+    it('breaks a crop a ravager walks through, unless mobs may not change blocks', () => {
+        const trample = (griefing: boolean) => {
+            const harness = bindFamily(cropFamily, 'minecraft:wheat');
+            Object.assign(harness.dimension, { mobGriefing: () => griefing });
+            harness.dimension.set({ x: 0, y: 0, z: 0 }, 'minecraft:farmland');
+            harness.dimension.set(at, 'minecraft:wheat', { growth: 7 });
+            harness.stepOn(at, ravager);
+            return harness.dimension.identifierAt(at);
+        };
+        expect(trample(true)).toBe(AIR);
+        expect(trample(false)).toBe('minecraft:wheat');
+    });
+});

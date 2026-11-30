@@ -292,6 +292,7 @@
         "Creaking.checkCanMove": "net/minecraft/world/entity/monster/creaking/Creaking.checkCanMove()Z",
         "Creeper.explodeCreeper": "net/minecraft/world/entity/monster/Creeper.explodeCreeper()V",
         "CropBlock.canSurvive": "net/minecraft/world/level/block/CropBlock.canSurvive(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;)Z",
+        "CropBlock.entityInside": "net/minecraft/world/level/block/CropBlock.entityInside(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/entity/InsideBlockEffectApplier;Z)V",
         "CropBlock.getMaxAge": "net/minecraft/world/level/block/CropBlock.getMaxAge()I",
         "CropBlock.hasSufficientLight": "net/minecraft/world/level/block/CropBlock.hasSufficientLight(Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;)Z",
         "CrossbowItem.getDefaultProjectileRange": "net/minecraft/world/item/CrossbowItem.getDefaultProjectileRange()I",
@@ -767,6 +768,7 @@
         "PistonHeadBlock.isFittingBase": "net/minecraft/world/level/block/piston/PistonHeadBlock.isFittingBase(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/block/state/BlockState;)Z",
         "PistonHeadBlock.updateShape": "net/minecraft/world/level/block/piston/PistonHeadBlock.updateShape(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/world/level/ScheduledTickAccess;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/util/RandomSource;)Lnet/minecraft/world/level/block/state/BlockState;",
         "PistonMovingBlockEntity.moveCollidedEntities": "net/minecraft/world/level/block/piston/PistonMovingBlockEntity.moveCollidedEntities(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;FLnet/minecraft/world/level/block/piston/PistonMovingBlockEntity;)V",
+        "PitcherCropBlock.entityInside": "net/minecraft/world/level/block/PitcherCropBlock.entityInside(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/entity/InsideBlockEffectApplier;Z)V",
         "Player.aiStep": "net/minecraft/world/entity/player/Player.aiStep()V",
         "Player.getBaseExperienceReward": "net/minecraft/world/entity/player/Player.getBaseExperienceReward(Lnet/minecraft/server/level/ServerLevel;)I",
         "Player.getDestroySpeed": "net/minecraft/world/entity/player/Player.getDestroySpeed(Lnet/minecraft/world/level/block/state/BlockState;)F",
@@ -4022,6 +4024,9 @@
         "net/minecraft/world/level/block/CropBlock.canSurvive(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;)Z": {
             "26.3": "sha256:19af6f2e695b9eca852c615b68570cbdd80b9954ebd53fb329e5c48a5db63922"
         },
+        "net/minecraft/world/level/block/CropBlock.entityInside(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/entity/InsideBlockEffectApplier;Z)V": {
+            "26.3": "sha256:64fc7642297652240e21017fd1b968b066820c3add20c6432d4b2e18b0752d07"
+        },
         "net/minecraft/world/level/block/CropBlock.getMaxAge()I": {
             "26.3": "sha256:782e09f5af9b2e93a79727919b358f1dcfebe04d9dd1fdfae1f5258aecab1988",
             "26.4-pre-1": "sha256:782e09f5af9b2e93a79727919b358f1dcfebe04d9dd1fdfae1f5258aecab1988"
@@ -4390,6 +4395,9 @@
         "net/minecraft/world/level/block/piston/PistonMovingBlockEntity.moveCollidedEntities(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;FLnet/minecraft/world/level/block/piston/PistonMovingBlockEntity;)V": {
             "26.3": "sha256:9b5e5fd9a81cb919a432f2732e77f05a962e69dba824954ac51c1958698890db",
             "26.4-pre-1": "sha256:9b5e5fd9a81cb919a432f2732e77f05a962e69dba824954ac51c1958698890db"
+        },
+        "net/minecraft/world/level/block/PitcherCropBlock.entityInside(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/entity/InsideBlockEffectApplier;Z)V": {
+            "26.3": "sha256:4e40ad4d0f9d8caa819e1de3d6be494a0da3613636756afabed1d17bb5c34a95"
         },
         "net/minecraft/world/level/block/PointedDripstoneBlock.blocksStalagmiteScan(Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;)Z": {
             "26.3": "sha256:b530e453e5de9ea6aa05e0ec626d8c6462b6b03e9153134a1524a6051b10bf1f"

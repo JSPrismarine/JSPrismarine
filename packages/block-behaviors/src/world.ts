@@ -443,6 +443,8 @@ export interface WorldActions {
     weather?(): WorldWeather;
     /** Whether rain reaches this position. */
     isRainingAt?(position: BlockPosition): boolean;
+    /** Whether mobs may change blocks, the `mobGriefing` rule. Absent where the host cannot say, which counts as on. */
+    mobGriefing?(): boolean;
     /** Whether fire may spread around this position under the current world rule. */
     canFireSpreadAround?(position: BlockPosition): boolean;
     /** Whether this position has the humid biome attribute that increases fire burnout. */

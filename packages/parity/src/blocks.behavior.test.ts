@@ -738,6 +738,29 @@ const blockScenarios: readonly BehaviorScenario<BlockSubject>[] = [
         }
     },
     {
+        name: 'ravager-tramples-crops',
+        java: 'A ravager walking through a crop breaks it while mobGriefing holds; any other entity, or a ravager with the rule off, leaves it.',
+        reference: 'Java CropBlock.entityInside and PitcherCropBlock.entityInside',
+        subjects: () =>
+            Object.keys(blocksTable.blocks)
+                .filter((javaId) => javaBlockIsA(javaId, 'CropBlock') || javaBlockIsA(javaId, 'PitcherCropBlock'))
+                .flatMap((javaId) => subjectOf(javaId) ?? []),
+        idOf: (subject) => subject.javaId,
+        run: (subject) => {
+            const left = (entity: string, griefing: boolean) => {
+                const harness = bind(subject);
+                Object.assign(harness.dimension, { mobGriefing: () => griefing });
+                harness.dimension.set({ ...ORIGIN, y: ORIGIN.y - 1 }, 'minecraft:farmland');
+                harness.dimension.set(ORIGIN, subject.bedrock, subject.states);
+                harness.stepOn(ORIGIN, { identifier: entity, position: ORIGIN });
+                return harness.dimension.identifierAt(ORIGIN) === subject.bedrock;
+            };
+            if (left('minecraft:ravager', true)) return 'a ravager walked through it and left it';
+            if (!left('minecraft:zombie', true)) return 'a zombie broke it';
+            return left('minecraft:ravager', false) ? undefined : 'a ravager broke it with mobGriefing off';
+        }
+    },
+    {
         name: 'pressure-plate-trigger',
         java: 'A pressure plate powers while an entity stands on it and releases once it is empty.',
         reference: 'Java BasePressurePlateBlock entityInside and tick',
@@ -2999,6 +3022,7 @@ const SCENARIO_ASPECTS: Readonly<Record<string, readonly string[]>> = {
     'button-pulse': ['interaction', 'scheduled-tick'],
     'pressure-plate-trigger': ['entity-contact', 'scheduled-tick'],
     'arrow-holds-button': ['entity-contact'],
+    'ravager-tramples-crops': ['entity-contact'],
     'pressure-plate-sensitivity': ['entity-contact'],
     'pressure-plate-needs-ground': ['support'],
     'detector-rail-trigger': ['entity-contact', 'scheduled-tick'],

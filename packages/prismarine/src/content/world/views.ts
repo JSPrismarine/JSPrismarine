@@ -48,9 +48,11 @@ import { CONTENT_AREAS, notWired } from './notWired';
 import {
     FIRE_SPREAD_RADIUS,
     LAVA_SOURCE_CONVERSION,
+    MOB_GRIEFING,
     UNLIMITED_FIRE_SPREAD_RADIUS,
     WATER_SOURCE_CONVERSION,
-    fireSpreadRadius
+    fireSpreadRadius,
+    ruleIsOn
 } from './gameRules';
 import { PrismarineContentErrors } from '@jsprismarine/errors/prismarine/content';
 
@@ -324,6 +326,7 @@ const blockActionsOf = (
         difficulty: () => adapter.level.difficulty(),
         weather: () => adapter.level.weather(),
         isRainingAt: (position) => adapter.level.isRainingAt(position),
+        mobGriefing: () => ruleIsOn(adapter.level, MOB_GRIEFING),
         canFireSpreadAround: (position) => {
             const radius = fireSpreadRadius(adapter.level.gameRule(FIRE_SPREAD_RADIUS));
             if (radius === UNLIMITED_FIRE_SPREAD_RADIUS) return true;
