@@ -47,7 +47,9 @@ describe('resolved block state allocation', { tags: ['real-data'] }, () => {
         // took the `survivesPlacement` check, and when the ore family took a use, a step and a
         // random tick for the redstone ores and the egg family a use for the dragon egg, and when
         // the copper chests joined the container family, which took a random tick and a neighbor
-        // rule for them, and when the tripwire joined the redstone family under its Bedrock name.
-        expect(digest).toBe('3e850ab60b49bf34b2da8128bef494dfdd865dd43695b06f8e9407c8816d8a0c');
+        // rule for them, and when the tripwire joined the redstone family under its Bedrock name,
+        // and when the egg family took a place and a scheduled tick for the sniffer egg and the
+        // flora family the same for frogspawn.
+        expect(digest).toBe('7c40323039bf269200dbfc68a24b6b6f68b367d360d6bdcb66d94536ace9ccf3');
     });
 });

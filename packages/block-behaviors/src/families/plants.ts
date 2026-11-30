@@ -6,7 +6,7 @@ import type { BlockFace, BlockPosition, HookBlock } from '@jsprismarine/blocks';
 import { bedrockBlockStateToJava, javaBlockStateToBedrock } from '@jsprismarine/mapping';
 
 import { defineFamily } from '../family';
-import { bottomCenterOf, CARDINAL_DIRECTIONS, faceOfFacingDirection, offset, opposite } from '../geometry';
+import { CARDINAL_DIRECTIONS, centerOf, faceOfFacingDirection, offset, opposite } from '../geometry';
 import type { HorizontalFace } from '../geometry';
 import { AIR, isWater, isWaterOrWaterPlant } from '../identifiers';
 import type { GrowingPlantHead } from '../rules/growth';
@@ -34,7 +34,7 @@ import {
     popWithoutGround,
     popWithoutSupport
 } from '../rules/support';
-import { bareName, hasState, setStates, sibling, stateBoolean, stateNumber } from '../state';
+import { bareName, hasState, setStates, sibling, stateBoolean, stateNumber, stateString } from '../state';
 import type { WorldActions } from '../world';
 import { dropSelf, selfDrop } from './shared';
 
@@ -546,11 +546,50 @@ export const leavesFamily = defineFamily(
     }
 );
 
+/** The ticks frogspawn waits to hatch after it is placed, Java's `FrogspawnBlock` hatch delay. */
+const FROGSPAWN_HATCH_TICKS = { min: 3600, max: 12_000 } as const;
+
+/**
+ * Where across its block a tadpole swims out of frogspawn, kept off the block's edges.
+ *
+ * @javaSource FrogspawnBlock.getRandomTadpolePositionOffset
+ */
+const tadpoleOffset = (world: WorldActions): number => Math.min(0.8, Math.max(0.2, world.random()));
+
+/**
+ * Hatches frogspawn on its scheduled tick: it goes, and two to five tadpoles swim out into the
+ * water under it. Frogspawn nothing holds up any more just goes.
+ *
+ * @javaSource FrogspawnBlock.tick
+ * @javaSource FrogspawnBlock.spawnTadpoles
+ */
+const hatchFrogspawn = (world: WorldActions, block: HookBlock): void => {
+    const supported = hasPlantSupport(world, block);
+    breakBlock(world, block);
+    if (!supported) return;
+    world.playSound(block.position, 'block.frogspawn.hatch');
+    const tadpoles = 2 + Math.floor(world.random() * 4);
+    for (let tadpole = 0; tadpole < tadpoles; tadpole += 1) {
+        const x = block.position.x + tadpoleOffset(world);
+        const z = block.position.z + tadpoleOffset(world);
+        world.spawnEntity({ x, y: block.position.y - 0.5, z }, 'minecraft:tadpole');
+    }
+};
+
 /** The one-block plants that need ground under them. */
 export const floraFamily = defineFamily(
     'jsprismarine:flora',
-    'Pops without soil below, keeps the two halves of a tall plant together, and marks an entity that walks into a wither rose. The effect itself is the entity runtime.',
+    'Pops without soil below, keeps the two halves of a tall plant together, hatches frogspawn on its scheduled tick, and marks an entity that walks into a wither rose. The effect itself is the entity runtime.',
     {
+        /** @javaSource FrogspawnBlock.onPlace */
+        onPlace: (event, world) => {
+            if (bareName(event.block.identifier) !== 'frog_spawn') return;
+            const { min, max } = FROGSPAWN_HATCH_TICKS;
+            world.scheduleTick(event.block.position, min + Math.floor(world.random() * (max - min)));
+        },
+        onTick: (event, world) => {
+            if (bareName(event.block.identifier) === 'frog_spawn') hatchFrogspawn(world, event.block);
+        },
         onNeighborChanged: (event, world) => {
             if (stateBoolean(event.block, 'upper_block_bit')) {
                 if (event.face !== 'down') return;
@@ -898,40 +937,116 @@ const teleportDragonEgg = (world: WorldActions, block: HookBlock): void => {
     }
 };
 
-/** Turtle eggs, sniffer eggs and frogspawn, and the dragon egg. */
+/** The cracks an egg goes through, Bedrock's `cracked_state` for Java's `hatch` 0 to 2. */
+const CRACKS = ['no_cracks', 'cracked', 'max_cracked'] as const;
+
+/** The event that starts a hatchling as a baby, in Bedrock's turtle and sniffer files. */
+const BORN = 'minecraft:entity_born';
+
+/**
+ * Moves an egg one crack on, or hatches it once it has all of them.
+ *
+ * @returns Whether the egg hatched, which leaves its position empty.
+ */
+const crackOrHatch = (world: WorldActions, block: HookBlock): boolean => {
+    const cracked = stateString(block, 'cracked_state');
+    const crack = CRACKS.findIndex((state) => state === cracked);
+    const next = CRACKS[crack + 1];
+    if (next !== undefined) {
+        setStates(world, block, { cracked_state: next });
+        return false;
+    }
+    breakBlock(world, block);
+    return true;
+};
+
+/**
+ * The ticks a sniffer egg waits for its next crack: a third of a day, or of half a day on the moss
+ * that hurries it, and up to 300 more.
+ *
+ * @javaSource SnifferEggBlock.onPlace
+ */
+const snifferEggDelay = (world: WorldActions, block: HookBlock): number => {
+    const below = world.getBlock(offset(block.position, 'down'));
+    const boosted = below !== undefined && world.hasBlockTag?.(below, 'minecraft:sniffer_egg_hatch_boost') === true;
+    return Math.floor((boosted ? 12_000 : 24_000) / 3) + Math.floor(world.random() * 300);
+};
+
+/**
+ * The stretch before dawn in which every random tick moves a turtle egg's hatching on: the
+ * `minecraft:gameplay/turtle_egg_hatch_chance` track of `data/minecraft/timeline/day.json`, which
+ * is 1 from 21062 and 0.002 from 21905.
+ */
+const TURTLE_HATCH_HOURS = { from: 21_062, until: 21_905, chance: 1, otherwise: 0.002 } as const;
+
+/**
+ * Whether a turtle egg's random tick moves its hatching on: always just before dawn, and once in
+ * 500 at any other time.
+ *
+ * @javaSource TurtleEggBlock.shouldUpdateHatchLevel
+ */
+const turtleEggMovesOn = (world: WorldActions): boolean => {
+    const time = world.dayTime?.() ?? 6000;
+    const before = time >= TURTLE_HATCH_HOURS.from && time < TURTLE_HATCH_HOURS.until;
+    const chance = before ? TURTLE_HATCH_HOURS.chance : TURTLE_HATCH_HOURS.otherwise;
+    return chance > 0 && world.random() < chance;
+};
+
+/** How many eggs a turtle egg block holds, Bedrock's `turtle_egg_count` for Java's `eggs`. */
+const TURTLE_EGG_COUNTS = ['one_egg', 'two_egg', 'three_egg', 'four_egg'] as const;
+
+/**
+ * A turtle egg cracks on sand when its hour comes, and hatches a baby turtle for each egg in it,
+ * side by side along the block.
+ *
+ * @javaSource TurtleEggBlock.randomTick
+ */
+const tickTurtleEgg = (world: WorldActions, block: HookBlock): void => {
+    const below = world.getBlock(offset(block.position, 'down'));
+    if (below === undefined || world.hasBlockTag?.(below, 'minecraft:sand') !== true) return;
+    if (!turtleEggMovesOn(world)) return;
+    const count = stateString(block, 'turtle_egg_count');
+    const eggs = TURTLE_EGG_COUNTS.findIndex((state) => state === count) + 1;
+    if (!crackOrHatch(world, block)) return;
+    const { x, y, z } = block.position;
+    for (let egg = 0; egg < Math.max(1, eggs); egg += 1) {
+        world.spawnEntity({ x: x + 0.3 + egg * 0.2, y, z: z + 0.3 }, 'minecraft:turtle', undefined, { event: BORN });
+    }
+};
+
+/** Turtle eggs and sniffer eggs, and the dragon egg. */
 export const eggFamily = defineFamily(
     'jsprismarine:egg',
-    'Cracks through cracked_state on a random tick and hatches the entity when it is fully cracked, and a dragon egg teleports away when used.',
+    'Cracks a turtle egg on sand on a random tick, at its hour before dawn and rarely otherwise, and a sniffer egg on a scheduled tick sooner on moss, hatching babies from the last crack; a dragon egg teleports away when used.',
     {
         onPlayerInteract: (event, world) => {
             if (bareName(event.block.identifier) !== 'dragon_egg') return undefined;
             teleportDragonEgg(world, event.block);
             return true;
         },
+        onPlace: (event, world) => {
+            if (bareName(event.block.identifier) !== 'sniffer_egg') return;
+            world.scheduleTick(event.block.position, snifferEggDelay(world, event.block));
+        },
+        /**
+         * A sniffer egg cracks on each scheduled tick and hatches a baby sniffer from its middle,
+         * facing anywhere, after the last.
+         *
+         * @javaSource SnifferEggBlock.tick
+         */
+        onTick: (event, world) => {
+            if (bareName(event.block.identifier) !== 'sniffer_egg') return;
+            if (!crackOrHatch(world, event.block)) {
+                world.scheduleTick(event.block.position, snifferEggDelay(world, event.block));
+                return;
+            }
+            world.spawnEntity(centerOf(event.block.position), 'minecraft:sniffer', undefined, {
+                event: BORN,
+                yaw: world.random() * 360 - 180
+            });
+        },
         onRandomTick: (event, world) => {
-            if (bareName(event.block.identifier) === 'frogspawn') {
-                if (world.random() >= 1 / 100) return;
-                breakBlock(world, event.block);
-                world.spawnEntity(bottomCenterOf(event.block.position), 'minecraft:tadpole');
-                return;
-            }
-            if (!hasState(event.block, 'cracked_state')) return;
-            if (world.random() >= 1 / 500) return;
-
-            const cracked = event.block.states['cracked_state'];
-            if (cracked === 'no_cracks') {
-                setStates(world, event.block, { cracked_state: 'cracked' });
-                return;
-            }
-            if (cracked === 'cracked') {
-                setStates(world, event.block, { cracked_state: 'max_cracked' });
-                return;
-            }
-
-            const hatchling =
-                bareName(event.block.identifier) === 'sniffer_egg' ? 'minecraft:sniffer' : 'minecraft:turtle';
-            breakBlock(world, event.block);
-            world.spawnEntity(bottomCenterOf(event.block.position), hatchling);
+            if (bareName(event.block.identifier) === 'turtle_egg') tickTurtleEgg(world, event.block);
         },
         onEntityFallOn: (event, world) => {
             if (bareName(event.block.identifier) !== 'turtle_egg') return;

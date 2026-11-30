@@ -263,7 +263,7 @@ export const BLOCK_FAMILIES: readonly BlockFamilyRule[] = [
             'suspicious_'
         ]
     },
-    { behavior: 'jsprismarine:egg', contains: ['egg', 'frogspawn'] },
+    { behavior: 'jsprismarine:egg', contains: ['egg'] },
     { behavior: 'jsprismarine:dripstone', contains: ['dripstone', 'amethyst', 'budding', 'sulfur_spike'] },
     { behavior: 'jsprismarine:dripleaf', contains: ['dripleaf', 'spore_blossom'] },
     {

@@ -444,6 +444,10 @@
         "Fox$FoxPounceGoal.tick": "net/minecraft/world/entity/animal/fox/Fox$FoxPounceGoal.tick()V",
         "FrogAi.initMemories": "net/minecraft/world/entity/animal/frog/FrogAi.initMemories(Lnet/minecraft/world/entity/animal/frog/Frog;Lnet/minecraft/util/RandomSource;)V",
         "FrogAttackablesSensor.TARGET_DETECTION_DISTANCE": "net/minecraft/world/entity/ai/sensing/FrogAttackablesSensor.TARGET_DETECTION_DISTANCE",
+        "FrogspawnBlock.getRandomTadpolePositionOffset": "net/minecraft/world/level/block/FrogspawnBlock.getRandomTadpolePositionOffset(Lnet/minecraft/util/RandomSource;)D",
+        "FrogspawnBlock.onPlace": "net/minecraft/world/level/block/FrogspawnBlock.onPlace(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Z)V",
+        "FrogspawnBlock.spawnTadpoles": "net/minecraft/world/level/block/FrogspawnBlock.spawnTadpoles(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/util/RandomSource;)V",
+        "FrogspawnBlock.tick": "net/minecraft/world/level/block/FrogspawnBlock.tick(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/util/RandomSource;)V",
         "GateBehavior$OrderPolicy.$VALUES": "net/minecraft/world/entity/ai/behavior/GateBehavior$OrderPolicy.$VALUES",
         "GateBehavior$RunningPolicy.$VALUES": "net/minecraft/world/entity/ai/behavior/GateBehavior$RunningPolicy.$VALUES",
         "GlazedTerracottaBlock.getStateForPlacement": "net/minecraft/world/level/block/GlazedTerracottaBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;",
@@ -855,6 +859,8 @@
         "SnifferAi$Sniffing.checkExtraStartConditions": "net/minecraft/world/entity/animal/sniffer/SnifferAi$Sniffing.checkExtraStartConditions(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/animal/sniffer/Sniffer;)Z",
         "SnifferAi$Sniffing.start": "net/minecraft/world/entity/animal/sniffer/SnifferAi$Sniffing.start(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/animal/sniffer/Sniffer;J)V",
         "SnifferAi$Sniffing.stop": "net/minecraft/world/entity/animal/sniffer/SnifferAi$Sniffing.stop(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/animal/sniffer/Sniffer;J)V",
+        "SnifferEggBlock.onPlace": "net/minecraft/world/level/block/SnifferEggBlock.onPlace(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Z)V",
+        "SnifferEggBlock.tick": "net/minecraft/world/level/block/SnifferEggBlock.tick(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/util/RandomSource;)V",
         "SnowLayerBlock.canSurvive": "net/minecraft/world/level/block/SnowLayerBlock.canSurvive(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;)Z",
         "SonicBoom.setCooldown": "net/minecraft/world/entity/ai/behavior/warden/SonicBoom.setCooldown(Lnet/minecraft/world/entity/LivingEntity;I)V",
         "SoundEvent.STREAM_CODEC": "net/minecraft/sounds/SoundEvent.STREAM_CODEC",
@@ -959,6 +965,8 @@
         "TripWireBlock.updateShape": "net/minecraft/world/level/block/TripWireBlock.updateShape(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/world/level/ScheduledTickAccess;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/util/RandomSource;)Lnet/minecraft/world/level/block/state/BlockState;",
         "TripWireHookBlock.canSurvive": "net/minecraft/world/level/block/TripWireHookBlock.canSurvive(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;)Z",
         "TripWireHookBlock.getStateForPlacement": "net/minecraft/world/level/block/TripWireHookBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;",
+        "TurtleEggBlock.randomTick": "net/minecraft/world/level/block/TurtleEggBlock.randomTick(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/util/RandomSource;)V",
+        "TurtleEggBlock.shouldUpdateHatchLevel": "net/minecraft/world/level/block/TurtleEggBlock.shouldUpdateHatchLevel(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;)Z",
         "UniformInt.of": "net/minecraft/util/valueproviders/UniformInt.of(II)Lnet/minecraft/util/valueproviders/UniformInt;",
         "UseCooldown.STREAM_CODEC": "net/minecraft/world/item/component/UseCooldown.STREAM_CODEC",
         "Util.getRandom([Ljava/lang/Object;Lnet/minecraft/util/RandomSource;)Ljava/lang/Object;": "net/minecraft/util/Util.getRandom([Ljava/lang/Object;Lnet/minecraft/util/RandomSource;)Ljava/lang/Object;",
@@ -3947,6 +3955,18 @@
             "26.3": "sha256:e2fc46a8396352fa38c5f8ea8c7e2ab8d329c761726c18c52f829412cee9b4ce",
             "26.4-pre-1": "sha256:e2fc46a8396352fa38c5f8ea8c7e2ab8d329c761726c18c52f829412cee9b4ce"
         },
+        "net/minecraft/world/level/block/FrogspawnBlock.getRandomTadpolePositionOffset(Lnet/minecraft/util/RandomSource;)D": {
+            "26.3": "sha256:7a7161a5d735e61e78a5888a63a7fccf396621c943164b7b19044621ea9b2f9b"
+        },
+        "net/minecraft/world/level/block/FrogspawnBlock.onPlace(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Z)V": {
+            "26.3": "sha256:2368688ae1dcc6d9c0d624934f0a3cbd289d967ae1de838026be981dfc4650c4"
+        },
+        "net/minecraft/world/level/block/FrogspawnBlock.spawnTadpoles(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/util/RandomSource;)V": {
+            "26.3": "sha256:df709039aee83be23abf27b7cc53f14af2b49f737615821cd5b7e356da9c8838"
+        },
+        "net/minecraft/world/level/block/FrogspawnBlock.tick(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/util/RandomSource;)V": {
+            "26.3": "sha256:3b8a9a68ddf0e50e450962c02ee843b49841bf8ba0a9c88eb69a0731c35af748"
+        },
         "net/minecraft/world/level/block/GlazedTerracottaBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;": {
             "26.3": "sha256:e808acf83236c66efb444609a9b54c471ec51f2cba0c97827674df8965489f07",
             "26.4-pre-1": "sha256:e808acf83236c66efb444609a9b54c471ec51f2cba0c97827674df8965489f07"
@@ -4133,6 +4153,12 @@
             "26.3": "sha256:02aac27dbc3cd794359e88c8395b90b950f105cb9ec7587731df8b363b63557e",
             "26.4-pre-1": "sha256:02aac27dbc3cd794359e88c8395b90b950f105cb9ec7587731df8b363b63557e"
         },
+        "net/minecraft/world/level/block/SnifferEggBlock.onPlace(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Z)V": {
+            "26.3": "sha256:322e36bb7e2c0d3923e307d770207834bd47a2df7f4d68decbde5ff1c2e1ff44"
+        },
+        "net/minecraft/world/level/block/SnifferEggBlock.tick(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/util/RandomSource;)V": {
+            "26.3": "sha256:1dc9b029ef9d5f85399900f21639a8c9b075a92c0d05c9f3bda5bd208d3c558f"
+        },
         "net/minecraft/world/level/block/SnowLayerBlock.canSurvive(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;)Z": {
             "26.3": "sha256:513ea284fa2468b2848cd1f029088c34b27fe608c526ad7e6a19f01e23cb3312"
         },
@@ -4227,6 +4253,12 @@
         "net/minecraft/world/level/block/TripWireHookBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;": {
             "26.3": "sha256:f15d7fb8691e5f568eb83b7a721cffb675f9c93ab83520884c5341e64774e041",
             "26.4-pre-1": "sha256:f15d7fb8691e5f568eb83b7a721cffb675f9c93ab83520884c5341e64774e041"
+        },
+        "net/minecraft/world/level/block/TurtleEggBlock.randomTick(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/util/RandomSource;)V": {
+            "26.3": "sha256:231c1a16eb1e7767cde669f237650e16720bd13941db710c48c4f2cfc8c757f4"
+        },
+        "net/minecraft/world/level/block/TurtleEggBlock.shouldUpdateHatchLevel(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;)Z": {
+            "26.3": "sha256:fafcf7a61d1eab68aa985637053cb3675573e7e728444efae019f75bf121b6b8"
         },
         "net/minecraft/world/level/block/VaultBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;": {
             "26.3": "sha256:d819532d0fb4beea63b21bdb7d15116449454bbc13fe1d0f6f123ed327361350",

@@ -525,6 +525,26 @@ describe('cropFamily: cocoa', () => {
     });
 });
 
+describe('floraFamily: frogspawn', () => {
+    it("hatches two to five tadpoles into the water under it on its scheduled tick, as Java's FrogspawnBlock does", () => {
+        const harness = bindFamily(floraFamily, 'minecraft:frog_spawn');
+        harness.dimension.set(ground, 'minecraft:water');
+        harness.dimension.set(plant, 'minecraft:frog_spawn');
+        harness.dimension.queueRandom(0);
+        harness.place(plant);
+        expect(harness.dimension.scheduled.at(-1)?.delay).toBe(3600);
+
+        // The last of the count's range, then the offsets of each tadpole.
+        harness.dimension.queueRandom(0.99, ...Array.from({ length: 10 }, () => 0.5));
+        harness.tick(plant);
+
+        expect(harness.dimension.identifierAt(plant)).toBe(AIR);
+        const tadpoles = harness.dimension.entities.filter((entity) => entity.identifier === 'minecraft:tadpole');
+        expect(tadpoles).toHaveLength(5);
+        expect(tadpoles[0]?.position).toEqual({ x: 0.5, y: 0.5, z: 0.5 });
+    });
+});
+
 describe('floraFamily', () => {
     it("keeps a lily pad on water and pops it off anything else, as Java's WaterlilyBlock does", () => {
         const harness = bindFamily(floraFamily, 'minecraft:waterlily');
@@ -956,9 +976,8 @@ describe('climbingFamily', () => {
 
     it("takes off only the face that lost its support, as Java's MultifaceBlock.updateShape does", () => {
         const harness = bindFamily(climbingFamily, 'minecraft:glow_lichen');
-        const east = { x: 1, y: 1, z: 0 };
         const west = { x: -1, y: 1, z: 0 };
-        // East is 32 and west 8 in Bedrock's direction order.
+        // East is 32 and west 8 in Bedrock's direction order; nothing stands to the east.
         harness.dimension.set(plant, 'minecraft:glow_lichen', { multi_face_direction_bits: 40 });
         harness.dimension.set(west, 'minecraft:jungle_log');
 
@@ -1158,18 +1177,59 @@ describe('dripleafFamily', () => {
 });
 
 describe('eggFamily', () => {
-    it('cracks twice and then hatches a turtle', () => {
+    it("cracks twice on sand and then hatches a baby turtle for each egg, as Java's TurtleEggBlock does", () => {
         const harness = bindFamily(eggFamily, 'minecraft:turtle_egg');
+        harness.dimension.tag('minecraft:sand', 'minecraft:sand');
+        harness.dimension.set(ground, 'minecraft:sand');
         harness.dimension.set(plant, 'minecraft:turtle_egg', {
             cracked_state: 'no_cracks',
-            turtle_egg_count: 'one_egg'
+            turtle_egg_count: 'two_egg'
         });
         harness.dimension.queueRandom(0, 0, 0);
 
         harness.randomTicks(plant, 3);
 
         expect(harness.dimension.identifierAt(plant)).toBe(AIR);
-        expect(harness.dimension.entities.map((entity) => entity.identifier)).toEqual(['minecraft:turtle']);
+        expect(harness.dimension.entities.map((entity) => [entity.identifier, entity.options?.event])).toEqual([
+            ['minecraft:turtle', 'minecraft:entity_born'],
+            ['minecraft:turtle', 'minecraft:entity_born']
+        ]);
+    });
+
+    it('stays put off sand, and moves on every tick in the hour before dawn', () => {
+        const offSand = bindFamily(eggFamily, 'minecraft:turtle_egg');
+        offSand.dimension.tag('minecraft:sand', 'minecraft:sand');
+        offSand.dimension.set(ground, 'minecraft:dirt');
+        offSand.dimension.set(plant, 'minecraft:turtle_egg', { cracked_state: 'no_cracks' });
+        offSand.dimension.queueRandom(0);
+        offSand.randomTick(plant);
+        expect(offSand.dimension.stateAt(plant, 'cracked_state')).toBe('no_cracks');
+
+        const dawn = bindFamily(eggFamily, 'minecraft:turtle_egg');
+        dawn.dimension.tag('minecraft:sand', 'minecraft:sand');
+        dawn.dimension.set(ground, 'minecraft:sand');
+        dawn.dimension.set(plant, 'minecraft:turtle_egg', { cracked_state: 'no_cracks' });
+        // A roll no ordinary hour passes, which the hour before dawn passes all the same.
+        dawn.dimension.time = 21_500;
+        dawn.dimension.queueRandom(0.99);
+        dawn.randomTick(plant);
+        expect(dawn.dimension.stateAt(plant, 'cracked_state')).toBe('cracked');
+    });
+
+    it("cracks a sniffer egg on scheduled ticks and hatches a baby sniffer, as Java's SnifferEggBlock does", () => {
+        const harness = bindFamily(eggFamily, 'minecraft:sniffer_egg');
+        harness.dimension.set(plant, 'minecraft:sniffer_egg', { cracked_state: 'no_cracks' });
+        harness.dimension.queueRandom(0);
+        harness.place(plant);
+        // A third of a day, on ground that does not hurry it.
+        expect(harness.dimension.scheduled.at(-1)?.delay).toBe(8000);
+
+        for (let tick = 0; tick < 3; tick += 1) harness.tick(plant);
+
+        expect(harness.dimension.identifierAt(plant)).toBe(AIR);
+        expect(harness.dimension.entities.map((entity) => [entity.identifier, entity.options?.event])).toEqual([
+            ['minecraft:sniffer', 'minecraft:entity_born']
+        ]);
     });
 
     it('breaks when something lands on it', () => {
