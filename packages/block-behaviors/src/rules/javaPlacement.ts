@@ -514,6 +514,20 @@ const javaNeighbor = (input: PlacementInput, face: BlockFace): JavaState | undef
 };
 
 /**
+ * A huge mushroom block shows its outside on every face but those against the same block.
+ *
+ * @javaSource HugeMushroomBlock.getStateForPlacement
+ * @javaVerified vectors
+ */
+const hugeMushroom: PlacementRule = (input, java) =>
+    withProperties(
+        java,
+        Object.fromEntries(
+            BLOCK_FACES.map((face) => [face, javaNeighbor(input, face)?.name === java.name ? 'false' : 'true'])
+        )
+    );
+
+/**
  * A big dripleaf continues the facing of the dripleaf or stem it grows on, and otherwise faces
  * the placer.
  *
@@ -727,7 +741,8 @@ const RULES = {
     AbstractBedBlock: bed,
     BaseCoralPlantTypeBlock: coralPlant,
     MangrovePropaguleBlock: (_input, java) => withProperties(java, { age: '4' }),
-    MultifaceBlock: multiface
+    MultifaceBlock: multiface,
+    HugeMushroomBlock: hugeMushroom
 } as const satisfies Readonly<Record<string, PlacementRule>>;
 
 /** The name of a Java class with a rule here. */
@@ -787,7 +802,10 @@ const EXACT: Readonly<Record<string, PlacementRuleName>> = {
     redstone_wall_torch: 'RedstoneWallTorchBlock',
     glow_lichen: 'MultifaceBlock',
     resin_clump: 'MultifaceBlock',
-    sculk_vein: 'MultifaceBlock'
+    sculk_vein: 'MultifaceBlock',
+    brown_mushroom_block: 'HugeMushroomBlock',
+    red_mushroom_block: 'HugeMushroomBlock',
+    mushroom_stem: 'HugeMushroomBlock'
 };
 
 /** Suffix rules, longest first so a wall variant wins over its standing block. */

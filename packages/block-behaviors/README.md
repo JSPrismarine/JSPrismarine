@@ -313,7 +313,7 @@ basalt, deepslate, bone blocks, chains and froglights turn like logs whatever fa
 
 | Family | Blocks | Hooks | What it does |
 | --- | --- | --- | --- |
-| `plain_block` | <!-- fact:blockBehaviors.blocks.plain_block -->207<!-- /fact --> | <!-- fact:blockBehaviors.hooks.plain_block -->onBreak<!-- /fact --> | A full cube that proposes itself as a drop; the content break host applies the correct-tool rule. |
+| `plain_block` | <!-- fact:blockBehaviors.blocks.plain_block -->207<!-- /fact --> | <!-- fact:blockBehaviors.hooks.plain_block -->onBreak, onNeighborChanged, survivesPlacement<!-- /fact --> | A full cube that proposes itself as a drop; the content break host applies the correct-tool rule. |
 | `inert` | <!-- fact:blockBehaviors.blocks.inert -->199<!-- /fact --> | <!-- fact:blockBehaviors.hooks.inert -->none<!-- /fact --> | No hooks. The engine and editor blocks whose behavior is not a block behavior. |
 | `slab` | <!-- fact:blockBehaviors.blocks.slab -->109<!-- /fact --> | <!-- fact:blockBehaviors.hooks.slab -->onPlace, onBreak, onRandomTick, onPlayerInteract, survivesPlacement<!-- /fact --> | Takes its half from where the click landed, waxes and scrapes, and oxidizes when it is copper; the placement decides a merge into the double block. |
 | `stairs` | <!-- fact:blockBehaviors.blocks.stairs -->97<!-- /fact --> | <!-- fact:blockBehaviors.hooks.stairs -->onPlace, onBreak, onNeighborChanged, onRandomTick, onPlayerInteract, survivesPlacement<!-- /fact --> | Turns to the placer, flips upside down for a click in the upper half, recomputes minecraft:corner on placement and on every neighbor change, and oxidizes when it is copper. |

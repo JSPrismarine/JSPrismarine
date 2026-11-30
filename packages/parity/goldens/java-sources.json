@@ -472,6 +472,8 @@
         "HoglinAi.wasHurtBy": "net/minecraft/world/entity/monster/hoglin/HoglinAi.wasHurtBy(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/monster/hoglin/Hoglin;Lnet/minecraft/world/entity/LivingEntity;)V",
         "HoglinBase.throwTarget": "net/minecraft/world/entity/monster/hoglin/HoglinBase.throwTarget(Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/world/entity/LivingEntity;)V",
         "HopperBlock.getStateForPlacement": "net/minecraft/world/level/block/HopperBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;",
+        "HugeMushroomBlock.getStateForPlacement": "net/minecraft/world/level/block/HugeMushroomBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;",
+        "HugeMushroomBlock.updateShape": "net/minecraft/world/level/block/HugeMushroomBlock.updateShape(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/world/level/ScheduledTickAccess;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/util/RandomSource;)Lnet/minecraft/world/level/block/state/BlockState;",
         "Identifier.bySeparator": "net/minecraft/resources/Identifier.bySeparator(Ljava/lang/String;C)Lnet/minecraft/resources/Identifier;",
         "Identifier.read(Ljava/lang/String;)Lcom/mojang/serialization/DataResult;": "net/minecraft/resources/Identifier.read(Ljava/lang/String;)Lcom/mojang/serialization/DataResult;",
         "Inventory.getSuitableHotbarSlot": "net/minecraft/world/entity/player/Inventory.getSuitableHotbarSlot()I",
@@ -3931,6 +3933,12 @@
         "net/minecraft/world/level/block/HopperBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;": {
             "26.3": "sha256:fe0efadc5a6ec33c9e819560922f84eea61963a72a8c1968794d6f852418283c",
             "26.4-pre-1": "sha256:fe0efadc5a6ec33c9e819560922f84eea61963a72a8c1968794d6f852418283c"
+        },
+        "net/minecraft/world/level/block/HugeMushroomBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;": {
+            "26.3": "sha256:5882ec377b19464f24045c7fc5c85530223a2b4ffef3324bbe543c412a51f426"
+        },
+        "net/minecraft/world/level/block/HugeMushroomBlock.updateShape(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/world/level/ScheduledTickAccess;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/util/RandomSource;)Lnet/minecraft/world/level/block/state/BlockState;": {
+            "26.3": "sha256:0cc7d0d70da0bc31b85f194cbc00c63be07ff57381730a8d672469bf6fa17374"
         },
         "net/minecraft/world/level/block/LadderBlock.canAttachTo(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;)Z": {
             "26.3": "sha256:28b4cb1bd3cc03905ae3bbbb72bef8a8215370cb4bfdd027fdbc070fbac8d750",

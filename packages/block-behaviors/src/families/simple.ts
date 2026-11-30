@@ -3,11 +3,12 @@
  * engine blocks that do nothing, glass, pillars, ores and the Education
  * chemistry set.
  */
-import type { HookBlock } from '@jsprismarine/blocks';
+import type { BlockFace, HookBlock } from '@jsprismarine/blocks';
+import { bedrockBlockStateToJava, javaBlockStateToBedrock } from '@jsprismarine/mapping';
 
 import { defineFamily } from '../family';
 import { hasSilkTouch } from '../rules/heldItem';
-import { bareName, sibling } from '../state';
+import { bareName, hasState, sibling } from '../state';
 import type { ItemDrop, WorldActions } from '../world';
 import { dropAll, dropSelf } from './shared';
 
@@ -51,11 +52,32 @@ export const ORE_DROPS: Readonly<Record<string, OreDrop>> = {
     deepslate_emerald_ore: ore('minecraft:emerald', 4)
 };
 
-/** A full cube with nothing to decide but what it drops. */
+/**
+ * Turns a huge mushroom block's face inward against the same block beside it, the only change
+ * Java's `updateShape` makes to one: a face never turns back out.
+ *
+ * @javaSource HugeMushroomBlock.updateShape
+ */
+const turnHugeMushroomFace = (world: WorldActions, block: HookBlock, face: BlockFace, neighbor: HookBlock): void => {
+    if (neighbor.identifier !== block.identifier) return;
+    const java = bedrockBlockStateToJava(block.identifier, block.states);
+    if (java.kind !== 'mapped') return;
+    if (java.java.properties[face] !== 'true') return;
+    const turned = javaBlockStateToBedrock(java.java.name, { ...java.java.properties, [face]: 'false' });
+    if (turned.kind !== 'mapped' && turned.kind !== 'loss') return;
+    world.setBlock(block.position, turned.bedrock.name, { ...turned.bedrock.states });
+};
+
+/** A full cube with nothing to decide but what it drops, and a huge mushroom block's faces. */
 export const plainBlockFamily = defineFamily(
     'jsprismarine:plain_block',
-    'A full cube that proposes itself as its drop; the content break host applies the correct-tool rule.',
+    'A full cube that proposes itself as its drop; the content break host applies the correct-tool rule. A huge mushroom block turns a face inward against the same block.',
     {
+        onNeighborChanged: (event, world) => {
+            if (hasState(event.block, 'huge_mushroom_bits')) {
+                turnHugeMushroomFace(world, event.block, event.face, event.neighbor);
+            }
+        },
         onBreak: (event, world) => {
             dropSelf(world, event.brokenBlock);
         }

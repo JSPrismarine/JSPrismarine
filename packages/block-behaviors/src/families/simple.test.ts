@@ -1,4 +1,5 @@
 import type { BlockStateValue } from '@jsprismarine/blocks';
+import { bedrockBlockStateToJava } from '@jsprismarine/mapping';
 import { describe, expect, it } from 'vitest';
 
 import { familyHooks } from '../family';
@@ -19,6 +20,29 @@ const requiresTool = {
 };
 
 describe('plainBlockFamily', () => {
+    it("turns a huge mushroom block's face inward against the same block, as Java's updateShape does", () => {
+        const harness = bindFamily(plainBlockFamily, 'minecraft:red_mushroom_block');
+        const east = { x: 1, y: 0, z: 0 };
+        const javaFaces = () => {
+            const java = bedrockBlockStateToJava(
+                'minecraft:red_mushroom_block',
+                harness.dimension.block(position).states
+            );
+            return java.kind === 'mapped' ? java.java.properties : undefined;
+        };
+        // 3 is a cap's corner with its outside up, north and east, a pattern Bedrock can spell
+        // with east turned in as well.
+        harness.dimension.set(position, 'minecraft:red_mushroom_block', { huge_mushroom_bits: 3 });
+        harness.dimension.set(east, 'minecraft:stone');
+        harness.neighborChanged(position, 'east');
+        expect(javaFaces()).toMatchObject({ up: 'true', north: 'true', east: 'true' });
+
+        harness.dimension.set(east, 'minecraft:red_mushroom_block', { huge_mushroom_bits: 14 });
+        harness.neighborChanged(position, 'east');
+
+        expect(javaFaces()).toMatchObject({ up: 'true', north: 'true', east: 'false' });
+    });
+
     it('drops itself when it is broken', () => {
         const harness = bindFamily(plainBlockFamily, 'minecraft:white_wool');
         harness.dimension.set(position, 'minecraft:white_wool');
