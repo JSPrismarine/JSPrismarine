@@ -8,6 +8,7 @@ import EmoteListHandler from './handler/EmoteListHandler';
 import InventoryTransactionHandler from './handler/InventoryTransactionHandler';
 import ItemStackRequestHandler from './handler/ItemStackRequestHandler';
 import LoginHandler from './handler/LoginHandler';
+import BlockActorDataHandler from './handler/BlockActorDataHandler';
 import MapCreateLockedCopyHandler from './handler/MapCreateLockedCopyHandler';
 import MapInfoRequestHandler from './handler/MapInfoRequestHandler';
 import ModalFormResponseHandler from './handler/ModalFormResponseHandler';
@@ -52,6 +53,7 @@ export {
     InventoryTransactionHandler,
     ItemStackRequestHandler,
     LoginHandler,
+    BlockActorDataHandler,
     MapCreateLockedCopyHandler,
     MapInfoRequestHandler,
     ModalFormResponseHandler,

@@ -18,6 +18,9 @@
  */
 import type { CommandBlockState } from '@jsprismarine/block-behaviors/families/commandBlock';
 import { COMMAND_BLOCK_FIELD } from '@jsprismarine/block-behaviors/families/commandBlock';
+import { SIGN_FIELD, signStateOf } from '@jsprismarine/block-behaviors/rules/sign';
+import type { SignFace, SignState } from '@jsprismarine/block-behaviors/rules/sign';
+import { bedrockSignTextColorOf, javaSignTextColorOf } from '@jsprismarine/mapping';
 import { NBTTagCompound, Types } from '@jsprismarine/nbt';
 
 import type { BlockEntityData, ContentPosition } from '../content/world/adapter';
@@ -193,6 +196,38 @@ const dyeIndexFromNbt = (nbt: NBTTagCompound): number | undefined => {
     return native.width === 'byte' ? nbt.getByte(native.tag, 0) : nbt.getNumber(native.tag, 0);
 };
 
+/** The two block entities a sign keeps its faces in, a standing or wall sign's and a hanging one's. */
+const SIGN_IDS: ReadonlySet<string> = new Set(['Sign', 'HangingSign']);
+
+/** Bedrock's `SignTextColor` for a face nobody colored, which is black. */
+const BLACK_SIGN_TEXT = 0xff000000 | 0;
+
+/** One of a sign's faces out of Bedrock's `FrontText` or `BackText`. */
+const signFaceFromNbt = (face: NBTTagCompound | null): SignFace => ({
+    text: face?.getString('Text', '') ?? '',
+    color: javaSignTextColorOf(face?.getNumber('SignTextColor', BLACK_SIGN_TEXT) ?? BLACK_SIGN_TEXT) ?? 'black',
+    glowing: (face?.getByte('IgnoreLighting', 0) ?? 0) === 1
+});
+
+/** A sign's faces and wax out of Bedrock's own tags, or undefined for any other block entity. */
+const signFromNbt = (nbt: NBTTagCompound): SignState | undefined => {
+    if (!SIGN_IDS.has(nbt.getString('id', ''))) return undefined;
+    return {
+        waxed: nbt.getByte('IsWaxed', 0) === 1,
+        front: signFaceFromNbt(nbt.getCompound('FrontText', false)),
+        back: signFaceFromNbt(nbt.getCompound('BackText', false))
+    };
+};
+
+/** Writes one face into its compound, leaving the tags of it the record does not describe. */
+const applySignFaceToNbt = (nbt: NBTTagCompound, tag: string, face: SignFace): void => {
+    const compound = nbt.getCompound(tag, false) ?? new NBTTagCompound(tag);
+    compound.addValue('Text', new Types.StringVal(face.text));
+    compound.addValue('SignTextColor', new Types.NumberVal(bedrockSignTextColorOf(face.color) ?? BLACK_SIGN_TEXT));
+    compound.addValue('IgnoreLighting', new Types.ByteVal(face.glowing ? 1 : 0));
+    nbt.addValue(tag, compound);
+};
+
 /**
  * The record a behavior reads, out of the compound a chunk holds.
  *
@@ -224,7 +259,11 @@ export const blockEntityRecord = (nbt: NBTTagCompound): BlockEntityData => {
                   ...(typeof commandBlock.successCount === 'number' ? { analogOutput: commandBlock.successCount } : {})
               };
 
-    return items === undefined ? withCommandBlock : { ...withCommandBlock, items };
+    // A sign's faces are its own tags, which a client edited the text of as often as a family did.
+    const sign = signFromNbt(nbt);
+    const withSign = sign === undefined ? withCommandBlock : { ...withCommandBlock, [SIGN_FIELD]: sign };
+
+    return items === undefined ? withSign : { ...withSign, items };
 };
 
 /**
@@ -257,7 +296,18 @@ export const applyBlockEntityRecord = (nbt: NBTTagCompound, data: BlockEntityDat
     const isCommandBlock = nbt.getString('id', '') === COMMAND_BLOCK_ID;
     if (isCommandBlock) applyCommandBlockToNbt(nbt, fields[COMMAND_BLOCK_FIELD]);
     const { [COMMAND_BLOCK_FIELD]: _commandBlock, analogOutput: _analogOutput, ...withoutCommandBlock } = pistonFields;
-    const recordFields = isCommandBlock ? withoutCommandBlock : pistonFields;
+    const afterCommandBlock = isCommandBlock ? withoutCommandBlock : pistonFields;
+
+    // So does a sign's: its faces and its wax are Bedrock's own tags, which is what a client draws.
+    const isSign = SIGN_IDS.has(nbt.getString('id', ''));
+    if (isSign && afterCommandBlock[SIGN_FIELD] !== undefined) {
+        const sign = signStateOf(afterCommandBlock);
+        nbt.addValue('IsWaxed', new Types.ByteVal(sign.waxed ? 1 : 0));
+        applySignFaceToNbt(nbt, 'FrontText', sign.front);
+        applySignFaceToNbt(nbt, 'BackText', sign.back);
+    }
+    const { [SIGN_FIELD]: _sign, ...withoutSign } = afterCommandBlock;
+    const recordFields = isSign ? withoutSign : afterCommandBlock;
 
     const encoded = JSON.stringify(recordFields);
     if (encoded === undefined || encoded === '{}') {

@@ -22,6 +22,7 @@ describe('input/Intent', () => {
             'editBook',
             'editCommandBlock',
             'editCommandMinecart',
+            'editSign',
             'editStructureBlock',
             'emote',
             'finishCredits',

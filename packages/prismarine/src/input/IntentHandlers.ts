@@ -15,6 +15,7 @@ import EatHandler from './handlers/EatHandler';
 import EditBookHandler from './handlers/EditBookHandler';
 import EditCommandBlockHandler from './handlers/EditCommandBlockHandler';
 import EditCommandMinecartHandler from './handlers/EditCommandMinecartHandler';
+import EditSignHandler from './handlers/EditSignHandler';
 import EditStructureBlockHandler from './handlers/EditStructureBlockHandler';
 import EmoteHandler from './handlers/EmoteHandler';
 import CloseLoadingScreenHandler from './handlers/CloseLoadingScreenHandler';
@@ -83,6 +84,7 @@ export {
     EditBookHandler,
     EditCommandBlockHandler,
     EditCommandMinecartHandler,
+    EditSignHandler,
     EditStructureBlockHandler,
     EmoteHandler,
     CloseLoadingScreenHandler,

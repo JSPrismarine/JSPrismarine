@@ -301,3 +301,38 @@ describe('block entity records', () => {
         expect(nbt.has('Items')).toBe(false);
     });
 });
+
+describe('a sign record', () => {
+    it("writes a dyed, glowing, waxed face into Bedrock's own tags and reads it back", () => {
+        const nbt = blockEntityCompound(null, { x: 1, y: 2, z: 3 }, 'minecraft:standing_sign');
+        const sign = {
+            waxed: true,
+            front: { text: 'hello', color: 'red', glowing: true },
+            back: { text: '', color: 'black', glowing: false }
+        };
+
+        applyBlockEntityRecord(nbt, { sign });
+        const front = nbt.getCompound('FrontText', false);
+
+        expect(nbt.getByte('IsWaxed', 0)).toBe(1);
+        expect(front?.getString('Text', '')).toBe('hello');
+        expect(front?.getNumber('SignTextColor', 0)).toBe(0xffb02e26 | 0);
+        expect(front?.getByte('IgnoreLighting', 0)).toBe(1);
+        expect(nbt.getString(CONTENT_DATA_TAG, '')).not.toContain('"sign"');
+        expect(blockEntityRecord(throughDisk(nbt))['sign']).toEqual(sign);
+    });
+
+    it("reads a Bedrock client's sign, whose white is Bedrock's own and whose untouched face is black", () => {
+        const nbt = blockEntityCompound(null, { x: 0, y: 0, z: 0 }, 'minecraft:oak_hanging_sign');
+        const front = new NBTTagCompound('FrontText');
+        front.addValue('Text', new Types.StringVal('hi'));
+        front.addValue('SignTextColor', new Types.NumberVal(0xfff0f0f0 | 0));
+        nbt.addValue('FrontText', front);
+
+        expect(blockEntityRecord(nbt)['sign']).toEqual({
+            waxed: false,
+            front: { text: 'hi', color: 'white', glowing: false },
+            back: { text: '', color: 'black', glowing: false }
+        });
+    });
+});

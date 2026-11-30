@@ -40,7 +40,7 @@ export type BlockTargetSender = Pick<PlayerSession, 'getViewPosition' | 'getWorl
 export const blockTargetRejection = (
     sender: BlockTargetSender,
     position: Vector3,
-    blocks: ReadonlySet<string>
+    blocks: ReadonlySet<string> | ((name: string) => boolean)
 ): string | null => {
     const distance = sender.getViewPosition().distanceTo(position);
     if (!Number.isFinite(distance) || distance > MAX_BLOCK_TARGET_DISTANCE) {
@@ -54,7 +54,7 @@ export const blockTargetRejection = (
     if (chunk === null) return 'its chunk is not loaded';
 
     const { name } = chunk.getBlock(x, y, z);
-    if (!blocks.has(name)) return `the block there is ${name}`;
+    if (typeof blocks === 'function' ? !blocks(name) : !blocks.has(name)) return `the block there is ${name}`;
 
     return null;
 };

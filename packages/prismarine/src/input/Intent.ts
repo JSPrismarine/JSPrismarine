@@ -305,6 +305,12 @@ export interface IntentPayloads {
         readonly tickDelay?: number;
         readonly executeOnFirstTick?: boolean;
     };
+    /** The player wrote both faces of a sign, which a client sends whole each time. */
+    readonly editSign: {
+        readonly position: { readonly x: number; readonly y: number; readonly z: number };
+        readonly front: string;
+        readonly back: string;
+    };
     /** The player left a structure block's screen with `structure` as the structure's name. */
     readonly editStructureBlock: {
         readonly position: { readonly x: number; readonly y: number; readonly z: number };
@@ -489,6 +495,7 @@ export const Intents = {
     editBook: { lane: 'read' },
     // Change a block and its block entity, or a cart's stored command.
     editCommandBlock: { lane: 'input' },
+    editSign: { lane: 'input' },
     editCommandMinecart: { lane: 'input' },
     // Read the block they name; structure blocks and templates are not stored yet.
     editStructureBlock: { lane: 'read' },
