@@ -869,6 +869,39 @@ const stationScenario: BehaviorScenario<GameplaySubject> = {
     }
 };
 
+const smithingScenario: BehaviorScenario<GameplaySubject> = {
+    name: 'smithing-upgrades',
+    java: "A netherite upgrade template, a diamond sword and a netherite ingot make a netherite sword that keeps the diamond sword's enchantments.",
+    reference: 'Java SmithingTransformRecipe.assemble and the netherite_sword_smithing recipe',
+    subjects: () => [subject('mechanic', 'smithing')],
+    idOf: (entry) => entry.id,
+    aspects: () => ['behavior'],
+    run: () => {
+        const content = serverContent();
+        const sword = new Item({ name: 'minecraft:diamond_sword', content }).withEnchantments({
+            'minecraft:sharpness': 3
+        });
+        const made = content.recipes.matchAll({
+            station: 'smithing',
+            template: { id: 'minecraft:netherite_upgrade_smithing_template', count: 1 },
+            // The sword as the server's smithing table hands it over, its enchantments and all.
+            base: {
+                id: 'minecraft:diamond_sword',
+                count: 1,
+                components: Object.fromEntries(sword.asPredicateStack().components)
+            },
+            addition: { id: 'minecraft:netherite_ingot', count: 1 }
+        })[0]?.result;
+        if (made === undefined) return 'the smithing table makes nothing of the three';
+        if (made.id !== 'minecraft:netherite_sword') return `it makes ${made.id}, Java a minecraft:netherite_sword`;
+        const enchantments = made.components?.['minecraft:enchantments'];
+        const levels = isRecord(enchantments) ? enchantments['levels'] : undefined;
+        return isRecord(levels) && levels['minecraft:sharpness'] === 3
+            ? undefined
+            : 'the upgraded sword loses its Sharpness III';
+    }
+};
+
 const mapScenario: BehaviorScenario<GameplaySubject> = {
     name: 'map-fills-in',
     java: 'A held map fills in over sixteen ticks from the loaded chunks around its holder, flat grass at normal brightness, leaves the rest blank, and draws the holder as an arrow at its position.',
@@ -2300,6 +2333,7 @@ describeFamily(
                 scenarioGroup([weatherScenario]),
                 scenarioGroup([freezingScenario]),
                 scenarioGroup([anvilScenario]),
+                scenarioGroup([smithingScenario]),
                 scenarioGroup([enchantingScenario]),
                 scenarioGroup([stationScenario]),
                 scenarioGroup([hurtExhaustionScenario]),
