@@ -739,6 +739,28 @@ const scenarios: readonly BehaviorScenario<ItemSubject>[] = [
         }
     },
     {
+        name: 'sherd-decorates-pot',
+        aspects: () => ['minecraft:provides_pottery_pattern'],
+        java: 'A pottery sherd on each side of a decorated pot recipe, in the four middle edge slots of a crafting grid, makes a pot that shows it on every side.',
+        reference: 'Java DecoratedPotRecipe.assemble and the pot_decorations component',
+        subjects: () => withComponent('minecraft:provides_pottery_pattern'),
+        idOf: (subject) => subject.javaId,
+        run: (subject) => {
+            const sherd = { id: subject.javaId, count: 1 };
+            const slots = Array.from({ length: 9 }, (_, slot) => ([1, 3, 5, 7].includes(slot) ? sherd : null));
+            const matches = serverContent().recipes.matchAll({
+                station: 'crafting',
+                grid: { width: 3, height: 3, slots }
+            });
+            const pot = matches.find((match) => match.result.id === 'minecraft:decorated_pot')?.result;
+            if (pot === undefined) return 'four of it make no decorated pot';
+            const decorations = pot.components?.['minecraft:pot_decorations'];
+            return JSON.stringify(decorations) === JSON.stringify([sherd.id, sherd.id, sherd.id, sherd.id])
+                ? undefined
+                : `the pot shows ${JSON.stringify(decorations)}, Java four of ${sherd.id}`;
+        }
+    },
+    {
         name: 'container-item-places-its-contents',
         aspects: () => ['minecraft:container'],
         java: 'A block item whose minecraft:container holds stacks places a block holding them in the same slots.',
