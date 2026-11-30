@@ -393,7 +393,7 @@ export const brainMobOf = (entity: DataEntity, brain: Brain, scene: EntityScene)
 const attributeOf = (entity: DataEntity, attribute: string): number => {
     const name = attribute.replace(/^minecraft:/, '');
     if (name === 'follow_range' || name === 'tempt_range') return entity.facts.followRange || DEFAULT_FOLLOW_RANGE;
-    if (name === 'movement_speed') return entity.facts.movement;
+    if (name === 'movement_speed') return entity.body.movement;
     if (name === 'max_health') return entity.facts.health;
     if (name === 'attack_damage') return entity.facts.attackDamage;
     return 0;

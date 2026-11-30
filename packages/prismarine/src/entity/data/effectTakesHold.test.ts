@@ -32,3 +32,17 @@ describe('an effect taking hold', () => {
         expect(health()?.current).toBe(10);
     });
 });
+
+describe('a mob under Speed or Slowness', () => {
+    it("moves 20 % faster a level of Speed and 15 % slower a level of Slowness, as Java's modifiers scale movement_speed", () => {
+        const { runtime } = entityFixture();
+        const cow = runtime.spawn('minecraft:cow', GROUND);
+        if (cow === undefined) throw new Error('the fixture declares no minecraft:cow');
+        const base = cow.facts.movement;
+
+        cow.body.statusEffects.set('minecraft:speed', effect('minecraft:speed', 1));
+        expect(cow.body.movement).toBeCloseTo(base * 1.4);
+        cow.body.statusEffects.set('minecraft:slowness', effect('minecraft:slowness', 0));
+        expect(cow.body.movement).toBeCloseTo(base * 1.4 * 0.85);
+    });
+});

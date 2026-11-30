@@ -261,6 +261,12 @@ const sameValue = (left: unknown, right: unknown): boolean => {
     );
 };
 
+/** Java's Speed modifier on `movement_speed`, a level. */
+const SPEED_PER_LEVEL = 0.2;
+
+/** Java's Slowness modifier on `movement_speed`, a level. */
+const SLOWNESS_PER_LEVEL = 0.15;
+
 /**
  * Everything about a live entity that exists before its components do.
  *
@@ -988,6 +994,28 @@ export class MobBody {
     }
 
     /** Starts walking towards a position at a multiple of the entity's own speed. */
+    /**
+     * The body's `movement_speed` with Speed and Slowness applied, as Java's
+     * `add_multiplied_total` modifiers on the attribute apply them: 20 % more a level of Speed
+     * and 15 % less a level of Slowness, each scaling the total.
+     *
+     * @javaSee MobEffects.SPEED
+     * @javaSee MobEffects.SLOWNESS
+     */
+    public get movement(): number {
+        let movement = this.facts.movement;
+        const speed = this.statusEffects.get('minecraft:speed');
+        if (speed !== undefined) movement *= 1 + SPEED_PER_LEVEL * (speed.amplifier + 1);
+        const slowness = this.statusEffects.get('minecraft:slowness');
+        if (slowness !== undefined) movement *= Math.max(0, 1 - SLOWNESS_PER_LEVEL * (slowness.amplifier + 1));
+        return movement;
+    }
+
+    /**
+     * Starts the body walking toward a position at a share of its {@link movement}.
+     *
+     * @param speedMultiplier - The goal's share of the movement speed, such as 1.25 for a panic.
+     */
     public moveTo(position: EntityPosition, speedMultiplier: number): void {
         this.destination = position;
         this.speedMultiplier = speedMultiplier;
@@ -1184,7 +1212,7 @@ export class MobBody {
         }
 
         const inWater = this.conditions.has('in_water');
-        const movement = inWater ? this.facts.underwaterMovement : this.facts.movement;
+        const movement = inWater ? this.facts.underwaterMovement : this.movement;
         const speed = movement * this.speedMultiplier;
         if (speed <= 0) return;
 
