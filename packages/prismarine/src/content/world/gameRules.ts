@@ -71,6 +71,9 @@ export const NATURAL_REGENERATION = idOf('naturalRegeneration');
 /** `minecraft:fire_damage`: whether fire hurts players. */
 export const FIRE_DAMAGE = idOf('fireDamage');
 
+/** `minecraft:max_entity_cramming`: how many bodies one may share space with before it is crushed. */
+export const MAX_ENTITY_CRAMMING = idOf('maxEntityCramming');
+
 /** `minecraft:freeze_damage`: whether powder snow's cold hurts players. */
 export const FREEZE_DAMAGE = idOf('freezeDamage');
 

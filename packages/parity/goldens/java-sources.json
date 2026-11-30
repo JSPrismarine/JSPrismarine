@@ -606,6 +606,7 @@
         "LivingEntity.knockback(DDDLnet/minecraft/world/damagesource/DamageSource;FZ)V": "net/minecraft/world/entity/LivingEntity.knockback(DDDLnet/minecraft/world/damagesource/DamageSource;FZ)V",
         "LivingEntity.onClimbable": "net/minecraft/world/entity/LivingEntity.onClimbable()Z",
         "LivingEntity.playBlockFallSound": "net/minecraft/world/entity/LivingEntity.playBlockFallSound()V",
+        "LivingEntity.pushEntities": "net/minecraft/world/entity/LivingEntity.pushEntities()V",
         "LivingEntity.tick": "net/minecraft/world/entity/LivingEntity.tick()V",
         "LivingEntity.tickDeath": "net/minecraft/world/entity/LivingEntity.tickDeath()V",
         "LivingEntity.travel": "net/minecraft/world/entity/LivingEntity.travel(Lnet/minecraft/world/phys/Vec3;)V",
@@ -3061,6 +3062,9 @@
         },
         "net/minecraft/world/entity/LivingEntity.playBlockFallSound()V": {
             "26.3": "sha256:60f27d4f70cce83f8b9a5f79160c8954d20c304ebf9f4e74d22627ede9981ab1"
+        },
+        "net/minecraft/world/entity/LivingEntity.pushEntities()V": {
+            "26.3": "sha256:56a72606c8b317f94313c33ea741030925865b92ef4f55d6acd6ab05e086b761"
         },
         "net/minecraft/world/entity/LivingEntity.tick()V": {
             "26.3": "sha256:1af6edd592a97050e42d614e531ad8a9ec74e2b1086041d2a62082d7f4a40033"

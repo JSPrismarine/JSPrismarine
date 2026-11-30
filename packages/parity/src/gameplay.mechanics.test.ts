@@ -54,7 +54,8 @@ import { describeFamily } from './measure.ts';
 import { REFERENCES } from './references.ts';
 import { unpackVanillaDatapack } from './javaDatapack.ts';
 import { isRecord } from './isRecord.ts';
-import { realStack, serverContent } from './serverStack.ts';
+import { buildRealStack, realStack, serverContent } from './serverStack.ts';
+import { TestEntityWorld } from '@jsprismarine/prismarine/entity/data/testing';
 import { canCriticalAttack } from '@jsprismarine/prismarine/entity/criticalHit';
 import { armorReduced, INVULNERABILITY_TICKS } from '@jsprismarine/prismarine/entity/Damage';
 import { damageSourceOfType } from '@jsprismarine/prismarine/entity/damageTypes';
@@ -753,6 +754,47 @@ const mobDropsRuleScenario: BehaviorScenario<GameplaySubject> = {
     }
 };
 
+const crammingRuleScenario: BehaviorScenario<GameplaySubject> = {
+    name: 'entity-cramming-rule',
+    java: 'A living body sharing its space with max_entity_cramming or more pushable bodies takes cramming damage now and then; fewer than that, or the rule at 0, leaves the crowd unhurt.',
+    reference: 'Java LivingEntity.pushEntities and the max_entity_cramming game rule',
+    subjects: () => [subject('game_rule', 'minecraft:max_entity_cramming')],
+    idOf: (entry) => entry.id,
+    aspects: () => ['effect'],
+    run: () => {
+        // The shared stack's random answers the same draw every time, and cramming rolls one in
+        // four; a spread of draws lets the roll land as a live world's would.
+        const { runtime, world } = buildRealStack(
+            new TestEntityWorld({
+                random: Array.from({ length: 200_000 }, (_, index) => (index * 0.618_033_988_7) % 1)
+            })
+        );
+        const hurtIn = (pigs: number, rule: number | undefined, x: number) => {
+            if (rule === undefined) world.gameRules.delete('minecraft:max_entity_cramming');
+            else world.gameRules.set('minecraft:max_entity_cramming', rule);
+            const crowd = Array.from({ length: pigs }, () => runtime.spawn('minecraft:pig', { x, y: 64, z: 47_000.5 }));
+            for (let tick = 1; tick <= 40; tick++) runtime.tick(tick);
+            const hurt = crowd.filter(
+                (pig) =>
+                    pig !== undefined &&
+                    (pig.removed !== undefined || (pig.instance.attributes.get('health')?.current ?? 10) < 10)
+            ).length;
+            for (const pig of crowd)
+                if (pig !== undefined && pig.removed === undefined)
+                    runtime.remove(pig.id, 'parity cramming scenario complete');
+            return hurt;
+        };
+        try {
+            if (hurtIn(30, undefined, 47_000.5) === 0)
+                return 'thirty pigs in one block went unhurt under the default rule';
+            if (hurtIn(20, undefined, 47_010.5) > 0) return 'twenty pigs, under the default limit, were hurt';
+            return hurtIn(30, 0, 47_020.5) > 0 ? 'thirty pigs were hurt with the rule at 0' : undefined;
+        } finally {
+            world.gameRules.delete('minecraft:max_entity_cramming');
+        }
+    }
+};
+
 /** Java's `Player.hurtServer` scaling of a mob's blow, per difficulty. */
 const JAVA_DIFFICULTY_SCALING: Readonly<Record<Difficulty, (amount: number) => number>> = {
     peaceful: () => 0,
@@ -1026,6 +1068,7 @@ describeFamily(
                 scenarioGroup([damageRuleScenario]),
                 scenarioGroup([regenerationRuleScenario]),
                 scenarioGroup([mobDropsRuleScenario]),
+                scenarioGroup([crammingRuleScenario]),
                 scenarioGroup(experienceOrbScenarios),
                 scenarioGroup(thunderScenarios),
                 scenarioGroup(itemEntityScenarios),

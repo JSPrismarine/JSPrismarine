@@ -120,6 +120,7 @@ import {
     FALL_DAMAGE,
     FIRE_DAMAGE,
     FREEZE_DAMAGE as FREEZE_DAMAGE_RULE,
+    MAX_ENTITY_CRAMMING,
     MOB_DROPS,
     FIRE_SPREAD_RADIUS,
     fireSpreadRadius,
@@ -878,6 +879,20 @@ const shownAsOf = (shownAs: string | undefined): { readonly shownAs?: string } =
 /** A store player's shown form as the part of a saved form that holds it, or nothing for any other entity. */
 const shownPlayerOf = (form: PlayerShownForm | undefined): { readonly player?: PlainRecord } =>
     form === undefined ? {} : { player: { fields: form.fields, slots: form.slots } };
+
+/**
+ * Java's `max_entity_cramming` default, for a level that sets no value.
+ *
+ * @javaSee GameRules.MAX_ENTITY_CRAMMING
+ */
+const DEFAULT_MAX_ENTITY_CRAMMING = 24;
+
+/**
+ * What a crowded body takes in one blow, Java's cramming damage.
+ *
+ * @javaSee LivingEntity.pushEntities
+ */
+const CRAMMING_DAMAGE = 6;
 
 /** The game rule id each player damage rule reads. */
 const PLAYER_DAMAGE_RULE_IDS: Readonly<Record<PlayerDamageRule, string>> = {
@@ -9030,6 +9045,9 @@ export class EntityRuntime implements EntityScene {
         let firstVehicle: number | undefined;
         let firstVehicleResolved = false;
         let pushableFirst: boolean | undefined;
+        // The pushable bodies this one overlaps, and how many of them ride nothing, for cramming.
+        let crowd = 0;
+        let unmounted = 0;
         const halfWidth = firstWidth / 2;
         const collisionCandidates = this.inBox(
             {
@@ -9074,12 +9092,31 @@ export class EntityRuntime implements EntityScene {
 
             pushableFirst ??= this.isPushable(first);
             const pushableSecond = this.isPushable(second);
+            if (pushableSecond) {
+                crowd++;
+                if (secondVehicle === undefined) unmounted++;
+            }
             if (!pushableFirst && !pushableSecond) continue;
             const impulse = entityPushImpulse(dx, dz);
             if (impulse === undefined) continue;
             if (pushableFirst) first.body.push({ x: -impulse.x, y: 0, z: -impulse.z });
             if (pushableSecond) second.body.push(impulse);
         }
+        this.cram(first, crowd, unmounted);
+    }
+
+    /**
+     * A living body sharing space with more pushable bodies than `max_entity_cramming` allows,
+     * counting only those that ride nothing, takes 6 cramming damage one tick in four.
+     *
+     * @javaSource LivingEntity.pushEntities
+     */
+    private cram(entity: DataEntity, crowd: number, unmounted: number): void {
+        if (entity.instance.attributes.get('health') === undefined) return;
+        const rule = this.world.level.gameRule(MAX_ENTITY_CRAMMING);
+        const max = typeof rule === 'number' ? rule : DEFAULT_MAX_ENTITY_CRAMMING;
+        if (max <= 0 || crowd <= max - 1 || this.world.random.nextInt(4) !== 0) return;
+        if (unmounted > max - 1) this.hurt(entity, undefined, 'suffocation', CRAMMING_DAMAGE, { route: 'component' });
     }
 
     /** Whether the entity's active definition lets it collide with entities. */
