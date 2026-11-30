@@ -301,6 +301,7 @@
         "DismountOrSkipMounting.create": "net/minecraft/world/entity/ai/behavior/DismountOrSkipMounting.create(ILjava/util/function/BiPredicate;)Lnet/minecraft/world/entity/ai/behavior/BehaviorControl;",
         "DispenserBlock.getStateForPlacement": "net/minecraft/world/level/block/DispenserBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;",
         "DisplayInfo.serializeToNetwork": "net/minecraft/advancements/DisplayInfo.serializeToNetwork(Lnet/minecraft/network/RegistryFriendlyByteBuf;)V",
+        "DoorBlock.getHinge": "net/minecraft/world/level/block/DoorBlock.getHinge(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/properties/DoorHingeSide;",
         "DoorBlock.setOpen": "net/minecraft/world/level/block/DoorBlock.setOpen(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/level/Level;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/core/BlockPos;Z)V",
         "DragonChargePlayerPhase.CHARGE_RECOVERY_TIME": "net/minecraft/world/entity/boss/enderdragon/phases/DragonChargePlayerPhase.CHARGE_RECOVERY_TIME",
         "DragonChargePlayerPhase.doServerTick": "net/minecraft/world/entity/boss/enderdragon/phases/DragonChargePlayerPhase.doServerTick(Lnet/minecraft/server/level/ServerLevel;)V",
@@ -3783,6 +3784,9 @@
         "net/minecraft/world/level/block/DispenserBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;": {
             "26.3": "sha256:b641e713a23fb6dc073cbebfe4651259ecdf1d7243f9c420a85e9ab081ff7558",
             "26.4-pre-1": "sha256:b641e713a23fb6dc073cbebfe4651259ecdf1d7243f9c420a85e9ab081ff7558"
+        },
+        "net/minecraft/world/level/block/DoorBlock.getHinge(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/properties/DoorHingeSide;": {
+            "26.3": "sha256:561e3f1231a0ed3242a403c3ad2989beeea9ab08047a5940d3b477c2de91d5f1"
         },
         "net/minecraft/world/level/block/DoorBlock.setOpen(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/level/Level;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/core/BlockPos;Z)V": {
             "26.3": "sha256:05c6a8e18c6bcf8c75d551a2b4f66967cc95f796055053ba3e7daf6fee1d6737",

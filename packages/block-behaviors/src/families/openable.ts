@@ -6,7 +6,7 @@
  * open is `open_bit` in each case. What differs is the door's second half and
  * the hinge it picks when it is placed.
  */
-import type { BlockPlaceEvent, BlockStateValue, HookBlock } from '@jsprismarine/blocks';
+import type { BlockPlaceEvent, BlockPosition, BlockStateValue, HookBlock } from '@jsprismarine/blocks';
 
 import { defineFamily } from '../family';
 import type { HorizontalFace } from '../geometry';
@@ -38,24 +38,51 @@ export const otherHalf = (block: HookBlock): HookBlock['position'] =>
     offset(block.position, stateBoolean(block, 'upper_block_bit') ? 'down' : 'up');
 
 /**
- * The hinge a door takes when it is placed.
+ * The hinge a door takes when it is placed, Java's `DoorBlock.getHinge`, as `door_hinge_bit`:
+ * true for Java's right-hand hinge.
  *
- * Bedrock puts the hinge on the right unless the block on the left is solid
- * or another door of the same kind already hinges there, which is what makes
- * two doors placed side by side open as a pair.
+ * Full blocks to the door's left, at it or above it, put the hinge on the left, and those to its
+ * right on the right; a lower door half beside it puts the hinge on the far side so the two open
+ * as a pair. When those leave it even, the hinge goes to the side of the cell the click missed.
+ *
+ * @param click - Where the click landed, relative to the door's own cell, when a player placed it.
+ * @javaSource DoorBlock.getHinge
  */
-export const doorHinge = (world: WorldActions, block: HookBlock, facing: HorizontalFace): boolean => {
+export const doorHinge = (
+    world: WorldActions,
+    block: HookBlock,
+    facing: HorizontalFace,
+    click?: { readonly x: number; readonly z: number }
+): boolean => {
     const left = rotateCounterClockwise(facing);
     const right = rotateClockwise(facing);
-
-    const leftNeighbor = world.getBlock(offset(block.position, left));
-    if (leftNeighbor !== undefined && leftNeighbor.identifier === block.identifier) {
-        return !stateBoolean(leftNeighbor, 'door_hinge_bit');
-    }
-
-    if (isSolidSupport(world, offset(block.position, left))) return true;
-    if (isSolidSupport(world, offset(block.position, right))) return false;
-    return false;
+    const full = (position: BlockPosition): boolean => {
+        const there = world.getBlock(position);
+        return there !== undefined && (world.isFullCube?.(there) ?? isSolidSupport(world, position));
+    };
+    const leftAt = offset(block.position, left);
+    const rightAt = offset(block.position, right);
+    const weight =
+        (full(leftAt) ? -1 : 0) +
+        (full(offset(leftAt, 'up')) ? -1 : 0) +
+        (full(rightAt) ? 1 : 0) +
+        (full(offset(rightAt, 'up')) ? 1 : 0);
+    const lowerDoor = (position: BlockPosition): boolean => {
+        const there = world.getBlock(position);
+        return there !== undefined && there.identifier === block.identifier && !stateBoolean(there, 'upper_block_bit');
+    };
+    const doorLeft = lowerDoor(leftAt);
+    const doorRight = lowerDoor(rightAt);
+    if ((doorLeft && !doorRight) || weight > 0) return true;
+    if ((doorRight && !doorLeft) || weight < 0) return false;
+    if (click === undefined) return false;
+    const step = offset({ x: 0, y: 0, z: 0 }, facing);
+    const leftHinge =
+        (step.x >= 0 || click.z >= 0.5) &&
+        (step.x <= 0 || click.z <= 0.5) &&
+        (step.z >= 0 || click.x <= 0.5) &&
+        (step.z <= 0 || click.x >= 0.5);
+    return !leftHinge;
 };
 
 /** Writes `open_bit` on both halves of a door at once. */
@@ -71,7 +98,7 @@ const setDoorOpen = (world: WorldActions, block: HookBlock, open: boolean): void
 /** Doors: two blocks, a hinge, and an iron variant that only redstone opens. */
 export const doorFamily = defineFamily(
     'jsprismarine:door',
-    'Places the upper half where the block above gives way, picks the hinge from its neighbors, toggles both halves on interact unless it is iron, follows redstone, and breaks with its other half.',
+    'Places the upper half where the block above gives way, picks the hinge from its neighbors and the click, toggles both halves on interact unless it is iron, follows redstone, and breaks with its other half.',
     {
         // Java's `DoorBlock.getStateForPlacement` refuses a door whose upper half has nowhere to
         // go: the block above has to give way, or the upper half would overwrite it.
@@ -92,7 +119,17 @@ export const doorFamily = defineFamily(
             // keeps the real facing. A placement the world performed reads the facing back
             // out of the already-Bedrock state.
             const facing = placementFacing(event) ?? rotateCounterClockwise(cardinalFacing(event.block));
-            const hinge = doorHinge(world, event.block, facing);
+            // Where the click landed on the door's cell: on the clicked block's face, which
+            // shares the door's cell across the clicked face.
+            const clicked = event.face === undefined ? undefined : offset(event.block.position, opposite(event.face));
+            const click =
+                clicked === undefined || event.faceLocation === undefined
+                    ? undefined
+                    : {
+                          x: clicked.x + event.faceLocation.x - event.block.position.x,
+                          z: clicked.z + event.faceLocation.z - event.block.position.z
+                      };
+            const hinge = doorHinge(world, event.block, facing, click);
             const stored = rotateClockwise(facing);
 
             setStates(world, event.block, {
@@ -252,7 +289,8 @@ export const fenceGateFamily = defineFamily(
             }
             // Java's `FenceGateBlock.getStateForPlacement`: a gate placed beside power opens.
             if (event.placedBy !== undefined && world.redstonePower(event.block.position) > 0) {
-                setStates(world, event.block, { open_bit: true });
+                // The facing written above is in the world, not in the event's block.
+                setStates(world, world.getBlock(event.block.position) ?? event.block, { open_bit: true });
             }
         },
         onPlayerInteract: (event, world) => {

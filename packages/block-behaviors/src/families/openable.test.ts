@@ -31,13 +31,24 @@ describe('doorHinge', () => {
         expect(doorHinge(world, world.block(lower), 'south')).toBe(false);
     });
 
-    it('moves to the left when a solid block stands on that side', () => {
+    it('hinges on the side a solid block stands on, as Java does', () => {
+        // Facing south, the left side is east and the right side west; true is the right hinge.
+        const left = createVoxelWorld().overworld;
+        left.set(lower, 'minecraft:wooden_door', doorStates());
+        left.set({ x: 1, y: 1, z: 0 }, 'minecraft:stone');
+        expect(doorHinge(left, left.block(lower), 'south', { x: 0.25, z: 0.5 })).toBe(false);
+
+        const right = createVoxelWorld().overworld;
+        right.set(lower, 'minecraft:wooden_door', doorStates());
+        right.set({ x: -1, y: 1, z: 0 }, 'minecraft:stone');
+        expect(doorHinge(right, right.block(lower), 'south', { x: 0.75, z: 0.5 })).toBe(true);
+    });
+
+    it('hinges away from the side of the door the click landed on when nothing beside it decides', () => {
         const world = createVoxelWorld().overworld;
         world.set(lower, 'minecraft:wooden_door', doorStates());
-        // Facing south, the left side is east.
-        world.set({ x: 1, y: 1, z: 0 }, 'minecraft:stone');
-
-        expect(doorHinge(world, world.block(lower), 'south')).toBe(true);
+        expect(doorHinge(world, world.block(lower), 'south', { x: 0.25, z: 0.5 })).toBe(true);
+        expect(doorHinge(world, world.block(lower), 'south', { x: 0.75, z: 0.5 })).toBe(false);
     });
 
     it('takes the other hinge from the door already beside it, so the two open as a pair', () => {
