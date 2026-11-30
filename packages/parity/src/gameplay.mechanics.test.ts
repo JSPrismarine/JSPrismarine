@@ -1338,6 +1338,40 @@ const fishingScenario: BehaviorScenario<GameplaySubject> = {
     run: () => (isUnwrittenItemAction('fishing') ? 'the server performs no fishing action' : undefined)
 };
 
+const totemScenario: BehaviorScenario<GameplaySubject> = {
+    name: 'totem-saves-its-holder',
+    java: 'A lethal blow that does not bypass invulnerability leaves a player holding a totem of undying alive at 1 health, and uses the totem.',
+    reference: 'Java LivingEntity.checkTotemDeathProtection',
+    subjects: () => [subject('mechanic', 'totem')],
+    idOf: (entry) => entry.id,
+    aspects: () => ['behavior'],
+    classify: () => ({
+        kind: 'defect',
+        reason: "Nothing on the server's damage path calls the totem's death protection, so its holder dies.",
+        reference: 'https://github.com/JSPrismarine/JSPrismarine/issues/4012'
+    }),
+    run: () => {
+        const { runtime } = realStack();
+        const player = runtime.spawn('minecraft:player', { x: 54_000.5, y: 64, z: 54_000.5 });
+        if (player === undefined) return 'the server spawned no player';
+        try {
+            player.body.inventory.setEquipment('mainhand', new Item({ name: 'minecraft:totem_of_undying' }));
+            player.instance.attributes.set('health', 20);
+            const outcome = runtime.damage({
+                target: player.id,
+                cause: 'entity_attack',
+                amount: 40,
+                source: { route: 'command' }
+            });
+            if (outcome.committed && outcome.died) return 'the holder died with a totem in hand';
+            const health = player.instance.attributes.get('health')?.current;
+            return health === 1 ? undefined : `the holder was left at ${String(health)} health, Java 1`;
+        } finally {
+            if (player.removed === undefined) runtime.remove(player.id, 'parity totem scenario complete');
+        }
+    }
+};
+
 /** Java's `Player.hurtServer` scaling of a mob's blow, per difficulty. */
 const JAVA_DIFFICULTY_SCALING: Readonly<Record<Difficulty, (amount: number) => number>> = {
     peaceful: () => 0,
@@ -1622,6 +1656,7 @@ describeFamily(
                 scenarioGroup([lootingScenario]),
                 scenarioGroup([postAttackScenario]),
                 scenarioGroup([fishingScenario]),
+                scenarioGroup([totemScenario]),
                 scenarioGroup(experienceOrbScenarios),
                 scenarioGroup(thunderScenarios),
                 scenarioGroup(itemEntityScenarios),

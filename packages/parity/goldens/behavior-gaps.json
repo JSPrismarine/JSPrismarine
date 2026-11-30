@@ -3605,6 +3605,11 @@
             "reason": "The server does not award this statistic or criterion yet.",
             "reference": "issue #3866"
         },
+        "totem-saves-its-holder:mechanic/totem": {
+            "kind": "defect",
+            "reason": "Nothing on the server's damage path calls the totem's death protection, so its holder dies.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4012"
+        },
         "villager-profession-trades:minecraft:mason": {
             "kind": "defect",
             "reason": "Every Java villager profession that trades has a trade table on the server. Observed: no trade table is named for the minecraft:mason profession.",
