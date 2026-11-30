@@ -256,7 +256,7 @@
         "minecraft:wooden_pressure_plate"
     ],
     "behaviorCounts": {
-        "jsprismarine:plain_block": 207,
+        "jsprismarine:plain_block": 206,
         "jsprismarine:inert": 199,
         "jsprismarine:slab": 109,
         "jsprismarine:stairs": 97,
@@ -269,7 +269,7 @@
         "jsprismarine:sign": 39,
         "jsprismarine:soil": 39,
         "jsprismarine:candle": 34,
-        "jsprismarine:redstone": 32,
+        "jsprismarine:redstone": 33,
         "jsprismarine:wall": 32,
         "jsprismarine:container": 30,
         "jsprismarine:fence": 23,

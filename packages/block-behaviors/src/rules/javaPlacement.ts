@@ -514,6 +514,34 @@ const javaNeighbor = (input: PlacementInput, face: BlockFace): JavaState | undef
 };
 
 /**
+ * Whether a tripwire connects to the block beside it on a side: more tripwire, or a tripwire hook
+ * facing it.
+ *
+ * @javaSource TripWireBlock.shouldConnectTo
+ */
+export const tripwireConnectsTo = (neighbor: JavaState | undefined, side: BlockFace): boolean =>
+    neighbor?.name === 'minecraft:tripwire_hook'
+        ? neighbor.properties['facing'] === opposite(side)
+        : neighbor?.name === 'minecraft:tripwire';
+
+/**
+ * A tripwire connects to the tripwire and the hooks facing it on its four sides.
+ *
+ * @javaSource TripWireBlock.getStateForPlacement
+ * @javaVerified vectors
+ */
+const tripwire: PlacementRule = (input, java) =>
+    withProperties(java, {
+        // Java's default state: the held item may carry an armed or attached wire.
+        attached: 'false',
+        disarmed: 'false',
+        powered: 'false',
+        ...Object.fromEntries(
+            HORIZONTAL.map((side) => [side, String(tripwireConnectsTo(javaNeighbor(input, side), side))])
+        )
+    });
+
+/**
  * A jigsaw faces out of the clicked face, with its top toward the placer for a click on a top or
  * bottom face and up for any other.
  *
@@ -755,7 +783,8 @@ const RULES = {
     MangrovePropaguleBlock: (_input, java) => withProperties(java, { age: '4' }),
     MultifaceBlock: multiface,
     HugeMushroomBlock: hugeMushroom,
-    JigsawBlock: jigsaw
+    JigsawBlock: jigsaw,
+    TripWireBlock: tripwire
 } as const satisfies Readonly<Record<string, PlacementRule>>;
 
 /** The name of a Java class with a rule here. */
@@ -819,7 +848,8 @@ const EXACT: Readonly<Record<string, PlacementRuleName>> = {
     brown_mushroom_block: 'HugeMushroomBlock',
     red_mushroom_block: 'HugeMushroomBlock',
     mushroom_stem: 'HugeMushroomBlock',
-    jigsaw: 'JigsawBlock'
+    jigsaw: 'JigsawBlock',
+    tripwire: 'TripWireBlock'
 };
 
 /** Suffix rules, longest first so a wall variant wins over its standing block. */

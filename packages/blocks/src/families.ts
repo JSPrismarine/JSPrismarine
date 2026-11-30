@@ -173,7 +173,7 @@ export const BLOCK_FAMILIES: readonly BlockFamilyRule[] = [
             'target',
             'daylight_detector',
             'daylight_detector_inverted',
-            'tripwire',
+            'trip_wire',
             'tripwire_hook',
             'lightning_rod',
             'bell',

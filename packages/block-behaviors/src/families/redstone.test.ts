@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { bedrockBlockStates } from '@jsprismarine/mapping';
+import { bedrockBlockStates, javaBlockStateToBedrock } from '@jsprismarine/mapping';
 
 import { facingDirectionOf } from '../geometry';
 import { bindFamily, heldItem } from '../harness';
@@ -50,6 +50,25 @@ describe('redstoneFamily: a comparator', () => {
         harness.neighborChanged(at, 'down');
 
         expect(harness.dimension.identifierAt(at)).toBe('minecraft:air');
+    });
+});
+
+describe('redstoneFamily: a tripwire', () => {
+    it("connects to the tripwire that arrives beside it and lets go when it leaves, as Java's updateShape does", () => {
+        const harness = bindFamily(redstoneFamily, 'minecraft:trip_wire');
+        const at = { x: 0, y: 1, z: 0 };
+        const north = { x: 0, y: 1, z: -1 };
+        const java = javaBlockStateToBedrock('minecraft:tripwire', {});
+        const wire = java.kind === 'mapped' ? java.bedrock.states : {};
+        harness.dimension.set(at, 'minecraft:trip_wire', wire);
+        harness.dimension.set(north, 'minecraft:trip_wire', wire);
+
+        harness.neighborChanged(at, 'north');
+        expect(harness.dimension.stateAt(at, 'minecraft:connection_north')).toBe(1);
+
+        harness.dimension.set(north, AIR);
+        harness.neighborChanged(at, 'north');
+        expect(harness.dimension.stateAt(at, 'minecraft:connection_north')).toBe(0);
     });
 });
 

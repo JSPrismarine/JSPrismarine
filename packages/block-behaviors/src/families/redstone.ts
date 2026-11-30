@@ -35,6 +35,8 @@ import {
     weightedPlateSignal,
     wireSignal
 } from '../rules/redstone';
+import { setJavaState } from '../rules/boneMeal';
+import { tripwireConnectsTo } from '../rules/javaPlacement';
 import { placementFacing } from '../rules/placement';
 import {
     attachmentFaceOf,
@@ -623,6 +625,11 @@ export const redstoneFamily = defineFamily(
                 return;
             }
 
+            if (name === 'trip_wire') {
+                connectTripwire(world, block, event.face, event.neighbor);
+                return;
+            }
+
             // Java's tripwire hook needs a sturdy face on the wall behind the way it faces, and a
             // bell a sturdy face on the floor or wall it stands or is mounted on, or a sturdy
             // center on the ceiling it hangs from.
@@ -841,6 +848,22 @@ export const redstoneFamily = defineFamily(
         }
     }
 );
+
+/**
+ * Connects a tripwire to the side a neighbor changed on, or takes the connection away, as Java's
+ * `updateShape` does for each horizontal side.
+ *
+ * @javaSource TripWireBlock.updateShape
+ */
+const connectTripwire = (world: WorldActions, block: HookBlock, face: BlockFace, neighbor: HookBlock): void => {
+    if (face === 'up' || face === 'down') return;
+    const java = bedrockBlockStateToJava(block.identifier, block.states);
+    if (java.kind !== 'mapped') return;
+    const beside = bedrockBlockStateToJava(neighbor.identifier, neighbor.states);
+    const connects = String(tripwireConnectsTo(beside.kind === 'mapped' ? beside.java : undefined, face));
+    if (java.java.properties[face] === connects) return;
+    setJavaState(world, block, java.java.name, { ...java.java.properties, [face]: connects });
+};
 
 /** Buttons, which power the block they are on for a fixed time. */
 export const buttonFamily = defineFamily(
