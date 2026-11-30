@@ -3893,6 +3893,11 @@
             "reason": "DyeColor.BLACK changed its bytecode in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/prismarine/src/entity/javaSpawnEvents.ts then.",
             "reference": "Java 26.4-pre-1"
         },
+        "preview:DyeItem.tryApplyToSign": {
+            "kind": "deferred",
+            "reason": "DyeItem.tryApplyToSign changed its bytecode in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/block-behaviors/src/rules/sign.ts then.",
+            "reference": "Java 26.4-pre-1"
+        },
         "preview:EmptyMapItem.use": {
             "kind": "deferred",
             "reason": "EmptyMapItem.use changed its bytecode in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/prismarine/src/item/actorPort.ts then.",
@@ -4016,6 +4021,21 @@
         "preview:FrogspawnBlock.tick": {
             "kind": "deferred",
             "reason": "FrogspawnBlock.tick changed its bytecode in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/block-behaviors/src/families/plants.ts then.",
+            "reference": "Java 26.4-pre-1"
+        },
+        "preview:GlowInkSacItem.tryApplyToSign": {
+            "kind": "deferred",
+            "reason": "GlowInkSacItem.tryApplyToSign changed its bytecode in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/block-behaviors/src/rules/sign.ts then.",
+            "reference": "Java 26.4-pre-1"
+        },
+        "preview:HoneycombItem.tryApplyToSign": {
+            "kind": "deferred",
+            "reason": "HoneycombItem.tryApplyToSign changed its bytecode in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/block-behaviors/src/rules/sign.ts then.",
+            "reference": "Java 26.4-pre-1"
+        },
+        "preview:InkSacItem.tryApplyToSign": {
+            "kind": "deferred",
+            "reason": "InkSacItem.tryApplyToSign changed its bytecode in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/block-behaviors/src/rules/sign.ts then.",
             "reference": "Java 26.4-pre-1"
         },
         "preview:IronGolem.doHurtTarget": {
@@ -4261,6 +4281,11 @@
         "preview:ShulkerBullet.tick": {
             "kind": "deferred",
             "reason": "ShulkerBullet.tick changed its bytecode in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/prismarine/src/entity/data/projectileFlight.ts then.",
+            "reference": "Java 26.4-pre-1"
+        },
+        "preview:SignBlock.useWithoutItem": {
+            "kind": "deferred",
+            "reason": "SignBlock.useWithoutItem changed its bytecode in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/block-behaviors/src/families/furniture.ts then.",
             "reference": "Java 26.4-pre-1"
         },
         "preview:SkeletonTrapGoal.tick": {

@@ -8,6 +8,7 @@ import {
 import type { FamilyHarness } from '@jsprismarine/block-behaviors';
 import { createVoxelWorld } from '@jsprismarine/block-behaviors';
 import { analogOutputOf } from '@jsprismarine/block-behaviors/rules/analog';
+import { signStateOf } from '@jsprismarine/block-behaviors/rules/sign';
 import { performPull, performPush, planPush } from '@jsprismarine/block-behaviors/rules/piston';
 import { spreadLiquid } from '@jsprismarine/block-behaviors/rules/fluid';
 import { PLACEMENT_RULE_NAMES, placementRuleOf } from '@jsprismarine/block-behaviors/rules/javaPlacement';
@@ -929,6 +930,44 @@ const blockScenarios: readonly BehaviorScenario<BlockSubject>[] = [
             return harness.dimension.getBlockData(ORIGIN)?.items?.[0] === undefined
                 ? undefined
                 : 'the pot kept its plant';
+        }
+    },
+    {
+        name: 'sign-applicators',
+        java: 'A dye colors the face of a written sign the player looks at and is spent only on a change, a glow ink sac makes it glow and an ink sac takes the glow away, none of them touches a blank face, and honeycomb waxes the sign so it takes nothing more.',
+        reference:
+            'Java SignBlock.useItemOn and useWithoutItem, DyeItem, GlowInkSacItem, InkSacItem and HoneycombItem tryApplyToSign',
+        subjects: () =>
+            Object.keys(blocksTable.blocks)
+                .filter((javaId) => javaBlockIsA(javaId, 'SignBlock'))
+                .flatMap((javaId) => subjectOf(javaId) ?? []),
+        idOf: (subject) => subject.javaId,
+        run: (subject) => {
+            const harness = bind(subject);
+            harness.dimension.set(ORIGIN, subject.bedrock, subject.states);
+            const written = { text: 'hello', color: 'black', glowing: false };
+            harness.dimension.setBlockData(ORIGIN, { sign: { waxed: false, front: written, back: written } });
+            const player = {
+                identifier: 'minecraft:player',
+                position: { x: ORIGIN.x + 0.5, y: ORIGIN.y, z: ORIGIN.z + 4 }
+            };
+            const use = (item: string) => harness.interact(ORIGIN, { player, itemStack: heldItem(item) });
+            const sign = () => signStateOf(harness.dimension.getBlockData(ORIGIN));
+            const face = () => {
+                const now = sign();
+                return now.front.color !== 'black' || now.front.glowing ? now.front : now.back;
+            };
+            const spent = (result: ReturnType<typeof use>) =>
+                typeof result === 'object' && result.consumesHeldItem === true;
+            if (!spent(use('minecraft:red_dye')) || face().color !== 'red') return 'red dye did not color the face';
+            if (spent(use('minecraft:red_dye'))) return 'a second red dye was spent on a face already red';
+            use('minecraft:glow_ink_sac');
+            if (!face().glowing) return 'a glow ink sac did not make the face glow';
+            use('minecraft:ink_sac');
+            if (sign().front.glowing || sign().back.glowing) return 'an ink sac left the face glowing';
+            if (!spent(use('minecraft:honeycomb')) || !sign().waxed) return 'honeycomb did not wax it';
+            if (spent(use('minecraft:blue_dye'))) return 'a waxed sign took a dye';
+            return undefined;
         }
     },
     {
@@ -2300,6 +2339,7 @@ const SCENARIO_ASPECTS: Readonly<Record<string, readonly string[]>> = {
     'wind-burst-triggers': ['breaking'],
     'egg-hatches': ['scheduled-tick', 'random-tick'],
     'projectile-hit-reactions': ['projectile'],
+    'sign-applicators': ['interaction'],
     'hand-toggle': ['interaction'],
     'button-pulse': ['interaction', 'scheduled-tick'],
     'pressure-plate-trigger': ['entity-contact', 'scheduled-tick'],
