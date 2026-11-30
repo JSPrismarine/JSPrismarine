@@ -712,6 +712,32 @@ const blockScenarios: readonly BehaviorScenario<BlockSubject>[] = [
         }
     },
     {
+        name: 'arrow-holds-button',
+        java: "An arrow in a wooden button's block presses it, and the button stays down while the arrow stays there, checking again each 30 ticks; stone and polished blackstone buttons take no arrows.",
+        reference:
+            'Java ButtonBlock.entityInside, tick and checkPressed, and BlockSetType.canButtonBeActivatedByArrows',
+        subjects: () => tagMembers('minecraft:buttons'),
+        idOf: (subject) => subject.javaId,
+        run: (subject) => {
+            const wooden = tagMembers('minecraft:wooden_buttons').some((member) => member.javaId === subject.javaId);
+            const harness = bind(subject);
+            harness.dimension.set(ORIGIN, subject.bedrock, subject.states);
+            harness.dimension.addEntity('minecraft:arrow', ORIGIN);
+            harness.stepOn(ORIGIN, { identifier: 'minecraft:arrow', position: ORIGIN });
+            const pressed = harness.dimension.stateAt(ORIGIN, 'button_pressed_bit') === true;
+            if (!wooden) return pressed ? 'an arrow pressed a button that takes none' : undefined;
+            if (!pressed) return 'an arrow in it did not press it';
+            harness.tick(ORIGIN);
+            if (harness.dimension.stateAt(ORIGIN, 'button_pressed_bit') !== true)
+                return 'it released with the arrow still in it';
+            for (const entity of harness.dimension.entities) harness.dimension.removeEntity(entity.id);
+            harness.tick(ORIGIN);
+            return harness.dimension.stateAt(ORIGIN, 'button_pressed_bit') === true
+                ? 'it stayed down once the arrow was gone'
+                : undefined;
+        }
+    },
+    {
         name: 'pressure-plate-trigger',
         java: 'A pressure plate powers while an entity stands on it and releases once it is empty.',
         reference: 'Java BasePressurePlateBlock entityInside and tick',
@@ -2873,6 +2899,7 @@ const SCENARIO_ASPECTS: Readonly<Record<string, readonly string[]>> = {
     'hand-toggle': ['interaction'],
     'button-pulse': ['interaction', 'scheduled-tick'],
     'pressure-plate-trigger': ['entity-contact', 'scheduled-tick'],
+    'arrow-holds-button': ['entity-contact'],
     'pressure-plate-sensitivity': ['entity-contact'],
     'pressure-plate-needs-ground': ['support'],
     'detector-rail-trigger': ['entity-contact', 'scheduled-tick'],

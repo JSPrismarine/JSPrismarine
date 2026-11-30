@@ -765,3 +765,32 @@ describe('redstoneFamily: a jukebox', () => {
         expect(harness.interact(origin, { itemStack: heldItem('minecraft:stick') })).toBeUndefined();
     });
 });
+
+describe('buttonFamily: arrows', () => {
+    const at = { x: 0, y: 1, z: 0 };
+    const arrow = { identifier: 'minecraft:arrow', position: at };
+
+    it('holds a wooden button down while an arrow stays in it', () => {
+        const harness = bindFamily(buttonFamily, 'minecraft:oak_button');
+        harness.dimension.set(at, 'minecraft:oak_button', { button_pressed_bit: false, facing_direction: 1 });
+        harness.dimension.addEntity('minecraft:arrow', at);
+
+        harness.stepOn(at, arrow);
+        expect(harness.dimension.stateAt(at, 'button_pressed_bit')).toBe(true);
+        harness.tick(at);
+        expect(harness.dimension.stateAt(at, 'button_pressed_bit')).toBe(true);
+
+        for (const entity of harness.dimension.entities) harness.dimension.removeEntity(entity.id);
+        harness.tick(at);
+        expect(harness.dimension.stateAt(at, 'button_pressed_bit')).toBe(false);
+    });
+
+    it('ignores an arrow in a stone button', () => {
+        const harness = bindFamily(buttonFamily, 'minecraft:stone_button');
+        harness.dimension.set(at, 'minecraft:stone_button', { button_pressed_bit: false, facing_direction: 1 });
+
+        harness.stepOn(at, arrow);
+
+        expect(harness.dimension.stateAt(at, 'button_pressed_bit')).toBe(false);
+    });
+});

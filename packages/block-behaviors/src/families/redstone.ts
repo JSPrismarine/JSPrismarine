@@ -953,13 +953,27 @@ const pullLever = (world: WorldActions, block: HookBlock, source?: string): void
 };
 
 /** Presses a button: it powers, clicks and schedules its release, wood for longer than stone. */
+/** Whether a button is wooden: Java's `BlockSetType` lets arrows press those, and holds them 30 ticks. */
+const isWoodenButton = (identifier: string): boolean => {
+    const name = bareName(identifier);
+    return !name.startsWith('stone_') && !name.startsWith('polished_blackstone_');
+};
+
+/** Whether a projectile is one of Java's `AbstractArrow`s: an arrow, a spectral arrow or a trident. */
+const isArrow = (identifier: string): boolean => {
+    const name = bareName(identifier);
+    return name === 'arrow' || name === 'thrown_trident';
+};
+
+/** Whether an arrow is in a wooden button's block. */
+const arrowIn = (world: WorldActions, button: HookBlock, identifier: string): boolean =>
+    isWoodenButton(identifier) && world.entitiesAt(button.position).some((entity) => isArrow(entity.identifier));
+
 const pressButton = (world: WorldActions, block: HookBlock, identifier: string, source?: string): void => {
     setStates(world, block, { button_pressed_bit: true });
     world.playBlockSound(block.position, 'button-click-on');
     world.notifyNeighbors(block.position);
-    const name = bareName(identifier);
-    const wooden = !name.startsWith('stone_') && !name.startsWith('polished_blackstone_');
-    world.scheduleTick(block.position, BUTTON_PRESS_TICKS[wooden ? 'wooden' : 'stone']);
+    world.scheduleTick(block.position, BUTTON_PRESS_TICKS[isWoodenButton(identifier) ? 'wooden' : 'stone']);
     world.redstoneActivated?.({
         kind: 'button',
         position: block.position,
@@ -993,7 +1007,7 @@ export const lightningRodFamily = defineFamily(
 /** Buttons, which power the block they are on for a fixed time. */
 export const buttonFamily = defineFamily(
     'jsprismarine:button',
-    'Presses on interact and in a wind burst, powers for 30 ticks on wood and 20 on stone and polished blackstone, then releases on the scheduled tick.',
+    'Presses on interact, in a wind burst and, when wooden, to an arrow, powers for 30 ticks on wood and 20 on stone and polished blackstone, then releases on the scheduled tick unless an arrow still holds it.',
     {
         onPlayerInteract: (event, world, context) => {
             if (stateBoolean(event.block, 'button_pressed_bit')) return true;
@@ -1015,8 +1029,28 @@ export const buttonFamily = defineFamily(
             if (popWithoutAttachment(world, event.block, support, 'full')) return;
             world.notifyNeighbors(offset(event.block.position, support));
         },
-        onTick: (event, world) => {
+        /**
+         * An arrow in a wooden button's block, such as one stuck in the wall behind it, presses it.
+         *
+         * @javaSource ButtonBlock.entityInside
+         */
+        onStepOn: (event, world, context) => {
+            if (!isWoodenButton(context.identifier) || !isArrow(event.entity.identifier)) return;
+            if (!stateBoolean(event.block, 'button_pressed_bit')) pressButton(world, event.block, context.identifier);
+        },
+        /**
+         * A button releases when its time is up, unless an arrow is still in a wooden one, which
+         * holds it down another stretch.
+         *
+         * @javaSource ButtonBlock.tick
+         * @javaSource ButtonBlock.checkPressed
+         */
+        onTick: (event, world, context) => {
             if (!stateBoolean(event.block, 'button_pressed_bit')) return;
+            if (arrowIn(world, event.block, context.identifier)) {
+                world.scheduleTick(event.block.position, BUTTON_PRESS_TICKS.wooden);
+                return;
+            }
             setStates(world, event.block, { button_pressed_bit: false });
             world.playBlockSound(event.block.position, 'button-click-off');
             world.notifyNeighbors(event.block.position);
