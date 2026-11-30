@@ -1217,6 +1217,33 @@ const scenarios: readonly BehaviorScenario<ItemSubject>[] = [
         }
     },
     {
+        name: 'trim-material-colors-armor',
+        aspects: () => ['minecraft:provides_trim_material'],
+        java: 'Smithing a trim template, a piece of armor and a trim material gives the armor a trim of that material.',
+        reference: 'Java SmithingTrimRecipe.applyTrim and the provides_trim_material component',
+        subjects: () => withComponent('minecraft:provides_trim_material'),
+        idOf: (subject) => subject.javaId,
+        run: (subject) => {
+            const content = serverContent();
+            const material = new Item({ name: subject.bedrock, content });
+            const made = content.recipes.matchAll({
+                station: 'smithing',
+                template: { id: 'minecraft:coast_armor_trim_smithing_template', count: 1 },
+                base: { id: 'minecraft:iron_chestplate', count: 1 },
+                // The stack as the server's smithing table hands it over, its type's components and all.
+                addition: {
+                    id: subject.javaId,
+                    count: 1,
+                    components: Object.fromEntries(material.asPredicateStack().components)
+                }
+            })[0]?.result;
+            if (made === undefined) return 'the smithing table makes nothing with it';
+            const trim = field(made.components?.['minecraft:trim'], 'material');
+            const expected = subject.components['minecraft:provides_trim_material'];
+            return trim === expected ? undefined : `the trim is of ${String(trim)}, Java ${String(expected)}`;
+        }
+    },
+    {
         name: 'sherd-decorates-pot',
         aspects: () => ['minecraft:provides_pottery_pattern'],
         java: 'A pottery sherd on each side of a decorated pot recipe, in the four middle edge slots of a crafting grid, makes a pot that shows it on every side.',
