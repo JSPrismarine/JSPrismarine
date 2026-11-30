@@ -37,6 +37,7 @@ import {
     wireSignal
 } from '../rules/redstone';
 import { setJavaState } from '../rules/boneMeal';
+import { setRodPowered } from '../rules/lightning';
 import { tripwireConnectsTo } from '../rules/javaPlacement';
 import { placementFacing } from '../rules/placement';
 import {
@@ -50,7 +51,7 @@ import {
 import { bareName, hasState, setStates, sibling, stateBoolean, stateNumber, stateString } from '../state';
 import type { BlockWorld, WorldActions } from '../world';
 import { cardinalFacing } from './openable';
-import { dropSelf } from './shared';
+import { dropSelf, waxOrScrapeHandler, weatherOnRandomTick } from './shared';
 
 /** How long primed TNT burns before it goes off, in ticks. */
 export const TNT_FUSE_TICKS = 80;
@@ -501,9 +502,6 @@ const onRedstone = (event: { block: HookBlock; power: number }, world: WorldActi
             world.playSound(block.position, 'block.bell.hit');
             world.ringBell?.(block.position);
             return;
-        case 'lightning_rod':
-            if (stateBoolean(block, 'powered_bit') !== powered) setStates(world, block, { powered_bit: powered });
-            return;
         default:
             return;
     }
@@ -921,6 +919,29 @@ const pressButton = (world: WorldActions, block: HookBlock, identifier: string, 
         ...(source === undefined ? {} : { source })
     });
 };
+
+/**
+ * Lightning rods, at every stage of oxidation. Redstone never powers one: a bolt that strikes it
+ * does, for 8 ticks, which `rules/lightning.ts` starts. An unwaxed rod weathers, and a rod takes
+ * wax and an axe as copper does.
+ */
+export const lightningRodFamily = defineFamily(
+    'jsprismarine:lightning_rod',
+    'Powers for 8 ticks when lightning strikes it, weathers a stage per random tick unless waxed, and takes wax and an axe as copper does.',
+    {
+        /** @javaSource LightningRodBlock.tick */
+        onTick: (event, world) => {
+            if (stateBoolean(event.block, 'powered_bit')) setRodPowered(world, event.block, false);
+        },
+        onRandomTick: (event, world) => {
+            weatherOnRandomTick(world, event.block);
+        },
+        onPlayerInteract: waxOrScrapeHandler,
+        onBreak: (event, world) => {
+            dropSelf(world, event.brokenBlock);
+        }
+    }
+);
 
 /** Buttons, which power the block they are on for a fixed time. */
 export const buttonFamily = defineFamily(

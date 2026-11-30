@@ -49,7 +49,8 @@ describe('resolved block state allocation', { tags: ['real-data'] }, () => {
         // the copper chests joined the container family, which took a random tick and a neighbor
         // rule for them, and when the tripwire joined the redstone family under its Bedrock name,
         // and when the egg family took a place and a scheduled tick for the sniffer egg and the
-        // flora family the same for frogspawn.
-        expect(digest).toBe('7c40323039bf269200dbfc68a24b6b6f68b367d360d6bdcb66d94536ace9ccf3');
+        // flora family the same for frogspawn, and when the lightning rods took a family of their
+        // own that weathers them.
+        expect(digest).toBe('878dedb098756e8b7942b7243327ad01916f1761a9bbdafed472243af3f85ef1');
     });
 });

@@ -36,6 +36,11 @@
                 "import": "./dist/rules/javaPlacement.js",
                 "module": "./dist/rules/javaPlacement.js"
             },
+            "./rules/lightning": {
+                "types": "./dist/rules/lightning.d.ts",
+                "import": "./dist/rules/lightning.js",
+                "module": "./dist/rules/lightning.js"
+            },
             "./rules/piston": {
                 "types": "./dist/rules/piston.d.ts",
                 "import": "./dist/rules/piston.js",
@@ -81,6 +86,10 @@
         "./rules/javaPlacement": {
             "jsprismarine:dist": "./dist/rules/javaPlacement.js",
             "default": "./src/rules/javaPlacement.ts"
+        },
+        "./rules/lightning": {
+            "jsprismarine:dist": "./dist/rules/lightning.js",
+            "default": "./src/rules/lightning.ts"
         },
         "./rules/piston": {
             "jsprismarine:dist": "./dist/rules/piston.js",

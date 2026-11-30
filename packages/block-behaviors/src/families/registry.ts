@@ -43,7 +43,7 @@ import {
     leavesFamily,
     saplingFamily
 } from './plants';
-import { buttonFamily, pressurePlateFamily, railFamily, redstoneFamily } from './redstone';
+import { buttonFamily, lightningRodFamily, pressurePlateFamily, railFamily, redstoneFamily } from './redstone';
 import { doubleSlabFamily, fenceFamily, paneFamily, slabFamily, stairsFamily, wallFamily } from './shapes';
 import {
     chemistryFamily,
@@ -75,6 +75,7 @@ export const VANILLA_BLOCK_FAMILIES: readonly BlockFamily[] = [
     trapdoorFamily,
     fenceGateFamily,
     redstoneFamily,
+    lightningRodFamily,
     commandBlockFamily,
     buttonFamily,
     pressurePlateFamily,

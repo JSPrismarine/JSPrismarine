@@ -534,8 +534,12 @@
         "LevelTicks.removeContainer": "net/minecraft/world/ticks/LevelTicks.removeContainer(Lnet/minecraft/world/level/ChunkPos;)V",
         "LeverBlock.onExplosionHit": "net/minecraft/world/level/block/LeverBlock.onExplosionHit(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/Explosion;Ljava/util/function/BiConsumer;)V",
         "LightEngine.MAX_LEVEL": "net/minecraft/world/level/lighting/LightEngine.MAX_LEVEL",
+        "LightningBolt.powerLightningRod": "net/minecraft/world/entity/LightningBolt.powerLightningRod()V",
+        "LightningBolt.spawnFire": "net/minecraft/world/entity/LightningBolt.spawnFire(I)V",
         "LightningBolt.tick": "net/minecraft/world/entity/LightningBolt.tick()V",
         "LightningRodBlock.getStateForPlacement": "net/minecraft/world/level/block/LightningRodBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;",
+        "LightningRodBlock.onLightningStrike": "net/minecraft/world/level/block/LightningRodBlock.onLightningStrike(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;)V",
+        "LightningRodBlock.tick": "net/minecraft/world/level/block/LightningRodBlock.tick(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/util/RandomSource;)V",
         "LivingEntity.aiStep": "net/minecraft/world/entity/LivingEntity.aiStep()V",
         "LivingEntity.applyItemBlocking": "net/minecraft/world/entity/LivingEntity.applyItemBlocking(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/damagesource/DamageSource;F)F",
         "LivingEntity.breakItem": "net/minecraft/world/entity/LivingEntity.breakItem(Lnet/minecraft/world/item/ItemStack;)V",
@@ -2882,6 +2886,12 @@
         "net/minecraft/world/entity/Leashable.tickLeash(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/Entity;)V": {
             "26.3": "sha256:d555301ea073826c8db35ae31f754ede03f5303aae9e42745ff3f9f4c81288e9"
         },
+        "net/minecraft/world/entity/LightningBolt.powerLightningRod()V": {
+            "26.3": "sha256:1f2b83e23d47c2ac07a8acc7a008c6dc36eaabe0893f6daed717c816d57e537e"
+        },
+        "net/minecraft/world/entity/LightningBolt.spawnFire(I)V": {
+            "26.3": "sha256:0d7133be5f5e7949c1244d060ba8e5de2facfae58a8b8900ff7e5be434272ae7"
+        },
         "net/minecraft/world/entity/LightningBolt.tick()V": {
             "26.3": "sha256:d4aba315aec26d0539b5863e535f9629afd9dd77a1482fa3b842862d5b3e9b9a",
             "26.4-pre-1": "sha256:d4aba315aec26d0539b5863e535f9629afd9dd77a1482fa3b842862d5b3e9b9a"
@@ -4075,6 +4085,12 @@
         },
         "net/minecraft/world/level/block/LightningRodBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;": {
             "26.3": "sha256:b52b2e13518074a56131e71c0a7474672a80f806777626f20a4becefbb3c22e5"
+        },
+        "net/minecraft/world/level/block/LightningRodBlock.onLightningStrike(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;)V": {
+            "26.3": "sha256:91d9498e75c286d49dcfb8cdab15b742a87ac2f7e0bef48ce3c57f62a4135004"
+        },
+        "net/minecraft/world/level/block/LightningRodBlock.tick(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/util/RandomSource;)V": {
+            "26.3": "sha256:1c224c27e9ffb510ddf5b62c05075078a4cd38ece4c0b47fd04a7de3c99bd452"
         },
         "net/minecraft/world/level/block/LoomBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;": {
             "26.3": "sha256:0420fe498c35b0127c282051b61539a50b065c88a3e4be5afd4d20ed275da524",

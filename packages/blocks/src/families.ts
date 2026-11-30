@@ -174,7 +174,6 @@ export const BLOCK_FAMILIES: readonly BlockFamilyRule[] = [
             'daylight_detector_inverted',
             'trip_wire',
             'tripwire_hook',
-            'lightning_rod',
             'bell',
             'lectern',
             'tnt',
@@ -183,6 +182,8 @@ export const BLOCK_FAMILIES: readonly BlockFamilyRule[] = [
         ]
     },
     { behavior: 'jsprismarine:sculk', contains: ['sculk'] },
+    // Ahead of copper: every rod, at every stage, is a rod that weathers.
+    { behavior: 'jsprismarine:lightning_rod', suffix: ['lightning_rod'] },
     // Ahead of copper: a copper torch is a torch, and a copper lantern a lantern that the lantern
     // family weathers, waxes and scrapes as copper.
     { behavior: 'jsprismarine:torch', suffix: ['torch'] },

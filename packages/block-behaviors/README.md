@@ -150,6 +150,7 @@ tick.
 | `connection` | The fence, pane and wall connection states |
 | `stairShape` | `minecraft:corner` from the stairs in front and behind |
 | `redstone` | Power, wire fading and the pulse lengths |
+| `lightning` | What a bolt does to the blocks it strikes: the fires it lights and the rod it powers |
 | `piston` | What a push moves, breaks or refuses, read off `push_reaction` |
 | `fluid` | Spread depth and rate, and the stone, cobblestone and obsidian reactions |
 | `container` | Slot counts and the comparator's fill-level formula |
@@ -298,7 +299,7 @@ portal, a frame and a fire are.
 
 ## The families
 
-<!-- fact:blockBehaviors.names -->52<!-- /fact --> names, <!-- fact:blockBehaviors.families -->52<!-- /fact --> of them with palette blocks, <!-- fact:blockBehaviors.blocks -->1480<!-- /fact --> blocks. The count is how many palette blocks the family rule in
+<!-- fact:blockBehaviors.names -->53<!-- /fact --> names, <!-- fact:blockBehaviors.families -->53<!-- /fact --> of them with palette blocks, <!-- fact:blockBehaviors.blocks -->1480<!-- /fact --> blocks. The count is how many palette blocks the family rule in
 `@jsprismarine/blocks` sends to it, which matches `vanilla_overlay/report.json`. `registry.test.ts`
 fails when a name in `BLOCK_BEHAVIOR_NAMES` has no behavior, so the table cannot go stale.
 
@@ -313,7 +314,7 @@ basalt, deepslate, bone blocks, chains and froglights turn like logs whatever fa
 
 | Family | Blocks | Hooks | What it does |
 | --- | --- | --- | --- |
-| `plain_block` | <!-- fact:blockBehaviors.blocks.plain_block -->203<!-- /fact --> | <!-- fact:blockBehaviors.hooks.plain_block -->onBreak<!-- /fact --> | A full cube that proposes itself as a drop; the content break host applies the correct-tool rule. |
+| `plain_block` | <!-- fact:blockBehaviors.blocks.plain_block -->196<!-- /fact --> | <!-- fact:blockBehaviors.hooks.plain_block -->onBreak<!-- /fact --> | A full cube that proposes itself as a drop; the content break host applies the correct-tool rule. |
 | `huge_mushroom` | <!-- fact:blockBehaviors.blocks.huge_mushroom -->3<!-- /fact --> | <!-- fact:blockBehaviors.hooks.huge_mushroom -->onBreak, onNeighborChanged, survivesPlacement<!-- /fact --> | Turns a face of a huge mushroom block inward against the same block, and proposes the block as its drop for the loot table to decide. |
 | `inert` | <!-- fact:blockBehaviors.blocks.inert -->199<!-- /fact --> | <!-- fact:blockBehaviors.hooks.inert -->none<!-- /fact --> | No hooks. The engine and editor blocks whose behavior is not a block behavior. |
 | `slab` | <!-- fact:blockBehaviors.blocks.slab -->109<!-- /fact --> | <!-- fact:blockBehaviors.hooks.slab -->onPlace, onBreak, onRandomTick, onPlayerInteract, survivesPlacement<!-- /fact --> | Takes its half from where the click landed, waxes and scrapes, and oxidizes when it is copper; the placement decides a merge into the double block. |
@@ -330,7 +331,8 @@ basalt, deepslate, bone blocks, chains and froglights turn like logs whatever fa
 | `glass` | <!-- fact:blockBehaviors.blocks.glass -->18<!-- /fact --> | <!-- fact:blockBehaviors.hooks.glass -->onBreak<!-- /fact --> | Drops itself to a silk touch tool and shatters into nothing otherwise. |
 | `candle` | <!-- fact:blockBehaviors.blocks.candle -->34<!-- /fact --> | <!-- fact:blockBehaviors.hooks.candle -->onBreak, onNeighborChanged, onPlayerInteract, survivesPlacement, onExplosionHit, onProjectileHit<!-- /fact --> | Lights to flint and steel, snuffs to a bare hand, goes out when water reaches it, and on a cake pops without a block underneath; the placement stacks up to four candles in one block. |
 | `wall` | <!-- fact:blockBehaviors.blocks.wall -->32<!-- /fact --> | <!-- fact:blockBehaviors.hooks.wall -->onPlace, onBreak, onNeighborChanged, survivesPlacement<!-- /fact --> | Recomputes the four wall_connection_type states and wall_post_bit from its neighbors and what sits on it. |
-| `redstone` | <!-- fact:blockBehaviors.blocks.redstone -->33<!-- /fact --> | <!-- fact:blockBehaviors.hooks.redstone -->onPlace, onBreak, onNeighborChanged, onTick, onPlayerInteract, onRedstoneUpdate, onBlockStateChange, survivesPlacement, onExplosionHit, onProjectileHit<!-- /fact --> | Branches by name over the 31 redstone blocks: initializes wire and diode state, handles piston placement and movement, schedules repeater and comparator delays, pulses the observer, updates lit and unlit pairs and triggered containers, and primes TNT with flint and steel. |
+| `redstone` | <!-- fact:blockBehaviors.blocks.redstone -->32<!-- /fact --> | <!-- fact:blockBehaviors.hooks.redstone -->onPlace, onBreak, onNeighborChanged, onTick, onPlayerInteract, onRedstoneUpdate, onBlockStateChange, survivesPlacement, onExplosionHit, onProjectileHit<!-- /fact --> | Branches by name over the 31 redstone blocks: initializes wire and diode state, handles piston placement and movement, schedules repeater and comparator delays, pulses the observer, updates lit and unlit pairs and triggered containers, and primes TNT with flint and steel. |
+| `lightning_rod` | <!-- fact:blockBehaviors.blocks.lightning_rod -->8<!-- /fact --> | <!-- fact:blockBehaviors.hooks.lightning_rod -->onBreak, onRandomTick, onTick, onPlayerInteract<!-- /fact --> | Powers for 8 ticks when lightning strikes it, weathers a stage per random tick unless waxed, and takes wax and an axe as copper does. |
 | `container` | <!-- fact:blockBehaviors.blocks.container -->30<!-- /fact --> | <!-- fact:blockBehaviors.hooks.container -->onPlace, onBreak, onNeighborChanged, onRandomTick, onPlayerInteract, survivesPlacement<!-- /fact --> | Gives a container its block entity, pairs a chest with a same-facing chest to its side or, for a sneaking placer, only with the chest clicked, spills its contents on break unless it is a shulker box, and marks a barrel open while a player uses it. |
 | `door` | <!-- fact:blockBehaviors.blocks.door -->22<!-- /fact --> | <!-- fact:blockBehaviors.hooks.door -->onPlace, onBreak, onNeighborChanged, onRandomTick, onPlayerInteract, onRedstoneUpdate, beforeOnPlayerPlace, survivesPlacement, onExplosionHit<!-- /fact --> | Places the upper half where the block above gives way, picks the hinge from its neighbors and the click, toggles both halves on interact unless it is iron or the player sneaks with an item, lets sneaking wax or scrape copper doors, follows redstone, and breaks with its other half. |
 | `trapdoor` | <!-- fact:blockBehaviors.blocks.trapdoor -->22<!-- /fact --> | <!-- fact:blockBehaviors.hooks.trapdoor -->onPlace, onBreak, onRandomTick, onPlayerInteract, onRedstoneUpdate, survivesPlacement, onExplosionHit<!-- /fact --> | Toggles open_bit on interact unless it is iron or the player sneaks with an item, lets sneaking wax or scrape copper trapdoors, follows redstone, and oxidizes when it is copper. |
