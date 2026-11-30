@@ -54,3 +54,24 @@ export const behaviorProgress = (
         tracked: behavior.reduce((sum, family) => sum + trackerProgressTotal(family), 0)
     };
 };
+
+/** The family whose `mechanic/` rows each stand for one gameplay system Java has. */
+const SYSTEMS_FAMILY = 'gameplay.mechanics';
+
+/** The title prefix of a gameplay system's row: `mechanic/fishing`, `mechanic/sleeping`. */
+const SYSTEM_PREFIX = 'mechanic/';
+
+/**
+ * How many of Java's gameplay systems match it: one row each for eating, fishing, the loom,
+ * sleeping and the rest, passed against every one listed, whatever its status.
+ *
+ * The behavior headline averages tens of thousands of rows, most of them one block or item each,
+ * so a whole system the server lacks moves it by a row. Counting systems shows that a missing
+ * system is one of a few dozen.
+ */
+export const systemProgress = (
+    cases: readonly { readonly family: string; readonly title: string; readonly status: string }[]
+): { readonly passed: number; readonly tracked: number } => {
+    const systems = cases.filter((entry) => entry.family === SYSTEMS_FAMILY && entry.title.startsWith(SYSTEM_PREFIX));
+    return { passed: systems.filter((entry) => entry.status === 'passed').length, tracked: systems.length };
+};

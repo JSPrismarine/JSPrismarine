@@ -85,6 +85,33 @@ describe('parity tracker summary', () => {
         }
     });
 
+    it("counts each of Java's gameplay systems once, passed against every one listed", () => {
+        const system = (id: string, status: ReportedParityCase['status']): ReportedParityCase => ({
+            ...record(
+                FAMILIES.gameplayMechanics,
+                `data:gameplay.mechanics/runtime-behavior:mechanic/${id}/behavior`,
+                status
+            ),
+            title: `mechanic/${id}`
+        });
+        const withSystems = buildTrackerData(
+            { testResults: [] },
+            allowList,
+            '/workspace',
+            '/workspace/packages/parity',
+            { generatedAt: '2026-01-01T00:00:00.000Z', sourceCommit: '0123456789012345678901234567890123456789' },
+            [
+                ...parityCases,
+                system('eating', 'passed'),
+                system('fishing', 'defect'),
+                system('sleeping', 'not measured'),
+                { ...record(FAMILIES.gameplayMechanics, 'game_rule', 'passed'), title: 'game_rule/minecraft:pvp' }
+            ]
+        );
+
+        expect(summarizeTracker(withSystems, 10).systems).toEqual({ passed: 1, tracked: 3 });
+    });
+
     it('carries no case list, only the open gaps', () => {
         const summary = summarizeTracker(tracker, 10);
 

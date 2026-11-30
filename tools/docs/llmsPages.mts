@@ -198,6 +198,7 @@ export function parityMarkdown(summary: TrackerSummary, { description }: { descr
         `From the parity suite's run of ${summary.generatedAt.slice(0, 10)}, at commit \`${summary.sourceCommit.slice(0, 11)}\`.`,
         [
             `- Behavior: ${trackerPrimaryProgressPercent(behavior.passed, behavior.tracked)}% of the comparisons of what the server does in play pass (${behavior.passed} of ${behavior.tracked}).`,
+            `- Gameplay systems: ${summary.systems.passed} of Java's ${summary.systems.tracked} gameplay systems, such as eating, fishing and sleeping, match it.`,
             `- Every comparison: ${progress(summary.passed, summary)}, data tables included.`,
             `- ${summary.failed} failing, ${summary.deferred} deferred, ${summary.defects} known defects, ${summary.notMeasured} not measured and ${summary.intentional} intentional differences.`
         ].join('\n'),

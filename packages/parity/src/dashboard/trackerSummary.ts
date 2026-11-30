@@ -1,4 +1,5 @@
 import type { TrackerCase, TrackerData, TrackerFamily, TrackerStatus } from './tracker.ts';
+import { systemProgress } from './trackerProgress.ts';
 
 /** One family's counts without its case list, plus the open gaps the summary keeps. */
 export interface TrackerSummaryFamily extends Omit<TrackerFamily, 'cases'> {
@@ -16,6 +17,8 @@ export interface TrackerSummary extends Omit<TrackerData, 'families' | 'cases'> 
     /** Every case in the snapshot, whatever its status. */
     readonly caseCount: number;
     readonly families: readonly TrackerSummaryFamily[];
+    /** Java's gameplay systems that match it, of every one listed; see {@link systemProgress}. */
+    readonly systems: { readonly passed: number; readonly tracked: number };
 }
 
 /** The statuses that leave work open, most severe first. */
@@ -39,6 +42,7 @@ export const summarizeTracker = (data: TrackerData, gapsPerFamily: number): Trac
     return {
         ...totals,
         caseCount: cases.length,
+        systems: systemProgress(cases),
         families: families.map(({ cases: _cases, ...family }) => {
             const familyCases = byFamily.get(family.id) ?? [];
             const openGaps = familyCases

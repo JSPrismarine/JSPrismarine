@@ -207,6 +207,7 @@ describe('parityMarkdown', () => {
         deferred: 0,
         defects: 0,
         caseCount: 1013,
+        systems: { passed: 34, tracked: 58 },
         families: [
             family('gameplay.food', { openGaps: [gap] }),
             family('tags.blocks', { group: 'Data', checks: 1000, passed: 1000, failed: 0, intentional: 3 })
@@ -219,6 +220,9 @@ describe('parityMarkdown', () => {
             '- Behavior: 80% of the comparisons of what the server does in play pass (8 of 10).'
         );
         expect(markdown).toContain('- Every comparison: 99.8% (1008 of 1010), data tables included.');
+        expect(markdown).toContain(
+            "- Gameplay systems: 34 of Java's 58 gameplay systems, such as eating, fishing and sleeping, match it."
+        );
     });
 
     it('lists every family with its counts, and the open gaps of the families that have them', () => {
