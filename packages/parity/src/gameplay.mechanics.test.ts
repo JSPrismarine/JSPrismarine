@@ -59,7 +59,14 @@ import { meleeEnchantmentBonus, meleePostAttackEffects } from '@jsprismarine/pri
 import { enchantmentProtection } from '@jsprismarine/prismarine/enchantment/mitigation';
 import { bindFamily, VANILLA_BLOCK_FAMILIES } from '@jsprismarine/block-behaviors';
 import { applyUnbreaking, miningSpeed } from '@jsprismarine/item-behaviors';
-import { RAIN_DELAY, RAIN_DURATION, THUNDER_DELAY, THUNDER_DURATION } from '@jsprismarine/engine-systems';
+import {
+    BlockRandomPositions,
+    DEFAULT_RANDOM_TICK_SPEED,
+    RAIN_DELAY,
+    RAIN_DURATION,
+    THUNDER_DELAY,
+    THUNDER_DURATION
+} from '@jsprismarine/engine-systems';
 import { rollBlockDrops } from '@jsprismarine/prismarine/block/blockLoot';
 import { isUnwrittenItemAction } from '@jsprismarine/prismarine/item/actorPort';
 import { lootDamageSource, rollMobDrops } from '@jsprismarine/prismarine/entity/mobLoot';
@@ -930,6 +937,35 @@ const mobGriefingScenario: BehaviorScenario<GameplaySubject> = {
             world.gameRules.delete('minecraft:mob_griefing');
             world.setBlock(floor, 'minecraft:air');
         }
+    }
+};
+
+const randomTickScenario: BehaviorScenario<GameplaySubject> = {
+    name: 'random-tick-positions',
+    java: 'Each tick a chunk section draws random_tick_speed positions, 3 by default, from the level state stepped as state * 3 + 1013904223, with x from bits 2 to 5, z from 10 to 13 and y from 18 to 21.',
+    reference: 'Java Level.getBlockRandomPos and ServerLevel.tickChunk',
+    subjects: () => [subject('mechanic', 'random-ticks')],
+    idOf: (entry) => entry.id,
+    aspects: () => ['behavior'],
+    run: () => {
+        if (DEFAULT_RANDOM_TICK_SPEED !== 3)
+            return `a section draws ${DEFAULT_RANDOM_TICK_SPEED} positions a tick, Java 3`;
+        const method = pinnedJavaClass('net/minecraft/world/level/Level').find(
+            (candidate) => candidate.name === 'getBlockRandomPos'
+        );
+        const [multiplier, increment] = method === undefined ? [] : numericConstants(method);
+        if (multiplier === undefined || increment === undefined) return "Java's step did not read";
+        let java = 0;
+        const positions = new BlockRandomPositions(0);
+        for (let draw = 0; draw < 64; draw++) {
+            java = (Math.imul(java, multiplier) + increment) | 0;
+            const value = java >> 2;
+            const expected = { x: value & 15, y: (value >> 16) & 15, z: (value >> 8) & 15 };
+            const drawn = positions.next(0, 0, 0);
+            if (drawn.x !== expected.x || drawn.y !== expected.y || drawn.z !== expected.z)
+                return `draw ${draw} lands at ${JSON.stringify(drawn)}, Java ${JSON.stringify(expected)}`;
+        }
+        return undefined;
     }
 };
 
@@ -2366,6 +2402,7 @@ describeFamily(
                 scenarioGroup([anvilScenario]),
                 scenarioGroup([smithingScenario]),
                 scenarioGroup([mobGriefingScenario]),
+                scenarioGroup([randomTickScenario]),
                 scenarioGroup([enchantingScenario]),
                 scenarioGroup([stationScenario]),
                 scenarioGroup([hurtExhaustionScenario]),
