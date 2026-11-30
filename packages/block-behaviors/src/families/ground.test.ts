@@ -391,14 +391,27 @@ describe('dripstoneFamily', () => {
         expect(harness.dimension.identifierAt(origin)).toBe(dripstone);
     });
 
-    it('pops a stalagmite whose ground is gone', () => {
+    it('pops a stalagmite a tick after its ground is gone', () => {
         const harness = bindFamily(dripstoneFamily, dripstone);
         harness.dimension.set(above, 'minecraft:dripstone_block');
         harness.dimension.set(origin, dripstone, { dripstone_thickness: 'tip', hanging: false });
 
         harness.neighborChanged(origin, 'down');
+        expect(harness.dimension.scheduled).toEqual([{ position: origin, delay: 1 }]);
+        harness.tick(origin);
 
         expect(harness.dimension.identifierAt(origin)).toBe('minecraft:air');
+    });
+
+    it('only rewrites the thickness of an unsupported stalagmite whose tip end changed, as Java does', () => {
+        const harness = bindFamily(dripstoneFamily, dripstone);
+        harness.dimension.set(origin, dripstone, { dripstone_thickness: 'merge', hanging: false });
+
+        harness.neighborChanged(origin, 'up');
+
+        expect(harness.dimension.identifierAt(origin)).toBe(dripstone);
+        expect(harness.dimension.stateAt(origin, 'dripstone_thickness')).toBe('tip');
+        expect(harness.dimension.scheduled).toEqual([]);
     });
 
     const lookingUp = { identifier: 'minecraft:player', position: { x: 0, y: 0, z: 0 }, pitch: -60 };
@@ -589,7 +602,7 @@ describe('dripstoneFamily', () => {
         expect(harness.dimension.identifierAt(origin)).toBe(dripstone);
     });
 
-    it('pops a sulfur spike whose ground is gone, as Java does for pointed dripstone', () => {
+    it('pops a sulfur spike a tick after its ground is gone, as Java does for pointed dripstone', () => {
         const harness = bindFamily(dripstoneFamily, 'minecraft:sulfur_spike');
         harness.dimension.set(below, 'minecraft:stone');
         harness.dimension.set(origin, 'minecraft:sulfur_spike', { dripstone_thickness: 'tip', hanging: false });
@@ -599,6 +612,7 @@ describe('dripstoneFamily', () => {
 
         harness.dimension.set(below, 'minecraft:air');
         harness.neighborChanged(origin, 'down');
+        harness.tick(origin);
         expect(harness.dimension.identifierAt(origin)).toBe('minecraft:air');
     });
 

@@ -374,17 +374,21 @@ export const AMETHYST_STAGES: readonly string[] = [
 
 /**
  * Rewrites a segment's thickness from the column around it, or reacts to losing its support: a
- * stalactite falls on a scheduled tick and a stalagmite breaks. Java's `SpeleothemBlock.updateShape`
- * only looks along the column, so a change beside the segment does nothing.
+ * change on the side it grows from that leaves it unsupported gives a stalactite a tick to fall
+ * on and a stalagmite a tick to break on. Java's `SpeleothemBlock.updateShape` only looks along
+ * the column, so a change beside the segment does nothing, and a change at its tip end only
+ * rewrites its thickness, even when it has lost its support.
+ *
+ * Java also leaves a stalactite that already has a tick waiting alone; the world reports no
+ * pending ticks, so the fall tick it gives again lands on the one already waiting.
  *
  * @javaSource SpeleothemBlock.updateShape
  */
 const updateDripstone = (world: WorldActions, block: HookBlock, face: BlockFace): void => {
     if (face !== 'up' && face !== 'down') return;
     const tip = tipDirectionOf(block);
-    if (!canDripstoneSurvive(world, block, tip)) {
-        if (tip === 'down') world.scheduleTick(block.position, FALL_DELAY);
-        else popBlock(world, block);
+    if (face === opposite(tip) && !canDripstoneSurvive(world, block, tip)) {
+        world.scheduleTick(block.position, tip === 'down' ? FALL_DELAY : 1);
         return;
     }
     const mergeOpposingTips = stateString(block, DRIPSTONE_THICKNESS) === 'merge';
@@ -417,7 +421,7 @@ const placeDripstone = (world: WorldActions, event: BlockPlaceEvent): void => {
 /** Dripstone, the sulfur spike, amethyst and budding amethyst. */
 export const dripstoneFamily = defineFamily(
     'jsprismarine:dripstone',
-    'Points placed dripstone and sulfur spikes away from where the placer looks, joins them into columns, drops a stalactite that lost its support and pops a stalagmite or an amethyst bud without the block it grows from, drips the water or lava above a stalactite into a cauldron below it and dries mud above it into clay, grows an amethyst bud on a free face of a budding block, advances a bud a stage, and drops shards from a cluster.',
+    'Points placed dripstone and sulfur spikes away from where the placer looks, joins them into columns, drops a stalactite that lost its support and breaks a stalagmite or an amethyst bud without the block it grows from, grows a stalactite or the stalagmite under it on a random tick, drips the water or lava above a stalactite into a cauldron below it and dries mud above it into clay, grows an amethyst bud on a free face of a budding block, advances a bud a stage, and drops shards from a cluster.',
     {
         /**
          * A thrown trident fast enough breaks pointed dripstone and a sulfur spike, and a
