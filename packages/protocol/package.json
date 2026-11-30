@@ -616,6 +616,11 @@
                 "import": "./dist/bedrock/packet/SetSpawnPositionPacket.js",
                 "module": "./dist/bedrock/packet/SetSpawnPositionPacket.js"
             },
+            "./bedrock/packet/SetTimePacket": {
+                "types": "./dist/bedrock/packet/SetTimePacket.d.ts",
+                "import": "./dist/bedrock/packet/SetTimePacket.js",
+                "module": "./dist/bedrock/packet/SetTimePacket.js"
+            },
             "./bedrock/packet/SetTitlePacket": {
                 "types": "./dist/bedrock/packet/SetTitlePacket.d.ts",
                 "import": "./dist/bedrock/packet/SetTitlePacket.js",
@@ -680,6 +685,11 @@
                 "types": "./dist/bedrock/packet/SyncActorPropertyPacket.d.ts",
                 "import": "./dist/bedrock/packet/SyncActorPropertyPacket.js",
                 "module": "./dist/bedrock/packet/SyncActorPropertyPacket.js"
+            },
+            "./bedrock/packet/SyncWorldClocksPacket": {
+                "types": "./dist/bedrock/packet/SyncWorldClocksPacket.d.ts",
+                "import": "./dist/bedrock/packet/SyncWorldClocksPacket.js",
+                "module": "./dist/bedrock/packet/SyncWorldClocksPacket.js"
             },
             "./bedrock/packet/TextPacket": {
                 "types": "./dist/bedrock/packet/TextPacket.d.ts",
@@ -1611,6 +1621,10 @@
             "jsprismarine:dist": "./dist/bedrock/packet/SetSpawnPositionPacket.js",
             "default": "./src/bedrock/packet/SetSpawnPositionPacket.ts"
         },
+        "./bedrock/packet/SetTimePacket": {
+            "jsprismarine:dist": "./dist/bedrock/packet/SetTimePacket.js",
+            "default": "./src/bedrock/packet/SetTimePacket.ts"
+        },
         "./bedrock/packet/SetTitlePacket": {
             "jsprismarine:dist": "./dist/bedrock/packet/SetTitlePacket.js",
             "default": "./src/bedrock/packet/SetTitlePacket.ts"
@@ -1662,6 +1676,10 @@
         "./bedrock/packet/SyncActorPropertyPacket": {
             "jsprismarine:dist": "./dist/bedrock/packet/SyncActorPropertyPacket.js",
             "default": "./src/bedrock/packet/SyncActorPropertyPacket.ts"
+        },
+        "./bedrock/packet/SyncWorldClocksPacket": {
+            "jsprismarine:dist": "./dist/bedrock/packet/SyncWorldClocksPacket.js",
+            "default": "./src/bedrock/packet/SyncWorldClocksPacket.ts"
         },
         "./bedrock/packet/TextPacket": {
             "jsprismarine:dist": "./dist/bedrock/packet/TextPacket.js",

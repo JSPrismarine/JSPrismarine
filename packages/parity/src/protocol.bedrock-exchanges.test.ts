@@ -143,6 +143,13 @@ const DEFERRED: readonly { readonly scenario: string; readonly shows: string; re
         scenario: 'open-brewing-stand',
         shows,
         issue: 'https://github.com/JSPrismarine/JSPrismarine/issues/3958'
+    })),
+    // BDS keeps a client's clock with `SyncWorldClocks`, where JSPrismarine still sends `SetTime`;
+    // the morning the skip moved it to is the same.
+    ...['packet 4 is an extra SetTimePacket', "BDS's packet 4, SyncWorldClocksPacket, is never sent"].map((shows) => ({
+        scenario: 'sleep-through-night',
+        shows,
+        issue: 'https://github.com/JSPrismarine/JSPrismarine/issues/4023'
     }))
 ];
 

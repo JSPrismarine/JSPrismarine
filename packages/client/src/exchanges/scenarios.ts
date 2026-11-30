@@ -10,6 +10,8 @@
 import { ClientErrors } from '@jsprismarine/errors/client';
 import { Vector3 } from '@jsprismarine/math';
 import { LevelSoundEvent, PlayerRespawnState } from '@jsprismarine/minecraft';
+import { ActorDataID } from '@jsprismarine/minecraft/ActorDataID';
+import { ActorFlags } from '@jsprismarine/minecraft/ActorFlags';
 import {
     emptyItemStackDescriptor,
     HandSlot,
@@ -23,6 +25,8 @@ import ContainerClosePacket from '@jsprismarine/protocol/bedrock/packet/Containe
 import InteractPacket, { InteractAction } from '@jsprismarine/protocol/bedrock/packet/InteractPacket';
 import InventoryTransactionPacket from '@jsprismarine/protocol/bedrock/packet/InventoryTransactionPacket';
 import LevelSoundEventPacket from '@jsprismarine/protocol/bedrock/packet/LevelSoundEventPacket';
+
+import type { ItemStackDescriptorData } from '@jsprismarine/protocol';
 
 import type { DecodedPacket } from '../net/ClientPacketRegistry';
 import type { ExchangeDriver, ExchangeScenario } from './exchange';
@@ -98,10 +102,15 @@ const TOP: ClickedFace = { face: 1, click: { x: 0.5, y: 1, z: 0.5 } };
 const NORTH: ClickedFace = { face: 2, click: { x: 0.5, y: 0.5, z: 0 } };
 
 /**
- * Right-clicks a face of a block, the top unless told otherwise, with the empty hotbar slot 0, as a retail client's item use
- * transaction does.
+ * Right-clicks a face of a block, the top unless told otherwise, with hotbar slot 0, as a retail client's item use
+ * transaction does. The slot is empty unless `held` says what it holds.
  */
-const clickBlock = async (driver: ExchangeDriver, at: BlockAt, face: ClickedFace = TOP): Promise<void> => {
+const clickBlock = async (
+    driver: ExchangeDriver,
+    at: BlockAt,
+    face: ClickedFace = TOP,
+    held: ItemStackDescriptorData = emptyItemStackDescriptor()
+): Promise<void> => {
     await driver.client.getSession().send(
         new InventoryTransactionPacket({
             legacyRequest: { legacyRequestId: 0, legacySlotChanges: [] },
@@ -116,7 +125,7 @@ const clickBlock = async (driver: ExchangeDriver, at: BlockAt, face: ClickedFace
                 blockFace: face.face,
                 hotbarSlot: 0,
                 hand: HandSlot.MAINHAND,
-                itemInHand: emptyItemStackDescriptor(),
+                itemInHand: held,
                 playerPosition: playerPosition(driver),
                 clickPosition: new Vector3(face.click.x, face.click.y, face.click.z),
                 blockRuntimeId: driver.world.blockAt(at.x, at.y, at.z) ?? 0,
@@ -543,6 +552,172 @@ const respawn: ExchangeScenario = {
     }
 };
 
+/**
+ * What a sleeper's own entity carries about its sleep: the `SLEEPING` flag, the player flags,
+ * which hold the sleep bit, and the bed's position. Not the box the body takes up, which Bedrock
+ * Dedicated Server sends in a packet of its own where JSPrismarine sends the whole metadata in
+ * one; the box is the server's unit tests' business.
+ */
+const SLEEPER_DATA = [
+    `metadata.flag${ActorFlags.SLEEPING}`,
+    `metadata.${ActorDataID.PLAYER_FLAGS}`,
+    `metadata.${ActorDataID.BED_POSITION}`
+] as const;
+
+/** What the sleeper's entity last said of its sleep, which a `SetActorData` is kept for changing. */
+let sleeperState: Record<string, unknown> = {};
+
+/**
+ * Whether a `SetActorData` changes what the sleeper's entity says of its sleep. A server may
+ * send the whole metadata on any change, as JSPrismarine does, or only what changed, as Bedrock
+ * Dedicated Server does, so a key the packet leaves out says nothing.
+ */
+const changesSleep = (fields: Readonly<Record<string, unknown>>): boolean => {
+    const changed = SLEEPER_DATA.filter(
+        (field) => fields[field] !== undefined && JSON.stringify(fields[field]) !== JSON.stringify(sleeperState[field])
+    );
+    for (const field of changed) sleeperState = { ...sleeperState, [field]: fields[field] };
+    return changed.length > 0;
+};
+
+/** The length of a day, which a night's skip moves the clock to the next whole one of. */
+const DAY_TICKS = 24_000;
+
+/** How far a bed's top is above its block, Java's and Bedrock's nine sixteenths. */
+const BED_HEIGHT = 0.5625;
+
+/** How long a night's sleep takes to skip it, Java's 100 ticks of deep sleep, with some to spare. */
+const NIGHT_SKIP_TICKS = 160;
+
+/**
+ * A player alone in the world lies down in a bed at midnight, sleeps until the night skips to
+ * morning, and is woken by the skip. The daylight cycle runs for it, since a held clock skips no
+ * night.
+ */
+const sleepThroughNight: ExchangeScenario = {
+    id: 'sleep-through-night',
+    description: 'A player alone right-clicks a bed at midnight and sleeps until morning.',
+    subjects: {
+        // Not the runtime id: the player's own, which `keeps` holds to, differs from run to run.
+        SetActorDataPacket: [...SLEEPER_DATA],
+        AnimatePacket: ['action'],
+        SetTimePacket: ['time'],
+        SyncWorldClocksPacket: ['data.type', 'data.clocks.0.time'],
+        TextPacket: ['type', 'message', 'parameters'],
+        LevelEventPacket: ['eventId', 'data'],
+        MovePlayerPacket: ['mode'],
+        ActorEventPacket: ['event', 'data']
+    },
+    // Only what concerns the sleeper, among what every entity in view sends, and of the clock
+    // only the skip, which lands on a whole day: the resync a server sends every few seconds
+    // lands wherever the clock has got to.
+    keeps: (exchanged, payload) => {
+        switch (exchanged.name) {
+            case 'SetActorDataPacket':
+                return isOwn(payload) && changesSleep(exchanged.fields);
+            case 'AnimatePacket':
+                return isOwn(payload);
+            case 'SetTimePacket':
+                return Number(exchanged.fields['time']) % DAY_TICKS === 0;
+            case 'SyncWorldClocksPacket':
+                return Number(exchanged.fields['data.clocks.0.time']) % DAY_TICKS === 0;
+            default:
+                return true;
+        }
+    },
+    settleTicks: 20,
+    run: async (driver) => {
+        const { foot, head } = await placeBed(driver);
+        await driver.command('gamerule doDaylightCycle true');
+        await driver.command('time set 18000');
+        await driver.wait(20);
+        // Awake, as the player is before the click.
+        sleeperState = { [SLEEPER_DATA[0]]: false, [SLEEPER_DATA[1]]: 0 };
+        driver.record();
+        await clickBlock(driver, foot);
+        // A retail client draws its player in the bed and reports it there, rather than where it
+        // stood. Its input from where it stood reads to a server as getting up: Bedrock
+        // Dedicated Server wakes it on the next tick.
+        const standing = driver.world.getPosition();
+        await driver.wait(2);
+        driver.world.setPosition({ x: head.x + 0.5, y: head.y + BED_HEIGHT + EYE_HEIGHT, z: head.z + 0.5 });
+        await driver.wait(NIGHT_SKIP_TICKS);
+        if (standing !== undefined) driver.world.setPosition(standing);
+        await driver.wait(20);
+        await driver.command('gamerule doDaylightCycle false');
+        await removeBed(driver, { foot, head });
+    }
+};
+
+/** A player right-clicks a bed by day, which no server lets it sleep in. */
+const bedByDay: ExchangeScenario = {
+    id: 'bed-by-day',
+    description: 'A player right-clicks a bed at noon.',
+    subjects: {
+        SetActorDataPacket: [...SLEEPER_DATA],
+        TextPacket: ['type', 'message', 'parameters']
+    },
+    keeps: (exchanged, payload) =>
+        exchanged.name !== 'SetActorDataPacket' || (isOwn(payload) && changesSleep(exchanged.fields)),
+    settleTicks: 20,
+    run: async (driver) => {
+        const bed = await placeBed(driver);
+        await driver.command('time set noon');
+        await driver.wait(20);
+        sleeperState = { [SLEEPER_DATA[0]]: false, [SLEEPER_DATA[1]]: 0 };
+        driver.record();
+        await clickBlock(driver, bed.foot);
+        await driver.wait(20);
+        await removeBed(driver, bed);
+    }
+};
+
+/** A bed's two halves. */
+interface PlacedBed {
+    readonly foot: BlockAt;
+    readonly head: BlockAt;
+}
+
+/**
+ * Puts a bed right in front of the player, its foot a block away and facing south, so its head
+ * lies a block further on, on stone.
+ */
+const placeBed = async (driver: ExchangeDriver): Promise<PlacedBed> => {
+    const foot = inFront(driver, 1);
+    const head = { ...foot, z: foot.z + 1 };
+    ownRuntimeId = driver.client.getStartGame()?.runtimeEntityId;
+    await driver.command(`fill ${foot.x} ${foot.y - 1} ${foot.z} ${head.x} ${head.y - 1} ${head.z} minecraft:stone`);
+    // Placed from the hand, the way a player does, since that is what builds both halves:
+    // Bedrock Dedicated Server's `setblock` and `fill` place one half and refuse the other.
+    await driver.command(`replaceitem entity ${driver.name} slot.hotbar 0 minecraft:bed 1`);
+    await driver.until(() => (driver.world.inventory(0)[0]?.stackSize ?? 0) > 0, 'the bed never reached the hand');
+    const item = driver.world.inventory(0)[0];
+    // What each half's place held before, which an earlier scenario may have set.
+    const before = [foot, head].map((at) => driver.world.blockAt(at.x, at.y, at.z));
+    await clickBlock(driver, { ...foot, y: foot.y - 1 }, TOP, item);
+    await driver.until(
+        () => [foot, head].every((at, index) => driver.world.blockAt(at.x, at.y, at.z) !== before[index]),
+        'the bed never stood'
+    );
+    return { foot, head };
+};
+
+/** Takes a bed away again, and anything left of it in the hand. */
+const removeBed = async (driver: ExchangeDriver, { foot, head }: PlacedBed): Promise<void> => {
+    await driver.command(`fill ${foot.x} ${foot.y} ${foot.z} ${head.x} ${head.y} ${head.z} minecraft:air`);
+    await driver.command(`replaceitem entity ${driver.name} slot.hotbar 0 minecraft:air`);
+};
+
+/** The player's own runtime id while a bed scenario runs, which its `keeps` reads. */
+let ownRuntimeId: bigint | undefined;
+
+/** Whether a packet's payload concerns the player's own entity. */
+const isOwn = (payload: unknown): boolean =>
+    typeof payload === 'object' &&
+    payload !== null &&
+    'runtimeEntityId' in payload &&
+    payload.runtimeEntityId === ownRuntimeId;
+
 /** A change of dimension, by a command, until the loading screen closes. */
 const toTheNether: ExchangeScenario = {
     id: 'change-dimension',
@@ -593,6 +768,8 @@ export const EXCHANGE_SCENARIOS: readonly ExchangeScenario[] = [
     openBrewingStand,
     openTrade,
     hurtAndKillMob,
+    sleepThroughNight,
+    bedByDay,
     death,
     respawn,
     toTheNether
