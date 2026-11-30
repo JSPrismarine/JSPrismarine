@@ -1,4 +1,10 @@
-import { VANILLA_BLOCK_FAMILIES, bindFamily, heldItem, isFallingBlock } from '@jsprismarine/block-behaviors';
+import {
+    VANILLA_BLOCK_FAMILIES,
+    bindFamily,
+    chestOpeningBlocked,
+    heldItem,
+    isFallingBlock
+} from '@jsprismarine/block-behaviors';
 import type { FamilyHarness } from '@jsprismarine/block-behaviors';
 import { createVoxelWorld } from '@jsprismarine/block-behaviors';
 import { analogOutputOf } from '@jsprismarine/block-behaviors/rules/analog';
@@ -9,6 +15,7 @@ import {
     createTestWorld,
     isFaceSturdy,
     isFullCube,
+    isRedstoneConductor,
     isSignalSource,
     isSolid,
     strongSignalOf,
@@ -820,6 +827,30 @@ const blockScenarios: readonly BehaviorScenario<BlockSubject>[] = [
             return harness.dimension.getBlockData(ORIGIN)?.items?.[0] === undefined
                 ? undefined
                 : 'the pot kept its plant';
+        }
+    },
+    {
+        name: 'chest-blocked-from-above',
+        java: "A chest, trapped chest, copper chest or ender chest stays shut when a block that conducts redstone sits on it, and opens when air does, as Java's ChestBlock.isChestBlockedAt and EnderChestBlock.useWithoutItem decide.",
+        reference: 'Java ChestBlock.isBlockedChestByBlock and EnderChestBlock.useWithoutItem',
+        subjects: () =>
+            Object.keys(blocksTable.blocks)
+                .filter((javaId) => javaBlockIsA(javaId, 'ChestBlock') || javaBlockIsA(javaId, 'EnderChestBlock'))
+                .flatMap((javaId) => subjectOf(javaId) ?? []),
+        idOf: (subject) => subject.javaId,
+        run: (subject) => {
+            const harness = bind(subject);
+            harness.dimension.set(ORIGIN, subject.bedrock, subject.states);
+            // The server's world answers from the engine's conductor table.
+            Object.assign(harness.dimension, {
+                redstoneConductor: (position: typeof ORIGIN) => {
+                    const block = harness.dimension.block(position);
+                    return isRedstoneConductor({ name: block.identifier, states: block.states });
+                }
+            });
+            if (chestOpeningBlocked(harness.dimension, harness.block(ORIGIN))) return 'it stays shut under air';
+            harness.dimension.set({ ...ORIGIN, y: ORIGIN.y + 1 }, 'minecraft:stone');
+            return chestOpeningBlocked(harness.dimension, harness.block(ORIGIN)) ? undefined : 'it opens under stone';
         }
     },
     {
@@ -1920,6 +1951,7 @@ const SCENARIO_ASPECTS: Readonly<Record<string, readonly string[]>> = {
     'door-needs-ground': ['support'],
     'falls-without-support': ['falling'],
     'crop-growth': ['random-tick'],
+    'chest-blocked-from-above': ['interaction'],
     'potted-plant-returns': ['interaction'],
     'ages-on-random-tick': ['random-tick'],
     'waterlogged-by-two-sources': ['waterlogging'],
