@@ -55,6 +55,7 @@ import { REFERENCES } from './references.ts';
 import { unpackVanillaDatapack } from './javaDatapack.ts';
 import { isRecord } from './isRecord.ts';
 import { realStack, serverContent } from './serverStack.ts';
+import { armorReduced } from '@jsprismarine/prismarine/entity/Damage';
 import { effectAttackDamage } from '@jsprismarine/prismarine/entity/effectAttackDamage';
 import { javaOperations, pinnedJavaClass } from './javaClassFile.ts';
 
@@ -376,6 +377,45 @@ const playerScenarios: readonly BehaviorScenario<GameplaySubject>[] = [
                 const server = effectAttackDamage([{ id, amplifier }]);
                 if (server !== amount.value * (amplifier + 1))
                     return `level ${amplifier + 1} adds ${server} attack damage, Java ${amount.value * (amplifier + 1)}`;
+            }
+            return undefined;
+        }
+    },
+    {
+        name: 'armor-absorbs',
+        java: 'Armor lets through 1 - clamp(armor - damage / (2 + toughness / 4), armor / 5, 20) / 25 of a blow, so toughness keeps a hard hit from cutting through.',
+        reference: 'Java CombatRules.getDamageAfterAbsorb, read from the pinned jar',
+        subjects: () => [subject('mechanic', 'armor')],
+        idOf: (entry) => entry.id,
+        aspects: () => ['behavior'],
+        run: () => {
+            const method = pinnedJavaClass('net/minecraft/world/damagesource/CombatRules').find(
+                (candidate) => candidate.name === 'getDamageAfterAbsorb'
+            );
+            const numbers =
+                method === undefined
+                    ? []
+                    : javaOperations(method).flatMap((operation) =>
+                          operation.kind === 'number' ? [operation.value] : []
+                      );
+            for (const constant of [4, Math.fround(0.2), 20, 25]) {
+                if (!numbers.includes(constant)) return `Java's getDamageAfterAbsorb no longer uses ${constant}`;
+            }
+            const f = Math.fround;
+            const java = (damage: number, armor: number, toughness: number) => {
+                const softened = f(armor - f(damage / f(2 + f(toughness / 4))));
+                const effective = Math.min(Math.max(softened, f(armor * f(0.2))), 20);
+                return f(damage * f(1 - f(effective / 25)));
+            };
+            for (let damage = 0; damage <= 40; damage += 0.5) {
+                for (let armor = 0; armor <= 30; armor++) {
+                    for (const toughness of [0, 2, 3, 8, 12]) {
+                        const server = armorReduced(damage, armor, toughness);
+                        const wanted = java(damage, armor, toughness);
+                        if (Math.abs(server - wanted) > 1e-4)
+                            return `a ${damage} blow through ${armor} armor and ${toughness} toughness leaves ${server}, Java ${wanted}`;
+                    }
+                }
             }
             return undefined;
         }
