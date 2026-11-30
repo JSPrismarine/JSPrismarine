@@ -98,7 +98,7 @@ const setDoorOpen = (world: WorldActions, block: HookBlock, open: boolean): void
 /** Doors: two blocks, a hinge, and an iron variant that only redstone opens. */
 export const doorFamily = defineFamily(
     'jsprismarine:door',
-    'Places the upper half where the block above gives way, picks the hinge from its neighbors and the click, toggles both halves on interact unless it is iron, follows redstone, and breaks with its other half.',
+    'Places the upper half where the block above gives way, picks the hinge from its neighbors and the click, toggles both halves on interact and in a wind burst unless it is iron, follows redstone, and breaks with its other half.',
     {
         // Java's `DoorBlock.getStateForPlacement` refuses a door whose upper half has nowhere to
         // go: the block above has to give way, or the upper half would overwrite it.
@@ -156,6 +156,20 @@ export const doorFamily = defineFamily(
             const open = event.power > 0;
             if (open === stateBoolean(event.block, 'open_bit')) return;
             setDoorOpen(world, event.block, open);
+        },
+        /**
+         * A wind burst swings the door from its lower half, unless it is iron or powered.
+         *
+         * @javaSource DoorBlock.onExplosionHit
+         */
+        onExplosionHit: (event, world, context) => {
+            if (stateBoolean(event.block, 'upper_block_bit') || isIronOperated(context.identifier)) return;
+            const upper = world.getBlock(otherHalf(event.block));
+            const powered =
+                world.redstonePower(event.block.position) > 0 ||
+                (upper !== undefined && world.redstonePower(upper.position) > 0);
+            if (powered) return;
+            setDoorOpen(world, event.block, !stateBoolean(event.block, 'open_bit'));
         },
         onNeighborChanged: (event, world) => {
             // Java's `DoorBlock.updateShape`: the other half has to be the same door's other half,
@@ -223,7 +237,7 @@ const trapdoorHalf = (event: BlockPlaceEvent): BlockHalf | undefined => {
 /** Trapdoors: one block, opened the same way a door is. */
 export const trapdoorFamily = defineFamily(
     'jsprismarine:trapdoor',
-    'Hangs on the clicked face or opposite the placer, takes its half from the click, toggles open_bit on interact unless it is iron, follows redstone, and oxidizes when it is copper.',
+    'Hangs on the clicked face or opposite the placer, takes its half from the click, toggles open_bit on interact and in a wind burst unless it is iron, follows redstone, and oxidizes when it is copper.',
     {
         onPlace: (event, world) => {
             const patch: Record<string, BlockStateValue> = {};
@@ -262,6 +276,17 @@ export const trapdoorFamily = defineFamily(
             setStates(world, event.block, { open_bit: open });
             world.playBlockSound(event.block.position, open ? 'trapdoor-open' : 'trapdoor-close');
         },
+        /**
+         * A wind burst flips the trapdoor, unless it is iron or powered.
+         *
+         * @javaSource TrapDoorBlock.onExplosionHit
+         */
+        onExplosionHit: (event, world, context) => {
+            if (isIronOperated(context.identifier) || world.redstonePower(event.block.position) > 0) return;
+            const open = !stateBoolean(event.block, 'open_bit');
+            setStates(world, event.block, { open_bit: open });
+            world.playBlockSound(event.block.position, open ? 'trapdoor-open' : 'trapdoor-close');
+        },
         onRandomTick: (event, world) => {
             weatherOnRandomTick(world, event.block);
         },
@@ -280,7 +305,7 @@ const isWallNeighbor = (world: WorldActions, block: HookBlock, face: HorizontalF
 /** Fence gates, which also drop into a wall beside them. */
 export const fenceGateFamily = defineFamily(
     'jsprismarine:fence_gate',
-    'Toggles open_bit on interact and on redstone, and sets in_wall_bit when a wall sits on either side.',
+    'Toggles open_bit on interact, in a wind burst and on redstone, and sets in_wall_bit when a wall sits on either side.',
     {
         onPlace: (event, world) => {
             if (event.placedBy !== undefined && hasState(event.block, 'minecraft:cardinal_direction')) {
@@ -302,6 +327,17 @@ export const fenceGateFamily = defineFamily(
         onRedstoneUpdate: (event, world) => {
             const open = event.power > 0;
             if (open === stateBoolean(event.block, 'open_bit')) return;
+            setStates(world, event.block, { open_bit: open });
+            world.playBlockSound(event.block.position, open ? 'fence-gate-open' : 'fence-gate-close');
+        },
+        /**
+         * A wind burst swings the gate, unless it is powered, and leaves it facing as it was.
+         *
+         * @javaSource FenceGateBlock.onExplosionHit
+         */
+        onExplosionHit: (event, world) => {
+            if (world.redstonePower(event.block.position) > 0) return;
+            const open = !stateBoolean(event.block, 'open_bit');
             setStates(world, event.block, { open_bit: open });
             world.playBlockSound(event.block.position, open ? 'fence-gate-open' : 'fence-gate-close');
         },

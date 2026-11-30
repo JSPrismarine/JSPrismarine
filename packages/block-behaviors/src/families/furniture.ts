@@ -240,7 +240,7 @@ export const cakeFamily = defineFamily(
 /** Candles, up to four per block, lit by flint and steel and snuffed by hand. */
 export const candleFamily = defineFamily(
     'jsprismarine:candle',
-    'Lights to flint and steel, snuffs to a bare hand, goes out when water reaches it, and on a cake pops without a block underneath; the placement stacks up to four candles in one block.',
+    'Lights to flint and steel, snuffs to a bare hand, goes out when water or a wind burst reaches it, and on a cake pops without a block underneath; the placement stacks up to four candles in one block.',
     {
         onPlayerInteract: (event, world) => {
             if (!hasState(event.block, 'lit')) return undefined;
@@ -255,6 +255,12 @@ export const candleFamily = defineFamily(
             setStates(world, event.block, { lit: true });
             world.playSound(event.block.position, 'ignite');
             return true;
+        },
+        /** @javaSource AbstractCandleBlock.onExplosionHit */
+        onExplosionHit: (event, world) => {
+            if (!stateBoolean(event.block, 'lit')) return;
+            setStates(world, event.block, { lit: false });
+            world.playSound(event.block.position, 'extinguish.candle');
         },
         onNeighborChanged: (event, world) => {
             // Java's CandleCakeBlock breaks without the block under it. A plain candle stays: its

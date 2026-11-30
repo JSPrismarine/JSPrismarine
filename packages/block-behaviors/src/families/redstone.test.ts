@@ -53,6 +53,30 @@ describe('redstoneFamily: a comparator', () => {
     });
 });
 
+describe('a wind burst', () => {
+    it("presses a button that is up and leaves one that is down, as Java's ButtonBlock.onExplosionHit does", () => {
+        const harness = bindFamily(buttonFamily, 'minecraft:oak_button');
+        harness.dimension.set(origin, 'minecraft:oak_button', { button_pressed_bit: false, facing_direction: 1 });
+
+        harness.explosionHit(origin);
+
+        expect(harness.dimension.stateAt(origin, 'button_pressed_bit')).toBe(true);
+        expect(harness.dimension.scheduled.map((entry) => entry.position)).toEqual([origin]);
+        harness.explosionHit(origin);
+        expect(harness.dimension.scheduled).toHaveLength(1);
+    });
+
+    it('pulls a lever either way', () => {
+        const harness = bindFamily(redstoneFamily, 'minecraft:lever');
+        harness.dimension.set(origin, 'minecraft:lever', { open_bit: false, lever_direction: 'up_north_south' });
+
+        harness.explosionHit(origin);
+        expect(harness.dimension.stateAt(origin, 'open_bit')).toBe(true);
+        harness.explosionHit(origin);
+        expect(harness.dimension.stateAt(origin, 'open_bit')).toBe(false);
+    });
+});
+
 describe('redstoneFamily: a tripwire', () => {
     it("connects to the tripwire that arrives beside it and lets go when it leaves, as Java's updateShape does", () => {
         const harness = bindFamily(redstoneFamily, 'minecraft:trip_wire');

@@ -279,6 +279,11 @@ export class FamilyHarness {
         return this.handlers.onBoneMeal?.({ block: this.block(position) });
     }
 
+    /** Dispatches `onExplosionHit`, as a wind charge's burst reaching the block does. */
+    public explosionHit(position: BlockPosition): void {
+        this.handlers.onExplosionHit?.({ block: this.block(position) });
+    }
+
     /** Dispatches `onStepOn`. */
     public stepOn(position: BlockPosition, entity: HookActor = TEST_PLAYER): void {
         this.handlers.onStepOn?.({ block: this.block(position), entity });

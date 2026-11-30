@@ -773,19 +773,7 @@ export const redstoneFamily = defineFamily(
                     return true;
                 }
                 case 'lever': {
-                    const open = !stateBoolean(block, 'open_bit');
-                    setStates(world, block, { open_bit: open });
-                    world.playSound(block.position, 'random.click');
-                    world.notifyNeighbors(block.position);
-                    // The lever powers the block it hangs on, so what sits against that block
-                    // has to hear about the flip too, as Java's `updateNeighbours` sends it.
-                    world.notifyNeighbors(offset(block.position, leverSupportFace(block)));
-                    world.redstoneActivated?.({
-                        kind: 'lever',
-                        position: block.position,
-                        powered: open,
-                        ...(event.player.entityId === undefined ? {} : { source: event.player.entityId })
-                    });
+                    pullLever(world, block, event.player.entityId);
                     return true;
                 }
                 case 'powered_repeater':
@@ -835,6 +823,20 @@ export const redstoneFamily = defineFamily(
                     return undefined;
             }
         },
+        /**
+         * A wind burst pulls a lever and rings a bell.
+         *
+         * @javaSource LeverBlock.onExplosionHit
+         * @javaSource BellBlock.onExplosionHit
+         */
+        onExplosionHit: (event, world) => {
+            const name = bareName(event.block.identifier);
+            if (name === 'lever') pullLever(world, event.block);
+            if (name === 'bell') {
+                world.playSound(event.block.position, 'block.bell.hit');
+                world.ringBell?.(event.block.position);
+            }
+        },
         onBlockStateChange: (event, world) => {
             // A component whose own state changed is a change its neighbors
             // must see, which is how an observer in front of it fires.
@@ -865,25 +867,55 @@ const connectTripwire = (world: WorldActions, block: HookBlock, face: BlockFace,
     setJavaState(world, block, java.java.name, { ...java.java.properties, [face]: connects });
 };
 
+/** Flips a lever and tells the blocks around it and around the block it hangs on. */
+const pullLever = (world: WorldActions, block: HookBlock, source?: string): void => {
+    const open = !stateBoolean(block, 'open_bit');
+    setStates(world, block, { open_bit: open });
+    world.playSound(block.position, 'random.click');
+    world.notifyNeighbors(block.position);
+    // The lever powers the block it hangs on, so what sits against that block has to hear about
+    // the flip too, as Java's `updateNeighbours` sends it.
+    world.notifyNeighbors(offset(block.position, leverSupportFace(block)));
+    world.redstoneActivated?.({
+        kind: 'lever',
+        position: block.position,
+        powered: open,
+        ...(source === undefined ? {} : { source })
+    });
+};
+
+/** Presses a button: it powers, clicks and schedules its release, wood for longer than stone. */
+const pressButton = (world: WorldActions, block: HookBlock, identifier: string, source?: string): void => {
+    setStates(world, block, { button_pressed_bit: true });
+    world.playBlockSound(block.position, 'button-click-on');
+    world.notifyNeighbors(block.position);
+    const name = bareName(identifier);
+    const wooden = !name.startsWith('stone_') && !name.startsWith('polished_blackstone_');
+    world.scheduleTick(block.position, BUTTON_PRESS_TICKS[wooden ? 'wooden' : 'stone']);
+    world.redstoneActivated?.({
+        kind: 'button',
+        position: block.position,
+        ...(source === undefined ? {} : { source })
+    });
+};
+
 /** Buttons, which power the block they are on for a fixed time. */
 export const buttonFamily = defineFamily(
     'jsprismarine:button',
-    'Presses on interact, powers for 30 ticks on wood and 20 on stone and polished blackstone, then releases on the scheduled tick.',
+    'Presses on interact and in a wind burst, powers for 30 ticks on wood and 20 on stone and polished blackstone, then releases on the scheduled tick.',
     {
         onPlayerInteract: (event, world, context) => {
             if (stateBoolean(event.block, 'button_pressed_bit')) return true;
-            setStates(world, event.block, { button_pressed_bit: true });
-            world.playBlockSound(event.block.position, 'button-click-on');
-            world.notifyNeighbors(event.block.position);
-            const name = bareName(context.identifier);
-            const wooden = !name.startsWith('stone_') && !name.startsWith('polished_blackstone_');
-            world.scheduleTick(event.block.position, BUTTON_PRESS_TICKS[wooden ? 'wooden' : 'stone']);
-            world.redstoneActivated?.({
-                kind: 'button',
-                position: event.block.position,
-                ...(event.player.entityId === undefined ? {} : { source: event.player.entityId })
-            });
+            pressButton(world, event.block, context.identifier, event.player.entityId);
             return true;
+        },
+        /**
+         * A wind burst presses a button that is not already pressed.
+         *
+         * @javaSource ButtonBlock.onExplosionHit
+         */
+        onExplosionHit: (event, world, context) => {
+            if (!stateBoolean(event.block, 'button_pressed_bit')) pressButton(world, event.block, context.identifier);
         },
         onPlace: (event, world) => {
             const face = faceOfFacingDirection(stateNumber(event.block, 'facing_direction'));

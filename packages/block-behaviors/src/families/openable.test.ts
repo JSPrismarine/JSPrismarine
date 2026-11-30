@@ -354,3 +354,50 @@ describe('fenceGateFamily', () => {
         expect(harness.dimension.blockSounds.map(({ name }) => name)).toEqual(['fence-gate-open', 'fence-gate-close']);
     });
 });
+
+describe('a wind burst', () => {
+    const placer = { placedBy: { identifier: 'minecraft:player', position: { x: 0, y: 1, z: -4 } } };
+
+    it("swings a wooden door from its lower half, as Java's DoorBlock.onExplosionHit does", () => {
+        const harness = doorHarness();
+        harness.place(lower, placer);
+
+        harness.explosionHit(upper);
+        expect(harness.dimension.stateAt(lower, 'open_bit')).toBe(false);
+
+        harness.explosionHit(lower);
+        expect(harness.dimension.stateAt(lower, 'open_bit')).toBe(true);
+        expect(harness.dimension.stateAt(upper, 'open_bit')).toBe(true);
+    });
+
+    it('leaves an iron door and a powered door shut', () => {
+        const iron = doorHarness('minecraft:iron_door');
+        iron.place(lower, placer);
+        iron.explosionHit(lower);
+        expect(iron.dimension.stateAt(lower, 'open_bit')).toBe(false);
+
+        const powered = doorHarness();
+        powered.place(lower, placer);
+        powered.dimension.setPower(upper, 15);
+        powered.explosionHit(lower);
+        expect(powered.dimension.stateAt(lower, 'open_bit')).toBe(false);
+    });
+
+    it('flips a wooden trapdoor and a fence gate, and leaves an iron trapdoor alone', () => {
+        const trapdoor = bindFamily(trapdoorFamily, 'minecraft:trapdoor');
+        trapdoor.dimension.set(lower, 'minecraft:trapdoor', { open_bit: false });
+        trapdoor.explosionHit(lower);
+        expect(trapdoor.dimension.stateAt(lower, 'open_bit')).toBe(true);
+
+        const iron = bindFamily(trapdoorFamily, 'minecraft:iron_trapdoor');
+        iron.dimension.set(lower, 'minecraft:iron_trapdoor', { open_bit: false });
+        iron.explosionHit(lower);
+        expect(iron.dimension.stateAt(lower, 'open_bit')).toBe(false);
+
+        const gate = bindFamily(fenceGateFamily, 'minecraft:fence_gate');
+        gate.dimension.set(lower, 'minecraft:fence_gate', { open_bit: true, direction: 0 });
+        gate.explosionHit(lower);
+        expect(gate.dimension.stateAt(lower, 'open_bit')).toBe(false);
+        expect(gate.dimension.stateAt(lower, 'direction')).toBe(0);
+    });
+});

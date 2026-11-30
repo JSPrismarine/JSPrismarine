@@ -359,3 +359,17 @@ describe('lanternFamily', () => {
         expect(harness.dimension.identifierAt(block)).toBe('minecraft:lantern');
     });
 });
+
+describe('candleFamily: a wind burst', () => {
+    it("puts a lit candle out and leaves an unlit one, as Java's AbstractCandleBlock.onExplosionHit does", () => {
+        const position = { x: 0, y: 1, z: 0 };
+        const harness = bindFamily(candleFamily, 'minecraft:candle');
+        harness.dimension.set(position, 'minecraft:candle', { candles: 1, lit: true });
+
+        harness.explosionHit(position);
+        expect(harness.dimension.stateAt(position, 'lit')).toBe(false);
+
+        harness.explosionHit(position);
+        expect(harness.dimension.stateAt(position, 'lit')).toBe(false);
+    });
+});

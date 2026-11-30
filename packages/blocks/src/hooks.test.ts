@@ -41,6 +41,7 @@ describe('the block hook map', () => {
                 'onBreak',
                 'onEntity',
                 'onEntityFallOn',
+                'onExplosionHit',
                 'onNeighborChanged',
                 'onPlace',
                 'onPlayerInteract',

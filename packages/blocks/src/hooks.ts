@@ -290,6 +290,9 @@ export interface BlockInteractResult {
 /** Bone meal used on a block. */
 export type BlockBoneMealEvent = BlockEvent;
 
+/** A blast that triggers blocks rather than breaking them, such as a wind charge's, reached the block. */
+export type BlockExplosionHitEvent = BlockEvent;
+
 /**
  * The hook map `@jsprismarine/content` dispatches for blocks.
  *
@@ -351,6 +354,12 @@ export interface BlockHooks {
      *   survive there; undefined to let it go on.
      */
     survivesPlacement: (event: BlockPlaceEvent) => boolean | undefined;
+    /**
+     * Runs when a blast that triggers blocks reaches the block, Java's `onExplosionHit` for an
+     * explosion whose `canTriggerBlocks` holds: a wind charge's burst presses a button or opens a
+     * door. A blast that breaks blocks raises `onBreak` instead.
+     */
+    onExplosionHit: (event: BlockExplosionHitEvent) => void;
 }
 
 /**
@@ -372,7 +381,8 @@ export const BLOCK_HOOK_NAMES = [
     'onBlockStateChange',
     'beforeOnPlayerPlace',
     'onBoneMeal',
-    'survivesPlacement'
+    'survivesPlacement',
+    'onExplosionHit'
 ] as const satisfies readonly (keyof BlockHooks)[];
 
 /** One of {@link BLOCK_HOOK_NAMES}. */
