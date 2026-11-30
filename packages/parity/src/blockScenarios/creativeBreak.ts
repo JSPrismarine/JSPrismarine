@@ -16,7 +16,6 @@ import { itemOfDrop } from '@jsprismarine/prismarine/inventory/persistence';
 import { Item } from '@jsprismarine/prismarine/item/Item';
 import { breakBlockWithContent, collectBreakDrops } from '@jsprismarine/prismarine/world/blockBreak';
 import type { BreakWorld, Breaker } from '@jsprismarine/prismarine/world/blockBreak';
-import { behaviorFor } from '@jsprismarine/blocks';
 import { javaBlockStateToBedrock } from '@jsprismarine/mapping';
 import { Gametype } from '@jsprismarine/minecraft';
 
@@ -57,13 +56,17 @@ const blockEntityClassOf = (blockClass: string): string | undefined => {
 /**
  * Whether removing a block entity of this class spills its contents: whether the
  * `preRemoveSideEffects` it runs reaches `Containers.dropContents`, itself or through the
- * superclass call a furnace's makes before it pays out its experience.
+ * superclass call a furnace's makes before it pays out its experience, or pops its one item out
+ * as a jukebox's does.
+ *
+ * @javaSee JukeboxBlockEntity.popOutTheItem
  */
 const spillsOnRemoval = (className: string): boolean => {
     const resolved = javaResolveMethod(className, 'preRemoveSideEffects');
     if (resolved === undefined) return false;
     const { calls } = resolved.method;
     if (calls.includes('Containers.dropContents')) return true;
+    if (calls.some((call) => call.endsWith('.popOutTheItem'))) return true;
     const parent = pinnedJavaClassFile(resolved.owner)?.superName;
     return (
         parent !== undefined && calls.some((call) => call.endsWith('.preRemoveSideEffects')) && spillsOnRemoval(parent)
@@ -161,13 +164,6 @@ const CREATIVE: Breaker = {
     getPosition: () => ({ getX: () => AT.x + 1, getY: () => AT.y, getZ: () => AT.z })
 };
 
-/** The server families whose break drops only the block, so a container in one spills in no mode. */
-const NON_SPILLING_FAMILIES: ReadonlySet<string> = new Set([
-    'jsprismarine:redstone',
-    'jsprismarine:copper',
-    'jsprismarine:bamboo'
-]);
-
 /** One stack as a row describes it: `minecraft:stick x3`, with what a container item holds. */
 const describe = (drop: { getName(): string }): string => {
     if (!(drop instanceof Item)) return `${drop.getName()} x1`;
@@ -224,14 +220,6 @@ export const creativeBreakScenarios: readonly BehaviorScenario<ContainerSubject>
         subjects: containerSubjects,
         idOf: (subject) => subject.javaId,
         covers: (subject) => subject.javaId,
-        classify: (subject) =>
-            NON_SPILLING_FAMILIES.has(behaviorFor(subject.bedrock))
-                ? {
-                      kind: 'deferred',
-                      reason: `${subject.bedrock}'s block family drops only the block on break, so what it held is lost in every game mode.`,
-                      reference: 'https://github.com/JSPrismarine/JSPrismarine/issues/3825'
-                  }
-                : undefined,
         run: (subject) => {
             const fell = creativeBreak(subject);
             if (fell === undefined) return 'the content path declined the break, so nothing was asked of the block';
