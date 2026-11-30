@@ -760,6 +760,11 @@
                 "import": "./dist/enchantment/anvil.js",
                 "module": "./dist/enchantment/anvil.js"
             },
+            "./enchantment/attributes": {
+                "types": "./dist/enchantment/attributes.d.ts",
+                "import": "./dist/enchantment/attributes.js",
+                "module": "./dist/enchantment/attributes.js"
+            },
             "./enchantment/enchantingTable": {
                 "types": "./dist/enchantment/enchantingTable.d.ts",
                 "import": "./dist/enchantment/enchantingTable.js",
@@ -2589,6 +2594,10 @@
         "./enchantment/anvil": {
             "jsprismarine:dist": "./dist/enchantment/anvil.js",
             "default": "./src/enchantment/anvil.ts"
+        },
+        "./enchantment/attributes": {
+            "jsprismarine:dist": "./dist/enchantment/attributes.js",
+            "default": "./src/enchantment/attributes.ts"
         },
         "./enchantment/enchantingTable": {
             "jsprismarine:dist": "./dist/enchantment/enchantingTable.js",

@@ -58,6 +58,7 @@ import { isRecord } from './isRecord.ts';
 import { buildRealStack, realStack, serverContent } from './serverStack.ts';
 import { TestEntityWorld } from '@jsprismarine/prismarine/entity/data/testing';
 import { noEffects } from '@jsprismarine/entities';
+import { attributeContributionOf } from '@jsprismarine/prismarine/enchantment/attributes';
 import { meleeEnchantmentBonus } from '@jsprismarine/prismarine/enchantment/melee';
 import { enchantmentProtection } from '@jsprismarine/prismarine/enchantment/mitigation';
 import { bindFamily, VANILLA_BLOCK_FAMILIES } from '@jsprismarine/block-behaviors';
@@ -1028,6 +1029,116 @@ const enchantmentEffectScenario: BehaviorScenario<GameplaySubject> = {
     }
 };
 
+/**
+ * Java's `LevelBasedValue` at a level, for the types the vanilla enchantment files use, written
+ * apart from the server's reader so the two can be compared.
+ */
+const javaLevelValue = (value: unknown, level: number): number | undefined => {
+    if (typeof value === 'number') return value;
+    if (typeof value !== 'object' || value === null) return undefined;
+    const field = (name: string): unknown => Reflect.get(value, name);
+    switch (field('type')) {
+        case 'minecraft:linear': {
+            const base = field('base');
+            const step = field('per_level_above_first');
+            return typeof base === 'number' && typeof step === 'number' ? base + step * (level - 1) : undefined;
+        }
+        case 'minecraft:levels_squared': {
+            const added = field('added');
+            return typeof added === 'number' ? level * level + added : undefined;
+        }
+        case 'minecraft:clamped': {
+            const inner = javaLevelValue(field('value'), level);
+            const min = field('min');
+            const max = field('max');
+            return inner === undefined || typeof min !== 'number' || typeof max !== 'number'
+                ? undefined
+                : Math.min(Math.max(inner, min), max);
+        }
+        case 'minecraft:fraction': {
+            const numerator = javaLevelValue(field('numerator'), level);
+            const denominator = javaLevelValue(field('denominator'), level);
+            return numerator === undefined || denominator === undefined || denominator === 0
+                ? undefined
+                : numerator / denominator;
+        }
+        case 'minecraft:lookup': {
+            const values = field('values');
+            if (!Array.isArray(values)) return undefined;
+            return level <= values.length
+                ? javaLevelValue(values[level - 1], level)
+                : javaLevelValue(field('fallback'), level);
+        }
+        default:
+            return undefined;
+    }
+};
+
+/** The vanilla enchantment files that carry a `minecraft:attributes` effect. */
+const attributeEnchantments = (): readonly string[] =>
+    javaDatapackEntries('enchantment').filter((id) => {
+        const file = join(
+            unpackVanillaDatapack(),
+            'data',
+            'minecraft',
+            'enchantment',
+            `${id.replace(/^minecraft:/, '')}.json`
+        );
+        // Parsed JSON boundary: a vanilla enchantment file.
+        const data = JSON.parse(readFileSync(file, 'utf-8')) as {
+            readonly effects?: Readonly<Record<string, unknown>>;
+        };
+        return data.effects?.['minecraft:attributes'] !== undefined;
+    });
+
+const enchantmentAttributeScenario: BehaviorScenario<GameplaySubject> = {
+    name: 'enchantment-attributes',
+    java: "An enchantment with attribute effects adds, at each level, the amount its file's level-based value gives to the attribute it names, by the operation it names.",
+    reference: 'Java EnchantmentAttributeEffect over data/minecraft/enchantment',
+    subjects: () => attributeEnchantments().map((id) => subject('enchantment', id)),
+    idOf: (entry) => entry.id,
+    aspects: () => ['effect'],
+    run: (entry) => {
+        const id = entry.id.slice('enchantment/'.length);
+        const file = join(
+            unpackVanillaDatapack(),
+            'data',
+            'minecraft',
+            'enchantment',
+            `${id.replace(/^minecraft:/, '')}.json`
+        );
+        // Parsed JSON boundary: a vanilla enchantment file.
+        const data = JSON.parse(readFileSync(file, 'utf-8')) as {
+            readonly max_level: number;
+            readonly effects: { readonly 'minecraft:attributes': ReadonlyArray<Readonly<Record<string, unknown>>> };
+        };
+        const registry = serverContent().enchantments;
+        for (let level = 1; level <= data.max_level; level++) {
+            const stack = new Item({
+                name: 'minecraft:diamond_boots',
+                enchantments: { [id]: level }
+            }).asPredicateStack();
+            for (const effect of data.effects['minecraft:attributes']) {
+                const attribute = effect['attribute'];
+                const operation = effect['operation'];
+                const java = javaLevelValue(effect['amount'], level);
+                if (typeof attribute !== 'string' || java === undefined)
+                    return `the vanilla file's ${String(attribute)} amount is not one this test reads`;
+                const got = attributeContributionOf(registry, stack, attribute);
+                const server =
+                    operation === 'add_value'
+                        ? got.addValue
+                        : operation === 'add_multiplied_base'
+                          ? got.addMultipliedBase
+                          : got.addMultipliedTotal;
+                if (Math.abs(server - java) > 1e-5)
+                    return `level ${level} gives ${attribute} ${String(operation)} ${server}, Java ${java}`;
+            }
+        }
+        return undefined;
+    }
+};
+
 /** Java's `Player.hurtServer` scaling of a mob's blow, per difficulty. */
 const JAVA_DIFFICULTY_SCALING: Readonly<Record<Difficulty, (amount: number) => number>> = {
     peaceful: () => 0,
@@ -1306,6 +1417,7 @@ describeFamily(
                 scenarioGroup([forgiveRuleScenario]),
                 scenarioGroup([tntExplodesRuleScenario]),
                 scenarioGroup([enchantmentEffectScenario]),
+                scenarioGroup([enchantmentAttributeScenario]),
                 scenarioGroup(experienceOrbScenarios),
                 scenarioGroup(thunderScenarios),
                 scenarioGroup(itemEntityScenarios),
