@@ -488,6 +488,13 @@ export interface WorldActions {
      */
     placeEndCrystal?(base: BlockPosition): boolean;
     /**
+     * Ties every mob a player leads near a fence to a knot on it, Java's `LeadItem.bindPlayerMobs`.
+     *
+     * @returns Whether any lead was tied; absent where nothing is leashed.
+     * @javaSee LeadItem.bindPlayerMobs
+     */
+    tieLeashes?(source: ItemSource, fence: BlockPosition): boolean;
+    /**
      * Hangs a painting on a block's face, as Java's `HangingEntityItem.useOn` places one: the host
      * draws the picture that fits and places nothing when none does.
      *

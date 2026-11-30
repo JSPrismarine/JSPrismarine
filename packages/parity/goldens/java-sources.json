@@ -412,6 +412,7 @@
         "FallingBlock.isFree": "net/minecraft/world/level/block/FallingBlock.isFree(Lnet/minecraft/world/level/block/state/BlockState;)Z",
         "FallingBlockEntity.tick": "net/minecraft/world/entity/item/FallingBlockEntity.tick()V",
         "FarmlandBlock.shouldMaintainFarmland": "net/minecraft/world/level/block/FarmlandBlock.shouldMaintainFarmland(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;)Z",
+        "FenceBlock.useWithoutItem": "net/minecraft/world/level/block/FenceBlock.useWithoutItem(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/phys/BlockHitResult;)Lnet/minecraft/world/InteractionResult;",
         "FenceGateBlock.onExplosionHit": "net/minecraft/world/level/block/FenceGateBlock.onExplosionHit(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/Explosion;Ljava/util/function/BiConsumer;)V",
         "FilterMask.STREAM_CODEC": "net/minecraft/network/chat/FilterMask.STREAM_CODEC",
         "FireworkExplosion$Shape.$VALUES": "net/minecraft/world/item/component/FireworkExplosion$Shape.$VALUES",
@@ -519,6 +520,7 @@
         "LastSeenMessagesValidator.addPending": "net/minecraft/network/chat/LastSeenMessagesValidator.addPending(Lnet/minecraft/network/chat/MessageSignature;)V",
         "LastSeenMessagesValidator.applyOffset": "net/minecraft/network/chat/LastSeenMessagesValidator.applyOffset(I)V",
         "LastSeenMessagesValidator.applyUpdate": "net/minecraft/network/chat/LastSeenMessagesValidator.applyUpdate(Lnet/minecraft/network/chat/LastSeenMessages$Update;)Lnet/minecraft/network/chat/LastSeenMessages;",
+        "LeadItem.bindPlayerMobs": "net/minecraft/world/item/LeadItem.bindPlayerMobs(Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/InteractionResult;",
         "LeafLitterBlock.getStateForPlacement": "net/minecraft/world/level/block/LeafLitterBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;",
         "Leashable.canHaveALeashAttachedTo": "net/minecraft/world/entity/Leashable.canHaveALeashAttachedTo(Lnet/minecraft/world/entity/Entity;)Z",
         "Leashable.tickLeash": "net/minecraft/world/entity/Leashable.tickLeash(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/Entity;)V",
@@ -3656,6 +3658,9 @@
         "net/minecraft/world/item/ItemUseAnimation.STREAM_CODEC": {
             "26.3": "sha256:da260f4861688e3aafdfe7a0980f375a5c3bc0836b1d9ce25617474806f913eb"
         },
+        "net/minecraft/world/item/LeadItem.bindPlayerMobs(Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/InteractionResult;": {
+            "26.3": "sha256:6011c587ce4aff6ed6a0d9b5cef2bd893645e333085f87a6e8fd3ae7317c5205"
+        },
         "net/minecraft/world/item/MapItem.create(Lnet/minecraft/server/level/ServerLevel;IIBZZ)Lnet/minecraft/world/item/ItemStack;": {
             "26.3": "sha256:763b7754e1c10f58f8e6423da12b9c2560b396cd624539ccc52dce4516a11629",
             "26.4-pre-1": "sha256:763b7754e1c10f58f8e6423da12b9c2560b396cd624539ccc52dce4516a11629"
@@ -4022,6 +4027,9 @@
         "net/minecraft/world/level/block/FarmlandBlock.shouldMaintainFarmland(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;)Z": {
             "26.3": "sha256:97bb0e2ba737df045b58e9623a3291770be825435d9db4bc3c7ebe069ccde764",
             "26.4-pre-1": "sha256:97bb0e2ba737df045b58e9623a3291770be825435d9db4bc3c7ebe069ccde764"
+        },
+        "net/minecraft/world/level/block/FenceBlock.useWithoutItem(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/phys/BlockHitResult;)Lnet/minecraft/world/InteractionResult;": {
+            "26.3": "sha256:b7a15f1512f4c2f0386dd4bcf282d5cde7de3ac02655a341766a91b9f8dbc24e"
         },
         "net/minecraft/world/level/block/FenceGateBlock.onExplosionHit(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/Explosion;Ljava/util/function/BiConsumer;)V": {
             "26.3": "sha256:9cfb8905bf435ad1e73200f77ab7088b49b320407fbdf70f3784502d5bcd5df4"

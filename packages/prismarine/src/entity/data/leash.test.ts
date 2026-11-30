@@ -82,3 +82,50 @@ describe('transferLeashes', () => {
         expect(runtime.transferLeashes(42, holder!.id)).toBe(false);
     });
 });
+
+describe('tieLeashesToFence', () => {
+    const KNOT = { components: {} };
+    const fenced = () =>
+        entityFixture(
+            new TestEntityWorld(),
+            {},
+            { 'jsprismarine:leashed': LEASHED, 'jsprismarine:post': POST, 'minecraft:leash_knot': KNOT }
+        );
+
+    it("ties a player's leashed mobs within 7 blocks to a knot on the fence, as Java's LeadItem.bindPlayerMobs does", () => {
+        const { runtime } = fenced();
+        const near = runtime.spawn('jsprismarine:leashed', { x: 5.5, y: Y, z: 0.5 });
+        const far = runtime.spawn('jsprismarine:leashed', { x: 9.5, y: Y, z: 0.5 });
+        runtime.attachLead(42, near!.id);
+        runtime.attachLead(42, far!.id);
+        const fence = { x: 0, y: Y, z: 0 };
+
+        expect(runtime.tieLeashesToFence(42, fence)).toBe(true);
+
+        const knot = runtime
+            .entities()
+            .toArray()
+            .find((entity) => entity.identifier === 'minecraft:leash_knot');
+        expect(knot?.position).toEqual({ x: 0.5, y: Y + 0.375, z: 0.5 });
+        expect(runtime.leashHolderIdOf(near!.id)).toBe(knot?.id);
+        expect(runtime.leashHolderIdentityOf(far!.id)).toBe('player:player-42');
+
+        // A second tie reuses the knot already there.
+        const another = runtime.spawn('jsprismarine:leashed', { x: 1.5, y: Y, z: 0.5 });
+        runtime.attachLead(42, another!.id);
+        runtime.tieLeashesToFence(42, fence);
+        expect(runtime.leashHolderIdOf(another!.id)).toBe(knot?.id);
+    });
+
+    it('ties nothing, and spawns no knot, when the player leads nothing there', () => {
+        const { runtime } = fenced();
+
+        expect(runtime.tieLeashesToFence(42, { x: 0, y: Y, z: 0 })).toBe(false);
+        expect(
+            runtime
+                .entities()
+                .toArray()
+                .some((entity) => entity.identifier === 'minecraft:leash_knot')
+        ).toBe(false);
+    });
+});

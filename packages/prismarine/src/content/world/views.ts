@@ -290,6 +290,8 @@ const blockActionsOf = (
         // Left out rather than made to throw when the adapter cannot destroy, because a
         // family that cannot reach the table still has its own drop to fall back on.
         destroyBlock: destroy && ((position, options) => destroy(position, options)),
+        tieLeashes: (holder, fence) =>
+            adapter.items?.tieLeashes?.({ identifier: 'minecraft:player', runtimeId: Number(holder) }, fence) ?? false,
         spawnEntity: (position, identifier, data, options) =>
             adapter.entities.spawn(identifier, position, data, options),
         dayTime: () => adapter.level.dayTime(),
@@ -385,6 +387,7 @@ const itemActionsOf = (adapter: () => ServerWorldAdapter, content: ContentLookup
         canNameEntity: (target) => items().canNameEntity?.(target) ?? true,
         canDyeEntity: (target, color) => items().canDyeEntity?.(target, color) ?? true,
         placeEndCrystal: (base) => items().placeEndCrystal?.(base) ?? false,
+        tieLeashes: (source, fence) => items().tieLeashes?.(source, fence) ?? false,
         hangPainting: (position, face) => items().hangPainting?.(position, face) ?? false,
         locate: (destination, origin) => items().locate?.(destination, origin),
         instrumentSound: (instrument) => items().instrumentSound?.(instrument),

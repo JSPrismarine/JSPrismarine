@@ -2430,6 +2430,50 @@ export class EntityRuntime implements EntityScene {
     }
 
     /**
+     * Ties every mob a player leads within 7 blocks of a fence to a knot on it, Java's
+     * `LeadItem.bindPlayerMobs`: the knot already on the fence, or a new one, and nothing at all
+     * when the player leads nothing there.
+     *
+     * @param playerId - Runtime id of the player holding the leads.
+     * @param fence - The fence's block.
+     * @returns Whether any lead was tied.
+     * @javaSource LeadItem.bindPlayerMobs
+     */
+    public tieLeashesToFence(playerId: number, fence: EntityPosition): boolean {
+        const playerIdentity = this.host.playerIdentityOf?.(playerId);
+        if (playerIdentity === undefined) return false;
+        const holder = `${PLAYER_LEASH_HOLDER_PREFIX}${playerIdentity}`;
+        const near = (position: EntityPosition): boolean =>
+            position.x >= fence.x - FENCE_LEASH_REACH &&
+            position.x < fence.x + 1 + FENCE_LEASH_REACH &&
+            position.y >= fence.y - FENCE_LEASH_REACH &&
+            position.y < fence.y + 1 + FENCE_LEASH_REACH &&
+            position.z >= fence.z - FENCE_LEASH_REACH &&
+            position.z < fence.z + 1 + FENCE_LEASH_REACH;
+        const leashed = [...this.leashHolders]
+            .filter(([, identity]) => identity === holder)
+            .flatMap(([id]) => this.store.get(id) ?? [])
+            .filter((entity) => entity.removed === undefined && near(entity.position));
+        if (leashed.length === 0) return false;
+
+        const cell = (position: EntityPosition): boolean =>
+            Math.floor(position.x) === fence.x &&
+            Math.floor(position.y) === fence.y &&
+            Math.floor(position.z) === fence.z;
+        const knot =
+            this.entities()
+                .toArray()
+                .find(
+                    (entity) =>
+                        entity.identifier === LEASH_KNOT && entity.removed === undefined && cell(entity.position)
+                ) ?? this.spawn(LEASH_KNOT, { x: fence.x + 0.5, y: fence.y + LEASH_KNOT_HEIGHT, z: fence.z + 0.5 });
+        if (knot === undefined) return false;
+        for (const entity of leashed) this.setLeashHolder(entity.id, knot.persistentIdentity);
+        this.world.effects.playSound(fence, 'leashknot.place');
+        return true;
+    }
+
+    /**
      * Moves every lead a player holds onto another entity, which then holds them: Java's
      * `Entity.interact` does this when a sneaking player uses a leashable entity.
      *
@@ -9415,6 +9459,15 @@ const REPLACEABLE_TAG = 'minecraft:replaceable';
 
 /** The entity a lightning strike is. */
 const LIGHTNING_BOLT = 'minecraft:lightning_bolt';
+
+/** The knot a lead ties to a fence. */
+const LEASH_KNOT = 'minecraft:leash_knot';
+
+/** How far from a fence a player's leashed mob ties to it, `LeadItem.bindPlayerMobs`'s 7. */
+const FENCE_LEASH_REACH = 7;
+
+/** How high in its fence a knot hangs, `LeashFenceKnotEntity`'s 0.375. */
+const LEASH_KNOT_HEIGHT = 0.375;
 
 /** The horse a storm's trap spawns under its visual bolt. */
 const SKELETON_HORSE = 'minecraft:skeleton_horse';

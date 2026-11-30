@@ -146,6 +146,8 @@ export interface ContentItemGroupOptions {
     readonly content: ContentLookup;
     /** Places an end crystal after the host validates its support and spawn volume. */
     readonly placeEndCrystal?: (base: BlockPosition) => boolean;
+    /** Ties a player's leashed mobs to a fence, through the entity runtime. */
+    readonly tieLeashes?: (source: ItemSource, fence: BlockPosition) => boolean;
     readonly transformers?: BlockTransformers;
     readonly potions?: PotionEffects;
 }
@@ -259,6 +261,7 @@ export const createContentItemGroup = (options: ContentItemGroupOptions): Conten
         fertilize,
         effectsOf: (potion) => potions(potion),
         placeEndCrystal: (base) => options.placeEndCrystal?.(base) ?? false,
+        tieLeashes: (source, fence) => options.tieLeashes?.(source, fence) ?? false,
         hangPainting: (position, face) => entities.spawn('minecraft:painting', position, { facing: face }) !== 0,
         perform
     };

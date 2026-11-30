@@ -52,19 +52,11 @@ export const leadBehavior: ItemBehaviorSpec = {
             return {};
         };
 
-        const onUseOn: ItemHooks['onUseOn'] = ({ block }) => {
+        // Java's `LeadItem.useOn`: on a fence it ties the mobs the player leads there to a knot,
+        // and with none to tie it does nothing, which leaves the click to the next handler.
+        const onUseOn: ItemHooks['onUseOn'] = ({ block, source }) => {
             if (!context.world.includes({ kind: 'tag', tag: 'minecraft:fences' }, block.identifier)) return undefined;
-            context.world.perform({
-                kind: 'spawn-entity',
-                identifier: 'minecraft:leash_knot',
-                position: block.position
-            });
-            context.world.perform({
-                kind: 'play-sound',
-                sound: 'minecraft:item.lead.tied',
-                position: block.position
-            });
-            return {};
+            return context.world.tieLeashes?.(source, block.position) === true ? {} : undefined;
         };
 
         return { onUse, onUseOn };

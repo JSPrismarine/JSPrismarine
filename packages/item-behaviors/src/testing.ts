@@ -56,6 +56,8 @@ export interface TestWorldOptions {
     readonly structures?: Readonly<Record<string, BlockPosition>>;
     /** Whether the host accepts an end crystal on one base block. */
     readonly placeEndCrystal?: (base: BlockPosition) => boolean;
+    /** Whether the host tied any of a player's leashed mobs to a fence. */
+    readonly tieLeashes?: (source: ItemSource, fence: BlockPosition) => boolean;
     /** Whether the host hangs a painting against one face of a block. */
     readonly hangPainting?: (position: BlockPosition, face: BlockFace) => boolean;
     /** The action kinds `supports` says no to; everything else is performed. */
@@ -148,6 +150,7 @@ export const createTestWorld = (options: TestWorldOptions = {}): TestWorld => {
         locate: (destination) => structures.get(destination),
         instrumentSound: (instrument) => instruments.get(instrument),
         ...(options.placeEndCrystal === undefined ? {} : { placeEndCrystal: options.placeEndCrystal }),
+        ...(options.tieLeashes === undefined ? {} : { tieLeashes: options.tieLeashes }),
         ...(options.hangPainting === undefined ? {} : { hangPainting: options.hangPainting }),
         supports: (action) => !unsupported.has(action),
         perform: (action) => {

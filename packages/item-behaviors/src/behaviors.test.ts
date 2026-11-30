@@ -43,6 +43,7 @@ const world: WorldActions = {
     instrumentSound: (instrument) => current.instrumentSound?.(instrument),
     supports: (action) => current.supports?.(action) ?? true,
     placeEndCrystal: (base) => current.placeEndCrystal?.(base) ?? false,
+    tieLeashes: (source, fence) => current.tieLeashes?.(source, fence) ?? false,
     hangPainting: (position, face) => current.hangPainting?.(position, face) ?? false,
     perform: (action) => current.perform(action)
 };
@@ -604,9 +605,15 @@ describe('fire, fertilizing and the other engine interactions', () => {
         use(stackOf('minecraft:lead'));
         expect(leashing.performed('attach-lead')).toEqual([{ kind: 'attach-lead', source, target }]);
 
-        const knotting = withWorld({ tags: { 'minecraft:fences': ['minecraft:oak_fence'] } });
-        useOn(stackOf('minecraft:lead'), testBlock('minecraft:oak_fence'));
-        expect(knotting.performed('spawn-entity')[0]?.identifier).toBe('minecraft:leash_knot');
+        // On a fence it ties the mobs the player leads, and with none to tie it does nothing.
+        const fences = { 'minecraft:fences': ['minecraft:oak_fence'] };
+        const tied: BlockPosition[] = [];
+        withWorld({ tags: fences, tieLeashes: (_source, fence) => tied.push(fence) > 0 });
+        expect(useOn(stackOf('minecraft:lead'), testBlock('minecraft:oak_fence'))).toEqual({});
+        expect(tied).toEqual([{ x: 0, y: 64, z: 0 }]);
+
+        withWorld({ tags: fences, tieLeashes: () => false });
+        expect(useOn(stackOf('minecraft:lead'), testBlock('minecraft:oak_fence'))).toBeUndefined();
     });
 
     it('dyes an entity the color the component names', () => {

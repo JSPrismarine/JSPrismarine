@@ -147,7 +147,7 @@ export const wallFamily = defineFamily(
 /** Fences, which join their own group and refuse the other one. */
 export const fenceFamily = defineFamily(
     'jsprismarine:fence',
-    'Recomputes the four minecraft:connection states, and waxes, scrapes and oxidizes when it is copper. Iron and copper bars follow the pane rule, which refuses fences.',
+    'Recomputes the four minecraft:connection states, ties the mobs a player leads to a knot on the fence when clicked, and waxes, scrapes and oxidizes when it is copper. Iron and copper bars follow the pane rule, which refuses fences.',
     {
         onPlace: (event, world) => {
             const kind = bareName(event.block.identifier).endsWith('_bars') ? 'pane' : 'fence';
@@ -157,7 +157,20 @@ export const fenceFamily = defineFamily(
             const kind = bareName(event.block.identifier).endsWith('_bars') ? 'pane' : 'fence';
             setStates(world, event.block, connectionStates(world, kind, event.block));
         },
-        onPlayerInteract: waxOrScrapeHandler,
+        /**
+         * A fence ties the mobs the player leads near it to a knot, whatever the hand holds; a
+         * lead's own use does the same for a player who sneaks, which the server hands the item.
+         * Bars are copper to wax and scrape.
+         *
+         * @javaSource FenceBlock.useWithoutItem
+         */
+        onPlayerInteract: (event, world, context) => {
+            const waxed = waxOrScrapeHandler(event, world, context);
+            if (waxed !== undefined) return waxed;
+            if (bareName(event.block.identifier).endsWith('_bars')) return undefined;
+            const holder = event.player.entityId;
+            return holder !== undefined && world.tieLeashes?.(holder, event.block.position) === true ? true : undefined;
+        },
         onRandomTick: (event, world) => {
             weatherOnRandomTick(world, event.block);
         },

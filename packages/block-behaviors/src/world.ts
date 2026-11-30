@@ -375,6 +375,14 @@ export interface WorldActions {
         options?: EntitySpawnOptions
     ): number;
     /**
+     * Ties every mob a player leads near a fence to a knot on it, Java's `LeadItem.bindPlayerMobs`.
+     *
+     * @param holder - The player's entity id.
+     * @returns Whether any lead was tied; absent where nothing is leashed.
+     * @javaSee LeadItem.bindPlayerMobs
+     */
+    tieLeashes?(holder: string, fence: BlockPosition): boolean;
+    /**
      * The time of the day, 0 to 23999 from sunrise, which the day timeline's tracks are keyed by.
      * Absent where the host keeps no time, which a family reads as the middle of the day.
      */

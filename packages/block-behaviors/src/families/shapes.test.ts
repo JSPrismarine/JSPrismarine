@@ -195,3 +195,31 @@ describe('wallFamily', () => {
         expect(harness.dimension.stateAt(position, 'wall_post_bit')).toBe(true);
     });
 });
+
+describe('fenceFamily: leads', () => {
+    const at = { x: 0, y: 1, z: 0 };
+    const player = { identifier: 'minecraft:player', entityId: '42', position: { x: 2, y: 1, z: 0 } };
+    const fence = (tied: boolean) => {
+        const harness = bindFamily(fenceFamily, 'minecraft:oak_fence');
+        harness.dimension.set(at, 'minecraft:oak_fence');
+        const asked: { holder: string; fence: typeof at }[] = [];
+        Object.assign(harness.dimension, {
+            tieLeashes: (holder: string, position: typeof at) => {
+                asked.push({ holder, fence: position });
+                return tied;
+            }
+        });
+        return { harness, asked };
+    };
+
+    it("ties the player's leashed mobs to the fence, as Java's FenceBlock.useWithoutItem does", () => {
+        const { harness, asked } = fence(true);
+        expect(harness.interact(at, { player, itemStack: heldItem('minecraft:stick') })).toBe(true);
+        expect(asked).toEqual([{ holder: '42', fence: at }]);
+    });
+
+    it('leaves the click alone when nothing was tied', () => {
+        const none = fence(false);
+        expect(none.harness.interact(at, { player })).toBeUndefined();
+    });
+});

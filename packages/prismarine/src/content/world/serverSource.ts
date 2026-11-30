@@ -268,6 +268,7 @@ const adapterFor = (
                     block,
                     face
                 ),
+            tieLeashes: (source, fence) => live?.runtime.tieLeashesToFence(source.runtimeId, fence) ?? false,
             placeEndCrystal: (base) => {
                 const loaded = world();
                 if (loaded === undefined || live === undefined) return false;
