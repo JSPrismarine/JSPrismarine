@@ -122,6 +122,48 @@ const weatheringCopper = (): readonly CopperChain[] =>
 
 const BELOW = { x: 0, y: 4, z: 0 } as const;
 
+/** What using each of these blocks does in Java, from the state it is used in. */
+const SINGLE_BLOCK_USES: Readonly<
+    Record<
+        string,
+        {
+            readonly properties?: Readonly<Record<string, string>>;
+            readonly check: (harness: FamilyHarness) => string | undefined;
+        }
+    >
+> = {
+    'minecraft:cave_vines': {
+        properties: { berries: 'true' },
+        check: (harness) =>
+            harness.dimension.drops.map((entry) => entry.drop.identifier).join() === 'minecraft:glow_berries' &&
+            !harness.dimension.identifierAt(ORIGIN).includes('berries')
+                ? undefined
+                : `it gave ${harness.dimension.drops.map((entry) => entry.drop.identifier).join() || 'nothing'} and became ${harness.dimension.identifierAt(ORIGIN)}`
+    },
+    'minecraft:cave_vines_plant': {
+        properties: { berries: 'true' },
+        check: (harness) =>
+            harness.dimension.drops.map((entry) => entry.drop.identifier).join() === 'minecraft:glow_berries' &&
+            !harness.dimension.identifierAt(ORIGIN).includes('berries')
+                ? undefined
+                : `it gave ${harness.dimension.drops.map((entry) => entry.drop.identifier).join() || 'nothing'} and became ${harness.dimension.identifierAt(ORIGIN)}`
+    },
+    'minecraft:redstone_ore': {
+        check: (harness) =>
+            harness.dimension.identifierAt(ORIGIN) === 'minecraft:lit_redstone_ore' ? undefined : 'it did not light'
+    },
+    'minecraft:deepslate_redstone_ore': {
+        check: (harness) =>
+            harness.dimension.identifierAt(ORIGIN) === 'minecraft:lit_deepslate_redstone_ore'
+                ? undefined
+                : 'it did not light'
+    },
+    'minecraft:dragon_egg': {
+        check: (harness) =>
+            harness.dimension.identifierAt(ORIGIN) === 'minecraft:dragon_egg' ? 'it stayed where it was' : undefined
+    }
+};
+
 /** The Java block classes that open a menu, a subclass before its superclass, and the screen each opens. */
 const MENU_SCREENS: readonly (readonly [string, (javaId: string) => WindowTypes | undefined])[] = [
     ['ChestBlock', () => WindowTypes.CONTAINER],
@@ -931,6 +973,25 @@ const blockScenarios: readonly BehaviorScenario<BlockSubject>[] = [
             const screen = blockContainerOf(subject.bedrock)?.screen;
             if (screen === expected) return undefined;
             return `it opens ${screen === undefined ? 'nothing' : WindowTypes[screen]}, Java ${expected === undefined ? 'nothing' : WindowTypes[expected]}`;
+        }
+    },
+    {
+        name: 'single-block-use',
+        java: 'Using a block does what its Java class does: a cave vine with berries gives one glow berry and loses them, a redstone ore lights, and a dragon egg moves away.',
+        reference: 'Java CaveVines.use, RedStoneOreBlock.useItemOn and DragonEggBlock.useWithoutItem',
+        subjects: () => Object.keys(SINGLE_BLOCK_USES).flatMap((javaId) => subjectOf(javaId) ?? []),
+        idOf: (subject) => subject.javaId,
+        run: (subject) => {
+            const use = SINGLE_BLOCK_USES[subject.javaId];
+            if (use === undefined) return 'no use recorded for it';
+            const start = javaBlockStateToBedrock(subject.javaId, use.properties ?? {});
+            if (start.kind !== 'mapped') return 'its state maps to no Bedrock block';
+            const harness = bind({ ...subject, bedrock: start.bedrock.name, states: start.bedrock.states });
+            harness.dimension.set(BELOW, 'minecraft:stone');
+            harness.dimension.set({ ...ORIGIN, y: ORIGIN.y + 1 }, 'minecraft:stone');
+            harness.dimension.set(ORIGIN, start.bedrock.name, start.bedrock.states);
+            harness.interact(ORIGIN);
+            return use.check(harness);
         }
     },
     {
@@ -2031,6 +2092,7 @@ const SCENARIO_ASPECTS: Readonly<Record<string, readonly string[]>> = {
     'door-needs-ground': ['support'],
     'falls-without-support': ['falling'],
     'crop-growth': ['random-tick'],
+    'single-block-use': ['interaction'],
     'opens-its-menu': ['interaction'],
     'bed-follows-dimension-rule': ['interaction'],
     'chest-blocked-from-above': ['interaction'],
