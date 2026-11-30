@@ -491,6 +491,20 @@ const missingStationScenarios: readonly BehaviorScenario<GameplaySubject>[] = [
         run: () => 'the server applies no beacon or conduit power'
     },
     {
+        name: 'sleeping-skips-the-night',
+        java: 'Players asleep in the share the players_sleeping_percentage rule names skip the night after 100 ticks, waking to morning with the rain stopped; a bed takes a sleeper only at night or in a thunderstorm and with no monster nearby.',
+        reference: 'Java Player.startSleepInBed, ServerLevel.tick and SleepStatus',
+        subjects: () => [subject('mechanic', 'sleeping')],
+        idOf: (entry) => entry.id,
+        aspects: () => ['behavior'],
+        classify: () => ({
+            kind: 'defect',
+            reason: 'Nothing counts the sleepers or moves the clock, so sleeping never skips the night.',
+            reference: 'https://github.com/JSPrismarine/JSPrismarine/issues/4019'
+        }),
+        run: () => 'the server never skips the night for sleepers'
+    },
+    {
         name: 'loom-applies-patterns',
         java: "A loom puts the chosen pattern on a banner in the dye's color, spends the dye, and keeps a pattern item.",
         reference: 'Java LoomMenu',

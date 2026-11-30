@@ -3685,6 +3685,11 @@
             "reason": "The server does not award this statistic or criterion yet.",
             "reference": "issue #3866"
         },
+        "sleeping-skips-the-night:mechanic/sleeping": {
+            "kind": "defect",
+            "reason": "Nothing counts the sleepers or moves the clock, so sleeping never skips the night.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4019"
+        },
         "villager-profession-trades:minecraft:mason": {
             "kind": "defect",
             "reason": "Every Java villager profession that trades has a trade table on the server. Observed: no trade table is named for the minecraft:mason profession.",
