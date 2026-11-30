@@ -50,6 +50,7 @@ import { unpackVanillaDatapack } from './javaDatapack.ts';
 import { javaOperations, pinnedJavaClassFile } from './javaClassFile.ts';
 import type { JavaMethod } from './javaClassFile.ts';
 import { javaItemBehaviors, javaItemClassOf } from './javaItemClasses.ts';
+import { javaClassIsA } from './javaRegistryClasses.ts';
 import { describeFamily } from './measure.ts';
 import { REFERENCES } from './references.ts';
 import { serverContent } from './serverStack.ts';
@@ -358,6 +359,54 @@ const javaBow = () => {
 };
 
 const scenarios: readonly BehaviorScenario<ItemSubject>[] = [
+    {
+        name: 'bucket-fills-and-pours',
+        aspects: () => ['use'],
+        java: 'An empty bucket takes a fluid source and leaves a flow; a full one pours against the face it is used on, gives back an empty bucket, and in a dimension where water evaporates pours its water into nothing.',
+        reference: 'Java BucketItem.use and BucketItem.emptyContents',
+        subjects: () => javaItems().filter((item) => javaClassIsA(javaItemClassOf(item.javaId), 'BucketItem')),
+        idOf: (subject) => subject.javaId,
+        run: (subject) => {
+            const useOnBlock = (block: ReturnType<typeof testBlock>, waterEvaporates = false) => {
+                current = createTestWorld({ environment: { waterEvaporates } });
+                const stack = stackOf(subject.bedrock);
+                return stack.type.hooks.dispatchFirst('onUseOn', {
+                    itemStack: stack,
+                    source: player,
+                    useDuration: 0,
+                    block,
+                    blockFace: 'up',
+                    faceLocation: { x: 0.5, y: 1, z: 0.5 }
+                });
+            };
+            if (subject.javaId === 'minecraft:bucket') {
+                for (const [fluid, filled] of [
+                    ['minecraft:water', 'minecraft:water_bucket'],
+                    ['minecraft:lava', 'minecraft:lava_bucket']
+                ] as const) {
+                    const taken = useOnBlock(testBlock(fluid, undefined, { liquid_depth: 0 }));
+                    if (taken?.stack?.identifier !== filled)
+                        return `it takes a ${fluid} source as ${taken?.stack?.identifier}`;
+                }
+                if (useOnBlock(testBlock('minecraft:flowing_water', undefined, { liquid_depth: 3 })) !== undefined)
+                    return 'it takes a flow of water, Java takes only a source';
+                return undefined;
+            }
+            const fluid = subject.javaId === 'minecraft:lava_bucket' ? 'minecraft:lava' : 'minecraft:water';
+            const poured = useOnBlock(testBlock('minecraft:stone'));
+            const placed = current.performed('place-block')[0];
+            if (placed?.placement.identifier !== fluid)
+                return `it pours ${placed?.placement.identifier}, Java ${fluid}`;
+            if (placed.position.y !== 65) return 'it pours into the block it was used on, not against the face';
+            if (poured?.stack?.identifier !== 'minecraft:bucket') return 'it hands back no empty bucket';
+            const hot = useOnBlock(testBlock('minecraft:netherrack'), true);
+            const evaporated = !current.did('place-block');
+            if (evaporated !== (fluid === 'minecraft:water'))
+                return evaporated ? 'its lava evaporates' : 'its water does not evaporate where Java evaporates water';
+            if (hot?.stack?.identifier !== 'minecraft:bucket') return 'it keeps the water it poured away';
+            return undefined;
+        }
+    },
     {
         name: 'bow-draws-like-java',
         aspects: () => ['use', 'charged-use'],
