@@ -209,14 +209,14 @@ describe('a store player', () => {
             expect(healthOf(player)).toBe(20);
         });
 
-        it('refills five ticks a tick out of the water', () => {
+        it("refills four ticks a tick out of the water, as Java's increaseAirSupply does", () => {
             const fixture = storePlayerFixture();
             const { components } = standingPlayer(fixture);
             components.set('vitals.air', 100);
             components.set('vitals.breathing', false);
 
             ticks(fixture, 2);
-            expect(components.get('vitals.air')).toBe(110);
+            expect(components.get('vitals.air')).toBe(108);
             expect(components.get('vitals.breathing')).toBe(true);
         });
 

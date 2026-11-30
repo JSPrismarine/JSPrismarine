@@ -1484,6 +1484,7 @@ export class EntityRuntime implements EntityScene {
                 if (this.store.hasEntered(entity)) this.store.writtenSlot(entity.id, container, slot, before, after);
             },
             content: () => this.content(),
+            random: () => this.world.random.nextFloat(),
             level: this.world.level,
             tick: () => this.store.tick,
             blockAt: (at) => this.world.blocks.get(at),

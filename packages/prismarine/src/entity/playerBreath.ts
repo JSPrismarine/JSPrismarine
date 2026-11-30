@@ -6,8 +6,33 @@
 import { DROWNING_DAMAGE, DROWNING_INTERVAL, isUnderwater } from './Environment';
 import type { SurvivalPlayer } from './survivalPlayer';
 
+/** The block a player breathes inside although it is water. */
+const BUBBLE_COLUMN = 'minecraft:bubble_column';
+
 /** Ticks of breath regained per tick out of the water; the bar empties at one. */
-const AIR_REGAIN_PER_TICK = 5;
+const AIR_REGAIN_PER_TICK = 4;
+
+/**
+ * The effects that keep a player breathing underwater, and refill the bar there: Java's
+ * `MobEffectUtil.hasWaterBreathing`.
+ *
+ * @javaSee MobEffectUtil.hasWaterBreathing
+ */
+export const WATER_BREATHING_EFFECTS: readonly string[] = [
+    'minecraft:water_breathing',
+    'minecraft:conduit_power',
+    'minecraft:breath_of_the_nautilus'
+];
+
+/** What besides the block at the eyes decides a tick of breath. */
+export interface BreathConditions {
+    /** Whether an effect in {@link WATER_BREATHING_EFFECTS} keeps the player breathing. */
+    readonly waterBreathing?: boolean;
+    /** The player's `minecraft:oxygen_bonus`, which Respiration raises; 0 when left out. */
+    readonly oxygenBonus?: number;
+    /** A draw in [0, 1), for Respiration's chance to keep a tick of air. */
+    readonly random?: () => number;
+}
 
 /** Breath is only reported to the client in steps of this many ticks; see {@link breathWorthSending}. */
 export const AIR_SYNC_STEP = 10;
@@ -53,23 +78,35 @@ export const breathWorthSending = (sent: ShownBreath, now: ShownBreath, maxAir: 
  * @param {boolean} drowningAllowed - Whether the `drowningDamage` game rule is on. The bar still
  *   empties either way: the client draws it, and a world with drowning turned off is not one
  *   where nobody is underwater.
+ * @param {BreathConditions} conditions - Water breathing and Respiration, which spare the air.
  * @returns {number | undefined} The drowning damage to deal, in half-hearts, or undefined for none.
+ * @javaSee LivingEntity.baseTick
+ * @javaSee LivingEntity.decreaseAirSupply
+ * @javaSee LivingEntity.increaseAirSupply
  */
 export const breathe = (
     player: SurvivalPlayer,
     head: string | undefined,
-    drowningAllowed: boolean
+    drowningAllowed: boolean,
+    conditions: BreathConditions = {}
 ): number | undefined => {
     if (head === undefined) return undefined;
 
     const { components } = player;
     const air = components.get('vitals.air');
 
-    if (isUnderwater(head)) {
+    // A bubble column is water a player breathes in, as Java's `baseTick` lets it be.
+    if (isUnderwater(head) && head !== BUBBLE_COLUMN && conditions.waterBreathing !== true) {
         components.set('vitals.breathing', false);
-        components.set('vitals.air', air - 1);
+        // `LivingEntity.decreaseAirSupply`: Respiration keeps the tick's air at a chance of
+        // 1 - 1 / (bonus + 1).
+        const bonus = conditions.oxygenBonus ?? 0;
+        const kept = bonus > 0 && (conditions.random?.() ?? 0) >= 1 / (bonus + 1);
+        components.set('vitals.air', kept ? air : air - 1);
 
-        if (components.get('vitals.air') > 0) components.set('vitals.drowningTicks', 0);
+        // Java lets air run on below 0 to -20 before the first blow, so the count starts on the
+        // tick after the bar empties: 320 ticks from full, not 319.
+        if (air > 0) components.set('vitals.drowningTicks', 0);
         else {
             const drowning = components.get('vitals.drowningTicks') + 1;
             components.set('vitals.drowningTicks', drowning >= DROWNING_INTERVAL ? 0 : drowning);
@@ -82,7 +119,8 @@ export const breathe = (
     components.set('vitals.breathing', true);
     // Vanilla refills the bar far faster than it empties: a lungful is a few seconds of
     // surfacing, not another fifteen.
-    if (air < components.maxAir()) components.set('vitals.air', air + AIR_REGAIN_PER_TICK);
+    if (air < components.maxAir())
+        components.set('vitals.air', Math.min(air + AIR_REGAIN_PER_TICK, components.maxAir()));
     return undefined;
 };
 

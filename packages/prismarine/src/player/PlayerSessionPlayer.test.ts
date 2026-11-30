@@ -34,6 +34,12 @@ import { Item } from '../item/Item';
  * Runs `n` ticks, the way the world does: the input step, the player's actor and its own part,
  * then the store's entity pass, which runs the player systems.
  */
+/**
+ * Ticks underwater from full air until the first drowning blow has landed and been answered:
+ * Java's air runs on to -20, so the blow lands on the 320th tick, and one more lets its sends go.
+ */
+const UNTIL_DROWNED = MAX_AIR_TICKS + 21;
+
 const tick = async (session: PlayerSession, n: number, from = 1) => {
     for (let i = 0; i < n; i++) {
         // The input step first, as a tick runs it, which is where a death's respawn answer lands.
@@ -406,7 +412,7 @@ describe("PlayerSession's player", () => {
         it('is hurt visibly, not just numerically', async () => {
             const { session, actorEvents } = fakePlayer({ underwater: true });
 
-            await tick(session, MAX_AIR_TICKS + 20);
+            await tick(session, UNTIL_DROWNED);
 
             expect(actorEvents).toContain(ActorEvent.HURT_ANIMATION);
         });
@@ -600,7 +606,7 @@ describe("PlayerSession's player", () => {
             player.setFood(10);
             await session.getActor()?.setHealth(1);
 
-            await tick(session, MAX_AIR_TICKS + 20);
+            await tick(session, UNTIL_DROWNED);
 
             expect(player.getHealth() > 0).toBe(false);
             expect(deaths[0]).toBe('dying');
@@ -629,7 +635,7 @@ describe("PlayerSession's player", () => {
             const { session, player } = fakePlayer({ underwater: true });
             player.setFood(3);
             await session.getActor()?.setHealth(1);
-            await tick(session, MAX_AIR_TICKS + 20);
+            await tick(session, UNTIL_DROWNED);
 
             session.requestRespawn();
 
@@ -668,7 +674,7 @@ describe("PlayerSession's player", () => {
             player.setFood(10);
             await session.getActor()?.setHealth(1);
 
-            await tick(session, MAX_AIR_TICKS + 20);
+            await tick(session, UNTIL_DROWNED);
 
             // The cursed sword is destroyed rather than dropped. The cursor and the crafting grid
             // go too, or a later close would hand them back.
@@ -696,7 +702,7 @@ describe("PlayerSession's player", () => {
             player.getExperience().setLevel(12);
             player.setFood(10);
             await session.getActor()?.setHealth(1);
-            await tick(session, MAX_AIR_TICKS + 20);
+            await tick(session, UNTIL_DROWNED);
 
             session.requestRespawn();
             session.getServer().getRespawnRequests().admit();
@@ -712,7 +718,7 @@ describe("PlayerSession's player", () => {
             player.getExperience().setLevel(12);
             player.setFood(10);
             await session.getActor()?.setHealth(1);
-            await tick(session, MAX_AIR_TICKS + 20);
+            await tick(session, UNTIL_DROWNED);
 
             gameRules.keepinventory = false;
             session.requestRespawn();
@@ -727,7 +733,7 @@ describe("PlayerSession's player", () => {
             player.getExperience().setLevel(12);
             player.setFood(10);
             await session.getActor()?.setHealth(1);
-            await tick(session, MAX_AIR_TICKS + 20);
+            await tick(session, UNTIL_DROWNED);
 
             session.requestRespawn();
             session.getServer().getRespawnRequests().admit();
@@ -739,7 +745,7 @@ describe("PlayerSession's player", () => {
             const { session, player, sent } = fakePlayer({ underwater: true });
             player.setFood(10);
             await session.getActor()?.setHealth(1);
-            await tick(session, MAX_AIR_TICKS + 20);
+            await tick(session, UNTIL_DROWNED);
             sent.length = 0;
 
             session.requestRespawn();
@@ -828,7 +834,7 @@ describe("PlayerSession's player", () => {
             player.setFood(10);
             await session.getActor()?.setHealth(1);
 
-            await tick(session, MAX_AIR_TICKS + 20);
+            await tick(session, UNTIL_DROWNED);
 
             const respawns = sent.filter((packet) => packet instanceof RespawnPacket);
             expect(respawns).toHaveLength(1);
@@ -848,7 +854,7 @@ describe("PlayerSession's player", () => {
             player.setFood(10);
             await session.getActor()?.setHealth(1);
 
-            await tick(session, MAX_AIR_TICKS + 20);
+            await tick(session, UNTIL_DROWNED);
 
             const deaths = sent.filter((packet) => packet instanceof DeathInfoPacket);
             expect(deaths).toHaveLength(1);
@@ -864,7 +870,7 @@ describe("PlayerSession's player", () => {
             const { session, player, sent } = fakePlayer({ underwater: true });
             player.setFood(10);
             await session.getActor()?.setHealth(1);
-            await tick(session, MAX_AIR_TICKS + 20);
+            await tick(session, UNTIL_DROWNED);
             sent.length = 0;
 
             session.requestRespawn();

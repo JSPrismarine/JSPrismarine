@@ -30,7 +30,7 @@ import { DamageCause, damageCauseOf } from '../DamageCause';
 import { DamageSource } from '../DamageSource';
 import { FALL_GRACE, LANDING_BLOCK_OFFSET, SUFFOCATION_DAMAGE, landingOn } from '../Environment';
 import { EYE_HEIGHT } from '../playerEyes';
-import { breathe } from '../playerBreath';
+import { WATER_BREATHING_EFFECTS, breathe } from '../playerBreath';
 import { PlayerComponents } from '../playerComponents';
 import type { PlayerMining } from '../playerComponents';
 import type { PlayerShownForm } from '../playerShown';
@@ -45,6 +45,7 @@ import {
     spendExhaustion
 } from '../playerHunger';
 import { FALL_STOPPING_EFFECTS, cushions, jumpBoostFallAllowance, land, trackFall } from '../playerFall';
+import { attributeContributionOf } from '../../enchantment/attributes';
 import { beginMeal, cancelMeal, dueMeal } from '../playerMeal';
 import { mineTick, stopCracking } from '../playerMining';
 import { diedVitals, respawnVitals } from '../playerRespawn';
@@ -60,6 +61,12 @@ import { blockPositionOf } from './position';
 
 /** The largest value a Java statistic holds, `Integer.MAX_VALUE`, which `ServerStatsCounter` clamps to. */
 const MAX_STAT_VALUE = 2_147_483_647;
+
+/** The four slots a player wears armor in, which Respiration's oxygen bonus is read from. */
+const ARMOR_SLOTS = ['head', 'chest', 'legs', 'feet'] as const;
+
+/** Java's attribute that spares a tick of air, which Respiration raises. */
+const OXYGEN_BONUS = 'minecraft:oxygen_bonus';
 
 /**
  * Writes whether a player is sneaking and, when it starts, the tick it started on, which is when
@@ -90,6 +97,8 @@ export interface PlayerSystemsPorts {
     ): void;
     /** The built content, which decides an item's maximum durability when a slot is undone. */
     content(): ServerContent;
+    /** A draw in [0, 1) from the world's random, for Respiration's roll. */
+    random(): number;
     /** The level, for its game rules. */
     readonly level: ContentLevelFacts;
     /**
@@ -455,11 +464,31 @@ export class PlayerSystems {
         return this.players.get(entity)?.parts?.restoreSlot(container, slot, value, this.ports.content()) ?? false;
     }
 
+    /**
+     * The `minecraft:oxygen_bonus` a player's worn armor gives through its enchantments, which is
+     * how Respiration works: an `add_value` modifier on a base of 0.
+     */
+    private oxygenBonusOf(entity: DataEntity): number {
+        const registry = this.ports.content().enchantments;
+        let bonus = 0;
+        for (const slot of ARMOR_SLOTS) {
+            const worn = entity.body.inventory.equipment(slot);
+            if (worn !== null)
+                bonus += attributeContributionOf(registry, worn.asPredicateStack(), OXYGEN_BONUS).addValue;
+        }
+        return bonus;
+    }
+
     /** Breath, read at the block the player's eyes are in, which a store player's feet are `EYE_HEIGHT` below. */
     private tickBreath(entity: DataEntity, survival: SurvivalPlayer): void {
         const { x, y, z } = entity.position;
         const head = this.ports.blockAt(blockPositionOf({ x, y: y + EYE_HEIGHT, z }));
-        const drowning = breathe(survival, head?.identifier, ruleIsOn(this.ports.level, DROWNING_DAMAGE));
+        const effects = entity.body.statusEffects;
+        const drowning = breathe(survival, head?.identifier, ruleIsOn(this.ports.level, DROWNING_DAMAGE), {
+            waterBreathing: WATER_BREATHING_EFFECTS.some((effect) => effects.has(effect)),
+            oxygenBonus: this.oxygenBonusOf(entity),
+            random: () => this.ports.random()
+        });
         if (drowning !== undefined) this.hurt(entity, DamageCause.Drowning, drowning);
     }
 
