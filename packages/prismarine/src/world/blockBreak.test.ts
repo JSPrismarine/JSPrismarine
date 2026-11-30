@@ -428,6 +428,18 @@ describe('breakBlockWithContent', () => {
         expect(drops()).toEqual([{ identifier: 'minecraft:stone', count: 1 }]);
     });
 
+    it('drops nothing with block_drops off, as Java does', async () => {
+        world.getGameRuleManager().setGameRule('doTileDrops', false, true);
+        try {
+            place(chunk, { x: 5, y: 64, z: 1 }, 'minecraft:stone');
+            const pickaxe = new Item({ name: 'minecraft:diamond_pickaxe', content });
+            await world.breakBlock(new Vector3(5, 64, 1), player(pickaxe));
+            expect(drops()).toEqual([]);
+        } finally {
+            world.getGameRuleManager().setGameRule('doTileDrops', true, true);
+        }
+    });
+
     it('does not drop ore or experience when the tool cannot harvest it', async () => {
         place(chunk, { x: 3, y: 60, z: 10 }, 'minecraft:diamond_ore');
 

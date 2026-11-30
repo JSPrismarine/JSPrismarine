@@ -44,6 +44,8 @@ import type { Random } from '../utils/Random';
 import { isCookingStation, takeFurnaceExperience } from './cooking';
 import { lootLevelOf } from './lootLevel';
 import type { SystemBlock } from './WorldSystems';
+import { BLOCK_DROPS, gameRuleValue } from '../content/world/gameRules';
+import type { GameRuleStore } from '../content/world/gameRules';
 
 /**
  * `minecraft:enchantments` as a block behavior reads it.
@@ -73,6 +75,8 @@ export interface BreakWorld {
     };
     /** Notifies nearby entity sensors that this block is breaking. */
     notifyBlockBreak?(position: ContentPosition, identifier: string, sourceId?: number): void;
+    /** The level's game rules, for `block_drops`; a world without them drops as the default does. */
+    getGameRuleManager?(): GameRuleStore | null;
 }
 
 /**
@@ -297,6 +301,7 @@ export const breakBlockWithContent = (breaking: BlockBreak): Array<Block | Item>
         };
 
         const held = player?.getInventory().equipment('mainhand') ?? null;
+        const tileDrops = gameRuleValue(world.getGameRuleManager?.() ?? null, BLOCK_DROPS) !== false;
         const correctTool =
             player === undefined ||
             (blockFromContent(standing.name, content, standing.states)?.isCompatibleWithTool(held) ?? true);
@@ -325,7 +330,8 @@ export const breakBlockWithContent = (breaking: BlockBreak): Array<Block | Item>
                 correctTool,
                 // Java's `ServerPlayerGameMode.destroyBlock` runs `playerDestroy`, which gives the
                 // experience, only for a survival player able to harvest the block.
-                dropsExperience: player !== undefined && player.gamemode !== Gametype.CREATIVE && correctTool,
+                dropsExperience:
+                    player !== undefined && player.gamemode !== Gametype.CREATIVE && correctTool && tileDrops,
                 preventsDrops: player?.gamemode === Gametype.CREATIVE
             });
         });
@@ -342,8 +348,9 @@ export const breakBlockWithContent = (breaking: BlockBreak): Array<Block | Item>
         }
 
         // A block that yields nothing of itself still spills what it was holding, which is
-        // the chest a fire burns through or a stream of water washes away.
-        if (breaking.dropsBlock === false) return spilledContents(captured, contents);
+        // the chest a fire burns through or a stream of water washes away. With `block_drops`
+        // off, Java's `Block.popResource` drops nothing either, and a container still spills.
+        if (breaking.dropsBlock === false || !tileDrops) return spilledContents(captured, contents);
         if (!correctTool) return spilledContents(captured, contents);
 
         // A block the stack has no table for is one the families are the only drop rule for,
