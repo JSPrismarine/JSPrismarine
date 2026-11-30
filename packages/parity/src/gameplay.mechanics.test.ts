@@ -451,6 +451,37 @@ const effectScenarios: readonly BehaviorScenario<GameplaySubject>[] = [
     }
 ];
 
+const missingStationScenarios: readonly BehaviorScenario<GameplaySubject>[] = [
+    {
+        name: 'beacon-and-conduit-powers',
+        java: 'A paid beacon gives its powers to players in range every 80 ticks, and an active conduit gives Conduit Power to players in water near its frame.',
+        reference: 'Java BeaconBlockEntity.applyEffects, BeaconMenu and ConduitBlockEntity',
+        subjects: () => [subject('mechanic', 'beacon'), subject('mechanic', 'conduit')],
+        idOf: (entry) => entry.id,
+        aspects: () => ['behavior'],
+        classify: () => ({
+            kind: 'defect',
+            reason: 'The server takes no beacon payment and applies no beacon or conduit power.',
+            reference: 'https://github.com/JSPrismarine/JSPrismarine/issues/4017'
+        }),
+        run: () => 'the server applies no beacon or conduit power'
+    },
+    {
+        name: 'loom-applies-patterns',
+        java: "A loom puts the chosen pattern on a banner in the dye's color, spends the dye, and keeps a pattern item.",
+        reference: 'Java LoomMenu',
+        subjects: () => [subject('mechanic', 'loom')],
+        idOf: (entry) => entry.id,
+        aspects: () => ['behavior'],
+        classify: () => ({
+            kind: 'defect',
+            reason: "The server refuses the loom's craft action, so no banner gets a pattern.",
+            reference: 'https://github.com/JSPrismarine/JSPrismarine/issues/4018'
+        }),
+        run: () => "the server refuses the loom's craft action"
+    }
+];
+
 const mapScenario: BehaviorScenario<GameplaySubject> = {
     name: 'map-fills-in',
     java: 'A held map fills in over sixteen ticks from the loaded chunks around its holder, flat grass at normal brightness, leaves the rest blank, and draws the holder as an arrow at its position.',
@@ -1842,6 +1873,7 @@ describeFamily(
                 scenarioGroup([drowningScenario]),
                 scenarioGroup([burningScenario]),
                 scenarioGroup(effectScenarios),
+                scenarioGroup(missingStationScenarios),
                 scenarioGroup([hurtExhaustionScenario]),
                 scenarioGroup([difficultyScenario]),
                 scenarioGroup([damageTypeScenario]),

@@ -1244,6 +1244,20 @@ const scenarios: readonly BehaviorScenario<ItemSubject>[] = [
         }
     },
     {
+        name: 'pattern-item-in-loom',
+        aspects: () => ['minecraft:provides_banner_patterns'],
+        java: 'A banner pattern item in a loom offers its patterns for a banner, and stays in its slot.',
+        reference: 'Java LoomMenu and the provides_banner_patterns component',
+        subjects: () => withComponent('minecraft:provides_banner_patterns'),
+        idOf: (subject) => subject.javaId,
+        classify: () => ({
+            kind: 'defect',
+            reason: "The server refuses the loom's craft action, so no pattern item puts a pattern on a banner.",
+            reference: 'https://github.com/JSPrismarine/JSPrismarine/issues/4018'
+        }),
+        run: () => "the server refuses the loom's craft action"
+    },
+    {
         name: 'sherd-decorates-pot',
         aspects: () => ['minecraft:provides_pottery_pattern'],
         java: 'A pottery sherd on each side of a decorated pot recipe, in the four middle edge slots of a crafting grid, makes a pot that shows it on every side.',
