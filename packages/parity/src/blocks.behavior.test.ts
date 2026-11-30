@@ -1,6 +1,7 @@
 import { VANILLA_BLOCK_FAMILIES, bindFamily, heldItem, isFallingBlock } from '@jsprismarine/block-behaviors';
 import type { FamilyHarness } from '@jsprismarine/block-behaviors';
 import { createVoxelWorld } from '@jsprismarine/block-behaviors';
+import { analogOutputOf } from '@jsprismarine/block-behaviors/rules/analog';
 import { performPull, performPush, planPush } from '@jsprismarine/block-behaviors/rules/piston';
 import { spreadLiquid } from '@jsprismarine/block-behaviors/rules/fluid';
 import { PLACEMENT_RULE_NAMES, placementRuleOf } from '@jsprismarine/block-behaviors/rules/javaPlacement';
@@ -28,6 +29,7 @@ import { placementStateOf } from '@jsprismarine/prismarine/item/placementState';
 import { isJavaLiquidContainer } from '@jsprismarine/prismarine/content/world/fluidReplacement';
 import { expect, it } from 'vitest';
 
+import analogVectors from '../../block-behaviors/vectors/26.3/analog.json' with { type: 'json' };
 import type { SignalGroup } from '../../block-behaviors/vectors/signal.ts';
 import { signalAnswerOf, signalStateFor, signalVectors } from '../../block-behaviors/vectors/signal.ts';
 import type { ShapeGroup, ShapeMismatch } from '../../block-behaviors/vectors/shape.ts';
@@ -313,6 +315,48 @@ const BLOCK_FACE_OF: Readonly<Record<string, BlockFace>> = {
     south: 'south',
     west: 'west',
     east: 'east'
+};
+
+/** Every block the analog vectors record, by Java id, with its states and Java's readings. */
+const ANALOG_VECTOR_BLOCKS = new Map(
+    analogVectors.blocks.flatMap((group) =>
+        group.blocks.map((member): readonly [string, (typeof analogVectors.blocks)[number]] => [member, group])
+    )
+);
+
+/**
+ * Where what a comparator reads from a block's state differs from Java's
+ * `getAnalogOutputSignal`, in each recorded state. A block with nothing in its state to read,
+ * such as an empty container, reads 0, and a reading Java takes from a block entity is skipped.
+ */
+const analogDifferences = (javaId: string): readonly string[] => {
+    const group = ANALOG_VECTOR_BLOCKS.get(javaId);
+    if (group === undefined) return [];
+    return group.states.flatMap((spelled, index) => {
+        const java = group.analog[index];
+        if (java === undefined || java === '-') return [];
+        const state = signalStateFor(spelled, javaId);
+        const open = state.indexOf('[');
+        const properties = Object.fromEntries(
+            open < 0
+                ? []
+                : state
+                      .slice(open + 1, -1)
+                      .split(',')
+                      .map((pair) => pair.split('='))
+        );
+        const mapped = javaBlockStateToBedrock(open < 0 ? state : state.slice(0, open), properties);
+        if (mapped.kind !== 'mapped') return [];
+        const port =
+            analogOutputOf({
+                identifier: mapped.bedrock.name,
+                states: mapped.bedrock.states,
+                position: SIGNAL_AT,
+                dimension: 'minecraft:overworld'
+            }) ?? 0;
+        const expected = Number.parseInt(java, 16);
+        return port === expected ? [] : [`${state} reads ${port}, Java ${expected}`];
+    });
 };
 
 /** The family the server binds a Bedrock block to, as the content runtime does. */
@@ -1347,6 +1391,20 @@ const blockScenarios: readonly BehaviorScenario<BlockSubject>[] = [
         }
     },
     {
+        name: 'analog-vectors',
+        java: "A comparator reads from a block what Java's getAnalogOutputSignal gives in each of its states: a cake's bites, a cauldron's level, a composter's fill, a hive's honey, an anchor's charges, an end portal frame's eye, a copper bulb's light, and 0 from an empty container.",
+        reference:
+            "packages/block-behaviors/vectors/26.3/analog.json, Java's getAnalogOutputSignal run against the pinned server jar; issue #4004",
+        subjects: () => [...ANALOG_VECTOR_BLOCKS.keys()].flatMap((javaId) => subjectOf(javaId) ?? []),
+        idOf: (subject) => subject.javaId,
+        run: (subject) => {
+            const differences = analogDifferences(subject.javaId);
+            return differences.length === 0
+                ? undefined
+                : `${differences.length} states differ, first ${differences[0] ?? ''}`;
+        }
+    },
+    {
         name: 'speleothem-placement',
         java: "Pointed dripstone points away from where its placer looks, or the other way when only that way has support, and takes the column's thickness: base, middle, frustum and tip, or a merged tip where two tips meet.",
         reference: 'Java SpeleothemBlock.getStateForPlacement, calculateTipDirection and calculateSpeleothemThickness',
@@ -1812,6 +1870,7 @@ const SCENARIO_ASPECTS: Readonly<Record<string, readonly string[]>> = {
     'placement-vectors': ['placement'],
     'shape-vectors': ['neighbor-update'],
     'signal-vectors': ['redstone'],
+    'analog-vectors': ['redstone'],
     'placement-rule-matches-java-class': ['placement'],
     'stalactite-falls': ['support', 'falling', 'scheduled-tick'],
     'lantern-placement': ['placement'],

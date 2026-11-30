@@ -1,5 +1,45 @@
 {
     "blocks.behavior": {
+        "analog-vectors:minecraft:copper_golem_statue": {
+            "kind": "defect",
+            "reason": "A comparator reads from a block what Java's getAnalogOutputSignal gives in each of its states: a cake's bites, a cauldron's level, a composter's fill, a hive's honey, an anchor's charges, an end portal frame's eye, a copper bulb's light, and 0 from an empty container. Observed: 24 states differ, first minecraft:copper_golem_statue[copper_golem_pose=sitting,facing=north,waterlogged=true] reads 1, Java 2.",
+            "reference": "packages/block-behaviors/vectors/26.3/analog.json, Java's getAnalogOutputSignal run against the pinned server jar; issue #4004"
+        },
+        "analog-vectors:minecraft:exposed_copper_golem_statue": {
+            "kind": "defect",
+            "reason": "A comparator reads from a block what Java's getAnalogOutputSignal gives in each of its states: a cake's bites, a cauldron's level, a composter's fill, a hive's honey, an anchor's charges, an end portal frame's eye, a copper bulb's light, and 0 from an empty container. Observed: 24 states differ, first minecraft:exposed_copper_golem_statue[copper_golem_pose=sitting,facing=north,waterlogged=true] reads 1, Java 2.",
+            "reference": "packages/block-behaviors/vectors/26.3/analog.json, Java's getAnalogOutputSignal run against the pinned server jar; issue #4004"
+        },
+        "analog-vectors:minecraft:oxidized_copper_golem_statue": {
+            "kind": "defect",
+            "reason": "A comparator reads from a block what Java's getAnalogOutputSignal gives in each of its states: a cake's bites, a cauldron's level, a composter's fill, a hive's honey, an anchor's charges, an end portal frame's eye, a copper bulb's light, and 0 from an empty container. Observed: 24 states differ, first minecraft:oxidized_copper_golem_statue[copper_golem_pose=sitting,facing=north,waterlogged=true] reads 1, Java 2.",
+            "reference": "packages/block-behaviors/vectors/26.3/analog.json, Java's getAnalogOutputSignal run against the pinned server jar; issue #4004"
+        },
+        "analog-vectors:minecraft:waxed_copper_golem_statue": {
+            "kind": "defect",
+            "reason": "A comparator reads from a block what Java's getAnalogOutputSignal gives in each of its states: a cake's bites, a cauldron's level, a composter's fill, a hive's honey, an anchor's charges, an end portal frame's eye, a copper bulb's light, and 0 from an empty container. Observed: 24 states differ, first minecraft:waxed_copper_golem_statue[copper_golem_pose=sitting,facing=north,waterlogged=true] reads 1, Java 2.",
+            "reference": "packages/block-behaviors/vectors/26.3/analog.json, Java's getAnalogOutputSignal run against the pinned server jar; issue #4004"
+        },
+        "analog-vectors:minecraft:waxed_exposed_copper_golem_statue": {
+            "kind": "defect",
+            "reason": "A comparator reads from a block what Java's getAnalogOutputSignal gives in each of its states: a cake's bites, a cauldron's level, a composter's fill, a hive's honey, an anchor's charges, an end portal frame's eye, a copper bulb's light, and 0 from an empty container. Observed: 24 states differ, first minecraft:waxed_exposed_copper_golem_statue[copper_golem_pose=sitting,facing=north,waterlogged=true] reads 1, Java 2.",
+            "reference": "packages/block-behaviors/vectors/26.3/analog.json, Java's getAnalogOutputSignal run against the pinned server jar; issue #4004"
+        },
+        "analog-vectors:minecraft:waxed_oxidized_copper_golem_statue": {
+            "kind": "defect",
+            "reason": "A comparator reads from a block what Java's getAnalogOutputSignal gives in each of its states: a cake's bites, a cauldron's level, a composter's fill, a hive's honey, an anchor's charges, an end portal frame's eye, a copper bulb's light, and 0 from an empty container. Observed: 24 states differ, first minecraft:waxed_oxidized_copper_golem_statue[copper_golem_pose=sitting,facing=north,waterlogged=true] reads 1, Java 2.",
+            "reference": "packages/block-behaviors/vectors/26.3/analog.json, Java's getAnalogOutputSignal run against the pinned server jar; issue #4004"
+        },
+        "analog-vectors:minecraft:waxed_weathered_copper_golem_statue": {
+            "kind": "defect",
+            "reason": "A comparator reads from a block what Java's getAnalogOutputSignal gives in each of its states: a cake's bites, a cauldron's level, a composter's fill, a hive's honey, an anchor's charges, an end portal frame's eye, a copper bulb's light, and 0 from an empty container. Observed: 24 states differ, first minecraft:waxed_weathered_copper_golem_statue[copper_golem_pose=sitting,facing=north,waterlogged=true] reads 1, Java 2.",
+            "reference": "packages/block-behaviors/vectors/26.3/analog.json, Java's getAnalogOutputSignal run against the pinned server jar; issue #4004"
+        },
+        "analog-vectors:minecraft:weathered_copper_golem_statue": {
+            "kind": "defect",
+            "reason": "A comparator reads from a block what Java's getAnalogOutputSignal gives in each of its states: a cake's bites, a cauldron's level, a composter's fill, a hive's honey, an anchor's charges, an end portal frame's eye, a copper bulb's light, and 0 from an empty container. Observed: 24 states differ, first minecraft:weathered_copper_golem_statue[copper_golem_pose=sitting,facing=north,waterlogged=true] reads 1, Java 2.",
+            "reference": "packages/block-behaviors/vectors/26.3/analog.json, Java's getAnalogOutputSignal run against the pinned server jar; issue #4004"
+        },
         "bone-meal-grows:minecraft:azalea": {
             "kind": "defect",
             "reason": "Bone meal on a block whose Java class is a BonemealableBlock runs that block's performBonemeal: a crop grows two to five stages, a beetroot a third of that, cocoa and a sweet berry bush one, a cave vine grows berries and a sapling advances a stage 45% of the time. Observed: bone meal does nothing to it.",
