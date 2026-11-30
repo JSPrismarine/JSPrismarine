@@ -38,8 +38,8 @@ export const trackFall = (
 };
 
 /**
- * Whether what a player stands in, or on, breaks a fall: water from inside it, hay from
- * underneath.
+ * Whether what a player stands in, or on, breaks a fall: water from inside it, or a block
+ * {@link breaksAFall} names from inside or underneath.
  * @param {string | undefined} feet - The block the feet are in, or undefined when its chunk is not loaded.
  * @param {string | undefined} below - The block under it, or undefined when its chunk is not loaded.
  * @returns {boolean} Whether the landing is cushioned. A block nobody can read cushions it: not

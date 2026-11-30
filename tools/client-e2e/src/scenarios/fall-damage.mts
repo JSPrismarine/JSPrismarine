@@ -1,4 +1,7 @@
-/** Verifies a long fall hurts the client's player, and a short drop or a landing on hay does not. */
+/**
+ * Verifies a long fall hurts the client's player, a short drop does not, and a landing on hay deals
+ * a fifth of the damage.
+ */
 import assert from 'node:assert/strict';
 
 import type { Scenario } from '../scenario.mts';
@@ -60,7 +63,7 @@ export const dropFrom = async (
 
 export const fallDamage: Scenario = {
     name: 'fall-damage',
-    description: 'an eleven block fall costs health while a three block drop or one onto hay costs none',
+    description: 'an eleven block fall costs health, a three block drop costs none and one onto hay a fifth',
     run: async (context) => {
         const { client, server, log } = context;
         // Regeneration is off for the whole scenario, so a point healed cannot hide a point lost
@@ -86,14 +89,19 @@ export const fallDamage: Scenario = {
 
             log(`fall took health from ${start} to ${hurt}`);
 
-            // A hay bale under the feet breaks the fall. The server used to read the blocks under
-            // the eyes, which the client reports, so the bale was never seen.
+            // A hay bale under the feet deals a fifth of the damage, rounded down: one point for
+            // the eight blocks past the free three. The server used to read the blocks under the
+            // eyes, which the client reports, so the bale was never seen.
             await placeBlockAndWait(server, { x: 0, y: 63, z: 0 }, 'minecraft:hay_block');
             const beforeHay = healthOf(await client.state()).current;
             await dropFrom(context, 75);
             await waitTicks(server, 10);
             const onHay = healthOf(await client.state()).current;
-            assert.equal(onHay, beforeHay, `an eleven block fall onto hay took health from ${beforeHay} to ${onHay}`);
+            assert.equal(
+                beforeHay - onHay,
+                Math.floor((75 - FLOOR - 3) / 5),
+                `an eleven block fall onto hay took health from ${beforeHay} to ${onHay}`
+            );
             log(`an eleven block fall onto hay left health at ${onHay}`);
         } finally {
             server.command('gamerule naturalRegeneration true');
