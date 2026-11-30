@@ -54,6 +54,7 @@ import { javaItemBehaviors, javaItemClassOf } from './javaItemClasses.ts';
 import { javaClassIsA } from './javaRegistryClasses.ts';
 import { describeFamily } from './measure.ts';
 import { REFERENCES } from './references.ts';
+import { heldMapOverGrass } from './mapFixture.ts';
 import { realStack, serverContent } from './serverStack.ts';
 
 /** A Java item, the Bedrock identity the server holds it under, and its Java default components. */
@@ -371,7 +372,49 @@ const PLACING_CLASSES: Readonly<Record<string, 'use' | 'use-on-block'>> = {
 const placingClassOf = (javaId: string): string | undefined =>
     Object.keys(PLACING_CLASSES).find((simple) => javaClassIsA(javaItemClassOf(javaId), simple));
 
+/** The Java items with `MapItem`'s hooks: the filled map and every explorer map. */
+const javaMaps = (): readonly ItemSubject[] =>
+    // Read off the Java item list rather than the item types, which hold the explorer maps once,
+    // as the Bedrock filled map they all are.
+    Object.keys(itemsTable.items).flatMap((javaId) => {
+        if (!javaItemBehaviors(javaId).some(({ evidence }) => evidence.some((hook) => hook.startsWith('MapItem.'))))
+            return [];
+        const mapping = javaItemToBedrock(javaId);
+        return mapping.kind === 'mapped' ? [{ javaId, bedrock: mapping.bedrock.identifier, components: {} }] : [];
+    });
+
 const scenarios: readonly BehaviorScenario<ItemSubject>[] = [
+    {
+        name: 'map-fills-in-while-carried',
+        aspects: () => ['inventory-tick'],
+        java: 'A carried map fills in from the loaded chunks around its holder and marks the holder at its position.',
+        reference: 'Java 26.3 MapItem.inventoryTick, MapItem.update and MapItemSavedData.tickCarriedBy',
+        subjects: javaMaps,
+        idOf: (subject) => subject.javaId,
+        run: (subject) => {
+            // Every one of these items carries a map id, which is all the server's carried-map
+            // tick reads, so each fills in as the plain filled map does.
+            const mapping = javaItemToBedrock(subject.javaId);
+            if (mapping.kind !== 'mapped') return 'the server holds no Bedrock item for it';
+            const { colors, decorations } = heldMapOverGrass();
+            if (!colors.some((color) => color !== 0)) return 'the carried map stays blank';
+            return decorations[0]?.type === 'minecraft:player' ? undefined : 'the carried map does not mark its holder';
+        }
+    },
+    {
+        name: 'map-marks-banners',
+        aspects: () => ['use-on-block'],
+        java: "A filled map used on a banner marks it in the banner's color and name, and a second use removes the mark.",
+        reference: 'Java MapItem.useOn and MapItemSavedData.toggleBanner',
+        subjects: javaMaps,
+        idOf: (subject) => subject.javaId,
+        classify: () => ({
+            kind: 'defect',
+            reason: 'The server keeps no banners on a map, so using one on a banner marks nothing.',
+            reference: 'https://github.com/JSPrismarine/JSPrismarine/issues/4014'
+        }),
+        run: () => 'using a map on a banner marks nothing'
+    },
     {
         name: 'bundle-holds-items',
         aspects: () => ['minecraft:bundle_contents', 'use', 'charged-use', 'inventory-click', 'dropped'],

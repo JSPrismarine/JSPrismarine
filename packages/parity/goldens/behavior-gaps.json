@@ -3751,6 +3751,91 @@
             "kind": "defect",
             "reason": "The server has no bundle storage: a bundle asks to open its screen and nothing performs it.",
             "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4013"
+        },
+        "map-marks-banners:minecraft:abandoned_camp_map": {
+            "kind": "defect",
+            "reason": "The server keeps no banners on a map, so using one on a banner marks nothing.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4014"
+        },
+        "map-marks-banners:minecraft:buried_ancient_city_map": {
+            "kind": "defect",
+            "reason": "The server keeps no banners on a map, so using one on a banner marks nothing.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4014"
+        },
+        "map-marks-banners:minecraft:buried_mineshaft_map": {
+            "kind": "defect",
+            "reason": "The server keeps no banners on a map, so using one on a banner marks nothing.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4014"
+        },
+        "map-marks-banners:minecraft:buried_treasure_map": {
+            "kind": "defect",
+            "reason": "The server keeps no banners on a map, so using one on a banner marks nothing.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4014"
+        },
+        "map-marks-banners:minecraft:buried_trial_chambers_map": {
+            "kind": "defect",
+            "reason": "The server keeps no banners on a map, so using one on a banner marks nothing.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4014"
+        },
+        "map-marks-banners:minecraft:desert_pyramid_map": {
+            "kind": "defect",
+            "reason": "The server keeps no banners on a map, so using one on a banner marks nothing.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4014"
+        },
+        "map-marks-banners:minecraft:desert_village_map": {
+            "kind": "defect",
+            "reason": "The server keeps no banners on a map, so using one on a banner marks nothing.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4014"
+        },
+        "map-marks-banners:minecraft:filled_map": {
+            "kind": "defect",
+            "reason": "The server keeps no banners on a map, so using one on a banner marks nothing.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4014"
+        },
+        "map-marks-banners:minecraft:jungle_pyramid_map": {
+            "kind": "defect",
+            "reason": "The server keeps no banners on a map, so using one on a banner marks nothing.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4014"
+        },
+        "map-marks-banners:minecraft:ocean_monument_map": {
+            "kind": "defect",
+            "reason": "The server keeps no banners on a map, so using one on a banner marks nothing.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4014"
+        },
+        "map-marks-banners:minecraft:plains_village_map": {
+            "kind": "defect",
+            "reason": "The server keeps no banners on a map, so using one on a banner marks nothing.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4014"
+        },
+        "map-marks-banners:minecraft:savanna_village_map": {
+            "kind": "defect",
+            "reason": "The server keeps no banners on a map, so using one on a banner marks nothing.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4014"
+        },
+        "map-marks-banners:minecraft:snowy_village_map": {
+            "kind": "defect",
+            "reason": "The server keeps no banners on a map, so using one on a banner marks nothing.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4014"
+        },
+        "map-marks-banners:minecraft:swamp_hut_map": {
+            "kind": "defect",
+            "reason": "The server keeps no banners on a map, so using one on a banner marks nothing.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4014"
+        },
+        "map-marks-banners:minecraft:taiga_village_map": {
+            "kind": "defect",
+            "reason": "The server keeps no banners on a map, so using one on a banner marks nothing.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4014"
+        },
+        "map-marks-banners:minecraft:warm_ocean_ruins_map": {
+            "kind": "defect",
+            "reason": "The server keeps no banners on a map, so using one on a banner marks nothing.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4014"
+        },
+        "map-marks-banners:minecraft:woodland_mansion_map": {
+            "kind": "defect",
+            "reason": "The server keeps no banners on a map, so using one on a banner marks nothing.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4014"
         }
     },
     "java.transcriptions": {
