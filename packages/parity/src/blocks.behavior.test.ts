@@ -905,6 +905,42 @@ const blockScenarios: readonly BehaviorScenario<BlockSubject>[] = [
         }
     },
     {
+        name: 'wind-burst-triggers',
+        java: "A wind charge's burst presses a button, pulls a lever, swings a door, trapdoor or fence gate unless it is iron or powered, rings a bell and puts a lit candle out.",
+        reference:
+            'Java onExplosionHit of ButtonBlock, LeverBlock, DoorBlock, TrapDoorBlock, FenceGateBlock, BellBlock and AbstractCandleBlock, and BlockSetType.canOpenByWindCharge',
+        subjects: () =>
+            Object.keys(blocksTable.blocks)
+                .filter((javaId) => WIND_TRIGGERED.some((simple) => javaBlockIsA(javaId, simple)))
+                .flatMap((javaId) => subjectOf(javaId) ?? []),
+        idOf: (subject) => subject.javaId,
+        run: (subject) => {
+            const harness = bind(subject);
+            harness.dimension.set(BELOW, 'minecraft:stone');
+            harness.dimension.set(ORIGIN, subject.bedrock, subject.states);
+            const is = (simple: string): boolean => javaBlockIsA(subject.javaId, simple);
+            // Java's `BlockSetType.IRON` is the one set a wind charge cannot open.
+            const iron = subject.javaId === 'minecraft:iron_door' || subject.javaId === 'minecraft:iron_trapdoor';
+            if (is('DoorBlock'))
+                harness.place(ORIGIN, { placedBy: { identifier: 'minecraft:player', position: ORIGIN } });
+            if (is('AbstractCandleBlock'))
+                harness.dimension.set(ORIGIN, subject.bedrock, { ...subject.states, lit: true });
+            harness.explosionHit(ORIGIN);
+            const state = (name: string) => harness.dimension.stateAt(ORIGIN, name);
+            if (is('ButtonBlock')) return state('button_pressed_bit') === true ? undefined : 'the burst left it up';
+            if (is('LeverBlock')) return state('open_bit') === true ? undefined : 'the burst left it off';
+            if (is('BellBlock')) {
+                return harness.dimension.sounds.some((sound) => sound.name === 'block.bell.hit')
+                    ? undefined
+                    : 'the burst did not ring it';
+            }
+            if (is('AbstractCandleBlock')) return state('lit') === false ? undefined : 'the burst left it lit';
+            const opened = state('open_bit') === true;
+            if (iron) return opened ? 'the burst opened an iron one' : undefined;
+            return opened ? undefined : 'the burst left it shut';
+        }
+    },
+    {
         name: 'chest-blocked-from-above',
         java: "A chest, trapped chest, copper chest or ender chest stays shut when a block that conducts redstone sits on it, and opens when air does, as Java's ChestBlock.isChestBlockedAt and EnderChestBlock.useWithoutItem decide.",
         reference: 'Java ChestBlock.isBlockedChestByBlock and EnderChestBlock.useWithoutItem',
@@ -2080,8 +2116,20 @@ const blockScenarios: readonly BehaviorScenario<BlockSubject>[] = [
  * The aspects each block scenario compares, by the Java behavior kind it exercises: the hooks of
  * the Java class it names in its reference, or the property it reads.
  */
+/** The classes whose `onExplosionHit` acts on a blast that triggers blocks, a wind charge's. */
+const WIND_TRIGGERED = [
+    'ButtonBlock',
+    'LeverBlock',
+    'DoorBlock',
+    'TrapDoorBlock',
+    'FenceGateBlock',
+    'BellBlock',
+    'AbstractCandleBlock'
+] as const;
+
 const SCENARIO_ASPECTS: Readonly<Record<string, readonly string[]>> = {
     'family-matches-java-group': [],
+    'wind-burst-triggers': ['breaking'],
     'hand-toggle': ['interaction'],
     'button-pulse': ['interaction', 'scheduled-tick'],
     'pressure-plate-trigger': ['entity-contact', 'scheduled-tick'],
