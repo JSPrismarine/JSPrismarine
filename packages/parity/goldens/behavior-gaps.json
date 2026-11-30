@@ -1305,11 +1305,6 @@
             "reason": "A block a player places takes the state Java's getStateForPlacement gives it, or is refused where Java's item refuses it, for every click, look, neighbor layout, water and sneak the placement vectors record; a block whose placement the port copies no rule for goes down through the server's own placement decision. Observed: 384 of 5184 placements differ, first down face, click -0.25, yaw 0, pitch 0, self clicked, self around, air in place, in water: Java refused, port minecraft:bamboo {\"age_bit\":0,\"bamboo_leaf_size\":\"no_leaves\",\"bamboo_stalk_thickness\":\"thin\"}.",
             "reference": "packages/block-behaviors/vectors/26.3/placement.json, Java's getStateForPlacement run against the pinned server jar; issue #3997"
         },
-        "placement-vectors:minecraft:brown_mushroom_block": {
-            "kind": "defect",
-            "reason": "A block a player places takes the state Java's getStateForPlacement gives it, or is refused where Java's item refuses it, for every click, look, neighbor layout, water and sneak the placement vectors record; a block whose placement the port copies no rule for goes down through the server's own placement decision. Observed: 1536 of 5184 placements differ, first down face, click -0.25, yaw 0, pitch 0, self clicked, air around, air in place: Java minecraft:brown_mushroom_block {\"huge_mushroom_bits\":1}, port minecraft:brown_mushroom_block {\"huge_mushroom_bits\":14}.",
-            "reference": "packages/block-behaviors/vectors/26.3/placement.json, Java's getStateForPlacement run against the pinned server jar; issue #3997"
-        },
         "placement-vectors:minecraft:chorus_plant": {
             "kind": "defect",
             "reason": "A block a player places takes the state Java's getStateForPlacement gives it, or is refused where Java's item refuses it, for every click, look, neighbor layout, water and sneak the placement vectors record; a block whose placement the port copies no rule for goes down through the server's own placement decision. Observed: 768 of 5184 placements differ, first down face, click -0.25, yaw 0, pitch 0, self clicked, self around, air in place: Java refused, port minecraft:chorus_plant {\"minecraft:connection_down\":0,\"minecraft:connection_east\":0,\"minecraft:connection_north\":0,\"minecraft:connection_south\":0,\"minecraft:connection_up\":0,\"minecraft:connection_west\":0}.",
@@ -1320,19 +1315,9 @@
             "reason": "A block a player places takes the state Java's getStateForPlacement gives it, or is refused where Java's item refuses it, for every click, look, neighbor layout, water and sneak the placement vectors record; a block whose placement the port copies no rule for goes down through the server's own placement decision. Observed: 4352 of 5184 placements differ, first down face, click -0.25, yaw 90, pitch 0, stone clicked, air around, air in place: Java minecraft:jigsaw {\"facing_direction\":0,\"rotation\":3}, port minecraft:jigsaw {\"facing_direction\":0,\"rotation\":0}.",
             "reference": "packages/block-behaviors/vectors/26.3/placement.json, Java's getStateForPlacement run against the pinned server jar; issue #3997"
         },
-        "placement-vectors:minecraft:mushroom_stem": {
-            "kind": "defect",
-            "reason": "A block a player places takes the state Java's getStateForPlacement gives it, or is refused where Java's item refuses it, for every click, look, neighbor layout, water and sneak the placement vectors record; a block whose placement the port copies no rule for goes down through the server's own placement decision. Observed: 576 of 5184 placements differ, first down face, click -0.25, yaw 0, pitch 0, self clicked, self around, air in place: Java minecraft:mushroom_stem {\"huge_mushroom_bits\":0}, port minecraft:mushroom_stem {\"huge_mushroom_bits\":15}.",
-            "reference": "packages/block-behaviors/vectors/26.3/placement.json, Java's getStateForPlacement run against the pinned server jar; issue #3997"
-        },
         "placement-vectors:minecraft:pale_moss_carpet": {
             "kind": "defect",
             "reason": "A block a player places takes the state Java's getStateForPlacement gives it, or is refused where Java's item refuses it, for every click, look, neighbor layout, water and sneak the placement vectors record; a block whose placement the port copies no rule for goes down through the server's own placement decision. Observed: 2688 of 5184 placements differ, first down face, click -0.25, yaw 0, pitch 0, stone clicked, stone around, air in place: Java minecraft:pale_moss_carpet {\"pale_moss_carpet_side_east\":\"short\",\"pale_moss_carpet_side_north\":\"short\",\"pale_moss_carpet_side_south\":\"short\",\"pale_moss_carpet_side_west\":\"short\",\"upper_block_bit\":0}, port minecraft:pale_moss_carpet {\"pale_moss_carpet_side_east\":\"none\",\"pale_moss_carpet_side_north\":\"none\",\"pale_moss_carpet_side_south\":\"none\",\"pale_moss_carpet_side_west\":\"none\",\"upper_block_bit\":0}.",
-            "reference": "packages/block-behaviors/vectors/26.3/placement.json, Java's getStateForPlacement run against the pinned server jar; issue #3997"
-        },
-        "placement-vectors:minecraft:red_mushroom_block": {
-            "kind": "defect",
-            "reason": "A block a player places takes the state Java's getStateForPlacement gives it, or is refused where Java's item refuses it, for every click, look, neighbor layout, water and sneak the placement vectors record; a block whose placement the port copies no rule for goes down through the server's own placement decision. Observed: 1536 of 5184 placements differ, first down face, click -0.25, yaw 0, pitch 0, self clicked, air around, air in place: Java minecraft:red_mushroom_block {\"huge_mushroom_bits\":1}, port minecraft:red_mushroom_block {\"huge_mushroom_bits\":14}.",
             "reference": "packages/block-behaviors/vectors/26.3/placement.json, Java's getStateForPlacement run against the pinned server jar; issue #3997"
         },
         "placement-vectors:minecraft:redstone_wire": {
@@ -1358,11 +1343,6 @@
         "shape-vectors:minecraft:big_dripleaf": {
             "kind": "defect",
             "reason": "A block whose neighbor changes takes the state Java's neighborChanged and updateShape give it, or breaks where Java's break it, in each of its states, from each side, with air or stone around and the neighbor becoming air, stone or the block itself, wherever the block could stand before the change. Observed: 2 of 48 updates differ, first minecraft:big_dripleaf[facing=north,tilt=none,waterlogged=false] with air around, the down neighbor becoming stone: Java minecraft:air {}, port minecraft:big_dripleaf {\"big_dripleaf_head\":1,\"big_dripleaf_tilt\":\"none\",\"minecraft:cardinal_direction\":\"north\"}.",
-            "reference": "packages/block-behaviors/vectors/26.3/shape.json, Java's neighborChanged and updateShape run against the pinned server jar; issue #3993"
-        },
-        "shape-vectors:minecraft:brown_mushroom_block": {
-            "kind": "defect",
-            "reason": "A block whose neighbor changes takes the state Java's neighborChanged and updateShape give it, or breaks where Java's break it, in each of its states, from each side, with air or stone around and the neighbor becoming air, stone or the block itself, wherever the block could stand before the change. Observed: 20 of 48 updates differ, first minecraft:brown_mushroom_block[down=true,east=true,north=true,south=true,up=true,west=true] with air around, the up neighbor becoming self: Java minecraft:brown_mushroom_block {\"huge_mushroom_bits\":1}, port minecraft:brown_mushroom_block {\"huge_mushroom_bits\":14}.",
             "reference": "packages/block-behaviors/vectors/26.3/shape.json, Java's neighborChanged and updateShape run against the pinned server jar; issue #3993"
         },
         "shape-vectors:minecraft:cave_vines_plant": {
@@ -1398,11 +1378,6 @@
         "shape-vectors:minecraft:pointed_dripstone": {
             "kind": "defect",
             "reason": "A block whose neighbor changes takes the state Java's neighborChanged and updateShape give it, or breaks where Java's break it, in each of its states, from each side, with air or stone around and the neighbor becoming air, stone or the block itself, wherever the block could stand before the change. Observed: 70 of 960 updates differ, first minecraft:pointed_dripstone[thickness=tip_merge,vertical_direction=up,waterlogged=true] with air around, the up neighbor becoming air: Java minecraft:pointed_dripstone {\"dripstone_thickness\":\"tip\",\"hanging\":0}, port minecraft:air {}.",
-            "reference": "packages/block-behaviors/vectors/26.3/shape.json, Java's neighborChanged and updateShape run against the pinned server jar; issue #3993"
-        },
-        "shape-vectors:minecraft:red_mushroom_block": {
-            "kind": "defect",
-            "reason": "A block whose neighbor changes takes the state Java's neighborChanged and updateShape give it, or breaks where Java's break it, in each of its states, from each side, with air or stone around and the neighbor becoming air, stone or the block itself, wherever the block could stand before the change. Observed: 20 of 48 updates differ, first minecraft:red_mushroom_block[down=true,east=true,north=true,south=true,up=true,west=true] with air around, the up neighbor becoming self: Java minecraft:red_mushroom_block {\"huge_mushroom_bits\":1}, port minecraft:red_mushroom_block {\"huge_mushroom_bits\":14}.",
             "reference": "packages/block-behaviors/vectors/26.3/shape.json, Java's neighborChanged and updateShape run against the pinned server jar; issue #3993"
         },
         "shape-vectors:minecraft:redstone_wire": {
