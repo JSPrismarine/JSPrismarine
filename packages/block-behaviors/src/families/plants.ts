@@ -21,6 +21,7 @@ import {
     SOIL_NAMES
 } from '../rules/growth';
 import { boneMealGrowth, setJavaState } from '../rules/boneMeal';
+import { fallOneStep, scheduleFall } from '../rules/gravity';
 import { cutsCleanly } from '../rules/heldItem';
 import {
     breakBlock,
@@ -1037,7 +1038,7 @@ const tickTurtleEgg = (world: WorldActions, block: HookBlock): void => {
 /** Turtle eggs and sniffer eggs, and the dragon egg. */
 export const eggFamily = defineFamily(
     'jsprismarine:egg',
-    'Cracks a turtle egg on sand on a random tick, at its hour before dawn and rarely otherwise, and a sniffer egg on a scheduled tick sooner on moss, hatching babies from the last crack; a dragon egg teleports away when used.',
+    'Cracks a turtle egg on sand on a random tick, at its hour before dawn and rarely otherwise, and a sniffer egg on a scheduled tick sooner on moss, hatching babies from the last crack; a dragon egg falls when nothing holds it up and teleports away when used.',
     {
         onPlayerInteract: (event, world) => {
             if (bareName(event.block.identifier) !== 'dragon_egg') return undefined;
@@ -1045,8 +1046,14 @@ export const eggFamily = defineFamily(
             return true;
         },
         onPlace: (event, world) => {
-            if (bareName(event.block.identifier) !== 'sniffer_egg') return;
+            const name = bareName(event.block.identifier);
+            // The dragon egg is a `FallingBlock`: it falls when nothing holds it up.
+            if (name === 'dragon_egg') scheduleFall(world, event.block);
+            if (name !== 'sniffer_egg') return;
             world.scheduleTick(event.block.position, snifferEggDelay(world, event.block));
+        },
+        onNeighborChanged: (event, world) => {
+            if (bareName(event.block.identifier) === 'dragon_egg') scheduleFall(world, event.block);
         },
         /**
          * A sniffer egg cracks on each scheduled tick and hatches a baby sniffer from its middle,
@@ -1055,6 +1062,10 @@ export const eggFamily = defineFamily(
          * @javaSource SnifferEggBlock.tick
          */
         onTick: (event, world) => {
+            if (bareName(event.block.identifier) === 'dragon_egg') {
+                fallOneStep(world, event.block);
+                return;
+            }
             if (bareName(event.block.identifier) !== 'sniffer_egg') return;
             if (!crackOrHatch(world, event.block)) {
                 world.scheduleTick(event.block.position, snifferEggDelay(world, event.block));
