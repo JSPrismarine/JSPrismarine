@@ -47,7 +47,9 @@ import type { BehaviorAspect, BehaviorScenario } from './behaviorScenarios.ts';
 import { measureScenarios, reportCoverage, scenarioGroup } from './behaviorScenarios.ts';
 import { FAMILIES } from './families.ts';
 import { unpackVanillaDatapack } from './javaDatapack.ts';
-import { javaItemBehaviors } from './javaItemClasses.ts';
+import { javaOperations, pinnedJavaClassFile } from './javaClassFile.ts';
+import type { JavaMethod } from './javaClassFile.ts';
+import { javaItemBehaviors, javaItemClassOf } from './javaItemClasses.ts';
 import { describeFamily } from './measure.ts';
 import { REFERENCES } from './references.ts';
 import { serverContent } from './serverStack.ts';
@@ -276,7 +278,78 @@ const javaItemsIn = (set: unknown): readonly string[] => {
     return set.startsWith('#') ? serverContent().tags.members('item', set.slice(1)) : [set];
 };
 
+/** A method of a Java class, or the one it inherits from the nearest superclass that has it. */
+const javaMethodOf = (className: string | undefined, name: string): JavaMethod | undefined => {
+    for (let next = className; next?.startsWith('net/minecraft/') === true;) {
+        const parsed = pinnedJavaClassFile(next);
+        const method = parsed?.methods.find((candidate) => candidate.name === name);
+        if (method !== undefined) return method;
+        next = parsed?.superName;
+    }
+    return undefined;
+};
+
+/**
+ * How a Java item class's `use` throws what it throws: the pitch offset, speed and spread it passes
+ * to `Projectile.spawnProjectileFromRotation`, read from its code, or from the superclass `use` it
+ * calls, as a splash potion's calls the throwable potion's. Undefined when it throws nothing that way.
+ */
+const javaThrowOf = (
+    className: string | undefined
+): { readonly pitchOffset: number; readonly power: number; readonly inaccuracy: number } | undefined => {
+    const use = javaMethodOf(className, 'use');
+    if (use === undefined || className === undefined) return undefined;
+    const operations = javaOperations(use);
+    const call = operations.findIndex(
+        (operation) => operation.kind === 'call' && operation.target === 'Projectile.spawnProjectileFromRotation'
+    );
+    if (call < 0) {
+        const parent = pinnedJavaClassFile(className)?.superName;
+        const callsParent =
+            parent !== undefined &&
+            operations.some(
+                (operation) =>
+                    operation.kind === 'call' && operation.target === `${parent.slice(parent.lastIndexOf('/') + 1)}.use`
+            );
+        return callsParent ? javaThrowOf(parent) : undefined;
+    }
+    const numbers = operations.slice(call - 3, call);
+    if (call < 3 || !numbers.every((operation) => operation.kind === 'number')) return undefined;
+    const [pitchOffset, power, inaccuracy] = numbers.map((operation) =>
+        operation.kind === 'number' ? Math.fround(operation.value) : Number.NaN
+    );
+    if (pitchOffset === undefined || power === undefined || inaccuracy === undefined) return undefined;
+    return { pitchOffset, power, inaccuracy };
+};
+
+/** How a Java item's `use` throws, by its id. */
+const javaThrow = (javaId: string) => javaThrowOf(javaItemClassOf(javaId));
+
 const scenarios: readonly BehaviorScenario<ItemSubject>[] = [
+    {
+        name: 'throws-like-java',
+        aspects: () => ['use'],
+        java: 'A throwable leaves the hand at its own speed, spread and tilt above the view, and spends one.',
+        reference: 'Java Projectile.spawnProjectileFromRotation, called from each item class',
+        subjects: () => javaItems().filter((item) => javaThrow(item.javaId) !== undefined),
+        idOf: (subject) => subject.javaId,
+        run: (subject) => {
+            const java = javaThrow(subject.javaId);
+            if (java === undefined) return 'Java throws nothing';
+            current = createTestWorld();
+            const stack = new ItemStack(registry().holder(subject.bedrock), 2);
+            const used = stack.type.hooks.dispatchFirst('onUse', { itemStack: stack, source: player, useDuration: 0 });
+            const thrown = current.performed('launch-projectile')[0];
+            if (thrown === undefined) return 'using it throws nothing';
+            if (Math.fround(thrown.power) !== java.power) return `it leaves at ${thrown.power}, Java ${java.power}`;
+            if (thrown.inaccuracy !== java.inaccuracy)
+                return `its spread is ${thrown.inaccuracy}, Java ${java.inaccuracy}`;
+            if ((thrown.pitchOffset ?? 0) !== java.pitchOffset)
+                return `it tilts ${thrown.pitchOffset ?? 0} degrees off the view, Java ${java.pitchOffset}`;
+            if (used?.stack?.count !== 1) return `using it leaves ${String(used?.stack?.count)} of 2, Java spends one`;
+            return undefined;
+        }
+    },
     {
         name: 'enchanting-table-offers',
         aspects: () => ['minecraft:enchantable'],
