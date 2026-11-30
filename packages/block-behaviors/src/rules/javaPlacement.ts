@@ -514,6 +514,18 @@ const javaNeighbor = (input: PlacementInput, face: BlockFace): JavaState | undef
 };
 
 /**
+ * A jigsaw faces out of the clicked face, with its top toward the placer for a click on a top or
+ * bottom face and up for any other.
+ *
+ * @javaSource JigsawBlock.getStateForPlacement
+ * @javaVerified vectors
+ */
+const jigsaw: PlacementRule = (input, java) => {
+    const top = input.face === 'up' || input.face === 'down' ? opposite(horizontalDirection(input.yaw)) : 'up';
+    return withProperties(java, { orientation: `${input.face}_${top}` });
+};
+
+/**
  * A huge mushroom block shows its outside on every face but those against the same block.
  *
  * @javaSource HugeMushroomBlock.getStateForPlacement
@@ -742,7 +754,8 @@ const RULES = {
     BaseCoralPlantTypeBlock: coralPlant,
     MangrovePropaguleBlock: (_input, java) => withProperties(java, { age: '4' }),
     MultifaceBlock: multiface,
-    HugeMushroomBlock: hugeMushroom
+    HugeMushroomBlock: hugeMushroom,
+    JigsawBlock: jigsaw
 } as const satisfies Readonly<Record<string, PlacementRule>>;
 
 /** The name of a Java class with a rule here. */
@@ -805,7 +818,8 @@ const EXACT: Readonly<Record<string, PlacementRuleName>> = {
     sculk_vein: 'MultifaceBlock',
     brown_mushroom_block: 'HugeMushroomBlock',
     red_mushroom_block: 'HugeMushroomBlock',
-    mushroom_stem: 'HugeMushroomBlock'
+    mushroom_stem: 'HugeMushroomBlock',
+    jigsaw: 'JigsawBlock'
 };
 
 /** Suffix rules, longest first so a wall variant wins over its standing block. */
