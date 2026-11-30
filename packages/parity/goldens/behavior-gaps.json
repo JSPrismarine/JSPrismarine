@@ -1650,21 +1650,6 @@
             "reason": "A block whose neighbor changes takes the state Java's neighborChanged and updateShape give it, or breaks where Java's break it, in each of its states, from each side, with air or stone around and the neighbor becoming air, stone or the block itself, wherever the block could stand before the change. Observed: 2 of 48 updates differ, first minecraft:big_dripleaf[facing=north,tilt=none,waterlogged=false] with air around, the down neighbor becoming stone: Java minecraft:air {}, port minecraft:big_dripleaf {\"big_dripleaf_head\":1,\"big_dripleaf_tilt\":\"none\",\"minecraft:cardinal_direction\":\"north\"}.",
             "reference": "packages/block-behaviors/vectors/26.3/shape.json, Java's neighborChanged and updateShape run against the pinned server jar; issue #3993"
         },
-        "shape-vectors:minecraft:black_bed": {
-            "kind": "defect",
-            "reason": "A block whose neighbor changes takes the state Java's neighborChanged and updateShape give it, or breaks where Java's break it, in each of its states, from each side, with air or stone around and the neighbor becoming air, stone or the block itself, wherever the block could stand before the change. Observed: 36 of 768 updates differ, first minecraft:black_bed[facing=north,occupied=true,part=head] with air around, the south neighbor becoming self: Java minecraft:bed {\"direction\":2,\"head_piece_bit\":1,\"occupied_bit\":0}, port minecraft:air {}.",
-            "reference": "packages/block-behaviors/vectors/26.3/shape.json, Java's neighborChanged and updateShape run against the pinned server jar; issue #3993"
-        },
-        "shape-vectors:minecraft:blue_bed": {
-            "kind": "defect",
-            "reason": "A block whose neighbor changes takes the state Java's neighborChanged and updateShape give it, or breaks where Java's break it, in each of its states, from each side, with air or stone around and the neighbor becoming air, stone or the block itself, wherever the block could stand before the change. Observed: 36 of 768 updates differ, first minecraft:blue_bed[facing=north,occupied=true,part=head] with air around, the south neighbor becoming self: Java minecraft:bed {\"direction\":2,\"head_piece_bit\":1,\"occupied_bit\":0}, port minecraft:air {}.",
-            "reference": "packages/block-behaviors/vectors/26.3/shape.json, Java's neighborChanged and updateShape run against the pinned server jar; issue #3993"
-        },
-        "shape-vectors:minecraft:brown_bed": {
-            "kind": "defect",
-            "reason": "A block whose neighbor changes takes the state Java's neighborChanged and updateShape give it, or breaks where Java's break it, in each of its states, from each side, with air or stone around and the neighbor becoming air, stone or the block itself, wherever the block could stand before the change. Observed: 36 of 768 updates differ, first minecraft:brown_bed[facing=north,occupied=true,part=head] with air around, the south neighbor becoming self: Java minecraft:bed {\"direction\":2,\"head_piece_bit\":1,\"occupied_bit\":0}, port minecraft:air {}.",
-            "reference": "packages/block-behaviors/vectors/26.3/shape.json, Java's neighborChanged and updateShape run against the pinned server jar; issue #3993"
-        },
         "shape-vectors:minecraft:brown_mushroom_block": {
             "kind": "defect",
             "reason": "A block whose neighbor changes takes the state Java's neighborChanged and updateShape give it, or breaks where Java's break it, in each of its states, from each side, with air or stone around and the neighbor becoming air, stone or the block itself, wherever the block could stand before the change. Observed: 20 of 48 updates differ, first minecraft:brown_mushroom_block[down=true,east=true,north=true,south=true,up=true,west=true] with air around, the up neighbor becoming self: Java minecraft:brown_mushroom_block {\"huge_mushroom_bits\":1}, port minecraft:brown_mushroom_block {\"huge_mushroom_bits\":14}.",
@@ -1685,24 +1670,9 @@
             "reason": "A block whose neighbor changes takes the state Java's neighborChanged and updateShape give it, or breaks where Java's break it, in each of its states, from each side, with air or stone around and the neighbor becoming air, stone or the block itself, wherever the block could stand before the change. Observed: 4 of 48 updates differ, first minecraft:chorus_plant[down=false,east=false,north=false,south=false,up=false,west=false] with air around, the down neighbor becoming self: Java minecraft:chorus_plant {\"minecraft:connection_down\":1,\"minecraft:connection_east\":0,\"minecraft:connection_north\":0,\"minecraft:connection_south\":0,\"minecraft:connection_up\":0,\"minecraft:connection_west\":0}, port minecraft:chorus_plant {\"minecraft:connection_down\":0,\"minecraft:connection_east\":0,\"minecraft:connection_north\":0,\"minecraft:connection_south\":0,\"minecraft:connection_up\":0,\"minecraft:connection_west\":0}.",
             "reference": "packages/block-behaviors/vectors/26.3/shape.json, Java's neighborChanged and updateShape run against the pinned server jar; issue #3993"
         },
-        "shape-vectors:minecraft:cyan_bed": {
-            "kind": "defect",
-            "reason": "A block whose neighbor changes takes the state Java's neighborChanged and updateShape give it, or breaks where Java's break it, in each of its states, from each side, with air or stone around and the neighbor becoming air, stone or the block itself, wherever the block could stand before the change. Observed: 36 of 768 updates differ, first minecraft:cyan_bed[facing=north,occupied=true,part=head] with air around, the south neighbor becoming self: Java minecraft:bed {\"direction\":2,\"head_piece_bit\":1,\"occupied_bit\":0}, port minecraft:air {}.",
-            "reference": "packages/block-behaviors/vectors/26.3/shape.json, Java's neighborChanged and updateShape run against the pinned server jar; issue #3993"
-        },
         "shape-vectors:minecraft:dirt_path": {
             "kind": "defect",
             "reason": "A block whose neighbor changes takes the state Java's neighborChanged and updateShape give it, or breaks where Java's break it, in each of its states, from each side, with air or stone around and the neighbor becoming air, stone or the block itself, wherever the block could stand before the change. Observed: 20 of 48 updates differ, first minecraft:dirt_path with stone around, the down neighbor becoming air: Java minecraft:grass_path {}, port minecraft:dirt {}.",
-            "reference": "packages/block-behaviors/vectors/26.3/shape.json, Java's neighborChanged and updateShape run against the pinned server jar; issue #3993"
-        },
-        "shape-vectors:minecraft:gray_bed": {
-            "kind": "defect",
-            "reason": "A block whose neighbor changes takes the state Java's neighborChanged and updateShape give it, or breaks where Java's break it, in each of its states, from each side, with air or stone around and the neighbor becoming air, stone or the block itself, wherever the block could stand before the change. Observed: 36 of 768 updates differ, first minecraft:gray_bed[facing=north,occupied=true,part=head] with air around, the south neighbor becoming self: Java minecraft:bed {\"direction\":2,\"head_piece_bit\":1,\"occupied_bit\":0}, port minecraft:air {}.",
-            "reference": "packages/block-behaviors/vectors/26.3/shape.json, Java's neighborChanged and updateShape run against the pinned server jar; issue #3993"
-        },
-        "shape-vectors:minecraft:green_bed": {
-            "kind": "defect",
-            "reason": "A block whose neighbor changes takes the state Java's neighborChanged and updateShape give it, or breaks where Java's break it, in each of its states, from each side, with air or stone around and the neighbor becoming air, stone or the block itself, wherever the block could stand before the change. Observed: 36 of 768 updates differ, first minecraft:green_bed[facing=north,occupied=true,part=head] with air around, the south neighbor becoming self: Java minecraft:bed {\"direction\":2,\"head_piece_bit\":1,\"occupied_bit\":0}, port minecraft:air {}.",
             "reference": "packages/block-behaviors/vectors/26.3/shape.json, Java's neighborChanged and updateShape run against the pinned server jar; issue #3993"
         },
         "shape-vectors:minecraft:kelp_plant": {
@@ -1710,39 +1680,9 @@
             "reason": "A block whose neighbor changes takes the state Java's neighborChanged and updateShape give it, or breaks where Java's break it, in each of its states, from each side, with air or stone around and the neighbor becoming air, stone or the block itself, wherever the block could stand before the change. Observed: 4 of 48 updates differ, first minecraft:kelp_plant with air around, the up neighbor becoming air: Java minecraft:kelp {\"kelp_age\":10}, port minecraft:kelp {\"kelp_age\":0}.",
             "reference": "packages/block-behaviors/vectors/26.3/shape.json, Java's neighborChanged and updateShape run against the pinned server jar; issue #3993"
         },
-        "shape-vectors:minecraft:light_blue_bed": {
-            "kind": "defect",
-            "reason": "A block whose neighbor changes takes the state Java's neighborChanged and updateShape give it, or breaks where Java's break it, in each of its states, from each side, with air or stone around and the neighbor becoming air, stone or the block itself, wherever the block could stand before the change. Observed: 36 of 768 updates differ, first minecraft:light_blue_bed[facing=north,occupied=true,part=head] with air around, the south neighbor becoming self: Java minecraft:bed {\"direction\":2,\"head_piece_bit\":1,\"occupied_bit\":0}, port minecraft:air {}.",
-            "reference": "packages/block-behaviors/vectors/26.3/shape.json, Java's neighborChanged and updateShape run against the pinned server jar; issue #3993"
-        },
-        "shape-vectors:minecraft:light_gray_bed": {
-            "kind": "defect",
-            "reason": "A block whose neighbor changes takes the state Java's neighborChanged and updateShape give it, or breaks where Java's break it, in each of its states, from each side, with air or stone around and the neighbor becoming air, stone or the block itself, wherever the block could stand before the change. Observed: 36 of 768 updates differ, first minecraft:light_gray_bed[facing=north,occupied=true,part=head] with air around, the south neighbor becoming self: Java minecraft:bed {\"direction\":2,\"head_piece_bit\":1,\"occupied_bit\":0}, port minecraft:air {}.",
-            "reference": "packages/block-behaviors/vectors/26.3/shape.json, Java's neighborChanged and updateShape run against the pinned server jar; issue #3993"
-        },
-        "shape-vectors:minecraft:lime_bed": {
-            "kind": "defect",
-            "reason": "A block whose neighbor changes takes the state Java's neighborChanged and updateShape give it, or breaks where Java's break it, in each of its states, from each side, with air or stone around and the neighbor becoming air, stone or the block itself, wherever the block could stand before the change. Observed: 36 of 768 updates differ, first minecraft:lime_bed[facing=north,occupied=true,part=head] with air around, the south neighbor becoming self: Java minecraft:bed {\"direction\":2,\"head_piece_bit\":1,\"occupied_bit\":0}, port minecraft:air {}.",
-            "reference": "packages/block-behaviors/vectors/26.3/shape.json, Java's neighborChanged and updateShape run against the pinned server jar; issue #3993"
-        },
-        "shape-vectors:minecraft:magenta_bed": {
-            "kind": "defect",
-            "reason": "A block whose neighbor changes takes the state Java's neighborChanged and updateShape give it, or breaks where Java's break it, in each of its states, from each side, with air or stone around and the neighbor becoming air, stone or the block itself, wherever the block could stand before the change. Observed: 36 of 768 updates differ, first minecraft:magenta_bed[facing=north,occupied=true,part=head] with air around, the south neighbor becoming self: Java minecraft:bed {\"direction\":2,\"head_piece_bit\":1,\"occupied_bit\":0}, port minecraft:air {}.",
-            "reference": "packages/block-behaviors/vectors/26.3/shape.json, Java's neighborChanged and updateShape run against the pinned server jar; issue #3993"
-        },
-        "shape-vectors:minecraft:orange_bed": {
-            "kind": "defect",
-            "reason": "A block whose neighbor changes takes the state Java's neighborChanged and updateShape give it, or breaks where Java's break it, in each of its states, from each side, with air or stone around and the neighbor becoming air, stone or the block itself, wherever the block could stand before the change. Observed: 36 of 768 updates differ, first minecraft:orange_bed[facing=north,occupied=true,part=head] with air around, the south neighbor becoming self: Java minecraft:bed {\"direction\":2,\"head_piece_bit\":1,\"occupied_bit\":0}, port minecraft:air {}.",
-            "reference": "packages/block-behaviors/vectors/26.3/shape.json, Java's neighborChanged and updateShape run against the pinned server jar; issue #3993"
-        },
         "shape-vectors:minecraft:pale_hanging_moss": {
             "kind": "defect",
             "reason": "A block whose neighbor changes takes the state Java's neighborChanged and updateShape give it, or breaks where Java's break it, in each of its states, from each side, with air or stone around and the neighbor becoming air, stone or the block itself, wherever the block could stand before the change. Observed: 2 of 96 updates differ, first minecraft:pale_hanging_moss[tip=true] with stone around, the down neighbor becoming self: Java minecraft:pale_hanging_moss {\"tip\":0}, port minecraft:pale_hanging_moss {\"tip\":1}.",
-            "reference": "packages/block-behaviors/vectors/26.3/shape.json, Java's neighborChanged and updateShape run against the pinned server jar; issue #3993"
-        },
-        "shape-vectors:minecraft:pink_bed": {
-            "kind": "defect",
-            "reason": "A block whose neighbor changes takes the state Java's neighborChanged and updateShape give it, or breaks where Java's break it, in each of its states, from each side, with air or stone around and the neighbor becoming air, stone or the block itself, wherever the block could stand before the change. Observed: 36 of 768 updates differ, first minecraft:pink_bed[facing=north,occupied=true,part=head] with air around, the south neighbor becoming self: Java minecraft:bed {\"direction\":2,\"head_piece_bit\":1,\"occupied_bit\":0}, port minecraft:air {}.",
             "reference": "packages/block-behaviors/vectors/26.3/shape.json, Java's neighborChanged and updateShape run against the pinned server jar; issue #3993"
         },
         "shape-vectors:minecraft:piston_head": {
@@ -1753,16 +1693,6 @@
         "shape-vectors:minecraft:pointed_dripstone": {
             "kind": "defect",
             "reason": "A block whose neighbor changes takes the state Java's neighborChanged and updateShape give it, or breaks where Java's break it, in each of its states, from each side, with air or stone around and the neighbor becoming air, stone or the block itself, wherever the block could stand before the change. Observed: 70 of 960 updates differ, first minecraft:pointed_dripstone[thickness=tip_merge,vertical_direction=up,waterlogged=true] with air around, the up neighbor becoming air: Java minecraft:pointed_dripstone {\"dripstone_thickness\":\"tip\",\"hanging\":0}, port minecraft:air {}.",
-            "reference": "packages/block-behaviors/vectors/26.3/shape.json, Java's neighborChanged and updateShape run against the pinned server jar; issue #3993"
-        },
-        "shape-vectors:minecraft:purple_bed": {
-            "kind": "defect",
-            "reason": "A block whose neighbor changes takes the state Java's neighborChanged and updateShape give it, or breaks where Java's break it, in each of its states, from each side, with air or stone around and the neighbor becoming air, stone or the block itself, wherever the block could stand before the change. Observed: 36 of 768 updates differ, first minecraft:purple_bed[facing=north,occupied=true,part=head] with air around, the south neighbor becoming self: Java minecraft:bed {\"direction\":2,\"head_piece_bit\":1,\"occupied_bit\":0}, port minecraft:air {}.",
-            "reference": "packages/block-behaviors/vectors/26.3/shape.json, Java's neighborChanged and updateShape run against the pinned server jar; issue #3993"
-        },
-        "shape-vectors:minecraft:red_bed": {
-            "kind": "defect",
-            "reason": "A block whose neighbor changes takes the state Java's neighborChanged and updateShape give it, or breaks where Java's break it, in each of its states, from each side, with air or stone around and the neighbor becoming air, stone or the block itself, wherever the block could stand before the change. Observed: 36 of 768 updates differ, first minecraft:red_bed[facing=north,occupied=true,part=head] with air around, the south neighbor becoming self: Java minecraft:bed {\"direction\":2,\"head_piece_bit\":1,\"occupied_bit\":0}, port minecraft:air {}.",
             "reference": "packages/block-behaviors/vectors/26.3/shape.json, Java's neighborChanged and updateShape run against the pinned server jar; issue #3993"
         },
         "shape-vectors:minecraft:red_mushroom_block": {
@@ -1795,11 +1725,6 @@
             "reason": "A block whose neighbor changes takes the state Java's neighborChanged and updateShape give it, or breaks where Java's break it, in each of its states, from each side, with air or stone around and the neighbor becoming air, stone or the block itself, wherever the block could stand before the change. Observed: 1 of 384 updates differ, first minecraft:snow[layers=8] with stone around, the down neighbor becoming same: Java minecraft:snow_layer {\"covered_bit\":0,\"height\":7}, port minecraft:air {}.",
             "reference": "packages/block-behaviors/vectors/26.3/shape.json, Java's neighborChanged and updateShape run against the pinned server jar; issue #3993"
         },
-        "shape-vectors:minecraft:straw_bed": {
-            "kind": "defect",
-            "reason": "A block whose neighbor changes takes the state Java's neighborChanged and updateShape give it, or breaks where Java's break it, in each of its states, from each side, with air or stone around and the neighbor becoming air, stone or the block itself, wherever the block could stand before the change. Observed: 36 of 768 updates differ, first minecraft:straw_bed[facing=north,occupied=true,part=head] with air around, the south neighbor becoming self: Java minecraft:straw_bed {\"head_piece_bit\":1,\"minecraft:cardinal_direction\":\"north\",\"occupied_bit\":0}, port minecraft:air {}.",
-            "reference": "packages/block-behaviors/vectors/26.3/shape.json, Java's neighborChanged and updateShape run against the pinned server jar; issue #3993"
-        },
         "shape-vectors:minecraft:sulfur_spike": {
             "kind": "defect",
             "reason": "A block whose neighbor changes takes the state Java's neighborChanged and updateShape give it, or breaks where Java's break it, in each of its states, from each side, with air or stone around and the neighbor becoming air, stone or the block itself, wherever the block could stand before the change. Observed: 70 of 960 updates differ, first minecraft:sulfur_spike[thickness=tip_merge,vertical_direction=up,waterlogged=true] with air around, the up neighbor becoming air: Java minecraft:sulfur_spike {\"dripstone_thickness\":\"tip\",\"hanging\":0}, port minecraft:air {}.",
@@ -1823,16 +1748,6 @@
         "shape-vectors:minecraft:weeping_vines_plant": {
             "kind": "defect",
             "reason": "A block whose neighbor changes takes the state Java's neighborChanged and updateShape give it, or breaks where Java's break it, in each of its states, from each side, with air or stone around and the neighbor becoming air, stone or the block itself, wherever the block could stand before the change. Observed: 4 of 48 updates differ, first minecraft:weeping_vines_plant with air around, the down neighbor becoming air: Java minecraft:weeping_vines {\"weeping_vines_age\":10}, port minecraft:weeping_vines {\"weeping_vines_age\":0}.",
-            "reference": "packages/block-behaviors/vectors/26.3/shape.json, Java's neighborChanged and updateShape run against the pinned server jar; issue #3993"
-        },
-        "shape-vectors:minecraft:white_bed": {
-            "kind": "defect",
-            "reason": "A block whose neighbor changes takes the state Java's neighborChanged and updateShape give it, or breaks where Java's break it, in each of its states, from each side, with air or stone around and the neighbor becoming air, stone or the block itself, wherever the block could stand before the change. Observed: 36 of 768 updates differ, first minecraft:white_bed[facing=north,occupied=true,part=head] with air around, the south neighbor becoming self: Java minecraft:bed {\"direction\":2,\"head_piece_bit\":1,\"occupied_bit\":0}, port minecraft:air {}.",
-            "reference": "packages/block-behaviors/vectors/26.3/shape.json, Java's neighborChanged and updateShape run against the pinned server jar; issue #3993"
-        },
-        "shape-vectors:minecraft:yellow_bed": {
-            "kind": "defect",
-            "reason": "A block whose neighbor changes takes the state Java's neighborChanged and updateShape give it, or breaks where Java's break it, in each of its states, from each side, with air or stone around and the neighbor becoming air, stone or the block itself, wherever the block could stand before the change. Observed: 36 of 768 updates differ, first minecraft:yellow_bed[facing=north,occupied=true,part=head] with air around, the south neighbor becoming self: Java minecraft:bed {\"direction\":2,\"head_piece_bit\":1,\"occupied_bit\":0}, port minecraft:air {}.",
             "reference": "packages/block-behaviors/vectors/26.3/shape.json, Java's neighborChanged and updateShape run against the pinned server jar; issue #3993"
         },
         "signal-vectors:minecraft:lever": {
