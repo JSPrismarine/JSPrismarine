@@ -448,6 +448,24 @@ describe('launchers and throwables', () => {
         expect(asked.at(-1)).toEqual(['minecraft:firework_rocket']);
     });
 
+    it('starts drawing a bow or charging a crossbow only with ammo, or for a creative player', () => {
+        withWorld({ ammo: [] });
+        expect(use(stackOf('minecraft:bow'))).toBeUndefined();
+        expect(use(stackOf('minecraft:crossbow'))).toBeUndefined();
+
+        withWorld({ ammo: ['minecraft:firework_rocket'] });
+        expect(use(stackOf('minecraft:bow'))).toBeUndefined();
+        expect(use(stackOf('minecraft:crossbow'))).toEqual({});
+
+        const quiver = withWorld({ ammo: ['minecraft:arrow'] });
+        expect(use(stackOf('minecraft:bow'))).toEqual({});
+        // Starting the draw finds the arrow without spending it.
+        expect(quiver.takeAmmo?.(source, ['minecraft:arrow'], () => false)).toBe('minecraft:arrow');
+
+        withWorld({ ammo: [], state: { creative: true } });
+        expect(use(stackOf('minecraft:bow'))).toEqual({});
+    });
+
     it('refuses a draw too short to matter', () => {
         const recording = withWorld();
         expect(completeUse(stackOf('minecraft:bow'), 1)).toBeUndefined();

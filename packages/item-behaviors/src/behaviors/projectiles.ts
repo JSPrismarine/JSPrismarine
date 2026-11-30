@@ -110,12 +110,22 @@ export const throwableBehavior: ItemBehaviorSpec = {
 /** What a bow fires, Java's `#minecraft:arrows`. */
 const BOW_AMMO: readonly string[] = ['minecraft:arrow', 'minecraft:spectral_arrow', 'minecraft:tipped_arrow'];
 
-/** The bow: hold to draw, release to shoot, Infinity keeps the arrow. */
+/**
+ * The bow: hold to draw, release to shoot, Infinity keeps the arrow.
+ *
+ * @javaSee BowItem.use
+ * @javaSee BowItem.releaseUsing
+ */
 export const bowBehavior: ItemBehaviorSpec = {
     name: 'vanilla:bow',
     hooks: ['onUse', 'onCompleteUse'],
     create: (context) => {
-        const onUse: ItemHooks['onUse'] = () => ({});
+        // Java's `BowItem.use` draws only with ammo to shoot, or for a creative player; asking
+        // for ammo it keeps finds it without spending it.
+        const onUse: ItemHooks['onUse'] = ({ source }) =>
+            context.world.takeAmmo === undefined || context.world.takeAmmo(source, BOW_AMMO, () => true) !== undefined
+                ? {}
+                : undefined;
 
         const onCompleteUse: ItemHooks['onCompleteUse'] = ({ itemStack, source, useDuration }) => {
             const power = bowPowerForTime(useDuration);
@@ -181,6 +191,8 @@ const chargedWith = (stack: ItemStack): readonly { readonly id: string }[] => st
  * The loaded projectile lives in `minecraft:charged_projectiles`, which is
  * the one component that makes the crossbow's two-step use expressible as
  * data rather than as a second item.
+ *
+ * @javaSee CrossbowItem.use
  */
 export const crossbowBehavior: ItemBehaviorSpec = {
     name: 'vanilla:crossbow',
@@ -188,7 +200,12 @@ export const crossbowBehavior: ItemBehaviorSpec = {
     create: (context) => {
         const onUse: ItemHooks['onUse'] = ({ itemStack, source }) => {
             const loaded = chargedWith(itemStack);
-            if (loaded.length === 0) return {};
+            // Java's `CrossbowItem.use` starts charging only with ammo to load, as the bow does.
+            if (loaded.length === 0)
+                return context.world.takeAmmo === undefined ||
+                    context.world.takeAmmo(source, BOW_AMMO, () => true, ['minecraft:firework_rocket']) !== undefined
+                    ? {}
+                    : undefined;
             if (!canPerform(context.world, 'launch-projectile')) return {};
 
             const state = context.world.stateOf(source);

@@ -64,6 +64,11 @@ export interface TestWorldOptions {
     readonly unsupported?: readonly ItemWorldActionKind[];
     /** Whether a block takes bone meal; every block does when this is left out. */
     readonly fertilize?: (block: BlockReference) => boolean;
+    /**
+     * The ammo the source carries, one identifier per item, which makes `takeAmmo` answer: a
+     * creative source draws a plain arrow when it carries none. Absent leaves `takeAmmo` out.
+     */
+    readonly ammo?: readonly string[];
 }
 
 /** The double, which is a {@link WorldActions} plus the log and a few setters. */
@@ -123,6 +128,7 @@ export const createTestWorld = (options: TestWorldOptions = {}): TestWorld => {
     const instruments = new Map<string, string>(Object.entries(options.instruments ?? {}));
     const unsupported = new Set<ItemWorldActionKind>(options.unsupported ?? []);
     const randoms = options.randoms ?? [0.5];
+    const ammo = options.ammo === undefined ? undefined : [...options.ammo];
 
     const environment: EnvironmentState = { ...DEFAULT_ENVIRONMENT, ...options.environment };
     let state: SourceState = { ...DEFAULT_STATE, ...options.state };
@@ -150,6 +156,19 @@ export const createTestWorld = (options: TestWorldOptions = {}): TestWorld => {
         locate: (destination) => structures.get(destination),
         instrumentSound: (instrument) => instruments.get(instrument),
         ...(options.placeEndCrystal === undefined ? {} : { placeEndCrystal: options.placeEndCrystal }),
+        ...(ammo === undefined
+            ? {}
+            : {
+                  takeAmmo: (_source, accepted, keeps, heldOnly = []) => {
+                      const index = ammo.findIndex(
+                          (identifier) => accepted.includes(identifier) || heldOnly.includes(identifier)
+                      );
+                      const found = ammo[index];
+                      if (found === undefined) return state.creative ? 'minecraft:arrow' : undefined;
+                      if (!keeps(found)) ammo.splice(index, 1);
+                      return found;
+                  }
+              }),
         ...(options.tieLeashes === undefined ? {} : { tieLeashes: options.tieLeashes }),
         ...(options.hangPainting === undefined ? {} : { hangPainting: options.hangPainting }),
         supports: (action) => !unsupported.has(action),
