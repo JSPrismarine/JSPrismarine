@@ -12,6 +12,7 @@ import { ROD_POWER_TICKS, strikeLightning } from '@jsprismarine/block-behaviors/
 import {
     cauldronTakesDrip,
     LAVA_DRIP_CHANCE,
+    SPELEOTHEM_GROWTH_CHANCE,
     transferDripstoneFluid,
     WATER_DRIP_CHANCE
 } from '@jsprismarine/block-behaviors/rules/dripstone';
@@ -33,7 +34,7 @@ import { isJavaLivingEntity } from '@jsprismarine/entities/javaStats';
 import { blockProperties } from '@jsprismarine/blocks/components';
 import { faceOccludesIn } from '@jsprismarine/blocks/geometry';
 import { behaviorFor } from '@jsprismarine/blocks';
-import type { BlockFace } from '@jsprismarine/blocks';
+import type { BlockFace, BlockPosition } from '@jsprismarine/blocks';
 import { bedrockBlockEntityDyeIndexOf, bedrockBlockStateToJava, javaBlockStateToBedrock } from '@jsprismarine/mapping';
 import type { SupportType } from '@jsprismarine/mapping';
 import { blocksTable } from '@jsprismarine/mapping/tables';
@@ -1629,6 +1630,96 @@ const blockScenarios: readonly BehaviorScenario<BlockSubject>[] = [
         }
     },
     {
+        name: 'speleothem-grows',
+        java: "A stalactite hanging from the block its kind grows on, with a water source on top of that block for pointed dripstone, grows at SpeleothemBlock.randomTick's chance while its column is no longer than seven blocks for dripstone and two for a sulfur spike: a coin either lengthens its tip or grows a stalagmite on the first block below that holds one. Pointed dripstone's tick also drips the fluid above it.",
+        reference:
+            'Java SpeleothemBlock.randomTick and growStalactiteOrStalagmiteIfPossible, PointedDripstoneBlock.canGrow and maybeTransferFluid, read from the pinned jar',
+        subjects: () => named('minecraft:pointed_dripstone', 'minecraft:sulfur_spike'),
+        idOf: (subject) => subject.javaId,
+        run: (subject) => {
+            const tick = pinnedJavaClass('net/minecraft/world/level/block/SpeleothemBlock').find(
+                (method) => method.name === 'randomTick'
+            );
+            const odds =
+                tick === undefined
+                    ? []
+                    : javaOperations(tick).flatMap((operation) =>
+                          operation.kind === 'number' ? [operation.value] : []
+                      );
+            if (!odds.some((value) => Math.abs(value - SPELEOTHEM_GROWTH_CHANCE) < 1e-9))
+                return `Java's SpeleothemBlock.randomTick no longer grows at ${SPELEOTHEM_GROWTH_CHANCE}`;
+
+            const dripstone = subject.javaId === 'minecraft:pointed_dripstone';
+            const base = javaBlockStateToBedrock(dripstone ? 'minecraft:dripstone_block' : 'minecraft:sulfur');
+            if (base.kind !== 'mapped') return 'the block it grows on has no Bedrock spelling';
+            // findTip looks for the tip within the growth length less one below the top, so a column
+            // as long as the growth length still grows a block: eight for dripstone, three for a spike.
+            const longest = (dripstone ? 7 : 2) + 1;
+            const cave = () => {
+                const harness = bind(subject);
+                const ceiling = { ...ORIGIN, y: ORIGIN.y + 12 };
+                harness.dimension.set({ ...ceiling, y: ceiling.y + 1 }, 'minecraft:water', { liquid_depth: 0 });
+                harness.dimension.set(ceiling, base.bedrock.name, base.bedrock.states);
+                harness.dimension.set(ORIGIN, 'minecraft:stone');
+                const top = { ...ceiling, y: ceiling.y - 1 };
+                harness.dimension.set(top, subject.bedrock, { hanging: true, dripstone_thickness: 'tip' });
+                return { harness, top };
+            };
+            // The drip's draw, which only pointed dripstone's tick makes, ahead of the growth roll.
+            const draws = (...rest: number[]) => (dripstone ? [0.99, ...rest] : rest);
+            // The server tells every segment its neighbor changed, which sets each one's thickness;
+            // the harness does not pass the update on, so the scenario does.
+            const settle = (harness: FamilyHarness, top: BlockPosition) => {
+                for (
+                    let step = 0;
+                    harness.dimension.identifierAt({ ...top, y: top.y - step }) === subject.bedrock;
+                    step += 1
+                ) {
+                    harness.neighborChanged({ ...top, y: top.y - step }, 'down');
+                }
+            };
+            const grownLength = (harness: FamilyHarness, top: BlockPosition) => {
+                let length = 0;
+                while (harness.dimension.identifierAt({ ...top, y: top.y - length }) === subject.bedrock) length += 1;
+                return length;
+            };
+
+            const { harness, top } = cave();
+            // A missed growth roll, then winning rolls that each lengthen the tip.
+            harness.dimension.queueRandom(...draws(SPELEOTHEM_GROWTH_CHANCE + 0.001));
+            harness.randomTick(top);
+            if (grownLength(harness, top) !== 1) return 'it grew on a missed roll';
+            for (let tickCount = 0; tickCount < 10; tickCount += 1) {
+                harness.dimension.queueRandom(...draws(0, 0));
+                harness.randomTick(top);
+                settle(harness, top);
+            }
+            if (grownLength(harness, top) !== longest)
+                return `it grew to ${grownLength(harness, top)} blocks, Java stops at ${longest}`;
+
+            const below = cave();
+            below.harness.dimension.queueRandom(...draws(0, 0.99));
+            below.harness.randomTick(below.top);
+            const stalagmite = { ...ORIGIN, y: ORIGIN.y + 1 };
+            if (
+                below.harness.dimension.identifierAt(stalagmite) !== subject.bedrock ||
+                below.harness.dimension.stateAt(stalagmite, 'hanging') !== false
+            )
+                return 'the coin for a stalagmite grew none on the floor below';
+
+            if (!dripstone) return undefined;
+            const dry = bind(subject);
+            dry.dimension.set({ ...ORIGIN, y: ORIGIN.y + 13 }, 'minecraft:mud');
+            dry.dimension.set({ ...ORIGIN, y: ORIGIN.y + 12 }, 'minecraft:stone');
+            dry.dimension.set(top, subject.bedrock, { hanging: true, dripstone_thickness: 'tip' });
+            dry.dimension.queueRandom(0, 0.99);
+            dry.randomTick(top);
+            return dry.dimension.identifierAt({ ...ORIGIN, y: ORIGIN.y + 13 }) === 'minecraft:clay'
+                ? undefined
+                : 'a drip from under mud did not dry it into clay';
+        }
+    },
+    {
         name: 'lamp-follows-power',
         java: 'A redstone lamp lights when powered and goes out when power is removed.',
         reference: 'Java RedstoneLampBlock neighborChanged',
@@ -2642,6 +2733,7 @@ const SCENARIO_ASPECTS: Readonly<Record<string, readonly string[]>> = {
     'rod-strike-pulse': ['scheduled-tick'],
     'growing-plant-falls-a-tick-later': ['scheduled-tick'],
     'cauldron-takes-a-drip': ['scheduled-tick'],
+    'speleothem-grows': ['random-tick'],
     'lamp-follows-power': ['neighbor-update'],
     'wire-fades-from-its-source': ['neighbor-update'],
     'wire-climbs-a-step': ['neighbor-update'],

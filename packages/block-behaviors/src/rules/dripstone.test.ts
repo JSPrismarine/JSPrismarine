@@ -2,7 +2,14 @@ import { describe, expect, it } from 'vitest';
 
 import { cauldronFamily } from '../families/containers';
 import { bindFamily } from '../harness';
-import { cauldronTakesDrip, LAVA_DRIP_CHANCE, transferDripstoneFluid, WATER_DRIP_CHANCE } from './dripstone';
+import {
+    cauldronTakesDrip,
+    growSpeleothem,
+    LAVA_DRIP_CHANCE,
+    SPELEOTHEM_GROWTH_CHANCE,
+    transferDripstoneFluid,
+    WATER_DRIP_CHANCE
+} from './dripstone';
 
 const CEILING = { x: 0, y: 10, z: 0 };
 const BASE = { x: 0, y: 9, z: 0 };
@@ -82,5 +89,67 @@ describe("a stalactite's drip", () => {
 
         harness.tick(CAULDRON);
         expect(world.stateAt(CAULDRON, 'fill_level')).toBe(0);
+    });
+});
+
+describe("a speleothem's growth", () => {
+    const CEILING_ROW = 10;
+    const FLOOR_ROW = 2;
+
+    /** A one-block stalactite hanging from a block under a source of water, and a stone floor. */
+    const grotto = (base = 'minecraft:dripstone_block', water = true) => {
+        const world = bindFamily(cauldronFamily, 'minecraft:cauldron').dimension;
+        if (water) world.set({ x: 0, y: CEILING_ROW + 1, z: 0 }, 'minecraft:water', { liquid_depth: 0 });
+        world.set({ x: 0, y: CEILING_ROW, z: 0 }, base);
+        world.set({ x: 0, y: FLOOR_ROW, z: 0 }, 'minecraft:stone');
+        const tip = { x: 0, y: CEILING_ROW - 1, z: 0 };
+        world.set(tip, 'minecraft:pointed_dripstone', { hanging: true, dripstone_thickness: 'tip' });
+        const grow = (roll: number, down: boolean) => {
+            const stalactite = world.getBlock(tip);
+            if (stalactite === undefined) throw new Error('the grotto has no stalactite');
+            return growSpeleothem(world, stalactite, roll, () => down);
+        };
+        return { world, tip, grow };
+    };
+
+    it('grows a stalactite a block down at its chance, from a dripstone block under water', () => {
+        const { world, tip, grow } = grotto();
+
+        expect(grow(SPELEOTHEM_GROWTH_CHANCE + 0.001, true)).toBe(false);
+        expect(grow(0, true)).toBe(true);
+
+        const grown = { ...tip, y: tip.y - 1 };
+        expect(world.identifierAt(grown)).toBe('minecraft:pointed_dripstone');
+        expect(world.stateAt(grown, 'hanging')).toBe(true);
+        expect(world.stateAt(grown, 'dripstone_thickness')).toBe('tip');
+    });
+
+    it('grows a stalagmite on the first block below that holds one', () => {
+        const { world, grow } = grotto();
+
+        expect(grow(0, false)).toBe(true);
+
+        const stalagmite = { x: 0, y: FLOOR_ROW + 1, z: 0 };
+        expect(world.identifierAt(stalagmite)).toBe('minecraft:pointed_dripstone');
+        expect(world.stateAt(stalagmite, 'hanging')).toBe(false);
+    });
+
+    it('merges a tip growing into a tip pointing back at it', () => {
+        const { world, tip, grow } = grotto();
+        const below = { ...tip, y: tip.y - 1 };
+        world.set({ ...below, y: below.y - 1 }, 'minecraft:stone');
+        world.set(below, 'minecraft:pointed_dripstone', { hanging: false, dripstone_thickness: 'tip' });
+
+        grow(0, true);
+
+        expect(world.stateAt(tip, 'dripstone_thickness')).toBe('merge');
+        expect(world.stateAt(tip, 'hanging')).toBe(true);
+        expect(world.stateAt(below, 'dripstone_thickness')).toBe('merge');
+        expect(world.stateAt(below, 'hanging')).toBe(false);
+    });
+
+    it('grows nothing without water over a dripstone block, or from any other block', () => {
+        expect(grotto('minecraft:dripstone_block', false).grow(0, true)).toBe(false);
+        expect(grotto('minecraft:stone').grow(0, true)).toBe(false);
     });
 });

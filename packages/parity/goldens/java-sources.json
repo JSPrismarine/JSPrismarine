@@ -748,7 +748,9 @@
         "PlayerAdvancements.flushDirty": "net/minecraft/server/PlayerAdvancements.flushDirty(Lnet/minecraft/server/level/ServerPlayer;Z)V",
         "PlayerAdvancements.setSelectedTab": "net/minecraft/server/PlayerAdvancements.setSelectedTab(Lnet/minecraft/advancements/AdvancementHolder;)V",
         "PlayerList.respawn": "net/minecraft/server/players/PlayerList.respawn(Lnet/minecraft/server/level/ServerPlayer;ZLnet/minecraft/world/entity/Entity$RemovalReason;)Lnet/minecraft/server/level/ServerPlayer;",
+        "PointedDripstoneBlock.blocksStalagmiteScan": "net/minecraft/world/level/block/PointedDripstoneBlock.blocksStalagmiteScan(Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;)Z",
         "PointedDripstoneBlock.canDripThrough": "net/minecraft/world/level/block/PointedDripstoneBlock.canDripThrough(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;)Z",
+        "PointedDripstoneBlock.canGrow": "net/minecraft/world/level/block/PointedDripstoneBlock.canGrow(Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;)Z",
         "PointedDripstoneBlock.findFillableCauldronBelowStalactiteTip": "net/minecraft/world/level/block/PointedDripstoneBlock.findFillableCauldronBelowStalactiteTip(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/material/Fluid;)Lnet/minecraft/core/BlockPos;",
         "PointedDripstoneBlock.findRootBlock": "net/minecraft/world/level/block/PointedDripstoneBlock.findRootBlock(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;I)Ljava/util/Optional;",
         "PointedDripstoneBlock.findStalactiteTipAboveCauldron": "net/minecraft/world/level/block/PointedDripstoneBlock.findStalactiteTipAboveCauldron(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;)Lnet/minecraft/core/BlockPos;",
@@ -914,13 +916,24 @@
         "SpearAttack$SpearStatus.$VALUES": "net/minecraft/world/entity/ai/behavior/SpearAttack$SpearStatus.$VALUES",
         "SpeleothemBlock.calculateSpeleothemThickness": "net/minecraft/world/level/block/SpeleothemBlock.calculateSpeleothemThickness(Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;Z)Lnet/minecraft/world/level/block/state/properties/SpeleothemThickness;",
         "SpeleothemBlock.calculateTipDirection": "net/minecraft/world/level/block/SpeleothemBlock.calculateTipDirection(Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;)Lnet/minecraft/core/Direction;",
+        "SpeleothemBlock.canGrow": "net/minecraft/world/level/block/SpeleothemBlock.canGrow(Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;)Z",
+        "SpeleothemBlock.canTipGrow": "net/minecraft/world/level/block/SpeleothemBlock.canTipGrow(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;)Z",
+        "SpeleothemBlock.createMergedTips": "net/minecraft/world/level/block/SpeleothemBlock.createMergedTips(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelAccessor;Lnet/minecraft/core/BlockPos;)V",
+        "SpeleothemBlock.createSpeleothem": "net/minecraft/world/level/block/SpeleothemBlock.createSpeleothem(Lnet/minecraft/world/level/LevelAccessor;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;Lnet/minecraft/world/level/block/state/properties/SpeleothemThickness;)V",
         "SpeleothemBlock.findBlockVertical": "net/minecraft/world/level/block/SpeleothemBlock.findBlockVertical(Lnet/minecraft/world/level/LevelAccessor;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction$AxisDirection;Ljava/util/function/BiPredicate;Ljava/util/function/Predicate;I)Ljava/util/Optional;",
         "SpeleothemBlock.findTip": "net/minecraft/world/level/block/SpeleothemBlock.findTip(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelAccessor;Lnet/minecraft/core/BlockPos;IZ)Lnet/minecraft/core/BlockPos;",
+        "SpeleothemBlock.getMaxGrowthLength": "net/minecraft/world/level/block/SpeleothemBlock.getMaxGrowthLength()I",
         "SpeleothemBlock.getStateForPlacement": "net/minecraft/world/level/block/SpeleothemBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;",
+        "SpeleothemBlock.grow": "net/minecraft/world/level/block/SpeleothemBlock.grow(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;)V",
+        "SpeleothemBlock.growStalactiteOrStalagmiteIfPossible": "net/minecraft/world/level/block/SpeleothemBlock.growStalactiteOrStalagmiteIfPossible(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/util/RandomSource;)V",
+        "SpeleothemBlock.growStalagmiteBelow": "net/minecraft/world/level/block/SpeleothemBlock.growStalagmiteBelow(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;)V",
         "SpeleothemBlock.isFreeHangingStalactite": "net/minecraft/world/level/block/SpeleothemBlock.isFreeHangingStalactite(Lnet/minecraft/world/level/block/state/BlockState;)Z",
         "SpeleothemBlock.isSpeleothemWithDirection": "net/minecraft/world/level/block/SpeleothemBlock.isSpeleothemWithDirection(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/core/Direction;)Z",
+        "SpeleothemBlock.isStalactiteStartPos": "net/minecraft/world/level/block/SpeleothemBlock.isStalactiteStartPos(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;)Z",
+        "SpeleothemBlock.isUnmergedTipWithDirection": "net/minecraft/world/level/block/SpeleothemBlock.isUnmergedTipWithDirection(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/core/Direction;)Z",
         "SpeleothemBlock.isValidSpeleothemPlacement": "net/minecraft/world/level/block/SpeleothemBlock.isValidSpeleothemPlacement(Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;)Z",
         "SpeleothemBlock.onProjectileHit": "net/minecraft/world/level/block/SpeleothemBlock.onProjectileHit(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/phys/BlockHitResult;Lnet/minecraft/world/entity/projectile/Projectile;)V",
+        "SpeleothemBlock.randomTick": "net/minecraft/world/level/block/SpeleothemBlock.randomTick(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/util/RandomSource;)V",
         "SpeleothemBlock.spawnFallingStalactite": "net/minecraft/world/level/block/SpeleothemBlock.spawnFallingStalactite(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;)V",
         "SpeleothemBlock.updateShape": "net/minecraft/world/level/block/SpeleothemBlock.updateShape(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/world/level/ScheduledTickAccess;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/util/RandomSource;)Lnet/minecraft/world/level/block/state/BlockState;",
         "Spider.finalizeSpawn": "net/minecraft/world/entity/monster/spider/Spider.finalizeSpawn(Lnet/minecraft/world/level/ServerLevelAccessor;Lnet/minecraft/world/DifficultyInstance;Lnet/minecraft/world/entity/EntitySpawnReason;Lnet/minecraft/world/entity/SpawnGroupData;)Lnet/minecraft/world/entity/SpawnGroupData;",
@@ -970,6 +983,7 @@
         "StructureTemplatePool$Projection.TERRAIN_MATCHING": "net/minecraft/world/level/levelgen/structure/pools/StructureTemplatePool$Projection.TERRAIN_MATCHING",
         "SulfurCube.hurtServer": "net/minecraft/world/entity/monster/cubemob/SulfurCube.hurtServer(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/damagesource/DamageSource;F)Z",
         "SulfurCube.knockback": "net/minecraft/world/entity/monster/cubemob/SulfurCube.knockback(DDDLnet/minecraft/world/damagesource/DamageSource;FZ)V",
+        "SulfurSpikeBlock.getMaxGrowthLength": "net/minecraft/world/level/block/SulfurSpikeBlock.getMaxGrowthLength()I",
         "TamableAnimal.setOrderedToSit": "net/minecraft/world/entity/TamableAnimal.setOrderedToSit(Z)V",
         "TargetGoal.<init>(Lnet/minecraft/world/entity/Mob;ZZ)V": "net/minecraft/world/entity/ai/goal/target/TargetGoal.<init>(Lnet/minecraft/world/entity/Mob;ZZ)V",
         "TemptGoal.DEFAULT_STOP_DISTANCE": "net/minecraft/world/entity/ai/goal/TemptGoal.DEFAULT_STOP_DISTANCE",
@@ -4262,8 +4276,14 @@
             "26.3": "sha256:9b5e5fd9a81cb919a432f2732e77f05a962e69dba824954ac51c1958698890db",
             "26.4-pre-1": "sha256:9b5e5fd9a81cb919a432f2732e77f05a962e69dba824954ac51c1958698890db"
         },
+        "net/minecraft/world/level/block/PointedDripstoneBlock.blocksStalagmiteScan(Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;)Z": {
+            "26.3": "sha256:b530e453e5de9ea6aa05e0ec626d8c6462b6b03e9153134a1524a6051b10bf1f"
+        },
         "net/minecraft/world/level/block/PointedDripstoneBlock.canDripThrough(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;)Z": {
             "26.3": "sha256:68c6aeb339528be24770b16c7dbb5eadaf2331c4112c0d504eb3da8d615e85fc"
+        },
+        "net/minecraft/world/level/block/PointedDripstoneBlock.canGrow(Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;)Z": {
+            "26.3": "sha256:ac4bd7842add596679dfff52a590ae0af9217fca08efdfeff26eaf5cbeaa51a8"
         },
         "net/minecraft/world/level/block/PointedDripstoneBlock.findFillableCauldronBelowStalactiteTip(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/material/Fluid;)Lnet/minecraft/core/BlockPos;": {
             "26.3": "sha256:68aa49eaf5562be1f7c5ba8a562987094f7a7242dc411050adb0f677fbe56b53"
@@ -4355,14 +4375,38 @@
             "26.3": "sha256:025d8fe68083af62016f75af9724e0be131e03b54feae6f93338d580710d1b7d",
             "26.4-pre-1": "sha256:025d8fe68083af62016f75af9724e0be131e03b54feae6f93338d580710d1b7d"
         },
+        "net/minecraft/world/level/block/SpeleothemBlock.canGrow(Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;)Z": {
+            "26.3": "sha256:e2148f6a8654e7691fb0662330d3b67c0e4f1305612f8b191a56ffb34680e4a2"
+        },
+        "net/minecraft/world/level/block/SpeleothemBlock.canTipGrow(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;)Z": {
+            "26.3": "sha256:2504472a6c0295f17b740cbc74aecd5da302b761a1b96dc2849f5470bcf18ea3"
+        },
+        "net/minecraft/world/level/block/SpeleothemBlock.createMergedTips(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelAccessor;Lnet/minecraft/core/BlockPos;)V": {
+            "26.3": "sha256:7e400c2eff26859867e1cfd57cf8b39304fd9e6c2975e457054d489397fed561"
+        },
+        "net/minecraft/world/level/block/SpeleothemBlock.createSpeleothem(Lnet/minecraft/world/level/LevelAccessor;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;Lnet/minecraft/world/level/block/state/properties/SpeleothemThickness;)V": {
+            "26.3": "sha256:4d203dc805e5a3e121bb23bb9d5856d3b165edff86d35d7b3ae9aad614946a84"
+        },
         "net/minecraft/world/level/block/SpeleothemBlock.findBlockVertical(Lnet/minecraft/world/level/LevelAccessor;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction$AxisDirection;Ljava/util/function/BiPredicate;Ljava/util/function/Predicate;I)Ljava/util/Optional;": {
             "26.3": "sha256:fdf35d888cfd2893bf5b915665952880036179cf0a886332de8d627743ca48ca"
         },
         "net/minecraft/world/level/block/SpeleothemBlock.findTip(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelAccessor;Lnet/minecraft/core/BlockPos;IZ)Lnet/minecraft/core/BlockPos;": {
             "26.3": "sha256:e92289c122d1ad4d09325821dcd1ab82e2cacfc9a689da81addcd2b148ede41e"
         },
+        "net/minecraft/world/level/block/SpeleothemBlock.getMaxGrowthLength()I": {
+            "26.3": "sha256:7b075e87044dc22926792d073002da294001d4e660fbc64ff2496a1bc07f0828"
+        },
         "net/minecraft/world/level/block/SpeleothemBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;": {
             "26.3": "sha256:37b1661c23d419cd215b1a407119c36a8b447c4bdc1339cdcaf26e7d6802881a"
+        },
+        "net/minecraft/world/level/block/SpeleothemBlock.grow(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;)V": {
+            "26.3": "sha256:eb03dab21203f746ca106099bbd4fd4ed7ddfb11f2324e3e7899e4d5f249cfbd"
+        },
+        "net/minecraft/world/level/block/SpeleothemBlock.growStalactiteOrStalagmiteIfPossible(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/util/RandomSource;)V": {
+            "26.3": "sha256:6e3df01bfaa79dcd616aa11f76f45aefa5cdf3fb260ea316821495e54cc6c4f8"
+        },
+        "net/minecraft/world/level/block/SpeleothemBlock.growStalagmiteBelow(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;)V": {
+            "26.3": "sha256:42fa3d78e9872096e0b62102c2c11fec9710f85ba15e984502c153b84e9d967e"
         },
         "net/minecraft/world/level/block/SpeleothemBlock.isFreeHangingStalactite(Lnet/minecraft/world/level/block/state/BlockState;)Z": {
             "26.3": "sha256:363f575fb91a84d356ce224ad7ed2fc42e5386abc9d282bddc1261556a2317e0"
@@ -4371,12 +4415,21 @@
             "26.3": "sha256:5d11816386a0536bd9bc25c011cf9c11d247e11793aa07f55322c7733b238b14",
             "26.4-pre-1": "sha256:5d11816386a0536bd9bc25c011cf9c11d247e11793aa07f55322c7733b238b14"
         },
+        "net/minecraft/world/level/block/SpeleothemBlock.isStalactiteStartPos(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;)Z": {
+            "26.3": "sha256:bb30f32b40e51e8a754a5525b3a4ab11035ac0dfc096f1bf6de7ccc313126278"
+        },
+        "net/minecraft/world/level/block/SpeleothemBlock.isUnmergedTipWithDirection(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/core/Direction;)Z": {
+            "26.3": "sha256:1ecf956705ee22841e2ea8dcc71d3cdb54d36b836c38ecd288a35efa35b29451"
+        },
         "net/minecraft/world/level/block/SpeleothemBlock.isValidSpeleothemPlacement(Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;)Z": {
             "26.3": "sha256:36083ea5d48584f1a134d01b2f331094780780637f862126963af4100e1c04b8",
             "26.4-pre-1": "sha256:36083ea5d48584f1a134d01b2f331094780780637f862126963af4100e1c04b8"
         },
         "net/minecraft/world/level/block/SpeleothemBlock.onProjectileHit(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/phys/BlockHitResult;Lnet/minecraft/world/entity/projectile/Projectile;)V": {
             "26.3": "sha256:a9804b970c347d93246dfb07d6e377ecc119825de984595a048b6b168acb0e3f"
+        },
+        "net/minecraft/world/level/block/SpeleothemBlock.randomTick(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/util/RandomSource;)V": {
+            "26.3": "sha256:c7a057968089ecfd88ff9f2cedf62e3fb84177c77465d9be20a07c83c686740c"
         },
         "net/minecraft/world/level/block/SpeleothemBlock.spawnFallingStalactite(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;)V": {
             "26.3": "sha256:3def02fb8db462b543f23747ac2e7185b0342b615026d94b0170423724cb9913"
@@ -4423,6 +4476,9 @@
         "net/minecraft/world/level/block/StonecutterBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;": {
             "26.3": "sha256:f4df971587de3ca86f7b4682a3dec0e99152c5050c7a6a61c6557f2844f5e8a2",
             "26.4-pre-1": "sha256:f4df971587de3ca86f7b4682a3dec0e99152c5050c7a6a61c6557f2844f5e8a2"
+        },
+        "net/minecraft/world/level/block/SulfurSpikeBlock.getMaxGrowthLength()I": {
+            "26.3": "sha256:a75dee2eb3a90cbee7bcd79bcf9ac4dd7aa11bca033779d87b983be11f6e75e3"
         },
         "net/minecraft/world/level/block/TntBlock.onProjectileHit(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/phys/BlockHitResult;Lnet/minecraft/world/entity/projectile/Projectile;)V": {
             "26.3": "sha256:7e51cf1bb8fdeb566a5d6f470d8e0fe7ad9ef58f91d43179f57959c8f215a305"

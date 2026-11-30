@@ -4218,6 +4218,11 @@
             "reason": "PlayerList.respawn changed its bytecode in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/prismarine/src/player/PlayerSession.ts then.",
             "reference": "Java 26.4-pre-1"
         },
+        "preview:PointedDripstoneBlock.canGrow": {
+            "kind": "deferred",
+            "reason": "PointedDripstoneBlock.canGrow changed its bytecode in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/block-behaviors/src/rules/dripstone.ts then.",
+            "reference": "Java 26.4-pre-1"
+        },
         "preview:PointedDripstoneBlock.getCauldronFillFluidType": {
             "kind": "deferred",
             "reason": "PointedDripstoneBlock.getCauldronFillFluidType changed its bytecode in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/block-behaviors/src/rules/dripstone.ts then.",
@@ -4308,6 +4313,21 @@
             "reason": "SkeletonTrapGoal.tick changed its bytecode in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/entity-goals/src/goals/specials.ts then.",
             "reference": "Java 26.4-pre-1"
         },
+        "preview:SpeleothemBlock.canTipGrow": {
+            "kind": "deferred",
+            "reason": "SpeleothemBlock.canTipGrow changed its bytecode in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/block-behaviors/src/rules/dripstone.ts then.",
+            "reference": "Java 26.4-pre-1"
+        },
+        "preview:SpeleothemBlock.createMergedTips": {
+            "kind": "deferred",
+            "reason": "SpeleothemBlock.createMergedTips changed its bytecode in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/block-behaviors/src/rules/dripstone.ts then.",
+            "reference": "Java 26.4-pre-1"
+        },
+        "preview:SpeleothemBlock.createSpeleothem": {
+            "kind": "deferred",
+            "reason": "SpeleothemBlock.createSpeleothem changed its bytecode in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/block-behaviors/src/rules/dripstone.ts then.",
+            "reference": "Java 26.4-pre-1"
+        },
         "preview:SpeleothemBlock.findTip": {
             "kind": "deferred",
             "reason": "SpeleothemBlock.findTip changed its bytecode in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/block-behaviors/src/rules/dripstone.ts then.",
@@ -4316,6 +4336,26 @@
         "preview:SpeleothemBlock.getStateForPlacement": {
             "kind": "deferred",
             "reason": "SpeleothemBlock.getStateForPlacement changed its bytecode in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/block-behaviors/src/families/ground.ts then.",
+            "reference": "Java 26.4-pre-1"
+        },
+        "preview:SpeleothemBlock.grow": {
+            "kind": "deferred",
+            "reason": "SpeleothemBlock.grow changed its bytecode in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/block-behaviors/src/rules/dripstone.ts then.",
+            "reference": "Java 26.4-pre-1"
+        },
+        "preview:SpeleothemBlock.growStalactiteOrStalagmiteIfPossible": {
+            "kind": "deferred",
+            "reason": "SpeleothemBlock.growStalactiteOrStalagmiteIfPossible changed its bytecode in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/block-behaviors/src/rules/dripstone.ts then.",
+            "reference": "Java 26.4-pre-1"
+        },
+        "preview:SpeleothemBlock.growStalagmiteBelow": {
+            "kind": "deferred",
+            "reason": "SpeleothemBlock.growStalagmiteBelow changed its bytecode in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/block-behaviors/src/rules/dripstone.ts then.",
+            "reference": "Java 26.4-pre-1"
+        },
+        "preview:SpeleothemBlock.isUnmergedTipWithDirection": {
+            "kind": "deferred",
+            "reason": "SpeleothemBlock.isUnmergedTipWithDirection changed its bytecode in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/block-behaviors/src/rules/dripstone.ts then.",
             "reference": "Java 26.4-pre-1"
         },
         "preview:SpeleothemBlock.spawnFallingStalactite": {

@@ -13,6 +13,7 @@ import {
     DRIPSTONE_THICKNESS,
     dripstoneThickness,
     fallStalactite,
+    growSpeleothem,
     isDripstone,
     placedTipDirection,
     cauldronTakesDrip,
@@ -439,8 +440,11 @@ export const dripstoneFamily = defineFamily(
         onRandomTick: (event, world) => {
             const name = bareName(event.block.identifier);
 
-            if (name === 'pointed_dripstone') {
-                transferDripstoneFluid(world, event.block, world.random(), cauldronTakesDrip);
+            if (name === 'pointed_dripstone' || name === 'sulfur_spike') {
+                if (name === 'pointed_dripstone') {
+                    transferDripstoneFluid(world, event.block, world.random(), cauldronTakesDrip);
+                }
+                growSpeleothem(world, event.block, world.random(), () => world.random() < 0.5);
                 return;
             }
             if (name === 'budding_amethyst') {
