@@ -12,6 +12,7 @@ import { axisOfFace, compassDirectionOf, HORIZONTAL_FACES, offset, opposite } fr
 import { placementFacing } from '../rules/placement';
 import { AIR, isWater, isWaterOrWaterPlant } from '../identifiers';
 import { emptyContainer, slotsOf, spillContainer } from '../rules/container';
+import { isSolidSupport } from '../rules/support';
 import { fallOneStep, isFallingBlock, scheduleFall } from '../rules/gravity';
 import { bucketContents, bucketOf, isEmptyBucket, isGlassBottle, isIgniter, isWaterBottle } from '../rules/heldItem';
 import { bareName, hasState, setStates, stateBoolean, stateNumber, stateString } from '../state';
@@ -30,6 +31,23 @@ export const pairedPosition = (data: BlockEntityData | undefined): BlockPosition
     const { x, y, z } = paired;
     if (typeof x !== 'number' || typeof y !== 'number' || typeof z !== 'number') return undefined;
     return { x, y, z };
+};
+
+/**
+ * Whether a chest cannot open, Java's `ChestBlock.isChestBlockedAt` and the ender chest's check
+ * in `EnderChestBlock.useWithoutItem`: a block that conducts redstone sits on it or on the other
+ * half of a double chest. Java's other reason, a cat sitting on it, is the entity runtime's.
+ *
+ * @javaSource ChestBlock.isBlockedChestByBlock
+ */
+export const chestOpeningBlocked = (world: WorldActions, block: HookBlock): boolean => {
+    const name = bareName(block.identifier);
+    if (!name.endsWith('chest')) return false;
+    const coveredAt = (position: BlockPosition): boolean =>
+        world.redstoneConductor?.(offset(position, 'up')) ?? isSolidSupport(world, offset(position, 'up'));
+    if (coveredAt(block.position)) return true;
+    const partner = pairedPosition(world.getBlockData(block.position));
+    return partner !== undefined && coveredAt(partner);
 };
 
 /** The blocks that keep their contents when they are broken. */

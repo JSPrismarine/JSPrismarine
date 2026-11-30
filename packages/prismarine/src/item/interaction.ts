@@ -22,6 +22,7 @@ import type { BlockFace, BlockStateValue, FaceLocation, HookBlock } from '@jspri
 import { relative } from '@jsprismarine/engine-systems';
 import { consumable, food } from '@jsprismarine/items';
 import type { ItemSource } from '@jsprismarine/items';
+import { chestOpeningBlocked } from '@jsprismarine/block-behaviors';
 import { stacksOnto } from '@jsprismarine/block-behaviors/rules/javaPlacement';
 import { javaBlockStateToBedrock } from '@jsprismarine/mapping';
 import { Vector3 } from '@jsprismarine/math';
@@ -486,6 +487,12 @@ const openContainer = (interaction: BlockInteraction, block: HookBlock): boolean
     // A command block's screen is an operator's in creative, as Java's `canUseGameMasterBlocks`
     // has it. Anybody else's click passes on, so a block in their hand goes against it.
     if (container.screen === WindowTypes.COMMAND_BLOCK && !mayEditCommandBlocks(player)) return false;
+    // Java's chest takes the click and stays shut under a block that conducts redstone.
+    const blocks = interaction.content.world.blockWorld.at(
+        player.getWorld().getDimension().name,
+        player.getWorld().getLevel().name
+    );
+    if (chestOpeningBlocked(blocks, block)) return true;
 
     const at = new Vector3(interaction.position.x, interaction.position.y, interaction.position.z);
     // Before the read, because this is the open that fills a generated chest: a structure

@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { bindFamily, heldItem } from '../harness';
 import {
     beaconLevels,
+    chestOpeningBlocked,
     CAULDRON_BOTTLE_LEVELS,
     CAULDRON_FULL,
     cauldronFamily,
@@ -537,5 +538,22 @@ describe('campfire placement', () => {
 
         expect(harness.dimension.stateAt(at, 'extinguished')).toBe(true);
         expect(harness.dimension.stateAt(at, 'minecraft:cardinal_direction')).toBe('west');
+    });
+});
+
+describe('chestOpeningBlocked', () => {
+    it("keeps a chest shut under a block that conducts redstone, as Java's ChestBlock does", () => {
+        const harness = bindFamily(containerFamily, 'minecraft:chest');
+        harness.dimension.set(origin, 'minecraft:chest', { 'minecraft:cardinal_direction': 'north' });
+        // The server's world answers from Java's conductor table, where stone conducts.
+        Object.assign(harness.dimension, {
+            redstoneConductor: (position: typeof origin) =>
+                harness.dimension.identifierAt(position) === 'minecraft:stone'
+        });
+
+        expect(chestOpeningBlocked(harness.dimension, harness.dimension.block(origin))).toBe(false);
+
+        harness.dimension.set({ x: origin.x, y: origin.y + 1, z: origin.z }, 'minecraft:stone');
+        expect(chestOpeningBlocked(harness.dimension, harness.dimension.block(origin))).toBe(true);
     });
 });
