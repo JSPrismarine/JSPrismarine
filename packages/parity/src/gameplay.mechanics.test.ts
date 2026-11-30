@@ -506,6 +506,53 @@ const missingStationScenarios: readonly BehaviorScenario<GameplaySubject>[] = [
     }
 ];
 
+const knockbackScenario: BehaviorScenario<GameplaySubject> = {
+    name: 'knockback',
+    java: 'A blow shoves a standing mob 0.4 away from where it came from and lifts it 0.4, times one less its knockback resistance; a sprint or Knockback level shoves again, halving what the first left.',
+    reference: 'Java LivingEntity.knockback, LivingEntity.hurtServer (dealDefaultKnockback 0.4) and Player.attack',
+    subjects: () => [subject('mechanic', 'knockback')],
+    idOf: (entry) => entry.id,
+    aspects: () => ['behavior'],
+    run: () => {
+        const { runtime } = realStack();
+        const shoved = (levels: number) => {
+            const cow = runtime.spawn('minecraft:cow', { x: 66_000.5, y: 64, z: 66_000.5 });
+            if (cow === undefined) return undefined;
+            try {
+                cow.body.velocity = { x: 0, y: 0, z: 0 };
+                cow.body.conditions.add('on_ground');
+                runtime.damage({
+                    target: cow.id,
+                    cause: 'entity_attack',
+                    amount: 1,
+                    source: {
+                        route: 'command',
+                        graced: true,
+                        knockback: { origin: { x: 66_001.5, y: 64, z: 66_000.5 }, levels }
+                    }
+                });
+                return { velocity: cow.body.velocity, resistance: cow.facts.knockbackResistance };
+            } finally {
+                if (cow.removed === undefined) runtime.remove(cow.id, 'parity knockback scenario complete');
+            }
+        };
+        const plain = shoved(0);
+        if (plain === undefined) return 'the server spawned no cow';
+        const keep = 1 - plain.resistance;
+        // Java passes both pushes as floats, `0.4F` and `0.5F` a level, widened to doubles.
+        const base = Math.fround(0.4) * keep;
+        const near = (a: number, b: number) => Math.abs(a - b) < 1e-12;
+        if (!near(plain.velocity.x, -base) || !near(plain.velocity.y, Math.min(0.4, base)))
+            return `a plain blow leaves velocity ${JSON.stringify(plain.velocity)}, Java x ${-base} and y ${Math.min(0.4, base)}`;
+        // Java's second shove halves the first and adds the Knockback level's push.
+        const strong = shoved(1);
+        const java = -base / 2 - Math.fround(0.5) * keep;
+        return strong !== undefined && near(strong.velocity.x, java)
+            ? undefined
+            : `Knockback I leaves x ${String(strong?.velocity.x)}, Java ${java}`;
+    }
+};
+
 const mapScenario: BehaviorScenario<GameplaySubject> = {
     name: 'map-fills-in',
     java: 'A held map fills in over sixteen ticks from the loaded chunks around its holder, flat grass at normal brightness, leaves the rest blank, and draws the holder as an arrow at its position.',
@@ -1898,6 +1945,7 @@ describeFamily(
                 scenarioGroup([burningScenario]),
                 scenarioGroup(effectScenarios),
                 scenarioGroup(missingStationScenarios),
+                scenarioGroup([knockbackScenario]),
                 scenarioGroup([hurtExhaustionScenario]),
                 scenarioGroup([difficultyScenario]),
                 scenarioGroup([damageTypeScenario]),
