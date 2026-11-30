@@ -933,6 +933,41 @@ const blockScenarios: readonly BehaviorScenario<BlockSubject>[] = [
         }
     },
     {
+        name: 'fence-ties-leads',
+        java: 'Clicking a fence ties the mobs the player leads near it to a knot on the fence, whatever the hand holds; with nothing tied the click is left to the item.',
+        reference: 'Java FenceBlock.useWithoutItem and LeadItem.bindPlayerMobs',
+        subjects: () =>
+            Object.keys(blocksTable.blocks)
+                .filter((javaId) => javaBlockIsA(javaId, 'FenceBlock'))
+                .flatMap((javaId) => subjectOf(javaId) ?? []),
+        idOf: (subject) => subject.javaId,
+        run: (subject) => {
+            const tieWith = (tied: boolean) => {
+                const harness = bind(subject);
+                harness.dimension.set(ORIGIN, subject.bedrock, subject.states);
+                const asked: string[] = [];
+                Object.assign(harness.dimension, {
+                    tieLeashes: (holder: string) => {
+                        asked.push(holder);
+                        return tied;
+                    }
+                });
+                return { harness, asked };
+            };
+            const player = { identifier: 'minecraft:player', entityId: '7', position: { x: 2, y: 1, z: 0 } };
+            const tying = tieWith(true);
+            if (tying.harness.interact(ORIGIN, { player }) !== true) return 'a click with leashed mobs tied nothing';
+            if (tying.asked[0] !== '7') return 'it tied the leads of someone other than the clicking player';
+            const loose = tieWith(false);
+            if (loose.harness.interact(ORIGIN, { player }) !== undefined)
+                return 'a click with nothing to tie was taken';
+            const lead = tieWith(true);
+            return lead.harness.interact(ORIGIN, { player, itemStack: heldItem('minecraft:lead') }) === true
+                ? undefined
+                : 'a click with a lead in hand tied nothing';
+        }
+    },
+    {
         name: 'sign-applicators',
         java: 'A dye colors the face of a written sign the player looks at and is spent only on a change, a glow ink sac makes it glow and an ink sac takes the glow away, none of them touches a blank face, and honeycomb waxes the sign so it takes nothing more.',
         reference:
@@ -2340,6 +2375,7 @@ const SCENARIO_ASPECTS: Readonly<Record<string, readonly string[]>> = {
     'egg-hatches': ['scheduled-tick', 'random-tick'],
     'projectile-hit-reactions': ['projectile'],
     'sign-applicators': ['interaction'],
+    'fence-ties-leads': ['interaction'],
     'hand-toggle': ['interaction'],
     'button-pulse': ['interaction', 'scheduled-tick'],
     'pressure-plate-trigger': ['entity-contact', 'scheduled-tick'],
