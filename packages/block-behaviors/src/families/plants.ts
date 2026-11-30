@@ -211,6 +211,23 @@ const PLANT_SUPPORT_TAGS: Readonly<Record<string, string>> = {
     wither_rose: 'minecraft:supports_wither_rose'
 };
 
+/** Java's `CropBlock`s, which need light to stay as well as farmland. */
+const LIGHT_NEEDING_CROPS: ReadonlySet<string> = new Set([
+    'wheat',
+    'carrots',
+    'potatoes',
+    'beetroot',
+    'torchflower_crop'
+]);
+
+/**
+ * The light a crop needs to stay, Java's `CropBlock.hasSufficientLight`: a raw brightness of 8.
+ *
+ * @javaSource CropBlock.hasSufficientLight
+ * @javaSource CropBlock.canSurvive
+ */
+const CROP_MIN_LIGHT = 8;
+
 /** The two small mushrooms, which Java's `MushroomBlock` holds up by light rather than by soil. */
 const MUSHROOM_NAMES: ReadonlySet<string> = new Set(['brown_mushroom', 'red_mushroom']);
 
@@ -375,6 +392,12 @@ export const cropFamily = defineFamily(
                 return;
             }
             if (name === 'nether_wart') return;
+            // A crop in the dark breaks whichever neighbor changed, as Java's CropBlock needs
+            // light as well as farmland.
+            if (LIGHT_NEEDING_CROPS.has(name) && world.lightLevel(event.block.position) < CROP_MIN_LIGHT) {
+                popBlock(world, event.block);
+                return;
+            }
             if (event.face !== 'down') return;
             if (stateBoolean(event.block, 'upper_block_bit')) return;
             popWithoutGround(world, event.block, FARMLAND_NAMES, SUPPORTS_CROPS_TAG);
@@ -674,7 +697,10 @@ export const floraFamily = defineFamily(
                 }
                 return;
             }
-            if (event.face === 'down' && !hasPlantSupport(world, event.block)) popBlock(world, event.block);
+            // A mushroom's hold rests on its light as much as the ground, so Java's
+            // VegetationBlock.updateShape checks it whichever neighbor changed.
+            const checks = event.face === 'down' || MUSHROOM_NAMES.has(bareName(event.block.identifier));
+            if (checks && !hasPlantSupport(world, event.block)) popBlock(world, event.block);
         },
         onStepOn: (event, world) => {
             if (bareName(event.block.identifier) !== 'wither_rose') return;

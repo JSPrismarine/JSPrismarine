@@ -291,7 +291,9 @@
         "CrafterBlock.getStateForPlacement": "net/minecraft/world/level/block/CrafterBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;",
         "Creaking.checkCanMove": "net/minecraft/world/entity/monster/creaking/Creaking.checkCanMove()Z",
         "Creeper.explodeCreeper": "net/minecraft/world/entity/monster/Creeper.explodeCreeper()V",
+        "CropBlock.canSurvive": "net/minecraft/world/level/block/CropBlock.canSurvive(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;)Z",
         "CropBlock.getMaxAge": "net/minecraft/world/level/block/CropBlock.getMaxAge()I",
+        "CropBlock.hasSufficientLight": "net/minecraft/world/level/block/CropBlock.hasSufficientLight(Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;)Z",
         "CrossbowItem.getDefaultProjectileRange": "net/minecraft/world/item/CrossbowItem.getDefaultProjectileRange()I",
         "CustomModelData.STREAM_CODEC": "net/minecraft/world/item/component/CustomModelData.STREAM_CODEC",
         "DamageSource.getSourcePosition": "net/minecraft/world/damagesource/DamageSource.getSourcePosition()Lnet/minecraft/world/phys/Vec3;",
@@ -4017,9 +4019,15 @@
             "26.3": "sha256:9e50c16db53aeac2d395aabac566944c2ba84d0131f217b6d4a085cfa772c96c",
             "26.4-pre-1": "sha256:9e50c16db53aeac2d395aabac566944c2ba84d0131f217b6d4a085cfa772c96c"
         },
+        "net/minecraft/world/level/block/CropBlock.canSurvive(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;)Z": {
+            "26.3": "sha256:19af6f2e695b9eca852c615b68570cbdd80b9954ebd53fb329e5c48a5db63922"
+        },
         "net/minecraft/world/level/block/CropBlock.getMaxAge()I": {
             "26.3": "sha256:782e09f5af9b2e93a79727919b358f1dcfebe04d9dd1fdfae1f5258aecab1988",
             "26.4-pre-1": "sha256:782e09f5af9b2e93a79727919b358f1dcfebe04d9dd1fdfae1f5258aecab1988"
+        },
+        "net/minecraft/world/level/block/CropBlock.hasSufficientLight(Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;)Z": {
+            "26.3": "sha256:3dce99a9d025d96d53486ded74531ce5327f45ee410e82cd2a2efa123bd45dde"
         },
         "net/minecraft/world/level/block/DetectorRailBlock.checkPressed(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;)V": {
             "26.3": "sha256:b678b0bfb2b5963e56c8a141d701b6d10b44cc55ad9ca76849bae962d0e4d747",

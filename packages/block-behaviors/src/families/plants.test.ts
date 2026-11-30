@@ -1418,3 +1418,32 @@ describe('chorus plants', () => {
         expect(harness.dimension.scheduled).toEqual([]);
     });
 });
+
+describe('light a plant needs', () => {
+    const at = { x: 0, y: 1, z: 0 };
+
+    it('breaks a crop in light under 8 whichever neighbor changed', () => {
+        const harness = bindFamily(cropFamily, 'minecraft:wheat');
+        harness.dimension.set({ x: 0, y: 0, z: 0 }, 'minecraft:farmland');
+        harness.dimension.set(at, 'minecraft:wheat', { growth: 0 });
+
+        harness.dimension.setLight(at, 8);
+        harness.neighborChanged(at, 'north');
+        expect(harness.dimension.identifierAt(at)).toBe('minecraft:wheat');
+
+        harness.dimension.setLight(at, 7);
+        harness.neighborChanged(at, 'north');
+        expect(harness.dimension.identifierAt(at)).toBe(AIR);
+    });
+
+    it('breaks a mushroom on stone in light 13 whichever neighbor changed', () => {
+        const harness = bindFamily(floraFamily, 'minecraft:red_mushroom');
+        harness.dimension.set({ x: 0, y: 0, z: 0 }, 'minecraft:stone');
+        harness.dimension.set(at, 'minecraft:red_mushroom');
+        harness.dimension.setLight(at, 13);
+
+        harness.neighborChanged(at, 'east');
+
+        expect(harness.dimension.identifierAt(at)).toBe(AIR);
+    });
+});

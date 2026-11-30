@@ -1964,6 +1964,40 @@ const blockScenarios: readonly BehaviorScenario<BlockSubject>[] = [
         }
     },
     {
+        name: 'vegetation-needs-light',
+        java: 'A crop needs a raw brightness of 8 as well as farmland, and a small mushroom a brightness under 13 on a full block or any light on mycelium, podzol or nylium; a neighbor change from any side breaks one that lost either.',
+        reference:
+            'Java VegetationBlock.updateShape, CropBlock.canSurvive and hasSufficientLight, and MushroomBlock.canSurvive',
+        subjects: () =>
+            Object.keys(blocksTable.blocks)
+                .filter(
+                    (javaId) =>
+                        (javaBlockIsA(javaId, 'CropBlock') && !javaBlockIsA(javaId, 'PitcherCropBlock')) ||
+                        javaBlockIsA(javaId, 'MushroomBlock')
+                )
+                .flatMap((javaId) => subjectOf(javaId) ?? []),
+        idOf: (subject) => subject.javaId,
+        run: (subject) => {
+            const crop = javaBlockIsA(subject.javaId, 'CropBlock');
+            const stays = (ground: string, light: number) => {
+                const harness = bind(subject);
+                harness.dimension.tag('minecraft:overrides_mushroom_light_requirement', 'minecraft:mycelium');
+                harness.dimension.set({ ...ORIGIN, y: ORIGIN.y - 1 }, ground);
+                harness.dimension.set(ORIGIN, subject.bedrock, subject.states);
+                harness.dimension.setLight(ORIGIN, light);
+                harness.neighborChanged(ORIGIN, 'west');
+                return harness.dimension.identifierAt(ORIGIN) === subject.bedrock;
+            };
+            if (crop) {
+                if (!stays('minecraft:farmland', 8)) return 'it broke on farmland in light 8';
+                return stays('minecraft:farmland', 7) ? 'it stayed in light 7, where Java breaks it' : undefined;
+            }
+            if (!stays('minecraft:stone', 12)) return 'it broke on stone in light 12';
+            if (stays('minecraft:stone', 13)) return 'it stayed on stone in light 13, where Java breaks it';
+            return stays('minecraft:mycelium', 15) ? undefined : 'it broke on mycelium in full light';
+        }
+    },
+    {
         name: 'lamp-follows-power',
         java: 'A redstone lamp lights when powered and goes out when power is removed.',
         reference: 'Java RedstoneLampBlock neighborChanged',
@@ -2997,6 +3031,7 @@ const SCENARIO_ASPECTS: Readonly<Record<string, readonly string[]>> = {
     'speleothem-grows': ['random-tick'],
     'lamp-follows-power': ['neighbor-update'],
     'copper-bulb-latch': ['neighbor-update'],
+    'vegetation-needs-light': ['neighbor-update'],
     'wire-fades-from-its-source': ['neighbor-update'],
     'wire-climbs-a-step': ['neighbor-update'],
     'wire-draws-its-shape': ['neighbor-update'],
