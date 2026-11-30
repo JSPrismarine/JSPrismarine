@@ -2910,6 +2910,11 @@
             "reason": "The recipe book has no crafting remainder lookup, so the last dragon's breath of a brew leaves nothing where Java leaves a glass bottle.",
             "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3960"
         },
+        "cartography-table-copies-maps:mechanic/cartography": {
+            "kind": "defect",
+            "reason": "The server takes the cartography table's action only with an anvil open, so it does nothing.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3698"
+        },
         "fishing:enchantment/minecraft:luck_of_the_sea": {
             "kind": "defect",
             "reason": "The server has no fishing system: a fishing rod asks for the fishing action and nothing performs it.",
@@ -3074,6 +3079,11 @@
             "kind": "intentional",
             "reason": "Bedrock has no counterpart for this Java rule, so the client has no setting to show for it.",
             "reference": "Java 26.3 minecraft:game_rule registry and packages/commands/src/gamerules.ts"
+        },
+        "grindstone-disenchants:mechanic/grindstone": {
+            "kind": "defect",
+            "reason": "The server refuses the grindstone's repair and disenchant action.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4020"
         },
         "loom-applies-patterns:mechanic/loom": {
             "kind": "defect",

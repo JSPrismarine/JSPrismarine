@@ -524,6 +524,34 @@ const missingStationScenarios: readonly BehaviorScenario<GameplaySubject>[] = [
         run: () => 'the server never skips the night for sleepers'
     },
     {
+        name: 'grindstone-disenchants',
+        java: 'A grindstone strips every enchantment but the curses and gives back experience for them, and joins two worn items of one kind with both durabilities and 5 % more.',
+        reference: 'Java GrindstoneMenu',
+        subjects: () => [subject('mechanic', 'grindstone')],
+        idOf: (entry) => entry.id,
+        aspects: () => ['behavior'],
+        classify: () => ({
+            kind: 'defect',
+            reason: "The server refuses the grindstone's repair and disenchant action.",
+            reference: 'https://github.com/JSPrismarine/JSPrismarine/issues/4020'
+        }),
+        run: () => "the server refuses the grindstone's action"
+    },
+    {
+        name: 'cartography-table-copies-maps',
+        java: 'A cartography table clones a filled map onto an empty one, zooms one out with paper, and locks one with a glass pane.',
+        reference: 'Java CartographyTableMenu',
+        subjects: () => [subject('mechanic', 'cartography')],
+        idOf: (entry) => entry.id,
+        aspects: () => ['behavior'],
+        classify: () => ({
+            kind: 'defect',
+            reason: "The server takes the cartography table's action only with an anvil open, so it does nothing.",
+            reference: 'https://github.com/JSPrismarine/JSPrismarine/issues/3698'
+        }),
+        run: () => "the server refuses the cartography table's action"
+    },
+    {
         name: 'loom-applies-patterns',
         java: "A loom puts the chosen pattern on a banner in the dye's color, spends the dye, and keeps a pattern item.",
         reference: 'Java LoomMenu',
