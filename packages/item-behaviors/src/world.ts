@@ -120,6 +120,13 @@ export interface LaunchProjectileAction {
     readonly power: number;
     /** Spread in degrees; zero is dead on the view ray. */
     readonly inaccuracy: number;
+    /**
+     * Degrees added to the shooter's pitch for the vertical part of the aim only, which tilts an
+     * experience bottle or a thrown potion 20 degrees above the view. Absent is none.
+     *
+     * @javaSee Projectile.shootFromRotation
+     */
+    readonly pitchOffset?: number;
     /** The projectile's own data, such as a tipped arrow's potion contents. */
     readonly data?: Readonly<Record<string, unknown>>;
 }

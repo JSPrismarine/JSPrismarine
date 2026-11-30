@@ -27,15 +27,17 @@ import type { ItemSource } from '../world';
  * table, since a Java rename such as `map` to `empty_map` would otherwise go
  * unnoticed.
  */
-export const THROWN_PROJECTILES: Readonly<Record<string, { readonly entity: string; readonly power: number }>> = {
+export const THROWN_PROJECTILES: Readonly<
+    Record<string, { readonly entity: string; readonly power: number; readonly pitchOffset?: number }>
+> = {
     'minecraft:snowball': { entity: 'minecraft:snowball', power: 1.5 },
     'minecraft:egg': { entity: 'minecraft:egg', power: 1.5 },
     'minecraft:blue_egg': { entity: 'minecraft:egg', power: 1.5 },
     'minecraft:brown_egg': { entity: 'minecraft:egg', power: 1.5 },
     'minecraft:ender_pearl': { entity: 'minecraft:ender_pearl', power: 1.5 },
-    'minecraft:experience_bottle': { entity: 'minecraft:experience_bottle', power: 0.7 },
-    'minecraft:splash_potion': { entity: 'minecraft:splash_potion', power: 0.5 },
-    'minecraft:lingering_potion': { entity: 'minecraft:lingering_potion', power: 0.5 },
+    'minecraft:experience_bottle': { entity: 'minecraft:experience_bottle', power: 0.7, pitchOffset: -20 },
+    'minecraft:splash_potion': { entity: 'minecraft:splash_potion', power: 0.5, pitchOffset: -20 },
+    'minecraft:lingering_potion': { entity: 'minecraft:lingering_potion', power: 0.5, pitchOffset: -20 },
     'minecraft:wind_charge': { entity: 'minecraft:wind_charge', power: 1.5 }
 };
 
@@ -85,6 +87,7 @@ export const throwableBehavior: ItemBehaviorSpec = {
                 source,
                 power: thrown.power,
                 inaccuracy: THROW_INACCURACY,
+                ...(thrown.pitchOffset === undefined ? {} : { pitchOffset: thrown.pitchOffset }),
                 ...(itemStack.has('minecraft:potion_contents')
                     ? { data: { 'minecraft:potion_contents': itemStack.get('minecraft:potion_contents') } }
                     : {})

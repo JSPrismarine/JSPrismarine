@@ -1142,6 +1142,7 @@ export class LiveEntityRuntime {
      * @param action - The item behavior's projectile identifier, speed, spread, and payload.
      * @param shooter - The live entity that used the item.
      * @returns The spawned projectile, or undefined when its loaded definition is not a projectile.
+     * @javaSee Projectile.shootFromRotation
      */
     public launchProjectile(action: LaunchProjectileAction, shooter: StoreActor): DataEntity | undefined {
         const position = shooter.getPosition();
@@ -1149,11 +1150,18 @@ export class LiveEntityRuntime {
             shooter.getType() === 'minecraft:player' ? 0 : shooter.getBox().height * PROJECTILE_EYE_HEIGHT_FRACTION;
         const at = { x: position.getX(), y: position.getY() + eyeOffset, z: position.getZ() };
         const direction = lookVector(shooter.yaw, shooter.pitch);
+        // Java's `Projectile.shootFromRotation` adds the offset to the pitch of the vertical part
+        // alone, so a tilted throw keeps the horizontal reach of the view and the runtime's
+        // normalizing scales the whole vector.
+        const rise =
+            action.pitchOffset === undefined
+                ? direction.getY()
+                : -Math.sin(((shooter.pitch + action.pitchOffset) * Math.PI) / 180);
 
         return this.runtime.launchProjectile(
             action.identifier,
             at,
-            { x: direction.getX(), y: direction.getY(), z: direction.getZ() },
+            { x: direction.getX(), y: rise, z: direction.getZ() },
             action.power,
             action.inaccuracy,
             Number(shooter.getRuntimeId()),

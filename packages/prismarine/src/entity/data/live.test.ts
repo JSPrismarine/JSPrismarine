@@ -1463,6 +1463,37 @@ describe('the data-driven entity runtime over a live world', () => {
         expect(live.runtime.byId(arrow.id)).toBeUndefined();
     });
 
+    it('tilts a throw by its pitch offset in the vertical part of the aim alone', () => {
+        const player = addPlayer(8, 0);
+        Object.assign(player, { position: new Position(8, GROUND_Y + 1.62, 0, world) });
+        const throwOf = (pitchOffset?: number) => {
+            live.runtime.content().world.itemActions.perform({
+                kind: 'launch-projectile',
+                identifier: 'minecraft:arrow',
+                source: { identifier: 'minecraft:player', runtimeId: Number(player.getRuntimeId()) },
+                power: 1,
+                inaccuracy: 0,
+                ...(pitchOffset === undefined ? {} : { pitchOffset })
+            });
+            const arrows = live.runtime
+                .entities()
+                .toArray()
+                .filter((entity) => entity.identifier === 'minecraft:arrow');
+            const arrow = arrows.at(-1);
+            if (arrow === undefined) throw new Error('the throw spawned no arrow');
+            return arrow.body.velocity;
+        };
+
+        const level = throwOf();
+        const tilted = throwOf(-20);
+
+        expect(level.y).toBeCloseTo(0, 6);
+        // Level ground at pitch zero: the rise is sin 20 against a reach of one, normalized.
+        const rise = Math.sin((20 * Math.PI) / 180);
+        expect(tilted.y).toBeCloseTo(rise / Math.hypot(1, rise), 6);
+        expect(Math.hypot(tilted.x, tilted.y, tilted.z)).toBeCloseTo(1, 6);
+    });
+
     it('runs the target damage sensor with the projectile owner as its damager', async () => {
         const player = addPlayer(8, 0);
         Object.assign(player, { position: new Position(8, GROUND_Y + 1.62, 0, world) });
