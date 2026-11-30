@@ -470,6 +470,32 @@ export const RotateHead = defineJavaPacket('Set Head Rotation', 'play/clientboun
 });
 
 /**
+ * What an `Animate` packet plays on an entity, by `ClientboundAnimatePacket`'s constants. An arm
+ * swing has a packet of its own.
+ */
+export enum JavaAnimation {
+    /**
+     * A sleeper getting out of bed, which also lifts the dark from a player's own screen.
+     * @javaSee ClientboundAnimatePacket.WAKE_UP
+     */
+    WakeUp = 0,
+    /** @javaSee ClientboundAnimatePacket.CRITICAL_HIT */
+    CriticalHit = 1,
+    /** @javaSee ClientboundAnimatePacket.MAGIC_CRITICAL_HIT */
+    MagicCriticalHit = 2
+}
+
+/**
+ * `Entity Animation`: an animation the client plays on an entity, such as a sleeper getting up.
+ * @javaSource ClientboundAnimatePacket.write
+ */
+export const Animate = defineJavaPacket('Entity Animation', 'play/clientbound/animate', {
+    entityId: varInt,
+    /** One of {@link JavaAnimation}. */
+    action: uint8
+});
+
+/**
  * `Entity Event`: something that happened to an entity, which the client plays as an animation,
  * a sound or particles. The entity id is a plain int here, not a VarInt.
  * @javaSource ClientboundEntityEventPacket.write
