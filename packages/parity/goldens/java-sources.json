@@ -750,6 +750,9 @@
         "PiglinBruteAi.initMemories": "net/minecraft/world/entity/monster/piglin/PiglinBruteAi.initMemories(Lnet/minecraft/world/entity/monster/piglin/PiglinBrute;)V",
         "PiglinBruteAi.setAngerTarget": "net/minecraft/world/entity/monster/piglin/PiglinBruteAi.setAngerTarget(Lnet/minecraft/world/entity/monster/piglin/PiglinBrute;Lnet/minecraft/world/entity/LivingEntity;)V",
         "PiglinBruteAi.wasHurtBy": "net/minecraft/world/entity/monster/piglin/PiglinBruteAi.wasHurtBy(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/monster/piglin/PiglinBrute;Lnet/minecraft/world/entity/LivingEntity;)V",
+        "PistonHeadBlock.canSurvive": "net/minecraft/world/level/block/piston/PistonHeadBlock.canSurvive(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;)Z",
+        "PistonHeadBlock.isFittingBase": "net/minecraft/world/level/block/piston/PistonHeadBlock.isFittingBase(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/block/state/BlockState;)Z",
+        "PistonHeadBlock.updateShape": "net/minecraft/world/level/block/piston/PistonHeadBlock.updateShape(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/world/level/ScheduledTickAccess;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/util/RandomSource;)Lnet/minecraft/world/level/block/state/BlockState;",
         "PistonMovingBlockEntity.moveCollidedEntities": "net/minecraft/world/level/block/piston/PistonMovingBlockEntity.moveCollidedEntities(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;FLnet/minecraft/world/level/block/piston/PistonMovingBlockEntity;)V",
         "Player.aiStep": "net/minecraft/world/entity/player/Player.aiStep()V",
         "Player.getBaseExperienceReward": "net/minecraft/world/entity/player/Player.getBaseExperienceReward(Lnet/minecraft/server/level/ServerLevel;)I",
@@ -4319,6 +4322,15 @@
         },
         "net/minecraft/world/level/block/PathBlock.updateShape(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/world/level/ScheduledTickAccess;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/util/RandomSource;)Lnet/minecraft/world/level/block/state/BlockState;": {
             "26.3": "sha256:72a6eb52bd4c74243d21256a6081e1500b10b8e452cae20ff223776f7a03a706"
+        },
+        "net/minecraft/world/level/block/piston/PistonHeadBlock.canSurvive(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;)Z": {
+            "26.3": "sha256:8a4b9a9ef5367b8ee269a7b5faae93ed31f2eabfd681d55d6f3294cb4ee41fa4"
+        },
+        "net/minecraft/world/level/block/piston/PistonHeadBlock.isFittingBase(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/block/state/BlockState;)Z": {
+            "26.3": "sha256:8494eaaf5e477f1ef945b3fc007f15e0c1f73751fc3ebea9757fad15e9576471"
+        },
+        "net/minecraft/world/level/block/piston/PistonHeadBlock.updateShape(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/world/level/ScheduledTickAccess;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/util/RandomSource;)Lnet/minecraft/world/level/block/state/BlockState;": {
+            "26.3": "sha256:26b41bf858f83ba767aa03c678ded8317baee8508653b2025a5874fbe12645e7"
         },
         "net/minecraft/world/level/block/piston/PistonMovingBlockEntity.moveCollidedEntities(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;FLnet/minecraft/world/level/block/piston/PistonMovingBlockEntity;)V": {
             "26.3": "sha256:9b5e5fd9a81cb919a432f2732e77f05a962e69dba824954ac51c1958698890db",

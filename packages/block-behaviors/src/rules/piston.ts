@@ -8,8 +8,9 @@
  */
 import { BLOCK_FACES } from '@jsprismarine/blocks';
 import type { BlockFace, BlockPosition, HookBlock } from '@jsprismarine/blocks';
+import { javaBlockStates } from '@jsprismarine/mapping';
 
-import { faceOfFacingDirection, offset, opposite, samePosition } from '../geometry';
+import { offset, opposite, samePosition } from '../geometry';
 import { AIR, isLiquid, isReplaceable } from '../identifiers';
 import { bareName, stateNumber } from '../state';
 import type { WorldActions } from '../world';
@@ -55,11 +56,22 @@ const canStickToEachOther = (a: string, b: string): boolean => {
     return isStickyBlock(a) || isStickyBlock(b);
 };
 
+/**
+ * The way a piston or its head faces, as Java has it. Bedrock's legacy `facing_direction` values
+ * for pistons and their heads reverse the horizontal directions, so the mapping reads them.
+ */
+export const pistonFacing = (block: HookBlock): BlockFace | undefined => {
+    const facing = javaBlockStates(block.identifier, { facing_direction: stateNumber(block, 'facing_direction') })[
+        'facing_direction'
+    ];
+    return typeof facing === 'string' ? BLOCK_FACES.find((face) => face === facing) : undefined;
+};
+
 /** Whether a piston head marks the base as already extended. */
 const isExtendedPiston = (world: WorldActions, block: HookBlock): boolean => {
     const name = bareName(block.identifier);
     if (name !== 'piston' && name !== 'sticky_piston') return false;
-    const facing = faceOfFacingDirection(stateNumber(block, 'facing_direction'));
+    const facing = pistonFacing(block);
     if (facing === undefined) return false;
     const head = world.getBlock(offset(block.position, facing));
     return head !== undefined && bareName(head.identifier).endsWith('piston_arm_collision');

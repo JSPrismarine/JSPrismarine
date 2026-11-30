@@ -8,7 +8,7 @@
  */
 import { BLOCK_FACES } from '@jsprismarine/blocks';
 import type { BlockFace, HookBlock, HookItem } from '@jsprismarine/blocks';
-import { bedrockBlockStateToJava, javaBlockStates } from '@jsprismarine/mapping';
+import { bedrockBlockStateToJava } from '@jsprismarine/mapping';
 
 import { defineFamily } from '../family';
 import {
@@ -26,7 +26,7 @@ import { AIR } from '../identifiers';
 import { analogOutputOf } from '../rules/analog';
 import { containerSignal, spillContainer } from '../rules/container';
 import { isIgniter } from '../rules/heldItem';
-import { performPull, performPush, planPush } from '../rules/piston';
+import { performPull, performPush, pistonFacing, planPush } from '../rules/piston';
 import {
     BUTTON_PRESS_TICKS,
     MAX_POWER,
@@ -102,12 +102,23 @@ const swapPair = (
     world.notifyNeighbors(block.position);
 };
 
-/** The Java-facing side of a piston, whose legacy Bedrock values reverse its horizontal direction. */
-const pistonFacing = (block: HookBlock): BlockFace | undefined => {
-    const facing = javaBlockStates(block.identifier, { facing_direction: stateNumber(block, 'facing_direction') })[
-        'facing_direction'
-    ];
-    return typeof facing === 'string' ? BLOCK_FACES.find((face) => face === facing) : undefined;
+/**
+ * Removes a piston head whose base is gone, dropping nothing. A head needs, behind it, a piston of
+ * its own kind facing its way, or a block the piston is moving; Bedrock spells a head's facing as
+ * its base does, with the horizontal values reversed.
+ *
+ * @javaSource PistonHeadBlock.canSurvive
+ * @javaSource PistonHeadBlock.isFittingBase
+ * @javaSource PistonHeadBlock.updateShape
+ */
+const removeHeadWithoutBase = (world: WorldActions, head: HookBlock, changed: BlockFace): void => {
+    const facing = pistonFacing(head);
+    if (facing === undefined || changed !== opposite(facing)) return;
+    const base = world.getBlock(offset(head.position, opposite(facing)));
+    if (base !== undefined && bareName(base.identifier) === 'moving_block') return;
+    const kind = bareName(head.identifier) === 'sticky_piston_arm_collision' ? 'sticky_piston' : 'piston';
+    if (base !== undefined && bareName(base.identifier) === kind && pistonFacing(base) === facing) return;
+    world.setBlock(head.position, AIR);
 };
 
 /** Whether this is one of the two piston bases. */
@@ -612,13 +623,8 @@ export const redstoneFamily = defineFamily(
                 return;
             }
 
-            // Java's PistonHeadBlock.canSurvive needs its piston behind it; a head without one is
-            // removed, and drops nothing.
             if (name === 'piston_arm_collision' || name === 'sticky_piston_arm_collision') {
-                const facing = faceOfFacingDirection(stateNumber(block, 'facing_direction'));
-                if (facing === undefined || event.face !== opposite(facing)) return;
-                const base = world.getBlock(offset(block.position, opposite(facing)));
-                if (base === undefined || !isPiston(base.identifier)) world.setBlock(block.position, AIR);
+                removeHeadWithoutBase(world, block, event.face);
                 return;
             }
 

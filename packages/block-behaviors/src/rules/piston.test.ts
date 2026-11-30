@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { AIR } from '../identifiers';
 import type { VoxelDimension } from '../voxelWorld';
 import { createVoxelWorld } from '../voxelWorld';
-import { performPull, performPush, PISTON_PUSH_LIMIT, planPush } from './piston';
+import { performPull, performPush, PISTON_PUSH_LIMIT, pistonFacing, planPush } from './piston';
 
 const piston = { x: 0, y: 0, z: 0 };
 
@@ -170,5 +170,26 @@ describe('performPull', () => {
         const world = createVoxelWorld().overworld;
 
         expect(performPull(world, piston, 'east')).toBe(false);
+    });
+});
+
+describe('pistonFacing', () => {
+    it("reads Bedrock's reversed horizontal facing values as Java's directions", () => {
+        const world = createVoxelWorld().overworld;
+        // Java's north-facing piston is Bedrock's facing_direction 3, which other blocks spell south.
+        world.set(piston, 'minecraft:piston', { facing_direction: 3 });
+        world.set({ x: 0, y: 1, z: 0 }, 'minecraft:piston', { facing_direction: 1 });
+
+        expect(pistonFacing(world.block(piston))).toBe('north');
+        expect(pistonFacing(world.block({ x: 0, y: 1, z: 0 }))).toBe('up');
+    });
+
+    it('refuses to push a horizontal piston whose head stands in front of it', () => {
+        const world = createVoxelWorld().overworld;
+        const extended = { x: 1, y: 0, z: 0 };
+        world.set(extended, 'minecraft:piston', { facing_direction: 3 });
+        world.set({ x: 1, y: 0, z: -1 }, 'minecraft:piston_arm_collision', { facing_direction: 3 });
+
+        expect(planPush(world, piston, 'east')).toMatchObject({ blocked: true });
     });
 });
