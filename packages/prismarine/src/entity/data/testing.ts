@@ -483,6 +483,8 @@ export class TestEntityWorld {
 
     /** Every block a body moved into, with the body, in the order the host heard them. */
     public readonly stepOns: { at: EntityPosition; entity: number }[] = [];
+    /** Every block a blast that triggers blocks reached, in the order the host heard them. */
+    public readonly explosionHits: ContentPosition[] = [];
     /** The dropped stacks lava burned away, by id, in order. */
     public readonly burnedAway: number[] = [];
 
@@ -692,6 +694,7 @@ export class TestEntityWorld {
             startDeathAnimation: (id) => this.deathAnimations.push(id),
             showDeath: (id, stage) => this.deaths.push({ id, stage }),
             stepOn: (at, entity) => this.stepOns.push({ at, entity: entity.id }),
+            explosionHit: (at) => this.explosionHits.push(at),
             itemCooldown: (id, category, ticks) => this.itemCooldowns.push({ id, category, ticks }),
             damageCommitted: (commit) => {
                 this.commits.push(commit);

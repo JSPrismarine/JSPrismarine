@@ -32,3 +32,36 @@ describe('a blast in the store', () => {
         expect(star.removed).toBeUndefined();
     });
 });
+
+describe("a wind charge's burst", () => {
+    // Bedrock's wind charge, as its file writes its blast.
+    const windCharge = {
+        components: {
+            'minecraft:collision_box': { width: 0.3125, height: 0.3125 },
+            'minecraft:explode': {
+                power: 1.2,
+                breaks_blocks: false,
+                damage_scaling: 0,
+                knockback_scaling: 1.22,
+                toggles_blocks: true,
+                sound_effect: 'wind_charge.burst'
+            }
+        }
+    };
+
+    it("hurts nobody and reaches the blocks around it, as Java's WindCharge.explode does", () => {
+        const world = new TestEntityWorld({ gameRules: { mobGriefing: true } });
+        const { runtime } = entityFixture(world, {}, { 'jsprismarine:wind_charge': windCharge });
+        const cow = runtime.spawn('minecraft:cow', { x: 1.5, y, z: 1.5 });
+        const charge = runtime.spawn('jsprismarine:wind_charge', { x: 0.5, y, z: 0.5 });
+        if (cow === undefined || charge === undefined) throw new Error('the fixture declares no cow or charge');
+        const health = (): number | undefined => cow.instance.attributes.get('health')?.current;
+        const before = health();
+
+        runtime.explode(charge.body);
+
+        expect(health()).toBe(before);
+        expect(world.explosionHits).toContainEqual({ x: 0, y, z: 0 });
+        expect(world.sounds).toContain('wind_charge.burst');
+    });
+});

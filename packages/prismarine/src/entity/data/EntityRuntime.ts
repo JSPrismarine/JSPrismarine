@@ -5025,7 +5025,15 @@ export class EntityRuntime implements EntityScene {
         }
 
         const params = self.instance.componentParams('minecraft:explode');
-        const power = isRecord(params) && typeof params.power === 'number' ? params.power : DEFAULT_EXPLOSION_POWER;
+        const explosion = isRecord(params) ? params : {};
+        const power = typeof explosion.power === 'number' ? explosion.power : DEFAULT_EXPLOSION_POWER;
+        // A wind charge's burst sets these: it breaks nothing, hurts nobody, shoves harder and
+        // triggers the blocks it reaches, Java's `WindCharge.explode` with its own damage
+        // calculator and `ExplosionInteraction.TRIGGER`.
+        const breaks = explosion.breaks_blocks !== false;
+        const damageScaling = typeof explosion.damage_scaling === 'number' ? explosion.damage_scaling : 1;
+        const knockbackScaling = typeof explosion.knockback_scaling === 'number' ? explosion.knockback_scaling : 1;
+        const sound = typeof explosion.sound_effect === 'string' ? explosion.sound_effect : 'random.explode';
 
         const guard = this.explosionGuard;
         const blast = detonate(this.world, {
@@ -5037,7 +5045,7 @@ export class EntityRuntime implements EntityScene {
             candidates: this.index
                 .blastWithin(source.position.x, source.position.z, power * EXPLOSION_ENTITY_REACH + 1)
                 .filter((caught) => caught.id !== source.id),
-            breaksBlocks: isTnt || ruleIsOn(this.world.level, MOB_GRIEFING),
+            breaksBlocks: breaks && (isTnt || ruleIsOn(this.world.level, MOB_GRIEFING)),
             content: this.content(),
             // The blocks a blast breaks are still blocks, so `doTileDrops` decides whether they
             // leave anything behind. No sink, and `detonate` rolls no loot at all.
@@ -5056,13 +5064,21 @@ export class EntityRuntime implements EntityScene {
             this.remove(self.id, 'explosion');
             return;
         }
-        this.world.effects.playSound(blockPositionOf(source.position), 'random.explode');
+        this.world.effects.playSound(blockPositionOf(source.position), sound);
         this.onExploded?.(self, blast.destroyedBlocks);
 
         const sourceId = isTnt ? (self.body.owner ?? self.id) : self.id;
         for (const hit of blast.hits) {
-            this.hurt(hit.entity, sourceId, 'entity_explosion', hit.damage, { route: 'explosion' });
-            hit.entity.body.push(hit.knockback);
+            const damage = hit.damage * damageScaling;
+            if (damage > 0) this.hurt(hit.entity, sourceId, 'entity_explosion', damage, { route: 'explosion' });
+            hit.entity.body.push({
+                x: hit.knockback.x * knockbackScaling,
+                y: hit.knockback.y * knockbackScaling,
+                z: hit.knockback.z * knockbackScaling
+            });
+        }
+        if (explosion.toggles_blocks === true) {
+            for (const at of blast.positions) this.host.explosionHit?.(at);
         }
 
         this.remove(self.id, 'explosion');

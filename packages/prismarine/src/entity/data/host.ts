@@ -239,6 +239,14 @@ export interface EntityHostFacts {
      */
     stepOn?(at: EntityPosition, entity: DataEntity): void;
     /**
+     * Runs the `onExplosionHit` hook of the block at `at`, which a blast that triggers blocks
+     * reached, as Java's `ServerExplosion.interactWithBlocks` does for a wind charge's burst.
+     * Left out by a host with no live world, where nothing is triggered.
+     * @param at - The block's position.
+     * @javaSee ServerExplosion.interactWithBlocks
+     */
+    explosionHit?(at: ContentPosition): void;
+    /**
      * Starts an item cooldown on a player's client, as Java's `ItemCooldowns.addCooldown` reaches
      * it with a cooldown packet. Nothing is sent for a runtime id no client watches as itself.
      * @param id - The player's runtime id.

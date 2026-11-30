@@ -109,6 +109,8 @@ export interface ContentBlastHit {
 /** What one blast came to. */
 export interface ContentBlastResult {
     readonly hits: readonly ContentBlastHit[];
+    /** Every position the rays reached, air included, which a blast that triggers blocks reaches into. */
+    readonly positions: readonly BlockPosition[];
     /** How many blocks were cleared. */
     readonly broken: number;
     /** The blocks the ray cleared, used to prime TNT in the chain. */
@@ -197,6 +199,7 @@ export const detonate = (world: EntityWorldFacts, options: ContentBlastOptions):
 
     return {
         broken: blast.broken,
+        positions: blast.positions,
         canceled: blast.canceled === true,
         destroyedBlocks,
         hits: blast.hits.map((hit) => ({
