@@ -422,7 +422,8 @@ export class PlayerSystems {
                 const { x, y, z } = blockPositionOf(to);
                 return cushions(
                     this.ports.blockAt({ x, y, z })?.identifier,
-                    this.ports.blockAt({ x, y: y - 1, z })?.identifier
+                    this.ports.blockAt({ x, y: y - 1, z })?.identifier,
+                    this.ports.content().tags
                 );
             },
             (fallen) =>

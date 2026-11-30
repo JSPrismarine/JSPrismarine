@@ -8128,7 +8128,7 @@ export class EntityRuntime implements EntityScene {
         const { x, y, z } = blockPositionOf(entity.position);
         const feet = this.world.blocks.get({ x, y, z })?.identifier;
         const below = this.world.blocks.get({ x, y: y - 1, z })?.identifier;
-        if (cushions(feet, below)) return;
+        if (cushions(feet, below, this.content().tags)) return;
         const landing = landingOn(
             this.content(),
             this.world.blocks.get(blockPositionOf({ ...entity.position, y: entity.position.y - LANDING_BLOCK_OFFSET })),

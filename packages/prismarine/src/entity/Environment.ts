@@ -1,6 +1,7 @@
-import { behaviorFor } from '@jsprismarine/blocks';
+import { bedrockBlockToJava } from '@jsprismarine/mapping';
 
 import type { ServerContent } from '../content/ServerContent';
+import type { ContentTags } from '../content/tags';
 import type { ContentBlock } from '../content/world/adapter';
 import { GameRules } from '../world/GameRuleManager';
 import { WATER, liquidOf } from '../world/physics/BlockRules';
@@ -71,19 +72,33 @@ export const landingOn = (content: ServerContent, block: ContentBlock | undefine
 /** How far below the feet Java finds the block a body lands on, `Entity.getOnPosLegacy`. */
 export const LANDING_BLOCK_OFFSET = 0.2;
 
+/** The block tag climbable blocks belong to. */
+const CLIMBABLE_TAG = 'minecraft:climbable';
+
+/**
+ * Whether `name` (or any Java block it maps from) is in the `#minecraft:climbable` block tag.
+ * @javaSee LivingEntity.onClimbable
+ */
+const isClimbable = (name: string, tags: ContentTags | undefined): boolean => {
+    if (tags === undefined) return false;
+    if (tags.includes('block', CLIMBABLE_TAG, name)) return true;
+    return bedrockBlockToJava(name).some((javaId) => tags.includes('block', CLIMBABLE_TAG, javaId));
+};
+
 /**
  * Whether landing in or on a block costs nothing.
  *
  * Three groups rather than one list. Any liquid, which is what makes a bucket of water at the
- * bottom of a drop the standard way down. Anything in the climbing family, which
- * `@jsprismarine/blocks` assigns across the whole palette - the ladders, vines and scaffolding,
- * where the old list named three of them. And {@link FALL_BREAKERS},
- * the blocks Java softens a landing with in code.
+ * bottom of a drop the standard way down. Anything in the `#minecraft:climbable` block tag read
+ * from the server's content tags - ladders, vines, scaffolding, weeping and twisting vines, and
+ * cave vines. And {@link FALL_BREAKERS}, the blocks Java softens a landing with in code.
  * @param {string} name - The block's state name.
+ * @param {ContentTags | undefined} tags - The server's merged content tags, or undefined when
+ *   no content is loaded.
  * @returns {boolean} Whether a fall into it is free.
  */
-export const breaksAFall = (name: string): boolean =>
-    liquidOf(name) !== null || behaviorFor(name) === 'jsprismarine:climbing' || FALL_BREAKERS.has(name);
+export const breaksAFall = (name: string, tags: ContentTags | undefined): boolean =>
+    liquidOf(name) !== null || FALL_BREAKERS.has(name) || isClimbable(name, tags);
 
 /**
  * Blocks of falling anything gets for free.

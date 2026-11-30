@@ -75,12 +75,10 @@ interface BlockFacts {
     liquid: boolean;
     /** What standing in this does, or null if it does nothing. */
     harm: DamageCause | null;
-    /** Whether landing in or on it costs nothing - see `Environment.breaksAFall`. */
-    softFall: boolean;
 }
 
-const SOLID: BlockFacts = { top: 1, passable: false, liquid: false, harm: null, softFall: false };
-const OPEN: BlockFacts = { top: 0, passable: true, liquid: false, harm: null, softFall: false };
+const SOLID: BlockFacts = { top: 1, passable: false, liquid: false, harm: null };
+const OPEN: BlockFacts = { top: 0, passable: true, liquid: false, harm: null };
 
 /**
  * Facts per runtime id, worked out once.
@@ -104,8 +102,7 @@ const factsFor = (runtimeId: number): BlockFacts => {
         top,
         passable: top === 0,
         liquid: name !== undefined && liquidOf(name) !== null,
-        harm: name !== undefined ? (HAZARDS.get(name) ?? null) : null,
-        softFall: name !== undefined && breaksAFall(name)
+        harm: name !== undefined ? (HAZARDS.get(name) ?? null) : null
     };
 
     facts.set(runtimeId, resolved);
@@ -173,10 +170,14 @@ export class BlockView {
      * @param {number} x - Block x.
      * @param {number} y - Block y.
      * @param {number} z - Block z.
-     * @returns {boolean} `true` for water, hay, cobweb and the rest.
+     * @returns {boolean} `true` for water, climbable blocks, cobweb and the rest.
      */
     public breaksAFall(x: number, y: number, z: number): boolean {
-        return this.at(x, y, z).softFall;
+        const chunk = this.world.getLoadedChunk(x >> 4, z >> 4);
+        if (!chunk || y > chunk.getMaxY() || y < chunk.getMinY()) return false;
+
+        const name = BlockRuntimeIds.getState(chunk.getBlockRuntimeId(x & 0xf, y, z & 0xf))?.name;
+        return name !== undefined && breaksAFall(name, this.world.getServer?.()?.getContent?.()?.tags);
     }
 
     /**
