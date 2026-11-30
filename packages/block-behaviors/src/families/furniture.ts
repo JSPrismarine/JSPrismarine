@@ -11,7 +11,7 @@ import { bedrockBlockStateToJava } from '@jsprismarine/mapping';
 import { defineFamily } from '../family';
 import { faceOfFacingDirection, offset, opposite } from '../geometry';
 import { isWater } from '../identifiers';
-import { isHoneycomb, isIgniter } from '../rules/heldItem';
+import { isIgniter } from '../rules/heldItem';
 import { placedRotationSegment } from '../rules/javaPlacement';
 import { placementFacing, placementLookingVertical } from '../rules/placement';
 import {
@@ -24,6 +24,7 @@ import {
 import { bareName, hasState, setStates, stateBoolean, stateNumber, stateString } from '../state';
 import type { HorizontalFace } from '../geometry';
 import type { WorldActions } from '../world';
+import { applyToSign, BLANK_SIGN, facesFrontText, SIGN_FIELD, signStateOf } from '../rules/sign';
 import { dropSelf, waxOrScrapeHandler, weatherOnRandomTick } from './shared';
 
 /** How many bites a cake takes before it is gone. */
@@ -75,20 +76,30 @@ const popSignWithoutSupport = (world: WorldActions, block: HookBlock): void => {
 /** Signs: a block entity of text, editable until honeycomb waxes it. */
 export const signFamily = defineFamily(
     'jsprismarine:sign',
-    'Keeps the sign text in a block entity, seals it against edits when honeycomb waxes it, and pops a sign whose solid ground or wall goes, or a hanging sign whose ceiling stops holding its center.',
+    'Keeps both faces of the sign in its block entity, colors the face a player looks at with a dye, makes it glow with a glow ink sac and takes the glow away with an ink sac, waxes it against edits with honeycomb, and pops a sign whose solid ground or wall goes, or a hanging sign whose ceiling stops holding its center.',
     {
         onPlace: (event, world) => {
-            world.setBlockData(event.block.position, { text: ['', '', '', ''], sealed: false });
+            world.setBlockData(event.block.position, { [SIGN_FIELD]: BLANK_SIGN });
         },
+        /**
+         * A held dye, glow ink sac, ink sac or honeycomb goes on the face the player looks at and is
+         * spent when it changed something; a waxed sign takes nothing and says so.
+         *
+         * @javaSource SignBlock.useItemOn
+         * @javaSource SignBlock.useWithoutItem
+         */
         onPlayerInteract: (event, world) => {
             const data = world.getBlockData(event.block.position);
-            if (data?.sealed === true) return undefined;
-            if (isHoneycomb(event.itemStack)) {
-                world.setBlockData(event.block.position, { ...data, sealed: true });
-                world.playSound(event.block.position, 'copper.wax.on');
-                return true;
+            const sign = signStateOf(data);
+            const applied = applyToSign(sign, facesFrontText(event.block, event.player), event.itemStack);
+            if (applied !== undefined) {
+                world.setBlockData(event.block.position, { ...data, [SIGN_FIELD]: applied.sign });
+                world.playSound(event.block.position, applied.sound);
+                return { consumed: true, consumesHeldItem: true };
             }
-            world.playSound(event.block.position, 'random.wood_click');
+            // Java opens the editor here, which a Bedrock client does for itself; either way the
+            // click is the sign's, and a block in hand does not go down against it.
+            if (sign.waxed) world.playSound(event.block.position, 'block.sign.waxed_interact_fail');
             return true;
         },
         onNeighborChanged: (event, world) => {

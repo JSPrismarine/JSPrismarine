@@ -15,36 +15,64 @@ import {
     torchFamily,
     torchSupport
 } from './furniture';
+import { signStateOf } from '../rules/sign';
 
 const ground = { x: 0, y: 0, z: 0 };
 const block = { x: 0, y: 1, z: 0 };
 
 describe('signFamily', () => {
-    it('starts with four empty lines and refuses an edit once it is sealed', () => {
+    // A standing sign at rotation 0 faces south, so a player south of it looks at the front.
+    const front = { identifier: 'minecraft:player', position: { x: 0, y: 1, z: 3 } };
+    const behind = { identifier: 'minecraft:player', position: { x: 0, y: 1, z: -3 } };
+    const writtenSign = () => {
         const harness = bindFamily(signFamily, 'minecraft:standing_sign');
         harness.dimension.set(ground, 'minecraft:stone');
         harness.dimension.set(block, 'minecraft:standing_sign', { ground_sign_direction: 0 });
-
         harness.place(block);
+        const written = { text: 'hello', color: 'black', glowing: false };
+        harness.dimension.setBlockData(block, { sign: { waxed: false, front: written, back: written } });
+        return harness;
+    };
+    const signOf = (harness: ReturnType<typeof writtenSign>) => signStateOf(harness.dimension.getBlockData(block));
 
-        expect(harness.dimension.getBlockData(block)?.text).toEqual(['', '', '', '']);
-        expect(harness.interact(block)).toBe(true);
+    it("colors the face the player looks at with a dye, and spends it only on a change, as Java's DyeItem does", () => {
+        const harness = writtenSign();
 
-        harness.dimension.setBlockData(block, { text: ['a', '', '', ''], sealed: true });
+        expect(harness.interact(block, { player: front, itemStack: heldItem('minecraft:red_dye') })).toEqual({
+            consumed: true,
+            consumesHeldItem: true
+        });
+        expect(signOf(harness).front.color).toBe('red');
+        expect(signOf(harness).back.color).toBe('black');
+        expect(harness.interact(block, { player: front, itemStack: heldItem('minecraft:red_dye') })).toBe(true);
 
-        expect(harness.interact(block)).toBeUndefined();
+        harness.interact(block, { player: behind, itemStack: heldItem('minecraft:blue_dye') });
+        expect(signOf(harness).back.color).toBe('blue');
     });
 
-    it('seals the sign when honeycomb waxes it', () => {
-        const harness = bindFamily(signFamily, 'minecraft:standing_sign');
-        harness.dimension.set(block, 'minecraft:standing_sign', { ground_sign_direction: 0 });
-        harness.dimension.setBlockData(block, { text: ['hello', '', '', ''], sealed: false });
+    it('makes a face glow with a glow ink sac and takes the glow away with an ink sac', () => {
+        const harness = writtenSign();
+        harness.interact(block, { player: front, itemStack: heldItem('minecraft:glow_ink_sac') });
+        expect(signOf(harness).front.glowing).toBe(true);
+        harness.interact(block, { player: front, itemStack: heldItem('minecraft:ink_sac') });
+        expect(signOf(harness).front.glowing).toBe(false);
+    });
 
-        expect(harness.interact(block, { itemStack: heldItem('minecraft:honeycomb') })).toBe(true);
+    it('takes no dye on a blank face, and nothing at all once honeycomb waxes it', () => {
+        const blank = bindFamily(signFamily, 'minecraft:standing_sign');
+        blank.dimension.set(block, 'minecraft:standing_sign', { ground_sign_direction: 0 });
+        blank.place(block);
+        expect(blank.interact(block, { player: front, itemStack: heldItem('minecraft:red_dye') })).toBe(true);
 
-        expect(harness.dimension.getBlockData(block)?.sealed).toBe(true);
-        expect(harness.dimension.getBlockData(block)?.text).toEqual(['hello', '', '', '']);
-        expect(harness.interact(block)).toBeUndefined();
+        const harness = writtenSign();
+        expect(harness.interact(block, { player: front, itemStack: heldItem('minecraft:honeycomb') })).toEqual({
+            consumed: true,
+            consumesHeldItem: true
+        });
+        expect(signOf(harness).waxed).toBe(true);
+        harness.interact(block, { player: front, itemStack: heldItem('minecraft:red_dye') });
+        expect(signOf(harness).front.color).toBe('black');
+        expect(harness.dimension.sounds.map((sound) => sound.name)).toContain('block.sign.waxed_interact_fail');
     });
 
     it('keeps a ceiling hanging sign under the block it hangs from when a side changes', () => {

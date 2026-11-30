@@ -41,6 +41,11 @@
                 "import": "./dist/rules/lightning.js",
                 "module": "./dist/rules/lightning.js"
             },
+            "./rules/sign": {
+                "types": "./dist/rules/sign.d.ts",
+                "import": "./dist/rules/sign.js",
+                "module": "./dist/rules/sign.js"
+            },
             "./rules/piston": {
                 "types": "./dist/rules/piston.d.ts",
                 "import": "./dist/rules/piston.js",
@@ -90,6 +95,10 @@
         "./rules/lightning": {
             "jsprismarine:dist": "./dist/rules/lightning.js",
             "default": "./src/rules/lightning.ts"
+        },
+        "./rules/sign": {
+            "jsprismarine:dist": "./dist/rules/sign.js",
+            "default": "./src/rules/sign.ts"
         },
         "./rules/piston": {
             "jsprismarine:dist": "./dist/rules/piston.js",

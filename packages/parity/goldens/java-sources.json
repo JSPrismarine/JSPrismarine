@@ -338,6 +338,7 @@
         "Drowned.finalizeSpawn": "net/minecraft/world/entity/monster/zombie/Drowned.finalizeSpawn(Lnet/minecraft/world/level/ServerLevelAccessor;Lnet/minecraft/world/DifficultyInstance;Lnet/minecraft/world/entity/EntitySpawnReason;Lnet/minecraft/world/entity/SpawnGroupData;)Lnet/minecraft/world/entity/SpawnGroupData;",
         "DyeColor.$VALUES": "net/minecraft/world/item/DyeColor.$VALUES",
         "DyeColor.BLACK": "net/minecraft/world/item/DyeColor.BLACK",
+        "DyeItem.tryApplyToSign": "net/minecraft/world/item/DyeItem.tryApplyToSign(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/level/block/entity/SignBlockEntity;Lnet/minecraft/world/level/block/entity/SignTextSlot;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/entity/player/Player;)Z",
         "EatBlockGoal.canUse": "net/minecraft/world/entity/ai/goal/EatBlockGoal.canUse()Z",
         "EatBlockGoal.EAT_ANIMATION_TICKS": "net/minecraft/world/entity/ai/goal/EatBlockGoal.EAT_ANIMATION_TICKS",
         "EmptyMapItem.use": "net/minecraft/world/item/EmptyMapItem.use(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/InteractionHand;)Lnet/minecraft/world/InteractionResult;",
@@ -457,6 +458,7 @@
         "GateBehavior$OrderPolicy.$VALUES": "net/minecraft/world/entity/ai/behavior/GateBehavior$OrderPolicy.$VALUES",
         "GateBehavior$RunningPolicy.$VALUES": "net/minecraft/world/entity/ai/behavior/GateBehavior$RunningPolicy.$VALUES",
         "GlazedTerracottaBlock.getStateForPlacement": "net/minecraft/world/level/block/GlazedTerracottaBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;",
+        "GlowInkSacItem.tryApplyToSign": "net/minecraft/world/item/GlowInkSacItem.tryApplyToSign(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/level/block/entity/SignBlockEntity;Lnet/minecraft/world/level/block/entity/SignTextSlot;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/entity/player/Player;)Z",
         "Goal.adjustedTickDelay": "net/minecraft/world/entity/ai/goal/Goal.adjustedTickDelay(I)I",
         "Goal.canContinueToUse": "net/minecraft/world/entity/ai/goal/Goal.canContinueToUse()Z",
         "Goal.reducedTickDelay": "net/minecraft/world/entity/ai/goal/Goal.reducedTickDelay(I)I",
@@ -486,11 +488,13 @@
         "HoglinAi.wantsToStopFleeing": "net/minecraft/world/entity/monster/hoglin/HoglinAi.wantsToStopFleeing(Lnet/minecraft/world/entity/monster/hoglin/Hoglin;)Z",
         "HoglinAi.wasHurtBy": "net/minecraft/world/entity/monster/hoglin/HoglinAi.wasHurtBy(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/monster/hoglin/Hoglin;Lnet/minecraft/world/entity/LivingEntity;)V",
         "HoglinBase.throwTarget": "net/minecraft/world/entity/monster/hoglin/HoglinBase.throwTarget(Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/world/entity/LivingEntity;)V",
+        "HoneycombItem.tryApplyToSign": "net/minecraft/world/item/HoneycombItem.tryApplyToSign(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/level/block/entity/SignBlockEntity;Lnet/minecraft/world/level/block/entity/SignTextSlot;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/entity/player/Player;)Z",
         "HopperBlock.getStateForPlacement": "net/minecraft/world/level/block/HopperBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;",
         "HugeMushroomBlock.getStateForPlacement": "net/minecraft/world/level/block/HugeMushroomBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;",
         "HugeMushroomBlock.updateShape": "net/minecraft/world/level/block/HugeMushroomBlock.updateShape(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/world/level/ScheduledTickAccess;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/util/RandomSource;)Lnet/minecraft/world/level/block/state/BlockState;",
         "Identifier.bySeparator": "net/minecraft/resources/Identifier.bySeparator(Ljava/lang/String;C)Lnet/minecraft/resources/Identifier;",
         "Identifier.read(Ljava/lang/String;)Lcom/mojang/serialization/DataResult;": "net/minecraft/resources/Identifier.read(Ljava/lang/String;)Lcom/mojang/serialization/DataResult;",
+        "InkSacItem.tryApplyToSign": "net/minecraft/world/item/InkSacItem.tryApplyToSign(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/level/block/entity/SignBlockEntity;Lnet/minecraft/world/level/block/entity/SignTextSlot;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/entity/player/Player;)Z",
         "Inventory.getSuitableHotbarSlot": "net/minecraft/world/entity/player/Inventory.getSuitableHotbarSlot()I",
         "InventoryMenu.quickMoveStack": "net/minecraft/world/inventory/InventoryMenu.quickMoveStack(Lnet/minecraft/world/entity/player/Player;I)Lnet/minecraft/world/item/ItemStack;",
         "IronGolem.doHurtTarget": "net/minecraft/world/entity/animal/golem/IronGolem.doHurtTarget(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/Entity;)Z",
@@ -843,6 +847,9 @@
         "ShelfMushroomBlock.canSurvive": "net/minecraft/world/level/block/ShelfMushroomBlock.canSurvive(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;)Z",
         "ShelfMushroomBlock.getStateForPlacement": "net/minecraft/world/level/block/ShelfMushroomBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;",
         "ShulkerBullet.tick": "net/minecraft/world/entity/projectile/ShulkerBullet.tick()V",
+        "SignBlock.useItemOn": "net/minecraft/world/level/block/SignBlock.useItemOn(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/InteractionHand;Lnet/minecraft/world/phys/BlockHitResult;)Lnet/minecraft/world/InteractionResult;",
+        "SignBlock.useWithoutItem": "net/minecraft/world/level/block/SignBlock.useWithoutItem(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/phys/BlockHitResult;)Lnet/minecraft/world/InteractionResult;",
+        "SignBlockEntity.getSlotPlayerIsFacing": "net/minecraft/world/level/block/entity/SignBlockEntity.getSlotPlayerIsFacing(Lnet/minecraft/world/entity/player/Player;)Lnet/minecraft/world/level/block/entity/SignTextSlot;",
         "SinglePieceStructure.findGenerationPoint": "net/minecraft/world/level/levelgen/structure/SinglePieceStructure.findGenerationPoint(Lnet/minecraft/world/level/levelgen/structure/Structure$GenerationContext;)Ljava/util/Optional;",
         "SkeletonHorse.aiStep": "net/minecraft/world/entity/animal/equine/SkeletonHorse.aiStep()V",
         "SkeletonTrapGoal.tick": "net/minecraft/world/entity/animal/equine/SkeletonTrapGoal.tick()V",
@@ -3588,6 +3595,9 @@
         "net/minecraft/world/item/DyeColor.BLACK": {
             "26.3": "sha256:cf0c51515b2a734059718e5e9d09ec59e18f70920e0dec7dfb6ae31ff74183c3"
         },
+        "net/minecraft/world/item/DyeItem.tryApplyToSign(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/level/block/entity/SignBlockEntity;Lnet/minecraft/world/level/block/entity/SignTextSlot;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/entity/player/Player;)Z": {
+            "26.3": "sha256:0d3a4ad183baf53dcc51cc0c50ebcd20c4c5d4849ceb2aee966512874b34126b"
+        },
         "net/minecraft/world/item/EmptyMapItem.use(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/InteractionHand;)Lnet/minecraft/world/InteractionResult;": {
             "26.3": "sha256:ac32715efe707271607b432252bf1e6e56176c43f9e53ee9a9726074d5c2351b"
         },
@@ -3608,6 +3618,15 @@
         "net/minecraft/world/item/FoodOnAStickItem.use(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/InteractionHand;)Lnet/minecraft/world/InteractionResult;": {
             "26.3": "sha256:9c125dab5516ed50135bc854acd08465825f1cf073e5da8fe0036cefd1bebc5c",
             "26.4-pre-1": "sha256:9c125dab5516ed50135bc854acd08465825f1cf073e5da8fe0036cefd1bebc5c"
+        },
+        "net/minecraft/world/item/GlowInkSacItem.tryApplyToSign(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/level/block/entity/SignBlockEntity;Lnet/minecraft/world/level/block/entity/SignTextSlot;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/entity/player/Player;)Z": {
+            "26.3": "sha256:3ca125ca1ba9c0e05a3fdeb0cd0e9e06528b5f2d32748e198a324b76afd912f3"
+        },
+        "net/minecraft/world/item/HoneycombItem.tryApplyToSign(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/level/block/entity/SignBlockEntity;Lnet/minecraft/world/level/block/entity/SignTextSlot;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/entity/player/Player;)Z": {
+            "26.3": "sha256:951f0bc0d4152c83ada1d2587b09125948f090f02e2044422bbd085001b9611b"
+        },
+        "net/minecraft/world/item/InkSacItem.tryApplyToSign(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/level/block/entity/SignBlockEntity;Lnet/minecraft/world/level/block/entity/SignTextSlot;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/entity/player/Player;)Z": {
+            "26.3": "sha256:165c231032507a3cf101a585365798935c39f4c6f12d9ffc1857fb5f090002aa"
         },
         "net/minecraft/world/item/Item.DEFAULT_MAX_STACK_SIZE": {
             "26.3": "sha256:971a095fa3a1b71c45d7a75d9e45457416f93fc6bb03c21343400bc77335f666",
@@ -3947,6 +3966,9 @@
             "26.3": "sha256:50d4e305f1cc51b1c242bd376e33af7db205925e970a5edf3f80408a3fa74d04",
             "26.4-pre-1": "sha256:50d4e305f1cc51b1c242bd376e33af7db205925e970a5edf3f80408a3fa74d04"
         },
+        "net/minecraft/world/level/block/entity/SignBlockEntity.getSlotPlayerIsFacing(Lnet/minecraft/world/entity/player/Player;)Lnet/minecraft/world/level/block/entity/SignTextSlot;": {
+            "26.3": "sha256:c1c6fe8e5163e23ca61b44474c574870716063f29f98294161c09b09e05ca8b8"
+        },
         "net/minecraft/world/level/block/entity/SpawnerBlockEntity.setEntityId(Lnet/minecraft/world/entity/EntityType;Lnet/minecraft/util/RandomSource;)V": {
             "26.3": "sha256:6b567ccd7c90023dba1d5aea6d4e4b7facbf4b2caf1c076f371dc76361b11a9f",
             "26.4-pre-1": "sha256:6b567ccd7c90023dba1d5aea6d4e4b7facbf4b2caf1c076f371dc76361b11a9f"
@@ -4203,6 +4225,12 @@
         "net/minecraft/world/level/block/ShelfMushroomBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;": {
             "26.3": "sha256:fc3468885cc3afda16d9e2e5f93319a4da5776eb4c85cca625c070af10ad38a2",
             "26.4-pre-1": "sha256:fc3468885cc3afda16d9e2e5f93319a4da5776eb4c85cca625c070af10ad38a2"
+        },
+        "net/minecraft/world/level/block/SignBlock.useItemOn(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/InteractionHand;Lnet/minecraft/world/phys/BlockHitResult;)Lnet/minecraft/world/InteractionResult;": {
+            "26.3": "sha256:895b56ff24fc9b3a1e1ee2cdcde4f90f6ee25a31a1320cfe0879f4f9f9c45db9"
+        },
+        "net/minecraft/world/level/block/SignBlock.useWithoutItem(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/phys/BlockHitResult;)Lnet/minecraft/world/InteractionResult;": {
+            "26.3": "sha256:94e35319d27a89e0151af1039cb769dbc6c0a3d84f6f9a3583a0fb7e88db65e0"
         },
         "net/minecraft/world/level/block/SkullBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;": {
             "26.3": "sha256:4817dfd735d02bfdb7c04f985369b5c76f20e57486b2b40f1bb7ccc98917b8a2",

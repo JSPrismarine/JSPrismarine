@@ -151,6 +151,7 @@ tick.
 | `stairShape` | `minecraft:corner` from the stairs in front and behind |
 | `redstone` | Power, wire fading and the pulse lengths |
 | `lightning` | What a bolt does to the blocks it strikes: the fires it lights and the rod it powers |
+| `sign` | A sign's two faces and its wax, which face a player looks at, and what a dye, an ink sac, a glow ink sac and honeycomb do to it |
 | `piston` | What a push moves, breaks or refuses, read off `push_reaction` |
 | `fluid` | Spread depth and rate, and the stone, cobblestone and obsidian reactions |
 | `container` | Slot counts and the comparator's fill-level formula |
