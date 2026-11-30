@@ -55,6 +55,7 @@ import { REFERENCES } from './references.ts';
 import { unpackVanillaDatapack } from './javaDatapack.ts';
 import { isRecord } from './isRecord.ts';
 import { realStack, serverContent } from './serverStack.ts';
+import { canCriticalAttack } from '@jsprismarine/prismarine/entity/criticalHit';
 import { armorReduced } from '@jsprismarine/prismarine/entity/Damage';
 import { effectAttackDamage } from '@jsprismarine/prismarine/entity/effectAttackDamage';
 import { javaOperations, pinnedJavaClass } from './javaClassFile.ts';
@@ -418,6 +419,46 @@ const playerScenarios: readonly BehaviorScenario<GameplaySubject>[] = [
                 }
             }
             return undefined;
+        }
+    },
+    {
+        name: 'critical-hits',
+        java: 'A player falling, off the ground and not on a climbable block, in water, blinded, riding or sprinting, lands a critical hit worth 1.5 times the blow.',
+        reference: 'Java Player.attack and canCriticalAttack, read from the pinned jar',
+        subjects: () => [subject('mechanic', 'critical-hits')],
+        idOf: (entry) => entry.id,
+        aspects: () => ['behavior'],
+        run: () => {
+            const player = pinnedJavaClass('net/minecraft/world/entity/player/Player');
+            const attack = player.find((method) => method.name === 'attack');
+            const can = player.find((method) => method.name === 'canCriticalAttack');
+            if (attack === undefined || can === undefined)
+                return 'the pinned Player has no attack or canCriticalAttack';
+            if (!javaOperations(attack).some((operation) => operation.kind === 'number' && operation.value === 1.5))
+                return "Java's Player.attack no longer multiplies a critical hit by 1.5";
+            const calls = javaOperations(can).flatMap((operation) =>
+                operation.kind === 'call' ? [operation.target] : []
+            );
+            for (const call of [
+                'Player.onGround',
+                'Player.onClimbable',
+                'Player.isInWater',
+                'Player.isMobilityRestricted',
+                'Player.isPassenger',
+                'Player.isSprinting'
+            ]) {
+                if (!calls.includes(call)) return `Java's canCriticalAttack no longer asks ${call}`;
+            }
+            const falling = { onGround: false, fallDistance: 1, flying: false, sprinting: false, effects: [] };
+            if (!canCriticalAttack(falling)) return 'a falling player landed no critical hit';
+            if (canCriticalAttack({ ...falling, onGround: true }))
+                return 'a player on the ground landed a critical hit';
+            if (canCriticalAttack({ ...falling, fallDistance: 0 }))
+                return 'a player rising through a jump landed a critical hit';
+            if (canCriticalAttack({ ...falling, sprinting: true })) return 'a sprinting player landed a critical hit';
+            return canCriticalAttack({ ...falling, effects: [{ id: 'minecraft:blindness' }] })
+                ? 'a blinded player landed a critical hit'
+                : undefined;
         }
     },
     {

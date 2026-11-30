@@ -7,6 +7,7 @@ import { Item } from '../../item/Item';
 import type { InputContext } from '../../player/context/HandlerContext';
 import type { Intent } from '../Intent';
 import type { IntentHandler } from '../IntentHandler';
+import { canCriticalAttack } from '../../entity/criticalHit';
 import { effectAttackDamage } from '../../entity/effectAttackDamage';
 
 /**
@@ -59,7 +60,13 @@ export default class AttackEntityHandler implements IntentHandler<'attackEntity'
 
             // Falling, and actually descending: a player on the way up through a jump is off
             // the ground too, and vanilla does not let them crit from there.
-            critical: !player.isOnGround() && components.get('vitals.fallDistance') > 0 && !player.isFlying(),
+            critical: canCriticalAttack({
+                onGround: player.isOnGround(),
+                fallDistance: components.get('vitals.fallDistance'),
+                flying: player.isFlying(),
+                sprinting: components.get('movement.sprinting'),
+                effects: player.getStatusEffects()
+            }),
 
             knockbackLevels: components.get('movement.sprinting') ? SPRINT_KNOCKBACK : 0
         });

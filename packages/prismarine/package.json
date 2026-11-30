@@ -1080,6 +1080,11 @@
                 "import": "./dist/content/world/views.js",
                 "module": "./dist/content/world/views.js"
             },
+            "./entity/criticalHit": {
+                "types": "./dist/entity/criticalHit.d.ts",
+                "import": "./dist/entity/criticalHit.js",
+                "module": "./dist/entity/criticalHit.js"
+            },
             "./entity/Damage": {
                 "types": "./dist/entity/Damage.d.ts",
                 "import": "./dist/entity/Damage.js",
@@ -2768,6 +2773,10 @@
         "./content/world/views": {
             "jsprismarine:dist": "./dist/content/world/views.js",
             "default": "./src/content/world/views.ts"
+        },
+        "./entity/criticalHit": {
+            "jsprismarine:dist": "./dist/entity/criticalHit.js",
+            "default": "./src/entity/criticalHit.ts"
         },
         "./entity/Damage": {
             "jsprismarine:dist": "./dist/entity/Damage.js",

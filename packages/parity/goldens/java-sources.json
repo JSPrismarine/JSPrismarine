@@ -770,10 +770,12 @@
         "PistonMovingBlockEntity.moveCollidedEntities": "net/minecraft/world/level/block/piston/PistonMovingBlockEntity.moveCollidedEntities(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;FLnet/minecraft/world/level/block/piston/PistonMovingBlockEntity;)V",
         "PitcherCropBlock.entityInside": "net/minecraft/world/level/block/PitcherCropBlock.entityInside(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/entity/InsideBlockEffectApplier;Z)V",
         "Player.aiStep": "net/minecraft/world/entity/player/Player.aiStep()V",
+        "Player.canCriticalAttack": "net/minecraft/world/entity/player/Player.canCriticalAttack(Lnet/minecraft/world/entity/Entity;)Z",
         "Player.getBaseExperienceReward": "net/minecraft/world/entity/player/Player.getBaseExperienceReward(Lnet/minecraft/server/level/ServerLevel;)I",
         "Player.getDestroySpeed": "net/minecraft/world/entity/player/Player.getDestroySpeed(Lnet/minecraft/world/level/block/state/BlockState;)F",
         "Player.getSoundSource": "net/minecraft/world/entity/player/Player.getSoundSource()Lnet/minecraft/sounds/SoundSource;",
         "Player.hurtServer": "net/minecraft/world/entity/player/Player.hurtServer(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/damagesource/DamageSource;F)Z",
+        "Player.isMobilityRestricted": "net/minecraft/world/entity/player/Player.isMobilityRestricted()Z",
         "Player.onEnchantmentPerformed": "net/minecraft/world/entity/player/Player.onEnchantmentPerformed(Lnet/minecraft/world/item/ItemStack;I)V",
         "PlayerAdvancements.flushDirty": "net/minecraft/server/PlayerAdvancements.flushDirty(Lnet/minecraft/server/level/ServerPlayer;Z)V",
         "PlayerAdvancements.setSelectedTab": "net/minecraft/server/PlayerAdvancements.setSelectedTab(Lnet/minecraft/advancements/AdvancementHolder;)V",
@@ -3467,6 +3469,9 @@
         "net/minecraft/world/entity/player/Player.aiStep()V": {
             "26.3": "sha256:fa19c95007cbc7f9487094ca0aafb10e3b63cafda595bd22171940a92230759f"
         },
+        "net/minecraft/world/entity/player/Player.canCriticalAttack(Lnet/minecraft/world/entity/Entity;)Z": {
+            "26.3": "sha256:60cb548e7b698a2af082cf941e2a76a5748334ab745f057b6b19f9731fd1c353"
+        },
         "net/minecraft/world/entity/player/Player.getBaseExperienceReward(Lnet/minecraft/server/level/ServerLevel;)I": {
             "26.3": "sha256:bdb31934596cfd2151677587898c1a7c737ecb34f6b4391b45bb9eaab4d17e8e",
             "26.4-pre-1": "sha256:bdb31934596cfd2151677587898c1a7c737ecb34f6b4391b45bb9eaab4d17e8e"
@@ -3480,6 +3485,9 @@
         },
         "net/minecraft/world/entity/player/Player.hurtServer(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/damagesource/DamageSource;F)Z": {
             "26.3": "sha256:d246c96b9ef9b9ca5e76a6204780c761b76dad537864ea9eb706b72057c20680"
+        },
+        "net/minecraft/world/entity/player/Player.isMobilityRestricted()Z": {
+            "26.3": "sha256:9a8ffc194c9aada5c2311de4755d16a0cd5e1c185942ee25021051aca1e3155b"
         },
         "net/minecraft/world/entity/player/Player.onEnchantmentPerformed(Lnet/minecraft/world/item/ItemStack;I)V": {
             "26.3": "sha256:c9a28cb8e38355e4cfec50958bed5caefd527908c21e9d7d4d7605cd9d102084"
