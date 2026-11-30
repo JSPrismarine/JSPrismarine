@@ -723,6 +723,36 @@ const regenerationRuleScenario: BehaviorScenario<GameplaySubject> = {
     }
 };
 
+const mobDropsRuleScenario: BehaviorScenario<GameplaySubject> = {
+    name: 'mob-drops-rule',
+    java: 'A mob that dies drops its loot while mob_drops holds, a cow its beef, and nothing once the rule is off.',
+    reference: 'Java LivingEntity.dropAllDeathLoot and the mob_drops game rule',
+    subjects: () => [subject('game_rule', 'minecraft:mob_drops')],
+    idOf: (entry) => entry.id,
+    aspects: () => ['effect'],
+    run: () => {
+        const { runtime, world } = realStack();
+        const dropsOnDeath = (on: boolean) => {
+            world.gameRules.set('minecraft:mob_drops', on);
+            const cow = runtime.spawn('minecraft:cow', { x: 46_000.5, y: 64, z: 46_000.5 });
+            if (cow === undefined) return undefined;
+            const before = world.drops.length;
+            runtime.damage({ target: cow.id, cause: 'self_destruct', amount: 1000, source: { route: 'command' } });
+            const dropped = world.drops.slice(before).filter(({ item }) => item.identifier.endsWith('beef'));
+            if (cow.removed === undefined) runtime.remove(cow.id, 'parity mob drops scenario complete');
+            return dropped.length;
+        };
+        try {
+            const on = dropsOnDeath(true);
+            if (on === undefined) return 'the server spawned no cow';
+            if (on === 0) return 'a cow dropped no beef with the rule on';
+            return dropsOnDeath(false) === 0 ? undefined : 'a cow dropped beef with the rule off';
+        } finally {
+            world.gameRules.delete('minecraft:mob_drops');
+        }
+    }
+};
+
 /** Java's `Player.hurtServer` scaling of a mob's blow, per difficulty. */
 const JAVA_DIFFICULTY_SCALING: Readonly<Record<Difficulty, (amount: number) => number>> = {
     peaceful: () => 0,
@@ -995,6 +1025,7 @@ describeFamily(
                 scenarioGroup([damageTypeScenario]),
                 scenarioGroup([damageRuleScenario]),
                 scenarioGroup([regenerationRuleScenario]),
+                scenarioGroup([mobDropsRuleScenario]),
                 scenarioGroup(experienceOrbScenarios),
                 scenarioGroup(thunderScenarios),
                 scenarioGroup(itemEntityScenarios),
