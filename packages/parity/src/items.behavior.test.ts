@@ -494,7 +494,7 @@ const scenarios: readonly BehaviorScenario<ItemSubject>[] = [
     },
     {
         name: 'dye-colors-a-sheep',
-        aspects: () => ['use-on-entity'],
+        aspects: () => ['use-on-entity', 'minecraft:dye'],
         java: 'A dye used on a living, unsheared sheep of another color turns its wool that color and spends one; on a sheep already that color, or a sheared one, it does nothing.',
         reference: 'Java DyeItem.interactLivingEntity',
         subjects: () => javaItems().filter((item) => javaClassIsA(javaItemClassOf(item.javaId), 'DyeItem')),
@@ -1327,6 +1327,36 @@ const scenarios: readonly BehaviorScenario<ItemSubject>[] = [
                     return `${String(id)} has amplifier ${match.amplifier}, Java says ${String(field(effect, 'amplifier') ?? 0)}`;
             }
             return undefined;
+        }
+    },
+    {
+        name: 'use-remainder-returns',
+        aspects: () => ['minecraft:use_remainder'],
+        java: 'Finishing the last of a stack leaves its `use_remainder` in the slot; finishing one of several hands the remainder over and keeps the rest; a creative player gets none.',
+        reference: 'Java UseRemainder.convertIntoRemainder',
+        subjects: () => withComponent('minecraft:use_remainder'),
+        idOf: (subject) => subject.javaId,
+        run: (subject) => {
+            const remainder = field(subject.components['minecraft:use_remainder'], 'id');
+            if (typeof remainder !== 'string') return 'Java names no remainder';
+            const mapped = javaItemToBedrock(remainder);
+            if (mapped.kind !== 'mapped') return `the remainder ${remainder} has no Bedrock item`;
+            const expected = mapped.bedrock.identifier;
+            const finish = (count: number, creative = false) => {
+                current = createTestWorld({ state: { creative } });
+                const stack = new ItemStack(registry().holder(subject.bedrock), count);
+                return stack.type.hooks.dispatchFirst('onConsume', { itemStack: stack, source: player });
+            };
+            const last = finish(1);
+            if (last?.stack?.identifier !== expected)
+                return `finishing the last one leaves ${String(last?.stack?.identifier)}, Java ${expected}`;
+            const several = finish(2);
+            if (several?.stack?.identifier !== subject.bedrock || several.stack.count !== 1)
+                return 'finishing one of two does not keep the other';
+            if (current.performed('give-item')[0]?.item.identifier !== expected)
+                return `finishing one of two hands over no ${expected}`;
+            const creative = finish(1, true);
+            return creative?.stack?.identifier === subject.bedrock ? undefined : 'a creative player gets the remainder';
         }
     },
     {
