@@ -8,6 +8,7 @@ import {
 import type { FamilyHarness } from '@jsprismarine/block-behaviors';
 import { createVoxelWorld } from '@jsprismarine/block-behaviors';
 import { analogOutputOf } from '@jsprismarine/block-behaviors/rules/analog';
+import { ROD_POWER_TICKS, strikeLightning } from '@jsprismarine/block-behaviors/rules/lightning';
 import { signStateOf } from '@jsprismarine/block-behaviors/rules/sign';
 import { performPull, performPush, planPush } from '@jsprismarine/block-behaviors/rules/piston';
 import { spreadLiquid } from '@jsprismarine/block-behaviors/rules/fluid';
@@ -58,6 +59,7 @@ import {
 import type { BehaviorAspect, BehaviorScenario } from './behaviorScenarios.ts';
 import { measureScenarios, reportCoverage, scenarioGroup } from './behaviorScenarios.ts';
 import { FAMILIES } from './families.ts';
+import { javaOperations, pinnedJavaClass } from './javaClassFile.ts';
 import { createCircuit } from './blockScenarios/circuit.ts';
 import { creativeBreakScenarios } from './blockScenarios/creativeBreak.ts';
 import { blockPropertyScenarios, hasMapColor, javaBlockRows } from './blockScenarios/properties.ts';
@@ -1481,6 +1483,41 @@ const blockScenarios: readonly BehaviorScenario<BlockSubject>[] = [
         }
     },
     {
+        name: 'rod-strike-pulse',
+        java: 'A lightning rod that lightning strikes powers for the 8 ticks LightningRodBlock.onLightningStrike schedules, and its tick turns it off again.',
+        reference: 'Java LightningRodBlock.onLightningStrike and tick, read from the pinned jar',
+        subjects: () =>
+            named(
+                ...['', 'exposed_', 'weathered_', 'oxidized_'].flatMap((stage) => [
+                    `minecraft:${stage}lightning_rod`,
+                    `minecraft:waxed_${stage}lightning_rod`
+                ])
+            ),
+        idOf: (subject) => subject.javaId,
+        run: (subject) => {
+            const strike = pinnedJavaClass('net/minecraft/world/level/block/LightningRodBlock').find(
+                (method) => method.name === 'onLightningStrike'
+            );
+            if (strike === undefined) return 'the pinned LightningRodBlock declares no onLightningStrike';
+            const numbers = javaOperations(strike).flatMap((operation) =>
+                operation.kind === 'number' ? [operation.value] : []
+            );
+            if (!numbers.includes(ROD_POWER_TICKS)) return `Java's rod no longer powers for ${ROD_POWER_TICKS} ticks`;
+
+            const harness = bind(subject);
+            harness.dimension.set(BELOW, 'minecraft:stone');
+            harness.dimension.set(ORIGIN, subject.bedrock, { ...subject.states, powered_bit: false });
+            strikeLightning(harness.dimension, { ...ORIGIN, y: ORIGIN.y + 1 }, false);
+            if (harness.dimension.stateAt(ORIGIN, 'powered_bit') !== true) return 'the strike left the rod unpowered';
+            const tick = harness.dimension.scheduled.find((entry) => entry.position.y === ORIGIN.y);
+            if (tick?.delay !== ROD_POWER_TICKS) return `the rod scheduled its tick after ${tick?.delay} ticks`;
+            harness.tick(ORIGIN);
+            return harness.dimension.stateAt(ORIGIN, 'powered_bit') === false
+                ? undefined
+                : 'the rod stayed powered after its tick';
+        }
+    },
+    {
         name: 'lamp-follows-power',
         java: 'A redstone lamp lights when powered and goes out when power is removed.',
         reference: 'Java RedstoneLampBlock neighborChanged',
@@ -2491,6 +2528,7 @@ const SCENARIO_ASPECTS: Readonly<Record<string, readonly string[]>> = {
     'leaves-decay': ['random-tick'],
     'leaves-distance': ['scheduled-tick', 'neighbor-update'],
     'coral-dies-dry': ['scheduled-tick'],
+    'rod-strike-pulse': ['scheduled-tick'],
     'lamp-follows-power': ['neighbor-update'],
     'wire-fades-from-its-source': ['neighbor-update'],
     'wire-climbs-a-step': ['neighbor-update'],
