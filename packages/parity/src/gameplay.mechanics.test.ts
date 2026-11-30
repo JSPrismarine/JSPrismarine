@@ -71,6 +71,7 @@ import { FALL_GRACE, VOID_DAMAGE, VOID_DEPTH, VOID_INTERVAL } from '@jsprismarin
 import { jumpBoostFallAllowance, land, trackFall } from '@jsprismarine/prismarine/entity/playerFall';
 import { luckOf } from '@jsprismarine/prismarine/entity/luck';
 import { anvilPreview } from '@jsprismarine/prismarine/enchantment/anvil';
+import { enchantingRows } from '@jsprismarine/prismarine/enchantment/enchantingTable';
 import { breathe } from '@jsprismarine/prismarine/entity/playerBreath';
 import { effectAttackDamage } from '@jsprismarine/prismarine/entity/effectAttackDamage';
 import { javaOperations, numericConstants, pinnedJavaClass } from './javaClassFile.ts';
@@ -726,6 +727,29 @@ const anvilScenario: BehaviorScenario<GameplaySubject> = {
             const java = Math.min(max, a + b + Math.floor((max * 12) / 100));
             if (joined.durability !== java)
                 return `pickaxes at ${a} and ${b} join at ${joined.durability} durability, Java ${java}`;
+        }
+        return undefined;
+    }
+};
+
+const enchantingScenario: BehaviorScenario<GameplaySubject> = {
+    name: 'enchanting-table-costs',
+    java: "Each of an enchanting table's three rows draws its own cost, the last never under twice the bookshelves around it, so fifteen bookshelves always offer 30 levels in the last row; with none, no row costs more than 8, and a row cheaper than its own number is blank.",
+    reference: 'Java EnchantmentHelper.getEnchantmentCost and EnchantmentMenu.slotsChanged',
+    subjects: () => [subject('mechanic', 'enchanting')],
+    idOf: (entry) => entry.id,
+    aspects: () => ['behavior'],
+    run: () => {
+        const content = serverContent();
+        const pickaxe = new Item({ name: 'minecraft:diamond_pickaxe', content });
+        for (let seed = 1; seed <= 40; seed++) {
+            const full = enchantingRows(content.enchantments, pickaxe, seed, 15).map((row) => row.cost);
+            if (full[2] !== 30)
+                return `fifteen bookshelves offer ${full.join(', ')} with seed ${seed}, Java ends at 30`;
+            const bare = enchantingRows(content.enchantments, pickaxe, seed, 0).map((row) => row.cost);
+            // `EnchantmentMenu` blanks a row whose cost is under its number, counting from 1.
+            if (bare.some((cost, row) => cost !== 0 && (cost > 8 || cost < row + 1)))
+                return `no bookshelves offer ${bare.join(', ')} with seed ${seed}, Java a blank or up to 8`;
         }
         return undefined;
     }
@@ -2162,6 +2186,7 @@ describeFamily(
                 scenarioGroup([weatherScenario]),
                 scenarioGroup([freezingScenario]),
                 scenarioGroup([anvilScenario]),
+                scenarioGroup([enchantingScenario]),
                 scenarioGroup([hurtExhaustionScenario]),
                 scenarioGroup([difficultyScenario]),
                 scenarioGroup([damageTypeScenario]),
