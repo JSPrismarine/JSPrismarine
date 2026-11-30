@@ -77,7 +77,8 @@ const DUMPERS = [
         extra: ['--all', ...placementClasses]
     },
     { name: 'shape', className: 'DumpShapeVectors', file: 'shape.json', takes: 'file', extra: [] },
-    { name: 'signal', className: 'DumpSignalVectors', file: 'signal.json', takes: 'file', extra: [] }
+    { name: 'signal', className: 'DumpSignalVectors', file: 'signal.json', takes: 'file', extra: [] },
+    { name: 'analog', className: 'DumpAnalogVectors', file: 'analog.json', takes: 'file', extra: [] }
 ];
 
 // `--only <name>` runs one dumper, such as `--only shape`, and leaves the other vectors as they are.
