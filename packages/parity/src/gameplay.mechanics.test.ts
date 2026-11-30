@@ -64,6 +64,7 @@ import { enchantmentProtection } from '@jsprismarine/prismarine/enchantment/miti
 import { bindFamily, VANILLA_BLOCK_FAMILIES } from '@jsprismarine/block-behaviors';
 import { applyUnbreaking } from '@jsprismarine/item-behaviors';
 import { rollBlockDrops } from '@jsprismarine/prismarine/block/blockLoot';
+import { lootDamageSource, rollMobDrops } from '@jsprismarine/prismarine/entity/mobLoot';
 import { behaviorFor } from '@jsprismarine/blocks';
 import { canCriticalAttack } from '@jsprismarine/prismarine/entity/criticalHit';
 import { armorReduced, INVULNERABILITY_TICKS } from '@jsprismarine/prismarine/entity/Damage';
@@ -1226,6 +1227,43 @@ const lootEnchantmentScenario: BehaviorScenario<GameplaySubject> = {
     }
 };
 
+const lootingScenario: BehaviorScenario<GameplaySubject> = {
+    name: 'looting-on-mob-loot',
+    java: 'A zombie a player kills drops 0 to 2 rotten flesh, and Looting III adds round(3 times a uniform draw) more, so 0 to 5 with a mean of 2.5 against 1 without it.',
+    reference: 'Java EnchantedCountIncreaseFunction over data/minecraft/loot_table/entities/zombie.json',
+    subjects: () => [subject('enchantment', 'minecraft:looting')],
+    idOf: (entry) => entry.id,
+    aspects: () => ['effect'],
+    run: () => {
+        const content = serverContent();
+        const flesh = (enchantments: Record<string, number>, random: ReturnType<typeof seededRandom>) => {
+            const sword = new Item({ name: 'minecraft:diamond_sword', enchantments });
+            const player = {
+                getType: () => 'minecraft:player',
+                getPosition: () => ({ getX: () => 0, getY: () => 64, getZ: () => 0 }),
+                n: () => ({ getItemInHand: () => sword })
+            };
+            const damage = lootDamageSource(content, { cause: DamageCause.Attack, attacker: player, projectile: null });
+            return rollMobDrops(content, 'minecraft:zombie', { ...(damage === undefined ? {} : { damage }), random })
+                .filter((drop) => drop.identifier.endsWith('rotten_flesh'))
+                .reduce((total, drop) => total + drop.count, 0);
+        };
+        const sample = (enchantments: Record<string, number>, seed: number) => {
+            const random = seededRandom(seed);
+            return Array.from({ length: 3000 }, () => flesh(enchantments, random));
+        };
+        const mean = (counts: readonly number[]) => counts.reduce((total, count) => total + count, 0) / counts.length;
+        const bare = sample({}, 3);
+        if (Math.abs(mean(bare) - 1) > 0.1) return `a plain kill dropped ${mean(bare)} rotten flesh on average, Java 1`;
+        const looted = sample({ 'minecraft:looting': 3 }, 5);
+        if (Math.max(...looted) !== 5 || Math.min(...looted) !== 0)
+            return `Looting III dropped ${Math.min(...looted)} to ${Math.max(...looted)} rotten flesh, Java 0 to 5`;
+        return Math.abs(mean(looted) - 2.5) < 0.1
+            ? undefined
+            : `Looting III dropped ${mean(looted)} on average, Java 2.5`;
+    }
+};
+
 /** Java's `Player.hurtServer` scaling of a mob's blow, per difficulty. */
 const JAVA_DIFFICULTY_SCALING: Readonly<Record<Difficulty, (amount: number) => number>> = {
     peaceful: () => 0,
@@ -1507,6 +1545,7 @@ describeFamily(
                 scenarioGroup([enchantmentAttributeScenario]),
                 scenarioGroup([unbreakingScenario]),
                 scenarioGroup([lootEnchantmentScenario]),
+                scenarioGroup([lootingScenario]),
                 scenarioGroup(experienceOrbScenarios),
                 scenarioGroup(thunderScenarios),
                 scenarioGroup(itemEntityScenarios),

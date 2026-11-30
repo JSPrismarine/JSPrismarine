@@ -1275,6 +1275,11 @@
                 "import": "./dist/entity/data/itemSteering.js",
                 "module": "./dist/entity/data/itemSteering.js"
             },
+            "./entity/mobLoot": {
+                "types": "./dist/entity/mobLoot.d.ts",
+                "import": "./dist/entity/mobLoot.js",
+                "module": "./dist/entity/mobLoot.js"
+            },
             "./entity/PortalContact": {
                 "types": "./dist/entity/PortalContact.d.ts",
                 "import": "./dist/entity/PortalContact.js",
@@ -1776,6 +1781,10 @@
         "./entity/playerHunger": {
             "jsprismarine:dist": "./dist/entity/playerHunger.js",
             "default": "./src/entity/playerHunger.ts"
+        },
+        "./entity/mobLoot": {
+            "jsprismarine:dist": "./dist/entity/mobLoot.js",
+            "default": "./src/entity/mobLoot.ts"
         },
         "./entity/PortalContact": {
             "jsprismarine:dist": "./dist/entity/PortalContact.js",
