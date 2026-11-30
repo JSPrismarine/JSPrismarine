@@ -14,7 +14,13 @@ import { isWater } from '../identifiers';
 import { isHoneycomb, isIgniter } from '../rules/heldItem';
 import { placedRotationSegment } from '../rules/javaPlacement';
 import { placementFacing, placementLookingVertical } from '../rules/placement';
-import { breakBlock, isAttachedToward, popWithoutAttachment, popWithoutSupport } from '../rules/support';
+import {
+    breakBlock,
+    isAttachedToward,
+    popTorchWithoutSupport,
+    popWithoutAttachment,
+    popWithoutSupport
+} from '../rules/support';
 import { bareName, hasState, setStates, stateBoolean, stateNumber, stateString } from '../state';
 import type { HorizontalFace } from '../geometry';
 import type { WorldActions } from '../world';
@@ -265,7 +271,7 @@ export const torchFamily = defineFamily(
     'Reads torch_facing_direction to find the face it stands on and pops when that face stops holding it.',
     {
         onNeighborChanged: (event, world) => {
-            popWithoutSupport(
+            popTorchWithoutSupport(
                 world,
                 event.block,
                 torchSupport(stateString(event.block, 'torch_facing_direction', 'top'))

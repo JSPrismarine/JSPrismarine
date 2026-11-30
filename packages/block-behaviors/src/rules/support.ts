@@ -107,6 +107,18 @@ export const popWithoutAttachment = (
     return true;
 };
 
+/**
+ * Breaks a torch its Java survival rule no longer holds: a standing torch needs the block below
+ * to hold the center of its top face, and a wall torch a sturdy face on the block it hangs on,
+ * as `BaseTorchBlock.canSurvive` and `WallTorchBlock.canSurvive` ask.
+ *
+ * @param support - The face toward the block holding the torch: down for a standing torch.
+ * @returns True when the torch popped.
+ * @javaSource WallTorchBlock.canSurvive(Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;)Z
+ */
+export const popTorchWithoutSupport = (world: WorldActions, block: HookBlock, support: BlockFace): boolean =>
+    popWithoutAttachment(world, block, support, support === 'down' ? 'center' : 'full');
+
 /** Removes a block, drops what it leaves behind and tells its neighbors. */
 export const breakBlock = (
     world: WorldActions,

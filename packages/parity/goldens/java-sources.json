@@ -69,6 +69,7 @@
         "BaseCoralWallFanBlock.getStateForPlacement": "net/minecraft/world/level/block/BaseCoralWallFanBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;",
         "BasePressurePlateBlock.canSurvive": "net/minecraft/world/level/block/BasePressurePlateBlock.canSurvive(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;)Z",
         "BaseRailBlock.getStateForPlacement": "net/minecraft/world/level/block/BaseRailBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;",
+        "BaseRailBlock.shouldBeRemoved": "net/minecraft/world/level/block/BaseRailBlock.shouldBeRemoved(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/Level;Lnet/minecraft/world/level/block/state/properties/RailShape;)Z",
         "BaseTorchBlock.canSurvive": "net/minecraft/world/level/block/BaseTorchBlock.canSurvive(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;)Z",
         "Bee$BeeWanderGoal.findPos": "net/minecraft/world/entity/animal/bee/Bee$BeeWanderGoal.findPos()Lnet/minecraft/world/phys/Vec3;",
         "BeehiveBlock.getStateForPlacement": "net/minecraft/world/level/block/BeehiveBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;",
@@ -714,6 +715,7 @@
         "RandomStrollGoal.DEFAULT_INTERVAL": "net/minecraft/world/entity/ai/goal/RandomStrollGoal.DEFAULT_INTERVAL",
         "Ravager.roar": "net/minecraft/world/entity/monster/Ravager.roar()V",
         "RedStoneOreBlock.interact": "net/minecraft/world/level/block/RedStoneOreBlock.interact(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;)V",
+        "RedstoneWireBlock.canSurviveOn": "net/minecraft/world/level/block/RedstoneWireBlock.canSurviveOn(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;)Z",
         "RedstoneWireEvaluator.getIncomingWireSignal": "net/minecraft/world/level/redstone/RedstoneWireEvaluator.getIncomingWireSignal(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;)I",
         "RemoteChatSession$Data.STREAM_CODEC": "net/minecraft/network/chat/RemoteChatSession$Data.STREAM_CODEC",
         "RepeaterBlock.getStateForPlacement": "net/minecraft/world/level/block/RepeaterBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;",
@@ -952,6 +954,7 @@
         "WallSignBlock.canSurvive": "net/minecraft/world/level/block/WallSignBlock.canSurvive(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;)Z",
         "WallSignBlock.getStateForPlacement": "net/minecraft/world/level/block/WallSignBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;",
         "WallSkullBlock.getStateForPlacement": "net/minecraft/world/level/block/WallSkullBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;",
+        "WallTorchBlock.canSurvive(Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;)Z": "net/minecraft/world/level/block/WallTorchBlock.canSurvive(Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;)Z",
         "Warden.canTargetEntity": "net/minecraft/world/entity/monster/warden/Warden.canTargetEntity(Lnet/minecraft/world/entity/Entity;)Z",
         "Warden.finalizeSpawn": "net/minecraft/world/entity/monster/warden/Warden.finalizeSpawn(Lnet/minecraft/world/level/ServerLevelAccessor;Lnet/minecraft/world/DifficultyInstance;Lnet/minecraft/world/entity/EntitySpawnReason;Lnet/minecraft/world/entity/SpawnGroupData;)Lnet/minecraft/world/entity/SpawnGroupData;",
         "Warden.FOLLOW_RANGE": "net/minecraft/world/entity/monster/warden/Warden.FOLLOW_RANGE",
@@ -3641,6 +3644,9 @@
         "net/minecraft/world/level/block/BaseRailBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;": {
             "26.3": "sha256:8ebdd63c9c739ebfb6122a727b9a005ee0799dc040853353c66d1ab052576d5c"
         },
+        "net/minecraft/world/level/block/BaseRailBlock.shouldBeRemoved(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/Level;Lnet/minecraft/world/level/block/state/properties/RailShape;)Z": {
+            "26.3": "sha256:8f3385e42a57dd21e538d1c0fa4cddc617297a40d84a049659285844417f526c"
+        },
         "net/minecraft/world/level/block/BaseTorchBlock.canSurvive(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;)Z": {
             "26.3": "sha256:713521d67787a5da7d707cacc7184b05b7f67c6a23479dc600ad4bceca55f040"
         },
@@ -3964,6 +3970,9 @@
         "net/minecraft/world/level/block/RedStoneOreBlock.interact(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;)V": {
             "26.3": "sha256:e134afcc098c49f885f610f7c2628f8ea9c3ddf6d08e61d7d5c6d9bd65a6d537"
         },
+        "net/minecraft/world/level/block/RedstoneWireBlock.canSurviveOn(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;)Z": {
+            "26.3": "sha256:5dd79b3fcc97567f295ba3d7bbd8219a9a321e67553b473e8c14e6d78508e3bf"
+        },
         "net/minecraft/world/level/block/RepeaterBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;": {
             "26.3": "sha256:15b732bc25e6f95afad731138b6b4afdad40575663b528f39dec8a200ea61b3d",
             "26.4-pre-1": "sha256:15b732bc25e6f95afad731138b6b4afdad40575663b528f39dec8a200ea61b3d"
@@ -4120,6 +4129,9 @@
         "net/minecraft/world/level/block/WallSkullBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;": {
             "26.3": "sha256:4b8ab116950d903368f4ec0e44752710e9959f6f778b3a71df5467086f9ab9f7",
             "26.4-pre-1": "sha256:4b8ab116950d903368f4ec0e44752710e9959f6f778b3a71df5467086f9ab9f7"
+        },
+        "net/minecraft/world/level/block/WallTorchBlock.canSurvive(Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;)Z": {
+            "26.3": "sha256:9ce4d5fb43da36da313e0f297cea794663710f5c81162ebbaed8d83d0ff21ef7"
         },
         "net/minecraft/world/level/block/WebBlock.entityInside(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/entity/InsideBlockEffectApplier;Z)V": {
             "26.3": "sha256:55fd0966050f4fda0ded189ed7ee200b6fdc72ba31570e59a92dbdbf59cdf679",

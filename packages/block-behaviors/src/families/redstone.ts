@@ -8,7 +8,7 @@
  */
 import { BLOCK_FACES } from '@jsprismarine/blocks';
 import type { BlockFace, HookBlock } from '@jsprismarine/blocks';
-import { javaBlockStates } from '@jsprismarine/mapping';
+import { bedrockBlockStateToJava, javaBlockStates } from '@jsprismarine/mapping';
 
 import { defineFamily } from '../family';
 import {
@@ -39,10 +39,10 @@ import { placementFacing } from '../rules/placement';
 import {
     attachmentFaceOf,
     isAttachedToward,
-    isSolidSupport,
+    isFaceSturdyAt,
     popBlock,
-    popWithoutAttachment,
-    popWithoutSupport
+    popTorchWithoutSupport,
+    popWithoutAttachment
 } from '../rules/support';
 import { bareName, hasState, setStates, sibling, stateBoolean, stateNumber, stateString } from '../state';
 import type { BlockWorld, WorldActions } from '../world';
@@ -556,13 +556,13 @@ export const redstoneFamily = defineFamily(
                 return;
             }
             if (name === TORCH_PAIR.on || name === TORCH_PAIR.off) {
-                if (popWithoutSupport(world, block, torchSupportFace(block))) return;
+                if (popTorchWithoutSupport(world, block, torchSupportFace(block))) return;
                 scheduleTorchToggle(world, block);
                 for (const direction of BLOCK_FACES) world.notifyNeighbors(offset(block.position, direction));
                 return;
             }
             if (name === 'redstone_wire') {
-                if (popWithoutSupport(world, block)) return;
+                if (popWireWithoutSupport(world, block)) return;
                 updateWire(world, block);
                 // The wires a step up or down beside it meet it through a corner, and hear about it
                 // through the neighbors of its four sides, Java's `updateIndirectNeighbourShapes`.
@@ -601,14 +601,14 @@ export const redstoneFamily = defineFamily(
             const name = bareName(block.identifier);
 
             if (isRepeater(block.identifier) || isComparator(block.identifier)) {
-                // Java's DiodeBlock.canSurvive needs a rigid block below a repeater or comparator.
-                if (event.face === 'down' && popWithoutSupport(world, block)) return;
+                // Java's DiodeBlock.canSurvive needs a block below that holds a rigid block.
+                if (event.face === 'down' && popWithoutAttachment(world, block, 'down', 'rigid')) return;
                 scheduleDiodeUpdate(world, block);
                 return;
             }
 
             if (name === 'redstone_wire') {
-                if (popWithoutSupport(world, block)) return;
+                if (popWireWithoutSupport(world, block)) return;
                 updateWire(world, block);
                 return;
             }
@@ -671,7 +671,7 @@ export const redstoneFamily = defineFamily(
             }
 
             if (name.endsWith('_torch')) {
-                if (popWithoutSupport(world, block, torchSupportFace(block))) return;
+                if (popTorchWithoutSupport(world, block, torchSupportFace(block))) return;
                 scheduleTorchToggle(world, block);
             }
         },
@@ -1001,16 +1001,44 @@ const checkDetectorRail = (world: WorldActions, block: HookBlock): void => {
 
 const isDetectorRail = (identifier: string): boolean => bareName(identifier) === 'detector_rail';
 
+/**
+ * Breaks a wire with nothing to lie on, Java's `RedstoneWireBlock.canSurviveOn`: a sturdy top
+ * face below, or a hopper.
+ *
+ * @javaSource RedstoneWireBlock.canSurviveOn
+ */
+const popWireWithoutSupport = (world: WorldActions, block: HookBlock): boolean => {
+    if (bareName(world.getBlock(offset(block.position, 'down'))?.identifier ?? '') === 'hopper') return false;
+    return popWithoutAttachment(world, block, 'down', 'full');
+};
+
+/**
+ * Breaks a rail with nothing to hold it, Java's `BaseRailBlock.shouldBeRemoved`: a block below
+ * that holds a rigid block, and for a sloped rail the same of the block on its high side.
+ *
+ * @javaSource BaseRailBlock.shouldBeRemoved
+ */
+const popRailWithoutSupport = (world: WorldActions, block: HookBlock): boolean => {
+    if (popWithoutAttachment(world, block, 'down', 'rigid')) return true;
+    const java = bedrockBlockStateToJava(block.identifier, block.states);
+    const shape = java.kind === 'mapped' ? java.java.properties['shape'] : undefined;
+    const high = shape?.startsWith('ascending_') === true ? shape.slice('ascending_'.length) : undefined;
+    const side = HORIZONTAL_FACES.find((face) => face === high);
+    if (side === undefined || isFaceSturdyAt(world, offset(block.position, side), 'up', 'rigid')) return false;
+    popBlock(world, block);
+    return true;
+};
+
 /** The ten rail shapes, the power a powered rail carries, and the minecart a detector rail detects. */
 export const railFamily = defineFamily(
     'jsprismarine:rail',
     'Pops without a block below, sets rail_data_bit on the powered rails from the signal reaching them, and on a detector rail while a minecart is on it.',
     {
         onPlace: (event, world) => {
-            if (!isSolidSupport(world, offset(event.block.position, 'down'))) popWithoutSupport(world, event.block);
+            popRailWithoutSupport(world, event.block);
         },
         onNeighborChanged: (event, world) => {
-            popWithoutSupport(world, event.block);
+            popRailWithoutSupport(world, event.block);
         },
         // `DetectorRailBlock.entityInside`: a minecart moving onto an unpowered detector rail.
         onStepOn: (event, world) => {
