@@ -18,7 +18,7 @@
                 "movement_type": "push_pull"
             },
             "minecraft:display_name": "tile.red_mushroom_block.name",
-            "jsprismarine:behavior": "jsprismarine:plain_block",
+            "jsprismarine:behavior": "jsprismarine:huge_mushroom",
             "jsprismarine:block_properties": {
                 "friction": 0.6,
                 "random_tick": false,

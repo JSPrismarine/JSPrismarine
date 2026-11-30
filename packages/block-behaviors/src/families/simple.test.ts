@@ -5,7 +5,15 @@ import { describe, expect, it } from 'vitest';
 import { familyHooks } from '../family';
 import type { PlaceOptions } from '../harness';
 import { bindFamily, heldItem, silkTouchTool } from '../harness';
-import { chemistryFamily, glassFamily, inertFamily, logFamily, oreFamily, plainBlockFamily } from './simple';
+import {
+    chemistryFamily,
+    glassFamily,
+    hugeMushroomFamily,
+    inertFamily,
+    logFamily,
+    oreFamily,
+    plainBlockFamily
+} from './simple';
 
 const position = { x: 0, y: 0, z: 0 };
 
@@ -21,7 +29,7 @@ const requiresTool = {
 
 describe('plainBlockFamily', () => {
     it("turns a huge mushroom block's face inward against the same block, as Java's updateShape does", () => {
-        const harness = bindFamily(plainBlockFamily, 'minecraft:red_mushroom_block');
+        const harness = bindFamily(hugeMushroomFamily, 'minecraft:red_mushroom_block');
         const east = { x: 1, y: 0, z: 0 };
         const javaFaces = () => {
             const java = bedrockBlockStateToJava(

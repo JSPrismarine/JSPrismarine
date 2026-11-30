@@ -45,12 +45,21 @@ import {
 } from './plants';
 import { buttonFamily, pressurePlateFamily, railFamily, redstoneFamily } from './redstone';
 import { doubleSlabFamily, fenceFamily, paneFamily, slabFamily, stairsFamily, wallFamily } from './shapes';
-import { chemistryFamily, glassFamily, inertFamily, logFamily, oreFamily, plainBlockFamily } from './simple';
+import {
+    chemistryFamily,
+    glassFamily,
+    hugeMushroomFamily,
+    inertFamily,
+    logFamily,
+    oreFamily,
+    plainBlockFamily
+} from './simple';
 import { copperFamily, liquidFamily, portalFamily, sculkFamily } from './world';
 
 /** Every vanilla block behavior family, in the order they are registered. */
 export const VANILLA_BLOCK_FAMILIES: readonly BlockFamily[] = [
     plainBlockFamily,
+    hugeMushroomFamily,
     inertFamily,
     glassFamily,
     logFamily,

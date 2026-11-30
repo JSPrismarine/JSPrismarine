@@ -9,7 +9,7 @@ import { bedrockBlockStateToJava, javaBlockStateToBedrock } from '@jsprismarine/
 import { defineFamily } from '../family';
 import { centerOf } from '../geometry';
 import { hasSilkTouch } from '../rules/heldItem';
-import { bareName, hasState, sibling } from '../state';
+import { bareName, sibling } from '../state';
 import type { ItemDrop, WorldActions } from '../world';
 import { dropAll, dropSelf } from './shared';
 
@@ -69,16 +69,28 @@ const turnHugeMushroomFace = (world: WorldActions, block: HookBlock, face: Block
     world.setBlock(block.position, turned.bedrock.name, { ...turned.bedrock.states });
 };
 
-/** A full cube with nothing to decide but what it drops, and a huge mushroom block's faces. */
-export const plainBlockFamily = defineFamily(
-    'jsprismarine:plain_block',
-    'A full cube that proposes itself as its drop; the content break host applies the correct-tool rule. A huge mushroom block turns a face inward against the same block.',
+/**
+ * A huge mushroom's cap and stem blocks. Their own family, so the plain blocks stay ones that
+ * react to no neighbor and the server tells them of none.
+ */
+export const hugeMushroomFamily = defineFamily(
+    'jsprismarine:huge_mushroom',
+    'Turns a face of a huge mushroom block inward against the same block, and proposes the block as its drop for the loot table to decide.',
     {
         onNeighborChanged: (event, world) => {
-            if (hasState(event.block, 'huge_mushroom_bits')) {
-                turnHugeMushroomFace(world, event.block, event.face, event.neighbor);
-            }
+            turnHugeMushroomFace(world, event.block, event.face, event.neighbor);
         },
+        onBreak: (event, world) => {
+            dropSelf(world, event.brokenBlock);
+        }
+    }
+);
+
+/** A full cube with nothing to decide but what it drops. */
+export const plainBlockFamily = defineFamily(
+    'jsprismarine:plain_block',
+    'A full cube that proposes itself as its drop; the content break host applies the correct-tool rule.',
+    {
         onBreak: (event, world) => {
             dropSelf(world, event.brokenBlock);
         }

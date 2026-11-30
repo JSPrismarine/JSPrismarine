@@ -97,16 +97,15 @@ export const BLOCK_FAMILIES: readonly BlockFamilyRule[] = [
         contains: ['hard_glass', 'hard_', 'chemistry_table', 'colored_torch_', 'underwater_torch', 'underwater_tnt']
     },
     { behavior: 'jsprismarine:liquid', exact: ['water', 'flowing_water', 'lava', 'flowing_lava', 'bubble_column'] },
+    // Ahead of the plant family, which would catch a huge mushroom's cap and stem by name.
+    { behavior: 'jsprismarine:huge_mushroom', exact: ['brown_mushroom_block', 'red_mushroom_block', 'mushroom_stem'] },
     {
-        // Full blocks whose names the plant, stalk and climbing families below would catch: a
-        // huge mushroom's cap and stem, mangrove roots, a chain and the bamboo and kelp blocks
+        // Full blocks whose names the plant, stalk and climbing families below would catch:
+        // mangrove roots, a chain and the bamboo and kelp blocks
         // stand without support in Java, as their `updateShape` and `canSurvive` decide nothing
         // about it.
         behavior: 'jsprismarine:plain_block',
         exact: [
-            'brown_mushroom_block',
-            'red_mushroom_block',
-            'mushroom_stem',
             'mangrove_roots',
             'iron_chain',
             'chain',
