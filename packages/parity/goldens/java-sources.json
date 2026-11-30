@@ -601,6 +601,7 @@
         "LivingEntity.getFlyingSpeed": "net/minecraft/world/entity/LivingEntity.getFlyingSpeed()F",
         "LivingEntity.getFrictionInfluencedSpeed": "net/minecraft/world/entity/LivingEntity.getFrictionInfluencedSpeed(F)F",
         "LivingEntity.getItemBlockingWith": "net/minecraft/world/entity/LivingEntity.getItemBlockingWith()Lnet/minecraft/world/item/ItemStack;",
+        "LivingEntity.getVisibilityPercent": "net/minecraft/world/entity/LivingEntity.getVisibilityPercent(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/Entity;)D",
         "LivingEntity.handleOnClimbable": "net/minecraft/world/entity/LivingEntity.handleOnClimbable(Lnet/minecraft/world/phys/Vec3;)Lnet/minecraft/world/phys/Vec3;",
         "LivingEntity.hasLineOfSight(Lnet/minecraft/world/entity/Entity;)Z": "net/minecraft/world/entity/LivingEntity.hasLineOfSight(Lnet/minecraft/world/entity/Entity;)Z",
         "LivingEntity.hurtServer": "net/minecraft/world/entity/LivingEntity.hurtServer(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/damagesource/DamageSource;F)Z",
@@ -3049,6 +3050,9 @@
         "net/minecraft/world/entity/LivingEntity.getItemBlockingWith()Lnet/minecraft/world/item/ItemStack;": {
             "26.3": "sha256:407961706750d548520a05f360278f6a4c12e3ff380ee17746344dd155265c0b",
             "26.4-pre-1": "sha256:407961706750d548520a05f360278f6a4c12e3ff380ee17746344dd155265c0b"
+        },
+        "net/minecraft/world/entity/LivingEntity.getVisibilityPercent(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/Entity;)D": {
+            "26.3": "sha256:73d8dd2bbb45e8da3da9fff5372f35ecece83a24baa57c2e485c2c461c8c66f2"
         },
         "net/minecraft/world/entity/LivingEntity.handleOnClimbable(Lnet/minecraft/world/phys/Vec3;)Lnet/minecraft/world/phys/Vec3;": {
             "26.3": "sha256:c180b71e5dffb23d79e74455253eb36e785c1efabd97767e85ee05dd91bf907c"

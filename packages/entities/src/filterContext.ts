@@ -130,6 +130,8 @@ export interface FilterItemView {
     enchantment?(name: string): number;
     /** Whether the stack carries the named item component. */
     hasComponent?(name: string): boolean;
+    /** The named item component as the stack or its type writes it, unparsed, or undefined. */
+    component?(name: string): unknown;
     /** Whether the stack has lost durability. */
     damaged?(): boolean;
 }

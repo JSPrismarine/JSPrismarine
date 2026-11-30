@@ -26,6 +26,11 @@
                 "import": "./dist/goals/shoulder.js",
                 "module": "./dist/goals/shoulder.js"
             },
+            "./visibility": {
+                "types": "./dist/visibility.d.ts",
+                "import": "./dist/visibility.js",
+                "module": "./dist/visibility.js"
+            },
             "./harness": {
                 "types": "./dist/harness.d.ts",
                 "import": "./dist/harness.js",
@@ -98,6 +103,10 @@
         "./goals/shoulder": {
             "jsprismarine:dist": "./dist/goals/shoulder.js",
             "default": "./src/goals/shoulder.ts"
+        },
+        "./visibility": {
+            "jsprismarine:dist": "./dist/visibility.js",
+            "default": "./src/visibility.ts"
         },
         "./harness": {
             "jsprismarine:dist": "./dist/harness.js",

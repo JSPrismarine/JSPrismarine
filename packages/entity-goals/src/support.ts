@@ -17,6 +17,7 @@ import { navigationProfile } from './navigation/profile';
 import type { NavigationView } from './navigation/view';
 import { distanceBetween, horizontalDistance } from './navigation/view';
 import type { GoalEvent, TargetEntityType } from './params';
+import { visibilityPercent } from './visibility';
 import { isRecord } from './params';
 import type { GoalMob, GoalWorld } from './world';
 import { emptyGoalWorld } from './world';
@@ -81,6 +82,9 @@ export const targetFamilies = (entries: readonly TargetEntityType[]): Set<string
     }
     return families;
 };
+
+/** The least distance Java's targeting reaches however hidden the target is. */
+const MIN_TARGET_REACH = 2;
 
 /**
  * Everything the 170 goals have in common, behind one object.
@@ -327,10 +331,20 @@ export class GoalSupport {
         return undefined;
     }
 
-    /** The `entity_types` entry that accepts the mob, or undefined when none does. */
+    /**
+     * The `entity_types` entry that accepts the mob, or undefined when none does.
+     *
+     * An entry reaches as far as Java's `TargetingConditions.test` lets a mob find its target:
+     * its `max_dist` scaled by how visible the mob is to this entity, and never less than two
+     * blocks.
+     *
+     * @javaSee TargetingConditions.test
+     */
     public entryFor(entries: readonly TargetEntityType[], mob: GoalMob): TargetEntityType | undefined {
+        const visibility = visibilityPercent(mob.view(), this.entity.type.identifier);
         for (const entry of entries) {
-            if (this.distanceTo(mob.position()) > entry.maxDistance) continue;
+            const reach = Math.max(entry.maxDistance * visibility, MIN_TARGET_REACH);
+            if (this.distanceTo(mob.position()) > reach) continue;
             if (entry.mustSee && !this.canSee(mob)) continue;
             if (!this.matches(entry.filters, mob)) continue;
             return entry;

@@ -91,6 +91,19 @@ describe('minecraft:behavior.nearest_attackable_target', () => {
         expect(harness.holderOf('look')).toBeUndefined();
     });
 
+    it("finds a sneaking player only within four fifths of an entry's max_dist", () => {
+        const sneaking = { is_sneaking: true };
+        const far = testMob('far', { x: 14, y: 0, z: 0 }, { families: ['player'], flags: sneaking });
+        const near = testMob('near', { x: 12, y: 0, z: 0 }, { families: ['player'], flags: sneaking });
+        const missed = targetingWorld({ mobs: [far] });
+        new GoalHarness({ goals: { 'minecraft:behavior.nearest_attackable_target': body }, world: missed }).tick();
+        const found = targetingWorld({ mobs: [near] });
+        new GoalHarness({ goals: { 'minecraft:behavior.nearest_attackable_target': body }, world: found }).tick();
+
+        expect(missed.writes).toEqual([]);
+        expect(found.writes).toEqual(['near']);
+    });
+
     it('ignores a candidate outside the radius', () => {
         const player = testMob('player', { x: 40, y: 0, z: 0 }, { families: ['player'] });
         const world = targetingWorld({ mobs: [player] });

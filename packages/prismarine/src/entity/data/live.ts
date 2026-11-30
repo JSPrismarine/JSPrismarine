@@ -105,7 +105,7 @@ import type { AdvancementRaiser } from '../../advancement/raise';
 import { itemDropOf, itemOfDrop } from '../../inventory/persistence';
 import type { DroppedItems, ItemStart } from './droppedItems';
 import { isDroppedItem, itemTuningOf, itemViewOf } from './droppedItems';
-import { filterDomainCapacity, filterDomainFill, filterDomainStack, filterItemOf } from './filterView';
+import { effectNamesOf, filterDomainCapacity, filterDomainFill, filterDomainStack, filterItemOf } from './filterView';
 import { ItemActor } from './itemActor';
 import { storedItemActorOf } from '../EntitySerializer';
 import type { StoredActor } from '../EntitySerializer';
@@ -120,6 +120,7 @@ interface FilteredPlayer {
     readonly gamemode: Gametype;
     isSneaking(): boolean;
     isSleeping(): boolean;
+    getStatusEffects?(): readonly { readonly id: string }[];
 }
 
 /** The live player's family and equipment, which `minecraft:interact` filters inspect. */
@@ -142,7 +143,9 @@ const playerFilterView = (player: FilteredPlayer): FilterEntityView => {
                   ? player.getTags()
                   : name === 'has_ability'
                     ? playerAbilityNames(player.gamemode)
-                    : undefined,
+                    : name === 'has_mob_effect'
+                      ? effectNamesOf(player.getStatusEffects?.() ?? [])
+                      : undefined,
         flag: (name) => {
             if (name === 'is_sneaking' || name === 'is_sneak_held') return player.isSneaking();
             if (name === 'is_sleeping') return player.isSleeping();

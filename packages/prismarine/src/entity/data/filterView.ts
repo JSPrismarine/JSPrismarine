@@ -106,6 +106,12 @@ export const filterDomainFill = (inventory: EntityInventory, slot: EquipmentSlot
     return { filled, capacity };
 };
 
+/** The names `has_mob_effect` matches for a set of effects: each namespaced, and each bare. */
+export const effectNamesOf = (effects: readonly { readonly id: string }[]): readonly string[] => {
+    const identifiers = effects.map((effect) => effect.id);
+    return [...identifiers, ...identifiers.map((identifier) => identifier.slice(identifier.indexOf(':') + 1))];
+};
+
 /** What an entity filter reads from one equipment or inventory slot that holds a stack. */
 export const filterItemOf = (item: Item | null | undefined): FilterItemView | undefined =>
     item === undefined || item === null
@@ -116,6 +122,7 @@ export const filterItemOf = (item: Item | null | undefined): FilterItemView | un
               tags: () => item.getTags(),
               enchantment: (name) => item.getEnchantmentLevel(name),
               hasComponent: (name) => item.hasComponent(name),
+              component: (name) => item.rawComponent(name),
               damaged: () => item.getMaxDurability() > 0 && item.getDurability() < item.getMaxDurability()
           };
 
@@ -162,10 +169,7 @@ export const entityFilterViewOf = (body: MobBody, scene: EntityScene): FilterEnt
         // The families of the rider in the first seat, which steers: a zombie on a zombie horse.
         if (name === 'is_controlling_passenger_family')
             return scene.ridersOf(body)[0]?.view().names?.('is_family') ?? [];
-        if (name === 'has_mob_effect') {
-            const effects = [...body.statusEffects.keys()];
-            return [...effects, ...effects.map((identifier) => identifier.slice(identifier.indexOf(':') + 1))];
-        }
+        if (name === 'has_mob_effect') return effectNamesOf([...body.statusEffects.values()]);
         return undefined;
     },
     equipment: (slot, index) => filterItemOf(filterDomainStack(body.inventory, slot, index)),

@@ -4354,6 +4354,11 @@
             "reason": "LivingEntity.computeModifiedFriction changed its bytecode in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/prismarine/src/entity/data/EntityRuntime.ts then.",
             "reference": "Java 26.4-pre-1"
         },
+        "preview:LivingEntity.getVisibilityPercent": {
+            "kind": "deferred",
+            "reason": "LivingEntity.getVisibilityPercent changed its bytecode in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/entity-goals/src/visibility.ts then.",
+            "reference": "Java 26.4-pre-1"
+        },
         "preview:LivingEntity.handleOnClimbable": {
             "kind": "deferred",
             "reason": "LivingEntity.handleOnClimbable changed its bytecode in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/prismarine/src/entity/data/EntityRuntime.ts then.",
