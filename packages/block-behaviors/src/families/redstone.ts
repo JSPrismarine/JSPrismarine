@@ -7,7 +7,7 @@
  * they have in common is the power model in `rules/redstone.ts`.
  */
 import { BLOCK_FACES } from '@jsprismarine/blocks';
-import type { BlockFace, HookBlock } from '@jsprismarine/blocks';
+import type { BlockFace, HookBlock, HookItem } from '@jsprismarine/blocks';
 import { bedrockBlockStateToJava, javaBlockStates } from '@jsprismarine/mapping';
 
 import { defineFamily } from '../family';
@@ -802,10 +802,24 @@ export const redstoneFamily = defineFamily(
                 case 'jukebox': {
                     const data = world.getBlockData(block.position);
                     const record = data?.items?.[0];
-                    if (record === undefined) return undefined;
-                    world.dropItem(block.position, record);
-                    world.setBlockData(block.position, { items: [undefined], capacity: 1 });
-                    return true;
+                    if (record !== undefined) {
+                        // `JukeboxBlock.useWithoutItem` pops the disc out and the song stops.
+                        world.dropItem(block.position, record);
+                        world.setBlockData(block.position, { items: [undefined], capacity: 1 });
+                        world.playRecord?.(block.position, undefined);
+                        world.notifyNeighbors(block.position);
+                        return true;
+                    }
+                    const song = recordSoundOf(event.itemStack);
+                    if (song === undefined || event.itemStack === undefined) return undefined;
+                    // `JukeboxPlayable.tryInsertIntoJukebox`: one of the held disc goes in and plays.
+                    world.setBlockData(block.position, {
+                        items: [{ identifier: event.itemStack.identifier, count: 1 }],
+                        capacity: 1
+                    });
+                    world.playRecord?.(block.position, song);
+                    world.notifyNeighbors(block.position);
+                    return { consumed: true, consumesHeldItem: true };
                 }
                 case 'lectern': {
                     const data = world.getBlockData(block.position);
@@ -855,8 +869,12 @@ export const redstoneFamily = defineFamily(
         },
         onBreak: (event, world) => {
             // A hopper, a dispenser, a dropper or a crafter spills what it holds, which Java's
-            // container block entities do as they go, `BlockEntity.preRemoveSideEffects`.
+            // container block entities do as they go, `BlockEntity.preRemoveSideEffects`, and a
+            // jukebox pops its disc, whose song stops.
             spillContainer(world, event.brokenBlock);
+            if (bareName(event.brokenBlock.identifier) === 'jukebox') {
+                world.playRecord?.(event.brokenBlock.position, undefined);
+            }
             dropSelf(world, event.brokenBlock);
         }
     }
@@ -876,6 +894,17 @@ const connectTripwire = (world: WorldActions, block: HookBlock, face: BlockFace,
     const connects = String(tripwireConnectsTo(beside.kind === 'mapped' ? beside.java : undefined, face));
     if (java.java.properties[face] === connects) return;
     setJavaState(world, block, java.java.name, { ...java.java.properties, [face]: connects });
+};
+
+/**
+ * The record a music disc plays in a jukebox, Bedrock's `record.<song>` sound event, or undefined
+ * for an item that is no disc.
+ *
+ * @javaSee JukeboxPlayable.tryInsertIntoJukebox
+ */
+const recordSoundOf = (item: HookItem | undefined): string | undefined => {
+    const song = item === undefined ? undefined : /^music_disc_(.+)$/.exec(bareName(item.identifier))?.[1];
+    return song === undefined ? undefined : `record.${song}`;
 };
 
 /**

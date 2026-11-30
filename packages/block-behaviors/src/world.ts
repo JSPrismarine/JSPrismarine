@@ -410,6 +410,12 @@ export interface WorldActions {
      */
     playBlockSound(position: BlockPosition, sound: BlockSound): void;
     /**
+     * Starts a music disc's song at a jukebox, or stops the one there.
+     *
+     * @param record - The record's sound event, such as `record.cat`, or undefined to stop.
+     */
+    playRecord?(position: BlockPosition, record: string | undefined): void;
+    /**
      * Tells the living entities around a bell that it rang, Java's `BellBlockEntity.onHit`.
      *
      * @javaSee BellBlockEntity.onHit

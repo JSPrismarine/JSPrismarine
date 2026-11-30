@@ -737,3 +737,31 @@ describe('redstoneFamily: a projectile', () => {
         expect(harness.dimension.bells).toEqual([origin]);
     });
 });
+
+describe('redstoneFamily: a jukebox', () => {
+    it("takes one of a held disc and plays its song, then pops it out and stops, as Java's jukebox does", () => {
+        const harness = bindFamily(redstoneFamily, 'minecraft:jukebox');
+        harness.dimension.set(origin, 'minecraft:jukebox');
+        harness.dimension.setBlockData(origin, { items: [undefined], capacity: 1 });
+
+        expect(harness.interact(origin, { itemStack: heldItem('minecraft:music_disc_cat') })).toEqual({
+            consumed: true,
+            consumesHeldItem: true
+        });
+        expect(harness.dimension.getBlockData(origin)?.items?.[0]).toEqual({
+            identifier: 'minecraft:music_disc_cat',
+            count: 1
+        });
+
+        harness.interact(origin);
+
+        expect(harness.dimension.drops.map((entry) => entry.drop.identifier)).toEqual(['minecraft:music_disc_cat']);
+        expect(harness.dimension.records.map((entry) => entry.record)).toEqual(['record.cat', undefined]);
+    });
+
+    it('takes nothing but a disc', () => {
+        const harness = bindFamily(redstoneFamily, 'minecraft:jukebox');
+        harness.dimension.set(origin, 'minecraft:jukebox');
+        expect(harness.interact(origin, { itemStack: heldItem('minecraft:stick') })).toBeUndefined();
+    });
+});

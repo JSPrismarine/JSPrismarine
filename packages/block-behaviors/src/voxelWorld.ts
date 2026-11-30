@@ -349,6 +349,14 @@ export class VoxelDimension implements WorldActions {
         return this.livingEntities?.has(identifier) ?? true;
     }
 
+    /** Every song started or stopped at a jukebox, undefined for a stop. */
+    public readonly records: { position: BlockPosition; record: string | undefined }[] = [];
+
+    /** Records a jukebox's song starting or stopping. */
+    public playRecord(position: BlockPosition, record: string | undefined): void {
+        this.records.push({ position, record });
+    }
+
     /** Records a bell that rang. */
     public ringBell(position: BlockPosition): void {
         this.bells.push(position);

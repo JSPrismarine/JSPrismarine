@@ -287,6 +287,11 @@ export interface ContentEffectSink {
     playSound(at: ContentPosition, sound: string): void;
     /** Plays the sound of the block standing at a position, which its material decides. */
     playBlockSound?(at: ContentPosition, sound: ContentBlockSound): void;
+    /**
+     * Starts a music disc's song at a jukebox, or stops the one there, by the record's sound
+     * event, such as `record.cat`; undefined stops it.
+     */
+    playRecord?(at: ContentPosition, record: string | undefined): void;
     /** Emits a particle effect, such as `minecraft:crop_growth_emitter`. */
     spawnParticle(at: ContentPosition, particle: string): void;
     /** Emits a game event, which is what a warden's vibration listener hears. */

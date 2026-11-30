@@ -15,7 +15,7 @@
  */
 import { javaBlockStates } from '@jsprismarine/mapping';
 import { Vector3 } from '@jsprismarine/math';
-import { LevelSoundEvent } from '@jsprismarine/minecraft';
+import { LevelSoundEvent, levelSoundEventOf } from '@jsprismarine/minecraft';
 import type { RandomSource, SeededRandomState } from '@jsprismarine/predicates';
 import { isStatefulRandomSource, seededRandom } from '@jsprismarine/predicates';
 
@@ -117,6 +117,11 @@ const worldEffectSink = (world: () => World | undefined, dimension: string): Con
     return {
         playSound: (at, sound) => live().playNamedSound(at.x, at.y, at.z, sound),
         playBlockSound: (at, sound) => live().playBlockSound(new Vector3(at.x, at.y, at.z), BLOCK_SOUND_EVENTS[sound]),
+        // Bedrock's own jukebox plays a disc by its record event and stops it with `record.null`.
+        playRecord: (at, record) => {
+            const event = levelSoundEventOf(record ?? 'record.null');
+            if (event !== undefined) live().playBlockSound(new Vector3(at.x, at.y, at.z), event);
+        },
         spawnParticle: (at, particle) => live().spawnNamedParticle(at.x, at.y, at.z, particle),
         emitGameEvent: (event, at, sourceId) => world()?.emitGameEvent(event, at, sourceId),
         redstoneActivated: (activation) => {
