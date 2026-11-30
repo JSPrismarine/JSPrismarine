@@ -11,6 +11,11 @@
                 "import": "./dist/index.js",
                 "module": "./dist/index.js"
             },
+            "./grindstone": {
+                "types": "./dist/grindstone.d.ts",
+                "import": "./dist/grindstone.js",
+                "module": "./dist/grindstone.js"
+            },
             "./package.json": "./package.json"
         }
     },
@@ -26,6 +31,10 @@
         ".": {
             "jsprismarine:dist": "./dist/index.js",
             "default": "./src/index.ts"
+        },
+        "./grindstone": {
+            "jsprismarine:dist": "./dist/grindstone.js",
+            "default": "./src/grindstone.ts"
         },
         "./package.json": "./package.json"
     },

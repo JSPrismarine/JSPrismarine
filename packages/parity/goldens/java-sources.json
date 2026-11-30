@@ -496,6 +496,12 @@
         "GoToPotentialJobSite.stop": "net/minecraft/world/entity/ai/behavior/GoToPotentialJobSite.stop(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/npc/villager/Villager;J)V",
         "GoToPotentialJobSite.tick": "net/minecraft/world/entity/ai/behavior/GoToPotentialJobSite.tick(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/npc/villager/Villager;J)V",
         "GrindstoneBlock.canSurvive": "net/minecraft/world/level/block/GrindstoneBlock.canSurvive(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;)Z",
+        "GrindstoneMenu.computeResult": "net/minecraft/world/inventory/GrindstoneMenu.computeResult(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/item/ItemStack;)Lnet/minecraft/world/item/ItemStack;",
+        "GrindstoneMenu.mergeEnchantsFrom": "net/minecraft/world/inventory/GrindstoneMenu.mergeEnchantsFrom(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/item/ItemStack;)V",
+        "GrindstoneMenu.mergeItems": "net/minecraft/world/inventory/GrindstoneMenu.mergeItems(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/item/ItemStack;)Lnet/minecraft/world/item/ItemStack;",
+        "GrindstoneMenu.removeNonCursesFrom": "net/minecraft/world/inventory/GrindstoneMenu.removeNonCursesFrom(Lnet/minecraft/world/item/ItemStack;)Lnet/minecraft/world/item/ItemStack;",
+        "GrindstoneMenu$4.getExperienceAmount": "net/minecraft/world/inventory/GrindstoneMenu$4.getExperienceAmount(Lnet/minecraft/world/level/Level;)I",
+        "GrindstoneMenu$4.getExperienceFromItem": "net/minecraft/world/inventory/GrindstoneMenu$4.getExperienceFromItem(Lnet/minecraft/world/item/ItemStack;)I",
         "GrowingPlantBlock.canSurvive": "net/minecraft/world/level/block/GrowingPlantBlock.canSurvive(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;)Z",
         "GrowingPlantBlock.tick": "net/minecraft/world/level/block/GrowingPlantBlock.tick(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/util/RandomSource;)V",
         "GrowingPlantBodyBlock.updateShape": "net/minecraft/world/level/block/GrowingPlantBodyBlock.updateShape(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/world/level/ScheduledTickAccess;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/util/RandomSource;)Lnet/minecraft/world/level/block/state/BlockState;",
@@ -3645,6 +3651,24 @@
         },
         "net/minecraft/world/inventory/EnchantmentMenu.getEnchantmentList(Lnet/minecraft/core/RegistryAccess;Lnet/minecraft/world/item/ItemStack;II)Ljava/util/List;": {
             "26.3": "sha256:a44bcd12d2435f3c93e28f947904ee930d787d0b7870a66afe1981940ba2ef49"
+        },
+        "net/minecraft/world/inventory/GrindstoneMenu.computeResult(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/item/ItemStack;)Lnet/minecraft/world/item/ItemStack;": {
+            "26.3": "sha256:758ea1ddc6d5dee32fd78b5cfb5ad4b6b8ce7ea55ee1ba9425e5a4ef81d0068d"
+        },
+        "net/minecraft/world/inventory/GrindstoneMenu.mergeEnchantsFrom(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/item/ItemStack;)V": {
+            "26.3": "sha256:eb6c6948c1a8d8b838ec0f52844c39796ac01f22ea702ea36d50d01f8128b47e"
+        },
+        "net/minecraft/world/inventory/GrindstoneMenu.mergeItems(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/item/ItemStack;)Lnet/minecraft/world/item/ItemStack;": {
+            "26.3": "sha256:4948edeb7004cb01cdd6c6ec9f16de1c674ed7c6e58275c2d2e913ee178a2fd5"
+        },
+        "net/minecraft/world/inventory/GrindstoneMenu.removeNonCursesFrom(Lnet/minecraft/world/item/ItemStack;)Lnet/minecraft/world/item/ItemStack;": {
+            "26.3": "sha256:33df51e3a8d781b6c0591aa85e8acce170a6f164c9ed75ab7938ebfd6e372938"
+        },
+        "net/minecraft/world/inventory/GrindstoneMenu$4.getExperienceAmount(Lnet/minecraft/world/level/Level;)I": {
+            "26.3": "sha256:fb3fece03e68b12a565e08065fe96739f97d53798080f1728b0f38269a3e5e37"
+        },
+        "net/minecraft/world/inventory/GrindstoneMenu$4.getExperienceFromItem(Lnet/minecraft/world/item/ItemStack;)I": {
+            "26.3": "sha256:a6d8df2a46d144b6a534e3063734e49d4b66344d29e357b95fe03049d03d9fce"
         },
         "net/minecraft/world/inventory/InventoryMenu.quickMoveStack(Lnet/minecraft/world/entity/player/Player;I)Lnet/minecraft/world/item/ItemStack;": {
             "26.3": "sha256:946e08ac92e480b222b0a6529985301e261b2ca78f1e64cb0c47d50ae5f0a867"
