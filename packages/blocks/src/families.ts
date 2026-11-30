@@ -98,12 +98,28 @@ export const BLOCK_FAMILIES: readonly BlockFamilyRule[] = [
     },
     { behavior: 'jsprismarine:liquid', exact: ['water', 'flowing_water', 'lava', 'flowing_lava', 'bubble_column'] },
     {
-        // Full blocks whose names the plant and climbing families below would catch: a huge
-        // mushroom's cap and stem, mangrove roots and a chain stand without support in Java, as
-        // their `updateShape` and `canSurvive` decide nothing about it.
+        // Full blocks whose names the plant, stalk and climbing families below would catch: a
+        // huge mushroom's cap and stem, mangrove roots, a chain and the bamboo and kelp blocks
+        // stand without support in Java, as their `updateShape` and `canSurvive` decide nothing
+        // about it.
         behavior: 'jsprismarine:plain_block',
-        exact: ['brown_mushroom_block', 'red_mushroom_block', 'mushroom_stem', 'mangrove_roots', 'iron_chain', 'chain']
+        exact: [
+            'brown_mushroom_block',
+            'red_mushroom_block',
+            'mushroom_stem',
+            'mangrove_roots',
+            'iron_chain',
+            'chain',
+            // The bamboo and kelp blocks, which the stalk family below would break without soil.
+            'bamboo_block',
+            'stripped_bamboo_block',
+            'bamboo_mosaic',
+            'bamboo_planks',
+            'dried_kelp_block'
+        ]
     },
+    // The bamboo shelf is a shelf like the others, not a stalk.
+    { behavior: 'jsprismarine:utility', exact: ['bamboo_shelf'] },
     {
         behavior: 'jsprismarine:portal',
         exact: Object.values(PORTAL_BLOCK_NAMES).flat()

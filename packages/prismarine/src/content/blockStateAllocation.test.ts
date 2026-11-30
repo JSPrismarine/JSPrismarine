@@ -42,7 +42,9 @@ describe('resolved block state allocation', { tags: ['real-data'] }, () => {
         // tick and a placement guard for its falling stalactites and the lantern family a
         // placement and its guard for hanging, and when huge mushroom blocks, mangrove roots and
         // chains left the plant and climbing families for the plain block, which holds no hooks
-        // that set a flag.
-        expect(digest).toBe('e9f73e22fa85cc3b3dc1420c3ef6fa639b118922cfcb3520e07fe0fa5ff5a438');
+        // that set a flag, and when the bamboo and kelp blocks did the same and the bamboo shelf
+        // joined the other shelves, and when every family with an `onPlace` or neighbor rule
+        // took the `survivesPlacement` check.
+        expect(digest).toBe('70a5d99694fa365af80db74c3519a0fddb3bc598f224db83de7bdd8615319547');
     });
 });

@@ -50,6 +50,24 @@ describe('doorHinge', () => {
 });
 
 describe('doorFamily', () => {
+    it("survives a placement on stone and refuses one in the air, as Java's BlockItem.canPlace asks", () => {
+        const onStone = doorHarness();
+        expect(onStone.survivesPlacement(lower, { face: 'up' })).toBeUndefined();
+        // The check writes nothing: the upper half it tried stays out of the world.
+        expect(onStone.dimension.identifierAt(upper)).toBe(AIR);
+
+        const inAir = bindFamily(doorFamily, 'minecraft:wooden_door');
+        inAir.dimension.set(lower, 'minecraft:wooden_door', doorStates());
+        expect(inAir.survivesPlacement(lower, { face: 'up' })).toBe(false);
+    });
+
+    it("refuses a door under a block that does not give way, as Java's DoorBlock.getStateForPlacement does", () => {
+        const harness = doorHarness();
+        harness.dimension.set(upper, 'minecraft:stone');
+
+        expect(harness.beforePlace(lower, 'up')).toBe(true);
+    });
+
     it('places the upper half with the same facing and hinge', () => {
         const harness = doorHarness();
 

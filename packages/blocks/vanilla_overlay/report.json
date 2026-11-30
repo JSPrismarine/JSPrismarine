@@ -256,15 +256,15 @@
         "minecraft:wooden_pressure_plate"
     ],
     "behaviorCounts": {
-        "jsprismarine:plain_block": 202,
+        "jsprismarine:plain_block": 207,
         "jsprismarine:inert": 199,
         "jsprismarine:slab": 109,
         "jsprismarine:stairs": 97,
         "jsprismarine:double_slab": 93,
         "jsprismarine:copper": 75,
-        "jsprismarine:bamboo": 54,
+        "jsprismarine:bamboo": 48,
         "jsprismarine:log": 48,
-        "jsprismarine:utility": 47,
+        "jsprismarine:utility": 48,
         "jsprismarine:flora": 45,
         "jsprismarine:sign": 39,
         "jsprismarine:soil": 39,

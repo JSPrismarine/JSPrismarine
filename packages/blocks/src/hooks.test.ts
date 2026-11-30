@@ -47,7 +47,8 @@ describe('the block hook map', () => {
                 'onRandomTick',
                 'onRedstoneUpdate',
                 'onStepOn',
-                'onTick'
+                'onTick',
+                'survivesPlacement'
             ].sort()
         );
     });

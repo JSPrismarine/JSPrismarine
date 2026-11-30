@@ -1,8 +1,8 @@
 /**
  * The state a block goes down in when a player places it, as the server decides it: Java's
  * `getStateForPlacement` where `@jsprismarine/block-behaviors` copies it, and otherwise the
- * block's default states turned by its `minecraft:placement_direction` trait and the special
- * cases below, with the half a slab or a stair takes from where the click landed.
+ * block's default states turned by its `minecraft:placement_direction` trait and the piston's
+ * special case, with the half a slab or a stair takes from where the click landed.
  *
  * It is its own module so the parity suite can place a block the way the server does without a
  * player or a world, over the placement vectors Java recorded.
@@ -19,14 +19,6 @@ import {
 import { bedrockBlockStates } from '@jsprismarine/mapping';
 
 import type { ServerContent } from '../content/ServerContent';
-
-/** Blocks whose Java placement state faces away from their support. */
-const TORCH_BLOCKS = new Set([
-    'minecraft:torch',
-    'minecraft:redstone_torch',
-    'minecraft:soul_torch',
-    'minecraft:copper_torch'
-]);
 
 /** The block's default states, with placement-facing states set from the player's view. */
 const placementStatesOf = (
@@ -54,14 +46,6 @@ const placementStatesOf = (
         // Java-facing state through the block-specific table; Bedrock's legacy piston values
         // reverse horizontal directions but keep up and down as written.
         Object.assign(states, bedrockBlockStates(identifier, { facing_direction: opposite(facing) }));
-    } else if (TORCH_BLOCKS.has(identifier)) {
-        // A wall torch's Java facing points away from its support, while the click face already
-        // names that direction. `bedrockBlockStates` translates the two editions' opposing
-        // state vocabularies before the behavior hook checks the support block.
-        if (face !== 'down') {
-            const torchFacing = face === 'up' ? 'top' : face;
-            Object.assign(states, bedrockBlockStates(identifier, { torch_facing_direction: torchFacing }));
-        }
     } else {
         if (
             enabledStates.has('minecraft:cardinal_direction') ||

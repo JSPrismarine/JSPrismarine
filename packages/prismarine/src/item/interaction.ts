@@ -290,6 +290,23 @@ const placeBlock = (
             face
         });
     if (refused === true) return undefined;
+    // Java's `BlockItem.canPlace`: a block that could not stay where it goes is refused, and the
+    // item stays in the hand. The family answers from its own `onPlace` and neighbor rules.
+    const dimension = world.getDimension().name;
+    const survives = content.blocks.types
+        .get(identifier)
+        ?.state(states)
+        .content.hooks.dispatchFirst('survivesPlacement', {
+            block: { identifier, position: target, dimension, states },
+            previous: { identifier: standing.name, position: target, dimension, states: standing.states },
+            placedBy,
+            itemStack: contentStackOf(content, placed),
+            face,
+            faceLocation: interaction.faceLocation,
+            sneaking: player.isSneaking(),
+            replacingClicked
+        });
+    if (survives === false) return undefined;
     const { events } = player.getServer().getKernel();
     const placing = { ...target, name: identifier, states };
     const guard = new PlayerPlaceBlockEvent(player.getRuntimeId(), world, placing, face, interaction.faceLocation);

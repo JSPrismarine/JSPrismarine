@@ -2,7 +2,7 @@
  * Everything that grows: crops, saplings, leaves, flowers, the segmented
  * plants, the climbing blocks, the dripleaves and the eggs.
  */
-import type { BlockFace, HookBlock } from '@jsprismarine/blocks';
+import type { BlockFace, BlockPosition, HookBlock } from '@jsprismarine/blocks';
 import { javaBlockStateToBedrock } from '@jsprismarine/mapping';
 
 import { defineFamily } from '../family';
@@ -565,11 +565,44 @@ export const floraFamily = defineFamily(
 /** A coral wall fan's `coral_direction`, the way it faces: west, east, north and south. */
 const CORAL_FACINGS: readonly HorizontalFace[] = ['west', 'east', 'north', 'south'];
 
+/** The plants that grow only underwater, which a placement into the air refuses. */
+const WATER_PLANTS: ReadonlySet<string> = new Set(['seagrass', 'kelp']);
+
+/**
+ * Whether a position holds water: the block there is water or a plant that only stands in
+ * water, or Bedrock's liquid layer holds water there.
+ */
+const inWaterAt = (world: WorldActions, position: BlockPosition, there: HookBlock | undefined): boolean => {
+    const name = bareName(there?.identifier ?? AIR);
+    const liquid = world.getLiquid?.(position)?.identifier;
+    return isWater(there?.identifier ?? AIR) || WATER_PLANTS.has(name) || (liquid !== undefined && isWater(liquid));
+};
+
 /** The stalks and the water plants: bamboo, kelp, chorus, coral and sea pickles. */
 export const bambooFamily = defineFamily(
     'jsprismarine:bamboo',
-    'Grows a stalk upward to its height limit, takes every block above with it when it breaks, and kills coral that is not in water.',
+    'Grows a stalk upward to its height limit, takes every block above with it when it breaks, kills coral that is not in water, and places a sea pickle dead out of water.',
     {
+        // Java's `SeagrassBlock` and `KelpBlock` go down only into water, as their
+        // `getStateForPlacement` reads the fluid at the position.
+        beforeOnPlayerPlace: (event, world) =>
+            WATER_PLANTS.has(bareName(event.block.identifier)) &&
+            !inWaterAt(world, event.block.position, world.getBlock(event.block.position))
+                ? true
+                : undefined,
+        onPlace: (event, world) => {
+            // Java's sea pickle is alive only waterlogged, which Bedrock spells as `dead_bit`
+            // off: one placed into water lives, and one placed in the air does not.
+            if (bareName(event.block.identifier) !== 'sea_pickle') return;
+            // A pickle stacked onto one keeps that one's water, as Java's `cycle` keeps
+            // `waterlogged`.
+            const previous = event.previous;
+            const wet =
+                previous?.identifier === event.block.identifier
+                    ? !stateBoolean(previous, 'dead_bit')
+                    : inWaterAt(world, event.block.position, previous);
+            if (stateBoolean(event.block, 'dead_bit') === wet) setStates(world, event.block, { dead_bit: !wet });
+        },
         onRandomTick: (event, world) => {
             const name = bareName(event.block.identifier);
             const growth = growthOf(event.block.identifier);
@@ -616,6 +649,14 @@ export const bambooFamily = defineFamily(
                     (world.hasBlockTag?.(below, 'minecraft:supports_bamboo') ??
                         SOIL_NAMES.has(bareName(below.identifier)));
                 if (!supported) popBlock(world, event.block);
+                return;
+            }
+            // Java's `SeaPickleBlock.mayPlaceOn` and `SeagrassBlock.mayPlaceOn`: any block whose
+            // top face holds them, stone as much as sand, not only soil.
+            if (name === 'sea_pickle' || name === 'seagrass') {
+                const held =
+                    below !== undefined && (world.hasSturdyTopFace?.(below) ?? isSolidSupport(world, below.position));
+                if (!held) popBlock(world, event.block);
                 return;
             }
             popWithoutGround(world, event.block, SOIL_NAMES);

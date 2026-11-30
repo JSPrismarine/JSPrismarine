@@ -12,6 +12,7 @@ import type {
     BlockHookName,
     BlockHooks,
     BlockInteractResult,
+    BlockPlaceEvent,
     BlockPosition,
     BlockStateValue,
     FaceLocation,
@@ -152,8 +153,21 @@ export class FamilyHarness {
      *   of stairs read; naming a face with no location clicks its middle.
      */
     public place(position: BlockPosition, options: PlaceOptions = {}): void {
+        this.handlers.onPlace?.(this.placeEvent(position, options));
+    }
+
+    /**
+     * Dispatches `survivesPlacement` for the block now at the position, with the event `place`
+     * would send: whether the block would stay there.
+     */
+    public survivesPlacement(position: BlockPosition, options: PlaceOptions = {}): boolean | undefined {
+        return this.handlers.survivesPlacement?.(this.placeEvent(position, options));
+    }
+
+    /** The event `onPlace` gets for the block now at the position. */
+    private placeEvent(position: BlockPosition, options: PlaceOptions): BlockPlaceEvent {
         const placedBy = 'placedBy' in options ? options.placedBy : TEST_PLAYER;
-        this.handlers.onPlace?.({
+        return {
             block: this.block(position),
             previous:
                 options.previous === undefined
@@ -170,17 +184,26 @@ export class FamilyHarness {
             faceLocation: options.face === undefined ? undefined : (options.faceLocation ?? FACE_CENTER),
             ...(options.sneaking === undefined ? {} : { sneaking: options.sneaking }),
             ...(options.replacingClicked === undefined ? {} : { replacingClicked: options.replacingClicked })
-        });
+        };
     }
 
     /**
      * Dispatches `beforeOnPlayerPlace` for the block now at the position, as the guard before a
-     * player's placement is written.
+     * player's placement is written, or for `placing` there while the world still holds what
+     * stood there, as the server's guard runs.
      *
      * @returns True when the family refused the placement.
      */
-    public beforePlace(position: BlockPosition, face: BlockFace = 'up', player: HookActor = TEST_PLAYER): boolean {
-        return this.handlers.beforeOnPlayerPlace?.({ block: this.block(position), player, face }) === true;
+    public beforePlace(
+        position: BlockPosition,
+        face: BlockFace = 'up',
+        player: HookActor = TEST_PLAYER,
+        placing?: { readonly identifier: string; readonly states: Readonly<Record<string, BlockStateValue>> }
+    ): boolean {
+        const there = this.block(position);
+        const block =
+            placing === undefined ? there : { ...there, identifier: placing.identifier, states: placing.states };
+        return this.handlers.beforeOnPlayerPlace?.({ block, player, face }) === true;
     }
 
     /**

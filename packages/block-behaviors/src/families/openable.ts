@@ -19,6 +19,7 @@ import {
     rotateCounterClockwise,
     WEIRDO_DIRECTIONS
 } from '../geometry';
+import { AIR, isReplaceable } from '../identifiers';
 import type { BlockHalf } from '../rules/placement';
 import { placedHalf, placementFacing } from '../rules/placement';
 import { isSolidSupport, popBlock } from '../rules/support';
@@ -70,8 +71,16 @@ const setDoorOpen = (world: WorldActions, block: HookBlock, open: boolean): void
 /** Doors: two blocks, a hinge, and an iron variant that only redstone opens. */
 export const doorFamily = defineFamily(
     'jsprismarine:door',
-    'Places the upper half, picks the hinge from its neighbors, toggles both halves on interact unless it is iron, follows redstone, and breaks with its other half.',
+    'Places the upper half where the block above gives way, picks the hinge from its neighbors, toggles both halves on interact unless it is iron, follows redstone, and breaks with its other half.',
     {
+        // Java's `DoorBlock.getStateForPlacement` refuses a door whose upper half has nowhere to
+        // go: the block above has to give way, or the upper half would overwrite it.
+        beforeOnPlayerPlace: (event, world) => {
+            const above = world.getBlock(offset(event.block.position, 'up'));
+            return above === undefined || above.identifier === AIR || isReplaceable(above.identifier)
+                ? undefined
+                : true;
+        },
         onPlace: (event, world) => {
             if (!hasState(event.block, 'upper_block_bit')) return;
             if (stateBoolean(event.block, 'upper_block_bit')) return;

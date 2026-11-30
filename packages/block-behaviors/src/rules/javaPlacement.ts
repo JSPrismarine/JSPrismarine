@@ -11,8 +11,7 @@
  * picks a wall sign or a wall banner over the standing one.
  *
  * The blocks a family already places (stairs, slabs, doors, chests, dripstone, lanterns,
- * pillars) and the two the interaction path special-cases (pistons and torches) have no rule
- * here.
+ * pillars) and the piston, which the interaction path special-cases, have no rule here.
  *
  * @javaSee Block.getStateForPlacement
  */
@@ -683,6 +682,8 @@ const RULES = {
     WallBannerBlock: firstWall(opposite, onSolidWall),
     WallHangingSignBlock: wallHangingSign,
     WallSignBlock: firstWall(opposite, onSolidWall),
+    WallTorchBlock: firstWall(opposite, onSturdyWall),
+    RedstoneWallTorchBlock: firstWall(opposite, onSturdyWall),
     WallSkullBlock: wallSkull,
     AbstractBedBlock: bed,
     BaseCoralPlantTypeBlock: coralPlant,
@@ -735,7 +736,11 @@ const EXACT: Readonly<Record<string, PlacementRuleName>> = {
     stonecutter: 'StonecutterBlock',
     tripwire_hook: 'TripWireHookBlock',
     vault: 'VaultBlock',
-    mangrove_propagule: 'MangrovePropaguleBlock'
+    mangrove_propagule: 'MangrovePropaguleBlock',
+    wall_torch: 'WallTorchBlock',
+    soul_wall_torch: 'WallTorchBlock',
+    copper_wall_torch: 'WallTorchBlock',
+    redstone_wall_torch: 'RedstoneWallTorchBlock'
 };
 
 /** Suffix rules, longest first so a wall variant wins over its standing block. */
@@ -783,7 +788,7 @@ const javaStateOf = (identifier: string, states: Readonly<Record<string, BlockSt
     return mapped.kind === 'mapped' ? mapped.java : undefined;
 };
 
-/** The wall block a standing sign, banner, head or coral fan item also places, Java's `wallBlock`. */
+/** The wall block a standing sign, banner, head, coral fan or torch item also places, Java's `wallBlock`. */
 const wallBlockOf = (javaId: string): string | undefined => {
     const candidates = [
         javaId.replace(/_hanging_sign$/, '_wall_hanging_sign'),
@@ -791,7 +796,8 @@ const wallBlockOf = (javaId: string): string | undefined => {
         javaId.replace(/_banner$/, '_wall_banner'),
         javaId.replace(/_head$/, '_wall_head'),
         javaId.replace(/_skull$/, '_wall_skull'),
-        javaId.replace(/_coral_fan$/, '_coral_wall_fan')
+        javaId.replace(/_coral_fan$/, '_coral_wall_fan'),
+        javaId.replace(/torch$/, 'wall_torch')
     ];
     return candidates.find((candidate) => candidate !== javaId && blocksTable.blocks[candidate] !== undefined);
 };
@@ -806,6 +812,15 @@ const runRule = (input: PlacementInput, java: JavaState): JavaState | null | und
 const defaultJavaState = (javaId: string): JavaState => ({ name: javaId, properties: {} });
 
 /**
+ * A standing torch, whose class runs no placement rule of its own: it stands where the block
+ * below holds the center of its top face, Java's `BaseTorchBlock.canSurvive`.
+ *
+ * @javaSource BaseTorchBlock.canSurvive
+ */
+const standingTorch = (input: PlacementInput, standing: JavaState): JavaState | null | undefined =>
+    standing.name.endsWith('torch') ? (supports(input, 'down', 'center') ? standing : null) : undefined;
+
+/**
  * A standing-and-wall item, such as a sign, a banner, a head or a coral fan: the first
  * direction nearest the look that is not straight away from where the block attaches, placing
  * the standing block toward that attachment and the wall block anywhere else.
@@ -818,7 +833,7 @@ const standingOrWall = (input: PlacementInput, standing: JavaState, wallId: stri
     const wall = runRule(input, defaultJavaState(wallId));
     for (const direction of nearestLookingDirections(input)) {
         if (direction === opposite(attachment)) continue;
-        const state = direction === attachment ? runRule(input, standing) : wall;
+        const state = direction === attachment ? (runRule(input, standing) ?? standingTorch(input, standing)) : wall;
         if (state !== null && state !== undefined) return state;
     }
     return null;
@@ -956,7 +971,7 @@ const UPPER_HALF = 0.5;
  * sea pickle, a turtle egg or a flower bed one more of what it holds.
  *
  * @returns The stacked state, or undefined for a block that does not stack.
- * @javaSource SlabBlock.getStateForPlacement
+ * @javaSee SlabBlock.getStateForPlacement
  */
 export const stackedStateOf = (existing: StackedBlock): PlacedState | undefined => {
     const java = bedrockBlockStateToJava(existing.identifier, existing.states);

@@ -26,7 +26,7 @@
                 "origin": [-8, 0, -8],
                 "size": [16, 16, 5]
             },
-            "jsprismarine:behavior": "jsprismarine:bamboo",
+            "jsprismarine:behavior": "jsprismarine:utility",
             "jsprismarine:block_properties": {
                 "friction": 0.6,
                 "random_tick": false,

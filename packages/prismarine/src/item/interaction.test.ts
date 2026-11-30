@@ -675,6 +675,30 @@ describe('useItemOnBlock', () => {
         expect(world.loadedBlockAt(6, 64, 5)?.name).toBe('minecraft:oak_slab');
     });
 
+    it('refuses a door under a ceiling and keeps it in the hand, as Java does', () => {
+        place(chunk, { x: 6, y: 63, z: 6 }, 'minecraft:stone');
+        place(chunk, { x: 6, y: 65, z: 6 }, 'minecraft:stone');
+        world.getSystems().onChunkLoaded(0, 0);
+
+        const door = new Item({ name: 'minecraft:wooden_door', count: 1, content });
+        const player = playerHolding(world, door);
+        click(player, { x: 6, y: 63, z: 6 });
+
+        expect(world.loadedBlockAt(6, 64, 6)?.name).toBe('minecraft:air');
+        expect(world.loadedBlockAt(6, 65, 6)?.name).toBe('minecraft:stone');
+        expect(player.getInventory().equipment('mainhand')?.getAmount()).toBe(1);
+    });
+
+    it('refuses a torch with nothing to stand or hang on', () => {
+        place(chunk, { x: 6, y: 65, z: 6 }, 'minecraft:stone');
+        world.getSystems().onChunkLoaded(0, 0);
+
+        // Face 0 is the underside: the torch would go below the stone, with air everywhere else.
+        click(playerHolding(world, 'minecraft:torch'), { x: 6, y: 65, z: 6 }, 0, { pitch: -90, yaw: 0 });
+
+        expect(world.loadedBlockAt(6, 64, 6)?.name).toBe('minecraft:air');
+    });
+
     it('leaves bone meal in the hand on a block that is no bone meal target', () => {
         place(chunk, { x: 6, y: 64, z: 6 }, 'minecraft:stone');
 

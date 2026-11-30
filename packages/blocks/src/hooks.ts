@@ -336,6 +336,15 @@ export interface BlockHooks {
      *   which leaves the bone meal in the hand.
      */
     onBoneMeal: (event: BlockBoneMealEvent) => boolean | undefined;
+    /**
+     * Asked before a player's placement is written: whether the block would stay where it goes,
+     * Java's `canSurvive` as `BlockItem.canPlace` asks it. The event is the one `onPlace` would
+     * get, with the block not yet in the world.
+     *
+     * @returns False to refuse the placement, as Java's item refuses a block that could not
+     *   survive there; undefined to let it go on.
+     */
+    survivesPlacement: (event: BlockPlaceEvent) => boolean | undefined;
 }
 
 /**
@@ -356,7 +365,8 @@ export const BLOCK_HOOK_NAMES = [
     'onRedstoneUpdate',
     'onBlockStateChange',
     'beforeOnPlayerPlace',
-    'onBoneMeal'
+    'onBoneMeal',
+    'survivesPlacement'
 ] as const satisfies readonly (keyof BlockHooks)[];
 
 /** One of {@link BLOCK_HOOK_NAMES}. */

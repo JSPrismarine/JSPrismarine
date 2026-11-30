@@ -32,6 +32,9 @@ import type { BlockProperties, BlockWorld, WorldActions } from './world';
 import { DEFAULT_BLOCK_PROPERTIES } from './world';
 import { isRecord } from './isRecord';
 import { placementAxis } from './rules/placement';
+import { scratchWorld } from './scratchWorld';
+import { offset } from './geometry';
+import { AIR } from './identifiers';
 import { hasState, setStates } from './state';
 
 /** What a family handler knows about the block type it was built for. */
@@ -95,9 +98,18 @@ export const defineFamily = (name: string, summary: string, handlers: FamilyHand
     handlers
 });
 
+/**
+ * Whether a family implements a hook. Its placement survival check is no handler of its own: it
+ * comes from the family's `onPlace` and neighbor rules.
+ */
+const implementsHook = (handlers: FamilyHandlers, hook: BlockHookName): boolean =>
+    hook === 'survivesPlacement'
+        ? handlers.onNeighborChanged !== undefined || handlers.onPlace !== undefined
+        : handlers[hook] !== undefined;
+
 /** Every hook a family implements, in {@link BLOCK_HOOK_NAMES} order. */
 export const familyHooks = (family: BlockFamily): readonly BlockHookName[] =>
-    BLOCK_HOOK_NAMES.filter((hook) => family.handlers[hook] !== undefined);
+    BLOCK_HOOK_NAMES.filter((hook) => implementsHook(family.handlers, hook));
 
 /** Whether a value is a plain JSON object rather than an array or null. */
 /**
@@ -141,6 +153,9 @@ export const familyContextOf = (bind: BindContext, world: BlockWorld): FamilyCon
     properties: blockPropertiesOf(bind.definition),
     world
 });
+
+/** The faces a survival check tells the block of, each in turn. */
+const SURVIVAL_FACES = ['down', 'up', 'north', 'south', 'west', 'east'] as const;
 
 const bindHandlers = (handlers: FamilyHandlers, context: FamilyContext): Partial<BlockHooks> => {
     const actions = (event: BlockEvent): WorldActions => context.world.at(event.block.dimension, event.block.level);
@@ -193,6 +208,30 @@ const bindHandlers = (handlers: FamilyHandlers, context: FamilyContext): Partial
         bound.beforeOnPlayerPlace = (event) => beforeOnPlayerPlace(event, actions(event), context);
     }
     if (onBoneMeal !== undefined) bound.onBoneMeal = (event) => onBoneMeal(event, actions(event), context);
+    // Java's `BlockItem.canPlace` asks `canSurvive` before the block goes down. A family's
+    // survival rules are its neighbor rules, so the block is put down in a scratch world, given
+    // its `onPlace` there, which writes a door's or a tall plant's other half, and told of each
+    // neighbor; it survives when it is still standing afterwards.
+    if (onNeighborChanged !== undefined || onPlace !== undefined) {
+        bound.survivesPlacement = (event) => {
+            const world = scratchWorld(actions(event));
+            const { position } = event.block;
+            world.setBlock(position, event.block.identifier, event.block.states);
+            onPlace?.(event, world, context);
+            for (const face of SURVIVAL_FACES) {
+                const block = world.getBlock(position);
+                if (block === undefined || block.identifier !== event.block.identifier) break;
+                const neighbor = world.getBlock(offset(position, face));
+                onNeighborChanged?.(
+                    { block, face, neighbor: neighbor ?? { ...block, identifier: AIR, states: {} } },
+                    world,
+                    context
+                );
+            }
+            const after = world.getBlock(position);
+            return after !== undefined && after.identifier !== AIR ? undefined : false;
+        };
+    }
 
     return bound;
 };
@@ -201,6 +240,6 @@ const bindHandlers = (handlers: FamilyHandlers, context: FamilyContext): Partial
 export const familyBehavior = (family: BlockFamily, world: BlockWorld): Behavior<BlockHooks> => ({
     name: family.name,
     // Every family places, for the pillar axis `bindHandlers` gives any block that has one.
-    hooks: BLOCK_HOOK_NAMES.filter((hook) => hook === 'onPlace' || family.handlers[hook] !== undefined),
+    hooks: BLOCK_HOOK_NAMES.filter((hook) => hook === 'onPlace' || implementsHook(family.handlers, hook)),
     create: (bind) => bindHandlers(family.handlers, familyContextOf(bind, world))
 });
