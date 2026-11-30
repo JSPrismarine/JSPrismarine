@@ -150,6 +150,9 @@ const world: WorldActions = {
     instrumentSound: (instrument) => instrumentSoundOf(serverContent().definitions, instrument),
     supports: (action) => current.supports?.(action) ?? true,
     placeEndCrystal: (base) => current.placeEndCrystal?.(base) ?? false,
+    // A scenario that sets no ammo shoots from a quiver that never runs out.
+    takeAmmo: (source, accepted, keeps, heldOnly) =>
+        current.takeAmmo === undefined ? 'minecraft:arrow' : current.takeAmmo(source, accepted, keeps, heldOnly),
     perform: (action) => current.perform(action)
 };
 
@@ -325,7 +328,78 @@ const javaThrowOf = (
 /** How a Java item's `use` throws, by its id. */
 const javaThrow = (javaId: string) => javaThrowOf(javaItemClassOf(javaId));
 
+/** The numbers a Java method pushes between two calls it makes, in order. */
+const numbersBetween = (method: JavaMethod | undefined, after: string, before: string): readonly number[] => {
+    const operations = method === undefined ? [] : javaOperations(method);
+    const start = operations.findIndex((operation) => operation.kind === 'call' && operation.target === after);
+    const end = operations.findIndex(
+        (operation, index) => index > start && operation.kind === 'call' && operation.target === before
+    );
+    if (start < 0 || end < 0) return [];
+    return operations
+        .slice(start + 1, end)
+        .flatMap((operation) => (operation.kind === 'number' ? [Math.fround(operation.value)] : []));
+};
+
+/**
+ * Java's bow, read from `BowItem`: the draw in ticks that reaches full power, the least power
+ * that shoots, and the speed scale and spread `releaseUsing` passes to `shoot`.
+ */
+const javaBow = () => {
+    const bow = 'net/minecraft/world/item/BowItem';
+    const release = javaMethodOf(bow, 'releaseUsing');
+    const power = javaMethodOf(bow, 'getPowerForTime');
+    const fullDraw = (power === undefined ? [] : javaOperations(power)).find(
+        (operation) => operation.kind === 'number'
+    );
+    const [least] = numbersBetween(release, 'BowItem.getPowerForTime', 'BowItem.draw');
+    const [scale, inaccuracy] = numbersBetween(release, 'Player.getUsedItemHand', 'BowItem.shoot');
+    return { fullDraw: fullDraw?.kind === 'number' ? fullDraw.value : undefined, least, scale, inaccuracy };
+};
+
 const scenarios: readonly BehaviorScenario<ItemSubject>[] = [
+    {
+        name: 'bow-draws-like-java',
+        aspects: () => ['use', 'charged-use'],
+        java: 'A bow draws only with ammo or in creative, shoots a critical arrow at full draw, and nothing under its least power.',
+        reference: 'Java BowItem.use, BowItem.releaseUsing and BowItem.getPowerForTime',
+        subjects: () => javaItems().filter((item) => item.javaId === 'minecraft:bow'),
+        idOf: (subject) => subject.javaId,
+        run: (subject) => {
+            const java = javaBow();
+            if (Object.values(java).some((value) => value === undefined)) return "Java's bow constants did not read";
+            const { fullDraw = 0, least = 0, scale = 0, inaccuracy = 0 } = java;
+            const draw = (ammo: readonly string[], ticks: number, creative = false) => {
+                current = createTestWorld({ ammo, state: { creative } });
+                const bow = stackOf(subject.bedrock);
+                const started = bow.type.hooks.dispatchFirst('onUse', {
+                    itemStack: bow,
+                    source: player,
+                    useDuration: 0
+                });
+                if (started === undefined) return undefined;
+                bow.type.hooks.dispatchFirst('onCompleteUse', {
+                    itemStack: bow,
+                    source: player,
+                    useDuration: ticks
+                });
+                return current.performed('launch-projectile')[0] ?? null;
+            };
+            if (draw([], fullDraw) !== undefined) return 'it draws with no ammo, Java refuses';
+            if (draw([], fullDraw, true) === undefined) return 'a creative player cannot draw it without ammo';
+            const full = draw(['minecraft:arrow'], fullDraw);
+            if (full === undefined || full === null) return 'a full draw shoots nothing';
+            if (Math.fround(full.power) !== scale) return `a full draw leaves at ${full.power}, Java ${scale}`;
+            if (full.inaccuracy !== inaccuracy) return `its spread is ${full.inaccuracy}, Java ${inaccuracy}`;
+            if (full.data?.['critical'] !== true) return 'a full draw is not critical';
+            // The longest draw whose power, (t^2 + 2t) / 3 for t in draws of the full one, is under the least.
+            let short = 0;
+            while (((short + 1) / fullDraw) ** 2 / 3 + (2 * (short + 1)) / fullDraw / 3 < least) short++;
+            if (draw(['minecraft:arrow'], short) !== null) return `a ${short}-tick draw shoots, Java shoots nothing`;
+            if (draw(['minecraft:arrow'], short + 1) === null) return `a ${short + 1}-tick draw shoots nothing`;
+            return undefined;
+        }
+    },
     {
         name: 'throws-like-java',
         aspects: () => ['use'],
