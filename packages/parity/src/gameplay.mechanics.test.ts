@@ -58,7 +58,7 @@ import { attributeContributionOf } from '@jsprismarine/prismarine/enchantment/at
 import { meleeEnchantmentBonus, meleePostAttackEffects } from '@jsprismarine/prismarine/enchantment/melee';
 import { enchantmentProtection } from '@jsprismarine/prismarine/enchantment/mitigation';
 import { bindFamily, VANILLA_BLOCK_FAMILIES } from '@jsprismarine/block-behaviors';
-import { applyUnbreaking } from '@jsprismarine/item-behaviors';
+import { applyUnbreaking, miningSpeed } from '@jsprismarine/item-behaviors';
 import { rollBlockDrops } from '@jsprismarine/prismarine/block/blockLoot';
 import { isUnwrittenItemAction } from '@jsprismarine/prismarine/item/actorPort';
 import { lootDamageSource, rollMobDrops } from '@jsprismarine/prismarine/entity/mobLoot';
@@ -336,6 +336,120 @@ const burningScenario: BehaviorScenario<GameplaySubject> = {
         return resisted === 0 ? undefined : `Fire Resistance let the fire cost ${resisted}`;
     }
 };
+
+/** A status effect as the server stores one, at an amplifier. */
+const effectOf = (id: string, amplifier: number) => ({
+    id,
+    amplifier,
+    durationTicks: 600,
+    ambient: false,
+    showParticles: true,
+    showIcon: true
+});
+
+const effectScenarios: readonly BehaviorScenario<GameplaySubject>[] = [
+    {
+        name: 'mining-effects',
+        java: "Haste multiplies a player's mining speed by 1 + 0.2 a level, and Mining Fatigue by 0.3 to the power of its level.",
+        reference: 'Java Player.getDestroySpeed and MobEffectUtil.getDigSpeedAmplification',
+        subjects: () => ['minecraft:haste', 'minecraft:mining_fatigue'].map((id) => subject('mob_effect', id)),
+        idOf: (entry) => entry.id,
+        aspects: () => ['effect'],
+        run: (entry) => {
+            const destroy = pinnedJavaClass('net/minecraft/world/entity/player/Player').find(
+                (method) => method.name === 'getDestroySpeed'
+            );
+            const constants = destroy === undefined ? [] : numericConstants(destroy);
+            const perLevel = constants.find((value) => Math.abs(value - 0.2) < 1e-6);
+            const fatigue = constants.find((value) => value === 0.3);
+            if (perLevel === undefined || fatigue === undefined) return "Java's mining effect constants did not read";
+            for (const amplifier of [0, 1, 2, 4]) {
+                const haste = entry.id.endsWith('haste');
+                const server = miningSpeed(
+                    haste
+                        ? { toolSpeed: 8, digSpeedAmplifier: amplifier }
+                        : { toolSpeed: 8, miningFatigueAmplifier: amplifier }
+                );
+                const java = Math.fround(
+                    8 *
+                        (haste
+                            ? Math.fround(1 + Math.fround((amplifier + 1) * perLevel))
+                            : Math.fround(fatigue ** (amplifier + 1)))
+                );
+                if (server !== java) return `level ${amplifier + 1} mines at ${server}, Java ${java}`;
+            }
+            return undefined;
+        }
+    },
+    {
+        name: 'effect-takes-hold',
+        java: 'Absorption fills four extra hearts a level and takes them as it ends; Health Boost raises the maximum health four a level and lowers it, holding health under it, as it ends.',
+        reference:
+            'Java AbsorptionMobEffect.onEffectStarted and the max_absorption and max_health modifiers in MobEffects',
+        subjects: () => ['minecraft:absorption', 'minecraft:health_boost'].map((id) => subject('mob_effect', id)),
+        idOf: (entry) => entry.id,
+        aspects: () => ['effect'],
+        run: (entry) => {
+            const { runtime } = realStack();
+            const player = runtime.spawn('minecraft:player', { x: 64_000.5, y: 64, z: 64_000.5 });
+            if (player === undefined) return 'the server spawned no player';
+            try {
+                const effect = effectOf(entry.id.slice('mob_effect/'.length), 1);
+                const health = () => player.instance.attributes.get('health');
+                if (effect.id === 'minecraft:absorption') {
+                    const hearts = () => runtime.playerSystems.componentsOf(player).get('attributes.absorption');
+                    runtime.effectStarted(player, effect, undefined);
+                    if (hearts() !== 8) return `Absorption II gives ${hearts()} extra health, Java 8`;
+                    runtime.effectEnded(player, effect);
+                    return hearts() === 0 ? undefined : `${hearts()} extra health outlast the effect`;
+                }
+                const max = health()?.max ?? 0;
+                runtime.effectStarted(player, effect, undefined);
+                if (health()?.max !== max + 8)
+                    return `Health Boost II raises the maximum to ${health()?.max}, Java ${max + 8}`;
+                player.instance.attributes.set('health', max + 8);
+                runtime.effectEnded(player, effect);
+                if (health()?.max !== max) return `the maximum stays ${health()?.max} after Health Boost ends`;
+                return health()?.current === max
+                    ? undefined
+                    : `health is left at ${health()?.current}, over the maximum`;
+            } finally {
+                if (player.removed === undefined) runtime.remove(player.id, 'parity effect scenario complete');
+            }
+        }
+    },
+    {
+        name: 'effect-jump-boost-fall',
+        java: 'Jump Boost adds a block of safe fall distance a level.',
+        reference: 'Java MobEffects.JUMP_BOOST, a safe_fall_distance add_value modifier of 1',
+        subjects: () => [subject('mob_effect', 'minecraft:jump_boost')],
+        idOf: (entry) => entry.id,
+        aspects: () => ['effect'],
+        run: () => {
+            for (const amplifier of [0, 1, 3])
+                if (jumpBoostFallAllowance({ amplifier }) !== amplifier + 1)
+                    return `Jump Boost ${amplifier + 1} adds ${jumpBoostFallAllowance({ amplifier })} blocks, Java ${amplifier + 1}`;
+            return undefined;
+        }
+    },
+    {
+        name: 'effect-attribute-modifiers',
+        java: 'Speed and Slowness scale movement_speed, and Luck and Bad Luck move luck, by their MobEffects attribute modifiers.',
+        reference: 'Java MobEffects.SPEED, SLOWNESS, LUCK and UNLUCK',
+        subjects: () =>
+            ['minecraft:speed', 'minecraft:slowness', 'minecraft:luck', 'minecraft:unluck'].map((id) =>
+                subject('mob_effect', id)
+            ),
+        idOf: (entry) => entry.id,
+        aspects: () => ['effect'],
+        classify: () => ({
+            kind: 'defect',
+            reason: 'The server applies no effect attribute modifiers, so these effects change nothing.',
+            reference: 'https://github.com/JSPrismarine/JSPrismarine/issues/4016'
+        }),
+        run: () => 'the server applies no attribute modifier for the effect'
+    }
+];
 
 const mapScenario: BehaviorScenario<GameplaySubject> = {
     name: 'map-fills-in',
@@ -1727,6 +1841,7 @@ describeFamily(
                 scenarioGroup([fallDamageScenario]),
                 scenarioGroup([drowningScenario]),
                 scenarioGroup([burningScenario]),
+                scenarioGroup(effectScenarios),
                 scenarioGroup([hurtExhaustionScenario]),
                 scenarioGroup([difficultyScenario]),
                 scenarioGroup([damageTypeScenario]),
