@@ -29,7 +29,7 @@ import { buildBedrockSections, isBedrockSectionsInput, sectionBuffers } from './
 import type { GenerationResult, GenerationTask, WorkerPipeline } from '@jsprismarine/chunkgen';
 
 import type { PipelineKey, TerrainTaskInput } from './DataDrivenGenerator';
-import { DataDrivenGenerator, isPipelineKey } from './DataDrivenGenerator';
+import { DataDrivenGenerator, isPersistentTerrainCacheRequest, isPipelineKey } from './DataDrivenGenerator';
 import type { StructureStartCandidate, StructureStartPlanEntry } from './javaStructureStarts';
 import { findJavaTemplateSource } from './javaStructureTemplates';
 import { cacheRoot } from './javaWorldgenSources';
@@ -218,7 +218,8 @@ const isTerrainInput = (value: unknown): value is TerrainTaskInput =>
     Array.isArray(value.beard) &&
     'junctions' in value &&
     Array.isArray(value.junctions) &&
-    hasValidBlending(value);
+    hasValidBlending(value) &&
+    (!('persistentCache' in value) || isPersistentTerrainCacheRequest(value.persistentCache));
 
 /** Whether a cloned input has the bytes and collections a region needs to be adopted. */
 const isRegionPayload = (value: unknown): value is GenerationRegionPayload =>
@@ -348,7 +349,8 @@ export const createGenerationPipeline = (setup: unknown): WorkerPipeline => {
                     task.input.beard,
                     task.input.junctions,
                     task.input,
-                    task.input.blending
+                    task.input.blending,
+                    task.input.persistentCache
                 );
                 return { payload: tile.payload, transferList: tile.transferList };
             }

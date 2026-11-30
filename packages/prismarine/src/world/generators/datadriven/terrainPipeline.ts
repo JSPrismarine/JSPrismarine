@@ -21,7 +21,7 @@ import type { GenerationResult, GenerationTask, WorkerPipeline } from '@jsprisma
 
 import type { TerrainTaskInput } from './DataDrivenGenerator';
 import { hasValidBlending } from './javaBlending';
-import { DataDrivenGenerator, isPipelineKey } from './DataDrivenGenerator';
+import { DataDrivenGenerator, isPersistentTerrainCacheRequest, isPipelineKey } from './DataDrivenGenerator';
 import { readRegistryBundle } from './registryBundle';
 import { PrismarineGenerationErrors } from '@jsprismarine/errors/prismarine/generation';
 
@@ -70,7 +70,8 @@ const isTerrainInput = (value: unknown): value is TerrainTaskInput =>
     Array.isArray(value.beard) &&
     'junctions' in value &&
     Array.isArray(value.junctions) &&
-    hasValidBlending(value);
+    hasValidBlending(value) &&
+    (!('persistentCache' in value) || isPersistentTerrainCacheRequest(value.persistentCache));
 
 /**
  * Builds this worker's terrain pipeline.
@@ -115,7 +116,8 @@ export const createGenerationPipeline = (setup: unknown): WorkerPipeline => {
                 task.input.beard,
                 task.input.junctions,
                 task.input,
-                task.input.blending
+                task.input.blending,
+                task.input.persistentCache
             );
             return { payload: tile.payload, transferList: tile.transferList };
         }

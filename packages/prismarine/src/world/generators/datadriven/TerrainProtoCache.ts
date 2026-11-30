@@ -66,6 +66,12 @@ export interface TerrainProtoCacheOptions {
      * reads what an older one wrote. The records left behind age out under `maxBytes`.
      */
     readonly codeVersion?: string;
+    /**
+     * Writes between full directory scans, 256 when left out. Each cache instance counts only its
+     * own writes between scans, so where several threads write one directory each scans more
+     * often, which bounds how far their writes together can run past `maxBytes`.
+     */
+    readonly writesPerScan?: number;
     /** Observe cache events without changing generation behavior. Observer errors are ignored. */
     readonly onEvent?: (event: TerrainProtoCacheEvent) => void;
 }
@@ -181,11 +187,24 @@ export class TerrainProtoCache {
         return payloadValue;
     }
 
-    /** Writes a checksummed record by renaming a completed temporary file into place. */
+    /**
+     * Writes a checksummed record by renaming a completed temporary file into place.
+     *
+     * The payload is serialized before this returns its promise, so a caller may transfer the
+     * payload's buffers to another thread as soon as the call is made; only the disk work waits
+     * its turn behind earlier writes.
+     */
     public async write(key: string, payload: GenerationRegionPayload): Promise<void> {
         if (!isCacheKey(key) || !isGenerationRegionPayload(payload)) return;
 
-        const write = this.writeQueue.then(() => this.writeQueued(key, payload));
+        let payloadBytes: Buffer;
+        try {
+            payloadBytes = serialize(payload);
+        } catch {
+            this.emit('skip');
+            return;
+        }
+        const write = this.writeQueue.then(() => this.writeQueued(key, payloadBytes));
         this.writeQueue = write.catch(() => undefined);
         await write;
     }
@@ -197,15 +216,7 @@ export class TerrainProtoCache {
         this.emit('invalidate');
     }
 
-    private async writeQueued(key: string, payload: GenerationRegionPayload): Promise<void> {
-        let payloadBytes: Buffer;
-        try {
-            payloadBytes = serialize(payload);
-        } catch {
-            this.emit('skip');
-            return;
-        }
-
+    private async writeQueued(key: string, payloadBytes: Buffer): Promise<void> {
         const header: CacheHeader = {
             magic: RECORD_MAGIC,
             schemaVersion: RECORD_SCHEMA_VERSION,
@@ -255,7 +266,7 @@ export class TerrainProtoCache {
         // An overwrite counts its old record twice here, which only makes this lean toward a scan.
         if (
             this.trackedBytes !== undefined &&
-            this.writesSinceScan < WRITES_PER_SCAN &&
+            this.writesSinceScan < (this.options.writesPerScan ?? WRITES_PER_SCAN) &&
             this.trackedBytes + incomingBytes <= this.options.maxBytes
         ) {
             this.trackedBytes += incomingBytes;
