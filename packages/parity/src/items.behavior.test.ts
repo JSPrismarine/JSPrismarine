@@ -36,6 +36,7 @@ import { blockFromContent } from '@jsprismarine/prismarine/block/Block';
 import { anvilPreview } from '@jsprismarine/prismarine/enchantment/anvil';
 import { enchantingRows } from '@jsprismarine/prismarine/enchantment/enchantingTable';
 import { Item } from '@jsprismarine/prismarine/item/Item';
+import { signStateOf } from '@jsprismarine/block-behaviors/rules/sign';
 import { entityFixture, FLOOR_Y, TestEntityWorld } from '@jsprismarine/prismarine/entity/data/testing';
 import { instrumentSoundOf } from '@jsprismarine/prismarine/item/instruments';
 import { BlockRuntimeIds } from '@jsprismarine/prismarine/block/state/BlockRuntimeIds';
@@ -734,6 +735,49 @@ const scenarios: readonly BehaviorScenario<ItemSubject>[] = [
             if (spent.amount !== expected)
                 return `mining a block cost ${spent.amount}, Java's tool component says ${String(expected)}`;
             return undefined;
+        }
+    },
+    {
+        name: 'sign-item-places-its-text',
+        aspects: () => ['minecraft:sign_text_front', 'minecraft:sign_text_back'],
+        java: 'A sign item places a sign whose faces carry what its minecraft:sign_text_front and minecraft:sign_text_back components hold: the lines, the color and whether the text glows.',
+        reference: 'Java BlockItem.updateCustomBlockEntityTag and the sign item data in data/minecraft/items',
+        subjects: () => withComponent('minecraft:sign_text_front'),
+        idOf: (subject) => subject.javaId,
+        run: (subject) => {
+            // The Java sign item places the Java block of its own name.
+            const placed = javaBlockStateToBedrock(subject.javaId, {});
+            if (placed.kind !== 'mapped' && placed.kind !== 'loss') return `${subject.javaId} maps to no Bedrock block`;
+            const block = placed.bedrock.name;
+            const family = VANILLA_BLOCK_FAMILIES.find((candidate) => candidate.name === behaviorFor(block));
+            if (family === undefined) return `no block family runs ${block}`;
+            const harness = bindFamily(family, block);
+            const at = { x: 0, y: 1, z: 0 };
+            harness.dimension.set(at, block);
+            harness.place(at);
+            const sign = signStateOf(harness.dimension.getBlockData(at));
+            const differences = (['front', 'back'] as const).flatMap((side) => {
+                const java = subject.components[`minecraft:sign_text_${side}`];
+                const lines = field(java, 'messages');
+                const text = Array.isArray(lines)
+                    ? lines
+                          .map((line) => (typeof line === 'string' ? line : String(field(line, 'text') ?? '')))
+                          .join('\n')
+                    : '';
+                const color = field(java, 'color');
+                const glowing = field(java, 'has_glowing_text') === true;
+                const face = sign[side];
+                const wanted = {
+                    text: text.replace(/\n+$/, ''),
+                    color: typeof color === 'string' ? color : 'black',
+                    glowing
+                };
+                const got = { text: face.text.replace(/\n+$/, ''), color: face.color, glowing: face.glowing };
+                return JSON.stringify(got) === JSON.stringify(wanted)
+                    ? []
+                    : [`its ${side} is ${JSON.stringify(got)}, Java ${JSON.stringify(wanted)}`];
+            });
+            return differences.length === 0 ? undefined : differences.join('; ');
         }
     },
     {
