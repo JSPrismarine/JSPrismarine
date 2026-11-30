@@ -900,6 +900,7 @@
         "ServerPlayer.doTick": "net/minecraft/server/level/ServerPlayer.doTick()V",
         "ServerPlayer.restoreFrom": "net/minecraft/server/level/ServerPlayer.restoreFrom(Lnet/minecraft/server/level/ServerPlayer;Z)V",
         "ServerPlayer.setExperiencePoints": "net/minecraft/server/level/ServerPlayer.setExperiencePoints(I)V",
+        "ServerPlayer.tellNeutralMobsThatIDied": "net/minecraft/server/level/ServerPlayer.tellNeutralMobsThatIDied()V",
         "ServerPlayerGameMode.incrementDestroyProgress": "net/minecraft/server/level/ServerPlayerGameMode.incrementDestroyProgress(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/core/BlockPos;I)F",
         "SetHiddenState.create": "net/minecraft/world/entity/ai/behavior/SetHiddenState.create(II)Lnet/minecraft/world/entity/ai/behavior/BehaviorControl;",
         "SetWalkTargetAwayFrom.pos": "net/minecraft/world/entity/ai/behavior/SetWalkTargetAwayFrom.pos(Lnet/minecraft/world/entity/ai/memory/MemoryModuleType;FIZ)Lnet/minecraft/world/entity/ai/behavior/BehaviorControl;",
@@ -1904,6 +1905,9 @@
         },
         "net/minecraft/server/level/ServerPlayer.setExperiencePoints(I)V": {
             "26.3": "sha256:13991d8ff78e5894578807f5afdbca499e8486c0e65f11427ba2ea678705301c"
+        },
+        "net/minecraft/server/level/ServerPlayer.tellNeutralMobsThatIDied()V": {
+            "26.3": "sha256:a2f48165105aa325e83b268334166f40d813c2d16b4c8b14dad1c01db218a936"
         },
         "net/minecraft/server/level/ServerPlayerGameMode.incrementDestroyProgress(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/core/BlockPos;I)F": {
             "26.3": "sha256:e647fc64c751ba0f201f7607120a71bc9df91b9d5310ed76517a0ebf31b96f51"

@@ -26,6 +26,11 @@
                 "import": "./dist/components/bribeable.js",
                 "module": "./dist/components/bribeable.js"
             },
+            "./components/combat": {
+                "types": "./dist/components/combat.d.ts",
+                "import": "./dist/components/combat.js",
+                "module": "./dist/components/combat.js"
+            },
             "./components/hazards": {
                 "types": "./dist/components/hazards.d.ts",
                 "import": "./dist/components/hazards.js",
@@ -124,6 +129,10 @@
         "./components/bribeable": {
             "jsprismarine:dist": "./dist/components/bribeable.js",
             "default": "./src/components/bribeable.ts"
+        },
+        "./components/combat": {
+            "jsprismarine:dist": "./dist/components/combat.js",
+            "default": "./src/components/combat.ts"
         },
         "./components/hazards": {
             "jsprismarine:dist": "./dist/components/hazards.js",

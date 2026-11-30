@@ -71,6 +71,9 @@ export const NATURAL_REGENERATION = idOf('naturalRegeneration');
 /** `minecraft:fire_damage`: whether fire hurts players. */
 export const FIRE_DAMAGE = idOf('fireDamage');
 
+/** `minecraft:forgive_dead_players`: whether neutral mobs forgive a player who died. */
+export const FORGIVE_DEAD_PLAYERS = idOf('forgiveDeadPlayers');
+
 /** `minecraft:ender_pearls_vanish_on_death`: whether a dead player's thrown pearls vanish. */
 export const ENDER_PEARLS_VANISH_ON_DEATH = idOf('enderPearlsVanishOnDeath');
 

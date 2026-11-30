@@ -56,6 +56,7 @@ import { unpackVanillaDatapack } from './javaDatapack.ts';
 import { isRecord } from './isRecord.ts';
 import { buildRealStack, realStack, serverContent } from './serverStack.ts';
 import { TestEntityWorld } from '@jsprismarine/prismarine/entity/data/testing';
+import { noEffects } from '@jsprismarine/entities';
 import { canCriticalAttack } from '@jsprismarine/prismarine/entity/criticalHit';
 import { armorReduced, INVULNERABILITY_TICKS } from '@jsprismarine/prismarine/entity/Damage';
 import { damageSourceOfType } from '@jsprismarine/prismarine/entity/damageTypes';
@@ -827,6 +828,56 @@ const pearlsVanishRuleScenario: BehaviorScenario<GameplaySubject> = {
     }
 };
 
+const forgiveRuleScenario: BehaviorScenario<GameplaySubject> = {
+    name: 'forgive-dead-players-rule',
+    java: 'A neutral mob angry at a player forgets the player and calms when the player dies, while forgive_dead_players holds, and stays angry once it is off.',
+    reference: 'Java ServerPlayer.tellNeutralMobsThatIDied and the forgive_dead_players game rule',
+    subjects: () => [subject('game_rule', 'minecraft:forgive_dead_players')],
+    idOf: (entry) => entry.id,
+    aspects: () => ['effect'],
+    run: () => {
+        const { runtime, world } = realStack();
+        const stillAngry = (on: boolean, x: number) => {
+            world.gameRules.set('minecraft:forgive_dead_players', on);
+            const player = runtime.spawn('minecraft:player', { x, y: 64, z: 51_000.5 });
+            const piglin = runtime.spawn('minecraft:zombie_pigman', { x: x + 2, y: 64, z: 51_000.5 });
+            if (player === undefined || piglin === undefined) return undefined;
+            try {
+                // The piglin's own angry group, aimed at the player, as a blow from a player adds it.
+                const angry = [...piglin.instance.type.groups.keys()].filter((group) =>
+                    piglin.instance.type.groups
+                        .get(group)
+                        ?.components.some((component) => component.name === 'minecraft:angry')
+                );
+                piglin.instance.applyEffects({ ...noEffects('parity.anger'), addGroups: angry });
+                piglin.target = player.id;
+                if (!piglin.instance.hasComponent('minecraft:angry')) return 'unprovoked';
+                runtime.damage({
+                    target: player.id,
+                    cause: 'self_destruct',
+                    amount: 1000,
+                    source: { route: 'command' }
+                });
+                return piglin.target === player.id;
+            } finally {
+                for (const entity of [player, piglin])
+                    if (entity.removed === undefined) runtime.remove(entity.id, 'parity forgive scenario complete');
+            }
+        };
+        try {
+            const on = stillAngry(true, 51_000.5);
+            if (on === undefined) return 'the server spawned no player or zombified piglin';
+            if (on === 'unprovoked') return "a zombified piglin's angry group did not anger it";
+            if (on) return 'a zombified piglin stayed on a dead player with the rule on';
+            return stillAngry(false, 51_100.5) === true
+                ? undefined
+                : 'a zombified piglin forgot a dead player with the rule off';
+        } finally {
+            world.gameRules.delete('minecraft:forgive_dead_players');
+        }
+    }
+};
+
 /** Java's `Player.hurtServer` scaling of a mob's blow, per difficulty. */
 const JAVA_DIFFICULTY_SCALING: Readonly<Record<Difficulty, (amount: number) => number>> = {
     peaceful: () => 0,
@@ -1102,6 +1153,7 @@ describeFamily(
                 scenarioGroup([mobDropsRuleScenario]),
                 scenarioGroup([crammingRuleScenario]),
                 scenarioGroup([pearlsVanishRuleScenario]),
+                scenarioGroup([forgiveRuleScenario]),
                 scenarioGroup(experienceOrbScenarios),
                 scenarioGroup(thunderScenarios),
                 scenarioGroup(itemEntityScenarios),

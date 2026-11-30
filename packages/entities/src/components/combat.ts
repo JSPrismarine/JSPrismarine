@@ -330,6 +330,18 @@ const ANGRY_STATE = defineComponentState('minecraft:angry', {
 });
 
 /**
+ * Calms an angry entity on its next tick, through its `calm_event` as its anger running out would,
+ * as Java's neutral mobs forgive a player who died.
+ *
+ * @javaSee NeutralMob.forgetCurrentTargetAndRefreshUniversalAnger
+ */
+export const calmAnger = (entity: EntityInstance): void => {
+    const state = entity.componentState.get(ANGRY_STATE);
+    if (state !== undefined && state.remaining !== null)
+        entity.componentState.set(ANGRY_STATE, { ...state, remaining: 1 });
+};
+
+/**
  * `minecraft:angry`, carried by 20 vanilla entities.
  *
  * The component counts the anger down and fires `calm_event` when it runs out,

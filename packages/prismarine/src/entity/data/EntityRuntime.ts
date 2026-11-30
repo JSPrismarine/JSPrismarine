@@ -64,6 +64,7 @@ import { spawnEventFor } from '@jsprismarine/entities/eventEngine';
 import { EVENT_TARGETS } from '@jsprismarine/entities/events';
 import type { EventEffects } from '@jsprismarine/entities/eventEngine';
 import type { EventNode } from '@jsprismarine/entities/events';
+import { calmAnger } from '@jsprismarine/entities/components/combat';
 import { addTrusted } from '@jsprismarine/entities/components/trust';
 import { javaItemTagsForBedrock } from '../../content/javaTags';
 import { itemMatchesName } from '@jsprismarine/entities/itemNames';
@@ -121,6 +122,7 @@ import {
     FIRE_DAMAGE,
     FREEZE_DAMAGE as FREEZE_DAMAGE_RULE,
     ENDER_PEARLS_VANISH_ON_DEATH,
+    FORGIVE_DEAD_PLAYERS,
     MAX_ENTITY_CRAMMING,
     MOB_DROPS,
     FIRE_SPREAD_RADIUS,
@@ -4038,6 +4040,7 @@ export class EntityRuntime implements EntityScene {
             if (clientOwnsMovement(entity.identifier)) {
                 this.playerSystems.died(entity);
                 this.vanishPearlsOf(entity);
+                this.forgive(entity);
             }
             if (damager !== undefined) this.notifyAttackTargetKilled(entity, damager);
         }
@@ -9107,6 +9110,26 @@ export class EntityRuntime implements EntityScene {
             if (pushableSecond) second.body.push(impulse);
         }
         this.cram(first, crowd, unmounted);
+    }
+
+    /**
+     * The angry mobs within 32 blocks across and 10 up or down of a player who died forget the
+     * player and calm, while `forgive_dead_players` holds.
+     *
+     * @javaSource ServerPlayer.tellNeutralMobsThatIDied
+     */
+    private forgive(player: DataEntity): void {
+        if (!ruleIsOn(this.world.level, FORGIVE_DEAD_PLAYERS)) return;
+        const at = player.position;
+        for (const mob of this.inBox(
+            { x: at.x - 32, y: at.y - 10, z: at.z - 32 },
+            { x: at.x + 33, y: at.y + 11, z: at.z + 33 }
+        )) {
+            if (mob.target !== player.id || !mob.instance.hasComponent('minecraft:angry')) continue;
+            mob.target = undefined;
+            mob.instance.setAttackTarget(undefined);
+            calmAnger(mob.instance);
+        }
     }
 
     /**
