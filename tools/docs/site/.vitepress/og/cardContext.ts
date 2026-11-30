@@ -37,7 +37,9 @@ export async function loadCardContext(srcDir: string, pages: readonly string[]):
             ])
         ),
         pages,
-        parity: tracker ? behaviorProgress(tracker.families) : undefined,
+        // The parity page's headline: the gameplay systems count, or the behavior score for an
+        // index staged before the count was written.
+        parity: tracker ? (tracker.systems ?? behaviorProgress(tracker.families)) : undefined,
         contributors: contributors.length || undefined,
         source: (relativePath) => readFileSync(path.join(srcDir, relativePath), 'utf8')
     };

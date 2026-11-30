@@ -36,6 +36,7 @@ import {
 import type { TrackerData } from '../../packages/parity/src/dashboard/tracker.ts';
 import { MOVED_ERRORS_FILE, type MovedErrors } from './site/.vitepress/theme/movedErrors.ts';
 import type { TrackerIndex } from './site/.vitepress/theme/parity.ts';
+import { systemProgress } from '../../packages/parity/src/dashboard/trackerProgress.ts';
 
 const packageDir = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(packageDir, '..', '..');
@@ -109,7 +110,8 @@ function writeTrackerSnapshot(snapshot: TrackerData) {
         ...snapshot,
         cases: [],
         families: snapshot.families.map((family) => ({ ...family, cases: [] })),
-        caseChunks: chunks
+        caseChunks: chunks,
+        systems: systemProgress(snapshot.families.flatMap((family) => family.cases))
     };
     writeFileSync(path.join(trackerDir, 'index.json'), JSON.stringify(index));
 }

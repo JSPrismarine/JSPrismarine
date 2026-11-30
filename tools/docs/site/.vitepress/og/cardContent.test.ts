@@ -149,7 +149,7 @@ describe('figures', () => {
     it('shows the root pages the facts they are about', () => {
         expect(pageFigure('releases.md', context)?.value).toBe(`v${project.version}`);
         expect(pageFigure('packages.md', context)?.value).toBe(String(project.packages.length));
-        expect(pageFigure('parity.md', context)).toEqual({ value: '78%', label: 'behavior parity' });
+        expect(pageFigure('parity.md', context)).toEqual({ value: '78%', label: 'gameplay systems' });
         expect(pageFigure('contributors.md', context)).toEqual({ value: '22', label: 'contributors' });
         expect(pageFigure('parity.md', { ...context, parity: undefined })).toBeUndefined();
         expect(pageFigure('guide/joining.md', context)).toBeUndefined();

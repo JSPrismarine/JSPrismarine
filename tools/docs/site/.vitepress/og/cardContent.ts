@@ -73,7 +73,7 @@ export interface CardContext {
     errorCounts: ReadonlyMap<string, number>;
     /** Every page of the site, by source file, which section overviews and packages count. */
     pages: readonly string[];
-    /** The parity tracker's behavior score, as its page shows it; undefined when no snapshot is staged. */
+    /** The parity tracker's headline, Java's gameplay systems that match it, as its page shows it; undefined when no snapshot is staged. */
     parity?: { passed: number; tracked: number };
     /** How many people the contributors page lists; undefined when GitHub could not be reached. */
     contributors?: number;
@@ -234,7 +234,7 @@ export function pageFigure(relativePath: string, context: CardContext): Figure |
     if (relativePath === 'parity.md' && context.parity)
         return {
             value: `${trackerPrimaryProgressPercent(context.parity.passed, context.parity.tracked)}%`,
-            label: 'behavior parity'
+            label: 'gameplay systems'
         };
     if (relativePath === 'contributors.md' && context.contributors) return count(context.contributors, 'contributor');
 

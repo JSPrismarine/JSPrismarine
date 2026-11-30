@@ -18,6 +18,11 @@ export interface GroupProgress {
  */
 export interface TrackerIndex extends TrackerData {
     readonly caseChunks: readonly string[];
+    /**
+     * Java's gameplay systems that match it, of every one listed (`systemProgress`), worked out
+     * from the cases the index leaves out. Absent from an index staged before it was written.
+     */
+    readonly systems?: { readonly passed: number; readonly tracked: number };
 }
 
 /**

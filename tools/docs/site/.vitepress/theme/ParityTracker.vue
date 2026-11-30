@@ -221,7 +221,7 @@ const percentage = trackerProgressPercent;
             -->
             <div class="overview-score">
                 <strong class="score-percent"
-                    >{{ trackerProgressPercent(headline.passed, headline.tracked) }}<span>%</span></strong
+                    >{{ trackerPrimaryProgressPercent(headline.passed, headline.tracked) }}<span>%</span></strong
                 >
                 <div class="score-copy">
                     <h2>{{ summary.systems ? 'gameplay systems' : 'behavior parity' }}</h2>

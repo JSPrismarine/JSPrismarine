@@ -11,7 +11,7 @@ export const brandPurposes = {
         'Keyboard-navigable tab cards with a pitch, a snippet and links each. `anchor` gives each panel a linkable id.',
     BentoGrid: 'A grid of solid color tiles, six columns wide.',
     BentoTile: 'One solid color tile, for a short claim or a figure.',
-    ParityBars: 'The behavior parity score and bars, counted as the tracker counts.',
+    ParityBars: 'The gameplay systems count and the behavior bars, counted as the tracker counts.',
     CopyButton: 'Copies a command to the clipboard.',
     DemoServer: "The demo server's full-width band: a `WindowBlind` with the pitch and a `BoardingPass` to join with.",
     WindowBlind: 'A cabin window with a blind to pull. The blind carries a heading; the land passes while it is up.',

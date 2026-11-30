@@ -10,16 +10,19 @@ import {
 import { groupProgress, useTrackerIndex } from '../parity';
 
 /**
- * The gameplay behavior score and one bar per behavior group, counted the way the parity tracker page
- * counts them. Data table comparisons are left out: a matching table does not mean matching behavior.
+ * The parity tracker's headline, Java's gameplay systems that match it, and one bar per behavior
+ * group, counted the way the parity tracker page counts them. Data table comparisons are left out: a matching table does not mean matching behavior.
  */
 withDefaults(defineProps<{ limit?: number }>(), { limit: 5 });
 const { tracker } = useTrackerIndex();
 
 const behaviorFamilies = computed(() => tracker.value?.families.filter((family) => isBehaviorFamily(family.id)) ?? []);
+// The parity page's headline: Java's gameplay systems that match it, or the behavior checks for
+// an index staged before the systems count was written.
 const score = computed(() => {
-    const { passed, tracked } = behaviorProgress(behaviorFamilies.value);
-    return { passed, tracked, percent: trackerPrimaryProgressPercent(passed, tracked) };
+    const systems = tracker.value?.systems;
+    const { passed, tracked } = systems ?? behaviorProgress(behaviorFamilies.value);
+    return { passed, tracked, systems: systems !== undefined, percent: trackerPrimaryProgressPercent(passed, tracked) };
 });
 const groups = computed(() =>
     groupProgress(behaviorFamilies.value)
@@ -32,7 +35,11 @@ const groups = computed(() =>
     <div class="parity-bars" :aria-busy="!tracker">
         <p v-if="tracker" class="parity-bars__score">
             <strong>{{ score.percent }}%</strong>
-            <span
+            <span v-if="score.systems"
+                >{{ score.passed.toLocaleString() }} of Java's {{ score.tracked.toLocaleString() }} gameplay systems
+                match it</span
+            >
+            <span v-else
                 >{{ score.passed.toLocaleString() }} of {{ score.tracked.toLocaleString() }} behavior checks pass</span
             >
         </p>
