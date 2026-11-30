@@ -65,7 +65,7 @@
         "@jsprismarine/prismarine": "workspace:*",
         "@types/node": "26.6.11",
         "@types/yargs": "17.0.35",
-        "glob": "14.0.6",
+        "glob": "14.0.7",
         "rimraf": "6.1.4",
         "typescript": "7.0.2",
         "vite": "8.4.0",

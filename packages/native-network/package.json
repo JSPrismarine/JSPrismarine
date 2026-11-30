@@ -58,7 +58,7 @@
     "devDependencies": {
         "@jsprismarine/raknet": "workspace:*",
         "@types/node": "26.6.11",
-        "glob": "14.0.6",
+        "glob": "14.0.7",
         "rimraf": "6.1.4",
         "tsx": "4.23.15",
         "typescript": "7.0.2",

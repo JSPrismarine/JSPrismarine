@@ -3166,7 +3166,7 @@
         "@types/terminal-kit": "2.5.7",
         "@types/ws": "8.18.2",
         "ajv": "8.20.0",
-        "glob": "14.0.6",
+        "glob": "14.0.7",
         "rimraf": "6.1.4",
         "ts-json-schema-generator": "2.10.0",
         "tsc-ts": "0.1.5",
