@@ -39,6 +39,7 @@ import { Item } from '@jsprismarine/prismarine/item/Item';
 import { restorePlacedContents } from '@jsprismarine/prismarine/inventory/containerStore';
 import { signStateOf } from '@jsprismarine/block-behaviors/rules/sign';
 import { entityFixture, FLOOR_Y, TestEntityWorld } from '@jsprismarine/prismarine/entity/data/testing';
+import { isUnwrittenItemAction } from '@jsprismarine/prismarine/item/actorPort';
 import { instrumentSoundOf } from '@jsprismarine/prismarine/item/instruments';
 import { BlockRuntimeIds } from '@jsprismarine/prismarine/block/state/BlockRuntimeIds';
 import { expect, it } from 'vitest';
@@ -371,6 +372,21 @@ const placingClassOf = (javaId: string): string | undefined =>
     Object.keys(PLACING_CLASSES).find((simple) => javaClassIsA(javaItemClassOf(javaId), simple));
 
 const scenarios: readonly BehaviorScenario<ItemSubject>[] = [
+    {
+        name: 'bundle-holds-items',
+        aspects: () => ['minecraft:bundle_contents', 'use', 'charged-use', 'inventory-click', 'dropped'],
+        java: 'A bundle takes clicked stacks in up to one stack of weight, gives the selected one back, empties one item a tick while used in the air, and drops what it holds when its item entity is destroyed.',
+        reference: 'Java BundleItem',
+        subjects: () => withComponent('minecraft:bundle_contents'),
+        idOf: (subject) => subject.javaId,
+        classify: () => ({
+            kind: 'defect',
+            reason: 'The server has no bundle storage: a bundle asks to open its screen and nothing performs it.',
+            reference: 'https://github.com/JSPrismarine/JSPrismarine/issues/4013'
+        }),
+        run: () =>
+            isUnwrittenItemAction('open-screen') ? 'the server opens no bundle and stores nothing in one' : undefined
+    },
     {
         name: 'dye-colors-a-sheep',
         aspects: () => ['use-on-entity'],

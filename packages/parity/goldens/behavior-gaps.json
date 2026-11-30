@@ -3666,7 +3666,93 @@
             "reference": "Java 26.3 minecraft:villager_profession registry; Bedrock trading/*_trades.json"
         }
     },
-    "items.behavior": {},
+    "items.behavior": {
+        "bundle-holds-items:minecraft:black_bundle": {
+            "kind": "defect",
+            "reason": "The server has no bundle storage: a bundle asks to open its screen and nothing performs it.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4013"
+        },
+        "bundle-holds-items:minecraft:blue_bundle": {
+            "kind": "defect",
+            "reason": "The server has no bundle storage: a bundle asks to open its screen and nothing performs it.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4013"
+        },
+        "bundle-holds-items:minecraft:brown_bundle": {
+            "kind": "defect",
+            "reason": "The server has no bundle storage: a bundle asks to open its screen and nothing performs it.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4013"
+        },
+        "bundle-holds-items:minecraft:bundle": {
+            "kind": "defect",
+            "reason": "The server has no bundle storage: a bundle asks to open its screen and nothing performs it.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4013"
+        },
+        "bundle-holds-items:minecraft:cyan_bundle": {
+            "kind": "defect",
+            "reason": "The server has no bundle storage: a bundle asks to open its screen and nothing performs it.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4013"
+        },
+        "bundle-holds-items:minecraft:gray_bundle": {
+            "kind": "defect",
+            "reason": "The server has no bundle storage: a bundle asks to open its screen and nothing performs it.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4013"
+        },
+        "bundle-holds-items:minecraft:green_bundle": {
+            "kind": "defect",
+            "reason": "The server has no bundle storage: a bundle asks to open its screen and nothing performs it.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4013"
+        },
+        "bundle-holds-items:minecraft:light_blue_bundle": {
+            "kind": "defect",
+            "reason": "The server has no bundle storage: a bundle asks to open its screen and nothing performs it.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4013"
+        },
+        "bundle-holds-items:minecraft:light_gray_bundle": {
+            "kind": "defect",
+            "reason": "The server has no bundle storage: a bundle asks to open its screen and nothing performs it.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4013"
+        },
+        "bundle-holds-items:minecraft:lime_bundle": {
+            "kind": "defect",
+            "reason": "The server has no bundle storage: a bundle asks to open its screen and nothing performs it.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4013"
+        },
+        "bundle-holds-items:minecraft:magenta_bundle": {
+            "kind": "defect",
+            "reason": "The server has no bundle storage: a bundle asks to open its screen and nothing performs it.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4013"
+        },
+        "bundle-holds-items:minecraft:orange_bundle": {
+            "kind": "defect",
+            "reason": "The server has no bundle storage: a bundle asks to open its screen and nothing performs it.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4013"
+        },
+        "bundle-holds-items:minecraft:pink_bundle": {
+            "kind": "defect",
+            "reason": "The server has no bundle storage: a bundle asks to open its screen and nothing performs it.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4013"
+        },
+        "bundle-holds-items:minecraft:purple_bundle": {
+            "kind": "defect",
+            "reason": "The server has no bundle storage: a bundle asks to open its screen and nothing performs it.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4013"
+        },
+        "bundle-holds-items:minecraft:red_bundle": {
+            "kind": "defect",
+            "reason": "The server has no bundle storage: a bundle asks to open its screen and nothing performs it.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4013"
+        },
+        "bundle-holds-items:minecraft:white_bundle": {
+            "kind": "defect",
+            "reason": "The server has no bundle storage: a bundle asks to open its screen and nothing performs it.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4013"
+        },
+        "bundle-holds-items:minecraft:yellow_bundle": {
+            "kind": "defect",
+            "reason": "The server has no bundle storage: a bundle asks to open its screen and nothing performs it.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4013"
+        }
+    },
     "java.transcriptions": {
         "preview:AbstractArrow.tick": {
             "kind": "deferred",
