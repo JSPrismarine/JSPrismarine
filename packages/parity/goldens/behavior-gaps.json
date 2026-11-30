@@ -2845,6 +2845,21 @@
             "reason": "The recipe book has no crafting remainder lookup, so the last dragon's breath of a brew leaves nothing where Java leaves a glass bottle.",
             "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3960"
         },
+        "fishing:enchantment/minecraft:luck_of_the_sea": {
+            "kind": "defect",
+            "reason": "The server has no fishing system: a fishing rod asks for the fishing action and nothing performs it.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4010"
+        },
+        "fishing:enchantment/minecraft:lure": {
+            "kind": "defect",
+            "reason": "The server has no fishing system: a fishing rod asks for the fishing action and nothing performs it.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4010"
+        },
+        "fishing:mechanic/fishing": {
+            "kind": "defect",
+            "reason": "The server has no fishing system: a fishing rod asks for the fishing action and nothing performs it.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4010"
+        },
         "game-rule:minecraft:allow_entering_nether_using_portals": {
             "kind": "intentional",
             "reason": "Bedrock has no counterpart for this Java rule, so the client has no setting to show for it.",

@@ -492,6 +492,7 @@ export of its module. A path that is not in this list does not resolve:
 @jsprismarine/prismarine/events/entity/ProjectileHitEvent
 @jsprismarine/prismarine/events/other/RedstoneActivatedEvent
 @jsprismarine/prismarine/playerIdentity
+@jsprismarine/prismarine/item/actorPort
 @jsprismarine/prismarine/item/Item
 @jsprismarine/prismarine/scripting/ScriptDebugger
 @jsprismarine/prismarine/scripting/scriptPlayerActions
@@ -629,7 +630,6 @@ export of its module. A path that is not in this list does not resolve:
 @jsprismarine/prismarine/world/generators/datadriven/bedrockSections
 @jsprismarine/prismarine/command/function/runtime
 @jsprismarine/prismarine/content/ContentOptions
-@jsprismarine/prismarine/item/actorPort
 @jsprismarine/prismarine/entity/data/itemInteraction
 @jsprismarine/prismarine/entity/data/navigationView
 @jsprismarine/prismarine/world/changelog/PlainData

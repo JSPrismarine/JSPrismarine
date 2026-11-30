@@ -147,6 +147,12 @@ const UNWRITTEN_SYSTEMS = {
     'open-screen': 'the open-screen system'
 } as const satisfies Partial<Record<ActorItemAction['kind'], string>>;
 
+/**
+ * Whether the server has not written the system an item action needs, such as fishing, so a
+ * behavior that asks for it does nothing.
+ */
+export const isUnwrittenItemAction = (kind: ItemWorldActionKind): boolean => Object.hasOwn(UNWRITTEN_SYSTEMS, kind);
+
 /** Whether a kind is in {@link UNWRITTEN_SYSTEMS}, narrowing it to the table's keys. */
 const isUnwritten = (kind: ItemWorldActionKind): kind is keyof typeof UNWRITTEN_SYSTEMS =>
     Object.hasOwn(UNWRITTEN_SYSTEMS, kind);

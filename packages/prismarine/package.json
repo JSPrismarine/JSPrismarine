@@ -565,6 +565,11 @@
                 "import": "./dist/playerIdentity.js",
                 "module": "./dist/playerIdentity.js"
             },
+            "./item/actorPort": {
+                "types": "./dist/item/actorPort.d.ts",
+                "import": "./dist/item/actorPort.js",
+                "module": "./dist/item/actorPort.js"
+            },
             "./item/Item": {
                 "types": "./dist/item/Item.d.ts",
                 "import": "./dist/item/Item.js",
@@ -1893,6 +1898,10 @@
         "./item/instruments": {
             "jsprismarine:dist": "./dist/item/instruments.js",
             "default": "./src/item/instruments.ts"
+        },
+        "./item/actorPort": {
+            "jsprismarine:dist": "./dist/item/actorPort.js",
+            "default": "./src/item/actorPort.ts"
         },
         "./item/Item": {
             "jsprismarine:dist": "./dist/item/Item.js",

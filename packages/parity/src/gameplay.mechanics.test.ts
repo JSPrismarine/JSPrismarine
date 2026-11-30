@@ -64,6 +64,7 @@ import { enchantmentProtection } from '@jsprismarine/prismarine/enchantment/miti
 import { bindFamily, VANILLA_BLOCK_FAMILIES } from '@jsprismarine/block-behaviors';
 import { applyUnbreaking } from '@jsprismarine/item-behaviors';
 import { rollBlockDrops } from '@jsprismarine/prismarine/block/blockLoot';
+import { isUnwrittenItemAction } from '@jsprismarine/prismarine/item/actorPort';
 import { lootDamageSource, rollMobDrops } from '@jsprismarine/prismarine/entity/mobLoot';
 import { behaviorFor } from '@jsprismarine/blocks';
 import { canCriticalAttack } from '@jsprismarine/prismarine/entity/criticalHit';
@@ -1318,6 +1319,25 @@ const postAttackScenario: BehaviorScenario<GameplaySubject> = {
     }
 };
 
+const fishingScenario: BehaviorScenario<GameplaySubject> = {
+    name: 'fishing',
+    java: 'A fishing rod casts a hook that bites after a wait Lure shortens, and reels in a catch from the fishing loot tables that Luck of the Sea improves.',
+    reference: 'Java FishingRodItem.use and FishingHook',
+    subjects: () => [
+        subject('mechanic', 'fishing'),
+        subject('enchantment', 'minecraft:lure'),
+        subject('enchantment', 'minecraft:luck_of_the_sea')
+    ],
+    idOf: (entry) => entry.id,
+    aspects: (entry) => (entry.id.startsWith('mechanic/') ? ['behavior'] : ['effect']),
+    classify: () => ({
+        kind: 'defect',
+        reason: 'The server has no fishing system: a fishing rod asks for the fishing action and nothing performs it.',
+        reference: 'https://github.com/JSPrismarine/JSPrismarine/issues/4010'
+    }),
+    run: () => (isUnwrittenItemAction('fishing') ? 'the server performs no fishing action' : undefined)
+};
+
 /** Java's `Player.hurtServer` scaling of a mob's blow, per difficulty. */
 const JAVA_DIFFICULTY_SCALING: Readonly<Record<Difficulty, (amount: number) => number>> = {
     peaceful: () => 0,
@@ -1601,6 +1621,7 @@ describeFamily(
                 scenarioGroup([lootEnchantmentScenario]),
                 scenarioGroup([lootingScenario]),
                 scenarioGroup([postAttackScenario]),
+                scenarioGroup([fishingScenario]),
                 scenarioGroup(experienceOrbScenarios),
                 scenarioGroup(thunderScenarios),
                 scenarioGroup(itemEntityScenarios),
