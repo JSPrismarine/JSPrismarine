@@ -90,6 +90,12 @@ export type ActorItemAction = Exclude<ItemWorldAction, WorldItemAction>;
 export interface ItemActorPort {
     /** Everything a behavior reads about the entity using the item. */
     stateOf(source: ItemSource): SourceState;
+    /** Finds and takes the ammo a shot fires; see `ItemWorld.takeAmmo`. */
+    takeAmmo?(
+        source: ItemSource,
+        accepted: readonly string[],
+        keeps: (identifier: string) => boolean
+    ): string | undefined;
     /** The entity an interaction landed on, or undefined when it landed on a block or nothing. */
     targetOf(source: ItemSource): ItemSource | undefined;
     /** Boosts the mount the user steers with the item, and says whether it did, when the host has mounts. */
@@ -242,6 +248,12 @@ export const createContentItemGroup = (options: ContentItemGroupOptions): Conten
 
     return {
         stateOf: (source) => actors.stateOf(source),
+        ...(actors.takeAmmo === undefined
+            ? {}
+            : {
+                  takeAmmo: (source: ItemSource, accepted: readonly string[], keeps: (identifier: string) => boolean) =>
+                      actors.takeAmmo?.(source, accepted, keeps)
+              }),
         targetOf: (source) => actors.targetOf(source),
         boostMount: (source, item) => actors.boostMount?.(source, item) ?? false,
         canDyeEntity: (target, color) => actors.canDyeEntity?.(target, color) ?? true,

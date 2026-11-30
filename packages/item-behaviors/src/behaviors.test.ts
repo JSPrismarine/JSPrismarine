@@ -31,6 +31,9 @@ const world: WorldActions = {
     blockAt: (position) => current.blockAt(position),
     hardnessOf: (block) => current.hardnessOf(block),
     stateOf: (source) => current.stateOf(source),
+    // A double with no inventory fires without ammo, as a host that cannot read one does.
+    takeAmmo: (source, accepted, keeps) =>
+        current.takeAmmo === undefined ? 'minecraft:arrow' : current.takeAmmo(source, accepted, keeps),
     environment: () => current.environment(),
     targetOf: (source) => current.targetOf(source),
     boostMount: (source, item) => current.boostMount?.(source, item) ?? false,
@@ -389,6 +392,35 @@ describe('launchers and throwables', () => {
         expect(shot?.power).toBe(3);
         expect(shot?.data).toMatchObject({ critical: true });
         expect(result?.stack?.get('minecraft:damage')).toBe(1);
+    });
+
+    it('shoots nothing without ammo, takes an arrow, and keeps a plain arrow for Infinity', () => {
+        const recording = withWorld();
+        const quiver: string[] = [];
+        let left = 0;
+        Object.assign(recording, {
+            takeAmmo: (_source: unknown, accepted: readonly string[], keeps: (identifier: string) => boolean) => {
+                if (left === 0) return undefined;
+                const ammo = quiver[0] ?? 'minecraft:arrow';
+                if (!accepted.includes(ammo)) return undefined;
+                if (!keeps(ammo)) left--;
+                return ammo;
+            }
+        });
+        expect(completeUse(stackOf('minecraft:bow'), 20)).toBeUndefined();
+        expect(recording.did('launch-projectile')).toBe(false);
+
+        left = 2;
+        completeUse(stackOf('minecraft:bow'), 20);
+        expect(left).toBe(1);
+
+        const infinity = stackOf('minecraft:bow');
+        infinity.set('minecraft:enchantments', { 'minecraft:infinity': 1 });
+        completeUse(infinity, 20);
+        expect(left).toBe(1);
+        quiver.push('minecraft:spectral_arrow');
+        completeUse(infinity, 20);
+        expect(left).toBe(0);
     });
 
     it('refuses a draw too short to matter', () => {

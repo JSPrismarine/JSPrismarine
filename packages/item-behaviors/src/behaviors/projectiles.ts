@@ -104,6 +104,9 @@ export const throwableBehavior: ItemBehaviorSpec = {
     }
 };
 
+/** What a bow fires, Java's `#minecraft:arrows`. */
+const BOW_AMMO: readonly string[] = ['minecraft:arrow', 'minecraft:spectral_arrow', 'minecraft:tipped_arrow'];
+
 /** The bow: hold to draw, release to shoot, Infinity keeps the arrow. */
 export const bowBehavior: ItemBehaviorSpec = {
     name: 'vanilla:bow',
@@ -116,6 +119,17 @@ export const bowBehavior: ItemBehaviorSpec = {
             if (power < BOW_MINIMUM_POWER) return undefined;
 
             const state = context.world.stateOf(source);
+            // Java's `BowItem.releaseUsing` shoots only with ammo, and its `useAmmo` keeps the
+            // arrow for a creative shooter and for Infinity on a plain arrow.
+            const infinite = enchantmentLevel(itemStack, 'minecraft:infinity') > 0;
+            if (context.world.takeAmmo !== undefined) {
+                const ammo = context.world.takeAmmo(
+                    source,
+                    BOW_AMMO,
+                    (identifier) => state.creative || (infinite && identifier === 'minecraft:arrow')
+                );
+                if (ammo === undefined) return undefined;
+            }
             context.world.perform({
                 kind: 'launch-projectile',
                 identifier: 'minecraft:arrow',

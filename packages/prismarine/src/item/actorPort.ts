@@ -768,6 +768,31 @@ export const createItemActorPort = (options: ItemActorPortOptions): ServerItemAc
     };
 
     return {
+        takeAmmo: (source, accepted, keeps) => {
+            const player = playerOf(source);
+            if (player === undefined) return undefined;
+            const inventory = player.getInventory();
+            const creative = player.gamemode === Gametype.CREATIVE;
+            for (const hand of ['offhand', 'mainhand'] as const) {
+                const held = inventory.equipment(hand);
+                if (held === null || !accepted.includes(held.getName())) continue;
+                if (!keeps(held.getName())) {
+                    if (held.getAmount() > 1) inventory.setEquipmentCount(hand, held.getAmount() - 1);
+                    else inventory.setEquipment(hand, null);
+                }
+                return held.getName();
+            }
+            const pack = inventory.container('inventory');
+            const items = pack.items();
+            for (let slot = 0; slot < items.length; slot++) {
+                const stack = items[slot];
+                if (stack === null || stack === undefined || !accepted.includes(stack.getName())) continue;
+                if (!keeps(stack.getName()))
+                    pack.set(slot, stack.getAmount() > 1 ? stack.withCount(stack.getAmount() - 1) : null);
+                return stack.getName();
+            }
+            return creative ? 'minecraft:arrow' : undefined;
+        },
         stateOf: (source): SourceState => {
             const entity = entityOf(source);
             const loaded = world();

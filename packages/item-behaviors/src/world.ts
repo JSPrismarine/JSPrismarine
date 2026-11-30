@@ -395,6 +395,21 @@ export interface WorldActions {
     hardnessOf(block: BlockReference): number;
     /** Everything a behavior reads about the entity using the item. */
     stateOf(source: ItemSource): SourceState;
+    /**
+     * Finds the ammo a shooter fires, Java's `Player.getProjectile`: the off hand, then the main
+     * hand, then the inventory in slot order, the first stack whose item is one of `accepted`.
+     * Takes one from it unless `keeps` says the shot leaves it, as Infinity and creative do. A
+     * creative shooter with none fires a plain arrow.
+     *
+     * @returns The ammo fired, or undefined when the shooter has none. Absent on a host that
+     *   cannot read inventories, which fires without ammo.
+     * @javaSee Player.getProjectile
+     */
+    takeAmmo?(
+        source: ItemSource,
+        accepted: readonly string[],
+        keeps: (identifier: string) => boolean
+    ): string | undefined;
     /** Everything a behavior reads about the world around it. */
     environment(): EnvironmentState;
     /**
