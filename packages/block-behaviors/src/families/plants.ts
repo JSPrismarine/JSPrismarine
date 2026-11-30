@@ -842,7 +842,9 @@ export const dripleafFamily = defineFamily(
         },
         onNeighborChanged: (event, world) => {
             if (bareName(event.block.identifier) === 'spore_blossom') {
-                if (event.face === 'up') popWithoutSupport(world, event.block, 'up');
+                // Java's `SporeBlossomBlock.canSurvive`: the block above holds the center of its
+                // underside.
+                if (event.face === 'up') popWithoutAttachment(world, event.block, 'up', 'center');
                 return;
             }
             if (event.face === 'down') popWithoutSupport(world, event.block);

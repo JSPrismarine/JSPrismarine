@@ -22,7 +22,7 @@ import { hasSilkTouch } from '../rules/heldItem';
 import { fluidAt } from '../rules/fluid';
 import { dampensLightMoreThan } from '../rules/light';
 import { placementLookingVertical } from '../rules/placement';
-import { breakBlock, isSolidSupport, popBlock, popWithoutSupport } from '../rules/support';
+import { breakBlock, isSolidSupport, popBlock, popWithoutAttachment, popWithoutSupport } from '../rules/support';
 import { bareName, hasState, setStates, sibling, stateNumber, stateString } from '../state';
 import type { WorldActions } from '../world';
 import { dropSelf } from './shared';
@@ -442,7 +442,8 @@ export const dripstoneFamily = defineFamily(
             // of, so the block holding it up is across from that face.
             const grown = stateString(event.block, 'minecraft:block_face', 'down');
             const face = BLOCK_FACES.find((candidate) => candidate === grown);
-            if (face !== undefined) popWithoutSupport(world, event.block, opposite(face));
+            // Java's `AmethystClusterBlock.canSurvive`: a sturdy face on the block it grows from.
+            if (face !== undefined) popWithoutAttachment(world, event.block, opposite(face), 'full');
         },
         onBreak: (event, world) => {
             if (bareName(event.brokenBlock.identifier) !== 'amethyst_cluster') {
