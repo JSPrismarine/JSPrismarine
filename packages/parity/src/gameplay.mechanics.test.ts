@@ -691,6 +691,38 @@ const damageRuleScenario: BehaviorScenario<GameplaySubject> = {
     }
 };
 
+const regenerationRuleScenario: BehaviorScenario<GameplaySubject> = {
+    name: 'natural-regeneration-rule',
+    java: 'A hurt player with a full food bar heals over time while natural_health_regeneration holds, and not at all once it is off.',
+    reference: 'Java FoodData.tick and the natural_health_regeneration game rule',
+    subjects: () => [subject('game_rule', 'minecraft:natural_health_regeneration')],
+    idOf: (entry) => entry.id,
+    aspects: () => ['effect'],
+    run: () => {
+        const { runtime, world } = realStack();
+        const player = runtime.spawn('minecraft:player', { x: 45_000.5, y: 64, z: 45_000.5 });
+        const healed = (on: boolean) => {
+            if (player === undefined) return 0;
+            world.gameRules.set('minecraft:natural_health_regeneration', on);
+            const components = runtime.playerSystems.componentsOf(player);
+            player.instance.attributes.set('health', 10);
+            components.set('vitals.food', 20);
+            components.set('vitals.saturation', 5);
+            for (let tick = 1; tick <= 100; tick++) runtime.tick(tick);
+            return (player.instance.attributes.get('health')?.current ?? 10) - 10;
+        };
+        try {
+            if (player === undefined) return 'the server spawned no player';
+            if (healed(true) <= 0) return 'a fed player did not heal with the rule on';
+            return healed(false) > 0 ? 'a fed player healed with the rule off' : undefined;
+        } finally {
+            world.gameRules.delete('minecraft:natural_health_regeneration');
+            if (player !== undefined && player.removed === undefined)
+                runtime.remove(player.id, 'parity regeneration rule scenario complete');
+        }
+    }
+};
+
 /** Java's `Player.hurtServer` scaling of a mob's blow, per difficulty. */
 const JAVA_DIFFICULTY_SCALING: Readonly<Record<Difficulty, (amount: number) => number>> = {
     peaceful: () => 0,
@@ -962,6 +994,7 @@ describeFamily(
                 scenarioGroup([difficultyScenario]),
                 scenarioGroup([damageTypeScenario]),
                 scenarioGroup([damageRuleScenario]),
+                scenarioGroup([regenerationRuleScenario]),
                 scenarioGroup(experienceOrbScenarios),
                 scenarioGroup(thunderScenarios),
                 scenarioGroup(itemEntityScenarios),
