@@ -163,21 +163,12 @@ describe('bedFamily', () => {
         expect(harness.dimension.identifierAt(block)).toBe(AIR);
     });
 
-    it('is occupied when a player sleeps in the dark', () => {
-        const harness = bindFamily(bedFamily, 'minecraft:bed');
-        harness.dimension.set(block, 'minecraft:bed', { head_piece_bit: false, occupied_bit: false, direction: 0 });
-        harness.dimension.setLight({ x: 0, y: 2, z: 0 }, 4);
-
-        expect(harness.interact(block)).toBe(true);
-        expect(harness.dimension.stateAt(block, 'occupied_bit')).toBe(true);
-    });
-
-    it('leaves a bed in the nether to the server, which knows the dimension and has the blast', () => {
+    it('leaves a click on the bed to the server, which lays the sleeper down and knows the dimension', () => {
         const harness = bindFamily(bedFamily, 'minecraft:bed', { dimension: 'minecraft:nether' });
         harness.dimension.set(block, 'minecraft:bed', { direction: 0, head_piece_bit: false, occupied_bit: false });
 
         expect(harness.interact(block)).toBeUndefined();
-        expect(harness.dimension.identifierAt(block)).toBe('minecraft:bed');
+        expect(harness.dimension.stateAt(block, 'occupied_bit')).toBe(false);
         expect(harness.dimension.entities).toEqual([]);
     });
 });

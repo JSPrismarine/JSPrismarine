@@ -178,7 +178,7 @@ export const bedOtherHalfOf = (block: HookBlock): BlockPosition | undefined => {
 /** Beds: two blocks, a color and an occupant. */
 export const bedFamily = defineFamily(
     'jsprismarine:bed',
-    'Places the head half, marks occupied_bit while a player sleeps, and breaks when the half the way it faces is gone; where beds do not work the server blows it up.',
+    'Places the head half, takes occupied_bit from its other half, and breaks when the half the way it faces is gone; the server lays a sleeper down in it, and blows it up where beds do not work.',
     {
         onPlace: (event, world) => {
             if (stateBoolean(event.block, 'head_piece_bit')) return;
@@ -189,14 +189,6 @@ export const bedFamily = defineFamily(
             if (facing === undefined) return;
             const head = offset(event.block.position, facing);
             world.setBlock(head, event.block.identifier, { ...event.block.states, head_piece_bit: true });
-        },
-        onPlayerInteract: (event, world) => {
-            // Where the dimension's `bed_works` is off, the server blows the bed up, as it knows
-            // the dimension type and has the blast.
-            if (event.block.dimension !== 'minecraft:overworld') return undefined;
-            if (world.lightLevel(offset(event.block.position, 'up')) > 11) return undefined;
-            setStates(world, event.block, { occupied_bit: true });
-            return true;
         },
         onNeighborChanged: (event, world) => {
             // The head lies the way the bed faces from its foot.
