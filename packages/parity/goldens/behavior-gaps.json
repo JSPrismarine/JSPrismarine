@@ -2915,6 +2915,16 @@
             "reason": "The server takes the cartography table's action only with an anvil open, so it does nothing.",
             "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3698"
         },
+        "combat-cooldown-and-sweep:mechanic/attack-cooldown": {
+            "kind": "deferred",
+            "reason": "The server fights with Bedrock's combat model until the decision on Java's attack cooldown and sweep is made.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4021"
+        },
+        "combat-cooldown-and-sweep:mechanic/sweeping": {
+            "kind": "deferred",
+            "reason": "The server fights with Bedrock's combat model until the decision on Java's attack cooldown and sweep is made.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4021"
+        },
         "fishing:enchantment/minecraft:luck_of_the_sea": {
             "kind": "defect",
             "reason": "The server has no fishing system: a fishing rod asks for the fishing action and nothing performs it.",

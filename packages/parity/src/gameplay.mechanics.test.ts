@@ -580,6 +580,20 @@ const missingStationScenarios: readonly BehaviorScenario<GameplaySubject>[] = [
         run: () => "the server refuses the cartography table's action"
     },
     {
+        name: 'combat-cooldown-and-sweep',
+        java: 'A blow is scaled by how charged the attack is, and a fully charged sword blow on the ground sweeps the mobs beside the target.',
+        reference: 'Java Player.attack and Player.getAttackStrengthScale',
+        subjects: () => [subject('mechanic', 'attack-cooldown'), subject('mechanic', 'sweeping')],
+        idOf: (entry) => entry.id,
+        aspects: () => ['behavior'],
+        classify: () => ({
+            kind: 'deferred',
+            reason: "The server fights with Bedrock's combat model until the decision on Java's attack cooldown and sweep is made.",
+            reference: 'https://github.com/JSPrismarine/JSPrismarine/issues/4021'
+        }),
+        run: () => 'the server has no attack cooldown or sweep'
+    },
+    {
         name: 'loom-applies-patterns',
         java: "A loom puts the chosen pattern on a banner in the dye's color, spends the dye, and keeps a pattern item.",
         reference: 'Java LoomMenu',
