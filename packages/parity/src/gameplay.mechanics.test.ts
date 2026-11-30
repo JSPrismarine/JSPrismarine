@@ -56,7 +56,8 @@ import { unpackVanillaDatapack } from './javaDatapack.ts';
 import { isRecord } from './isRecord.ts';
 import { realStack, serverContent } from './serverStack.ts';
 import { canCriticalAttack } from '@jsprismarine/prismarine/entity/criticalHit';
-import { armorReduced } from '@jsprismarine/prismarine/entity/Damage';
+import { armorReduced, INVULNERABILITY_TICKS } from '@jsprismarine/prismarine/entity/Damage';
+import { VOID_DAMAGE, VOID_DEPTH, VOID_INTERVAL } from '@jsprismarine/prismarine/entity/Environment';
 import { effectAttackDamage } from '@jsprismarine/prismarine/entity/effectAttackDamage';
 import { javaOperations, pinnedJavaClass } from './javaClassFile.ts';
 
@@ -459,6 +460,31 @@ const playerScenarios: readonly BehaviorScenario<GameplaySubject>[] = [
             return canCriticalAttack({ ...falling, effects: [{ id: 'minecraft:blindness' }] })
                 ? 'a blinded player landed a critical hit'
                 : undefined;
+        }
+    },
+    {
+        name: 'void-damage',
+        java: 'A living entity more than 64 blocks below the bottom of the world takes 4 damage from falling out of it, as often as its hurt cooldown lets a blow through.',
+        reference: 'Java Entity.checkBelowWorld and LivingEntity.onBelowWorld, read from the pinned jar',
+        subjects: () => [subject('mechanic', 'void-damage')],
+        idOf: (entry) => entry.id,
+        aspects: () => ['behavior'],
+        run: () => {
+            const numbersOf = (className: string, name: string) => {
+                const method = pinnedJavaClass(className).find((candidate) => candidate.name === name);
+                return method === undefined
+                    ? []
+                    : javaOperations(method).flatMap((operation) =>
+                          operation.kind === 'number' ? [operation.value] : []
+                      );
+            };
+            const depth = numbersOf('net/minecraft/world/entity/Entity', 'checkBelowWorld');
+            if (!depth.includes(VOID_DEPTH)) return `Java's checkBelowWorld is not ${VOID_DEPTH} below the floor`;
+            const damage = numbersOf('net/minecraft/world/entity/LivingEntity', 'onBelowWorld');
+            if (!damage.includes(VOID_DAMAGE)) return `Java's onBelowWorld does not deal ${VOID_DAMAGE}`;
+            return VOID_INTERVAL === INVULNERABILITY_TICKS
+                ? undefined
+                : `the void hurts every ${VOID_INTERVAL} ticks, not as often as the ${INVULNERABILITY_TICKS}-tick hurt cooldown allows`;
         }
     },
     {

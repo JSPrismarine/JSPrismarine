@@ -725,6 +725,11 @@
                 "import": "./dist/entity/predicateView.js",
                 "module": "./dist/entity/predicateView.js"
             },
+            "./entity/Environment": {
+                "types": "./dist/entity/Environment.d.ts",
+                "import": "./dist/entity/Environment.js",
+                "module": "./dist/entity/Environment.js"
+            },
             "./entity/Experience": {
                 "types": "./dist/entity/Experience.d.ts",
                 "import": "./dist/entity/Experience.js",
@@ -1671,6 +1676,10 @@
         "./entity/Combat": {
             "jsprismarine:dist": "./dist/entity/Combat.js",
             "default": "./src/entity/Combat.ts"
+        },
+        "./entity/Environment": {
+            "jsprismarine:dist": "./dist/entity/Environment.js",
+            "default": "./src/entity/Environment.ts"
         },
         "./entity/Experience": {
             "jsprismarine:dist": "./dist/entity/Experience.js",
