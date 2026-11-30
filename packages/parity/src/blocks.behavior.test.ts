@@ -905,6 +905,47 @@ const blockScenarios: readonly BehaviorScenario<BlockSubject>[] = [
         }
     },
     {
+        name: 'egg-hatches',
+        java: 'Frogspawn hatches two to five tadpoles into its water on a scheduled tick 3600 to 12000 ticks after it is placed; a sniffer egg cracks twice on scheduled ticks and hatches a baby sniffer; a turtle egg on sand cracks twice on random ticks and hatches a baby turtle for each egg.',
+        reference: 'Java FrogspawnBlock.onPlace and tick, SnifferEggBlock.onPlace and tick, TurtleEggBlock.randomTick',
+        subjects: () => named('minecraft:frogspawn', 'minecraft:sniffer_egg', 'minecraft:turtle_egg'),
+        idOf: (subject) => subject.javaId,
+        run: (subject) => {
+            const harness = bind(subject);
+            harness.dimension.tag('minecraft:sand', 'minecraft:sand');
+            harness.dimension.set(
+                BELOW,
+                subject.javaId === 'minecraft:frogspawn' ? 'minecraft:water' : 'minecraft:sand'
+            );
+            harness.dimension.set(ORIGIN, subject.bedrock, subject.states);
+            harness.dimension.queueRandom(...Array.from({ length: 64 }, () => 0));
+            const born = (identifier: string) =>
+                harness.dimension.entities.filter((entity) => entity.identifier === identifier);
+            if (subject.javaId === 'minecraft:turtle_egg') {
+                harness.randomTicks(ORIGIN, 3);
+                const turtles = born('minecraft:turtle');
+                if (turtles.length === 0) return 'three random ticks on sand hatched nothing';
+                return turtles.every((turtle) => turtle.options?.event === 'minecraft:entity_born')
+                    ? undefined
+                    : 'it hatched a turtle that is not a baby';
+            }
+            harness.place(ORIGIN);
+            const delay = harness.dimension.scheduled.at(-1)?.delay;
+            if (delay === undefined) return 'placing it scheduled no tick';
+            if (subject.javaId === 'minecraft:frogspawn') {
+                if (delay < 3600 || delay >= 12_000)
+                    return `it scheduled its hatching ${delay} ticks out, Java 3600 to 12000`;
+                harness.tick(ORIGIN);
+                const tadpoles = born('minecraft:tadpole').length;
+                return tadpoles >= 2 && tadpoles <= 5 ? undefined : `it hatched ${tadpoles} tadpoles, Java 2 to 5`;
+            }
+            for (let tick = 0; tick < 3; tick += 1) harness.tick(ORIGIN);
+            const sniffers = born('minecraft:sniffer');
+            if (sniffers.length !== 1) return `it hatched ${sniffers.length} sniffers, Java one`;
+            return sniffers[0]?.options?.event === 'minecraft:entity_born' ? undefined : 'it hatched an adult sniffer';
+        }
+    },
+    {
         name: 'wind-burst-triggers',
         java: "A wind charge's burst presses a button, pulls a lever, swings a door, trapdoor or fence gate unless it is iron or powered, rings a bell and puts a lit candle out.",
         reference:
@@ -2130,6 +2171,7 @@ const WIND_TRIGGERED = [
 const SCENARIO_ASPECTS: Readonly<Record<string, readonly string[]>> = {
     'family-matches-java-group': [],
     'wind-burst-triggers': ['breaking'],
+    'egg-hatches': ['scheduled-tick', 'random-tick'],
     'hand-toggle': ['interaction'],
     'button-pulse': ['interaction', 'scheduled-tick'],
     'pressure-plate-trigger': ['entity-contact', 'scheduled-tick'],
