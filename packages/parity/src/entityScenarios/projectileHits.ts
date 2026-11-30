@@ -251,7 +251,8 @@ export const probeProjectileBlockHit = (projectile: string, speed: number): stri
         const live = runtime.byId(shot.id);
         const exploded =
             world.commits.slice(commits).some((commit) => EXPLOSION_CAUSES.has(commit.intent.cause)) ||
-            world.sounds.slice(explosions).some((sound) => sound.includes('explode'));
+            // A wind charge's burst hurts nothing and plays its own sound, `wind_charge.burst`.
+            world.sounds.slice(explosions).some((sound) => sound.includes('explode') || sound.endsWith('.burst'));
         if (exploded) return 'explodes';
         if (live === undefined) return 'breaks';
         const resting = Math.hypot(live.body.velocity.x, live.body.velocity.y, live.body.velocity.z) < 1e-3;
