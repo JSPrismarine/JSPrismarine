@@ -1191,6 +1191,40 @@ const mobDropsRuleScenario: BehaviorScenario<GameplaySubject> = {
     }
 };
 
+const entityDropsRuleScenario: BehaviorScenario<GameplaySubject> = {
+    name: 'entity-drops-rule',
+    java: 'A broken boat drops its boat item while entity_drops holds, and nothing once the rule is off.',
+    reference: 'Java VehicleEntity.destroy and the entity_drops game rule',
+    subjects: () => [subject('game_rule', 'minecraft:entity_drops')],
+    idOf: (entry) => entry.id,
+    aspects: () => ['effect'],
+    run: () => {
+        const { runtime, world } = realStack();
+        const dropsWhenBroken = (on: boolean) => {
+            world.gameRules.set('minecraft:entity_drops', on);
+            const boat = runtime.spawn('minecraft:boat', { x: 69_000.5, y: 64, z: 69_000.5 });
+            if (boat === undefined) return undefined;
+            const before = world.drops.length;
+            for (let blow = 0; blow < 5 && boat.removed === undefined; blow++)
+                runtime.damage({ target: boat.id, cause: 'entity_attack', amount: 20, source: { route: 'command' } });
+            const broken = boat.removed !== undefined;
+            if (!broken) runtime.remove(boat.id, 'parity entity drops scenario complete');
+            return broken
+                ? world.drops.slice(before).filter(({ item }) => item.identifier.endsWith('boat')).length
+                : -1;
+        };
+        try {
+            const on = dropsWhenBroken(true);
+            if (on === undefined) return 'the server spawned no boat';
+            if (on < 0) return 'the boat never broke';
+            if (on === 0) return 'a broken boat dropped nothing with the rule on';
+            return dropsWhenBroken(false) === 0 ? undefined : 'a broken boat dropped its item with the rule off';
+        } finally {
+            world.gameRules.delete('minecraft:entity_drops');
+        }
+    }
+};
+
 const crammingRuleScenario: BehaviorScenario<GameplaySubject> = {
     name: 'entity-cramming-rule',
     java: 'A living body sharing its space with max_entity_cramming or more pushable bodies takes cramming damage now and then; fewer than that, or the rule at 0, leaves the crowd unhurt.',
@@ -2087,6 +2121,7 @@ describeFamily(
                 scenarioGroup([damageRuleScenario]),
                 scenarioGroup([regenerationRuleScenario]),
                 scenarioGroup([mobDropsRuleScenario]),
+                scenarioGroup([entityDropsRuleScenario]),
                 scenarioGroup([crammingRuleScenario]),
                 scenarioGroup([pearlsVanishRuleScenario]),
                 scenarioGroup([forgiveRuleScenario]),
