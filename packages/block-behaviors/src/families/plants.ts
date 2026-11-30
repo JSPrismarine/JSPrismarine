@@ -811,17 +811,30 @@ export const climbingFamily = defineFamily(
     }
 );
 
-/** The stability distance scaffolding takes from the supported block nearest it. */
+/**
+ * The stability distance scaffolding takes: the distance of scaffolding under it, 0 on a sturdy
+ * top face, or one more than the nearest scaffolding beside it, at most 7.
+ *
+ * `stability_check` is always set, as every Java state maps to it: Java's `bottom` property,
+ * which only changes how the block looks, has no Bedrock state, and a Bedrock client draws the
+ * bottom of scaffolding itself.
+ *
+ * @javaSource ScaffoldingBlock.getDistance
+ */
 export const scaffoldingStates = (world: WorldActions, block: HookBlock): Record<string, number | boolean> => {
-    if (isSolidSupport(world, offset(block.position, 'down'))) return { stability: 0, stability_check: false };
-
+    const belowAt = offset(block.position, 'down');
+    const below = world.getBlock(belowAt);
     let best = 7;
+    if (below?.identifier === block.identifier) best = stateNumber(below, 'stability');
+    else if (isFaceSturdyAt(world, belowAt, 'up')) return { stability: 0, stability_check: true };
+
     for (const face of ['north', 'south', 'west', 'east'] as const) {
         const neighbor = world.getBlock(offset(block.position, face));
         if (neighbor === undefined || neighbor.identifier !== block.identifier) continue;
         best = Math.min(best, stateNumber(neighbor, 'stability') + 1);
+        if (best === 1) break;
     }
-    return { stability: Math.min(best, 7), stability_check: best >= 7 };
+    return { stability: best, stability_check: true };
 };
 
 /** The big and small dripleaf, which tilt under a standing entity. */

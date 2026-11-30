@@ -490,6 +490,7 @@
         "ItemStack.OPTIONAL_UNTRUSTED_STREAM_CODEC": "net/minecraft/world/item/ItemStack.OPTIONAL_UNTRUSTED_STREAM_CODEC",
         "ItemStackTemplate.STREAM_CODEC": "net/minecraft/world/item/ItemStackTemplate.STREAM_CODEC",
         "ItemUseAnimation.STREAM_CODEC": "net/minecraft/world/item/ItemUseAnimation.STREAM_CODEC",
+        "JigsawBlock.getStateForPlacement": "net/minecraft/world/level/block/JigsawBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;",
         "JungleTemplePiece$MossStoneSelector.next": "net/minecraft/world/level/levelgen/structure/structures/JungleTemplePiece$MossStoneSelector.next(Lnet/minecraft/util/RandomSource;IIIZ)V",
         "LadderBlock.canAttachTo": "net/minecraft/world/level/block/LadderBlock.canAttachTo(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;)Z",
         "LadderBlock.getStateForPlacement": "net/minecraft/world/level/block/LadderBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;",
@@ -742,6 +743,7 @@
         "RotationSegment.convertToSegment(F)I": "net/minecraft/world/level/block/state/properties/RotationSegment.convertToSegment(F)I",
         "RotationSegment.convertToSegment(Lnet/minecraft/core/Direction;)I": "net/minecraft/world/level/block/state/properties/RotationSegment.convertToSegment(Lnet/minecraft/core/Direction;)I",
         "SaplingBlock.advanceTree": "net/minecraft/world/level/block/SaplingBlock.advanceTree(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/util/RandomSource;)V",
+        "ScaffoldingBlock.getDistance": "net/minecraft/world/level/block/ScaffoldingBlock.getDistance(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;)I",
         "ScatteredFeaturePiece.updateAverageGroundHeight": "net/minecraft/world/level/levelgen/structure/ScatteredFeaturePiece.updateAverageGroundHeight(Lnet/minecraft/world/level/LevelAccessor;Lnet/minecraft/world/level/levelgen/structure/BoundingBox;I)Z",
         "SecondaryPoiSensor.SCAN_RATE": "net/minecraft/world/entity/ai/sensing/SecondaryPoiSensor.SCAN_RATE",
         "SegmentableBlock.getStateForPlacement": "net/minecraft/world/level/block/SegmentableBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;Lnet/minecraft/world/level/block/Block;Lnet/minecraft/world/level/block/state/properties/IntegerProperty;Lnet/minecraft/world/level/block/state/properties/EnumProperty;)Lnet/minecraft/world/level/block/state/BlockState;",
@@ -3940,6 +3942,9 @@
         "net/minecraft/world/level/block/HugeMushroomBlock.updateShape(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/world/level/ScheduledTickAccess;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/util/RandomSource;)Lnet/minecraft/world/level/block/state/BlockState;": {
             "26.3": "sha256:0cc7d0d70da0bc31b85f194cbc00c63be07ff57381730a8d672469bf6fa17374"
         },
+        "net/minecraft/world/level/block/JigsawBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;": {
+            "26.3": "sha256:93b0fe30ff30f80fac8f29dc9da78a2afa5e64b3aef3db415eb667d050c7aa52"
+        },
         "net/minecraft/world/level/block/LadderBlock.canAttachTo(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;)Z": {
             "26.3": "sha256:28b4cb1bd3cc03905ae3bbbb72bef8a8215370cb4bfdd027fdbc070fbac8d750",
             "26.4-pre-1": "sha256:28b4cb1bd3cc03905ae3bbbb72bef8a8215370cb4bfdd027fdbc070fbac8d750"
@@ -4056,6 +4061,9 @@
         },
         "net/minecraft/world/level/block/SaplingBlock.advanceTree(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/util/RandomSource;)V": {
             "26.3": "sha256:96fc30239135d2989547a5fcdd1141b2826f9e00ff7fd6cb0aaddaedcec54b8b"
+        },
+        "net/minecraft/world/level/block/ScaffoldingBlock.getDistance(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;)I": {
+            "26.3": "sha256:b12d42eae6c8efe3d696faf365505de8003d2ddfcf6c5fd6c9d6e78154573c05"
         },
         "net/minecraft/world/level/block/SegmentableBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;Lnet/minecraft/world/level/block/Block;Lnet/minecraft/world/level/block/state/properties/IntegerProperty;Lnet/minecraft/world/level/block/state/properties/EnumProperty;)Lnet/minecraft/world/level/block/state/BlockState;": {
             "26.3": "sha256:be73ebbce79f03007b1b9c24137b3f32afa475fdfedbdf0e46c61a944004692a"
