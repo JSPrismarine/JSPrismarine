@@ -70,6 +70,9 @@ const behavior = computed(() =>
     summary.value === null ? { passed: 0, tracked: 0 } : behaviorProgress(summary.value.families)
 );
 
+/** The headline: Java's gameplay systems that match it, or the behavior score for a snapshot without them. */
+const headline = computed(() => summary.value?.systems ?? behavior.value);
+
 const groups = computed(() => {
     const snapshot = summary.value;
     if (snapshot === null) return [{ id: 'all', label: 'All', passed: 0, tracked: 0 }];
@@ -211,29 +214,33 @@ const percentage = trackerProgressPercent;
                 ><template v-else> · from <a :href="commitUrl.replace('/commit/', '/tree/')">master</a></template>
             </p>
             <h1>How close to vanilla.</h1>
+            <!--
+                The headline counts Java's gameplay systems, one each, so a whole missing system moves it
+                by one in a few dozen. The row-based behavior score under it averages tens of thousands of
+                block and item rows, where a missing system moves it by one row.
+            -->
             <div class="overview-score">
                 <strong class="score-percent"
-                    >{{ trackerPrimaryProgressPercent(behavior.passed, behavior.tracked) }}<span>%</span></strong
+                    >{{ trackerProgressPercent(headline.passed, headline.tracked) }}<span>%</span></strong
                 >
                 <div class="score-copy">
-                    <h2>behavior parity</h2>
-                    <span
-                        >{{ count.format(behavior.passed) }} of {{ count.format(behavior.tracked) }} tracked behavior
-                        comparisons passing.</span
-                    >
-                    <!-- One row per system, so a whole missing system shows here where the headline hides it. -->
+                    <h2>{{ summary.systems ? 'gameplay systems' : 'behavior parity' }}</h2>
                     <span v-if="summary.systems"
                         >{{ summary.systems.passed }} of Java's {{ summary.systems.tracked }} gameplay systems, such as
                         eating, fishing and sleeping, match it.</span
                     >
+                    <span
+                        >{{ trackerPrimaryProgressPercent(behavior.passed, behavior.tracked) }}% behavior parity:
+                        {{ count.format(behavior.passed) }} of {{ count.format(behavior.tracked) }} tracked behavior
+                        comparisons passing.</span
+                    >
                 </div>
             </div>
-            <!-- The bar shows the headline figure, gameplay behavior, not the all-comparisons rate under it. -->
             <progress
                 class="overall-progress"
-                :value="behavior.passed"
-                :max="Math.max(behavior.tracked, 1)"
-                :aria-label="`${behavior.passed} of ${behavior.tracked} tracked behavior comparisons passing`"
+                :value="headline.passed"
+                :max="Math.max(headline.tracked, 1)"
+                :aria-label="`${headline.passed} of ${headline.tracked} ${summary.systems ? 'gameplay systems matching Java' : 'tracked behavior comparisons passing'}`"
             />
             <!-- The chips count every comparison; the headline counts behavior checks only. -->
             <p class="overview-counts-label">
@@ -270,7 +277,7 @@ const percentage = trackerProgressPercent;
                 game identifier, behavior, family, or source file.
             </p>
             <p>
-                The headline counts the families that compare the server with Java rules: block, item and entity
+                The behavior score counts the families that compare the server with Java rules: block, item and entity
                 behavior, gameplay, entity runtime, spawning, and world generation against Java's own output. Data
                 tables, and checks that compare the server with itself (every entity spawning and ticking, the
                 generation corpus), are counted in the second figure, so twelve thousand registry rows cannot hide a
@@ -280,9 +287,10 @@ const percentage = trackerProgressPercent;
                 Java is not measured, not passing.
             </p>
             <p>
-                Because most rows are one block, item or entity each, a gameplay system the server lacks moves the
-                headline by a row. The systems count under it lists each of Java's gameplay systems once, such as
-                eating, fishing, the loom and sleeping, and counts the ones that match it.
+                The headline lists each of Java's gameplay systems once, such as eating, fishing, the loom and sleeping,
+                and counts the ones that match it, so a system the server lacks moves it by one in a few dozen. The
+                behavior score under it counts rows, most of them one block, item or entity each, where a missing system
+                moves it by a single row.
             </p>
         </details>
 
