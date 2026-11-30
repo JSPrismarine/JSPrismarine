@@ -245,10 +245,18 @@ const javaPlacementClassOf = (javaId: string): string | undefined =>
  */
 const PLACEMENT_VECTOR_BLOCKS = new Map(
     placementVectors.blocks.flatMap((group) =>
-        group.blocks.map((member): readonly [string, { group: PlacementGroup; member: PlacementMember }] => [
-            member.block,
-            { group, member }
-        ])
+        group.blocks.flatMap((member): (readonly [string, { group: PlacementGroup; member: PlacementMember }])[] => {
+            // A torch's item also puts down its wall torch, which no item places by itself, so
+            // the torch's placements are the wall torch's too.
+            const wall = member.block.replace(/torch$/, 'wall_torch');
+            const entry = { group, member };
+            return wall !== member.block && blocksTable.blocks[wall] !== undefined
+                ? [
+                      [member.block, entry],
+                      [wall, entry]
+                  ]
+                : [[member.block, entry]];
+        })
     )
 );
 
