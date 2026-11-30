@@ -553,6 +553,42 @@ const knockbackScenario: BehaviorScenario<GameplaySubject> = {
     }
 };
 
+const suffocationScenario: BehaviorScenario<GameplaySubject> = {
+    name: 'suffocation',
+    java: 'A player whose eyes are inside a solid block takes 1 in_wall damage a tick, which the hurt grace holds to one blow in 10 ticks.',
+    reference:
+        'Java LivingEntity.baseTick (isInWall, in_wall 1) and LivingEntity.hurtServer (invulnerableTime 20, a blow no bigger than the last waits 10)',
+    subjects: () => [subject('mechanic', 'suffocation')],
+    idOf: (entry) => entry.id,
+    aspects: () => ['behavior'],
+    run: () => {
+        const { runtime, world } = realStack();
+        const at = { x: 67_000.5, y: 64, z: 67_000.5 };
+        const player = runtime.spawn('minecraft:player', at);
+        if (player === undefined) return 'the server spawned no player';
+        const eyes = { x: 67_000, y: 65, z: 67_000 };
+        try {
+            world.setBlock(eyes, 'minecraft:stone');
+            const from = world.commits.length;
+            for (let tick = 1; tick <= 40; tick++) {
+                world.advance();
+                runtime.tick(tick);
+            }
+            // Count the blows rather than the health, which natural regeneration tops up between them.
+            const blows = world.commits
+                .slice(from)
+                .filter((commit) => commit.target.id === player.id && commit.taken > 0)
+                .map((commit) => `${commit.intent.cause} ${commit.taken}`);
+            return blows.length === 4 && blows.every((blow) => blow === 'suffocation 1')
+                ? undefined
+                : `40 ticks in a wall land ${blows.join(', ') || 'no blows'}, Java four of in_wall 1`;
+        } finally {
+            world.setBlock(eyes, 'minecraft:air');
+            if (player.removed === undefined) runtime.remove(player.id, 'parity suffocation scenario complete');
+        }
+    }
+};
+
 const mapScenario: BehaviorScenario<GameplaySubject> = {
     name: 'map-fills-in',
     java: 'A held map fills in over sixteen ticks from the loaded chunks around its holder, flat grass at normal brightness, leaves the rest blank, and draws the holder as an arrow at its position.',
@@ -1946,6 +1982,7 @@ describeFamily(
                 scenarioGroup(effectScenarios),
                 scenarioGroup(missingStationScenarios),
                 scenarioGroup([knockbackScenario]),
+                scenarioGroup([suffocationScenario]),
                 scenarioGroup([hurtExhaustionScenario]),
                 scenarioGroup([difficultyScenario]),
                 scenarioGroup([damageTypeScenario]),
