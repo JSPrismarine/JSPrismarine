@@ -3846,6 +3846,41 @@
             "kind": "defect",
             "reason": "The server keeps no banners on a map, so using one on a banner marks nothing.",
             "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4014"
+        },
+        "spear-reaches-jabs-and-charges:minecraft:copper_spear": {
+            "kind": "defect",
+            "reason": "The server reads none of a spear's own components, so it fights as a plain melee weapon.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4015"
+        },
+        "spear-reaches-jabs-and-charges:minecraft:diamond_spear": {
+            "kind": "defect",
+            "reason": "The server reads none of a spear's own components, so it fights as a plain melee weapon.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4015"
+        },
+        "spear-reaches-jabs-and-charges:minecraft:golden_spear": {
+            "kind": "defect",
+            "reason": "The server reads none of a spear's own components, so it fights as a plain melee weapon.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4015"
+        },
+        "spear-reaches-jabs-and-charges:minecraft:iron_spear": {
+            "kind": "defect",
+            "reason": "The server reads none of a spear's own components, so it fights as a plain melee weapon.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4015"
+        },
+        "spear-reaches-jabs-and-charges:minecraft:netherite_spear": {
+            "kind": "defect",
+            "reason": "The server reads none of a spear's own components, so it fights as a plain melee weapon.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4015"
+        },
+        "spear-reaches-jabs-and-charges:minecraft:stone_spear": {
+            "kind": "defect",
+            "reason": "The server reads none of a spear's own components, so it fights as a plain melee weapon.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4015"
+        },
+        "spear-reaches-jabs-and-charges:minecraft:wooden_spear": {
+            "kind": "defect",
+            "reason": "The server reads none of a spear's own components, so it fights as a plain melee weapon.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4015"
         }
     },
     "java.transcriptions": {

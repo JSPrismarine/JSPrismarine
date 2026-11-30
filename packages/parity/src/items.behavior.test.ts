@@ -399,7 +399,31 @@ const javaMaps = (): readonly ItemSubject[] =>
         javaItemBehaviors(item.javaId).some(({ evidence }) => evidence.some((hook) => hook.startsWith('MapItem.')))
     );
 
+/** The components that make a spear fight as a spear rather than as a sword. */
+const SPEAR_COMPONENTS = [
+    'minecraft:attack_range',
+    'minecraft:piercing_weapon',
+    'minecraft:kinetic_weapon',
+    'minecraft:minimum_attack_charge',
+    'minecraft:damage_type'
+] as const;
+
 const scenarios: readonly BehaviorScenario<ItemSubject>[] = [
+    {
+        name: 'spear-reaches-jabs-and-charges',
+        aspects: (subject) => SPEAR_COMPONENTS.filter((component) => component in subject.components),
+        java: 'A spear jabs every entity along its attack range with its own damage type once charged past its minimum, and a held charge deals damage scaled by speed.',
+        reference:
+            "Java 26.3's attack_range, piercing_weapon, kinetic_weapon, minimum_attack_charge and damage_type components",
+        subjects: () => withComponent('minecraft:kinetic_weapon'),
+        idOf: (subject) => subject.javaId,
+        classify: () => ({
+            kind: 'defect',
+            reason: "The server reads none of a spear's own components, so it fights as a plain melee weapon.",
+            reference: 'https://github.com/JSPrismarine/JSPrismarine/issues/4015'
+        }),
+        run: () => 'the server gives a spear no reach, jab or charge of its own'
+    },
     {
         name: 'block-bedrock-lacks',
         aspects: () => ['places-block'],
