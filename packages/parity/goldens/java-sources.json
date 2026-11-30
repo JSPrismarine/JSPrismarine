@@ -939,6 +939,7 @@
         "Vindicator.DOOR_BREAKING_PREDICATE": "net/minecraft/world/entity/monster/illager/Vindicator.DOOR_BREAKING_PREDICATE",
         "WallBannerBlock.canSurvive": "net/minecraft/world/level/block/WallBannerBlock.canSurvive(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;)Z",
         "WallBannerBlock.getStateForPlacement": "net/minecraft/world/level/block/WallBannerBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;",
+        "WallBlock.shouldRaisePost": "net/minecraft/world/level/block/WallBlock.shouldRaisePost(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/phys/shapes/VoxelShape;)Z",
         "WallHangingSignBlock.canAttachTo": "net/minecraft/world/level/block/WallHangingSignBlock.canAttachTo(Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;)Z",
         "WallHangingSignBlock.canPlace": "net/minecraft/world/level/block/WallHangingSignBlock.canPlace(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;)Z",
         "WallHangingSignBlock.getStateForPlacement": "net/minecraft/world/level/block/WallHangingSignBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;",
@@ -4070,6 +4071,9 @@
         "net/minecraft/world/level/block/WallBannerBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;": {
             "26.3": "sha256:601b980d2d6277f7d9035a01f056ba3516b2908ab09694f4fd28ad8983b1a630",
             "26.4-pre-1": "sha256:601b980d2d6277f7d9035a01f056ba3516b2908ab09694f4fd28ad8983b1a630"
+        },
+        "net/minecraft/world/level/block/WallBlock.shouldRaisePost(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/phys/shapes/VoxelShape;)Z": {
+            "26.3": "sha256:67f91574864eb9a16722b9aaf505da96b7c91867ee86c323a8f7bd3d19bb01a9"
         },
         "net/minecraft/world/level/block/WallHangingSignBlock.canAttachTo(Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;)Z": {
             "26.3": "sha256:0c8c100c7b6d8393ac52768c0bede9ddecbd5750be23f3cb1a272edfa68ee8b4",

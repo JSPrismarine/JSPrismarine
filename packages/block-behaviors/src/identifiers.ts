@@ -97,3 +97,10 @@ export const REPLACEABLE_NAMES: ReadonlySet<string> = new Set([
 
 /** Whether a placement overwrites the block rather than being refused. */
 export const isReplaceable = (identifier: string): boolean => REPLACEABLE_NAMES.has(bareName(identifier));
+
+/** The plants that stand only in water, so a block where one stands holds water too. */
+const WATER_PLANT_NAMES: ReadonlySet<string> = new Set(['seagrass', 'tall_seagrass', 'kelp', 'kelp_plant']);
+
+/** Whether a block is water or a plant that stands only in water, which Bedrock keeps in its liquid layer. */
+export const isWaterOrWaterPlant = (identifier: string): boolean =>
+    isWater(identifier) || WATER_PLANT_NAMES.has(bareName(identifier));

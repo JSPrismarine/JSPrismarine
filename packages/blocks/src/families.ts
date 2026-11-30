@@ -136,7 +136,10 @@ export const BLOCK_FAMILIES: readonly BlockFamilyRule[] = [
     { behavior: 'jsprismarine:head', suffix: ['_head', '_skull'], exact: ['skull', 'player_head'] },
     { behavior: 'jsprismarine:wall', suffix: ['_wall'], exact: ['cobblestone_wall', 'blackstone_wall'] },
     { behavior: 'jsprismarine:fence_gate', suffix: ['_fence_gate', 'fence_gate'] },
-    { behavior: 'jsprismarine:fence', suffix: ['_fence', 'fence'], exact: ['iron_bars'] },
+    // Bars, iron and copper, take the pane connection rule there, with the copper's weathering.
+    { behavior: 'jsprismarine:fence', suffix: ['_fence', 'fence', '_bars'], exact: ['iron_bars'] },
+    // Ahead of glass, which would take every pane: a pane connects to its neighbors.
+    { behavior: 'jsprismarine:pane', suffix: ['_pane'] },
     { behavior: 'jsprismarine:trapdoor', contains: ['trapdoor'] },
     { behavior: 'jsprismarine:door', suffix: ['_door', 'door'] },
     { behavior: 'jsprismarine:button', suffix: ['_button'] },
@@ -347,8 +350,7 @@ export const BLOCK_FAMILIES: readonly BlockFamilyRule[] = [
         contains: ['raw_iron_block', 'raw_gold_block', 'raw_copper_block']
     },
     { behavior: 'jsprismarine:log', suffix: ['_log', '_wood', '_stem', '_hyphae'] },
-    { behavior: 'jsprismarine:glass', contains: ['glass'] },
-    { behavior: 'jsprismarine:pane', suffix: ['_pane', '_bars'] }
+    { behavior: 'jsprismarine:glass', contains: ['glass'] }
 ];
 
 /** The behavior every block with no family rule takes: a full cube with no behavior of its own. */

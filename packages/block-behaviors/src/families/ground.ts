@@ -7,7 +7,7 @@ import { BLOCK_FACES } from '@jsprismarine/blocks';
 
 import { defineFamily } from '../family';
 import { offset, opposite } from '../geometry';
-import { AIR, isWater, WATER } from '../identifiers';
+import { AIR, isWater, isWaterOrWaterPlant, WATER } from '../identifiers';
 import {
     canDripstoneSurvive,
     DRIPSTONE_THICKNESS,
@@ -111,7 +111,9 @@ export const concretePowderFamily = defineFamily(
     'Falls when nothing holds it up, and turns into concrete of its color when water touches any side but below, or when it falls into water.',
     {
         onPlace: (event, world) => {
-            if (touchesWater(world, event.block)) {
+            // Java's `ConcretePowderBlock.shouldSolidify` also hardens powder put into the water
+            // it replaces.
+            if (isWaterOrWaterPlant(event.previous?.identifier ?? AIR) || touchesWater(world, event.block)) {
                 harden(world, event.block);
                 return;
             }

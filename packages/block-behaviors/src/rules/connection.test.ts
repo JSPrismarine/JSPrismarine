@@ -111,7 +111,7 @@ describe('wallStates', () => {
         expect(wallStates(world, world.block(center))).toMatchObject({ wall_post_bit: false });
     });
 
-    it('goes tall and keeps the post when a solid block sits on it', () => {
+    it("goes tall under a solid block and drops the post on a straight tall run, as Java's shouldRaisePost does", () => {
         const world = createVoxelWorld().overworld;
         world.set(center, 'minecraft:cobblestone_wall', wall);
         world.set({ x: 0, y: 0, z: -1 }, 'minecraft:cobblestone_wall', wall);
@@ -120,7 +120,16 @@ describe('wallStates', () => {
 
         expect(wallStates(world, world.block(center))).toMatchObject({
             wall_connection_type_north: 'tall',
-            wall_post_bit: true
+            wall_post_bit: false
         });
+    });
+
+    it('keeps the post at the end of a run, whatever is above', () => {
+        const world = createVoxelWorld().overworld;
+        world.set(center, 'minecraft:cobblestone_wall', wall);
+        world.set({ x: 0, y: 0, z: -1 }, 'minecraft:cobblestone_wall', wall);
+        world.set({ x: 0, y: 1, z: 0 }, 'minecraft:stone');
+
+        expect(wallStates(world, world.block(center))).toMatchObject({ wall_post_bit: true });
     });
 });

@@ -22,7 +22,7 @@
                 "origin": [-1, 0, -1],
                 "size": [2, 16, 2]
             },
-            "jsprismarine:behavior": "jsprismarine:copper",
+            "jsprismarine:behavior": "jsprismarine:fence",
             "jsprismarine:block_properties": {
                 "friction": 0.6,
                 "random_tick": false,

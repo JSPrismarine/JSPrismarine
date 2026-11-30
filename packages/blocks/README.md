@@ -255,8 +255,8 @@ against the face.
 definition declares one, because Mojang already decided the family there; otherwise the identifier
 picks a rule from `BLOCK_FAMILIES`. The two agree by construction: `slab_block` lands in
 `jsprismarine:slab` and `stair_block` in `jsprismarine:stairs`. Over the palette the rules produce
-<!-- fact:blockBehaviors.families -->50<!-- /fact --> families, the largest being
-<!-- fact:blockBehaviors.largest -->`plain_block` 207, `inert` 199, `slab` 109, `stairs` 97, `double_slab` 93, `copper` 75<!-- /fact -->.
+<!-- fact:blockBehaviors.families -->51<!-- /fact --> families, the largest being
+<!-- fact:blockBehaviors.largest -->`plain_block` 207, `inert` 199, `slab` 109, `stairs` 97, `double_slab` 93, `copper` 67<!-- /fact -->.
 `BLOCK_BEHAVIOR_NAMES` has <!-- fact:blockBehaviors.names -->51<!-- /fact --> entries because `pane` matches no vanilla block. `vanilla_overlay/report.json` has the full tally.
 
 ## Flattening

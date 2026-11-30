@@ -246,6 +246,10 @@ export const fenceGateFamily = defineFamily(
                 const facing = placementFacing(event);
                 if (facing !== undefined) setStates(world, event.block, { 'minecraft:cardinal_direction': facing });
             }
+            // Java's `FenceGateBlock.getStateForPlacement`: a gate placed beside power opens.
+            if (event.placedBy !== undefined && world.redstonePower(event.block.position) > 0) {
+                setStates(world, event.block, { open_bit: true });
+            }
         },
         onPlayerInteract: (event, world) => {
             const open = !stateBoolean(event.block, 'open_bit');

@@ -49,10 +49,9 @@ describe('registerVanillaBlockBehaviors', () => {
         );
     });
 
-    it('leaves jsprismarine:pane with no vanilla block, because glass and fence claim panes first', () => {
-        const claimed = new Set(vanillaBlockPalette().entries.map((entry) => behaviorFor(entry.identifier)));
-
-        expect(claimed.has('jsprismarine:pane')).toBe(false);
+    it('gives the glass panes the pane family, ahead of the glass that would take them', () => {
+        expect(behaviorFor('minecraft:glass_pane')).toBe('jsprismarine:pane');
+        expect(behaviorFor('minecraft:red_stained_glass_pane')).toBe('jsprismarine:pane');
         expect(registered().has('jsprismarine:pane')).toBe(true);
     });
 

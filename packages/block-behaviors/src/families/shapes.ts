@@ -147,14 +147,14 @@ export const wallFamily = defineFamily(
 /** Fences, which join their own group and refuse the other one. */
 export const fenceFamily = defineFamily(
     'jsprismarine:fence',
-    'Recomputes the four minecraft:connection states, and waxes, scrapes and oxidizes when it is copper. Iron bars follow the pane rule, which refuses fences.',
+    'Recomputes the four minecraft:connection states, and waxes, scrapes and oxidizes when it is copper. Iron and copper bars follow the pane rule, which refuses fences.',
     {
         onPlace: (event, world) => {
-            const kind = bareName(event.block.identifier) === 'iron_bars' ? 'pane' : 'fence';
+            const kind = bareName(event.block.identifier).endsWith('_bars') ? 'pane' : 'fence';
             setStates(world, event.block, connectionStates(world, kind, event.block));
         },
         onNeighborChanged: (event, world) => {
-            const kind = bareName(event.block.identifier) === 'iron_bars' ? 'pane' : 'fence';
+            const kind = bareName(event.block.identifier).endsWith('_bars') ? 'pane' : 'fence';
             setStates(world, event.block, connectionStates(world, kind, event.block));
         },
         onPlayerInteract: waxOrScrapeHandler,
@@ -168,12 +168,8 @@ export const fenceFamily = defineFamily(
 );
 
 /**
- * Panes and bars.
- *
- * No vanilla block reaches this family: the identifier rules send every
- * `_pane` to `jsprismarine:glass` and `iron_bars` to `jsprismarine:fence`
- * first. It stays registered because the rule exists and a pack can name it,
- * and because the pane connection rule is what a custom thin block wants.
+ * Glass panes. The bars take the same rule in the fence family, which also
+ * weathers the copper ones.
  */
 export const paneFamily = defineFamily(
     'jsprismarine:pane',

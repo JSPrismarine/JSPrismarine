@@ -8,7 +8,7 @@ import { javaBlockStateToBedrock } from '@jsprismarine/mapping';
 import { defineFamily } from '../family';
 import { CARDINAL_DIRECTIONS, faceOfFacingDirection, offset, opposite } from '../geometry';
 import type { HorizontalFace } from '../geometry';
-import { AIR, isWater } from '../identifiers';
+import { AIR, isWater, isWaterOrWaterPlant } from '../identifiers';
 import type { GrowingPlantHead } from '../rules/growth';
 import {
     advanceCounter,
@@ -573,9 +573,8 @@ const WATER_PLANTS: ReadonlySet<string> = new Set(['seagrass', 'kelp']);
  * water, or Bedrock's liquid layer holds water there.
  */
 const inWaterAt = (world: WorldActions, position: BlockPosition, there: HookBlock | undefined): boolean => {
-    const name = bareName(there?.identifier ?? AIR);
     const liquid = world.getLiquid?.(position)?.identifier;
-    return isWater(there?.identifier ?? AIR) || WATER_PLANTS.has(name) || (liquid !== undefined && isWater(liquid));
+    return isWaterOrWaterPlant(there?.identifier ?? AIR) || (liquid !== undefined && isWater(liquid));
 };
 
 /** The stalks and the water plants: bamboo, kelp, chorus, coral and sea pickles. */
