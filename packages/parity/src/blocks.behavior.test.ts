@@ -111,6 +111,26 @@ const weatheringCopper = (): readonly CopperChain[] =>
 
 const BELOW = { x: 0, y: 4, z: 0 } as const;
 
+/** What each plant the random-growth row tries stands on, and for cocoa what surrounds it. */
+const RANDOM_GROWTH_GROUND: Readonly<
+    Record<
+        string,
+        {
+            readonly below: string;
+            readonly states?: Readonly<Record<string, string | number | boolean>>;
+            readonly sides?: string;
+        }
+    >
+> = {
+    'minecraft:cocoa': { below: 'minecraft:air', sides: 'minecraft:jungle_log' },
+    'minecraft:nether_wart': { below: 'minecraft:soul_sand' },
+    'minecraft:sweet_berry_bush': { below: 'minecraft:grass_block' },
+    'minecraft:melon_stem': { below: 'minecraft:farmland', states: { moisturized_amount: 7 } },
+    'minecraft:pumpkin_stem': { below: 'minecraft:farmland', states: { moisturized_amount: 7 } },
+    'minecraft:pitcher_crop': { below: 'minecraft:farmland', states: { moisturized_amount: 7 } },
+    'minecraft:bamboo_sapling': { below: 'minecraft:dirt' }
+};
+
 /** The bone meal targets that grow on farmland, which the scenario plants there. */
 const FARMLAND_PLANTS: ReadonlySet<string> = new Set(
     ['wheat', 'carrots', 'potatoes', 'beetroots', 'torchflower_crop', 'pitcher_crop', 'melon_stem', 'pumpkin_stem'].map(
@@ -739,6 +759,37 @@ const blockScenarios: readonly BehaviorScenario<BlockSubject>[] = [
             harness.randomTicks(ORIGIN, 32);
             if (JSON.stringify(harness.block(ORIGIN).states) === before) return 'its growth stage never advanced';
             return undefined;
+        }
+    },
+    {
+        name: 'ages-on-random-tick',
+        java: 'A growing plant on the ground its Java class needs, in full light, takes a growth stage on a random tick whose roll passes: cocoa on a jungle log, nether wart on soul sand, a sweet berry bush, the melon and pumpkin stems and the pitcher crop, and a bamboo sapling grows bamboo.',
+        reference:
+            'Java CocoaBlock, NetherWartBlock, SweetBerryBushBlock, StemBlock, PitcherCropBlock and BambooSaplingBlock randomTick',
+        subjects: () => named(...Object.keys(RANDOM_GROWTH_GROUND)),
+        idOf: (subject) => subject.javaId,
+        run: (subject) => {
+            const harness = bind(subject);
+            const ground = RANDOM_GROWTH_GROUND[subject.javaId];
+            if (ground === undefined) return 'no ground recorded for it';
+            harness.dimension.set(BELOW, ground.below, ground.states ?? {});
+            if (ground.sides !== undefined) {
+                for (const side of [
+                    { x: 1, y: ORIGIN.y, z: 0 },
+                    { x: -1, y: ORIGIN.y, z: 0 },
+                    { x: 0, y: ORIGIN.y, z: 1 },
+                    { x: 0, y: ORIGIN.y, z: -1 }
+                ]) {
+                    harness.dimension.set(side, ground.sides);
+                }
+            }
+            harness.dimension.set(ORIGIN, subject.bedrock, subject.states);
+            harness.dimension.setLight(ORIGIN, 15);
+            harness.dimension.setLight({ ...ORIGIN, y: ORIGIN.y + 1 }, 15);
+            harness.dimension.queueRandom(...Array.from({ length: 256 }, () => 0));
+            const before = JSON.stringify(harness.block(ORIGIN));
+            harness.randomTicks(ORIGIN, 32);
+            return JSON.stringify(harness.block(ORIGIN)) === before ? 'it never grew' : undefined;
         }
     },
     {
@@ -1839,6 +1890,7 @@ const SCENARIO_ASPECTS: Readonly<Record<string, readonly string[]>> = {
     'door-needs-ground': ['support'],
     'falls-without-support': ['falling'],
     'crop-growth': ['random-tick'],
+    'ages-on-random-tick': ['random-tick'],
     'waterlogged-by-two-sources': ['waterlogging'],
     'bottom-slab-holds-water': ['waterlogging'],
     'source-forms-on-solid-ground': ['fluid-flow'],
