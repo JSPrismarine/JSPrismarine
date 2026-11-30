@@ -120,6 +120,7 @@ import {
     FIRE_DAMAGE,
     MOB_DROPS,
     MOB_GRIEFING,
+    PROJECTILES_CAN_BREAK_BLOCKS,
     SPAWN_MOBS,
     SPAWN_PHANTOMS,
     TNT_EXPLODES,
@@ -2238,6 +2239,9 @@ export class EntityRuntime implements EntityScene {
             ...(persistentIdentity === undefined ? {} : { persistentIdentity })
         });
         entityForBarter = entity;
+        // Java's `BowItem.releaseUsing` sets a Flame arrow alight for 100 seconds: it shows
+        // burning, sets what it hits on fire and lights a candle, a campfire or TNT it flies into.
+        if (options.data?.['flame'] === true) body.fireTicks = FLAME_ARROW_FIRE_TICKS;
         if (brainMob?.id === 'minecraft:villager') this.brainProfessions.set(entity.id, profession);
         body.onWrite = (field, before, after) => this.store.written(entity, field, before, after);
         body.onSlotWrite = (container, slot, before, after) => {
@@ -7938,6 +7942,11 @@ export class EntityRuntime implements EntityScene {
                     at,
                     velocity
                 );
+                this.projectileStruckBlock(
+                    entity,
+                    { x: Math.floor(at.x), y: Math.floor(at.y), z: Math.floor(at.z) },
+                    velocity
+                );
                 const onHit = isRecord(params.on_hit) ? params.on_hit : {};
                 this.applyProjectileHitEffects(onHit, at, false);
                 this.landProjectile(entity, onHit, lastSafe, from, undefined);
@@ -8093,8 +8102,9 @@ export class EntityRuntime implements EntityScene {
         }
 
         if (landed || !blow) {
+            // `AbstractArrow.onHitEntity` sets what a burning arrow hits on fire for five seconds.
             if (
-                impact?.catch_fire === true &&
+                (impact?.catch_fire === true || projectile.body.fireTicks > 0) &&
                 target instanceof DataEntity &&
                 !target.instance.hasComponent('minecraft:fire_immune')
             )
@@ -8259,6 +8269,28 @@ export class EntityRuntime implements EntityScene {
      *
      * @javaSource ThrownEnderpearl.onHit
      */
+    /**
+     * Tells the block a projectile flew into, as Java's `Projectile.onHitBlock` calls the block's
+     * `onProjectileHit`, with what the block's rule reads of the projectile.
+     *
+     * @javaSee Projectile.mayInteract
+     * @javaSee Projectile.mayBreak
+     */
+    private projectileStruckBlock(projectile: DataEntity, at: BlockPosition, velocity: EntityPosition): void {
+        const owner = projectile.body.owner;
+        const shotByPlayer = owner !== undefined && this.host.players().some((player) => player.id === owner);
+        const shotByNobody = owner === undefined || (!shotByPlayer && this.store.get(owner) === undefined);
+        const level = this.world.level;
+        this.host.projectileHitBlock?.(at, {
+            projectile: projectile.identifier,
+            onFire: projectile.body.fireTicks > 0 || BURNING_PROJECTILES.has(projectile.identifier),
+            speed: Math.hypot(velocity.x, velocity.y, velocity.z),
+            mayInteract: shotByPlayer || shotByNobody || ruleIsOn(level, MOB_GRIEFING),
+            mayBreak:
+                projectile.instance.type.hasTag(IMPACT_PROJECTILES_TAG) && ruleIsOn(level, PROJECTILES_CAN_BREAK_BLOCKS)
+        });
+    }
+
     private landProjectile(
         projectile: DataEntity,
         onHit: Record<string, unknown>,
@@ -9334,6 +9366,24 @@ const FENCES_TAG = 'minecraft:fences';
 
 /** Java's entity type tag of the mobs that turn projectiles back, the breeze's. */
 const DEFLECTS_PROJECTILES_TAG = 'minecraft:deflects_projectiles';
+
+/** The entity tag of the projectiles that may break the blocks they hit, Java's `impact_projectiles`. */
+const IMPACT_PROJECTILES_TAG = 'minecraft:impact_projectiles';
+
+/**
+ * The projectiles that burn in flight, Java's `AbstractHurtingProjectile.shouldBurn`: a ghast's
+ * and a blaze's fireballs. A wither skull, a dragon fireball and a wind charge do not.
+ *
+ * @javaSee AbstractHurtingProjectile.shouldBurn
+ */
+const BURNING_PROJECTILES: ReadonlySet<string> = new Set(['minecraft:fireball', 'minecraft:small_fireball']);
+
+/**
+ * How long a Flame arrow burns, `BowItem.releaseUsing`'s 100 seconds.
+ *
+ * @javaSee BowItem.releaseUsing
+ */
+const FLAME_ARROW_FIRE_TICKS = 2000;
 
 /** `ProjectileDeflection.REVERSE` scales the projectile's speed by -0.5. */
 const REVERSE_SPEED = 0.5;

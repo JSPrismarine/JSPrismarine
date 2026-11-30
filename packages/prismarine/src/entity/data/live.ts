@@ -44,6 +44,7 @@ import AnimatePacket, { AnimateAction } from '@jsprismarine/protocol/bedrock/pac
 import { actorHealthIn, actorMotionIn, dataEntityRecordOf, writeDataEntityRecord } from './persistence';
 import { lookVector } from '../Archery';
 import { dispatchExplosionHit } from '../../world/blockExplosionHit';
+import { dispatchProjectileHit } from '../../world/blockProjectileHit';
 import { dispatchStepOn } from '../../world/blockStepOn';
 import { AttributeIds } from '@jsprismarine/protocol/bedrock/wire/structures/Attribute';
 import type { ContentItemDrop, ContentPosition } from '../../content/world/adapter';
@@ -619,6 +620,10 @@ const liveHost = (
     explosionHit: (at) => {
         const world = options.liveWorld();
         if (world !== undefined) dispatchExplosionHit(options.content(), world, at);
+    },
+    projectileHitBlock: (at, hit) => {
+        const world = options.liveWorld();
+        if (world !== undefined) dispatchProjectileHit(options.content(), world, at, hit);
     },
     stepOn: (at, entity) => {
         const world = options.liveWorld();

@@ -12,6 +12,7 @@
  */
 import type { LevelSoundEvent } from '@jsprismarine/minecraft';
 import { BlockPalette, BlockStateModel } from '@jsprismarine/blocks';
+import type { BlockProjectileHitEvent } from '@jsprismarine/blocks';
 import type { EntityPosition } from '@jsprismarine/entities';
 import type { VillagerRaidEffect, VillagerRaidState } from '@jsprismarine/entity-brains';
 import type { Definitions } from '@jsprismarine/packs';
@@ -485,6 +486,8 @@ export class TestEntityWorld {
     public readonly stepOns: { at: EntityPosition; entity: number }[] = [];
     /** Every block a blast that triggers blocks reached, in the order the host heard them. */
     public readonly explosionHits: ContentPosition[] = [];
+    /** Every block a projectile flew into, with what the host was told of it, in order. */
+    public readonly projectileHits: { at: ContentPosition; hit: Omit<BlockProjectileHitEvent, 'block'> }[] = [];
     /** The dropped stacks lava burned away, by id, in order. */
     public readonly burnedAway: number[] = [];
 
@@ -695,6 +698,7 @@ export class TestEntityWorld {
             showDeath: (id, stage) => this.deaths.push({ id, stage }),
             stepOn: (at, entity) => this.stepOns.push({ at, entity: entity.id }),
             explosionHit: (at) => this.explosionHits.push(at),
+            projectileHitBlock: (at, hit) => this.projectileHits.push({ at, hit }),
             itemCooldown: (id, category, ticks) => this.itemCooldowns.push({ id, category, ticks }),
             damageCommitted: (commit) => {
                 this.commits.push(commit);

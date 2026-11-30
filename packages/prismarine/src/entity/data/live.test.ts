@@ -3749,6 +3749,34 @@ describe('the data-driven entity runtime over a live world', () => {
                 expect(failures).toEqual([]);
             });
 
+            it("primes TNT a Flame arrow flies into, as Java's TntBlock.onProjectileHit does", async () => {
+                useVanillaContent();
+                const chunk = world.getLoadedChunk(0, 0);
+                if (chunk == null) throw new Error('the projectile test chunk was not loaded');
+                chunk.setBlockRuntimeId(8, GROUND_Y + 1, 2, idOf('minecraft:tnt'));
+
+                const player = addPlayer(8, 0);
+                Object.assign(player, { position: new Position(8.5, GROUND_Y + 1.62, 0.5, world) });
+                live.runtime.content().world.itemActions.perform({
+                    kind: 'launch-projectile',
+                    identifier: 'minecraft:arrow',
+                    source: { identifier: 'minecraft:player', runtimeId: Number(player.getRuntimeId()) },
+                    power: 3,
+                    inaccuracy: 0,
+                    data: { flame: true }
+                });
+
+                await run(1);
+
+                expect((await world.getBlockState(8, GROUND_Y + 1, 2)).name).toBe('minecraft:air');
+                expect(
+                    live.runtime
+                        .entities()
+                        .toArray()
+                        .some((entity) => entity.identifier === 'minecraft:tnt')
+                ).toBe(true);
+            });
+
             it('spawns and lands falling blocks through the live runtime', async () => {
                 useVanillaContent();
 

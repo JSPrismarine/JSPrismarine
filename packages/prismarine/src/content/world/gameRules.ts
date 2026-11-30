@@ -35,6 +35,9 @@ export const KEEP_INVENTORY = idOf('keepInventory');
 /** `minecraft:mob_griefing`: whether a mob may change the world around it. */
 export const MOB_GRIEFING = idOf('mobGriefing');
 
+/** `minecraft:projectiles_can_break_blocks`: whether an impact projectile breaks the blocks it may break. */
+export const PROJECTILES_CAN_BREAK_BLOCKS = idOf('projectilesCanBreakBlocks');
+
 /** `minecraft:block_drops`: whether a broken block leaves its items behind. */
 export const BLOCK_DROPS = idOf('doTileDrops');
 

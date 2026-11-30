@@ -12,6 +12,7 @@
  * is reported as absent rather than guessed, which is the same rule
  * `src/content/world/notWired.ts` applies at the other seam.
  */
+import type { BlockProjectileHitEvent } from '@jsprismarine/blocks';
 import type { EntityPosition, FilterEntityView, FilterItemView } from '@jsprismarine/entities';
 import type { LevelSoundEvent } from '@jsprismarine/minecraft';
 import type { LevelView } from '@jsprismarine/predicates';
@@ -246,6 +247,14 @@ export interface EntityHostFacts {
      * @javaSee ServerExplosion.interactWithBlocks
      */
     explosionHit?(at: ContentPosition): void;
+    /**
+     * Runs the `onProjectileHit` hook of the block at `at`, which a projectile flew into, as Java's
+     * `Projectile.onHitBlock` does. Left out by a host with no live world.
+     * @param at - The block's position.
+     * @param hit - What the block's rule reads of the projectile.
+     * @javaSee Projectile.onHitBlock
+     */
+    projectileHitBlock?(at: ContentPosition, hit: Omit<BlockProjectileHitEvent, 'block'>): void;
     /**
      * Starts an item cooldown on a player's client, as Java's `ItemCooldowns.addCooldown` reaches
      * it with a cooldown packet. Nothing is sent for a runtime id no client watches as itself.
