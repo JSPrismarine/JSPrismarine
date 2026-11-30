@@ -10,18 +10,19 @@ describe('breaksAFall', () => {
         expect(breaksAFall('minecraft:lava')).toBe(true);
     });
 
-    it('catches anything in the climbing family, not only the three that were listed', () => {
-        expect(breaksAFall('minecraft:ladder')).toBe(true);
-        expect(breaksAFall('minecraft:vine')).toBe(true);
-        expect(breaksAFall('minecraft:scaffolding')).toBe(true);
-
-        // None of these was in the hand-written set, and all of them are things an entity is
-        // holding on to rather than falling past.
-        expect(breaksAFall('minecraft:chain')).toBe(true);
-        expect(breaksAFall('minecraft:twisting_vines')).toBe(true);
-        expect(breaksAFall('minecraft:weeping_vines')).toBe(true);
-        expect(breaksAFall('minecraft:glow_lichen')).toBe(true);
-        expect(breaksAFall('minecraft:hanging_roots')).toBe(true);
+    it('catches the blocks Java lets a body climb, not only the three that were listed', () => {
+        // Java's `#minecraft:climbable` block tag, which `LivingEntity.onClimbable` reads.
+        for (const climbable of [
+            'minecraft:ladder',
+            'minecraft:vine',
+            'minecraft:scaffolding',
+            'minecraft:twisting_vines',
+            'minecraft:weeping_vines'
+        ]) {
+            expect(breaksAFall(climbable), climbable).toBe(true);
+        }
+        // A chain is no climbable in Java, so a body falls past it and lands hard.
+        expect(breaksAFall('minecraft:chain')).toBe(false);
     });
 
     it('catches a cobweb, which the old list spelled wrong', () => {
