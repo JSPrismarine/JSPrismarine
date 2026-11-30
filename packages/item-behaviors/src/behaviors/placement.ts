@@ -13,6 +13,7 @@ import { entityData } from '@jsprismarine/items';
 import type { ItemBehaviorSpec } from '../behavior';
 import { consumeOne } from '../behavior';
 import { stringField } from '../raw';
+import { isSource } from './fluids';
 import type { BlockFace, BlockPosition, BlockReference } from '../world';
 
 /** The face offsets a placement uses, which is the one direction table this package needs. */
@@ -32,6 +33,9 @@ export const againstFace = (block: BlockReference, face: BlockFace): BlockPositi
 };
 
 /** The center of the cell beyond a block's face, where an entity fits. */
+/** The liquids whose source a spawn egg's ray stops at, Java's `LiquidBlock`s. */
+const LIQUIDS: ReadonlySet<string> = new Set(['minecraft:water', 'minecraft:lava']);
+
 const spawnPositionAgainstFace = (block: BlockReference, face: BlockFace): BlockPosition => {
     const adjacent = againstFace(block, face);
     return { x: adjacent.x + 0.5, y: adjacent.y, z: adjacent.z + 0.5 };
@@ -109,10 +113,16 @@ export const spawnEggBehavior: ItemBehaviorSpec = {
             const identifier = stringField(data, 'id');
             if (identifier === undefined) return undefined;
 
+            // A Bedrock client reports a spawn egg used at water or lava as a click on the
+            // liquid. Java's `SpawnEggItem.use` stops its ray at a liquid source and spawns the
+            // mob in it, where a fish swims rather than flops on the surface.
+            const inLiquid = LIQUIDS.has(block.identifier) && isSource(block);
             context.world.perform({
                 kind: 'spawn-entity',
                 identifier,
-                position: spawnPositionAgainstFace(block, blockFace),
+                position: inLiquid
+                    ? { x: block.position.x + 0.5, y: block.position.y, z: block.position.z + 0.5 }
+                    : spawnPositionAgainstFace(block, blockFace),
                 ...(data === undefined ? {} : { data })
             });
             return { stack: consumeOne(itemStack, context.world.stateOf(source).creative) };

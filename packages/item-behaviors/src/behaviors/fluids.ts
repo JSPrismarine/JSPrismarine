@@ -50,7 +50,7 @@ const MOB_BUCKET_FLUIDS: Readonly<Record<string, string>> = {
  *
  * @javaSee LiquidBlock.pickupBlock
  */
-const isSource = (block: BlockReference): boolean => (block.states['liquid_depth'] ?? 0) === 0;
+export const isSource = (block: BlockReference): boolean => (block.states['liquid_depth'] ?? 0) === 0;
 
 /** Where a placement goes: into the block when it is replaceable, otherwise against the face. */
 const placementPosition = (block: BlockReference, face: string): BlockPosition => {

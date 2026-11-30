@@ -711,6 +711,26 @@ describe('placement', () => {
         expect(result?.stack?.count).toBe(4);
     });
 
+    it("spawns a spawn egg's mob inside the water source it was used at, as Java's SpawnEggItem.use does", () => {
+        const recording = withWorld();
+        useOn(
+            stackOf('minecraft:cod_spawn_egg'),
+            testBlock('minecraft:water', { x: 0, y: 64, z: 0 }, { liquid_depth: 0 })
+        );
+        expect(recording.performed('spawn-entity')[0]).toMatchObject({
+            identifier: 'minecraft:cod',
+            position: { x: 0.5, y: 64, z: 0.5 }
+        });
+
+        // A flow is no source, and the ray goes on past it, so the click lands against its face.
+        const flowing = withWorld();
+        useOn(
+            stackOf('minecraft:cod_spawn_egg'),
+            testBlock('minecraft:water', { x: 0, y: 64, z: 0 }, { liquid_depth: 3 })
+        );
+        expect(flowing.performed('spawn-entity')[0]?.position).toEqual({ x: 0.5, y: 65, z: 0.5 });
+    });
+
     it('spawns a boat with the wood it is made of as a variant', () => {
         const recording = withWorld();
         useOn(stackOf('minecraft:oak_chest_boat'));
