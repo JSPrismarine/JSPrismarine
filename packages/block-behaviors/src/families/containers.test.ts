@@ -434,13 +434,16 @@ describe('composterFamily', () => {
 });
 
 describe('flowerPotFamily', () => {
-    it('gives back the plant it holds', () => {
+    it("hands the player the plant it holds rather than dropping it, as Java's FlowerPotBlock does", () => {
         const harness = bindFamily(flowerPotFamily, 'minecraft:flower_pot');
         harness.dimension.set(origin, 'minecraft:flower_pot', { update_bit: false });
         harness.dimension.setBlockData(origin, { capacity: 1, items: [{ identifier: 'minecraft:poppy', count: 1 }] });
 
-        expect(harness.interact(origin)).toBe(true);
-        expect(harness.dimension.drops.map((entry) => entry.drop.identifier)).toEqual(['minecraft:poppy']);
+        expect(harness.interact(origin)).toEqual({
+            consumed: true,
+            givesItem: { identifier: 'minecraft:poppy', count: 1 }
+        });
+        expect(harness.dimension.drops).toEqual([]);
         expect(harness.interact(origin)).toBeUndefined();
     });
 

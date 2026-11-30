@@ -405,6 +405,19 @@ const spendHeldItem = (player: InteractingPlayer): void => {
  *
  * @javaSee ItemUtils.createFilledResult(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/item/ItemStack;Z)Lnet/minecraft/world/item/ItemStack;
  */
+/** Hands the player an item, into the inventory or onto the ground when that is full. */
+const giveItem = ({ content, actors, player }: BlockInteraction, identifier: string, count: number): void => {
+    const given = itemFromContent(identifier, content);
+    if (given === null) return;
+    const item = contentStackOf(content, given, count);
+    if (item === undefined) return;
+    actors.perform({
+        kind: 'give-item',
+        source: { identifier: 'minecraft:player', runtimeId: Number(player.getRuntimeId()) },
+        item
+    });
+};
+
 const exchangeHeldItem = ({ content, actors, player }: BlockInteraction, identifier: string): void => {
     const inventory = player.getInventory();
     const held = inventory.equipment('mainhand');
@@ -648,6 +661,10 @@ export const useItemOnBlock = (interaction: BlockInteraction): InteractionResult
             if (opened || claimed || consumed === true || typeof consumed === 'object') {
                 // A hook has no inventory, so one that reports the click cost the held item -
                 // the eye of ender a portal frame took - is charged here, outside creative.
+                if (typeof consumed === 'object' && consumed.givesItem !== undefined) {
+                    giveItem(interaction, consumed.givesItem.identifier, consumed.givesItem.count);
+                    resendInventory(player);
+                }
                 if (typeof consumed === 'object' && consumed.heldItemBecomes !== undefined) {
                     exchangeHeldItem(interaction, consumed.heldItemBecomes);
                     resendInventory(player);

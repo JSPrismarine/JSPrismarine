@@ -382,16 +382,17 @@ export const composterFamily = defineFamily(
  */
 export const flowerPotFamily = defineFamily(
     'jsprismarine:flower_pot',
-    'Swaps the plant it holds on use and drops it on break; which plants fit is the item runtime decision.',
+    'Hands the player the plant it holds on use and drops it on break; which plants fit is the item runtime decision.',
     {
         onPlayerInteract: (event, world) => {
             const data = world.getBlockData(event.block.position);
             const held = data?.items?.[0];
             if (held !== undefined) {
-                world.dropItem(event.block.position, held);
                 world.setBlockData(event.block.position, { items: [undefined], capacity: 1 });
                 setStates(world, event.block, { update_bit: false });
-                return true;
+                // Java's `FlowerPotBlock.useWithoutItem` hands the plant to the player, who
+                // drops it only when the inventory is full.
+                return { consumed: true, givesItem: { identifier: held.identifier, count: held.count } };
             }
             return undefined;
         },

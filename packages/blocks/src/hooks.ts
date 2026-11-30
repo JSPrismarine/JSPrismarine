@@ -279,6 +279,12 @@ export interface BlockInteractResult {
      * It implies {@link consumesHeldItem}.
      */
     readonly heldItemBecomes?: string;
+    /**
+     * An item the interaction hands the player, such as the plant a flower pot gives back: the
+     * host puts it in the inventory, or on the ground when that is full, and leaves the held
+     * item alone.
+     */
+    readonly givesItem?: { readonly identifier: string; readonly count: number };
 }
 
 /** Bone meal used on a block. */
