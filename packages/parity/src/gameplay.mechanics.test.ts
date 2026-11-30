@@ -594,6 +594,24 @@ const missingStationScenarios: readonly BehaviorScenario<GameplaySubject>[] = [
         run: () => 'the server has no attack cooldown or sweep'
     },
     {
+        name: 'precipitation-freezes-and-snows',
+        java: "Each chunk's precipitation tick freezes still water a cold biome allows, piles snow up to snow_accumulation_height while it snows, and fills a cauldron out in the rain or snow.",
+        reference:
+            'Java ServerLevel.tickPrecipitation, Biome.shouldFreeze and shouldSnow, and Block.handlePrecipitation',
+        subjects: () => [
+            subject('mechanic', 'snow-and-ice'),
+            subject('game_rule', 'minecraft:max_snow_accumulation_height')
+        ],
+        idOf: (entry) => entry.id,
+        aspects: (entry) => (entry.id.startsWith('mechanic/') ? ['behavior'] : ['effect']),
+        classify: () => ({
+            kind: 'defect',
+            reason: 'The server runs no precipitation tick, so weather freezes no water and piles up no snow.',
+            reference: 'https://github.com/JSPrismarine/JSPrismarine/issues/4022'
+        }),
+        run: () => 'the server runs no precipitation tick'
+    },
+    {
         name: 'loom-applies-patterns',
         java: "A loom puts the chosen pattern on a banner in the dye's color, spends the dye, and keeps a pattern item.",
         reference: 'Java LoomMenu',

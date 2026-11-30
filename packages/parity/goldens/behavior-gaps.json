@@ -3095,6 +3095,16 @@
             "reason": "The server refuses the loom's craft action, so no banner gets a pattern.",
             "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4018"
         },
+        "precipitation-freezes-and-snows:game_rule/minecraft:max_snow_accumulation_height": {
+            "kind": "defect",
+            "reason": "The server runs no precipitation tick, so weather freezes no water and piles up no snow.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4022"
+        },
+        "precipitation-freezes-and-snows:mechanic/snow-and-ice": {
+            "kind": "defect",
+            "reason": "The server runs no precipitation tick, so weather freezes no water and piles up no snow.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4022"
+        },
         "recipe-crafts:recipe/minecraft:leather_boots_dyed": {
             "kind": "defect",
             "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
