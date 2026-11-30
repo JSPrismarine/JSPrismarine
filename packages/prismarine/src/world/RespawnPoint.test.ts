@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { Dimensions } from './DimensionType';
-import { isRespawnBlock, resolveRespawn, respawnBlockWorksIn } from './RespawnPoint';
+import { isRespawnBlock, resolveRespawn, respawnBlockExplodesIn, respawnBlockWorksIn } from './RespawnPoint';
 import type { RespawnTerrain } from './RespawnPoint';
 
 /** A world of named blocks, with everything not named here being air. */
@@ -38,6 +38,20 @@ describe('a per-player spawn point', () => {
         expect(respawnBlockWorksIn('minecraft:respawn_anchor', attributesOf('TheEnd'))).toBe(false);
 
         expect(respawnBlockWorksIn('minecraft:chest', attributesOf('Overworld'))).toBe(false);
+
+        // A straw bed follows its own rule, which never sets a spawn.
+        expect(respawnBlockWorksIn('minecraft:straw_bed', attributesOf('Overworld'))).toBe(false);
+    });
+
+    it("blows up a bed where its rule destroys it on use and an anchor where it does not work, as Java's do", () => {
+        const attributesOf = (dimension: keyof typeof Dimensions) => Dimensions[dimension].java.attributes;
+
+        expect(respawnBlockExplodesIn('minecraft:red_bed', attributesOf('Overworld'))).toBe(false);
+        expect(respawnBlockExplodesIn('minecraft:straw_bed', attributesOf('Overworld'))).toBe(false);
+        expect(respawnBlockExplodesIn('minecraft:bed', attributesOf('Nether'))).toBe(true);
+        expect(respawnBlockExplodesIn('minecraft:straw_bed', attributesOf('TheEnd'))).toBe(true);
+        expect(respawnBlockExplodesIn('minecraft:respawn_anchor', attributesOf('Overworld'))).toBe(true);
+        expect(respawnBlockExplodesIn('minecraft:respawn_anchor', attributesOf('Nether'))).toBe(false);
     });
 
     it('reads a custom dimension type with no bed rule as the Overworld, and one with no anchor flag as refusing it', () => {

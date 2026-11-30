@@ -34,7 +34,7 @@ import { mayEditCommandBlocks } from '../command/commandBlockAccess';
 import { BlockRuntimeIds } from '../block/state/BlockRuntimeIds';
 import { refreshEnchantOptions } from '../enchantment/enchantingTable';
 import { blockContainerOf } from '../inventory/blockContainers';
-import { isRespawnBlock, respawnBlockWorksIn } from '../world/RespawnPoint';
+import { isRespawnBlock, respawnBlockExplodesIn, respawnBlockWorksIn } from '../world/RespawnPoint';
 import { fillContainerLoot } from '../inventory/containerLoot';
 import { openContainerContents, restorePlacedContents } from '../inventory/containerStore';
 import type { ContentPosition } from '../content/world/adapter';
@@ -585,10 +585,12 @@ const claimRespawnBlock = (interaction: BlockInteraction, block: HookBlock): boo
 
     const { player, position } = interaction;
     const type = player.getWorld().getDimension();
-    if (!respawnBlockWorksIn(block.identifier, type.java.attributes)) {
+    if (respawnBlockExplodesIn(block.identifier, type.java.attributes)) {
         blowUpRespawnBlock(interaction, block);
         return true;
     }
+    // A straw bed in the Overworld, say, takes the click and sets no spawn.
+    if (!respawnBlockWorksIn(block.identifier, type.java.attributes)) return true;
 
     const already = player.getSpawnPoint();
     const dimension = type.name;

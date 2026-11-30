@@ -109,6 +109,14 @@ export const isRespawnBlock = (identifier: string): boolean => respawnBlockKind(
 
 /** The `dimension_type` environment attribute that says whether a bed can set a spawn there. */
 const BED_RULE_ATTRIBUTE = 'minecraft:gameplay/bed_rule';
+/** The rule a straw bed follows instead, which never sets a spawn in the vanilla types. */
+const STRAW_BED_RULE_ATTRIBUTE = 'minecraft:gameplay/straw_bed_rule';
+
+/** A bed's rule in a dimension: the straw bed's own rule for a straw bed, the bed rule otherwise. */
+const bedRuleOf = (identifier: string, attributes: ReadonlyMap<string, unknown>): object | undefined => {
+    const rule = attributes.get(bareName(identifier) === 'straw_bed' ? STRAW_BED_RULE_ATTRIBUTE : BED_RULE_ATTRIBUTE);
+    return typeof rule === 'object' && rule !== null ? rule : undefined;
+};
 /** The `dimension_type` environment attribute that says whether a respawn anchor works there. */
 const RESPAWN_ANCHOR_WORKS_ATTRIBUTE = 'minecraft:gameplay/respawn_anchor_works';
 
@@ -122,8 +130,7 @@ const RESPAWN_ANCHOR_WORKS_ATTRIBUTE = 'minecraft:gameplay/respawn_anchor_works'
  * bed rule out gets Java's default, which allows it; one that leaves the anchor flag out gets
  * Java's default, which does not. A block that is neither answers false.
  *
- * Where the answer is false, Java explodes the block. That explosion is not modeled yet, so the
- * caller only declines to move the spawn.
+ * Whether the block blows up instead is {@link respawnBlockExplodesIn}'s answer.
  *
  * @param identifier - The block clicked, such as `minecraft:red_bed`.
  * @param attributes - The dimension type's `attributes`, as `DimensionTypeDefinition` carries them.
@@ -131,12 +138,34 @@ const RESPAWN_ANCHOR_WORKS_ATTRIBUTE = 'minecraft:gameplay/respawn_anchor_works'
 export const respawnBlockWorksIn = (identifier: string, attributes: ReadonlyMap<string, unknown>): boolean => {
     switch (respawnBlockKind(identifier)) {
         case 'bed': {
-            const rule = attributes.get(BED_RULE_ATTRIBUTE);
-            if (typeof rule !== 'object' || rule === null || !('can_set_spawn' in rule)) return true;
+            const rule = bedRuleOf(identifier, attributes);
+            if (rule === undefined || !('can_set_spawn' in rule)) return true;
             return rule.can_set_spawn !== 'never';
         }
         case 'respawn_anchor':
             return attributes.get(RESPAWN_ANCHOR_WORKS_ATTRIBUTE) === true;
+        default:
+            return false;
+    }
+};
+
+/**
+ * Whether using a bed or a respawn anchor blows it up in a dimension: a bed whose rule there has
+ * `destroy_on_use`, as Java's `BedBlock.useWithoutItem` reads `BedRule.explodes`, and an anchor
+ * where `respawn_anchor_works` is off.
+ *
+ * @param identifier - The block clicked.
+ * @param attributes - The dimension type's `attributes`.
+ * @javaSee AbstractBedBlock.useWithoutItem
+ */
+export const respawnBlockExplodesIn = (identifier: string, attributes: ReadonlyMap<string, unknown>): boolean => {
+    switch (respawnBlockKind(identifier)) {
+        case 'bed': {
+            const rule = bedRuleOf(identifier, attributes);
+            return rule !== undefined && 'destroy_on_use' in rule && rule.destroy_on_use === true;
+        }
+        case 'respawn_anchor':
+            return attributes.get(RESPAWN_ANCHOR_WORKS_ATTRIBUTE) !== true;
         default:
             return false;
     }
