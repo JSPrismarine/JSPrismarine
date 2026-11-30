@@ -76,8 +76,8 @@ export const LANDING_BLOCK_OFFSET = 0.2;
  *
  * Three groups rather than one list. Any liquid, which is what makes a bucket of water at the
  * bottom of a drop the standard way down. Anything in the climbing family, which
- * `@jsprismarine/blocks` assigns across the whole palette - the ladders, vines, scaffolding,
- * chains and lichens, where the old list named three of the eleven. And {@link FALL_BREAKERS},
+ * `@jsprismarine/blocks` assigns across the whole palette - the ladders, vines and scaffolding,
+ * where the old list named three of them. And {@link FALL_BREAKERS},
  * the blocks Java softens a landing with in code.
  * @param {string} name - The block's state name.
  * @returns {boolean} Whether a fall into it is free.
