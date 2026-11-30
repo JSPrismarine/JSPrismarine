@@ -643,6 +643,48 @@ const weatherScenario: BehaviorScenario<GameplaySubject> = {
     }
 };
 
+const freezingScenario: BehaviorScenario<GameplaySubject> = {
+    name: 'freezing',
+    java: 'A mob in powder snow freezes through in 140 ticks and then takes 1 freezing damage every 40 ticks, unless it wears a piece of freeze_immune_wearables, which is leather armor.',
+    reference: 'Java LivingEntity.aiStep, LivingEntity.canFreeze and the freeze_immune_wearables item tag',
+    subjects: () => [subject('mechanic', 'freezing')],
+    idOf: (entry) => entry.id,
+    aspects: () => ['behavior'],
+    run: () => {
+        const { runtime, world } = realStack();
+        const cell = { x: 68_000, y: 64, z: 68_000 };
+        const blows = (boots?: string) => {
+            for (const y of [0, 1]) world.setBlock({ ...cell, y: cell.y + y }, 'minecraft:powder_snow');
+            const pig = runtime.spawn('minecraft:pig', { x: cell.x + 0.5, y: cell.y, z: cell.z + 0.5 });
+            if (pig === undefined) return undefined;
+            try {
+                if (boots !== undefined) pig.body.inventory.setEquipment('feet', new Item({ name: boots }));
+                const from = world.commits.length;
+                for (let tick = 1; tick <= 160; tick++) {
+                    world.advance();
+                    runtime.tick(tick);
+                }
+                return world.commits
+                    .slice(from)
+                    .filter(
+                        (commit) =>
+                            commit.target.id === pig.id && commit.intent.cause === 'freezing' && commit.taken > 0
+                    )
+                    .map((commit) => commit.taken);
+            } finally {
+                if (pig.removed === undefined) runtime.remove(pig.id, 'parity freezing scenario complete');
+                for (const y of [0, 1]) world.setBlock({ ...cell, y: cell.y + y }, 'minecraft:air');
+            }
+        };
+        const bare = blows();
+        if (bare === undefined) return 'the server spawned no pig';
+        if (bare.join() !== '1')
+            return `160 ticks in powder snow land ${bare.join(', ') || 'nothing'}, Java one blow of 1`;
+        const leather = blows('minecraft:leather_boots');
+        return leather?.length === 0 ? undefined : `a pig in leather boots took ${leather?.join(', ')}, Java nothing`;
+    }
+};
+
 const mapScenario: BehaviorScenario<GameplaySubject> = {
     name: 'map-fills-in',
     java: 'A held map fills in over sixteen ticks from the loaded chunks around its holder, flat grass at normal brightness, leaves the rest blank, and draws the holder as an arrow at its position.',
@@ -2038,6 +2080,7 @@ describeFamily(
                 scenarioGroup([knockbackScenario]),
                 scenarioGroup([suffocationScenario]),
                 scenarioGroup([weatherScenario]),
+                scenarioGroup([freezingScenario]),
                 scenarioGroup([hurtExhaustionScenario]),
                 scenarioGroup([difficultyScenario]),
                 scenarioGroup([damageTypeScenario]),
