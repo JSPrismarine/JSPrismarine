@@ -445,6 +445,8 @@ export interface WorldActions {
     isRainingAt?(position: BlockPosition): boolean;
     /** Whether mobs may change blocks, the `mobGriefing` rule. Absent where the host cannot say, which counts as on. */
     mobGriefing?(): boolean;
+    /** Whether TNT lights, the `tnt_explodes` rule. Absent where the host cannot say, which counts as on. */
+    tntExplodes?(): boolean;
     /** Whether fire may spread around this position under the current world rule. */
     canFireSpreadAround?(position: BlockPosition): boolean;
     /** Whether this position has the humid biome attribute that increases fire burnout. */

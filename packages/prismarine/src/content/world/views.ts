@@ -49,6 +49,7 @@ import {
     FIRE_SPREAD_RADIUS,
     LAVA_SOURCE_CONVERSION,
     MOB_GRIEFING,
+    TNT_EXPLODES,
     UNLIMITED_FIRE_SPREAD_RADIUS,
     WATER_SOURCE_CONVERSION,
     fireSpreadRadius,
@@ -327,6 +328,7 @@ const blockActionsOf = (
         weather: () => adapter.level.weather(),
         isRainingAt: (position) => adapter.level.isRainingAt(position),
         mobGriefing: () => ruleIsOn(adapter.level, MOB_GRIEFING),
+        tntExplodes: () => ruleIsOn(adapter.level, TNT_EXPLODES),
         canFireSpreadAround: (position) => {
             const radius = fireSpreadRadius(adapter.level.gameRule(FIRE_SPREAD_RADIUS));
             if (radius === UNLIMITED_FIRE_SPREAD_RADIUS) return true;

@@ -57,6 +57,8 @@ import { isRecord } from './isRecord.ts';
 import { buildRealStack, realStack, serverContent } from './serverStack.ts';
 import { TestEntityWorld } from '@jsprismarine/prismarine/entity/data/testing';
 import { noEffects } from '@jsprismarine/entities';
+import { bindFamily, VANILLA_BLOCK_FAMILIES } from '@jsprismarine/block-behaviors';
+import { behaviorFor } from '@jsprismarine/blocks';
 import { canCriticalAttack } from '@jsprismarine/prismarine/entity/criticalHit';
 import { armorReduced, INVULNERABILITY_TICKS } from '@jsprismarine/prismarine/entity/Damage';
 import { damageSourceOfType } from '@jsprismarine/prismarine/entity/damageTypes';
@@ -878,6 +880,29 @@ const forgiveRuleScenario: BehaviorScenario<GameplaySubject> = {
     }
 };
 
+const tntExplodesRuleScenario: BehaviorScenario<GameplaySubject> = {
+    name: 'tnt-explodes-rule',
+    java: 'TNT that power reaches lights while tnt_explodes holds, and with the rule off it does not light at all: the block stays.',
+    reference: 'Java TntBlock.prime and the tnt_explodes game rule',
+    subjects: () => [subject('game_rule', 'minecraft:tnt_explodes')],
+    idOf: (entry) => entry.id,
+    aspects: () => ['effect'],
+    run: () => {
+        const family = VANILLA_BLOCK_FAMILIES.find((candidate) => candidate.name === behaviorFor('minecraft:tnt'));
+        if (family === undefined) return 'no family runs TNT';
+        const at = { x: 0, y: 5, z: 0 };
+        const lit = (on: boolean) => {
+            const harness = bindFamily(family, 'minecraft:tnt');
+            Object.assign(harness.dimension, { tntExplodes: () => on });
+            harness.dimension.set(at, 'minecraft:tnt', { explode_bit: false });
+            harness.redstone(at, 15);
+            return harness.dimension.identifierAt(at) !== 'minecraft:tnt';
+        };
+        if (!lit(true)) return 'powered TNT did not light with the rule on';
+        return lit(false) ? 'powered TNT lit with the rule off' : undefined;
+    }
+};
+
 /** Java's `Player.hurtServer` scaling of a mob's blow, per difficulty. */
 const JAVA_DIFFICULTY_SCALING: Readonly<Record<Difficulty, (amount: number) => number>> = {
     peaceful: () => 0,
@@ -1154,6 +1179,7 @@ describeFamily(
                 scenarioGroup([crammingRuleScenario]),
                 scenarioGroup([pearlsVanishRuleScenario]),
                 scenarioGroup([forgiveRuleScenario]),
+                scenarioGroup([tntExplodesRuleScenario]),
                 scenarioGroup(experienceOrbScenarios),
                 scenarioGroup(thunderScenarios),
                 scenarioGroup(itemEntityScenarios),

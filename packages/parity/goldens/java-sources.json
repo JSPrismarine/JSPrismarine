@@ -1041,6 +1041,7 @@
         "ThrownSplashPotion.onHitAsPotion": "net/minecraft/world/entity/projectile/throwableitemprojectile/ThrownSplashPotion.onHitAsPotion(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/phys/HitResult;)V",
         "TimeUtil.rangeOfSeconds": "net/minecraft/util/TimeUtil.rangeOfSeconds(II)Lnet/minecraft/util/valueproviders/UniformInt;",
         "TntBlock.onProjectileHit": "net/minecraft/world/level/block/TntBlock.onProjectileHit(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/phys/BlockHitResult;Lnet/minecraft/world/entity/projectile/Projectile;)V",
+        "TntBlock.prime(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/world/item/ItemStack;)Z": "net/minecraft/world/level/block/TntBlock.prime(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/world/item/ItemStack;)Z",
         "TntBlock.wasExploded": "net/minecraft/world/level/block/TntBlock.wasExploded(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/Explosion;)V",
         "Tool.STREAM_CODEC": "net/minecraft/world/item/component/Tool.STREAM_CODEC",
         "Tool$Rule.STREAM_CODEC": "net/minecraft/world/item/component/Tool$Rule.STREAM_CODEC",
@@ -4634,6 +4635,9 @@
         },
         "net/minecraft/world/level/block/TntBlock.onProjectileHit(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/phys/BlockHitResult;Lnet/minecraft/world/entity/projectile/Projectile;)V": {
             "26.3": "sha256:7e51cf1bb8fdeb566a5d6f470d8e0fe7ad9ef58f91d43179f57959c8f215a305"
+        },
+        "net/minecraft/world/level/block/TntBlock.prime(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/world/item/ItemStack;)Z": {
+            "26.3": "sha256:72c7d95cb5f470c7443e4b6571c20af874fc75c80f87e62ce203fbb11505bbe2"
         },
         "net/minecraft/world/level/block/TntBlock.wasExploded(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/Explosion;)V": {
             "26.3": "sha256:30d7e8178ec0abca4e7a4ce167a6641922f50fb8c413fd10839550dd352f93c8",

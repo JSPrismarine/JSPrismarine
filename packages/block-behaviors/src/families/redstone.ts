@@ -776,8 +776,7 @@ export const redstoneFamily = defineFamily(
                     world.ringBell?.(block.position);
                     return true;
                 case 'tnt': {
-                    if (!isIgniter(event.itemStack)) return undefined;
-                    primeTnt(world, block);
+                    if (!isIgniter(event.itemStack) || !primeTnt(world, block)) return undefined;
                     world.playSound(block.position, 'ignite');
                     world.notifyNeighbors(block.position);
                     return true;
@@ -926,13 +925,17 @@ const recordSoundOf = (item: HookItem | undefined): string | undefined => {
 };
 
 /**
- * Lights TNT: the block goes and a primed TNT takes its place on the middle of its floor.
+ * Lights TNT: the block goes and a primed TNT takes its place on the middle of its floor. With
+ * `tnt_explodes` off it does not light, and the block stays.
  *
- * @javaSee TntBlock.prime(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;)Z
+ * @returns Whether it lit.
+ * @javaSource TntBlock.prime(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/world/item/ItemStack;)Z
  */
-const primeTnt = (world: WorldActions, block: HookBlock): void => {
+const primeTnt = (world: WorldActions, block: HookBlock): boolean => {
+    if (world.tntExplodes?.() === false) return false;
     world.setBlock(block.position, AIR);
     world.spawnEntity(bottomCenterOf(block.position), 'minecraft:tnt', { fuse: TNT_FUSE_TICKS });
+    return true;
 };
 
 /** Flips a lever and tells the blocks around it and around the block it hangs on. */
