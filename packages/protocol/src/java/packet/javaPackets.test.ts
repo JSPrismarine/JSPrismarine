@@ -86,6 +86,7 @@ import {
     ForgetLevelChunk,
     GameEvent,
     JavaDifficulty,
+    JavaAnimation,
     JavaBossBarColor,
     JavaBossBarOverlay,
     JavaBossEventOperation,
@@ -158,6 +159,7 @@ import {
     SetCreativeModeSlot,
     SetDisplayObjective,
     SetEntityData,
+    Animate,
     SetEquipment,
     SetHealth,
     SetHeldSlot,
@@ -841,6 +843,7 @@ const SAMPLES: readonly Sample[] = [
             { slot: JavaEquipmentSlot.Head, item: null }
         ]
     }),
+    sample(Animate, { entityId: 8, action: JavaAnimation.WakeUp }),
     sample(SetEntityData, {
         entityId: 8,
         entries: [
