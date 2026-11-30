@@ -569,6 +569,34 @@ const scenarios: readonly BehaviorScenario<ItemSubject>[] = [
         }
     },
     {
+        name: 'spawn-egg-in-water',
+        aspects: () => ['use'],
+        java: 'A spawn egg used at a water source, which a Bedrock client reports as a click on the water, spawns its mob inside the water rather than on top of it.',
+        reference: 'Java SpawnEggItem.use, whose ray stops at a liquid source',
+        subjects: () => withComponent('minecraft:entity_data').filter((item) => item.javaId.endsWith('_spawn_egg')),
+        idOf: (subject) => subject.javaId,
+        run: (subject) => {
+            current = createTestWorld();
+            const water = { ...testBlock('minecraft:water'), states: { liquid_depth: 0 } };
+            const stack = stackOf(subject.bedrock);
+            stack.type.hooks.dispatchFirst('onUseOn', {
+                itemStack: stack,
+                source: player,
+                useDuration: 0,
+                block: water,
+                blockFace: 'up',
+                faceLocation: { x: 0.5, y: 1, z: 0.5 }
+            });
+            const spawned = current.performed('spawn-entity')[0];
+            if (spawned === undefined) return 'using it at water spawned nothing';
+            const { x, y, z } = water.position;
+            const at = spawned.position;
+            return at.x === x + 0.5 && at.y === y && at.z === z + 0.5
+                ? undefined
+                : `it spawned at ${at.x}, ${at.y}, ${at.z}, Java spawns in the water at ${x + 0.5}, ${y}, ${z + 0.5}`;
+        }
+    },
+    {
         name: 'weapon-hit',
         aspects: () => ['minecraft:weapon'],
         java: 'A hit that lands costs a weapon its item_damage_per_attack in durability, and disables a raised shield for its disable_blocking_for_seconds; both default to 1 and 0.',
