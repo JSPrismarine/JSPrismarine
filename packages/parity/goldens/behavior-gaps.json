@@ -3667,6 +3667,16 @@
         }
     },
     "items.behavior": {
+        "block-bedrock-lacks:minecraft:test_block": {
+            "kind": "intentional",
+            "reason": "Test blocks do not exist on Bedrock.",
+            "reference": "docs/research/java-to-bedrock-translation.md section 2; GeyserMC/Geyser#6164"
+        },
+        "block-bedrock-lacks:minecraft:test_instance_block": {
+            "kind": "intentional",
+            "reason": "Test instance blocks do not exist on Bedrock.",
+            "reference": "docs/research/java-to-bedrock-translation.md section 2; GeyserMC/Geyser#6164"
+        },
         "bundle-holds-items:minecraft:black_bundle": {
             "kind": "defect",
             "reason": "The server has no bundle storage: a bundle asks to open its screen and nothing performs it.",

@@ -27,7 +27,12 @@ import {
 } from '@jsprismarine/items';
 import type { ItemHooks, ItemRegistry } from '@jsprismarine/items';
 import { itemTypesTable } from '@jsprismarine/items/tables';
-import { javaBlockStateToBedrock, javaEntityTypeToBedrock, javaItemToBedrock } from '@jsprismarine/mapping';
+import {
+    BLOCK_LOSSES,
+    javaBlockStateToBedrock,
+    javaEntityTypeToBedrock,
+    javaItemToBedrock
+} from '@jsprismarine/mapping';
 import { bedrockEntityIdentifierOf } from '@jsprismarine/prismarine/entity/identifierMapping';
 import { holderSetIncludes } from '@jsprismarine/prismarine/item/holderSets';
 import { javaSoundToBedrock } from '@jsprismarine/mapping/soundMapping';
@@ -129,6 +134,22 @@ const itemAspects = (javaId: string): readonly BehaviorAspect[] => {
         aspects.push({ id: kind.aspect, description: `${kind.description} (${evidence.join(', ')}), against Java` });
     }
     return aspects;
+};
+
+/**
+ * Every Java item with the Bedrock item the server holds it as, read off the Java item list. The
+ * item types hold a Bedrock item once, so the fifteen colored beds that are all Bedrock's bed, or
+ * the explorer maps that are all its filled map, are only here. Components come from the item
+ * types where the Java item has a row there.
+ */
+const everyJavaItem = (): readonly ItemSubject[] => {
+    const typed = new Map(javaItems().map((item) => [item.javaId, item]));
+    return Object.keys(itemsTable.items).flatMap((javaId) => {
+        const known = typed.get(javaId);
+        if (known !== undefined) return [known];
+        const mapping = javaItemToBedrock(javaId);
+        return mapping.kind === 'mapped' ? [{ javaId, bedrock: mapping.bedrock.identifier, components: {} }] : [];
+    });
 };
 
 const withComponent = (component: string): readonly ItemSubject[] =>
@@ -374,16 +395,33 @@ const placingClassOf = (javaId: string): string | undefined =>
 
 /** The Java items with `MapItem`'s hooks: the filled map and every explorer map. */
 const javaMaps = (): readonly ItemSubject[] =>
-    // Read off the Java item list rather than the item types, which hold the explorer maps once,
-    // as the Bedrock filled map they all are.
-    Object.keys(itemsTable.items).flatMap((javaId) => {
-        if (!javaItemBehaviors(javaId).some(({ evidence }) => evidence.some((hook) => hook.startsWith('MapItem.'))))
-            return [];
-        const mapping = javaItemToBedrock(javaId);
-        return mapping.kind === 'mapped' ? [{ javaId, bedrock: mapping.bedrock.identifier, components: {} }] : [];
-    });
+    everyJavaItem().filter((item) =>
+        javaItemBehaviors(item.javaId).some(({ evidence }) => evidence.some((hook) => hook.startsWith('MapItem.')))
+    );
 
 const scenarios: readonly BehaviorScenario<ItemSubject>[] = [
+    {
+        name: 'block-bedrock-lacks',
+        aspects: () => ['places-block'],
+        java: 'An item named for a block places that block when used on another block.',
+        reference: 'Java BlockItem.place',
+        subjects: () =>
+            BLOCK_LOSSES.filter((loss) => loss.javaId in itemsTable.items).map((loss) => ({
+                javaId: loss.javaId,
+                bedrock: loss.bedrockFallback,
+                components: {}
+            })),
+        idOf: (subject) => subject.javaId,
+        classify: (subject) => {
+            const loss = BLOCK_LOSSES.find((entry) => entry.javaId === subject.javaId);
+            return {
+                kind: 'intentional',
+                reason: loss?.reason ?? 'Bedrock has no such block.',
+                reference: loss?.reference ?? 'packages/mapping/src/lossList.ts'
+            };
+        },
+        run: (subject) => `Bedrock has no ${subject.javaId} to place`
+    },
     {
         name: 'map-fills-in-while-carried',
         aspects: () => ['inventory-tick'],
@@ -1387,7 +1425,7 @@ const scenarios: readonly BehaviorScenario<ItemSubject>[] = [
         java: 'An item named for a block places that block when used on another block.',
         reference: 'Java BlockItem.place',
         subjects: () =>
-            javaItems().filter((item) => item.javaId in blocksTable.blocks && item.javaId !== 'minecraft:air'),
+            everyJavaItem().filter((item) => item.javaId in blocksTable.blocks && item.javaId !== 'minecraft:air'),
         idOf: (subject) => subject.javaId,
         run: (subject) => {
             const mapping = javaBlockStateToBedrock(subject.javaId);
