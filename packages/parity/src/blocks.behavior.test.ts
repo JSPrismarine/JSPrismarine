@@ -36,7 +36,7 @@ import { isJavaLivingEntity } from '@jsprismarine/entities/javaStats';
 import { blockProperties } from '@jsprismarine/blocks/components';
 import { faceOccludesIn } from '@jsprismarine/blocks/geometry';
 import { behaviorFor } from '@jsprismarine/blocks';
-import type { BlockFace, BlockPosition } from '@jsprismarine/blocks';
+import type { BlockFace, BlockPosition, HookBlock } from '@jsprismarine/blocks';
 import { bedrockBlockEntityDyeIndexOf, bedrockBlockStateToJava, javaBlockStateToBedrock } from '@jsprismarine/mapping';
 import type { SupportType } from '@jsprismarine/mapping';
 import { blocksTable } from '@jsprismarine/mapping/tables';
@@ -502,7 +502,8 @@ const shapeMismatchesOf = (javaId: string): readonly ShapeMismatch[] => {
             ? []
             : shapeMismatches(group, javaId, {
                   familyOf: familyOfBedrock,
-                  // The server's host works out the shape a wire draws from its surroundings.
+                  // The server's host works out the shape a wire draws from its surroundings and
+                  // answers block tags.
                   host: (dimension) => {
                       const engine: WorldAccess = {
                           getBlock: (position) => {
@@ -513,7 +514,9 @@ const shapeMismatchesOf = (javaId: string): readonly ShapeMismatch[] => {
                           getBlockEntityData: () => undefined
                       };
                       Object.assign(dimension, {
-                          redstoneWireShape: (position: BlockPosition) => wireShapeOf(engine, position)
+                          redstoneWireShape: (position: BlockPosition) => wireShapeOf(engine, position),
+                          hasBlockTag: (block: HookBlock, tag: string) =>
+                              serverContent().tags.includes('block', tag, block.identifier)
                       });
                   },
                   // The server's BlockPhysics pops a block that rests on the ground once nothing

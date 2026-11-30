@@ -1353,3 +1353,36 @@ describe('a projectile', () => {
         expect(broken.dimension.identifierAt(plant)).toBe(AIR);
     });
 });
+
+describe('wall and soil support', () => {
+    const at = { x: 0, y: 1, z: 0 };
+
+    it('holds a shelf mushroom by the wall behind it, not the ground', () => {
+        const harness = bindFamily(floraFamily, 'minecraft:shelf_mushroom');
+        const wall = { x: 0, y: 1, z: 1 };
+        harness.dimension.set(wall, 'minecraft:oak_log');
+        harness.dimension.set(at, 'minecraft:shelf_mushroom', { 'minecraft:cardinal_direction': 'north', growth: 0 });
+
+        harness.neighborChanged(at, 'down');
+        expect(harness.dimension.identifierAt(at)).toBe('minecraft:shelf_mushroom');
+
+        harness.dimension.set(wall, AIR);
+        harness.neighborChanged(at, 'south');
+        expect(harness.dimension.identifierAt(at)).toBe(AIR);
+    });
+
+    it("breaks a big dripleaf on a block outside Java's supports_big_dripleaf tag", () => {
+        const harness = bindFamily(dripleafFamily, 'minecraft:big_dripleaf');
+        harness.dimension.tag('minecraft:supports_big_dripleaf', 'minecraft:clay');
+        const ground = { x: 0, y: 0, z: 0 };
+        harness.dimension.set(ground, 'minecraft:clay');
+        harness.dimension.set(at, 'minecraft:big_dripleaf', { big_dripleaf_head: true });
+
+        harness.neighborChanged(at, 'down');
+        expect(harness.dimension.identifierAt(at)).toBe('minecraft:big_dripleaf');
+
+        harness.dimension.set(ground, 'minecraft:stone');
+        harness.neighborChanged(at, 'down');
+        expect(harness.dimension.identifierAt(at)).toBe(AIR);
+    });
+});

@@ -7,7 +7,7 @@ import type { BlockFace, BlockPosition, HookBlock } from '@jsprismarine/blocks';
 import { bedrockBlockStateToJava, javaBlockStateToBedrock } from '@jsprismarine/mapping';
 
 import { defineFamily } from '../family';
-import { CARDINAL_DIRECTIONS, centerOf, faceOfFacingDirection, offset, opposite } from '../geometry';
+import { CARDINAL_DIRECTIONS, centerOf, faceOfFacingDirection, HORIZONTAL_FACES, offset, opposite } from '../geometry';
 import type { HorizontalFace } from '../geometry';
 import { AIR, isWater, isWaterOrWaterPlant } from '../identifiers';
 import type { GrowingPlantHead } from '../rules/growth';
@@ -643,6 +643,17 @@ export const floraFamily = defineFamily(
             if (bareName(event.block.identifier) === 'frog_spawn') hatchFrogspawn(world, event.block);
         },
         onNeighborChanged: (event, world) => {
+            if (bareName(event.block.identifier) === 'shelf_mushroom') {
+                // Java's ShelfMushroomBlock hangs on the wall behind the way it faces, which needs a
+                // sturdy face toward it; nothing else it touches matters.
+                const facing = HORIZONTAL_FACES.find(
+                    (face) => face === stateString(event.block, 'minecraft:cardinal_direction', 'north')
+                );
+                if (facing !== undefined && event.face === opposite(facing)) {
+                    popWithoutAttachment(world, event.block, opposite(facing), 'full');
+                }
+                return;
+            }
             if (stateBoolean(event.block, 'upper_block_bit')) {
                 if (event.face !== 'down') return;
                 const lower = world.getBlock(offset(event.block.position, 'down'));
@@ -1018,7 +1029,20 @@ export const dripleafFamily = defineFamily(
                 if (event.face === 'up') popWithoutAttachment(world, event.block, 'up', 'center');
                 return;
             }
-            if (event.face === 'down') popWithoutSupport(world, event.block);
+            if (event.face !== 'down') return;
+            if (bareName(event.block.identifier) === 'big_dripleaf' && stateBoolean(event.block, 'big_dripleaf_head')) {
+                // Java's BigDripleafBlock stands on more dripleaf or a block that supports it, a
+                // tag of soils rather than any solid block, so stone does not hold it.
+                const below = world.getBlock(offset(event.block.position, 'down'));
+                const held =
+                    below !== undefined &&
+                    (bareName(below.identifier) === 'big_dripleaf' ||
+                        (world.hasBlockTag?.(below, 'minecraft:supports_big_dripleaf') ??
+                            isSolidSupport(world, below.position)));
+                if (!held) popBlock(world, event.block);
+                return;
+            }
+            popWithoutSupport(world, event.block);
         }
     }
 );
