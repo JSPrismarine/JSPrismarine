@@ -44,6 +44,7 @@ import { Item } from '@jsprismarine/prismarine/item/Item';
 import { restorePlacedContents } from '@jsprismarine/prismarine/inventory/containerStore';
 import { signStateOf } from '@jsprismarine/block-behaviors/rules/sign';
 import { entityFixture, FLOOR_Y, TestEntityWorld } from '@jsprismarine/prismarine/entity/data/testing';
+import { visibilityPercent } from '@jsprismarine/entity-goals/visibility';
 import { isUnwrittenItemAction } from '@jsprismarine/prismarine/item/actorPort';
 import { instrumentSoundOf } from '@jsprismarine/prismarine/item/instruments';
 import { BlockRuntimeIds } from '@jsprismarine/prismarine/block/state/BlockRuntimeIds';
@@ -409,6 +410,39 @@ const SPEAR_COMPONENTS = [
 ] as const;
 
 const scenarios: readonly BehaviorScenario<ItemSubject>[] = [
+    {
+        name: 'worn-head-hides-from-its-mob',
+        aspects: () => ['minecraft:mob_visibility'],
+        java: "A head worn on the head scales the detection range of the mobs its `mob_visibility` names by its `visibility`, and leaves every other mob's alone.",
+        reference: 'Java LivingEntity.getVisibilityPercent and TargetingConditions.test',
+        subjects: () => withComponent('minecraft:mob_visibility'),
+        idOf: (subject) => subject.javaId,
+        run: (subject) => {
+            const rule = subject.components['minecraft:mob_visibility'];
+            const factor = field(rule, 'visibility');
+            const named = field(rule, 'targeting_entity_types');
+            const observers = typeof named === 'string' ? [named] : Array.isArray(named) ? named : [];
+            if (typeof factor !== 'number' || observers.length === 0) return 'Java names no mob or factor';
+            // A pig wearing the head, read through the filter view the server's goals read.
+            const { runtime } = realStack();
+            const pig = runtime.spawn('minecraft:pig', { x: 62_000.5, y: 64, z: 62_000.5 });
+            if (pig === undefined) return 'the server spawned no pig';
+            pig.body.inventory.setEquipment('head', new Item({ name: subject.bedrock, content: serverContent() }));
+            const wearer = pig.instance.filterContext().self;
+            try {
+                for (const observer of observers) {
+                    if (typeof observer !== 'string') return `Java names ${String(observer)} as a mob`;
+                    const mapped = javaEntityTypeToBedrock(observer);
+                    const seenBy = mapped.kind === 'mapped' ? mapped.bedrock : observer;
+                    const seen = visibilityPercent(wearer, seenBy);
+                    if (seen !== factor) return `a ${seenBy} sees its wearer at ${seen} of its range, Java ${factor}`;
+                }
+                return visibilityPercent(wearer, 'minecraft:cow') === 1 ? undefined : 'it hides its wearer from a cow';
+            } finally {
+                runtime.remove(pig.id, 'parity mob visibility scenario complete');
+            }
+        }
+    },
     {
         name: 'spear-reaches-jabs-and-charges',
         aspects: (subject) => SPEAR_COMPONENTS.filter((component) => component in subject.components),
