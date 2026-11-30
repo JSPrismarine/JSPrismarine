@@ -418,7 +418,10 @@
         "FaceAttachedHorizontalDirectionalBlock.getStateForPlacement": "net/minecraft/world/level/block/FaceAttachedHorizontalDirectionalBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;",
         "FallingBlock.isFree": "net/minecraft/world/level/block/FallingBlock.isFree(Lnet/minecraft/world/level/block/state/BlockState;)Z",
         "FallingBlockEntity.tick": "net/minecraft/world/entity/item/FallingBlockEntity.tick()V",
+        "FarmlandBlock.canSurvive": "net/minecraft/world/level/block/FarmlandBlock.canSurvive(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;)Z",
         "FarmlandBlock.shouldMaintainFarmland": "net/minecraft/world/level/block/FarmlandBlock.shouldMaintainFarmland(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;)Z",
+        "FarmlandBlock.tick": "net/minecraft/world/level/block/FarmlandBlock.tick(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/util/RandomSource;)V",
+        "FarmlandBlock.updateShape": "net/minecraft/world/level/block/FarmlandBlock.updateShape(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/world/level/ScheduledTickAccess;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/util/RandomSource;)Lnet/minecraft/world/level/block/state/BlockState;",
         "FenceBlock.useWithoutItem": "net/minecraft/world/level/block/FenceBlock.useWithoutItem(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/phys/BlockHitResult;)Lnet/minecraft/world/InteractionResult;",
         "FenceGateBlock.onExplosionHit": "net/minecraft/world/level/block/FenceGateBlock.onExplosionHit(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/Explosion;Ljava/util/function/BiConsumer;)V",
         "FilterMask.STREAM_CODEC": "net/minecraft/network/chat/FilterMask.STREAM_CODEC",
@@ -698,6 +701,9 @@
         "Panda$PandaSitGoal.tick": "net/minecraft/world/entity/animal/panda/Panda$PandaSitGoal.tick()V",
         "Path.getEntityPosAtNode": "net/minecraft/world/level/pathfinder/Path.getEntityPosAtNode(Lnet/minecraft/world/entity/Entity;I)Lnet/minecraft/world/phys/Vec3;",
         "Path.getNode": "net/minecraft/world/level/pathfinder/Path.getNode(I)Lnet/minecraft/world/level/pathfinder/Node;",
+        "PathBlock.canSurvive": "net/minecraft/world/level/block/PathBlock.canSurvive(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;)Z",
+        "PathBlock.tick": "net/minecraft/world/level/block/PathBlock.tick(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/util/RandomSource;)V",
+        "PathBlock.updateShape": "net/minecraft/world/level/block/PathBlock.updateShape(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/world/level/ScheduledTickAccess;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/util/RandomSource;)Lnet/minecraft/world/level/block/state/BlockState;",
         "PathNavigation.MAX_TIME_RECOMPUTE": "net/minecraft/world/entity/ai/navigation/PathNavigation.MAX_TIME_RECOMPUTE",
         "PathNavigation.setSpeedModifier": "net/minecraft/world/entity/ai/navigation/PathNavigation.setSpeedModifier(D)V",
         "Phantom$PhantomSweepAttackGoal.canContinueToUse": "net/minecraft/world/entity/monster/Phantom$PhantomSweepAttackGoal.canContinueToUse()Z",
@@ -4083,9 +4089,18 @@
             "26.3": "sha256:1d72d5e8c6346effe1dcf21c3522a87fa290d01388c5c985bb70e7265febd4aa",
             "26.4-pre-1": "sha256:1d72d5e8c6346effe1dcf21c3522a87fa290d01388c5c985bb70e7265febd4aa"
         },
+        "net/minecraft/world/level/block/FarmlandBlock.canSurvive(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;)Z": {
+            "26.3": "sha256:ab162dcd575ebe7d78c2502adc13ac7c6d39fd1ea3ddabbab795afc702c94b6a"
+        },
         "net/minecraft/world/level/block/FarmlandBlock.shouldMaintainFarmland(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;)Z": {
             "26.3": "sha256:97bb0e2ba737df045b58e9623a3291770be825435d9db4bc3c7ebe069ccde764",
             "26.4-pre-1": "sha256:97bb0e2ba737df045b58e9623a3291770be825435d9db4bc3c7ebe069ccde764"
+        },
+        "net/minecraft/world/level/block/FarmlandBlock.tick(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/util/RandomSource;)V": {
+            "26.3": "sha256:1f9cb29346758e1e83bf78d0f0a603f9b017f05926262c4502a6437cfaa98c97"
+        },
+        "net/minecraft/world/level/block/FarmlandBlock.updateShape(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/world/level/ScheduledTickAccess;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/util/RandomSource;)Lnet/minecraft/world/level/block/state/BlockState;": {
+            "26.3": "sha256:7900e809b550b0643726a49d03368b8174ed8480203a2f033d6804661565a97b"
         },
         "net/minecraft/world/level/block/FenceBlock.useWithoutItem(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/phys/BlockHitResult;)Lnet/minecraft/world/InteractionResult;": {
             "26.3": "sha256:b7a15f1512f4c2f0386dd4bcf282d5cde7de3ac02655a341766a91b9f8dbc24e"
@@ -4271,6 +4286,15 @@
         "net/minecraft/world/level/block/ObserverBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;": {
             "26.3": "sha256:93c0dd48c8204b62971d889e40973986032e2fcb9401d4a7883e76c6d2e923b5",
             "26.4-pre-1": "sha256:93c0dd48c8204b62971d889e40973986032e2fcb9401d4a7883e76c6d2e923b5"
+        },
+        "net/minecraft/world/level/block/PathBlock.canSurvive(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;)Z": {
+            "26.3": "sha256:f955a6730ed85e36807cb41775e68fa304fdc01070a2c9ce31c6d229fb4d036a"
+        },
+        "net/minecraft/world/level/block/PathBlock.tick(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/util/RandomSource;)V": {
+            "26.3": "sha256:27d2ac65ac6d95d62d6f68a965ba6681b48b878d3b1bba495aa04d0aef901261"
+        },
+        "net/minecraft/world/level/block/PathBlock.updateShape(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/world/level/ScheduledTickAccess;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/util/RandomSource;)Lnet/minecraft/world/level/block/state/BlockState;": {
+            "26.3": "sha256:72a6eb52bd4c74243d21256a6081e1500b10b8e452cae20ff223776f7a03a706"
         },
         "net/minecraft/world/level/block/piston/PistonMovingBlockEntity.moveCollidedEntities(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;FLnet/minecraft/world/level/block/piston/PistonMovingBlockEntity;)V": {
             "26.3": "sha256:9b5e5fd9a81cb919a432f2732e77f05a962e69dba824954ac51c1958698890db",

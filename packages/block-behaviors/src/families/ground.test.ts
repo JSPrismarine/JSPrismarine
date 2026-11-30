@@ -16,6 +16,37 @@ import {
 
 const origin = { x: 0, y: 4, z: 0 };
 
+describe('soilFamily: farmland and dirt paths', () => {
+    const above = { ...origin, y: origin.y + 1 };
+
+    it('turns a path to dirt a tick after a solid block lands on it, and not for a change below', () => {
+        const harness = bindFamily(soilFamily, 'minecraft:grass_path');
+        harness.dimension.set(origin, 'minecraft:grass_path');
+
+        harness.neighborChanged(origin, 'down');
+        harness.dimension.set(above, 'minecraft:stone');
+        harness.neighborChanged(origin, 'down');
+        expect(harness.dimension.scheduled).toEqual([]);
+
+        harness.neighborChanged(origin, 'up');
+        expect(harness.dimension.identifierAt(origin)).toBe('minecraft:grass_path');
+        harness.tick(origin);
+        expect(harness.dimension.identifierAt(origin)).toBe('minecraft:dirt');
+    });
+
+    it('keeps farmland whose solid block went before its tick', () => {
+        const harness = bindFamily(soilFamily, 'minecraft:farmland');
+        harness.dimension.set(origin, 'minecraft:farmland', { moisturized_amount: 0 });
+        harness.dimension.set(above, 'minecraft:stone');
+
+        harness.neighborChanged(origin, 'up');
+        harness.dimension.set(above, AIR);
+        harness.tick(origin);
+
+        expect(harness.dimension.identifierAt(origin)).toBe('minecraft:farmland');
+    });
+});
+
 describe('soilFamily: pale hanging moss', () => {
     it('hangs from more moss or a block above, and pops with neither', () => {
         const harness = bindFamily(soilFamily, 'minecraft:pale_hanging_moss');

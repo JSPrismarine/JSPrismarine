@@ -196,6 +196,23 @@ const canPropagate = (world: WorldActions, at: BlockPosition): boolean =>
     canBeGrass(world, at) && fluidAt(world, offset(at, 'up'))?.kind !== 'water';
 
 /**
+ * Whether farmland or a dirt path can stay under the block above it: anything not solid, and for
+ * farmland what the farmland tag keeps and for a path a fence gate.
+ *
+ * @javaSource FarmlandBlock.canSurvive
+ * @javaSource PathBlock.canSurvive
+ */
+const tilledSoilSurvives = (world: WorldActions, block: HookBlock): boolean => {
+    const at = offset(block.position, 'up');
+    const above = world.getBlock(at);
+    if (above === undefined) return true;
+    if (!(world.isSolid?.(above) ?? isSolidSupport(world, at))) return true;
+    return bareName(block.identifier) === 'farmland'
+        ? maintainsFarmland(world, block)
+        : bareName(above.identifier).endsWith('fence_gate');
+};
+
+/**
  * Soil: dirt and its variants, sand and gravel, farmland and the spreading
  * ground covers.
  */
@@ -226,12 +243,29 @@ export const soilFamily = defineFamily(
                 if (above?.identifier !== event.block.identifier) popWithoutSupport(world, event.block, 'up');
                 return;
             }
-            if (bareName(event.block.identifier) !== 'grass_path') return;
-            if (isSolidSupport(world, offset(event.block.position, 'up'))) {
-                world.setBlock(event.block.position, sibling(event.block.identifier, 'dirt'));
+            // Java's farmland and path only look up: a solid block landing on them gives them a
+            // tick to turn to dirt on.
+            const name = bareName(event.block.identifier);
+            if (name !== 'grass_path' && name !== 'farmland') return;
+            if (event.face === 'up' && !tilledSoilSurvives(world, event.block)) {
+                world.scheduleTick(event.block.position, 1);
             }
         },
+        /**
+         * A falling block falls, a path turns to dirt, and farmland still under a solid block does.
+         *
+         * @javaSource PathBlock.tick
+         * @javaSource FarmlandBlock.tick
+         * @javaSource FarmlandBlock.updateShape
+         * @javaSource PathBlock.updateShape
+         */
         onTick: (event, world) => {
+            const name = bareName(event.block.identifier);
+            if (name === 'grass_path' || (name === 'farmland' && !tilledSoilSurvives(world, event.block))) {
+                world.setBlock(event.block.position, sibling(event.block.identifier, 'dirt'));
+                world.notifyNeighbors(event.block.position);
+                return;
+            }
             if (!isFallingBlock(event.block.identifier)) return;
             fallOneStep(world, event.block);
         },

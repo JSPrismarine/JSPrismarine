@@ -2479,7 +2479,12 @@ const blockScenarios: readonly BehaviorScenario<BlockSubject>[] = [
                 if (harness.dimension.identifierAt(ORIGIN) !== subject.bedrock) break;
                 harness.neighborChanged(ORIGIN, face);
             }
-            if (harness.dimension.identifierAt(ORIGIN) === subject.bedrock) harness.tick(ORIGIN);
+            // Only a tick the block asked for runs, as in a world: a dirt path's tick turns it to
+            // dirt whatever is on top, since Java schedules one only under a solid block.
+            const asked = harness.dimension.scheduled.some(
+                ({ position }) => position.x === ORIGIN.x && position.y === ORIGIN.y && position.z === ORIGIN.z
+            );
+            if (asked && harness.dimension.identifierAt(ORIGIN) === subject.bedrock) harness.tick(ORIGIN);
             // The world's own block physics pops what a liquid would wash away once nothing holds
             // it up, beside what the block's family does.
             const stays = harness.dimension.identifierAt(ORIGIN) === subject.bedrock && !needsSupport(subject.bedrock);
