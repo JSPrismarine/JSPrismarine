@@ -715,3 +715,25 @@ describe('what a comparator reads from a block behind it', () => {
         expect(reading('minecraft:respawn_anchor', { respawn_anchor_charge: 1 })).toBe(3);
     });
 });
+
+describe('redstoneFamily: a projectile', () => {
+    it("primes TNT for a burning projectile that may change the world, as Java's TntBlock does", () => {
+        const harness = bindFamily(redstoneFamily, 'minecraft:tnt');
+        harness.dimension.set(origin, 'minecraft:tnt', { explode_bit: false });
+
+        harness.projectileHit(origin);
+        harness.projectileHit(origin, { onFire: true, mayInteract: false });
+        expect(harness.dimension.identifierAt(origin)).toBe('minecraft:tnt');
+
+        harness.projectileHit(origin, { onFire: true });
+        expect(harness.dimension.identifierAt(origin)).toBe(AIR);
+        expect(harness.dimension.entities.map((entity) => entity.identifier)).toEqual(['minecraft:tnt']);
+    });
+
+    it('rings a bell', () => {
+        const harness = bindFamily(redstoneFamily, 'minecraft:bell');
+        harness.dimension.set(origin, 'minecraft:bell');
+        harness.projectileHit(origin);
+        expect(harness.dimension.bells).toEqual([origin]);
+    });
+});

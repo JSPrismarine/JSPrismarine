@@ -646,3 +646,34 @@ describe('soilFamily placement', () => {
         expect(harness.dimension.identifierAt(origin)).toBe('minecraft:dirt');
     });
 });
+
+describe('dripstoneFamily: a projectile', () => {
+    const at = { x: 0, y: 1, z: 0 };
+
+    it("breaks pointed dripstone only for a thrown trident faster than 0.6, as Java's SpeleothemBlock does", () => {
+        const slow = bindFamily(dripstoneFamily, 'minecraft:pointed_dripstone');
+        slow.dimension.set(at, 'minecraft:pointed_dripstone', { dripstone_thickness: 'tip', hanging: false });
+        slow.projectileHit(at, { projectile: 'minecraft:thrown_trident', speed: 0.5 });
+        expect(slow.dimension.identifierAt(at)).toBe('minecraft:pointed_dripstone');
+
+        const arrow = bindFamily(dripstoneFamily, 'minecraft:pointed_dripstone');
+        arrow.dimension.set(at, 'minecraft:pointed_dripstone', { dripstone_thickness: 'tip', hanging: false });
+        arrow.projectileHit(at, { projectile: 'minecraft:arrow', speed: 2 });
+        expect(arrow.dimension.identifierAt(at)).toBe('minecraft:pointed_dripstone');
+
+        const trident = bindFamily(dripstoneFamily, 'minecraft:pointed_dripstone');
+        trident.dimension.set(at, 'minecraft:pointed_dripstone', { dripstone_thickness: 'tip', hanging: false });
+        trident.projectileHit(at, { projectile: 'minecraft:thrown_trident', speed: 2 });
+        expect(trident.dimension.identifierAt(at)).toBe(AIR);
+    });
+
+    it('rings amethyst', () => {
+        const harness = bindFamily(dripstoneFamily, 'minecraft:amethyst_block');
+        harness.dimension.set(at, 'minecraft:amethyst_block');
+        harness.projectileHit(at);
+        expect(harness.dimension.sounds.map((sound) => sound.name)).toEqual([
+            'block.amethyst_block.hit',
+            'block.amethyst_block.chime'
+        ]);
+    });
+});

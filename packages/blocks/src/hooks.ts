@@ -294,6 +294,34 @@ export type BlockBoneMealEvent = BlockEvent;
 export type BlockExplosionHitEvent = BlockEvent;
 
 /**
+ * A projectile flew into the block, which Java's `BlockBehaviour.onProjectileHit` hears.
+ *
+ * @javaSee BlockBehaviour.onProjectileHit
+ */
+export interface BlockProjectileHitEvent extends BlockEvent {
+    /** The projectile's entity type, as Bedrock names it, such as `minecraft:thrown_trident`. */
+    readonly projectile: string;
+    /** Whether it was burning, Java's `isOnFire`: a flaming arrow lights a candle, a campfire or TNT. */
+    readonly onFire: boolean;
+    /** How fast it flew, in blocks per tick. */
+    readonly speed: number;
+    /**
+     * Whether it may change the world there, Java's `Projectile.mayInteract`: one a player shot
+     * may, and one a mob shot only while `mobGriefing` holds.
+     *
+     * @javaSee Projectile.mayInteract
+     */
+    readonly mayInteract: boolean;
+    /**
+     * Whether it may break the block, Java's `Projectile.mayBreak`: a projectile in the
+     * `minecraft:impact_projectiles` entity tag, while `projectilesCanBreakBlocks` holds.
+     *
+     * @javaSee Projectile.mayBreak
+     */
+    readonly mayBreak: boolean;
+}
+
+/**
  * The hook map `@jsprismarine/content` dispatches for blocks.
  *
  * A component never implements one of these. Components carry parameters and
@@ -360,6 +388,8 @@ export interface BlockHooks {
      * door. A blast that breaks blocks raises `onBreak` instead.
      */
     onExplosionHit: (event: BlockExplosionHitEvent) => void;
+    /** Runs when a projectile flies into the block, Java's `onProjectileHit`. */
+    onProjectileHit: (event: BlockProjectileHitEvent) => void;
 }
 
 /**
@@ -382,7 +412,8 @@ export const BLOCK_HOOK_NAMES = [
     'beforeOnPlayerPlace',
     'onBoneMeal',
     'survivesPlacement',
-    'onExplosionHit'
+    'onExplosionHit',
+    'onProjectileHit'
 ] as const satisfies readonly (keyof BlockHooks)[];
 
 /** One of {@link BLOCK_HOOK_NAMES}. */

@@ -309,8 +309,17 @@ export const containerFamily = defineFamily(
 /** Furnaces, smokers, blast furnaces, campfires and the brewing stand. */
 export const furnaceFamily = defineFamily(
     'jsprismarine:furnace',
-    'Gives the block its slots, faces the placer, drops its contents on break, extinguishes a campfire that water reaches, and relights one with flint and steel.',
+    'Gives the block its slots, faces the placer, drops its contents on break, extinguishes a campfire that water reaches, and relights one with flint and steel or a burning projectile.',
     {
+        /**
+         * A burning projectile relights a campfire, where it may change the world.
+         *
+         * @javaSource CampfireBlock.onProjectileHit
+         */
+        onProjectileHit: (event, world) => {
+            if (!event.onFire || !event.mayInteract || !stateBoolean(event.block, 'extinguished')) return;
+            setStates(world, event.block, { extinguished: false });
+        },
         onPlayerInteract: (event, world) => {
             if (!hasState(event.block, 'extinguished')) return undefined;
             if (!stateBoolean(event.block, 'extinguished')) return undefined;

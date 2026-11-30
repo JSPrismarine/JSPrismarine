@@ -13,6 +13,7 @@ import type {
     BlockHooks,
     BlockInteractResult,
     BlockPlaceEvent,
+    BlockProjectileHitEvent,
     BlockPosition,
     BlockStateValue,
     FaceLocation,
@@ -282,6 +283,22 @@ export class FamilyHarness {
     /** Dispatches `onExplosionHit`, as a wind charge's burst reaching the block does. */
     public explosionHit(position: BlockPosition): void {
         this.handlers.onExplosionHit?.({ block: this.block(position) });
+    }
+
+    /** Dispatches `onProjectileHit`, as a projectile flying into the block does. */
+    public projectileHit(
+        position: BlockPosition,
+        projectile: Partial<Omit<BlockProjectileHitEvent, 'block'>> = {}
+    ): void {
+        this.handlers.onProjectileHit?.({
+            block: this.block(position),
+            projectile: 'minecraft:arrow',
+            onFire: false,
+            speed: 1,
+            mayInteract: true,
+            mayBreak: true,
+            ...projectile
+        });
     }
 
     /** Dispatches `onStepOn`. */

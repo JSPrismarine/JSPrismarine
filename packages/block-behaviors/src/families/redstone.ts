@@ -494,9 +494,7 @@ const onRedstone = (event: { block: HookBlock; power: number }, world: WorldActi
             if (powered) world.playSound(block.position, 'note.harp');
             return;
         case 'tnt':
-            if (!powered) return;
-            world.setBlock(block.position, 'minecraft:air');
-            world.spawnEntity(bottomCenterOf(block.position), 'minecraft:tnt', { fuse: TNT_FUSE_TICKS });
+            if (powered) primeTnt(world, block);
             return;
         case 'bell':
             if (!powered) return;
@@ -767,8 +765,7 @@ export const redstoneFamily = defineFamily(
                     return true;
                 case 'tnt': {
                     if (!isIgniter(event.itemStack)) return undefined;
-                    world.setBlock(block.position, AIR);
-                    world.spawnEntity(bottomCenterOf(block.position), 'minecraft:tnt', { fuse: TNT_FUSE_TICKS });
+                    primeTnt(world, block);
                     world.playSound(block.position, 'ignite');
                     world.notifyNeighbors(block.position);
                     return true;
@@ -838,6 +835,21 @@ export const redstoneFamily = defineFamily(
                 world.ringBell?.(event.block.position);
             }
         },
+        /**
+         * A burning projectile primes TNT where it may change the world, and a projectile rings a
+         * bell.
+         *
+         * @javaSource TntBlock.onProjectileHit
+         * @javaSource BellBlock.onProjectileHit
+         */
+        onProjectileHit: (event, world) => {
+            const name = bareName(event.block.identifier);
+            if (name === 'tnt' && event.onFire && event.mayInteract) primeTnt(world, event.block);
+            if (name === 'bell') {
+                world.playSound(event.block.position, 'block.bell.hit');
+                world.ringBell?.(event.block.position);
+            }
+        },
         onBlockStateChange: (event, world) => {
             // A component whose own state changed is a change its neighbors
             // must see, which is how an observer in front of it fires.
@@ -866,6 +878,16 @@ const connectTripwire = (world: WorldActions, block: HookBlock, face: BlockFace,
     const connects = String(tripwireConnectsTo(beside.kind === 'mapped' ? beside.java : undefined, face));
     if (java.java.properties[face] === connects) return;
     setJavaState(world, block, java.java.name, { ...java.java.properties, [face]: connects });
+};
+
+/**
+ * Lights TNT: the block goes and a primed TNT takes its place on the middle of its floor.
+ *
+ * @javaSee TntBlock.prime(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;)Z
+ */
+const primeTnt = (world: WorldActions, block: HookBlock): void => {
+    world.setBlock(block.position, AIR);
+    world.spawnEntity(bottomCenterOf(block.position), 'minecraft:tnt', { fuse: TNT_FUSE_TICKS });
 };
 
 /** Flips a lever and tells the blocks around it and around the block it hangs on. */

@@ -7,6 +7,7 @@
         "AbstractBedBlock.getStateForPlacement": "net/minecraft/world/level/block/AbstractBedBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;",
         "AbstractBoat.getDefaultGravity": "net/minecraft/world/entity/vehicle/boat/AbstractBoat.getDefaultGravity()D",
         "AbstractCandleBlock.onExplosionHit": "net/minecraft/world/level/block/AbstractCandleBlock.onExplosionHit(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/Explosion;Ljava/util/function/BiConsumer;)V",
+        "AbstractCandleBlock.onProjectileHit": "net/minecraft/world/level/block/AbstractCandleBlock.onProjectileHit(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/phys/BlockHitResult;Lnet/minecraft/world/entity/projectile/Projectile;)V",
         "AbstractContainerMenu.moveItemStackTo": "net/minecraft/world/inventory/AbstractContainerMenu.moveItemStackTo(Lnet/minecraft/world/item/ItemStack;IIZ)Z",
         "AbstractFurnaceBlockEntity.awardUsedRecipesAndPopExperience": "net/minecraft/world/level/block/entity/AbstractFurnaceBlockEntity.awardUsedRecipesAndPopExperience(Lnet/minecraft/server/level/ServerPlayer;)V",
         "AbstractFurnaceBlockEntity.createExperience": "net/minecraft/world/level/block/entity/AbstractFurnaceBlockEntity.createExperience(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/phys/Vec3;IF)V",
@@ -32,6 +33,7 @@
         "AdvancementVisibilityEvaluator.evaluateVisiblityForUnfinishedNode": "net/minecraft/server/advancements/AdvancementVisibilityEvaluator.evaluateVisiblityForUnfinishedNode(Lit/unimi/dsi/fastutil/Stack;)Z",
         "AllayAi.getItemDepositPosition": "net/minecraft/world/entity/animal/allay/AllayAi.getItemDepositPosition(Lnet/minecraft/world/entity/LivingEntity;)Ljava/util/Optional;",
         "AllayAi.hearNoteblock": "net/minecraft/world/entity/animal/allay/AllayAi.hearNoteblock(Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/core/BlockPos;)V",
+        "AmethystBlock.onProjectileHit": "net/minecraft/world/level/block/AmethystBlock.onProjectileHit(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/phys/BlockHitResult;Lnet/minecraft/world/entity/projectile/Projectile;)V",
         "AmethystClusterBlock.getStateForPlacement": "net/minecraft/world/level/block/AmethystClusterBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;",
         "AngerLevel.ANGRY": "net/minecraft/world/entity/monster/warden/AngerLevel.ANGRY",
         "AngerLevel.byAnger": "net/minecraft/world/entity/monster/warden/AngerLevel.byAnger(I)Lnet/minecraft/world/entity/monster/warden/AngerLevel;",
@@ -89,8 +91,10 @@
         "BellBlock.canSurvive": "net/minecraft/world/level/block/BellBlock.canSurvive(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;)Z",
         "BellBlock.getStateForPlacement": "net/minecraft/world/level/block/BellBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;",
         "BellBlock.onExplosionHit": "net/minecraft/world/level/block/BellBlock.onExplosionHit(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/Explosion;Ljava/util/function/BiConsumer;)V",
+        "BellBlock.onProjectileHit": "net/minecraft/world/level/block/BellBlock.onProjectileHit(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/phys/BlockHitResult;Lnet/minecraft/world/entity/projectile/Projectile;)V",
         "BellBlockEntity.updateEntities": "net/minecraft/world/level/block/entity/BellBlockEntity.updateEntities()V",
         "BigDripleafBlock.getStateForPlacement": "net/minecraft/world/level/block/BigDripleafBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;",
+        "BigDripleafBlock.onProjectileHit": "net/minecraft/world/level/block/BigDripleafBlock.onProjectileHit(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/phys/BlockHitResult;Lnet/minecraft/world/entity/projectile/Projectile;)V",
         "BinaryHeap.changeCost": "net/minecraft/world/level/pathfinder/BinaryHeap.changeCost(Lnet/minecraft/world/level/pathfinder/Node;F)V",
         "BinaryHeap.downHeap": "net/minecraft/world/level/pathfinder/BinaryHeap.downHeap(I)V",
         "BinaryHeap.insert": "net/minecraft/world/level/pathfinder/BinaryHeap.insert(Lnet/minecraft/world/level/pathfinder/Node;)Lnet/minecraft/world/level/pathfinder/Node;",
@@ -144,6 +148,7 @@
         "CalibratedSculkSensorBlock.getStateForPlacement": "net/minecraft/world/level/block/CalibratedSculkSensorBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;",
         "CamelAi$RandomSitting.checkExtraStartConditions": "net/minecraft/world/entity/animal/camel/CamelAi$RandomSitting.checkExtraStartConditions(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/animal/camel/Camel;)Z",
         "CamelAi$RandomSitting.start": "net/minecraft/world/entity/animal/camel/CamelAi$RandomSitting.start(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/animal/camel/Camel;J)V",
+        "CampfireBlock.onProjectileHit": "net/minecraft/world/level/block/CampfireBlock.onProjectileHit(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/phys/BlockHitResult;Lnet/minecraft/world/entity/projectile/Projectile;)V",
         "CarvedPumpkinBlock.getStateForPlacement": "net/minecraft/world/level/block/CarvedPumpkinBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;",
         "CaveVines.use": "net/minecraft/world/level/block/CaveVines.use(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/InteractionResult;",
         "CeilingHangingSignBlock.canSurvive": "net/minecraft/world/level/block/CeilingHangingSignBlock.canSurvive(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;)Z",
@@ -153,6 +158,7 @@
         "ChestBlock.isBlockedChestByBlock": "net/minecraft/world/level/block/ChestBlock.isBlockedChestByBlock(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;)Z",
         "ChestMenu.quickMoveStack": "net/minecraft/world/inventory/ChestMenu.quickMoveStack(Lnet/minecraft/world/entity/player/Player;I)Lnet/minecraft/world/item/ItemStack;",
         "ChiseledBookShelfBlock.getStateForPlacement": "net/minecraft/world/level/block/ChiseledBookShelfBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;",
+        "ChorusFlowerBlock.onProjectileHit": "net/minecraft/world/level/block/ChorusFlowerBlock.onProjectileHit(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/phys/BlockHitResult;Lnet/minecraft/world/entity/projectile/Projectile;)V",
         "ChunkAccess.isOldNoiseGeneration": "net/minecraft/world/level/chunk/ChunkAccess.isOldNoiseGeneration()Z",
         "ChunkAccess.markPosForPostProcessing": "net/minecraft/world/level/chunk/ChunkAccess.markPosForPostProcessing(Lnet/minecraft/core/BlockPos;)V",
         "ChunkGenerator.findNearestMapStructure": "net/minecraft/world/level/chunk/ChunkGenerator.findNearestMapStructure(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/HolderSet;Lnet/minecraft/core/BlockPos;IZ)Lcom/mojang/datafixers/util/Pair;",
@@ -872,6 +878,7 @@
         "SpeleothemBlock.getStateForPlacement": "net/minecraft/world/level/block/SpeleothemBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;",
         "SpeleothemBlock.isSpeleothemWithDirection": "net/minecraft/world/level/block/SpeleothemBlock.isSpeleothemWithDirection(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/core/Direction;)Z",
         "SpeleothemBlock.isValidSpeleothemPlacement": "net/minecraft/world/level/block/SpeleothemBlock.isValidSpeleothemPlacement(Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;)Z",
+        "SpeleothemBlock.onProjectileHit": "net/minecraft/world/level/block/SpeleothemBlock.onProjectileHit(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/phys/BlockHitResult;Lnet/minecraft/world/entity/projectile/Projectile;)V",
         "SpeleothemBlock.spawnFallingStalactite": "net/minecraft/world/level/block/SpeleothemBlock.spawnFallingStalactite(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;)V",
         "SpeleothemBlock.updateShape": "net/minecraft/world/level/block/SpeleothemBlock.updateShape(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/world/level/ScheduledTickAccess;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/util/RandomSource;)Lnet/minecraft/world/level/block/state/BlockState;",
         "Spider.finalizeSpawn": "net/minecraft/world/entity/monster/spider/Spider.finalizeSpawn(Lnet/minecraft/world/level/ServerLevelAccessor;Lnet/minecraft/world/DifficultyInstance;Lnet/minecraft/world/entity/EntitySpawnReason;Lnet/minecraft/world/entity/SpawnGroupData;)Lnet/minecraft/world/entity/SpawnGroupData;",
@@ -939,6 +946,7 @@
         "ThrownEnderpearl.onHit": "net/minecraft/world/entity/projectile/throwableitemprojectile/ThrownEnderpearl.onHit(Lnet/minecraft/world/phys/HitResult;)V",
         "ThrownSplashPotion.onHitAsPotion": "net/minecraft/world/entity/projectile/throwableitemprojectile/ThrownSplashPotion.onHitAsPotion(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/phys/HitResult;)V",
         "TimeUtil.rangeOfSeconds": "net/minecraft/util/TimeUtil.rangeOfSeconds(II)Lnet/minecraft/util/valueproviders/UniformInt;",
+        "TntBlock.onProjectileHit": "net/minecraft/world/level/block/TntBlock.onProjectileHit(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/phys/BlockHitResult;Lnet/minecraft/world/entity/projectile/Projectile;)V",
         "TntBlock.wasExploded": "net/minecraft/world/level/block/TntBlock.wasExploded(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/Explosion;)V",
         "Tool.STREAM_CODEC": "net/minecraft/world/item/component/Tool.STREAM_CODEC",
         "Tool$Rule.STREAM_CODEC": "net/minecraft/world/item/component/Tool$Rule.STREAM_CODEC",
@@ -3665,9 +3673,15 @@
         "net/minecraft/world/level/block/AbstractCandleBlock.onExplosionHit(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/Explosion;Ljava/util/function/BiConsumer;)V": {
             "26.3": "sha256:95decc0b42c367fb2c900cec3c15dbae15f67848aca971bfebcc222b2e2c4f08"
         },
+        "net/minecraft/world/level/block/AbstractCandleBlock.onProjectileHit(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/phys/BlockHitResult;Lnet/minecraft/world/entity/projectile/Projectile;)V": {
+            "26.3": "sha256:552c3927d465bdb915002bd1026ae42de98811d6e4491679c33244250f1546f3"
+        },
         "net/minecraft/world/level/block/AbstractSkullBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;": {
             "26.3": "sha256:5618ff0c82f43509cba805ecbab5795f5a29708852651bce8591ab3e6d569cef",
             "26.4-pre-1": "sha256:5618ff0c82f43509cba805ecbab5795f5a29708852651bce8591ab3e6d569cef"
+        },
+        "net/minecraft/world/level/block/AmethystBlock.onProjectileHit(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/phys/BlockHitResult;Lnet/minecraft/world/entity/projectile/Projectile;)V": {
+            "26.3": "sha256:b4cdaeeb27791225dcaf376809762fd382fff7323fba1af784ad434e99399543"
         },
         "net/minecraft/world/level/block/AmethystClusterBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;": {
             "26.3": "sha256:385549b78818752025e0da36a5f43b2aabb9ef2b6f1ecf3694ca5376a8c5d8ee"
@@ -3733,8 +3747,14 @@
         "net/minecraft/world/level/block/BellBlock.onExplosionHit(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/Explosion;Ljava/util/function/BiConsumer;)V": {
             "26.3": "sha256:e09b7dcba3bead35e891656a93f5be78c8168020a51a995eed66a6395ee9ce0b"
         },
+        "net/minecraft/world/level/block/BellBlock.onProjectileHit(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/phys/BlockHitResult;Lnet/minecraft/world/entity/projectile/Projectile;)V": {
+            "26.3": "sha256:4b919122f32d2905097dd58093db252c3d5ea1129f3e134ca42fa74f16020672"
+        },
         "net/minecraft/world/level/block/BigDripleafBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;": {
             "26.3": "sha256:22fe0de256ee22cc864ff8e4eb381968955db7bce6373d540bee125b1e75feb7"
+        },
+        "net/minecraft/world/level/block/BigDripleafBlock.onProjectileHit(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/phys/BlockHitResult;Lnet/minecraft/world/entity/projectile/Projectile;)V": {
+            "26.3": "sha256:21e072270368f3846106d3ce13296bb5f7b87badc2584f33c4bc732cf48ec63a"
         },
         "net/minecraft/world/level/block/Block.canSupportCenter(Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;)Z": {
             "26.3": "sha256:dc1e40b484472ac3c6fc103c689e8fc59dbb4a90af03f74170e88461d5e63746",
@@ -3769,6 +3789,9 @@
             "26.3": "sha256:38f1a3046aef888082d60a37edd42c091c2e3d2a5b30147dba9ef6dc07ebf5c9",
             "26.4-pre-1": "sha256:38f1a3046aef888082d60a37edd42c091c2e3d2a5b30147dba9ef6dc07ebf5c9"
         },
+        "net/minecraft/world/level/block/CampfireBlock.onProjectileHit(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/phys/BlockHitResult;Lnet/minecraft/world/entity/projectile/Projectile;)V": {
+            "26.3": "sha256:c0c622a42b534981d432179d5dc7e1bda06017f90b2635106537986ebe4a4376"
+        },
         "net/minecraft/world/level/block/CarvedPumpkinBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;": {
             "26.3": "sha256:ee77fc4b97bd692c8da943d56eb2fc82f9b2bdb59279d1351b5d798304192e70",
             "26.4-pre-1": "sha256:ee77fc4b97bd692c8da943d56eb2fc82f9b2bdb59279d1351b5d798304192e70"
@@ -3793,6 +3816,9 @@
         "net/minecraft/world/level/block/ChiseledBookShelfBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;": {
             "26.3": "sha256:09bc6eec1ec0efb48be768e617bdaf7bcd0d2cb2ae9d6818750dae54d5f53b91",
             "26.4-pre-1": "sha256:09bc6eec1ec0efb48be768e617bdaf7bcd0d2cb2ae9d6818750dae54d5f53b91"
+        },
+        "net/minecraft/world/level/block/ChorusFlowerBlock.onProjectileHit(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/phys/BlockHitResult;Lnet/minecraft/world/entity/projectile/Projectile;)V": {
+            "26.3": "sha256:3a6cf73c7469216e76569adf8c86317448199d2d62cf03447de87ae385c0b356"
         },
         "net/minecraft/world/level/block/CocoaBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;": {
             "26.3": "sha256:c546cd5dd3a0012cc3b64075aa1d645913c150c48eb0521f1a932099d0f6f637",
@@ -4181,6 +4207,9 @@
             "26.3": "sha256:36083ea5d48584f1a134d01b2f331094780780637f862126963af4100e1c04b8",
             "26.4-pre-1": "sha256:36083ea5d48584f1a134d01b2f331094780780637f862126963af4100e1c04b8"
         },
+        "net/minecraft/world/level/block/SpeleothemBlock.onProjectileHit(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/phys/BlockHitResult;Lnet/minecraft/world/entity/projectile/Projectile;)V": {
+            "26.3": "sha256:a9804b970c347d93246dfb07d6e377ecc119825de984595a048b6b168acb0e3f"
+        },
         "net/minecraft/world/level/block/SpeleothemBlock.spawnFallingStalactite(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;)V": {
             "26.3": "sha256:3def02fb8db462b543f23747ac2e7185b0342b615026d94b0170423724cb9913"
         },
@@ -4226,6 +4255,9 @@
         "net/minecraft/world/level/block/StonecutterBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;": {
             "26.3": "sha256:f4df971587de3ca86f7b4682a3dec0e99152c5050c7a6a61c6557f2844f5e8a2",
             "26.4-pre-1": "sha256:f4df971587de3ca86f7b4682a3dec0e99152c5050c7a6a61c6557f2844f5e8a2"
+        },
+        "net/minecraft/world/level/block/TntBlock.onProjectileHit(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/phys/BlockHitResult;Lnet/minecraft/world/entity/projectile/Projectile;)V": {
+            "26.3": "sha256:7e51cf1bb8fdeb566a5d6f470d8e0fe7ad9ef58f91d43179f57959c8f215a305"
         },
         "net/minecraft/world/level/block/TntBlock.wasExploded(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/Explosion;)V": {
             "26.3": "sha256:30d7e8178ec0abca4e7a4ce167a6641922f50fb8c413fd10839550dd352f93c8",

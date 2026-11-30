@@ -639,8 +639,17 @@ const inWaterAt = (world: WorldActions, position: BlockPosition, there: HookBloc
 /** The stalks and the water plants: bamboo, kelp, chorus, coral and sea pickles. */
 export const bambooFamily = defineFamily(
     'jsprismarine:bamboo',
-    'Grows a stalk upward to its height limit, takes every block above with it when it breaks, kills coral that is not in water, and places a sea pickle dead out of water.',
+    'Grows a stalk upward to its height limit, takes every block above with it when it breaks, kills coral that is not in water, places a sea pickle dead out of water, and breaks a chorus flower a projectile hits.',
     {
+        /**
+         * A projectile that may break blocks breaks a chorus flower.
+         *
+         * @javaSource ChorusFlowerBlock.onProjectileHit
+         */
+        onProjectileHit: (event, world) => {
+            if (bareName(event.block.identifier) !== 'chorus_flower') return;
+            if (event.mayInteract && event.mayBreak) popBlock(world, event.block);
+        },
         // Java's `SeagrassBlock` and `KelpBlock` go down only into water, as their
         // `getStateForPlacement` reads the fluid at the position.
         beforeOnPlayerPlace: (event, world) =>
@@ -879,8 +888,19 @@ export const scaffoldingStates = (world: WorldActions, block: HookBlock): Record
 /** The big and small dripleaf, which tilt under a standing entity. */
 export const dripleafFamily = defineFamily(
     'jsprismarine:dripleaf',
-    'Tilts a big dripleaf a stage per scheduled tick while an entity stands on it, then drops it and resets.',
+    'Tilts a big dripleaf a stage per scheduled tick while an entity stands on it, or all the way when a projectile hits it, then drops it and resets.',
     {
+        /**
+         * A projectile tips a big dripleaf straight over, and it rights itself 100 ticks later.
+         *
+         * @javaSource BigDripleafBlock.onProjectileHit
+         */
+        onProjectileHit: (event, world) => {
+            if (!hasState(event.block, 'big_dripleaf_tilt')) return;
+            setStates(world, event.block, { big_dripleaf_tilt: 'full_tilt' });
+            world.playSound(event.block.position, 'block.big_dripleaf.tilt_down');
+            world.scheduleTick(event.block.position, 100);
+        },
         onStepOn: (event, world) => {
             if (!hasState(event.block, 'big_dripleaf_tilt')) return;
             setStates(world, event.block, { big_dripleaf_tilt: 'unstable' });

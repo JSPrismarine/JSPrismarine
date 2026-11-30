@@ -416,6 +416,24 @@ export const dripstoneFamily = defineFamily(
     'jsprismarine:dripstone',
     'Points placed dripstone and sulfur spikes away from where the placer looks, joins them into columns, drops a stalactite that lost its support and pops a stalagmite or an amethyst bud without the block it grows from, grows an amethyst bud on a free face of a budding block, advances a bud a stage, and drops shards from a cluster.',
     {
+        /**
+         * A thrown trident fast enough breaks pointed dripstone and a sulfur spike, and a
+         * projectile makes amethyst ring.
+         *
+         * @javaSource SpeleothemBlock.onProjectileHit
+         * @javaSource AmethystBlock.onProjectileHit
+         */
+        onProjectileHit: (event, world) => {
+            if (hasState(event.block, DRIPSTONE_THICKNESS)) {
+                if (!event.mayInteract || !event.mayBreak) return;
+                if (event.projectile !== 'minecraft:thrown_trident' || event.speed <= 0.6) return;
+                popBlock(world, event.block);
+                return;
+            }
+            if (!bareName(event.block.identifier).includes('amethyst')) return;
+            world.playSound(event.block.position, 'block.amethyst_block.hit');
+            world.playSound(event.block.position, 'block.amethyst_block.chime');
+        },
         onRandomTick: (event, world) => {
             const name = bareName(event.block.identifier);
 

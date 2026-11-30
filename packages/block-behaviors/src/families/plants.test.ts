@@ -1263,3 +1263,25 @@ describe('picking and moving', () => {
         expect(harness.dimension.identifierAt(plant)).toBe(AIR);
     });
 });
+
+describe('a projectile', () => {
+    it("tips a big dripleaf all the way over, as Java's BigDripleafBlock.onProjectileHit does", () => {
+        const harness = bindFamily(dripleafFamily, 'minecraft:big_dripleaf');
+        harness.dimension.set(plant, 'minecraft:big_dripleaf', { big_dripleaf_tilt: 'none', big_dripleaf_head: true });
+        harness.projectileHit(plant);
+        expect(harness.dimension.stateAt(plant, 'big_dripleaf_tilt')).toBe('full_tilt');
+        expect(harness.dimension.scheduled.at(-1)?.delay).toBe(100);
+    });
+
+    it('breaks a chorus flower when it may break blocks', () => {
+        const kept = bindFamily(bambooFamily, 'minecraft:chorus_flower');
+        kept.dimension.set(plant, 'minecraft:chorus_flower', { age: 0 });
+        kept.projectileHit(plant, { mayBreak: false });
+        expect(kept.dimension.identifierAt(plant)).toBe('minecraft:chorus_flower');
+
+        const broken = bindFamily(bambooFamily, 'minecraft:chorus_flower');
+        broken.dimension.set(plant, 'minecraft:chorus_flower', { age: 0 });
+        broken.projectileHit(plant);
+        expect(broken.dimension.identifierAt(plant)).toBe(AIR);
+    });
+});

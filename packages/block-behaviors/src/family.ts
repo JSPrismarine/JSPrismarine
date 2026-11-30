@@ -13,6 +13,7 @@ import type {
     BlockEntityEvent,
     BlockEntityFallOnEvent,
     BlockExplosionHitEvent,
+    BlockProjectileHitEvent,
     BlockEvent,
     BlockHookName,
     BlockHooks,
@@ -82,6 +83,7 @@ export interface FamilyHandlers {
         context: FamilyContext
     ) => boolean | undefined;
     readonly onExplosionHit?: (event: BlockExplosionHitEvent, world: WorldActions, context: FamilyContext) => void;
+    readonly onProjectileHit?: (event: BlockProjectileHitEvent, world: WorldActions, context: FamilyContext) => void;
 }
 
 /** One behavior family: a name in this project's namespace and its handlers. */
@@ -177,7 +179,8 @@ const bindHandlers = (handlers: FamilyHandlers, context: FamilyContext): Partial
         onBlockStateChange,
         beforeOnPlayerPlace,
         onBoneMeal,
-        onExplosionHit
+        onExplosionHit,
+        onProjectileHit
     } = handlers;
 
     // Java's `RotatedPillarBlock` lies along the axis of the face it was placed against, whatever
@@ -212,6 +215,9 @@ const bindHandlers = (handlers: FamilyHandlers, context: FamilyContext): Partial
     }
     if (onBoneMeal !== undefined) bound.onBoneMeal = (event) => onBoneMeal(event, actions(event), context);
     if (onExplosionHit !== undefined) bound.onExplosionHit = (event) => onExplosionHit(event, actions(event), context);
+    if (onProjectileHit !== undefined) {
+        bound.onProjectileHit = (event) => onProjectileHit(event, actions(event), context);
+    }
     // Java's `BlockItem.canPlace` asks `canSurvive` before the block goes down. A family's
     // survival rules are its neighbor rules, so the block is put down in a scratch world, given
     // its `onPlace` there, which writes a door's or a tall plant's other half, and told of each

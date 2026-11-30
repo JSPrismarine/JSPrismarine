@@ -613,3 +613,16 @@ describe('chestOpeningBlocked', () => {
         expect(chestOpeningBlocked(harness.dimension, harness.dimension.block(origin))).toBe(true);
     });
 });
+
+describe('furnaceFamily: a projectile', () => {
+    it("relights a campfire for a burning projectile that may change the world, as Java's CampfireBlock does", () => {
+        const harness = bindFamily(furnaceFamily, 'minecraft:campfire');
+        harness.dimension.set(origin, 'minecraft:campfire', { extinguished: true });
+
+        harness.projectileHit(origin, { onFire: true, mayInteract: false });
+        expect(harness.dimension.stateAt(origin, 'extinguished')).toBe(true);
+
+        harness.projectileHit(origin, { onFire: true });
+        expect(harness.dimension.stateAt(origin, 'extinguished')).toBe(false);
+    });
+});
