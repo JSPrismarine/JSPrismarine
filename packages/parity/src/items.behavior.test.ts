@@ -53,7 +53,7 @@ import { javaItemBehaviors, javaItemClassOf } from './javaItemClasses.ts';
 import { javaClassIsA } from './javaRegistryClasses.ts';
 import { describeFamily } from './measure.ts';
 import { REFERENCES } from './references.ts';
-import { serverContent } from './serverStack.ts';
+import { realStack, serverContent } from './serverStack.ts';
 
 /** A Java item, the Bedrock identity the server holds it under, and its Java default components. */
 interface ItemSubject {
@@ -371,6 +371,45 @@ const placingClassOf = (javaId: string): string | undefined =>
     Object.keys(PLACING_CLASSES).find((simple) => javaClassIsA(javaItemClassOf(javaId), simple));
 
 const scenarios: readonly BehaviorScenario<ItemSubject>[] = [
+    {
+        name: 'dye-colors-a-sheep',
+        aspects: () => ['use-on-entity'],
+        java: 'A dye used on a living, unsheared sheep of another color turns its wool that color and spends one; on a sheep already that color, or a sheared one, it does nothing.',
+        reference: 'Java DyeItem.interactLivingEntity',
+        subjects: () => javaItems().filter((item) => javaClassIsA(javaItemClassOf(item.javaId), 'DyeItem')),
+        idOf: (subject) => subject.javaId,
+        run: (subject) => {
+            const color = subject.components['minecraft:dye'];
+            if (typeof color !== 'string') return 'Java gives it no dye color';
+            current = createTestWorld({ target: testSource('minecraft:sheep', 2) });
+            const stack = new ItemStack(registry().holder(subject.bedrock), 2);
+            const used = stack.type.hooks.dispatchFirst('onUse', { itemStack: stack, source: player, useDuration: 0 });
+            const dyed = current.performed('dye-entity')[0];
+            if (dyed?.color !== color) return `using it on a sheep dyes it ${String(dyed?.color)}, Java ${color}`;
+            if (used?.stack?.count !== 1) return `using it leaves ${String(used?.stack?.count)} of 2, Java spends one`;
+
+            const { runtime } = realStack();
+            const sheep = runtime.spawn('minecraft:sheep', { x: 61_000.5, y: 64, z: 61_000.5 });
+            if (sheep === undefined) return 'the server spawned no sheep';
+            try {
+                // A sheep spawned plainly is white, as Java's default wool is.
+                if (runtime.canDyeEntity(sheep.id, color) === (color === 'white'))
+                    return color === 'white' ? 'it dyes a white sheep white again' : 'the sheep refuses the dye';
+                if (color !== 'white') {
+                    runtime.dyeEntity(sheep.id, color);
+                    if (runtime.canDyeEntity(sheep.id, color)) return 'the sheep did not take the color';
+                }
+                // Shearing fires the sheep's own event, which lands on its next tick.
+                sheep.instance.fire('minecraft:on_sheared');
+                sheep.instance.applyQueuedEvents();
+                return runtime.canDyeEntity(sheep.id, color === 'red' ? 'blue' : 'red')
+                    ? 'it dyes a sheared sheep'
+                    : undefined;
+            } finally {
+                runtime.remove(sheep.id, 'parity dye scenario complete');
+            }
+        }
+    },
     {
         name: 'places-its-entity-like-java',
         aspects: (subject) => {
