@@ -133,6 +133,8 @@
         "BubbleColumnBlock.updateColumn(Lnet/minecraft/world/level/block/Block;Lnet/minecraft/world/level/LevelAccessor;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/block/state/BlockState;)V": "net/minecraft/world/level/block/BubbleColumnBlock.updateColumn(Lnet/minecraft/world/level/block/Block;Lnet/minecraft/world/level/LevelAccessor;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/block/state/BlockState;)V",
         "BuriedTreasurePieces$BuriedTreasurePiece.isLiquid": "net/minecraft/world/level/levelgen/structure/structures/BuriedTreasurePieces$BuriedTreasurePiece.isLiquid(Lnet/minecraft/world/level/block/state/BlockState;)Z",
         "ByteBufCodecs.holderSet": "net/minecraft/network/codec/ByteBufCodecs.holderSet(Lnet/minecraft/resources/ResourceKey;)Lnet/minecraft/network/codec/StreamCodec;",
+        "CakeBlock.FULL_CAKE_SIGNAL": "net/minecraft/world/level/block/CakeBlock.FULL_CAKE_SIGNAL",
+        "CakeBlock.getAnalogOutputSignal": "net/minecraft/world/level/block/CakeBlock.getAnalogOutputSignal(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;)I",
         "CalibratedSculkSensorBlock.getStateForPlacement": "net/minecraft/world/level/block/CalibratedSculkSensorBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;",
         "CamelAi$RandomSitting.checkExtraStartConditions": "net/minecraft/world/entity/animal/camel/CamelAi$RandomSitting.checkExtraStartConditions(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/animal/camel/Camel;)Z",
         "CamelAi$RandomSitting.start": "net/minecraft/world/entity/animal/camel/CamelAi$RandomSitting.start(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/animal/camel/Camel;J)V",
@@ -3673,6 +3675,12 @@
         },
         "net/minecraft/world/level/block/BubbleColumnBlock.updateColumn(Lnet/minecraft/world/level/block/Block;Lnet/minecraft/world/level/LevelAccessor;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/block/state/BlockState;)V": {
             "26.3": "sha256:c024a11c85ca993c4bb6279a08bfdb534e4eafed79e6839c50edd7831d852c71"
+        },
+        "net/minecraft/world/level/block/CakeBlock.FULL_CAKE_SIGNAL": {
+            "26.3": "sha256:7a5da30dcb66c967d24b69175b74474afed1811c63d92754c9bfcd910070b205"
+        },
+        "net/minecraft/world/level/block/CakeBlock.getAnalogOutputSignal(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;)I": {
+            "26.3": "sha256:c1760f0bdc39412c4fc2ece29593c0b6699d292e9b03dc6b154c1929e74b1a83"
         },
         "net/minecraft/world/level/block/CalibratedSculkSensorBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;": {
             "26.3": "sha256:38f1a3046aef888082d60a37edd42c091c2e3d2a5b30147dba9ef6dc07ebf5c9",

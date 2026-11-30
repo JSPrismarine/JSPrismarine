@@ -11,6 +11,11 @@
                 "import": "./dist/index.js",
                 "module": "./dist/index.js"
             },
+            "./rules/analog": {
+                "types": "./dist/rules/analog.d.ts",
+                "import": "./dist/rules/analog.js",
+                "module": "./dist/rules/analog.js"
+            },
             "./families/commandBlock": {
                 "types": "./dist/families/commandBlock.d.ts",
                 "import": "./dist/families/commandBlock.js",
@@ -56,6 +61,10 @@
         ".": {
             "jsprismarine:dist": "./dist/index.js",
             "default": "./src/index.ts"
+        },
+        "./rules/analog": {
+            "jsprismarine:dist": "./dist/rules/analog.js",
+            "default": "./src/rules/analog.ts"
         },
         "./families/commandBlock": {
             "jsprismarine:dist": "./dist/families/commandBlock.js",

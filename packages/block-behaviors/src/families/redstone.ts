@@ -22,6 +22,7 @@ import {
     rotateCounterClockwise
 } from '../geometry';
 import { AIR } from '../identifiers';
+import { analogOutputOf } from '../rules/analog';
 import { containerSignal } from '../rules/container';
 import { isIgniter } from '../rules/heldItem';
 import { performPull, performPush, planPush } from '../rules/piston';
@@ -317,17 +318,7 @@ const comparatorAnalogOutput = (
     if (typeof data?.analogOutput === 'number') return Math.min(MAX_POWER, Math.max(0, data.analogOutput));
     if (data?.items !== undefined) return containerSignal(data);
     if (block === undefined) return undefined;
-
-    for (const state of [
-        'composter_fill_level',
-        'honey_level',
-        'bite_counter',
-        'fill_level',
-        'respawn_anchor_charge'
-    ]) {
-        if (hasState(block, state)) return Math.min(MAX_POWER, stateNumber(block, state));
-    }
-    return undefined;
+    return analogOutputOf(block);
 };
 
 const isRepeater = (identifier: string): boolean => {

@@ -650,3 +650,23 @@ describe('redstone lamp placement', () => {
         expect(harness.dimension.identifierAt(origin)).toBe('minecraft:lit_redstone_lamp');
     });
 });
+
+describe('what a comparator reads from a block behind it', () => {
+    const behind = { x: 0, y: 0, z: 1 };
+    const comparator = { x: 0, y: 0, z: 0 };
+    const reading = (identifier: string, states: Record<string, string | number | boolean>) => {
+        const harness = bindFamily(redstoneFamily, 'minecraft:unpowered_comparator');
+        // A comparator facing north reads the block to its south.
+        harness.dimension.set(comparator, 'minecraft:unpowered_comparator', {
+            'minecraft:cardinal_direction': 'north'
+        });
+        harness.dimension.set(behind, identifier, states);
+        return comparatorInput(harness.dimension, harness.dimension.block(comparator));
+    };
+
+    it("reads a whole cake as 14 and a cauldron by Java's level, as their getAnalogOutputSignal do", () => {
+        expect(reading('minecraft:cake', { bite_counter: 0 })).toBe(14);
+        expect(reading('minecraft:cauldron', { fill_level: 6, cauldron_liquid: 'water' })).toBe(3);
+        expect(reading('minecraft:respawn_anchor', { respawn_anchor_charge: 1 })).toBe(3);
+    });
+});
