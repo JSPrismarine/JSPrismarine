@@ -70,6 +70,7 @@ import { damageSourceOfType } from '@jsprismarine/prismarine/entity/damageTypes'
 import { FALL_GRACE, VOID_DAMAGE, VOID_DEPTH, VOID_INTERVAL } from '@jsprismarine/prismarine/entity/Environment';
 import { jumpBoostFallAllowance, land, trackFall } from '@jsprismarine/prismarine/entity/playerFall';
 import { luckOf } from '@jsprismarine/prismarine/entity/luck';
+import { anvilPreview } from '@jsprismarine/prismarine/enchantment/anvil';
 import { breathe } from '@jsprismarine/prismarine/entity/playerBreath';
 import { effectAttackDamage } from '@jsprismarine/prismarine/entity/effectAttackDamage';
 import { javaOperations, numericConstants, pinnedJavaClass } from './javaClassFile.ts';
@@ -697,6 +698,36 @@ const freezingScenario: BehaviorScenario<GameplaySubject> = {
             return `160 ticks in powder snow land ${bare.join(', ') || 'nothing'}, Java one blow of 1`;
         const leather = blows('minecraft:leather_boots');
         return leather?.length === 0 ? undefined : `a pig in leather boots took ${leather?.join(', ')}, Java nothing`;
+    }
+};
+
+const anvilScenario: BehaviorScenario<GameplaySubject> = {
+    name: 'anvil-combines',
+    java: 'An anvil joins two worn tools of one kind into one holding both their durability and another 12 % of the maximum, never more than whole.',
+    reference: 'Java AnvilMenu.createResult',
+    subjects: () => [subject('mechanic', 'anvil')],
+    idOf: (entry) => entry.id,
+    aspects: () => ['behavior'],
+    run: () => {
+        const content = serverContent();
+        const worn = (left: number) => {
+            const pickaxe = new Item({ name: 'minecraft:iron_pickaxe', content });
+            pickaxe.durability = left;
+            return pickaxe;
+        };
+        const max = worn(1).getMaxDurability();
+        for (const [a, b] of [
+            [40, 60],
+            [200, 200]
+        ] as const) {
+            const joined = anvilPreview(content.enchantments, { base: worn(a), addition: worn(b) }).stack;
+            if (joined === undefined) return 'the anvil refuses to join two iron pickaxes';
+            // Java: the sum of what both have left and `max * 12 / 100`, capped at the maximum.
+            const java = Math.min(max, a + b + Math.floor((max * 12) / 100));
+            if (joined.durability !== java)
+                return `pickaxes at ${a} and ${b} join at ${joined.durability} durability, Java ${java}`;
+        }
+        return undefined;
     }
 };
 
@@ -2130,6 +2161,7 @@ describeFamily(
                 scenarioGroup([suffocationScenario]),
                 scenarioGroup([weatherScenario]),
                 scenarioGroup([freezingScenario]),
+                scenarioGroup([anvilScenario]),
                 scenarioGroup([hurtExhaustionScenario]),
                 scenarioGroup([difficultyScenario]),
                 scenarioGroup([damageTypeScenario]),
