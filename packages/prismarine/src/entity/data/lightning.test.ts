@@ -105,8 +105,11 @@ describe('a lightning bolt', () => {
         const { pig, turtle, world } = runStrike(2);
 
         expect(pig.instance.hasComponent('minecraft:is_charged')).toBe(true);
-        const pigHealth = pig.instance.attributes.get('health');
-        expect(pigHealth?.current).toBe(pigHealth?.max);
+        // The fire the bolt leaves may burn it a tick later; the bolt's own 5 never takes health.
+        const struck = world.commits.filter(
+            (commit) => commit.target.id === pig.id && commit.intent.cause === 'lightning'
+        );
+        expect(struck.map((commit) => commit.taken)).toEqual([0]);
         expect(world.commits.some((commit) => commit.target.id === turtle.id && commit.died)).toBe(true);
     });
 

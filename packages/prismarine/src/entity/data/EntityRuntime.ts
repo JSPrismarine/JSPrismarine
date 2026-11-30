@@ -7495,6 +7495,8 @@ export class EntityRuntime implements EntityScene {
      * A fire-immune entity never catches fire in the sun, whatever its definition says: Java's
      * `Entity.isOnFire` is false for a fire-immune type, so a magma cube that Bedrock's pack
      * gives `minecraft:burns_in_daylight` stays unlit.
+     *
+     * @javaSee Entity.baseTick
      */
     private tickDaylightBurn(entity: DataEntity): void {
         const { body, instance } = entity;
@@ -7516,19 +7518,21 @@ export class EntityRuntime implements EntityScene {
             this.world.blocks.skyLight?.(position) === 15 &&
             body.inventory.equipment(protectionSlot) === null;
         const ignited = !rainOrWater && sunlight && body.fireTicks === 0;
-        if (rainOrWater) {
-            body.fireTicks = 0;
-        } else if (sunlight) {
-            body.fireTicks = DAYLIGHT_BURN_TICKS;
-        } else if (body.fireTicks > 0) {
+        if (rainOrWater) body.fireTicks = 0;
+        // `Entity.baseTick`: a burning body is hurt when its fire ticks are a multiple of 20, out
+        // of lava, and then counts down. The grace after a blow spaces out the blows a body the
+        // sun keeps relighting at 160 takes, as Java's invulnerability does. `fireDamage` is the
+        // pipeline's game-rule guard.
+        if (body.fireTicks > 0) {
+            if (body.fireTicks % ON_FIRE_INTERVAL === 0 && !body.conditions.has('in_lava'))
+                this.hurt(entity, undefined, 'fire_tick', ON_FIRE_DAMAGE, { route: 'fire', graced: true });
             body.fireTicks -= 1;
         }
+        // The sun lights it again after, as `Mob.aiStep`'s `igniteForSeconds` runs after `baseTick`.
+        if (sunlight && !rainOrWater) body.fireTicks = Math.max(body.fireTicks, DAYLIGHT_BURN_TICKS);
 
         setCondition(body.conditions, 'on_fire', body.fireTicks > 0);
         if (ignited) instance.trigger('minecraft:on_ignite');
-        // `fireDamage` is the pipeline's game-rule guard.
-        if (body.conditions.has('on_fire') && this.world.level.gameTime() % ON_FIRE_INTERVAL === 0)
-            this.hurt(entity, undefined, 'fire_tick', ON_FIRE_DAMAGE, { route: 'fire' });
     }
 
     /**
@@ -8239,7 +8243,9 @@ export class EntityRuntime implements EntityScene {
         let landed = blow && damage === 0;
         if (damage > 0) {
             if (target instanceof DataEntity)
-                landed = this.hurt(target, owner, 'projectile', damage, { route: 'projectile' });
+                // Graced as Java's `hurtServer` graces every blow, which spares the target the
+                // fire a burning projectile leaves for the next half second.
+                landed = this.hurt(target, owner, 'projectile', damage, { route: 'projectile', graced: true });
             else {
                 landed = true;
                 if (this.host.hurtByProjectile !== undefined)
