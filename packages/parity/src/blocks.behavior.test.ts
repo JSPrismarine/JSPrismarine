@@ -4,7 +4,15 @@ import { createVoxelWorld } from '@jsprismarine/block-behaviors';
 import { performPull, performPush, planPush } from '@jsprismarine/block-behaviors/rules/piston';
 import { spreadLiquid } from '@jsprismarine/block-behaviors/rules/fluid';
 import { PLACEMENT_RULE_NAMES, placementRuleOf } from '@jsprismarine/block-behaviors/rules/javaPlacement';
-import { isFaceSturdy, isFullCube, isSolid } from '@jsprismarine/engine-systems';
+import {
+    createTestWorld,
+    isFaceSturdy,
+    isFullCube,
+    isSignalSource,
+    isSolid,
+    strongSignalOf,
+    weakSignalOf
+} from '@jsprismarine/engine-systems';
 import { isJavaLivingEntity } from '@jsprismarine/entities/javaStats';
 import { blockProperties } from '@jsprismarine/blocks/components';
 import { faceOccludesIn } from '@jsprismarine/blocks/geometry';
@@ -20,6 +28,8 @@ import { placementStateOf } from '@jsprismarine/prismarine/item/placementState';
 import { isJavaLiquidContainer } from '@jsprismarine/prismarine/content/world/fluidReplacement';
 import { expect, it } from 'vitest';
 
+import type { SignalGroup } from '../../block-behaviors/vectors/signal.ts';
+import { signalAnswerOf, signalStateFor, signalVectors } from '../../block-behaviors/vectors/signal.ts';
 import type { ShapeGroup, ShapeMismatch } from '../../block-behaviors/vectors/shape.ts';
 import { describeUpdate, shapeMismatches, shapeVectors, updateCount } from '../../block-behaviors/vectors/shape.ts';
 import type { PlacementGroup, PlacementMember, PlacementMismatch } from '../../block-behaviors/vectors/placement.ts';
@@ -244,6 +254,66 @@ const PLACEMENT_VECTOR_BLOCKS = new Map(
 const SHAPE_VECTOR_BLOCKS = new Map(
     shapeVectors.blocks.flatMap((group) => group.blocks.map((member): readonly [string, ShapeGroup] => [member, group]))
 );
+
+/** Every block the signal vectors record, by Java id, with its group. */
+const SIGNAL_VECTOR_BLOCKS = new Map(
+    signalVectors.blocks.flatMap((group) =>
+        group.blocks.map((member): readonly [string, SignalGroup] => [member, group])
+    )
+);
+
+const SIGNAL_AT = { x: 0, y: 64, z: 0 } as const;
+
+/**
+ * Where the server's signal model differs from Java's in one block's recorded states: each state
+ * alone in a world, asked whether it is a source and what weak and strong signal it gives toward
+ * each direction.
+ */
+const signalDifferences = (javaId: string): readonly string[] => {
+    const group = SIGNAL_VECTOR_BLOCKS.get(javaId);
+    if (group === undefined) return [];
+    const differences: string[] = [];
+    group.states.forEach((spelled, index) => {
+        const state = signalStateFor(spelled, javaId);
+        const open = state.indexOf('[');
+        const properties = Object.fromEntries(
+            open < 0
+                ? []
+                : state
+                      .slice(open + 1, -1)
+                      .split(',')
+                      .map((pair) => pair.split('='))
+        );
+        const mapped = javaBlockStateToBedrock(open < 0 ? state : state.slice(0, open), properties);
+        if (mapped.kind !== 'mapped') return;
+        const world = createTestWorld();
+        const block = { name: mapped.bedrock.name, states: mapped.bedrock.states };
+        world.place(SIGNAL_AT, block);
+        const java = signalAnswerOf(group.signals[index] ?? '');
+        const wrong: string[] = [];
+        if (isSignalSource(block) !== java.source) wrong.push(`source ${!java.source}`);
+        for (const direction of signalVectors.directions) {
+            const face = BLOCK_FACE_OF[direction];
+            if (face === undefined) continue;
+            const weak = weakSignalOf(world, SIGNAL_AT, face);
+            const strong = strongSignalOf(world, SIGNAL_AT, face);
+            if (weak !== java.weak[direction]) wrong.push(`weak ${direction} ${weak}, Java ${java.weak[direction]}`);
+            if (strong !== java.strong[direction])
+                wrong.push(`strong ${direction} ${strong}, Java ${java.strong[direction]}`);
+        }
+        if (wrong.length > 0) differences.push(`${state}: ${wrong.join(', ')}`);
+    });
+    return differences;
+};
+
+const BLOCK_FACE_OF: Readonly<Record<string, BlockFace>> = {
+    down: 'down',
+    up: 'up',
+    north: 'north',
+    south: 'south',
+    west: 'west',
+    east: 'east'
+};
 
 /** The family the server binds a Bedrock block to, as the content runtime does. */
 const familyOfBedrock = (identifier: string) => {
@@ -1263,6 +1333,20 @@ const blockScenarios: readonly BehaviorScenario<BlockSubject>[] = [
         }
     },
     {
+        name: 'signal-vectors',
+        java: "A redstone source gives the weak and strong signal Java's getSignal and getDirectSignal give toward each direction, in each of its states, and a block is a signal source where Java's isSignalSource says so.",
+        reference:
+            "packages/block-behaviors/vectors/26.3/signal.json, Java's getSignal, getDirectSignal and isSignalSource run against the pinned server jar; issue #4004",
+        subjects: () => [...SIGNAL_VECTOR_BLOCKS.keys()].flatMap((javaId) => subjectOf(javaId) ?? []),
+        idOf: (subject) => subject.javaId,
+        run: (subject) => {
+            const differences = signalDifferences(subject.javaId);
+            return differences.length === 0
+                ? undefined
+                : `${differences.length} states differ, first ${differences[0] ?? ''}`;
+        }
+    },
+    {
         name: 'speleothem-placement',
         java: "Pointed dripstone points away from where its placer looks, or the other way when only that way has support, and takes the column's thickness: base, middle, frustum and tip, or a merged tip where two tips meet.",
         reference: 'Java SpeleothemBlock.getStateForPlacement, calculateTipDirection and calculateSpeleothemThickness',
@@ -1727,6 +1811,7 @@ const SCENARIO_ASPECTS: Readonly<Record<string, readonly string[]>> = {
     'speleothem-placement': ['placement', 'neighbor-update'],
     'placement-vectors': ['placement'],
     'shape-vectors': ['neighbor-update'],
+    'signal-vectors': ['redstone'],
     'placement-rule-matches-java-class': ['placement'],
     'stalactite-falls': ['support', 'falling', 'scheduled-tick'],
     'lantern-placement': ['placement'],

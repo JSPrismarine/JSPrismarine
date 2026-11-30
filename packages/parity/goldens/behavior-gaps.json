@@ -1985,6 +1985,21 @@
             "reason": "A block whose neighbor changes takes the state Java's neighborChanged and updateShape give it, or breaks where Java's break it, in each of its states, from each side, with air or stone around and the neighbor becoming air, stone or the block itself, wherever the block could stand before the change. Observed: 36 of 768 updates differ, first minecraft:yellow_bed[facing=north,occupied=true,part=head] with air around, the south neighbor becoming self: Java minecraft:bed {\"direction\":2,\"head_piece_bit\":1,\"occupied_bit\":0}, port minecraft:air {}.",
             "reference": "packages/block-behaviors/vectors/26.3/shape.json, Java's neighborChanged and updateShape run against the pinned server jar; issue #3993"
         },
+        "signal-vectors:minecraft:lever": {
+            "kind": "defect",
+            "reason": "A redstone source gives the weak and strong signal Java's getSignal and getDirectSignal give toward each direction, in each of its states, and a block is a signal source where Java's isSignalSource says so. Observed: 8 states differ, first minecraft:lever[face=floor,facing=south,powered=true]: weak down 0, Java 15, weak up 0, Java 15, strong up 0, Java 15, weak north 0, Java 15, weak south 0, Java 15, weak west 0, Java 15, weak east 0, Java 15.",
+            "reference": "packages/block-behaviors/vectors/26.3/signal.json, Java's getSignal, getDirectSignal and isSignalSource run against the pinned server jar; issue #4004"
+        },
+        "signal-vectors:minecraft:sculk_sensor": {
+            "kind": "defect",
+            "reason": "A redstone source gives the weak and strong signal Java's getSignal and getDirectSignal give toward each direction, in each of its states, and a block is a signal source where Java's isSignalSource says so. Observed: 90 states differ, first minecraft:sculk_sensor[power=1,sculk_sensor_phase=inactive,waterlogged=true]: weak down 0, Java 1, weak up 0, Java 1, strong up 0, Java 1, weak north 0, Java 1, weak south 0, Java 1, weak west 0, Java 1, weak east 0, Java 1.",
+            "reference": "packages/block-behaviors/vectors/26.3/signal.json, Java's getSignal, getDirectSignal and isSignalSource run against the pinned server jar; issue #4004"
+        },
+        "signal-vectors:minecraft:target": {
+            "kind": "defect",
+            "reason": "A redstone source gives the weak and strong signal Java's getSignal and getDirectSignal give toward each direction, in each of its states, and a block is a signal source where Java's isSignalSource says so. Observed: 15 states differ, first minecraft:target[power=1]: weak down 0, Java 1, weak up 0, Java 1, weak north 0, Java 1, weak south 0, Java 1, weak west 0, Java 1, weak east 0, Java 1.",
+            "reference": "packages/block-behaviors/vectors/26.3/signal.json, Java's getSignal, getDirectSignal and isSignalSource run against the pinned server jar; issue #4004"
+        },
         "waterlogged-light-dampening:minecraft:lantern[hanging=true,waterlogged=true]": {
             "kind": "deferred",
             "reason": "A Bedrock world keeps the water of a waterlogged block in the liquid layer, which the light view does not read, so the block dampens light as if it were dry.",
