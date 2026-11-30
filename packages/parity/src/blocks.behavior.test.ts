@@ -793,6 +793,36 @@ const blockScenarios: readonly BehaviorScenario<BlockSubject>[] = [
         }
     },
     {
+        name: 'potted-plant-returns',
+        java: "Using an empty hand on a potted plant hands the player the plant and leaves the pot empty, as Java's FlowerPotBlock.useWithoutItem does, rather than dropping it on the ground.",
+        reference: 'Java FlowerPotBlock.useWithoutItem',
+        subjects: () =>
+            Object.keys(blocksTable.blocks)
+                .filter((javaId) => javaId.startsWith('minecraft:potted_'))
+                .flatMap((javaId) => subjectOf(javaId) ?? []),
+        idOf: (subject) => subject.javaId,
+        run: (subject) => {
+            // A potted azalea is `potted_azalea_bush`, and the plant in it plain `azalea`.
+            const plant = javaBlockStateToBedrock(
+                subject.javaId.replace('potted_', '').replace(/azalea_bush$/, 'azalea')
+            );
+            if (plant.kind !== 'mapped') return 'its plant maps to no Bedrock block';
+            const harness = bind(subject);
+            harness.dimension.set(ORIGIN, subject.bedrock, subject.states);
+            harness.dimension.setBlockData(ORIGIN, {
+                capacity: 1,
+                items: [{ identifier: plant.bedrock.name, count: 1 }]
+            });
+            const result = harness.interact(ORIGIN);
+            const given = typeof result === 'object' ? result.givesItem : undefined;
+            if (given?.identifier !== plant.bedrock.name) return `the player got ${given?.identifier ?? 'nothing'}`;
+            if (harness.dimension.drops.length > 0) return 'the plant also dropped on the ground';
+            return harness.dimension.getBlockData(ORIGIN)?.items?.[0] === undefined
+                ? undefined
+                : 'the pot kept its plant';
+        }
+    },
+    {
         name: 'waterlogged-by-two-sources',
         java: 'A waterloggable block between two water sources over solid ground takes the source water its spread makes there, as LiquidBlockContainer.placeLiquid does.',
         reference:
@@ -1890,6 +1920,7 @@ const SCENARIO_ASPECTS: Readonly<Record<string, readonly string[]>> = {
     'door-needs-ground': ['support'],
     'falls-without-support': ['falling'],
     'crop-growth': ['random-tick'],
+    'potted-plant-returns': ['interaction'],
     'ages-on-random-tick': ['random-tick'],
     'waterlogged-by-two-sources': ['waterlogging'],
     'bottom-slab-holds-water': ['waterlogging'],
