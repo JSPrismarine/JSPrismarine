@@ -14,7 +14,7 @@
  * @see https://minecraft.wiki/w/Explosion
  */
 import type { BlockPosition, ExplosionEntity, ExplosionWorld } from '@jsprismarine/engine-systems';
-import { EXPLOSION_ENTITY_REACH, explode as castBlast } from '@jsprismarine/engine-systems';
+import { EXPLOSION_ENTITY_REACH, explode as castBlast, isSolid } from '@jsprismarine/engine-systems';
 import type { Vector3 } from '@jsprismarine/math';
 import { LevelEvent, LevelSoundEvent } from '@jsprismarine/minecraft';
 
@@ -44,6 +44,12 @@ export interface ExplosionOptions {
     source?: StoreActor | null;
     /** Whether it takes blocks out as well as hurting things. */
     breaksBlocks?: boolean;
+    /**
+     * Whether it sets fire, as a bed or a respawn anchor does where it cannot work: Java's
+     * `ServerExplosion.createFire` lights one in three of the positions it blew open that stand
+     * on a solid block.
+     */
+    fire?: boolean;
 }
 
 /** An entity paired with the geometry the ray math reads off it. */
@@ -119,7 +125,23 @@ export const explode = (world: World, at: Vector3, options: ExplosionOptions): v
     }
 
     for (const drop of drops) world.dropFromBlock(drop.at, [drop.item]);
+    if (options.fire === true) setFires(world, cleared);
     if (events.hasListeners('exploded')) events.post('exploded', new ExplodedEvent(world, source, cleared));
+};
+
+/** The chance a blown-open position takes fire, `ServerExplosion.createFire`'s one in three. */
+const FIRE_CHANCE = 1 / 3;
+
+/** Lights the positions a fiery blast opened that stand on a solid block. */
+const setFires = (world: World, cleared: readonly BrokenBlock[]): void => {
+    const engine = createEngineWorld(world);
+    const random = world.dataEntities().runtime.world.random;
+    for (const position of cleared) {
+        if (random.nextFloat() >= FIRE_CHANCE) continue;
+        const below = { x: position.x, y: position.y - 1, z: position.z };
+        if (engine.getBlock(position).name !== 'minecraft:air' || !isSolid(engine.getBlock(below))) continue;
+        engine.setBlock(position, { name: 'minecraft:fire', states: {} }, true);
+    }
 };
 
 /**

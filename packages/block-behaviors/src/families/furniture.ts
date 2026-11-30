@@ -5,7 +5,7 @@
  * Four of them hang on something and pop when it goes, which is the rule
  * they share; the rest each own one small state machine.
  */
-import type { BlockFace, HookBlock } from '@jsprismarine/blocks';
+import type { BlockFace, BlockPosition, HookBlock } from '@jsprismarine/blocks';
 import { bedrockBlockStateToJava } from '@jsprismarine/mapping';
 
 import { defineFamily } from '../family';
@@ -151,10 +151,17 @@ const bedFacingOf = (block: HookBlock): HorizontalFace | undefined => {
     return (['north', 'south', 'west', 'east'] as const).find((face) => face === facing);
 };
 
+/** Where a bed's other half lies: the way it faces from its foot, or back from its head. */
+export const bedOtherHalfOf = (block: HookBlock): BlockPosition | undefined => {
+    const facing = bedFacingOf(block);
+    if (facing === undefined) return undefined;
+    return offset(block.position, stateBoolean(block, 'head_piece_bit') ? opposite(facing) : facing);
+};
+
 /** Beds: two blocks, a color and an occupant. */
 export const bedFamily = defineFamily(
     'jsprismarine:bed',
-    'Places the head half, marks occupied_bit while a player sleeps, breaks when the half the way it faces is gone, and explodes in the nether and the end.',
+    'Places the head half, marks occupied_bit while a player sleeps, and breaks when the half the way it faces is gone; where beds do not work the server blows it up.',
     {
         onPlace: (event, world) => {
             if (stateBoolean(event.block, 'head_piece_bit')) return;
@@ -167,21 +174,18 @@ export const bedFamily = defineFamily(
             world.setBlock(head, event.block.identifier, { ...event.block.states, head_piece_bit: true });
         },
         onPlayerInteract: (event, world) => {
-            if (event.block.dimension !== 'minecraft:overworld') {
-                breakBlock(world, event.block);
-                world.spawnEntity(event.block.position, 'minecraft:tnt', { fuse: 0 });
-                return true;
-            }
+            // Where the dimension's `bed_works` is off, the server blows the bed up, as it knows
+            // the dimension type and has the blast.
+            if (event.block.dimension !== 'minecraft:overworld') return undefined;
             if (world.lightLevel(offset(event.block.position, 'up')) > 11) return undefined;
             setStates(world, event.block, { occupied_bit: true });
             return true;
         },
         onNeighborChanged: (event, world) => {
             // The head lies the way the bed faces from its foot.
-            const facing = bedFacingOf(event.block);
-            if (facing !== undefined) {
-                const head = stateBoolean(event.block, 'head_piece_bit');
-                const other = world.getBlock(offset(event.block.position, head ? opposite(facing) : facing));
+            const half = bedOtherHalfOf(event.block);
+            if (half !== undefined) {
+                const other = world.getBlock(half);
                 if (other === undefined || other.identifier !== event.block.identifier) {
                     breakBlock(world, event.block);
                     return;

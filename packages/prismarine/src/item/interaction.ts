@@ -22,7 +22,7 @@ import type { BlockFace, BlockStateValue, FaceLocation, HookBlock } from '@jspri
 import { relative } from '@jsprismarine/engine-systems';
 import { consumable, food } from '@jsprismarine/items';
 import type { ItemSource } from '@jsprismarine/items';
-import { chestOpeningBlocked } from '@jsprismarine/block-behaviors';
+import { bedOtherHalfOf, chestOpeningBlocked } from '@jsprismarine/block-behaviors';
 import { stacksOnto } from '@jsprismarine/block-behaviors/rules/javaPlacement';
 import { javaBlockStateToBedrock } from '@jsprismarine/mapping';
 import { Vector3 } from '@jsprismarine/math';
@@ -51,6 +51,7 @@ import PlayerBlockPlacedEvent from '../events/player/PlayerBlockPlacedEvent';
 import PlayerPlaceBlockEvent from '../events/player/PlayerPlaceBlockEvent';
 import PlayerItemUseStageEvent from '../events/player/PlayerItemUseStageEvent';
 import PlayerUseItemEvent from '../events/player/PlayerUseItemEvent';
+import { explode } from '../entity/Explosion';
 import { Item } from './Item';
 import { itemFromContent } from './itemFromContent';
 import type { ItemStack } from '@jsprismarine/items';
@@ -548,17 +549,46 @@ const openContainer = (interaction: BlockInteraction, block: HookBlock): boolean
  *
  * A bed sets a spawn only where the dimension type's bed rule allows it, and an anchor only
  * where `respawn_anchor_works` is set: the Overworld and the Nether respectively for the
- * vanilla types. Elsewhere Java explodes the block. The explosion is not modeled yet, so the
- * click is taken and nothing moves.
+ * vanilla types. Elsewhere Java blows the block up: a bed in both halves, and an anchor once it
+ * holds a charge, as `BedBlock.useWithoutItem` and `RespawnAnchorBlock.explode` do, each a power
+ * 5 blast that sets fire and drops nothing of the block itself.
  *
  * @returns Whether the block was one that holds a spawn.
  */
+/** The power of the blast a bed or a respawn anchor makes where it cannot work, Java's 5. */
+const RESPAWN_BLOCK_BLAST = 5;
+
+/** Removes a bed or a charged anchor that cannot work here and sets off its blast. */
+const blowUpRespawnBlock = (interaction: BlockInteraction, block: HookBlock): void => {
+    const world = interaction.player.getWorld();
+    const { position } = interaction;
+    const blocks = interaction.content.world.blockWorld.at(world.getDimension().name, world.getLevel().name);
+    if (block.identifier === 'minecraft:respawn_anchor') {
+        // `RespawnAnchorBlock.useItemOn` explodes only an anchor holding a charge.
+        if (Number(block.states['respawn_anchor_charge'] ?? 0) === 0) return;
+    } else {
+        // The other half of the bed goes with it, the way the bed faces from its foot.
+        const other = bedOtherHalfOf(block);
+        if (other !== undefined && blocks.getBlock(other)?.identifier === block.identifier) {
+            blocks.setBlock(other, 'minecraft:air', {});
+        }
+    }
+    blocks.setBlock(position, 'minecraft:air', {});
+    explode(world, new Vector3(position.x + 0.5, position.y + 0.5, position.z + 0.5), {
+        power: RESPAWN_BLOCK_BLAST,
+        fire: true
+    });
+};
+
 const claimRespawnBlock = (interaction: BlockInteraction, block: HookBlock): boolean => {
     if (!isRespawnBlock(block.identifier)) return false;
 
     const { player, position } = interaction;
     const type = player.getWorld().getDimension();
-    if (!respawnBlockWorksIn(block.identifier, type.java.attributes)) return true;
+    if (!respawnBlockWorksIn(block.identifier, type.java.attributes)) {
+        blowUpRespawnBlock(interaction, block);
+        return true;
+    }
 
     const already = player.getSpawnPoint();
     const dimension = type.name;

@@ -144,13 +144,13 @@ describe('bedFamily', () => {
         expect(harness.dimension.stateAt(block, 'occupied_bit')).toBe(true);
     });
 
-    it('explodes in the nether', () => {
+    it('leaves a bed in the nether to the server, which knows the dimension and has the blast', () => {
         const harness = bindFamily(bedFamily, 'minecraft:bed', { dimension: 'minecraft:nether' });
-        harness.dimension.set(block, 'minecraft:bed', { head_piece_bit: false, occupied_bit: false, direction: 0 });
+        harness.dimension.set(block, 'minecraft:bed', { direction: 0, head_piece_bit: false, occupied_bit: false });
 
-        expect(harness.interact(block)).toBe(true);
-        expect(harness.dimension.identifierAt(block)).toBe(AIR);
-        expect(harness.dimension.entities.map((entity) => entity.identifier)).toEqual(['minecraft:tnt']);
+        expect(harness.interact(block)).toBeUndefined();
+        expect(harness.dimension.identifierAt(block)).toBe('minecraft:bed');
+        expect(harness.dimension.entities).toEqual([]);
     });
 });
 
