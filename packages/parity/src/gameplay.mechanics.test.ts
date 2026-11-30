@@ -983,6 +983,52 @@ const randomTickScenario: BehaviorScenario<GameplaySubject> = {
     }
 };
 
+const shieldScenario: BehaviorScenario<GameplaySubject> = {
+    name: 'shield-blocks-from-the-front',
+    java: 'A raised shield takes the whole of a blow from in front once its block delay has passed, and nothing of a blow from behind.',
+    reference: 'Java LivingEntity.applyItemBlocking and the shield blocks_attacks component',
+    subjects: () => [subject('mechanic', 'shield-blocking')],
+    idOf: (entry) => entry.id,
+    aspects: () => ['behavior'],
+    run: () => {
+        const { runtime, world } = realStack();
+        const at = { x: 72_000.5, y: 64, z: 72_000.5 };
+        const player = runtime.spawn('minecraft:player', at);
+        if (player === undefined) return 'the server spawned no player';
+        try {
+            player.body.inventory.setEquipment(
+                'offhand',
+                new Item({ name: 'minecraft:shield', content: serverContent() })
+            );
+            runtime.playerSystems.componentsOf(player).set('movement.sneakingSince', world.world.level.gameTime());
+            // Past the shield's quarter second of block delay.
+            for (let tick = 0; tick < 10; tick++) world.advance();
+            const taken = (dz: number) => {
+                player.instance.attributes.set('health', 20);
+                runtime.damage({
+                    target: player.id,
+                    cause: 'entity_attack',
+                    amount: 6,
+                    source: {
+                        route: 'command',
+                        mitigated: true,
+                        knockback: { origin: { x: at.x, y: at.y, z: at.z + dz }, levels: 0 }
+                    }
+                });
+                return 20 - (player.instance.attributes.get('health')?.current ?? 20);
+            };
+            const facing = player.body.yaw;
+            // A Bedrock yaw of 0 faces south, toward +z.
+            const front = taken(Math.cos((facing * Math.PI) / 180) >= 0 ? 2 : -2);
+            if (front !== 0) return `a blow from in front took ${front}, Java blocks it whole`;
+            const back = taken(Math.cos((facing * Math.PI) / 180) >= 0 ? -2 : 2);
+            return back > 0 ? undefined : 'a blow from behind was blocked too';
+        } finally {
+            if (player.removed === undefined) runtime.remove(player.id, 'parity shield scenario complete');
+        }
+    }
+};
+
 const mapScenario: BehaviorScenario<GameplaySubject> = {
     name: 'map-fills-in',
     java: 'A held map fills in over sixteen ticks from the loaded chunks around its holder, flat grass at normal brightness, leaves the rest blank, and draws the holder as an arrow at its position.',
@@ -2417,6 +2463,7 @@ describeFamily(
                 scenarioGroup([smithingScenario]),
                 scenarioGroup([mobGriefingScenario]),
                 scenarioGroup([randomTickScenario]),
+                scenarioGroup([shieldScenario]),
                 scenarioGroup([enchantingScenario]),
                 scenarioGroup([stationScenario]),
                 scenarioGroup([hurtExhaustionScenario]),
