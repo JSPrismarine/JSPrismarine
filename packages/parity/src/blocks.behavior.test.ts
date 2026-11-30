@@ -68,11 +68,18 @@ import {
 import type { BehaviorAspect, BehaviorScenario } from './behaviorScenarios.ts';
 import { measureScenarios, reportCoverage, scenarioGroup } from './behaviorScenarios.ts';
 import { FAMILIES } from './families.ts';
-import { javaOperations, pinnedJavaClass } from './javaClassFile.ts';
+import { javaOperations, pinnedJavaClass, pinnedJavaClassFile } from './javaClassFile.ts';
+import type { JavaMethod } from './javaClassFile.ts';
 import { createCircuit } from './blockScenarios/circuit.ts';
 import { creativeBreakScenarios } from './blockScenarios/creativeBreak.ts';
 import { blockPropertyScenarios, hasMapColor, javaBlockRows } from './blockScenarios/properties.ts';
-import { javaBlockBehaviors, javaBlockHasBlockEntity, javaBlockIsA } from './javaBlockClasses.ts';
+import {
+    javaBlockBehaviors,
+    javaBlockClassOf,
+    javaBlockFactoryOperations,
+    javaBlockHasBlockEntity,
+    javaBlockIsA
+} from './javaBlockClasses.ts';
 import { describeFamily } from './measure.ts';
 import { REFERENCES } from './references.ts';
 import { serverContent } from './serverStack.ts';
@@ -485,6 +492,44 @@ const analogDifferences = (javaId: string): readonly string[] => {
 const familyOfBedrock = (identifier: string) => {
     const name = behaviorFor(identifier);
     return VANILLA_BLOCK_FAMILIES.find((candidate) => candidate.name === name);
+};
+
+/**
+ * The experience range a Java block gives when broken: the `UniformInt.of` or `ConstantInt.of` its
+ * registration's factory builds for a `DropExperienceBlock`, or the one its own `spawnAfterBreak`
+ * builds.
+ */
+const javaExperienceRange = (javaId: string): { readonly min: number; readonly max: number } | undefined => {
+    // The nearest class up the chain that declares spawnAfterBreak, as a calibrated sensor
+    // inherits its sensor's.
+    let own: JavaMethod | undefined;
+    for (let owner = javaBlockClassOf(javaId); owner !== undefined && own === undefined;) {
+        own = pinnedJavaClass(owner).find((method) => method.name === 'spawnAfterBreak');
+        owner = pinnedJavaClassFile(owner)?.superName;
+    }
+    const operations = javaBlockIsA(javaId, 'DropExperienceBlock')
+        ? javaBlockFactoryOperations(javaId)
+        : own === undefined
+          ? []
+          : javaOperations(own);
+    for (let index = 0; index < operations.length; index += 1) {
+        const operation = operations[index];
+        if (operation?.kind !== 'call') continue;
+        const before = (back: number) => {
+            const previous = operations[index - back];
+            return previous?.kind === 'number' ? previous.value : undefined;
+        };
+        if (operation.target === 'ConstantInt.of') {
+            const value = before(1);
+            if (value !== undefined) return { min: value, max: value };
+        }
+        if (operation.target === 'UniformInt.of') {
+            const min = before(2);
+            const max = before(1);
+            if (min !== undefined && max !== undefined) return { min, max };
+        }
+    }
+    return undefined;
 };
 
 /** Java's dot: a lone wire clicked so that it draws, and powers, no side. */
@@ -1742,6 +1787,54 @@ const blockScenarios: readonly BehaviorScenario<BlockSubject>[] = [
         }
     },
     {
+        name: 'experience-after-break',
+        java: "Breaking a block that gives experience releases an orb worth a draw from the block's range, read from the IntProvider its registration or its spawnAfterBreak builds: coal ore 0 to 2, diamond ore 3 to 7, a sculk sensor 5. Silk touch, a creative break and a break that drops nothing give none.",
+        reference:
+            'Java DropExperienceBlock, RedStoneOreBlock and the sculk blocks spawnAfterBreak, and Block.tryDropExperience, read from the pinned jar',
+        subjects: () =>
+            Object.keys(blocksTable.blocks)
+                .filter((javaId) =>
+                    javaBlockBehaviors(javaId).some(
+                        ({ kind, evidence }) =>
+                            kind.aspect === 'breaking' && evidence.some((hook) => hook.endsWith('spawnAfterBreak'))
+                    )
+                )
+                .filter((javaId) =>
+                    ['DropExperienceBlock', 'RedStoneOreBlock', 'SculkSensorBlock', 'SculkShriekerBlock'].some(
+                        (simple) => javaBlockIsA(javaId, simple)
+                    )
+                )
+                .flatMap((javaId) => subjectOf(javaId) ?? []),
+        idOf: (subject) => subject.javaId,
+        run: (subject) => {
+            const range = javaExperienceRange(subject.javaId);
+            if (range === undefined) return 'the pinned jar builds no experience range for it';
+            const orbs = (draw: number, options: Parameters<FamilyHarness['breakBlock']>[1] = {}) => {
+                const harness = bind(subject);
+                harness.dimension.set(ORIGIN, subject.bedrock, subject.states);
+                harness.dimension.queueRandom(draw);
+                harness.breakBlock(ORIGIN, {
+                    itemStack: heldItem('minecraft:netherite_pickaxe'),
+                    dropsExperience: true,
+                    ...options
+                });
+                return harness.dimension.entities
+                    .filter((entity) => entity.identifier === 'minecraft:xp_orb')
+                    .map((entity) => Number(entity.data?.['value'] ?? 0));
+            };
+            const worth = (draw: number) => orbs(draw).reduce((total, value) => total + value, 0);
+            if (worth(0) !== range.min) return `the lowest draw gave ${worth(0)}, Java's range starts at ${range.min}`;
+            if (worth(0.9999) !== range.max)
+                return `the highest draw gave ${worth(0.9999)}, Java's range ends at ${range.max}`;
+            const silk = heldItem('minecraft:netherite_pickaxe', {
+                'minecraft:enchantments': { 'minecraft:silk_touch': 1 }
+            });
+            if (orbs(0.9999, { itemStack: silk }).length > 0) return 'silk touch still gave experience';
+            if (orbs(0.9999, { dropsExperience: false }).length > 0) return 'a creative break gave experience';
+            return undefined;
+        }
+    },
+    {
         name: 'lamp-follows-power',
         java: 'A redstone lamp lights when powered and goes out when power is removed.',
         reference: 'Java RedstoneLampBlock neighborChanged',
@@ -2767,6 +2860,7 @@ const SCENARIO_ASPECTS: Readonly<Record<string, readonly string[]>> = {
     'coral-dies-dry': ['scheduled-tick'],
     'rod-strike-pulse': ['scheduled-tick'],
     'growing-plant-falls-a-tick-later': ['scheduled-tick'],
+    'experience-after-break': ['breaking'],
     'cauldron-takes-a-drip': ['scheduled-tick'],
     'speleothem-grows': ['random-tick'],
     'lamp-follows-power': ['neighbor-update'],

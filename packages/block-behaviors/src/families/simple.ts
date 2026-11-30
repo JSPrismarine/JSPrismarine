@@ -7,50 +7,60 @@ import type { BlockFace, HookBlock } from '@jsprismarine/blocks';
 import { bedrockBlockStateToJava, javaBlockStateToBedrock } from '@jsprismarine/mapping';
 
 import { defineFamily } from '../family';
-import { centerOf } from '../geometry';
+import { dropBlockExperience } from '../rules/experience';
+import type { ExperienceRange } from '../rules/experience';
 import { hasSilkTouch } from '../rules/heldItem';
 import { bareName, sibling } from '../state';
 import type { ItemDrop, WorldActions } from '../world';
 import { dropAll, dropSelf } from './shared';
 
 /**
- * What an ore drops when it is mined, and how much experience comes with it.
+ * What an ore drops when it is mined, and the experience range the break gives.
  *
- * Java puts these in loot tables, which arrive with the loot package. Until
- * then the twenty palette ores are listed with the item each one yields, so
- * breaking an ore produces the right item instead of nothing.
+ * The item stands in for a block the server has no Java loot table for; the server rolls the
+ * table where one exists.
  */
 export interface OreDrop {
     readonly identifier: string;
     readonly count: number;
-    /** Experience orbs the break releases, which loot tables do not carry. */
-    readonly experience: number;
+    /** The experience the break gives, which loot tables do not carry. */
+    readonly experience: ExperienceRange;
 }
 
-const ore = (identifier: string, experience: number, count = 1): OreDrop => ({ identifier, count, experience });
+const ore = (identifier: string, min: number, max: number, count = 1): OreDrop => ({
+    identifier,
+    count,
+    experience: { min, max }
+});
 
-/** The drop of each ore, keyed by the bare name of the ore block. */
+/**
+ * The drop of each ore, keyed by the bare name of the ore block, with the experience range each
+ * `DropExperienceBlock` registration gives in Java's `Blocks`: none for the metals, which smelt
+ * instead, and a range for the rest. Redstone ore's is `RedStoneOreBlock.spawnAfterBreak`'s own.
+ *
+ * @javaSee RedStoneOreBlock.spawnAfterBreak
+ */
 export const ORE_DROPS: Readonly<Record<string, OreDrop>> = {
-    coal_ore: ore('minecraft:coal', 1),
-    deepslate_coal_ore: ore('minecraft:coal', 1),
-    iron_ore: ore('minecraft:raw_iron', 0),
-    deepslate_iron_ore: ore('minecraft:raw_iron', 0),
-    copper_ore: ore('minecraft:raw_copper', 0, 3),
-    deepslate_copper_ore: ore('minecraft:raw_copper', 0, 3),
-    gold_ore: ore('minecraft:raw_gold', 0),
-    deepslate_gold_ore: ore('minecraft:raw_gold', 0),
-    nether_gold_ore: ore('minecraft:gold_nugget', 1, 3),
-    quartz_ore: ore('minecraft:quartz', 2),
-    redstone_ore: ore('minecraft:redstone', 0, 4),
-    deepslate_redstone_ore: ore('minecraft:redstone', 0, 4),
-    lit_redstone_ore: ore('minecraft:redstone', 0, 4),
-    lit_deepslate_redstone_ore: ore('minecraft:redstone', 0, 4),
-    lapis_ore: ore('minecraft:lapis_lazuli', 3, 4),
-    deepslate_lapis_ore: ore('minecraft:lapis_lazuli', 3, 4),
-    diamond_ore: ore('minecraft:diamond', 4),
-    deepslate_diamond_ore: ore('minecraft:diamond', 4),
-    emerald_ore: ore('minecraft:emerald', 4),
-    deepslate_emerald_ore: ore('minecraft:emerald', 4)
+    coal_ore: ore('minecraft:coal', 0, 2),
+    deepslate_coal_ore: ore('minecraft:coal', 0, 2),
+    iron_ore: ore('minecraft:raw_iron', 0, 0),
+    deepslate_iron_ore: ore('minecraft:raw_iron', 0, 0),
+    copper_ore: ore('minecraft:raw_copper', 0, 0, 3),
+    deepslate_copper_ore: ore('minecraft:raw_copper', 0, 0, 3),
+    gold_ore: ore('minecraft:raw_gold', 0, 0),
+    deepslate_gold_ore: ore('minecraft:raw_gold', 0, 0),
+    nether_gold_ore: ore('minecraft:gold_nugget', 0, 1, 3),
+    quartz_ore: ore('minecraft:quartz', 2, 5),
+    redstone_ore: ore('minecraft:redstone', 1, 5, 4),
+    deepslate_redstone_ore: ore('minecraft:redstone', 1, 5, 4),
+    lit_redstone_ore: ore('minecraft:redstone', 1, 5, 4),
+    lit_deepslate_redstone_ore: ore('minecraft:redstone', 1, 5, 4),
+    lapis_ore: ore('minecraft:lapis_lazuli', 2, 5, 4),
+    deepslate_lapis_ore: ore('minecraft:lapis_lazuli', 2, 5, 4),
+    diamond_ore: ore('minecraft:diamond', 3, 7),
+    deepslate_diamond_ore: ore('minecraft:diamond', 3, 7),
+    emerald_ore: ore('minecraft:emerald', 3, 7),
+    deepslate_emerald_ore: ore('minecraft:emerald', 3, 7)
 };
 
 /**
@@ -179,9 +189,7 @@ export const oreFamily = defineFamily(
 
             const drops: ItemDrop[] = [{ identifier: drop.identifier, count: drop.count }];
             dropAll(world, event.brokenBlock, drops);
-            if (drop.experience > 0 && event.correctTool !== false) {
-                world.spawnEntity(centerOf(event.brokenBlock.position), 'minecraft:xp_orb', { value: drop.experience });
-            }
+            dropBlockExperience(world, event, drop.experience);
         }
     }
 );

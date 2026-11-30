@@ -215,7 +215,11 @@ export class FamilyHarness {
      */
     public breakBlock(
         position: BlockPosition,
-        options: { readonly brokenBy?: HookActor | undefined; readonly itemStack?: HookItem } = {}
+        options: {
+            readonly brokenBy?: HookActor | undefined;
+            readonly itemStack?: HookItem;
+            readonly dropsExperience?: boolean;
+        } = {}
     ): void {
         const broken = this.block(position);
         this.dimension.set(position, 'minecraft:air');
@@ -223,7 +227,8 @@ export class FamilyHarness {
             block: broken,
             brokenBlock: broken,
             brokenBy: 'brokenBy' in options ? options.brokenBy : TEST_PLAYER,
-            itemStack: options.itemStack
+            itemStack: options.itemStack,
+            ...(options.dropsExperience === undefined ? {} : { dropsExperience: options.dropsExperience })
         });
     }
 

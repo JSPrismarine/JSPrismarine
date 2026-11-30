@@ -26,6 +26,7 @@ import { AIR } from '../identifiers';
 import { analogOutputOf } from '../rules/analog';
 import { containerSignal, spillContainer } from '../rules/container';
 import { isIgniter } from '../rules/heldItem';
+import { dropBlockExperience } from '../rules/experience';
 import { performPull, performPush, pistonFacing, planPush } from '../rules/piston';
 import {
     BUTTON_PRESS_TICKS,
@@ -552,6 +553,13 @@ const updateWire = (world: WorldActions, block: HookBlock): void => {
     for (const face of BLOCK_FACES) world.notifyNeighbors(offset(block.position, face));
 };
 
+/**
+ * The experience breaking a sculk sensor gives.
+ *
+ * @javaSource SculkSensorBlock.spawnAfterBreak
+ */
+const SCULK_SENSOR_EXPERIENCE = { min: 5, max: 5 } as const;
+
 /** The redstone components: wire, the two delays, the observer, both pistons and the rest. */
 export const redstoneFamily = defineFamily(
     'jsprismarine:redstone',
@@ -880,6 +888,10 @@ export const redstoneFamily = defineFamily(
             spillContainer(world, event.brokenBlock);
             if (bareName(event.brokenBlock.identifier) === 'jukebox') {
                 world.playRecord?.(event.brokenBlock.position, undefined);
+            }
+            // A sculk sensor gives 5 experience, as Java's `SculkSensorBlock.spawnAfterBreak` does.
+            if (bareName(event.brokenBlock.identifier).endsWith('sculk_sensor')) {
+                dropBlockExperience(world, event, SCULK_SENSOR_EXPERIENCE);
             }
             dropSelf(world, event.brokenBlock);
         }

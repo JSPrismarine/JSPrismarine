@@ -111,6 +111,7 @@
         "BiomeTags.WATER_ON_MAP_OUTLINES": "net/minecraft/tags/BiomeTags.WATER_ON_MAP_OUTLINES",
         "Block.canSupportCenter": "net/minecraft/world/level/block/Block.canSupportCenter(Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;)Z",
         "Block.fallOn": "net/minecraft/world/level/block/Block.fallOn(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/entity/Entity;D)V",
+        "Block.tryDropExperience": "net/minecraft/world/level/block/Block.tryDropExperience(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/util/valueproviders/IntProvider;)V",
         "Block.updateFromNeighbourShapes": "net/minecraft/world/level/block/Block.updateFromNeighbourShapes(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelAccessor;Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/level/block/state/BlockState;",
         "BlockBehaviour.getAnalogOutputSignal": "net/minecraft/world/level/block/state/BlockBehaviour.getAnalogOutputSignal(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;)I",
         "BlockItem.place": "net/minecraft/world/item/BlockItem.place(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/InteractionResult;",
@@ -815,6 +816,9 @@
         "SaplingBlock.advanceTree": "net/minecraft/world/level/block/SaplingBlock.advanceTree(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/util/RandomSource;)V",
         "ScaffoldingBlock.getDistance": "net/minecraft/world/level/block/ScaffoldingBlock.getDistance(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;)I",
         "ScatteredFeaturePiece.updateAverageGroundHeight": "net/minecraft/world/level/levelgen/structure/ScatteredFeaturePiece.updateAverageGroundHeight(Lnet/minecraft/world/level/LevelAccessor;Lnet/minecraft/world/level/levelgen/structure/BoundingBox;I)Z",
+        "SculkCatalystBlock.spawnAfterBreak": "net/minecraft/world/level/block/SculkCatalystBlock.spawnAfterBreak(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/item/ItemStack;Z)V",
+        "SculkSensorBlock.spawnAfterBreak": "net/minecraft/world/level/block/SculkSensorBlock.spawnAfterBreak(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/item/ItemStack;Z)V",
+        "SculkShriekerBlock.spawnAfterBreak": "net/minecraft/world/level/block/SculkShriekerBlock.spawnAfterBreak(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/item/ItemStack;Z)V",
         "SecondaryPoiSensor.SCAN_RATE": "net/minecraft/world/entity/ai/sensing/SecondaryPoiSensor.SCAN_RATE",
         "SegmentableBlock.getStateForPlacement": "net/minecraft/world/level/block/SegmentableBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;Lnet/minecraft/world/level/block/Block;Lnet/minecraft/world/level/block/state/properties/IntegerProperty;Lnet/minecraft/world/level/block/state/properties/EnumProperty;)Lnet/minecraft/world/level/block/state/BlockState;",
         "Sensing.hasLineOfSight": "net/minecraft/world/entity/ai/sensing/Sensing.hasLineOfSight(Lnet/minecraft/world/entity/Entity;)Z",
@@ -3876,6 +3880,9 @@
         "net/minecraft/world/level/block/Block.fallOn(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/entity/Entity;D)V": {
             "26.3": "sha256:b5601542756a00b8214dcf2e484ecf612a1e0401cf298d12a2889611421aea19"
         },
+        "net/minecraft/world/level/block/Block.tryDropExperience(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/util/valueproviders/IntProvider;)V": {
+            "26.3": "sha256:8bc6048bfa60603b7e71a730829734fc06d69c7821e679e00278893eae0d498a"
+        },
         "net/minecraft/world/level/block/Block.updateFromNeighbourShapes(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelAccessor;Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/level/block/state/BlockState;": {
             "26.3": "sha256:c4f6a3062fdf15a53ed8d190016691b80e5fd2dccf73f5d2e7642c74eca398a4",
             "26.4-pre-1": "sha256:c4f6a3062fdf15a53ed8d190016691b80e5fd2dccf73f5d2e7642c74eca398a4"
@@ -4386,6 +4393,15 @@
         },
         "net/minecraft/world/level/block/ScaffoldingBlock.getDistance(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;)I": {
             "26.3": "sha256:b12d42eae6c8efe3d696faf365505de8003d2ddfcf6c5fd6c9d6e78154573c05"
+        },
+        "net/minecraft/world/level/block/SculkCatalystBlock.spawnAfterBreak(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/item/ItemStack;Z)V": {
+            "26.3": "sha256:cbee3ec1ccf95533424818d3ca8b20a61e055c52550eafc1afe3101d9657282e"
+        },
+        "net/minecraft/world/level/block/SculkSensorBlock.spawnAfterBreak(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/item/ItemStack;Z)V": {
+            "26.3": "sha256:7186b95bebb9e1d9df2247ddd349c4e58b63cad2748f8ec18bede1142a20c71b"
+        },
+        "net/minecraft/world/level/block/SculkShriekerBlock.spawnAfterBreak(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/item/ItemStack;Z)V": {
+            "26.3": "sha256:5a5fa0146e93205bc865b013ae803bfab00b1380132b1a6165d2ba07e260972f"
         },
         "net/minecraft/world/level/block/SegmentableBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;Lnet/minecraft/world/level/block/Block;Lnet/minecraft/world/level/block/state/properties/IntegerProperty;Lnet/minecraft/world/level/block/state/properties/EnumProperty;)Lnet/minecraft/world/level/block/state/BlockState;": {
             "26.3": "sha256:be73ebbce79f03007b1b9c24137b3f32afa475fdfedbdf0e46c61a944004692a"

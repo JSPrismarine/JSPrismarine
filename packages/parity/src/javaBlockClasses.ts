@@ -1,5 +1,12 @@
 import type { JavaBehavior, JavaBehaviorKind } from './javaRegistryClasses.ts';
-import { javaBehaviorsOf, javaClassIsA, javaInterfacesOf, javaRegisteredClassOf } from './javaRegistryClasses.ts';
+import {
+    javaBehaviorsOf,
+    javaClassIsA,
+    javaInterfacesOf,
+    javaRegisteredClassOf,
+    javaRegisteredFactoryOperations
+} from './javaRegistryClasses.ts';
+import type { JavaOperation } from './javaClassFile.ts';
 
 /**
  * Java Edition's block classes, read out of the pinned server jar: which class each block id
@@ -38,6 +45,10 @@ const BLOCKS = {
  * the `WOOL` collection, `minecraft:waxed_exposed_cut_copper` by `CUT_COPPER`.
  */
 export const javaBlockClassOf = (javaId: string): string | undefined => javaRegisteredClassOf(BLOCKS, javaId);
+
+/** The calls and constants of the factory Java's `Blocks` builds a block with. */
+export const javaBlockFactoryOperations = (javaId: string): readonly JavaOperation[] =>
+    javaRegisteredFactoryOperations(BLOCKS, javaId);
 
 /**
  * The behavior kinds a Java block class can add to the plain block, by the hooks of

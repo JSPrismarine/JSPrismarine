@@ -1,7 +1,7 @@
 import { OPCODES } from '@jsprismarine/java-classfile/instructions';
 
-import type { JavaClass } from './javaClassFile.ts';
-import { pinnedJavaClassFile } from './javaClassFile.ts';
+import type { JavaClass, JavaOperation } from './javaClassFile.ts';
+import { javaOperations, pinnedJavaClassFile } from './javaClassFile.ts';
 
 /**
  * Readers for a Java registry class's static initializer (`Blocks`, `Items`) and for the hooks a
@@ -48,7 +48,13 @@ export interface JavaRegistryClass {
     readonly fallback: string;
 }
 
-const registrations = new Map<string, ReadonlyMap<string, string>>();
+interface Registrations {
+    readonly classes: ReadonlyMap<string, string>;
+    /** The factory handle each entry's registration passes, by field name, for an entry that has one. */
+    readonly factories: ReadonlyMap<string, string>;
+}
+
+const registrations = new Map<string, Registrations>();
 
 /**
  * Every field a registry class's static initializer stores an entry in, by the field's name in
@@ -57,20 +63,27 @@ const registrations = new Map<string, ReadonlyMap<string, string>>();
  * The initializer registers each entry as a key, an optional factory handle, a `register*` call
  * and a `putstatic`, so the class is the factory's, or else the helper's.
  */
-export const javaRegisteredClasses = (registry: JavaRegistryClass): ReadonlyMap<string, string> => {
+export const javaRegisteredClasses = (registry: JavaRegistryClass): ReadonlyMap<string, string> =>
+    registrationsOf(registry).classes;
+
+const registrationsOf = (registry: JavaRegistryClass): Registrations => {
     const cached = registrations.get(registry.owner);
     if (cached !== undefined) return cached;
     const parsed = pinnedJavaClassFile(registry.owner);
     if (parsed === undefined) throw new Error(`the server jar holds no ${registry.owner}.class`);
     const init = parsed.methods.find((method) => method.name === '<clinit>');
     const classes = new Map<string, string>();
+    const factories = new Map<string, string>();
     let created: string | undefined;
+    let factory: string | undefined;
     let helper: string | undefined;
     for (const instruction of init?.instructions ?? []) {
         const member = instruction.member === undefined ? undefined : splitMember(instruction.member);
         for (const handle of instruction.handles ?? []) {
             // A collection passes the registry's own `register` as a handle, which builds nothing.
-            if (!handle.startsWith(`${registry.owner}.register`)) created ??= createdClass(handle);
+            if (handle.startsWith(`${registry.owner}.register`)) continue;
+            created ??= createdClass(handle);
+            factory ??= handle;
         }
         if (
             instruction.opcode === OPCODES.INVOKESTATIC &&
@@ -87,12 +100,30 @@ export const javaRegisteredClasses = (registry: JavaRegistryClass): ReadonlyMap<
             const className =
                 created ?? (helper === undefined ? undefined : registry.helpers[helper]) ?? registry.fallback;
             classes.set(member.name.toLowerCase(), className);
+            if (factory !== undefined) factories.set(member.name.toLowerCase(), factory);
             created = undefined;
+            factory = undefined;
             helper = undefined;
         }
     }
-    registrations.set(registry.owner, classes);
-    return classes;
+    const read = { classes, factories };
+    registrations.set(registry.owner, read);
+    return read;
+};
+
+/**
+ * The calls and constants of the factory a registry entry is built by, in code order, such as the
+ * `UniformInt.of` an ore's experience range is built with, or none for an entry built without one.
+ */
+export const javaRegisteredFactoryOperations = (
+    registry: JavaRegistryClass,
+    javaId: string
+): readonly JavaOperation[] => {
+    const handle = registrationsOf(registry).factories.get(javaId.replace(/^minecraft:/, ''));
+    if (handle === undefined) return [];
+    const { owner, name } = splitMember(handle);
+    const method = pinnedJavaClassFile(owner)?.methods.find((candidate) => candidate.name === name);
+    return method === undefined ? [] : javaOperations(method);
 };
 
 /** The sixteen dye colors, longest first so `light_gray_` is stripped before `gray_` could be. */

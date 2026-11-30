@@ -175,6 +175,12 @@ export interface BlockBreakEvent extends BlockEvent {
     readonly itemStack: HookItem | undefined;
     /** Whether the held item satisfies this block's `requires_correct_tool` rule, when known. */
     readonly correctTool?: boolean;
+    /**
+     * Whether the break gives the block's experience, Java's `spawnAfterBreak` flag: a player in
+     * survival or adventure with the right tool. False for a creative break, and absent where the
+     * host does not say.
+     */
+    readonly dropsExperience?: boolean;
 }
 
 /**

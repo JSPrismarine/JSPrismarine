@@ -5,7 +5,8 @@
 import type { HookBlock } from '@jsprismarine/blocks';
 
 import { defineFamily } from '../family';
-import { centerOf, offset, opposite } from '../geometry';
+import { offset, opposite } from '../geometry';
+import { dropBlockExperience } from '../rules/experience';
 import { AIR, isLava } from '../identifiers';
 import { fluidNeighborChanged, fluidTick, spreadTicks } from '../rules/fluid';
 import { canFireSurvive, fireTick, fireTickDelay } from '../rules/fire';
@@ -196,6 +197,13 @@ export const portalFamily = defineFamily(
 /** How far a sculk catalyst spreads its charge. */
 export const SCULK_SPREAD_RANGE = 8;
 
+/** The experience breaking a sculk block gives, by bare name. */
+const SCULK_EXPERIENCE: Readonly<Record<string, number>> = {
+    sculk: 1,
+    sculk_shrieker: 5,
+    sculk_catalyst: 5
+};
+
 /** The sculk blocks: the catalyst, the shrieker, the sensor and the veins. */
 export const sculkFamily = defineFamily(
     'jsprismarine:sculk',
@@ -244,13 +252,17 @@ export const sculkFamily = defineFamily(
                 world.notifyNeighbors(event.block.position);
             }
         },
+        /**
+         * Sculk gives 1 experience, and a shrieker and a catalyst 5 each, beside what their loot
+         * drops.
+         *
+         * @javaSource SculkShriekerBlock.spawnAfterBreak
+         * @javaSource SculkCatalystBlock.spawnAfterBreak
+         */
         onBreak: (event, world) => {
-            if (bareName(event.brokenBlock.identifier) === 'sculk') {
-                if (event.correctTool !== false) {
-                    world.spawnEntity(centerOf(event.brokenBlock.position), 'minecraft:xp_orb', { value: 1 });
-                }
-                return;
-            }
+            const experience = SCULK_EXPERIENCE[bareName(event.brokenBlock.identifier)];
+            if (experience !== undefined) dropBlockExperience(world, event, { min: experience, max: experience });
+            if (bareName(event.brokenBlock.identifier) === 'sculk') return;
             dropSelf(world, event.brokenBlock);
         }
     }

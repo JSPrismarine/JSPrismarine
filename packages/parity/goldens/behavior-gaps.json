@@ -4218,6 +4218,21 @@
             "reason": "Potions.SWIFTNESS changed its bytecode in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/prismarine/src/entity/javaGoals.ts then.",
             "reference": "Java 26.4-pre-1"
         },
+        "preview:SculkCatalystBlock.spawnAfterBreak": {
+            "kind": "deferred",
+            "reason": "SculkCatalystBlock.spawnAfterBreak does not resolve: SculkCatalystBlock.spawnAfterBreak: net/minecraft/world/level/block/SculkCatalystBlock declares no spawnAfterBreak in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/block-behaviors/src/families/world.ts then.",
+            "reference": "Java 26.4-pre-1"
+        },
+        "preview:SculkSensorBlock.spawnAfterBreak": {
+            "kind": "deferred",
+            "reason": "SculkSensorBlock.spawnAfterBreak does not resolve: SculkSensorBlock.spawnAfterBreak: net/minecraft/world/level/block/SculkSensorBlock declares no spawnAfterBreak in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/block-behaviors/src/families/redstone.ts then.",
+            "reference": "Java 26.4-pre-1"
+        },
+        "preview:SculkShriekerBlock.spawnAfterBreak": {
+            "kind": "deferred",
+            "reason": "SculkShriekerBlock.spawnAfterBreak does not resolve: SculkShriekerBlock.spawnAfterBreak: net/minecraft/world/level/block/SculkShriekerBlock declares no spawnAfterBreak in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/block-behaviors/src/families/world.ts then.",
+            "reference": "Java 26.4-pre-1"
+        },
         "preview:SegmentableBlock.getStateForPlacement": {
             "kind": "deferred",
             "reason": "SegmentableBlock.getStateForPlacement changed its bytecode in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/block-behaviors/src/rules/javaPlacement.ts then.",
