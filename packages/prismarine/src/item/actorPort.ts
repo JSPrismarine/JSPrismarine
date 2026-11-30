@@ -768,14 +768,15 @@ export const createItemActorPort = (options: ItemActorPortOptions): ServerItemAc
     };
 
     return {
-        takeAmmo: (source, accepted, keeps) => {
+        takeAmmo: (source, accepted, keeps, heldOnly = []) => {
             const player = playerOf(source);
             if (player === undefined) return undefined;
             const inventory = player.getInventory();
             const creative = player.gamemode === Gametype.CREATIVE;
             for (const hand of ['offhand', 'mainhand'] as const) {
                 const held = inventory.equipment(hand);
-                if (held === null || !accepted.includes(held.getName())) continue;
+                if (held === null || (!accepted.includes(held.getName()) && !heldOnly.includes(held.getName())))
+                    continue;
                 if (!keeps(held.getName())) {
                     if (held.getAmount() > 1) inventory.setEquipmentCount(hand, held.getAmount() - 1);
                     else inventory.setEquipment(hand, null);

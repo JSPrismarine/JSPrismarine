@@ -408,7 +408,9 @@ export interface WorldActions {
     takeAmmo?(
         source: ItemSource,
         accepted: readonly string[],
-        keeps: (identifier: string) => boolean
+        keeps: (identifier: string) => boolean,
+        /** Ammo taken only from a hand, as a crossbow takes a firework rocket. */
+        heldOnly?: readonly string[]
     ): string | undefined;
     /** Everything a behavior reads about the world around it. */
     environment(): EnvironmentState;

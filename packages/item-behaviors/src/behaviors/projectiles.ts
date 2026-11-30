@@ -224,8 +224,16 @@ export const crossbowBehavior: ItemBehaviorSpec = {
             if (chargedWith(itemStack).length > 0) return undefined;
             if (useDuration < crossbowChargeTicks(itemStack)) return undefined;
 
+            // Java's `CrossbowItem.tryLoadProjectiles` loads what `Player.getProjectile` finds, a
+            // firework rocket only from a hand, and takes it unless the loader is creative.
+            const creative = context.world.stateOf(source).creative;
+            const ammo =
+                context.world.takeAmmo === undefined
+                    ? 'minecraft:arrow'
+                    : context.world.takeAmmo(source, BOW_AMMO, () => creative, ['minecraft:firework_rocket']);
+            if (ammo === undefined) return undefined;
             const loaded = itemStack.copy();
-            loaded.set('minecraft:charged_projectiles', [{ id: 'minecraft:arrow', count: 1 }]);
+            loaded.set('minecraft:charged_projectiles', [{ id: ammo, count: 1 }]);
             context.world.perform({
                 kind: 'play-sound',
                 sound: 'minecraft:item.crossbow.loading_end',

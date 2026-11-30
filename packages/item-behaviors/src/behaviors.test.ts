@@ -32,8 +32,8 @@ const world: WorldActions = {
     hardnessOf: (block) => current.hardnessOf(block),
     stateOf: (source) => current.stateOf(source),
     // A double with no inventory fires without ammo, as a host that cannot read one does.
-    takeAmmo: (source, accepted, keeps) =>
-        current.takeAmmo === undefined ? 'minecraft:arrow' : current.takeAmmo(source, accepted, keeps),
+    takeAmmo: (source, accepted, keeps, heldOnly) =>
+        current.takeAmmo === undefined ? 'minecraft:arrow' : current.takeAmmo(source, accepted, keeps, heldOnly),
     environment: () => current.environment(),
     targetOf: (source) => current.targetOf(source),
     boostMount: (source, item) => current.boostMount?.(source, item) ?? false,
@@ -421,6 +421,31 @@ describe('launchers and throwables', () => {
         quiver.push('minecraft:spectral_arrow');
         completeUse(infinity, 20);
         expect(left).toBe(0);
+    });
+
+    it('charges a crossbow only with ammo, and loads a rocket held in a hand', () => {
+        const recording = withWorld();
+        let found: string | undefined;
+        const asked: (readonly string[] | undefined)[] = [];
+        Object.assign(recording, {
+            takeAmmo: (
+                _source: unknown,
+                _accepted: readonly string[],
+                _keeps: unknown,
+                heldOnly?: readonly string[]
+            ) => {
+                asked.push(heldOnly);
+                return found;
+            }
+        });
+        expect(completeUse(stackOf('minecraft:crossbow'), 30)).toBeUndefined();
+
+        found = 'minecraft:firework_rocket';
+        const charged = completeUse(stackOf('minecraft:crossbow'), 30);
+        expect(charged?.stack?.get('minecraft:charged_projectiles')).toEqual([
+            { id: 'minecraft:firework_rocket', count: 1 }
+        ]);
+        expect(asked.at(-1)).toEqual(['minecraft:firework_rocket']);
     });
 
     it('refuses a draw too short to matter', () => {

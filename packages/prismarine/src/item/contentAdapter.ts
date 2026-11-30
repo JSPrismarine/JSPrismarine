@@ -94,7 +94,9 @@ export interface ItemActorPort {
     takeAmmo?(
         source: ItemSource,
         accepted: readonly string[],
-        keeps: (identifier: string) => boolean
+        keeps: (identifier: string) => boolean,
+        /** Ammo taken only from a hand, as a crossbow takes a firework rocket. */
+        heldOnly?: readonly string[]
     ): string | undefined;
     /** The entity an interaction landed on, or undefined when it landed on a block or nothing. */
     targetOf(source: ItemSource): ItemSource | undefined;
@@ -251,8 +253,12 @@ export const createContentItemGroup = (options: ContentItemGroupOptions): Conten
         ...(actors.takeAmmo === undefined
             ? {}
             : {
-                  takeAmmo: (source: ItemSource, accepted: readonly string[], keeps: (identifier: string) => boolean) =>
-                      actors.takeAmmo?.(source, accepted, keeps)
+                  takeAmmo: (
+                      source: ItemSource,
+                      accepted: readonly string[],
+                      keeps: (identifier: string) => boolean,
+                      heldOnly?: readonly string[]
+                  ) => actors.takeAmmo?.(source, accepted, keeps, heldOnly)
               }),
         targetOf: (source) => actors.targetOf(source),
         boostMount: (source, item) => actors.boostMount?.(source, item) ?? false,
