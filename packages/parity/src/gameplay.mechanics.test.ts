@@ -70,6 +70,7 @@ import { damageSourceOfType } from '@jsprismarine/prismarine/entity/damageTypes'
 import { FALL_GRACE, VOID_DAMAGE, VOID_DEPTH, VOID_INTERVAL } from '@jsprismarine/prismarine/entity/Environment';
 import { jumpBoostFallAllowance, land, trackFall } from '@jsprismarine/prismarine/entity/playerFall';
 import { luckOf } from '@jsprismarine/prismarine/entity/luck';
+import type { ServerContent } from '@jsprismarine/prismarine/content/ServerContent';
 import { anvilPreview } from '@jsprismarine/prismarine/enchantment/anvil';
 import { enchantingRows } from '@jsprismarine/prismarine/enchantment/enchantingTable';
 import { breathe } from '@jsprismarine/prismarine/entity/playerBreath';
@@ -750,6 +751,70 @@ const enchantingScenario: BehaviorScenario<GameplaySubject> = {
             // `EnchantmentMenu` blanks a row whose cost is under its number, counting from 1.
             if (bare.some((cost, row) => cost !== 0 && (cost > 8 || cost < row + 1)))
                 return `no bookshelves offer ${bare.join(', ')} with seed ${seed}, Java a blank or up to 8`;
+        }
+        return undefined;
+    }
+};
+
+/** One recipe a station mechanic runs, by its Java recipe file, and the input that should make it. */
+const STATION_RECIPES: Readonly<
+    Record<string, { readonly recipe: string; readonly input: Parameters<ServerContent['recipes']['matchAll']>[0] }>
+> = {
+    crafting: {
+        recipe: 'crafting_table',
+        input: {
+            station: 'crafting',
+            grid: {
+                width: 2,
+                height: 2,
+                slots: Array.from({ length: 4 }, () => ({ id: 'minecraft:oak_planks', count: 1 }))
+            }
+        }
+    },
+    smelting: {
+        recipe: 'iron_ingot_from_smelting_iron_ore',
+        input: { station: 'smelting', item: { id: 'minecraft:iron_ore', count: 1 } }
+    },
+    'campfire-cooking': {
+        recipe: 'cooked_beef_from_campfire_cooking',
+        input: { station: 'campfire_cooking', item: { id: 'minecraft:beef', count: 1 } }
+    },
+    stonecutting: {
+        recipe: 'stone_slab_from_stone_stonecutting',
+        input: { station: 'stonecutting', item: { id: 'minecraft:stone', count: 1 } }
+    }
+};
+
+const stationScenario: BehaviorScenario<GameplaySubject> = {
+    name: 'station-makes-its-recipe',
+    java: 'Each station makes what its Java recipe names, as many as it names, and a cooking recipe takes its cooking time and gives its experience.',
+    reference: "Java's recipe types and the vanilla datapack's recipe files",
+    subjects: () => Object.keys(STATION_RECIPES).map((id) => subject('mechanic', id)),
+    idOf: (entry) => entry.id,
+    aspects: () => ['behavior'],
+    run: (entry) => {
+        const station = STATION_RECIPES[entry.id.slice('mechanic/'.length)];
+        if (station === undefined) return 'no recipe is chosen for this station';
+        const file = join(unpackVanillaDatapack(), 'data', 'minecraft', 'recipe', `${station.recipe}.json`);
+        // Parsed JSON boundary: a vanilla recipe file.
+        const java: unknown = JSON.parse(readFileSync(file, 'utf-8'));
+        const result = isRecord(java) ? java['result'] : undefined;
+        const javaId = isRecord(result) ? result['id'] : undefined;
+        const javaCount = isRecord(result) && typeof result['count'] === 'number' ? result['count'] : 1;
+        const matched = serverContent()
+            .recipes.matchAll(station.input)
+            .find((match) => match.recipe.id === `minecraft:${station.recipe}`);
+        if (matched === undefined) return `the station makes nothing of the input for ${station.recipe}`;
+        if (matched.result.id !== javaId || matched.result.count !== javaCount)
+            return `it makes ${matched.result.count} ${matched.result.id}, Java ${javaCount} ${String(javaId)}`;
+        if (isRecord(java) && typeof java['cookingtime'] === 'number') {
+            const { recipe } = matched;
+            const cooking = 'cookingTime' in recipe ? recipe.cookingTime : undefined;
+            const experience = 'experience' in recipe ? recipe.experience : undefined;
+            if (cooking !== java['cookingtime'])
+                return `it cooks for ${String(cooking)} ticks, Java ${java['cookingtime']}`;
+            if (experience !== java['experience'])
+                return `it gives ${String(experience)} experience, Java ${String(java['experience'])}`;
         }
         return undefined;
     }
@@ -2187,6 +2252,7 @@ describeFamily(
                 scenarioGroup([freezingScenario]),
                 scenarioGroup([anvilScenario]),
                 scenarioGroup([enchantingScenario]),
+                scenarioGroup([stationScenario]),
                 scenarioGroup([hurtExhaustionScenario]),
                 scenarioGroup([difficultyScenario]),
                 scenarioGroup([damageTypeScenario]),
