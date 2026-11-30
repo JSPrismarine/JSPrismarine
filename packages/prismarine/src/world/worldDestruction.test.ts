@@ -431,6 +431,9 @@ describe('a block the world destroyed', () => {
             expect(drops().filter((drop) => drop.identifier === 'minecraft:kelp')).toEqual([]);
 
             await world.breakBlock(new Vector3(8, 63, 8));
+            // Java's kelp checks its support a tick after it changes, so the stalk falls a segment a tick.
+            expect(world.loadedBlockAt(8, 64, 8)?.name).toBe('minecraft:kelp');
+            runTicks(world, 2);
 
             expect(world.loadedBlockAt(8, 65, 8)?.name).toBe('minecraft:air');
             expect(drops().filter((drop) => drop.identifier === 'minecraft:kelp')).toEqual([
@@ -451,6 +454,7 @@ describe('a block the world destroyed', () => {
             place(chunk, { x: 8, y: 65, z: 8 }, 'minecraft:cave_vines_body_with_berries');
 
             await world.breakBlock(new Vector3(8, 67, 8));
+            runTicks(world, 2);
 
             expect(world.loadedBlockAt(8, 66, 8)?.name).toBe('minecraft:air');
             expect(world.loadedBlockAt(8, 65, 8)?.name).toBe('minecraft:air');

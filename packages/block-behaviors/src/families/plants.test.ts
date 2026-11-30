@@ -776,6 +776,21 @@ describe('bambooFamily', () => {
         expect(harness.dimension.identifierAt(fan)).toBe('minecraft:air');
     });
 
+    it('breaks kelp a tick after it loses its ground, and never holds it on magma', () => {
+        const harness = bindFamily(bambooFamily, 'minecraft:kelp');
+        const ground = { x: 0, y: 0, z: 0 };
+        harness.dimension.set(ground, 'minecraft:stone');
+        harness.dimension.set(plant, 'minecraft:kelp', { kelp_age: 0 });
+        harness.neighborChanged(plant, 'down');
+        expect(harness.dimension.scheduled).toEqual([]);
+
+        harness.dimension.set(ground, 'minecraft:magma');
+        harness.neighborChanged(plant, 'down');
+        expect(harness.dimension.scheduled).toEqual([{ position: plant, delay: 1 }]);
+        harness.tick(plant);
+        expect(harness.dimension.identifierAt(plant)).toBe(AIR);
+    });
+
     it("grows a kelp head up into water at Java's chance and leaves its body alone", () => {
         const harness = bindFamily(bambooFamily, 'minecraft:kelp');
         harness.dimension.set({ x: 0, y: 0, z: 0 }, 'minecraft:kelp', { kelp_age: 2 });
@@ -930,10 +945,13 @@ describe('climbingFamily: nether vines', () => {
         expect(harness.dimension.identifierAt({ x: 0, y: 2, z: 0 })).toBe(AIR);
     });
 
-    it('pops a twisting vine without a block below it and a weeping vine without one above', () => {
+    it('pops a twisting vine without a block below it and a weeping vine without one above, a tick later', () => {
         const twisting = bindFamily(climbingFamily, 'minecraft:twisting_vines');
         twisting.dimension.set(plant, 'minecraft:twisting_vines', { twisting_vines_age: 0 });
         twisting.neighborChanged(plant, 'down');
+        expect(twisting.dimension.identifierAt(plant)).toBe('minecraft:twisting_vines');
+        expect(twisting.dimension.scheduled).toEqual([{ position: plant, delay: 1 }]);
+        twisting.tick(plant);
         expect(twisting.dimension.identifierAt(plant)).toBe(AIR);
 
         const weeping = bindFamily(climbingFamily, 'minecraft:weeping_vines');
@@ -943,7 +961,17 @@ describe('climbingFamily: nether vines', () => {
         expect(weeping.dimension.identifierAt(plant)).toBe('minecraft:weeping_vines');
         weeping.dimension.set({ x: 0, y: 2, z: 0 }, AIR);
         weeping.neighborChanged(plant, 'up');
+        weeping.tick(plant);
         expect(weeping.dimension.identifierAt(plant)).toBe(AIR);
+    });
+
+    it('keeps a vine whose support came back before its tick', () => {
+        const weeping = bindFamily(climbingFamily, 'minecraft:weeping_vines');
+        weeping.dimension.set(plant, 'minecraft:weeping_vines', { weeping_vines_age: 0 });
+        weeping.neighborChanged(plant, 'up');
+        weeping.dimension.set({ x: 0, y: 2, z: 0 }, 'minecraft:netherrack');
+        weeping.tick(plant);
+        expect(weeping.dimension.identifierAt(plant)).toBe('minecraft:weeping_vines');
     });
 });
 

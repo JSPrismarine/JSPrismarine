@@ -27,6 +27,7 @@ import { cutsCleanly } from '../rules/heldItem';
 import {
     breakBlock,
     hasSupportedAttachment,
+    isAttachedToward,
     isFaceSturdyAt,
     isSolidSupport,
     MULTI_FACE_STATE,
@@ -125,6 +126,61 @@ const WEEPING_VINES_HEAD: GrowingPlantHead = {
 const NETHER_VINES: Readonly<Record<string, { readonly head: GrowingPlantHead; readonly support: BlockFace }>> = {
     twisting_vines: { head: TWISTING_VINES_HEAD, support: 'down' },
     weeping_vines: { head: WEEPING_VINES_HEAD, support: 'up' }
+};
+
+/** Kelp and the vines that grow a block at a time, by bare name. */
+const GROWING_PLANTS: Readonly<Record<string, GrowingPlantHead>> = {
+    kelp: KELP_HEAD,
+    twisting_vines: TWISTING_VINES_HEAD,
+    weeping_vines: WEEPING_VINES_HEAD,
+    ...Object.fromEntries([...CAVE_VINE_NAMES].map((name) => [name, CAVE_VINE_HEAD]))
+};
+
+/**
+ * Whether kelp or a vine can stay: more of the same plant on the side it grows from, or a sturdy
+ * face there, which kelp does not take from magma.
+ *
+ * @javaSource GrowingPlantBlock.canSurvive
+ * @javaSource KelpBlock.canAttachTo
+ */
+const growingPlantSurvives = (world: WorldActions, plant: HookBlock, head: GrowingPlantHead): boolean => {
+    const from = opposite(head.direction);
+    const attached = world.getBlock(offset(plant.position, from));
+    if (attached === undefined) return false;
+    const name = bareName(attached.identifier);
+    if (head.isPart(name)) return true;
+    if (head === KELP_HEAD && name === 'magma') return false;
+    return isAttachedToward(world, plant.position, from, 'full');
+};
+
+/**
+ * Kelp or a vine whose support changed checks it a tick later, so a severed plant falls a block
+ * a tick rather than all at once.
+ *
+ * @returns Whether the block is kelp or a vine, which no other rule handles.
+ * @javaSource GrowingPlantHeadBlock.updateShape
+ * @javaSource GrowingPlantBodyBlock.updateShape
+ */
+const checkGrowingPlantLater = (world: WorldActions, plant: HookBlock, face: BlockFace): boolean => {
+    const head = GROWING_PLANTS[bareName(plant.identifier)];
+    if (head === undefined) return false;
+    if (face === opposite(head.direction) && !growingPlantSurvives(world, plant, head)) {
+        world.scheduleTick(plant.position, 1);
+    }
+    return true;
+};
+
+/**
+ * Kelp or a vine still without support on its tick breaks.
+ *
+ * @returns Whether the block is kelp or a vine.
+ * @javaSource GrowingPlantBlock.tick
+ */
+const popUnsupportedGrowingPlant = (world: WorldActions, plant: HookBlock): boolean => {
+    const head = GROWING_PLANTS[bareName(plant.identifier)];
+    if (head === undefined) return false;
+    if (!growingPlantSurvives(world, plant, head)) popBlock(world, plant);
+    return true;
 };
 
 /** The side directions Bedrock packs into `vine_direction_bits`. */
@@ -294,15 +350,12 @@ export const cropFamily = defineFamily(
             advanceCounter(world, event.block, growth.state, growth.max, chance);
         },
         onBoneMeal: (event, world) => boneMealGrowth(world, event.block),
+        onTick: (event, world) => {
+            popUnsupportedGrowingPlant(world, event.block);
+        },
         onNeighborChanged: (event, world) => {
             const name = bareName(event.block.identifier);
-            if (CAVE_VINE_NAMES.has(name)) {
-                if (event.face !== 'up') return;
-                const above = world.getBlock(offset(event.block.position, 'up'));
-                if (above === undefined || CAVE_VINE_NAMES.has(bareName(above.identifier))) return;
-                popWithoutSupport(world, event.block, 'up');
-                return;
-            }
+            if (checkGrowingPlantLater(world, event.block, event.face)) return;
             if (name === 'sweet_berry_bush') {
                 if (event.face === 'down' && !hasPlantSupport(world, event.block)) popBlock(world, event.block);
                 return;
@@ -713,6 +766,7 @@ export const bambooFamily = defineFamily(
             advanceCounter(world, event.block, growth.state, growth.max, 1 / 7);
         },
         onNeighborChanged: (event, world) => {
+            if (checkGrowingPlantLater(world, event.block, event.face)) return;
             const name = bareName(event.block.identifier);
             if (name.includes('coral')) {
                 // Java's coral plants and fans need a sturdy face below, and a wall fan the wall it
@@ -737,12 +791,6 @@ export const bambooFamily = defineFamily(
                 return;
             }
             if (below !== undefined && below.identifier === event.block.identifier) return;
-            if (name === 'kelp') {
-                const supported =
-                    below !== undefined && (world.hasSturdyTopFace?.(below) ?? isSolidSupport(world, below.position));
-                if (!supported) popBlock(world, event.block);
-                return;
-            }
             if (name === 'bamboo') {
                 const supported =
                     below !== undefined &&
@@ -759,6 +807,7 @@ export const bambooFamily = defineFamily(
          * @javaSource CoralBlock.tick
          */
         onTick: (event, world) => {
+            if (popUnsupportedGrowingPlant(world, event.block)) return;
             const name = bareName(event.block.identifier);
             if (!name.includes('coral') || name.startsWith('dead_') || coralHasWater(world, event.block)) return;
             world.setBlock(event.block.position, sibling(event.block.identifier, `dead_${name}`), event.block.states);
@@ -820,16 +869,7 @@ export const climbingFamily = defineFamily(
                 }
                 return;
             }
-            const netherVine = NETHER_VINES[name];
-            if (netherVine !== undefined) {
-                // Held by the block it grows from, below a twisting vine and above a weeping one,
-                // or by more of the same vine.
-                if (event.face !== netherVine.support) return;
-                const support = world.getBlock(offset(event.block.position, netherVine.support));
-                if (support === undefined || bareName(support.identifier) === name) return;
-                popWithoutSupport(world, event.block, netherVine.support);
-                return;
-            }
+            if (checkGrowingPlantLater(world, event.block, event.face)) return;
             if (hasState(event.block, MULTI_FACE_STATE)) {
                 popUnsupportedMultiface(world, event.block, event.face);
                 return;
@@ -874,6 +914,7 @@ export const climbingFamily = defineFamily(
             if (event.face === 'up') popWithoutSupport(world, event.block, 'up');
         },
         onTick: (event, world) => {
+            if (popUnsupportedGrowingPlant(world, event.block)) return;
             if (!hasState(event.block, 'stability')) return;
             if (stateNumber(event.block, 'stability') >= 7) popBlock(world, event.block);
         },
