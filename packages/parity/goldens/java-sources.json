@@ -280,6 +280,8 @@
         "ComponentUtils.DEFAULT_SEPARATOR_TEXT": "net/minecraft/network/chat/ComponentUtils.DEFAULT_SEPARATOR_TEXT",
         "Consumable.STREAM_CODEC": "net/minecraft/world/item/component/Consumable.STREAM_CODEC",
         "ConsumeEffect.STREAM_CODEC": "net/minecraft/world/item/consume_effects/ConsumeEffect.STREAM_CODEC",
+        "CopperBulbBlock.checkAndFlip": "net/minecraft/world/level/block/CopperBulbBlock.checkAndFlip(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;)V",
+        "CopperBulbBlock.onPlace": "net/minecraft/world/level/block/CopperBulbBlock.onPlace(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Z)V",
         "CopperChestBlock.chestCanConnectTo": "net/minecraft/world/level/block/CopperChestBlock.chestCanConnectTo(Lnet/minecraft/world/level/block/state/BlockState;)Z",
         "CopperChestBlock.getLeastOxidizedChestOfConnectedBlocks": "net/minecraft/world/level/block/CopperChestBlock.getLeastOxidizedChestOfConnectedBlocks(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/level/block/state/BlockState;",
         "CopperChestBlock.updateShape": "net/minecraft/world/level/block/CopperChestBlock.updateShape(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/world/level/ScheduledTickAccess;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/util/RandomSource;)Lnet/minecraft/world/level/block/state/BlockState;",
@@ -3984,6 +3986,12 @@
         "net/minecraft/world/level/block/CommandBlock.tick(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/util/RandomSource;)V": {
             "26.3": "sha256:c778484264ff35dd69789bb83942b708949966178839f745b72fa93cdf2958dd",
             "26.4-pre-1": "sha256:c778484264ff35dd69789bb83942b708949966178839f745b72fa93cdf2958dd"
+        },
+        "net/minecraft/world/level/block/CopperBulbBlock.checkAndFlip(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;)V": {
+            "26.3": "sha256:6e81f444dd1c2930024556aa1c677c0dd501df8a594f7480b54590fa3e3dc6fc"
+        },
+        "net/minecraft/world/level/block/CopperBulbBlock.onPlace(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Z)V": {
+            "26.3": "sha256:ca83c2c0e0bd9df38b6adb24cb06a1fe50e9bfdaa5abcd873573ad3fa3af260e"
         },
         "net/minecraft/world/level/block/CopperChestBlock.chestCanConnectTo(Lnet/minecraft/world/level/block/state/BlockState;)Z": {
             "26.3": "sha256:4f8bd368dbf54223d055b2f8362a387976fa3c5d244b9ff4aa83ae66751eafc9"

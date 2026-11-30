@@ -1899,6 +1899,33 @@ const blockScenarios: readonly BehaviorScenario<BlockSubject>[] = [
         }
     },
     {
+        name: 'copper-bulb-latch',
+        java: 'A copper bulb flips its light on each rising edge of power and holds it while power stays or goes, and one placed where power already reaches it lights.',
+        reference: 'Java CopperBulbBlock.neighborChanged, onPlace and checkAndFlip',
+        subjects: () =>
+            Object.keys(blocksTable.blocks)
+                .filter((javaId) => javaBlockIsA(javaId, 'CopperBulbBlock'))
+                .flatMap((javaId) => subjectOf(javaId) ?? []),
+        idOf: (subject) => subject.javaId,
+        run: (subject) => {
+            const lit = (harness: FamilyHarness) => harness.dimension.stateAt(ORIGIN, 'lit') === true;
+            const harness = bind(subject);
+            harness.dimension.set(ORIGIN, subject.bedrock, { ...subject.states, lit: false, powered_bit: false });
+            harness.redstone(ORIGIN, 15);
+            if (!lit(harness)) return 'power arriving left it dark';
+            harness.redstone(ORIGIN, 0);
+            if (!lit(harness)) return 'power going put it out';
+            harness.redstone(ORIGIN, 15);
+            if (lit(harness)) return 'the next rising edge left it lit';
+
+            const powered = bind(subject);
+            Object.assign(powered.dimension, { redstonePower: () => 15 });
+            powered.dimension.set(ORIGIN, subject.bedrock, { ...subject.states, lit: false, powered_bit: false });
+            powered.place(ORIGIN);
+            return lit(powered) ? undefined : 'placed beside power it stayed dark';
+        }
+    },
+    {
         name: 'lamp-follows-power',
         java: 'A redstone lamp lights when powered and goes out when power is removed.',
         reference: 'Java RedstoneLampBlock neighborChanged',
@@ -2930,6 +2957,7 @@ const SCENARIO_ASPECTS: Readonly<Record<string, readonly string[]>> = {
     'cauldron-takes-a-drip': ['scheduled-tick'],
     'speleothem-grows': ['random-tick'],
     'lamp-follows-power': ['neighbor-update'],
+    'copper-bulb-latch': ['neighbor-update'],
     'wire-fades-from-its-source': ['neighbor-update'],
     'wire-climbs-a-step': ['neighbor-update'],
     'wire-draws-its-shape': ['neighbor-update'],

@@ -268,6 +268,20 @@ export const sculkFamily = defineFamily(
     }
 );
 
+/**
+ * A copper bulb is a latch: power arriving flips its light and plays the matching sound, and the
+ * light holds until the next rising edge.
+ *
+ * @javaSource CopperBulbBlock.checkAndFlip
+ */
+const flipCopperBulb = (world: WorldActions, bulb: HookBlock, powered: boolean): void => {
+    if (powered === stateBoolean(bulb, 'powered_bit')) return;
+    const lit = stateBoolean(bulb, 'lit');
+    const flipped = powered ? !lit : lit;
+    if (powered) world.playSound(bulb.position, flipped ? 'block.copper_bulb.turn_on' : 'block.copper_bulb.turn_off');
+    setStates(world, bulb, { powered_bit: powered, lit: flipped });
+};
+
 /** The copper blocks that are not a slab, a stair, a door, a trapdoor or bars. */
 export const copperFamily = defineFamily(
     'jsprismarine:copper',
@@ -278,14 +292,17 @@ export const copperFamily = defineFamily(
             weatherOnRandomTick(world, event.block);
         },
         onRedstoneUpdate: (event, world) => {
-            if (!hasState(event.block, 'powered_bit')) return;
-            const powered = event.power > 0;
-            const wasPowered = event.block.states['powered_bit'] === true;
-            if (powered === wasPowered) return;
-            // A copper bulb is a latch: it flips its light on the rising edge
-            // and holds it until the next one.
-            const lit = event.block.states['lit'] === true;
-            setStates(world, event.block, { powered_bit: powered, lit: powered ? !lit : lit });
+            if (hasState(event.block, 'powered_bit')) flipCopperBulb(world, event.block, event.power > 0);
+        },
+        /**
+         * A copper bulb placed where power already reaches it takes that as a rising edge and
+         * lights.
+         *
+         * @javaSource CopperBulbBlock.onPlace
+         */
+        onPlace: (event, world) => {
+            if (event.previous?.identifier === event.block.identifier || !hasState(event.block, 'powered_bit')) return;
+            flipCopperBulb(world, event.block, world.redstonePower(event.block.position) > 0);
         },
         onBreak: (event, world) => {
             dropSelf(world, event.brokenBlock);
