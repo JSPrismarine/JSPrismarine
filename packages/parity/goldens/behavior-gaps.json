@@ -1726,6 +1726,21 @@
             "reason": "A mob follows a player within its tempt_range attribute who holds an item its TemptGoal accepts, at the goal's speed. Observed: Java's minecraft:camel_husk registers no TemptGoal, but the server runs minecraft:behavior.tempt. Tracked in #3657.",
             "reference": "Java TemptGoal.canUse and each mob's tempt item predicate, read from the pinned jar, with the tempt_range attribute from the Java attribute dump"
         },
+        "java-goal-runs:minecraft:drowned/MoveToBlockGoal": {
+            "kind": "defect",
+            "reason": "Every goal a Java mob's class registers runs on the server. Observed: the server's minecraft:drowned runs none of minecraft:behavior.move_to_block for Java's Drowned$DrownedGoToBeachGoal. Tracked in #3518.",
+            "reference": "Java Mob.registerGoals, read from the pinned jar"
+        },
+        "java-goal-runs:minecraft:fox/MoveToBlockGoal": {
+            "kind": "defect",
+            "reason": "Every goal a Java mob's class registers runs on the server. Observed: the server's minecraft:fox runs none of minecraft:behavior.move_to_block for Java's Fox$FoxEatBerriesGoal. Tracked in #3518.",
+            "reference": "Java Mob.registerGoals, read from the pinned jar"
+        },
+        "java-goal-runs:minecraft:husk/MoveThroughVillageGoal": {
+            "kind": "defect",
+            "reason": "Every goal a Java mob's class registers runs on the server. Observed: the server's minecraft:husk runs none of minecraft:behavior.move_through_village for Java's MoveThroughVillageGoal. Tracked in #3518.",
+            "reference": "Java Mob.registerGoals, read from the pinned jar"
+        },
         "java-goal-runs:minecraft:mule/BreedGoal": {
             "kind": "intentional",
             "reason": "Java registers a BreedGoal for this horse, but its canMate is always false, so the goal never runs and leaving it out changes nothing.",
@@ -1741,6 +1756,11 @@
             "reason": "Java's Rabbit.setVariant adds this goal only to The Killer Bunny, its EVIL variant, which Bedrock does not have.",
             "reference": "Java Mob.registerGoals, read from the pinned jar"
         },
+        "java-goal-runs:minecraft:rabbit/MoveToBlockGoal": {
+            "kind": "defect",
+            "reason": "Every goal a Java mob's class registers runs on the server. Observed: the server's minecraft:rabbit runs none of minecraft:behavior.move_to_block for Java's Rabbit$RaidGardenGoal. Tracked in #3518.",
+            "reference": "Java Mob.registerGoals, read from the pinned jar"
+        },
         "java-goal-runs:minecraft:rabbit/NearestAttackableTargetGoal": {
             "kind": "intentional",
             "reason": "Java's Rabbit.setVariant adds this goal only to The Killer Bunny, its EVIL variant, which Bedrock does not have.",
@@ -1751,9 +1771,34 @@
             "reason": "Java registers a BreedGoal for this horse, but its canMate is always false, so the goal never runs and leaving it out changes nothing.",
             "reference": "Java Mob.registerGoals, read from the pinned jar"
         },
+        "java-goal-runs:minecraft:strider/MoveToBlockGoal": {
+            "kind": "defect",
+            "reason": "Every goal a Java mob's class registers runs on the server. Observed: the server's minecraft:strider runs none of minecraft:behavior.move_to_block for Java's Strider$StriderGoToLavaGoal. Tracked in #3518.",
+            "reference": "Java Mob.registerGoals, read from the pinned jar"
+        },
+        "java-goal-runs:minecraft:turtle/MoveToBlockGoal": {
+            "kind": "defect",
+            "reason": "Every goal a Java mob's class registers runs on the server. Observed: the server's minecraft:turtle runs none of minecraft:behavior.move_to_block for Java's Turtle$TurtleLayEggGoal. Tracked in #3518.",
+            "reference": "Java Mob.registerGoals, read from the pinned jar"
+        },
+        "java-goal-runs:minecraft:vindicator/Raider$HoldGroundAttackGoal": {
+            "kind": "defect",
+            "reason": "Every goal a Java mob's class registers runs on the server. Observed: the server's minecraft:vindicator runs none of minecraft:behavior.hold_ground for Java's Raider$HoldGroundAttackGoal. Tracked in #3518.",
+            "reference": "Java Mob.registerGoals, read from the pinned jar"
+        },
         "java-goal-runs:minecraft:zombie_horse/BreedGoal": {
             "kind": "intentional",
             "reason": "Java registers a BreedGoal for this horse, but its canMate is always false, so the goal never runs and leaving it out changes nothing.",
+            "reference": "Java Mob.registerGoals, read from the pinned jar"
+        },
+        "java-goal-runs:minecraft:zombie_villager/MoveThroughVillageGoal": {
+            "kind": "defect",
+            "reason": "Every goal a Java mob's class registers runs on the server. Observed: the server's minecraft:zombie_villager_v2 runs none of minecraft:behavior.move_through_village for Java's MoveThroughVillageGoal. Tracked in #3518.",
+            "reference": "Java Mob.registerGoals, read from the pinned jar"
+        },
+        "java-goal-runs:minecraft:zombie/MoveThroughVillageGoal": {
+            "kind": "defect",
+            "reason": "Every goal a Java mob's class registers runs on the server. Observed: the server's minecraft:zombie runs none of minecraft:behavior.move_through_village for Java's MoveThroughVillageGoal. Tracked in #3518.",
             "reference": "Java Mob.registerGoals, read from the pinned jar"
         },
         "jump-apex:minecraft:dolphin": {

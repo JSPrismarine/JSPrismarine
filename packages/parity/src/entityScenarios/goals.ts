@@ -2415,12 +2415,37 @@ const KILLER_BUNNY_GOALS: ReadonlySet<string> = new Set([
     'NearestAttackableTargetGoal'
 ]);
 
+/**
+ * Java goals no comparison above measures, with the Bedrock goals that do the same job. The pair
+ * only says the server runs a goal for the job; a comparison above, where one exists, is what
+ * holds its numbers to Java's.
+ */
+const GOAL_COUNTERPARTS: Readonly<Record<string, readonly string[]>> = {
+    MoveToBlockGoal: ['move_to_block'],
+    MoveThroughVillageGoal: ['move_through_village'],
+    Raider$RaiderMoveThroughVillageGoal: ['move_to_village'],
+    Raider$HoldGroundAttackGoal: ['hold_ground'],
+    AbstractCubeMob$CubeMobFloatGoal: ['slime_float'],
+    AbstractCubeMob$CubeMobRandomDirectionGoal: ['slime_random_direction'],
+    AbstractCubeMob$CubeMobKeepOnJumpingGoal: ['slime_keep_on_jumping'],
+    AbstractCubeMob$CubeMobAttackGoal: ['slime_attack'],
+    Ghast$RandomFloatAroundGoal: ['float_wander'],
+    Squid$SquidRandomMovementGoal: ['squid_idle', 'squid_move_away_from_ground'],
+    Squid$SquidFleeGoal: ['squid_flee'],
+    LlamaFollowCaravanGoal: ['follow_caravan'],
+    Guardian$GuardianAttackGoal: ['guardian_attack'],
+    OcelotAttackGoal: ['ocelotattack'],
+    Bee$BeeEnterHiveGoal: ['go_home']
+};
+
 /** The Bedrock goals a comparison pairs with a Java goal, by the Java classes each one names. */
 const pairedComponents = (goal: JavaGoal): readonly string[] =>
-    comparisons
-        .filter((comparison) => comparison.javaClasses.length > 0 && isGoal(goal, comparison.javaClasses))
-        .flatMap((comparison) => [comparison.aspect, ...(EQUIVALENT_GOALS[comparison.aspect] ?? [])])
-        .map((aspect) => `${PREFIX}${aspect}`);
+    [
+        ...comparisons
+            .filter((comparison) => comparison.javaClasses.length > 0 && isGoal(goal, comparison.javaClasses))
+            .flatMap((comparison) => [comparison.aspect, ...(EQUIVALENT_GOALS[comparison.aspect] ?? [])]),
+        ...(GOAL_COUNTERPARTS[goal.goal] ?? [])
+    ].map((aspect) => `${PREFIX}${aspect}`);
 
 /** The shared-goal scenarios: one per Bedrock goal this theme compares, and the brain mobs' check. */
 export const goalScenarios: readonly BehaviorScenario<EntitySubject>[] = [
