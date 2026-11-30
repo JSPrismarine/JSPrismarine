@@ -29,9 +29,9 @@ import {
     breakBlock,
     isFaceSturdyAt,
     isSolidSupport,
+    multifaceAttachesTo,
     popBlock,
-    popWithoutAttachment,
-    popWithoutSupport
+    popWithoutAttachment
 } from '../rules/support';
 import { bareName, hasState, setStates, sibling, stateNumber, stateString } from '../state';
 import type { WorldActions } from '../world';
@@ -196,6 +196,17 @@ const canPropagate = (world: WorldActions, at: BlockPosition): boolean =>
     canBeGrass(world, at) && fluidAt(world, offset(at, 'up'))?.kind !== 'water';
 
 /**
+ * Whether pale hanging moss holds: under more moss or a block whose underside it attaches to.
+ *
+ * @javaSource HangingMossBlock.canStayAtPosition
+ * @javaSource HangingMossBlock.updateShape
+ * @javaSource HangingMossBlock.tick
+ */
+const hangingMossHolds = (world: WorldActions, moss: HookBlock): boolean =>
+    world.getBlock(offset(moss.position, 'up'))?.identifier === moss.identifier ||
+    multifaceAttachesTo(world, moss.position, 'up');
+
+/**
  * Whether farmland or a dirt path can stay under the block above it: anything not solid, and for
  * farmland what the farmland tag keeps and for a path a fence gate.
  *
@@ -237,10 +248,11 @@ export const soilFamily = defineFamily(
                 return;
             }
             if (bareName(event.block.identifier) === 'pale_hanging_moss') {
-                // Java's HangingMossBlock hangs from more moss or a block with a sturdy underside.
-                if (event.face !== 'up') return;
-                const above = world.getBlock(offset(event.block.position, 'up'));
-                if (above?.identifier !== event.block.identifier) popWithoutSupport(world, event.block, 'up');
+                // Java's HangingMossBlock gives moss that lost its hold a tick to break on, and is a
+                // tip unless more moss hangs below it, whichever neighbor changed.
+                if (!hangingMossHolds(world, event.block)) world.scheduleTick(event.block.position, 1);
+                const below = world.getBlock(offset(event.block.position, 'down'));
+                setStates(world, event.block, { tip: below?.identifier !== event.block.identifier });
                 return;
             }
             // Java's farmland and path only look up: a solid block landing on them gives them a
@@ -261,6 +273,10 @@ export const soilFamily = defineFamily(
          */
         onTick: (event, world) => {
             const name = bareName(event.block.identifier);
+            if (name === 'pale_hanging_moss') {
+                if (!hangingMossHolds(world, event.block)) popBlock(world, event.block);
+                return;
+            }
             if (name === 'grass_path' || (name === 'farmland' && !tilledSoilSurvives(world, event.block))) {
                 world.setBlock(event.block.position, sibling(event.block.identifier, 'dirt'));
                 world.notifyNeighbors(event.block.position);

@@ -48,18 +48,35 @@ describe('soilFamily: farmland and dirt paths', () => {
 });
 
 describe('soilFamily: pale hanging moss', () => {
-    it('hangs from more moss or a block above, and pops with neither', () => {
+    it('hangs from more moss or a block above, and breaks a tick after it has neither', () => {
         const harness = bindFamily(soilFamily, 'minecraft:pale_hanging_moss');
         const moss = { x: 0, y: 1, z: 0 };
         harness.dimension.set({ x: 0, y: 2, z: 0 }, 'minecraft:pale_hanging_moss');
         harness.dimension.set(moss, 'minecraft:pale_hanging_moss', { tip: true });
 
         harness.neighborChanged(moss, 'up');
-        expect(harness.dimension.identifierAt(moss)).toBe('minecraft:pale_hanging_moss');
+        expect(harness.dimension.scheduled).toEqual([]);
 
         harness.dimension.set({ x: 0, y: 2, z: 0 }, 'minecraft:air');
-        harness.neighborChanged(moss, 'up');
+        harness.neighborChanged(moss, 'west');
+        expect(harness.dimension.scheduled).toEqual([{ position: moss, delay: 1 }]);
+        harness.tick(moss);
         expect(harness.dimension.identifierAt(moss)).toBe('minecraft:air');
+    });
+
+    it('is a tip unless more moss hangs below it', () => {
+        const harness = bindFamily(soilFamily, 'minecraft:pale_hanging_moss');
+        const moss = { x: 0, y: 1, z: 0 };
+        harness.dimension.set({ x: 0, y: 2, z: 0 }, 'minecraft:stone');
+        harness.dimension.set(moss, 'minecraft:pale_hanging_moss', { tip: true });
+        harness.dimension.set({ x: 0, y: 0, z: 0 }, 'minecraft:pale_hanging_moss', { tip: true });
+
+        harness.neighborChanged(moss, 'down');
+        expect(harness.dimension.stateAt(moss, 'tip')).toBe(false);
+
+        harness.dimension.set({ x: 0, y: 0, z: 0 }, 'minecraft:air');
+        harness.neighborChanged(moss, 'down');
+        expect(harness.dimension.stateAt(moss, 'tip')).toBe(true);
     });
 });
 
