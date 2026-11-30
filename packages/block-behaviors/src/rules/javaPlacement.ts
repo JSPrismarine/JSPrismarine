@@ -514,6 +514,43 @@ const javaNeighbor = (input: PlacementInput, face: BlockFace): JavaState | undef
 };
 
 /**
+ * Whether a vine can hang on a side of a position: against a block whose face there it can cover,
+ * or on a side the vine above already hangs on.
+ *
+ * @javaSource VineBlock.canSupportAtFace
+ * @javaSource VineBlock.isAcceptableNeighbour
+ */
+const vineHangsAt = (input: PlacementInput, side: BlockFace): boolean => {
+    if (side === 'down') return false;
+    if (multifaceAttachesTo(input.world, input.position, side)) return true;
+    if (side === 'up') return false;
+    const above = javaNeighbor(input, 'up');
+    return above?.name === 'minecraft:vine' && above.properties[side] === 'true';
+};
+
+/**
+ * A vine hangs on the first side nearest the look it can hang on, adding it to the vine already
+ * in place, which stays as it is when it has no side left to take.
+ *
+ * @javaSource VineBlock.getStateForPlacement
+ * @javaVerified vectors
+ */
+const vine: PlacementRule = (input, java) => {
+    const here = input.world.getBlock(input.position);
+    const existing = here === undefined ? undefined : javaStateOf(here.identifier, here.states);
+    const same = existing?.name === java.name;
+    const base =
+        existing !== undefined && same
+            ? existing
+            : withProperties(java, { up: 'false', north: 'false', south: 'false', west: 'false', east: 'false' });
+    for (const direction of nearestLookingDirections(input)) {
+        if (direction === 'down' || base.properties[direction] === 'true') continue;
+        if (vineHangsAt(input, direction)) return withProperties(base, { [direction]: 'true' });
+    }
+    return same ? base : null;
+};
+
+/**
  * Whether a tripwire connects to the block beside it on a side: more tripwire, or a tripwire hook
  * facing it.
  *
@@ -784,7 +821,8 @@ const RULES = {
     MultifaceBlock: multiface,
     HugeMushroomBlock: hugeMushroom,
     JigsawBlock: jigsaw,
-    TripWireBlock: tripwire
+    TripWireBlock: tripwire,
+    VineBlock: vine
 } as const satisfies Readonly<Record<string, PlacementRule>>;
 
 /** The name of a Java class with a rule here. */
@@ -849,7 +887,8 @@ const EXACT: Readonly<Record<string, PlacementRuleName>> = {
     red_mushroom_block: 'HugeMushroomBlock',
     mushroom_stem: 'HugeMushroomBlock',
     jigsaw: 'JigsawBlock',
-    tripwire: 'TripWireBlock'
+    tripwire: 'TripWireBlock',
+    vine: 'VineBlock'
 };
 
 /** Suffix rules, longest first so a wall variant wins over its standing block. */

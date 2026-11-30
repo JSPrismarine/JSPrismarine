@@ -968,6 +968,9 @@
         "VillagerProfession.NITWIT": "net/minecraft/world/entity/npc/villager/VillagerProfession.NITWIT",
         "VillagerProfession.NONE": "net/minecraft/world/entity/npc/villager/VillagerProfession.NONE",
         "Vindicator.DOOR_BREAKING_PREDICATE": "net/minecraft/world/entity/monster/illager/Vindicator.DOOR_BREAKING_PREDICATE",
+        "VineBlock.canSupportAtFace": "net/minecraft/world/level/block/VineBlock.canSupportAtFace(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;)Z",
+        "VineBlock.getStateForPlacement": "net/minecraft/world/level/block/VineBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;",
+        "VineBlock.isAcceptableNeighbour": "net/minecraft/world/level/block/VineBlock.isAcceptableNeighbour(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;)Z",
         "WallBannerBlock.canSurvive": "net/minecraft/world/level/block/WallBannerBlock.canSurvive(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;)Z",
         "WallBannerBlock.getStateForPlacement": "net/minecraft/world/level/block/WallBannerBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;",
         "WallBlock.shouldRaisePost": "net/minecraft/world/level/block/WallBlock.shouldRaisePost(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/phys/shapes/VoxelShape;)Z",
@@ -4188,6 +4191,15 @@
         "net/minecraft/world/level/block/VaultBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;": {
             "26.3": "sha256:d819532d0fb4beea63b21bdb7d15116449454bbc13fe1d0f6f123ed327361350",
             "26.4-pre-1": "sha256:d819532d0fb4beea63b21bdb7d15116449454bbc13fe1d0f6f123ed327361350"
+        },
+        "net/minecraft/world/level/block/VineBlock.canSupportAtFace(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;)Z": {
+            "26.3": "sha256:3cca45f8370021a37158f9cb1bf404c792f15d91ea155e5d81ab31e23e7705f7"
+        },
+        "net/minecraft/world/level/block/VineBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;": {
+            "26.3": "sha256:b93b6728f12cad9545523eecdf0b20974aa1bc6659a611a3690a17b9acd85e51"
+        },
+        "net/minecraft/world/level/block/VineBlock.isAcceptableNeighbour(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;)Z": {
+            "26.3": "sha256:b270601be41ca5e7128130d1b93699e711ba38fd12faa435e0edae335a79f0f7"
         },
         "net/minecraft/world/level/block/WallBannerBlock.canSurvive(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;)Z": {
             "26.3": "sha256:eb271c117e782f36839a569fad012ab56381269b7f007387759ead3814feda4f",
