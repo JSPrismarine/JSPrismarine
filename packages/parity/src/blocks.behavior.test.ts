@@ -1312,11 +1312,12 @@ const blockScenarios: readonly BehaviorScenario<BlockSubject>[] = [
         name: 'copper-waxes',
         java: 'Honeycomb seals a copper block into its waxed form, which keeps its oxidation stage.',
         reference: 'Java HoneycombItem.WAXABLES',
-        // Java waxes a door or trapdoor only for a sneaking player, which the harness cannot send.
+        // Java waxes a door, a trapdoor or a chest only for a sneaking player, since a click
+        // without sneaking opens it, and the harness cannot send a sneaking click.
         subjects: () =>
             weatheringCopper()
                 .map((chain) => chain.subject)
-                .filter((subject) => !/_(door|trapdoor)$/.test(subject.javaId)),
+                .filter((subject) => !/_(door|trapdoor|chest)$/.test(subject.javaId)),
         idOf: (subject) => subject.javaId,
         run: (subject) => {
             const waxed = subjectOf(`minecraft:waxed_${subject.javaId.replace('minecraft:', '')}`);
