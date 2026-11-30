@@ -3,7 +3,7 @@
  * server's own storm.
  */
 import type { ContentPosition } from '@jsprismarine/prismarine/content/world/adapter';
-import { THUNDER_ODDS, tickThunder } from '@jsprismarine/prismarine/world/thunder';
+import { LIGHTNING_ROD_REACH, THUNDER_ODDS, tickThunder } from '@jsprismarine/prismarine/world/thunder';
 import type { ThunderWorld } from '@jsprismarine/prismarine/world/thunder';
 
 import type { BehaviorScenario } from './behaviorScenarios.ts';
@@ -39,6 +39,7 @@ const storm = (draws: readonly number[], overrides: Partial<ThunderWorld> = {}) 
         minY: () => -64,
         maxY: () => 320,
         motionBlockingY: () => 64,
+        lightningRodNear: () => undefined,
         livingUnderSky: () => [],
         isRainingAt: () => true,
         regionalDifficulty: () => 2,
@@ -74,6 +75,16 @@ export const thunderScenarios: readonly BehaviorScenario<LightningSubject>[] = [
             if (tickThunder(miss.world, 0, 0)) return 'a losing roll struck';
             const dry = storm([0, 0, 0], { isRainingAt: () => false });
             if (tickThunder(dry.world, 0, 0)) return 'it struck where the rain does not fall';
+
+            if (!serverLevelNumbers('findLightningRod').includes(LIGHTNING_ROD_REACH))
+                return `Java's findLightningRod no longer reaches ${LIGHTNING_ROD_REACH} blocks`;
+            const nearRod = { x: 30, y: 70, z: 30 };
+            const drawnToRod = storm([0, 0, 0, 0.99], {
+                lightningRodNear: () => nearRod,
+                livingUnderSky: () => [{ x: 0, y: 64, z: 0 }]
+            });
+            tickThunder(drawnToRod.world, 0, 0);
+            if (drawnToRod.struck[0]?.at.y !== nearRod.y + 1) return 'a lightning rod in reach did not draw the bolt';
 
             const cow = { x: 3, y: 90, z: -3 };
             const drawn = storm([0, 0, 0, 0, 0.99], { livingUnderSky: () => [cow] });
