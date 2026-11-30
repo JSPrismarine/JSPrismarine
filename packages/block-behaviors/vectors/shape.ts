@@ -57,6 +57,11 @@ export interface ShapeRunner {
     readonly familyOf: (identifier: string) => BlockFamily | undefined;
     /** The server's own reaction after the family's, such as popping a plant with nothing under it. */
     readonly engine?: (dimension: VoxelDimension, at: BlockPosition) => void;
+    /**
+     * Gives the world what the server's host answers that a bare voxel world cannot, such as the
+     * shape a wire draws, before the update runs.
+     */
+    readonly host?: (dimension: VoxelDimension) => void;
 }
 
 const FACES: readonly BlockFace[] = ['down', 'up', 'north', 'south', 'west', 'east'];
@@ -120,6 +125,7 @@ const portAfter = (group: ShapeGroup, member: string, update: ShapeUpdate, runne
         isFaceSturdy: (block: HookBlock, side: BlockFace, type: SupportType) =>
             supportOf(block)?.isFaceSturdy(side, type) ?? false
     });
+    runner.host?.(dimension);
     harness?.neighborChanged(at, update.direction);
     runner.engine?.(dimension, at);
     const block = dimension.block(at);

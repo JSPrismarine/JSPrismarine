@@ -7,6 +7,8 @@ import {
 } from '@jsprismarine/block-behaviors';
 import type { FamilyHarness } from '@jsprismarine/block-behaviors';
 import { createVoxelWorld } from '@jsprismarine/block-behaviors';
+import { wireShapeOf } from '@jsprismarine/engine-systems';
+import type { WorldAccess } from '@jsprismarine/engine-systems';
 import { analogOutputOf } from '@jsprismarine/block-behaviors/rules/analog';
 import { ROD_POWER_TICKS, strikeLightning } from '@jsprismarine/block-behaviors/rules/lightning';
 import {
@@ -485,6 +487,9 @@ const familyOfBedrock = (identifier: string) => {
     return VANILLA_BLOCK_FAMILIES.find((candidate) => candidate.name === name);
 };
 
+/** Java's dot: a lone wire clicked so that it draws, and powers, no side. */
+const REDSTONE_DOT = 'minecraft:redstone_wire[east=none,north=none,power=0,south=none,west=none]';
+
 const shapeVectorMismatches = new Map<string, readonly ShapeMismatch[]>();
 
 /** A shape vector block's updates that differ from Java's, computed once for the row and its classification. */
@@ -497,6 +502,20 @@ const shapeMismatchesOf = (javaId: string): readonly ShapeMismatch[] => {
             ? []
             : shapeMismatches(group, javaId, {
                   familyOf: familyOfBedrock,
+                  // The server's host works out the shape a wire draws from its surroundings.
+                  host: (dimension) => {
+                      const engine: WorldAccess = {
+                          getBlock: (position) => {
+                              const block = dimension.block(position);
+                              return { name: block.identifier, states: block.states };
+                          },
+                          setBlock: (position, to) => dimension.set(position, to.name, to.states),
+                          getBlockEntityData: () => undefined
+                      };
+                      Object.assign(dimension, {
+                          redstoneWireShape: (position: BlockPosition) => wireShapeOf(engine, position)
+                      });
+                  },
                   // The server's BlockPhysics pops a block that rests on the ground once nothing
                   // is under it, beside what the block's family does.
                   engine: (dimension, at) => {
@@ -2229,7 +2248,15 @@ const blockScenarios: readonly BehaviorScenario<BlockSubject>[] = [
             const group = SHAPE_VECTOR_BLOCKS.get(subject.javaId);
             const total = group === undefined ? 0 : updateCount(group);
             return `${mismatches.length} of ${total} updates differ, first ${describeUpdate(first.update)}: Java ${first.java}, port ${first.port}`;
-        }
+        },
+        classify: (subject) =>
+            subject.javaId === 'minecraft:redstone_wire' &&
+            shapeMismatchesOf(subject.javaId).every(({ update }) => update.state === REDSTONE_DOT)
+                ? {
+                      kind: 'intentional',
+                      reason: "Every difference starts from a dot, a wire with no side drawn, which a Java player makes by clicking a lone wire. Bedrock has no such toggle, so the server's wires are always the cross Java places and never reach a dot."
+                  }
+                : undefined
     },
     {
         name: 'signal-vectors',
