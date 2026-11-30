@@ -233,3 +233,18 @@ export const javaBlockEntityTypeForBedrockBlock = (blockIdentifier: string): str
 
 /** Every Java block entity type this server has a Bedrock id for, for a coverage check. */
 export const javaBlockEntityTypesWithBedrockIds = (): readonly string[] => Object.keys(BY_JAVA_TYPE);
+
+/**
+ * Whether the block entity standing at a position outlives a write that turns one block into
+ * another. Java keeps it across a change of state of one block, and across a change of block
+ * only where the block allows it, as a copper chest does for every copper chest. Bedrock spells
+ * some of Java's states as blocks of their own, a lit furnace or each copper chest's stage, so
+ * the test is that Bedrock files both blocks under one block entity id.
+ *
+ * @javaSee BlockBehaviour.shouldChangedStateKeepBlockEntity
+ * @javaSee CopperChestBlock.shouldChangedStateKeepBlockEntity
+ */
+export const keepsBlockEntity = (from: string, to: string): boolean => {
+    const id = bedrockBlockEntityIdOf(from);
+    return id !== undefined && id === bedrockBlockEntityIdOf(to);
+};

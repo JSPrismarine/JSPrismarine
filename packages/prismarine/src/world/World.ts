@@ -11,6 +11,7 @@ import { ActorEvent, Gametype, LevelEvent, LevelSoundEvent } from '@jsprismarine
 import { writeBlockEntity } from '../blockentity/blockEntityWrite';
 import { blockEntityChanges, blockEntityValueOf, withBlockEntityField } from '../blockentity/blockEntityLog';
 import { BlockEntityRegistry } from '../blockentity/BlockEntityRegistry';
+import { keepsBlockEntity } from '../blockentity/bedrockBlockEntityIds';
 import { BlockView } from '../entity/ai/BlockView';
 import type { NBTTagCompound } from '@jsprismarine/nbt';
 import type { LevelStem } from '@jsprismarine/worldgen';
@@ -3441,15 +3442,23 @@ export class World implements Service {
 
         // Read before the write: the light engine's decrease wave needs what stood here.
         const previous = chunk.getBlock(x, y, z);
+        const standing = chunk.getBlockEntity(x, y, z);
         const log = this.blockLog();
         if (log !== undefined) {
             // The write clears the block entity standing here. Logged before the block, so an undo,
             // which runs newest first, puts the block back before its block entity.
-            const standing = chunk.getBlockEntity(x, y, z);
             if (standing !== null) this.logBlockEntity(log, x, y, z, standing.toNBT(), null);
             log.writtenBlock(x, y, z, 0, previousRuntimeId, runtimeId);
         }
         chunk.setBlockRuntimeId(x & 0xf, y, z & 0xf, runtimeId);
+        if (standing !== null && keepsBlockEntity(previous.name, chunk.getBlock(x, y, z).name)) {
+            // Java keeps a block entity across a change to a block of its own type: a barrel
+            // opening, a furnace lighting, a copper chest waxed or oxidized. Logged after the
+            // block, so replication sends it to clients that dropped theirs with the old block,
+            // and an undo takes it away again before the block goes back.
+            chunk.restoreBlockEntity(standing);
+            if (log !== undefined) this.logBlockEntity(log, x, y, z, null, standing.toNBT());
+        }
         const next = this.blockChanged(chunk, x, y, z, previous, previousRuntimeId, runtimeId);
         const listeners = this.blockWriteListeners;
         if (listeners !== undefined && listeners.size > 0) {

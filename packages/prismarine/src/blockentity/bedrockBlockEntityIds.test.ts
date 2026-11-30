@@ -4,7 +4,8 @@ import {
     bedrockBlockEntityIdForJavaType,
     bedrockBlockEntityIdOf,
     javaBlockEntityTypeForBedrockBlock,
-    javaBlockEntityTypesWithBedrockIds
+    javaBlockEntityTypesWithBedrockIds,
+    keepsBlockEntity
 } from './bedrockBlockEntityIds';
 
 describe('bedrockBlockEntityIdOf', () => {
@@ -150,5 +151,18 @@ describe('javaBlockEntityTypeForBedrockBlock', () => {
         // Bedrock files a block entity on both; Java keeps neither in `block_entity_type`.
         expect(javaBlockEntityTypeForBedrockBlock('minecraft:bed')).toBeUndefined();
         expect(javaBlockEntityTypeForBedrockBlock('minecraft:flower_pot')).toBeUndefined();
+    });
+});
+
+describe('keepsBlockEntity', () => {
+    it('keeps a block entity across blocks Bedrock files under one id, as a furnace lighting or copper waxing', () => {
+        expect(keepsBlockEntity('minecraft:furnace', 'minecraft:lit_furnace')).toBe(true);
+        expect(keepsBlockEntity('minecraft:copper_chest', 'minecraft:waxed_weathered_copper_chest')).toBe(true);
+        expect(keepsBlockEntity('minecraft:barrel', 'minecraft:barrel')).toBe(true);
+    });
+
+    it('drops it for another kind of block, or a block that keeps none', () => {
+        expect(keepsBlockEntity('minecraft:chest', 'minecraft:furnace')).toBe(false);
+        expect(keepsBlockEntity('minecraft:stone', 'minecraft:stone')).toBe(false);
     });
 });

@@ -48,6 +48,7 @@ const fakeWorld = (initial: BlockState, { id = 1, dropName = initial.name } = {}
         getMinY: () => -64,
         getMaxY: () => 319,
         getBlockRuntimeId: () => BlockRuntimeIds.get(current),
+        getBlockEntity: () => null,
         setBlockRuntimeId: (_x: number, _y: number, _z: number, runtimeId: number) => {
             current = BlockRuntimeIds.getState(runtimeId) ?? new BlockState('minecraft:air');
         }
