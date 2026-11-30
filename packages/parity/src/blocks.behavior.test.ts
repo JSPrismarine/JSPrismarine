@@ -1279,6 +1279,46 @@ const blockScenarios: readonly BehaviorScenario<BlockSubject>[] = [
         }
     },
     {
+        name: 'leaves-distance',
+        java: 'Leaves keep their distance from the nearest log through other leaves up to 7, which their scheduled tick sets after a neighbor changes: a leaf six from a log stays, one seven away decays on a random tick, and one whose log is gone decays.',
+        reference: 'Java LeavesBlock.tick, updateDistance and decaying',
+        subjects: () => tagMembers('minecraft:leaves'),
+        idOf: (subject) => subject.javaId,
+        run: (subject) => {
+            const leaf = { ...subject.states, persistent_bit: false, update_bit: true };
+            const line = (count: number) => {
+                const harness = bind(subject);
+                harness.dimension.set(ORIGIN, 'minecraft:oak_log');
+                for (let step = 1; step <= count; step += 1) {
+                    harness.dimension.set({ ...ORIGIN, x: ORIGIN.x + step }, subject.bedrock, leaf);
+                }
+                harness.dimension.queueRandom(...Array.from({ length: 16 }, () => 0.99));
+                return harness;
+            };
+            const six = line(6);
+            const sixth = { ...ORIGIN, x: ORIGIN.x + 6 };
+            six.neighborChanged(sixth, 'west');
+            six.tick(sixth);
+            six.randomTick(sixth);
+            if (six.dimension.identifierAt(sixth) !== subject.bedrock) return 'a leaf six from a log decayed';
+
+            const seven = line(7);
+            const seventh = { ...ORIGIN, x: ORIGIN.x + 7 };
+            seven.neighborChanged(seventh, 'west');
+            seven.tick(seventh);
+            seven.randomTick(seventh);
+            if (seven.dimension.identifierAt(seventh) === subject.bedrock) return 'a leaf seven from a log stayed';
+
+            const cut = line(1);
+            const first = { ...ORIGIN, x: ORIGIN.x + 1 };
+            cut.dimension.set(ORIGIN, 'minecraft:air');
+            cut.neighborChanged(first, 'west');
+            cut.tick(first);
+            cut.randomTick(first);
+            return cut.dimension.identifierAt(first) === subject.bedrock ? 'a leaf whose log went stayed' : undefined;
+        }
+    },
+    {
         name: 'lamp-follows-power',
         java: 'A redstone lamp lights when powered and goes out when power is removed.',
         reference: 'Java RedstoneLampBlock neighborChanged',
@@ -2284,6 +2324,7 @@ const SCENARIO_ASPECTS: Readonly<Record<string, readonly string[]>> = {
     'grass-spread': ['random-tick'],
     'growing-plant-head': ['random-tick'],
     'leaves-decay': ['random-tick'],
+    'leaves-distance': ['scheduled-tick', 'neighbor-update'],
     'lamp-follows-power': ['neighbor-update'],
     'wire-fades-from-its-source': ['neighbor-update'],
     'wire-climbs-a-step': ['neighbor-update'],
