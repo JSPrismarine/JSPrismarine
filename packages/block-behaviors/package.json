@@ -26,6 +26,11 @@
                 "import": "./dist/rules/container.js",
                 "module": "./dist/rules/container.js"
             },
+            "./rules/dripstone": {
+                "types": "./dist/rules/dripstone.d.ts",
+                "import": "./dist/rules/dripstone.js",
+                "module": "./dist/rules/dripstone.js"
+            },
             "./rules/fluid": {
                 "types": "./dist/rules/fluid.d.ts",
                 "import": "./dist/rules/fluid.js",
@@ -83,6 +88,10 @@
         "./rules/container": {
             "jsprismarine:dist": "./dist/rules/container.js",
             "default": "./src/rules/container.ts"
+        },
+        "./rules/dripstone": {
+            "jsprismarine:dist": "./dist/rules/dripstone.js",
+            "default": "./src/rules/dripstone.ts"
         },
         "./rules/fluid": {
             "jsprismarine:dist": "./dist/rules/fluid.js",

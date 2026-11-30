@@ -4218,6 +4218,21 @@
             "reason": "PlayerList.respawn changed its bytecode in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/prismarine/src/player/PlayerSession.ts then.",
             "reference": "Java 26.4-pre-1"
         },
+        "preview:PointedDripstoneBlock.getCauldronFillFluidType": {
+            "kind": "deferred",
+            "reason": "PointedDripstoneBlock.getCauldronFillFluidType changed its bytecode in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/block-behaviors/src/rules/dripstone.ts then.",
+            "reference": "Java 26.4-pre-1"
+        },
+        "preview:PointedDripstoneBlock.getFluidAboveStalactite": {
+            "kind": "deferred",
+            "reason": "PointedDripstoneBlock.getFluidAboveStalactite changed its bytecode in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/block-behaviors/src/rules/dripstone.ts then.",
+            "reference": "Java 26.4-pre-1"
+        },
+        "preview:PointedDripstoneBlock.maybeTransferFluid": {
+            "kind": "deferred",
+            "reason": "PointedDripstoneBlock.maybeTransferFluid changed its bytecode in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/block-behaviors/src/rules/dripstone.ts then.",
+            "reference": "Java 26.4-pre-1"
+        },
         "preview:PoiTypes.HOME": {
             "kind": "deferred",
             "reason": "PoiTypes.HOME changed its bytecode in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/prismarine/src/entity/data/poi.ts then.",
@@ -4291,6 +4306,11 @@
         "preview:SkeletonTrapGoal.tick": {
             "kind": "deferred",
             "reason": "SkeletonTrapGoal.tick changed its bytecode in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/entity-goals/src/goals/specials.ts then.",
+            "reference": "Java 26.4-pre-1"
+        },
+        "preview:SpeleothemBlock.findTip": {
+            "kind": "deferred",
+            "reason": "SpeleothemBlock.findTip changed its bytecode in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/block-behaviors/src/rules/dripstone.ts then.",
             "reference": "Java 26.4-pre-1"
         },
         "preview:SpeleothemBlock.getStateForPlacement": {

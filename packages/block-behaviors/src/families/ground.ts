@@ -15,7 +15,9 @@ import {
     fallStalactite,
     isDripstone,
     placedTipDirection,
-    tipDirectionOf
+    cauldronTakesDrip,
+    tipDirectionOf,
+    transferDripstoneFluid
 } from '../rules/dripstone';
 import { FALL_DELAY, fallOneStep, isFallingBlock, scheduleFall } from '../rules/gravity';
 import { hasSilkTouch } from '../rules/heldItem';
@@ -414,7 +416,7 @@ const placeDripstone = (world: WorldActions, event: BlockPlaceEvent): void => {
 /** Dripstone, the sulfur spike, amethyst and budding amethyst. */
 export const dripstoneFamily = defineFamily(
     'jsprismarine:dripstone',
-    'Points placed dripstone and sulfur spikes away from where the placer looks, joins them into columns, drops a stalactite that lost its support and pops a stalagmite or an amethyst bud without the block it grows from, grows an amethyst bud on a free face of a budding block, advances a bud a stage, and drops shards from a cluster.',
+    'Points placed dripstone and sulfur spikes away from where the placer looks, joins them into columns, drops a stalactite that lost its support and pops a stalagmite or an amethyst bud without the block it grows from, drips the water or lava above a stalactite into a cauldron below it and dries mud above it into clay, grows an amethyst bud on a free face of a budding block, advances a bud a stage, and drops shards from a cluster.',
     {
         /**
          * A thrown trident fast enough breaks pointed dripstone and a sulfur spike, and a
@@ -437,6 +439,10 @@ export const dripstoneFamily = defineFamily(
         onRandomTick: (event, world) => {
             const name = bareName(event.block.identifier);
 
+            if (name === 'pointed_dripstone') {
+                transferDripstoneFluid(world, event.block, world.random(), cauldronTakesDrip);
+                return;
+            }
             if (name === 'budding_amethyst') {
                 if (world.random() >= 1 / 5) return;
                 const first = AMETHYST_STAGES[0];

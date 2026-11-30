@@ -51,6 +51,6 @@ describe('resolved block state allocation', { tags: ['real-data'] }, () => {
         // and when the egg family took a place and a scheduled tick for the sniffer egg and the
         // flora family the same for frogspawn, and when the lightning rods took a family of their
         // own that weathers them.
-        expect(digest).toBe('878dedb098756e8b7942b7243327ad01916f1761a9bbdafed472243af3f85ef1');
+        expect(digest).toBe('6627d9caa3d2820ea0c0f946ed5dff68939971a2b76e596fc8761d0d4b0f8ef2');
     });
 });

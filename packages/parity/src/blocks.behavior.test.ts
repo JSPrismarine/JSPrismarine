@@ -9,6 +9,12 @@ import type { FamilyHarness } from '@jsprismarine/block-behaviors';
 import { createVoxelWorld } from '@jsprismarine/block-behaviors';
 import { analogOutputOf } from '@jsprismarine/block-behaviors/rules/analog';
 import { ROD_POWER_TICKS, strikeLightning } from '@jsprismarine/block-behaviors/rules/lightning';
+import {
+    cauldronTakesDrip,
+    LAVA_DRIP_CHANCE,
+    transferDripstoneFluid,
+    WATER_DRIP_CHANCE
+} from '@jsprismarine/block-behaviors/rules/dripstone';
 import { signStateOf } from '@jsprismarine/block-behaviors/rules/sign';
 import { performPull, performPush, planPush } from '@jsprismarine/block-behaviors/rules/piston';
 import { spreadLiquid } from '@jsprismarine/block-behaviors/rules/fluid';
@@ -1518,6 +1524,111 @@ const blockScenarios: readonly BehaviorScenario<BlockSubject>[] = [
         }
     },
     {
+        name: 'growing-plant-falls-a-tick-later',
+        java: 'Kelp and the cave, twisting and weeping vines check their support a tick after the block they grow from changes, so a severed plant falls a block a tick, and one whose support came back stays.',
+        reference:
+            'Java GrowingPlantHeadBlock and GrowingPlantBodyBlock updateShape, and GrowingPlantBlock tick and canSurvive',
+        subjects: () =>
+            named(
+                ...['kelp', 'cave_vines', 'twisting_vines', 'weeping_vines'].flatMap((plant) => [
+                    `minecraft:${plant}`,
+                    `minecraft:${plant}_plant`
+                ])
+            ),
+        idOf: (subject) => subject.javaId,
+        run: (subject) => {
+            const hangs = subject.javaId.includes('cave_vines') || subject.javaId.includes('weeping');
+            const from = { ...ORIGIN, y: ORIGIN.y + (hangs ? 1 : -1) };
+            const support = subject.javaId.includes('kelp') ? 'minecraft:sand' : 'minecraft:stone';
+            const severed = bind(subject);
+            severed.dimension.set(ORIGIN, subject.bedrock, subject.states);
+            severed.neighborChanged(ORIGIN, hangs ? 'up' : 'down');
+            if (severed.dimension.identifierAt(ORIGIN) !== subject.bedrock) return 'it broke before its tick';
+            const tick = severed.dimension.scheduled.find((entry) => entry.position.y === ORIGIN.y);
+            if (tick?.delay !== 1) return `it checked its support after ${tick?.delay ?? 'no'} ticks, Java waits 1`;
+            severed.tick(ORIGIN);
+            if (severed.dimension.identifierAt(ORIGIN) === subject.bedrock) return 'it stayed without support';
+
+            const mended = bind(subject);
+            mended.dimension.set(ORIGIN, subject.bedrock, subject.states);
+            mended.neighborChanged(ORIGIN, hangs ? 'up' : 'down');
+            mended.dimension.set(from, support);
+            mended.tick(ORIGIN);
+            return mended.dimension.identifierAt(ORIGIN) === subject.bedrock
+                ? undefined
+                : 'it broke although its support came back';
+        }
+    },
+    {
+        name: 'cauldron-takes-a-drip',
+        java: "A stalactite under a water or lava source gives the cauldron below its tip a tick 50 ticks plus the drop's fall later, which fills an empty cauldron a level of water or whole with lava and tops up one holding water; a cauldron of lava or powder snow takes no drip.",
+        reference:
+            'Java PointedDripstoneBlock.maybeTransferFluid, AbstractCauldronBlock.tick and receiveStalactiteDrip, read from the pinned jar',
+        subjects: () =>
+            named(
+                'minecraft:cauldron',
+                'minecraft:water_cauldron',
+                'minecraft:lava_cauldron',
+                'minecraft:powder_snow_cauldron'
+            ),
+        idOf: (subject) => subject.javaId,
+        run: (subject) => {
+            const transfer = pinnedJavaClass('net/minecraft/world/level/block/PointedDripstoneBlock').find(
+                (method) => method.name === 'maybeTransferFluid'
+            );
+            if (transfer === undefined) return 'the pinned PointedDripstoneBlock declares no maybeTransferFluid';
+            const numbers = javaOperations(transfer).flatMap((operation) =>
+                operation.kind === 'number' ? [operation.value] : []
+            );
+            for (const odds of [WATER_DRIP_CHANCE, LAVA_DRIP_CHANCE, 50]) {
+                if (!numbers.includes(odds)) return `Java's maybeTransferFluid no longer uses ${odds}`;
+            }
+
+            const javaLevel = (at: typeof ORIGIN, harness: FamilyHarness) => {
+                const block = harness.dimension.getBlock(at);
+                const java = block === undefined ? undefined : bedrockBlockStateToJava(block.identifier, block.states);
+                return java?.kind === 'mapped' ? java.java : undefined;
+            };
+            for (const source of ['minecraft:water', 'minecraft:lava'] as const) {
+                const harness = bind(subject);
+                const world = harness.dimension;
+                world.set({ ...ORIGIN, y: ORIGIN.y + 6 }, source, { liquid_depth: 0 });
+                world.set({ ...ORIGIN, y: ORIGIN.y + 5 }, 'minecraft:stone');
+                world.set({ ...ORIGIN, y: ORIGIN.y + 4 }, 'minecraft:pointed_dripstone', {
+                    hanging: true,
+                    dripstone_thickness: 'tip'
+                });
+                world.set(ORIGIN, subject.bedrock, subject.states);
+                const before = javaLevel(ORIGIN, harness);
+                const stalactite = world.getBlock({ ...ORIGIN, y: ORIGIN.y + 4 });
+                if (stalactite === undefined) return 'the stalactite went missing';
+                const drip = transferDripstoneFluid(world, stalactite, 0, cauldronTakesDrip);
+
+                const fluid = source === 'minecraft:water' ? 'water' : 'lava';
+                const takes =
+                    subject.javaId === 'minecraft:cauldron' ||
+                    (subject.javaId === 'minecraft:water_cauldron' && fluid === 'water');
+                if (!takes) {
+                    if (drip !== undefined) return `a ${fluid} drip went for a cauldron that takes none`;
+                    continue;
+                }
+                if (drip?.kind !== 'cauldron' || drip.delay !== 54)
+                    return `a ${fluid} drip gave the cauldron ${drip?.kind === 'cauldron' ? drip.delay : 'no'} ticks, Java gives 54`;
+                harness.tick(ORIGIN);
+                const after = javaLevel(ORIGIN, harness);
+                const wanted =
+                    subject.javaId === 'minecraft:cauldron'
+                        ? fluid === 'water'
+                            ? { name: 'minecraft:water_cauldron', level: '1' }
+                            : { name: 'minecraft:lava_cauldron', level: undefined }
+                        : { name: 'minecraft:water_cauldron', level: String(Number(before?.properties['level']) + 1) };
+                if (after?.name !== wanted.name || after.properties['level'] !== wanted.level)
+                    return `a ${fluid} drip made ${after?.name}[level=${after?.properties['level']}], Java makes ${wanted.name}[level=${wanted.level}]`;
+            }
+            return undefined;
+        }
+    },
+    {
         name: 'lamp-follows-power',
         java: 'A redstone lamp lights when powered and goes out when power is removed.',
         reference: 'Java RedstoneLampBlock neighborChanged',
@@ -2529,6 +2640,8 @@ const SCENARIO_ASPECTS: Readonly<Record<string, readonly string[]>> = {
     'leaves-distance': ['scheduled-tick', 'neighbor-update'],
     'coral-dies-dry': ['scheduled-tick'],
     'rod-strike-pulse': ['scheduled-tick'],
+    'growing-plant-falls-a-tick-later': ['scheduled-tick'],
+    'cauldron-takes-a-drip': ['scheduled-tick'],
     'lamp-follows-power': ['neighbor-update'],
     'wire-fades-from-its-source': ['neighbor-update'],
     'wire-climbs-a-step': ['neighbor-update'],

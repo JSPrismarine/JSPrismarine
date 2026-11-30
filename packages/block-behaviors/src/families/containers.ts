@@ -5,6 +5,7 @@
  */
 import type { BlockFace, BlockPosition, HookBlock } from '@jsprismarine/blocks';
 import { DEFAULT_PROVIDER_CONTEXT, evaluateNumberProvider } from '@jsprismarine/items';
+import { javaBlockStateToBedrock } from '@jsprismarine/mapping';
 
 import { defineFamily } from '../family';
 import type { HorizontalFace } from '../geometry';
@@ -20,6 +21,8 @@ import {
 import { placementFacing } from '../rules/placement';
 import { AIR, isWater, isWaterOrWaterPlant } from '../identifiers';
 import { emptyContainer, slotsOf, spillContainer } from '../rules/container';
+import { cauldronTakesDrip, dripOverCauldron, javaCauldronOf } from '../rules/dripstone';
+import type { DripFluid } from '../rules/dripstone';
 import { isSolidSupport } from '../rules/support';
 import { fallOneStep, isFallingBlock, scheduleFall } from '../rules/gravity';
 import { bucketContents, bucketOf, isEmptyBucket, isGlassBottle, isIgniter, isWaterBottle } from '../rules/heldItem';
@@ -381,6 +384,30 @@ export const furnaceFamily = defineFamily(
 );
 
 /**
+ * A drop landing in a cauldron: water fills an empty one a third and adds a third to one holding
+ * water short of full, and lava fills an empty one.
+ *
+ * @javaSource CauldronBlock.receiveStalactiteDrip
+ * @javaSource LayeredCauldronBlock.receiveStalactiteDrip
+ */
+const receiveDrip = (world: WorldActions, cauldron: HookBlock, fluid: DripFluid): void => {
+    const java = javaCauldronOf(cauldron);
+    if (java === undefined) return;
+    const level = Number(java.properties['level'] ?? 0);
+    const next =
+        java.name === 'minecraft:cauldron'
+            ? fluid === 'water'
+                ? javaBlockStateToBedrock('minecraft:water_cauldron', { level: '1' })
+                : javaBlockStateToBedrock('minecraft:lava_cauldron')
+            : level < 3
+              ? javaBlockStateToBedrock('minecraft:water_cauldron', { level: String(level + 1) })
+              : undefined;
+    if (next?.kind !== 'mapped') return;
+    setStates(world, cauldron, next.bedrock.states);
+    world.playSound(cauldron.position, `cauldron_drip.${fluid}.pointed_dripstone`);
+};
+
+/**
  * The cauldron, which holds one of three liquids.
  *
  * A bucket moves the whole six levels and a bottle moves two, so three
@@ -390,7 +417,7 @@ export const furnaceFamily = defineFamily(
  */
 export const cauldronFamily = defineFamily(
     'jsprismarine:cauldron',
-    'Takes a whole bucket or two levels from a bottle, gives back the emptied or filled container, and refuses a bottle against lava or powder snow.',
+    'Takes a whole bucket or two levels from a bottle, gives back the emptied or filled container, refuses a bottle against lava or powder snow, and fills from the drip of a stalactite over it.',
     {
         onPlayerInteract: (event, world) => {
             const level = stateNumber(event.block, 'fill_level');
@@ -433,6 +460,16 @@ export const cauldronFamily = defineFamily(
             }
 
             return undefined;
+        },
+        /**
+         * The tick a stalactite's drip gave the cauldron, when the drop lands: it takes the fluid
+         * still dripping over it.
+         *
+         * @javaSource AbstractCauldronBlock.tick
+         */
+        onTick: (event, world) => {
+            const fluid = dripOverCauldron(world, event.block.position);
+            if (fluid !== undefined && cauldronTakesDrip(event.block, fluid)) receiveDrip(world, event.block, fluid);
         },
         onBreak: (event, world) => {
             dropSelf(world, event.brokenBlock);
