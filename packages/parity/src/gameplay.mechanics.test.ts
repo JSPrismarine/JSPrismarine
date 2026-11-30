@@ -1340,34 +1340,41 @@ const fishingScenario: BehaviorScenario<GameplaySubject> = {
 
 const totemScenario: BehaviorScenario<GameplaySubject> = {
     name: 'totem-saves-its-holder',
-    java: 'A lethal blow that does not bypass invulnerability leaves a player holding a totem of undying alive at 1 health, and uses the totem.',
-    reference: 'Java LivingEntity.checkTotemDeathProtection',
+    java: 'A lethal blow that does not bypass invulnerability leaves a living entity holding a totem of undying alive at 1 health with Regeneration, Absorption and Fire Resistance, and uses the totem; the void still kills.',
+    reference: 'Java LivingEntity.checkTotemDeathProtection and the totem_of_undying death_protection component',
     subjects: () => [subject('mechanic', 'totem')],
     idOf: (entry) => entry.id,
     aspects: () => ['behavior'],
-    classify: () => ({
-        kind: 'defect',
-        reason: "Nothing on the server's damage path calls the totem's death protection, so its holder dies.",
-        reference: 'https://github.com/JSPrismarine/JSPrismarine/issues/4012'
-    }),
     run: () => {
         const { runtime } = realStack();
-        const player = runtime.spawn('minecraft:player', { x: 54_000.5, y: 64, z: 54_000.5 });
-        if (player === undefined) return 'the server spawned no player';
+        // A pig rather than an undead mob, which Java's `canBeAffected` keeps from Regeneration.
+        const holdingTotem = (x: number) => {
+            const pig = runtime.spawn('minecraft:pig', { x, y: 64, z: 54_000.5 });
+            pig?.body.inventory.setEquipment('mainhand', new Item({ name: 'minecraft:totem_of_undying' }));
+            return pig;
+        };
+        const saved = holdingTotem(54_000.5);
+        const voided = holdingTotem(54_010.5);
         try {
-            player.body.inventory.setEquipment('mainhand', new Item({ name: 'minecraft:totem_of_undying' }));
-            player.instance.attributes.set('health', 20);
+            if (saved === undefined || voided === undefined) return 'the server spawned no pig';
             const outcome = runtime.damage({
-                target: player.id,
+                target: saved.id,
                 cause: 'entity_attack',
                 amount: 40,
                 source: { route: 'command' }
             });
             if (outcome.committed && outcome.died) return 'the holder died with a totem in hand';
-            const health = player.instance.attributes.get('health')?.current;
-            return health === 1 ? undefined : `the holder was left at ${String(health)} health, Java 1`;
+            const health = saved.instance.attributes.get('health')?.current;
+            if (health !== 1) return `the holder was left at ${String(health)} health, Java 1`;
+            for (const effect of ['minecraft:regeneration', 'minecraft:absorption', 'minecraft:fire_resistance'])
+                if (!saved.body.statusEffects.has(effect)) return `the saved holder has no ${effect}`;
+            if (saved.body.inventory.equipment('mainhand') !== null) return 'the totem was not used up';
+            const fall = runtime.damage({ target: voided.id, cause: 'void', amount: 40, source: { route: 'void' } });
+            return fall.committed && fall.died ? undefined : 'a totem saved its holder from the void';
         } finally {
-            if (player.removed === undefined) runtime.remove(player.id, 'parity totem scenario complete');
+            for (const pig of [saved, voided])
+                if (pig !== undefined && pig.removed === undefined)
+                    runtime.remove(pig.id, 'parity totem scenario complete');
         }
     }
 };

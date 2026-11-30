@@ -897,6 +897,17 @@ const DEFAULT_MAX_ENTITY_CRAMMING = 24;
  */
 const CRAMMING_DAMAGE = 6;
 
+/** The component that makes an item a totem of undying. */
+const DEATH_PROTECTION = 'minecraft:death_protection';
+
+/**
+ * Whether a blow bypasses invulnerability, which no totem stops: Java's
+ * `#minecraft:bypasses_invulnerability`, the void and `/kill`.
+ */
+const bypassesInvulnerability = (intent: DamageIntent): boolean =>
+    intent.source.tags?.includes('minecraft:bypasses_invulnerability') ??
+    (intent.cause === 'void' || intent.cause === 'self_destruct');
+
 /** The game rule id each player damage rule reads. */
 const PLAYER_DAMAGE_RULE_IDS: Readonly<Record<PlayerDamageRule, string>> = {
     drowningDamage: DROWNING_DAMAGE,
@@ -4014,11 +4025,16 @@ export class EntityRuntime implements EntityScene {
             this.shove(entity, source.knockback, intent, requested.amount);
 
         const damager = intent.attacker === undefined ? undefined : this.mobById(intent.attacker)?.view();
+        // Java's `checkTotemDeathProtection`: a blow that would kill, and does not bypass
+        // invulnerability, leaves a totem's holder at 1 health instead.
+        const health = entity.instance.attributes.get('health')?.current ?? 0;
+        const totem = taken >= health && !bypassesInvulnerability(intent) ? this.useDeathProtection(entity) : undefined;
         const result = entity.instance.applyDamage(
             { cause: intent.cause, amount: intent.amount, damager },
-            taken,
+            totem === undefined ? taken : Math.max(0, health - 1),
             sensing?.events ?? []
         );
+        if (totem !== undefined) this.applyDeathProtection(entity, totem);
         // Java's `Player.actuallyHurt` charges the damage type's exhaustion for a blow that took health.
         if (result.amount > 0 && clientOwnsMovement(entity.identifier))
             this.playerSystems.exhaust(entity, foodExhaustionOf(this.content(), intent.cause, source.damageType));
@@ -9130,6 +9146,60 @@ export class EntityRuntime implements EntityScene {
             mob.instance.setAttackTarget(undefined);
             calmAnger(mob.instance);
         }
+    }
+
+    /**
+     * Uses one totem of undying from an entity's main hand or else its off hand.
+     *
+     * @returns Its `minecraft:death_protection` component, or undefined when neither hand holds one.
+     * @javaSource LivingEntity.checkTotemDeathProtection
+     */
+    private useDeathProtection(entity: DataEntity): unknown {
+        if (clientOwnsMovement(entity.identifier)) return this.host.useDeathProtection?.(entity.id);
+        for (const hand of ['mainhand', 'offhand'] as const) {
+            const held = entity.body.inventory.equipment(hand);
+            if (held === null || !held.hasComponent(DEATH_PROTECTION)) continue;
+            const component = held.rawComponent(DEATH_PROTECTION) ?? {};
+            entity.body.inventory.setEquipment(
+                hand,
+                held.getAmount() > 1 ? held.withCount(held.getAmount() - 1) : null
+            );
+            return component;
+        }
+        return undefined;
+    }
+
+    /**
+     * What a totem does for the holder it saved: its `death_effects`, clearing every effect and
+     * applying Regeneration, Absorption and Fire Resistance for the vanilla totem, and its sound.
+     *
+     * @javaSource DeathProtection.applyEffects
+     */
+    private applyDeathProtection(entity: DataEntity, component: unknown): void {
+        const effects =
+            isRecord(component) && Array.isArray(component['death_effects']) ? component['death_effects'] : [];
+        for (const effect of effects) {
+            if (!isRecord(effect)) continue;
+            if (effect['type'] === 'minecraft:clear_all_effects') {
+                for (const id of [...entity.body.statusEffects.keys()]) {
+                    if (!this.host.removeStatusEffect?.(entity.id, id))
+                        removeStatusEffectFromMap(entity.body.statusEffects, id);
+                }
+                continue;
+            }
+            if (effect['type'] !== 'minecraft:apply_effects' || !Array.isArray(effect['effects'])) continue;
+            const probability = typeof effect['probability'] === 'number' ? effect['probability'] : 1;
+            if (this.world.random.nextFloat() >= probability) continue;
+            for (const instance of effect['effects']) {
+                if (!isRecord(instance) || typeof instance['id'] !== 'string') continue;
+                this.applyStatusEffectToId(entity.instance, entity.id, {
+                    id: instance['id'],
+                    durationTicks: typeof instance['duration'] === 'number' ? instance['duration'] : 0,
+                    amplifier: typeof instance['amplifier'] === 'number' ? instance['amplifier'] : 0
+                });
+            }
+        }
+        this.host.playSoundAt?.(entity.position, 'random.totem');
     }
 
     /**

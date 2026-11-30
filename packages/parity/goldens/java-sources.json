@@ -298,6 +298,7 @@
         "CrossbowItem.getDefaultProjectileRange": "net/minecraft/world/item/CrossbowItem.getDefaultProjectileRange()I",
         "CustomModelData.STREAM_CODEC": "net/minecraft/world/item/component/CustomModelData.STREAM_CODEC",
         "DamageSource.getSourcePosition": "net/minecraft/world/damagesource/DamageSource.getSourcePosition()Lnet/minecraft/world/phys/Vec3;",
+        "DeathProtection.applyEffects": "net/minecraft/world/item/component/DeathProtection.applyEffects(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/entity/LivingEntity;)V",
         "DebugLevelSource.BARRIER_HEIGHT": "net/minecraft/world/level/levelgen/DebugLevelSource.BARRIER_HEIGHT",
         "DebugLevelSource.HEIGHT": "net/minecraft/world/level/levelgen/DebugLevelSource.HEIGHT",
         "DefaultRedstoneWireEvaluator.calculateTargetStrength": "net/minecraft/world/level/redstone/DefaultRedstoneWireEvaluator.calculateTargetStrength(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;)I",
@@ -592,6 +593,7 @@
         "LivingEntity.canAttack": "net/minecraft/world/entity/LivingEntity.canAttack(Lnet/minecraft/world/entity/LivingEntity;)Z",
         "LivingEntity.canBeAffected": "net/minecraft/world/entity/LivingEntity.canBeAffected(Lnet/minecraft/world/effect/MobEffectInstance;)Z",
         "LivingEntity.causeExtraKnockback": "net/minecraft/world/entity/LivingEntity.causeExtraKnockback(Lnet/minecraft/world/entity/Entity;FLnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/damagesource/DamageSource;FZ)V",
+        "LivingEntity.checkTotemDeathProtection": "net/minecraft/world/entity/LivingEntity.checkTotemDeathProtection(Lnet/minecraft/world/damagesource/DamageSource;)Z",
         "LivingEntity.computeModifiedFriction": "net/minecraft/world/entity/LivingEntity.computeModifiedFriction(FF)F",
         "LivingEntity.dealDefaultKnockback": "net/minecraft/world/entity/LivingEntity.dealDefaultKnockback(Lnet/minecraft/world/damagesource/DamageSource;FZ)V",
         "LivingEntity.dropExperience": "net/minecraft/world/entity/LivingEntity.dropExperience(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/Entity;)V",
@@ -3018,6 +3020,9 @@
             "26.3": "sha256:24193edaa6f09100af0cba52c57c7db857c86e73f1a7c58115ad618b52b56dc8",
             "26.4-pre-1": "sha256:24193edaa6f09100af0cba52c57c7db857c86e73f1a7c58115ad618b52b56dc8"
         },
+        "net/minecraft/world/entity/LivingEntity.checkTotemDeathProtection(Lnet/minecraft/world/damagesource/DamageSource;)Z": {
+            "26.3": "sha256:cfc85be1ff6f1ff48e1084575cb282d6203e6388608794ff3e33bcf804dc5fb4"
+        },
         "net/minecraft/world/entity/LivingEntity.computeModifiedFriction(FF)F": {
             "26.3": "sha256:7d609158d1f45ba31ae8803ec046219bda6e2208188d1a23cf366e319c4a3249"
         },
@@ -3656,6 +3661,9 @@
         },
         "net/minecraft/world/item/component/CustomModelData.STREAM_CODEC": {
             "26.3": "sha256:8cbf633f83c7ab813dd2fe08527a6d41ccc1cbff48ca2d0bc66d8207fcb19cc1"
+        },
+        "net/minecraft/world/item/component/DeathProtection.applyEffects(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/entity/LivingEntity;)V": {
+            "26.3": "sha256:a47f40a0a77a383862a483389a791ab08001c493d78b86fc88b56f2b7e860b16"
         },
         "net/minecraft/world/item/component/FireworkExplosion$Shape.$VALUES": {
             "26.3": "sha256:47a8323a4f0a86f212c38d33e436cdcc92f0e8e8c096f1b1192f9ebc36d273df"

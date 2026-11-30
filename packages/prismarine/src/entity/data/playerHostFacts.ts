@@ -13,6 +13,9 @@ import type { StorePlayer } from '../storePlayer';
 import type { EntityHostFacts } from './host';
 import type { StorePlayers } from './storePlayers';
 
+/** The component that makes an item a totem of undying. */
+const DEATH_PROTECTION = 'minecraft:death_protection';
+
 /**
  * The store player facts of a live host.
  *
@@ -26,7 +29,9 @@ export const storePlayerHostFacts = (
     players: Pick<StorePlayers, 'of'>,
     finish: (player: StorePlayer, item: string) => void,
     broke: (player: StorePlayer, item: string) => void
-): Required<Pick<EntityHostFacts, 'heldItemOf' | 'handsOf' | 'wearHeldItem' | 'finishMeal'>> => ({
+): Required<
+    Pick<EntityHostFacts, 'heldItemOf' | 'handsOf' | 'wearHeldItem' | 'useDeathProtection' | 'finishMeal'>
+> => ({
     heldItemOf: (playerId) => players.of(playerId)?.getInventory().equipment('mainhand')?.getName(),
     handsOf: (playerId) => {
         const inventory = players.of(playerId)?.getInventory();
@@ -50,6 +55,18 @@ export const storePlayerHostFacts = (
             inventory.setEquipment(hand, null);
             broke(player, held.getName());
         } else inventory.setEquipment(hand, held.withDurability(left));
+    },
+    useDeathProtection: (playerId) => {
+        const inventory = players.of(playerId)?.getInventory();
+        if (inventory === undefined) return undefined;
+        for (const hand of ['mainhand', 'offhand'] as const) {
+            const held = inventory.equipment(hand);
+            if (held === null || !held.hasComponent(DEATH_PROTECTION)) continue;
+            const component = held.rawComponent(DEATH_PROTECTION) ?? {};
+            inventory.setEquipment(hand, held.getAmount() > 1 ? held.withCount(held.getAmount() - 1) : null);
+            return component;
+        }
+        return undefined;
     },
     finishMeal: (playerId, item) => {
         const player = players.of(playerId);

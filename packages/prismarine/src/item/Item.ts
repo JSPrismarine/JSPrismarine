@@ -47,6 +47,7 @@ import { itemUserDataTag } from './userData';
 import { stackComponentsOf } from './stackComponents';
 import type { StackComponents } from './stackComponents';
 import { vanillaItemTypes } from './vanillaItemTypes';
+import { rawComponentsOf } from '@jsprismarine/item-behaviors';
 
 export interface ItemProps {
     /** The Bedrock runtime id to retain when the item name is not in the vanilla table. */
@@ -325,6 +326,18 @@ export class Item {
         const type = this.type();
         if (type !== undefined) return type.hasJavaTag(tag);
         return this.getJavaTags().includes(tag);
+    }
+
+    /**
+     * A data component as this stack carries it, or else as its item type's definition writes it,
+     * unparsed, for a rule that reads a field the parsed component leaves out, such as a totem's
+     * `death_effects`.
+     */
+    public rawComponent(name: string): unknown {
+        const own = this.extraComponents[name];
+        if (own !== undefined) return own;
+        const type = this.type();
+        return type === undefined ? undefined : rawComponentsOf(type)[name];
     }
 
     /** Whether the resolved item type declares the named data component. */

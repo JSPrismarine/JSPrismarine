@@ -177,6 +177,12 @@ export interface EntityHostFacts {
      */
     wearHeldItem?(playerId: number, hand: keyof PlayerHands, amount: number): void;
     /**
+     * Uses up one death protection item, a totem of undying, from a store player's main hand or
+     * else its off hand, and answers with its `minecraft:death_protection` component. Undefined
+     * when neither hand holds one. Left out, a store player's totems save nothing.
+     */
+    useDeathProtection?(playerId: number): unknown;
+    /**
      * Finishes a store player's meal: the item in hand runs `onConsume`, which feeds the player
      * and hands back what the meal leaves. Left out, a finished meal does nothing.
      */
