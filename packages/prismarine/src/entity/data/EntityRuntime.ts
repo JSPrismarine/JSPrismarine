@@ -365,7 +365,7 @@ import {
     landingOn
 } from '../Environment';
 import { FALL_EPSILON, FALL_STOPPING_EFFECTS, cushions, jumpBoostFallAllowance } from '../playerFall';
-import type { StatusEffectInput } from '../StatusEffect';
+import type { StatusEffect, StatusEffectInput } from '../StatusEffect';
 import { mergeStatusEffect, normalizeStatusEffectId, removeStatusEffectFromMap } from '../StatusEffect';
 import { clientOwnsMovement, FALLBACK_PLAYER_FILE, PLAYER_IDENTIFIER } from '../playerOverlay';
 import { playerAbilityNames } from '../playerAbilities';
@@ -4086,6 +4086,38 @@ export class EntityRuntime implements EntityScene {
     }
 
     /** Writes what a blow left of an entity's extra hearts, where {@link EntityRuntime.absorptionOf} reads them. */
+    /**
+     * What an effect does as it takes hold or grows stronger, beyond its ticks: Absorption fills
+     * the extra hearts to four a level, as `AbsorptionMobEffect.onEffectStarted` does, and Health
+     * Boost raises the maximum health four a level, its `max_health` modifier, replacing a weaker
+     * one's.
+     *
+     * @param previous - The same effect the entity had before, which a stronger one replaces.
+     * @javaSee AbsorptionMobEffect.onEffectStarted
+     * @javaSee MobEffects.HEALTH_BOOST
+     */
+    public effectStarted(entity: DataEntity, effect: StatusEffect, previous: StatusEffect | undefined): void {
+        if (effect.id === ABSORPTION)
+            this.setAbsorption(entity, Math.max(this.absorptionOf(entity), effectHearts(effect)));
+        else if (effect.id === HEALTH_BOOST) this.boostMaxHealth(entity, effectHearts(effect) - effectHearts(previous));
+    }
+
+    /**
+     * What an effect undoes as it ends: Absorption's hearts go, as its `max_absorption` modifier
+     * leaves, and Health Boost's maximum health, holding health to the lower bound.
+     */
+    public effectEnded(entity: DataEntity, effect: StatusEffect): void {
+        if (effect.id === ABSORPTION) this.setAbsorption(entity, 0);
+        else if (effect.id === HEALTH_BOOST) this.boostMaxHealth(entity, -effectHearts(effect));
+    }
+
+    /** Moves an entity's maximum health by an amount, holding its health to the new bound. */
+    private boostMaxHealth(entity: DataEntity, change: number): void {
+        const health = entity.instance.attributes.get('health');
+        if (health === undefined || change === 0) return;
+        entity.instance.attributes.setMax('health', health.max + change);
+    }
+
     private setAbsorption(entity: DataEntity, absorption: number): void {
         if (clientOwnsMovement(entity.identifier)) {
             this.playerSystems.componentsOf(entity).set('attributes.absorption', absorption);
@@ -9482,6 +9514,16 @@ const FREEZE_HURTS_EXTRA_TAG = 'minecraft:freeze_hurts_extra_types';
 /** Java's attribute of how far a living body falls before the landing hurts, and its registry default. */
 const SAFE_FALL_DISTANCE = 'minecraft:safe_fall_distance';
 const DEFAULT_SAFE_FALL_DISTANCE = 3;
+
+/** The effect whose extra hearts `effectStarted` fills. */
+const ABSORPTION = 'minecraft:absorption';
+
+/** The effect whose maximum health `effectStarted` raises. */
+const HEALTH_BOOST = 'minecraft:health_boost';
+
+/** The four hearts' worth a level Absorption and Health Boost each give, or none for no effect. */
+const effectHearts = (effect: StatusEffect | undefined): number =>
+    effect === undefined ? 0 : 4 * (effect.amplifier + 1);
 
 /** Java's attribute that scales fall damage. */
 const FALL_DAMAGE_MULTIPLIER = 'minecraft:fall_damage_multiplier';

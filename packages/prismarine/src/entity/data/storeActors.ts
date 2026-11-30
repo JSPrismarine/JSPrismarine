@@ -352,9 +352,12 @@ export class StoreActor implements ShownActor {
             applied = guard.getEffect();
         }
         const effects = this.entity.body.statusEffects;
+        const previous = effects.get(id);
         const change = mergeStatusEffect(effects, applied);
         if (change === undefined) return false;
         const effect = effects.get(id);
+        if (effect !== undefined && effect.amplifier !== previous?.amplifier)
+            this.getWorld().dataEntities().runtime.effectStarted(this.entity, effect, previous);
         if (effect !== undefined && notify) this.announceStatusEffect(effect, change);
         if (effect !== undefined && events?.hasListeners('entityEffectAdded') === true) {
             events.post('entityEffectAdded', new EntityEffectAddedEvent(this, effect));
@@ -366,6 +369,7 @@ export class StoreActor implements ShownActor {
     public removeStatusEffect(identifier: string, notify = true): boolean {
         const previous = removeStatusEffectFromMap(this.entity.body.statusEffects, identifier);
         if (previous === undefined) return false;
+        this.getWorld().dataEntities().runtime.effectEnded(this.entity, previous);
         if (notify) this.announceStatusEffect(previous, 'remove');
         return true;
     }
