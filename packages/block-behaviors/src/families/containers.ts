@@ -8,7 +8,15 @@ import { DEFAULT_PROVIDER_CONTEXT, evaluateNumberProvider } from '@jsprismarine/
 
 import { defineFamily } from '../family';
 import type { HorizontalFace } from '../geometry';
-import { axisOfFace, compassDirectionOf, HORIZONTAL_FACES, offset, opposite, samePosition } from '../geometry';
+import {
+    axisOfFace,
+    bottomCenterOf,
+    compassDirectionOf,
+    HORIZONTAL_FACES,
+    offset,
+    opposite,
+    samePosition
+} from '../geometry';
 import { placementFacing } from '../rules/placement';
 import { AIR, isWater, isWaterOrWaterPlant } from '../identifiers';
 import { emptyContainer, slotsOf, spillContainer } from '../rules/container';
@@ -601,7 +609,7 @@ export const utilityFamily = defineFamily(
             if (bareName(event.block.identifier) !== 'mob_spawner') return;
             const data = world.getBlockData(event.block.position);
             const entity = typeof data?.['entity'] === 'string' ? data['entity'] : 'minecraft:pig';
-            world.spawnEntity(offset(event.block.position, 'up'), entity);
+            world.spawnEntity(bottomCenterOf(offset(event.block.position, 'up')), entity);
             world.scheduleTick(event.block.position, 200 + Math.floor(world.random() * 600));
         },
         onStepOn: (event, world) => {

@@ -152,6 +152,8 @@ describe('oreFamily', () => {
             { identifier: 'minecraft:diamond', count: 1 }
         ]);
         expect(harness.dimension.entities.map((entity) => entity.identifier)).toEqual(['minecraft:xp_orb']);
+        // From the block's middle, Java's `Vec3.atCenterOf`.
+        expect(harness.dimension.entities[0]?.position).toEqual({ x: 0.5, y: 0.5, z: 0.5 });
     });
 
     it('drops three raw copper and no experience', () => {

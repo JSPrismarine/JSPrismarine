@@ -138,6 +138,29 @@ export function* spiralAround(radius: number): Generator<{ readonly x: number; r
 /** Whether two positions name the same block. */
 export const samePosition = (a: BlockPosition, b: BlockPosition): boolean => a.x === b.x && a.y === b.y && a.z === b.z;
 
+/**
+ * The middle of a block's floor, where Java stands an entity it spawns from a block: a primed TNT,
+ * a hatchling or a mob a spawner or a portal makes.
+ *
+ * @javaSee Vec3.atBottomCenterOf
+ */
+export const bottomCenterOf = (position: BlockPosition): BlockPosition => ({
+    x: position.x + 0.5,
+    y: position.y,
+    z: position.z + 0.5
+});
+
+/**
+ * The middle of a block, where Java drops the experience a block gives.
+ *
+ * @javaSee Vec3.atCenterOf
+ */
+export const centerOf = (position: BlockPosition): BlockPosition => ({
+    x: position.x + 0.5,
+    y: position.y + 0.5,
+    z: position.z + 0.5
+});
+
 /** The taxicab distance between two positions, in blocks. */
 export const blockDistance = (a: BlockPosition, b: BlockPosition): number =>
     Math.abs(a.x - b.x) + Math.abs(a.y - b.y) + Math.abs(a.z - b.z);

@@ -627,7 +627,9 @@ describe('portalFamily random tick', () => {
         harness.randomTick({ ...BOTTOM_LEFT, y: BOTTOM_LEFT.y + 2 });
 
         expect(harness.dimension.entities.map((entity) => [entity.identifier, entity.position])).toEqual([
-            ['minecraft:zombie_pigman', { ...BOTTOM_LEFT, z: BOTTOM_LEFT.z + 1 }]
+            // On the middle of the floor of the block beside the portal, where Java's
+            // `EntityType.spawn` stands it.
+            ['minecraft:zombie_pigman', { x: BOTTOM_LEFT.x + 0.5, y: BOTTOM_LEFT.y, z: BOTTOM_LEFT.z + 1.5 }]
         ]);
     });
 
@@ -639,7 +641,11 @@ describe('portalFamily random tick', () => {
 
         harness.randomTick(BOTTOM_LEFT);
 
-        expect(harness.dimension.entities[0]?.position).toEqual({ ...BOTTOM_LEFT, x: BOTTOM_LEFT.x + 1 });
+        expect(harness.dimension.entities[0]?.position).toEqual({
+            x: BOTTOM_LEFT.x + 1.5,
+            y: BOTTOM_LEFT.y,
+            z: BOTTOM_LEFT.z + 0.5
+        });
     });
 
     it('spawns nothing when the roll fails', () => {

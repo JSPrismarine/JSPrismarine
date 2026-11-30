@@ -7,6 +7,7 @@ import type { BlockFace, HookBlock } from '@jsprismarine/blocks';
 import { bedrockBlockStateToJava, javaBlockStateToBedrock } from '@jsprismarine/mapping';
 
 import { defineFamily } from '../family';
+import { centerOf } from '../geometry';
 import { hasSilkTouch } from '../rules/heldItem';
 import { bareName, hasState, sibling } from '../state';
 import type { ItemDrop, WorldActions } from '../world';
@@ -167,7 +168,7 @@ export const oreFamily = defineFamily(
             const drops: ItemDrop[] = [{ identifier: drop.identifier, count: drop.count }];
             dropAll(world, event.brokenBlock, drops);
             if (drop.experience > 0 && event.correctTool !== false) {
-                world.spawnEntity(event.brokenBlock.position, 'minecraft:xp_orb', { value: drop.experience });
+                world.spawnEntity(centerOf(event.brokenBlock.position), 'minecraft:xp_orb', { value: drop.experience });
             }
         }
     }

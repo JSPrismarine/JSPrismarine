@@ -13,7 +13,7 @@ import type { BlockFace, BlockPosition, HookBlock } from '@jsprismarine/blocks';
 import { PORTAL_BLOCK_NAMES } from '@jsprismarine/blocks';
 
 import type { HorizontalFace } from '../geometry';
-import { FACE_STEPS, HORIZONTAL_FACES, isVertical, offset, opposite, spiralAround } from '../geometry';
+import { bottomCenterOf, FACE_STEPS, HORIZONTAL_FACES, isVertical, offset, opposite, spiralAround } from '../geometry';
 import { AIR, isAir, isLiquid, isReplaceable, OBSIDIAN } from '../identifiers';
 import { bareName, stateBoolean } from '../state';
 import { isSolidAt, isSolidSupport } from './support';
@@ -733,5 +733,7 @@ export const spawnPiglinFromPortal = (world: WorldActions, block: HookBlock): nu
     if (!piglinSpawnRoll(() => world.random(), difficultyId)) return undefined;
     const bottom = bottomPortalBlock(world, block.position);
     const beside = offset(bottom, portalAxisOf(block) === 'x' ? 'south' : 'east');
-    return world.spawnEntity(beside, ZOMBIFIED_PIGLIN, { PortalCooldown: PIGLIN_PORTAL_COOLDOWN_TICKS });
+    return world.spawnEntity(bottomCenterOf(beside), ZOMBIFIED_PIGLIN, {
+        PortalCooldown: PIGLIN_PORTAL_COOLDOWN_TICKS
+    });
 };

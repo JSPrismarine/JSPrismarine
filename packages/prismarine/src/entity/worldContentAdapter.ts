@@ -155,8 +155,9 @@ export const worldEntityAccess = (options: WorldEntityAccessOptions): ContentEnt
                 }),
         spawn: (identifier, at, data) => {
             const loaded = live();
-            const position = { x: at.x + 0.5, y: at.y + 0.5, z: at.z + 0.5 };
-            const runtimeId = options.spawnDataDriven?.(identifier, position, data);
+            // Where the entity stands, as the caller gives it: the live runtime's group takes the
+            // same point, and a block behavior passes the one Java spawns at.
+            const runtimeId = options.spawnDataDriven?.(identifier, at, data);
             if (runtimeId === undefined) {
                 loaded.getServer().getLogger().debug(`${identifier} has no data runtime to spawn it`);
                 return 0;

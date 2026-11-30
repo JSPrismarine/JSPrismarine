@@ -5,7 +5,7 @@
 import type { HookBlock } from '@jsprismarine/blocks';
 
 import { defineFamily } from '../family';
-import { offset, opposite } from '../geometry';
+import { centerOf, offset, opposite } from '../geometry';
 import { AIR, isLava } from '../identifiers';
 import { fluidNeighborChanged, fluidTick, spreadTicks } from '../rules/fluid';
 import { canFireSurvive, fireTick, fireTickDelay } from '../rules/fire';
@@ -247,7 +247,7 @@ export const sculkFamily = defineFamily(
         onBreak: (event, world) => {
             if (bareName(event.brokenBlock.identifier) === 'sculk') {
                 if (event.correctTool !== false) {
-                    world.spawnEntity(event.brokenBlock.position, 'minecraft:xp_orb', { value: 1 });
+                    world.spawnEntity(centerOf(event.brokenBlock.position), 'minecraft:xp_orb', { value: 1 });
                 }
                 return;
             }

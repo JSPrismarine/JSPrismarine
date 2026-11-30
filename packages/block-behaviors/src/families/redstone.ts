@@ -12,10 +12,11 @@ import { bedrockBlockStateToJava, javaBlockStates } from '@jsprismarine/mapping'
 
 import { defineFamily } from '../family';
 import {
+    bottomCenterOf,
     CARDINAL_DIRECTIONS,
     COMPASS_DIRECTIONS,
-    HORIZONTAL_FACES,
     faceOfFacingDirection,
+    HORIZONTAL_FACES,
     offset,
     opposite,
     rotateClockwise,
@@ -495,7 +496,7 @@ const onRedstone = (event: { block: HookBlock; power: number }, world: WorldActi
         case 'tnt':
             if (!powered) return;
             world.setBlock(block.position, 'minecraft:air');
-            world.spawnEntity(block.position, 'minecraft:tnt', { fuse: TNT_FUSE_TICKS });
+            world.spawnEntity(bottomCenterOf(block.position), 'minecraft:tnt', { fuse: TNT_FUSE_TICKS });
             return;
         case 'bell':
             if (!powered) return;
@@ -767,7 +768,7 @@ export const redstoneFamily = defineFamily(
                 case 'tnt': {
                     if (!isIgniter(event.itemStack)) return undefined;
                     world.setBlock(block.position, AIR);
-                    world.spawnEntity(block.position, 'minecraft:tnt', { fuse: TNT_FUSE_TICKS });
+                    world.spawnEntity(bottomCenterOf(block.position), 'minecraft:tnt', { fuse: TNT_FUSE_TICKS });
                     world.playSound(block.position, 'ignite');
                     world.notifyNeighbors(block.position);
                     return true;

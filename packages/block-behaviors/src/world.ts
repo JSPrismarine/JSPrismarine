@@ -350,6 +350,8 @@ export interface WorldActions {
     /**
      * Spawns an entity.
      *
+     * @param position - Where the entity stands, exactly. A block's own position is its corner, so
+     *   a family passes the point Java spawns at, such as {@link import('./geometry').bottomCenterOf}.
      * @param data - The entity's own data, such as the block a falling block
      *   entity carries.
      * @returns The id {@link WorldActions.removeEntity} takes.

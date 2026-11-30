@@ -239,6 +239,9 @@ export interface ContentEntityAccess {
     /**
      * Spawns an entity.
      *
+     * @param at - Where the entity stands, exactly: a block's position spawns it on that block's
+     *   corner, so a caller spawning on a block passes the point Java uses, such as the middle of
+     *   its floor.
      * @param data - The entity's own stored data, such as the block a falling block carries.
      * @returns The runtime id {@link ContentEntityAccess.remove} takes.
      */

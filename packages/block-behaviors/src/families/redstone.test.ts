@@ -38,6 +38,8 @@ describe('redstoneFamily: tnt', () => {
         expect(harness.dimension.identifierAt(origin)).toBe(AIR);
         expect(harness.dimension.entities.map((entity) => entity.identifier)).toEqual(['minecraft:tnt']);
         expect(harness.dimension.entities.at(-1)?.data?.['fuse']).toBe(TNT_FUSE_TICKS);
+        // On the middle of the block's floor, where Java's `TntBlock.prime` puts it.
+        expect(harness.dimension.entities.at(-1)?.position).toEqual({ x: 0.5, y: 0, z: 0.5 });
     });
 });
 

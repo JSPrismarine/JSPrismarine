@@ -6,7 +6,7 @@ import type { BlockFace, BlockPosition, HookBlock } from '@jsprismarine/blocks';
 import { bedrockBlockStateToJava, javaBlockStateToBedrock } from '@jsprismarine/mapping';
 
 import { defineFamily } from '../family';
-import { CARDINAL_DIRECTIONS, faceOfFacingDirection, offset, opposite } from '../geometry';
+import { bottomCenterOf, CARDINAL_DIRECTIONS, faceOfFacingDirection, offset, opposite } from '../geometry';
 import type { HorizontalFace } from '../geometry';
 import { AIR, isWater, isWaterOrWaterPlant } from '../identifiers';
 import type { GrowingPlantHead } from '../rules/growth';
@@ -912,7 +912,7 @@ export const eggFamily = defineFamily(
             if (bareName(event.block.identifier) === 'frogspawn') {
                 if (world.random() >= 1 / 100) return;
                 breakBlock(world, event.block);
-                world.spawnEntity(event.block.position, 'minecraft:tadpole');
+                world.spawnEntity(bottomCenterOf(event.block.position), 'minecraft:tadpole');
                 return;
             }
             if (!hasState(event.block, 'cracked_state')) return;
@@ -931,7 +931,7 @@ export const eggFamily = defineFamily(
             const hatchling =
                 bareName(event.block.identifier) === 'sniffer_egg' ? 'minecraft:sniffer' : 'minecraft:turtle';
             breakBlock(world, event.block);
-            world.spawnEntity(event.block.position, hatchling);
+            world.spawnEntity(bottomCenterOf(event.block.position), hatchling);
         },
         onEntityFallOn: (event, world) => {
             if (bareName(event.block.identifier) !== 'turtle_egg') return;
