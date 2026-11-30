@@ -72,6 +72,8 @@ import { jumpBoostFallAllowance, land, trackFall } from '@jsprismarine/prismarin
 import { luckOf } from '@jsprismarine/prismarine/entity/luck';
 import type { ServerContent } from '@jsprismarine/prismarine/content/ServerContent';
 import { anvilPreview } from '@jsprismarine/prismarine/enchantment/anvil';
+import { costAt, enchantmentsOf } from '@jsprismarine/enchantments';
+import { grindstoneExperience, grindstoneResult } from '@jsprismarine/enchantments/grindstone';
 import { enchantingRows } from '@jsprismarine/prismarine/enchantment/enchantingTable';
 import { breathe } from '@jsprismarine/prismarine/entity/playerBreath';
 import { effectAttackDamage } from '@jsprismarine/prismarine/entity/effectAttackDamage';
@@ -525,17 +527,36 @@ const missingStationScenarios: readonly BehaviorScenario<GameplaySubject>[] = [
     },
     {
         name: 'grindstone-disenchants',
-        java: 'A grindstone strips every enchantment but the curses and gives back experience for them, and joins two worn items of one kind with both durabilities and 5 % more.',
-        reference: 'Java GrindstoneMenu',
+        java: 'A grindstone strips every enchantment but the curses, gives back half the least enchanting cost of what it took off and a draw below that, and joins two worn items of one kind with both durabilities and 5 % more.',
+        reference: 'Java GrindstoneMenu.computeResult, mergeItems and getExperienceAmount',
         subjects: () => [subject('mechanic', 'grindstone')],
         idOf: (entry) => entry.id,
         aspects: () => ['behavior'],
-        classify: () => ({
-            kind: 'defect',
-            reason: "The server refuses the grindstone's repair and disenchant action.",
-            reference: 'https://github.com/JSPrismarine/JSPrismarine/issues/4020'
-        }),
-        run: () => "the server refuses the grindstone's action"
+        run: () => {
+            const content = serverContent();
+            const registry = content.enchantments;
+            const sword = new Item({ name: 'minecraft:diamond_sword', content }).withEnchantments({
+                'minecraft:sharpness': 5,
+                'minecraft:vanishing_curse': 1
+            });
+            const stripped = grindstoneResult(registry, sword.asPredicateStack(), undefined);
+            const left = stripped === undefined ? undefined : [...enchantmentsOf(stripped).keys()];
+            if (left?.join() !== 'minecraft:vanishing_curse')
+                return `a sword ground down keeps ${String(left)}, Java only its vanishing curse`;
+            const sharpness = registry.get('minecraft:sharpness');
+            if (sharpness === undefined) return 'the server holds no sharpness';
+            const half = Math.ceil(costAt(sharpness.minCost, 5) / 2);
+            const experience = grindstoneExperience(registry, sword.asPredicateStack(), undefined, () => 0);
+            if (experience !== half)
+                return `grinding Sharpness V gives ${experience} experience at least, Java ${half}`;
+            const worn = new Item({ name: 'minecraft:iron_pickaxe', content });
+            const max = worn.getMaxDurability();
+            const tool = worn.withDurability(50).asPredicateStack();
+            const joined = grindstoneResult(registry, tool, tool);
+            const damage = joined?.components.get('minecraft:damage');
+            const java = Math.max(max - (100 + Math.trunc((max * 5) / 100)), 0);
+            return damage === java ? undefined : `two pickaxes at 50 join with ${String(damage)} damage, Java ${java}`;
+        }
     },
     {
         name: 'cartography-table-copies-maps',

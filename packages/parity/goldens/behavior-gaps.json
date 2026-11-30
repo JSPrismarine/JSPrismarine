@@ -3080,11 +3080,6 @@
             "reason": "Bedrock has no counterpart for this Java rule, so the client has no setting to show for it.",
             "reference": "Java 26.3 minecraft:game_rule registry and packages/commands/src/gamerules.ts"
         },
-        "grindstone-disenchants:mechanic/grindstone": {
-            "kind": "defect",
-            "reason": "The server refuses the grindstone's repair and disenchant action.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4020"
-        },
         "loom-applies-patterns:mechanic/loom": {
             "kind": "defect",
             "reason": "The server refuses the loom's craft action, so no banner gets a pattern.",
