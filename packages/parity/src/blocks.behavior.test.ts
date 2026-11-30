@@ -2480,7 +2480,9 @@ describeFamily(FAMILIES.blocksBehavior, REFERENCES_NEEDED, () => {
         expect(world.identifierAt(front)).toBe('minecraft:air');
     });
 
-    it('exercises each Java block behavior against the server block families', { timeout: 180_000 }, () => {
+    // A guard against a hang, not a measure: every block in every placement and shape vector
+    // runs here, which takes minutes on a loaded runner beside the rest of the suite.
+    it('exercises each Java block behavior against the server block families', { timeout: 600_000 }, () => {
         const rows = measureScenarios(
             FAMILIES.blocksBehavior,
             import.meta.filename,
