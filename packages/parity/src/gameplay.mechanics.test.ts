@@ -57,6 +57,7 @@ import { isRecord } from './isRecord.ts';
 import { realStack, serverContent } from './serverStack.ts';
 import { canCriticalAttack } from '@jsprismarine/prismarine/entity/criticalHit';
 import { armorReduced, INVULNERABILITY_TICKS } from '@jsprismarine/prismarine/entity/Damage';
+import { damageSourceOfType } from '@jsprismarine/prismarine/entity/damageTypes';
 import { VOID_DAMAGE, VOID_DEPTH, VOID_INTERVAL } from '@jsprismarine/prismarine/entity/Environment';
 import { effectAttackDamage } from '@jsprismarine/prismarine/entity/effectAttackDamage';
 import { javaOperations, pinnedJavaClass } from './javaClassFile.ts';
@@ -582,6 +583,59 @@ const hurtExhaustionScenario: BehaviorScenario<GameplaySubject> = {
     }
 };
 
+/** A Java damage type's declared scaling, read from the vanilla datapack. */
+const javaDamageScaling = (type: string): string => {
+    const file = join(unpackVanillaDatapack(), 'data', 'minecraft', 'damage_type', `${type}.json`);
+    // Parsed JSON boundary: a vanilla damage type file.
+    const data = JSON.parse(readFileSync(file, 'utf-8')) as { readonly scaling?: string };
+    return data.scaling ?? 'never';
+};
+
+const damageTypeScenario: BehaviorScenario<GameplaySubject> = {
+    name: 'damage-type-blow',
+    java: "A blow of each damage type, with nobody behind it, takes what its type's scaling makes of it on Hard - half again for `always`, unchanged for `never` and for a mob's type with no mob - and costs the exhaustion its type declares.",
+    reference:
+        'Java Player.hurtServer, DamageSource.scalesWithDifficulty and getFoodExhaustion; data/minecraft/damage_type',
+    subjects: () => javaDatapackEntries('damage_type').map((id) => subject('damage_type', id)),
+    idOf: (entry) => entry.id,
+    aspects: () => ['damage'],
+    run: (entry) => {
+        const type = entry.id.slice('damage_type/'.length);
+        const name = type.replace(/^minecraft:/, '');
+        const { runtime, world } = realStack();
+        const player = runtime.spawn('minecraft:player', { x: 43_000.5, y: 64, z: 43_000.5 });
+        const before = world.difficulty;
+        try {
+            if (player === undefined) return 'the server spawned no player';
+            world.difficulty = 'hard';
+            const source = damageSourceOfType(serverContent(), type);
+            const components = runtime.playerSystems.componentsOf(player);
+            player.instance.attributes.set('health', 20);
+            components.set('vitals.exhaustion', 0);
+            runtime.damage({
+                target: player.id,
+                cause: source.cause,
+                amount: 4,
+                source: {
+                    route: 'command',
+                    damageType: type,
+                    ...(source.tags === undefined ? {} : { tags: [...source.tags] })
+                }
+            });
+            const taken = 20 - (player.instance.attributes.get('health')?.current ?? 20);
+            const wanted = javaDamageScaling(name) === 'always' ? 6 : 4;
+            if (Math.abs(taken - wanted) > 1e-6) return `a 4 blow took ${taken} on Hard, Java ${wanted}`;
+            const charged = components.get('vitals.exhaustion');
+            const java = javaDamageExhaustion(name);
+            return Math.abs(charged - java) > 1e-6 ? `it cost ${charged} exhaustion, Java ${java}` : undefined;
+        } finally {
+            world.difficulty = before;
+            if (player !== undefined && player.removed === undefined)
+                runtime.remove(player.id, 'parity damage type scenario complete');
+        }
+    }
+};
+
 /** Java's `Player.hurtServer` scaling of a mob's blow, per difficulty. */
 const JAVA_DIFFICULTY_SCALING: Readonly<Record<Difficulty, (amount: number) => number>> = {
     peaceful: () => 0,
@@ -851,6 +905,7 @@ describeFamily(
                 scenarioGroup([mapScenario]),
                 scenarioGroup([hurtExhaustionScenario]),
                 scenarioGroup([difficultyScenario]),
+                scenarioGroup([damageTypeScenario]),
                 scenarioGroup(experienceOrbScenarios),
                 scenarioGroup(thunderScenarios),
                 scenarioGroup(itemEntityScenarios),

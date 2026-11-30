@@ -1095,6 +1095,11 @@
                 "import": "./dist/entity/Damage.js",
                 "module": "./dist/entity/Damage.js"
             },
+            "./entity/damageTypes": {
+                "types": "./dist/entity/damageTypes.d.ts",
+                "import": "./dist/entity/damageTypes.js",
+                "module": "./dist/entity/damageTypes.js"
+            },
             "./entity/DamageCause": {
                 "types": "./dist/entity/DamageCause.d.ts",
                 "import": "./dist/entity/DamageCause.js",
@@ -2790,6 +2795,10 @@
         "./entity/Damage": {
             "jsprismarine:dist": "./dist/entity/Damage.js",
             "default": "./src/entity/Damage.ts"
+        },
+        "./entity/damageTypes": {
+            "jsprismarine:dist": "./dist/entity/damageTypes.js",
+            "default": "./src/entity/damageTypes.ts"
         },
         "./entity/DamageCause": {
             "jsprismarine:dist": "./dist/entity/DamageCause.js",
