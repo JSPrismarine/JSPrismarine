@@ -248,6 +248,15 @@ export interface EntityHostFacts {
      */
     explosionHit?(at: ContentPosition): void;
     /**
+     * Does a lightning strike's work on the blocks: a fire where the bolt stands and four more
+     * round it when `fire` holds, and the lightning rod under it powered.
+     * @param at - The block the bolt stands in.
+     * @param fire - Whether the strike sets fire, which the runtime decides from the difficulty and
+     *   how far fire spreads from a player.
+     * @javaSee LightningBolt.spawnFire
+     */
+    lightningStruck?(at: ContentPosition, fire: boolean): void;
+    /**
      * Runs the `onProjectileHit` hook of the block at `at`, which a projectile flew into, as Java's
      * `Projectile.onHitBlock` does. Left out by a host with no live world.
      * @param at - The block's position.

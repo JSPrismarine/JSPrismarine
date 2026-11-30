@@ -114,3 +114,24 @@ describe('a storm over the entity runtime', () => {
         expect(bolt?.position).toEqual({ x: 1.5, y: FLOOR_Y + 1, z: 1.5 });
     });
 });
+
+describe("a lightning bolt's first tick", () => {
+    it('asks the host to set fire on normal near a player, and only to power a rod on easy', async () => {
+        const { entityFixture, FLOOR_Y, TestEntityWorld } = await import('../entity/data/testing');
+        const bolt = { 'minecraft:lightning_bolt': { components: {} } };
+        const at = { x: 0.5, y: FLOOR_Y + 1, z: 0.5 };
+        const player = { id: 900, identifier: 'minecraft:player', position: at } as const;
+
+        const normal = new TestEntityWorld({ players: [player] });
+        const first = entityFixture(normal, {}, bolt);
+        first.runtime.spawn('minecraft:lightning_bolt', at);
+        first.runtime.tick(1);
+        expect(normal.strikes).toContainEqual({ at: { x: 0, y: FLOOR_Y + 1, z: 0 }, fire: true });
+
+        const easy = new TestEntityWorld({ players: [player], difficulty: 'easy' });
+        const calm = entityFixture(easy, {}, bolt);
+        calm.runtime.spawn('minecraft:lightning_bolt', at);
+        calm.runtime.tick(1);
+        expect(easy.strikes).toEqual([{ at: { x: 0, y: FLOOR_Y + 1, z: 0 }, fire: false }]);
+    });
+});

@@ -119,11 +119,14 @@ import {
     FALL_DAMAGE,
     FIRE_DAMAGE,
     MOB_DROPS,
+    FIRE_SPREAD_RADIUS,
+    fireSpreadRadius,
     MOB_GRIEFING,
     PROJECTILES_CAN_BREAK_BLOCKS,
     SPAWN_MOBS,
     SPAWN_PHANTOMS,
     TNT_EXPLODES,
+    UNLIMITED_FIRE_SPREAD_RADIUS,
     ruleIsOn
 } from '../../content/world/gameRules';
 import type { ServerContent } from '../../content/ServerContent';
@@ -7447,6 +7450,29 @@ export class EntityRuntime implements EntityScene {
      *
      * @javaSource LightningBolt.tick
      */
+    /**
+     * Whether fire spreads at a block, Java's `ServerLevel.canSpreadFireAround`: everywhere while
+     * `fireSpreadRadiusAroundPlayer` is -1, and otherwise only within that many blocks of a player.
+     *
+     * @javaSee ServerLevel.canSpreadFireAround
+     */
+    private fireSpreadsAround(at: EntityPosition): boolean {
+        const radius = fireSpreadRadius(this.world.level.gameRule(FIRE_SPREAD_RADIUS));
+        if (radius === UNLIMITED_FIRE_SPREAD_RADIUS) return true;
+        return this.host.players().some(
+            (player) =>
+                squaredDistance(
+                    {
+                        x: Math.floor(player.position.x),
+                        y: Math.floor(player.position.y),
+                        z: Math.floor(player.position.z)
+                    },
+                    at
+                ) <
+                radius * radius
+        );
+    }
+
     private tickLightning(bolt: DataEntity): void {
         const age = this.lightningAges.get(bolt.id) ?? 0;
         this.lightningAges.set(bolt.id, age + 1);
@@ -7458,6 +7484,15 @@ export class EntityRuntime implements EntityScene {
         if (age > 0 || bolt.spawnData?.['visual_only'] === true) return;
 
         const at = bolt.position;
+        // `LightningBolt.tick` sets fire on normal and hard where fire spreads, `spawnFire(4)`, and
+        // powers the rod it stands on.
+        const { level } = this.world;
+        const difficulty = level.difficulty();
+        const block = { x: Math.floor(at.x), y: Math.floor(at.y), z: Math.floor(at.z) };
+        this.host.lightningStruck?.(
+            block,
+            (difficulty === 'normal' || difficulty === 'hard') && this.fireSpreadsAround(block)
+        );
         const struck = this.index.withinBox(
             { x: at.x - LIGHTNING_REACH, y: at.y - LIGHTNING_REACH, z: at.z - LIGHTNING_REACH },
             { x: at.x + LIGHTNING_REACH, y: at.y + LIGHTNING_REACH + 6, z: at.z + LIGHTNING_REACH }

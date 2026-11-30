@@ -43,6 +43,7 @@ import { entityIds } from '../entityIds';
 import AnimatePacket, { AnimateAction } from '@jsprismarine/protocol/bedrock/packet/AnimatePacket';
 import { actorHealthIn, actorMotionIn, dataEntityRecordOf, writeDataEntityRecord } from './persistence';
 import { lookVector } from '../Archery';
+import { strikeLightning } from '@jsprismarine/block-behaviors/rules/lightning';
 import { dispatchExplosionHit } from '../../world/blockExplosionHit';
 import { dispatchProjectileHit } from '../../world/blockProjectileHit';
 import { dispatchStepOn } from '../../world/blockStepOn';
@@ -616,6 +617,15 @@ const liveHost = (
         const session = options.liveWorld()?.viewerOf(BigInt(id));
         if (session === undefined) return;
         session.released(session.presenter.showItemCooldown(category, ticks));
+    },
+    lightningStruck: (at, fire) => {
+        const world = options.liveWorld();
+        if (world === undefined) return;
+        strikeLightning(
+            options.content().world.blockWorld.at(world.getDimension().name, world.getLevel().name),
+            at,
+            fire
+        );
     },
     explosionHit: (at) => {
         const world = options.liveWorld();
