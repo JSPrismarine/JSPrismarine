@@ -312,7 +312,11 @@ describe('redstoneFamily: redstone torches', () => {
             expect(harness.dimension.identifierAt(origin)).toBe('minecraft:redstone_torch');
         }
 
-        expect(harness.dimension.sounds).toContainEqual({ position: origin, name: 'minecraft:random.fizz' });
+        expect(harness.dimension.sounds).toContainEqual({
+            position: origin,
+            name: 'minecraft:block.redstone_torch.burnout',
+            options: { volume: 0.5, pitch: 2.6 }
+        });
         expect(harness.dimension.scheduled.at(-1)).toEqual({ position: origin, delay: 160 });
     });
 });
@@ -371,6 +375,20 @@ describe('redstoneFamily: the rest of the components', () => {
         expect(harness.interact(origin)).toBe(true);
         expect(harness.dimension.stateAt(origin, 'open_bit')).toBe(true);
         expect(harness.dimension.notified).toContainEqual(origin);
+    });
+
+    it("clicks a lever for everyone, as Java's pull with no player does, higher as it powers", () => {
+        const harness = bindFamily(redstoneFamily, 'minecraft:lever');
+        harness.dimension.set(origin, 'minecraft:lever', { open_bit: false, lever_direction: 'north' });
+        const player = { identifier: 'minecraft:player', entityId: '5', position: origin };
+
+        harness.interact(origin, { player });
+        harness.interact(origin, { player });
+
+        expect(harness.dimension.sounds).toEqual([
+            { position: origin, name: 'minecraft:block.lever.click', options: { volume: 0.3, pitch: 0.6 } },
+            { position: origin, name: 'minecraft:block.lever.click', options: { volume: 0.3, pitch: 0.5 } }
+        ]);
     });
 
     it('tells the neighbors of the block a flipped lever hangs on', () => {
@@ -465,7 +483,7 @@ describe('redstoneFamily: the rest of the components', () => {
         expect(harness.dimension.entities.map((entity) => entity.identifier)).toEqual(['minecraft:tnt']);
     });
 
-    it('debounces a dispenser on the triggered bit', () => {
+    it('debounces a dispenser on the triggered bit, and clicks four ticks later when it is empty', () => {
         const harness = bindFamily(redstoneFamily, 'minecraft:dispenser');
         harness.dimension.set(origin, 'minecraft:dispenser', {
             triggered_bit: false,
@@ -475,8 +493,15 @@ describe('redstoneFamily: the rest of the components', () => {
         harness.redstone(origin, 15);
         harness.redstone(origin, 15);
 
+        // Power makes no sound of its own, as Java's `DispenserBlock.neighborChanged` does not.
         expect(harness.dimension.stateAt(origin, 'triggered_bit')).toBe(true);
-        expect(harness.dimension.sounds).toHaveLength(1);
+        expect(harness.dimension.sounds).toEqual([]);
+        expect(harness.dimension.scheduled).toEqual([{ position: origin, delay: 4 }]);
+
+        harness.tick(origin);
+        expect(harness.dimension.sounds).toEqual([
+            { position: origin, name: 'minecraft:block.dispenser.fail', options: { volume: 1, pitch: 1.2 } }
+        ]);
     });
 });
 

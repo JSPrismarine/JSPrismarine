@@ -59,6 +59,32 @@ const notifyHookNeighbors = (world: WorldActions, position: BlockPosition, facin
     world.notifyNeighbors(offset(position, opposite(facing)));
 };
 
+/**
+ * The sound a hook makes as it changes, the first of: a click as it powers, a click as it lets go
+ * of the power, a sound as it attaches to its string, and one as it detaches. It plays for every
+ * client. A detaching
+ * hook's pitch is 1.2 over a roll between 0.9 and 1.1; 1.2 stands for it.
+ *
+ * @javaSource TripWireHookBlock.emitState
+ */
+const emitHookState = (
+    world: WorldActions,
+    position: BlockPosition,
+    attached: boolean,
+    powered: boolean,
+    wasAttached: boolean,
+    wasPowered: boolean
+): void => {
+    if (powered && !wasPowered)
+        world.playSound(position, 'minecraft:block.tripwire.click_on', { volume: 0.4, pitch: 0.6 });
+    else if (!powered && wasPowered)
+        world.playSound(position, 'minecraft:block.tripwire.click_off', { volume: 0.4, pitch: 0.5 });
+    else if (attached && !wasAttached)
+        world.playSound(position, 'minecraft:block.tripwire.attach', { volume: 0.4, pitch: 0.7 });
+    else if (!attached && wasAttached)
+        world.playSound(position, 'minecraft:block.tripwire.detach', { volume: 0.4, pitch: 1.2 });
+};
+
 /** What a caller tells {@link calculateHookState} about why it runs. */
 export interface HookRecalculation {
     /** Whether the hook is being taken away, so only the hook facing it and the string change. */
@@ -87,6 +113,7 @@ export const calculateHookState = (
     if (facing === undefined) return;
     const { isBeingDestroyed, canUpdate, wireSource, wireSourceState } = recalculation;
     const wasAttached = flag(state, 'attached');
+    const wasPowered = flag(state, 'powered');
     let attached = !isBeingDestroyed;
     let powered = false;
     let length = 0;
@@ -119,7 +146,9 @@ export const calculateHookState = (
         const other = offset(hook.position, facing, length);
         writeAt(world, hook, other, HOOK, { ...next, facing: opposite(facing) });
         notifyHookNeighbors(world, other, opposite(facing));
+        emitHookState(world, other, attached, powered, wasAttached, wasPowered);
     }
+    emitHookState(world, hook.position, attached, powered, wasAttached, wasPowered);
     if (!isBeingDestroyed) {
         writeAt(world, hook, hook.position, HOOK, { ...next, facing });
         if (canUpdate) notifyHookNeighbors(world, hook.position, facing);
@@ -185,6 +214,18 @@ export const updateTripwireSource = (world: WorldActions, wire: HookBlock, state
             if (there?.name !== WIRE) break;
         }
     }
+};
+
+/**
+ * Marks string disarmed, as shears do just before they break it, so the hooks it held let go
+ * without the pulse a cut string gives them. Nothing around it is told.
+ *
+ * @javaSource TripWireBlock.playerWillDestroy
+ */
+export const disarmTripwire = (world: WorldActions, wire: HookBlock): void => {
+    const state = javaStateOf(wire);
+    if (state?.name !== WIRE) return;
+    setJavaState(world, wire, WIRE, { ...state.properties, disarmed: 'true' }, false);
 };
 
 /**

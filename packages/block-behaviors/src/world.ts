@@ -221,6 +221,22 @@ export type BlockSound =
     | 'pressure-plate-click-on'
     | 'pressure-plate-click-off';
 
+/** How a sound plays, beyond its name. */
+export interface SoundOptions {
+    /** A multiplier on the sound's volume; 1 when absent. */
+    readonly volume?: number;
+    /** A multiplier on the sound's pitch; 1 when absent. */
+    readonly pitch?: number;
+    /**
+     * The runtime id of the player whose click made the sound, as {@link WorldActions.playBlockSound}
+     * takes it. Java's block classes play such a sound with `Level.playSound(player, ...)`, which
+     * leaves that player out because a Java client plays the sound of its own click itself.
+     *
+     * @javaSee Level.playSound(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/core/BlockPos;Lnet/minecraft/sounds/SoundEvent;Lnet/minecraft/sounds/SoundSource;FF)V
+     */
+    readonly source?: string;
+}
+
 /** How an entity a block spawns starts out. */
 export interface EntitySpawnOptions {
     /**
@@ -402,8 +418,11 @@ export interface WorldActions {
      * Absent on a world that cannot move its entities, where a push leaves them standing.
      */
     moveEntity?(entity: number, by: BlockPosition): void;
-    /** Plays a sound event, such as `block.door.open`. */
-    playSound(position: BlockPosition, sound: string): void;
+    /**
+     * Plays a sound event at the center of a block, such as `minecraft:block.lever.click`, or a
+     * Bedrock sound definition, such as `random.fizz`.
+     */
+    playSound(position: BlockPosition, sound: string, options?: SoundOptions): void;
     /**
      * Plays the sound of the block at a position, in whatever the block is made of: an oak door
      * and an iron one open with different sounds, and the edition picks it from the block.

@@ -236,7 +236,8 @@ tick, in small circuits: dust, torches, repeaters, comparators, observers, lamps
 pistons, rails, note blocks, doors, dispensers, hoppers, copper bulbs and tripwire. Each circuit is
 a list of steps, blocks set as `/setblock` sets them, a block used with an empty hand, a block
 removed and game ticks run, and after each step the file holds every block in the circuit that
-changed, as a Java state. The circuits are declared in `utils/oracle/DumpCircuitVectors.java`, so
+changed, as a Java state, and every sound the step played: its block, its sound event, its volume,
+and whether the player whose use made it is left out because a Java client plays its own use. The circuits are declared in `utils/oracle/DumpCircuitVectors.java`, so
 the file is their one source.
 
 The dumper runs the jar's own block classes on a `ServerLevel` subclass allocated without its
@@ -250,8 +251,16 @@ The repeaters, comparators, powered rails and tripwire follow Java's classes in
 `src/rules/diode.ts`, `src/rules/poweredRail.ts` and `src/rules/tripwire.ts`, reading and writing
 Java states through the mapping. A diode's Java `facing` names its input side, and Bedrock's
 `minecraft:cardinal_direction` keeps the same word. The parity suite's `circuit-vectors` row
-replays every circuit on the server's block stack and compares each block after each step. Pistons
-still move at once where Java's take two ticks, which issue #4039 tracks.
+replays every circuit on the server's block stack and compares each block after each step, and its
+`circuit-sounds` row compares the sounds, as the Java presenter translates them for a Java client.
+Pistons still move at once where Java's take two ticks, which issue #4039 tracks.
+
+A family names a sound by Java's sound event, such as `minecraft:block.lever.click`, at Java's
+volume and pitch, or by a block sound such as `door-open`, which each edition turns into the sound
+of the block's own material. A sound a player's click made, where Java's class plays it with that
+player as the source, carries the player as `source`: a Java client plays the sound of its own
+click itself, so the Java presenter leaves it out, and a Bedrock client, which does not, is sent it
+as BDS sends it.
 `pnpm --filter @jsprismarine/block-behaviors run vectors -- --only circuit` refreshes only these
 vectors.
 
