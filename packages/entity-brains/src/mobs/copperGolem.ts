@@ -19,7 +19,7 @@ import { RunOne } from '../behavior/gate.js';
 import { MemoryModuleTypes } from '../memory.js';
 import type { BrainMobDefinition } from '../registry.js';
 import { HurtBySensor, NearestLivingEntitySensor } from '../sensing/sensors.js';
-import { blockContaining, blockPosTracker } from '../world.js';
+import { blockContaining, blockKey, blockPosTracker } from '../world.js';
 
 /** The named constants of `CopperGolemAi`. */
 export const COPPER_GOLEM = {
@@ -56,9 +56,7 @@ function transportItemsBetweenContainers(speedModifier: number): BehaviorControl
         .build((context, walkTarget, lookTarget, visited, unreachable) => {
             const carrying = context.body.mainHandItem !== undefined;
             const skip = new Set(
-                [...(visited.tryGet() ?? []), ...(unreachable.tryGet() ?? [])].map(
-                    (pos) => `${pos.pos.x},${pos.pos.y},${pos.pos.z}`
-                )
+                [...(visited.tryGet() ?? []), ...(unreachable.tryGet() ?? [])].map((pos) => blockKey(pos.pos))
             );
             const found = context.world.findBlock(
                 blockContaining(context.body.position),
@@ -67,7 +65,7 @@ function transportItemsBetweenContainers(speedModifier: number): BehaviorControl
                 (block, tags) =>
                     carrying ? COPPER_GOLEM.destinationBlocks.has(block) : tags.has(COPPER_GOLEM.sourceBlockTag)
             );
-            if (found === undefined || skip.has(`${found.x},${found.y},${found.z}`)) {
+            if (found === undefined || skip.has(blockKey(found))) {
                 return false;
             }
             const tracker = blockPosTracker(found);

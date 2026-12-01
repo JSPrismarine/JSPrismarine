@@ -503,6 +503,11 @@ export function distanceSquared(a: Vec3, b: Vec3): number {
     return dx * dx + dy * dy + dz * dz;
 }
 
+/** A block position as a map key, `x,y,z`, which Java keys by `BlockPos.asLong`. */
+export function blockKey(pos: BlockPos): string {
+    return `${pos.x},${pos.y},${pos.z}`;
+}
+
 /** Java's `BlockPos::distManhattan`, which is what decides a walk target is close enough. */
 export function distanceManhattan(a: BlockPos, b: BlockPos): number {
     return Math.abs(a.x - b.x) + Math.abs(a.y - b.y) + Math.abs(a.z - b.z);
