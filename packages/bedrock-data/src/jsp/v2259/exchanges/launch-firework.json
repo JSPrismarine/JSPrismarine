@@ -1,0 +1,54 @@
+{
+    "scenario": "launch-firework",
+    "protocolVersion": 2259,
+    "server": "1.26.70.24",
+    "packets": [
+        {
+            "name": "AddActorPacket",
+            "fields": {
+                "type": "minecraft:fireworks_rocket",
+                "metadata.16": {
+                    "name": "",
+                    "children": {
+                        "Fireworks": {
+                            "name": "Fireworks",
+                            "children": {
+                                "Explosions": [],
+                                "Flight": {
+                                    "value": 1
+                                }
+                            }
+                        }
+                    }
+                },
+                "metadata.17": {
+                    "x": 0,
+                    "y": 1,
+                    "z": 0
+                },
+                "metadata.18": "-1n"
+            }
+        },
+        {
+            "name": "LevelSoundEventPacket",
+            "fields": {
+                "sound": 56,
+                "entityType": "",
+                "extraData": -1,
+                "isBabyMob": false,
+                "disableRelativeVolume": false
+            }
+        },
+        {
+            "name": "ActorEventPacket",
+            "fields": {
+                "event": 25,
+                "data": 0
+            }
+        },
+        {
+            "name": "RemoveActorPacket",
+            "fields": {}
+        }
+    ]
+}

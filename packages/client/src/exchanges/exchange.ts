@@ -82,6 +82,10 @@ const plain = (value: unknown): unknown => {
     if (typeof value === 'bigint') return `${value}n`;
     if (value === null || typeof value !== 'object') return value;
     if (Array.isArray(value)) return value.map(plain);
+    // An NBT compound keeps its children in a map and a list tag its items in a set, as a
+    // firework's metadata does, and neither has own properties for the entries below to read.
+    if (value instanceof Map) return Object.fromEntries([...value].map(([key, entry]) => [String(key), plain(entry)]));
+    if (value instanceof Set) return [...value].map(plain);
     // A vector or a block position read through its getters, as both editions' models expose them.
     if ('getX' in value && 'getY' in value && 'getZ' in value) {
         const { getX, getY, getZ } = value;
