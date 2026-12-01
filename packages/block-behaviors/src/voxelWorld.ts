@@ -21,6 +21,7 @@ import type {
     CommandRun,
     EntitySpawnOptions,
     ItemDrop,
+    SoundOptions,
     WorldActions,
     WorldEntity
 } from './world';
@@ -42,6 +43,8 @@ export interface RecordedEffect {
     readonly name: string;
     /** The runtime id of the player whose click made a block's sound, when one did. */
     readonly source?: string;
+    /** How a sound was asked to play, when it was given options. */
+    readonly options?: SoundOptions;
 }
 
 /** One tick a behavior asked for. */
@@ -364,9 +367,9 @@ export class VoxelDimension implements WorldActions {
         this.bells.push(position);
     }
 
-    /** Records a sound played at a position. */
-    public playSound(position: BlockPosition, sound: string): void {
-        this.sounds.push({ position, name: sound });
+    /** Records a sound played at a position, with its options when it was given any. */
+    public playSound(position: BlockPosition, sound: string, options?: SoundOptions): void {
+        this.sounds.push({ position, name: sound, ...(options === undefined ? {} : { options }) });
     }
 
     /** Records a block's own sound, by its event and the player who made it, in `blockSounds`. */

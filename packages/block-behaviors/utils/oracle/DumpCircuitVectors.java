@@ -59,8 +59,8 @@ import net.minecraft.world.ticks.TickPriority;
  *
  * Each circuit is a list of steps: blocks set the way `/setblock` sets them, a player using a
  * block with an empty hand, a block removed, and game ticks run. After every step the dump records
- * each block in the circuit that changed, as a Java block state, so the port can replay the same
- * steps and compare what it holds after each one.
+ * each block in the circuit that changed, as a Java block state, and each sound the step played, so
+ * the port can replay the same steps and compare what it holds and plays after each one.
  *
  * The blocks run on {@link CircuitLevel}, a `ServerLevel` subclass allocated without its
  * constructor. The level plumbing a circuit reaches is transcribed from the jar: `Level.setBlock`,
@@ -151,14 +151,16 @@ public final class DumpCircuitVectors {
             "use 5 2 4",
             "tick 6"));
         circuits.add(circuit("torch-burnout",
-            "A torch that switches off more than eight times in sixty game ticks burns out, and lights again later.",
+            "A torch that switches off more than eight times in sixty game ticks burns out and stays out, since the restart it books finds a tick already booked, until a block beside it changes after its toggles have aged out.",
             "set 5 1 5 minecraft:stone",
             "set 6 2 5 minecraft:redstone_lamp",
             "fill 7 1 5 7 1 7 minecraft:redstone_wire",
             "fill 5 1 7 6 1 7 minecraft:redstone_wire",
             "set 5 1 6 minecraft:redstone_wire",
             "set 6 1 5 minecraft:redstone_wall_torch[facing=east,lit=true]",
-            "tick 120"));
+            "tick 120",
+            "set 6 1 4 minecraft:stone",
+            "tick 40"));
         for (int delay = 1; delay <= 4; delay++) {
             circuits.add(circuit("repeater-delay-" + delay,
                 "A repeater set to " + delay + " passes a signal on " + delay + " redstone ticks later, at full strength, and holds it as long.",
@@ -179,7 +181,7 @@ public final class DumpCircuitVectors {
             "set 3 1 4 minecraft:observer[facing=north,powered=false]",
             "set 3 1 3 minecraft:stone",
             "set 3 1 3 minecraft:cobblestone",
-            "tick 14"));
+            "tick 24"));
         circuits.add(circuit("repeater-lock",
             "A repeater powered from the side by another repeater locks and holds the output it had.",
             "set 3 1 5 minecraft:lever[face=floor,facing=north,powered=false]",
@@ -229,13 +231,15 @@ public final class DumpCircuitVectors {
             "set 4 1 5 minecraft:cauldron",
             "tick 4"));
         circuits.add(circuit("comparator-through-block",
-            "A comparator reads a cake through a solid block behind it.",
+            "A comparator reads a cake through a solid block behind it, and lets go when the cake is gone.",
             "set 3 1 5 minecraft:cake[bites=2]",
             "set 4 1 5 minecraft:stone",
             "set 5 1 5 minecraft:comparator[facing=west,mode=compare,powered=false]",
             "fill 6 1 5 15 1 5 minecraft:redstone_wire",
             "tick 4",
             "set 3 1 5 minecraft:cake[bites=5]",
+            "tick 4",
+            "remove 3 1 5",
             "tick 4"));
         circuits.add(circuit("observer-pulse",
             "An observer gives a two-tick pulse two ticks after the block it faces changes.",
@@ -353,6 +357,18 @@ public final class DumpCircuitVectors {
             "use 4 1 7",
             "use 4 1 9",
             "tick 2"));
+        circuits.add(circuit("used-openables",
+            "A player opens and closes an oak door, trapdoor and fence gate by hand. The door's upper half is set first: `/setblock` writes only the half it names.",
+            "set 5 2 5 minecraft:oak_door[facing=east,half=upper,hinge=left,open=false,powered=false]",
+            "set 5 1 5 minecraft:oak_door[facing=east,half=lower,hinge=left,open=false,powered=false]",
+            "set 5 1 7 minecraft:oak_trapdoor[facing=east,half=bottom,open=false,powered=false,waterlogged=false]",
+            "set 5 1 9 minecraft:oak_fence_gate[facing=north,in_wall=false,open=false,powered=false]",
+            "use 5 1 5",
+            "use 5 1 7",
+            "use 5 1 9",
+            "use 5 1 5",
+            "use 5 1 7",
+            "use 5 1 9"));
         circuits.add(circuit("dispenser-trigger",
             "A dispenser and a dropper mark themselves triggered when powered and clear it when the power goes.",
             "set 4 1 5 minecraft:lever[face=floor,facing=north,powered=false]",
@@ -448,6 +464,7 @@ public final class DumpCircuitVectors {
         LevelTicks<Fluid> fluidTicks;
         LinkedHashSet<BlockEventData> blockEvents;
         GameRules gameRules;
+        List<String> sounds;
         LootlessServer server;
         long gameTime;
         long subTicks;
@@ -468,6 +485,7 @@ public final class DumpCircuitVectors {
             fluidTicks = new LevelTicks<>(chunk -> true);
             fluidTicks.addContainer(new ChunkPos(0, 0), new LevelChunkTicks<>());
             blockEvents = new LinkedHashSet<>();
+            sounds = new ArrayList<>();
             gameRules = new GameRules(FeatureFlags.VANILLA_SET);
             gameTime = 0;
             subTicks = 0;
@@ -640,9 +658,29 @@ public final class DumpCircuitVectors {
         }
 
         @Override public void gameEvent(final Holder<GameEvent> event, final Vec3 position, final GameEvent.Context context) {}
-        @Override public void playSeededSound(final Entity except, final double x, final double y, final double z, final Holder<SoundEvent> sound, final SoundSource category, final float volume, final float pitch, final long seed) {}
+        @Override public void playSeededSound(final Entity except, final double x, final double y, final double z, final Holder<SoundEvent> sound, final SoundSource category, final float volume, final float pitch, final long seed) {
+            heard(BlockPos.containing(x, y, z), sound.value().location().toString(), volume, except != null);
+        }
         @Override public void playSeededSound(final Entity except, final Entity source, final Holder<SoundEvent> sound, final SoundSource category, final float volume, final float pitch, final long seed) {}
-        @Override public void levelEvent(final Entity source, final int type, final BlockPos pos, final int data) {}
+
+        /**
+         * A level event the client plays a sound for. Of the events a circuit raises, two play one,
+         * at the volume the client's `LevelEventHandler` gives it: an empty dispenser's click,
+         * `DISPENSER_FAIL`, and a torch burning out, `REDSTONE_TORCH_BURNOUT`.
+         */
+        @Override public void levelEvent(final Entity source, final int type, final BlockPos pos, final int data) {
+            if (type == 1001) heard(pos, "minecraft:block.dispenser.fail", 1.0f, false);
+            if (type == 1502) heard(pos, "minecraft:block.redstone_torch.burnout", 0.5f, false);
+        }
+
+        /**
+         * Records a sound: the block it plays in, its event, its volume, and whether the player whose
+         * use made it is left out because a Java client plays its own use itself. Pitch is not kept:
+         * several classes roll it.
+         */
+        private void heard(final BlockPos at, final String sound, final float volume, final boolean predicted) {
+            sounds.add(at.getX() + " " + at.getY() + " " + at.getZ() + " " + sound + " " + volume + (predicted ? " predicted" : ""));
+        }
         @Override public void sendBlockUpdated(final BlockPos pos, final BlockState from, final BlockState to, final int flags) {}
         @Override public void setBlocksDirty(final BlockPos pos, final BlockState from, final BlockState to) {}
         @Override public void updatePOIOnBlockStateChange(final BlockPos pos, final BlockState from, final BlockState to) {}
@@ -760,8 +798,13 @@ public final class DumpCircuitVectors {
         BlockState cross = (BlockState) crossField.get(Blocks.REDSTONE_WIRE);
 
         List<String> entries = new ArrayList<>();
+        // Java keeps a torch's recent toggles per level in a static map. Every circuit starts its
+        // clock again on the same level, so the toggles of an earlier circuit would never age out.
+        Field recentToggles = net.minecraft.world.level.block.RedstoneTorchBlock.class.getDeclaredField("RECENT_TOGGLES");
+        recentToggles.setAccessible(true);
         for (Circuit circuit : circuits()) {
             level.reset();
+            ((Map<?, ?>) recentToggles.get(null)).clear();
             for (int x = 0; x < 16; x++) {
                 for (int z = 0; z < 16; z++) level.blocks.put(new BlockPos(x, 0, z), Blocks.STONE.defaultBlockState());
             }
@@ -775,11 +818,7 @@ public final class DumpCircuitVectors {
                         BlockPos at = new BlockPos(Integer.parseInt(parts[1]), Integer.parseInt(parts[2]), Integer.parseInt(parts[3]));
                         BlockState state = placed(level, at, parts[4], connectionState, cross);
                         level.setBlock(at, state, 3);
-                        // Java attaches a tripwire hook in `setPlacedBy`, which only a placing
-                        // player runs, so a hook set without it would never find its string.
-                        if (state.getBlock() instanceof net.minecraft.world.level.block.TripWireHookBlock) {
-                            state.getBlock().setPlacedBy(level, at, level.getBlockState(at), player, net.minecraft.world.item.ItemStack.EMPTY);
-                        }
+                        placedBy(level, at, state, player);
                         frames.add(frame(step, level, box, seen));
                     }
                     case "fill" -> {
@@ -789,7 +828,9 @@ public final class DumpCircuitVectors {
                             for (int y = from[1]; y <= to[1]; y++) {
                                 for (int z = from[2]; z <= to[2]; z++) {
                                     BlockPos at = new BlockPos(x, y, z);
-                                    level.setBlock(at, placed(level, at, parts[7], connectionState, cross), 3);
+                                    BlockState state = placed(level, at, parts[7], connectionState, cross);
+                                    level.setBlock(at, state, 3);
+                                    placedBy(level, at, state, player);
                                 }
                             }
                         }
@@ -822,6 +863,16 @@ public final class DumpCircuitVectors {
                 + ",\"frames\":[" + String.join(",", frames) + "]}");
         }
         Files.writeString(Path.of(args[0]), "{\"circuits\":[" + String.join(",", entries) + "]}", StandardCharsets.UTF_8);
+    }
+
+    /**
+     * Java attaches a tripwire hook in `setPlacedBy`, which only a placing player runs, so a hook
+     * set without it would never find its string. Every `set` and `fill` position runs it.
+     */
+    private static void placedBy(final CircuitLevel level, final BlockPos at, final BlockState state, final ServerPlayer player) {
+        if (state.getBlock() instanceof net.minecraft.world.level.block.TripWireHookBlock) {
+            state.getBlock().setPlacedBy(level, at, level.getBlockState(at), player, net.minecraft.world.item.ItemStack.EMPTY);
+        }
     }
 
     /** The state a `set` writes: a bare wire takes the shape Java's item gives it there. */
@@ -867,7 +918,7 @@ public final class DumpCircuitVectors {
         return states;
     }
 
-    /** One step's record: what it was, and each watched block whose state it changed. */
+    /** One step's record: what it was, each watched block whose state it changed, and the sounds it played. */
     private static String frame(final String step, final CircuitLevel level, final int[] box, final Map<BlockPos, BlockState> seen) {
         Map<String, String> changes = new TreeMap<>();
         for (Map.Entry<BlockPos, BlockState> entry : snapshot(level, box).entrySet()) {
@@ -879,7 +930,9 @@ public final class DumpCircuitVectors {
         }
         List<String> fields = new ArrayList<>();
         for (Map.Entry<String, String> entry : changes.entrySet()) fields.add(quote(entry.getKey()) + ":" + quote(entry.getValue()));
-        return "{\"step\":" + quote(step) + ",\"changes\":{" + String.join(",", fields) + "}}";
+        List<String> sounds = level.sounds.stream().map(DumpCircuitVectors::quote).toList();
+        level.sounds.clear();
+        return "{\"step\":" + quote(step) + ",\"changes\":{" + String.join(",", fields) + "},\"sounds\":[" + String.join(",", sounds) + "]}";
     }
 
     private static BlockState parse(final String spelling) throws Exception {

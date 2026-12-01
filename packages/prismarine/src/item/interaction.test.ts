@@ -1426,7 +1426,7 @@ describe('useItemOnBlock', () => {
             expect(world.loadedBlockAt(6, 64, 7)?.name).toBe('minecraft:piston');
             expect(world.loadedBlockAt(6, 64, 7)?.states['facing_direction']).toBe(4);
             expect(javaBlockStates('minecraft:piston', { facing_direction: 4 }).facing_direction).toBe('east');
-            expect(sounds()).toContain('minecraft:piston.out');
+            expect(sounds()).toContain('minecraft:block.piston.extend');
             expect(world.loadedBlockAt(7, 64, 7)?.name).toBe('minecraft:piston_arm_collision');
             expect(
                 javaBlockStates('minecraft:piston_arm_collision', world.loadedBlockAt(7, 64, 7)!.states)

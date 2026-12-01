@@ -22,7 +22,7 @@ import {
 } from '../geometry';
 import { AIR } from '../identifiers';
 import { spillContainer } from '../rules/container';
-import { isIgniter } from '../rules/heldItem';
+import { isIgniter, isShears } from '../rules/heldItem';
 import { dropBlockExperience } from '../rules/experience';
 import {
     checkTickOnNeighbor,
@@ -34,7 +34,14 @@ import {
     useDiode
 } from '../rules/diode';
 import { updatePoweredRail } from '../rules/poweredRail';
-import { checkTripwirePressed, recheckHook, removeHook, removeTripwire, updateTripwireSource } from '../rules/tripwire';
+import {
+    checkTripwirePressed,
+    disarmTripwire,
+    recheckHook,
+    removeHook,
+    removeTripwire,
+    updateTripwireSource
+} from '../rules/tripwire';
 import { performPull, performPush, pistonFacing, planPush } from '../rules/piston';
 import {
     BUTTON_PRESS_TICKS,
@@ -58,8 +65,41 @@ import {
     popWithoutAttachment
 } from '../rules/support';
 import { bareName, hasState, javaStateOf, setStates, sibling, stateBoolean, stateNumber, stateString } from '../state';
-import type { BlockWorld, WorldActions } from '../world';
+import type { BlockEntityData, BlockWorld, WorldActions } from '../world';
 import { dropSelf, waxOrScrapeHandler, weatherOnRandomTick } from './shared';
+
+/**
+ * How long a dispenser or dropper waits after power reaches it before it acts.
+ *
+ * @javaSee DispenserBlock.neighborChanged
+ */
+const DISPENSER_DELAY = 4;
+
+/**
+ * Whether a container's block entity holds any item, which is what Java's
+ * `DispenserBlockEntity.getRandomSlot` finds a slot of. An empty one plays the fail click, Java's
+ * level event `DISPENSER_FAIL`, at full volume and a pitch of 1.2.
+ *
+ * @javaSee DispenserBlock.dispenseFrom
+ */
+const holdsAnything = (data: BlockEntityData | undefined): boolean =>
+    data?.items?.some((stack) => stack !== undefined && stack.count > 0) ?? false;
+
+/** How loud a note block plays its note. */
+const NOTE_VOLUME = 3;
+
+/**
+ * Asks a note block to play its note, which Java does with a block event the next tick, and only
+ * with air above it. The note plays at its own pitch; every note block plays the harp, since the
+ * server keeps no instrument for one.
+ *
+ * @javaSource NoteBlock.playNote
+ * @javaSee NoteBlock.triggerEvent
+ */
+const playNote = (world: WorldActions, block: HookBlock): void => {
+    if ((world.getBlock(offset(block.position, 'up'))?.identifier ?? AIR) !== AIR) return;
+    world.scheduleTick(block.position, 1);
+};
 
 /** How long primed TNT burns before it goes off, in ticks. */
 export const TNT_FUSE_TICKS = 80;
@@ -225,7 +265,8 @@ const updatePiston = (world: WorldActions, block: HookBlock, receivedPower?: num
         );
         world.setBlock(headPosition, head, { facing_direction: stateNumber(block, 'facing_direction') }, false);
         setPistonArmState(world, block, true);
-        world.playSound(block.position, 'minecraft:piston.out');
+        // Java's `PistonBaseBlock.triggerEvent` rolls the pitch between 0.6 and 0.85; the middle stands for it.
+        world.playSound(block.position, 'minecraft:block.piston.extend', { volume: 0.5, pitch: 0.725 });
         world.redstoneActivated?.({ kind: 'piston', position: block.position, extending: true });
         notifyPistonChanges(world, [
             block.position,
@@ -238,7 +279,8 @@ const updatePiston = (world: WorldActions, block: HookBlock, receivedPower?: num
         world.setBlock(headPosition, AIR, undefined, false);
         const pulled = sticky && performPull(world, block.position, facing, false);
         setPistonArmState(world, block, false);
-        world.playSound(block.position, 'minecraft:piston.in');
+        // Java rolls a retracting piston's pitch between 0.6 and 0.75.
+        world.playSound(block.position, 'minecraft:block.piston.contract', { volume: 0.5, pitch: 0.675 });
         world.redstoneActivated?.({ kind: 'piston', position: block.position, extending: false });
         notifyPistonChanges(
             world,
@@ -335,10 +377,13 @@ const onRedstone = (event: { block: HookBlock; power: number }, world: WorldActi
         case 'dispenser':
         case 'dropper':
         case 'crafter': {
+            // Java's `DispenserBlock.neighborChanged`: power marks it triggered with no sound, and
+            // it acts four ticks later.
             const triggered = stateBoolean(block, 'triggered_bit');
             if (powered === triggered) return;
             setStates(world, block, { triggered_bit: powered });
-            if (powered) world.playSound(block.position, 'random.click');
+            if (powered && bareName(block.identifier) !== 'crafter')
+                world.scheduleTick(block.position, DISPENSER_DELAY);
             return;
         }
         case 'hopper': {
@@ -350,7 +395,7 @@ const onRedstone = (event: { block: HookBlock; power: number }, world: WorldActi
             return;
         }
         case 'noteblock':
-            if (powered) world.playSound(block.position, 'note.harp');
+            if (powered) playNote(world, block);
             return;
         case 'tnt':
             if (powered) primeTnt(world, block);
@@ -588,6 +633,24 @@ export const redstoneFamily = defineFamily(
         onTick: (event, world, context) => {
             const block = event.block;
             switch (bareName(block.identifier)) {
+                // The note a note block was asked to play the tick before, Java's block event.
+                case 'noteblock': {
+                    const stored = world.getBlockData(block.position)?.['note'];
+                    const note = typeof stored === 'number' ? stored : 0;
+                    world.playSound(block.position, 'minecraft:block.note_block.harp', {
+                        volume: NOTE_VOLUME,
+                        pitch: 2 ** ((note - 12) / 12)
+                    });
+                    return;
+                }
+                // An empty dispenser or dropper clicks four ticks after power reaches it. One with
+                // something in it would dispense, which issue #4044 tracks.
+                case 'dispenser':
+                case 'dropper':
+                    if (!holdsAnything(world.getBlockData(block.position))) {
+                        world.playSound(block.position, 'minecraft:block.dispenser.fail', { volume: 1, pitch: 1.2 });
+                    }
+                    return;
                 // `TripWireHookBlock.tick` and `TripWireBlock.tick`: a hook rechecks its string,
                 // and pressed string checks whether anything still stands in it.
                 case 'tripwire_hook':
@@ -623,7 +686,12 @@ export const redstoneFamily = defineFamily(
                     if (lit) {
                         swapPair(world, block, TORCH_PAIR, false);
                         if (torchToggledTooOften(context.world, block, event.tick, true)) {
-                            world.playSound(block.position, 'minecraft:random.fizz');
+                            // Java's level event 1502, `REDSTONE_TORCH_BURNOUT`, at its volume and the
+                            // middle of the pitch the client rolls.
+                            world.playSound(block.position, 'minecraft:block.redstone_torch.burnout', {
+                                volume: 0.5,
+                                pitch: 2.6
+                            });
                             world.scheduleTick(block.position, TORCH_RESTART_TICKS);
                         }
                         return;
@@ -672,14 +740,23 @@ export const redstoneFamily = defineFamily(
                     const diode = diodeOf(block);
                     if (diode === undefined) return undefined;
                     useDiode(world, diode);
-                    world.playSound(block.position, 'random.click');
+                    // A comparator clicks, a step higher into subtract mode; a repeater makes no sound.
+                    const switched = world.getBlock(block.position);
+                    const mode = switched === undefined ? undefined : javaStateOf(switched)?.properties['mode'];
+                    if (mode !== undefined) {
+                        world.playSound(block.position, 'minecraft:block.comparator.click', {
+                            volume: 0.3,
+                            pitch: mode === 'subtract' ? 0.55 : 0.5,
+                            ...(event.player.entityId === undefined ? {} : { source: event.player.entityId })
+                        });
+                    }
                     return true;
                 }
                 case 'noteblock': {
                     const stored = world.getBlockData(block.position)?.['note'];
                     const note = (typeof stored === 'number' ? stored : 0) + 1;
                     world.setBlockData(block.position, { note: note % 25 });
-                    world.playSound(block.position, 'note.harp');
+                    playNote(world, block);
                     return true;
                 }
                 case 'daylight_detector':
@@ -792,6 +869,10 @@ export const redstoneFamily = defineFamily(
             world.notifyNeighbors(event.block.position);
         },
         onBreak: (event, world) => {
+            // Shears disarm string before it goes, so its hooks let go without a pulse.
+            if (bareName(event.brokenBlock.identifier) === 'trip_wire' && isShears(event.itemStack)) {
+                disarmTripwire(world, event.brokenBlock);
+            }
             // A hopper, a dispenser, a dropper or a crafter spills what it holds, which Java's
             // container block entities do as they go, `BlockEntity.preRemoveSideEffects`, and a
             // jukebox pops its disc, whose song stops.
@@ -853,7 +934,8 @@ const primeTnt = (world: WorldActions, block: HookBlock): boolean => {
 const pullLever = (world: WorldActions, block: HookBlock, source?: string): void => {
     const open = !stateBoolean(block, 'open_bit');
     setStates(world, block, { open_bit: open });
-    world.playSound(block.position, 'random.click');
+    // Java pulls a lever with no player, so every client hears it, the one that pulled it too.
+    world.playSound(block.position, 'minecraft:block.lever.click', { volume: 0.3, pitch: open ? 0.6 : 0.5 });
     world.notifyNeighbors(block.position);
     // The lever powers the block it hangs on, so what sits against that block has to hear about
     // the flip too, as Java's `updateNeighbours` sends it.

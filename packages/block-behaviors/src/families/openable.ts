@@ -12,6 +12,7 @@ import { defineFamily } from '../family';
 import type { HorizontalFace } from '../geometry';
 import {
     CARDINAL_DIRECTIONS,
+    facingFromYaw,
     HORIZONTAL_FACES,
     offset,
     opposite,
@@ -23,7 +24,8 @@ import { AIR, isReplaceable } from '../identifiers';
 import type { BlockHalf } from '../rules/placement';
 import { placedHalf, placementFacing } from '../rules/placement';
 import { isFaceSturdyAt, isSolidSupport, popBlock } from '../rules/support';
-import { bareName, hasState, setStates, stateBoolean, stateString } from '../state';
+import { setJavaState } from '../rules/boneMeal';
+import { bareName, hasState, javaStateOf, setStates, stateBoolean, stateString } from '../state';
 import type { WorldActions } from '../world';
 import { dropSelf, isIronOperated, waxOrScrapeOnInteract, weatherOnRandomTick } from './shared';
 
@@ -328,7 +330,14 @@ export const fenceGateFamily = defineFamily(
         },
         onPlayerInteract: (event, world) => {
             const open = !stateBoolean(event.block, 'open_bit');
-            setStates(world, event.block, { open_bit: open });
+            const java = javaStateOf(event.block);
+            const yaw = event.player.yaw;
+            // A gate opened from the side it faces swings to face the other way, away from the
+            // player, as Java's `FenceGateBlock.useWithoutItem` turns it.
+            const toward = open && yaw !== undefined && Number.isFinite(yaw) ? facingFromYaw(yaw) : undefined;
+            if (java !== undefined && toward !== undefined && java.properties['facing'] === opposite(toward)) {
+                setJavaState(world, event.block, java.name, { ...java.properties, facing: toward, open: 'true' });
+            } else setStates(world, event.block, { open_bit: open });
             world.playBlockSound(
                 event.block.position,
                 open ? 'fence-gate-open' : 'fence-gate-close',
