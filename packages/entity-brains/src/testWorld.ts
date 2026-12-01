@@ -35,6 +35,7 @@ import type {
 } from './world.js';
 import {
     blockContaining,
+    blockKey,
     blockPositionsInManhattanOrder,
     distanceSquared,
     entityIntersectsBounds,
@@ -287,7 +288,7 @@ export class TestMob extends TestEntity implements BrainMob {
         if (!this.world.blockTagsAt(bed).has('minecraft:beds')) return false;
         this.sleepingPos = bed;
         this.position = { x: bed.x + 0.5, y: bed.y + 0.6875, z: bed.z + 0.5 };
-        this.world.occupiedBeds.add(key(bed));
+        this.world.occupiedBeds.add(blockKey(bed));
         return true;
     }
 
@@ -296,7 +297,7 @@ export class TestMob extends TestEntity implements BrainMob {
         const bed = this.sleepingPos;
         if (bed === undefined) return;
         this.sleepingPos = undefined;
-        this.world.occupiedBeds.delete(key(bed));
+        this.world.occupiedBeds.delete(blockKey(bed));
         this.position = { x: bed.x + 1.5, y: bed.y, z: bed.z + 0.5 };
     }
 
@@ -414,8 +415,8 @@ export class TestWorld implements BrainWorld {
 
     /** Sets a block and, optionally, its tags. */
     public setBlock(pos: BlockPos, block: string, tags: readonly string[] = []): void {
-        this.blocks.set(key(pos), block);
-        this.blockTags.set(key(pos), new Set(tags));
+        this.blocks.set(blockKey(pos), block);
+        this.blockTags.set(blockKey(pos), new Set(tags));
     }
 
     /** Adds a point of interest with a free ticket. */
@@ -504,7 +505,7 @@ export class TestWorld implements BrainWorld {
 
     /** The block a test placed at the position, or `minecraft:air`. */
     public blockAt(pos: BlockPos): string {
-        return this.blocks.get(key(pos)) ?? 'minecraft:air';
+        return this.blocks.get(blockKey(pos)) ?? 'minecraft:air';
     }
 
     /** Whether the block at a position carries Java's water fluid tag. */
@@ -516,17 +517,17 @@ export class TestWorld implements BrainWorld {
     /** The tags a test placed at the position, or an empty set. */
     /** Whatever a test put in `doors` for the position. */
     public isDoorOpen(pos: BlockPos): boolean | undefined {
-        return this.doors.get(key(pos));
+        return this.doors.get(blockKey(pos));
     }
 
     /** Opens or closes a door a test put in `doors`; anything else is left alone. */
     public setDoorOpen(pos: BlockPos, open: boolean): void {
-        if (this.doors.has(key(pos))) this.doors.set(key(pos), open);
+        if (this.doors.has(blockKey(pos))) this.doors.set(blockKey(pos), open);
     }
 
     /** The tags a test put in `blockTags` for the position. */
     public blockTagsAt(pos: BlockPos): ReadonlySet<string> {
-        return this.blockTags.get(key(pos)) ?? new Set();
+        return this.blockTags.get(blockKey(pos)) ?? new Set();
     }
 
     /** The matching block nearest the center by Manhattan distance, searched over the box a test filled. */
@@ -537,7 +538,7 @@ export class TestWorld implements BrainWorld {
         test: (block: string, tags: ReadonlySet<string>, position: BlockPos) => boolean
     ): BlockPos | undefined {
         for (const position of blockPositionsInManhattanOrder(center, xzRange, yRange)) {
-            const block = this.blocks.get(key(position));
+            const block = this.blocks.get(blockKey(position));
             if (block !== undefined && test(block, this.blockTagsAt(position), position)) return position;
         }
         return undefined;
@@ -545,7 +546,7 @@ export class TestWorld implements BrainWorld {
 
     /** Whether a mob lies in the bed at `pos`, as {@link TestWorld.occupiedBeds} records. */
     public isBedOccupied(pos: BlockPos): boolean {
-        return this.occupiedBeds.has(key(pos));
+        return this.occupiedBeds.has(blockKey(pos));
     }
 
     /** Whether a test villager lies asleep in the bed at `pos`. */
@@ -555,7 +556,7 @@ export class TestWorld implements BrainWorld {
                 entity instanceof TestMob &&
                 entity.type === 'minecraft:villager' &&
                 entity.sleepingPos !== undefined &&
-                key(entity.sleepingPos) === key(pos)
+                blockKey(entity.sleepingPos) === blockKey(pos)
         );
     }
 
@@ -600,7 +601,7 @@ export class TestWorld implements BrainWorld {
 
     /** Takes the ticket at the position, and reports false when there is no record or no space left. */
     public claimPoi(pos: BlockPos, claimant: BrainEntity): boolean {
-        const poi = this.pois.find((candidate) => key(candidate.pos) === key(pos));
+        const poi = this.pois.find((candidate) => blockKey(candidate.pos) === blockKey(pos));
         if (poi === undefined || !poi.hasSpace) {
             return false;
         }
@@ -611,7 +612,7 @@ export class TestWorld implements BrainWorld {
 
     /** Frees the ticket at the position. Releasing an unknown position does nothing. */
     public releasePoi(pos: BlockPos, _claimant: BrainEntity): void {
-        const poi = this.pois.find((candidate) => key(candidate.pos) === key(pos));
+        const poi = this.pois.find((candidate) => blockKey(candidate.pos) === blockKey(pos));
         if (poi === undefined) {
             return;
         }
@@ -733,8 +734,4 @@ export class TestWorld implements BrainWorld {
     public villagerCanBreed(_body: BrainMob, _partner: BrainEntity): boolean {
         return this.canBreed;
     }
-}
-
-function key(pos: BlockPos): string {
-    return `${pos.x},${pos.y},${pos.z}`;
 }
