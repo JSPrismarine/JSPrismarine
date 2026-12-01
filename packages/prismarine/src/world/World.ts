@@ -3172,7 +3172,8 @@ export class World implements Service {
                 z: position.getZ(),
                 name: sound,
                 volume: options?.volume ?? 1,
-                pitch: options?.pitch ?? 1
+                pitch: options?.pitch ?? 1,
+                madeBy: options?.madeBy ?? null
             }
         });
     }

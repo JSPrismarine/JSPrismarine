@@ -1625,6 +1625,11 @@
                 "import": "./dist/block/contentAdapter.js",
                 "module": "./dist/block/contentAdapter.js"
             },
+            "./editions/java/javaSounds": {
+                "types": "./dist/editions/java/javaSounds.d.ts",
+                "import": "./dist/editions/java/javaSounds.js",
+                "module": "./dist/editions/java/javaSounds.js"
+            },
             "./world/thunder": {
                 "types": "./dist/world/thunder.d.ts",
                 "import": "./dist/world/thunder.js",
@@ -3228,6 +3233,10 @@
         "./block/contentAdapter": {
             "jsprismarine:dist": "./dist/block/contentAdapter.js",
             "default": "./src/block/contentAdapter.ts"
+        },
+        "./editions/java/javaSounds": {
+            "jsprismarine:dist": "./dist/editions/java/javaSounds.js",
+            "default": "./src/editions/java/javaSounds.ts"
         },
         "./package.json": "./package.json"
     },

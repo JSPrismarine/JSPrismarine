@@ -117,7 +117,7 @@ describe('PlayerSession and an eye of ender signal', () => {
         sealOccurrences(replicator, {
             kind: 'occurrence',
             occurrence: 'named-sound',
-            data: { x: 0.5, y: 64.9, z: 0.5, name: 'random.bow', volume: 0.5, pitch: 0.4 }
+            data: { x: 0.5, y: 64.9, z: 0.5, name: 'random.bow', volume: 0.5, pitch: 0.4, madeBy: null }
         });
         await replicator.flushOccurrences();
 

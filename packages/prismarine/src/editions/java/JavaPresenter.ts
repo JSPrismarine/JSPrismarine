@@ -1192,6 +1192,9 @@ export class JavaPresenter implements SessionPresenter {
      */
     public async playSound(sound: ShownSound): Promise<void> {
         if (sound.kind === 'block' && sound.madeBy === this.ownRuntimeId && OWN_PLAYER_SOUNDS.has(sound.event)) return;
+        // A named sound names its player only where Java's block class played it with that player
+        // as the source, which leaves the player out: a comparator switched by hand.
+        if (sound.kind === 'named' && sound.madeBy === this.ownRuntimeId) return;
         const played = javaSoundOf(sound, this.soundTranslations);
         if (played === undefined) return;
         this.send(Sound, {

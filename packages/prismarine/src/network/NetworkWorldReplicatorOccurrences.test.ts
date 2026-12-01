@@ -128,7 +128,7 @@ describe('network', () => {
             {
                 kind: 'occurrence',
                 occurrence: 'named-sound',
-                data: { x: 1, y: 64, z: 1, name: 'random.chestopen', volume: 1, pitch: 1 }
+                data: { x: 1, y: 64, z: 1, name: 'random.chestopen', volume: 1, pitch: 1, madeBy: null }
             },
             {
                 kind: 'occurrence',
@@ -240,7 +240,7 @@ describe('network', () => {
             sealOccurrences(replicator, {
                 kind: 'occurrence',
                 occurrence: 'named-sound',
-                data: { x: 1, y: 64, z: 1, name, volume: 1, pitch: 1 }
+                data: { x: 1, y: 64, z: 1, name, volume: 1, pitch: 1, madeBy: null }
             });
             await replicator.flushOccurrences();
 
@@ -643,7 +643,7 @@ describe('network', () => {
                 {
                     kind: 'occurrence',
                     occurrence: 'named-sound',
-                    data: { x: 1, y: 64, z: 1, name: 'random.chestopen', volume: 0.5, pitch: 2 }
+                    data: { x: 1, y: 64, z: 1, name: 'random.chestopen', volume: 0.5, pitch: 2, madeBy: null }
                 }
             ];
 

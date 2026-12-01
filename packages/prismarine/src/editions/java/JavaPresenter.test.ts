@@ -261,6 +261,27 @@ describe('JavaPresenter', () => {
         ]);
     });
 
+    it('leaves out a named sound its own player clicked, as a hand-switched comparator', async () => {
+        const { sent, java } = presenter();
+        const click = {
+            kind: 'named',
+            name: 'minecraft:block.comparator.click',
+            volume: 0.3,
+            pitch: 0.55,
+            x: 0.5,
+            y: 64.5,
+            z: 0.5
+        } as const;
+
+        await java.playSound({ ...click, madeBy: 7n });
+        expect(sent).toEqual([]);
+
+        await java.playSound({ ...click, madeBy: 8n });
+        expect(sent.map(({ value }) => value)).toMatchObject([
+            { sound: { id: 'minecraft:block.comparator.click' }, volume: 0.3, pitch: 0.55 }
+        ]);
+    });
+
     it('plays a sound at its point in eighths of a block, with a new seed each time, and nothing Java lacks', async () => {
         const { sent, java } = presenter();
         const stone = BlockRuntimeIds.getByName('minecraft:stone');

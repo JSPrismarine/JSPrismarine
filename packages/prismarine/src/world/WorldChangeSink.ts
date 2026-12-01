@@ -13,6 +13,8 @@ export interface NamedSoundOptions {
     readonly volume?: number;
     /** A multiplier on the definition's pitch; one leaves it as written. */
     readonly pitch?: number;
+    /** The runtime id of the player whose click made the sound, whose Java client plays it itself. */
+    readonly madeBy?: bigint;
 }
 
 /**

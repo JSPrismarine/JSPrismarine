@@ -48,7 +48,7 @@ import type {
 } from '@jsprismarine/item-behaviors';
 
 import type { FluidReplacement } from './fluidReplacement';
-import type { BlockSound as FamilyBlockSound, RedstoneActivation } from '@jsprismarine/block-behaviors';
+import type { BlockSound as FamilyBlockSound, RedstoneActivation, SoundOptions } from '@jsprismarine/block-behaviors';
 
 export type { BlockDestroyOptions, BlockEntityData, BlockProperties, Difficulty, RandomSource, TickKind, Weather };
 
@@ -290,8 +290,12 @@ export type ContentBlockSound = ItemBlockSound | FamilyBlockSound;
 
 /** Plays the things a content package emits but never reads back. */
 export interface ContentEffectSink {
-    /** Plays a sound event, such as `block.door.open`. */
-    playSound(at: ContentPosition, sound: string): void;
+    /**
+     * Plays a sound event at the center of a block, such as `minecraft:block.lever.click`, at the
+     * volume and pitch given, and names the player whose click made it, whose Java client plays it
+     * itself.
+     */
+    playSound(at: ContentPosition, sound: string, options?: SoundOptions): void;
     /**
      * Plays the sound of the block standing at a position, which its material decides.
      * @param source - The runtime id of the player whose click made it, as a decimal string, whose
