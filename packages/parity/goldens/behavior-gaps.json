@@ -4674,6 +4674,11 @@
             "reason": "SkeletonTrapGoal.tick changed its bytecode in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/entity-goals/src/goals/specials.ts then.",
             "reference": "Java 26.4-pre-1"
         },
+        "preview:SleepInBed.checkExtraStartConditions": {
+            "kind": "deferred",
+            "reason": "SleepInBed.checkExtraStartConditions changed its bytecode in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/entity-brains/src/mobs/villager.ts then.",
+            "reference": "Java 26.4-pre-1"
+        },
         "preview:SpeleothemBlock.canTipGrow": {
             "kind": "deferred",
             "reason": "SpeleothemBlock.canTipGrow changed its bytecode in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/block-behaviors/src/rules/dripstone.ts then.",
@@ -4757,6 +4762,21 @@
         "preview:TreeNodePosition.<init>": {
             "kind": "deferred",
             "reason": "TreeNodePosition.<init> changed its bytecode in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/advancements/src/layout.ts then.",
+            "reference": "Java 26.4-pre-1"
+        },
+        "preview:ValidateNearbyPoi.bedIsOccupied": {
+            "kind": "deferred",
+            "reason": "ValidateNearbyPoi.bedIsOccupied changed its bytecode in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/entity-brains/src/mobs/villager.ts then.",
+            "reference": "Java 26.4-pre-1"
+        },
+        "preview:ValidateNearbyPoi.create": {
+            "kind": "deferred",
+            "reason": "ValidateNearbyPoi.create changed its bytecode in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/entity-brains/src/mobs/villager.ts then.",
+            "reference": "Java 26.4-pre-1"
+        },
+        "preview:VillagerGoalPackages.validateBedPoi": {
+            "kind": "deferred",
+            "reason": "VillagerGoalPackages.validateBedPoi changed its bytecode in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/entity-brains/src/mobs/villager.ts then.",
             "reference": "Java 26.4-pre-1"
         },
         "preview:VineBlock.getStateForPlacement": {
