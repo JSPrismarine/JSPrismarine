@@ -1048,7 +1048,12 @@ export class NetworkWorldReplicator implements WorldChangeSink {
             })
         ];
         const own = this.world.viewerOf(entity);
-        if (own !== undefined) sends.push(own.sendStatusEffect({ getRuntimeId: () => entity }, effect, change));
+        if (own !== undefined) {
+            sends.push(
+                own.sendStatusEffect({ getRuntimeId: () => entity }, effect, change),
+                own.sendMovementAfter(effect, change)
+            );
+        }
         return allSent(sends);
     }
 

@@ -12,6 +12,7 @@ import { Vector3 } from '@jsprismarine/math';
 import { LevelSoundEvent, PlayerRespawnState } from '@jsprismarine/minecraft';
 import { ActorDataID } from '@jsprismarine/minecraft/ActorDataID';
 import { ActorFlags } from '@jsprismarine/minecraft/ActorFlags';
+import { Attribute, AttributeIds } from '@jsprismarine/protocol/bedrock/wire/structures/Attribute';
 import {
     emptyItemStackDescriptor,
     HandSlot,
@@ -754,6 +755,50 @@ export const EXCHANGE_SETUP: readonly string[] = [
     'setworldspawn 0 -60 0'
 ];
 
+/** The attribute Speed and Slowness change. */
+const MOVEMENT = AttributeIds.Movement;
+
+/** Whether a packet's payload lists the `minecraft:movement` attribute. */
+const listsMovement = (payload: unknown): boolean =>
+    typeof payload === 'object' &&
+    payload !== null &&
+    'attributes' in payload &&
+    Array.isArray(payload.attributes) &&
+    payload.attributes.some((attribute: unknown) => attribute instanceof Attribute && attribute.getName() === MOVEMENT);
+
+/**
+ * A player is given Speed II, then Slowness III, and each is taken away again, one at a time. A
+ * server that clears both at once in one tick may send the two changes in one packet.
+ */
+const speedAndSlowness: ExchangeScenario = {
+    id: 'speed-and-slowness',
+    description: 'A player is given Speed and Slowness, and each is cleared.',
+    subjects: {
+        UpdateAttributesPacket: [
+            'attributes.length',
+            'attributes.0.name',
+            'attributes.0.value',
+            'attributes.0.default',
+            'attributes.0.modifiers'
+        ]
+    },
+    // Of the player's own attributes, only its movement: hunger and the rest may change on their
+    // own while the scenario runs.
+    keeps: (_exchanged, payload) => isOwn(payload) && listsMovement(payload),
+    settleTicks: 20,
+    run: async (driver) => {
+        ownRuntimeId = driver.client.getStartGame()?.runtimeEntityId;
+        driver.record();
+        await driver.command(`effect ${driver.name} speed 30 1`);
+        await driver.wait(20);
+        await driver.command(`effect ${driver.name} slowness 30 2`);
+        await driver.wait(20);
+        await driver.command(`effect ${driver.name} clear speed`);
+        await driver.wait(20);
+        await driver.command(`effect ${driver.name} clear slowness`);
+    }
+};
+
 /** Every exchange, in the order a capture and a replay run them. */
 export const EXCHANGE_SCENARIOS: readonly ExchangeScenario[] = [
     openChest,
@@ -772,5 +817,6 @@ export const EXCHANGE_SCENARIOS: readonly ExchangeScenario[] = [
     bedByDay,
     death,
     respawn,
+    speedAndSlowness,
     toTheNether
 ];

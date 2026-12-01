@@ -30,6 +30,7 @@ import type { PlainData } from '../../world/changelog/PlainData';
 import { samePlain } from '../../world/changelog/PlainData';
 import { DamageLog } from './damageLog';
 import type { StatusEffect } from '../StatusEffect';
+import { movementWithEffects } from '../movementEffects';
 import type { MobEquipmentSlot } from '../equipment';
 import { MOB_EQUIPMENT_SLOTS } from '../equipment';
 import type { EntityFacts } from './facts';
@@ -262,12 +263,6 @@ const sameValue = (left: unknown, right: unknown): boolean => {
         Object.keys(right).length === 3
     );
 };
-
-/** Java's Speed modifier on `movement_speed`, a level. */
-const SPEED_PER_LEVEL = 0.2;
-
-/** Java's Slowness modifier on `movement_speed`, a level. */
-const SLOWNESS_PER_LEVEL = 0.15;
 
 /**
  * Everything about a live entity that exists before its components do.
@@ -1011,7 +1006,6 @@ export class MobBody {
         if (jumpPower > 0) instance.trigger('minecraft:on_start_takeoff');
     }
 
-    /** Starts walking towards a position at a multiple of the entity's own speed. */
     /**
      * The body's `movement_speed` with Speed and Slowness applied, as Java's
      * `add_multiplied_total` modifiers on the attribute apply them: 20 % more a level of Speed
@@ -1021,12 +1015,7 @@ export class MobBody {
      * @javaSee MobEffects.SLOWNESS
      */
     public get movement(): number {
-        let movement = this.facts.movement;
-        const speed = this.statusEffects.get('minecraft:speed');
-        if (speed !== undefined) movement *= 1 + SPEED_PER_LEVEL * (speed.amplifier + 1);
-        const slowness = this.statusEffects.get('minecraft:slowness');
-        if (slowness !== undefined) movement *= Math.max(0, 1 - SLOWNESS_PER_LEVEL * (slowness.amplifier + 1));
-        return movement;
+        return movementWithEffects(this.facts.movement, this.statusEffects.values());
     }
 
     /**

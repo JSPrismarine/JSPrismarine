@@ -57,6 +57,7 @@ import { statusEffectPacket } from '../network/replica/firstSight';
 import type { ShownPlayer } from '../world/ShownPlayer';
 import type { LiveOffer, TradeContext, TradeResult } from '@jsprismarine/trading';
 import type { StatusEffect, StatusEffectChange } from '../entity/StatusEffect';
+import { changesMovement, shownWithEffects } from '../entity/movementEffects';
 import type { Metadata } from '@jsprismarine/protocol/bedrock/wire/structures/Metadata';
 import type { DeathMessage } from '../entity/DeathMessages';
 import { eyePositionAt } from '../entity/playerEyes';
@@ -2067,9 +2068,14 @@ export default class PlayerSession {
      */
     public async sendAttributesFor(entity: Pick<ShownActor, 'getRuntimeId'>, attributes: Attribute[]): Promise<void> {
         if (attributes.length === 0) return;
-        const shown = [this.presenter.showAttributes(entity.getRuntimeId(), attributes)];
+        const own = entity.getRuntimeId() === this.runtimeId;
+        // The player's own movement goes out with its Speed and Slowness applied, as its client
+        // moves it and a Bedrock server sends it; the attribute keeps the base.
+        const effects = own ? this.own().getStatusEffects() : [];
+        const sent = own ? attributes.map((attribute) => shownWithEffects(attribute, effects)) : attributes;
+        const shown = [this.presenter.showAttributes(entity.getRuntimeId(), sent)];
         // The player's own vitals and experience, as plain values, for a client shown them so.
-        if (entity.getRuntimeId() === this.runtimeId) {
+        if (own) {
             const own = this.own().attributes;
             const names = attributes.map((attribute) => attribute.getName());
             if (names.some((name) => VITAL_ATTRIBUTES.has(name))) shown.push(this.presenter.showVitals(vitalsOf(own)));
@@ -2780,6 +2786,23 @@ export default class PlayerSession {
             runtimeId === this.runtimeId ? this.lastInputTick : 0n
         );
         if (packet !== undefined) await this.send(packet);
+    }
+
+    /**
+     * Sends the player its movement again after a change to an effect that changes it, such as
+     * Speed, with the effect as the change left it.
+     * @param effect - The effect that changed.
+     * @param change - Whether it was added, updated, or removed.
+     * @bdsSee speed-and-slowness
+     */
+    public sendMovementAfter(effect: StatusEffect, change: StatusEffectChange): Promise<void> {
+        const movement = this.own().attributes.getAttribute(AttributeIds.Movement);
+        if (movement === null || !changesMovement(effect.id)) return allSent([]);
+        const effects = this.own()
+            .getStatusEffects()
+            .filter(({ id }) => id !== effect.id);
+        if (change !== 'remove') effects.push(effect);
+        return this.presenter.showAttributes(this.runtimeId, [shownWithEffects(movement, effects)]);
     }
 
     /**

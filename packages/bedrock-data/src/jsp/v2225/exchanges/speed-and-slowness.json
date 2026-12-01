@@ -1,0 +1,82 @@
+{
+    "scenario": "speed-and-slowness",
+    "protocolVersion": 2225,
+    "server": "1.26.60.6",
+    "packets": [
+        {
+            "name": "UpdateAttributesPacket",
+            "fields": {
+                "attributes.length": 1,
+                "attributes.0.name": "minecraft:movement",
+                "attributes.0.value": 0.14000000059604645,
+                "attributes.0.default": 0.10000000149011612,
+                "attributes.0.modifiers": [
+                    {
+                        "id": "91aeaa56-376b-4498-935b-2f7f68070635",
+                        "name": "MovementSpeed",
+                        "amount": 0.4000000059604645,
+                        "operation": 2,
+                        "operand": 2,
+                        "serializable": false
+                    }
+                ]
+            }
+        },
+        {
+            "name": "UpdateAttributesPacket",
+            "fields": {
+                "attributes.length": 1,
+                "attributes.0.name": "minecraft:movement",
+                "attributes.0.value": 0.07699999213218689,
+                "attributes.0.default": 0.10000000149011612,
+                "attributes.0.modifiers": [
+                    {
+                        "id": "91aeaa56-376b-4498-935b-2f7f68070635",
+                        "name": "MovementSpeed",
+                        "amount": 0.4000000059604645,
+                        "operation": 2,
+                        "operand": 2,
+                        "serializable": false
+                    },
+                    {
+                        "id": "7107de5e-7ce8-4030-940e-514c1f160890",
+                        "name": "MovementSlowdown",
+                        "amount": -0.45000001788139343,
+                        "operation": 2,
+                        "operand": 2,
+                        "serializable": false
+                    }
+                ]
+            }
+        },
+        {
+            "name": "UpdateAttributesPacket",
+            "fields": {
+                "attributes.length": 1,
+                "attributes.0.name": "minecraft:movement",
+                "attributes.0.value": 0.05499999597668648,
+                "attributes.0.default": 0.10000000149011612,
+                "attributes.0.modifiers": [
+                    {
+                        "id": "7107de5e-7ce8-4030-940e-514c1f160890",
+                        "name": "MovementSlowdown",
+                        "amount": -0.45000001788139343,
+                        "operation": 2,
+                        "operand": 2,
+                        "serializable": false
+                    }
+                ]
+            }
+        },
+        {
+            "name": "UpdateAttributesPacket",
+            "fields": {
+                "attributes.length": 1,
+                "attributes.0.name": "minecraft:movement",
+                "attributes.0.value": 0.10000000149011612,
+                "attributes.0.default": 0.10000000149011612,
+                "attributes.0.modifiers": []
+            }
+        }
+    ]
+}

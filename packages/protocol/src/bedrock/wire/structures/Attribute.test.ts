@@ -50,6 +50,38 @@ describe('entity', () => {
             expect(parsed.getDefault()).toBe(20);
         });
 
+        it('writes its modifiers after the name, and reads them back', () => {
+            const modifiers = [
+                {
+                    id: '91aeaa56-376b-4498-935b-2f7f68070635',
+                    name: 'MovementSpeed',
+                    amount: 0.5,
+                    operation: 2,
+                    operand: 2,
+                    serializable: false
+                }
+            ];
+            const movement = new Attribute({
+                name: AttributeIds.Movement,
+                min: 0,
+                max: 1,
+                def: 0.5,
+                value: 0.75,
+                modifiers
+            });
+            const stream = new BinaryStream();
+            movement.networkSerialize(stream);
+            stream.writeUnsignedVarLong(99n);
+
+            const reading = new BinaryStream(stream.getBuffer());
+            const parsed = Attribute.networkDeserialize(reading);
+
+            expect(parsed.getValue()).toBe(0.75);
+            expect(parsed.getModifiers()).toEqual(modifiers);
+            expect(parsed.clone().getModifiers()).toEqual(modifiers);
+            expect(reading.readUnsignedVarLong()).toBe(99n);
+        });
+
         it('reads past an attribute that carries modifiers, leaving the stream at the next field', () => {
             // One modifier, built by hand in docs order, between the attribute and a sentinel.
             const stream = new BinaryStream();
@@ -77,6 +109,9 @@ describe('entity', () => {
 
             expect(parsed.getName()).toBe(AttributeIds.Health);
             expect(parsed.getValue()).toBe(15);
+            expect(parsed.getModifiers()).toEqual([
+                { id: 'id', name: 'name', amount: 2.5, operation: 1, operand: 2, serializable: true }
+            ]);
             expect(reading.readUnsignedVarLong()).toBe(99n);
             expect(reading.feof()).toBe(true);
         });
