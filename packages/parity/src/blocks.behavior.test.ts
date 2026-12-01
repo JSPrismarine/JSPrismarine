@@ -55,7 +55,7 @@ import { expect, it } from 'vitest';
 import analogVectors from '../../block-behaviors/vectors/26.3/analog.json' with { type: 'json' };
 import type { SignalGroup } from '../../block-behaviors/vectors/signal.ts';
 import { signalAnswerOf, signalStateFor, signalVectors } from '../../block-behaviors/vectors/signal.ts';
-import type { ShapeGroup, ShapeMismatch } from '../../block-behaviors/vectors/shape.ts';
+import type { ShapeGroup, ShapeMismatch, ShapeRunner } from '../../block-behaviors/vectors/shape.ts';
 import { describeUpdate, shapeMismatches, shapeVectors, updateCount } from '../../block-behaviors/vectors/shape.ts';
 import type { PlacementGroup, PlacementMember, PlacementMismatch } from '../../block-behaviors/vectors/placement.ts';
 import {
@@ -536,6 +536,25 @@ const javaExperienceRange = (javaId: string): { readonly min: number; readonly m
 /** Java's dot: a lone wire clicked so that it draws, and powers, no side. */
 const REDSTONE_DOT = 'minecraft:redstone_wire[east=none,north=none,power=0,south=none,west=none]';
 
+/**
+ * Teaches a vector world what the server's host answers: the shape a wire draws from its
+ * surroundings, and block tags.
+ */
+const answerAsServerHost: NonNullable<ShapeRunner['host']> = (dimension) => {
+    const engine: WorldAccess = {
+        getBlock: (position) => {
+            const block = dimension.block(position);
+            return { name: block.identifier, states: block.states };
+        },
+        setBlock: (position, to) => dimension.set(position, to.name, to.states),
+        getBlockEntityData: () => undefined
+    };
+    Object.assign(dimension, {
+        redstoneWireShape: (position: BlockPosition) => wireShapeOf(engine, position),
+        hasBlockTag: (block: HookBlock, tag: string) => serverContent().tags.includes('block', tag, block.identifier)
+    });
+};
+
 const shapeVectorMismatches = new Map<string, readonly ShapeMismatch[]>();
 
 /** A shape vector block's updates that differ from Java's, computed once for the row and its classification. */
@@ -548,23 +567,7 @@ const shapeMismatchesOf = (javaId: string): readonly ShapeMismatch[] => {
             ? []
             : shapeMismatches(group, javaId, {
                   familyOf: familyOfBedrock,
-                  // The server's host works out the shape a wire draws from its surroundings and
-                  // answers block tags.
-                  host: (dimension) => {
-                      const engine: WorldAccess = {
-                          getBlock: (position) => {
-                              const block = dimension.block(position);
-                              return { name: block.identifier, states: block.states };
-                          },
-                          setBlock: (position, to) => dimension.set(position, to.name, to.states),
-                          getBlockEntityData: () => undefined
-                      };
-                      Object.assign(dimension, {
-                          redstoneWireShape: (position: BlockPosition) => wireShapeOf(engine, position),
-                          hasBlockTag: (block: HookBlock, tag: string) =>
-                              serverContent().tags.includes('block', tag, block.identifier)
-                      });
-                  },
+                  host: answerAsServerHost,
                   // The server's BlockPhysics pops a block that rests on the ground once nothing
                   // is under it, beside what the block's family does.
                   engine: (dimension, at) => {
@@ -591,7 +594,8 @@ const vectorMismatchesOf = (javaId: string): readonly PlacementMismatch[] => {
             ? []
             : placementMismatches(entry.group, entry.member, {
                   decide: (held, input) => placementStateOf(serverContent(), held, input),
-                  familyOf: familyOfBedrock
+                  familyOf: familyOfBedrock,
+                  host: answerAsServerHost
               });
     placementVectorMismatches.set(javaId, mismatches);
     return mismatches;

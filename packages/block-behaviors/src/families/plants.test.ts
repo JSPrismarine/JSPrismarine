@@ -1444,6 +1444,34 @@ describe('chorus plants', () => {
         expect(harness.dimension.stateAt(at, 'minecraft:connection_east')).toBe(true);
         expect(harness.dimension.scheduled).toEqual([]);
     });
+
+    it('refuses a placement with nothing to hold it and connects one that has', () => {
+        const chorus = { identifier: 'minecraft:chorus_plant', states: {} };
+        const harness = bindFamily(bambooFamily, 'minecraft:chorus_plant');
+        harness.dimension.set({ x: 0, y: 2, z: 0 }, 'minecraft:chorus_plant');
+        expect(harness.beforePlace(at, 'down', undefined, chorus)).toBe(true);
+
+        harness.dimension.set(ground, 'minecraft:end_stone');
+        expect(harness.beforePlace(at, 'down', undefined, chorus)).toBe(false);
+        harness.dimension.set(at, 'minecraft:chorus_plant');
+        harness.place(at);
+        expect(harness.dimension.stateAt(at, 'minecraft:connection_down')).toBe(true);
+        expect(harness.dimension.stateAt(at, 'minecraft:connection_up')).toBe(true);
+        expect(harness.dimension.stateAt(at, 'minecraft:connection_east')).toBe(false);
+    });
+});
+
+describe('bamboo placement', () => {
+    it('refuses bamboo placed into water', () => {
+        const at = { x: 0, y: 1, z: 0 };
+        const bamboo = { identifier: 'minecraft:bamboo', states: {} };
+        const harness = bindFamily(bambooFamily, 'minecraft:bamboo');
+        harness.dimension.set({ x: 0, y: 0, z: 0 }, 'minecraft:dirt');
+        expect(harness.beforePlace(at, 'up', undefined, bamboo)).toBe(false);
+
+        harness.dimension.set(at, 'minecraft:water');
+        expect(harness.beforePlace(at, 'up', undefined, bamboo)).toBe(true);
+    });
 });
 
 describe('light a plant needs', () => {
