@@ -31,6 +31,12 @@ const FIREWORK_COLORS: Readonly<Record<string, number>> = {
 };
 
 /**
+ * Every dye's firework color in Java's `DyeColor` order, which the table above keeps, for a draw
+ * of a random dye as `Util.getRandom(DyeColor.values(), random)` makes one.
+ */
+export const DYE_FIREWORK_COLORS: readonly number[] = Object.values(FIREWORK_COLORS);
+
+/**
  * The color a dye tints leather armor with, Java's `DyeColor.getTextureDiffuseColor`.
  *
  * @javaSee DyeColor.getTextureDiffuseColor
