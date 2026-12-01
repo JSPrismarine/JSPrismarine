@@ -33,6 +33,9 @@ import ExplodedEvent from '../events/other/ExplodedEvent';
 import type { BrokenBlock } from '../events/player/PlayerBreakBlockEvent';
 import { ENTITY_EYE_HEIGHT_FRACTION } from './data/position';
 
+/** The actor id a sound made by no entity carries. */
+const NO_ACTOR = -1n;
+
 /** The primed TNT entity in the data-driven runtime. */
 const TNT_IDENTIFIER = 'minecraft:tnt';
 
@@ -104,7 +107,10 @@ export const explode = (world: World, at: Vector3, options: ExplosionOptions): v
     // A blast a listener canceled shows and does nothing.
     if (blast.canceled === true) return;
     world.sendWorldEvent(at, LevelEvent.PARTICLES_EXPLOSION, 0);
+    // Java plays the blast's sound for every explosion, a bed's and a dragon fight's included,
+    // so one with nobody behind it plays as no entity's (Bedrock's actor id -1).
     if (source) world.sendActorSound(source, LevelSoundEvent.EXPLODE);
+    else world.playEntitySoundAt(NO_ACTOR, at, LevelSoundEvent.EXPLODE);
 
     // After the rays rather than inside them, because each one is a fresh entity in the world
     // and a blast measures the world as it stood when it went off.

@@ -1,7 +1,7 @@
 import { testKernel } from '../testing/kernel.test.helper';
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { Difficulty, LevelEvent } from '@jsprismarine/minecraft';
+import { Difficulty, LevelEvent, LevelSoundEvent } from '@jsprismarine/minecraft';
 import { Vector3 } from '@jsprismarine/math';
 import { vanillaItemDefinitions } from '@jsprismarine/items';
 import type { Logger } from '@jsprismarine/logger';
@@ -71,6 +71,8 @@ const scene = ({ griefing = true, solid = false, block = '', content = emptyCont
         }
     });
     const effects: LevelEvent[] = [];
+    /** Each explosion sound: who made it, the event and where, or `actor` for one an entity made. */
+    const sounds: ({ entity: bigint; at: [number, number, number]; sound: LevelSoundEvent } | 'actor')[] = [];
     const cleared: string[] = [];
     const dropped: Array<{ at: ContentPosition; names: string[] }> = [];
 
@@ -96,7 +98,9 @@ const scene = ({ griefing = true, solid = false, block = '', content = emptyCont
         getLevel: () => stub<Level>({ name: 'test' }),
         getServer: () => server,
         sendActorEvent: () => {},
-        sendActorSound: () => {},
+        sendActorSound: () => void sounds.push('actor'),
+        playEntitySoundAt: (entity: bigint, at: Vector3, sound: LevelSoundEvent) =>
+            void sounds.push({ entity, at: [at.getX(), at.getY(), at.getZ()], sound }),
         sendWorldEvent: (_at: unknown, event: LevelEvent) => void effects.push(event),
         broadcastMove: async () => {},
         playNamedSound: () => {},
@@ -163,7 +167,7 @@ const scene = ({ griefing = true, solid = false, block = '', content = emptyCont
         return hit;
     };
 
-    return { world, spawn, drop, effects, cleared, dropped };
+    return { world, spawn, drop, effects, sounds, cleared, dropped };
 };
 
 /**
@@ -297,6 +301,12 @@ describe('explosions', () => {
 
         expect(cow.shove?.x).toBeGreaterThan(0);
         expect(cow.shove?.strength).toBeGreaterThan(0);
+    });
+
+    it('makes its sound even with nobody behind it, as no entity', async () => {
+        await explode(stage.world, new Vector3(0, 64, 0), { power: 3, breaksBlocks: false });
+
+        expect(stage.sounds).toEqual([{ entity: -1n, at: [0, 64, 0], sound: LevelSoundEvent.EXPLODE }]);
     });
 
     it('throws up particles', async () => {
