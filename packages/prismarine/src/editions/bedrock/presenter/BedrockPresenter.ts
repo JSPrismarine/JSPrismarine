@@ -1,4 +1,6 @@
 import type { Weather } from '@jsprismarine/engine-systems';
+import SyncWorldClocksPacket from '@jsprismarine/protocol/bedrock/packet/SyncWorldClocksPacket';
+import { worldClockSyncOf } from '../worldClock';
 import ContainerSetDataPacket from '@jsprismarine/protocol/bedrock/packet/ContainerSetDataPacket';
 import PlayerStartItemCooldownPacket from '@jsprismarine/protocol/bedrock/packet/PlayerStartItemCooldownPacket';
 import PlayerEnchantOptionsPacket from '@jsprismarine/protocol/bedrock/packet/PlayerEnchantOptionsPacket';
@@ -48,7 +50,6 @@ import {
     CommandOutputPacket,
     CommandOutputType,
     PositionMode,
-    SetTimePacket,
     TakeItemActorPacket,
     TextPacketType
 } from '@jsprismarine/protocol';
@@ -654,9 +655,9 @@ export class BedrockPresenter implements SessionPresenter {
         await this.connection.sendDataPacket(packet);
     }
 
-    /** Sends `SetTime`. */
-    public async sendTime({ dayTime }: ShownTime): Promise<void> {
-        await this.connection.sendDataPacket(new SetTimePacket({ time: dayTime }));
+    /** Sends `SyncWorldClocks` with the overworld clock, as a Bedrock server keeps a client's time. */
+    public async sendTime({ dayTime, advancing }: ShownTime): Promise<void> {
+        await this.connection.sendDataPacket(new SyncWorldClocksPacket(worldClockSyncOf(dayTime, advancing)));
     }
 
     /** Sends `SetPlayerGameType`. */

@@ -95,10 +95,12 @@ export type SyncWorldClocks = SyncWorldClocksPayload;
  *
  * Mojang describes the packet as sent on join to initialize every clock, periodically to all
  * clients to keep them in sync, and whenever a clock's paused state changes or markers are
- * added or removed. The 1.26.51 schema also marks it "Currently disabled"; `SetTime` still
- * carries the day-night cycle on its own. The packet arrived at protocol 2193. `Period`
- * is optional at both protocol versions.
+ * added or removed. The 1.26.51 schema marks it "Currently disabled", but each pinned server
+ * keeps a client's day-night cycle with a `SyncState` for the `minecraft:overworld` clock and
+ * sends no `SetTime`. The packet arrived at protocol 2193. `Period` is optional at both
+ * protocol versions.
  *
+ * @bdsSee sleep-through-night
  * @see https://mojang.github.io/bedrock-protocol-docs/1.26.60/packets/sync-world-clocks-packet/
  */
 export default class SyncWorldClocksPacket extends NetworkPacket<SyncWorldClocks> {
