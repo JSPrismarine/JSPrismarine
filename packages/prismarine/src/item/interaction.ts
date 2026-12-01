@@ -22,7 +22,7 @@ import type { BlockFace, BlockStateValue, FaceLocation, HookBlock } from '@jspri
 import { relative } from '@jsprismarine/engine-systems';
 import { consumable, food } from '@jsprismarine/items';
 import type { ItemSource } from '@jsprismarine/items';
-import { bedOtherHalfOf, chestOpeningBlocked } from '@jsprismarine/block-behaviors';
+import { bedOtherHalfOf, chestOpeningBlocked, stateBoolean } from '@jsprismarine/block-behaviors';
 import { stacksOnto } from '@jsprismarine/block-behaviors/rules/javaPlacement';
 import { javaBlockStateToBedrock } from '@jsprismarine/mapping';
 import { Vector3 } from '@jsprismarine/math';
@@ -642,14 +642,15 @@ const useBed = (interaction: BlockInteraction, block: HookBlock): void => {
     const world = player.getWorld();
     const otherBlock = world.loadedBlockAt(other.x, other.y, other.z);
     if (otherBlock?.name !== block.identifier) return;
-    const clickedHead = block.states['head_piece_bit'] === true;
+    // The catalog stores a bool state as 1 or 0, so read it as `bedOtherHalfOf` does.
+    const clickedHead = stateBoolean(block, 'head_piece_bit');
     const head = clickedHead ? position : other;
-    const headStates = clickedHead ? block.states : otherBlock.states;
+    const headBlock = clickedHead ? block : { ...block, states: otherBlock.states };
     world.getSleep().useBed(player, {
         identifier: block.identifier,
         head: { x: head.x, y: head.y, z: head.z },
         foot: clickedHead ? { x: other.x, y: other.y, z: other.z } : { x: position.x, y: position.y, z: position.z },
-        occupied: headStates['occupied_bit'] === true
+        occupied: stateBoolean(headBlock, 'occupied_bit')
     });
 };
 

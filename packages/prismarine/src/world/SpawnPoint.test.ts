@@ -149,6 +149,8 @@ const buildScene = async (name: string) => {
             return content;
         },
         // The runtimes the content build opens, which hold the players `addPlayer` enters.
+        // A bed click lays the player down through the runtime, and sets the spawn on the way.
+        hasEntityRuntime: () => true,
         getEntityRuntime: (dimension: string) => entityRuntimes.at(dimension) ?? inertEntityRuntime(),
         getStorePlayers: () => entityRuntimes.players,
         getWorldManager: () =>
@@ -242,6 +244,17 @@ const buildPlayer = (world: World, server: Server, uuid: UUID): PlayerSession =>
     });
 };
 
+/**
+ * A whole bed with its head at {@link BED}: a click needs both halves. Direction 0 faces south, so
+ * the foot lies north of the head and leaves the column south of it, the first one a respawn
+ * tries, free.
+ */
+const placeBed = (scene: Awaited<ReturnType<typeof buildScene>>) => {
+    const bed = (head: boolean) => ({ direction: 0, head_piece_bit: head, occupied_bit: false });
+    scene.blocks.setBlock({ ...BED, z: BED.z - 1 }, 'minecraft:bed', bed(false), false);
+    scene.blocks.setBlock(BED, 'minecraft:bed', bed(true), false);
+};
+
 /** One right click on the top of a block, through the real interaction path. */
 const clickOn = (scene: Awaited<ReturnType<typeof buildScene>>, player: PlayerSession, at: typeof BED) =>
     useItemOnBlock({
@@ -271,8 +284,9 @@ describe('a player with a spawn point of their own', () => {
     it('comes back beside the bed it was set from, and at the world spawn once the bed is gone', async () => {
         const scene = await buildScene('bed');
         const player = buildPlayer(scene.world, scene.server, UUID.fromRandom());
+        await scene.world.addPlayer(player);
 
-        scene.blocks.setBlock(BED, 'minecraft:bed');
+        placeBed(scene);
         expect(clickOn(scene, player, BED)).toBe('handled');
         expect(player.getSpawnPoint()).toEqual({ ...BED, dimension: 'minecraft:overworld' });
 
@@ -293,7 +307,8 @@ describe('a player with a spawn point of their own', () => {
     it('keeps a point set while the search for a lost one waited', async () => {
         const scene = await buildScene('reset');
         const player = buildPlayer(scene.world, scene.server, UUID.fromRandom());
-        scene.blocks.setBlock(BED, 'minecraft:bed');
+        await scene.world.addPlayer(player);
+        placeBed(scene);
         expect(clickOn(scene, player, BED)).toBe('handled');
         scene.blocks.setBlock(BED, 'minecraft:stone');
 
@@ -364,7 +379,8 @@ describe('a player with a spawn point of their own', () => {
 
         const leaving = await buildScene('persist');
         const player = buildPlayer(leaving.world, leaving.server, uuid);
-        leaving.blocks.setBlock(BED, 'minecraft:bed');
+        await leaving.world.addPlayer(player);
+        placeBed(leaving);
         clickOn(leaving, player, BED);
 
         await leaving.world.savePlayerData(player.getPlayer());
