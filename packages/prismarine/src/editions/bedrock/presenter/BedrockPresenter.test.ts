@@ -21,7 +21,6 @@ import {
     ScorePacketEntryAction,
     SetDisplayObjectivePacket,
     SetScorePacket,
-    SetTimePacket,
     TextPacketType
 } from '@jsprismarine/protocol';
 import SetTitlePacket from '@jsprismarine/protocol/bedrock/packet/SetTitlePacket';
@@ -42,6 +41,10 @@ import SetPlayerGameTypePacket from '@jsprismarine/protocol/bedrock/packet/SetPl
 import TextPacket from '@jsprismarine/protocol/bedrock/packet/TextPacket';
 import UpdateAdventureSettingsPacket from '@jsprismarine/protocol/bedrock/packet/UpdateAdventureSettingsPacket';
 import UpdatePlayerGameTypePacket from '@jsprismarine/protocol/bedrock/packet/UpdatePlayerGameTypePacket';
+import SyncWorldClocksPacket, {
+    SyncWorldClocksDataType
+} from '@jsprismarine/protocol/bedrock/packet/SyncWorldClocksPacket';
+import { OVERWORLD_CLOCK_ID } from '../worldClock';
 import { describe, expect, it } from 'vitest';
 
 import { PlayerRespawnState } from '@jsprismarine/minecraft';
@@ -85,16 +88,27 @@ describe('BedrockPresenter', () => {
         expect(packet.getPacketData()).toEqual({ itemCategory: 'shield', durationTicks: 100 });
     });
 
-    it('sends the time of day', async () => {
-        const { sent, presenter: bedrock } = presenter();
+    it.each([
+        { advancing: true, isPaused: false },
+        { advancing: false, isPaused: true }
+    ])(
+        'sends the time of day on the overworld clock, paused when it is held (advancing $advancing)',
+        async ({ advancing, isPaused }) => {
+            const { sent, presenter: bedrock } = presenter();
 
-        await bedrock.sendTime({ dayTime: 6000, gameTime: 30_000, advancing: true });
+            await bedrock.sendTime({ dayTime: 30_000, gameTime: 30_000, advancing });
 
-        const [packet] = sent;
-        if (!(packet instanceof SetTimePacket)) throw new Error('expected SetTimePacket');
-        expect(sent).toHaveLength(1);
-        expect(packet.getPacketData()).toEqual({ time: 6000 });
-    });
+            const [packet] = sent;
+            if (!(packet instanceof SyncWorldClocksPacket)) throw new Error('expected SyncWorldClocksPacket');
+            expect(sent).toHaveLength(1);
+            expect(packet.getPacketData()).toEqual({
+                data: {
+                    type: SyncWorldClocksDataType.SyncState,
+                    clocks: [{ clockId: OVERWORLD_CLOCK_ID, time: 30_000, isPaused }]
+                }
+            });
+        }
+    );
 
     it("sends the client's own game mode", async () => {
         const { sent, presenter: bedrock } = presenter();
