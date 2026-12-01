@@ -94,9 +94,11 @@ describe('a bot tick', () => {
         bot.position = { x: 3.5, y: Math.fround(-60 + 1.62), z: -7.5 };
         for (let tick = 0; tick <= 41; tick++) await bot.tick();
 
-        const steps = sent.flatMap((packet) => {
-            const data = packet.getPacketData();
-            if (packet instanceof PlayerAuthInputPacket && data !== null && 'blockActions' in data) {
+        const steps = sent.flatMap((packet): { packet: string; action: number; flagged?: boolean; at: number[] }[] => {
+            // Read the data after the instanceof check, so it carries the packet's own type.
+            if (packet instanceof PlayerAuthInputPacket) {
+                const data = packet.getPacketData();
+                if (data === null) return [];
                 return (data.blockActions ?? []).map(({ action, position }) => ({
                     packet: 'input',
                     action,
@@ -104,7 +106,9 @@ describe('a bot tick', () => {
                     at: [position.x, position.y, position.z]
                 }));
             }
-            if (packet instanceof PlayerActionPacket && data !== null && 'action' in data) {
+            if (packet instanceof PlayerActionPacket) {
+                const data = packet.getPacketData();
+                if (data === null) return [];
                 const { x, y, z } = data.blockPosition;
                 return [{ packet: 'action', action: data.action, at: [x, y, z] }];
             }
