@@ -62,6 +62,42 @@ const HERD_COW = ruleOf('minecraft:cow', 'animal', [
     }
 ]);
 
+const ZOMBIE = ruleOf('minecraft:zombie', 'monster', [
+    {
+        'minecraft:spawns_on_surface': {},
+        'minecraft:brightness_filter': { min: 0, max: 7, adjust_for_weather: true },
+        'minecraft:weight': { default: 1 }
+    }
+]);
+
+describe('the light a cycle reads', () => {
+    // Open ground reports a full sky in `light` at every hour. Before the spawner compared the
+    // darkened sky, no monster rule ever passed on the surface, so hostile mobs came only out of
+    // caves.
+    it('spawns a monster on open ground once the sky darkens', () => {
+        const night = worldWith({ skyDarkenedLight: () => 4 });
+        const spawner = new Spawner({ rules: [ZOMBIE], world: night, random: seededRandom(7) });
+
+        const spawned = spawner.cycle('monster', 0);
+        expect(spawned.length).toBeGreaterThan(0);
+        for (const request of spawned) expect(request.pass).toBe('surface');
+    });
+
+    it('spawns no monster on open ground while the sky is bright', () => {
+        const noon = worldWith({ skyDarkenedLight: () => 15 });
+        const spawner = new Spawner({ rules: [ZOMBIE], world: noon, random: seededRandom(7) });
+
+        expect(spawner.cycle('monster', 0)).toEqual([]);
+    });
+
+    it('still spawns an animal at night, which compares the undarkened sky', () => {
+        const night = worldWith({ skyDarkenedLight: () => 4 });
+        const spawner = new Spawner({ rules: [COW], world: night, random: seededRandom(7) });
+
+        expect(spawner.cycle('animal', 0).length).toBeGreaterThan(0);
+    });
+});
+
 describe('one spawn cycle', () => {
     it('spawns a herd of the rule whose condition passes', () => {
         const spawner = new Spawner({ rules: [COW], world: baseWorld, random: seededRandom(7) });

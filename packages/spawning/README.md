@@ -58,7 +58,7 @@ the position, so a server can explain an empty attempt and a test can name the c
 | `minecraft:height_filter` | The position's Y against the inclusive range. |
 | `minecraft:spawns_on_block_filter`, `minecraft:spawns_on_block_prevented_filter` | The block one below the position. |
 | `minecraft:spawns_above_block_filter` | The `distance` blocks below the position. |
-| `minecraft:brightness_filter` | The light the world reports, lowered by the weather when `adjust_for_weather` is set. |
+| `minecraft:brightness_filter` | With `adjust_for_weather`, the light as the sky lights it now, darkened by the hour and the weather. Without it, the light with the sky at full brightness. |
 | `minecraft:difficulty_filter` | The world difficulty against the inclusive range. |
 | `minecraft:world_age_filter` | The world age in ticks; a maximum of -1 is no upper bound. |
 | `minecraft:mob_event_filter` | Whether the named mob event is running. |
@@ -120,6 +120,8 @@ algorithm with a typed double and a server implements it once.
 - `site(flag, at)` answers the six site facts, each named by the component or filter test that
   reads it: `surface`, `underground`, `underwater`, `lava`, `bubble_column` and `snow_covered`.
 - `block(at)`, `light(at)`, `biomeTags(at)` and `biome(at)` answer one position.
+- `skyDarkenedLight(at)` answers the light a monster rule compares, with the sky darkened for the
+  hour and the weather. It is optional.
 - `surfaceY(x, z)` and `minY()` give the two passes their Y.
 - `players()` and `worldSpawn()` answer the player and world-spawn distances. `poolCount(pool)` and
   `typeCount(identifier, at, radius)` answer the caps and the density limit.
@@ -135,7 +137,11 @@ caller can persist it across a restart. `SpawnConstants` replaces the numbers be
 Mojang documents the pool names and every component's parameters, but the spawn-rule data has no
 field for the algorithm's attempt rate, population caps, sampling radius, herd placement, or density
 radius. It also does not state which light value `minecraft:brightness_filter` compares or what
-`adjust_for_weather` does to it. The research note
+`adjust_for_weather` does to it. In vanilla's rules every monster sets `adjust_for_weather` and
+every animal leaves it off, so this package reads the flag the way Java splits the two: a monster
+compares Java's `Level.getMaxLocalRawBrightness`, which darkens the sky after sunset, and an
+animal compares the undarkened sky, as `Animal.isBrightEnoughToSpawn` does. A world that cannot
+report the darkened light falls back on subtracting the table's rain and thunder darkening. The research note
 [`docs/research/bedrock-entities-spawning-loot-trading.md`](https://github.com/JSPrismarine/JSPrismarine/blob/master/docs/research/bedrock-entities-spawning-loot-trading.md)
 section 4 lists the gaps one by one.
 

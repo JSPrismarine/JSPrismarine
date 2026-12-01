@@ -70,10 +70,27 @@ export interface SpawnWorld {
      */
     solid(at: SpawnPosition): boolean;
     /**
-     * The light level at one position, 0 to 15, before this package applies the
-     * weather darkening that `adjust_for_weather` asks for.
+     * The light level at one position, 0 to 15, with the sky at full brightness whatever the
+     * hour. A rule whose `minecraft:brightness_filter` leaves `adjust_for_weather` off compares
+     * this, which is every vanilla animal's rule, and Java's animals read the sky undarkened too.
+     *
+     * @javaSee Animal.isBrightEnoughToSpawn
      */
     light(at: SpawnPosition): number;
+    /**
+     * The light at one position as the sky lights it now: the brighter of the block light and
+     * the sky light less the darkening the hour and the weather bring, which is what Java's
+     * monsters compare. A rule whose `minecraft:brightness_filter` turns `adjust_for_weather` on
+     * compares this, which is every vanilla monster's rule, so a zombie spawns on open ground at
+     * night and not at noon.
+     *
+     * Absent on a world that cannot separate sky light from block light. The filter then
+     * subtracts the table's `rainDarkening` and `thunderDarkening` from {@link SpawnWorld.light}
+     * instead, which knows nothing of the hour.
+     *
+     * @javaSee Monster.isDarkEnoughToSpawn
+     */
+    skyDarkenedLight?(at: SpawnPosition): number;
     /** The biome tags at one position, which is what `has_biome_tag` compares. */
     biomeTags(at: SpawnPosition): readonly string[];
     /** The biome name at one position, for `is_biome`. */

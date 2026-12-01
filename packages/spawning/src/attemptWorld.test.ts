@@ -105,6 +105,20 @@ describe('attemptWorldOf', () => {
         expect(light).toHaveBeenCalledTimes(3);
     });
 
+    it('reads the darkened light through, once per attempt', () => {
+        let reads = 0;
+        const view = attemptWorldOf(world({ skyDarkenedLight: () => 4 + reads++ }));
+        view.begin(AT);
+
+        expect(view.skyDarkenedLight?.(AT)).toBe(4);
+        expect(view.skyDarkenedLight?.(AT)).toBe(4);
+        expect(reads).toBe(1);
+    });
+
+    it('leaves the darkened light out for a world that has none', () => {
+        expect(attemptWorldOf(world()).skyDarkenedLight).toBeUndefined();
+    });
+
     it('does not cache what a call can change between attempts', () => {
         let count = 0;
         const view = attemptWorldOf(world({ poolCount: () => ++count }));

@@ -37,6 +37,7 @@ export const attemptWorldOf = (world: SpawnWorld): AttemptWorld => {
     const blocks = new Map<number, string | undefined>();
     const solids = new Map<number, boolean>();
     const lights = new Map<number, number>();
+    const darkenedLights = new Map<number, number>();
     const biomeTags = new Map<number, readonly string[]>();
     const biomes = new Map<number, string>();
     const counts = new Map<string, number>();
@@ -59,6 +60,7 @@ export const attemptWorldOf = (world: SpawnWorld): AttemptWorld => {
             blocks.clear();
             solids.clear();
             lights.clear();
+            darkenedLights.clear();
             biomeTags.clear();
             biomes.clear();
             counts.clear();
@@ -145,6 +147,19 @@ export const attemptWorldOf = (world: SpawnWorld): AttemptWorld => {
                 misses += 1;
                 value = biome(at);
                 biomes.set(at.y, value);
+            }
+            return value;
+        };
+    }
+    const skyDarkenedLight = world.skyDarkenedLight?.bind(world);
+    if (skyDarkenedLight !== undefined) {
+        view.skyDarkenedLight = (at) => {
+            if (!inColumn(at)) return skyDarkenedLight(at);
+            let value = darkenedLights.get(at.y);
+            if (value === undefined) {
+                misses += 1;
+                value = skyDarkenedLight(at);
+                darkenedLights.set(at.y, value);
             }
             return value;
         };
