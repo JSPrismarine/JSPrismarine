@@ -1199,17 +1199,48 @@ describe('the villager', () => {
     });
 
     it('claims any job site while unemployed, walks up to it and takes the profession that works there', () => {
-        const world = new TestWorld({ dayTime: 3000 });
+        // Not at game time 0, which is Java's mark for a look not yet scheduled.
+        const world = new TestWorld({ dayTime: 3000, gameTime: 1000 });
         world.addPoi({ x: 1, y: 64, z: 0 }, 'minecraft:librarian');
         const { body, brain } = spawn(VILLAGER_BRAIN, { world });
 
-        // The host builds the brain again for the profession, which this world does not, so only
-        // the first change is the one the claim made.
-        run(body, VILLAGER_BRAIN, 1);
+        // The host builds the brain again for the profession, which this world does not, so the
+        // run stops at the claim. The first look is 0 to 19 ticks after the brain's first tick.
+        for (let tick = 0; tick < 21 && !brain.hasMemoryValue(MemoryModuleTypes.JOB_SITE); tick++) {
+            run(body, VILLAGER_BRAIN, 1);
+        }
         expect(brain.getMemory(MemoryModuleTypes.JOB_SITE)?.pos).toEqual({ x: 1, y: 64, z: 0 });
         expect(brain.getMemory(MemoryModuleTypes.POTENTIAL_JOB_SITE)).toBeUndefined();
         expect(world.professionChanges[0]).toEqual({ body: body.id, profession: 'minecraft:librarian' });
         expect(world.entityEvents).toContainEqual({ body: body.id, event: 14 });
+    });
+
+    it('looks for a job site only once its first look comes due, 0 to 19 ticks after its first tick', () => {
+        const world = new TestWorld({ dayTime: 3000, gameTime: 1000, randomValues: [0.5] });
+        world.addPoi({ x: 10, y: 64, z: 0 }, 'minecraft:librarian');
+        const { body, brain } = spawn(VILLAGER_BRAIN, { world });
+
+        // Scheduled 10 ticks out by the first tick.
+        run(body, VILLAGER_BRAIN, 10);
+        expect(brain.hasMemoryValue(MemoryModuleTypes.POTENTIAL_JOB_SITE)).toBe(false);
+        run(body, VILLAGER_BRAIN, 1);
+        expect(brain.getMemory(MemoryModuleTypes.POTENTIAL_JOB_SITE)?.pos).toEqual({ x: 10, y: 64, z: 0 });
+    });
+
+    it('passes over a job site it cannot reach, and tries it again only after 40 to 80 ticks', () => {
+        const world = new TestWorld({ dayTime: 3000, gameTime: 1000 });
+        world.addPoi({ x: 10, y: 64, z: 0 }, 'minecraft:librarian');
+        const { body, brain } = spawn(VILLAGER_BRAIN, { world });
+        body.navigation.unreachable.push({ x: 10.5, y: 64, z: 0.5 });
+
+        run(body, VILLAGER_BRAIN, 2);
+        expect(brain.hasMemoryValue(MemoryModuleTypes.POTENTIAL_JOB_SITE)).toBe(false);
+        // A path opens, but the site waits out the 40 ticks its first failed look put on it.
+        body.navigation.unreachable.length = 0;
+        run(body, VILLAGER_BRAIN, 38);
+        expect(brain.hasMemoryValue(MemoryModuleTypes.POTENTIAL_JOB_SITE)).toBe(false);
+        run(body, VILLAGER_BRAIN, 21);
+        expect(brain.getMemory(MemoryModuleTypes.POTENTIAL_JOB_SITE)?.pos).toEqual({ x: 10, y: 64, z: 0 });
     });
 
     it('claims a job site as only a potential one until it is within two blocks of it', () => {

@@ -128,6 +128,37 @@ export const brainScenarios: readonly BehaviorScenario<EntitySubject>[] = [
             })
     },
     {
+        name: 'villager-acquire-poi-delay',
+        java: 'A villager looks for a free bed only once its first look comes due, 0 to 19 ticks after its brain first ticks, never on that first tick.',
+        reference: 'Java AcquirePoi.create, as VillagerGoalPackages.getCorePackage builds it for HOME',
+        subjects: () => {
+            const villager = mappedEntity('minecraft:villager', 'core');
+            return villager === undefined ? [] : [villager];
+        },
+        idOf: (subject) => `${subject.javaId}/acquire-poi-delay`,
+        covers: (subject) => subject.javaId,
+        aspects: () => ['java-activity:core'],
+        run: (subject) =>
+            inSandbox(subject.bedrock, 'air', ({ stack, entity, tick }) => {
+                const { world } = stack;
+                // A bed beside the villager, which it can claim at once.
+                const origin = blockOf(SANDBOX_ORIGIN);
+                const head = { ...origin, x: origin.x + 1 };
+                world.setBlock(head, 'minecraft:bed', { direction: 1, head_piece_bit: true, occupied_bit: false });
+                world.setBlock({ ...head, x: head.x + 1 }, 'minecraft:bed', {
+                    direction: 1,
+                    head_piece_bit: false,
+                    occupied_bit: false
+                });
+                stack.runtime.invalidateBlockCaches();
+                const claimed = () => entity.brain?.hasMemoryValue(MemoryModuleTypes.HOME) === true;
+                tick(1);
+                if (claimed()) return 'it claimed the bed on its first tick';
+                tick(20);
+                return claimed() ? undefined : 'it never claimed the free bed beside it';
+            })
+    },
+    {
         name: 'villager-job-site-contest',
         java: 'Of two farmers holding one composter with equal trading experience, the one scanning for rivals gives the composter up and the other keeps it.',
         reference: 'Java PoiCompetitorScan.create and selectWinner',

@@ -28,7 +28,12 @@
         "AbstractSpreadingStructurePlacement.legacyProbabilityReducerWithDouble": "net/minecraft/world/level/levelgen/structure/placement/AbstractSpreadingStructurePlacement.legacyProbabilityReducerWithDouble(JIIIF)Z",
         "AbstractSpreadingStructurePlacement.probabilityReducer": "net/minecraft/world/level/levelgen/structure/placement/AbstractSpreadingStructurePlacement.probabilityReducer(JIIIF)Z",
         "AbstractThrownPotion.onHit": "net/minecraft/world/entity/projectile/throwableitemprojectile/AbstractThrownPotion.onHit(Lnet/minecraft/world/phys/HitResult;)V",
+        "AcquirePoi.create(Ljava/util/function/Predicate;Lnet/minecraft/world/entity/ai/memory/MemoryModuleType;Lnet/minecraft/world/entity/ai/memory/MemoryModuleType;ZLjava/util/Optional;Ljava/util/function/BiPredicate;)Lnet/minecraft/world/entity/ai/behavior/BehaviorControl;": "net/minecraft/world/entity/ai/behavior/AcquirePoi.create(Ljava/util/function/Predicate;Lnet/minecraft/world/entity/ai/memory/MemoryModuleType;Lnet/minecraft/world/entity/ai/memory/MemoryModuleType;ZLjava/util/Optional;Ljava/util/function/BiPredicate;)Lnet/minecraft/world/entity/ai/behavior/BehaviorControl;",
+        "AcquirePoi.findPathToPois": "net/minecraft/world/entity/ai/behavior/AcquirePoi.findPathToPois(Lnet/minecraft/world/entity/Mob;Ljava/util/Set;)Lnet/minecraft/world/level/pathfinder/Path;",
         "AcquirePoi.SCAN_RANGE": "net/minecraft/world/entity/ai/behavior/AcquirePoi.SCAN_RANGE",
+        "AcquirePoi$JitteredLinearRetry.isStillValid": "net/minecraft/world/entity/ai/behavior/AcquirePoi$JitteredLinearRetry.isStillValid(J)Z",
+        "AcquirePoi$JitteredLinearRetry.markAttempt": "net/minecraft/world/entity/ai/behavior/AcquirePoi$JitteredLinearRetry.markAttempt(J)V",
+        "AcquirePoi$JitteredLinearRetry.shouldRetry": "net/minecraft/world/entity/ai/behavior/AcquirePoi$JitteredLinearRetry.shouldRetry(J)Z",
         "ActivityData.createPriorityPairs": "net/minecraft/world/entity/ai/ActivityData.createPriorityPairs(ILcom/google/common/collect/ImmutableList;)Lcom/google/common/collect/ImmutableList;",
         "AdvancementTree.repositionNodes": "net/minecraft/advancements/AdvancementTree.repositionNodes()V",
         "AdvancementVisibilityEvaluator.evaluateVisibility(Lnet/minecraft/advancements/AdvancementNode;Lit/unimi/dsi/fastutil/Stack;Ljava/util/function/Predicate;Lnet/minecraft/server/advancements/AdvancementVisibilityEvaluator$Output;)Z": "net/minecraft/server/advancements/AdvancementVisibilityEvaluator.evaluateVisibility(Lnet/minecraft/advancements/AdvancementNode;Lit/unimi/dsi/fastutil/Stack;Ljava/util/function/Predicate;Lnet/minecraft/server/advancements/AdvancementVisibilityEvaluator$Output;)Z",
@@ -2150,8 +2155,23 @@
             "26.3": "sha256:b8c100ad0fff61bfbec287e5a887feca9c23956774286cec4f73f721ee802919",
             "26.4-pre-1": "sha256:b8c100ad0fff61bfbec287e5a887feca9c23956774286cec4f73f721ee802919"
         },
+        "net/minecraft/world/entity/ai/behavior/AcquirePoi.create(Ljava/util/function/Predicate;Lnet/minecraft/world/entity/ai/memory/MemoryModuleType;Lnet/minecraft/world/entity/ai/memory/MemoryModuleType;ZLjava/util/Optional;Ljava/util/function/BiPredicate;)Lnet/minecraft/world/entity/ai/behavior/BehaviorControl;": {
+            "26.3": "sha256:c36024e9da4ca1704789bb6c10d6010b084d115d3093875a3309e55ca97f9f8b"
+        },
+        "net/minecraft/world/entity/ai/behavior/AcquirePoi.findPathToPois(Lnet/minecraft/world/entity/Mob;Ljava/util/Set;)Lnet/minecraft/world/level/pathfinder/Path;": {
+            "26.3": "sha256:e926a4b0062084d1c635d4bb275ee252c6baab9128701a5bdf7d564dce96e952"
+        },
         "net/minecraft/world/entity/ai/behavior/AcquirePoi.SCAN_RANGE": {
             "26.3": "sha256:6eb687059b4c843aab3b3256af4d39c6ad75fe3a81ce4a6aa2d342efcd05bb65"
+        },
+        "net/minecraft/world/entity/ai/behavior/AcquirePoi$JitteredLinearRetry.isStillValid(J)Z": {
+            "26.3": "sha256:3e4ca640dbfda014d77280ac55daa79944a0016c7a9e5f7354ce3d407edf60b2"
+        },
+        "net/minecraft/world/entity/ai/behavior/AcquirePoi$JitteredLinearRetry.markAttempt(J)V": {
+            "26.3": "sha256:23dc19e072b985d71a9a387c37ff64ceeb8abf2294c886d78ee367452fe6af1f"
+        },
+        "net/minecraft/world/entity/ai/behavior/AcquirePoi$JitteredLinearRetry.shouldRetry(J)Z": {
+            "26.3": "sha256:10c8171b08e6dbc74694e1c93e42fe1dddbfbc97caa19f103f5b8c774b2aa458"
         },
         "net/minecraft/world/entity/ai/behavior/AnimalMakeLove.BREED_RANGE": {
             "26.3": "sha256:f9b0660c9cd49b34930218425293cc44c13fde8b49acf4d7b9ede9da82e5846c",

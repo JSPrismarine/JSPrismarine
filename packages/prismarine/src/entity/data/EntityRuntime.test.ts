@@ -3335,7 +3335,8 @@ describe('EntityRuntime', () => {
     describe('villager professions', () => {
         /** A villager with two jobs, laid out as the Bedrock pack lays them: a group and a become event each. */
         const professions = () => {
-            const world = new TestEntityWorld();
+            // Not at game time 0, which is Java's `AcquirePoi` mark for a look not yet scheduled.
+            const world = new TestEntityWorld({ gameTime: 1000 });
             const { runtime } = entityFixture(
                 world,
                 {},
@@ -3369,24 +3370,31 @@ describe('EntityRuntime', () => {
         /** The job site a villager's brain claims in one tick, which shows the profession it was built for. */
         const claimedSite = (
             runtime: ReturnType<typeof professions>['runtime'],
-            villager: ReturnType<typeof professions>['villager']
+            villager: ReturnType<typeof professions>['villager'],
+            world: TestEntityWorld
         ) => {
-            runtime.tick(1);
-            return villager.brain?.getMemory(MemoryModuleTypes.POTENTIAL_JOB_SITE)?.pos;
+            // Java's `AcquirePoi` takes its first look 0 to 19 ticks after the brain first ticks.
+            for (let tick = 0; tick < 21; tick++) {
+                runtime.tick(1);
+                world.advance();
+                const site = villager.brain?.getMemory(MemoryModuleTypes.POTENTIAL_JOB_SITE)?.pos;
+                if (site !== undefined) return site;
+            }
+            return undefined;
         };
 
         it("gives a villager a profession, takes the old job's group away and builds its brain for the job", () => {
-            const { runtime, villager, world } = professions();
-            world.setBlock(composter, 'minecraft:composter');
-            world.setBlock(lectern, 'minecraft:lectern');
-            runtime.invalidateBlockCaches();
+            const { runtime, villager } = professions();
+            const unemployed = villager.brain;
 
             runtime.setVillagerProfession(villager.body, 'minecraft:librarian');
 
             expect(runtime.villagerProfession(villager)).toBe('minecraft:librarian');
             expect(villager.instance.activeComponentGroups()).not.toContain('unskilled');
-            // A librarian claims the lectern, past the nearer composter an unemployed villager would take.
-            expect(claimedSite(runtime, villager)).toEqual(lectern);
+            // Not which site it claims: a novice librarian with no lectern yet loses the job to
+            // `ResetProfession` before its first look for one comes due, as Java's does.
+            expect(villager.brain).toBeDefined();
+            expect(villager.brain).not.toBe(unemployed);
         });
 
         it("tells a brain a neighbor villager's profession, none for the unemployed, and nothing of a cow", () => {
@@ -3419,7 +3427,7 @@ describe('EntityRuntime', () => {
             expect(runtime.villagerProfession(villager)).toBeUndefined();
             expect(villager.instance.activeComponentGroups()).toContain('unskilled');
             // Unemployed again, so it claims the nearest job site of any kind.
-            expect(claimedSite(runtime, villager)).toEqual(composter);
+            expect(claimedSite(runtime, villager, world)).toEqual(composter);
         });
     });
 

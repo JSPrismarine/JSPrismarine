@@ -54,6 +54,7 @@ import {
 import type { BlockPos, BrainContext, BrainMob, BrainWorld, VillagerRaidEffect } from '../world.js';
 import {
     blockContaining,
+    blockKey,
     blockPosTracker,
     bottomCenterOf,
     closerToCenterThan,
@@ -257,6 +258,67 @@ function minimalLookBehavior(): PrioritizedBehavior {
 }
 
 /**
+ * How near a point of interest a path has to end for the point to count as reached, the valid
+ * range Java's `PoiTypes` registers each type with: six blocks for a meeting point's bell, one
+ * for a bed and every job site.
+ * @javaSee PoiType.validRange()I
+ */
+const poiValidRange = (type: string): number => (type === 'minecraft:meeting' ? 6 : 1);
+
+/**
+ * Java's `AcquirePoi.JitteredLinearRetry`: how long a villager waits before it tries a point of
+ * interest it found no path to again. Each try adds 40 to 80 ticks to the wait, up to 400, and
+ * the record is dropped once 400 ticks pass without a try.
+ * @javaSource AcquirePoi$JitteredLinearRetry.markAttempt
+ * @javaSource AcquirePoi$JitteredLinearRetry.shouldRetry
+ * @javaSource AcquirePoi$JitteredLinearRetry.isStillValid
+ */
+class JitteredLinearRetry {
+    private previousAttemptTimestamp = 0;
+    private nextScheduledAttemptTimestamp = 0;
+    private currentDelay = 0;
+
+    public constructor(
+        private readonly randomInt: (bound: number) => number,
+        timestamp: number
+    ) {
+        this.markAttempt(timestamp);
+    }
+
+    /** Whether the position may be tried again at `timestamp`. */
+    public shouldRetry(timestamp: number): boolean {
+        return timestamp >= this.nextScheduledAttemptTimestamp;
+    }
+
+    /** Records a try at `timestamp` and pushes the next one further out. */
+    public markAttempt(timestamp: number): void {
+        this.previousAttemptTimestamp = timestamp;
+        this.currentDelay = Math.min(this.currentDelay + this.randomInt(40) + 40, 400);
+        this.nextScheduledAttemptTimestamp = timestamp + this.currentDelay;
+    }
+
+    /** Whether the record still counts, which it does for 400 ticks after its last try. */
+    public isStillValid(timestamp: number): boolean {
+        return timestamp - this.previousAttemptTimestamp < 400;
+    }
+}
+
+/** How a villager's {@link acquirePoi} claims. */
+interface AcquirePoiOptions {
+    /** The memory the claim is written to first, when it is not the one it is for. */
+    readonly potentialMemory?: typeof MemoryModuleTypes.POTENTIAL_JOB_SITE;
+    /** Whether a baby claims nothing. */
+    readonly onlyIfAdult: boolean;
+    /** The entity event a claim broadcasts, the happy villager's particles for a bed or a bell. */
+    readonly entityEvent?: number;
+    /** Whether a point of interest found may be claimed, beyond having a free ticket. */
+    readonly valid?: (world: BrainWorld, pos: BlockPos) => boolean;
+}
+
+/** How many of the nearest free points of interest {@link acquirePoi} looks for a path to. */
+const ACQUIRE_POI_BATCH = 5;
+
+/**
  * Java's `AcquirePoi`: claims a point of interest and writes it into a memory.
  *
  * It is the behavior that makes a villager take a job or a bed, and it is also the one that makes
@@ -265,32 +327,68 @@ function minimalLookBehavior(): PrioritizedBehavior {
  * `AssignProfessionFromJobSite` makes the villager's once it reaches it, so a villager with either
  * memory looks for none.
  *
+ * It first runs 0 to 19 ticks after the brain is built and then every 20 to 39, never every
+ * tick. Each run takes the five nearest points of interest with a ticket free and claims the
+ * nearest it can walk to; one it cannot reach is skipped for a growing while, through
+ * {@link JitteredLinearRetry}. Java's single `createPath` to all five ends at whichever a path
+ * finds first; this asks {@link BrainNavigation.canReach} of each, nearest first.
+ *
  * @param poiType - Which point-of-interest types it claims.
  * @param memory - The memory the claim is for, which has to be empty.
  * @param range - How far it looks.
- * @param potentialMemory - The memory the claim is written to first, when it is not `memory`.
- * @param valid - Whether a point of interest found may be claimed, beyond having a free ticket.
- * @javaSee AcquirePoi.create(Ljava/util/function/Predicate;Lnet/minecraft/world/entity/ai/memory/MemoryModuleType;Lnet/minecraft/world/entity/ai/memory/MemoryModuleType;ZLjava/util/Optional;Ljava/util/function/BiPredicate;)Lnet/minecraft/world/entity/ai/behavior/BehaviorControl;
+ * @javaSource AcquirePoi.create(Ljava/util/function/Predicate;Lnet/minecraft/world/entity/ai/memory/MemoryModuleType;Lnet/minecraft/world/entity/ai/memory/MemoryModuleType;ZLjava/util/Optional;Ljava/util/function/BiPredicate;)Lnet/minecraft/world/entity/ai/behavior/BehaviorControl;
+ * @javaSource AcquirePoi.findPathToPois
  */
 function acquirePoi(
     poiType: (type: string) => boolean,
     memory: typeof MemoryModuleTypes.HOME,
     range: number,
-    potentialMemory?: typeof MemoryModuleTypes.POTENTIAL_JOB_SITE,
-    valid: (world: BrainWorld, pos: BlockPos) => boolean = () => true
+    { potentialMemory, onlyIfAdult, entityEvent, valid = () => true }: AcquirePoiOptions
 ): BehaviorControl {
     const written = potentialMemory ?? memory;
+    let nextScheduledStart = 0;
+    const retries = new Map<string, JitteredLinearRetry>();
     const builder = behavior('AcquirePoi').absent(memory);
     return (potentialMemory === undefined ? builder : builder.absent(potentialMemory)).build((context) => {
-        const found = context.world.pointsOfInterest(blockContaining(context.body.position), range, poiType);
-        const free = found.find((poi) => poi.hasSpace && valid(context.world, poi.pos));
-        if (free === undefined) {
+        const { world, body } = context;
+        if (onlyIfAdult && body.baby) return false;
+        const now = world.gameTime();
+        if (nextScheduledStart === 0) {
+            nextScheduledStart = now + world.randomInt(20);
             return false;
         }
-        if (!context.world.claimPoi(free.pos, context.body)) {
-            return false;
+        if (now < nextScheduledStart) return false;
+        nextScheduledStart = now + 20 + world.randomInt(20);
+
+        for (const [key, retry] of retries) if (!retry.isStillValid(now)) retries.delete(key);
+        // Java tests the retry of every point of interest in range, marking a try on each it lets
+        // through, before it sorts them and keeps the nearest five.
+        const at = blockContaining(body.position);
+        const due = (pos: BlockPos): boolean => {
+            const retry = retries.get(blockKey(pos));
+            if (retry === undefined) return true;
+            if (!retry.shouldRetry(now)) return false;
+            retry.markAttempt(now);
+            return true;
+        };
+        const candidates = world
+            .pointsOfInterest(at, range, poiType)
+            .filter((poi) => poi.hasSpace && due(poi.pos))
+            .sort((a, b) => distanceSquared(a.pos, at) - distanceSquared(b.pos, at))
+            .slice(0, ACQUIRE_POI_BATCH)
+            .filter((poi) => valid(world, poi.pos));
+        const accuracy = Math.max(1, ...candidates.map((poi) => poiValidRange(poi.type)));
+        const reached = candidates.find((poi) => body.navigation.canReach(bottomCenterOf(poi.pos), accuracy));
+        if (reached !== undefined && world.claimPoi(reached.pos, body)) {
+            body.brain.setMemory(written, { dimension: world.dimension, pos: reached.pos });
+            if (entityEvent !== undefined) world.entityEvent?.(body, entityEvent);
+            retries.clear();
+            return true;
         }
-        context.body.brain.setMemory(written, { dimension: context.world.dimension, pos: free.pos });
+        for (const poi of candidates) {
+            const key = blockKey(poi.pos);
+            if (!retries.has(key)) retries.set(key, new JitteredLinearRetry((bound) => world.randomInt(bound), now));
+        }
         return true;
     });
 }
@@ -1000,31 +1098,31 @@ export function corePackage(profession: VillagerProfession, speedModifier: numbe
         [5, goToWantedItem(speedModifier, false, 4)],
         [
             6,
-            acquirePoi(
-                profession.acquirableJobSite,
-                MemoryModuleTypes.JOB_SITE,
-                VILLAGER.poiAcquireRange,
-                MemoryModuleTypes.POTENTIAL_JOB_SITE
-            )
+            acquirePoi(profession.acquirableJobSite, MemoryModuleTypes.JOB_SITE, VILLAGER.poiAcquireRange, {
+                potentialMemory: MemoryModuleTypes.POTENTIAL_JOB_SITE,
+                onlyIfAdult: true
+            })
         ],
         [7, goToPotentialJobSite(speedModifier)],
         [8, yieldJobSite(profession, speedModifier)],
         [
             10,
-            acquirePoi(
-                (type) => type === 'minecraft:home',
-                MemoryModuleTypes.HOME,
-                VILLAGER.poiAcquireRange,
-                undefined,
-                validateBedPoi
-            )
+            acquirePoi((type) => type === 'minecraft:home', MemoryModuleTypes.HOME, VILLAGER.poiAcquireRange, {
+                onlyIfAdult: false,
+                entityEvent: VILLAGER.happyVillagerEvent,
+                valid: validateBedPoi
+            })
         ],
         [
             10,
             acquirePoi(
                 (type) => type === 'minecraft:meeting',
                 MemoryModuleTypes.MEETING_POINT,
-                VILLAGER.poiAcquireRange
+                VILLAGER.poiAcquireRange,
+                {
+                    onlyIfAdult: true,
+                    entityEvent: VILLAGER.happyVillagerEvent
+                }
             )
         ],
         [10, assignProfessionFromJobSite(profession)],
