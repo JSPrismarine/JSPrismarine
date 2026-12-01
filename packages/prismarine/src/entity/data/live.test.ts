@@ -3378,7 +3378,8 @@ describe('the data-driven entity runtime over a live world', () => {
             const bareBody = live.actors.actorOf(bare.id);
             if (bareBody === undefined) throw new Error('the second crystal has no store actor');
 
-            expect(bareBody.metadata.getPropertyValue(ActorDataID.BLOCK_TARGET)).toBeNull();
+            // The zero target, which a client draws as no beam.
+            expect(bareBody.metadata.getPropertyValue(ActorDataID.BLOCK_TARGET)).toEqual(new Vector3(0, 0, 0));
             expect(bareBody.metadata.getDataFlag(MetadataFlag.INDEX, BigInt(ActorFlags.SHOW_BOTTOM))).toBe(true);
         });
 

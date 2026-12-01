@@ -14,12 +14,24 @@ const bedOf = (metadata: Metadata, sleeping: boolean): ShownEntityState['bed'] =
 };
 
 /**
+ * An end crystal's beam from `BLOCK_TARGET`, which only a crystal carries. The zero position is
+ * how a Bedrock client is told the beam is gone.
+ */
+const beamOf = (metadata: Metadata): ShownEntityState['beam'] => {
+    const target = metadata.getPropertyValue(ActorDataID.BLOCK_TARGET);
+    if (!(target instanceof Vector3)) return undefined;
+    if (target.getX() === 0 && target.getY() === 0 && target.getZ() === 0) return null;
+    return { x: target.getX(), y: target.getY(), z: target.getZ() };
+};
+
+/**
  * How an entity carries itself, from the flags replication shows Bedrock clients.
  * @param metadata - The entity's Bedrock metadata.
  */
 export const shownEntityStateOf = (metadata: Metadata): ShownEntityState => {
     const sleeping = metadata.getGenericFlag(ActorFlags.SLEEPING);
     const bed = bedOf(metadata, sleeping);
+    const beam = beamOf(metadata);
     return {
         onFire: metadata.getGenericFlag(ActorFlags.ONFIRE),
         sneaking: metadata.getGenericFlag(ActorFlags.SNEAKING),
@@ -28,6 +40,7 @@ export const shownEntityStateOf = (metadata: Metadata): ShownEntityState => {
         invisible: metadata.getGenericFlag(ActorFlags.INVISIBLE),
         gliding: metadata.getGenericFlag(ActorFlags.GLIDING),
         sleeping,
-        ...(bed === undefined ? {} : { bed })
+        ...(bed === undefined ? {} : { bed }),
+        ...(beam === undefined ? {} : { beam })
     };
 };

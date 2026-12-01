@@ -1399,8 +1399,8 @@ export enum JavaPose {
 }
 
 /**
- * The entity data indices this server writes: two every entity has, the first of an item's and
- * an orb's own, right after `Entity`'s eight, a living entity's health, the second of
+ * The entity data indices this server writes: two every entity has, the first of an item's, an
+ * orb's and an end crystal's own, right after `Entity`'s eight, a living entity's health, the second of
  * `LivingEntity`'s, and a player's skin parts, after `LivingEntity`'s seven and `Avatar`'s main
  * hand.
  */
@@ -1422,6 +1422,11 @@ export enum JavaEntityDataIndex {
      * @javaSee LivingEntity.DATA_HEALTH_ID
      */
     LivingEntityHealth = 9,
+    /**
+     * The block an end crystal's beam points at, or none for no beam.
+     * @javaSee EndCrystal.DATA_BEAM_TARGET
+     */
+    EndCrystalBeamTarget = 8,
     /**
      * The bed a living entity lies in, or none while it is up, which a client lays the body
      * down in and turns it the way the bed faces by.

@@ -19,7 +19,7 @@ import { peekAmountOf } from '@jsprismarine/entities/components/peek';
 
 import type { ServerContent } from '../../content/ServerContent';
 import type { ComponentView } from '../../entity/data/actorMetadata';
-import { componentMetadataFacts, projectActorMetadata } from '../../entity/data/actorMetadata';
+import { componentMetadataFacts, END_CRYSTAL_IDENTIFIER, projectActorMetadata } from '../../entity/data/actorMetadata';
 import { orbValueOf } from '../../entity/data/experienceOrbs';
 import { PLAYER_IDENTIFIER } from '../../entity/playerOverlay';
 import type { EntityView, ShownHealth } from '../../entity/data/actorView';
@@ -303,6 +303,7 @@ export class EntityReplica {
                 beamX: beam === undefined ? undefined : Math.floor(beam.x),
                 beamY: beam === undefined ? undefined : Math.floor(beam.y),
                 beamZ: beam === undefined ? undefined : Math.floor(beam.z),
+                endCrystal: held.identifier === END_CRYSTAL_IDENTIFIER,
                 showBottom: bodyFieldValue('showBottom', value('showBottom')) !== false,
                 spawnBlock: held.spawnBlock,
                 spawnBlockStates: held.spawnBlockStates,
