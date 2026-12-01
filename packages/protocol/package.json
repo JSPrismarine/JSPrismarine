@@ -1913,6 +1913,10 @@
             "jsprismarine:dist": "./dist/bedrock/packet/PlayerStartItemCooldownPacket.js",
             "default": "./src/bedrock/packet/PlayerStartItemCooldownPacket.ts"
         },
+        "./bedrock/packet/MovementEffectPacket": {
+            "jsprismarine:dist": "./dist/bedrock/packet/MovementEffectPacket.js",
+            "default": "./src/bedrock/packet/MovementEffectPacket.ts"
+        },
         "./bedrock/packet/ClientboundControlSchemeSetPacket": {
             "jsprismarine:dist": "./dist/bedrock/packet/ClientboundControlSchemeSetPacket.js",
             "default": "./src/bedrock/packet/ClientboundControlSchemeSetPacket.ts"
