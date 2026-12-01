@@ -1,0 +1,19 @@
+{
+    "scenario": "villager-sleeps-in-bed",
+    "protocolVersion": 2193,
+    "server": "1.26.51.1",
+    "packets": [
+        {
+            "name": "SetActorDataPacket",
+            "fields": {
+                "metadata.flag76": true
+            }
+        },
+        {
+            "name": "SetActorDataPacket",
+            "fields": {
+                "metadata.flag76": false
+            }
+        }
+    ]
+}

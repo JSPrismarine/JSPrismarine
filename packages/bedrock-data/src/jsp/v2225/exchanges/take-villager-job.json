@@ -1,0 +1,13 @@
+{
+    "scenario": "take-villager-job",
+    "protocolVersion": 2225,
+    "server": "1.26.60.6",
+    "packets": [
+        {
+            "name": "SetActorDataPacket",
+            "fields": {
+                "metadata.2": 5
+            }
+        }
+    ]
+}
