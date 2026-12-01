@@ -90,6 +90,7 @@ export const BEDROCK_ONLY_COMMAND_NAMES: readonly string[] = [
     'allowlist',
     'camerashake',
     'daylock',
+    'event',
     'fog',
     'playanimation',
     'replaceitem',

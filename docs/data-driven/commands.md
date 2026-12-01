@@ -83,15 +83,15 @@ all six shapes is in [the commands package README](../../packages/commands/READM
 
 ## What you can actually type
 
-`@jsprismarine/commands` implements <!-- fact:commands.implemented -->63<!-- /fact --> commands, and this server registers <!-- fact:commands.registered -->60<!-- /fact --> of them:
+`@jsprismarine/commands` implements <!-- fact:commands.implemented -->64<!-- /fact --> commands, and this server registers <!-- fact:commands.registered -->61<!-- /fact --> of them:
 
 <!-- fact:commands.registered.list -->
 ```
 execute summon kill teleport damage effect enchant gamemode give clear xp tag setblock fill clone
 time weather gamerule difficulty setworldspawn spawnpoint locate particle playsound stopsound
 spreadplayers data item loot function return schedule scoreboard random say me tell tellraw title op
-deop kick list stop reload transfer tick help recipe testfor testforblock testforblocks daylock
-titleraw tickingarea allowlist replaceitem camerashake fog playanimation
+deop kick list stop reload transfer tick help recipe testfor event testforblock testforblocks
+daylock titleraw tickingarea allowlist replaceitem camerashake fog playanimation
 ```
 <!-- /fact -->
 
@@ -111,7 +111,8 @@ renamed in 1.17 and Bedrock kept, and `/titleraw` is `/title` over a `rawtext` o
 the same tree so a `times` form cannot exist on one and not the other. Each calls the same host
 verbs as its Java spelling. `/camerashake`, `/fog` and `/playanimation` have no gameplay rule
 behind them at all. Each asks the client to draw something, and sending the packet is the server's
-whole part.
+whole part. `/event entity` fires one of a mob's definition events at once, such as a villager's
+`minecraft:become_unskilled`, as Bedrock Dedicated Server's does before it answers.
 
 The server adds its own commands to the same registry, in
 `packages/prismarine/src/command/jsprismarineCommands.ts`: `/ban` and `/pardon`, which Java keeps

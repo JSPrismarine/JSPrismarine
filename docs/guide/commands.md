@@ -7,7 +7,7 @@ category: Guides
 
 # Command reference
 
-JSPrismarine answers <!-- fact:commands.server -->76<!-- /fact --> commands: the vanilla set it implements, plus a few of its own
+JSPrismarine answers <!-- fact:commands.server -->77<!-- /fact --> commands: the vanilla set it implements, plus a few of its own
 such as `/tps` and `/version`. The table below lists each one with its description, the permission
 node that gates it in `permissions.json` and the permission level it needs. It is generated from the
 commands the server registers, so it lists exactly what a server of this version accepts.
@@ -199,6 +199,7 @@ does the same thing.
 | `/difficulty`              | Changes the difficulty.                                                                                   | `minecraft.command.difficulty`    | 1     | Operators   |
 | `/effect`                  | Adds or removes status effects.                                                                           | `minecraft.command.effect`        | 1     | Operators   |
 | `/enchant`                 | Enchants a held item.                                                                                     | `minecraft.command.enchant`       | 1     | Operators   |
+| `/event`                   | Triggers an event for the specified object(s)                                                             | `minecraft.command.event`         | 1     | Operators   |
 | `/execute`                 | Runs a command with a changed source, position, rotation or dimension.                                    | `minecraft.command.execute`       | 1     | Operators   |
 | `/fill`                    | Fills a region with a block.                                                                              | `minecraft.command.fill`          | 1     | Operators   |
 | `/fog`                     | Adds or removes fog settings.                                                                             | `minecraft.command.fog`           | 1     | Operators   |

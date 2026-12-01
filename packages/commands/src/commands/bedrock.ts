@@ -2,10 +2,11 @@
  * The Bedrock commands Java has no counterpart for.
  *
  * Java 26.3 and Bedrock 1.26.50 share 46 command names, and the ones here are
- * among Bedrock's other 38. Four of them are older spellings of something Java
- * says differently - `/testfor` is `execute if entity`, `/testforblock` is
- * `execute if block`, `/testforblocks` is `execute if blocks`, `/daylock` is
- * `gamerule doDaylightCycle` - and a Bedrock player types the short form, so
+ * among Bedrock's other 38. `/event` fires one of a mob's definition events,
+ * which only Bedrock's data-driven entities have. Four of them are older
+ * spellings of something Java says differently - `/testfor` is
+ * `execute if entity`, `/testforblock` is `execute if block`, `/testforblocks`
+ * is `execute if blocks`, `/daylock` is `gamerule doDaylightCycle` - and a Bedrock player types the short form, so
  * the short form runs the same host verbs rather than a second implementation.
  *
  * `/replaceitem` is Bedrock's `/item replace`, which Java renamed in 1.17 and
@@ -87,7 +88,7 @@ export const ENTITY_EQUIPMENT_SLOTS = [
  */
 export const BLOCK_EQUIPMENT_SLOTS = ['slot.container'] as const;
 
-/** Registers the nine Bedrock-only commands. */
+/** Registers the ten Bedrock-only commands. */
 export const registerBedrockCommands = (registry: CommandRegistry<CommandSource>): void => {
     const content = registry.getContent();
 
@@ -102,6 +103,17 @@ export const registerBedrockCommands = (registry: CommandRegistry<CommandSource>
             )
         ),
         { description: 'Counts entities matching specified conditions.', ...CHEATS }
+    );
+
+    registry.register(
+        lit('event').then(
+            lit('entity').then(
+                arg('target', entityArgument()).then(
+                    arg('eventName', stringArgument()).executes(command((context) => fireEvents(context)))
+                )
+            )
+        ),
+        { description: 'Triggers an event for the specified object(s)', ...CHEATS }
     );
 
     registry.register(
@@ -463,6 +475,21 @@ const shake = (
         shakeType
     });
     return report(current, shaken, `Shook the camera of ${shaken} players`);
+};
+
+/**
+ * Fires an event of each target's definition on it, such as a villager's
+ * `minecraft:become_unskilled`, and counts the targets whose definition has it.
+ */
+const fireEvents = (context: Context): number => {
+    const current = source(context);
+    const event = value<string>(context, 'eventName');
+    const fire = current.host.entities.fireEvent?.bind(current.host.entities);
+    if (fire === undefined) return report(current, 0, 'This server cannot fire entity events');
+    const fired = select(current, value(context, 'target')).filter((entity) => fire(entity, event)).length;
+    return fired === 0
+        ? report(current, 0, `No target has the event ${event}`)
+        : report(current, fired, `Executed ${event} on ${fired} entities`);
 };
 
 /**
