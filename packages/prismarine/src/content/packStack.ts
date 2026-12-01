@@ -114,13 +114,24 @@ export interface ResolvedPackStack {
 
 const nodeModuleResolver = createRequire(import.meta.url);
 
-/** Resolves a module specifier against this file, or undefined when it cannot be found. */
-const resolveFrom = (specifier: string): string | undefined => {
+/**
+ * A folder an installed package ships beside its `package.json`, or undefined when the package
+ * cannot be resolved or the folder is not on disk.
+ *
+ * The existence check is not redundant: a compiled executable answers `require.resolve` with the
+ * path the package had on the machine that built it, which on a user's host points at a CI
+ * runner's checkout. Callers fall back to the `node_modules` the executable extracts its data
+ * into.
+ */
+const packageFolder = (name: string, folder: string): string | undefined => {
+    let manifest: string;
     try {
-        return nodeModuleResolver.resolve(specifier);
+        manifest = nodeModuleResolver.resolve(`${name}/package.json`);
     } catch {
         return undefined;
     }
+    const path = join(dirname(manifest), folder);
+    return existsSync(path) ? path : undefined;
 };
 
 /**
@@ -162,16 +173,6 @@ export const fingerprintPackDirectories = (directories: readonly string[]): stri
     const hash = createHash('sha256');
     for (const file of files) hash.update(file.key).update('\0').update(readFileSync(file.path)).update('\0');
     return hash.digest('hex');
-};
-
-/** The current packs package version, which is one of the cache's invalidation inputs. */
-const packsVersion = (): string | undefined => {
-    const path = resolveFrom('@jsprismarine/packs/package.json');
-    if (path === undefined) return undefined;
-
-    const manifest: unknown = JSON.parse(readFileSync(path, 'utf8'));
-    if (typeof manifest !== 'object' || manifest === null || !('version' in manifest)) return undefined;
-    return typeof manifest.version === 'string' ? manifest.version : undefined;
 };
 
 /**
@@ -317,18 +318,17 @@ const OVERLAY_SEGMENTS = ['@jsprismarine', 'blocks', 'vanilla_overlay'] as const
 
 /** The `jsprismarine_vanilla` overlay, which `@jsprismarine/blocks` publishes beside its `dist`. */
 export const overlayPackPath = (): string => {
-    const manifest = resolveFrom('@jsprismarine/blocks/package.json');
-    if (manifest !== undefined) return join(dirname(manifest), 'vanilla_overlay');
-
-    return searchUp(...OVERLAY_SEGMENTS) ?? join(process.cwd(), 'node_modules', ...OVERLAY_SEGMENTS);
+    return (
+        packageFolder('@jsprismarine/blocks', 'vanilla_overlay') ??
+        searchUp(...OVERLAY_SEGMENTS) ??
+        join(process.cwd(), 'node_modules', ...OVERLAY_SEGMENTS)
+    );
 };
 
 /** The `@jsprismarine/entities` overlay, which declares entity types absent from Bedrock's pack. */
 export const entityOverlayPackPath = (): string => {
-    const manifest = resolveFrom('@jsprismarine/entities/package.json');
-    if (manifest !== undefined) return join(dirname(manifest), 'vanilla_overlay');
-
     return (
+        packageFolder('@jsprismarine/entities', 'vanilla_overlay') ??
         searchUp('@jsprismarine', 'entities', 'vanilla_overlay') ??
         join(process.cwd(), 'node_modules', '@jsprismarine', 'entities', 'vanilla_overlay')
     );
@@ -444,9 +444,9 @@ export const resolvePackStack = (request: PackStackRequest = {}): ResolvedPackSt
         }
     }
 
-    const version = packsVersion();
+    // `@jsprismarine/packs` keys the cache by its own version, so this side needs no copy of it.
     const cache: PrefixCacheOptions | undefined =
-        prefixLength > 0 && version !== undefined
+        prefixLength > 0
             ? {
                   filePath: join(root, VANILLA_PREFIX_CACHE_FILE),
                   prefixLength,
