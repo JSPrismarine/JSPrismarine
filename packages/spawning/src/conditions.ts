@@ -123,13 +123,17 @@ export const spawnFilterContext = (world: SpawnWorld, at: SpawnPosition): Filter
     };
 };
 
-/** The light a brightness filter compares, after the darkening weather applies to it. */
+/**
+ * The light a brightness filter compares. `adjust_for_weather` asks for the sky as it is now,
+ * darkened by the hour and the weather; without it the sky counts at full brightness.
+ */
 const brightnessAt = (
     world: SpawnWorld,
     at: SpawnPosition,
     adjustForWeather: boolean,
     constants: SpawnConstants
 ): number => {
+    if (adjustForWeather && world.skyDarkenedLight !== undefined) return world.skyDarkenedLight(at);
     const light = world.light(at);
     if (!adjustForWeather) return light;
     const weather = world.weather();

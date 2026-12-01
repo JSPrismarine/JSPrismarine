@@ -121,6 +121,15 @@ describe('the brightness filter', () => {
         expect(check({ 'minecraft:brightness_filter': { min: 7, max: 15 } }, baseWorld).passed).toBe(true);
     });
 
+    it('compares the darkened sky with `adjust_for_weather` and the full sky without it', () => {
+        const midnight = worldWith({ light: () => 15, skyDarkenedLight: () => 4 });
+
+        expect(
+            check({ 'minecraft:brightness_filter': { min: 0, max: 7, adjust_for_weather: true } }, midnight).passed
+        ).toBe(true);
+        expect(check({ 'minecraft:brightness_filter': { min: 7, max: 15 } }, midnight).passed).toBe(true);
+    });
+
     it('lowers the light under rain only when `adjust_for_weather` is set', () => {
         const raining = worldWith({ light: () => 11, weather: () => 'rain' });
 
