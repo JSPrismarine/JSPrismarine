@@ -177,7 +177,9 @@ const world: WorldActions = {
     placeEndCrystal: (base) => current.placeEndCrystal?.(base) ?? false,
     // A scenario that sets no ammo shoots from a quiver that never runs out.
     takeAmmo: (source, accepted, keeps, heldOnly) =>
-        current.takeAmmo === undefined ? 'minecraft:arrow' : current.takeAmmo(source, accepted, keeps, heldOnly),
+        current.takeAmmo === undefined
+            ? { id: 'minecraft:arrow' }
+            : current.takeAmmo(source, accepted, keeps, heldOnly),
     perform: (action) => current.perform(action)
 };
 

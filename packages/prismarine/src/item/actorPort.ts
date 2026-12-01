@@ -41,6 +41,7 @@ import type { EntityItemInteraction } from '../entity/data/itemInteraction';
 import type { ContentTags } from '../content/tags';
 import type { ItemStack } from '@jsprismarine/items';
 import type {
+    AmmoStack,
     BlockPosition,
     EquipmentSlot,
     HolderSet,
@@ -67,6 +68,12 @@ export interface ItemPlayer extends AdvancementPlayer {
     getFallDistance(): number;
     setPlayerPosition(options: { position: Vector3; type?: MoveMode }): Promise<void>;
 }
+
+/** One taken stack as ammo: its item, and its own components, which a rocket's explosions are. */
+const ammoOf = (stack: Item): AmmoStack => {
+    const components = stack.getComponents();
+    return Object.keys(components).length === 0 ? { id: stack.getName() } : { id: stack.getName(), components };
+};
 
 /** The live world whose entities and players this port acts on. */
 export type LiveWorld = () => World | undefined;
@@ -814,7 +821,7 @@ export const createItemActorPort = (options: ItemActorPortOptions): ServerItemAc
                     if (held.getAmount() > 1) inventory.setEquipmentCount(hand, held.getAmount() - 1);
                     else inventory.setEquipment(hand, null);
                 }
-                return held.getName();
+                return ammoOf(held);
             }
             const pack = inventory.container('inventory');
             const items = pack.items();
@@ -823,9 +830,9 @@ export const createItemActorPort = (options: ItemActorPortOptions): ServerItemAc
                 if (stack === null || stack === undefined || !accepted.includes(stack.getName())) continue;
                 if (!keeps(stack.getName()))
                     pack.set(slot, stack.getAmount() > 1 ? stack.withCount(stack.getAmount() - 1) : null);
-                return stack.getName();
+                return ammoOf(stack);
             }
-            return creative ? 'minecraft:arrow' : undefined;
+            return creative ? { id: 'minecraft:arrow' } : undefined;
         },
         stateOf: (source): SourceState => {
             const entity = entityOf(source);

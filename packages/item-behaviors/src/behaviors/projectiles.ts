@@ -182,8 +182,11 @@ export const crossbowChargeTicks = (stack: ItemStack): number =>
         CROSSBOW_CHARGE_TICKS - QUICK_CHARGE_TICKS_PER_LEVEL * enchantmentLevel(stack, 'minecraft:quick_charge')
     );
 
-/** Whether the crossbow is holding something, which decides what a use does. */
-const chargedWith = (stack: ItemStack): readonly { readonly id: string }[] => stack.params(chargedProjectiles) ?? [];
+/** What the crossbow holds, which decides what a use does: each loaded stack and its components. */
+const chargedWith = (
+    stack: ItemStack
+): readonly { readonly id: string; readonly components?: Readonly<Record<string, unknown>> }[] =>
+    stack.params(chargedProjectiles) ?? [];
 
 /**
  * The crossbow: a use charges it, and a use while charged fires it.
@@ -211,6 +214,13 @@ export const crossbowBehavior: ItemBehaviorSpec = {
             const state = context.world.stateOf(source);
             const multishot = enchantmentLevel(itemStack, 'minecraft:multishot') > 0;
             for (const [index, projectile] of loaded.entries()) {
+                // A rocket flies and bursts by the stack it was loaded as, and a plain one by its
+                // type's own `minecraft:fireworks`, as a rocket used by hand does.
+                const fireworks =
+                    projectile.id === 'minecraft:firework_rocket'
+                        ? (projectile.components?.['minecraft:fireworks'] ??
+                          context.items.create(projectile.id)?.get('minecraft:fireworks'))
+                        : undefined;
                 const shots = multishot ? [-10, 0, 10] : [0];
                 for (const spread of shots) {
                     context.world.perform({
@@ -224,7 +234,8 @@ export const crossbowBehavior: ItemBehaviorSpec = {
                         inaccuracy: Math.abs(spread),
                         data: {
                             piercing: enchantmentLevel(itemStack, 'minecraft:piercing'),
-                            slot: index
+                            slot: index,
+                            ...(fireworks === undefined ? {} : { 'minecraft:fireworks': fireworks })
                         }
                     });
                 }
@@ -249,11 +260,11 @@ export const crossbowBehavior: ItemBehaviorSpec = {
             const creative = context.world.stateOf(source).creative;
             const ammo =
                 context.world.takeAmmo === undefined
-                    ? 'minecraft:arrow'
+                    ? { id: 'minecraft:arrow' }
                     : context.world.takeAmmo(source, BOW_AMMO, () => creative, ['minecraft:firework_rocket']);
             if (ammo === undefined) return undefined;
             const loaded = itemStack.copy();
-            loaded.set('minecraft:charged_projectiles', [{ id: ammo, count: 1 }]);
+            loaded.set('minecraft:charged_projectiles', [{ ...ammo, count: 1 }]);
             context.world.perform({
                 kind: 'play-sound',
                 sound: 'minecraft:item.crossbow.loading_end',

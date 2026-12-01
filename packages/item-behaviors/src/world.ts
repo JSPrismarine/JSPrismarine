@@ -106,6 +106,16 @@ export interface BreakBlockAction {
     readonly position: BlockPosition;
 }
 
+/**
+ * One piece of ammo a shot takes: its item, and the components its stack carries, such as the
+ * explosions of a firework rocket a crossbow loads. Java keeps the whole stack it took.
+ */
+export interface AmmoStack {
+    readonly id: string;
+    /** The stack's own Java components, by id; none for a plain arrow. */
+    readonly components?: Readonly<Record<string, unknown>>;
+}
+
 /** Spawn an entity, from a spawn egg, a mob bucket or a boat. */
 export interface SpawnEntityAction {
     readonly kind: 'spawn-entity';
@@ -439,7 +449,7 @@ export interface WorldActions {
         keeps: (identifier: string) => boolean,
         /** Ammo taken only from a hand, as a crossbow takes a firework rocket. */
         heldOnly?: readonly string[]
-    ): string | undefined;
+    ): AmmoStack | undefined;
     /** Everything a behavior reads about the world around it. */
     environment(): EnvironmentState;
     /**

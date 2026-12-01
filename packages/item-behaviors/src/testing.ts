@@ -11,6 +11,7 @@
 import type { ItemSource } from '@jsprismarine/items';
 
 import type {
+    AmmoStack,
     BlockFace,
     BlockPlacement,
     EffectApplication,
@@ -68,7 +69,7 @@ export interface TestWorldOptions {
      * The ammo the source carries, one identifier per item, which makes `takeAmmo` answer: a
      * creative source draws a plain arrow when it carries none. Absent leaves `takeAmmo` out.
      */
-    readonly ammo?: readonly string[];
+    readonly ammo?: readonly (string | AmmoStack)[];
 }
 
 /** The double, which is a {@link WorldActions} plus the log and a few setters. */
@@ -160,12 +161,11 @@ export const createTestWorld = (options: TestWorldOptions = {}): TestWorld => {
             ? {}
             : {
                   takeAmmo: (_source, accepted, keeps, heldOnly = []) => {
-                      const index = ammo.findIndex(
-                          (identifier) => accepted.includes(identifier) || heldOnly.includes(identifier)
-                      );
-                      const found = ammo[index];
-                      if (found === undefined) return state.creative ? 'minecraft:arrow' : undefined;
-                      if (!keeps(found)) ammo.splice(index, 1);
+                      const stacks = ammo.map((each) => (typeof each === 'string' ? { id: each } : each));
+                      const index = stacks.findIndex(({ id }) => accepted.includes(id) || heldOnly.includes(id));
+                      const found = stacks[index];
+                      if (found === undefined) return state.creative ? { id: 'minecraft:arrow' } : undefined;
+                      if (!keeps(found.id)) ammo.splice(index, 1);
                       return found;
                   }
               }),

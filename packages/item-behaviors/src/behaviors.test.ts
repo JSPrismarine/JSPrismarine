@@ -16,7 +16,7 @@ import { deferredItemFactory } from './items';
 import { registerVanillaItemBehaviors } from './registry';
 import type { TestWorld, TestWorldOptions } from './testing';
 import { createTestWorld, testBlock, testSource } from './testing';
-import type { BlockFace, BlockPosition, WorldActions } from './world';
+import type { AmmoStack, BlockFace, BlockPosition, WorldActions } from './world';
 
 /**
  * The world every bound behavior closes over, forwarding to whichever double
@@ -33,7 +33,9 @@ const world: WorldActions = {
     stateOf: (source) => current.stateOf(source),
     // A double with no inventory fires without ammo, as a host that cannot read one does.
     takeAmmo: (source, accepted, keeps, heldOnly) =>
-        current.takeAmmo === undefined ? 'minecraft:arrow' : current.takeAmmo(source, accepted, keeps, heldOnly),
+        current.takeAmmo === undefined
+            ? { id: 'minecraft:arrow' }
+            : current.takeAmmo(source, accepted, keeps, heldOnly),
     environment: () => current.environment(),
     targetOf: (source) => current.targetOf(source),
     boostMount: (source, item) => current.boostMount?.(source, item) ?? false,
@@ -404,7 +406,7 @@ describe('launchers and throwables', () => {
                 const ammo = quiver[0] ?? 'minecraft:arrow';
                 if (!accepted.includes(ammo)) return undefined;
                 if (!keeps(ammo)) left--;
-                return ammo;
+                return { id: ammo };
             }
         });
         expect(completeUse(stackOf('minecraft:bow'), 20)).toBeUndefined();
@@ -425,7 +427,7 @@ describe('launchers and throwables', () => {
 
     it('charges a crossbow only with ammo, and loads a rocket held in a hand', () => {
         const recording = withWorld();
-        let found: string | undefined;
+        let found: AmmoStack | undefined;
         const asked: (readonly string[] | undefined)[] = [];
         Object.assign(recording, {
             takeAmmo: (
@@ -440,12 +442,41 @@ describe('launchers and throwables', () => {
         });
         expect(completeUse(stackOf('minecraft:crossbow'), 30)).toBeUndefined();
 
-        found = 'minecraft:firework_rocket';
+        found = { id: 'minecraft:firework_rocket' };
         const charged = completeUse(stackOf('minecraft:crossbow'), 30);
         expect(charged?.stack?.get('minecraft:charged_projectiles')).toEqual([
             { id: 'minecraft:firework_rocket', count: 1 }
         ]);
         expect(asked.at(-1)).toEqual(['minecraft:firework_rocket']);
+    });
+
+    it("loads a rocket with its explosions and fires it straight at Java's 1.6", () => {
+        const explosions = { flight_duration: 2, explosions: [{ shape: 'star', colors: [0x3b511a] }] };
+        const loading = withWorld({
+            ammo: [{ id: 'minecraft:firework_rocket', components: { 'minecraft:fireworks': explosions } }]
+        });
+        const charged = completeUse(stackOf('minecraft:crossbow'), 30)?.stack;
+        expect(charged?.get('minecraft:charged_projectiles')).toEqual([
+            { id: 'minecraft:firework_rocket', components: { 'minecraft:fireworks': explosions }, count: 1 }
+        ]);
+        if (charged === undefined) throw new Error('the crossbow did not charge');
+
+        use(charged);
+        const [shot] = loading.performed('launch-projectile');
+        expect(shot?.identifier).toBe('minecraft:firework_rocket');
+        expect(shot?.power).toBe(1.6);
+        expect(shot?.data?.['minecraft:fireworks']).toEqual(explosions);
+    });
+
+    it("fires a plain rocket with its type's own flight", () => {
+        const loading = withWorld({ ammo: ['minecraft:firework_rocket'] });
+        const charged = completeUse(stackOf('minecraft:crossbow'), 30)?.stack;
+        if (charged === undefined) throw new Error('the crossbow did not charge');
+
+        use(charged);
+        expect(loading.performed('launch-projectile')[0]?.data?.['minecraft:fireworks']).toEqual({
+            flight_duration: 1
+        });
     });
 
     it('starts drawing a bow or charging a crossbow only with ammo, or for a creative player', () => {
@@ -460,7 +491,7 @@ describe('launchers and throwables', () => {
         const quiver = withWorld({ ammo: ['minecraft:arrow'] });
         expect(use(stackOf('minecraft:bow'))).toEqual({});
         // Starting the draw finds the arrow without spending it.
-        expect(quiver.takeAmmo?.(source, ['minecraft:arrow'], () => false)).toBe('minecraft:arrow');
+        expect(quiver.takeAmmo?.(source, ['minecraft:arrow'], () => false)).toEqual({ id: 'minecraft:arrow' });
 
         withWorld({ ammo: [], state: { creative: true } });
         expect(use(stackOf('minecraft:bow'))).toEqual({});

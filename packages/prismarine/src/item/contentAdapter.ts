@@ -19,6 +19,7 @@
  */
 import { relative } from '@jsprismarine/engine-systems';
 import type {
+    AmmoStack,
     BlockFace,
     BlockPlacement,
     BlockPosition,
@@ -97,7 +98,7 @@ export interface ItemActorPort {
         keeps: (identifier: string) => boolean,
         /** Ammo taken only from a hand, as a crossbow takes a firework rocket. */
         heldOnly?: readonly string[]
-    ): string | undefined;
+    ): AmmoStack | undefined;
     /** The entity an interaction landed on, or undefined when it landed on a block or nothing. */
     targetOf(source: ItemSource): ItemSource | undefined;
     /** Boosts the mount the user steers with the item, and says whether it did, when the host has mounts. */
