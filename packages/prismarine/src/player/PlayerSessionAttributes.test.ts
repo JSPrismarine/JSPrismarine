@@ -9,6 +9,7 @@ import PlayerSession from './PlayerSession';
 import type { SessionPresenter, ShownVitals } from './presenter/SessionPresenter';
 import type { SessionPlayer } from './sessionPlayers';
 import { sessionPlayerFields } from '../testing/playerSession.test.helper';
+import type { StatusEffect } from '../entity/StatusEffect';
 
 /**
  * The `Tick` of an `UpdateAttributesPacket` is a `PlayerInputTick`. The docs want the tick of
@@ -20,11 +21,12 @@ import { sessionPlayerFields } from '../testing/playerSession.test.helper';
 const health = () => new Attribute({ name: AttributeIds.Health, min: 0, max: 20, def: 20, value: 7 });
 
 /** A session with the connection replaced, so the packets that go out can be inspected. */
-const attributeSession = () => {
+const attributeSession = (effects: readonly StatusEffect[] = []) => {
     const sent: UpdateAttributesPacket[] = [];
     const player = stub<ShownActor & SessionPlayer>({
         getRuntimeId: () => 1n,
-        attributes: new Attributes(Attributes.getPlayerDefaults())
+        attributes: new Attributes(Attributes.getPlayerDefaults()),
+        getStatusEffects: () => effects
     });
     const connection = { sendDataPacket: async (packet: UpdateAttributesPacket) => void sent.push(packet) };
     // The Bedrock presenter stamps the session's last input tick, as a session builds it with.
@@ -92,11 +94,39 @@ describe('network', () => {
             expect(sent).toHaveLength(0);
         });
 
+        it("sends the player's own movement with its Speed applied, and keeps the base", async () => {
+            const speed: StatusEffect = {
+                id: 'minecraft:speed',
+                amplifier: 1,
+                durationTicks: 600,
+                ambient: false,
+                showParticles: true,
+                showIcon: true
+            };
+            const { session, sent, player } = attributeSession([speed]);
+            const movement = player.attributes.getAttribute(AttributeIds.Movement);
+            if (movement === null) throw new Error('a player has a movement attribute');
+
+            await session.sendAttributesFor(player, [movement]);
+            await session.sendMovementAfter(speed, 'remove');
+
+            const [boosted, cleared] = sent.map((packet) => packet.attributes[0]);
+            expect(boosted?.getValue()).toBeCloseTo(movement.getValue() * 1.4);
+            expect(boosted?.getModifiers().map(({ name }) => name)).toEqual(['MovementSpeed']);
+            expect(cleared?.getValue()).toBe(movement.getValue());
+            expect(cleared?.getModifiers()).toEqual([]);
+            expect(movement.getModifiers()).toEqual([]);
+        });
+
         it('shows a client of another edition its own vitals when one changes, and nothing else', async () => {
             const shown: ShownVitals[] = [];
             const attributes = new Attributes(Attributes.getPlayerDefaults());
             attributes.setValue(AttributeIds.Health, 7);
-            const player = stub<ShownActor & SessionPlayer>({ getRuntimeId: () => 1n, attributes });
+            const player = stub<ShownActor & SessionPlayer>({
+                getRuntimeId: () => 1n,
+                attributes,
+                getStatusEffects: () => []
+            });
             const session: PlayerSession = Object.assign(Object.create(PlayerSession.prototype), {
                 connection: { sendDataPacket: async () => {} },
                 ...sessionPlayerFields(player, 1n),

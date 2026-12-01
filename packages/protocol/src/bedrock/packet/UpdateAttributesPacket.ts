@@ -19,8 +19,8 @@ import type { Attribute } from '../wire/structures/Attribute';
  * - Tick, a PlayerInputTick, which is a varuint64.
  *
  * `Attribute.networkSerialize` writes each entry and `Attribute.networkDeserialize` reads one
- * back. The server sends the live bounds as the default bounds and an empty Modifiers list,
- * since it models no timed buffs. `PlayerSession.sendAttributesFor` fills Tick with the
+ * back. The server sends the live bounds as the default bounds, and the modifiers an attribute
+ * carries, such as the ones Speed and Slowness put on movement. `PlayerSession.sendAttributesFor` fills Tick with the
  * client's last input tick for its own player and zero for any other entity.
  *
  * @see https://mojang.github.io/bedrock-protocol-docs/1.26.60/packets/update-attributes-packet/

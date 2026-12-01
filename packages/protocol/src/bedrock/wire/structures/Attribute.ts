@@ -27,6 +27,25 @@ export type AttributeId = (typeof AttributeIds)[keyof typeof AttributeIds];
 
 const MAX_FLOAT32 = 3.4028234663852886e38;
 
+/**
+ * One `AttributeModifier` of an `AttributeData`: a named change to the attribute that its current
+ * value already includes, such as the one a Speed effect puts on `minecraft:movement`.
+ */
+export interface AttributeModifier {
+    /** `Id`, a UUID string that names the modifier, the same for each application of it. */
+    readonly id: string;
+    /** `Name`, such as `MovementSpeed`. */
+    readonly name: string;
+    /** `Amount`, a little-endian float. */
+    readonly amount: number;
+    /** `Operation`, a little-endian int32: how the amount applies, such as 2 to scale the total. */
+    readonly operation: number;
+    /** `Operand`, a little-endian int32: which value of the attribute it applies to. */
+    readonly operand: number;
+    /** `Is Serializable?`: whether the modifier is saved with the entity. */
+    readonly serializable: boolean;
+}
+
 /** One entity attribute with its bounds, default, current value, and wire codecs. */
 export class Attribute {
     private readonly name: string;
@@ -44,6 +63,9 @@ export class Attribute {
      */
     private value: number;
 
+    /** The modifiers the value includes, which an `AttributeData` lists after the name. */
+    private readonly modifiers: readonly AttributeModifier[];
+
     /**
      * Class used to store Attribute data.
      *
@@ -53,25 +75,29 @@ export class Attribute {
      * @param {number} data.max - The maximum value of the attribute.
      * @param {number} data.def - The default value of the attribute.
      * @param {number} [data.value=data.def] - The current value of the attribute.
+     * @param data.modifiers - The modifiers the value includes, none by default.
      */
     public constructor({
         name,
         min,
         max,
         def,
-        value
+        value,
+        modifiers = []
     }: {
         name: string;
         min: number;
         max: number;
         def: number;
         value?: number;
+        modifiers?: readonly AttributeModifier[];
     }) {
         this.name = name;
         this.min = min;
         this.max = max;
         this.default = def;
         this.value = Attribute.clamp(value ?? def, min, max);
+        this.modifiers = modifiers;
     }
 
     private static clamp(value: number, min: number, max: number): number {
@@ -95,8 +121,8 @@ export class Attribute {
      * desynchronizes everything after it, which the client only notices once it reads a
      * nonsensical string length further down the packet.
      *
-     * The modifier count is always zero: a modifier is a timed buff, and status effects are
-     * not modelled, so there is never one to send.
+     * Each `AttributeModifier` is `Id` and `Name` as strings, `Amount` as a little-endian float,
+     * `Operation` and `Operand` as little-endian int32s and `Is Serializable?` as a byte.
      * @param stream - The network stream.
      * @see https://mojang.github.io/bedrock-protocol-docs/1.26.60/packets/update-attributes-packet/
      */
@@ -108,7 +134,15 @@ export class Attribute {
         stream.writeFloatLE(this.max); // Default Max Value
         stream.writeFloatLE(this.default);
         NetworkUtil.writeString(stream, this.name);
-        stream.writeUnsignedVarInt(0); // Modifiers
+        stream.writeUnsignedVarInt(this.modifiers.length);
+        for (const modifier of this.modifiers) {
+            NetworkUtil.writeString(stream, modifier.id);
+            NetworkUtil.writeString(stream, modifier.name);
+            stream.writeFloatLE(modifier.amount);
+            stream.writeIntLE(modifier.operation);
+            stream.writeIntLE(modifier.operand);
+            stream.writeBoolean(modifier.serializable);
+        }
     }
 
     /**
@@ -142,11 +176,6 @@ export class Attribute {
 
     /**
      * Reads one `AttributeData`, the inverse of {@link Attribute.networkSerialize}.
-     *
-     * Modifiers are read past rather than kept, because nothing here applies one. Reading
-     * past them is the part that matters: taking only the count left the stream in the middle
-     * of the first modifier, so the attribute after it - or the packet's trailing `Tick` -
-     * was read from the wrong place.
      * @param stream - The network stream.
      * @returns The attribute.
      */
@@ -158,18 +187,20 @@ export class Attribute {
         stream.readFloatLE(); // Default Max Value, folded into max above
         const def = stream.readFloatLE();
 
-        const attr = new Attribute({ min, max, value, def, name: NetworkUtil.readString(stream) });
-
+        const name = NetworkUtil.readString(stream);
+        const modifiers: AttributeModifier[] = [];
         for (let index = 0, count = stream.readUnsignedVarInt(); index < count; index++) {
-            NetworkUtil.readString(stream); // Id
-            NetworkUtil.readString(stream); // Name
-            stream.readFloatLE(); // Amount
-            stream.readIntLE(); // Operation
-            stream.readIntLE(); // Operand
-            stream.readBoolean(); // Is Serializable?
+            modifiers.push({
+                id: NetworkUtil.readString(stream),
+                name: NetworkUtil.readString(stream),
+                amount: stream.readFloatLE(),
+                operation: stream.readIntLE(),
+                operand: stream.readIntLE(),
+                serializable: stream.readBoolean()
+            });
         }
 
-        return attr;
+        return new Attribute({ min, max, value, def, name, modifiers });
     }
 
     public getName(): string {
@@ -190,6 +221,11 @@ export class Attribute {
 
     public getValue(): number {
         return this.value;
+    }
+
+    /** The modifiers the value includes. */
+    public getModifiers(): readonly AttributeModifier[] {
+        return this.modifiers;
     }
 
     /**
@@ -214,7 +250,7 @@ export class Attribute {
     }
 
     /**
-     * Copy of this attribute, at its current value.
+     * Copy of this attribute, at its current value and with its modifiers.
      * @returns {Attribute} The copy.
      */
     public clone(): Attribute {
@@ -223,7 +259,8 @@ export class Attribute {
             min: this.min,
             max: this.max,
             def: this.default,
-            value: this.value
+            value: this.value,
+            modifiers: this.modifiers
         });
     }
 }
