@@ -355,6 +355,39 @@ describe('fenceGateFamily', () => {
     });
 });
 
+describe('the player behind a switch', () => {
+    /** A player with a runtime id, as a server's interact hook names one. */
+    const clicker = { identifier: 'minecraft:player', entityId: '9', position: { x: 0, y: 1, z: -2 } };
+
+    it('names the player who opened a door, trapdoor or fence gate, and nobody for redstone or a wind burst', () => {
+        const door = doorHarness();
+        door.dimension.set(upper, 'minecraft:wooden_door', doorStates({ upper_block_bit: true }));
+        door.interact(lower, { player: clicker });
+        door.redstone(lower, 0);
+
+        const trapdoor = bindFamily(trapdoorFamily, 'minecraft:trapdoor');
+        trapdoor.dimension.set(lower, 'minecraft:trapdoor', { open_bit: false });
+        trapdoor.interact(lower, { player: clicker });
+        trapdoor.explosionHit(lower);
+
+        const gate = bindFamily(fenceGateFamily, 'minecraft:fence_gate');
+        gate.dimension.set(lower, 'minecraft:fence_gate', { open_bit: false, direction: 0 });
+        gate.interact(lower, { player: clicker });
+
+        expect(
+            [door, trapdoor, gate].flatMap(({ dimension }) =>
+                dimension.blockSounds.map(({ name, source }) => `${name} ${source ?? 'nobody'}`)
+            )
+        ).toEqual([
+            'door-open 9',
+            'door-close nobody',
+            'trapdoor-open 9',
+            'trapdoor-close nobody',
+            'fence-gate-open 9'
+        ]);
+    });
+});
+
 describe('a wind burst', () => {
     const placer = { placedBy: { identifier: 'minecraft:player', position: { x: 0, y: 1, z: -4 } } };
 

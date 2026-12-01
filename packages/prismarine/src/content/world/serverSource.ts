@@ -116,7 +116,12 @@ const worldEffectSink = (world: () => World | undefined, dimension: string): Con
 
     return {
         playSound: (at, sound) => live().playNamedSound(at.x, at.y, at.z, sound),
-        playBlockSound: (at, sound) => live().playBlockSound(new Vector3(at.x, at.y, at.z), BLOCK_SOUND_EVENTS[sound]),
+        playBlockSound: (at, sound, source) =>
+            live().playBlockSound(
+                new Vector3(at.x, at.y, at.z),
+                BLOCK_SOUND_EVENTS[sound],
+                source === undefined ? {} : { madeBy: { getRuntimeId: () => BigInt(source) } }
+            ),
         // Bedrock's own jukebox plays a disc by its record event and stops it with `record.null`.
         playRecord: (at, record) => {
             const event = levelSoundEventOf(record ?? 'record.null');

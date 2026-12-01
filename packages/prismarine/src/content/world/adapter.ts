@@ -290,8 +290,12 @@ export type ContentBlockSound = ItemBlockSound | FamilyBlockSound;
 export interface ContentEffectSink {
     /** Plays a sound event, such as `block.door.open`. */
     playSound(at: ContentPosition, sound: string): void;
-    /** Plays the sound of the block standing at a position, which its material decides. */
-    playBlockSound?(at: ContentPosition, sound: ContentBlockSound): void;
+    /**
+     * Plays the sound of the block standing at a position, which its material decides.
+     * @param source - The runtime id of the player whose click made it, as a decimal string, whose
+     *   Java client plays it itself.
+     */
+    playBlockSound?(at: ContentPosition, sound: ContentBlockSound, source?: string): void;
     /**
      * Starts a music disc's song at a jukebox, or stops the one there, by the record's sound
      * event, such as `record.cat`; undefined stops it.

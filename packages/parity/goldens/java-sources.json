@@ -157,6 +157,7 @@
         "ButtonBlock.checkPressed": "net/minecraft/world/level/block/ButtonBlock.checkPressed(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;)V",
         "ButtonBlock.entityInside": "net/minecraft/world/level/block/ButtonBlock.entityInside(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/entity/InsideBlockEffectApplier;Z)V",
         "ButtonBlock.onExplosionHit": "net/minecraft/world/level/block/ButtonBlock.onExplosionHit(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/Explosion;Ljava/util/function/BiConsumer;)V",
+        "ButtonBlock.playSound": "net/minecraft/world/level/block/ButtonBlock.playSound(Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/level/LevelAccessor;Lnet/minecraft/core/BlockPos;Z)V",
         "ButtonBlock.tick": "net/minecraft/world/level/block/ButtonBlock.tick(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/util/RandomSource;)V",
         "ByteBufCodecs.holderSet": "net/minecraft/network/codec/ByteBufCodecs.holderSet(Lnet/minecraft/resources/ResourceKey;)Lnet/minecraft/network/codec/StreamCodec;",
         "CakeBlock.FULL_CAKE_SIGNAL": "net/minecraft/world/level/block/CakeBlock.FULL_CAKE_SIGNAL",
@@ -346,6 +347,7 @@
         "DisplayInfo.serializeToNetwork": "net/minecraft/advancements/DisplayInfo.serializeToNetwork(Lnet/minecraft/network/RegistryFriendlyByteBuf;)V",
         "DoorBlock.getHinge": "net/minecraft/world/level/block/DoorBlock.getHinge(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/properties/DoorHingeSide;",
         "DoorBlock.onExplosionHit": "net/minecraft/world/level/block/DoorBlock.onExplosionHit(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/Explosion;Ljava/util/function/BiConsumer;)V",
+        "DoorBlock.playSound": "net/minecraft/world/level/block/DoorBlock.playSound(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Z)V",
         "DoorBlock.setOpen": "net/minecraft/world/level/block/DoorBlock.setOpen(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/level/Level;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/core/BlockPos;Z)V",
         "DoublePlantBlock.playerWillDestroy": "net/minecraft/world/level/block/DoublePlantBlock.playerWillDestroy(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/entity/player/Player;)Lnet/minecraft/world/level/block/state/BlockState;",
         "DoublePlantBlock.preventDropFromBottomPart": "net/minecraft/world/level/block/DoublePlantBlock.preventDropFromBottomPart(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/entity/player/Player;)V",
@@ -451,6 +453,7 @@
         "FarmlandBlock.updateShape": "net/minecraft/world/level/block/FarmlandBlock.updateShape(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/world/level/ScheduledTickAccess;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/util/RandomSource;)Lnet/minecraft/world/level/block/state/BlockState;",
         "FenceBlock.useWithoutItem": "net/minecraft/world/level/block/FenceBlock.useWithoutItem(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/phys/BlockHitResult;)Lnet/minecraft/world/InteractionResult;",
         "FenceGateBlock.onExplosionHit": "net/minecraft/world/level/block/FenceGateBlock.onExplosionHit(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/Explosion;Ljava/util/function/BiConsumer;)V",
+        "FenceGateBlock.useWithoutItem": "net/minecraft/world/level/block/FenceGateBlock.useWithoutItem(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/phys/BlockHitResult;)Lnet/minecraft/world/InteractionResult;",
         "FilterMask.STREAM_CODEC": "net/minecraft/network/chat/FilterMask.STREAM_CODEC",
         "FireworkExplosion$Shape.$VALUES": "net/minecraft/world/item/component/FireworkExplosion$Shape.$VALUES",
         "FlatLevelSource.getSeaLevel": "net/minecraft/world/level/levelgen/FlatLevelSource.getSeaLevel()I",
@@ -1091,6 +1094,7 @@
         "Tool$Rule.STREAM_CODEC": "net/minecraft/world/item/component/Tool$Rule.STREAM_CODEC",
         "TrapDoorBlock.getStateForPlacement": "net/minecraft/world/level/block/TrapDoorBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;",
         "TrapDoorBlock.onExplosionHit": "net/minecraft/world/level/block/TrapDoorBlock.onExplosionHit(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/Explosion;Ljava/util/function/BiConsumer;)V",
+        "TrapDoorBlock.playSound": "net/minecraft/world/level/block/TrapDoorBlock.playSound(Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Z)V",
         "TreeFeature.isAirOrLeaves": "net/minecraft/world/level/levelgen/feature/TreeFeature.isAirOrLeaves(Lnet/minecraft/world/level/LevelSimulatedReader;Lnet/minecraft/core/BlockPos;)Z",
         "TreeFeature.validTreePos": "net/minecraft/world/level/levelgen/feature/TreeFeature.validTreePos(Lnet/minecraft/world/level/LevelSimulatedReader;Lnet/minecraft/core/BlockPos;)Z",
         "TreeNodePosition.<init>": "net/minecraft/advancements/TreeNodePosition.<init>(Lnet/minecraft/advancements/AdvancementNode;Lnet/minecraft/advancements/TreeNodePosition;Lnet/minecraft/advancements/TreeNodePosition;II)V",
@@ -4152,6 +4156,9 @@
         "net/minecraft/world/level/block/ButtonBlock.onExplosionHit(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/Explosion;Ljava/util/function/BiConsumer;)V": {
             "26.3": "sha256:45b544b6eadacafc2243f1a5008b98d4213180262fb7ce910dcbbe6118ac6077"
         },
+        "net/minecraft/world/level/block/ButtonBlock.playSound(Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/level/LevelAccessor;Lnet/minecraft/core/BlockPos;Z)V": {
+            "26.3": "sha256:6b499a1c2a0c3b1a6587059830409ea3f9d361849609d93b42eaf5c7526cbc62"
+        },
         "net/minecraft/world/level/block/ButtonBlock.tick(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/util/RandomSource;)V": {
             "26.3": "sha256:8be987552f7c235218ee4d6fcaa73be8e7ab2e8fd4eabf540629a5e03a7e6835"
         },
@@ -4282,6 +4289,9 @@
         "net/minecraft/world/level/block/DoorBlock.onExplosionHit(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/Explosion;Ljava/util/function/BiConsumer;)V": {
             "26.3": "sha256:9a300d021a7efe4742cc02ec7160b6c1257fd09aec3aca71ccaa5a1e40c0cb35"
         },
+        "net/minecraft/world/level/block/DoorBlock.playSound(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Z)V": {
+            "26.3": "sha256:e1b710712a077abf433167a28b525ffac569ecf819fa8903e03a123dd11970a8"
+        },
         "net/minecraft/world/level/block/DoorBlock.setOpen(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/level/Level;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/core/BlockPos;Z)V": {
             "26.3": "sha256:05c6a8e18c6bcf8c75d551a2b4f66967cc95f796055053ba3e7daf6fee1d6737",
             "26.4-pre-1": "sha256:05c6a8e18c6bcf8c75d551a2b4f66967cc95f796055053ba3e7daf6fee1d6737"
@@ -4409,6 +4419,9 @@
         },
         "net/minecraft/world/level/block/FenceGateBlock.onExplosionHit(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/Explosion;Ljava/util/function/BiConsumer;)V": {
             "26.3": "sha256:9cfb8905bf435ad1e73200f77ab7088b49b320407fbdf70f3784502d5bcd5df4"
+        },
+        "net/minecraft/world/level/block/FenceGateBlock.useWithoutItem(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/phys/BlockHitResult;)Lnet/minecraft/world/InteractionResult;": {
+            "26.3": "sha256:ae0112cb109884c800a6021efed1477c6baf55dfedb6ce4c3f7b7104ac84536a"
         },
         "net/minecraft/world/level/block/FlowerBedBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;": {
             "26.3": "sha256:e2fc46a8396352fa38c5f8ea8c7e2ab8d329c761726c18c52f829412cee9b4ce",
@@ -4857,6 +4870,9 @@
         },
         "net/minecraft/world/level/block/TrapDoorBlock.onExplosionHit(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/Explosion;Ljava/util/function/BiConsumer;)V": {
             "26.3": "sha256:2dc3123a4a0b7fdaeb647ad3af6f6eb251d31d76e3d882e7a21a6971e7f9574a"
+        },
+        "net/minecraft/world/level/block/TrapDoorBlock.playSound(Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Z)V": {
+            "26.3": "sha256:07df58741bc4d929b82e9ed619a53cbfed405c2dc8ed5cce5196d8bff9c33c3d"
         },
         "net/minecraft/world/level/block/TripWireBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;": {
             "26.3": "sha256:817f8003eadb5d73a0885fb921e25c94acbc48559062391a9f283e3210220bb4"

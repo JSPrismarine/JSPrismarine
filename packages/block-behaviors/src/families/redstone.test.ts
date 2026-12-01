@@ -503,6 +503,23 @@ describe('buttonFamily', () => {
         expect(harness.dimension.blockSounds.map(({ name }) => name)).toEqual(['button-click-on', 'button-click-off']);
     });
 
+    it('names the player who pressed a button, and nobody for its release', () => {
+        const harness = bindFamily(buttonFamily, 'minecraft:stone_button');
+        harness.dimension.set(origin, 'minecraft:stone_button', {
+            button_pressed_bit: false,
+            facing_direction: facingDirectionOf('up')
+        });
+        const player = { identifier: 'minecraft:player', entityId: '9', position: origin };
+
+        harness.interact(origin, { player });
+        harness.tick(origin);
+
+        expect(harness.dimension.blockSounds.map(({ name, source }) => `${name} ${source ?? 'nobody'}`)).toEqual([
+            'button-click-on 9',
+            'button-click-off nobody'
+        ]);
+    });
+
     it('holds a wooden button down longer', () => {
         const harness = bindFamily(buttonFamily, 'minecraft:oak_button');
         harness.dimension.set(origin, 'minecraft:oak_button', {

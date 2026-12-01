@@ -85,14 +85,18 @@ export const doorHinge = (
     return !leftHinge;
 };
 
-/** Writes `open_bit` on both halves of a door at once. */
-const setDoorOpen = (world: WorldActions, block: HookBlock, open: boolean): void => {
+/**
+ * Writes `open_bit` on both halves of a door at once.
+ *
+ * @param source - The runtime id of the player who opened or closed it, when one did.
+ */
+const setDoorOpen = (world: WorldActions, block: HookBlock, open: boolean, source?: string): void => {
     setStates(world, block, { open_bit: open });
     const other = world.getBlock(otherHalf(block));
     if (other !== undefined && other.identifier === block.identifier) {
         setStates(world, other, { open_bit: open });
     }
-    world.playBlockSound(block.position, open ? 'door-open' : 'door-close');
+    world.playBlockSound(block.position, open ? 'door-open' : 'door-close', source);
 };
 
 /** Doors: two blocks, a hinge, and an iron variant that only redstone opens. */
@@ -149,7 +153,7 @@ export const doorFamily = defineFamily(
                 return waxOrScrapeOnInteract(world, event.block, event.itemStack) ? true : undefined;
             }
             if (isIronOperated(context.identifier)) return undefined;
-            setDoorOpen(world, event.block, !stateBoolean(event.block, 'open_bit'));
+            setDoorOpen(world, event.block, !stateBoolean(event.block, 'open_bit'), event.player.entityId);
             return true;
         },
         onRedstoneUpdate: (event, world) => {
@@ -267,7 +271,11 @@ export const trapdoorFamily = defineFamily(
             if (isIronOperated(context.identifier)) return undefined;
             const open = !stateBoolean(event.block, 'open_bit');
             setStates(world, event.block, { open_bit: open });
-            world.playBlockSound(event.block.position, open ? 'trapdoor-open' : 'trapdoor-close');
+            world.playBlockSound(
+                event.block.position,
+                open ? 'trapdoor-open' : 'trapdoor-close',
+                event.player.entityId
+            );
             return true;
         },
         onRedstoneUpdate: (event, world) => {
@@ -321,7 +329,11 @@ export const fenceGateFamily = defineFamily(
         onPlayerInteract: (event, world) => {
             const open = !stateBoolean(event.block, 'open_bit');
             setStates(world, event.block, { open_bit: open });
-            world.playBlockSound(event.block.position, open ? 'fence-gate-open' : 'fence-gate-close');
+            world.playBlockSound(
+                event.block.position,
+                open ? 'fence-gate-open' : 'fence-gate-close',
+                event.player.entityId
+            );
             return true;
         },
         onRedstoneUpdate: (event, world) => {

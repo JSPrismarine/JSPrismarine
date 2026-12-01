@@ -407,8 +407,12 @@ export interface WorldActions {
     /**
      * Plays the sound of the block at a position, in whatever the block is made of: an oak door
      * and an iron one open with different sounds, and the edition picks it from the block.
+     *
+     * @param source - The runtime id of the player whose click made the sound, such as the one who
+     *   opened the door. A Java client plays that sound itself for its own player, so the server
+     *   leaves that player's client out.
      */
-    playBlockSound(position: BlockPosition, sound: BlockSound): void;
+    playBlockSound(position: BlockPosition, sound: BlockSound, source?: string): void;
     /**
      * Starts a music disc's song at a jukebox, or stops the one there.
      *

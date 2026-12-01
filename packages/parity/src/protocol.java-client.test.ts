@@ -334,11 +334,11 @@ const clientCommand = (
 const matches = (intent: Readonly<Record<string, unknown>>, expected: Readonly<Record<string, unknown>>): boolean =>
     Object.entries(expected).every(([field, value]) => intent[field] === value);
 
-/** The place sound of a stone block, made by the player with an entity id. */
-const placedStone = (madeBy: bigint): ShownSound => ({
+/** A Bedrock block's sound, made by the player with an entity id. */
+const blockSound = (event: LevelSoundEvent, block: string, madeBy: bigint): ShownSound => ({
     kind: 'block',
-    event: LevelSoundEvent.PLACE,
-    block: BlockRuntimeIds.getByName('minecraft:stone'),
+    event,
+    block: BlockRuntimeIds.getByName(block),
     x: 0.5,
     y: 64.5,
     z: 0.5,
@@ -942,18 +942,24 @@ const BEHAVIORS: readonly Behavior[] = [
         needs: [read('play/serverbound/use_item_on')]
     },
     {
-        id: 'place-sounds',
+        id: 'player-block-sounds',
         area: 'blocks',
-        java: 'A client hears a block another player places, and plays the sound of a block it places itself.',
+        java: "A client hears the blocks other players place, open and press, and plays its own player's itself.",
         needs: [
             shown('play/clientbound/sound', 'a block another player placed', (presenter) =>
-                presenter.playSound(placedStone(8n))
+                presenter.playSound(blockSound(LevelSoundEvent.PLACE, 'minecraft:stone', 8n))
             ),
-            // `BlockItem.place` plays the sound with the placer as its source, which the server
-            // leaves out: the client played it as it placed the block.
-            withheld('play/clientbound/sound', 'a block its own player placed', (presenter) =>
-                presenter.playSound(placedStone(7n))
-            )
+            shown('play/clientbound/sound', 'a door another player opened', (presenter) =>
+                presenter.playSound(blockSound(LevelSoundEvent.DOOR_OPEN, 'minecraft:wooden_door', 8n))
+            ),
+            // `BlockItem.place`, `DoorBlock.playSound` and `ButtonBlock.playSound` play the sound
+            // with the player as its source, which the server leaves out: the client played it as
+            // it placed the block, opened the door or pressed the button.
+            withheld('play/clientbound/sound', "its own player's block sounds", async (presenter) => {
+                await presenter.playSound(blockSound(LevelSoundEvent.PLACE, 'minecraft:stone', 7n));
+                await presenter.playSound(blockSound(LevelSoundEvent.DOOR_OPEN, 'minecraft:wooden_door', 7n));
+                await presenter.playSound(blockSound(LevelSoundEvent.BUTTON_CLICK_ON, 'minecraft:stone_button', 7n));
+            })
         ]
     },
     {

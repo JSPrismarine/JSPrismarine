@@ -321,7 +321,7 @@ const blockActionsOf = (
             })),
         isLivingEntity: (identifier) => isJavaLivingEntity(identifier, content().entities.javaStats),
         playSound: (position, sound) => adapter.effects.playSound(position, sound),
-        playBlockSound: (position, sound) => adapter.effects.playBlockSound?.(position, sound),
+        playBlockSound: (position, sound, source) => adapter.effects.playBlockSound?.(position, sound, source),
         playRecord: (position, record) => adapter.effects.playRecord?.(position, record),
         ringBell: (position) => adapter.entities.ringBell?.(position),
         redstoneActivated: (activation) => adapter.effects.redstoneActivated?.(activation),

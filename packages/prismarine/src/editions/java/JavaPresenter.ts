@@ -214,6 +214,28 @@ const CHAT_TYPE = Math.max(
 /** The longest line `Player Chat Message` carries, which a Java chat box cannot exceed. */
 const MAX_PLAYER_CHAT = 256;
 
+/**
+ * The block sounds a Java client plays itself for its own player: it places the block, or opens
+ * the door or presses the button, before the server answers, and plays the sound as it does. A
+ * vanilla server plays these with the player as the source, which leaves that player out. A
+ * button's release and a pressure plate are the server's alone.
+ * @javaSee BlockItem.place
+ * @javaSee DoorBlock.playSound
+ * @javaSee TrapDoorBlock.playSound
+ * @javaSee FenceGateBlock.useWithoutItem
+ * @javaSee ButtonBlock.playSound
+ */
+const OWN_PLAYER_SOUNDS: ReadonlySet<LevelSoundEvent> = new Set([
+    LevelSoundEvent.PLACE,
+    LevelSoundEvent.DOOR_OPEN,
+    LevelSoundEvent.DOOR_CLOSE,
+    LevelSoundEvent.TRAPDOOR_OPEN,
+    LevelSoundEvent.TRAPDOOR_CLOSE,
+    LevelSoundEvent.FENCE_GATE_OPEN,
+    LevelSoundEvent.FENCE_GATE_CLOSE,
+    LevelSoundEvent.BUTTON_CLICK_ON
+]);
+
 /** A UUID for an entity that has none of its own to show, made from its id so it stays the same. */
 const entityUuidOf = (runtimeId: bigint): string => hyphenatedUuid(runtimeId.toString(16).padStart(32, '0'));
 
@@ -1164,15 +1186,12 @@ export class JavaPresenter implements SessionPresenter {
 
     /**
      * Sends a sound as `Sound Effect`, at its point in eighths of a block, the way vanilla rounds
-     * it. A sound Java has no event for sends nothing, and neither does the place sound of a block
-     * this client's own player placed: the client plays that one itself as it places the block,
-     * and vanilla's server leaves the placer out of the one it sends.
+     * it. A sound Java has no event for sends nothing, and neither does one of
+     * {@link OWN_PLAYER_SOUNDS} this client's own player made, which its client played itself.
      * @javaSource ClientboundSoundPacket.<init>(Lnet/minecraft/core/Holder;Lnet/minecraft/sounds/SoundSource;DDDFFJ)V
-     * @javaSee BlockItem.place
      */
     public async playSound(sound: ShownSound): Promise<void> {
-        if (sound.kind === 'block' && sound.event === LevelSoundEvent.PLACE && sound.madeBy === this.ownRuntimeId)
-            return;
+        if (sound.kind === 'block' && sound.madeBy === this.ownRuntimeId && OWN_PLAYER_SOUNDS.has(sound.event)) return;
         const played = javaSoundOf(sound, this.soundTranslations);
         if (played === undefined) return;
         this.send(Sound, {
