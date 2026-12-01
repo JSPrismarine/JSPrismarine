@@ -6,13 +6,17 @@
  *   `packages.mts`.
  * - `hash`, the native sources' hash, and `published`, the hash the manifest's builds were made
  *   from. `stale` is `true` when they differ, so the checkout must build its own library.
+ * - `installed`, whether this machine's library is in the package, and `build`, which is `true`
+ *   when the sources are stale or the install left no library, such as when GitHub's release
+ *   download failed every attempt.
  * - `build-matrix` and `test-matrix`, the JSON a workflow's matrix reads.
  *
  *     node scripts/native/describe.mts <package-id>
  */
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+import { installedLibraryFile, platformKey } from '../../packages/native-library/src/platform.ts';
 import { PLATFORM_RUNNERS, nativePackage, repoRoot } from './packages.mts';
 
 const id = process.argv[2];
@@ -23,6 +27,8 @@ const manifest = JSON.parse(readFileSync(join(repoRoot, pkg.dir, 'native', 'mani
     build: string;
 };
 const hash = pkg.sourceHash();
+const stale = hash !== manifest.build;
+const installed = existsSync(installedLibraryFile(join(repoRoot, pkg.dir), platformKey(), pkg.library));
 
 const runnerOf = (platform: string) => {
     const runner = PLATFORM_RUNNERS[platform];
@@ -46,7 +52,9 @@ const outputs: Record<string, string> = {
     'debian-packages': pkg.containerPackages.debian,
     hash,
     published: manifest.build,
-    stale: String(hash !== manifest.build),
+    stale: String(stale),
+    installed: String(installed),
+    build: String(stale || !installed),
     'build-matrix': JSON.stringify(buildMatrix),
     'test-matrix': JSON.stringify(testMatrix)
 };
