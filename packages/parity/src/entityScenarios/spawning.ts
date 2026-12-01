@@ -2,14 +2,16 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { evaluateFilter } from '@jsprismarine/entities';
+import { evaluateSpawnCondition } from '@jsprismarine/spawning';
 import type { SpawnCondition, SpawnRule } from '@jsprismarine/spawning/rules';
 import { javaEntityTypeToBedrock, javaIdentifierToBedrock } from '@jsprismarine/mapping';
 import { parseBiomeTags } from '@jsprismarine/prismarine/content/biomeTags';
+import { FLOOR_Y, TestEntityWorld } from '@jsprismarine/prismarine/entity/data/testing';
 
 import type { BehaviorScenario } from '../behaviorScenarios.ts';
 import { isRecord } from '../isRecord.ts';
 import { unpackVanillaDatapack } from '../javaDatapack.ts';
-import { serverContent } from '../serverStack.ts';
+import { buildRealStack, serverContent } from '../serverStack.ts';
 
 /** One mob Java's biome can spawn naturally: the biome, the mob, and the category that gates its cap. */
 export interface NaturalSpawn {
@@ -151,6 +153,80 @@ export const spawnScenarios: readonly BehaviorScenario<NaturalSpawn>[] = [
                 )
             );
             return admitted ? undefined : `no spawn rule places ${entity.bedrock} in ${biome.bedrock}`;
+        }
+    }
+];
+
+/** Day times on the vanilla clock: noon, when the sky is full, and midnight, when it is darkest. */
+const NOON = 6000;
+const MIDNIGHT = 18_000;
+
+/** Open ground on the test world's stone floor, under the sky. */
+const OPEN_GROUND = { x: 0, y: FLOOR_Y + 1, z: 0 };
+
+const skyStacks = new Map<number, ReturnType<typeof buildRealStack>>();
+
+/** A real stack over a world with a sky, stopped at one day time. */
+const skyStackAt = (dayTime: number) => {
+    let stack = skyStacks.get(dayTime);
+    if (stack === undefined) {
+        stack = buildRealStack(new TestEntityWorld({ skyLight: true, dayTime }));
+        skyStacks.set(dayTime, stack);
+    }
+    return stack;
+};
+
+/** Every Java mob that spawns naturally as a monster, once each. */
+const naturalMonsters = (): readonly string[] => [
+    ...new Set(naturalSpawns().flatMap((spawn) => (spawn.category === 'monster' ? [spawn.mob] : [])))
+];
+
+/** The component that rejects open ground for one spawn condition at a day time, if any. */
+const rejectionAt = (dayTime: number, identifier: string, condition: SpawnCondition): string | undefined => {
+    const { content, world } = skyStackAt(dayTime);
+    return evaluateSpawnCondition(
+        condition,
+        OPEN_GROUND,
+        { world: content.world.spawnWorld, identifier, random: world.world.random, tick: 0 },
+        'surface'
+    ).rejectedBy;
+};
+
+const BRIGHTNESS = 'minecraft:brightness_filter';
+
+/** Monsters on open ground, which the sky lights at noon and leaves dark at midnight. */
+export const spawnLightScenarios: readonly BehaviorScenario<string>[] = [
+    {
+        name: 'monster-dark-at-night',
+        java: 'A monster spawns on open ground at midnight and not at noon: the sky light it compares drops with the hour.',
+        reference: 'Java Monster.isDarkEnoughToSpawn and Level.getMaxLocalRawBrightness',
+        covers: (javaId) => javaId,
+        subjects: naturalMonsters,
+        idOf: (javaId) => javaId,
+        run: (javaId) => {
+            const entity = javaEntityTypeToBedrock(javaId);
+            if (entity.kind !== 'mapped') return undefined;
+            const conditions = serverContent().spawnRules.flatMap((rule) =>
+                rule.conditions
+                    .filter(
+                        (condition) =>
+                            condition.spawnsOnSurface &&
+                            condition.brightness?.adjustForWeather === true &&
+                            spawnedBy(rule, condition).includes(entity.bedrock)
+                    )
+                    .map((condition) => ({ rule, condition }))
+            );
+            for (const { rule, condition } of conditions) {
+                const night = rejectionAt(MIDNIGHT, rule.identifier, condition);
+                if (night === BRIGHTNESS)
+                    return `${rule.identifier}'s surface rule finds open ground too bright at midnight`;
+                // The same answer at both hours means a component checked before the light, such
+                // as the drowned's water, decides open ground on its own.
+                const day = rejectionAt(NOON, rule.identifier, condition);
+                if (day !== night && day !== BRIGHTNESS)
+                    return `${rule.identifier}'s surface rule finds open ground dark enough at noon`;
+            }
+            return undefined;
         }
     }
 ];

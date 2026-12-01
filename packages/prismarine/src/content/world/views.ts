@@ -39,6 +39,7 @@ import type { SpawnWorld } from '@jsprismarine/spawning';
 
 import { itemInteractionWorld } from '../../item/interactionContext';
 import { liquidOf } from '../../world/physics/BlockRules';
+import { overworldSkyDarken } from '../../world/skyDarken';
 
 import type { ServerContent } from '../ServerContent';
 import type { ContentBlock, ContentPosition, ServerWorldAdapter, ServerWorldSource } from './adapter';
@@ -484,6 +485,7 @@ const spawnWorldOf = (adapter: ServerWorldAdapter, content: ContentLookup): Spaw
             return id === undefined ? true : built.blocks.table.solid[id] === 1;
         },
         light: (at) => adapter.blocks.light(at),
+        ...skyDarkenedLightOf(adapter),
         biomeTags: (at) => adapter.blocks.biomeTags(at),
         surfaceY: (x, z) => adapter.blocks.surfaceY(x, z),
         chunkReady: (chunkX, chunkZ) => adapter.blocks.lightReady?.(chunkX, chunkZ) ?? true,
@@ -504,6 +506,37 @@ const spawnWorldOf = (adapter: ServerWorldAdapter, content: ContentLookup): Spaw
                   structureSpawnOverrideAt: (identifier: string, at: ContentPosition) =>
                       adapter.spawning?.structureSpawnOverrideAt?.(identifier, at)
               })
+    };
+};
+
+/**
+ * How far a thunderstorm darkens the sky for a monster spawn, whatever the hour.
+ *
+ * @javaSee Monster.isDarkEnoughToSpawn
+ */
+const THUNDER_SKY_DARKEN = 10;
+
+/**
+ * `SpawnWorld.skyDarkenedLight` for one dimension, the light Java's monsters compare: the
+ * brighter of the block light and the sky light less the darkening, which is the hour's in
+ * clear weather and rain and a flat 10 in a thunderstorm. A dimension without a sky or with a
+ * fixed clock has no darkening to apply, and a host that cannot split its light leaves the member
+ * out, so the spawn rules fall back on their own weather table.
+ *
+ * @javaSee Monster.isDarkEnoughToSpawn
+ */
+const skyDarkenedLightOf = (adapter: ServerWorldAdapter): Pick<SpawnWorld, 'skyDarkenedLight'> => {
+    const { blocks, level } = adapter;
+    const skyLight = blocks.skyLight?.bind(blocks);
+    const blockLight = blocks.blockLight?.bind(blocks);
+    if (skyLight === undefined || blockLight === undefined) return {};
+    return {
+        skyDarkenedLight: (at) => {
+            if (!level.hasSkyLight || level.hasFixedTime === true) return blocks.light(at);
+            const weather = level.weather();
+            const darken = weather === 'thunder' ? THUNDER_SKY_DARKEN : overworldSkyDarken(level.dayTime(), weather);
+            return Math.max(blockLight(at), skyLight(at) - darken);
+        }
     };
 };
 

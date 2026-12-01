@@ -1085,6 +1085,11 @@ describe('the data-driven entity runtime over a live world', () => {
         expect(live.runtime.content().world.brainWorld()).toBeDefined();
     });
 
+    it('gives the spawn rules the sky as the hour darkens it', () => {
+        // Without it a monster rule reads the open sky's 15 at midnight and spawns only in caves.
+        expect(live.runtime.content().world.spawnWorld.skyDarkenedLight).toBeDefined();
+    });
+
     it('rejects a natural spawn when Java reserves that entity for a structure override', async () => {
         Object.assign(world, {
             generator: Object.assign(stub<Generator>({}), {

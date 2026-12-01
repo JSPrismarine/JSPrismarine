@@ -192,6 +192,8 @@ export interface ContentBlockAccess {
     light(at: ContentPosition): number;
     /** Sky light at a position, 0 to 15; absent when the host cannot separate it from block light. */
     skyLight?(at: ContentPosition): number;
+    /** Block light at a position, 0 to 15; absent when the host cannot separate it from sky light. */
+    blockLight?(at: ContentPosition): number;
     /**
      * Whether a chunk's light is final, which is what a natural spawn waits for. Absent on a host
      * whose light is never still arriving.

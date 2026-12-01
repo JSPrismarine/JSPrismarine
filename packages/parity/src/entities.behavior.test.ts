@@ -16,7 +16,7 @@ import { entitySlotScenarios, slotScenarios } from './entityScenarios/slots.ts';
 import { goalScenarios } from './entityScenarios/goals.ts';
 import { lifecycleScenarios } from './entityScenarios/lifecycle.ts';
 import { lootScenarios } from './entityScenarios/loot.ts';
-import { spawnAgeScenarios, spawnScenarios } from './entityScenarios/spawning.ts';
+import { spawnAgeScenarios, spawnLightScenarios, spawnScenarios } from './entityScenarios/spawning.ts';
 import { statsScenarios } from './entityScenarios/stats.ts';
 import { javaEntityIds } from './entityScenarios/subjects.ts';
 import { FAMILIES } from './families.ts';
@@ -43,6 +43,7 @@ const theme = <Subject>(name: string, scenarios: readonly BehaviorScenario<Subje
 const ENTITY_THEMES: readonly EntityTheme[] = [
     theme('spawning', spawnScenarios),
     theme('spawnAge', spawnAgeScenarios),
+    theme('spawnLight', spawnLightScenarios),
     theme('core', coreScenarios),
     theme('interaction', interactionScenarios),
     theme('mobGoals', mobGoalScenarios),
