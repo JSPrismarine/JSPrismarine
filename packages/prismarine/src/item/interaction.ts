@@ -336,9 +336,11 @@ const placeBlock = (
     // After the hook, which gave a container an empty record: a shulker box put back down
     // holds what it was carrying rather than what a fresh one holds.
     restorePlacedContents(blocks, target, identifier, placed);
-    // The placer hears it too: a Bedrock client plays no sound for a block it placed until the
-    // server says so. A named sound `place` played nothing, as no client has a sound by that name.
-    world.playBlockSound(new Vector3(target.x, target.y, target.z), LevelSoundEvent.PLACE);
+    // A Bedrock placer hears it too: its client plays no sound for a block it placed until the
+    // server says so. A Java client plays its own, so the Java presenter leaves out a place sound
+    // its own player made. A named sound `place` played nothing, as no client has a sound by that
+    // name.
+    world.playBlockSound(new Vector3(target.x, target.y, target.z), LevelSoundEvent.PLACE, { madeBy: player });
     events.post('playerBlockPlaced', new PlayerBlockPlacedEvent(player.getRuntimeId(), world, placing));
     return { at: target, identifier };
 };

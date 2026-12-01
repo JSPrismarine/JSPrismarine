@@ -2550,9 +2550,23 @@ export class World implements Service {
      * themselves. A block nobody has loaded, or air, makes none.
      * @param position - The block.
      * @param sound - The event, such as `PLACE` or `HIT`.
-     * @param [except] - A player who should not hear it, because their client plays it itself.
+     * @param [players] - Who the sound concerns.
+     * @param [players.except] - A player who should not hear it, because their client of either
+     *   edition plays it itself.
+     * @param [players.madeBy] - The player whose action made it, such as the one who placed the
+     *   block, whose client leaves it out when its edition plays that sound itself.
      */
-    public playBlockSound(position: Vector3, sound: LevelSoundEvent, except?: Pick<ShownActor, 'getRuntimeId'>): void {
+    public playBlockSound(
+        position: Vector3,
+        sound: LevelSoundEvent,
+        {
+            except,
+            madeBy
+        }: {
+            readonly except?: Pick<ShownActor, 'getRuntimeId'>;
+            readonly madeBy?: Pick<ShownActor, 'getRuntimeId'>;
+        } = {}
+    ): void {
         const state = this.loadedBlockAt(position.getX(), position.getY(), position.getZ());
         const runtimeId = this.loadedBlockRuntimeIdAt(position.getX(), position.getY(), position.getZ());
         if (state === undefined || runtimeId === undefined || state.name === 'minecraft:air') return;
@@ -2566,7 +2580,8 @@ export class World implements Service {
                 z: position.getZ(),
                 sound,
                 block: runtimeId,
-                except: except === undefined ? null : except.getRuntimeId()
+                except: except === undefined ? null : except.getRuntimeId(),
+                madeBy: madeBy === undefined ? null : madeBy.getRuntimeId()
             }
         });
     }
@@ -2595,7 +2610,11 @@ export class World implements Service {
         const runtimeId = this.loadedBlockRuntimeIdAt(position.getX(), position.getY(), position.getZ());
         if (state === undefined || runtimeId === undefined || state.name === 'minecraft:air') return;
 
-        this.playBlockSound(position, LevelSoundEvent.HIT, striker);
+        this.playBlockSound(
+            position,
+            LevelSoundEvent.HIT,
+            striker === undefined ? {} : { except: striker, madeBy: striker }
+        );
 
         const particles = CRACK_PARTICLES[face];
         if (particles !== undefined) this.sendWorldEvent(position, particles, runtimeId);

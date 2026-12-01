@@ -856,7 +856,7 @@ export class NetworkWorldReplicator implements WorldChangeSink {
     }
 
     /** A block's noise, to the players near it but the one whose own client plays it. */
-    private sendBlockSound({ x, y, z, sound, block, except }: OccurrenceKinds['block-sound']): Promise<void> {
+    private sendBlockSound({ x, y, z, sound, block, except, madeBy }: OccurrenceKinds['block-sound']): Promise<void> {
         const packetFor = (toClient: (runtimeId: number) => number): LevelSoundEventPacket => {
             const packet = new LevelSoundEventPacket();
             packet.sound = sound;
@@ -886,7 +886,8 @@ export class NetworkWorldReplicator implements WorldChangeSink {
             block,
             x: x + 0.5,
             y: y + 0.5,
-            z: z + 0.5
+            z: z + 0.5,
+            ...(madeBy === null ? {} : { madeBy })
         });
     }
 

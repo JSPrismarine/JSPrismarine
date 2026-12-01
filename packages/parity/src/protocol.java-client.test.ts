@@ -4,6 +4,7 @@ import { isDeepStrictEqual } from 'node:util';
 import type { CommandGraph } from '@jsprismarine/commands/commandGraph';
 import { commandGraph } from '@jsprismarine/commands/commandGraph';
 import { Difficulty, Gametype, LevelSoundEvent, WindowTypes } from '@jsprismarine/minecraft';
+import { BlockRuntimeIds } from '@jsprismarine/prismarine/block/state/BlockRuntimeIds';
 import { buildVanillaCommands } from '@jsprismarine/prismarine/command/vanillaCommands';
 import { JAVA_HANDLERS } from '@jsprismarine/prismarine/editions/java/JavaConnections';
 import { JavaPresenter } from '@jsprismarine/prismarine/editions/java/JavaPresenter';
@@ -11,7 +12,7 @@ import { javaBlockTranslation, javaItemTranslation } from '@jsprismarine/prismar
 import { JavaChunkTranslator } from '@jsprismarine/prismarine/editions/java/javaChunk';
 import type { Arrival, OpenBlockContainer } from '@jsprismarine/prismarine/player/PlayerSession';
 import type PlayerSession from '@jsprismarine/prismarine/player/PlayerSession';
-import type { SessionPresenter } from '@jsprismarine/prismarine/player/presenter/SessionPresenter';
+import type { SessionPresenter, ShownSound } from '@jsprismarine/prismarine/player/presenter/SessionPresenter';
 import type { ShownEntityFacts } from '@jsprismarine/prismarine/world/ShownActor';
 import { stub } from '@jsprismarine/prismarine/testing/stub.test.helper';
 import Chunk from '@jsprismarine/prismarine/world/chunk/Chunk';
@@ -154,6 +155,14 @@ type Need =
           readonly call: PresenterCall | undefined;
           /** Whether a sent packet's payload is the case the behavior needs; absent, any is. */
           readonly carries?: (payload: unknown) => boolean;
+      }
+    | {
+          /** A packet Java's server never sends in a case, because the client acts on its own. */
+          readonly kind: 'withheld';
+          readonly path: JavaPacketPath;
+          readonly variant: string;
+          /** The presenter call that must not send it. */
+          readonly call: PresenterCall;
       };
 
 /** One thing a Java client does or is shown. */
@@ -270,6 +279,12 @@ const shown = (
     call?: PresenterCall,
     carries?: (payload: unknown) => boolean
 ): Need => ({ kind: 'shown', path, variant, call, ...(carries === undefined ? {} : { carries }) });
+const withheld = (path: JavaPacketPath, variant: string, call: PresenterCall): Need => ({
+    kind: 'withheld',
+    path,
+    variant,
+    call
+});
 const decoded = <D extends JavaPacketDefinition>(
     definition: D,
     variant: string,
@@ -318,6 +333,17 @@ const clientCommand = (
 /** Whether an intent has every field the case expects. */
 const matches = (intent: Readonly<Record<string, unknown>>, expected: Readonly<Record<string, unknown>>): boolean =>
     Object.entries(expected).every(([field, value]) => intent[field] === value);
+
+/** The place sound of a stone block, made by the player with an entity id. */
+const placedStone = (madeBy: bigint): ShownSound => ({
+    kind: 'block',
+    event: LevelSoundEvent.PLACE,
+    block: BlockRuntimeIds.getByName('minecraft:stone'),
+    x: 0.5,
+    y: 64.5,
+    z: 0.5,
+    madeBy
+});
 
 /** A chunk batch of one empty chunk, sent to a session whose world is lit by the sky alone. */
 const sendChunkBatch: PresenterCall = async (presenter) => {
@@ -914,6 +940,21 @@ const BEHAVIORS: readonly Behavior[] = [
         area: 'blocks',
         java: 'A client uses an item on a block, which places it or uses the block.',
         needs: [read('play/serverbound/use_item_on')]
+    },
+    {
+        id: 'place-sounds',
+        area: 'blocks',
+        java: 'A client hears a block another player places, and plays the sound of a block it places itself.',
+        needs: [
+            shown('play/clientbound/sound', 'a block another player placed', (presenter) =>
+                presenter.playSound(placedStone(8n))
+            ),
+            // `BlockItem.place` plays the sound with the placer as its source, which the server
+            // leaves out: the client played it as it placed the block.
+            withheld('play/clientbound/sound', 'a block its own player placed', (presenter) =>
+                presenter.playSound(placedStone(7n))
+            )
+        ]
     },
     {
         id: 'block-changes',
@@ -1866,6 +1907,12 @@ const unmet = (need: Need): string | undefined => {
                 ? undefined
                 : `${path} (${need.variant}) is not sent`;
         }
+        case 'withheld': {
+            const sentPackets = presenterSends.get(need.call) ?? [];
+            return sentPackets.some((packet) => packet.path === need.path)
+                ? `${need.path} (${need.variant}) is sent`
+                : undefined;
+        }
     }
 };
 
@@ -1906,7 +1953,11 @@ describeFamily(FAMILIES.protocolJavaClient, [], () => {
         // its payload and a shown case by what it shows.
         const claims = BEHAVIORS.flatMap(({ id, needs, equivalents = [] }) => {
             const caseOf = (need: Need): string | undefined =>
-                need.kind === 'decoded' ? need.payloadKey : need.kind === 'shown' ? need.variant : undefined;
+                need.kind === 'decoded'
+                    ? need.payloadKey
+                    : need.kind === 'shown' || need.kind === 'withheld'
+                      ? need.variant
+                      : undefined;
             const own = [
                 ...needs.map((need) => ({ path: need.path, case: caseOf(need) })),
                 ...needs.flatMap((need) =>
@@ -1954,7 +2005,11 @@ describeFamily(FAMILIES.protocolJavaClient, [], () => {
     it('measures what a Java client can do and is shown, against the real handlers and presenter', async () => {
         for (const { needs } of BEHAVIORS) {
             for (const need of needs) {
-                if (need.kind === 'shown' && need.call !== undefined && !presenterSends.has(need.call)) {
+                if (
+                    (need.kind === 'shown' || need.kind === 'withheld') &&
+                    need.call !== undefined &&
+                    !presenterSends.has(need.call)
+                ) {
                     presenterSends.set(need.call, await record(need.call));
                 }
                 if (need.kind === 'decoded') handlerResults.set(need, await need.handle());
