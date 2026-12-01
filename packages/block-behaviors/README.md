@@ -229,6 +229,32 @@ parity suite's `shape-vectors` row shows each block, and issue #3993 tracks the 
 `pnpm --filter @jsprismarine/block-behaviors run vectors -- --only shape` refreshes only these
 vectors.
 
+## Redstone circuits against Java
+
+`vectors/<release>/circuit.json` records what Java's redstone components do, game tick by game
+tick, in small circuits: dust, torches, repeaters, comparators, observers, lamps, buttons, levers,
+pistons, rails, note blocks, doors, dispensers, hoppers, copper bulbs and tripwire. Each circuit is
+a list of steps, blocks set as `/setblock` sets them, a block used with an empty hand, a block
+removed and game ticks run, and after each step the file holds every block in the circuit that
+changed, as a Java state. The circuits are declared in `utils/oracle/DumpCircuitVectors.java`, so
+the file is their one source.
+
+The dumper runs the jar's own block classes on a `ServerLevel` subclass allocated without its
+constructor. Java's `LevelTicks` holds the scheduled ticks and Java's `CollectingNeighborUpdater`
+runs the neighbor updates. `Level.setBlock`, the block hooks `LevelChunk.setBlockState` runs, and
+the order `ServerLevel.tick` runs scheduled ticks, block events and block entities in are
+transcribed from the jar. Nothing in the dumper's world is an entity, so no circuit holds a pressure
+plate or a detector rail.
+
+The repeaters, comparators, powered rails and tripwire follow Java's classes in
+`src/rules/diode.ts`, `src/rules/poweredRail.ts` and `src/rules/tripwire.ts`, reading and writing
+Java states through the mapping. A diode's Java `facing` names its input side, and Bedrock's
+`minecraft:cardinal_direction` keeps the same word. The parity suite's `circuit-vectors` row
+replays every circuit on the server's block stack and compares each block after each step. Pistons
+still move at once where Java's take two ticks, which issue #4039 tracks.
+`pnpm --filter @jsprismarine/block-behaviors run vectors -- --only circuit` refreshes only these
+vectors.
+
 ## Values come from the block
 
 Where a behavior needs a number, it reads it off the block rather than carrying its own copy.
@@ -333,7 +359,7 @@ basalt, deepslate, bone blocks, chains and froglights turn like logs whatever fa
 | `glass` | <!-- fact:blockBehaviors.blocks.glass -->18<!-- /fact --> | <!-- fact:blockBehaviors.hooks.glass -->onBreak<!-- /fact --> | Drops itself to a silk touch tool and shatters into nothing otherwise. |
 | `candle` | <!-- fact:blockBehaviors.blocks.candle -->34<!-- /fact --> | <!-- fact:blockBehaviors.hooks.candle -->onBreak, onNeighborChanged, onPlayerInteract, survivesPlacement, onExplosionHit, onProjectileHit<!-- /fact --> | Lights to flint and steel, snuffs to a bare hand, goes out when water reaches it, and on a cake pops without a block underneath; the placement stacks up to four candles in one block. |
 | `wall` | <!-- fact:blockBehaviors.blocks.wall -->32<!-- /fact --> | <!-- fact:blockBehaviors.hooks.wall -->onPlace, onBreak, onNeighborChanged, survivesPlacement<!-- /fact --> | Recomputes the four wall_connection_type states and wall_post_bit from its neighbors and what sits on it. |
-| `redstone` | <!-- fact:blockBehaviors.blocks.redstone -->32<!-- /fact --> | <!-- fact:blockBehaviors.hooks.redstone -->onPlace, onBreak, onNeighborChanged, onTick, onPlayerInteract, onRedstoneUpdate, onBlockStateChange, survivesPlacement, onExplosionHit, onProjectileHit<!-- /fact --> | Branches by name over the 31 redstone blocks: initializes wire and diode state, handles piston placement and movement, schedules repeater and comparator delays, pulses the observer, updates lit and unlit pairs and triggered containers, and primes TNT with flint and steel. |
+| `redstone` | <!-- fact:blockBehaviors.blocks.redstone -->32<!-- /fact --> | <!-- fact:blockBehaviors.hooks.redstone -->onPlace, onBreak, onNeighborChanged, onTick, onPlayerInteract, onStepOn, onRedstoneUpdate, onBlockStateChange, onRemove, survivesPlacement, onExplosionHit, onProjectileHit<!-- /fact --> | Branches by name over the 31 redstone blocks: initializes wire and diode state, handles piston placement and movement, schedules repeater and comparator delays, pulses the observer, updates lit and unlit pairs and triggered containers, and primes TNT with flint and steel. |
 | `lightning_rod` | <!-- fact:blockBehaviors.blocks.lightning_rod -->8<!-- /fact --> | <!-- fact:blockBehaviors.hooks.lightning_rod -->onBreak, onRandomTick, onTick, onPlayerInteract<!-- /fact --> | Powers for 8 ticks when lightning strikes it, weathers a stage per random tick unless waxed, and takes wax and an axe as copper does. |
 | `container` | <!-- fact:blockBehaviors.blocks.container -->30<!-- /fact --> | <!-- fact:blockBehaviors.hooks.container -->onPlace, onBreak, onNeighborChanged, onRandomTick, onPlayerInteract, survivesPlacement<!-- /fact --> | Gives a container its block entity, pairs a chest with a same-facing chest to its side or, for a sneaking placer, only with the chest clicked, spills its contents on break unless it is a shulker box, and marks a barrel open while a player uses it. |
 | `door` | <!-- fact:blockBehaviors.blocks.door -->22<!-- /fact --> | <!-- fact:blockBehaviors.hooks.door -->onPlace, onBreak, onNeighborChanged, onRandomTick, onPlayerInteract, onRedstoneUpdate, beforeOnPlayerPlace, survivesPlacement, onExplosionHit<!-- /fact --> | Places the upper half where the block above gives way, picks the hinge from its neighbors and the click, toggles both halves on interact unless it is iron or the player sneaks with an item, lets sneaking wax or scrape copper doors, follows redstone, and breaks with its other half. |

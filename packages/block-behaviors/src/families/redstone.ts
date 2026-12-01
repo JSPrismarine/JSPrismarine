@@ -18,15 +18,23 @@ import {
     faceOfFacingDirection,
     HORIZONTAL_FACES,
     offset,
-    opposite,
-    rotateClockwise,
-    rotateCounterClockwise
+    opposite
 } from '../geometry';
 import { AIR } from '../identifiers';
-import { analogOutputOf } from '../rules/analog';
-import { containerSignal, spillContainer } from '../rules/container';
+import { spillContainer } from '../rules/container';
 import { isIgniter } from '../rules/heldItem';
 import { dropBlockExperience } from '../rules/experience';
+import {
+    checkTickOnNeighbor,
+    diodeOf,
+    placedDiode,
+    tickDiode,
+    updateLock,
+    updateNeighborsInFront,
+    useDiode
+} from '../rules/diode';
+import { updatePoweredRail } from '../rules/poweredRail';
+import { checkTripwirePressed, recheckHook, removeHook, removeTripwire, updateTripwireSource } from '../rules/tripwire';
 import { performPull, performPush, pistonFacing, planPush } from '../rules/piston';
 import {
     BUTTON_PRESS_TICKS,
@@ -49,9 +57,8 @@ import {
     popTorchWithoutSupport,
     popWithoutAttachment
 } from '../rules/support';
-import { bareName, hasState, setStates, sibling, stateBoolean, stateNumber, stateString } from '../state';
+import { bareName, hasState, javaStateOf, setStates, sibling, stateBoolean, stateNumber, stateString } from '../state';
 import type { BlockWorld, WorldActions } from '../world';
-import { cardinalFacing } from './openable';
 import { dropSelf, waxOrScrapeHandler, weatherOnRandomTick } from './shared';
 
 /** How long primed TNT burns before it goes off, in ticks. */
@@ -84,12 +91,6 @@ interface TorchToggle {
 }
 
 const torchTogglesByWorld = new WeakMap<BlockWorld, TorchToggle[]>();
-
-/** The two blocks a repeater switches between. */
-const REPEATER_PAIR = { off: 'unpowered_repeater', on: 'powered_repeater' } as const;
-
-/** The two blocks a comparator switches between. */
-const COMPARATOR_PAIR = { off: 'unpowered_comparator', on: 'powered_comparator' } as const;
 
 const swapPair = (
     world: WorldActions,
@@ -262,9 +263,19 @@ const torchSupportFace = (block: HookBlock): BlockFace => {
     }
 };
 
-/** Whether the block holding a redstone torch is powered. */
-const torchIsSuppressed = (world: WorldActions, block: HookBlock): boolean =>
-    world.redstonePower(offset(block.position, torchSupportFace(block))) > 0;
+/**
+ * Whether the block holding a redstone torch gives it a signal: the signal that block sends toward
+ * the torch, which for a block that conducts is the strong power reaching it. Weak power from a
+ * powered block beside the support does not count.
+ *
+ * @javaSource RedstoneTorchBlock.hasNeighborSignal
+ * @javaSource RedstoneWallTorchBlock.hasNeighborSignal
+ */
+const torchIsSuppressed = (world: WorldActions, block: HookBlock): boolean => {
+    const face = torchSupportFace(block);
+    const support = offset(block.position, face);
+    return (world.redstoneSignal?.(support, face) ?? world.redstonePower(support)) > 0;
+};
 
 /** Whether a torch's current state disagrees with the signal at its support. */
 const torchNeedsTick = (world: WorldActions, block: HookBlock): boolean =>
@@ -292,178 +303,6 @@ const PLATE_WEIGHTS: Readonly<Record<string, number>> = {
     heavy_weighted_pressure_plate: 10
 };
 
-/**
- * The signal from behind a comparator, including its analog block output.
- *
- * Containers answer with their fill level, and counter states answer with
- * their value. Redstone wire and other sources use the directional signal
- * path so a comparator reads only the face it points toward.
- */
-export const comparatorInput = (world: WorldActions, block: HookBlock): number => {
-    const output = cardinalFacing(block);
-    const behind = offset(block.position, opposite(output));
-    const inputBlock = world.getBlock(behind);
-    const wireSignal =
-        inputBlock !== undefined && bareName(inputBlock.identifier) === 'redstone_wire'
-            ? stateNumber(inputBlock, 'redstone_signal')
-            : 0;
-    const signal = Math.max(
-        wireSignal,
-        world.redstoneSignal?.(behind, opposite(output)) ?? world.redstonePower(behind)
-    );
-    const analog = comparatorAnalogOutput(world, behind, inputBlock);
-    if (analog !== undefined) return analog;
-
-    if (signal < MAX_POWER && (world.redstoneConductor?.(behind) ?? false)) {
-        const through = offset(behind, opposite(output));
-        const throughBlock = world.getBlock(through);
-        const throughAnalog = comparatorAnalogOutput(world, through, throughBlock);
-        if (throughAnalog !== undefined) return throughAnalog;
-    }
-
-    return signal;
-};
-
-/** The analog output a comparator reads from a block or its block entity. */
-const comparatorAnalogOutput = (
-    world: WorldActions,
-    position: HookBlock['position'],
-    block: HookBlock | undefined
-): number | undefined => {
-    const data = world.getBlockData(position);
-    if (typeof data?.analogOutput === 'number') return Math.min(MAX_POWER, Math.max(0, data.analogOutput));
-    if (data?.items !== undefined) return containerSignal(data);
-    if (block === undefined) return undefined;
-    return analogOutputOf(block);
-};
-
-const isRepeater = (identifier: string): boolean => {
-    const name = bareName(identifier);
-    return name === REPEATER_PAIR.off || name === REPEATER_PAIR.on;
-};
-
-const isComparator = (identifier: string): boolean => {
-    const name = bareName(identifier);
-    return name === COMPARATOR_PAIR.off || name === COMPARATOR_PAIR.on;
-};
-
-/** The signal a diode reads from the block at its input. */
-const diodeInputSignal = (world: WorldActions, block: HookBlock): number => {
-    const output = cardinalFacing(block);
-    const input = offset(block.position, opposite(output));
-    const source = world.getBlock(input);
-    const wireSignal =
-        source !== undefined && bareName(source.identifier) === 'redstone_wire'
-            ? stateNumber(source, 'redstone_signal')
-            : 0;
-    return Math.max(wireSignal, world.redstoneSignal?.(input, opposite(output)) ?? world.redstonePower(input));
-};
-
-/** The strongest direct signal from one side of a repeater or comparator. */
-const diodeSideSignal = (world: WorldActions, block: HookBlock, side: 'repeater' | 'comparator'): number => {
-    const facing = cardinalFacing(block);
-    const sides = [rotateClockwise(facing), rotateCounterClockwise(facing)];
-    let signal = 0;
-    for (const face of sides) {
-        const position = offset(block.position, face);
-        const neighbor = world.getBlock(position);
-        if (neighbor === undefined) continue;
-
-        const name = bareName(neighbor.identifier);
-        if (side === 'repeater') {
-            if (isRepeater(neighbor.identifier) || isComparator(neighbor.identifier)) {
-                signal = Math.max(
-                    signal,
-                    world.redstoneDirectSignal?.(position, face) ??
-                        world.redstoneSignal?.(position, face) ??
-                        world.redstonePower(position)
-                );
-            }
-            continue;
-        }
-
-        if (name === 'redstone_block') {
-            signal = MAX_POWER;
-        } else if (name === 'redstone_wire') {
-            signal = Math.max(signal, stateNumber(neighbor, 'redstone_signal'));
-        } else {
-            signal = Math.max(
-                signal,
-                world.redstoneDirectSignal?.(position, face) ??
-                    world.redstoneSignal?.(position, face) ??
-                    world.redstonePower(position)
-            );
-        }
-    }
-    return signal;
-};
-
-/** Whether a repeater is receiving the strong output of a diode on either side. */
-const repeaterIsLocked = (world: WorldActions, block: HookBlock): boolean =>
-    diodeSideSignal(world, block, 'repeater') > 0;
-
-/** Whether a diode's output faces into the back or side of another diode. */
-const diodeShouldPrioritize = (world: WorldActions, block: HookBlock): boolean => {
-    const facing = cardinalFacing(block);
-    const next = world.getBlock(offset(block.position, facing));
-    return (
-        next !== undefined &&
-        (isRepeater(next.identifier) || isComparator(next.identifier)) &&
-        cardinalFacing(next) !== opposite(facing)
-    );
-};
-
-/** The comparator's analog result, after compare or subtract side input. */
-const comparatorOutputSignal = (world: WorldActions, block: HookBlock): number => {
-    const input = comparatorInput(world, block);
-    if (input === 0) return 0;
-    const side = diodeSideSignal(world, block, 'comparator');
-    if (side > input) return 0;
-    return stateBoolean(block, 'output_subtract_bit') ? input - side : input;
-};
-
-/** Whether a repeater or comparator currently wants to output power. */
-const diodeShouldTurnOn = (world: WorldActions, block: HookBlock): boolean => {
-    if (isRepeater(block.identifier)) return diodeInputSignal(world, block) > 0;
-    const input = comparatorInput(world, block);
-    if (input === 0) return false;
-    const side = diodeSideSignal(world, block, 'comparator');
-    if (input > side) return true;
-    return input === side && !stateBoolean(block, 'output_subtract_bit');
-};
-
-/** Schedules a diode's delayed state transition when its current output is stale. */
-const scheduleDiodeUpdate = (world: WorldActions, block: HookBlock): void => {
-    const repeater = isRepeater(block.identifier);
-    if (repeater && repeaterIsLocked(world, block)) return;
-    if (!repeater && world.willTickThisTick?.(block.position)) return;
-
-    const powered = bareName(block.identifier) === (repeater ? REPEATER_PAIR.on : COMPARATOR_PAIR.on);
-    const shouldTurnOn = diodeShouldTurnOn(world, block);
-    const delay = repeater ? (stateNumber(block, 'repeater_delay') + 1) * REDSTONE_TICK : REDSTONE_TICK;
-
-    if (repeater) {
-        if (powered === shouldTurnOn || world.willTickThisTick?.(block.position)) return;
-        const priority = diodeShouldPrioritize(world, block) ? 'extremely_high' : powered ? 'very_high' : 'high';
-        world.scheduleTick(block.position, delay, 'block', priority);
-        return;
-    }
-
-    const output = comparatorOutputSignal(world, block);
-    const data = world.getBlockData(block.position);
-    const stored = typeof data?.comparatorOutput === 'number' ? data.comparatorOutput : 0;
-    if (output === stored && powered === shouldTurnOn) return;
-    world.scheduleTick(block.position, delay, 'block', diodeShouldPrioritize(world, block) ? 'high' : 'normal');
-};
-
-/** Changes a diode's powered identifier and notifies the output side. */
-const swapDiodePower = (world: WorldActions, block: HookBlock, powered: boolean): void => {
-    const pair = isRepeater(block.identifier) ? REPEATER_PAIR : COMPARATOR_PAIR;
-    const wasPowered = bareName(block.identifier) === pair.on;
-    if (wasPowered !== powered) swapPair(world, block, pair, powered);
-    world.notifyNeighbors(offset(block.position, cardinalFacing(block)));
-};
-
 const onRedstone = (event: { block: HookBlock; power: number }, world: WorldActions): void => {
     const block = event.block;
     const powered = event.power > 0;
@@ -488,9 +327,11 @@ const onRedstone = (event: { block: HookBlock; power: number }, world: WorldActi
         case 'powered_repeater':
         case 'unpowered_repeater':
         case 'powered_comparator':
-        case 'unpowered_comparator':
-            scheduleDiodeUpdate(world, block);
+        case 'unpowered_comparator': {
+            const diode = diodeOf(block);
+            if (diode !== undefined) checkTickOnNeighbor(world, diode);
             return;
+        }
         case 'dispenser':
         case 'dropper':
         case 'crafter': {
@@ -500,9 +341,14 @@ const onRedstone = (event: { block: HookBlock; power: number }, world: WorldActi
             if (powered) world.playSound(block.position, 'random.click');
             return;
         }
-        case 'hopper':
-            if (stateBoolean(block, 'toggle_bit') !== powered) setStates(world, block, { toggle_bit: powered });
+        case 'hopper': {
+            // Bedrock's `toggle_bit` is Java's `enabled`, which power clears.
+            const state = javaStateOf(block);
+            const enabled = String(!powered);
+            if (state !== undefined && state.properties['enabled'] !== enabled)
+                setJavaState(world, block, state.name, { ...state.properties, enabled }, false);
             return;
+        }
         case 'noteblock':
             if (powered) world.playSound(block.position, 'note.harp');
             return;
@@ -551,6 +397,34 @@ const updateWire = (world: WorldActions, block: HookBlock): void => {
     });
     if (!strengthChanged) return;
     for (const face of BLOCK_FACES) world.notifyNeighbors(offset(block.position, face));
+};
+
+/** The horizontal faces in the order Java walks them, `Direction.Plane.HORIZONTAL`. */
+const JAVA_HORIZONTAL_ORDER = ['north', 'east', 'south', 'west'] as const;
+
+/**
+ * Tells the dust at a position, and every block around it, that something next to it changed.
+ *
+ * @javaSource RedstoneWireBlock.checkCornerChangeAt
+ */
+const checkCornerChangeAt = (world: WorldActions, at: HookBlock['position']): void => {
+    if (bareName(world.getBlock(at)?.identifier ?? '') !== 'redstone_wire') return;
+    world.notifyNeighbors(at);
+    for (const face of BLOCK_FACES) world.notifyNeighbors(offset(at, face));
+};
+
+/**
+ * Tells the dust beside a position, and the dust a step up or down from it that meets it at a
+ * corner, that it changed.
+ *
+ * @javaSource RedstoneWireBlock.updateNeighborsOfNeighboringWires
+ */
+const updateNeighborsOfNeighboringWires = (world: WorldActions, at: HookBlock['position']): void => {
+    for (const face of JAVA_HORIZONTAL_ORDER) checkCornerChangeAt(world, offset(at, face));
+    for (const face of JAVA_HORIZONTAL_ORDER) {
+        const beside = offset(at, face);
+        checkCornerChangeAt(world, offset(beside, (world.redstoneConductor?.(beside) ?? false) ? 'up' : 'down'));
+    }
 };
 
 /**
@@ -604,9 +478,23 @@ export const redstoneFamily = defineFamily(
                 }
                 return;
             }
-            if (isRepeater(block.identifier) || isComparator(block.identifier)) {
-                scheduleDiodeUpdate(world, block);
-                world.notifyNeighbors(offset(block.position, cardinalFacing(block)));
+            // Java's `TripWireHookBlock.setPlacedBy` attaches a hook a player puts down, and
+            // `TripWireBlock.onPlace` tells the hooks of the string a new piece joins.
+            if (name === 'tripwire_hook') {
+                if (event.placedBy !== undefined) recheckHook(world, block, false);
+                return;
+            }
+            if (name === 'trip_wire') {
+                const state = javaStateOf(block);
+                if (state !== undefined) updateTripwireSource(world, block, state);
+                return;
+            }
+            const diode = diodeOf(block);
+            if (diode !== undefined) {
+                // Java's `DiodeBlock.onPlace`, which every change of the diode's state runs, and
+                // `setPlacedBy` for one a player put down.
+                updateNeighborsInFront(world, diode);
+                if (event.placedBy !== undefined) placedDiode(world, diode);
                 return;
             }
             if (isPiston(block.identifier)) updatePiston(world, block);
@@ -618,10 +506,14 @@ export const redstoneFamily = defineFamily(
             const block = event.block;
             const name = bareName(block.identifier);
 
-            if (isRepeater(block.identifier) || isComparator(block.identifier)) {
+            const diode = diodeOf(block);
+            if (diode !== undefined) {
                 // Java's DiodeBlock.canSurvive needs a block below that holds a rigid block.
                 if (event.face === 'down' && popWithoutAttachment(world, block, 'down', 'rigid')) return;
-                scheduleDiodeUpdate(world, block);
+                // A repeater's lock follows its sides in `updateShape`, before `neighborChanged`
+                // books its tick.
+                if (updateLock(world, diode, event.face)) return;
+                checkTickOnNeighbor(world, diode);
                 return;
             }
 
@@ -696,6 +588,14 @@ export const redstoneFamily = defineFamily(
         onTick: (event, world, context) => {
             const block = event.block;
             switch (bareName(block.identifier)) {
+                // `TripWireHookBlock.tick` and `TripWireBlock.tick`: a hook rechecks its string,
+                // and pressed string checks whether anything still stands in it.
+                case 'tripwire_hook':
+                    recheckHook(world, block, true);
+                    return;
+                case 'trip_wire':
+                    if (javaStateOf(block)?.properties['powered'] === 'true') checkTripwirePressed(world, block);
+                    return;
                 case 'lit_redstone_lamp':
                     if (world.redstonePower(block.position) === 0) swapPair(world, block, LAMP_PAIR, false);
                     return;
@@ -707,40 +607,11 @@ export const redstoneFamily = defineFamily(
                     return;
                 }
                 case 'powered_repeater':
-                case 'unpowered_repeater': {
-                    if (repeaterIsLocked(world, block)) return;
-                    const powered = bareName(block.identifier) === REPEATER_PAIR.on;
-                    const shouldTurnOn = diodeShouldTurnOn(world, block);
-                    if (powered && !shouldTurnOn) {
-                        swapDiodePower(world, block, false);
-                    } else if (!powered) {
-                        swapDiodePower(world, block, true);
-                        if (!shouldTurnOn) {
-                            world.scheduleTick(
-                                block.position,
-                                (stateNumber(block, 'repeater_delay') + 1) * REDSTONE_TICK,
-                                'block',
-                                'very_high'
-                            );
-                        }
-                    }
-                    return;
-                }
+                case 'unpowered_repeater':
                 case 'powered_comparator':
                 case 'unpowered_comparator': {
-                    const output = comparatorOutputSignal(world, block);
-                    const previousData = world.getBlockData(block.position);
-                    const previousOutput =
-                        typeof previousData?.comparatorOutput === 'number' ? previousData.comparatorOutput : 0;
-                    world.setBlockData(block.position, { ...previousData, signal: output, comparatorOutput: output });
-
-                    if (previousOutput === output && stateBoolean(block, 'output_subtract_bit')) return;
-
-                    swapDiodePower(world, block, diodeShouldTurnOn(world, block));
-                    const current = world.getBlock(block.position) ?? block;
-                    if (stateBoolean(current, 'output_lit_bit') !== output > 0) {
-                        setStates(world, current, { output_lit_bit: output > 0 });
-                    }
+                    const diode = diodeOf(block);
+                    if (diode !== undefined) tickDiode(world, diode);
                     return;
                 }
                 case 'redstone_torch':
@@ -767,6 +638,15 @@ export const redstoneFamily = defineFamily(
                     return;
             }
         },
+        /**
+         * Anything standing in unpowered string presses it.
+         *
+         * @javaSource TripWireBlock.entityInside
+         */
+        onStepOn: (event, world) => {
+            if (bareName(event.block.identifier) !== 'trip_wire') return;
+            if (javaStateOf(event.block)?.properties['powered'] !== 'true') checkTripwirePressed(world, event.block);
+        },
         onPlayerInteract: (event, world) => {
             const block = event.block;
             switch (bareName(block.identifier)) {
@@ -787,14 +667,14 @@ export const redstoneFamily = defineFamily(
                 }
                 case 'powered_repeater':
                 case 'unpowered_repeater':
-                    setStates(world, block, { repeater_delay: (stateNumber(block, 'repeater_delay') + 1) % 4 });
-                    world.playSound(block.position, 'random.click');
-                    return true;
                 case 'powered_comparator':
-                case 'unpowered_comparator':
-                    setStates(world, block, { output_subtract_bit: !stateBoolean(block, 'output_subtract_bit') });
+                case 'unpowered_comparator': {
+                    const diode = diodeOf(block);
+                    if (diode === undefined) return undefined;
+                    useDiode(world, diode);
                     world.playSound(block.position, 'random.click');
                     return true;
+                }
                 case 'noteblock': {
                     const stored = world.getBlockData(block.position)?.['note'];
                     const note = (typeof stored === 'number' ? stored : 0) + 1;
@@ -875,7 +755,38 @@ export const redstoneFamily = defineFamily(
                 world.ringBell?.(event.block.position);
             }
         },
+        /**
+         * Dust that is gone tells the blocks around it, and the dust at its corners, a step up or
+         * down, which none of its own neighbors would reach. A hook or string that is gone lets
+         * the string go.
+         *
+         * @javaSource RedstoneWireBlock.affectNeighborsAfterRemoval
+         * @javaSee TripWireHookBlock.affectNeighborsAfterRemoval
+         */
+        onRemove: (event, world) => {
+            if (event.movedByPiston) return;
+            const name = bareName(event.block.identifier);
+            if (name === 'tripwire_hook') {
+                removeHook(world, event.block);
+                return;
+            }
+            if (name === 'trip_wire') {
+                removeTripwire(world, event.block);
+                return;
+            }
+            if (name !== 'redstone_wire') return;
+            const at = event.block.position;
+            for (const face of BLOCK_FACES) world.notifyNeighbors(offset(at, face));
+            updateNeighborsOfNeighboringWires(world, at);
+        },
         onBlockStateChange: (event, world) => {
+            // A diode's state change runs Java's `DiodeBlock.onPlace`, which tells the block in
+            // front of it and nothing else.
+            const diode = diodeOf(event.block);
+            if (diode !== undefined) {
+                updateNeighborsInFront(world, diode);
+                return;
+            }
             // A component whose own state changed is a change its neighbors
             // must see, which is how an observer in front of it fires.
             world.notifyNeighbors(event.block.position);
@@ -972,10 +883,22 @@ const isArrow = (identifier: string): boolean => {
 const arrowIn = (world: WorldActions, button: HookBlock, identifier: string): boolean =>
     isWoodenButton(identifier) && world.entitiesAt(button.position).some((entity) => isArrow(entity.identifier));
 
+/**
+ * Tells a button's neighbors and the neighbors of the block it is on that it changed, since a
+ * pressed button strongly powers that block.
+ *
+ * @javaSource ButtonBlock.updateNeighbours
+ */
+const updateButtonNeighbors = (world: WorldActions, block: HookBlock): void => {
+    world.notifyNeighbors(block.position);
+    const face = faceOfFacingDirection(stateNumber(block, 'facing_direction'));
+    if (face !== undefined) world.notifyNeighbors(offset(block.position, opposite(face)));
+};
+
 const pressButton = (world: WorldActions, block: HookBlock, identifier: string, source?: string): void => {
     setStates(world, block, { button_pressed_bit: true });
     world.playBlockSound(block.position, 'button-click-on', source);
-    world.notifyNeighbors(block.position);
+    updateButtonNeighbors(world, block);
     world.scheduleTick(block.position, BUTTON_PRESS_TICKS[isWoodenButton(identifier) ? 'wooden' : 'stone']);
     world.redstoneActivated?.({
         kind: 'button',
@@ -1056,7 +979,7 @@ export const buttonFamily = defineFamily(
             }
             setStates(world, event.block, { button_pressed_bit: false });
             world.playBlockSound(event.block.position, 'button-click-off');
-            world.notifyNeighbors(event.block.position);
+            updateButtonNeighbors(world, event.block);
         },
         onNeighborChanged: (event, world) => {
             const face = faceOfFacingDirection(stateNumber(event.block, 'facing_direction'));
@@ -1221,10 +1144,12 @@ export const railFamily = defineFamily(
     'Pops without a block below, sets rail_data_bit on the powered rails from the signal reaching them, and on a detector rail while a minecart is on it.',
     {
         onPlace: (event, world) => {
-            popRailWithoutSupport(world, event.block);
+            if (popRailWithoutSupport(world, event.block)) return;
+            updatePoweredRail(world, event.block);
         },
         onNeighborChanged: (event, world) => {
-            popRailWithoutSupport(world, event.block);
+            if (popRailWithoutSupport(world, event.block)) return;
+            updatePoweredRail(world, event.block);
         },
         // `DetectorRailBlock.entityInside`: a minecart moving onto an unpowered detector rail.
         onStepOn: (event, world) => {
@@ -1237,11 +1162,7 @@ export const railFamily = defineFamily(
         },
         onRedstoneUpdate: (event, world) => {
             // A detector rail's bit is its own output, which redstone reaching it does not set.
-            if (!hasState(event.block, 'rail_data_bit') || isDetectorRail(event.block.identifier)) return;
-            const powered = event.power > 0;
-            if (powered !== stateBoolean(event.block, 'rail_data_bit')) {
-                setStates(world, event.block, { rail_data_bit: powered });
-            }
+            updatePoweredRail(world, event.block);
         },
         onBreak: (event, world) => {
             dropSelf(world, event.brokenBlock);

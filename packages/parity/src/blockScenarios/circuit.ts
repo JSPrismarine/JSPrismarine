@@ -57,6 +57,15 @@ export class CircuitDimension extends VoxelDimension implements BlockWorld {
     ): void {
         const before = this.block(position);
         super.setBlock(position, identifier, states);
+        // The server lets the block that was there reach past its neighbors once it is gone, for
+        // a write that tells them, before anything else hears of the change.
+        if (notify && before.identifier !== identifier) {
+            this.hooksOf(before.identifier).onRemove?.({
+                block: before,
+                replacedBy: this.block(position),
+                movedByPiston: false
+            });
+        }
         if (before.identifier === identifier) {
             // A state change is `onBlockStateChange` on the server, which the redstone family
             // answers by telling its neighbors too.

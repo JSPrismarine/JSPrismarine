@@ -51,16 +51,23 @@ const AGE_GROWTH: Readonly<Record<string, AgeGrowth>> = {
 /** Java's cave vines, whose bone meal grows berries, `CaveVines.performBonemeal`. */
 const CAVE_VINES: ReadonlySet<string> = new Set(['minecraft:cave_vines', 'minecraft:cave_vines_plant']);
 
-/** Writes one Java state over a block, as the Bedrock state it maps to. */
+/**
+ * Writes one Java state over a block, as the Bedrock state it maps to.
+ *
+ * @param notifyNeighbors - Whether the write tells the block's neighbors, Java's flag 1. A
+ *   redstone component that writes its own state with flag 2 passes false; the block's own hooks
+ *   still run.
+ */
 export const setJavaState = (
     world: WorldActions,
     block: HookBlock,
     name: string,
-    properties: Readonly<Record<string, string>>
+    properties: Readonly<Record<string, string>>,
+    notifyNeighbors = true
 ): boolean => {
     const mapped = javaBlockStateToBedrock(name, properties);
     if (mapped.kind !== 'mapped') return false;
-    world.setBlock(block.position, mapped.bedrock.name, mapped.bedrock.states);
+    world.setBlock(block.position, mapped.bedrock.name, mapped.bedrock.states, notifyNeighbors);
     return true;
 };
 

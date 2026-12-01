@@ -6,8 +6,20 @@
  * with both. These readers do that once.
  */
 import type { BlockStateValue, HookBlock } from '@jsprismarine/blocks';
+import { bedrockBlockStateToJava } from '@jsprismarine/mapping';
+import type { JavaBlockState } from '@jsprismarine/mapping';
 
 import type { BlockStates, WorldActions } from './world';
+
+/**
+ * The Java state a block maps to, or undefined when it maps to none. A rule that follows a Java
+ * class reads the Java state, so a property Bedrock spells another way, or keeps nowhere, cannot
+ * be misread.
+ */
+export const javaStateOf = (block: Pick<HookBlock, 'identifier' | 'states'>): JavaBlockState | undefined => {
+    const mapped = bedrockBlockStateToJava(block.identifier, block.states);
+    return mapped.kind === 'mapped' ? mapped.java : undefined;
+};
 
 /** A state value as a number, with 0 and 1 for a boolean. */
 export const stateNumber = (block: Pick<HookBlock, 'states'>, name: string, fallback = 0): number => {

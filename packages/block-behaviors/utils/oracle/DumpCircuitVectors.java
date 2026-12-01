@@ -337,10 +337,10 @@ public final class DumpCircuitVectors {
             "use 4 1 5",
             "tick 2"));
         circuits.add(circuit("powered-openables",
-            "An iron door, iron trapdoor and fence gate open while powered and close when the power goes.",
+            "An iron door, iron trapdoor and fence gate open while powered and close when the power goes. The door's upper half is set first: `/setblock` writes only the half it names.",
             "set 4 1 5 minecraft:lever[face=floor,facing=north,powered=false]",
-            "set 5 1 5 minecraft:iron_door[facing=east,half=lower,hinge=left,open=false,powered=false]",
             "set 5 2 5 minecraft:iron_door[facing=east,half=upper,hinge=left,open=false,powered=false]",
+            "set 5 1 5 minecraft:iron_door[facing=east,half=lower,hinge=left,open=false,powered=false]",
             "set 4 1 7 minecraft:lever[face=floor,facing=north,powered=false]",
             "set 5 1 7 minecraft:iron_trapdoor[facing=east,half=bottom,open=false,powered=false,waterlogged=false]",
             "set 4 1 9 minecraft:lever[face=floor,facing=north,powered=false]",
@@ -410,6 +410,8 @@ public final class DumpCircuitVectors {
             "tick 6"));
         circuits.add(circuit("tripwire-attach",
             "Two tripwire hooks facing each other across string attach to it, and let go when the string is cut.",
+            "set 2 1 5 minecraft:stone",
+            "set 8 1 5 minecraft:stone",
             "set 3 1 5 minecraft:tripwire_hook[attached=false,facing=east,powered=false]",
             "fill 4 1 5 6 1 5 minecraft:tripwire[attached=false,disarmed=false,east=true,north=false,powered=false,south=false,west=true]",
             "set 7 1 5 minecraft:tripwire_hook[attached=false,facing=west,powered=false]",

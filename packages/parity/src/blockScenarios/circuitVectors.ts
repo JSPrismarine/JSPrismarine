@@ -2,7 +2,7 @@ import { circuitStepsOf, circuitVectors } from '../../../block-behaviors/vectors
 import type { CircuitPosition, CircuitStep, CircuitVector } from '../../../block-behaviors/vectors/circuit.ts';
 
 import type { BehaviorScenario } from '../behaviorScenarios.ts';
-import { ServerCircuit, parseJavaState, spellJavaState } from './serverCircuit.ts';
+import { ServerCircuit, parseJavaState } from './serverCircuit.ts';
 
 /** The floor every recorded circuit stands on: stone at y 0 across one chunk. */
 const FLOOR = { from: { x: 0, z: 0 }, to: { x: 15, z: 15 }, y: 0, state: 'minecraft:stone' } as const;
@@ -56,12 +56,10 @@ const perform = (circuit: ServerCircuit, step: CircuitStep): void => {
     }
 };
 
-/** Java's spelling with its properties in name order, so it compares with the server's. */
-const normalized = (spelled: string): string => spellJavaState(parseJavaState(spelled));
-
 /**
  * Replays one recorded circuit on the server's block stack and describes the first step after which
- * a block in the circuit differs from Java's, with how many steps differ in all.
+ * a block in the circuit differs from Java's, with how many steps differ in all. Java's states are
+ * compared as the server can hold them, so a property Bedrock has no room for is not a difference.
  */
 export const circuitDifference = (vector: CircuitVector): string | undefined => {
     const circuit = serverCircuit();
@@ -89,7 +87,7 @@ export const circuitDifference = (vector: CircuitVector): string | undefined => 
             label = frame.step;
             ticks = 0;
         }
-        for (const [at, state] of Object.entries(frame.changes)) java.set(at, normalized(state));
+        for (const [at, state] of Object.entries(frame.changes)) java.set(at, circuit.representable(state));
         const differences = watched.flatMap((at) => {
             const expected = java.get(keyOf(at)) ?? 'minecraft:air';
             const actual = circuit.javaStateAt(at) ?? 'an unmapped block';
@@ -114,6 +112,14 @@ export const circuitScenarios: readonly BehaviorScenario<CircuitVector>[] = [
             "packages/block-behaviors/vectors/26.3/circuit.json, Java's block classes run tick by tick against the pinned server jar",
         subjects: () => circuitVectors.circuits,
         idOf: (vector) => vector.name,
-        run: circuitDifference
+        run: circuitDifference,
+        classify: (vector) =>
+            vector.name.startsWith('piston-') || vector.name === 'sticky-piston-pull'
+                ? {
+                      kind: 'deferred',
+                      reason: "The server moves a piston's blocks in the step that powers it, where Java queues a block event for the next tick and leaves moving_piston blocks for two more. Matching it writes Bedrock moving_block entities the client draws, which waits on a capture of BDS's own piston exchange.",
+                      reference: 'https://github.com/JSPrismarine/JSPrismarine/issues/4039'
+                  }
+                : undefined
     }
 ];

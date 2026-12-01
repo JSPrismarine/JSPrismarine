@@ -211,6 +211,21 @@ export class ServerCircuit {
         });
     }
 
+    /**
+     * A Java state as the server can hold it: mapped to Bedrock and back. A property Bedrock keeps
+     * nowhere, such as a repeater's `locked`, reads as the mapping's default, so a comparison
+     * holds the server to what its blocks can say.
+     */
+    public representable(javaState: string): string {
+        const { name, properties } = parseJavaState(javaState);
+        const bedrock = javaBlockStateToBedrock(name, properties);
+        if (bedrock.kind !== 'mapped') return javaState;
+        const back = bedrockBlockStateToJava(bedrock.bedrock.name, bedrock.bedrock.states);
+        return back.kind === 'mapped'
+            ? spellJavaState({ name: back.java.name, properties: back.java.properties })
+            : javaState;
+    }
+
     /** The block at a position as a Java state, or undefined when it maps to none. */
     public javaStateAt(at: ContentPosition): string | undefined {
         const stored = this.state.blocks.get(keyOf(at)) ?? AIR;
