@@ -112,6 +112,25 @@ describe('a firework rocket in the store', () => {
         expect(rocket.position.x).toBeCloseTo(3.7, 9);
     });
 
+    it("is what a crossbow's launch of a rocket makes, shot at an angle from under the eyes", () => {
+        const fixture = fixtureOf();
+        const rocket = fixture.runtime.launchProjectile(
+            'minecraft:firework_rocket',
+            { x: 0.5, y: FLOOR_Y + 3, z: 0.5 },
+            { x: 1, y: 0, z: 0 },
+            1.6,
+            0,
+            42,
+            { piercing: 0, slot: 0, 'minecraft:fireworks': fireworks(2, 1) }
+        );
+        expect(rocket?.identifier).toBe(FIREWORKS_ROCKET);
+        expect(rocket?.position.y).toBeCloseTo(FLOOR_Y + 2.85, 9);
+        expect(rocket?.body.owner).toBe(42);
+        expect(rocket?.instance.componentState.get(rocketState)?.shotAtAngle).toBe(true);
+        expect(rocket?.spawnData).toEqual({ 'minecraft:fireworks': fireworks(2, 1) });
+        expect(Math.hypot(rocket?.body.velocity.x ?? 0, rocket?.body.velocity.y ?? 0)).toBeCloseTo(1.6, 6);
+    });
+
     it('pops on its first tick when it was made without a launch, as /summon makes one', () => {
         // Java's `EntityType` constructor leaves the lifetime at 0.
         const fixture = fixtureOf();
