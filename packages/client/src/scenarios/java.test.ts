@@ -598,6 +598,30 @@ describe('a Java Edition client', () => {
         expect((await loopback.command('gamemode survival Alex')).ran).toBe(true);
     });
 
+    it("picks a chest with its data in creative, and the stack holds the chest's contents", async () => {
+        const alex = sessionNamed('Alex');
+        const pose = java.getPose()!;
+        const block = { x: Math.floor(pose.x) - 2, y: Math.floor(pose.y), z: Math.floor(pose.z) };
+        const at = `${block.x} ${block.y} ${block.z}`;
+        expect((await loopback.command(`setblock ${at} chest`)).ran).toBe(true);
+        expect((await loopback.command(`item replace block ${at} container.1 with diamond 5`)).ran).toBe(true);
+        expect((await loopback.command('gamemode creative Alex')).ran).toBe(true);
+        const held = java.next(SetHeldSlot);
+
+        java.send(PickItemFromBlock, { position: block, includeData: true });
+
+        const { slot } = await untilReceived(held, 'Alex was never told the slot the chest went to');
+        // Read from the server's stack: a Java slot has no `minecraft:container` codec yet, so the
+        // client is shown a plain chest (#4043).
+        const chest = alex.getPlayer().getInventory().container('inventory').get(slot);
+        expect(chest?.getName()).toBe('minecraft:chest');
+        const filled = chest
+            ?.getContents()
+            .flatMap((item, index) => (item === null ? [] : [[index, item.getName(), item.getAmount()]]));
+        expect(filled).toEqual([[1, 'minecraft:diamond', 5]]);
+        expect((await loopback.command('gamemode survival Alex')).ran).toBe(true);
+    });
+
     /** Ticks until a packet the client waits for arrives, and gives its fields. */
     const untilReceived = async <T>(waiting: Promise<T>, failure: string): Promise<T> => {
         let received: { readonly value: T } | undefined;
