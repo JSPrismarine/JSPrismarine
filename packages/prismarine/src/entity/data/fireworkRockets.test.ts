@@ -282,6 +282,45 @@ describe('a firework rocket in the store', () => {
         expect(properties).toContainEqual({ kind: 'long', id: ActorDataID.CUSTOM_DISPLAY, value: -1n });
     });
 
+    describe('set off by a villager celebrating a raid won', () => {
+        /** A world whose host leaves the raid's effects to the runtime, as the server's does. */
+        class RuntimeRaidWorld extends TestEntityWorld {
+            public override get host() {
+                const { villagerRaidEffect: _recorded, ...host } = super.host;
+                return host;
+            }
+        }
+
+        // A random that always draws 0: the cheer and the rocket both roll, and the dye is white.
+        const celebrating = (roofed: boolean) => {
+            const fixture = entityFixture(new RuntimeRaidWorld({ random: [0], skyLight: true }));
+            const villager = fixture.runtime.spawn('minecraft:cow', FLOOR);
+            if (villager === undefined) throw new Error('the fixture declares no cow');
+            if (roofed) fixture.world.setBlock({ x: 0, y: FLOOR_Y + 4, z: 0 }, 'minecraft:stone');
+            fixture.runtime.villagerRaidEffect(villager.body, 'celebrate_victory');
+            const rockets = fixture.runtime
+                .entities()
+                .toArray()
+                .filter((entity) => entity.identifier === FIREWORKS_ROCKET);
+            return { fixture, villager, rockets };
+        };
+
+        it('cheers and sets off a rocket that bursts in one dye from its eyes', () => {
+            const { fixture, villager, rockets } = celebrating(false);
+            expect(fixture.world.sounds).toContain('minecraft:entity.villager.celebrate');
+            expect(rockets).toHaveLength(1);
+            expect(rockets[0]?.body.owner).toBe(villager.id);
+            expect(rockets[0]?.position.y).toBeGreaterThan(villager.position.y + 1);
+            expect(rockets[0]?.spawnData).toEqual({
+                'minecraft:fireworks': { flight_duration: 0, explosions: [{ shape: 'burst', colors: [0xf0f0f0] }] }
+            });
+        });
+
+        it('sets no rocket off under a roof', () => {
+            expect(celebrating(true).rockets).toEqual([]);
+        });
+    });
+
     describe('set off by a gliding player', () => {
         const glider = () => {
             const fixture = storePlayerFixture(new TestEntityWorld({ random: [0.5] }));

@@ -1665,7 +1665,8 @@ export function preRaidPackage(speedModifier: number): readonly PrioritizedBehav
 export function raidPackage(speedModifier: number): readonly PrioritizedBehavior[] {
     return [
         [0, villagerRaidEffect('MoveToSkySeeingSpot', 'move_to_sky_seeing_spot', 200)],
-        [0, villagerRaidEffect('CelebrateVillagersSurvivedRaid', 'celebrate_victory', 20)],
+        // Every tick: Java's celebration rolls its cheer and its rockets tick by tick.
+        [0, villagerRaidEffect('CelebrateVillagersSurvivedRaid', 'celebrate_victory')],
         [2, locateHidingPlace(VILLAGER.raidHideSearchDistance, speedModifier * 1.4, 1)],
         minimalLookBehavior(),
         [99, villagerRaidEffect('ResetRaidStatus', 'reset_status', 20)]

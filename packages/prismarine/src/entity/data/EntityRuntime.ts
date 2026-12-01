@@ -206,6 +206,7 @@ import {
 } from './collision';
 import { actuatorOf, goalMobOf, goalWorldOf, playerGoalMob } from './goalWorld';
 import { ENTITY_EYE_HEIGHT_FRACTION, blockPositionOf, entityEyePosition } from './position';
+import { DYE_FIREWORK_COLORS } from '../../item/dyeColors';
 import type { Look } from './lookingAt';
 import { isLookingAt, viewVector } from './lookingAt';
 import { mobLootTableOf, rollMobDrops } from '../mobLoot';
@@ -351,6 +352,15 @@ const PHANTOM = 'minecraft:phantom';
 
 /** The sky light `Level.canSeeSky` asks for: the brightest there is. */
 const FULL_SKY_LIGHT = 15;
+
+/** A celebrating villager cheers one tick in this many, Java's `nextInt(100)`. */
+const CELEBRATE_SOUND_ROLLS = 100;
+
+/** A celebrating villager sets a rocket off one tick in this many, Java's `nextInt(200)`. */
+const CELEBRATE_ROCKET_ROLLS = 200;
+
+/** A celebration rocket flies up to this many stages less one, Java's `nextInt(3)`. */
+const CELEBRATE_ROCKET_FLIGHTS = 3;
 
 /** Java's block tag `NaturalSpawner.isValidEmptySpawnBlock` refuses a spawn inside. */
 const PREVENT_MOB_SPAWNING_INSIDE = 'minecraft:prevent_mob_spawning_inside';
@@ -7464,11 +7474,47 @@ export class EntityRuntime implements EntityScene {
                 return;
             }
             case 'celebrate_victory':
-                this.world.effects.playSound(blockPositionOf(body.position), 'minecraft:entity.villager.celebrate');
+                this.celebrateVictory(body);
                 return;
             case 'reset_status':
                 return;
         }
+    }
+
+    /**
+     * One tick of a villager celebrating a raid won: a cheer one tick in a hundred, and one tick in
+     * two hundred, with nothing above it, a rocket from its eyes that bursts in one dye's color
+     * after up to two stages of flight.
+     *
+     * @javaSource CelebrateVillagersSurvivedRaid.tick
+     */
+    private celebrateVictory(body: MobBody): void {
+        const { random } = this.world;
+        if (random.nextInt(CELEBRATE_SOUND_ROLLS) === 0)
+            this.world.effects.playSound(blockPositionOf(body.position), 'minecraft:entity.villager.celebrate');
+        if (random.nextInt(CELEBRATE_ROCKET_ROLLS) !== 0 || !this.hasNoBlocksAbove(body.position)) return;
+        const color = DYE_FIREWORK_COLORS[random.nextInt(DYE_FIREWORK_COLORS.length)] ?? 0;
+        // Java's villager's eyes are 1.62 up; the runtime's default eyes stand in for them.
+        this.fireworkRockets.launch(entityEyePosition(body.position, body.facts.box.height), {
+            fireworks: {
+                flight_duration: random.nextInt(CELEBRATE_ROCKET_FLIGHTS),
+                explosions: [{ shape: 'burst', colors: [color] }]
+            },
+            owner: body.id
+        });
+    }
+
+    /**
+     * Whether the sky is open above a point and no block that stops movement stands over it.
+     *
+     * @javaSource MoveToSkySeeingSpot.hasNoBlocksAbove
+     */
+    private hasNoBlocksAbove(at: EntityPosition): boolean {
+        const { blocks, level } = this.world;
+        const block = blockPositionOf(at);
+        if ((blocks.skyLight?.(block) ?? 0) < FULL_SKY_LIGHT) return false;
+        const top = blocks.motionBlockingY?.(block.x, block.z) ?? blocks.surfaceY(block.x, block.z) ?? level.minY;
+        return top <= at.y;
     }
 
     /** Finds the nearest passable position under open sky for a raid activity. */
