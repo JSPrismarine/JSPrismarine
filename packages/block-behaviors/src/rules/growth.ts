@@ -9,6 +9,7 @@
 import type { BlockFace, HookBlock } from '@jsprismarine/blocks';
 
 import { offset } from '../geometry';
+import { randomInt } from '../random';
 import { bareName, setStates, stateNumber } from '../state';
 import type { WorldActions } from '../world';
 
@@ -233,6 +234,8 @@ export interface GrowingPlantHead {
     ) => { readonly identifier: string; readonly states: HookBlock['states'] };
     /** What the old head becomes once a new head is below or above it, when that differs. */
     readonly bodyOf?: (head: HookBlock) => string | undefined;
+    /** What a body becomes once it is the head again, when that differs: `bodyOf` backwards. */
+    readonly headOf?: (body: HookBlock) => string | undefined;
 }
 
 /**
@@ -266,5 +269,38 @@ export const growPlantHead = (world: WorldActions, block: HookBlock, plant: Grow
     const body = plant.bodyOf?.(block);
     if (body !== undefined && body !== block.identifier) world.setBlock(block.position, body, block.states);
     world.notifyNeighbors(target);
+    return true;
+};
+
+/**
+ * Java's `GrowingPlantBodyBlock.updateShape`: a body whose plant beyond it is gone becomes the
+ * head, at an age drawn afresh as `GrowingPlantHeadBlock.getStateForPlacement` draws it, so a cut
+ * plant can grow again. Bedrock keeps head and body under one identifier, so a block was the body
+ * when the neighbor it grows toward was more of the plant before the change, which only a host
+ * that reports the neighbor's previous state can say.
+ *
+ * @param world - The world the plant is in.
+ * @param block - The plant block whose neighbor changed.
+ * @param plant - How the plant grows.
+ * @param change - The face that changed, with the neighbor after the change and, when the host
+ *   knows it, before.
+ * @returns True when the block became the head.
+ * @javaSource GrowingPlantBodyBlock.updateShape
+ * @javaSee GrowingPlantHeadBlock.getStateForPlacement(Lnet/minecraft/util/RandomSource;)Lnet/minecraft/world/level/block/state/BlockState;
+ */
+export const becomeHeadWhenCut = (
+    world: WorldActions,
+    block: HookBlock,
+    plant: GrowingPlantHead,
+    change: { readonly face: BlockFace; readonly neighbor: HookBlock; readonly previous?: HookBlock | undefined }
+): boolean => {
+    if (change.face !== plant.direction || change.previous === undefined) return false;
+    if (!plant.isPart(bareName(change.previous.identifier))) return false;
+    if (plant.isPart(bareName(change.neighbor.identifier))) return false;
+    const identifier = plant.headOf?.(block) ?? block.identifier;
+    world.setBlock(block.position, identifier, {
+        ...block.states,
+        [plant.ageState]: randomInt(world, GROWING_PLANT_MAX_AGE)
+    });
     return true;
 };

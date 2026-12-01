@@ -3,7 +3,7 @@
  * plants, the climbing blocks, the dripleaves and the eggs.
  */
 import { BLOCK_FACES } from '@jsprismarine/blocks';
-import type { BlockFace, BlockPosition, HookBlock } from '@jsprismarine/blocks';
+import type { BlockFace, BlockNeighborChangedEvent, BlockPosition, HookBlock } from '@jsprismarine/blocks';
 import { bedrockBlockStateToJava, javaBlockStateToBedrock } from '@jsprismarine/mapping';
 
 import { defineFamily } from '../family';
@@ -13,6 +13,7 @@ import { AIR, isWater, isWaterOrWaterPlant } from '../identifiers';
 import type { GrowingPlantHead } from '../rules/growth';
 import {
     advanceCounter,
+    becomeHeadWhenCut,
     cropGrowthChance,
     growPlantHead,
     FARMLAND_NAMES,
@@ -81,6 +82,10 @@ const CAVE_VINE_HEAD: GrowingPlantHead = {
     bodyOf: (head) =>
         bareName(head.identifier) === 'cave_vines_head_with_berries'
             ? sibling(head.identifier, 'cave_vines_body_with_berries')
+            : undefined,
+    headOf: (body) =>
+        bareName(body.identifier) === 'cave_vines_body_with_berries'
+            ? sibling(body.identifier, 'cave_vines_head_with_berries')
             : undefined
 };
 
@@ -156,18 +161,20 @@ const growingPlantSurvives = (world: WorldActions, plant: HookBlock, head: Growi
 
 /**
  * Kelp or a vine whose support changed checks it a tick later, so a severed plant falls a block
- * a tick rather than all at once.
+ * a tick rather than all at once. A body whose plant beyond it is cut off becomes the head.
  *
  * @returns Whether the block is kelp or a vine, which no other rule handles.
  * @javaSource GrowingPlantHeadBlock.updateShape
- * @javaSource GrowingPlantBodyBlock.updateShape
+ * @javaSee GrowingPlantBodyBlock.updateShape
  */
-const checkGrowingPlantLater = (world: WorldActions, plant: HookBlock, face: BlockFace): boolean => {
+const checkGrowingPlantLater = (world: WorldActions, event: BlockNeighborChangedEvent): boolean => {
+    const plant = event.block;
     const head = GROWING_PLANTS[bareName(plant.identifier)];
     if (head === undefined) return false;
-    if (face === opposite(head.direction) && !growingPlantSurvives(world, plant, head)) {
+    if (event.face === opposite(head.direction) && !growingPlantSurvives(world, plant, head)) {
         world.scheduleTick(plant.position, 1);
     }
+    becomeHeadWhenCut(world, plant, head, event);
     return true;
 };
 
@@ -394,7 +401,7 @@ export const cropFamily = defineFamily(
         },
         onNeighborChanged: (event, world) => {
             const name = bareName(event.block.identifier);
-            if (checkGrowingPlantLater(world, event.block, event.face)) return;
+            if (checkGrowingPlantLater(world, event)) return;
             if (name === 'sweet_berry_bush') {
                 if (event.face === 'down' && !hasPlantSupport(world, event.block)) popBlock(world, event.block);
                 return;
@@ -871,7 +878,7 @@ export const bambooFamily = defineFamily(
             advanceCounter(world, event.block, growth.state, growth.max, 1 / 7);
         },
         onNeighborChanged: (event, world) => {
-            if (checkGrowingPlantLater(world, event.block, event.face)) return;
+            if (checkGrowingPlantLater(world, event)) return;
             const name = bareName(event.block.identifier);
             if (name === 'chorus_plant') {
                 updateChorusPlant(world, event.block, event.face);
@@ -1009,7 +1016,7 @@ export const climbingFamily = defineFamily(
                 }
                 return;
             }
-            if (checkGrowingPlantLater(world, event.block, event.face)) return;
+            if (checkGrowingPlantLater(world, event)) return;
             if (hasState(event.block, MULTI_FACE_STATE)) {
                 popUnsupportedMultiface(world, event.block, event.face);
                 return;

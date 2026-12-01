@@ -68,7 +68,11 @@ const fixture = (options: { op?: boolean; gamemode?: Gametype } = {}) => {
         services: {
             content: stub<ServerContent>({
                 world: stub<ServerContent['world']>({
-                    blockWorld: { at: (dimension) => voxels.at(dimension), updateShape: () => {} }
+                    blockWorld: {
+                        at: (dimension) => voxels.at(dimension),
+                        updateShape: () => {},
+                        notifyNeighbors: () => {}
+                    }
                 })
             })
         }

@@ -167,8 +167,13 @@ export interface ContentBlockAccess {
      * @returns True when the world took the drops, so the caller owes nothing more for them.
      */
     destroy?(at: ContentPosition, options?: BlockDestroyOptions): boolean;
-    /** Tells the six neighbors of a position that it changed. */
-    notifyNeighbors(at: ContentPosition): void;
+    /**
+     * Tells the six neighbors of a position that it changed.
+     *
+     * @param previous - The block the change replaced, when the caller knows it, which a neighbor
+     *   reads to tell a plant cut off beyond it from one that never had more of itself there.
+     */
+    notifyNeighbors(at: ContentPosition, previous?: ContentBlock): void;
     /**
      * Settles the block at a position against its six neighbors, which is Java's
      * `Block.updateFromNeighbourShapes` as `LevelChunk.postProcessGeneration` runs it on a newly

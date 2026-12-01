@@ -3522,7 +3522,7 @@ export class World implements Service {
         // see {@link import('./neighborContent')}.
         if (notifyNeighbors) {
             if (this.server.getContent() === undefined) this.systems.updateAround({ x, y, z }, next);
-            notifyContentNeighbors(this, { x, y, z });
+            notifyContentNeighbors(this, { x, y, z }, { identifier: previous.name, states: previous.properties });
         }
         return true;
     }

@@ -12,6 +12,7 @@ import { HORIZONTAL_FACES, offset } from '../geometry';
 import { AIR, isAir } from '../identifiers';
 import type { BlockFlammability, WorldActions } from '../world';
 import { difficultyIdOf } from '../world';
+import { randomInt } from '../random';
 
 /** The fire block. */
 export const FIRE = 'minecraft:fire';
@@ -59,10 +60,6 @@ const ageOf = (block: HookBlock): number => {
     const age = block.states[FIRE_AGE_STATE];
     return typeof age === 'number' ? age : 0;
 };
-
-/** Draw an integer with the host's bounded source when one is available. */
-const randomInt = (world: WorldActions, bound: number): number =>
-    world.randomInt?.(bound) ?? Math.floor(world.random() * bound);
 
 /** Draw a float with the host's source when one is available. */
 const randomFloat = (world: WorldActions): number => world.randomFloat?.() ?? world.random();

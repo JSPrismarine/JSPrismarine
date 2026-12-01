@@ -207,6 +207,11 @@ export interface BlockNeighborChangedEvent extends BlockEvent {
     /** The face the changed neighbor sits on. */
     readonly face: BlockFace;
     readonly neighbor: HookBlock;
+    /**
+     * The neighbor before the change, when the host knows it: a write reports what it replaced,
+     * but a shape update asked of a block on its own has no change to report.
+     */
+    readonly previous?: HookBlock | undefined;
 }
 
 /** A scheduled or random tick reached the block. */
