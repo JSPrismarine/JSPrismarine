@@ -262,6 +262,17 @@ export interface BlockRedstoneUpdateEvent extends BlockEvent {
     readonly power: number;
 }
 
+/**
+ * The block was replaced by a different block. `block` is the block that stood there, as it stood,
+ * and the replacement is already written.
+ */
+export interface BlockRemoveEvent extends BlockEvent {
+    /** The block written in its place, air when it was taken away. */
+    readonly replacedBy: HookBlock;
+    /** Whether a piston moved the block away, rather than something removing it. */
+    readonly movedByPiston: boolean;
+}
+
 /** One of the block's own state values changed in place. */
 export interface BlockStateChangeEvent extends BlockEvent {
     /** The state that changed. */
@@ -376,6 +387,13 @@ export interface BlockHooks {
     /** Runs when one of the block's own state values changes in place. */
     onBlockStateChange: (event: BlockStateChangeEvent) => void;
     /**
+     * Runs when a write that tells its neighbors replaces the block with a different one, after the
+     * replacement is written and before its `onPlace`, Java's `affectNeighborsAfterRemoval`. This
+     * is how a block reaches past its six neighbors once it is gone, as redstone dust tells the
+     * dust at its corners.
+     */
+    onRemove: (event: BlockRemoveEvent) => void;
+    /**
      * Runs before a player places the block.
      *
      * @returns True to refuse the placement, which stops later handlers;
@@ -427,6 +445,7 @@ export const BLOCK_HOOK_NAMES = [
     'onEntity',
     'onRedstoneUpdate',
     'onBlockStateChange',
+    'onRemove',
     'beforeOnPlayerPlace',
     'onBoneMeal',
     'survivesPlacement',
