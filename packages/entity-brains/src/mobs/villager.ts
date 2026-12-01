@@ -16,6 +16,7 @@ import type { ActivityData, PrioritizedBehavior, Schedule } from '../brain.js';
 import { activityData, Brain } from '../brain.js';
 import { behavior } from '../behavior/builder.js';
 import {
+    closeDoorsThatIHaveOpenedOrPassedThrough,
     goToWantedItem,
     interactWith,
     interactWithDoor,
@@ -49,8 +50,16 @@ import {
     VillagerBabiesSensor,
     VillagerHostilesSensor
 } from '../sensing/sensors.js';
-import type { BlockPos, BrainContext, VillagerRaidEffect } from '../world.js';
-import { blockContaining, blockPosTracker, bottomCenterOf, distanceSquared, entityTracker } from '../world.js';
+import type { BlockPos, BrainContext, BrainWorld, VillagerRaidEffect } from '../world.js';
+import {
+    blockContaining,
+    blockPosTracker,
+    bottomCenterOf,
+    closerToCenterThan,
+    distanceSquared,
+    EntityCondition,
+    entityTracker
+} from '../world.js';
 
 /** The named constants of `VillagerGoalPackages`. */
 export const VILLAGER = {
@@ -201,12 +210,6 @@ export const villagerProfession = (id: string | undefined): VillagerProfession =
     };
 };
 
-/**
- * The middle of a block, which Java's `BlockPos.closerToCenterThan` measures from.
- * @javaSee Vec3i.closerToCenterThan
- */
-const centerOf = (pos: BlockPos) => ({ x: pos.x + 0.5, y: pos.y + 0.5, z: pos.z + 0.5 });
-
 /** The profession whose job site a point-of-interest type is, as `AssignProfessionFromJobSite` finds it. */
 const professionWorkingAt = (poiType: string): string | undefined =>
     JOB_SITE_POI_TYPES.includes(poiType) ? poiType : undefined;
@@ -263,19 +266,21 @@ function minimalLookBehavior(): PrioritizedBehavior {
  * @param memory - The memory the claim is for, which has to be empty.
  * @param range - How far it looks.
  * @param potentialMemory - The memory the claim is written to first, when it is not `memory`.
+ * @param valid - Whether a point of interest found may be claimed, beyond having a free ticket.
  * @javaSee AcquirePoi.create(Ljava/util/function/Predicate;Lnet/minecraft/world/entity/ai/memory/MemoryModuleType;Lnet/minecraft/world/entity/ai/memory/MemoryModuleType;ZLjava/util/Optional;Ljava/util/function/BiPredicate;)Lnet/minecraft/world/entity/ai/behavior/BehaviorControl;
  */
 function acquirePoi(
     poiType: (type: string) => boolean,
     memory: typeof MemoryModuleTypes.HOME,
     range: number,
-    potentialMemory?: typeof MemoryModuleTypes.POTENTIAL_JOB_SITE
+    potentialMemory?: typeof MemoryModuleTypes.POTENTIAL_JOB_SITE,
+    valid: (world: BrainWorld, pos: BlockPos) => boolean = () => true
 ): BehaviorControl {
     const written = potentialMemory ?? memory;
     const builder = behavior('AcquirePoi').absent(memory);
     return (potentialMemory === undefined ? builder : builder.absent(potentialMemory)).build((context) => {
         const found = context.world.pointsOfInterest(blockContaining(context.body.position), range, poiType);
-        const free = found.find((poi) => poi.hasSpace);
+        const free = found.find((poi) => poi.hasSpace && valid(context.world, poi.pos));
         if (free === undefined) {
             return false;
         }
@@ -346,7 +351,7 @@ function assignProfessionFromJobSite(profession: VillagerProfession): BehaviorCo
         .registered(MemoryModuleTypes.JOB_SITE)
         .build((context, potential, jobSite) => {
             const site = potential.get();
-            if (distanceSquared(centerOf(site.pos), context.body.position) >= VILLAGER.jobSiteTakeDistance ** 2) {
+            if (!closerToCenterThan(site.pos, context.body.position, VILLAGER.jobSiteTakeDistance)) {
                 return false;
             }
             potential.erase();
@@ -380,22 +385,47 @@ function resetProfession(profession: VillagerProfession): BehaviorControl {
         });
 }
 
-/** Java's `ValidateNearbyPoi`: forgets a point of interest whose block is no longer the right one. */
+/**
+ * Java's `BlockTags.VILLAGERS_CAN_SLEEP_ON_BED`, which the vanilla datapack fills with every bed.
+ * @javaSee BlockTags.VILLAGERS_CAN_SLEEP_ON_BED
+ */
+const VILLAGERS_CAN_SLEEP_ON_BED = 'minecraft:villagers_can_sleep_on_bed';
+
+/**
+ * Whether a villager may claim the bed at `pos` as its home: one it can sleep on, that nobody
+ * lies in.
+ * @javaSource VillagerGoalPackages.validateBedPoi
+ */
+const validateBedPoi = (world: BrainWorld, pos: BlockPos): boolean =>
+    world.blockTagsAt(pos).has(VILLAGERS_CAN_SLEEP_ON_BED) && !world.isBedOccupied(pos);
+
+/**
+ * Java's `ValidateNearbyPoi`: forgets a point of interest within 16 blocks whose block is no longer
+ * the right one, and a bed somebody else lies in, which it also gives up unless a villager
+ * sleeps there.
+ * @javaSource ValidateNearbyPoi.create
+ * @javaSource ValidateNearbyPoi.bedIsOccupied
+ * @javaSource ValidateNearbyPoi.bedIsOccupiedByVillager
+ */
 function validateNearbyPoi(poiType: (type: string) => boolean, memory: typeof MemoryModuleTypes.HOME): BehaviorControl {
     return behavior('ValidateNearbyPoi')
         .present(memory)
         .build((context, slot) => {
-            const poi = slot.get();
-            if (poi.dimension !== context.world.dimension) {
-                slot.erase();
-                return true;
-            }
-            const stillThere = context.world
-                .pointsOfInterest(poi.pos, 1, poiType)
-                .some((found) => found.pos.x === poi.pos.x && found.pos.y === poi.pos.y && found.pos.z === poi.pos.z);
+            const { body, world } = context;
+            const { dimension, pos } = slot.get();
+            if (dimension !== world.dimension || !closerToCenterThan(pos, body.position, 16)) return false;
+            const stillThere = world
+                .pointsOfInterest(pos, 1, poiType)
+                .some((found) => found.pos.x === pos.x && found.pos.y === pos.y && found.pos.z === pos.z);
             if (!stillThere) {
-                context.world.releasePoi(poi.pos, context.body);
                 slot.erase();
+            } else if (
+                world.blockTagsAt(pos).has(VILLAGERS_CAN_SLEEP_ON_BED) &&
+                world.isBedOccupied(pos) &&
+                !body.isSleeping()
+            ) {
+                slot.erase();
+                if (!world.isVillagerSleepingIn(pos)) world.releasePoi(pos, body);
             }
             return true;
         });
@@ -716,33 +746,95 @@ function locateHidingPlace(radius: number, speedModifier: number, closeEnough: n
         });
 }
 
-/** Java's `SleepInBed`: occupies the bed the villager claimed. */
-function sleepInBed(): BehaviorControl {
-    return behavior('SleepInBed')
-        .present(MemoryModuleTypes.HOME)
-        .registered(MemoryModuleTypes.LAST_SLEPT)
-        .registered(MemoryModuleTypes.LAST_WOKEN)
-        .build((context, home, lastSlept) => {
-            const bed = home.get();
-            if (distanceSquared(bottomCenterOf(bed.pos), context.body.position) > 4) {
-                return false;
+/**
+ * How long after it woke a villager stays up, and how long after it got out of bed before
+ * `SleepInBed` lays it down again.
+ * @javaSee SleepInBed.COOLDOWN_AFTER_BEING_WOKEN
+ */
+const SLEEP_COOLDOWN = { afterWoken: 100, afterStop: 40 } as const;
+
+/**
+ * Java's `SleepInBed`: lays a villager standing beside the bed it claimed down in it, keeps it
+ * there while it rests on the mattress, and gets it up when the behavior stops.
+ *
+ * It runs only while the bed is free, in the villager's dimension, and once 100 ticks have
+ * passed since the villager last woke. It closes the doors the villager left open on its way
+ * in and forgets where it was walking. A villager it got out of bed waits 40 ticks before it
+ * lies down again.
+ * @javaSource SleepInBed.checkExtraStartConditions
+ * @javaSource SleepInBed.canStillUse
+ * @javaSource SleepInBed.start
+ * @javaSource SleepInBed.stop
+ */
+export function sleepInBed(): BehaviorControl {
+    let nextOkStartTime = 0;
+    return new Behavior(
+        'SleepInBed',
+        conditions(
+            [MemoryModuleTypes.HOME, 'value_present'],
+            [MemoryModuleTypes.LAST_WOKEN, 'registered'],
+            [MemoryModuleTypes.LAST_SLEPT, 'registered'],
+            [MemoryModuleTypes.WALK_TARGET, 'registered'],
+            [MemoryModuleTypes.CANT_REACH_WALK_TARGET_SINCE, 'registered']
+        ),
+        {
+            checkExtraStartConditions: ({ body, world }) => {
+                if (body.conditions.has(EntityCondition.PASSENGER)) return false;
+                const home = body.brain.getMemory(MemoryModuleTypes.HOME);
+                if (home === undefined || home.dimension !== world.dimension) return false;
+                const lastWoken = body.brain.getMemory(MemoryModuleTypes.LAST_WOKEN);
+                if (lastWoken !== undefined) {
+                    const awake = world.gameTime() - lastWoken;
+                    if (awake > 0 && awake < SLEEP_COOLDOWN.afterWoken) return false;
+                }
+                return (
+                    closerToCenterThan(home.pos, body.position, 2) &&
+                    world.blockTagsAt(home.pos).has(VILLAGERS_CAN_SLEEP_ON_BED) &&
+                    !world.isBedOccupied(home.pos)
+                );
+            },
+            canStillUse: ({ body }) => {
+                const home = body.brain.getMemory(MemoryModuleTypes.HOME);
+                if (home === undefined) return false;
+                return (
+                    body.brain.isActive(Activities.REST) &&
+                    body.position.y > home.pos.y + 0.4 &&
+                    closerToCenterThan(home.pos, body.position, 1.14)
+                );
+            },
+            // Never on a clock: the villager sleeps for as long as `canStillUse` holds.
+            timedOut: () => false,
+            start: (context, timestamp) => {
+                if (timestamp <= nextOkStartTime) return;
+                const brain = context.body.brain;
+                const doors = brain.getMemory(MemoryModuleTypes.DOORS_TO_CLOSE);
+                if (doors !== undefined) closeDoorsThatIHaveOpenedOrPassedThrough(context, undefined, undefined, doors);
+                const home = brain.getMemory(MemoryModuleTypes.HOME);
+                if (home !== undefined && context.body.startSleeping(home.pos)) {
+                    brain.setMemory(MemoryModuleTypes.LAST_SLEPT, timestamp);
+                }
+                brain.eraseMemory(MemoryModuleTypes.WALK_TARGET);
+                brain.eraseMemory(MemoryModuleTypes.CANT_REACH_WALK_TARGET_SINCE);
+            },
+            stop: ({ body }, timestamp) => {
+                if (!body.isSleeping()) return;
+                body.stopSleeping();
+                nextOkStartTime = timestamp + SLEEP_COOLDOWN.afterStop;
             }
-            lastSlept.set(context.world.gameTime());
-            return true;
-        });
+        }
+    );
 }
 
-/** Java's `WakeUp`: clears the sleep memory when the schedule leaves `rest`. */
-function wakeUp(): BehaviorControl {
-    return behavior('WakeUp')
-        .registered(MemoryModuleTypes.LAST_WOKEN)
-        .build((context, lastWoken) => {
-            if (context.body.brain.isActive(Activities.REST)) {
-                return false;
-            }
-            lastWoken.set(context.world.gameTime());
-            return true;
-        });
+/**
+ * Java's `WakeUp`: gets a villager out of bed once the schedule has moved it out of `rest`.
+ * @javaSource WakeUp.create
+ */
+export function wakeUp(): BehaviorControl {
+    return new OneShot('WakeUp', [], ({ body }) => {
+        if (body.brain.isActive(Activities.REST) || !body.isSleeping()) return false;
+        body.stopSleeping();
+        return true;
+    });
 }
 
 /** Java's `getCorePackage`, the one package every villager always runs. */
@@ -772,7 +864,16 @@ export function corePackage(profession: VillagerProfession, speedModifier: numbe
         ],
         [7, goToPotentialJobSite(speedModifier)],
         [8, timedState('YieldJobSite', 1)],
-        [10, acquirePoi((type) => type === 'minecraft:home', MemoryModuleTypes.HOME, VILLAGER.poiAcquireRange)],
+        [
+            10,
+            acquirePoi(
+                (type) => type === 'minecraft:home',
+                MemoryModuleTypes.HOME,
+                VILLAGER.poiAcquireRange,
+                undefined,
+                validateBedPoi
+            )
+        ],
         [
             10,
             acquirePoi(
@@ -1125,5 +1226,12 @@ export const VILLAGER_BRAIN: BrainMobDefinition = {
      * `setActiveActivityToFirstValid`.
      */
     updateActivity: (context: BrainContext) =>
-        context.body.brain.updateActivityFromSchedule(context.world.gameTime(), context.world.dayTime())
+        context.body.brain.updateActivityFromSchedule(context.world.gameTime(), context.world.dayTime()),
+    /**
+     * Remembers when the villager woke, which keeps `SleepInBed` from laying it down again for 100
+     * ticks.
+     * @javaSource Villager.stopSleeping
+     */
+    stoppedSleeping: ({ body, world }: BrainContext) =>
+        body.brain.setMemory(MemoryModuleTypes.LAST_WOKEN, world.gameTime())
 };

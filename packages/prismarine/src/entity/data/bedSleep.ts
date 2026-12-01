@@ -13,6 +13,7 @@ import { respawnBlockKind } from '../../world/RespawnPoint';
 import { overworldSkyDarken } from '../../world/skyDarken';
 import type { BodyBlocks } from './collision';
 import type { DataEntity } from './DataEntity';
+import { isSet } from './doors';
 
 /**
  * How high a bed's mattress is, and how far above it a body lies, which together put a
@@ -57,6 +58,26 @@ export const isDarkOutside = (level: BedSleepWorld['level']): boolean =>
 /** Whether a block is a bed of either kind, which a body may lie in. */
 export const isBed = (identifier: string | undefined): boolean =>
     identifier !== undefined && respawnBlockKind(identifier) === 'bed';
+
+/** Whether a bed is marked occupied. */
+export const isBedOccupied = (world: Pick<BedSleepWorld, 'blocks'>, at: ContentPosition): boolean => {
+    const block = world.blocks.get(at);
+    return isBed(block?.identifier) && isSet(block?.states['occupied_bit']);
+};
+
+/**
+ * The villager asleep in the bed at `bed`, if one is: Java's villager is the brain registered
+ * under `minecraft:villager`, whatever identifier it spawns under here.
+ * @javaSee ValidateNearbyPoi.bedIsOccupiedByVillager
+ * @javaSee AbstractBedBlock.kickVillagerOutOfBed
+ */
+export const sleepingVillagerIn = (
+    entitiesIn: (min: ContentPosition, max: ContentPosition) => readonly DataEntity[],
+    bed: ContentPosition
+): DataEntity | undefined =>
+    entitiesIn(bed, { x: bed.x + 1, y: bed.y + 1, z: bed.z + 1 }).find(
+        (entity) => entity.brainMob?.id === 'minecraft:villager' && entity.body.sleepingPos !== undefined
+    );
 
 /** A cell's collision fills it, which is what Java's `isSuffocating` asks of a block a body would stand in. */
 export const suffocatesIn = (blocks: Pick<BodyBlocks, 'collisionAt'>, at: ContentPosition): boolean => {

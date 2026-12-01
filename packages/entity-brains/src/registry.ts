@@ -75,6 +75,11 @@ export interface BrainMobDefinition {
      */
     wasHurtBy?(context: BrainContext, attacker: BrainEntity, direct: boolean): void;
     /**
+     * Java's brain side of `<Mob>.stopSleeping`, which a host runs whenever the mob gets out of
+     * bed, whatever got it up: `Villager.stopSleeping` remembers when it woke.
+     */
+    stoppedSleeping?(context: BrainContext): void;
+    /**
      * Whether Java's class answers `Mob.getTarget` from the brain's `ATTACK_TARGET`
      * (`getTargetFromBrain`), so a host reports that memory as the mob's target.
      */

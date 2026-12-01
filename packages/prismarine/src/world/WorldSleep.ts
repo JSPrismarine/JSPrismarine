@@ -13,7 +13,7 @@ import { Vector3 } from '@jsprismarine/math';
 import type { Weather } from '@jsprismarine/engine-systems';
 
 import type { ContentPosition } from '../content/world/adapter';
-import { isBed, isDarkOutside, suffocatesIn } from '../entity/data/bedSleep';
+import { isBed, isDarkOutside, sleepingVillagerIn, suffocatesIn } from '../entity/data/bedSleep';
 import type { DataEntity } from '../entity/data/DataEntity';
 import type { EntityRuntime } from '../entity/data/EntityRuntime';
 import type PlayerSession from '../player/PlayerSession';
@@ -155,9 +155,7 @@ export class WorldSleep {
     private kickVillagerOutOf(head: ContentPosition): boolean {
         const runtime = this.host.runtime();
         if (runtime === undefined) return false;
-        const villager = runtime
-            .inBox(head, { x: head.x + 1, y: head.y + 1, z: head.z + 1 })
-            .find((entity) => entity.identifier === 'minecraft:villager' && entity.body.sleepingPos !== undefined);
+        const villager = sleepingVillagerIn((min, max) => runtime.inBox(min, max), head);
         if (villager === undefined) return false;
         runtime.stopSleeping(villager);
         return true;

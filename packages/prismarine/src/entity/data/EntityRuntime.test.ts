@@ -12,6 +12,7 @@ import { definitionOf } from '../../content/ContentOptions';
 
 import { mergeStatusEffect } from '../StatusEffect';
 import { brainEntityOf, brainMobOf } from './brainWorld';
+import { isBedOccupied } from './bedSleep';
 import { dataEntityRecordOf } from './persistence';
 import { entityFixture, entityFixtureStack, FLOOR_Y, TestEntityWorld } from './testing';
 import { carriedOf, containerOf, equip, equipmentOf, give, setContainerSlot } from '../../testing/mobSlots.test-utils';
@@ -3408,6 +3409,92 @@ describe('EntityRuntime', () => {
         });
     });
 
+    describe('villager sleep', () => {
+        const villagerFile = {
+            'minecraft:villager_v2': {
+                components: {
+                    'minecraft:health': { value: 20, max: 20 },
+                    'minecraft:movement': { value: 2 },
+                    'minecraft:collision_box': { width: 0.6, height: 1.9 },
+                    'minecraft:physics': {},
+                    'minecraft:navigation.walk': {}
+                }
+            }
+        };
+        // Direction 1 points the bed west from its foot, so its head is the half beside the villager.
+        const head = { x: 1, y: FLOOR_Y + 1, z: 0 };
+        const foot = { x: 2, y: FLOOR_Y + 1, z: 0 };
+
+        /** A villager beside a bed at a time of day, and a way to step both the world and the runtime. */
+        const bedroom = (dayTime: number) => {
+            const world = new TestEntityWorld({ dayTime, gameTime: 1000 });
+            world.setBlock(head, 'minecraft:bed', { direction: 1, head_piece_bit: true, occupied_bit: false });
+            world.setBlock(foot, 'minecraft:bed', { direction: 1, head_piece_bit: false, occupied_bit: false });
+            // The vanilla datapack's two tags, which name Java's beds; the fixture holds no datapack.
+            const definitions = entityFixtureStack(villagerFile);
+            const tags = new Map(definitions.tags);
+            tags.set(
+                'block/minecraft:beds',
+                definitionOf('tags', 'block/minecraft:beds', { values: ['minecraft:red_bed'] })
+            );
+            const sleepable = 'block/minecraft:villagers_can_sleep_on_bed';
+            tags.set(sleepable, definitionOf('tags', sleepable, { values: ['#minecraft:beds'] }));
+            const { runtime } = entityFixture(world, {
+                load: () => ({ definitions: { ...definitions, tags }, diagnostics: [] })
+            });
+            const villager = runtime.spawn('minecraft:villager_v2', GROUND);
+            if (villager === undefined) throw new Error('the fixture declares no minecraft:villager_v2');
+            let tick = 0;
+            const run = (ticks: number) => {
+                for (let step = 0; step < ticks; step += 1) {
+                    runtime.tick(tick++);
+                    world.advance();
+                }
+            };
+            const occupied = (at: typeof head) => isBedOccupied(world.world, at);
+            return { world, runtime, villager, run, occupied };
+        };
+
+        it("claims a bed's head as its home at night and lies down in it", () => {
+            const { villager, run, occupied } = bedroom(13_000);
+
+            run(40);
+
+            expect(villager.brain?.getMemory(MemoryModuleTypes.HOME)?.pos).toEqual(head);
+            expect(villager.body.sleepingPos).toEqual(head);
+            expect(occupied(head)).toBe(true);
+            expect(villager.brain?.getMemory(MemoryModuleTypes.LAST_SLEPT)).toBeDefined();
+        });
+
+        it('gets up beside the bed once morning ends its rest, and remembers when it woke', () => {
+            const { world, villager, run, occupied } = bedroom(23_900);
+            run(40);
+            expect(villager.body.sleepingPos).toEqual(head);
+
+            run(200);
+
+            expect(world.world.level.dayTime()).toBeLessThan(2000);
+            expect(villager.body.sleepingPos).toBeUndefined();
+            expect(occupied(head)).toBe(false);
+            expect(villager.brain?.getMemory(MemoryModuleTypes.LAST_WOKEN)).toBeDefined();
+            expect(villager.position.y).toBeLessThan(head.y + 0.4);
+        });
+
+        it('gets up when its bed is broken under it', () => {
+            const { world, runtime, villager, run } = bedroom(13_000);
+            run(40);
+            expect(villager.body.sleepingPos).toEqual(head);
+
+            world.setBlock(head, 'minecraft:air');
+            world.setBlock(foot, 'minecraft:air');
+            runtime.invalidateBlockCaches();
+            run(1);
+
+            expect(villager.body.sleepingPos).toBeUndefined();
+            expect(villager.brain?.getMemory(MemoryModuleTypes.LAST_WOKEN)).toBeDefined();
+        });
+    });
+
     describe('villager work', () => {
         const villagerFile = {
             'minecraft:villager_v2': {
@@ -3467,7 +3554,8 @@ describe('EntityRuntime', () => {
             expect(runtime.villagerTask(first.body, 'make_love', second.id)).toBe(false);
             expect(runtime.entities().toArray()).toHaveLength(before);
 
-            world.setBlock({ x: 4, y: FLOOR_Y + 1, z: 0 }, 'minecraft:bed');
+            // A home is a bed's head, which is where a villager sleeps.
+            world.setBlock({ x: 4, y: FLOOR_Y + 1, z: 0 }, 'minecraft:bed', { head_piece_bit: true });
             runtime.invalidateBlockCaches();
             expect(runtime.villagerTask(first.body, 'make_love', second.id)).toBe(true);
 

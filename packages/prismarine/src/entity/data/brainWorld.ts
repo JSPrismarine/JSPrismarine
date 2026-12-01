@@ -35,6 +35,7 @@ import { EYE_HEIGHT } from '../playerEyes';
 import { javaBlockTagsForBedrock } from '../../content/javaTags';
 import type { ContentTags } from '../../content/tags';
 import type { ContentEntity } from '../../content/world/adapter';
+import { isBedOccupied, sleepingVillagerIn } from './bedSleep';
 import type { DataEntity } from './DataEntity';
 import { distance } from './DataEntity';
 import { setDoorOpen } from './doors';
@@ -368,7 +369,10 @@ export const brainMobOf = (entity: DataEntity, brain: Brain, scene: EntityScene)
             if (other !== undefined) scene.shoot(entity.body, other, projectile);
         },
         playSound: (sound) => scene.world.effects.playSound(blockPositionOf(entity.position), sound),
-        attribute: (attribute) => attributeOf(entity, attribute)
+        attribute: (attribute) => attributeOf(entity, attribute),
+        isSleeping: () => entity.body.sleepingPos !== undefined,
+        startSleeping: (bed) => scene.startSleeping(entity, bed),
+        stopSleeping: () => void scene.stopSleeping(entity)
     };
 
     if (byBrain === undefined) {
@@ -473,6 +477,8 @@ export const brainWorldOf = (scene: EntityScene): BrainWorld => {
             distanceSquared(body.position, target.position) <= SIGHT_RANGE_SQUARED,
         isWithinMeleeRange: (body, target) => withinMeleeReach(body.position, target.position),
         blockAt: (pos) => scene.world.blocks.get(pos)?.identifier ?? 'minecraft:air',
+        isBedOccupied: (pos) => isBedOccupied(scene.world, pos),
+        isVillagerSleepingIn: (pos) => sleepingVillagerIn((min, max) => scene.inBox(min, max), pos) !== undefined,
         isWaterAt: (pos) => scene.navigation().isWater(pos),
         canStandAt: (position) => {
             const navigation = scene.navigation();

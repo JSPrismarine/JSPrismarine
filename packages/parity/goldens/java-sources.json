@@ -943,6 +943,10 @@
         "SkeletonTrapGoal.tick": "net/minecraft/world/entity/animal/equine/SkeletonTrapGoal.tick()V",
         "SkullBlock.getStateForPlacement": "net/minecraft/world/level/block/SkullBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;",
         "SlabBlock.canBeReplaced": "net/minecraft/world/level/block/SlabBlock.canBeReplaced(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/item/context/BlockPlaceContext;)Z",
+        "SleepInBed.canStillUse": "net/minecraft/world/entity/ai/behavior/SleepInBed.canStillUse(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/LivingEntity;J)Z",
+        "SleepInBed.checkExtraStartConditions": "net/minecraft/world/entity/ai/behavior/SleepInBed.checkExtraStartConditions(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/LivingEntity;)Z",
+        "SleepInBed.start": "net/minecraft/world/entity/ai/behavior/SleepInBed.start(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/LivingEntity;J)V",
+        "SleepInBed.stop": "net/minecraft/world/entity/ai/behavior/SleepInBed.stop(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/LivingEntity;J)V",
         "SleepStatus.areEnoughDeepSleeping": "net/minecraft/server/players/SleepStatus.areEnoughDeepSleeping(ILjava/util/List;)Z",
         "SleepStatus.areEnoughSleeping": "net/minecraft/server/players/SleepStatus.areEnoughSleeping(I)Z",
         "SleepStatus.sleepersNeeded": "net/minecraft/server/players/SleepStatus.sleepersNeeded(I)I",
@@ -1105,6 +1109,9 @@
         "Util.getRandom([Ljava/lang/Object;Lnet/minecraft/util/RandomSource;)Ljava/lang/Object;": "net/minecraft/util/Util.getRandom([Ljava/lang/Object;Lnet/minecraft/util/RandomSource;)Ljava/lang/Object;",
         "Util.getRandom(Ljava/util/List;Lnet/minecraft/util/RandomSource;)Ljava/lang/Object;": "net/minecraft/util/Util.getRandom(Ljava/util/List;Lnet/minecraft/util/RandomSource;)Ljava/lang/Object;",
         "Util.shuffle": "net/minecraft/util/Util.shuffle(Ljava/util/List;Lnet/minecraft/util/RandomSource;)V",
+        "ValidateNearbyPoi.bedIsOccupied": "net/minecraft/world/entity/ai/behavior/ValidateNearbyPoi.bedIsOccupied(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/entity/LivingEntity;)Z",
+        "ValidateNearbyPoi.bedIsOccupiedByVillager": "net/minecraft/world/entity/ai/behavior/ValidateNearbyPoi.bedIsOccupiedByVillager(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;)Z",
+        "ValidateNearbyPoi.create": "net/minecraft/world/entity/ai/behavior/ValidateNearbyPoi.create(Ljava/util/function/Predicate;Lnet/minecraft/world/entity/ai/memory/MemoryModuleType;)Lnet/minecraft/world/entity/ai/behavior/BehaviorControl;",
         "VaultBlock.getStateForPlacement": "net/minecraft/world/level/block/VaultBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;",
         "Vec3.atBottomCenterOf": "net/minecraft/world/phys/Vec3.atBottomCenterOf(Lnet/minecraft/core/Vec3i;)Lnet/minecraft/world/phys/Vec3;",
         "Vec3.normalize": "net/minecraft/world/phys/Vec3.normalize()Lnet/minecraft/world/phys/Vec3;",
@@ -1114,14 +1121,17 @@
         "Villager.BREEDING_FOOD_THRESHOLD": "net/minecraft/world/entity/npc/villager/Villager.BREEDING_FOOD_THRESHOLD",
         "Villager.shouldRestock": "net/minecraft/world/entity/npc/villager/Villager.shouldRestock(Lnet/minecraft/server/level/ServerLevel;)Z",
         "Villager.startTrading": "net/minecraft/world/entity/npc/villager/Villager.startTrading(Lnet/minecraft/world/entity/player/Player;)V",
+        "Villager.stopSleeping": "net/minecraft/world/entity/npc/villager/Villager.stopSleeping()V",
         "VillagerGoalPackages.getFullLookBehavior": "net/minecraft/world/entity/ai/behavior/VillagerGoalPackages.getFullLookBehavior()Lcom/mojang/datafixers/util/Pair;",
         "VillagerGoalPackages.getMinimalLookBehavior": "net/minecraft/world/entity/ai/behavior/VillagerGoalPackages.getMinimalLookBehavior()Lcom/mojang/datafixers/util/Pair;",
+        "VillagerGoalPackages.validateBedPoi": "net/minecraft/world/entity/ai/behavior/VillagerGoalPackages.validateBedPoi(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;)Z",
         "VillagerProfession.NITWIT": "net/minecraft/world/entity/npc/villager/VillagerProfession.NITWIT",
         "VillagerProfession.NONE": "net/minecraft/world/entity/npc/villager/VillagerProfession.NONE",
         "Vindicator.DOOR_BREAKING_PREDICATE": "net/minecraft/world/entity/monster/illager/Vindicator.DOOR_BREAKING_PREDICATE",
         "VineBlock.canSupportAtFace": "net/minecraft/world/level/block/VineBlock.canSupportAtFace(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;)Z",
         "VineBlock.getStateForPlacement": "net/minecraft/world/level/block/VineBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;",
         "VineBlock.isAcceptableNeighbour": "net/minecraft/world/level/block/VineBlock.isAcceptableNeighbour(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;)Z",
+        "WakeUp.create": "net/minecraft/world/entity/ai/behavior/WakeUp.create()Lnet/minecraft/world/entity/ai/behavior/BehaviorControl;",
         "WallBannerBlock.canSurvive": "net/minecraft/world/level/block/WallBannerBlock.canSurvive(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;)Z",
         "WallBannerBlock.getStateForPlacement": "net/minecraft/world/level/block/WallBannerBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;",
         "WallBlock.shouldRaisePost": "net/minecraft/world/level/block/WallBlock.shouldRaisePost(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/phys/shapes/VoxelShape;)Z",
@@ -2266,6 +2276,18 @@
             "26.3": "sha256:7dde1ef53c3f2bdd8308a94aa0b70c7315cb87d19123e01b2d608241c8d65cb4",
             "26.4-pre-1": "sha256:7dde1ef53c3f2bdd8308a94aa0b70c7315cb87d19123e01b2d608241c8d65cb4"
         },
+        "net/minecraft/world/entity/ai/behavior/SleepInBed.canStillUse(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/LivingEntity;J)Z": {
+            "26.3": "sha256:17bf293b228b8fc4f6996b7d5d99601decd4ffb6c3f7b37360fdf4372583bd9f"
+        },
+        "net/minecraft/world/entity/ai/behavior/SleepInBed.checkExtraStartConditions(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/LivingEntity;)Z": {
+            "26.3": "sha256:8271487be80f6609749358e1f5ae2676cf1f07beb82b619d67cfc03f1cd50ec4"
+        },
+        "net/minecraft/world/entity/ai/behavior/SleepInBed.start(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/LivingEntity;J)V": {
+            "26.3": "sha256:af37b3fddc17662f3ac23407fdd444baad0f53139c9cd1516669dcdeb1c2128d"
+        },
+        "net/minecraft/world/entity/ai/behavior/SleepInBed.stop(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/LivingEntity;J)V": {
+            "26.3": "sha256:5c3b199e30e692e29c63cf96f287226479b9125b9e923e76af32ae7826b6783e"
+        },
         "net/minecraft/world/entity/ai/behavior/SpearAttack$SpearStatus.$VALUES": {
             "26.3": "sha256:7e770ee6ba22ba4827f485ae8d075112a21d5f13ef442ebfeeaf1a0040de1429",
             "26.4-pre-1": "sha256:7e770ee6ba22ba4827f485ae8d075112a21d5f13ef442ebfeeaf1a0040de1429"
@@ -2286,6 +2308,15 @@
             "26.3": "sha256:059aeb26bbd46363230952c3cfe97e9f119e8f43205905e4456ab4b2e330e255",
             "26.4-pre-1": "sha256:059aeb26bbd46363230952c3cfe97e9f119e8f43205905e4456ab4b2e330e255"
         },
+        "net/minecraft/world/entity/ai/behavior/ValidateNearbyPoi.bedIsOccupied(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/entity/LivingEntity;)Z": {
+            "26.3": "sha256:dd2b33c76076caa5c2d2945a882b7a7bf0a173fc641a4e2fa92e90fa8a60ca87"
+        },
+        "net/minecraft/world/entity/ai/behavior/ValidateNearbyPoi.bedIsOccupiedByVillager(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;)Z": {
+            "26.3": "sha256:2c36893c6ac452cb5714cb5499d9102da4ca67d7b5e392ed75562a926881efd4"
+        },
+        "net/minecraft/world/entity/ai/behavior/ValidateNearbyPoi.create(Ljava/util/function/Predicate;Lnet/minecraft/world/entity/ai/memory/MemoryModuleType;)Lnet/minecraft/world/entity/ai/behavior/BehaviorControl;": {
+            "26.3": "sha256:a6e2e80b1be5ad6446360f36a4869fe2ddc16737c54ef381996aa6eebeb45f5c"
+        },
         "net/minecraft/world/entity/ai/behavior/VillagerGoalPackages.getFullLookBehavior()Lcom/mojang/datafixers/util/Pair;": {
             "26.3": "sha256:acf316b706b2bb6eb0a19a9a3fa36ff18d2ce9c1f4a97c9a32d121bd5a801e63",
             "26.4-pre-1": "sha256:acf316b706b2bb6eb0a19a9a3fa36ff18d2ce9c1f4a97c9a32d121bd5a801e63"
@@ -2293,6 +2324,12 @@
         "net/minecraft/world/entity/ai/behavior/VillagerGoalPackages.getMinimalLookBehavior()Lcom/mojang/datafixers/util/Pair;": {
             "26.3": "sha256:7e35e4b84734caac2654e3c54b748a1b2624ce218e757c938f46b5191fd75f52",
             "26.4-pre-1": "sha256:7e35e4b84734caac2654e3c54b748a1b2624ce218e757c938f46b5191fd75f52"
+        },
+        "net/minecraft/world/entity/ai/behavior/VillagerGoalPackages.validateBedPoi(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;)Z": {
+            "26.3": "sha256:82726862291701238a1d2b4aecc47e3baafe0826e0b56ce9a4ce90f35d286cb5"
+        },
+        "net/minecraft/world/entity/ai/behavior/WakeUp.create()Lnet/minecraft/world/entity/ai/behavior/BehaviorControl;": {
+            "26.3": "sha256:a0091f9b3486f90f20c8c80afd4242bd24d9f84929ce9cf7efbcbd558f1a8c25"
         },
         "net/minecraft/world/entity/ai/behavior/warden/SonicBoom.setCooldown(Lnet/minecraft/world/entity/LivingEntity;I)V": {
             "26.3": "sha256:2bc1942a5c888f789048ed1ef6d898938fc20389a374a7695b3281c619f4e128",
@@ -3555,6 +3592,9 @@
         "net/minecraft/world/entity/npc/villager/Villager.startTrading(Lnet/minecraft/world/entity/player/Player;)V": {
             "26.3": "sha256:e92d3799addc742b84511a45906926cb4acaa3c24eccc060649e5e9604a817ef",
             "26.4-pre-1": "sha256:e92d3799addc742b84511a45906926cb4acaa3c24eccc060649e5e9604a817ef"
+        },
+        "net/minecraft/world/entity/npc/villager/Villager.stopSleeping()V": {
+            "26.3": "sha256:c3358afbf97ae793eb79d8b3d4e89d6a8bc09c141a8cc1edaed41a1e201a6153"
         },
         "net/minecraft/world/entity/npc/villager/VillagerProfession.NITWIT": {
             "26.3": "sha256:addadd02bf105def3ea6a3bd7b60a8f11b17cd5f52ec077b7eb95d3dec400046"
