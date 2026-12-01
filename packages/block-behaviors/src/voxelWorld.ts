@@ -98,6 +98,9 @@ export class VoxelDimension implements WorldActions {
     public readonly entities: RecordedEntity[] = [];
     /** Every position whose neighbors were notified, in order. */
     public readonly notified: BlockPosition[] = [];
+
+    /** Every notice to one block, with the neighbor it named, in order. */
+    public readonly notifiedOne: { readonly position: BlockPosition; readonly from: BlockPosition }[] = [];
     /** Every command a command block ran, in order. */
     public readonly commands: { readonly position: BlockPosition; readonly command: string; readonly name: string }[] =
         [];
@@ -406,6 +409,11 @@ export class VoxelDimension implements WorldActions {
     /** Records a neighbor notice. */
     public notifyNeighbors(position: BlockPosition): void {
         this.notified.push(position);
+    }
+
+    /** Records a notice to one block, in `notifiedOne`. */
+    public notifyNeighbor(position: BlockPosition, from: BlockPosition): void {
+        this.notifiedOne.push({ position, from });
     }
 
     /** The power a test set at a position, or none. */

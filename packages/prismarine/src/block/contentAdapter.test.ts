@@ -92,6 +92,15 @@ describe('block', () => {
     describe('content block group', () => {
         afterEach(() => vi.restoreAllMocks());
 
+        it("tells one block of its neighbor and no other, as Java's neighborChanged does", () => {
+            const { blocks } = harness({ '0,0,0': stone, '1,0,0': lamp, '0,0,1': lamp, '0,1,0': lamp });
+            const seen = watchNeighborHooks();
+
+            blocks.notifyNeighbor?.({ x: 1, y: 0, z: 0 }, { x: 0, y: 0, z: 0 });
+
+            expect(seen).toEqual(['1,0,0 west']);
+        });
+
         it('reads a block back through the storage it was given', () => {
             const { blocks } = harness({ '0,0,0': stone });
 

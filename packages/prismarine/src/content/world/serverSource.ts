@@ -196,7 +196,8 @@ const adapterFor = (
                     states: javaBlockStates(block.identifier, block.states)
                 });
             }
-        }
+        },
+        updateEngineAt: (at, from) => world()?.getSystems().neighborChanged(at, from.identifier)
     });
 
     const entities = worldEntityAccess({

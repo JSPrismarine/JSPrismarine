@@ -490,6 +490,14 @@ export interface WorldActions {
     runCommand?(position: BlockPosition, command: string, name: string): CommandRun | undefined;
     /** Tells the six neighbors of a position that it changed. */
     notifyNeighbors(position: BlockPosition): void;
+    /**
+     * Tells one block that its neighbor at `from` changed, and no other, Java's
+     * `Level.neighborChanged`. A host without it is asked for {@link notifyNeighbors} of `from`
+     * instead, which tells the block's other neighbors too.
+     *
+     * @javaSee Level.neighborChanged(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/Block;Lnet/minecraft/world/level/redstone/Orientation;)V
+     */
+    notifyNeighbor?(position: BlockPosition, from: BlockPosition): void;
     /** The redstone power reaching a position, 0 to 15. */
     redstonePower(position: BlockPosition): number;
     /**

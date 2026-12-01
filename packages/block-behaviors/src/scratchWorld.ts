@@ -29,7 +29,8 @@ const SWALLOWED = new Set<string | symbol>([
     'scheduleTick',
     'setBlockData',
     'runCommand',
-    'notifyNeighbors'
+    'notifyNeighbors',
+    'notifyNeighbor'
 ]);
 
 /** A scratch world over `base`, with `getBlock`, `setBlock` and `destroyBlock` over its overlay. */

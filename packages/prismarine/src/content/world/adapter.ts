@@ -175,6 +175,11 @@ export interface ContentBlockAccess {
      */
     notifyNeighbors(at: ContentPosition, previous?: ContentBlock): void;
     /**
+     * Tells the block at `at` that its neighbor at `from` changed, and no other block, Java's
+     * `Level.neighborChanged`. Left out by an adapter that dispatches no block hooks.
+     */
+    notifyNeighbor?(at: ContentPosition, from: ContentPosition): void;
+    /**
      * Settles the block at a position against its six neighbors, which is Java's
      * `Block.updateFromNeighbourShapes` as `LevelChunk.postProcessGeneration` runs it on a newly
      * generated chunk. What the block's families write tells no neighbor and drops nothing.
