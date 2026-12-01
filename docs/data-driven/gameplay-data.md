@@ -275,9 +275,9 @@ effects, supports `/effect`, applies item actions and configured `minecraft:heal
 reads them in entity filters. Periodic effect behavior and advancement hooks are still missing, so
 `effects_changed`, `levitation` and `used_totem` cannot fire. Brewing stands brew, but taking a
 potion out fires no `brewed_potion`
-([#3959](https://github.com/JSPrismarine/JSPrismarine/issues/3959)). There is no beacon, fishing,
-breeding, taming, riding, trading, shearing or sleeping. There is no container loot generation,
-so `player_generates_container_loot` has nothing to report.
+([#3959](https://github.com/JSPrismarine/JSPrismarine/issues/3959)), and sleeping in a bed fires
+no `slept_in_bed`. There is no beacon, fishing, breeding, taming, riding, trading or shearing.
+There is no container loot generation, so `player_generates_container_loot` has nothing to report.
 
 The single most important trigger is wired. `inventory_changed` carries 1914 of the 4045 criteria,
 and it is how nearly every "get this item" advancement is earned, including the ones a player gets
