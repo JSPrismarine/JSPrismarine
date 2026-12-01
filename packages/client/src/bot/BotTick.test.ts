@@ -1,13 +1,19 @@
 // @module-tag integration
 
 import { Logger } from '@jsprismarine/logger';
-import { PlayerAuthInputData, PlayerAuthInputPacket } from '@jsprismarine/protocol';
+import {
+    PlayerActionPacket,
+    PlayerActionType,
+    PlayerAuthInputData,
+    PlayerAuthInputPacket
+} from '@jsprismarine/protocol';
 import type { NetworkPacket } from '@jsprismarine/protocol';
 import { describe, expect, it, vi } from 'vitest';
 
 import { LoopbackNetwork } from '../testing/loopback.test.helper';
 import Bot from './Bot';
 import type { Behavior } from './behavior/Behavior';
+import BreakBehavior from './behavior/BreakBehavior';
 import Random from './Random';
 
 /** A bot that is never connected for real: its client says it is, and its sends are kept. */
@@ -80,5 +86,34 @@ describe('a bot tick', () => {
         await bot.tick();
 
         expect(inputsOf(sent)).toEqual([{ tick: 1n, handled: true }]);
+    });
+
+    it('breaks the block underfoot: the start in an input, then the creative break', async () => {
+        const { bot, sent } = offlineBot([new BreakBehavior()]);
+        // Standing on a flat world's grass at y -61, eyes as a 32-bit float reports them.
+        bot.position = { x: 3.5, y: Math.fround(-60 + 1.62), z: -7.5 };
+        for (let tick = 0; tick <= 41; tick++) await bot.tick();
+
+        const steps = sent.flatMap((packet) => {
+            const data = packet.getPacketData();
+            if (packet instanceof PlayerAuthInputPacket && data !== null && 'blockActions' in data) {
+                return (data.blockActions ?? []).map(({ action, position }) => ({
+                    packet: 'input',
+                    action,
+                    flagged: data.inputData.has(PlayerAuthInputData.PERFORM_BLOCK_ACTIONS),
+                    at: [position.x, position.y, position.z]
+                }));
+            }
+            if (packet instanceof PlayerActionPacket && data !== null && 'action' in data) {
+                const { x, y, z } = data.blockPosition;
+                return [{ packet: 'action', action: data.action, at: [x, y, z] }];
+            }
+            return [];
+        });
+        expect(steps).toEqual([
+            { packet: 'input', action: PlayerActionType.StartDestroyBlock, flagged: true, at: [3, -61, -8] },
+            { packet: 'action', action: PlayerActionType.CreativeDestroyBlock, at: [3, -61, -8] }
+        ]);
+        expect(bot.actions.get('break')).toBe(1);
     });
 });

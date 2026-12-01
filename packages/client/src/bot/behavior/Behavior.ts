@@ -1,4 +1,5 @@
 import type { NetworkPacket } from '@jsprismarine/protocol';
+import type { PlayerBlockAction } from '@jsprismarine/protocol/bedrock/wire/structures/PlayerAuthInput';
 import type { Walk } from '../../playerAuthInput';
 import type Bot from '../Bot';
 import type Random from '../Random';
@@ -17,6 +18,11 @@ export interface BehaviorContext {
      * @param walk - How far the behavior moved the bot, when it walked.
      */
     input(walk?: Walk): void;
+    /**
+     * Adds a block action, such as the start of a break, to this tick's `PlayerAuthInput`, where
+     * a client of a supported protocol sends it, and has the bot send that input.
+     */
+    blockAction(action: PlayerBlockAction): void;
     /** Counted into the report, so a run can say what it actually did. */
     record(action: string): void;
 }

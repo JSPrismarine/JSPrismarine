@@ -126,13 +126,13 @@ describe('a fleet against a real server', { tags: ['real-data', 'performance'] }
     }, 60_000);
 
     it('breaks blocks without the connection objecting', async () => {
-        // PlayerAction is the packet with the unsigned-y block position, which is the one
-        // easiest to get subtly wrong: a bad encoding is decoded as a different action at a
-        // different place, and nothing complains.
+        // The break starts in the input's block actions and finishes in a PlayerAction, the
+        // packet with the unsigned-y block position. A bad encoding of either is decoded as a
+        // different action at a different place, and nothing complains.
         const fleet = newFleet({ namePrefix: 'Breaker', behaviors: ['break'] });
         await fleet.connect();
 
-        // The first break attempt is after 40 ticks. Wait for the actual send because CI
+        // The first break finishes 41 ticks in. Wait for the actual send because CI
         // load can delay those ticks beyond a fixed sleep.
         await expect
             .poll(() => fleet.report().actions.break ?? 0, { interval: 100, timeout: 15_000 })

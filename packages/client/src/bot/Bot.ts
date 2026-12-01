@@ -9,6 +9,7 @@ import type { NetworkPacket } from '@jsprismarine/protocol';
 import type { ITransport } from '../net/ITransport';
 import type Random from './Random';
 import type { Walk } from '../playerAuthInput';
+import type { PlayerBlockAction } from '@jsprismarine/protocol/bedrock/wire/structures/PlayerAuthInput';
 import type { Behavior } from './behavior/Behavior';
 
 /** The server's own rate, and therefore the rate a client's input is meaningful at. */
@@ -171,6 +172,7 @@ export default class Bot {
         if (this.stopped || !this.client.isConnected()) return;
 
         let input: { walk: Walk | undefined } | undefined;
+        const blockActions: PlayerBlockAction[] = [];
         const context = {
             bot: this,
             random: this.options.random,
@@ -178,6 +180,10 @@ export default class Bot {
             send: (packet: NetworkPacket<any>) => this.send(packet),
             input: (walk?: Walk) => {
                 input = { walk: walk ?? input?.walk };
+            },
+            blockAction: (action: PlayerBlockAction) => {
+                blockActions.push(action);
+                input ??= { walk: undefined };
             },
             record: (action: string) => this.actions.set(action, (this.actions.get(action) ?? 0) + 1)
         };
@@ -203,7 +209,9 @@ export default class Bot {
             const handledTeleport = this.handledTeleport;
             this.handledTeleport = false;
             try {
-                await this.send(playerAuthInput(this, { tick: BigInt(this.ticks), walk: input.walk, handledTeleport }));
+                await this.send(
+                    playerAuthInput(this, { tick: BigInt(this.ticks), walk: input.walk, handledTeleport, blockActions })
+                );
             } catch (error: unknown) {
                 // The acknowledgment did not reach the server, so the next input carries it. A
                 // teleport that arrived during the send is still flagged either way.

@@ -1,4 +1,5 @@
-import { PlayerAuthInputData, PlayerAuthInputPacket } from '@jsprismarine/protocol';
+import { PlayerActionType, PlayerAuthInputData, PlayerAuthInputPacket } from '@jsprismarine/protocol';
+import BlockPos from '@jsprismarine/protocol/bedrock/structure/BlockPos';
 import { describe, expect, it } from 'vitest';
 
 import { playerAuthInput } from './playerAuthInput';
@@ -44,5 +45,22 @@ describe('playerAuthInput', () => {
             new Set([PlayerAuthInputData.VERTICAL_COLLISION, PlayerAuthInputData.HANDLED_TELEPORT])
         );
         expect(data.position.getY()).toBeCloseTo(65.62, 4);
+    });
+
+    it('carries block actions under the flag a server reads them by, and neither without one', () => {
+        const start = { action: PlayerActionType.StartDestroyBlock, position: new BlockPos(0, -61, 0), face: 1 };
+        const acting = decoded(playerAuthInput(standing, { tick: 2n, blockActions: [start] }));
+        const idle = decoded(playerAuthInput(standing, { tick: 3n }));
+
+        expect(acting.inputData.has(PlayerAuthInputData.PERFORM_BLOCK_ACTIONS)).toBe(true);
+        expect(
+            acting.blockActions?.map(({ action, position, face }) => ({
+                action,
+                face,
+                at: [position.x, position.y, position.z]
+            }))
+        ).toEqual([{ action: PlayerActionType.StartDestroyBlock, face: 1, at: [0, -61, 0] }]);
+        expect(idle.inputData.has(PlayerAuthInputData.PERFORM_BLOCK_ACTIONS)).toBe(false);
+        expect(idle.blockActions).toBeNull();
     });
 });

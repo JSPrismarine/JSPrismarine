@@ -7,6 +7,8 @@ import {
     PlayerAuthInputPacket
 } from '@jsprismarine/protocol';
 
+import type { PlayerBlockAction } from '@jsprismarine/protocol/bedrock/wire/structures/PlayerAuthInput';
+
 /**
  * The vertical velocity a client standing on the ground predicts every tick: one tick of
  * gravity (0.08) after drag (0.98), which the ground then cancels.
@@ -40,6 +42,8 @@ export interface InputTick {
     readonly walk?: Walk;
     /** Whether this is the first input since the client applied a teleport the server sent. */
     readonly handledTeleport?: boolean;
+    /** The block actions of this tick, such as the start of a break, in the order they happened. */
+    readonly blockActions?: readonly PlayerBlockAction[];
 }
 
 /**
@@ -51,12 +55,16 @@ export interface InputTick {
  * `Move Vector` is in the player's own frame, x to the left and y forward, so a walk is turned
  * by the yaw the input reports: a bot that looked away after walking reports a sideways step.
  * The delta is the walk plus the standing fall the ground cancels, and `VerticalCollision` is
- * that ground, which the server reads as standing on it.
+ * that ground, which the server reads as standing on it. Block actions set `PerformBlockActions`,
+ * the flag a server reads them under.
  * @param pose - Where the player is at the end of the tick.
  * @param input - The tick, and what else happened in it.
  * @returns The packet, ready to send.
  */
-export const playerAuthInput = (pose: InputPose, { tick, walk, handledTeleport = false }: InputTick) => {
+export const playerAuthInput = (
+    pose: InputPose,
+    { tick, walk, handledTeleport = false, blockActions = [] }: InputTick
+) => {
     const yaw = pose.yaw * DEGREES;
     const pitch = pose.pitch * DEGREES;
     const step = walk === undefined ? 0 : Math.hypot(walk.x, walk.z);
@@ -76,6 +84,7 @@ export const playerAuthInput = (pose: InputPose, { tick, walk, handledTeleport =
     if (moveVector.x > KEY_DEAD_ZONE) inputData.add(PlayerAuthInputData.LEFT);
     if (moveVector.x < -KEY_DEAD_ZONE) inputData.add(PlayerAuthInputData.RIGHT);
     if (handledTeleport) inputData.add(PlayerAuthInputData.HANDLED_TELEPORT);
+    if (blockActions.length > 0) inputData.add(PlayerAuthInputData.PERFORM_BLOCK_ACTIONS);
 
     return new PlayerAuthInputPacket({
         pitch: pose.pitch,
@@ -92,7 +101,7 @@ export const playerAuthInput = (pose: InputPose, { tick, walk, handledTeleport =
         delta: new Vector3(walk?.x ?? 0, STANDING_DELTA_Y, walk?.z ?? 0),
         itemUseTransaction: null,
         itemStackRequest: null,
-        blockActions: null,
+        blockActions: blockActions.length > 0 ? [...blockActions] : null,
         vehicleRotation: null,
         predictedVehicle: null,
         analogMoveVector: moveVector,
