@@ -2012,8 +2012,12 @@ export const lifecycleScenarios: readonly BehaviorScenario<EntitySubject>[] = [
             const lectern = { x: Math.floor(at.x) + 1, y: Math.floor(at.y), z: Math.floor(at.z) };
             try {
                 const profession = () => runtime.villagerProfession(villager);
+                // The clock moves too, since a villager looks for a job site on game-time intervals.
                 const tickUntil = (done: () => boolean, ticks: number): boolean => {
-                    for (let tick = 0; tick < ticks && !done(); tick++) runtime.tick(tick + 1);
+                    for (let tick = 0; tick < ticks && !done(); tick++) {
+                        world.advance(1);
+                        runtime.tick(tick + 1);
+                    }
                     return done();
                 };
                 // A spawn may give it a profession, which it has no job site for and loses at once.
