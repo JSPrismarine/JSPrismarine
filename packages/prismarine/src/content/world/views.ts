@@ -356,6 +356,10 @@ const blockActionsOf = (
         getBlockData: (position) => adapter.blocks.data(position),
         setBlockData: (position, data) => adapter.blocks.setData(position, data),
         notifyNeighbors: (position) => adapter.blocks.notifyNeighbors(position),
+        notifyNeighbor: (position, from) =>
+            adapter.blocks.notifyNeighbor === undefined
+                ? adapter.blocks.notifyNeighbors(from)
+                : adapter.blocks.notifyNeighbor(position, from),
         redstonePower: (position) => adapter.blocks.power(position),
         redstonePowerToWire: (position) => adapter.blocks.powerToWire?.(position) ?? adapter.blocks.power(position),
         redstoneWireShape: (position) => adapter.blocks.wireShape?.(position),

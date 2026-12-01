@@ -301,6 +301,17 @@ export class WorldSystems {
     }
 
     /**
+     * Runs the neighbor update of one block whose neighbor changed, and reports its resulting power
+     * to data-driven redstone hooks.
+     *
+     * @param fromBlock - The name of the block that changed beside it.
+     * @javaSee Level.neighborChanged(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/Block;Lnet/minecraft/world/level/redstone/Orientation;)V
+     */
+    public neighborChanged(at: BlockPosition, fromBlock: string): void {
+        this.engine.updates.neighborChanged(at, fromBlock);
+    }
+
+    /**
      * Takes note of a newly loaded chunk the light ring requires. {@link prepareLighting} computes
      * its light within the tick's budget; a view that lists no light chunks has no such pass, so
      * its chunk is lit here.

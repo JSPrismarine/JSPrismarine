@@ -223,17 +223,18 @@ const storedOutput = (world: WorldActions, position: BlockPosition): number => {
 };
 
 /**
- * Tells the block a diode points into, and that block's neighbors, that the diode changed.
- *
- * Java tells the front block and then its neighbors but the diode. The host notifies a position's
- * six neighbors, so the diode's own neighbors are told, which includes the front block, and then
- * the front block's.
+ * Tells the block a diode points into that the diode changed, and then that block's neighbors. The
+ * host tells a position's six neighbors, so the diode hears its own notice back, which its tick
+ * check shrugs off. A host that cannot tell one block alone is asked for the diode's neighbors
+ * instead.
  *
  * @javaSource DiodeBlock.updateNeighborsInFront
  */
 export const updateNeighborsInFront = (world: WorldActions, diode: Diode): void => {
-    world.notifyNeighbors(diode.block.position);
-    world.notifyNeighbors(offset(diode.block.position, opposite(facingOf(diode.state))));
+    const front = offset(diode.block.position, opposite(facingOf(diode.state)));
+    if (world.notifyNeighbor === undefined) world.notifyNeighbors(diode.block.position);
+    else world.notifyNeighbor(front, diode.block.position);
+    world.notifyNeighbors(front);
 };
 
 /**

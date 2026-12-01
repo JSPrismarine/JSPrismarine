@@ -104,7 +104,8 @@ export class ServerCircuit {
             content: lookup,
             dimension: DIMENSION,
             // The world hands the engine the block it just wrote, by name, as `serverSource` does.
-            updateEngineAround: (at, block) => this.state.engine.updateAround(at, block.identifier)
+            updateEngineAround: (at, block) => this.state.engine.updateAround(at, block.identifier),
+            updateEngineAt: (at, from) => this.state.engine.updates.neighborChanged(at, from.identifier)
         });
         const base = this.entityWorld.world;
         const adapter: ServerWorldAdapter = {

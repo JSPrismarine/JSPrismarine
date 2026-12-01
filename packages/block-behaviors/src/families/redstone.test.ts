@@ -365,6 +365,26 @@ describe('comparatorInput', () => {
         expect(harness.dimension.identifierAt(origin)).toBe('minecraft:powered_comparator');
         expect(harness.dimension.getBlockData(origin)).toEqual({ signal: 4, comparatorOutput: 4 });
     });
+
+    it('tells only the block in front, not its own neighbors, when only its output changes', () => {
+        // Facing south, its input is to the south and it points north.
+        const harness = bindFamily(redstoneFamily, 'minecraft:powered_comparator');
+        harness.dimension.set(origin, 'minecraft:powered_comparator', {
+            'minecraft:cardinal_direction': 'south',
+            output_lit_bit: true,
+            output_subtract_bit: false
+        });
+        harness.dimension.setBlockData(origin, { signal: 4, comparatorOutput: 4 });
+        harness.dimension.set({ x: 0, y: 0, z: 1 }, 'minecraft:composter', { composter_fill_level: 5 });
+
+        harness.tick(origin);
+
+        const front = { x: 0, y: 0, z: -1 };
+        expect(harness.dimension.identifierAt(origin)).toBe('minecraft:powered_comparator');
+        expect(harness.dimension.notifiedOne).toEqual([{ position: front, from: origin }]);
+        // An observer beside the comparator would hear a notice of the comparator's position.
+        expect(harness.dimension.notified).toEqual([front]);
+    });
 });
 
 describe('redstoneFamily: the rest of the components', () => {

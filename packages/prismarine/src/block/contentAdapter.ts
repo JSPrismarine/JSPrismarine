@@ -48,6 +48,7 @@ export type ContentBlockGroup = Pick<
     | 'data'
     | 'setData'
     | 'notifyNeighbors'
+    | 'notifyNeighbor'
     | 'updateShape'
     | 'power'
     | 'powerToWire'
@@ -122,6 +123,12 @@ export interface ContentBlockGroupOptions {
     readonly level?: string;
     /** Runs the engine systems when a content block announces that it changed. */
     readonly updateEngineAround?: (at: ContentPosition, block: ContentBlock) => void;
+    /**
+     * Runs the engine systems on one block whose neighbor changed.
+     *
+     * @javaSee Level.neighborChanged(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/Block;Lnet/minecraft/world/level/redstone/Orientation;)V
+     */
+    readonly updateEngineAt?: (at: ContentPosition, from: ContentBlock) => void;
 }
 
 /** The block as a hook reads one, or undefined when the position is unloaded. */
@@ -142,6 +149,8 @@ interface NeighborNotification {
     readonly previous: HookBlock | undefined;
     engineUpdated: boolean;
     nextFace: number;
+    /** The one face a notice to a single block visits; every face when absent. */
+    readonly only?: BlockFace;
 }
 
 /**
@@ -219,7 +228,7 @@ const reactsToNeighbors = (content: ContentLookup, identifier: string): boolean 
  * call the family that is calling it.
  */
 export const createContentBlockGroup = (options: ContentBlockGroupOptions): ContentBlockGroup => {
-    const { storage, blockEntities, content, updateEngineAround, level } = options;
+    const { storage, blockEntities, content, updateEngineAround, updateEngineAt, level } = options;
     const dimension = options.dimension ?? 'minecraft:overworld';
 
     /**
@@ -240,7 +249,7 @@ export const createContentBlockGroup = (options: ContentBlockGroupOptions): Cont
     const stack: NeighborNotification[] = [];
     let queued: NeighborNotification[] = [];
 
-    const notifyNeighbors = (at: ContentPosition, replaced?: ContentBlock): void => {
+    const notifyNeighbors = (at: ContentPosition, replaced?: ContentBlock, only?: BlockFace): void => {
         if (shaping) return;
         const changed = hookBlockAt(storage, dimension, level, at);
         if (!changed) return;
@@ -254,7 +263,14 @@ export const createContentBlockGroup = (options: ContentBlockGroupOptions): Cont
             level,
             states: replaced.states
         };
-        queued.push({ at, changed, previous, engineUpdated: false, nextFace: 0 });
+        queued.push({
+            at,
+            changed,
+            previous,
+            engineUpdated: false,
+            nextFace: 0,
+            ...(only === undefined ? {} : { only })
+        });
         if (dispatching) return;
 
         dispatching = true;
@@ -268,14 +284,13 @@ export const createContentBlockGroup = (options: ContentBlockGroupOptions): Cont
 
                 if (!update.engineUpdated) {
                     update.engineUpdated = true;
-                    updateEngineAround?.(update.at, {
-                        identifier: update.changed.identifier,
-                        states: update.changed.states
-                    });
+                    const changed = { identifier: update.changed.identifier, states: update.changed.states };
+                    if (update.only === undefined) updateEngineAround?.(update.at, changed);
+                    else updateEngineAt?.(relative(update.at, update.only), changed);
                     continue;
                 }
 
-                const face = BLOCK_FACES[update.nextFace];
+                const face = update.only === undefined ? BLOCK_FACES[update.nextFace] : [update.only][update.nextFace];
                 if (face === undefined) {
                     stack.pop();
                     continue;
@@ -360,6 +375,9 @@ export const createContentBlockGroup = (options: ContentBlockGroupOptions): Cont
      * @javaSource Level.updateNeighbourForOutputSignal
      */
     const updateNeighborForOutputSignal = (at: ContentPosition, changed: HookBlock): void => {
+        // Java asks only the block written whether a comparator reads it. A cake taken away
+        // leaves air, which no comparator reads, so a comparator reading through a block keeps
+        // the output it had; the parity suite's `comparator-through-block` circuit records it.
         if (analogOutputOf(changed) === undefined && blockEntities.at(at)?.items === undefined) return;
         for (const face of HORIZONTAL_ORDER) {
             let position = relative(at, face);
@@ -461,6 +479,14 @@ export const createContentBlockGroup = (options: ContentBlockGroupOptions): Cont
             }
         },
         notifyNeighbors,
+        // A notice that visits only the face toward the one block, Java's `Level.neighborChanged`.
+        notifyNeighbor: (at, from) => {
+            const face = BLOCK_FACES.find((candidate) => {
+                const next = relative(from, candidate);
+                return next.x === at.x && next.y === at.y && next.z === at.z;
+            });
+            if (face !== undefined) notifyNeighbors(from, undefined, face);
+        },
         updateShape,
         data: (at) => blockEntities.at(at),
         setData: (at, data) => blockEntities.put(at, data),
