@@ -9,6 +9,14 @@
  */
 import type { EntityDefinition, EntityInstance } from '@jsprismarine/entities';
 
+import type { DataEntity } from './DataEntity';
+
+/**
+ * Whether an entity is Java's villager: the one whose brain is registered under
+ * `minecraft:villager`, whatever identifier it spawns under here.
+ */
+export const isJavaVillager = (entity: DataEntity): boolean => entity.brainMob?.id === 'minecraft:villager';
+
 /** The component every job's group sets, and no other group of a villager does. */
 const JOB_COMPONENT = 'minecraft:variant';
 

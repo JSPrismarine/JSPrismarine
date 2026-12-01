@@ -3389,6 +3389,20 @@ describe('EntityRuntime', () => {
             expect(claimedSite(runtime, villager)).toEqual(lectern);
         });
 
+        it("tells a brain a neighbor villager's profession, none for the unemployed, and nothing of a cow", () => {
+            const { runtime, villager } = professions();
+            const brainWorld = runtime.brainWorld();
+            const asSeen = (entity: NonNullable<typeof villager>) => brainEntityOf(entity, runtime);
+            expect(brainWorld.villagerProfessionOf?.(asSeen(villager))).toBe('minecraft:none');
+
+            runtime.setVillagerProfession(villager.body, 'minecraft:librarian');
+            expect(brainWorld.villagerProfessionOf?.(asSeen(villager))).toBe('minecraft:librarian');
+
+            const cow = runtime.spawn('minecraft:cow', { ...GROUND, x: 4 });
+            if (cow === undefined) throw new Error('the fixture declares no cow');
+            expect(brainWorld.villagerProfessionOf?.(asSeen(cow))).toBeUndefined();
+        });
+
         it('puts the profession and the brain back when the unit that changed them fails', () => {
             const { runtime, villager, world } = professions();
             world.setBlock(composter, 'minecraft:composter');

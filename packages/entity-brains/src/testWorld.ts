@@ -675,9 +675,25 @@ export class TestWorld implements BrainWorld {
         this.entityEvents.push({ body: body.id, event });
     }
 
-    /** The standing the test set. */
-    public villagerStanding(): { readonly level: number; readonly experience: number } {
-        return this.standing;
+    /** A villager's own trading experience, by entity id, which overrides {@link TestWorld.standing}. */
+    public readonly experience = new Map<string, number>();
+    /** Each villager's profession by entity id; every `minecraft:villager` absent from it has none. */
+    public readonly professions = new Map<string, string>();
+
+    /** The villagers whose standing the host cannot read, as for a saved trader whose offers do not build. */
+    public readonly unknownStanding = new Set<string>();
+
+    /** The standing the test set, with the villager's own experience where a test gave it one. */
+    public villagerStanding(body: BrainMob): { readonly level: number; readonly experience: number } | undefined {
+        if (this.unknownStanding.has(body.id)) return undefined;
+        const experience = this.experience.get(body.id);
+        return experience === undefined ? this.standing : { ...this.standing, experience };
+    }
+
+    /** The profession a test gave a villager, `minecraft:none` by default, and undefined for any other type. */
+    public villagerProfessionOf(entity: BrainEntity): string | undefined {
+        if (entity.type !== 'minecraft:villager') return undefined;
+        return this.professions.get(entity.id) ?? 'minecraft:none';
     }
 
     /** Where the farmer's next piece of farming is, which a test sets. */
