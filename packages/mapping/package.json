@@ -99,7 +99,7 @@
         "@jsprismarine/bedrock-data": "workspace:*",
         "@jsprismarine/packs": "workspace:*",
         "@types/node": "26.6.11",
-        "glob": "14.0.7",
+        "glob": "15.0.0",
         "rimraf": "6.1.4",
         "typescript": "7.0.2",
         "vite": "8.4.0",
