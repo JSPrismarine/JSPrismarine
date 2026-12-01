@@ -201,6 +201,15 @@ export interface EntityHostFacts {
     playSoundAt?(at: ContentPosition, sound: string): void;
     /** Plays a level event at a point, such as the burst of an eye of ender that shatters. */
     levelEvent?(at: ContentPosition, event: number, data: number): void;
+    /** Plays a firework rocket's launch where it starts, on its first tick. */
+    fireworkLaunched?(id: number, at: ContentPosition): void;
+    /** Shows a firework rocket's explosion to the players that see it, before it leaves the world. */
+    fireworkExploded?(id: number): void;
+    /**
+     * Tells a gliding player's client that a firework rocket boosts it for `ticks`; the client
+     * flies the boost, as it moves its own player.
+     */
+    boostGlider?(id: number, ticks: number): void;
     /**
      * Deals damage to something the entity index does not hold.
      *

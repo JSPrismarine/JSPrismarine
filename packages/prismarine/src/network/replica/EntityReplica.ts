@@ -21,6 +21,7 @@ import type { ServerContent } from '../../content/ServerContent';
 import type { ComponentView } from '../../entity/data/actorMetadata';
 import { componentMetadataFacts, END_CRYSTAL_IDENTIFIER, projectActorMetadata } from '../../entity/data/actorMetadata';
 import { orbValueOf } from '../../entity/data/experienceOrbs';
+import { rocketAttachment, rocketFireworksOf } from '../../entity/data/fireworkRockets';
 import { PLAYER_IDENTIFIER } from '../../entity/playerOverlay';
 import type { EntityView, ShownHealth } from '../../entity/data/actorView';
 import { villagerFieldOf } from '../../entity/data/actorView';
@@ -51,6 +52,10 @@ import type { PlainData, PlainRecord } from '../../world/changelog/PlainData';
 import { isPlainRecord } from '../../world/changelog/PlainData';
 import { syncedPropertiesOf } from '../../editions/bedrock/actorProperties';
 
+/** The entity a logged firework rocket attachment names, or undefined for none. */
+const attachedEntityIn = (value: PlainData): number | undefined =>
+    rocketAttachment.is(value) ? value.entity : undefined;
+
 /** The prefix a leash holder's identity carries when the holder is a player. */
 const PLAYER_HOLDER_PREFIX = 'player:';
 
@@ -72,6 +77,8 @@ export type HeldEntity = {
     readonly spawnBlockStates?: unknown;
     /** The points its spawn data gives each orb, which an experience orb shows and nothing writes. */
     readonly orbValue: number;
+    /** The `minecraft:fireworks` its spawn data gives it, which a firework rocket shows and nothing writes. */
+    readonly fireworks?: Readonly<Record<string, unknown>> | undefined;
     readonly fields: Map<string, PlainData>;
     /** Each container slot by `container:slot`, holding an item's saved form or nothing. */
     readonly slots: Map<string, PlainRecord | null>;
@@ -308,7 +315,9 @@ export class EntityReplica {
                 spawnBlock: held.spawnBlock,
                 spawnBlockStates: held.spawnBlockStates,
                 orbValue: held.orbValue,
-                peek: peekAmountOf(value('component:minecraft:peek'))
+                peek: peekAmountOf(value('component:minecraft:peek')),
+                fireworks: held.fireworks,
+                attachedTo: attachedEntityIn(value(`component:${rocketAttachment.component}`))
             }
         );
 
@@ -387,6 +396,7 @@ export class EntityReplica {
             spawnBlock: spawnData !== undefined && isPlainRecord(spawnData) ? spawnData['block'] : undefined,
             spawnBlockStates: spawnData !== undefined && isPlainRecord(spawnData) ? spawnData['states'] : undefined,
             orbValue: orbValueOf(spawnData !== undefined && isPlainRecord(spawnData) ? spawnData : undefined),
+            fireworks: rocketFireworksOf(spawnData !== undefined && isPlainRecord(spawnData) ? spawnData : undefined),
             fields: loggedFieldsOfSavedForm(saved),
             slots: loggedSlotsOfSavedForm(saved)
         };

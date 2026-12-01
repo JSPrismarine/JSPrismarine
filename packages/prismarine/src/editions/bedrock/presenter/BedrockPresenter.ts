@@ -39,6 +39,7 @@ import DeathInfoPacket from '@jsprismarine/protocol/bedrock/packet/DeathInfoPack
 import GameRulesChangedPacket from '@jsprismarine/protocol/bedrock/packet/GameRulesChangedPacket';
 import RespawnPacket from '@jsprismarine/protocol/bedrock/packet/RespawnPacket';
 import SetActorDataPacket from '@jsprismarine/protocol/bedrock/packet/SetActorDataPacket';
+import MovementEffectPacket, { MovementEffectType } from '@jsprismarine/protocol/bedrock/packet/MovementEffectPacket';
 import SetActorMotionPacket from '@jsprismarine/protocol/bedrock/packet/SetActorMotionPacket';
 import UpdateAttributesPacket from '@jsprismarine/protocol/bedrock/packet/UpdateAttributesPacket';
 import type { Attribute } from '@jsprismarine/protocol/bedrock/wire/structures/Attribute';
@@ -782,6 +783,24 @@ export class BedrockPresenter implements SessionPresenter {
     /** Sends `SetActorData` with the player's own metadata, whose gliding flag is off. */
     public async showGlideRefused(player: ShownActorData): Promise<void> {
         await this.showActorData(player);
+    }
+
+    /** Sends nothing: the world's `FIREWORKS_EXPLODE` actor event tells a Bedrock client. */
+    public async showFireworkExplosion(): Promise<void> {}
+
+    /**
+     * Sends `MovementEffect` with the glide boost, which the client predicts on its own and is
+     * told the length of here, stamped with the input tick it answers.
+     */
+    public async showGlideBoost(ticks: number): Promise<void> {
+        await this.connection.sendDataPacket(
+            new MovementEffectPacket({
+                targetRuntimeId: this.state.runtimeId,
+                effectType: MovementEffectType.GLIDE_BOOST,
+                effectDuration: ticks,
+                tick: this.state.lastInputTick()
+            })
+        );
     }
 
     /** Sends `TakeItemActor`, which carries no count: the client animates the whole stack. */

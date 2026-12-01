@@ -527,15 +527,40 @@ describe('launchers and throwables', () => {
         expect(use(stackOf('minecraft:ender_pearl'))).toBeUndefined();
     });
 
-    it('launches a firework rocket and attaches it to a glider', () => {
+    it('sets a firework rocket off from a block just off the face it was used on', () => {
         const standing = withWorld();
-        use(stackOf('minecraft:firework_rocket', 2));
-        expect(standing.performed('spawn-entity')[0]?.attachedTo).toBeUndefined();
+        const result = useOn(
+            stackOf('minecraft:firework_rocket', 2),
+            testBlock('minecraft:stone', { x: 4, y: 64, z: 9 })
+        );
+        const [launch] = standing.performed('launch-firework');
+        expect(launch?.attached).toBe(false);
+        expect(launch?.source).toEqual(source);
+        expect(launch?.position).toEqual({ x: 4.5, y: 65.15, z: 9.5 });
+        expect(launch?.fireworks).toEqual({ flight_duration: 1 });
+        expect(result?.stack?.count).toBe(1);
+    });
 
+    it('boosts a glider with a rocket used in the air, and does nothing for anyone else', () => {
         const gliding = withWorld({ state: { gliding: true } });
         const result = use(stackOf('minecraft:firework_rocket', 2));
-        expect(gliding.performed('spawn-entity')[0]?.attachedTo).toEqual(source);
+        expect(gliding.performed('launch-firework')[0]?.attached).toBe(true);
         expect(result?.stack?.count).toBe(1);
+
+        const walking = withWorld();
+        expect(use(stackOf('minecraft:firework_rocket', 2))).toBeUndefined();
+        expect(walking.performed('launch-firework')).toEqual([]);
+    });
+
+    it('sets no rocket off from a block while gliding', () => {
+        const gliding = withWorld({ state: { gliding: true } });
+        expect(useOn(stackOf('minecraft:firework_rocket'))).toBeUndefined();
+        expect(gliding.performed('launch-firework')).toEqual([]);
+    });
+
+    it('keeps the rocket a creative player sets off', () => {
+        withWorld({ state: { creative: true } });
+        expect(useOn(stackOf('minecraft:firework_rocket', 2))?.stack?.count).toBe(2);
     });
 
     it("boosts a steered mount for Java's durability, and does nothing without one", () => {

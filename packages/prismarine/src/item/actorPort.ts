@@ -30,6 +30,7 @@ import { DamageSource } from '../entity/DamageSource';
 import { normalizeStatusEffectId } from '../entity/StatusEffect';
 import { eyePositionAt } from '../entity/playerEyes';
 import { Item } from './Item';
+import { isRecord } from '../utils/isRecord';
 import { blankSavedMap } from '../world/savedMap';
 import { itemFromContent } from './itemFromContent';
 import type HumanInventory from '../inventory/HumanInventory';
@@ -45,6 +46,7 @@ import type {
     HolderSet,
     ItemSource,
     ItemWorldActionKind,
+    LaunchFireworkAction,
     LaunchProjectileAction,
     SignalAction,
     SourceState
@@ -578,6 +580,26 @@ export const createItemActorPort = (options: ItemActorPortOptions): ServerItemAc
         });
     };
 
+    /**
+     * Sets a firework rocket off for whoever used it: from where the action says, or from a
+     * glider's feet to ride along with it, as Java's `FireworkRocketEntity` takes its owner's
+     * `getX`, `getY` and `getZ`.
+     */
+    const launchFirework = (action: LaunchFireworkAction): void => {
+        const loaded = world();
+        if (loaded === undefined) return;
+        const user = entityOf(action.source);
+        const feet =
+            action.attached && user !== null
+                ? { x: user.getPosition().getX(), y: user.getFeetY(), z: user.getPosition().getZ() }
+                : action.position;
+        loaded.dataEntities().runtime.fireworkRockets.launch(feet, {
+            fireworks: isRecord(action.fireworks) ? action.fireworks : undefined,
+            owner: action.source.runtimeId,
+            ...(action.attached ? { attachedTo: action.source.runtimeId } : {})
+        });
+    };
+
     const teleportRandomly = (source: ItemSource, radius: number): void => {
         const entity = entityOf(source);
         const loaded = world();
@@ -674,6 +696,9 @@ export const createItemActorPort = (options: ItemActorPortOptions): ServerItemAc
                 return;
             case 'start-cooldown':
                 cooldowns.set(cooldownKey(action.source.runtimeId, action.group), level.gameTime() + action.ticks);
+                return;
+            case 'launch-firework':
+                launchFirework(action);
                 return;
             case 'launch-projectile': {
                 const shooter = entityOf(action.source);

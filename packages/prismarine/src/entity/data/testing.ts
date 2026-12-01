@@ -443,6 +443,13 @@ export class TestEntityWorld {
     /** Every level event played in this world, in the order it was played. */
     public readonly levelEvents: { at: ContentPosition; event: number; data: number }[] = [];
 
+    /** What firework rockets did here, in order: each launch, explosion and glide boost. */
+    public readonly fireworks: (
+        | { kind: 'launched'; id: number; at: ContentPosition }
+        | { kind: 'exploded'; id: number }
+        | { kind: 'boost'; id: number; ticks: number }
+    )[] = [];
+
     /** Every break the player systems asked of a block mined for a client that never reports one. */
     public readonly minedBreaks: { playerId: number; at: ContentPosition }[] = [];
 
@@ -695,6 +702,9 @@ export class TestEntityWorld {
             itemBurnedAway: (itemId) => this.burnedAway.push(itemId),
             playSoundAt: (_at, sound) => this.sounds.push(sound),
             levelEvent: (at, event, data) => this.levelEvents.push({ at, event, data }),
+            fireworkLaunched: (id, at) => void this.fireworks.push({ kind: 'launched', id, at }),
+            fireworkExploded: (id) => void this.fireworks.push({ kind: 'exploded', id }),
+            boostGlider: (id, ticks) => void this.fireworks.push({ kind: 'boost', id, ticks }),
             breakMinedBlock: (playerId, { x, y, z }) => void this.minedBreaks.push({ playerId, at: { x, y, z } }),
             hurt: (id, amount, cause, sourceId, deathMessageOverride) => {
                 this.hits.push({

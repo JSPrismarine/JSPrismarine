@@ -1,0 +1,41 @@
+{
+    "format_version": "1.26.20",
+    "minecraft:entity": {
+        "description": {
+            "identifier": "minecraft:fireworks_rocket",
+            "is_summonable": true,
+            "is_spawnable": false,
+            "spawn_category": "misc"
+        },
+        "components": {
+            "minecraft:type_family": {
+                "family": ["projectile", "fireworks_rocket"]
+            },
+            "minecraft:collision_box": {
+                "height": 0.25,
+                "width": 0.25
+            },
+            "minecraft:conditional_bandwidth_optimization": {
+                "default_values": {
+                    "max_dropped_ticks": 10,
+                    "max_optimized_distance": 80.0,
+                    "use_motion_prediction_hints": true
+                }
+            },
+            "minecraft:physics": {},
+            "minecraft:pushable_by_entity": {},
+            "minecraft:pushable_by_block": {},
+            "jsprismarine:fireworks_rocket": {
+                "ticks_per_flight": 10,
+                "lifetime_spread": [6, 7],
+                "launch_spread": 0.002297,
+                "launch_climb": 0.05,
+                "acceleration": 1.15,
+                "climb": 0.04,
+                "explosion_damage": 5,
+                "damage_per_explosion": 2,
+                "blast_radius": 5
+            }
+        }
+    }
+}
