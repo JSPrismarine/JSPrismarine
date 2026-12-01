@@ -105,6 +105,58 @@ describe('installing the native library', () => {
         expect(() => readFileSync(installedLibraryPath(packageDir, PLATFORM))).toThrow();
     });
 
+    /** A network that fails each request with the next of `failures`, then serves the build. */
+    const flakyNetwork = (failures: readonly (number | Error)[]) => {
+        const { requests, fetchImpl } = network();
+        const waits: number[] = [];
+        const queue = [...failures];
+        const flaky = async (url: string): Promise<Response> => {
+            const failure = queue.shift();
+            if (failure === undefined) return fetchImpl(url);
+            requests.push(url);
+            if (failure instanceof Error) throw failure;
+            // `Response` refuses a status outside 200 to 599, which GitHub has still answered.
+            const response = new Response(null, { status: 500 });
+            Object.defineProperty(response, 'status', { value: failure });
+            return response;
+        };
+        const wait = async (milliseconds: number): Promise<void> => void waits.push(milliseconds);
+        return { requests, waits, fetch: flaky, wait };
+    };
+
+    it('tries a download again after a server error, a status outside HTTP, or a dropped connection', async () => {
+        const packageDir = publishedPackage();
+        const { requests, waits, fetch, wait } = flakyNetwork([503, 618, new Error('socket hang up')]);
+
+        const outcome = await installBuild({ packageDir, platform: PLATFORM, manifest, env: {}, fetch, wait });
+
+        expect(outcome.kind).toBe('installed');
+        expect(requests).toHaveLength(4);
+        expect(waits).toHaveLength(3);
+        expect(readFileSync(installedLibraryPath(packageDir, PLATFORM))).toStrictEqual(build);
+    });
+
+    it('gives up once every retry has failed, and stores nothing', async () => {
+        const packageDir = publishedPackage();
+        const { requests, fetch, wait } = flakyNetwork([618, 618, 618, 618]);
+
+        await expect(installBuild({ packageDir, platform: PLATFORM, manifest, env: {}, fetch, wait })).rejects.toThrow(
+            'answered 618'
+        );
+        expect(requests).toHaveLength(4);
+        expect(() => readFileSync(installedLibraryPath(packageDir, PLATFORM))).toThrow();
+    });
+
+    it('does not try a missing build again', async () => {
+        const { requests, waits, fetch, wait } = flakyNetwork([404]);
+
+        await expect(
+            installBuild({ packageDir: publishedPackage(), platform: PLATFORM, manifest, env: {}, fetch, wait })
+        ).rejects.toThrow('answered 404');
+        expect(requests).toHaveLength(1);
+        expect(waits).toHaveLength(0);
+    });
+
     it('reports a platform with no published build without downloading', async () => {
         const { requests, fetchImpl } = network();
 

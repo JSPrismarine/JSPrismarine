@@ -54,8 +54,26 @@ export interface InstallOptions {
     readonly platform?: string;
     readonly env?: NodeJS.ProcessEnv;
     readonly fetch?: (url: string) => Promise<Response>;
+    /** Waits between download attempts; tests pass one that returns at once. */
+    readonly wait?: (milliseconds: number) => Promise<void>;
     readonly manifest?: NativeManifest;
 }
+
+/**
+ * How long to wait before each download attempt after the first. GitHub's release downloads fail
+ * now and then with a server error, or with a status outside HTTP's range such as 618, and an
+ * install that gives up at once leaves the machine with no library.
+ */
+const DOWNLOAD_RETRY_DELAYS: readonly number[] = [1_000, 3_000, 9_000];
+
+/**
+ * Whether a download that answered this status may succeed when tried again: a timeout, a rate
+ * limit, a server error or a status no HTTP server sends. A 404 and other client errors will not.
+ */
+const isTransientStatus = (status: number): boolean =>
+    status === 408 || status === 429 || status >= 500 || status < 100;
+
+const sleep = (milliseconds: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, milliseconds));
 
 /** The report `build:native` writes beside a local build, which records the build's digest. */
 const buildReportOf = (path: string): string => join(dirname(path), 'build.json');
@@ -110,14 +128,28 @@ const withoutTrailingSlashes = (url: string): string => {
 const readSource = async (
     base: string,
     file: string,
-    fetchImpl: (url: string) => Promise<Response>
+    fetchImpl: (url: string) => Promise<Response>,
+    wait: (milliseconds: number) => Promise<void>
 ): Promise<Uint8Array> => {
     // A base that is not a URL is a directory, as a test or an offline mirror gives.
     if (!/^[a-z]+:\/\//i.test(base)) return readFileSync(join(base, file));
     const url = `${withoutTrailingSlashes(base)}/${encodeURIComponent(file)}`;
-    const response = await fetchImpl(url);
-    if (!response.ok) throw new NativeLibraryErrors.DownloadFailed({ url, status: response.status });
-    return new Uint8Array(await response.arrayBuffer());
+    for (let attempt = 0; ; attempt++) {
+        const delay = DOWNLOAD_RETRY_DELAYS[attempt];
+        let response: Response;
+        try {
+            response = await fetchImpl(url);
+        } catch (error) {
+            // A connection that failed outright, which the next attempt may not.
+            if (delay === undefined) throw error;
+            await wait(delay);
+            continue;
+        }
+        if (response.ok) return new Uint8Array(await response.arrayBuffer());
+        if (delay === undefined || !isTransientStatus(response.status))
+            throw new NativeLibraryErrors.DownloadFailed({ url, status: response.status });
+        await wait(delay);
+    }
 };
 
 /**
@@ -321,7 +353,8 @@ export class NativeLibrary {
         const bytes = await readSource(
             env[this.baseUrlEnv] || manifest.baseUrl,
             entry.shared.file,
-            options.fetch ?? fetch
+            options.fetch ?? fetch,
+            options.wait ?? sleep
         );
         const digest = sha256(bytes);
         if (digest !== entry.shared.sha256 || bytes.byteLength !== entry.shared.bytes) {
