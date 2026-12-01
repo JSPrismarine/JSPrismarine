@@ -490,6 +490,31 @@
             "reason": "Bedrock has no counterpart for Java's potent_sulfur block entity, so the block it maps to carries none.",
             "reference": "Java EntityBlock.newBlockEntity and LevelChunk.setBlockState"
         },
+        "circuit-sounds:piston-breaks-dust": {
+            "kind": "deferred",
+            "reason": "The server moves a piston's blocks in the step that powers it, where Java queues a block event for the next tick and leaves moving_piston blocks for two more. Matching it writes Bedrock moving_block entities the client draws, which waits on a capture of BDS's own piston exchange.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4039"
+        },
+        "circuit-sounds:piston-push": {
+            "kind": "deferred",
+            "reason": "The server moves a piston's blocks in the step that powers it, where Java queues a block event for the next tick and leaves moving_piston blocks for two more. Matching it writes Bedrock moving_block entities the client draws, which waits on a capture of BDS's own piston exchange.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4039"
+        },
+        "circuit-sounds:piston-push-limit": {
+            "kind": "deferred",
+            "reason": "The server moves a piston's blocks in the step that powers it, where Java queues a block event for the next tick and leaves moving_piston blocks for two more. Matching it writes Bedrock moving_block entities the client draws, which waits on a capture of BDS's own piston exchange.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4039"
+        },
+        "circuit-sounds:piston-quasi-connectivity": {
+            "kind": "deferred",
+            "reason": "The server moves a piston's blocks in the step that powers it, where Java queues a block event for the next tick and leaves moving_piston blocks for two more. Matching it writes Bedrock moving_block entities the client draws, which waits on a capture of BDS's own piston exchange.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4039"
+        },
+        "circuit-sounds:sticky-piston-pull": {
+            "kind": "deferred",
+            "reason": "The server moves a piston's blocks in the step that powers it, where Java queues a block event for the next tick and leaves moving_piston blocks for two more. Matching it writes Bedrock moving_block entities the client draws, which waits on a capture of BDS's own piston exchange.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4039"
+        },
         "circuit-vectors:piston-breaks-dust": {
             "kind": "deferred",
             "reason": "The server moves a piston's blocks in the step that powers it, where Java queues a block event for the next tick and leaves moving_piston blocks for two more. Matching it writes Bedrock moving_block entities the client draws, which waits on a capture of BDS's own piston exchange.",

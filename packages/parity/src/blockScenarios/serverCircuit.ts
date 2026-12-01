@@ -3,6 +3,9 @@ import { TickScheduler, createEngine } from '@jsprismarine/engine-systems';
 import type { Engine } from '@jsprismarine/engine-systems';
 import { bedrockBlockStateToJava, javaBlockStateToBedrock } from '@jsprismarine/mapping';
 import { createContentBlockGroup } from '@jsprismarine/prismarine/block/contentAdapter';
+import { BLOCK_SOUND_EVENTS } from '@jsprismarine/prismarine/content/world/serverSource';
+import { javaSoundOf } from '@jsprismarine/prismarine/editions/java/javaSounds';
+import type { ShownSound } from '@jsprismarine/prismarine/player/presenter/SessionPresenter';
 import type { BlockEntityData, ContentBlock, ContentPosition } from '@jsprismarine/prismarine/content/world/adapter';
 import type { ServerWorldAdapter } from '@jsprismarine/prismarine/content/world/adapter';
 import { singleDimension } from '@jsprismarine/prismarine/content/world/adapter';
@@ -46,6 +49,11 @@ export const spellJavaState = ({ name, properties }: JavaState): string => {
 };
 
 const keyOf = (at: ContentPosition): string => `${at.x} ${at.y} ${at.z}`;
+
+const centerOf = (at: ContentPosition) => ({ x: at.x + 0.5, y: at.y + 0.5, z: at.z + 0.5 });
+
+/** A volume as a sound record spells it, to three places, so 0.3 from a float and from a double agree. */
+export const roundVolume = (volume: number): string => String(Math.round(volume * 1000) / 1000);
 
 /** The parts of one circuit's world that start over with each circuit. */
 interface CircuitState {
@@ -102,6 +110,40 @@ export class ServerCircuit {
         const adapter: ServerWorldAdapter = {
             ...base,
             blocks: { ...base.blocks, ...group },
+            // Every sound goes through the Java presenter's own translation, so a sound a Java
+            // client would not hear, or would hear as something else, shows as it would play.
+            effects: {
+                ...base.effects,
+                playSound: (at, name, options) =>
+                    this.heard(
+                        at,
+                        {
+                            kind: 'named',
+                            name,
+                            volume: options?.volume ?? 1,
+                            pitch: options?.pitch ?? 1,
+                            ...centerOf(at)
+                        },
+                        name,
+                        options?.source
+                    ),
+                playBlockSound: (at, sound, source) => {
+                    const stored = this.state.blocks.get(keyOf(at)) ?? AIR;
+                    const java = bedrockBlockStateToJava(stored.identifier, stored.states);
+                    this.soundBlocks.push(java.kind === 'mapped' ? java.java.name : stored.identifier);
+                    this.heard(
+                        at,
+                        {
+                            kind: 'block',
+                            event: BLOCK_SOUND_EVENTS[sound],
+                            block: this.soundBlocks.length - 1,
+                            ...centerOf(at)
+                        },
+                        sound,
+                        source
+                    );
+                }
+            },
             ticks: {
                 schedule: (kind, at, type, delay, priority) =>
                     void this.state.ticks.list(kind).schedule(at, type, this.now() + Math.max(1, delay), priority),
@@ -114,6 +156,31 @@ export class ServerCircuit {
         this.content = content;
         this.world = adapter;
         this.reset();
+    }
+
+    /**
+     * Each sound played since {@link ServerCircuit.takeSounds} last ran, as a Java client is sent
+     * it: `x y z id volume`, with ` predicted` when the player whose use made it is left out.
+     */
+    private sounds: string[] = [];
+
+    /** The Java block each block sound was of, by the index the sound carries as its block. */
+    private readonly soundBlocks: string[] = [];
+
+    private heard(at: ContentPosition, sound: ShownSound, name: string, source: string | undefined): void {
+        const played = javaSoundOf(sound, {
+            entityTypeOf: () => undefined,
+            blockOf: (index) => this.soundBlocks[index]
+        });
+        const id = played === undefined ? `nothing for ${name}` : `${played.id} ${roundVolume(played.volume)}`;
+        this.sounds.push(`${at.x} ${at.y} ${at.z} ${id}${source === undefined ? '' : ' predicted'}`);
+    }
+
+    /** The sounds played since the last call, and forgets them. */
+    public takeSounds(): readonly string[] {
+        const taken = this.sounds;
+        this.sounds = [];
+        return taken;
     }
 
     /** Empties the world and its tick lists, for the next circuit. */
@@ -137,6 +204,8 @@ export class ServerCircuit {
             onRedstoneUpdate: redstone.dispatch,
             shouldComputeRedstoneUpdate: redstone.shouldDispatch
         });
+        this.sounds = [];
+        this.soundBlocks.length = 0;
         this.state = {
             blocks: new Map(),
             blockEntities: new Map(),
@@ -183,7 +252,13 @@ export class ServerCircuit {
         };
         this.hooksOf(stored)?.dispatchFirst('onPlayerInteract', {
             block,
-            player: { identifier: 'minecraft:player', entityId: '1', position: { x: at.x, y: at.y + 1, z: at.z } },
+            // Java's dumper uses a player allocated without a constructor, whose yaw is 0, facing south.
+            player: {
+                identifier: 'minecraft:player',
+                entityId: '1',
+                position: { x: at.x, y: at.y + 1, z: at.z },
+                yaw: 0
+            },
             sneaking: false,
             face: 'up',
             faceLocation: { x: 0.5, y: 1, z: 0.5 },
