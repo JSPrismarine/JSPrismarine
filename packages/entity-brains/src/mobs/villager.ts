@@ -26,6 +26,7 @@ import {
     randomStroll,
     setEntityLookTarget,
     setLookAndInteract,
+    setWalkAndLookTargets,
     setWalkTargetAwayFrom,
     setWalkTargetFromLookTarget,
     strollAroundPoi,
@@ -50,7 +51,7 @@ import {
     VillagerBabiesSensor,
     VillagerHostilesSensor
 } from '../sensing/sensors.js';
-import type { BlockPos, BrainContext, BrainWorld, VillagerRaidEffect } from '../world.js';
+import type { BlockPos, BrainContext, BrainMob, BrainWorld, VillagerRaidEffect } from '../world.js';
 import {
     blockContaining,
     blockPosTracker,
@@ -837,6 +838,120 @@ export function wakeUp(): BehaviorControl {
     });
 }
 
+/** Whether two block positions are the same block. */
+const sameBlock = (a: BlockPos, b: BlockPos): boolean => a.x === b.x && a.y === b.y && a.z === b.z;
+
+/** The point-of-interest type at a block, if one is there. */
+const poiTypeAt = (world: BrainWorld, pos: BlockPos): string | undefined =>
+    world.pointsOfInterest(pos, 0, () => true).find((poi) => sameBlock(poi.pos, pos))?.type;
+
+/** A living villager near the body other than itself, with its profession and its brain. */
+interface NearbyVillager {
+    readonly mob: BrainMob;
+    readonly profession: VillagerProfession;
+}
+
+/** The living villagers the body remembers near it, nearest first, each with its brain. */
+const nearbyVillagers = (context: BrainContext): readonly NearbyVillager[] => {
+    const { body, world } = context;
+    const nearest = body.brain.getMemory(MemoryModuleTypes.NEAREST_LIVING_ENTITIES) ?? [];
+    return nearest.flatMap((entity) => {
+        if (entity.id === body.id || !entity.alive) return [];
+        const profession = world.villagerProfessionOf?.(entity);
+        const mob = profession === undefined ? undefined : world.brainMobOf?.(entity);
+        return mob === undefined ? [] : [{ mob, profession: villagerProfession(profession) }];
+    });
+};
+
+/**
+ * Java's `PoiCompetitorScan`: of the villagers near the body holding the same job site, with a
+ * profession that works there, the one with the most trading experience keeps it, and each
+ * other forgets it. A tie goes to the later of the two, so the body keeps the site only with
+ * more experience than every rival. A villager whose standing the host cannot read keeps its site.
+ * @javaSource PoiCompetitorScan.create
+ * @javaSource PoiCompetitorScan.competesForSameJobsite
+ * @javaSource PoiCompetitorScan.selectWinner
+ */
+export function poiCompetitorScan(): BehaviorControl {
+    return behavior('PoiCompetitorScan')
+        .present(MemoryModuleTypes.JOB_SITE)
+        .present(MemoryModuleTypes.NEAREST_LIVING_ENTITIES)
+        .build((context, jobSite) => {
+            const { body, world } = context;
+            const site = jobSite.get();
+            const type = poiTypeAt(world, site.pos);
+            if (type === undefined) return true;
+            // A host that cannot say what a trader earned keeps it out of the contest, so it never
+            // loses a site it may have the better claim to. Java always knows.
+            const experience = (mob: BrainMob) => world.villagerStanding?.(mob)?.experience;
+            const rivals = nearbyVillagers(context).filter(({ mob, profession }) => {
+                const theirs = mob.brain.getMemory(MemoryModuleTypes.JOB_SITE);
+                return (
+                    theirs !== undefined &&
+                    theirs.dimension === site.dimension &&
+                    sameBlock(theirs.pos, site.pos) &&
+                    profession.heldJobSite(type)
+                );
+            });
+            rivals.reduce<BrainMob>((winner, { mob }) => {
+                const mine = experience(winner);
+                const theirs = experience(mob);
+                if (mine === undefined || theirs === undefined) return winner;
+                const [kept, lost] = mine > theirs ? [winner, mob] : [mob, winner];
+                lost.brain.eraseMemory(MemoryModuleTypes.JOB_SITE);
+                return kept;
+            }, body);
+            return true;
+        });
+}
+
+/**
+ * Java's `YieldJobSite`: an unemployed adult walking to a job site gives it up to a villager near
+ * it whose profession works there, one that has no site to go to and either has no job site and
+ * can reach this one, or holds this very one. The body forgets the site and where it was going,
+ * and a neighbor with no job site takes the site as its own to walk to.
+ * @param profession - The body's own profession, which has to be none.
+ * @javaSource YieldJobSite.create
+ * @javaSource YieldJobSite.nearbyWantsJobsite
+ * @javaSource YieldJobSite.canReachPos
+ */
+export function yieldJobSite(profession: VillagerProfession, speedModifier: number): BehaviorControl {
+    return behavior('YieldJobSite')
+        .present(MemoryModuleTypes.POTENTIAL_JOB_SITE)
+        .absent(MemoryModuleTypes.JOB_SITE)
+        .present(MemoryModuleTypes.NEAREST_LIVING_ENTITIES)
+        .registered(MemoryModuleTypes.WALK_TARGET)
+        .registered(MemoryModuleTypes.LOOK_TARGET)
+        .build((context, potential) => {
+            const { body, world } = context;
+            if (body.baby || profession.id !== NO_PROFESSION.id) return false;
+            const { pos } = potential.get();
+            const type = poiTypeAt(world, pos);
+            if (type === undefined) return true;
+            const taker = nearbyVillagers(context).find(({ mob, profession: theirs }) => {
+                const brain = mob.brain;
+                if (brain.hasMemoryValue(MemoryModuleTypes.POTENTIAL_JOB_SITE) || !theirs.heldJobSite(type))
+                    return false;
+                const held = brain.getMemory(MemoryModuleTypes.JOB_SITE);
+                // A job site's point of interest is valid within one block of it.
+                return held === undefined ? mob.navigation.canReach(bottomCenterOf(pos), 1) : sameBlock(held.pos, pos);
+            });
+            if (taker === undefined) return true;
+            body.brain.eraseMemory(MemoryModuleTypes.WALK_TARGET);
+            body.brain.eraseMemory(MemoryModuleTypes.LOOK_TARGET);
+            potential.erase();
+            // Java's tickets name no holder, so the one the body took is the one the taker gives
+            // back when its walk ends. A host's tickets name theirs, so the claim moves with the site.
+            world.releasePoi(pos, body);
+            if (!taker.mob.brain.hasMemoryValue(MemoryModuleTypes.JOB_SITE)) {
+                world.claimPoi(pos, taker.mob);
+                setWalkAndLookTargets(taker.mob, blockPosTracker(pos), speedModifier, 1);
+                taker.mob.brain.setMemory(MemoryModuleTypes.POTENTIAL_JOB_SITE, { dimension: world.dimension, pos });
+            }
+            return true;
+        });
+}
+
 /** Java's `getCorePackage`, the one package every villager always runs. */
 export function corePackage(profession: VillagerProfession, speedModifier: number): readonly PrioritizedBehavior[] {
     return [
@@ -850,7 +965,7 @@ export function corePackage(profession: VillagerProfession, speedModifier: numbe
         [0, validateNearbyPoi(profession.heldJobSite, MemoryModuleTypes.JOB_SITE)],
         [0, validateNearbyPoi(profession.acquirableJobSite, MemoryModuleTypes.POTENTIAL_JOB_SITE)],
         [1, moveToTargetSink()],
-        [2, timedState('PoiCompetitorScan', 1)],
+        [2, poiCompetitorScan()],
         [3, timedState('LookAndFollowTradingPlayerSink', 1)],
         [5, goToWantedItem(speedModifier, false, 4)],
         [
@@ -863,7 +978,7 @@ export function corePackage(profession: VillagerProfession, speedModifier: numbe
             )
         ],
         [7, goToPotentialJobSite(speedModifier)],
-        [8, timedState('YieldJobSite', 1)],
+        [8, yieldJobSite(profession, speedModifier)],
         [
             10,
             acquirePoi(

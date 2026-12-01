@@ -1,5 +1,8 @@
 import type { EntityPosition } from '@jsprismarine/entities';
+import { MemoryModuleTypes } from '@jsprismarine/entity-brains';
+import { poiCompetitorScan } from '@jsprismarine/entity-brains/mobs/villager';
 import { isBedOccupied } from '@jsprismarine/prismarine/entity/data/bedSleep';
+import { brainMobOf } from '@jsprismarine/prismarine/entity/data/brainWorld';
 
 import type { BehaviorScenario } from '../behaviorScenarios.ts';
 import { serverContent } from '../serverStack.ts';
@@ -91,5 +94,46 @@ export const brainScenarios: readonly BehaviorScenario<EntitySubject>[] = [
             });
             return result;
         }
+    },
+    {
+        name: 'villager-job-site-contest',
+        java: 'Of two farmers holding one composter with equal trading experience, the one scanning for rivals gives the composter up and the other keeps it.',
+        reference: 'Java PoiCompetitorScan.create and selectWinner',
+        subjects: () => {
+            const villager = mappedEntity('minecraft:villager', 'core');
+            return villager === undefined ? [] : [villager];
+        },
+        idOf: (subject) => `${subject.javaId}/job-site-contest`,
+        covers: (subject) => subject.javaId,
+        aspects: () => ['java-activity:core'],
+        run: (subject) =>
+            inSandbox(subject.bedrock, 'air', ({ stack, entity }) => {
+                const { runtime, world } = stack;
+                const origin = blockOf(SANDBOX_ORIGIN);
+                const composter = { ...origin, x: origin.x + 1 };
+                world.setBlock(composter, 'minecraft:composter');
+                runtime.invalidateBlockCaches();
+                const rival = runtime.spawn(subject.bedrock, { ...SANDBOX_ORIGIN, x: SANDBOX_ORIGIN.x + 2 });
+                if (rival === undefined) return 'the server spawned no second villager';
+                const site = { dimension: world.world.level.dimension, pos: composter };
+                for (const villager of [entity, rival]) {
+                    runtime.setVillagerProfession(villager.body, 'minecraft:farmer');
+                    villager.brain?.setMemory(MemoryModuleTypes.JOB_SITE, site);
+                }
+                const brain = entity.brain;
+                if (brain === undefined || rival.brain === undefined) return 'a villager runs no brain';
+                const body = brainMobOf(entity, brain, runtime);
+                const seen = runtime.brainWorld().entityById?.(String(rival.id));
+                if (seen === undefined) return "the scanning villager's brain cannot see its rival";
+                brain.setMemory(MemoryModuleTypes.NEAREST_LIVING_ENTITIES, [seen]);
+
+                poiCompetitorScan().tryStart({ world: runtime.brainWorld(), body }, world.world.level.gameTime());
+
+                if (brain.hasMemoryValue(MemoryModuleTypes.JOB_SITE))
+                    return 'the scanning villager kept the composter on a tie';
+                return rival.brain.hasMemoryValue(MemoryModuleTypes.JOB_SITE)
+                    ? undefined
+                    : 'neither villager kept the composter';
+            })
     }
 ];

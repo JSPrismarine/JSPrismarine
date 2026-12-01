@@ -431,6 +431,12 @@ export interface BrainWorld {
     setVillagerProfession?(body: BrainMob, profession: string): void;
     /** A villager's trading level, from one, and the experience its trades earned it. */
     villagerStanding?(body: BrainMob): { readonly level: number; readonly experience: number } | undefined;
+    /**
+     * A villager's profession, such as `minecraft:farmer`, and `minecraft:none` for one without;
+     * undefined for an entity that is no villager. Java's `instanceof Villager` and
+     * `getVillagerData().profession()`, which the job-site contests read of a neighbor.
+     */
+    villagerProfessionOf?(entity: BrainEntity): string | undefined;
     /** Plays a sound event at a position, for the behaviors whose whole effect is a sound. */
     playSound(sound: string, pos: Vec3): void;
     /** Emits a game event at a position, which is what a warden's vibration listener hears. */

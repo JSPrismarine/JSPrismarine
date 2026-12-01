@@ -36,6 +36,7 @@ import { javaBlockTagsForBedrock } from '../../content/javaTags';
 import type { ContentTags } from '../../content/tags';
 import type { ContentEntity } from '../../content/world/adapter';
 import { isBedOccupied, sleepingVillagerIn } from './bedSleep';
+import { isJavaVillager } from './villagerProfession';
 import type { DataEntity } from './DataEntity';
 import { distance } from './DataEntity';
 import { setDoorOpen } from './doors';
@@ -622,6 +623,11 @@ export const brainWorldOf = (scene: EntityScene): BrainWorld => {
         villagerStanding: (body) => {
             const entity = scene.byId(Number(body.id));
             return entity === undefined ? undefined : scene.villagerStanding(entity.body);
+        },
+        villagerProfessionOf: (other) => {
+            const entity = scene.byId(Number(other.id));
+            if (entity === undefined || !isJavaVillager(entity)) return undefined;
+            return scene.villagerProfession(entity) ?? 'minecraft:none';
         },
         entityEvent: (body, event) => {
             // Java's villager happy event, which a client draws as green sparkles about the head.

@@ -14,6 +14,7 @@ import { overworldSkyDarken } from '../../world/skyDarken';
 import type { BodyBlocks } from './collision';
 import type { DataEntity } from './DataEntity';
 import { isSet } from './doors';
+import { isJavaVillager } from './villagerProfession';
 
 /**
  * How high a bed's mattress is, and how far above it a body lies, which together put a
@@ -66,8 +67,7 @@ export const isBedOccupied = (world: Pick<BedSleepWorld, 'blocks'>, at: ContentP
 };
 
 /**
- * The villager asleep in the bed at `bed`, if one is: Java's villager is the brain registered
- * under `minecraft:villager`, whatever identifier it spawns under here.
+ * The villager asleep in the bed at `bed`, if one is.
  * @javaSee ValidateNearbyPoi.bedIsOccupiedByVillager
  * @javaSee AbstractBedBlock.kickVillagerOutOfBed
  */
@@ -76,7 +76,7 @@ export const sleepingVillagerIn = (
     bed: ContentPosition
 ): DataEntity | undefined =>
     entitiesIn(bed, { x: bed.x + 1, y: bed.y + 1, z: bed.z + 1 }).find(
-        (entity) => entity.brainMob?.id === 'minecraft:villager' && entity.body.sleepingPos !== undefined
+        (entity) => isJavaVillager(entity) && entity.body.sleepingPos !== undefined
     );
 
 /** A cell's collision fills it, which is what Java's `isSuffocating` asks of a block a body would stand in. */

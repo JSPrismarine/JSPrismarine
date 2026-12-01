@@ -178,6 +178,8 @@ export interface EntityScene {
     villagerRestock(body: MobBody): void;
     /** Gives a villager a profession, `minecraft:none` for none, and builds its brain again for it. */
     setVillagerProfession(body: MobBody, profession: string): void;
+    /** A villager's profession, such as `minecraft:farmer`, or undefined for one with none. */
+    villagerProfession(entity: DataEntity): string | undefined;
     /** A villager's trading level and the experience its trades earned it. */
     villagerStanding(body: MobBody): { readonly level: number; readonly experience: number } | undefined;
     /** The Java points of interest of the accepted types near a position. */

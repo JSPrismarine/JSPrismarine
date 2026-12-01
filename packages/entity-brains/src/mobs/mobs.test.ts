@@ -37,10 +37,13 @@ import {
     farmTask,
     showTradesToPlayer,
     giveGiftToHero,
+    poiCompetitorScan,
     tradeWithVillager,
     VILLAGER,
     VILLAGER_SCHEDULE,
-    villagerMakeLove
+    villagerMakeLove,
+    villagerProfession,
+    yieldJobSite
 } from './villager.js';
 import {
     AngerManagement,
@@ -1453,6 +1456,119 @@ describe('the villager', () => {
     it('builds every package with the 0.5 base speed modifier', () => {
         expect(VILLAGER.baseSpeedModifier).toBe(0.5);
         expect(VILLAGER_SCHEDULE.periodTicks).toBe(24000);
+    });
+
+    describe('competing for a job site', () => {
+        const SITE = { x: 1, y: 64, z: 0 };
+
+        /** Two villagers near a composter, each knowing the other is there. */
+        const twoVillagers = () => {
+            const world = new TestWorld({ dayTime: 3000 });
+            world.addPoi(SITE, 'minecraft:farmer');
+            const first = spawn(VILLAGER_BRAIN, { world });
+            const second = spawn(VILLAGER_BRAIN, { world, position: { x: 2, y: 64, z: 0 } });
+            first.brain.setMemory(MemoryModuleTypes.NEAREST_LIVING_ENTITIES, [second.body]);
+            second.brain.setMemory(MemoryModuleTypes.NEAREST_LIVING_ENTITIES, [first.body]);
+            return { world, first, second };
+        };
+        const site = (world: TestWorld) => ({ dimension: world.dimension, pos: SITE });
+
+        it('leaves a job site two farmers hold to the one with more experience, and to the other on a tie', () => {
+            for (const [mine, theirs, kept] of [
+                [10, 5, 'first'],
+                [5, 10, 'second'],
+                [5, 5, 'second']
+            ] as const) {
+                const { world, first, second } = twoVillagers();
+                for (const { body, brain } of [first, second]) {
+                    world.professions.set(body.id, 'minecraft:farmer');
+                    brain.setMemory(MemoryModuleTypes.JOB_SITE, site(world));
+                }
+                world.experience.set(first.body.id, mine);
+                world.experience.set(second.body.id, theirs);
+
+                expect(poiCompetitorScan().tryStart(first.body.context, 0)).toBe(true);
+
+                expect(first.brain.hasMemoryValue(MemoryModuleTypes.JOB_SITE)).toBe(kept === 'first');
+                expect(second.brain.hasMemoryValue(MemoryModuleTypes.JOB_SITE)).toBe(kept === 'second');
+            }
+        });
+
+        it('keeps a rival out of the contest whose standing the host cannot read', () => {
+            const { world, first, second } = twoVillagers();
+            for (const { body, brain } of [first, second]) {
+                world.professions.set(body.id, 'minecraft:farmer');
+                brain.setMemory(MemoryModuleTypes.JOB_SITE, site(world));
+            }
+            world.experience.set(first.body.id, 10);
+            world.unknownStanding.add(second.body.id);
+
+            poiCompetitorScan().tryStart(first.body.context, 0);
+
+            expect(first.brain.hasMemoryValue(MemoryModuleTypes.JOB_SITE)).toBe(true);
+            expect(second.brain.hasMemoryValue(MemoryModuleTypes.JOB_SITE)).toBe(true);
+        });
+
+        it('leaves a rival alone whose profession does not work at the site', () => {
+            const { world, first, second } = twoVillagers();
+            world.professions.set(first.body.id, 'minecraft:farmer');
+            world.professions.set(second.body.id, 'minecraft:librarian');
+            for (const { brain } of [first, second]) brain.setMemory(MemoryModuleTypes.JOB_SITE, site(world));
+            world.experience.set(second.body.id, 10);
+
+            poiCompetitorScan().tryStart(first.body.context, 0);
+
+            expect(first.brain.hasMemoryValue(MemoryModuleTypes.JOB_SITE)).toBe(true);
+        });
+
+        it('gives a job site it walks to up to a farmer with none, who walks there instead', () => {
+            const { world, first, second } = twoVillagers();
+            world.professions.set(second.body.id, 'minecraft:farmer');
+            first.brain.setMemory(MemoryModuleTypes.POTENTIAL_JOB_SITE, site(world));
+            world.claimPoi(SITE, first.body);
+
+            const yielding = yieldJobSite(villagerProfession(undefined), 0.5);
+            expect(yielding.tryStart(first.body.context, 0)).toBe(true);
+
+            expect(first.brain.hasMemoryValue(MemoryModuleTypes.POTENTIAL_JOB_SITE)).toBe(false);
+            expect(first.brain.hasMemoryValue(MemoryModuleTypes.WALK_TARGET)).toBe(false);
+            expect(second.brain.getMemory(MemoryModuleTypes.POTENTIAL_JOB_SITE)?.pos).toEqual(SITE);
+            expect(second.brain.getMemory(MemoryModuleTypes.WALK_TARGET)?.target.currentBlockPosition()).toEqual(SITE);
+            // The ticket moves with the site, so the taker's walk ending frees it.
+            expect(world.pois[0]?.claimedBy).toBe(second.body.id);
+        });
+
+        it('gives a job site up to the farmer holding it, and keeps it from one that cannot reach it', () => {
+            const holder = twoVillagers();
+            holder.world.professions.set(holder.second.body.id, 'minecraft:farmer');
+            holder.first.brain.setMemory(MemoryModuleTypes.POTENTIAL_JOB_SITE, site(holder.world));
+            holder.second.brain.setMemory(MemoryModuleTypes.JOB_SITE, site(holder.world));
+            yieldJobSite(villagerProfession(undefined), 0.5).tryStart(holder.first.body.context, 0);
+            expect(holder.first.brain.hasMemoryValue(MemoryModuleTypes.POTENTIAL_JOB_SITE)).toBe(false);
+            expect(holder.second.brain.hasMemoryValue(MemoryModuleTypes.POTENTIAL_JOB_SITE)).toBe(false);
+
+            const stuck = twoVillagers();
+            stuck.world.professions.set(stuck.second.body.id, 'minecraft:farmer');
+            stuck.second.body.navigation.unreachable.push({ x: SITE.x + 0.5, y: SITE.y, z: SITE.z + 0.5 });
+            stuck.first.brain.setMemory(MemoryModuleTypes.POTENTIAL_JOB_SITE, site(stuck.world));
+            yieldJobSite(villagerProfession(undefined), 0.5).tryStart(stuck.first.body.context, 0);
+            expect(stuck.first.brain.getMemory(MemoryModuleTypes.POTENTIAL_JOB_SITE)?.pos).toEqual(SITE);
+        });
+
+        it('never yields as a villager with a profession, or to a neighbor of another trade', () => {
+            const employed = twoVillagers();
+            employed.world.professions.set(employed.second.body.id, 'minecraft:farmer');
+            employed.first.brain.setMemory(MemoryModuleTypes.POTENTIAL_JOB_SITE, site(employed.world));
+            const asFarmer = yieldJobSite(villagerProfession('minecraft:farmer'), 0.5);
+            expect(asFarmer.tryStart(employed.first.body.context, 0)).toBe(false);
+            expect(employed.first.brain.hasMemoryValue(MemoryModuleTypes.POTENTIAL_JOB_SITE)).toBe(true);
+
+            const other = twoVillagers();
+            other.world.professions.set(other.second.body.id, 'minecraft:librarian');
+            other.first.brain.setMemory(MemoryModuleTypes.POTENTIAL_JOB_SITE, site(other.world));
+            yieldJobSite(villagerProfession(undefined), 0.5).tryStart(other.first.body.context, 0);
+            expect(other.first.brain.hasMemoryValue(MemoryModuleTypes.POTENTIAL_JOB_SITE)).toBe(true);
+        });
     });
 
     describe('in bed', () => {
