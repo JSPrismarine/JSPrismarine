@@ -59,6 +59,7 @@ export type WorldBlockGroup = Pick<
     | 'runtimeIdAt'
     | 'light'
     | 'skyLight'
+    | 'blockLight'
     | 'lightReady'
     | 'isLoaded'
     | 'surfaceY'
@@ -294,6 +295,10 @@ export const worldContentGroups = (options: WorldContentGroupOptions): WorldCont
         skyLight: (at) => {
             const systems = live().getSystems();
             return systems.getSkyLight?.(at.x, at.y, at.z) ?? systems.lighting.getSkyLight(at.x, at.y, at.z);
+        },
+        blockLight: (at) => {
+            const systems = live().getSystems();
+            return systems.getBlockLight?.(at.x, at.y, at.z) ?? systems.lighting.getBlockLight(at.x, at.y, at.z);
         },
         // A chunk that is not in memory has no light to wait for and takes no spawn either.
         lightReady: (chunkX, chunkZ) => {

@@ -425,6 +425,8 @@ export interface TestWorldOptions {
      * default, because a sky makes daylight burn the mobs that burn in it.
      */
     readonly skyLight?: boolean;
+    /** The block light every position reports when {@link skyLight} is on; 0 by default. */
+    readonly blockLight?: number;
 }
 
 /** A flat stone world with air above it, and a recording host. */
@@ -622,9 +624,15 @@ export class TestEntityWorld {
                 executeEntityEvent: (at, source, name) => this.entityEvents.push({ at, source, name }),
                 light: (at) =>
                     this.options.lightLevel ??
-                    (at.y <= FLOOR_Y ? 0 : this.options.skyLight === true ? this.shadedSkyLight(at) : 15),
+                    Math.max(
+                        this.options.blockLight ?? 0,
+                        at.y <= FLOOR_Y ? 0 : this.options.skyLight === true ? this.shadedSkyLight(at) : 15
+                    ),
                 ...(this.options.skyLight === true
-                    ? { skyLight: (at: ContentPosition) => (at.y > FLOOR_Y && !this.roofed(at) ? 15 : 0) }
+                    ? {
+                          skyLight: (at: ContentPosition) => (at.y > FLOOR_Y && !this.roofed(at) ? 15 : 0),
+                          blockLight: () => this.options.blockLight ?? 0
+                      }
                     : {}),
                 power: () => 0,
                 isLoaded: () => true,

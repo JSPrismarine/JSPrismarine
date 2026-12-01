@@ -137,6 +137,27 @@ describe('entityContentGroups', () => {
     });
 
     describe('through the content world views', () => {
+        describe('the light a monster spawn rule compares', () => {
+            const lightAt = (dayTime: number, options: { blockLight?: number; weather?: 'thunder' } = {}) => {
+                const world = new TestEntityWorld({ skyLight: true, dayTime, blockLight: options.blockLight });
+                if (options.weather !== undefined) world.weather = options.weather;
+                return viewsOf(entityFixture(world)).spawnWorld.skyDarkenedLight?.(GROUND);
+            };
+
+            it('is the full sky at noon and the darkened sky at midnight', () => {
+                expect(lightAt(6000)).toBe(15);
+                expect(lightAt(18000)).toBe(4);
+            });
+
+            it('keeps a torch’s light however dark the sky gets', () => {
+                expect(lightAt(18000, { blockLight: 12 })).toBe(12);
+            });
+
+            it('darkens the sky by ten in a thunderstorm, even at noon', () => {
+                expect(lightAt(6000, { weather: 'thunder' })).toBe(5);
+            });
+        });
+
         it('satisfies every projection the content packages were built against', () => {
             const world = new TestEntityWorld({
                 players: [{ id: 7, identifier: 'minecraft:player', position: GROUND }]
