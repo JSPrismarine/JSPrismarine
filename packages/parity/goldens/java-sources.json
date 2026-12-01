@@ -934,6 +934,7 @@
         "SetHiddenState.create": "net/minecraft/world/entity/ai/behavior/SetHiddenState.create(II)Lnet/minecraft/world/entity/ai/behavior/BehaviorControl;",
         "SetWalkTargetAwayFrom.pos": "net/minecraft/world/entity/ai/behavior/SetWalkTargetAwayFrom.pos(Lnet/minecraft/world/entity/ai/memory/MemoryModuleType;FIZ)Lnet/minecraft/world/entity/ai/behavior/BehaviorControl;",
         "SetWalkTargetFromAttackTargetIfTargetOutOfReach.PROJECTILE_ATTACK_RANGE_BUFFER": "net/minecraft/world/entity/ai/behavior/SetWalkTargetFromAttackTargetIfTargetOutOfReach.PROJECTILE_ATTACK_RANGE_BUFFER",
+        "SetWalkTargetFromBlockMemory.create": "net/minecraft/world/entity/ai/behavior/SetWalkTargetFromBlockMemory.create(Lnet/minecraft/world/entity/ai/memory/MemoryModuleType;FIII)Lnet/minecraft/world/entity/ai/behavior/OneShot;",
         "ShelfBlock.getStateForPlacement": "net/minecraft/world/level/block/ShelfBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;",
         "ShelfMushroomBlock.canSurvive": "net/minecraft/world/level/block/ShelfMushroomBlock.canSurvive(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;)Z",
         "ShelfMushroomBlock.getStateForPlacement": "net/minecraft/world/level/block/ShelfMushroomBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;",
@@ -2290,6 +2291,9 @@
         "net/minecraft/world/entity/ai/behavior/SetWalkTargetFromAttackTargetIfTargetOutOfReach.PROJECTILE_ATTACK_RANGE_BUFFER": {
             "26.3": "sha256:7dde1ef53c3f2bdd8308a94aa0b70c7315cb87d19123e01b2d608241c8d65cb4",
             "26.4-pre-1": "sha256:7dde1ef53c3f2bdd8308a94aa0b70c7315cb87d19123e01b2d608241c8d65cb4"
+        },
+        "net/minecraft/world/entity/ai/behavior/SetWalkTargetFromBlockMemory.create(Lnet/minecraft/world/entity/ai/memory/MemoryModuleType;FIII)Lnet/minecraft/world/entity/ai/behavior/OneShot;": {
+            "26.3": "sha256:fdc402d62bd620a2caf664ff262e65c3490db4fe40ce764b5f0a50b905c1e53a"
         },
         "net/minecraft/world/entity/ai/behavior/SleepInBed.canStillUse(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/LivingEntity;J)Z": {
             "26.3": "sha256:17bf293b228b8fc4f6996b7d5d99601decd4ffb6c3f7b37360fdf4372583bd9f"

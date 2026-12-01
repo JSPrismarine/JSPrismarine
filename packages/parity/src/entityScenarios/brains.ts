@@ -96,6 +96,38 @@ export const brainScenarios: readonly BehaviorScenario<EntitySubject>[] = [
         }
     },
     {
+        name: 'villager-walks-to-bed',
+        java: 'A villager resting at night walks to the bed it claimed a few blocks away and lies down in it.',
+        reference: 'Java SetWalkTargetFromBlockMemory.create, as VillagerGoalPackages.getRestPackage builds it',
+        subjects: () => {
+            const villager = mappedEntity('minecraft:villager', 'rest');
+            return villager === undefined ? [] : [villager];
+        },
+        idOf: (subject) => `${subject.javaId}/walk-to-bed`,
+        covers: (subject) => subject.javaId,
+        aspects: () => ['java-activity:rest'],
+        run: (subject) =>
+            inSandbox(subject.bedrock, 'air', ({ stack, entity, tick }) => {
+                const { world } = stack;
+                // Four blocks east, past the one block a walk to it counts as close enough.
+                const origin = blockOf(SANDBOX_ORIGIN);
+                const head = { ...origin, x: origin.x + 4 };
+                world.setBlock(head, 'minecraft:bed', { direction: 1, head_piece_bit: true, occupied_bit: false });
+                world.setBlock({ ...head, x: head.x + 1 }, 'minecraft:bed', {
+                    direction: 1,
+                    head_piece_bit: false,
+                    occupied_bit: false
+                });
+                stack.runtime.invalidateBlockCaches();
+                world.advance((13_000 - (world.world.level.dayTime() % 24_000) + 24_000) % 24_000);
+                tick(200);
+                const bed = entity.body.sleepingPos;
+                return bed !== undefined && bed.x === head.x && bed.y === head.y && bed.z === head.z
+                    ? undefined
+                    : 'it never walked to the bed it claimed four blocks away';
+            })
+    },
+    {
         name: 'villager-job-site-contest',
         java: 'Of two farmers holding one composter with equal trading experience, the one scanning for rivals gives the composter up and the other keeps it.',
         reference: 'Java PoiCompetitorScan.create and selectWinner',

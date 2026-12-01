@@ -57,9 +57,11 @@ import {
     blockPosTracker,
     bottomCenterOf,
     closerToCenterThan,
+    distanceManhattan,
     distanceSquared,
     EntityCondition,
-    entityTracker
+    entityTracker,
+    walkTarget
 } from '../world.js';
 
 /** The named constants of `VillagerGoalPackages`. */
@@ -432,36 +434,64 @@ function validateNearbyPoi(poiType: (type: string) => boolean, memory: typeof Me
         });
 }
 
-/** Java's `SetWalkTargetFromBlockMemory`: walks towards a remembered block, now and then. */
+/** How many positions {@link setWalkTargetFromBlockMemory} draws toward a far block before it gives the block up. */
+const FAR_POI_DRAWS = 1000;
+
+/**
+ * Java's `SetWalkTargetFromBlockMemory`: walks to a remembered block, such as a villager's bed at
+ * night. Past `tooFarDistance` it walks to a position drawn toward the block, and it gives the
+ * block up, releasing its ticket, when the block is in another dimension, when no draw lands
+ * within that distance, or when the walk has failed to reach its target for longer than
+ * `tooLongUnreachableDuration` ticks. Every distance is a Manhattan one between block positions.
+ *
+ * Java draws with `DefaultRandomPos.getPosTowards(mob, 15, 7, target, π/2)`; the draw here is
+ * {@link BrainWorld.randomPos}'s land draw toward the block, which has no angle limit.
+ * @javaSource SetWalkTargetFromBlockMemory.create
+ */
 function setWalkTargetFromBlockMemory(
     memory: typeof MemoryModuleTypes.HOME,
     speedModifier: number,
-    closeEnough: number,
-    maxDistFromPoi: number,
-    maxDistToPoi: number
+    closeEnoughDist: number,
+    tooFarDistance: number,
+    tooLongUnreachableDuration: number
 ): BehaviorControl {
-    let nextOkStartTime = 0;
     return behavior('SetWalkTargetFromBlockMemory')
-        .registered(MemoryModuleTypes.WALK_TARGET)
+        .registered(MemoryModuleTypes.CANT_REACH_WALK_TARGET_SINCE)
+        .absent(MemoryModuleTypes.WALK_TARGET)
         .present(memory)
-        .build((context, walkTarget, poi) => {
+        .build((context, cantReachSince, walk, poi) => {
             const target = poi.get();
-            if (target.dimension !== context.world.dimension) {
-                return false;
-            }
-            const distanceSqr = distanceSquared(bottomCenterOf(target.pos), context.body.position);
-            if (distanceSqr > maxDistToPoi ** 2) {
-                return false;
-            }
-            if (distanceSqr <= maxDistFromPoi ** 2) {
-                return false;
-            }
-            const timestamp = context.world.gameTime();
-            if (timestamp <= nextOkStartTime) {
+            const now = context.world.gameTime();
+            const since = cantReachSince.tryGet();
+            const giveUp = (): true => {
+                if (target.dimension === context.world.dimension) context.world.releasePoi(target.pos, context.body);
+                poi.erase();
+                cantReachSince.set(now);
                 return true;
+            };
+            if (target.dimension !== context.world.dimension) return giveUp();
+            if (since !== undefined && now - since > tooLongUnreachableDuration) return giveUp();
+            const at = blockContaining(context.body.position);
+            const distance = distanceManhattan(target.pos, at);
+            if (distance > tooFarDistance) {
+                const towards = bottomCenterOf(target.pos);
+                for (let draw = 0; draw < FAR_POI_DRAWS; draw++) {
+                    const drawn = context.world.randomPos(context.body, {
+                        xzRange: 15,
+                        yRange: 7,
+                        medium: 'land',
+                        towards
+                    });
+                    if (drawn !== undefined && distanceManhattan(blockContaining(drawn), at) <= tooFarDistance) {
+                        walk.set(walkTarget(drawn, speedModifier, closeEnoughDist));
+                        return true;
+                    }
+                }
+                return giveUp();
             }
-            walkTarget.set({ target: blockPosTracker(target.pos), speedModifier, closeEnoughDist: closeEnough });
-            nextOkStartTime = timestamp + 100;
+            if (distance > closeEnoughDist) {
+                walk.set(walkTarget(target.pos, speedModifier, closeEnoughDist));
+            }
             return true;
         });
 }

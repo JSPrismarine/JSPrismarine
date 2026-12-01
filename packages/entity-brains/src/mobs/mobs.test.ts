@@ -1600,6 +1600,25 @@ describe('the villager', () => {
             expect(body.isSleeping()).toBe(true);
         });
 
+        it('walks to the bed it claimed from blocks away at night, and gives it up once it cannot get there', () => {
+            const away = besideItsBed();
+            away.body.position = { x: 5.5, y: 64, z: 0.5 };
+            run(away.body, VILLAGER_BRAIN, 1);
+            expect(away.brain.isActive(Activities.REST)).toBe(true);
+            expect(away.brain.getMemory(MemoryModuleTypes.WALK_TARGET)?.target.currentBlockPosition()).toEqual(BED);
+
+            // No point of interest left at the bed, so nothing claims it again in the same tick.
+            const world = new TestWorld({ dayTime: 13_000, gameTime: 1000 });
+            world.setBlock(BED, 'minecraft:red_bed', BED_TAGS);
+            const stuck = spawn(VILLAGER_BRAIN, { world });
+            stuck.body.position = { x: 5.5, y: 64, z: 0.5 };
+            stuck.brain.setMemory(MemoryModuleTypes.HOME, { dimension: world.dimension, pos: BED });
+            stuck.brain.setMemory(MemoryModuleTypes.CANT_REACH_WALK_TARGET_SINCE, 1000 - 1201);
+            run(stuck.body, VILLAGER_BRAIN, 1);
+            expect(stuck.brain.hasMemoryValue(MemoryModuleTypes.HOME)).toBe(false);
+            expect(stuck.brain.getMemory(MemoryModuleTypes.CANT_REACH_WALK_TARGET_SINCE)).toBe(1000);
+        });
+
         it('gets up when the schedule leaves rest, and stays up for 100 ticks after it woke', () => {
             const { world, body, brain } = besideItsBed();
             run(body, VILLAGER_BRAIN, 1);
