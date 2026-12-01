@@ -133,6 +133,22 @@ const RESPAWN_PREPARE_TICKS = 100;
 const RESPAWN_PILLAR_TICKS = 40;
 /** Java waits 100 ticks while the dragon is summoned. */
 const RESPAWN_SUMMON_TICKS = 100;
+/** The summoning ticks from which the dragon growls on every tick until it spawns. */
+const RESPAWN_SUMMON_GROWL_FROM = 80;
+/** How far above and below the pillar's top a reset clears, Java's box of `getHeight()` ± 10. */
+const PILLAR_RESET_REACH = 10;
+/**
+ * The growl Java's level event 3001 plays: the dragon's growl at volume 64 and a pitch from 0.8
+ * to 1.1, which a Java client picks and a named sound carries for both editions.
+ */
+const DRAGON_GROWL = 'minecraft:entity.ender_dragon.growl';
+const DRAGON_GROWL_VOLUME = 64;
+/**
+ * How far from (0, 128, 0) a player is sent the growl: `ServerLevel.levelEvent` broadcasts to
+ * the players within 64 blocks, which reaches the exit portal from the arena's center.
+ * @javaSee ServerLevel.levelEvent(Lnet/minecraft/world/entity/Entity;ILnet/minecraft/core/BlockPos;I)V
+ */
+const LEVEL_EVENT_RADIUS = 64;
 
 const DRAGON_IDENTIFIER = 'minecraft:ender_dragon';
 const CRYSTAL_IDENTIFIER = 'minecraft:ender_crystal';
@@ -519,10 +535,14 @@ export class DragonFight {
                 this.setRespawnCrystalBeam(DRAGON_SPAWN);
                 this.setRespawnStage('preparing_to_summon_pillars');
                 return;
-            case 'preparing_to_summon_pillars':
+            case 'preparing_to_summon_pillars': {
+                // Java's `DragonRespawnStage.PREPARING_TO_SUMMON_PILLARS` growls on these ticks.
+                const time = this.fight.respawnTime;
+                if (time === 0 || time === 50 || time === 51 || time === 52 || time >= 95) this.growl();
                 this.fight.respawnTime += 1;
                 if (this.fight.respawnTime >= RESPAWN_PREPARE_TICKS) this.setRespawnStage('summoning_pillars');
                 return;
+            }
             case 'summoning_pillars': {
                 const spikes = endSpikesForSeed(this.world.getSeed());
                 const time = this.fight.respawnTime;
@@ -552,12 +572,30 @@ export class DragonFight {
                 }
                 return;
             }
-            case 'summoning_dragon':
-                this.setRespawnCrystalBeam(DRAGON_SPAWN);
+            case 'summoning_dragon': {
+                // Java's `DragonRespawnStage.SUMMONING_DRAGON` growls for its first five ticks,
+                // the first of which aims the beams instead, and for its last twenty.
+                const time = this.fight.respawnTime;
+                if (time === 0) this.setRespawnCrystalBeam(DRAGON_SPAWN);
+                else if (time < 5 || time >= RESPAWN_SUMMON_GROWL_FROM) this.growl();
                 this.fight.respawnTime += 1;
                 if (this.fight.respawnTime >= RESPAWN_SUMMON_TICKS) this.finishRespawn();
                 return;
+            }
         }
+    }
+
+    /** Plays the dragon's growl over the arena's center, as Java's level event 3001 does. */
+    private growl(): void {
+        this.world.playNamedSoundAt(
+            new Vector3(DRAGON_SPAWN.x + 0.5, DRAGON_SPAWN.y + 0.5, DRAGON_SPAWN.z + 0.5),
+            DRAGON_GROWL,
+            {
+                volume: DRAGON_GROWL_VOLUME,
+                pitch: 0.8 + this.world.getServer().getRandom()() * 0.3,
+                radius: LEVEL_EVENT_RADIUS
+            }
+        );
     }
 
     /** Saves the next phase and resets its phase-local clock. */
@@ -616,6 +654,10 @@ export class DragonFight {
     /**
      * Clears one pillar, emits its power-five blast, and rebuilds it with a protected crystal.
      * The caller has checked that the pillar's chunks are loaded.
+     *
+     * Only the box ten blocks around the pillar's top is cleared: the rebuild lays obsidian down
+     * to the world's floor inside the pillar's radius and leaves the island around it standing.
+     * @javaSource DragonRespawnStage$3.tick
      */
     private resetSpike(spike: EndSpike): void {
         const minX = spike.centerX - 10;
@@ -636,17 +678,16 @@ export class DragonFight {
         }
 
         const features = fightFeatureWorld(this.world);
-        const maxY = spike.height + 10;
         for (let x = minX; x <= maxX; x += 1) {
             for (let z = minZ; z <= maxZ; z += 1) {
-                for (let y = this.world.getDimension().minY; y <= maxY; y += 1) {
+                for (let y = spike.height - PILLAR_RESET_REACH; y <= spike.height + PILLAR_RESET_REACH; y += 1) {
                     if (this.world.loadedBlockAt(x, y, z)?.name === 'minecraft:air') continue;
                     features.setBlock({ x, y, z }, blockState('minecraft:air'));
                 }
             }
         }
 
-        explode(this.world, new Vector3(spike.centerX + 0.5, spike.height + 1, spike.centerZ + 0.5), {
+        explode(this.world, new Vector3(spike.centerX + 0.5, spike.height, spike.centerZ + 0.5), {
             power: 5
         });
         endSpike([spike], true, DRAGON_SPAWN).place(features, new LegacyRandomSource(this.world.getSeed()), {

@@ -376,6 +376,7 @@
         "DragonFlightHistory.record": "net/minecraft/world/entity/boss/enderdragon/DragonFlightHistory.record(DF)V",
         "DragonHoldingPatternPhase.findNewTarget": "net/minecraft/world/entity/boss/enderdragon/phases/DragonHoldingPatternPhase.findNewTarget(Lnet/minecraft/server/level/ServerLevel;)V",
         "DragonLandingApproachPhase.findNewTarget": "net/minecraft/world/entity/boss/enderdragon/phases/DragonLandingApproachPhase.findNewTarget(Lnet/minecraft/server/level/ServerLevel;)V",
+        "DragonRespawnStage$3.tick": "net/minecraft/world/level/dimension/end/DragonRespawnStage$3.tick(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/level/dimension/end/EnderDragonFight;Ljava/util/List;I)V",
         "DragonSittingAttackingPhase.ROAR_DURATION": "net/minecraft/world/entity/boss/enderdragon/phases/DragonSittingAttackingPhase.ROAR_DURATION",
         "DragonSittingFlamingPhase.doServerTick": "net/minecraft/world/entity/boss/enderdragon/phases/DragonSittingFlamingPhase.doServerTick(Lnet/minecraft/server/level/ServerLevel;)V",
         "DragonSittingFlamingPhase.FLAME_DURATION": "net/minecraft/world/entity/boss/enderdragon/phases/DragonSittingFlamingPhase.FLAME_DURATION",
@@ -5160,6 +5161,9 @@
         "net/minecraft/world/level/dimension/DimensionType.getTeleportationScale(Lnet/minecraft/world/level/dimension/DimensionType;Lnet/minecraft/world/level/dimension/DimensionType;)D": {
             "26.3": "sha256:7d0dca5bf09715230458e04ccd2e3a9cef3d65c09f034effaed648bec4365c46",
             "26.4-pre-1": "sha256:7d0dca5bf09715230458e04ccd2e3a9cef3d65c09f034effaed648bec4365c46"
+        },
+        "net/minecraft/world/level/dimension/end/DragonRespawnStage$3.tick(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/level/dimension/end/EnderDragonFight;Ljava/util/List;I)V": {
+            "26.3": "sha256:40708edb0b4a31d55c58b1b2ca3b982abb084b604d83f56e124b4f4caeb0d980"
         },
         "net/minecraft/world/level/Level.isBrightOutside()Z": {
             "26.3": "sha256:0cffcc6fe02b4ca07b1d0e63fe383760f4609a20830699d6fff991845109c15f",

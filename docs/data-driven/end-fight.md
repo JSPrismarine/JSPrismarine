@@ -38,9 +38,14 @@ Place four end crystals on obsidian or bedrock at the four cardinal positions, t
 the exit portal's center. The block above each base must be air, and the crystal's spawn volume
 must be clear of entities. A valid arrangement starts the saved respawn sequence: the crystals
 beam toward the center, each of the ten pillars resets over 40 ticks, and the dragon is summoned
-after the final 100-tick phase. The full sequence takes 601 game ticks. Destroying a driving
-crystal aborts the sequence and restores the active exit podium. A reload resumes only while all
-four saved crystals are present.
+after the final 100-tick phase. The full sequence takes 601 game ticks. A pillar reset clears
+the space around the pillar's top, explodes there, and rebuilds the pillar and its crystal, as
+Java's does. The rebuild also clears the pillar's square above the main island's usual surface
+height, so a block built there beside the pillar goes, but the island's ground stays. The dragon
+growls on the ticks Java's sequence does, while the pillars wait to move and while the dragon is
+summoned, and players within Java's level event range of the arena's center hear it. Destroying a
+driving crystal aborts the sequence and restores the active exit podium. A reload resumes only
+while all four saved crystals are present.
 
 Each kill places one of the twenty gateways that ring the main island. Stepping into one sends you
 to an outer island, which the first trip finds or builds along with a gateway back; see

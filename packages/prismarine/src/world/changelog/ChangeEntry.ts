@@ -204,6 +204,8 @@ export interface OccurrenceKinds {
         readonly pitch: number;
         /** The player whose click made it, whose Java client plays it itself, or null. */
         readonly madeBy: EntityId | null;
+        /** How far away, in blocks, players are sent it, when not the usual sound radius. */
+        readonly radius?: number;
     }>;
     /** A particle effect by its identifier, such as `minecraft:crop_growth_emitter`, at a point. */
     'named-particle': OccurrenceShape<{
