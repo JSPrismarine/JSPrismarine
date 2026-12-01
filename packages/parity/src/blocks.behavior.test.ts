@@ -72,6 +72,7 @@ import { FAMILIES } from './families.ts';
 import { javaOperations, pinnedJavaClass, pinnedJavaClassFile } from './javaClassFile.ts';
 import type { JavaMethod } from './javaClassFile.ts';
 import { createCircuit } from './blockScenarios/circuit.ts';
+import { circuitScenarios } from './blockScenarios/circuitVectors.ts';
 import { creativeBreakScenarios } from './blockScenarios/creativeBreak.ts';
 import { blockPropertyScenarios, hasMapColor, javaBlockRows } from './blockScenarios/properties.ts';
 import {
@@ -3298,7 +3299,8 @@ describeFamily(FAMILIES.blocksBehavior, REFERENCES_NEEDED, () => {
             import.meta.filename,
             scenarioGroup(scenarios),
             scenarioGroup(blockPropertyScenarios),
-            scenarioGroup(creativeBreakScenarios)
+            scenarioGroup(creativeBreakScenarios),
+            scenarioGroup(circuitScenarios)
         );
 
         reportCoverage(

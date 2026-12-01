@@ -490,6 +490,116 @@
             "reason": "Bedrock has no counterpart for Java's potent_sulfur block entity, so the block it maps to carries none.",
             "reference": "Java EntityBlock.newBlockEntity and LevelChunk.setBlockState"
         },
+        "circuit-vectors:activator-rail-line": {
+            "kind": "defect",
+            "reason": "A redstone circuit does, game tick by game tick, what Java's own components did with the same blocks set, used and removed in the same order: dust, torches, repeaters, comparators, observers, lamps, buttons, levers, pistons, rails, note blocks, doors, dispensers, hoppers, copper bulbs and tripwire. Observed: 3 of 7 steps differ, first after fill 2 1 5 12 1 5 minecraft:activator_rail[powered=false,shape=east_west,waterlogged=false]: 3 1 5 is minecraft:activator_rail[powered=false,shape=east_west,waterlogged=false], Java minecraft:activator_rail[powered=true,shape=east_west,waterlogged=false]; 4 1 5 is minecraft:activator_rail[powered=false,shape=east_west,waterlogged=false], Java minecraft:activator_rail[powered=true,shape=east_west,waterlogged=false]; 5 1 5 is minecraft:activator_rail[powered=false,shape=east_west,waterlogged=false], Java minecraft:activator_rail[powered=true,shape=east_west,waterlogged=false].",
+            "reference": "packages/block-behaviors/vectors/26.3/circuit.json, Java's block classes run tick by tick against the pinned server jar"
+        },
+        "circuit-vectors:button-powers-attached-block": {
+            "kind": "defect",
+            "reason": "A redstone circuit does, game tick by game tick, what Java's own components did with the same blocks set, used and removed in the same order: dust, torches, repeaters, comparators, observers, lamps, buttons, levers, pistons, rails, note blocks, doors, dispensers, hoppers, copper bulbs and tripwire. Observed: 24 of 30 steps differ, first after use 5 1 4: 5 1 6 is minecraft:redstone_lamp[lit=false], Java minecraft:redstone_lamp[lit=true]; 5 2 5 is minecraft:redstone_lamp[lit=false], Java minecraft:redstone_lamp[lit=true]; 6 1 5 is minecraft:redstone_wire[east=side,north=side,power=0,south=side,west=side], Java minecraft:redstone_wire[east=side,north=side,power=15,south=side,west=side].",
+            "reference": "packages/block-behaviors/vectors/26.3/circuit.json, Java's block classes run tick by tick against the pinned server jar"
+        },
+        "circuit-vectors:comparator-compare": {
+            "kind": "defect",
+            "reason": "A redstone circuit does, game tick by game tick, what Java's own components did with the same blocks set, used and removed in the same order: dust, torches, repeaters, comparators, observers, lamps, buttons, levers, pistons, rails, note blocks, doors, dispensers, hoppers, copper bulbs and tripwire. Observed: 8 of 25 steps differ, first after set 5 1 4 minecraft:redstone_wire and 2 game ticks: 5 1 5 is minecraft:comparator[facing=west,mode=compare,powered=false], Java minecraft:comparator[facing=west,mode=compare,powered=true]; 6 1 5 is minecraft:redstone_wire[east=side,north=none,power=0,south=none,west=side], Java minecraft:redstone_wire[east=side,north=none,power=13,south=none,west=side]; 7 1 5 is minecraft:redstone_wire[east=side,north=none,power=0,south=none,west=side], Java minecraft:redstone_wire[east=side,north=none,power=12,south=none,west=side].",
+            "reference": "packages/block-behaviors/vectors/26.3/circuit.json, Java's block classes run tick by tick against the pinned server jar"
+        },
+        "circuit-vectors:comparator-reads-cauldron": {
+            "kind": "defect",
+            "reason": "A redstone circuit does, game tick by game tick, what Java's own components did with the same blocks set, used and removed in the same order: dust, torches, repeaters, comparators, observers, lamps, buttons, levers, pistons, rails, note blocks, doors, dispensers, hoppers, copper bulbs and tripwire. Observed: 10 of 17 steps differ, first after fill 6 1 5 9 1 5 minecraft:redstone_wire and 2 game ticks: 5 1 5 is minecraft:comparator[facing=west,mode=compare,powered=false], Java minecraft:comparator[facing=west,mode=compare,powered=true]; 6 1 5 is minecraft:redstone_wire[east=side,north=none,power=0,south=none,west=side], Java minecraft:redstone_wire[east=side,north=none,power=1,south=none,west=side].",
+            "reference": "packages/block-behaviors/vectors/26.3/circuit.json, Java's block classes run tick by tick against the pinned server jar"
+        },
+        "circuit-vectors:comparator-through-block": {
+            "kind": "defect",
+            "reason": "A redstone circuit does, game tick by game tick, what Java's own components did with the same blocks set, used and removed in the same order: dust, torches, repeaters, comparators, observers, lamps, buttons, levers, pistons, rails, note blocks, doors, dispensers, hoppers, copper bulbs and tripwire. Observed: 8 of 13 steps differ, first after fill 6 1 5 15 1 5 minecraft:redstone_wire and 2 game ticks: 5 1 5 is minecraft:comparator[facing=west,mode=compare,powered=false], Java minecraft:comparator[facing=west,mode=compare,powered=true]; 6 1 5 is minecraft:redstone_wire[east=side,north=none,power=0,south=none,west=side], Java minecraft:redstone_wire[east=side,north=none,power=10,south=none,west=side]; 7 1 5 is minecraft:redstone_wire[east=side,north=none,power=0,south=none,west=side], Java minecraft:redstone_wire[east=side,north=none,power=9,south=none,west=side].",
+            "reference": "packages/block-behaviors/vectors/26.3/circuit.json, Java's block classes run tick by tick against the pinned server jar"
+        },
+        "circuit-vectors:hopper-lock": {
+            "kind": "defect",
+            "reason": "A redstone circuit does, game tick by game tick, what Java's own components did with the same blocks set, used and removed in the same order: dust, torches, repeaters, comparators, observers, lamps, buttons, levers, pistons, rails, note blocks, doors, dispensers, hoppers, copper bulbs and tripwire. Observed: 6 of 8 steps differ, first after use 4 1 5: 5 1 5 is minecraft:hopper[enabled=true,facing=down], Java minecraft:hopper[enabled=false,facing=down].",
+            "reference": "packages/block-behaviors/vectors/26.3/circuit.json, Java's block classes run tick by tick against the pinned server jar"
+        },
+        "circuit-vectors:note-block": {
+            "kind": "defect",
+            "reason": "A redstone circuit does, game tick by game tick, what Java's own components did with the same blocks set, used and removed in the same order: dust, torches, repeaters, comparators, observers, lamps, buttons, levers, pistons, rails, note blocks, doors, dispensers, hoppers, copper bulbs and tripwire. Observed: 3 of 8 steps differ, first after use 4 1 5: 5 1 5 is minecraft:note_block[instrument=harp,note=0,powered=false], Java minecraft:note_block[instrument=harp,note=0,powered=true].",
+            "reference": "packages/block-behaviors/vectors/26.3/circuit.json, Java's block classes run tick by tick against the pinned server jar"
+        },
+        "circuit-vectors:piston-breaks-dust": {
+            "kind": "defect",
+            "reason": "A redstone circuit does, game tick by game tick, what Java's own components did with the same blocks set, used and removed in the same order: dust, torches, repeaters, comparators, observers, lamps, buttons, levers, pistons, rails, note blocks, doors, dispensers, hoppers, copper bulbs and tripwire. Observed: 5 of 11 steps differ, first after use 3 1 5: 5 1 5 is minecraft:piston_head[facing=east,short=false,type=normal], Java minecraft:stone; 6 1 5 is minecraft:stone, Java minecraft:redstone_wire[east=none,north=side,power=15,south=side,west=none]; 6 1 6 is minecraft:redstone_wire[east=side,north=side,power=0,south=side,west=side], Java minecraft:redstone_wire[east=none,north=side,power=14,south=side,west=none].",
+            "reference": "packages/block-behaviors/vectors/26.3/circuit.json, Java's block classes run tick by tick against the pinned server jar"
+        },
+        "circuit-vectors:piston-push": {
+            "kind": "defect",
+            "reason": "A redstone circuit does, game tick by game tick, what Java's own components did with the same blocks set, used and removed in the same order: dust, torches, repeaters, comparators, observers, lamps, buttons, levers, pistons, rails, note blocks, doors, dispensers, hoppers, copper bulbs and tripwire. Observed: 8 of 13 steps differ, first after use 3 1 5: 5 1 5 is minecraft:piston_head[facing=east,short=false,type=normal], Java minecraft:stone; 6 1 5 is minecraft:stone, Java minecraft:air.",
+            "reference": "packages/block-behaviors/vectors/26.3/circuit.json, Java's block classes run tick by tick against the pinned server jar"
+        },
+        "circuit-vectors:piston-push-limit": {
+            "kind": "defect",
+            "reason": "A redstone circuit does, game tick by game tick, what Java's own components did with the same blocks set, used and removed in the same order: dust, torches, repeaters, comparators, observers, lamps, buttons, levers, pistons, rails, note blocks, doors, dispensers, hoppers, copper bulbs and tripwire. Observed: 6 of 12 steps differ, first after use 1 1 3: 3 1 3 is minecraft:piston_head[facing=east,short=false,type=normal], Java minecraft:stone; 15 1 3 is minecraft:stone, Java minecraft:air.",
+            "reference": "packages/block-behaviors/vectors/26.3/circuit.json, Java's block classes run tick by tick against the pinned server jar"
+        },
+        "circuit-vectors:piston-quasi-connectivity": {
+            "kind": "defect",
+            "reason": "A redstone circuit does, game tick by game tick, what Java's own components did with the same blocks set, used and removed in the same order: dust, torches, repeaters, comparators, observers, lamps, buttons, levers, pistons, rails, note blocks, doors, dispensers, hoppers, copper bulbs and tripwire. Observed: 5 of 12 steps differ, first after set 3 1 5 minecraft:stone: 5 1 5 is minecraft:piston_head[facing=east,short=false,type=normal], Java minecraft:stone; 6 1 5 is minecraft:stone, Java minecraft:air.",
+            "reference": "packages/block-behaviors/vectors/26.3/circuit.json, Java's block classes run tick by tick against the pinned server jar"
+        },
+        "circuit-vectors:powered-openables": {
+            "kind": "defect",
+            "reason": "A redstone circuit does, game tick by game tick, what Java's own components did with the same blocks set, used and removed in the same order: dust, torches, repeaters, comparators, observers, lamps, buttons, levers, pistons, rails, note blocks, doors, dispensers, hoppers, copper bulbs and tripwire. Observed: 8 of 17 steps differ, first after set 5 1 5 minecraft:iron_door[facing=east,half=lower,hinge=left,open=false,powered=false]: 5 2 5 is minecraft:iron_door[facing=east,half=upper,hinge=left,open=false,powered=false], Java minecraft:air.",
+            "reference": "packages/block-behaviors/vectors/26.3/circuit.json, Java's block classes run tick by tick against the pinned server jar"
+        },
+        "circuit-vectors:powered-rail-line": {
+            "kind": "defect",
+            "reason": "A redstone circuit does, game tick by game tick, what Java's own components did with the same blocks set, used and removed in the same order: dust, torches, repeaters, comparators, observers, lamps, buttons, levers, pistons, rails, note blocks, doors, dispensers, hoppers, copper bulbs and tripwire. Observed: 3 of 7 steps differ, first after fill 2 1 5 12 1 5 minecraft:powered_rail[powered=false,shape=east_west,waterlogged=false]: 3 1 5 is minecraft:powered_rail[powered=false,shape=east_west,waterlogged=false], Java minecraft:powered_rail[powered=true,shape=east_west,waterlogged=false]; 4 1 5 is minecraft:powered_rail[powered=false,shape=east_west,waterlogged=false], Java minecraft:powered_rail[powered=true,shape=east_west,waterlogged=false]; 5 1 5 is minecraft:powered_rail[powered=false,shape=east_west,waterlogged=false], Java minecraft:powered_rail[powered=true,shape=east_west,waterlogged=false].",
+            "reference": "packages/block-behaviors/vectors/26.3/circuit.json, Java's block classes run tick by tick against the pinned server jar"
+        },
+        "circuit-vectors:repeater-delay-1": {
+            "kind": "defect",
+            "reason": "A redstone circuit does, game tick by game tick, what Java's own components did with the same blocks set, used and removed in the same order: dust, torches, repeaters, comparators, observers, lamps, buttons, levers, pistons, rails, note blocks, doors, dispensers, hoppers, copper bulbs and tripwire. Observed: 17 of 30 steps differ, first after use 3 1 5 and 2 game ticks: 5 1 5 is minecraft:repeater[delay=1,facing=west,locked=false,powered=false], Java minecraft:repeater[delay=1,facing=west,locked=false,powered=true]; 6 1 5 is minecraft:redstone_lamp[lit=false], Java minecraft:redstone_lamp[lit=true].",
+            "reference": "packages/block-behaviors/vectors/26.3/circuit.json, Java's block classes run tick by tick against the pinned server jar"
+        },
+        "circuit-vectors:repeater-delay-2": {
+            "kind": "defect",
+            "reason": "A redstone circuit does, game tick by game tick, what Java's own components did with the same blocks set, used and removed in the same order: dust, torches, repeaters, comparators, observers, lamps, buttons, levers, pistons, rails, note blocks, doors, dispensers, hoppers, copper bulbs and tripwire. Observed: 17 of 30 steps differ, first after use 3 1 5 and 4 game ticks: 5 1 5 is minecraft:repeater[delay=2,facing=west,locked=false,powered=false], Java minecraft:repeater[delay=2,facing=west,locked=false,powered=true]; 6 1 5 is minecraft:redstone_lamp[lit=false], Java minecraft:redstone_lamp[lit=true].",
+            "reference": "packages/block-behaviors/vectors/26.3/circuit.json, Java's block classes run tick by tick against the pinned server jar"
+        },
+        "circuit-vectors:repeater-delay-3": {
+            "kind": "defect",
+            "reason": "A redstone circuit does, game tick by game tick, what Java's own components did with the same blocks set, used and removed in the same order: dust, torches, repeaters, comparators, observers, lamps, buttons, levers, pistons, rails, note blocks, doors, dispensers, hoppers, copper bulbs and tripwire. Observed: 17 of 30 steps differ, first after use 3 1 5 and 6 game ticks: 5 1 5 is minecraft:repeater[delay=3,facing=west,locked=false,powered=false], Java minecraft:repeater[delay=3,facing=west,locked=false,powered=true]; 6 1 5 is minecraft:redstone_lamp[lit=false], Java minecraft:redstone_lamp[lit=true].",
+            "reference": "packages/block-behaviors/vectors/26.3/circuit.json, Java's block classes run tick by tick against the pinned server jar"
+        },
+        "circuit-vectors:repeater-delay-4": {
+            "kind": "defect",
+            "reason": "A redstone circuit does, game tick by game tick, what Java's own components did with the same blocks set, used and removed in the same order: dust, torches, repeaters, comparators, observers, lamps, buttons, levers, pistons, rails, note blocks, doors, dispensers, hoppers, copper bulbs and tripwire. Observed: 17 of 30 steps differ, first after use 3 1 5 and 8 game ticks: 5 1 5 is minecraft:repeater[delay=4,facing=west,locked=false,powered=false], Java minecraft:repeater[delay=4,facing=west,locked=false,powered=true]; 6 1 5 is minecraft:redstone_lamp[lit=false], Java minecraft:redstone_lamp[lit=true].",
+            "reference": "packages/block-behaviors/vectors/26.3/circuit.json, Java's block classes run tick by tick against the pinned server jar"
+        },
+        "circuit-vectors:repeater-lock": {
+            "kind": "defect",
+            "reason": "A redstone circuit does, game tick by game tick, what Java's own components did with the same blocks set, used and removed in the same order: dust, torches, repeaters, comparators, observers, lamps, buttons, levers, pistons, rails, note blocks, doors, dispensers, hoppers, copper bulbs and tripwire. Observed: 16 of 26 steps differ, first after use 5 1 3 and 2 game ticks: 5 1 4 is minecraft:repeater[delay=1,facing=north,locked=false,powered=false], Java minecraft:repeater[delay=1,facing=north,locked=false,powered=true]; 5 1 5 is minecraft:repeater[delay=1,facing=west,locked=false,powered=false], Java minecraft:repeater[delay=1,facing=west,locked=true,powered=false].",
+            "reference": "packages/block-behaviors/vectors/26.3/circuit.json, Java's block classes run tick by tick against the pinned server jar"
+        },
+        "circuit-vectors:repeater-short-pulse": {
+            "kind": "defect",
+            "reason": "A redstone circuit does, game tick by game tick, what Java's own components did with the same blocks set, used and removed in the same order: dust, torches, repeaters, comparators, observers, lamps, buttons, levers, pistons, rails, note blocks, doors, dispensers, hoppers, copper bulbs and tripwire. Observed: 5 of 20 steps differ, first after set 3 1 3 minecraft:cobblestone and 10 game ticks: 4 1 5 is minecraft:repeater[delay=4,facing=west,locked=false,powered=false], Java minecraft:repeater[delay=4,facing=west,locked=false,powered=true]; 5 1 5 is minecraft:redstone_lamp[lit=false], Java minecraft:redstone_lamp[lit=true].",
+            "reference": "packages/block-behaviors/vectors/26.3/circuit.json, Java's block classes run tick by tick against the pinned server jar"
+        },
+        "circuit-vectors:sticky-piston-pull": {
+            "kind": "defect",
+            "reason": "A redstone circuit does, game tick by game tick, what Java's own components did with the same blocks set, used and removed in the same order: dust, torches, repeaters, comparators, observers, lamps, buttons, levers, pistons, rails, note blocks, doors, dispensers, hoppers, copper bulbs and tripwire. Observed: 8 of 13 steps differ, first after use 3 1 5: 5 1 5 is minecraft:piston_head[facing=east,short=false,type=sticky], Java minecraft:stone; 6 1 5 is minecraft:stone, Java minecraft:air.",
+            "reference": "packages/block-behaviors/vectors/26.3/circuit.json, Java's block classes run tick by tick against the pinned server jar"
+        },
+        "circuit-vectors:tripwire-attach": {
+            "kind": "defect",
+            "reason": "A redstone circuit does, game tick by game tick, what Java's own components did with the same blocks set, used and removed in the same order: dust, torches, repeaters, comparators, observers, lamps, buttons, levers, pistons, rails, note blocks, doors, dispensers, hoppers, copper bulbs and tripwire. Observed: 11 of 18 steps differ, first after set 7 1 5 minecraft:tripwire_hook[attached=false,facing=west,powered=false]: 3 1 5 is minecraft:tripwire_hook[attached=false,facing=east,powered=false], Java minecraft:tripwire_hook[attached=true,facing=east,powered=false]; 4 1 5 is minecraft:tripwire[attached=false,disarmed=false,east=true,north=false,powered=false,south=false,west=true], Java minecraft:tripwire[attached=true,disarmed=false,east=true,north=false,powered=false,south=false,west=true]; 5 1 5 is minecraft:tripwire[attached=false,disarmed=false,east=true,north=false,powered=false,south=false,west=true], Java minecraft:tripwire[attached=true,disarmed=false,east=true,north=false,powered=false,south=false,west=true].",
+            "reference": "packages/block-behaviors/vectors/26.3/circuit.json, Java's block classes run tick by tick against the pinned server jar"
+        },
+        "circuit-vectors:wire-step-removal": {
+            "kind": "defect",
+            "reason": "A redstone circuit does, game tick by game tick, what Java's own components did with the same blocks set, used and removed in the same order: dust, torches, repeaters, comparators, observers, lamps, buttons, levers, pistons, rails, note blocks, doors, dispensers, hoppers, copper bulbs and tripwire. Observed: 3 of 11 steps differ, first after set 9 2 8 minecraft:redstone_wire and 2 game ticks: 6 2 8 is minecraft:redstone_torch[lit=false], Java minecraft:redstone_torch[lit=true]; 7 2 8 is minecraft:redstone_wire[east=up,north=none,power=0,south=none,west=side], Java minecraft:redstone_wire[east=up,north=none,power=15,south=none,west=side]; 8 3 8 is minecraft:redstone_wire[east=side,north=none,power=0,south=none,west=side], Java minecraft:redstone_wire[east=side,north=none,power=14,south=none,west=side].",
+            "reference": "packages/block-behaviors/vectors/26.3/circuit.json, Java's block classes run tick by tick against the pinned server jar"
+        },
         "light-dampening:minecraft:piston[extended=true,facing=down]": {
             "kind": "deferred",
             "reason": "Bedrock's piston keeps whether it is extended in its block entity, not its state, so the light table dampens an extended piston as a full block.",
