@@ -266,10 +266,12 @@ const liveWorld = (
         tickSealed: ({ entries }) => {
             for (const entry of entries) {
                 if (entry.kind === 'occurrence' && entry.occurrence === 'named-sound') heard.push(entry.data.name);
-                // A block's own sound by its event and block, such as `place minecraft:stone`.
+                // A block's own sound by its event and block, and the player who made it, such as
+                // `place minecraft:stone by 1`.
                 if (entry.kind === 'occurrence' && entry.occurrence === 'block-sound') {
                     const block = BlockRuntimeIds.getState(entry.data.block)?.name;
-                    heard.push(`${LevelSoundEventName[entry.data.sound]} ${block}`);
+                    const by = entry.data.madeBy === null ? '' : ` by ${entry.data.madeBy}`;
+                    heard.push(`${LevelSoundEventName[entry.data.sound]} ${block}${by}`);
                 }
                 const block =
                     entry.kind === 'field' && entry.field === 'block'
@@ -611,16 +613,17 @@ describe('useItemOnBlock', () => {
         expect(world.loadedBlockAt(4, 64, 4)?.name).toBe('minecraft:water');
     });
 
-    it('runs the block family, so a door opens for a player', () => {
+    it('runs the block family, so a door opens for a player, who made its sound', () => {
         place(chunk, { x: 2, y: 63, z: 2 }, 'minecraft:stone');
         place(chunk, { x: 2, y: 64, z: 2 }, 'minecraft:wooden_door', { upper_block_bit: false, open_bit: false });
         place(chunk, { x: 2, y: 65, z: 2 }, 'minecraft:wooden_door', { upper_block_bit: true, open_bit: false });
 
-        expect(click(playerHolding(world, 'minecraft:stick'), { x: 2, y: 64, z: 2 })).toBe('handled');
+        const player = playerHolding(world, 'minecraft:stick');
+        expect(click(player, { x: 2, y: 64, z: 2 })).toBe('handled');
 
         expect(world.loadedBlockAt(2, 64, 2)?.states['open_bit']).toBe(1);
         expect(world.loadedBlockAt(2, 65, 2)?.states['open_bit']).toBe(1);
-        expect(sounds()).toContain('door.open minecraft:wooden_door');
+        expect(sounds()).toContain(`door.open minecraft:wooden_door by ${player.getRuntimeId()}`);
     });
 
     // Java links the seed to its crop in code, in `Items`, so the click path's own table has
@@ -1213,11 +1216,13 @@ describe('useItemOnBlock', () => {
         it('puts the block against the clicked face of one that cannot be built over', () => {
             place(chunk, { x: 4, y: 63, z: 4 }, 'minecraft:stone');
 
-            expect(click(holdingTables(3), { x: 4, y: 63, z: 4 })).toBe('handled');
+            const player = holdingTables(3);
+            expect(click(player, { x: 4, y: 63, z: 4 })).toBe('handled');
 
             expect(world.loadedBlockAt(4, 63, 4)?.name).toBe('minecraft:stone');
             expect(world.loadedBlockAt(4, 64, 4)?.name).toBe('minecraft:crafting_table');
-            expect(sounds()).toEqual(['place minecraft:crafting_table']);
+            // The placer made it, whose Java client plays it itself.
+            expect(sounds()).toEqual([`place minecraft:crafting_table by ${player.getRuntimeId()}`]);
         });
 
         it('orients stairs from the interaction rotation and click face', () => {

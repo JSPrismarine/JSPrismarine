@@ -40,6 +40,8 @@ export interface RecordedEffect {
     readonly position: BlockPosition;
     /** The sound event or particle name. */
     readonly name: string;
+    /** The runtime id of the player whose click made a block's sound, when one did. */
+    readonly source?: string;
 }
 
 /** One tick a behavior asked for. */
@@ -367,9 +369,9 @@ export class VoxelDimension implements WorldActions {
         this.sounds.push({ position, name: sound });
     }
 
-    /** Records a block's own sound, by its event, in `blockSounds`. */
-    public playBlockSound(position: BlockPosition, sound: BlockSound): void {
-        this.blockSounds.push({ position, name: sound });
+    /** Records a block's own sound, by its event and the player who made it, in `blockSounds`. */
+    public playBlockSound(position: BlockPosition, sound: BlockSound, source?: string): void {
+        this.blockSounds.push({ position, name: sound, ...(source === undefined ? {} : { source }) });
     }
 
     /** Records a particle. */

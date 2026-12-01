@@ -974,7 +974,7 @@ const arrowIn = (world: WorldActions, button: HookBlock, identifier: string): bo
 
 const pressButton = (world: WorldActions, block: HookBlock, identifier: string, source?: string): void => {
     setStates(world, block, { button_pressed_bit: true });
-    world.playBlockSound(block.position, 'button-click-on');
+    world.playBlockSound(block.position, 'button-click-on', source);
     world.notifyNeighbors(block.position);
     world.scheduleTick(block.position, BUTTON_PRESS_TICKS[isWoodenButton(identifier) ? 'wooden' : 'stone']);
     world.redstoneActivated?.({

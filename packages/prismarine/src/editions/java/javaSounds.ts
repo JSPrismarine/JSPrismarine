@@ -7,9 +7,9 @@
  * sounds the Java dumper read from the jar (`java_sounds` in `@jsprismarine/bedrock-data`).
  */
 import { java_sounds } from '@jsprismarine/bedrock-data';
-import type { JavaBlockSoundType } from '@jsprismarine/bedrock-data';
+import type { JavaBlockSoundType, JavaToggleSounds } from '@jsprismarine/bedrock-data';
 import { bedrockSoundToJava } from '@jsprismarine/mapping/soundMapping';
-import { LevelSoundEventName } from '@jsprismarine/minecraft';
+import { LevelSoundEvent, LevelSoundEventName } from '@jsprismarine/minecraft';
 import { JAVA_SOUND_SOURCES } from '@jsprismarine/protocol/java/packet/play';
 import type { JavaSoundSource } from '@jsprismarine/protocol/java/packet/play';
 import { SOUND_EVENTS } from '@jsprismarine/protocol/java/versions/newest';
@@ -106,6 +106,48 @@ const blockSoundOf = (event: string, javaBlock: string | undefined): JavaPlayedS
 };
 
 /**
+ * How each switch of a door, trapdoor, fence gate, button or pressure plate plays on Java: the
+ * block's sound on or off, and whether its pitch varies, from 0.9 up to 1 as vanilla's random
+ * picks it, as a door's, a trapdoor's and a fence gate's does. A button and a pressure plate play at
+ * volume and pitch 1.
+ * @javaSource DoorBlock.playSound
+ * @javaSource TrapDoorBlock.playSound
+ * @javaSource FenceGateBlock.useWithoutItem
+ * @javaSource ButtonBlock.playSound
+ * @javaSee BasePressurePlateBlock.checkPressed
+ */
+const TOGGLE_EVENTS: ReadonlyMap<
+    LevelSoundEvent,
+    { readonly sound: keyof JavaToggleSounds; readonly varied: boolean }
+> = new Map([
+    [LevelSoundEvent.DOOR_OPEN, { sound: 'on', varied: true }],
+    [LevelSoundEvent.DOOR_CLOSE, { sound: 'off', varied: true }],
+    [LevelSoundEvent.TRAPDOOR_OPEN, { sound: 'on', varied: true }],
+    [LevelSoundEvent.TRAPDOOR_CLOSE, { sound: 'off', varied: true }],
+    [LevelSoundEvent.FENCE_GATE_OPEN, { sound: 'on', varied: true }],
+    [LevelSoundEvent.FENCE_GATE_CLOSE, { sound: 'off', varied: true }],
+    [LevelSoundEvent.BUTTON_CLICK_ON, { sound: 'on', varied: false }],
+    [LevelSoundEvent.BUTTON_CLICK_OFF, { sound: 'off', varied: false }],
+    [LevelSoundEvent.PRESSURE_PLATE_CLICK_ON, { sound: 'on', varied: false }],
+    [LevelSoundEvent.PRESSURE_PLATE_CLICK_OFF, { sound: 'off', varied: false }]
+]);
+
+/**
+ * A block's switch as the sound its Java block's set plays, or undefined for any other event.
+ * @param random - A float from 0 up to 1, which picks a varied pitch.
+ */
+const toggleSoundOf = (
+    event: LevelSoundEvent,
+    javaBlock: string | undefined,
+    random: () => number
+): JavaPlayedSound | undefined => {
+    const toggle = TOGGLE_EVENTS.get(event);
+    const sounds = toggle === undefined || javaBlock === undefined ? undefined : java_sounds.toggles[javaBlock];
+    if (toggle === undefined || sounds === undefined) return undefined;
+    return { id: sounds[toggle.sound], source: 'block', volume: 1, pitch: toggle.varied ? random() * 0.1 + 0.9 : 1 };
+};
+
+/**
  * The category a sound by name plays in, read off its id: a block's in `block`, an entity's in
  * that entity's, and one under a category's own name, such as `ambient.cave` or `weather.rain`, in
  * that category. Any other plays in `neutral`.
@@ -134,9 +176,14 @@ const namedSoundOf = (name: string): string | undefined => {
  * The sound a Java client is sent for one the world makes.
  * @param sound - The sound.
  * @param translations - How the client's edition shows Bedrock's entity types and blocks.
+ * @param [random] - A float from 0 up to 1, which picks the pitch of a sound whose pitch varies.
  * @returns The sound, or undefined when Java has none for it.
  */
-export const javaSoundOf = (sound: ShownSound, translations: JavaSoundTranslations): JavaPlayedSound | undefined => {
+export const javaSoundOf = (
+    sound: ShownSound,
+    translations: JavaSoundTranslations,
+    random: () => number = Math.random
+): JavaPlayedSound | undefined => {
     switch (sound.kind) {
         case 'named': {
             const id = namedSoundOf(sound.name);
@@ -145,8 +192,11 @@ export const javaSoundOf = (sound: ShownSound, translations: JavaSoundTranslatio
                 : { id, source: namedSourceOf(id), volume: sound.volume, pitch: sound.pitch };
         }
         case 'block': {
+            const block = translations.blockOf(sound.block);
+            const toggle = toggleSoundOf(sound.event, block, random);
+            if (toggle !== undefined) return toggle;
             const event = LevelSoundEventName[sound.event];
-            return event === undefined ? undefined : blockSoundOf(event, translations.blockOf(sound.block));
+            return event === undefined ? undefined : blockSoundOf(event, block);
         }
         case 'entity': {
             const event = LevelSoundEventName[sound.event];

@@ -14,7 +14,7 @@ import type { WorldSystems } from '../../world/WorldSystems';
 import type PlayerSession from '../../player/PlayerSession';
 import type { OpenBlockContainer } from '../../player/PlayerSession';
 import { Item } from '../../item/Item';
-import type { ShownBossBar, ShownMessage } from '../../player/presenter/SessionPresenter';
+import type { ShownBossBar, ShownMessage, ShownSound } from '../../player/presenter/SessionPresenter';
 import type { ShownEntity, ShownEntityFacts } from '../../world/ShownActor';
 import {
     JavaBossBarColor,
@@ -230,18 +230,34 @@ describe('JavaPresenter', () => {
         });
     });
 
-    it('leaves out the place sound of a block its own player placed, which its client plays itself', async () => {
+    it('leaves out the sounds its own player made that its client plays itself', async () => {
         const { sent, java } = presenter();
         const stone = BlockRuntimeIds.getByName('minecraft:stone');
-        const placed = { kind: 'block', event: LevelSoundEvent.PLACE, block: stone, x: 0.5, y: 64.5, z: 0.5 } as const;
+        const door = BlockRuntimeIds.getByName('minecraft:wooden_door');
+        const button = BlockRuntimeIds.getByName('minecraft:stone_button');
+        const sound = (event: LevelSoundEvent, block: number, madeBy?: bigint): ShownSound => ({
+            kind: 'block',
+            event,
+            block,
+            x: 0.5,
+            y: 64.5,
+            z: 0.5,
+            ...(madeBy === undefined ? {} : { madeBy })
+        });
 
-        await java.playSound({ ...placed, madeBy: 7n });
-        await java.playSound({ ...placed, madeBy: 8n });
-        await java.playSound(placed);
+        // Its own: a placement, a door it opened and a button it pressed.
+        await java.playSound(sound(LevelSoundEvent.PLACE, stone, 7n));
+        await java.playSound(sound(LevelSoundEvent.DOOR_OPEN, door, 7n));
+        await java.playSound(sound(LevelSoundEvent.BUTTON_CLICK_ON, button, 7n));
+        // Another player's, and a release no client plays.
+        await java.playSound(sound(LevelSoundEvent.PLACE, stone, 8n));
+        await java.playSound(sound(LevelSoundEvent.DOOR_OPEN, door, 8n));
+        await java.playSound(sound(LevelSoundEvent.BUTTON_CLICK_OFF, button));
 
         expect(sent.map(({ value }) => value)).toMatchObject([
             { sound: { id: 'minecraft:block.stone.place' } },
-            { sound: { id: 'minecraft:block.stone.place' } }
+            { sound: { id: 'minecraft:block.wooden_door.open' } },
+            { sound: { id: 'minecraft:block.stone_button.click_off' } }
         ]);
     });
 

@@ -8,7 +8,10 @@ import type { JavaSoundTranslations } from './javaSounds';
 /** Bedrock's names as Java's, the way the vanilla mapping names most entities and blocks. */
 const sameNames: JavaSoundTranslations = {
     entityTypeOf: (bedrockType) => bedrockType,
-    blockOf: (runtimeId) => (runtimeId === 1 ? 'minecraft:stone' : runtimeId === 2 ? 'minecraft:lily_pad' : undefined)
+    blockOf: (runtimeId) =>
+        ({ 1: 'minecraft:stone', 2: 'minecraft:lily_pad', 4: 'minecraft:oak_door', 5: 'minecraft:stone_button' })[
+            runtimeId
+        ]
 };
 
 const at = { x: 1, y: 64, z: 1 };
@@ -112,6 +115,28 @@ describe('javaSoundOf', () => {
             expect(javaSoundOf(block(LevelSoundEvent.BREAK, 2), sameNames)?.id).toBe(
                 'minecraft:block.big_dripleaf.break'
             );
+        });
+
+        it("plays a door's switch as its block set's sound, at a pitch from 0.9 up to 1 that vanilla's random picks", () => {
+            expect(javaSoundOf(block(LevelSoundEvent.DOOR_OPEN, 4), sameNames, () => 0)).toEqual({
+                id: 'minecraft:block.wooden_door.open',
+                source: 'block',
+                volume: 1,
+                pitch: 0.9
+            });
+            const closed = javaSoundOf(block(LevelSoundEvent.DOOR_CLOSE, 4), sameNames, () => 0.5);
+            expect(closed?.id).toBe('minecraft:block.wooden_door.close');
+            expect(closed?.pitch).toBeCloseTo(0.95);
+        });
+
+        it("plays a button's click at pitch 1, and nothing for a block that has no such switch", () => {
+            expect(javaSoundOf(block(LevelSoundEvent.BUTTON_CLICK_OFF, 5), sameNames, () => 0)).toEqual({
+                id: 'minecraft:block.stone_button.click_off',
+                source: 'block',
+                volume: 1,
+                pitch: 1
+            });
+            expect(javaSoundOf(block(LevelSoundEvent.DOOR_OPEN, 1), sameNames)).toBeUndefined();
         });
 
         it('plays nothing for a hit, which a Java client plays for its own mining only, or an unknown block', () => {
