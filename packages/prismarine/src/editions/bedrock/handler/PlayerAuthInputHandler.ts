@@ -28,7 +28,7 @@ import { recordPlayerInput } from '../../../scripting/entities/playerInputs';
 /**
  * The flags that are an action in their own right, and the action each one is.
  *
- * A jump, a sprint and a sneak used to arrive as `PlayerActionPacket`s of their own; with
+ * A jump, a sprint, a sneak and a glide used to arrive as `PlayerActionPacket`s of their own; with
  * server authoritative movement they are bits in the input, and they are the same intents.
  */
 const FLAG_ACTIONS: ReadonlyArray<readonly [PlayerAuthInputData, PlayerActionType]> = [
@@ -36,7 +36,9 @@ const FLAG_ACTIONS: ReadonlyArray<readonly [PlayerAuthInputData, PlayerActionTyp
     [PlayerAuthInputData.START_SPRINTING, PlayerActionType.StartSprinting],
     [PlayerAuthInputData.STOP_SPRINTING, PlayerActionType.StopSprinting],
     [PlayerAuthInputData.START_SNEAKING, PlayerActionType.StartSneaking],
-    [PlayerAuthInputData.STOP_SNEAKING, PlayerActionType.StopSneaking]
+    [PlayerAuthInputData.STOP_SNEAKING, PlayerActionType.StopSneaking],
+    [PlayerAuthInputData.START_GLIDING, PlayerActionType.StartGliding],
+    [PlayerAuthInputData.STOP_GLIDING, PlayerActionType.StopGliding]
 ];
 
 /**

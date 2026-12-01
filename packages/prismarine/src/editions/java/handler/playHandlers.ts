@@ -391,8 +391,10 @@ export const PLAY_HANDLERS: readonly JavaPacketHandler[] = [
             return read === undefined ? [] : [read];
         })
     })),
-    // Sprinting starts and stops by command; getting out of bed is one too. The rest, a riding
-    // jump, a ridden inventory and a glide, wait for riding and elytra.
+    // Sprinting starts and stops by command; getting out of bed and starting a glide are ones too.
+    // A Java client never says it stopped gliding: the server ends the glide itself, as Java's
+    // `LivingEntity.updateFallFlying` does. The rest, a riding jump and a ridden inventory, wait
+    // for riding.
     intentHandler(PlayerCommand, ({ action }) => {
         switch (action) {
             case PlayerCommandAction.StartSprinting:
@@ -401,6 +403,8 @@ export const PLAY_HANDLERS: readonly JavaPacketHandler[] = [
                 return { kind: 'setSprinting', sprinting: false };
             case PlayerCommandAction.StopSleeping:
                 return { kind: 'leaveBed' };
+            case PlayerCommandAction.StartFallFlying:
+                return { kind: 'setGliding', gliding: true };
             default:
                 return undefined;
         }

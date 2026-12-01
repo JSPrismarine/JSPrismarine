@@ -156,6 +156,15 @@ describe('PlayerActionDecoder', () => {
             expect(flying).toEqual([true, false]);
         });
 
+        it('starts and stops a glide for the gliding pair', async () => {
+            const scene = miningScene(Gametype.SURVIVAL);
+
+            await act(scene, PlayerActionType.StartGliding, NOWHERE, 0);
+            await act(scene, PlayerActionType.StopGliding, NOWHERE, 0);
+
+            expect(scene.gliding).toEqual([true, false]);
+        });
+
         it('accepts the actions the docs still send standalone without logging anything', async () => {
             const scene = miningScene(Gametype.SURVIVAL);
             const { logged } = scene;
@@ -164,8 +173,6 @@ describe('PlayerActionDecoder', () => {
                 PlayerActionType.ChangeDimensionAck,
                 PlayerActionType.StartSwimming,
                 PlayerActionType.StopSwimming,
-                PlayerActionType.StartGliding,
-                PlayerActionType.StopGliding,
                 PlayerActionType.StartSpinAttack,
                 PlayerActionType.StopSpinAttack,
                 PlayerActionType.MissedSwing

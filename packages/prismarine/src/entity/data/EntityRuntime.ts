@@ -156,6 +156,7 @@ import {
     slotForItem
 } from '../equipment';
 import type { MobEquipmentSlot } from '../equipment';
+import { canGlide, canStartGliding } from '../gliding';
 import { enchantFromProvider, enchantmentProviderSourceOf } from '../enchantmentProvider';
 import { EntityFactsLookup, javaLootIdOf, PLAYER_BOX } from './facts';
 import { fallsUnderGravity } from './gravity';
@@ -2733,6 +2734,7 @@ export class EntityRuntime implements EntityScene {
         // The client moves this body and reports where it went as an input (ADR 0008), and its
         // survival is the player systems'.
         if (clientOwnsMovement(entity.identifier)) {
+            this.tickGliding(entity);
             this.playerSystems.tick(entity, tick);
             return;
         }
@@ -4303,6 +4305,54 @@ export class EntityRuntime implements EntityScene {
         const entity = this.entityOfPlayer(player);
         if (entity === undefined) player.getComponents().set('movement.sprinting', sprinting);
         else this.playerSystems.setSprinting(entity, sprinting);
+    }
+
+    /**
+     * Starts or ends a store player's glide. A start counts only where Java's
+     * `Player.tryToStartFallFlying` allows one, and the result says whether the player glides now.
+     */
+    public setPlayerGliding(player: PlayerInputTarget, gliding: boolean): boolean {
+        const entity = this.entityOfPlayer(player);
+        const components = entity === undefined ? player.getComponents() : this.playerSystems.componentsOf(entity);
+        const glides = gliding && entity !== undefined && canStartGliding(this.glidingBodyOf(entity));
+        components.set('movement.gliding', glides);
+        return glides;
+    }
+
+    /** Whether a store entity glides, which only a player whose glide the server allowed does. */
+    public isGliding(id: number): boolean {
+        const entity = this.store.get(id);
+        return (
+            entity !== undefined &&
+            clientOwnsMovement(entity.identifier) &&
+            this.playerSystems.componentsOf(entity).get('movement.gliding')
+        );
+    }
+
+    /** What gliding reads about one entity: the ground, its ride, Levitation, the liquid and what it wears. */
+    private glidingBodyOf(entity: DataEntity) {
+        const { conditions, statusEffects, inventory } = entity.body;
+        return {
+            onGround: conditions.has('on_ground'),
+            riding: this.rides.vehicleOf(entity.id) !== undefined,
+            levitating: statusEffects.has('minecraft:levitation'),
+            inLiquid: conditions.has('in_water') || conditions.has('in_lava'),
+            equipment: (slot: MobEquipmentSlot) => inventory.equipment(slot)
+        };
+    }
+
+    /**
+     * Ends a player's glide once it may glide no longer: on the ground, mounted, levitating, or
+     * with its glider gone or about to break. A Java client never says it stopped, so this is
+     * the end of every Java glide. Java's glide also wears the glider every 20 ticks, which this
+     * leaves out.
+     *
+     * @javaSee LivingEntity.updateFallFlying
+     */
+    private tickGliding(entity: DataEntity): void {
+        const components = this.playerSystems.componentsOf(entity);
+        if (components.get('movement.gliding') && !canGlide(this.glidingBodyOf(entity)))
+            components.set('movement.gliding', false);
     }
 
     /** Writes whether a store player is sneaking, as its client reports it. */

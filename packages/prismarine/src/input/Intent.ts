@@ -373,6 +373,11 @@ export interface IntentPayloads {
     /** The player started or stopped flying, which the server allows or refuses. */
     readonly setFlying: { readonly flying: boolean };
     /**
+     * The player started or stopped gliding on an elytra, which the server allows only off the
+     * ground, out of water and with something to glide on.
+     */
+    readonly setGliding: { readonly gliding: boolean };
+    /**
      * The player asked to get out of the bed it lies in. Lying down is the server's to decide,
      * when the player uses a bed.
      */
@@ -510,6 +515,7 @@ export const Intents = {
     setSprinting: { lane: 'input' },
     setSneaking: { lane: 'input' },
     setFlying: { lane: 'input' },
+    setGliding: { lane: 'input' },
     leaveBed: { lane: 'input' },
     // Raised on the input lane so the scripts hear it in the tick it arrived in.
     holdButtons: { lane: 'input' },

@@ -825,7 +825,9 @@ const BEHAVIORS: readonly Behavior[] = [
         id: 'elytra',
         area: 'player',
         java: 'A client in the air with an elytra starts gliding.',
-        needs: [playerCommand(PlayerCommandAction.StartFallFlying, 'start gliding')]
+        needs: [
+            playerCommand(PlayerCommandAction.StartFallFlying, 'start gliding', { kind: 'setGliding', gliding: true })
+        ]
     },
     {
         id: 'look-at',

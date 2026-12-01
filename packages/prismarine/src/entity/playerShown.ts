@@ -23,11 +23,12 @@ export const HEAD_YAW_FIELD = 'look.headYaw';
 export const HAND_SLOT_FIELD = 'inventory.handSlot';
 
 /**
- * The component fields clients are shown of a player: sprinting, whether it may fly, which its
- * game mode decides, whether it is flying, and its breath.
+ * The component fields clients are shown of a player: sprinting, gliding, whether it may fly,
+ * which its game mode decides, whether it is flying, and its breath.
  */
 export const SHOWN_PLAYER_COMPONENTS = [
     'movement.sprinting',
+    'movement.gliding',
     'abilities.gamemode',
     'abilities.flying',
     'vitals.air',
@@ -59,6 +60,7 @@ export type ShownPlayerState = {
     /** The hotbar slot the hand points at. */
     readonly handSlot: number;
     readonly sprinting: boolean;
+    readonly gliding: boolean;
     readonly gamemode: Gametype;
     readonly flying: boolean;
     /** Ticks of breath left. */
@@ -79,6 +81,8 @@ export const shownPlayerStateIn = (field: (name: string) => PlainData | undefine
         headYaw: numberField(HEAD_YAW_FIELD)(headYaw),
         handSlot: numberField(HAND_SLOT_FIELD)(value(HAND_SLOT_FIELD)),
         sprinting: booleanField('movement.sprinting')(value('movement.sprinting')),
+        // A form written before players glided holds no glide, which is no glide.
+        gliding: value('movement.gliding') === true,
         gamemode: getGametypeId(numberField('abilities.gamemode')(value('abilities.gamemode'))),
         flying: booleanField('abilities.flying')(value('abilities.flying')),
         air: numberField('vitals.air')(value('vitals.air')),

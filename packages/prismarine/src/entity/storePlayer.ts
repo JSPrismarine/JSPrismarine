@@ -427,6 +427,11 @@ export class StorePlayer implements PlayerRecordSource, PlayerRecordTarget {
         return this.components.get('movement.sprinting');
     }
 
+    /** Whether the player is gliding on an elytra, which the server allowed and has not ended. */
+    public isGliding(): boolean {
+        return this.components.get('movement.gliding');
+    }
+
     /** Whether the client last reported the player sneaking. */
     public isSneaking(): boolean {
         return this.components.get('movement.sneaking');

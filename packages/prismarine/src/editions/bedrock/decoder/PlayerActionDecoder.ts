@@ -7,13 +7,13 @@ import type { DecodeView } from './DecodeView';
 import type { PacketDecoder } from './PacketDecoder';
 
 /** The intents a movement action decodes into. */
-type MovementIntentKind = 'jump' | 'setSprinting' | 'setSneaking' | 'setFlying' | 'leaveBed';
+type MovementIntentKind = 'jump' | 'setSprinting' | 'setSneaking' | 'setFlying' | 'setGliding' | 'leaveBed';
 
 /** Every intent a player action decodes into. */
 export type PlayerActionIntentKind = MovementIntentKind | 'mineBlock' | 'pressRespawn';
 
 /**
- * The actions that are movement, and the intent each one is. A jump, a sprint and a sneak also
+ * The actions that are movement, and the intent each one is. A jump, a sprint, a sneak and a glide also
  * arrive as flags of `PlayerAuthInput`, which `PlayerAuthInputHandler` hands to the same intents.
  */
 export const MOVEMENT_INTENTS_OF: ReadonlyMap<number, Intent<MovementIntentKind>> = new Map<
@@ -27,6 +27,8 @@ export const MOVEMENT_INTENTS_OF: ReadonlyMap<number, Intent<MovementIntentKind>
     [PlayerActionType.StopSneaking, { kind: 'setSneaking', sneaking: false }],
     [PlayerActionType.StartFlying, { kind: 'setFlying', flying: true }],
     [PlayerActionType.StopFlying, { kind: 'setFlying', flying: false }],
+    [PlayerActionType.StartGliding, { kind: 'setGliding', gliding: true }],
+    [PlayerActionType.StopGliding, { kind: 'setGliding', gliding: false }],
     // Not `StartSleeping`: the server lays a player down when it uses a bed, not on its say-so.
     [PlayerActionType.StopSleeping, { kind: 'leaveBed' }]
 ]);
@@ -66,7 +68,7 @@ const INPUT_ONLY_ACTIONS: ReadonlySet<number> = new Set([
 
 /**
  * The actions a client sends that the server accepts and does nothing for. The client has already
- * done what each of these says, and the server keeps no swimming, gliding, crawling or spin attack
+ * done what each of these says, and the server keeps no swimming, crawling or spin attack
  * state to bring up to date; the docs' expected answers (a `SetActorDataPacket` flag for most) wait
  * on that state existing. `ChangeDimensionAck` is the client echoing the one the server sent in
  * `PlayerSession.changeWorld`; the change itself ends on the `EndLoadingScreen` that follows it.
@@ -78,8 +80,6 @@ const ACCEPTED_ACTIONS: ReadonlySet<number> = new Set([
     PlayerActionType.ChangeDimensionAck,
     PlayerActionType.StartSwimming,
     PlayerActionType.StopSwimming,
-    PlayerActionType.StartGliding,
-    PlayerActionType.StopGliding,
     PlayerActionType.StartCrawling,
     PlayerActionType.StopCrawling,
     PlayerActionType.StartSpinAttack,
@@ -163,6 +163,7 @@ export default class PlayerActionDecoder implements PacketDecoder<PlayerActionPa
         'setSprinting',
         'setSneaking',
         'setFlying',
+        'setGliding',
         'leaveBed'
     ] as const;
 

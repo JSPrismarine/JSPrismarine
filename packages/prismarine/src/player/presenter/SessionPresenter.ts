@@ -790,6 +790,15 @@ export interface SessionPresenter {
     showItemCount(item: bigint, count: number): Promise<void>;
 
     /**
+     * Sends the client its own player's state again after the server refused a glide the client
+     * started on its own, so the client stops gliding. The state is the same one it was last sent,
+     * so this sends it whether or not it changed.
+     *
+     * @param player - The client's own player.
+     */
+    showGlideRefused(player: ShownActorData): Promise<void>;
+
+    /**
      * Opens the client's death screen, for a client the session's Bedrock respawn exchange does
      * not reach.
      *

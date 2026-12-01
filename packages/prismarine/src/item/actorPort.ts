@@ -60,6 +60,8 @@ export interface ItemPlayer extends AdvancementPlayer {
     getInventory(): HumanInventory;
     addFood(food: number, saturation?: number): void;
     isOnGround(): boolean;
+    /** Whether the player glides on an elytra, which is what a firework rocket boosts. */
+    isGliding(): boolean;
     getFallDistance(): number;
     setPlayerPosition(options: { position: Vector3; type?: MoveMode }): Promise<void>;
 }
@@ -826,9 +828,9 @@ export const createItemActorPort = (options: ItemActorPortOptions): ServerItemAc
                 creative: player?.gamemode === Gametype.CREATIVE,
                 onGround: player?.isOnGround() ?? true,
                 eyeInWater: entity !== null && loaded !== undefined ? inWater(loaded, entity) : false,
-                // No elytra and no weather on this server, so both are facts rather than
-                // defaults: nothing can be gliding and nothing can be rained on.
-                gliding: false,
+                // Only a player glides, once the server allowed its glide.
+                gliding: player?.isGliding() ?? false,
+                // No weather reaches an item's user on this server, so nothing is rained on.
                 inWaterOrRain: entity !== null && loaded !== undefined ? inWater(loaded, entity) : false,
                 fallDistance: player?.getFallDistance() ?? 0,
                 effects: entity?.getStatusEffects().map(({ id, amplifier }) => ({ id, amplifier })) ?? [],
