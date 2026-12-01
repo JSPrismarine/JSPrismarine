@@ -294,6 +294,16 @@ export interface BrainMob extends BrainEntity {
     playSound(sound: string): void;
     /** An attribute value, such as `minecraft:follow_range` or `minecraft:tempt_range`. */
     attribute(attribute: string): number;
+    /** Java's `LivingEntity::isSleeping`: whether the mob lies in a bed. */
+    isSleeping(): boolean;
+    /**
+     * Java's `LivingEntity::startSleeping`: lays the mob down in the bed at `bed` and marks the bed
+     * occupied.
+     * @returns Whether it lay down, which it does only in a bed.
+     */
+    startSleeping(bed: BlockPos): boolean;
+    /** Java's `LivingEntity::stopSleeping`: frees the bed and stands the mob up beside it. */
+    stopSleeping(): void;
 }
 
 /**
@@ -390,6 +400,13 @@ export interface BrainWorld {
     ): BlockPos | undefined;
     /** Whether Java would accept this position as a dry place to stand. */
     canStandAt(position: BlockPos): boolean;
+    /**
+     * Whether the block at `pos` is a bed someone lies in.
+     * @javaSee AbstractBedBlock.OCCUPIED
+     */
+    isBedOccupied(pos: BlockPos): boolean;
+    /** Whether a villager lies asleep in the bed at `pos`. */
+    isVillagerSleepingIn(pos: BlockPos): boolean;
     /** A reachable position matching the request, or `undefined` when the draw found none. */
     randomPos(body: BrainEntity, request: RandomPosRequest): Vec3 | undefined;
     /** Java's `PoiManager::findAll`: points of interest of a type within `radius` of `center`. */
@@ -533,6 +550,15 @@ export function blockContaining(position: Vec3): BlockPos {
  */
 export function bottomCenterOf(pos: BlockPos): Vec3 {
     return { x: pos.x + 0.5, y: pos.y, z: pos.z + 0.5 };
+}
+
+/**
+ * Whether a point lies closer than `distance` to the middle of a block.
+ *
+ * @javaSee Vec3i.closerToCenterThan
+ */
+export function closerToCenterThan(pos: BlockPos, point: Vec3, distance: number): boolean {
+    return distanceSquared({ x: pos.x + 0.5, y: pos.y + 0.5, z: pos.z + 0.5 }, point) < distance * distance;
 }
 
 /** A {@link PositionTracker} over a fixed block. Java's `BlockPosTracker`. */

@@ -1437,6 +1437,10 @@ describe('the villager', () => {
 
     it('only claims a bed once, so two villagers cannot share it', () => {
         const world = new TestWorld({ dayTime: 12000 });
+        world.setBlock({ x: 2, y: 64, z: 0 }, 'minecraft:red_bed', [
+            'minecraft:beds',
+            'minecraft:villagers_can_sleep_on_bed'
+        ]);
         world.addPoi({ x: 2, y: 64, z: 0 }, 'minecraft:home');
         const first = spawn(VILLAGER_BRAIN, { world });
         run(first.body, VILLAGER_BRAIN, 30);
@@ -1449,5 +1453,86 @@ describe('the villager', () => {
     it('builds every package with the 0.5 base speed modifier', () => {
         expect(VILLAGER.baseSpeedModifier).toBe(0.5);
         expect(VILLAGER_SCHEDULE.periodTicks).toBe(24000);
+    });
+
+    describe('in bed', () => {
+        const BED = { x: 1, y: 64, z: 0 };
+        const BED_TAGS = ['minecraft:beds', 'minecraft:villagers_can_sleep_on_bed'];
+
+        /** A villager at night beside the bed it claimed as its home. */
+        const besideItsBed = (dayTime = 13_000) => {
+            const world = new TestWorld({ dayTime, gameTime: 1000 });
+            world.setBlock(BED, 'minecraft:red_bed', BED_TAGS);
+            world.addPoi(BED, 'minecraft:home');
+            const spawned = spawn(VILLAGER_BRAIN, { world });
+            spawned.brain.setMemory(MemoryModuleTypes.HOME, { dimension: world.dimension, pos: BED });
+            return spawned;
+        };
+
+        it('lies down in the bed it claimed once it rests beside it, and stops walking', () => {
+            const { world, body, brain } = besideItsBed();
+
+            run(body, VILLAGER_BRAIN, 1);
+
+            expect(brain.isActive(Activities.REST)).toBe(true);
+            expect(body.sleepingPos).toEqual(BED);
+            expect(world.isBedOccupied(BED)).toBe(true);
+            expect(brain.getMemory(MemoryModuleTypes.LAST_SLEPT)).toBe(1000);
+            expect(brain.getMemory(MemoryModuleTypes.WALK_TARGET)).toBeUndefined();
+
+            run(body, VILLAGER_BRAIN, 200);
+            expect(body.isSleeping()).toBe(true);
+        });
+
+        it('gets up when the schedule leaves rest, and stays up for 100 ticks after it woke', () => {
+            const { world, body, brain } = besideItsBed();
+            run(body, VILLAGER_BRAIN, 1);
+
+            // The schedule is read again 20 ticks after it was last read.
+            world.dayTimeTicks = 100;
+            run(body, VILLAGER_BRAIN, 21);
+            expect(brain.isActive(Activities.REST)).toBe(false);
+            expect(body.isSleeping()).toBe(false);
+            expect(world.isBedOccupied(BED)).toBe(false);
+
+            // The host runs the definition's half of `stopSleeping` whatever got the villager up.
+            VILLAGER_BRAIN.stoppedSleeping?.(body.context);
+            expect(brain.getMemory(MemoryModuleTypes.LAST_WOKEN)).toBe(world.gameTime());
+            body.position = { x: 0, y: 64, z: 0 };
+            world.dayTimeTicks = 13_000;
+            run(body, VILLAGER_BRAIN, 99);
+            expect(body.isSleeping()).toBe(false);
+            run(body, VILLAGER_BRAIN, 2);
+            expect(body.isSleeping()).toBe(true);
+        });
+
+        it('never lies down while it rides, or in a bed somebody already lies in', () => {
+            const riding = besideItsBed();
+            riding.body.setCondition(EntityCondition.PASSENGER, true);
+            run(riding.body, VILLAGER_BRAIN, 1);
+            expect(riding.body.isSleeping()).toBe(false);
+
+            const taken = besideItsBed();
+            taken.world.occupiedBeds.add('1,64,0');
+            run(taken.body, VILLAGER_BRAIN, 1);
+            expect(taken.body.isSleeping()).toBe(false);
+        });
+
+        it('gives up a bed another body lies in, and lets go of the claim unless a villager sleeps there', () => {
+            const byPlayer = besideItsBed();
+            byPlayer.world.pois[0]!.claimedBy = byPlayer.body.id;
+            byPlayer.world.occupiedBeds.add('1,64,0');
+            run(byPlayer.body, VILLAGER_BRAIN, 1);
+            expect(byPlayer.brain.getMemory(MemoryModuleTypes.HOME)).toBeUndefined();
+            expect(byPlayer.world.pois[0]?.claimedBy).toBeUndefined();
+
+            const byVillager = besideItsBed();
+            const sleeper = byVillager.world.spawn('minecraft:villager', { x: 3, y: 64, z: 0 });
+            sleeper.startSleeping(BED);
+            byVillager.world.pois[0]!.claimedBy = byVillager.body.id;
+            run(byVillager.body, VILLAGER_BRAIN, 1);
+            expect(byVillager.brain.getMemory(MemoryModuleTypes.HOME)).toBeUndefined();
+            expect(byVillager.world.pois[0]?.claimedBy).toBe(byVillager.body.id);
+        });
     });
 });

@@ -271,6 +271,35 @@ export class TestMob extends TestEntity implements BrainMob {
         return this.attributes[attribute] ?? 0;
     }
 
+    /** The bed the mob lies in, or undefined while it is up. */
+    public sleepingPos: BlockPos | undefined;
+
+    /** Whether the mob lies in a bed. */
+    public isSleeping(): boolean {
+        return this.sleepingPos !== undefined;
+    }
+
+    /**
+     * Lies down in a bed, a block whose tags hold `minecraft:beds`: the mob goes onto the
+     * mattress and the world marks the bed occupied.
+     */
+    public startSleeping(bed: BlockPos): boolean {
+        if (!this.world.blockTagsAt(bed).has('minecraft:beds')) return false;
+        this.sleepingPos = bed;
+        this.position = { x: bed.x + 0.5, y: bed.y + 0.6875, z: bed.z + 0.5 };
+        this.world.occupiedBeds.add(key(bed));
+        return true;
+    }
+
+    /** Gets up beside the bed, one block east, and frees it. */
+    public stopSleeping(): void {
+        const bed = this.sleepingPos;
+        if (bed === undefined) return;
+        this.sleepingPos = undefined;
+        this.world.occupiedBeds.delete(key(bed));
+        this.position = { x: bed.x + 1.5, y: bed.y, z: bed.z + 0.5 };
+    }
+
     /** One brain tick for this mob: `updateActivity` is the caller's, as it is in Java. */
     public tickBrain(): void {
         this.brain.tick(this.context);
@@ -310,6 +339,8 @@ export class TestWorld implements BrainWorld {
     public readonly blocks = new Map<string, string>();
     /** Block tags by `x,y,z`. */
     public readonly blockTags = new Map<string, Set<string>>();
+    /** The beds someone lies in, by `x,y,z`. */
+    public readonly occupiedBeds = new Set<string>();
     /** Whether each door stands open, by `x,y,z`; a position left out holds no door. */
     public readonly doors = new Map<string, boolean>();
     public readonly pois: (PoiRecord & { claimedBy?: string })[] = [];
@@ -510,6 +541,22 @@ export class TestWorld implements BrainWorld {
             if (block !== undefined && test(block, this.blockTagsAt(position), position)) return position;
         }
         return undefined;
+    }
+
+    /** Whether a mob lies in the bed at `pos`, as {@link TestWorld.occupiedBeds} records. */
+    public isBedOccupied(pos: BlockPos): boolean {
+        return this.occupiedBeds.has(key(pos));
+    }
+
+    /** Whether a test villager lies asleep in the bed at `pos`. */
+    public isVillagerSleepingIn(pos: BlockPos): boolean {
+        return this.entities.some(
+            (entity) =>
+                entity instanceof TestMob &&
+                entity.type === 'minecraft:villager' &&
+                entity.sleepingPos !== undefined &&
+                key(entity.sleepingPos) === key(pos)
+        );
     }
 
     /** Treats air over a placed block as an empty, supported standing position. */

@@ -8,11 +8,12 @@
 import type { Activity } from '../activity.js';
 import type { MemoryModuleType } from '../memory.js';
 import { MemoryModuleTypes, NO_VISIBLE_ENTITIES, UNIT } from '../memory.js';
-import type { BlockPos, BrainContext, BrainEntity, BrainMob, Vec3, WalkTarget } from '../world.js';
+import type { BlockPos, BrainContext, BrainEntity, BrainMob, GlobalPos, Vec3, WalkTarget } from '../world.js';
 import {
     blockContaining,
     blockPosTracker,
     bottomCenterOf,
+    closerToCenterThan,
     distanceSquared,
     entityTracker,
     EntityCondition
@@ -1273,10 +1274,6 @@ const MOB_INTERACTABLE_DOORS = 'minecraft:mob_interactable_doors';
 const samePos = (a: BlockPos | undefined, b: BlockPos | undefined): boolean =>
     a !== undefined && b !== undefined && a.x === b.x && a.y === b.y && a.z === b.z;
 
-/** `BlockPos.closerToCenterThan`: whether a point lies within `distance` of a block's center. */
-const closerToCenterThan = (pos: BlockPos, point: Vec3, distance: number): boolean =>
-    distanceSquared({ x: pos.x + 0.5, y: pos.y + 0.5, z: pos.z + 0.5 }, point) < distance * distance;
-
 /**
  * Java's `InteractWithDoor`: opens the doors on the path under way and closes them behind.
  *
@@ -1310,25 +1307,42 @@ export function interactWithDoor(): OneShot {
                 doors = [...doors, { dimension: world.dimension, pos }];
         }
 
-        const nearest = brain.getMemory(MemoryModuleTypes.NEAREST_LIVING_ENTITIES) ?? [];
-        const kept = doors.filter((door) => {
-            const { pos } = door;
-            if (samePos(pos, step.previous) || samePos(pos, step.next)) return true;
-            if (
-                door.dimension !== world.dimension ||
-                !closerToCenterThan(pos, body.position, SKIP_CLOSING_DOOR_DISTANCE)
-            )
-                return false;
-            if (!world.blockTagsAt(pos).has(MOB_INTERACTABLE_DOORS) || world.isDoorOpen?.(pos) !== true) return false;
-            const held = nearest.some(
-                (other) => other.type === body.type && closerToCenterThan(pos, other.position, HOLD_DOOR_DISTANCE)
-            );
-            if (!held) world.setDoorOpen?.(pos, false, body);
-            return false;
-        });
-        if (kept.length > 0 || doors.length > 0) brain.setMemory(MemoryModuleTypes.DOORS_TO_CLOSE, kept);
+        closeDoorsThatIHaveOpenedOrPassedThrough(context, step.previous, step.next, doors);
         return true;
     });
+}
+
+/**
+ * The closing half of {@link interactWithDoor}: closes each remembered door within 3 blocks the
+ * mob is not passing through at `previous` or `next`, unless another mob of its type stands
+ * within 2 blocks of it, and forgets every door it is not passing through. `SleepInBed` runs it
+ * with no path, which closes the doors behind a villager going to bed.
+ *
+ * @param doors - The doors the mob remembers opening, `DOORS_TO_CLOSE` with any it just opened.
+ * @javaSee InteractWithDoor.closeDoorsThatIHaveOpenedOrPassedThrough
+ */
+export function closeDoorsThatIHaveOpenedOrPassedThrough(
+    context: BrainContext,
+    previous: BlockPos | undefined,
+    next: BlockPos | undefined,
+    doors: readonly GlobalPos[]
+): void {
+    const { body, world } = context;
+    const brain = body.brain;
+    const nearest = brain.getMemory(MemoryModuleTypes.NEAREST_LIVING_ENTITIES) ?? [];
+    const kept = doors.filter((door) => {
+        const { pos } = door;
+        if (samePos(pos, previous) || samePos(pos, next)) return true;
+        if (door.dimension !== world.dimension || !closerToCenterThan(pos, body.position, SKIP_CLOSING_DOOR_DISTANCE))
+            return false;
+        if (!world.blockTagsAt(pos).has(MOB_INTERACTABLE_DOORS) || world.isDoorOpen?.(pos) !== true) return false;
+        const held = nearest.some(
+            (other) => other.type === body.type && closerToCenterThan(pos, other.position, HOLD_DOOR_DISTANCE)
+        );
+        if (!held) world.setDoorOpen?.(pos, false, body);
+        return false;
+    });
+    if (doors.length > 0) brain.setMemory(MemoryModuleTypes.DOORS_TO_CLOSE, kept);
 }
 
 /**

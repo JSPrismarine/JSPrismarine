@@ -107,7 +107,14 @@ export const entityFixturePalette = (): BlockPalette =>
         ['minecraft:air', new BlockStateModel([])],
         ['minecraft:stone', new BlockStateModel([])],
         ['minecraft:redstone_lamp', new BlockStateModel([])],
-        ['minecraft:bed', new BlockStateModel([])],
+        [
+            'minecraft:bed',
+            new BlockStateModel([
+                { name: 'direction', type: 'int', values: [0, 1, 2, 3], defaultValue: 0 },
+                { name: 'head_piece_bit', type: 'bool', values: [false, true], defaultValue: false },
+                { name: 'occupied_bit', type: 'bool', values: [false, true], defaultValue: false }
+            ])
+        ],
         ['minecraft:ladder', new BlockStateModel([])],
         ['minecraft:web', new BlockStateModel([])],
         ['minecraft:soul_sand', new BlockStateModel([])],

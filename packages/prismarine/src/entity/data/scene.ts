@@ -170,6 +170,10 @@ export interface EntityScene {
     villagerRaidState(body: MobBody): VillagerRaidState | undefined;
     /** Performs a raid effect through the host that owns that world state. */
     villagerRaidEffect(body: MobBody, effect: VillagerRaidEffect): void;
+    /** Lays a body down in the bed at `bed`, marking it occupied: whether it lay down. */
+    startSleeping(entity: DataEntity, bed: EntityPosition): boolean;
+    /** Gets a body out of bed and stands it beside the bed: where it stood up, if it was in one. */
+    stopSleeping(entity: DataEntity): EntityPosition | undefined;
     /** Restocks a villager's trades, within the day's allowance. */
     villagerRestock(body: MobBody): void;
     /** Gives a villager a profession, `minecraft:none` for none, and builds its brain again for it. */

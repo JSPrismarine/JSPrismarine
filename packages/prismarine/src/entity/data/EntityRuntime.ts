@@ -334,7 +334,8 @@ import { bedrockEntityIdentifierOf } from '../identifierMapping';
 import { DEFAULT_FUSE_TICKS, randomShortFuse } from '../fuse';
 import { isDay } from '../../world/DayCycle';
 import { overworldSkyDarken } from '../../world/skyDarken';
-import { startSleeping, stopSleeping } from './bedSleep';
+import { isBed, startSleeping, stopSleeping } from './bedSleep';
+import { isSet } from './doors';
 import { PhantomSpawner } from './phantomSpawner';
 import { LIGHTNING_ROD_REACH, tickThunder } from '../../world/thunder';
 import { canTargetPlayer } from './playerTargets';
@@ -2738,6 +2739,9 @@ export class EntityRuntime implements EntityScene {
         this.syncContainerCapacity(entity);
         this.syncGameEventListener(entity);
         this.index.refreshFamilies(entity);
+        // `LivingEntity.tick` gets a sleeper whose bed is gone up before its AI runs.
+        const bed = entity.body.sleepingPos;
+        if (bed !== undefined && !isBed(this.world.blocks.get(bed)?.identifier)) this.stopSleeping(entity);
         this.tickBrain(entity);
         // Java's `Mob.serverAiStep` ticks the navigation every tick, after the goals and the brain,
         // whether or not a goal ticked this tick.
@@ -4238,12 +4242,19 @@ export class EntityRuntime implements EntityScene {
     }
 
     /**
-     * Gets a body out of bed: see `bedSleep.stopSleeping`.
+     * Gets a body out of bed: see `bedSleep.stopSleeping`. A brain mob's brain hears of it too,
+     * whatever got the body up, which is how a villager remembers when it woke.
      *
      * @returns Where it stood up, or undefined when it was not in bed or its bed was gone.
+     * @javaSee Villager.stopSleeping
      */
     public stopSleeping(entity: DataEntity): EntityPosition | undefined {
-        return stopSleeping(this.world, this.navigation(), entity);
+        const wasSleeping = entity.body.sleepingPos !== undefined;
+        const stood = stopSleeping(this.world, this.navigation(), entity);
+        const { brain, brainMob } = entity;
+        if (wasSleeping && brain !== undefined)
+            brainMob?.stoppedSleeping?.({ world: this.brainWorld(), body: brainMobOf(entity, brain, this) });
+        return stood;
     }
 
     /**
@@ -7096,8 +7107,11 @@ export class EntityRuntime implements EntityScene {
         for (const type of JAVA_POI_TYPES) {
             if (!matches(type)) continue;
             for (const pos of this.interest.within(type, center, radius)) {
+                const block = this.world.blocks.get(pos);
+                // `PoiTypes.HOME` is a bed's head alone, the half a villager lies in.
+                if (type === 'minecraft:home' && !isSet(block?.states['head_piece_bit'])) continue;
                 const taken = this.poiClaims.get(`${pos.x},${pos.y},${pos.z}`)?.size ?? 0;
-                found.push({ pos, type, hasSpace: taken < this.poiCapacity(this.world.blocks.get(pos)?.identifier) });
+                found.push({ pos, type, hasSpace: taken < this.poiCapacity(block?.identifier) });
             }
         }
         return found;
