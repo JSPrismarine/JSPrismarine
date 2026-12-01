@@ -23,6 +23,7 @@ import type {
     BlockPlayerInteractEvent,
     BlockRedstoneUpdateEvent,
     BlockStateChangeEvent,
+    BlockRemoveEvent,
     BlockPlayerPlaceBeforeEvent,
     BlockStepOnEvent,
     BlockTickEvent
@@ -72,6 +73,7 @@ export interface FamilyHandlers {
     readonly onEntity?: (event: BlockEntityEvent, world: WorldActions, context: FamilyContext) => void;
     readonly onRedstoneUpdate?: (event: BlockRedstoneUpdateEvent, world: WorldActions, context: FamilyContext) => void;
     readonly onBlockStateChange?: (event: BlockStateChangeEvent, world: WorldActions, context: FamilyContext) => void;
+    readonly onRemove?: (event: BlockRemoveEvent, world: WorldActions, context: FamilyContext) => void;
     readonly beforeOnPlayerPlace?: (
         event: BlockPlayerPlaceBeforeEvent,
         world: WorldActions,
@@ -177,6 +179,7 @@ const bindHandlers = (handlers: FamilyHandlers, context: FamilyContext): Partial
         onEntity,
         onRedstoneUpdate,
         onBlockStateChange,
+        onRemove,
         beforeOnPlayerPlace,
         onBoneMeal,
         onExplosionHit,
@@ -210,6 +213,7 @@ const bindHandlers = (handlers: FamilyHandlers, context: FamilyContext): Partial
     if (onBlockStateChange !== undefined) {
         bound.onBlockStateChange = (event) => onBlockStateChange(event, actions(event), context);
     }
+    if (onRemove !== undefined) bound.onRemove = (event) => onRemove(event, actions(event), context);
     if (beforeOnPlayerPlace !== undefined) {
         bound.beforeOnPlayerPlace = (event) => beforeOnPlayerPlace(event, actions(event), context);
     }

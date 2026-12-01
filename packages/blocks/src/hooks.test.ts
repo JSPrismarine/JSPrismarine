@@ -48,6 +48,7 @@ describe('the block hook map', () => {
                 'onPlayerInteract',
                 'onRandomTick',
                 'onRedstoneUpdate',
+                'onRemove',
                 'onStepOn',
                 'onTick',
                 'survivesPlacement'
