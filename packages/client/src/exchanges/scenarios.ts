@@ -22,6 +22,7 @@ import {
     RespawnPacket,
     TransactionType
 } from '@jsprismarine/protocol';
+import { Metadata } from '@jsprismarine/protocol/bedrock/wire/structures/Metadata';
 import ContainerClosePacket from '@jsprismarine/protocol/bedrock/packet/ContainerClosePacket';
 import InteractPacket, { InteractAction } from '@jsprismarine/protocol/bedrock/packet/InteractPacket';
 import InventoryTransactionPacket from '@jsprismarine/protocol/bedrock/packet/InventoryTransactionPacket';
@@ -436,6 +437,139 @@ const clickActor = async (driver: ExchangeDriver, runtimeId: bigint): Promise<vo
     );
 };
 
+/** The actor metadata key a villager's job sets, which a client draws its outfit from. */
+const VARIANT = 2;
+
+/** The variant a villager is last shown with, so a capture keeps each change of outfit once. */
+let shownVariant: unknown;
+/** The villager a villager scenario is about, so other mobs' metadata stays out of it. */
+let subjectVillager: bigint | undefined;
+
+/** Whether a packet's payload concerns the villager a scenario is about. */
+const isSubjectVillager = (payload: unknown): boolean =>
+    subjectVillager !== undefined && Reflect.get(Object(payload), 'runtimeEntityId') === subjectVillager;
+
+/** How long a villager scenario waits for its villager to take the job or lie down, in ticks. */
+const VILLAGER_TICKS = 2400;
+
+/**
+ * Summons a villager with no profession `east` blocks beside the player's feet, on stone, and
+ * returns where it stands. The pack's spawn gives a villager a random profession, which
+ * `become_unskilled` clears, as Java's summoned villager has none.
+ */
+const summonVillager = async (driver: ExchangeDriver, east: number): Promise<BlockAt> => {
+    const feet = besideFeet(driver, east);
+    await support(driver, feet);
+    await driver.command(`summon minecraft:villager ${feet.x + 0.5} ${feet.y} ${feet.z + 0.5}`);
+    await driver.until(
+        () => driver.world.actorsOfType('minecraft:villager_v2').length > 0,
+        'the villager never reached the client'
+    );
+    const [villager] = driver.world.actorsOfType('minecraft:villager_v2');
+    await driver.command('event entity @e[family=villager,c=1] minecraft:become_unskilled');
+    await driver.wait(5);
+    subjectVillager = villager?.runtimeId;
+    return feet;
+};
+
+/** Takes the scenario's villager away, so a later scenario's bed and mobs are the player's own. */
+const removeVillager = async (driver: ExchangeDriver): Promise<void> => {
+    await driver.command('kill @e[family=villager]');
+    subjectVillager = undefined;
+};
+
+/**
+ * A villager taking a job: one with no profession, near a bed, claims a lectern put down next to
+ * it and is shown in a librarian's outfit. The bed is there because, without one, Bedrock
+ * Dedicated Server's villager took no job within the wait. Only that villager's changes of
+ * outfit are kept, since every mob around sends `SetActorData` as it moves.
+ * @bdsSee take-villager-job
+ */
+const takeVillagerJob: ExchangeScenario = {
+    id: 'take-villager-job',
+    description: 'A villager with no profession, near a bed, takes the job of a lectern put down next to it.',
+    subjects: {
+        SetActorDataPacket: [`metadata.${VARIANT}`]
+    },
+    keeps: (_packet, payload) => {
+        if (!isSubjectVillager(payload)) return false;
+        const metadata = Reflect.get(Object(payload), 'metadata');
+        const variant = metadata instanceof Metadata ? metadata.getPropertyValue(VARIANT) : undefined;
+        if (variant === undefined || variant === null || variant === shownVariant) return false;
+        shownVariant = variant;
+        return true;
+    },
+    settleTicks: 20,
+    run: async (driver) => {
+        shownVariant = undefined;
+        // Morning, when both editions' villagers go looking for work.
+        await driver.command('time set 3000');
+        const bed = await placeBed(driver);
+        const feet = await summonVillager(driver, 2);
+        await support(driver, { ...feet, x: feet.x + 1 });
+        driver.record();
+        const lectern = { ...feet, x: feet.x + 1 };
+        await place(driver, lectern, 'minecraft:lectern');
+        await driver.wait(VILLAGER_TICKS);
+        await removeVillager(driver);
+        await driver.command(`setblock ${lectern.x} ${lectern.y} ${lectern.z} minecraft:air`);
+        await removeBed(driver, bed);
+    }
+};
+
+/**
+ * What a sleeping villager's entity carries about its sleep: the `SLEEPING` flag. Not the bed's
+ * position a sleeping player's carries, which Bedrock Dedicated Server never sends for a villager.
+ * @bdsSee villager-sleeps-in-bed
+ */
+const VILLAGER_SLEEP_DATA = [`metadata.flag${ActorFlags.SLEEPING}`] as const;
+
+/** How long a villager scenario waits for its villager to get up once the night is over. */
+const WAKE_TICKS = 200;
+
+/** What the villager's entity last said of its sleep. */
+let villagerSleepState: Record<string, unknown> = {};
+
+/**
+ * A villager going to bed: one two blocks from a bed at dusk walks to it, lies down and gets up
+ * in the morning. Only that villager's changes of sleep are kept, a key a packet leaves out
+ * saying nothing, as for a sleeping player.
+ */
+const villagerSleepsInBed: ExchangeScenario = {
+    id: 'villager-sleeps-in-bed',
+    description: 'A villager two blocks from a bed at dusk walks to it, lies down and gets up in the morning.',
+    subjects: {
+        SetActorDataPacket: [...VILLAGER_SLEEP_DATA]
+    },
+    keeps: (exchanged, payload) => {
+        if (!isSubjectVillager(payload)) return false;
+        const changed = VILLAGER_SLEEP_DATA.filter(
+            (field) =>
+                exchanged.fields[field] !== undefined &&
+                JSON.stringify(exchanged.fields[field]) !== JSON.stringify(villagerSleepState[field])
+        );
+        for (const field of changed) villagerSleepState = { ...villagerSleepState, [field]: exchanged.fields[field] };
+        return changed.length > 0;
+    },
+    settleTicks: 20,
+    run: async (driver) => {
+        await driver.command('time set 3000');
+        const bed = await placeBed(driver);
+        await summonVillager(driver, 2);
+        villagerSleepState = { [VILLAGER_SLEEP_DATA[0]]: false };
+        driver.record();
+        // Past Java's bedtime: the villager schedule rests from 12000.
+        await driver.command('time set 13000');
+        await driver.wait(VILLAGER_TICKS);
+        // Morning, past the schedule's first keyframe of the day at 10, which ends rest.
+        await driver.command('time set 1000');
+        await driver.wait(WAKE_TICKS);
+        await removeVillager(driver);
+        await removeBed(driver, bed);
+        await driver.command('time set 3000');
+    }
+};
+
 /** A wandering trader's screen: its offers, and what follows them. */
 const openTrade: ExchangeScenario = {
     id: 'open-trade',
@@ -812,6 +946,8 @@ export const EXCHANGE_SCENARIOS: readonly ExchangeScenario[] = [
     burnInFire,
     openBrewingStand,
     openTrade,
+    takeVillagerJob,
+    villagerSleepsInBed,
     hurtAndKillMob,
     sleepThroughNight,
     bedByDay,
