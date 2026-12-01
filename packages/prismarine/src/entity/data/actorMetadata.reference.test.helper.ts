@@ -5,6 +5,7 @@ import { ActorFlags } from '@jsprismarine/minecraft/ActorFlags';
 import { MetadataFlag } from '@jsprismarine/protocol/bedrock/wire/structures/Metadata';
 
 import { BlockRuntimeIds } from '../../block/state/BlockRuntimeIds';
+import { PLAYER_IDENTIFIER } from '../playerOverlay';
 import type { ActorMetadataProjection } from './actorMetadata';
 import type { DataEntity } from './DataEntity';
 
@@ -132,7 +133,8 @@ export const referenceActorMetadataProjection = (
         { flag: ActorFlags.SHEARED, value: instance.hasComponent('minecraft:is_sheared') },
         // Java's DATA_SHOW_BOTTOM defaults to true, so an unset record keeps the end
         // crystal's base plate; only the crystal's render controller reads the flag.
-        { flag: ActorFlags.SHOW_BOTTOM, value: body.showBottom !== false }
+        { flag: ActorFlags.SHOW_BOTTOM, value: body.showBottom !== false },
+        { flag: ActorFlags.SLEEPING, value: body.sleepingPos !== undefined }
     ];
     const properties: ActorPropertyProjection[] = [
         { kind: 'float', id: MetadataFlag.SCALE, value: typeof scale === 'number' ? scale : 1 },
@@ -141,6 +143,19 @@ export const referenceActorMetadataProjection = (
         { kind: 'string', id: MetadataFlag.NAMETAG, value: body.nameTag ?? '' },
         { kind: 'string', id: ActorDataID.INTERACT_TEXT, value: referenceInteractTextOf(entity) }
     ];
+
+    // A sleeper lies in its bed's block in Java's 0.2 by 0.2 sleeping box, and a player says so
+    // again in its own flags.
+    if (body.sleepingPos !== undefined) {
+        const { x, y, z } = body.sleepingPos;
+        properties.push(
+            { kind: 'position', id: ActorDataID.BED_POSITION, value: { x, y, z } },
+            { kind: 'float', id: MetadataFlag.BOUNDINGBOX_WIDTH, value: 0.2 },
+            { kind: 'float', id: MetadataFlag.BOUNDINGBOX_HEIGHT, value: 0.2 }
+        );
+    }
+    if (entity.identifier === PLAYER_IDENTIFIER)
+        properties.push({ kind: 'byte', id: ActorDataID.PLAYER_FLAGS, value: body.sleepingPos === undefined ? 0 : 2 });
 
     // The client draws an end crystal's beam at the BLOCK_TARGET block and treats the zero
     // position as no beam, so the key only goes out while a target is set.

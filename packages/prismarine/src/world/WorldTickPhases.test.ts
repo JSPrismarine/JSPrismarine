@@ -328,6 +328,8 @@ describe('world', () => {
             let lightReady = false;
             Object.assign(world, {
                 touchPortals: () => {},
+                // The sleep count reads each session's player, which this stub has none of.
+                sleep: { tick: () => {} },
                 // A player within simulation distance of the chunk both stand in. Not connected, so
                 // the sends, which this test is not about, pass it by.
                 players: new Map([
