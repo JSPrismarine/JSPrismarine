@@ -473,10 +473,23 @@ export const javaEntityDataOf = (state: ShownEntityState): JavaEntityDataEntry[]
                       value: state.bed
                   }
               ];
+    // Only for an end crystal, the one entity whose state carries a beam: the index is
+    // `EndCrystal`'s, and a client reads it as some other field of anything else.
+    const beam: JavaEntityDataEntry[] =
+        state.beam === undefined
+            ? []
+            : [
+                  {
+                      index: JavaEntityDataIndex.EndCrystalBeamTarget,
+                      serializer: JavaEntityDataSerializer.OptionalBlockPos,
+                      value: state.beam
+                  }
+              ];
     return [
         { index: JavaEntityDataIndex.SharedFlags, serializer: JavaEntityDataSerializer.Byte, value: flags },
         { index: JavaEntityDataIndex.Pose, serializer: JavaEntityDataSerializer.Pose, value: pose },
         ...bed,
+        ...beam,
         ...villagerData
     ];
 };

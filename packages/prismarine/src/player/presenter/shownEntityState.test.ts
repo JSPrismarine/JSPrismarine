@@ -1,5 +1,7 @@
+import { Vector3 } from '@jsprismarine/math';
+import { ActorDataID } from '@jsprismarine/minecraft/ActorDataID';
 import { ActorFlags } from '@jsprismarine/minecraft/ActorFlags';
-import { Metadata } from '@jsprismarine/protocol/bedrock/wire/structures/Metadata';
+import { FlagType, Metadata } from '@jsprismarine/protocol/bedrock/wire/structures/Metadata';
 import { describe, expect, it } from 'vitest';
 
 import { shownEntityStateOf } from './shownEntityState';
@@ -20,5 +22,16 @@ describe('shownEntityStateOf', () => {
             gliding: false,
             sleeping: true
         });
+    });
+
+    it("reads an end crystal's beam from its block target, and the zero target as no beam", () => {
+        const metadata = new Metadata(false);
+        expect(shownEntityStateOf(metadata).beam).toBeUndefined();
+
+        metadata.setPropertyValue(ActorDataID.BLOCK_TARGET, FlagType.POSITION, new Vector3(3, 90, -4));
+        expect(shownEntityStateOf(metadata).beam).toEqual({ x: 3, y: 90, z: -4 });
+
+        metadata.setPropertyValue(ActorDataID.BLOCK_TARGET, FlagType.POSITION, new Vector3(0, 0, 0));
+        expect(shownEntityStateOf(metadata).beam).toBeNull();
     });
 });

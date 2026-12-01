@@ -45,6 +45,9 @@ const SLEEPING_BOX = 0.2;
  */
 const PLAYER_FLAG_SLEEP = 2;
 
+/** The end crystal, the one entity that draws a beam at its `BLOCK_TARGET`. */
+export const END_CRYSTAL_IDENTIFIER = 'minecraft:ender_crystal';
+
 /** One actor flag and the value the component state projects onto it. */
 export interface ActorFlagProjection {
     readonly flag: number;
@@ -236,6 +239,8 @@ export interface ActorMetadataState {
     readonly beamX: number | undefined;
     readonly beamY: number | undefined;
     readonly beamZ: number | undefined;
+    /** Whether the entity is an end crystal, which is sent the zero beam target when it has none. */
+    readonly endCrystal?: boolean;
     readonly showBottom: boolean;
     /** The `block` its spawn data names, which only a falling block shows. */
     readonly spawnBlock: unknown;
@@ -268,6 +273,7 @@ export const actorMetadataStateOf = (entity: DataEntity, leashHolderId?: number)
         beamX: beam === undefined ? undefined : Math.floor(beam.x),
         beamY: beam === undefined ? undefined : Math.floor(beam.y),
         beamZ: beam === undefined ? undefined : Math.floor(beam.z),
+        endCrystal: entity.identifier === END_CRYSTAL_IDENTIFIER,
         showBottom: body.showBottom !== false,
         spawnBlock: entity.spawnData?.['block'],
         spawnBlockStates: entity.spawnData?.['states'],
@@ -373,13 +379,16 @@ export const projectActorMetadata = (
         properties.push({ kind: 'int', id: ActorDataID.TRADE_TIER, value: state.tradeTier });
 
     // The client draws an end crystal's beam at the BLOCK_TARGET block and treats the zero
-    // position as no beam, so the key only goes out while a target is set.
+    // position as no beam. It keeps the last target it was sent when the key drops out, so a
+    // crystal whose beam is cleared is sent the zero position rather than no key.
     if (state.beamX !== undefined && state.beamY !== undefined && state.beamZ !== undefined) {
         properties.push({
             kind: 'position',
             id: ActorDataID.BLOCK_TARGET,
             value: { x: state.beamX, y: state.beamY, z: state.beamZ }
         });
+    } else if (state.endCrystal === true) {
+        properties.push({ kind: 'position', id: ActorDataID.BLOCK_TARGET, value: { x: 0, y: 0, z: 0 } });
     }
 
     if (typeof color === 'number') properties.push({ kind: 'byte', id: MetadataFlag.COLOR, value: color });

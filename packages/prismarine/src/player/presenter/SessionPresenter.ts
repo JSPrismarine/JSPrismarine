@@ -334,6 +334,11 @@ export interface ShownEntityState {
     readonly bed?: { readonly x: number; readonly y: number; readonly z: number } | null;
     /** What a villager's outfit and badge are drawn from, for an edition that sends them apart. */
     readonly villager?: ShownVillager;
+    /**
+     * The block an end crystal's beam points at, or null for a crystal with no beam. Left out
+     * for anything that is not an end crystal.
+     */
+    readonly beam?: { readonly x: number; readonly y: number; readonly z: number } | null;
 }
 
 /** A villager as a client draws it: the biome it dresses for, its profession and its level. */

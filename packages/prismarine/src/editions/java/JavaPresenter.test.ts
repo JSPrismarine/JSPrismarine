@@ -883,6 +883,32 @@ describe('JavaPresenter', () => {
         ]);
     });
 
+    it("sends an end crystal's beam target, and no target once the beam is gone", async () => {
+        const { sent, java } = presenter();
+        const standing = {
+            onFire: false,
+            sneaking: false,
+            sprinting: false,
+            swimming: false,
+            invisible: false,
+            gliding: false,
+            sleeping: false
+        };
+
+        await java.showEntityState(9n, { ...standing, beam: { x: 0, y: 128, z: 0 } });
+        await java.showEntityState(9n, { ...standing, beam: null });
+
+        const beams = sent.map(({ value }) =>
+            isRecord(value) && Array.isArray(value['entries'])
+                ? value['entries'].find((entry) => entry.index === 8)
+                : undefined
+        );
+        expect(beams).toEqual([
+            { index: 8, serializer: 11, value: { x: 0, y: 128, z: 0 } },
+            { index: 8, serializer: 11, value: null }
+        ]);
+    });
+
     it("sends an entity's flags and pose when they change, and nothing for a state the client already has", async () => {
         const { sent, java } = presenter();
         const standing = {

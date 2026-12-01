@@ -7,6 +7,7 @@ import { MetadataFlag } from '@jsprismarine/protocol/bedrock/wire/structures/Met
 import { BlockRuntimeIds } from '../../block/state/BlockRuntimeIds';
 import { PLAYER_IDENTIFIER } from '../playerOverlay';
 import type { ActorMetadataProjection } from './actorMetadata';
+import { END_CRYSTAL_IDENTIFIER } from './actorMetadata';
 import type { DataEntity } from './DataEntity';
 
 /**
@@ -158,16 +159,13 @@ export const referenceActorMetadataProjection = (
         properties.push({ kind: 'byte', id: ActorDataID.PLAYER_FLAGS, value: body.sleepingPos === undefined ? 0 : 2 });
 
     // The client draws an end crystal's beam at the BLOCK_TARGET block and treats the zero
-    // position as no beam, so the key only goes out while a target is set.
-    if (body.beamTarget !== undefined) {
+    // position as no beam, which a crystal without a target is sent.
+    const beam = body.beamTarget ?? (entity.identifier === END_CRYSTAL_IDENTIFIER ? { x: 0, y: 0, z: 0 } : undefined);
+    if (beam !== undefined) {
         properties.push({
             kind: 'position',
             id: ActorDataID.BLOCK_TARGET,
-            value: {
-                x: Math.floor(body.beamTarget.x),
-                y: Math.floor(body.beamTarget.y),
-                z: Math.floor(body.beamTarget.z)
-            }
+            value: { x: Math.floor(beam.x), y: Math.floor(beam.y), z: Math.floor(beam.z) }
         });
     }
 

@@ -116,6 +116,24 @@ describe('actor metadata from entity components', () => {
         expect(metadata.getDataFlag(MetadataFlag.INDEX, BigInt(ActorFlags.SHOW_BOTTOM))).toBe(true);
     });
 
+    it('sends an end crystal without a beam the zero target, which a client draws as no beam', () => {
+        const fixture = entityFixture(new TestEntityWorld(), {}, { 'minecraft:ender_crystal': { components: {} } });
+        const crystal = fixture.runtime.spawn(
+            'minecraft:ender_crystal',
+            { x: 0.5, y: FLOOR_Y + 1, z: 0.5 },
+            { beamTarget: { x: 0, y: 128, z: 0 } }
+        );
+        if (crystal === undefined) throw new Error('the fixture declares no minecraft:ender_crystal');
+
+        const metadata = new Metadata();
+        const body = stub<StoreActor>({ metadata });
+        applyActorMetadataProjection(body, actorMetadataProjection(crystal));
+        crystal.body.beamTarget = undefined;
+        applyActorMetadataProjection(body, actorMetadataProjection(crystal));
+
+        expect(metadata.getPropertyValue(ActorDataID.BLOCK_TARGET)).toEqual(new Vector3(0, 0, 0));
+    });
+
     it('reads a moved beam target as a changed projection', () => {
         const fixture = entityFixture();
         const crystal = fixture.runtime.spawn(
