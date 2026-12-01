@@ -18,6 +18,7 @@ import MoveActorAbsolutePacket from '@jsprismarine/protocol/bedrock/packet/MoveA
 import SetActorDataPacket from '@jsprismarine/protocol/bedrock/packet/SetActorDataPacket';
 import UpdateAttributesPacket from '@jsprismarine/protocol/bedrock/packet/UpdateAttributesPacket';
 import { Vector3 } from '@jsprismarine/math';
+import { ActorFlags } from '@jsprismarine/minecraft/ActorFlags';
 import { AttributeIds } from '@jsprismarine/protocol/bedrock/wire/structures/Attribute';
 import { Metadata, MetadataFlag } from '@jsprismarine/protocol/bedrock/wire/structures/Metadata';
 import type { SyncedProperties } from '@jsprismarine/protocol/bedrock/wire/structures/SyncedProperties';
@@ -407,8 +408,14 @@ export class EntityReplication {
         if (player !== undefined) {
             const { metadata } = shown;
             const canFly = mayFlyIn(player.gamemode);
-            if (metadata.sprinting !== player.sprinting || metadata.canFly !== canFly) changed = true;
+            if (
+                metadata.sprinting !== player.sprinting ||
+                metadata.getGenericFlag(ActorFlags.GLIDING) !== player.gliding ||
+                metadata.canFly !== canFly
+            )
+                changed = true;
             metadata.setSprinting(player.sprinting);
+            metadata.setGenericFlag(ActorFlags.GLIDING, player.gliding);
             metadata.setCanFly(canFly);
             const breath = { air: player.air, breathing: player.breathing };
             metadata.setAir(breath.air);

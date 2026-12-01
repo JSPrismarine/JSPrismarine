@@ -102,6 +102,8 @@ export type PlayerComponentValues = {
     'movement.sleepTimer': number;
     /** Whether the player is sprinting. */
     'movement.sprinting': boolean;
+    /** Whether the player is gliding on an elytra, Java's fall flying. */
+    'movement.gliding': boolean;
     /** Absorption, the extra hearts spent before health. */
     'attributes.absorption': number;
     /** Knockback resistance, from 0 to 1. */
@@ -145,6 +147,7 @@ const initialState = () => ({
     // A player is in survival until a saved record or the world's default game mode says otherwise.
     'abilities.gamemode': Gametype.SURVIVAL,
     'movement.sneaking': false,
+    'movement.gliding': false,
     'movement.sneakingSince': null,
     'movement.sleepTimer': 0,
     'respawn.spawnPoint': null,
@@ -301,6 +304,7 @@ const FIELDS: { readonly [F in PlayerComponentField]: FieldDescriptor<PlayerComp
     'movement.sneaking': own('movement.sneaking', booleanField('movement.sneaking')),
     'movement.sneakingSince': own('movement.sneakingSince', sneakingSinceIn),
     'movement.sleepTimer': own('movement.sleepTimer', numberField('movement.sleepTimer')),
+    'movement.gliding': own('movement.gliding', booleanField('movement.gliding')),
     'movement.sprinting': metadataFlag(
         (metadata) => metadata.sprinting,
         (metadata, sprinting) => metadata.setSprinting(sprinting),

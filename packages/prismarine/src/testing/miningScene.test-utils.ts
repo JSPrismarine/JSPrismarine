@@ -46,6 +46,7 @@ export const miningScene = (
     const resent: BlockPosition[] = [];
     const sprinting: boolean[] = [];
     const flying: boolean[] = [];
+    const gliding: boolean[] = [];
     const logged: string[] = [];
     /** Cracking calls in order, as `start x,y,z (previous)`, `stop x,y,z` and `event x,y,z`. */
     const cracking: string[] = [];
@@ -145,6 +146,7 @@ export const miningScene = (
         resent,
         sprinting,
         flying,
+        gliding,
         logged,
         cracking,
         tools,
@@ -169,6 +171,9 @@ export const miningScene = (
             },
             setFlying: async (value: boolean) => {
                 flying.push(value);
+            },
+            setGliding: async (value: boolean) => {
+                gliding.push(value);
             }
         })
     };

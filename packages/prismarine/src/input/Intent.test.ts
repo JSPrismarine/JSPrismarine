@@ -57,6 +57,7 @@ describe('input/Intent', () => {
             'setDefaultGameMode',
             'setFlying',
             'setGameRules',
+            'setGliding',
             'setPlayerPermission',
             'setRecipeBook',
             'setSneaking',

@@ -1089,6 +1089,18 @@ export class JavaPresenter implements SessionPresenter {
         this.send(SetEquipment, { entityId: Number(runtimeId), equipment: this.javaEquipmentOf(equipment) });
     }
 
+    /**
+     * Sends the player's own shared flags and pose again, though they did not change: a Java
+     * client that started a glide shows it until it is told otherwise, which is why Java's
+     * `stopFallFlying` sets the flag and clears it again to force the send.
+     * @javaSee LivingEntity.stopFallFlying
+     */
+    public async showGlideRefused(player: ShownActorData): Promise<void> {
+        // No state is the empty string, so the next state differs from what was last sent.
+        this.entityData.set(player.getRuntimeId(), '');
+        await this.showActorData(player);
+    }
+
     /** Sends `Set Entity Metadata` with the item entity's stack and its new count. */
     public async showItemCount(item: bigint, count: number): Promise<void> {
         const shown = this.itemStacks.get(item);

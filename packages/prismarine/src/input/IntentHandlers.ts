@@ -49,6 +49,7 @@ import SetCreativeSlotHandler from './handlers/SetCreativeSlotHandler';
 import SetDefaultGameModeHandler from './handlers/SetDefaultGameModeHandler';
 import SetFlyingHandler from './handlers/SetFlyingHandler';
 import SetGameRulesHandler from './handlers/SetGameRulesHandler';
+import SetGlidingHandler from './handlers/SetGlidingHandler';
 import SetPlayerPermissionHandler from './handlers/SetPlayerPermissionHandler';
 import SetRecipeBookHandler from './handlers/SetRecipeBookHandler';
 import SetSneakingHandler from './handlers/SetSneakingHandler';
@@ -117,6 +118,7 @@ export {
     SetDefaultGameModeHandler,
     SetFlyingHandler,
     SetGameRulesHandler,
+    SetGlidingHandler,
     SetPlayerPermissionHandler,
     SetRecipeBookHandler,
     SetSneakingHandler,

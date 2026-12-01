@@ -639,6 +639,8 @@
         "LivingEntity.canAttack": "net/minecraft/world/entity/LivingEntity.canAttack(Lnet/minecraft/world/entity/LivingEntity;)Z",
         "LivingEntity.canBeAffected": "net/minecraft/world/entity/LivingEntity.canBeAffected(Lnet/minecraft/world/effect/MobEffectInstance;)Z",
         "LivingEntity.canFreeze": "net/minecraft/world/entity/LivingEntity.canFreeze()Z",
+        "LivingEntity.canGlide": "net/minecraft/world/entity/LivingEntity.canGlide()Z",
+        "LivingEntity.canGlideUsing": "net/minecraft/world/entity/LivingEntity.canGlideUsing(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/entity/EquipmentSlot;)Z",
         "LivingEntity.causeExtraKnockback": "net/minecraft/world/entity/LivingEntity.causeExtraKnockback(Lnet/minecraft/world/entity/Entity;FLnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/damagesource/DamageSource;FZ)V",
         "LivingEntity.checkTotemDeathProtection": "net/minecraft/world/entity/LivingEntity.checkTotemDeathProtection(Lnet/minecraft/world/damagesource/DamageSource;)Z",
         "LivingEntity.computeModifiedFriction": "net/minecraft/world/entity/LivingEntity.computeModifiedFriction(FF)F",
@@ -832,6 +834,7 @@
         "Player.hurtServer": "net/minecraft/world/entity/player/Player.hurtServer(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/damagesource/DamageSource;F)Z",
         "Player.isMobilityRestricted": "net/minecraft/world/entity/player/Player.isMobilityRestricted()Z",
         "Player.onEnchantmentPerformed": "net/minecraft/world/entity/player/Player.onEnchantmentPerformed(Lnet/minecraft/world/item/ItemStack;I)V",
+        "Player.tryToStartFallFlying": "net/minecraft/world/entity/player/Player.tryToStartFallFlying()Z",
         "PlayerAdvancements.flushDirty": "net/minecraft/server/PlayerAdvancements.flushDirty(Lnet/minecraft/server/level/ServerPlayer;Z)V",
         "PlayerAdvancements.setSelectedTab": "net/minecraft/server/PlayerAdvancements.setSelectedTab(Lnet/minecraft/advancements/AdvancementHolder;)V",
         "PlayerList.respawn": "net/minecraft/server/players/PlayerList.respawn(Lnet/minecraft/server/level/ServerPlayer;ZLnet/minecraft/world/entity/Entity$RemovalReason;)Lnet/minecraft/server/level/ServerPlayer;",
@@ -3253,6 +3256,12 @@
         "net/minecraft/world/entity/LivingEntity.canFreeze()Z": {
             "26.3": "sha256:52a491c7b7aa4cff48f0337d722bc2b6d2d03b0081aba958342fd3641139f9bb"
         },
+        "net/minecraft/world/entity/LivingEntity.canGlide()Z": {
+            "26.3": "sha256:d9bb7e7f20b2361fd40b53125f7f910e88e0044f978566e4a0269911b09b7be8"
+        },
+        "net/minecraft/world/entity/LivingEntity.canGlideUsing(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/entity/EquipmentSlot;)Z": {
+            "26.3": "sha256:e94c0670c7042a0251b600f519a8d578bcb5fbce6daaf99524605323cc0cdc9d"
+        },
         "net/minecraft/world/entity/LivingEntity.causeExtraKnockback(Lnet/minecraft/world/entity/Entity;FLnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/damagesource/DamageSource;FZ)V": {
             "26.3": "sha256:24193edaa6f09100af0cba52c57c7db857c86e73f1a7c58115ad618b52b56dc8",
             "26.4-pre-1": "sha256:24193edaa6f09100af0cba52c57c7db857c86e73f1a7c58115ad618b52b56dc8"
@@ -3759,6 +3768,9 @@
         },
         "net/minecraft/world/entity/player/Player.onEnchantmentPerformed(Lnet/minecraft/world/item/ItemStack;I)V": {
             "26.3": "sha256:c9a28cb8e38355e4cfec50958bed5caefd527908c21e9d7d4d7605cd9d102084"
+        },
+        "net/minecraft/world/entity/player/Player.tryToStartFallFlying()Z": {
+            "26.3": "sha256:659f07c3669fed6b610383e40b36274a0e0e3636e458f8e034c3ac8440ea55fa"
         },
         "net/minecraft/world/entity/projectile/arrow/AbstractArrow.doKnockback(Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/world/damagesource/DamageSource;)V": {
             "26.3": "sha256:15ef4880fbd0947635cd676596602121070541408bb733966dfd931064eedae9",

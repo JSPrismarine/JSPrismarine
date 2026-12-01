@@ -779,6 +779,11 @@ export class BedrockPresenter implements SessionPresenter {
     /** Sends nothing: the world's `UPDATE_STACK_SIZE` actor event tells a Bedrock client. */
     public async showItemCount(): Promise<void> {}
 
+    /** Sends `SetActorData` with the player's own metadata, whose gliding flag is off. */
+    public async showGlideRefused(player: ShownActorData): Promise<void> {
+        await this.showActorData(player);
+    }
+
     /** Sends `TakeItemActor`, which carries no count: the client animates the whole stack. */
     public async showPickUp(item: bigint, collector: bigint): Promise<void> {
         const take = new TakeItemActorPacket();

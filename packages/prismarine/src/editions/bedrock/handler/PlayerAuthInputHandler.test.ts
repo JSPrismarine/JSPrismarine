@@ -110,6 +110,7 @@ const fake = ({ serverAuthoritativeBreaking = false, changingDimension = false, 
             calls.push(`ground ${onGround}`);
         }),
         setSprinting: async (sprinting: boolean) => void calls.push(`sprint ${sprinting}`),
+        setGliding: async (gliding: boolean) => void calls.push(`glide ${gliding}`),
         getConnection: () => stub<ReturnType<PlayerSession['getConnection']>>({ codec: Codec2193 }),
         sendMove: vi.fn(),
         recordInputTick: vi.fn(),
@@ -370,12 +371,14 @@ describe('PlayerAuthInputHandler', () => {
                 packet.inputData.add(PlayerAuthInputData.START_JUMPING);
                 packet.inputData.add(PlayerAuthInputData.START_SPRINTING);
                 packet.inputData.add(PlayerAuthInputData.STOP_SNEAKING);
+                packet.inputData.add(PlayerAuthInputData.START_GLIDING);
             })
         );
 
         expect(calls).toContain('jump');
         expect(calls).toContain('sprint true');
         expect(calls).toContain('sneak false');
+        expect(calls).toContain('glide true');
     });
 
     it('hands each block action to the action handler, block and face intact', async () => {

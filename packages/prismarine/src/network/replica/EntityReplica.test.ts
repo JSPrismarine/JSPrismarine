@@ -233,6 +233,7 @@ describe('the entity replica', () => {
                 headYaw: player.headYaw,
                 handSlot: player.getInventory().getHandSlot(),
                 sprinting: components.get('movement.sprinting'),
+                gliding: components.get('movement.gliding'),
                 gamemode: components.get('abilities.gamemode'),
                 flying: components.get('abilities.flying'),
                 air: components.get('vitals.air'),

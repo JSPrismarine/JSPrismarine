@@ -3034,6 +3034,11 @@ export default class PlayerSession {
         return this.getPlayer().isSprinting();
     }
 
+    /** Whether the player glides on an elytra, which the server allowed and has not ended. */
+    public isGliding(): boolean {
+        return this.getPlayer().isGliding();
+    }
+
     /** Whether the client last reported the player sneaking. */
     public isSneaking(): boolean {
         return this.getPlayer().isSneaking();
@@ -3249,6 +3254,20 @@ export default class PlayerSession {
 
         // Replication shows the logged change to the player and its viewers.
         this.inputs().setPlayerSprinting(player, event.getIsSprinting());
+    }
+
+    /**
+     * Starts or stops the player gliding on an elytra. A start counts only off the ground, out of
+     * water and lava, riding nothing and wearing a glider, as Java's `tryToStartFallFlying` allows;
+     * replication shows the glide to the player's viewers.
+     */
+    public async setGliding(gliding: boolean): Promise<void> {
+        const player = this.getPlayer();
+        if (gliding === player.isGliding()) return;
+        // A refused start changes nothing the server keeps, so nothing would tell the client,
+        // which glides on its own until it is told it does not.
+        if (!this.inputs().setPlayerGliding(player, gliding) && gliding)
+            await this.presenter.showGlideRefused(this.shown());
     }
 
     /**

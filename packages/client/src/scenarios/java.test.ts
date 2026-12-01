@@ -24,6 +24,9 @@ import {
     GameEvent,
     OpenScreen,
     PickItemFromBlock,
+    PlayerCommand,
+    PlayerCommandAction,
+    JavaEntityFlag,
     JavaEntityDataIndex,
     JavaEntityEvent,
     JavaEntityDataSerializer,
@@ -793,6 +796,31 @@ describe('a Java Edition client', () => {
 
         // Java's 3D data value for south. A client throws on a painting that faces up or down.
         expect(spawn?.data).toBe(3);
+    });
+
+    it('is told it is not gliding when it starts a glide on the ground without an elytra', async () => {
+        const self = java.getLogin()?.entityId;
+        expect(self).toBeDefined();
+        let corrected: JavaPayload<typeof SetEntityData> | undefined;
+        void java
+            .next(
+                SetEntityData,
+                ({ entityId, entries }) =>
+                    entityId === self && entries.some((entry) => entry.index === JavaEntityDataIndex.SharedFlags)
+            )
+            .then(
+                (shown) => {
+                    corrected = shown;
+                },
+                () => {}
+            );
+
+        java.send(PlayerCommand, { entityId: self ?? 0, action: PlayerCommandAction.StartFallFlying, data: 0 });
+        await loopback.untilJava(() => corrected !== undefined, 'Alex was never told it was not gliding');
+
+        const flags = corrected?.entries.find((entry) => entry.index === JavaEntityDataIndex.SharedFlags)?.value;
+        expect(typeof flags === 'number' && (flags & JavaEntityFlag.FallFlying) === 0).toBe(true);
+        expect(sessionNamed('Alex').isGliding()).toBe(false);
     });
 
     it(

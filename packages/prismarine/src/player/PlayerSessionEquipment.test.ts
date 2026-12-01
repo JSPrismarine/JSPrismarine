@@ -127,6 +127,7 @@ const shownPlayer = ({ op = false, device = null }: { op?: boolean; device?: Dev
         headYaw: 0,
         handSlot: 0,
         sprinting: false,
+        gliding: false,
         gamemode: Gametype.SURVIVAL,
         flying: false,
         air: 300,

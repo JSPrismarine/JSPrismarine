@@ -25,6 +25,7 @@
  */
 import type { EntityPosition } from '@jsprismarine/entities';
 import { Gametype } from '@jsprismarine/minecraft';
+import { ActorFlags } from '@jsprismarine/minecraft/ActorFlags';
 import type { CommandPermissionLevel } from '@jsprismarine/minecraft';
 import { Vector3 } from '@jsprismarine/math';
 import { Attributes } from '@jsprismarine/protocol/bedrock/wire/structures/Attribute';
@@ -230,13 +231,14 @@ export class StorePlayerActor extends StoreActor implements ShownPlayer {
     /**
      * The projection of the entity's components, then what the player's components decide about
      * its metadata, which the projection knows nothing of: air and breathing, which the breath
-     * system keeps, sprinting, and whether it may fly, which its game mode decides, as a legacy
-     * player writes them into its own metadata.
+     * system keeps, sprinting, gliding, and whether it may fly, which its game mode decides, as a
+     * legacy player writes them into its own metadata.
      */
     public override get metadata(): Metadata {
         const metadata = super.metadata;
         const components = this.player.getComponents();
         metadata.setSprinting(components.get('movement.sprinting'));
+        metadata.setGenericFlag(ActorFlags.GLIDING, components.get('movement.gliding'));
         metadata.setCanFly(mayFlyIn(components.get('abilities.gamemode')));
         metadata.setAir(components.get('vitals.air'));
         metadata.setBreathing(components.get('vitals.breathing'));
