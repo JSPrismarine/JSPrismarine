@@ -1502,6 +1502,47 @@ const blockScenarios: readonly BehaviorScenario<BlockSubject>[] = [
         }
     },
     {
+        name: 'growing-plant-body-cut',
+        java: 'A growing plant body whose plant beyond it is cut away becomes the head, at an age drawn afresh below 25; a head whose neighbor beyond it changes keeps its age.',
+        reference: 'Java GrowingPlantBodyBlock.updateShape and GrowingPlantHeadBlock.getStateForPlacement; issue #3993',
+        subjects: () =>
+            named(
+                'minecraft:cave_vines_plant',
+                'minecraft:kelp_plant',
+                'minecraft:twisting_vines_plant',
+                'minecraft:weeping_vines_plant'
+            ),
+        idOf: (subject) => subject.javaId,
+        run: (subject) => {
+            const head = Object.entries(GROWING_PLANT_HEADS).find(([javaId]) => `${javaId}_plant` === subject.javaId);
+            if (head === undefined) return 'no growth direction is recorded for this body';
+            const [, grows] = head;
+            const harness = bind(subject);
+            const beyond = { ...ORIGIN, y: ORIGIN.y + (grows.direction === 'up' ? 1 : -1) };
+            harness.dimension.set(ORIGIN, subject.bedrock, { ...subject.states, [grows.ageState]: 3 });
+            const plant = harness.block(ORIGIN);
+            const cutTo = grows.into === 'water' ? 'minecraft:water' : 'minecraft:air';
+            harness.dimension.set(beyond, cutTo, grows.into === 'water' ? { liquid_depth: 0 } : {});
+            // Java's RandomSource.nextInt(25) landing on 10.
+            harness.dimension.queueRandom(0.41);
+            harness.neighborChanged(ORIGIN, grows.direction, harness.block(beyond), { ...plant, position: beyond });
+            const cut = harness.block(ORIGIN);
+            if (cut.states[grows.ageState] !== 10)
+                return 'the body did not take a fresh age when the plant beyond it went';
+
+            // The new head's neighbor beyond changes again, from something not of the plant: it
+            // is a head already and keeps its age.
+            harness.dimension.queueRandom(0.81);
+            harness.neighborChanged(ORIGIN, grows.direction, harness.block(beyond), {
+                ...harness.block(beyond),
+                identifier: 'minecraft:stone',
+                states: {}
+            });
+            if (harness.block(ORIGIN).states[grows.ageState] !== 10) return 'a head took a fresh age';
+            return undefined;
+        }
+    },
+    {
         name: 'leaves-decay',
         java: 'Leaves with no log within six blocks and not placed by a player decay and drop.',
         reference: 'Java LeavesBlock randomTick and decaying',
@@ -2548,14 +2589,30 @@ const blockScenarios: readonly BehaviorScenario<BlockSubject>[] = [
             const total = group === undefined ? 0 : updateCount(group);
             return `${mismatches.length} of ${total} updates differ, first ${describeUpdate(first.update)}: Java ${first.java}, port ${first.port}`;
         },
-        classify: (subject) =>
-            subject.javaId === 'minecraft:redstone_wire' &&
-            shapeMismatchesOf(subject.javaId).every(({ update }) => update.state === REDSTONE_DOT)
-                ? {
-                      kind: 'intentional',
-                      reason: "Every difference starts from a dot, a wire with no side drawn, which a Java player makes by clicking a lone wire. Bedrock has no such toggle, so the server's wires are always the cross Java places and never reach a dot."
-                  }
-                : undefined
+        classify: (subject) => {
+            const mismatches = shapeMismatchesOf(subject.javaId);
+            if (
+                subject.javaId === 'minecraft:redstone_wire' &&
+                mismatches.every(({ update }) => update.state === REDSTONE_DOT)
+            ) {
+                return {
+                    kind: 'intentional',
+                    reason: "Every difference starts from a dot, a wire with no side drawn, which a Java player makes by clicking a lone wire. Bedrock has no such toggle, so the server's wires are always the cross Java places and never reach a dot."
+                };
+            }
+            const grows = GROWING_PLANT_HEADS[subject.javaId.replace(/_plant$/, '')];
+            if (
+                subject.javaId.endsWith('_plant') &&
+                grows !== undefined &&
+                mismatches.every(({ update }) => update.direction === grows.direction)
+            ) {
+                return {
+                    kind: 'intentional',
+                    reason: 'Every difference starts from a body with none of its plant beyond it, which no Java world reaches: a body is only ever made with more of the plant there. Bedrock keeps head and body as one block, so that body reads as a head and keeps its age. A body whose plant beyond it is cut away becomes the head at a fresh age, which the growing-plant-body-cut row compares.'
+                };
+            }
+            return undefined;
+        }
     },
     {
         name: 'signal-vectors',
@@ -3060,6 +3117,7 @@ const SCENARIO_ASPECTS: Readonly<Record<string, readonly string[]>> = {
     'source-forms-on-solid-ground': ['fluid-flow'],
     'grass-spread': ['random-tick'],
     'growing-plant-head': ['random-tick'],
+    'growing-plant-body-cut': ['neighbor-update'],
     'leaves-decay': ['random-tick'],
     'leaves-distance': ['scheduled-tick', 'neighbor-update'],
     'coral-dies-dry': ['scheduled-tick'],

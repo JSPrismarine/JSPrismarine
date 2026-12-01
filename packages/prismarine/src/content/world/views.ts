@@ -87,6 +87,15 @@ export interface ServerBlockWorld extends BlockWorld {
      * @param level - The level's name, or undefined for the default level.
      */
     updateShape(at: ContentPosition, dimension: string, level?: string): void;
+    /**
+     * Tells the six neighbors of a block that it changed, with what it replaced; see
+     * `ContentBlockAccess.notifyNeighbors`.
+     * @param at - The block's position.
+     * @param previous - The block the change replaced.
+     * @param dimension - The namespaced dimension identifier.
+     * @param level - The level's name, or undefined for the default level.
+     */
+    notifyNeighbors(at: ContentPosition, previous: ContentBlock, dimension: string, level?: string): void;
 }
 
 /** The nine content world interfaces, all backed by one adapter. */
@@ -122,7 +131,9 @@ export const contentWorldViews = (
     return {
         blockWorld: {
             at: (dimension, level) => blockActionsOf(world.at(dimension, level), content, level),
-            updateShape: (at, dimension, level) => world.at(dimension, level).blocks.updateShape?.(at)
+            updateShape: (at, dimension, level) => world.at(dimension, level).blocks.updateShape?.(at),
+            notifyNeighbors: (at, previous, dimension, level) =>
+                world.at(dimension, level).blocks.notifyNeighbors(at, previous)
         },
         // The world the interaction started in, level and all, so an item used in a second level
         // acts on that level, where `blockWorld.at` sends its block writes, and not on the

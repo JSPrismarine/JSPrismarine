@@ -137,6 +137,8 @@ const hookBlockAt = (
 interface NeighborNotification {
     readonly at: ContentPosition;
     readonly changed: HookBlock;
+    /** The block the write replaced, when the notification comes from a write. */
+    readonly previous: HookBlock | undefined;
     engineUpdated: boolean;
     nextFace: number;
 }
@@ -231,14 +233,21 @@ export const createContentBlockGroup = (options: ContentBlockGroupOptions): Cont
     const stack: NeighborNotification[] = [];
     let queued: NeighborNotification[] = [];
 
-    const notifyNeighbors = (at: ContentPosition): void => {
+    const notifyNeighbors = (at: ContentPosition, replaced?: ContentBlock): void => {
         if (shaping) return;
         const changed = hookBlockAt(storage, dimension, level, at);
         if (!changed) return;
         if (chainedUpdates >= MAX_CHAINED_NEIGHBOR_UPDATES) return;
 
         chainedUpdates++;
-        queued.push({ at, changed, engineUpdated: false, nextFace: 0 });
+        const previous: HookBlock | undefined = replaced && {
+            identifier: replaced.identifier,
+            position: at,
+            dimension,
+            level,
+            states: replaced.states
+        };
+        queued.push({ at, changed, previous, engineUpdated: false, nextFace: 0 });
         if (dispatching) return;
 
         dispatching = true;
@@ -280,7 +289,8 @@ export const createContentBlockGroup = (options: ContentBlockGroupOptions): Cont
                         block: reacting,
                         // The face the changed block sits on, read from the neighbor's side.
                         face: opposite(face),
-                        neighbor: update.changed
+                        neighbor: update.changed,
+                        previous: update.previous
                     });
                 }
 
@@ -291,7 +301,8 @@ export const createContentBlockGroup = (options: ContentBlockGroupOptions): Cont
                     hooksOf(content, liquid.identifier, liquid.states)?.dispatch('onNeighborChanged', {
                         block: { identifier: liquid.identifier, position, dimension, level, states: liquid.states },
                         face: opposite(face),
-                        neighbor: update.changed
+                        neighbor: update.changed,
+                        previous: update.previous
                     });
                 }
             }
@@ -397,7 +408,7 @@ export const createContentBlockGroup = (options: ContentBlockGroupOptions): Cont
                 });
             }
 
-            if (withNeighbors) notifyNeighbors(at);
+            if (withNeighbors) notifyNeighbors(at, previous);
         },
         notifyNeighbors,
         updateShape,

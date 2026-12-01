@@ -152,6 +152,33 @@ describe('cropFamily', () => {
         expect(harness.dimension.stateAt(plant, 'growing_plant_age')).toBe(25);
     });
 
+    it('makes a cave vine body with berries the head, at a fresh age, once the vine below it is cut', () => {
+        const harness = bindFamily(cropFamily, 'minecraft:cave_vines');
+        harness.dimension.set({ x: 0, y: 2, z: 0 }, 'minecraft:moss_block');
+        harness.dimension.set(plant, 'minecraft:cave_vines_body_with_berries', { growing_plant_age: 3 });
+        const cut = harness.block({ x: 0, y: 0, z: 0 });
+        // The age draw, Java's nextInt(25), lands on 10.
+        harness.dimension.queueRandom(0.41);
+
+        harness.neighborChanged(plant, 'down', cut, { ...cut, identifier: 'minecraft:cave_vines' });
+
+        expect(harness.dimension.identifierAt(plant)).toBe('minecraft:cave_vines_head_with_berries');
+        expect(harness.dimension.stateAt(plant, 'growing_plant_age')).toBe(10);
+    });
+
+    it('keeps a cave vine head and its age when what is below it changes and was never vine', () => {
+        const harness = bindFamily(cropFamily, 'minecraft:cave_vines');
+        harness.dimension.set({ x: 0, y: 2, z: 0 }, 'minecraft:moss_block');
+        harness.dimension.set(plant, 'minecraft:cave_vines', { growing_plant_age: 24 });
+        const below = harness.block({ x: 0, y: 0, z: 0 });
+        harness.dimension.queueRandom(0.41);
+
+        harness.neighborChanged(plant, 'down', below, { ...below, identifier: 'minecraft:stone' });
+        harness.neighborChanged(plant, 'down', below);
+
+        expect(harness.dimension.stateAt(plant, 'growing_plant_age')).toBe(24);
+    });
+
     it('ignores side changes to cave vines and keeps them joined to the vine above', () => {
         const harness = bindFamily(cropFamily, 'minecraft:cave_vines');
         harness.dimension.set(plant, 'minecraft:cave_vines', { growing_plant_age: 0 });

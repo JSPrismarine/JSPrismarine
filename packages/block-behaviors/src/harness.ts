@@ -234,12 +234,18 @@ export class FamilyHarness {
         });
     }
 
-    /** Dispatches `onNeighborChanged` for the neighbor on a face. */
-    public neighborChanged(position: BlockPosition, face: BlockFace, neighbor?: HookBlock): void {
+    /**
+     * Dispatches `onNeighborChanged` for the neighbor on a face.
+     *
+     * @param neighbor - The neighbor after the change, read from the world when left out.
+     * @param previous - The neighbor before the change, which a host reports for a write.
+     */
+    public neighborChanged(position: BlockPosition, face: BlockFace, neighbor?: HookBlock, previous?: HookBlock): void {
         this.handlers.onNeighborChanged?.({
             block: this.block(position),
             face,
-            neighbor: neighbor ?? this.block(offset(position, face))
+            neighbor: neighbor ?? this.block(offset(position, face)),
+            previous
         });
     }
 

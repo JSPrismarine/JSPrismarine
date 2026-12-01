@@ -12,7 +12,7 @@
  * returns here, and `createContentBlockGroup` skips the dispatch for a neighbor whose
  * families declare no `onNeighborChanged` at all, which is most of the palette.
  */
-import type { ContentPosition } from '../content/world/adapter';
+import type { ContentBlock, ContentPosition } from '../content/world/adapter';
 import type { ServerContent } from '../content/ServerContent';
 
 /** The little of a world the notification reads. */
@@ -35,13 +35,17 @@ export interface NeighborWorld {
  * world by the time the neighbors hear about it and a half-applied tick is worse than a
  * neighbor that did not react.
  */
-export const notifyContentNeighbors = (world: NeighborWorld, at: ContentPosition): void => {
+export const notifyContentNeighbors = (world: NeighborWorld, at: ContentPosition, previous?: ContentBlock): void => {
     const server = world.getServer();
     const content = server.getContent();
     if (content === undefined) return;
 
     try {
-        content.world.blockWorld.at(world.getDimension().name, world.getLevel().name).notifyNeighbors(at);
+        const { blockWorld } = content.world;
+        const dimension = world.getDimension().name;
+        const level = world.getLevel().name;
+        if (previous === undefined) blockWorld.at(dimension, level).notifyNeighbors(at);
+        else blockWorld.notifyNeighbors(at, previous, dimension, level);
     } catch (error: unknown) {
         server.getLogger().error(error);
     }

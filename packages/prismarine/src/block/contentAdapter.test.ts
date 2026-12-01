@@ -59,14 +59,22 @@ const harness = (initial: Record<string, ContentBlock> = {}, liquids: Record<str
     return { blocks, written, content };
 };
 
-/** Every `onNeighborChanged` dispatch, as `<position> <face>`. */
-const watchNeighborHooks = () => {
+/**
+ * Every `onNeighborChanged` dispatch, as `<position> <face>`.
+ * @param replaced - Takes what each dispatch says the change replaced, as `<identifier> at <position>`.
+ */
+const watchNeighborHooks = (replaced: (string | undefined)[] = []) => {
     const seen: string[] = [];
     vi.spyOn(HookTable.prototype, 'dispatch').mockImplementation(function (hook, ...args) {
         if (hook !== 'onNeighborChanged') return;
         // The spy erases the hook's own argument type; the name narrows it.
-        const event = args[0] as { block: { position: ContentPosition }; face: string };
+        const event = args[0] as {
+            block: { position: ContentPosition };
+            face: string;
+            previous?: { identifier: string; position: ContentPosition };
+        };
         seen.push(`${key(event.block.position)} ${event.face}`);
+        replaced.push(event.previous && `${event.previous.identifier} at ${key(event.previous.position)}`);
     });
     return seen;
 };
@@ -142,6 +150,17 @@ describe('block', () => {
             // its `down` face; the four unloaded neighbors and the distant
             // block hear nothing.
             expect(seen.sort()).toEqual(['0,-1,0 up', '0,1,0 down']);
+        });
+
+        it('tells each neighbor what a write replaced, and nothing for a notification on its own', () => {
+            const { blocks } = harness({ '0,0,0': stone, '0,1,0': lamp });
+            const previous: (string | undefined)[] = [];
+            watchNeighborHooks(previous);
+
+            blocks.set({ x: 0, y: 0, z: 0 }, lamp, true);
+            blocks.notifyNeighbors({ x: 0, y: 0, z: 0 });
+
+            expect(previous).toEqual([`${stone.identifier} at 0,0,0`, undefined]);
         });
 
         it("tells what a position's liquid layer holds about its neighbor, as Java's updateShape does", () => {
