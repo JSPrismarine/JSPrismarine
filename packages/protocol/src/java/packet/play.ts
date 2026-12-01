@@ -514,6 +514,12 @@ export enum JavaEntityEvent {
      */
     Death = 3,
     /**
+     * A firework rocket explodes: the client draws the burst of the explosions its stack holds
+     * and plays the blast, or a plain pop for a rocket with none.
+     * @javaSee EntityEvent.FIREWORKS_EXPLODE
+     */
+    FireworksExplode = 17,
+    /**
      * A dead entity's body vanishes in a puff of smoke, at the end of its death animation.
      * @javaSee EntityEvent.POOF
      */
@@ -1249,6 +1255,11 @@ export enum JavaEntityDataSerializer {
     Float = 3,
     ItemStack = 7,
     /**
+     * True or false, such as whether a firework rocket flies straight.
+     * @javaSee EntityDataSerializers.BOOLEAN
+     */
+    Boolean = 8,
+    /**
      * A block position or none, such as the bed a living entity lies in.
      * @javaSee EntityDataSerializers.OPTIONAL_BLOCK_POS
      */
@@ -1258,6 +1269,11 @@ export enum JavaEntityDataSerializer {
      * @javaSee EntityDataSerializers.VILLAGER_DATA
      */
     VillagerData = 18,
+    /**
+     * A whole number from 0 up, or none, such as the entity a firework rocket boosts.
+     * @javaSee EntityDataSerializers.OPTIONAL_UNSIGNED_INT
+     */
+    OptionalUnsignedInt = 19,
     Pose = 20
 }
 
@@ -1299,6 +1315,16 @@ export type JavaEntityDataEntry =
           readonly index: number;
           readonly serializer: JavaEntityDataSerializer.OptionalBlockPos;
           readonly value: JavaBlockPosition | null;
+      }
+    | {
+          readonly index: number;
+          readonly serializer: JavaEntityDataSerializer.Boolean;
+          readonly value: boolean;
+      }
+    | {
+          readonly index: number;
+          readonly serializer: JavaEntityDataSerializer.OptionalUnsignedInt;
+          readonly value: number | null;
       };
 
 /** The byte that ends an entity's data. */
@@ -1319,7 +1345,12 @@ const entityData = custom<JavaEntityDataEntry[]>(
             } else if (entry.serializer === JavaEntityDataSerializer.OptionalBlockPos) {
                 bool.write(s, entry.value !== null);
                 if (entry.value !== null) blockPosition.write(s, entry.value);
-            } else if (entry.serializer === JavaEntityDataSerializer.Byte) s.writeByte(entry.value);
+            } else if (entry.serializer === JavaEntityDataSerializer.Boolean) bool.write(s, entry.value);
+            // Java's `OPTIONAL_UNSIGNED_INT` writes none as 0 and a value as one more than it, as
+            // an int, so the largest value wraps to the negative VarInt Java writes.
+            else if (entry.serializer === JavaEntityDataSerializer.OptionalUnsignedInt)
+                varInt.write(s, entry.value === null ? 0 : (entry.value + 1) | 0);
+            else if (entry.serializer === JavaEntityDataSerializer.Byte) s.writeByte(entry.value);
             else if (entry.serializer === JavaEntityDataSerializer.Float) float.write(s, entry.value);
             else varInt.write(s, entry.value);
         }
@@ -1340,6 +1371,12 @@ const entityData = custom<JavaEntityDataEntry[]>(
                 entries.push({ index, serializer, value: { type, profession, level: varInt.read(s) } });
             } else if (serializer === JavaEntityDataSerializer.OptionalBlockPos) {
                 entries.push({ index, serializer, value: bool.read(s) ? blockPosition.read(s) : null });
+            } else if (serializer === JavaEntityDataSerializer.Boolean) {
+                entries.push({ index, serializer, value: bool.read(s) });
+            } else if (serializer === JavaEntityDataSerializer.OptionalUnsignedInt) {
+                const raw = varInt.read(s);
+                // Read back unsigned: a VarInt above the int range comes back negative.
+                entries.push({ index, serializer, value: raw === 0 ? null : (raw - 1) >>> 0 });
             } else if (serializer === JavaEntityDataSerializer.Int || serializer === JavaEntityDataSerializer.Pose) {
                 entries.push({ index, serializer, value: varInt.read(s) });
             } else throw new ProtocolWireErrors.JavaEntityDataSerializerUnread({ serializer });
@@ -1400,9 +1437,9 @@ export enum JavaPose {
 
 /**
  * The entity data indices this server writes: two every entity has, the first of an item's, an
- * orb's and an end crystal's own, right after `Entity`'s eight, a living entity's health, the second of
- * `LivingEntity`'s, and a player's skin parts, after `LivingEntity`'s seven and `Avatar`'s main
- * hand.
+ * orb's and an end crystal's own and the three of a firework rocket, right after `Entity`'s
+ * eight, a living entity's health, the second of `LivingEntity`'s, and a player's skin parts,
+ * after `LivingEntity`'s seven and `Avatar`'s main hand.
  */
 export enum JavaEntityDataIndex {
     SharedFlags = 0,
@@ -1417,6 +1454,21 @@ export enum JavaEntityDataIndex {
      * @javaSee ExperienceOrb.DATA_VALUE
      */
     ExperienceOrbValue = 8,
+    /**
+     * The stack a firework rocket was, whose explosions its burst draws.
+     * @javaSee FireworkRocketEntity.DATA_ID_FIREWORKS_ITEM
+     */
+    FireworksItem = 8,
+    /**
+     * The entity a firework rocket is attached to, which a client boosts when it is its own player.
+     * @javaSee FireworkRocketEntity.DATA_ATTACHED_TO_TARGET
+     */
+    FireworksAttachedTo = 9,
+    /**
+     * Whether a firework rocket was shot at an angle, which flies it straight.
+     * @javaSee FireworkRocketEntity.DATA_SHOT_AT_ANGLE
+     */
+    FireworksShotAtAngle = 10,
     /**
      * A living entity's health, which a client draws a player dying from when it reaches 0.
      * @javaSee LivingEntity.DATA_HEALTH_ID

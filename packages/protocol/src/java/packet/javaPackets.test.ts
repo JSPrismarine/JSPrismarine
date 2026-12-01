@@ -863,7 +863,12 @@ const SAMPLES: readonly Sample[] = [
                 serializer: JavaEntityDataSerializer.OptionalBlockPos,
                 value: { x: -3, y: 64, z: 12 }
             },
-            { index: 14, serializer: JavaEntityDataSerializer.OptionalBlockPos, value: null }
+            { index: 14, serializer: JavaEntityDataSerializer.OptionalBlockPos, value: null },
+            { index: 10, serializer: JavaEntityDataSerializer.Boolean, value: true },
+            { index: 9, serializer: JavaEntityDataSerializer.OptionalUnsignedInt, value: 7 },
+            { index: 9, serializer: JavaEntityDataSerializer.OptionalUnsignedInt, value: 0 },
+            { index: 9, serializer: JavaEntityDataSerializer.OptionalUnsignedInt, value: 2_147_483_647 },
+            { index: 9, serializer: JavaEntityDataSerializer.OptionalUnsignedInt, value: null }
         ]
     }),
     sample(
