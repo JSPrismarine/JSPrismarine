@@ -14,7 +14,7 @@ import BossEventPacket, {
     BossBarColor,
     BossEventUpdateType
 } from '@jsprismarine/protocol/bedrock/packet/BossEventPacket';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { definitionOf, definitionsOf } from '../../content/ContentOptions';
 import { entityOverlayPackPath, overlayPackPath } from '../../content/packStack';
@@ -979,6 +979,58 @@ describe('the dragon fight over a live End world', () => {
                         Math.floor(entity.position.z) === spike.centerZ
                 );
             expect(pillarCrystal?.body.invulnerable).toBe(true);
+        });
+
+        it('rebuilds a pillar without clearing the island around it', async () => {
+            const spike = endSpikesForSeed(1234n)[0];
+            if (spike === undefined) throw new Error('the End spike list was empty');
+            const spikeChunks = chunksOfBlockBox(
+                spike.centerX - 10,
+                spike.centerZ - 10,
+                spike.centerX + 10,
+                spike.centerZ + 10
+            );
+            open({
+                unloaded: spikeChunks.map(({ x, z }) => [x, z] as const),
+                readChunk: async (_dimension, x, z) => endChunk(x, z)
+            });
+            enterArena(players, 0, 70, 0);
+            const fight = freshFight(killedState());
+            addFourRespawnCrystals();
+            expect(fight.tryRespawn()).toBe(true);
+
+            await run(fight, 1 + RESPAWN_PREPARE_TICKS + RESPAWN_PILLAR_TICKS - 1);
+            await new Promise<void>((resolve) => setImmediate(resolve));
+            await run(fight, 1);
+            expect(fight.state().respawnTime).toBe(RESPAWN_PILLAR_TICKS);
+
+            // The floor beside the pillar stands, and the pillar reaches down into it.
+            expect(blockNameAt(world, spike.centerX + 10, FLOOR_Y, spike.centerZ + 10)).toBe('minecraft:end_stone');
+            expect(blockNameAt(world, spike.centerX - 10, FLOOR_Y - 4, spike.centerZ)).toBe('minecraft:end_stone');
+            expect(blockNameAt(world, spike.centerX, FLOOR_Y, spike.centerZ)).toBe('minecraft:obsidian');
+        });
+
+        it('growls on the ticks Java growls on while it prepares and summons', async () => {
+            enterArena(players, 0, 70, 0);
+            const fight = freshFight(killedState());
+            addFourRespawnCrystals();
+            expect(fight.tryRespawn()).toBe(true);
+            const sounds = vi.spyOn(world, 'playNamedSoundAt');
+            const growls = (): number =>
+                sounds.mock.calls.filter(([, name]) => name === 'minecraft:entity.ender_dragon.growl').length;
+
+            await run(fight, 1);
+            expect(growls()).toBe(0);
+            // Ticks 0, 50, 51, 52 and 95 to 99 of the preparation.
+            await run(fight, RESPAWN_PREPARE_TICKS);
+            expect(growls()).toBe(9);
+            await run(fight, 10 * RESPAWN_PILLAR_TICKS);
+            expect(fight.state().respawnStage).toBe('summoning_dragon');
+            expect(growls()).toBe(9);
+            // Ticks 1 to 4 and 80 to 99 of the summoning.
+            await run(fight, 100);
+            expect(fight.state().respawnStage).toBeUndefined();
+            expect(growls()).toBe(9 + 4 + 20);
         });
 
         it('aborts when one of the four driving crystals dies and restores the active podium', async () => {

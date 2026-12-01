@@ -15,6 +15,11 @@ export interface NamedSoundOptions {
     readonly pitch?: number;
     /** The runtime id of the player whose click made the sound, whose Java client plays it itself. */
     readonly madeBy?: bigint;
+    /**
+     * How far away, in blocks, players are sent the sound, for one Java broadcasts further than
+     * the usual sound radius, such as a level event's 64 blocks.
+     */
+    readonly radius?: number;
 }
 
 /**
