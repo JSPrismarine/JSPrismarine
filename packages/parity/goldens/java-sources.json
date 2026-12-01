@@ -936,6 +936,7 @@
         "ServerPlayer.stopSleepInBed": "net/minecraft/server/level/ServerPlayer.stopSleepInBed(ZZ)V",
         "ServerPlayer.tellNeutralMobsThatIDied": "net/minecraft/server/level/ServerPlayer.tellNeutralMobsThatIDied()V",
         "ServerPlayerGameMode.incrementDestroyProgress": "net/minecraft/server/level/ServerPlayerGameMode.incrementDestroyProgress(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/core/BlockPos;I)F",
+        "SetClosestHomeAsWalkTarget.create": "net/minecraft/world/entity/ai/behavior/SetClosestHomeAsWalkTarget.create(F)Lnet/minecraft/world/entity/ai/behavior/BehaviorControl;",
         "SetHiddenState.create": "net/minecraft/world/entity/ai/behavior/SetHiddenState.create(II)Lnet/minecraft/world/entity/ai/behavior/BehaviorControl;",
         "SetWalkTargetAwayFrom.pos": "net/minecraft/world/entity/ai/behavior/SetWalkTargetAwayFrom.pos(Lnet/minecraft/world/entity/ai/memory/MemoryModuleType;FIZ)Lnet/minecraft/world/entity/ai/behavior/BehaviorControl;",
         "SetWalkTargetFromAttackTargetIfTargetOutOfReach.PROJECTILE_ATTACK_RANGE_BUFFER": "net/minecraft/world/entity/ai/behavior/SetWalkTargetFromAttackTargetIfTargetOutOfReach.PROJECTILE_ATTACK_RANGE_BUFFER",
@@ -2299,6 +2300,9 @@
         },
         "net/minecraft/world/entity/ai/behavior/ResetProfession.create()Lnet/minecraft/world/entity/ai/behavior/BehaviorControl;": {
             "26.3": "sha256:b57ea82b6e2f6a7faa78e24eeb75beeb8eb3f998a6cb70106dce27377418776d"
+        },
+        "net/minecraft/world/entity/ai/behavior/SetClosestHomeAsWalkTarget.create(F)Lnet/minecraft/world/entity/ai/behavior/BehaviorControl;": {
+            "26.3": "sha256:ebab35588c633da166d7f579dbb50399f0ceea13e5d50aa3498ac48355e09095"
         },
         "net/minecraft/world/entity/ai/behavior/SetHiddenState.create(II)Lnet/minecraft/world/entity/ai/behavior/BehaviorControl;": {
             "26.3": "sha256:8ad84e19bbccc6d94d04437702f59b9a61b82d741c0f2ba5ae90a3a77b406377",

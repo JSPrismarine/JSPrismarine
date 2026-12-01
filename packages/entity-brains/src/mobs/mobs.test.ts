@@ -1650,6 +1650,21 @@ describe('the villager', () => {
             expect(stuck.brain.getMemory(MemoryModuleTypes.CANT_REACH_WALK_TARGET_SINCE)).toBe(1000);
         });
 
+        it('walks toward the nearest bed while it rests with no bed of its own', () => {
+            // A bed it may not sleep on, so it claims none and stays homeless.
+            const world = new TestWorld({ dayTime: 13_000, gameTime: 1000 });
+            const far = { x: 6, y: 64, z: 0 };
+            world.setBlock(far, 'minecraft:red_bed', []);
+            world.addPoi(far, 'minecraft:home');
+            const { body, brain } = spawn(VILLAGER_BRAIN, { world });
+
+            for (let tick = 0; tick < 40 && !brain.hasMemoryValue(MemoryModuleTypes.WALK_TARGET); tick++) {
+                run(body, VILLAGER_BRAIN, 1);
+            }
+            expect(brain.hasMemoryValue(MemoryModuleTypes.HOME)).toBe(false);
+            expect(brain.getMemory(MemoryModuleTypes.WALK_TARGET)?.target.currentBlockPosition()).toEqual(far);
+        });
+
         it('gets up when the schedule leaves rest, and stays up for 100 ticks after it woke', () => {
             const { world, body, brain } = besideItsBed();
             run(body, VILLAGER_BRAIN, 1);
