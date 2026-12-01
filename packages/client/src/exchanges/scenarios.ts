@@ -900,6 +900,41 @@ const listsMovement = (payload: unknown): boolean =>
     Array.isArray(payload.attributes) &&
     payload.attributes.some((attribute: unknown) => attribute instanceof Attribute && attribute.getName() === MOVEMENT);
 
+/** The Bedrock type of a firework rocket in flight. */
+const FIREWORKS_ROCKET = 'minecraft:fireworks_rocket';
+
+/**
+ * A firework rocket used on the top of a block: the rocket's actor, the launch, and the explosion
+ * that ends its flight. Actor metadata 16 is the rocket's item tag, which the client reads the
+ * explosions it draws from, 17 the offset it draws the rocket at, and 18 the entity it is attached
+ * to, which a rocket launched from a block has none of. A given rocket flies one stage and carries
+ * no stars, so the explosion is the event alone.
+ */
+const launchFirework: ExchangeScenario = {
+    id: 'launch-firework',
+    description: 'A player uses a firework rocket on the block in front of it, and the rocket climbs and explodes.',
+    subjects: {
+        AddActorPacket: ['type', 'metadata.16', 'metadata.17', 'metadata.18'],
+        LevelSoundEventPacket: ['sound', 'entityType', 'extraData', 'isBabyMob', 'disableRelativeVolume'],
+        ActorEventPacket: ['event', 'data'],
+        RemoveActorPacket: []
+    },
+    settleTicks: 20,
+    run: async (driver) => {
+        const at = inFront(driver);
+        await support(driver, at);
+        await driver.command(`give ${driver.name} minecraft:firework_rocket 1`);
+        await driver.until(() => (driver.world.inventory(0)[0]?.stackSize ?? 0) > 0, 'the rocket was never given');
+        await driver.wait(20);
+        const rockets = () => driver.world.actorsOfType(FIREWORKS_ROCKET).length;
+        driver.record();
+        await clickBlock(driver, { x: at.x, y: at.y - 1, z: at.z }, TOP, driver.world.inventory(0)[0]);
+        await driver.until(() => rockets() > 0, 'the rocket never launched');
+        await driver.until(() => rockets() === 0, 'the rocket never exploded');
+        await driver.command(`setblock ${at.x} ${at.y - 1} ${at.z} minecraft:air`);
+    }
+};
+
 /**
  * A player is given Speed II, then Slowness III, and each is taken away again, one at a time. A
  * server that clears both at once in one tick may send the two changes in one packet.
@@ -954,5 +989,6 @@ export const EXCHANGE_SCENARIOS: readonly ExchangeScenario[] = [
     death,
     respawn,
     speedAndSlowness,
+    launchFirework,
     toTheNether
 ];
