@@ -93,7 +93,12 @@ export const CHECK_INPUTS: Readonly<Record<string, (change: ChangedPath) => bool
         /^addons\/[^/]+\/manifest\.json$/.test(path) ||
         under('.vscode/launch.json', 'scripts/script-debug-server.mts')(path),
     // Root scripts import package source, so any code change can break their typecheck.
-    'typecheck:scripts': ({ path }) => CODE.test(path) || path === 'tsconfig.scripts.json'
+    'typecheck:scripts': ({ path }) => CODE.test(path) || path === 'tsconfig.scripts.json',
+    // Typechecks the packages the uncommitted changes touch, tests included, through turbo's
+    // `[HEAD]` filter; a clean tree, as in CI's lint job, selects none. Their dependents are left
+    // to CI's typecheck, since a change to a shared package would retypecheck most of the tree.
+    'typecheck:changed': ({ path }) =>
+        CODE.test(path) || MANIFEST.test(path) || /(?:^|\/)tsconfig[^/]*\.json$/.test(path)
 };
 
 /**

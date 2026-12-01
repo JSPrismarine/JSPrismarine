@@ -44,6 +44,12 @@ describe('gateScripts', () => {
         expect(scripts).not.toContain('lint:american-filenames');
     });
 
+    it('typechecks the package of a changed test, and not for a guide edit', () => {
+        expect(gateScripts(checks, modified('packages/client/src/bot/BotTick.test.ts'))).toContain('typecheck:changed');
+        expect(gateScripts(checks, modified('packages/client/tsconfig.test.json'))).toContain('typecheck:changed');
+        expect(gateScripts(checks, modified('docs/guide/getting-started.md'))).not.toContain('typecheck:changed');
+    });
+
     it('checks file names only for an added path', () => {
         const added = gateScripts(checks, [{ path: 'docs/guide/new.md', added: true }]);
         expect(added).toContain('lint:american-filenames');
