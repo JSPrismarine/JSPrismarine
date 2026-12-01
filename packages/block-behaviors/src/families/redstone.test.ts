@@ -6,15 +6,9 @@ import { facingDirectionOf } from '../geometry';
 import { bindFamily, heldItem } from '../harness';
 import { AIR } from '../identifiers';
 import { MAX_STACK_SIZE } from '../rules/container';
+import { comparatorInput } from '../rules/diode';
 import { BUTTON_PRESS_TICKS, OBSERVER_PULSE_TICKS } from '../rules/redstone';
-import {
-    buttonFamily,
-    comparatorInput,
-    pressurePlateFamily,
-    railFamily,
-    redstoneFamily,
-    TNT_FUSE_TICKS
-} from './redstone';
+import { buttonFamily, pressurePlateFamily, railFamily, redstoneFamily, TNT_FUSE_TICKS } from './redstone';
 
 const origin = { x: 0, y: 0, z: 0 };
 const pistonFacingDirection = (identifier: string) => {
@@ -331,8 +325,9 @@ describe('comparatorInput', () => {
             output_lit_bit: false,
             output_subtract_bit: false
         });
-        // Facing south, the block it reads is to the north.
-        const behind = { x: 0, y: 0, z: -1 };
+        // Java's `facing` names a comparator's input side, and the mapping keeps the word in
+        // `minecraft:cardinal_direction`, so one facing south reads the block to its south.
+        const behind = { x: 0, y: 0, z: 1 };
         harness.dimension.set(behind, 'minecraft:chest');
         harness.dimension.setBlockData(behind, {
             capacity: 27,
@@ -347,7 +342,7 @@ describe('comparatorInput', () => {
         harness.dimension.set(origin, 'minecraft:unpowered_comparator', {
             'minecraft:cardinal_direction': 'south'
         });
-        harness.dimension.set({ x: 0, y: 0, z: -1 }, 'minecraft:composter', { composter_fill_level: 4 });
+        harness.dimension.set({ x: 0, y: 0, z: 1 }, 'minecraft:composter', { composter_fill_level: 4 });
 
         expect(comparatorInput(harness.dimension, harness.block(origin))).toBe(4);
     });
@@ -359,7 +354,7 @@ describe('comparatorInput', () => {
             output_lit_bit: false,
             output_subtract_bit: false
         });
-        harness.dimension.set({ x: 0, y: 0, z: -1 }, 'minecraft:composter', { composter_fill_level: 4 });
+        harness.dimension.set({ x: 0, y: 0, z: 1 }, 'minecraft:composter', { composter_fill_level: 4 });
 
         harness.tick(origin);
 
@@ -660,9 +655,12 @@ describe('railFamily', () => {
         const harness = bindFamily(railFamily, 'minecraft:golden_rail');
         harness.dimension.set(origin, 'minecraft:golden_rail', { rail_data_bit: false, rail_direction: 0 });
 
+        // `PoweredRailBlock.updateState` reads the signal reaching the rail from the world.
+        harness.dimension.setPower(origin, 15);
         harness.redstone(origin, 15);
 
-        expect(harness.dimension.stateAt(origin, 'rail_data_bit')).toBe(true);
+        // The palette spells the bit as 0 or 1.
+        expect(Boolean(harness.dimension.stateAt(origin, 'rail_data_bit'))).toBe(true);
 
         harness.neighborChanged(origin, 'down');
 
@@ -714,11 +712,11 @@ describe('redstone lamp placement', () => {
 });
 
 describe('what a comparator reads from a block behind it', () => {
-    const behind = { x: 0, y: 0, z: 1 };
+    const behind = { x: 0, y: 0, z: -1 };
     const comparator = { x: 0, y: 0, z: 0 };
     const reading = (identifier: string, states: Record<string, string | number | boolean>) => {
         const harness = bindFamily(redstoneFamily, 'minecraft:unpowered_comparator');
-        // A comparator facing north reads the block to its south.
+        // A comparator facing north reads the block to its north, its input side.
         harness.dimension.set(comparator, 'minecraft:unpowered_comparator', {
             'minecraft:cardinal_direction': 'north'
         });
