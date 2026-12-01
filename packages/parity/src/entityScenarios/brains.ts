@@ -1,6 +1,6 @@
 import type { EntityPosition } from '@jsprismarine/entities';
 import { MemoryModuleTypes } from '@jsprismarine/entity-brains';
-import { poiCompetitorScan } from '@jsprismarine/entity-brains/mobs/villager';
+import { poiCompetitorScan, setClosestHomeAsWalkTarget } from '@jsprismarine/entity-brains/mobs/villager';
 import { isBedOccupied } from '@jsprismarine/prismarine/entity/data/bedSleep';
 import { brainMobOf } from '@jsprismarine/prismarine/entity/data/brainWorld';
 
@@ -156,6 +156,47 @@ export const brainScenarios: readonly BehaviorScenario<EntitySubject>[] = [
                 if (claimed()) return 'it claimed the bed on its first tick';
                 tick(20);
                 return claimed() ? undefined : 'it never claimed the free bed beside it';
+            })
+    },
+    {
+        name: 'villager-closest-home',
+        java: 'A villager resting with no bed of its own walks toward the nearest bed it can reach, even one somebody lies in.',
+        reference: "Java SetClosestHomeAsWalkTarget.create, in VillagerGoalPackages.getRestPackage's homeless choices",
+        subjects: () => {
+            const villager = mappedEntity('minecraft:villager', 'rest');
+            return villager === undefined ? [] : [villager];
+        },
+        idOf: (subject) => `${subject.javaId}/closest-home`,
+        covers: (subject) => subject.javaId,
+        aspects: () => ['java-activity:rest'],
+        run: (subject) =>
+            inSandbox(subject.bedrock, 'air', ({ stack, entity }) => {
+                const { runtime, world } = stack;
+                // Occupied, so the villager cannot claim it as its own and stays homeless.
+                const origin = blockOf(SANDBOX_ORIGIN);
+                const head = { ...origin, x: origin.x + 6 };
+                world.setBlock(head, 'minecraft:bed', { direction: 1, head_piece_bit: true, occupied_bit: true });
+                world.setBlock({ ...head, x: head.x + 1 }, 'minecraft:bed', {
+                    direction: 1,
+                    head_piece_bit: false,
+                    occupied_bit: true
+                });
+                runtime.invalidateBlockCaches();
+                const brain = entity.brain;
+                if (brain === undefined) return 'the villager runs no brain';
+                brain.eraseMemory(MemoryModuleTypes.WALK_TARGET);
+                // Java's behavior waits 20 ticks of game time before its first run, so the row
+                // starts past them whatever the rows before it left the shared clock at.
+                world.advance(20);
+                const body = brainMobOf(entity, brain, runtime);
+                setClosestHomeAsWalkTarget(0.5).tryStart(
+                    { world: runtime.brainWorld(), body },
+                    world.world.level.gameTime()
+                );
+                const target = brain.getMemory(MemoryModuleTypes.WALK_TARGET)?.target.currentBlockPosition();
+                return target !== undefined && target.x === head.x && target.y === head.y && target.z === head.z
+                    ? undefined
+                    : 'it set no walk target to the nearest bed';
             })
     },
     {

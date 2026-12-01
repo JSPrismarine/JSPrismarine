@@ -4654,6 +4654,11 @@
             "reason": "ServerPlayer.setExperiencePoints changed its bytecode in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/prismarine/src/command/host/entities.ts then.",
             "reference": "Java 26.4-pre-1"
         },
+        "preview:SetClosestHomeAsWalkTarget.create": {
+            "kind": "deferred",
+            "reason": "SetClosestHomeAsWalkTarget.create changed its bytecode in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/entity-brains/src/mobs/villager.ts then.",
+            "reference": "Java 26.4-pre-1"
+        },
         "preview:ShelfBlock.getStateForPlacement": {
             "kind": "deferred",
             "reason": "ShelfBlock.getStateForPlacement changed its bytecode in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/block-behaviors/src/rules/javaPlacement.ts then.",

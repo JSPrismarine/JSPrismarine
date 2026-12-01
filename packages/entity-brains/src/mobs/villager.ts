@@ -393,6 +393,60 @@ function acquirePoi(
     });
 }
 
+/** Java's count of beds in {@link setClosestHomeAsWalkTarget}, which stops a batch at four. */
+const CLOSEST_HOME_BATCH = 5;
+
+/**
+ * Java's `SetClosestHomeAsWalkTarget`: a villager resting with no bed of its own walks to the
+ * nearest bed it can reach, claimed or not, which is how a homeless villager gathers where the
+ * village sleeps.
+ *
+ * It runs at most every 20 to 39 ticks, and not at all when no bed lies within 48 blocks or the
+ * nearest one is within two. Each run takes up to four beds it has not tried in the last 40 or so
+ * ticks; Java's count stops at five and the fifth is left out. Java's single `createPath` to those
+ * beds ends at whichever a path finds first; this asks {@link BrainNavigation.canReach} of each,
+ * nearest first.
+ * @javaSource SetClosestHomeAsWalkTarget.create
+ */
+export function setClosestHomeAsWalkTarget(speedModifier: number): BehaviorControl {
+    const isHome = (type: string): boolean => type === 'minecraft:home';
+    /** When each bed tried may be tried again, by its block. */
+    const tried = new Map<string, number>();
+    let lastUpdate = 0;
+    return behavior('SetClosestHomeAsWalkTarget')
+        .absent(MemoryModuleTypes.WALK_TARGET)
+        .absent(MemoryModuleTypes.HOME)
+        .build((context, walk) => {
+            const { world, body } = context;
+            const now = world.gameTime();
+            if (now - lastUpdate < 20) return false;
+            const at = blockContaining(body.position);
+            const beds = [...world.pointsOfInterest(at, VILLAGER.poiAcquireRange, isHome)].sort(
+                (a, b) => distanceSquared(a.pos, at) - distanceSquared(b.pos, at)
+            );
+            const [closest] = beds;
+            if (closest === undefined || distanceSquared(closest.pos, at) <= 4) return false;
+            lastUpdate = now + world.randomInt(20);
+            let triedCount = 0;
+            const untried = beds.filter((bed) => {
+                const key = blockKey(bed.pos);
+                if (tried.has(key)) return false;
+                if (++triedCount >= CLOSEST_HOME_BATCH) return false;
+                tried.set(key, lastUpdate + 40);
+                return true;
+            });
+            const reached = untried.find((bed) =>
+                body.navigation.canReach(bottomCenterOf(bed.pos), poiValidRange(bed.type))
+            );
+            if (reached !== undefined) {
+                walk.set(walkTarget(reached.pos, speedModifier, 1));
+            } else if (triedCount < CLOSEST_HOME_BATCH) {
+                for (const [key, until] of tried) if (until < lastUpdate) tried.delete(key);
+            }
+            return true;
+        });
+}
+
 /**
  * Java's `GoToPotentialJobSite`: walks to the job site a villager claimed, while it idles, works or
  * plays. A villager that stops before it takes the site gives the site up, for another to claim.
@@ -1223,7 +1277,7 @@ export function restPackage(speedModifier: number): readonly PrioritizedBehavior
             5,
             new RunOne(
                 [
-                    [timedState('SetClosestHomeAsWalkTarget', 1), 1],
+                    [setClosestHomeAsWalkTarget(speedModifier), 1],
                     [randomStroll(speedModifier), 4],
                     [timedState('GoToClosestVillage', 1), 2],
                     [new DoNothing(20, 40), 2]
