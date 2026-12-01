@@ -1,0 +1,4653 @@
+{
+    "circuits": [
+        {
+            "name": "wire-line",
+            "about": "A line of redstone dust loses one level of signal per block, and goes dark at once when its source goes.",
+            "box": [-2, 1, 5, 17, 4, 11],
+            "steps": [
+                "fill 2 1 8 14 1 8 minecraft:redstone_wire",
+                "set 1 1 8 minecraft:redstone_block",
+                "tick 2",
+                "remove 1 1 8",
+                "tick 2"
+            ],
+            "frames": [
+                {
+                    "step": "fill 2 1 8 14 1 8 minecraft:redstone_wire",
+                    "changes": {
+                        "10 1 8": "minecraft:redstone_wire[east=side,north=none,power=0,south=none,west=side]",
+                        "11 1 8": "minecraft:redstone_wire[east=side,north=none,power=0,south=none,west=side]",
+                        "12 1 8": "minecraft:redstone_wire[east=side,north=none,power=0,south=none,west=side]",
+                        "13 1 8": "minecraft:redstone_wire[east=side,north=none,power=0,south=none,west=side]",
+                        "14 1 8": "minecraft:redstone_wire[east=side,north=none,power=0,south=none,west=side]",
+                        "2 1 8": "minecraft:redstone_wire[east=side,north=none,power=0,south=none,west=side]",
+                        "3 1 8": "minecraft:redstone_wire[east=side,north=none,power=0,south=none,west=side]",
+                        "4 1 8": "minecraft:redstone_wire[east=side,north=none,power=0,south=none,west=side]",
+                        "5 1 8": "minecraft:redstone_wire[east=side,north=none,power=0,south=none,west=side]",
+                        "6 1 8": "minecraft:redstone_wire[east=side,north=none,power=0,south=none,west=side]",
+                        "7 1 8": "minecraft:redstone_wire[east=side,north=none,power=0,south=none,west=side]",
+                        "8 1 8": "minecraft:redstone_wire[east=side,north=none,power=0,south=none,west=side]",
+                        "9 1 8": "minecraft:redstone_wire[east=side,north=none,power=0,south=none,west=side]"
+                    }
+                },
+                {
+                    "step": "set 1 1 8 minecraft:redstone_block",
+                    "changes": {
+                        "1 1 8": "minecraft:redstone_block",
+                        "10 1 8": "minecraft:redstone_wire[east=side,north=none,power=7,south=none,west=side]",
+                        "11 1 8": "minecraft:redstone_wire[east=side,north=none,power=6,south=none,west=side]",
+                        "12 1 8": "minecraft:redstone_wire[east=side,north=none,power=5,south=none,west=side]",
+                        "13 1 8": "minecraft:redstone_wire[east=side,north=none,power=4,south=none,west=side]",
+                        "14 1 8": "minecraft:redstone_wire[east=side,north=none,power=3,south=none,west=side]",
+                        "2 1 8": "minecraft:redstone_wire[east=side,north=none,power=15,south=none,west=side]",
+                        "3 1 8": "minecraft:redstone_wire[east=side,north=none,power=14,south=none,west=side]",
+                        "4 1 8": "minecraft:redstone_wire[east=side,north=none,power=13,south=none,west=side]",
+                        "5 1 8": "minecraft:redstone_wire[east=side,north=none,power=12,south=none,west=side]",
+                        "6 1 8": "minecraft:redstone_wire[east=side,north=none,power=11,south=none,west=side]",
+                        "7 1 8": "minecraft:redstone_wire[east=side,north=none,power=10,south=none,west=side]",
+                        "8 1 8": "minecraft:redstone_wire[east=side,north=none,power=9,south=none,west=side]",
+                        "9 1 8": "minecraft:redstone_wire[east=side,north=none,power=8,south=none,west=side]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "remove 1 1 8",
+                    "changes": {
+                        "1 1 8": "minecraft:air",
+                        "10 1 8": "minecraft:redstone_wire[east=side,north=none,power=0,south=none,west=side]",
+                        "11 1 8": "minecraft:redstone_wire[east=side,north=none,power=0,south=none,west=side]",
+                        "12 1 8": "minecraft:redstone_wire[east=side,north=none,power=0,south=none,west=side]",
+                        "13 1 8": "minecraft:redstone_wire[east=side,north=none,power=0,south=none,west=side]",
+                        "14 1 8": "minecraft:redstone_wire[east=side,north=none,power=0,south=none,west=side]",
+                        "2 1 8": "minecraft:redstone_wire[east=side,north=none,power=0,south=none,west=side]",
+                        "3 1 8": "minecraft:redstone_wire[east=side,north=none,power=0,south=none,west=side]",
+                        "4 1 8": "minecraft:redstone_wire[east=side,north=none,power=0,south=none,west=side]",
+                        "5 1 8": "minecraft:redstone_wire[east=side,north=none,power=0,south=none,west=side]",
+                        "6 1 8": "minecraft:redstone_wire[east=side,north=none,power=0,south=none,west=side]",
+                        "7 1 8": "minecraft:redstone_wire[east=side,north=none,power=0,south=none,west=side]",
+                        "8 1 8": "minecraft:redstone_wire[east=side,north=none,power=0,south=none,west=side]",
+                        "9 1 8": "minecraft:redstone_wire[east=side,north=none,power=0,south=none,west=side]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                }
+            ]
+        },
+        {
+            "name": "wire-step-removal",
+            "about": "Removing dust on top of a step turns off the dust a step below it and redraws it, through the dust's removal hook.",
+            "box": [3, 1, 5, 12, 6, 11],
+            "steps": [
+                "fill 6 1 8 9 1 8 minecraft:stone",
+                "set 8 2 8 minecraft:stone",
+                "set 6 2 8 minecraft:redstone_torch",
+                "set 7 2 8 minecraft:redstone_wire",
+                "set 8 3 8 minecraft:redstone_wire",
+                "set 9 2 8 minecraft:redstone_wire",
+                "tick 2",
+                "remove 8 3 8",
+                "tick 2"
+            ],
+            "frames": [
+                {
+                    "step": "fill 6 1 8 9 1 8 minecraft:stone",
+                    "changes": {
+                        "6 1 8": "minecraft:stone",
+                        "7 1 8": "minecraft:stone",
+                        "8 1 8": "minecraft:stone",
+                        "9 1 8": "minecraft:stone"
+                    }
+                },
+                {
+                    "step": "set 8 2 8 minecraft:stone",
+                    "changes": {
+                        "8 2 8": "minecraft:stone"
+                    }
+                },
+                {
+                    "step": "set 6 2 8 minecraft:redstone_torch",
+                    "changes": {
+                        "6 2 8": "minecraft:redstone_torch[lit=true]"
+                    }
+                },
+                {
+                    "step": "set 7 2 8 minecraft:redstone_wire",
+                    "changes": {
+                        "7 2 8": "minecraft:redstone_wire[east=side,north=none,power=15,south=none,west=side]"
+                    }
+                },
+                {
+                    "step": "set 8 3 8 minecraft:redstone_wire",
+                    "changes": {
+                        "7 2 8": "minecraft:redstone_wire[east=up,north=none,power=15,south=none,west=side]",
+                        "8 3 8": "minecraft:redstone_wire[east=side,north=none,power=14,south=none,west=side]"
+                    }
+                },
+                {
+                    "step": "set 9 2 8 minecraft:redstone_wire",
+                    "changes": {
+                        "9 2 8": "minecraft:redstone_wire[east=side,north=none,power=13,south=none,west=up]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "remove 8 3 8",
+                    "changes": {
+                        "7 2 8": "minecraft:redstone_wire[east=side,north=none,power=15,south=none,west=side]",
+                        "8 3 8": "minecraft:air",
+                        "9 2 8": "minecraft:redstone_wire[east=side,north=side,power=0,south=side,west=side]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                }
+            ]
+        },
+        {
+            "name": "wire-feeds-blocks",
+            "about": "Dust powers the block it points into, which lights a lamp beside it, and leaves a lamp beside the line dark.",
+            "box": [1, 1, 1, 12, 4, 8],
+            "steps": [
+                "set 4 1 4 minecraft:lever[face=floor,facing=north,powered=false]",
+                "fill 5 1 4 7 1 4 minecraft:redstone_wire",
+                "set 8 1 4 minecraft:stone",
+                "set 9 1 4 minecraft:redstone_lamp",
+                "set 6 1 5 minecraft:redstone_lamp",
+                "use 4 1 4",
+                "tick 6",
+                "use 4 1 4",
+                "tick 6"
+            ],
+            "frames": [
+                {
+                    "step": "set 4 1 4 minecraft:lever[face=floor,facing=north,powered=false]",
+                    "changes": {
+                        "4 1 4": "minecraft:lever[face=floor,facing=north,powered=false]"
+                    }
+                },
+                {
+                    "step": "fill 5 1 4 7 1 4 minecraft:redstone_wire",
+                    "changes": {
+                        "5 1 4": "minecraft:redstone_wire[east=side,north=none,power=0,south=none,west=side]",
+                        "6 1 4": "minecraft:redstone_wire[east=side,north=none,power=0,south=none,west=side]",
+                        "7 1 4": "minecraft:redstone_wire[east=side,north=none,power=0,south=none,west=side]"
+                    }
+                },
+                {
+                    "step": "set 8 1 4 minecraft:stone",
+                    "changes": {
+                        "8 1 4": "minecraft:stone"
+                    }
+                },
+                {
+                    "step": "set 9 1 4 minecraft:redstone_lamp",
+                    "changes": {
+                        "9 1 4": "minecraft:redstone_lamp[lit=false]"
+                    }
+                },
+                {
+                    "step": "set 6 1 5 minecraft:redstone_lamp",
+                    "changes": {
+                        "6 1 5": "minecraft:redstone_lamp[lit=false]"
+                    }
+                },
+                {
+                    "step": "use 4 1 4",
+                    "changes": {
+                        "4 1 4": "minecraft:lever[face=floor,facing=north,powered=true]",
+                        "5 1 4": "minecraft:redstone_wire[east=side,north=none,power=15,south=none,west=side]",
+                        "6 1 4": "minecraft:redstone_wire[east=side,north=none,power=14,south=none,west=side]",
+                        "7 1 4": "minecraft:redstone_wire[east=side,north=none,power=13,south=none,west=side]",
+                        "9 1 4": "minecraft:redstone_lamp[lit=true]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "use 4 1 4",
+                    "changes": {
+                        "4 1 4": "minecraft:lever[face=floor,facing=north,powered=false]",
+                        "5 1 4": "minecraft:redstone_wire[east=side,north=none,power=0,south=none,west=side]",
+                        "6 1 4": "minecraft:redstone_wire[east=side,north=none,power=0,south=none,west=side]",
+                        "7 1 4": "minecraft:redstone_wire[east=side,north=none,power=0,south=none,west=side]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {
+                        "9 1 4": "minecraft:redstone_lamp[lit=false]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                }
+            ]
+        },
+        {
+            "name": "torch-inverter",
+            "about": "A redstone torch turns off two game ticks after the block it stands on is powered, and back on two ticks after that power goes.",
+            "box": [1, 1, 2, 8, 6, 8],
+            "steps": [
+                "set 5 1 5 minecraft:stone",
+                "set 5 3 5 minecraft:redstone_lamp",
+                "set 5 2 5 minecraft:redstone_torch",
+                "set 4 1 5 minecraft:lever[face=wall,facing=west,powered=false]",
+                "tick 2",
+                "use 4 1 5",
+                "tick 6",
+                "use 4 1 5",
+                "tick 6"
+            ],
+            "frames": [
+                {
+                    "step": "set 5 1 5 minecraft:stone",
+                    "changes": {
+                        "5 1 5": "minecraft:stone"
+                    }
+                },
+                {
+                    "step": "set 5 3 5 minecraft:redstone_lamp",
+                    "changes": {
+                        "5 3 5": "minecraft:redstone_lamp[lit=false]"
+                    }
+                },
+                {
+                    "step": "set 5 2 5 minecraft:redstone_torch",
+                    "changes": {
+                        "5 2 5": "minecraft:redstone_torch[lit=true]",
+                        "5 3 5": "minecraft:redstone_lamp[lit=true]"
+                    }
+                },
+                {
+                    "step": "set 4 1 5 minecraft:lever[face=wall,facing=west,powered=false]",
+                    "changes": {
+                        "4 1 5": "minecraft:lever[face=wall,facing=west,powered=false]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "use 4 1 5",
+                    "changes": {
+                        "4 1 5": "minecraft:lever[face=wall,facing=west,powered=true]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {
+                        "5 2 5": "minecraft:redstone_torch[lit=false]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {
+                        "5 3 5": "minecraft:redstone_lamp[lit=false]"
+                    }
+                },
+                {
+                    "step": "use 4 1 5",
+                    "changes": {
+                        "4 1 5": "minecraft:lever[face=wall,facing=west,powered=false]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {
+                        "5 2 5": "minecraft:redstone_torch[lit=true]",
+                        "5 3 5": "minecraft:redstone_lamp[lit=true]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                }
+            ]
+        },
+        {
+            "name": "wall-torch-inverter",
+            "about": "A wall torch reads the block it hangs on.",
+            "box": [2, 1, 1, 8, 5, 10],
+            "steps": [
+                "set 5 2 5 minecraft:stone",
+                "set 5 2 7 minecraft:redstone_lamp",
+                "set 5 2 6 minecraft:redstone_wall_torch[facing=south,lit=true]",
+                "set 5 2 4 minecraft:lever[face=wall,facing=north,powered=false]",
+                "tick 2",
+                "use 5 2 4",
+                "tick 6",
+                "use 5 2 4",
+                "tick 6"
+            ],
+            "frames": [
+                {
+                    "step": "set 5 2 5 minecraft:stone",
+                    "changes": {
+                        "5 2 5": "minecraft:stone"
+                    }
+                },
+                {
+                    "step": "set 5 2 7 minecraft:redstone_lamp",
+                    "changes": {
+                        "5 2 7": "minecraft:redstone_lamp[lit=false]"
+                    }
+                },
+                {
+                    "step": "set 5 2 6 minecraft:redstone_wall_torch[facing=south,lit=true]",
+                    "changes": {
+                        "5 2 6": "minecraft:redstone_wall_torch[facing=south,lit=true]",
+                        "5 2 7": "minecraft:redstone_lamp[lit=true]"
+                    }
+                },
+                {
+                    "step": "set 5 2 4 minecraft:lever[face=wall,facing=north,powered=false]",
+                    "changes": {
+                        "5 2 4": "minecraft:lever[face=wall,facing=north,powered=false]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "use 5 2 4",
+                    "changes": {
+                        "5 2 4": "minecraft:lever[face=wall,facing=north,powered=true]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {
+                        "5 2 6": "minecraft:redstone_wall_torch[facing=south,lit=false]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {
+                        "5 2 7": "minecraft:redstone_lamp[lit=false]"
+                    }
+                },
+                {
+                    "step": "use 5 2 4",
+                    "changes": {
+                        "5 2 4": "minecraft:lever[face=wall,facing=north,powered=false]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {
+                        "5 2 6": "minecraft:redstone_wall_torch[facing=south,lit=true]",
+                        "5 2 7": "minecraft:redstone_lamp[lit=true]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                }
+            ]
+        },
+        {
+            "name": "torch-burnout",
+            "about": "A torch that switches off more than eight times in sixty game ticks burns out, and lights again later.",
+            "box": [2, 1, 2, 10, 5, 10],
+            "steps": [
+                "set 5 1 5 minecraft:stone",
+                "set 6 2 5 minecraft:redstone_lamp",
+                "fill 7 1 5 7 1 7 minecraft:redstone_wire",
+                "fill 5 1 7 6 1 7 minecraft:redstone_wire",
+                "set 5 1 6 minecraft:redstone_wire",
+                "set 6 1 5 minecraft:redstone_wall_torch[facing=east,lit=true]",
+                "tick 120"
+            ],
+            "frames": [
+                {
+                    "step": "set 5 1 5 minecraft:stone",
+                    "changes": {
+                        "5 1 5": "minecraft:stone"
+                    }
+                },
+                {
+                    "step": "set 6 2 5 minecraft:redstone_lamp",
+                    "changes": {
+                        "6 2 5": "minecraft:redstone_lamp[lit=false]"
+                    }
+                },
+                {
+                    "step": "fill 7 1 5 7 1 7 minecraft:redstone_wire",
+                    "changes": {
+                        "7 1 5": "minecraft:redstone_wire[east=none,north=side,power=0,south=side,west=none]",
+                        "7 1 6": "minecraft:redstone_wire[east=none,north=side,power=0,south=side,west=none]",
+                        "7 1 7": "minecraft:redstone_wire[east=none,north=side,power=0,south=side,west=none]"
+                    }
+                },
+                {
+                    "step": "fill 5 1 7 6 1 7 minecraft:redstone_wire",
+                    "changes": {
+                        "5 1 7": "minecraft:redstone_wire[east=side,north=none,power=0,south=none,west=side]",
+                        "6 1 7": "minecraft:redstone_wire[east=side,north=none,power=0,south=none,west=side]",
+                        "7 1 7": "minecraft:redstone_wire[east=none,north=side,power=0,south=none,west=side]"
+                    }
+                },
+                {
+                    "step": "set 5 1 6 minecraft:redstone_wire",
+                    "changes": {
+                        "5 1 6": "minecraft:redstone_wire[east=none,north=side,power=0,south=side,west=none]",
+                        "5 1 7": "minecraft:redstone_wire[east=side,north=side,power=0,south=none,west=none]"
+                    }
+                },
+                {
+                    "step": "set 6 1 5 minecraft:redstone_wall_torch[facing=east,lit=true]",
+                    "changes": {
+                        "5 1 6": "minecraft:redstone_wire[east=none,north=side,power=10,south=side,west=none]",
+                        "5 1 7": "minecraft:redstone_wire[east=side,north=side,power=11,south=none,west=none]",
+                        "6 1 5": "minecraft:redstone_wall_torch[facing=east,lit=true]",
+                        "6 1 7": "minecraft:redstone_wire[east=side,north=none,power=12,south=none,west=side]",
+                        "6 2 5": "minecraft:redstone_lamp[lit=true]",
+                        "7 1 5": "minecraft:redstone_wire[east=none,north=none,power=15,south=side,west=side]",
+                        "7 1 6": "minecraft:redstone_wire[east=none,north=side,power=14,south=side,west=none]",
+                        "7 1 7": "minecraft:redstone_wire[east=none,north=side,power=13,south=none,west=side]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {
+                        "5 1 6": "minecraft:redstone_wire[east=none,north=side,power=0,south=side,west=none]",
+                        "5 1 7": "minecraft:redstone_wire[east=side,north=side,power=0,south=none,west=none]",
+                        "6 1 5": "minecraft:redstone_wall_torch[facing=east,lit=false]",
+                        "6 1 7": "minecraft:redstone_wire[east=side,north=none,power=0,south=none,west=side]",
+                        "7 1 5": "minecraft:redstone_wire[east=none,north=none,power=0,south=side,west=side]",
+                        "7 1 6": "minecraft:redstone_wire[east=none,north=side,power=0,south=side,west=none]",
+                        "7 1 7": "minecraft:redstone_wire[east=none,north=side,power=0,south=none,west=side]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {
+                        "5 1 6": "minecraft:redstone_wire[east=none,north=side,power=10,south=side,west=none]",
+                        "5 1 7": "minecraft:redstone_wire[east=side,north=side,power=11,south=none,west=none]",
+                        "6 1 5": "minecraft:redstone_wall_torch[facing=east,lit=true]",
+                        "6 1 7": "minecraft:redstone_wire[east=side,north=none,power=12,south=none,west=side]",
+                        "7 1 5": "minecraft:redstone_wire[east=none,north=none,power=15,south=side,west=side]",
+                        "7 1 6": "minecraft:redstone_wire[east=none,north=side,power=14,south=side,west=none]",
+                        "7 1 7": "minecraft:redstone_wire[east=none,north=side,power=13,south=none,west=side]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {
+                        "5 1 6": "minecraft:redstone_wire[east=none,north=side,power=0,south=side,west=none]",
+                        "5 1 7": "minecraft:redstone_wire[east=side,north=side,power=0,south=none,west=none]",
+                        "6 1 5": "minecraft:redstone_wall_torch[facing=east,lit=false]",
+                        "6 1 7": "minecraft:redstone_wire[east=side,north=none,power=0,south=none,west=side]",
+                        "7 1 5": "minecraft:redstone_wire[east=none,north=none,power=0,south=side,west=side]",
+                        "7 1 6": "minecraft:redstone_wire[east=none,north=side,power=0,south=side,west=none]",
+                        "7 1 7": "minecraft:redstone_wire[east=none,north=side,power=0,south=none,west=side]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {
+                        "5 1 6": "minecraft:redstone_wire[east=none,north=side,power=10,south=side,west=none]",
+                        "5 1 7": "minecraft:redstone_wire[east=side,north=side,power=11,south=none,west=none]",
+                        "6 1 5": "minecraft:redstone_wall_torch[facing=east,lit=true]",
+                        "6 1 7": "minecraft:redstone_wire[east=side,north=none,power=12,south=none,west=side]",
+                        "7 1 5": "minecraft:redstone_wire[east=none,north=none,power=15,south=side,west=side]",
+                        "7 1 6": "minecraft:redstone_wire[east=none,north=side,power=14,south=side,west=none]",
+                        "7 1 7": "minecraft:redstone_wire[east=none,north=side,power=13,south=none,west=side]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {
+                        "5 1 6": "minecraft:redstone_wire[east=none,north=side,power=0,south=side,west=none]",
+                        "5 1 7": "minecraft:redstone_wire[east=side,north=side,power=0,south=none,west=none]",
+                        "6 1 5": "minecraft:redstone_wall_torch[facing=east,lit=false]",
+                        "6 1 7": "minecraft:redstone_wire[east=side,north=none,power=0,south=none,west=side]",
+                        "7 1 5": "minecraft:redstone_wire[east=none,north=none,power=0,south=side,west=side]",
+                        "7 1 6": "minecraft:redstone_wire[east=none,north=side,power=0,south=side,west=none]",
+                        "7 1 7": "minecraft:redstone_wire[east=none,north=side,power=0,south=none,west=side]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {
+                        "5 1 6": "minecraft:redstone_wire[east=none,north=side,power=10,south=side,west=none]",
+                        "5 1 7": "minecraft:redstone_wire[east=side,north=side,power=11,south=none,west=none]",
+                        "6 1 5": "minecraft:redstone_wall_torch[facing=east,lit=true]",
+                        "6 1 7": "minecraft:redstone_wire[east=side,north=none,power=12,south=none,west=side]",
+                        "7 1 5": "minecraft:redstone_wire[east=none,north=none,power=15,south=side,west=side]",
+                        "7 1 6": "minecraft:redstone_wire[east=none,north=side,power=14,south=side,west=none]",
+                        "7 1 7": "minecraft:redstone_wire[east=none,north=side,power=13,south=none,west=side]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {
+                        "5 1 6": "minecraft:redstone_wire[east=none,north=side,power=0,south=side,west=none]",
+                        "5 1 7": "minecraft:redstone_wire[east=side,north=side,power=0,south=none,west=none]",
+                        "6 1 5": "minecraft:redstone_wall_torch[facing=east,lit=false]",
+                        "6 1 7": "minecraft:redstone_wire[east=side,north=none,power=0,south=none,west=side]",
+                        "7 1 5": "minecraft:redstone_wire[east=none,north=none,power=0,south=side,west=side]",
+                        "7 1 6": "minecraft:redstone_wire[east=none,north=side,power=0,south=side,west=none]",
+                        "7 1 7": "minecraft:redstone_wire[east=none,north=side,power=0,south=none,west=side]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {
+                        "5 1 6": "minecraft:redstone_wire[east=none,north=side,power=10,south=side,west=none]",
+                        "5 1 7": "minecraft:redstone_wire[east=side,north=side,power=11,south=none,west=none]",
+                        "6 1 5": "minecraft:redstone_wall_torch[facing=east,lit=true]",
+                        "6 1 7": "minecraft:redstone_wire[east=side,north=none,power=12,south=none,west=side]",
+                        "7 1 5": "minecraft:redstone_wire[east=none,north=none,power=15,south=side,west=side]",
+                        "7 1 6": "minecraft:redstone_wire[east=none,north=side,power=14,south=side,west=none]",
+                        "7 1 7": "minecraft:redstone_wire[east=none,north=side,power=13,south=none,west=side]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {
+                        "5 1 6": "minecraft:redstone_wire[east=none,north=side,power=0,south=side,west=none]",
+                        "5 1 7": "minecraft:redstone_wire[east=side,north=side,power=0,south=none,west=none]",
+                        "6 1 5": "minecraft:redstone_wall_torch[facing=east,lit=false]",
+                        "6 1 7": "minecraft:redstone_wire[east=side,north=none,power=0,south=none,west=side]",
+                        "7 1 5": "minecraft:redstone_wire[east=none,north=none,power=0,south=side,west=side]",
+                        "7 1 6": "minecraft:redstone_wire[east=none,north=side,power=0,south=side,west=none]",
+                        "7 1 7": "minecraft:redstone_wire[east=none,north=side,power=0,south=none,west=side]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {
+                        "5 1 6": "minecraft:redstone_wire[east=none,north=side,power=10,south=side,west=none]",
+                        "5 1 7": "minecraft:redstone_wire[east=side,north=side,power=11,south=none,west=none]",
+                        "6 1 5": "minecraft:redstone_wall_torch[facing=east,lit=true]",
+                        "6 1 7": "minecraft:redstone_wire[east=side,north=none,power=12,south=none,west=side]",
+                        "7 1 5": "minecraft:redstone_wire[east=none,north=none,power=15,south=side,west=side]",
+                        "7 1 6": "minecraft:redstone_wire[east=none,north=side,power=14,south=side,west=none]",
+                        "7 1 7": "minecraft:redstone_wire[east=none,north=side,power=13,south=none,west=side]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {
+                        "5 1 6": "minecraft:redstone_wire[east=none,north=side,power=0,south=side,west=none]",
+                        "5 1 7": "minecraft:redstone_wire[east=side,north=side,power=0,south=none,west=none]",
+                        "6 1 5": "minecraft:redstone_wall_torch[facing=east,lit=false]",
+                        "6 1 7": "minecraft:redstone_wire[east=side,north=none,power=0,south=none,west=side]",
+                        "7 1 5": "minecraft:redstone_wire[east=none,north=none,power=0,south=side,west=side]",
+                        "7 1 6": "minecraft:redstone_wire[east=none,north=side,power=0,south=side,west=none]",
+                        "7 1 7": "minecraft:redstone_wire[east=none,north=side,power=0,south=none,west=side]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {
+                        "5 1 6": "minecraft:redstone_wire[east=none,north=side,power=10,south=side,west=none]",
+                        "5 1 7": "minecraft:redstone_wire[east=side,north=side,power=11,south=none,west=none]",
+                        "6 1 5": "minecraft:redstone_wall_torch[facing=east,lit=true]",
+                        "6 1 7": "minecraft:redstone_wire[east=side,north=none,power=12,south=none,west=side]",
+                        "7 1 5": "minecraft:redstone_wire[east=none,north=none,power=15,south=side,west=side]",
+                        "7 1 6": "minecraft:redstone_wire[east=none,north=side,power=14,south=side,west=none]",
+                        "7 1 7": "minecraft:redstone_wire[east=none,north=side,power=13,south=none,west=side]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {
+                        "5 1 6": "minecraft:redstone_wire[east=none,north=side,power=0,south=side,west=none]",
+                        "5 1 7": "minecraft:redstone_wire[east=side,north=side,power=0,south=none,west=none]",
+                        "6 1 5": "minecraft:redstone_wall_torch[facing=east,lit=false]",
+                        "6 1 7": "minecraft:redstone_wire[east=side,north=none,power=0,south=none,west=side]",
+                        "7 1 5": "minecraft:redstone_wire[east=none,north=none,power=0,south=side,west=side]",
+                        "7 1 6": "minecraft:redstone_wire[east=none,north=side,power=0,south=side,west=none]",
+                        "7 1 7": "minecraft:redstone_wire[east=none,north=side,power=0,south=none,west=side]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {
+                        "5 1 6": "minecraft:redstone_wire[east=none,north=side,power=10,south=side,west=none]",
+                        "5 1 7": "minecraft:redstone_wire[east=side,north=side,power=11,south=none,west=none]",
+                        "6 1 5": "minecraft:redstone_wall_torch[facing=east,lit=true]",
+                        "6 1 7": "minecraft:redstone_wire[east=side,north=none,power=12,south=none,west=side]",
+                        "7 1 5": "minecraft:redstone_wire[east=none,north=none,power=15,south=side,west=side]",
+                        "7 1 6": "minecraft:redstone_wire[east=none,north=side,power=14,south=side,west=none]",
+                        "7 1 7": "minecraft:redstone_wire[east=none,north=side,power=13,south=none,west=side]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {
+                        "5 1 6": "minecraft:redstone_wire[east=none,north=side,power=0,south=side,west=none]",
+                        "5 1 7": "minecraft:redstone_wire[east=side,north=side,power=0,south=none,west=none]",
+                        "6 1 5": "minecraft:redstone_wall_torch[facing=east,lit=false]",
+                        "6 1 7": "minecraft:redstone_wire[east=side,north=none,power=0,south=none,west=side]",
+                        "7 1 5": "minecraft:redstone_wire[east=none,north=none,power=0,south=side,west=side]",
+                        "7 1 6": "minecraft:redstone_wire[east=none,north=side,power=0,south=side,west=none]",
+                        "7 1 7": "minecraft:redstone_wire[east=none,north=side,power=0,south=none,west=side]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {
+                        "6 2 5": "minecraft:redstone_lamp[lit=false]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                }
+            ]
+        },
+        {
+            "name": "repeater-delay-1",
+            "about": "A repeater set to 1 passes a signal on 1 redstone ticks later, at full strength, and holds it as long.",
+            "box": [0, 1, 2, 9, 4, 8],
+            "steps": [
+                "set 3 1 5 minecraft:lever[face=floor,facing=north,powered=false]",
+                "set 4 1 5 minecraft:redstone_wire",
+                "set 5 1 5 minecraft:repeater[delay=1,facing=west,locked=false,powered=false]",
+                "set 6 1 5 minecraft:redstone_lamp",
+                "use 3 1 5",
+                "tick 12",
+                "use 3 1 5",
+                "tick 12"
+            ],
+            "frames": [
+                {
+                    "step": "set 3 1 5 minecraft:lever[face=floor,facing=north,powered=false]",
+                    "changes": {
+                        "3 1 5": "minecraft:lever[face=floor,facing=north,powered=false]"
+                    }
+                },
+                {
+                    "step": "set 4 1 5 minecraft:redstone_wire",
+                    "changes": {
+                        "4 1 5": "minecraft:redstone_wire[east=side,north=none,power=0,south=none,west=side]"
+                    }
+                },
+                {
+                    "step": "set 5 1 5 minecraft:repeater[delay=1,facing=west,locked=false,powered=false]",
+                    "changes": {
+                        "5 1 5": "minecraft:repeater[delay=1,facing=west,locked=false,powered=false]"
+                    }
+                },
+                {
+                    "step": "set 6 1 5 minecraft:redstone_lamp",
+                    "changes": {
+                        "6 1 5": "minecraft:redstone_lamp[lit=false]"
+                    }
+                },
+                {
+                    "step": "use 3 1 5",
+                    "changes": {
+                        "3 1 5": "minecraft:lever[face=floor,facing=north,powered=true]",
+                        "4 1 5": "minecraft:redstone_wire[east=side,north=none,power=15,south=none,west=side]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {
+                        "5 1 5": "minecraft:repeater[delay=1,facing=west,locked=false,powered=true]",
+                        "6 1 5": "minecraft:redstone_lamp[lit=true]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "use 3 1 5",
+                    "changes": {
+                        "3 1 5": "minecraft:lever[face=floor,facing=north,powered=false]",
+                        "4 1 5": "minecraft:redstone_wire[east=side,north=none,power=0,south=none,west=side]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {
+                        "5 1 5": "minecraft:repeater[delay=1,facing=west,locked=false,powered=false]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {
+                        "6 1 5": "minecraft:redstone_lamp[lit=false]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                }
+            ]
+        },
+        {
+            "name": "repeater-delay-2",
+            "about": "A repeater set to 2 passes a signal on 2 redstone ticks later, at full strength, and holds it as long.",
+            "box": [0, 1, 2, 9, 4, 8],
+            "steps": [
+                "set 3 1 5 minecraft:lever[face=floor,facing=north,powered=false]",
+                "set 4 1 5 minecraft:redstone_wire",
+                "set 5 1 5 minecraft:repeater[delay=2,facing=west,locked=false,powered=false]",
+                "set 6 1 5 minecraft:redstone_lamp",
+                "use 3 1 5",
+                "tick 12",
+                "use 3 1 5",
+                "tick 12"
+            ],
+            "frames": [
+                {
+                    "step": "set 3 1 5 minecraft:lever[face=floor,facing=north,powered=false]",
+                    "changes": {
+                        "3 1 5": "minecraft:lever[face=floor,facing=north,powered=false]"
+                    }
+                },
+                {
+                    "step": "set 4 1 5 minecraft:redstone_wire",
+                    "changes": {
+                        "4 1 5": "minecraft:redstone_wire[east=side,north=none,power=0,south=none,west=side]"
+                    }
+                },
+                {
+                    "step": "set 5 1 5 minecraft:repeater[delay=2,facing=west,locked=false,powered=false]",
+                    "changes": {
+                        "5 1 5": "minecraft:repeater[delay=2,facing=west,locked=false,powered=false]"
+                    }
+                },
+                {
+                    "step": "set 6 1 5 minecraft:redstone_lamp",
+                    "changes": {
+                        "6 1 5": "minecraft:redstone_lamp[lit=false]"
+                    }
+                },
+                {
+                    "step": "use 3 1 5",
+                    "changes": {
+                        "3 1 5": "minecraft:lever[face=floor,facing=north,powered=true]",
+                        "4 1 5": "minecraft:redstone_wire[east=side,north=none,power=15,south=none,west=side]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {
+                        "5 1 5": "minecraft:repeater[delay=2,facing=west,locked=false,powered=true]",
+                        "6 1 5": "minecraft:redstone_lamp[lit=true]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "use 3 1 5",
+                    "changes": {
+                        "3 1 5": "minecraft:lever[face=floor,facing=north,powered=false]",
+                        "4 1 5": "minecraft:redstone_wire[east=side,north=none,power=0,south=none,west=side]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {
+                        "5 1 5": "minecraft:repeater[delay=2,facing=west,locked=false,powered=false]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {
+                        "6 1 5": "minecraft:redstone_lamp[lit=false]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                }
+            ]
+        },
+        {
+            "name": "repeater-delay-3",
+            "about": "A repeater set to 3 passes a signal on 3 redstone ticks later, at full strength, and holds it as long.",
+            "box": [0, 1, 2, 9, 4, 8],
+            "steps": [
+                "set 3 1 5 minecraft:lever[face=floor,facing=north,powered=false]",
+                "set 4 1 5 minecraft:redstone_wire",
+                "set 5 1 5 minecraft:repeater[delay=3,facing=west,locked=false,powered=false]",
+                "set 6 1 5 minecraft:redstone_lamp",
+                "use 3 1 5",
+                "tick 12",
+                "use 3 1 5",
+                "tick 12"
+            ],
+            "frames": [
+                {
+                    "step": "set 3 1 5 minecraft:lever[face=floor,facing=north,powered=false]",
+                    "changes": {
+                        "3 1 5": "minecraft:lever[face=floor,facing=north,powered=false]"
+                    }
+                },
+                {
+                    "step": "set 4 1 5 minecraft:redstone_wire",
+                    "changes": {
+                        "4 1 5": "minecraft:redstone_wire[east=side,north=none,power=0,south=none,west=side]"
+                    }
+                },
+                {
+                    "step": "set 5 1 5 minecraft:repeater[delay=3,facing=west,locked=false,powered=false]",
+                    "changes": {
+                        "5 1 5": "minecraft:repeater[delay=3,facing=west,locked=false,powered=false]"
+                    }
+                },
+                {
+                    "step": "set 6 1 5 minecraft:redstone_lamp",
+                    "changes": {
+                        "6 1 5": "minecraft:redstone_lamp[lit=false]"
+                    }
+                },
+                {
+                    "step": "use 3 1 5",
+                    "changes": {
+                        "3 1 5": "minecraft:lever[face=floor,facing=north,powered=true]",
+                        "4 1 5": "minecraft:redstone_wire[east=side,north=none,power=15,south=none,west=side]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {
+                        "5 1 5": "minecraft:repeater[delay=3,facing=west,locked=false,powered=true]",
+                        "6 1 5": "minecraft:redstone_lamp[lit=true]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "use 3 1 5",
+                    "changes": {
+                        "3 1 5": "minecraft:lever[face=floor,facing=north,powered=false]",
+                        "4 1 5": "minecraft:redstone_wire[east=side,north=none,power=0,south=none,west=side]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {
+                        "5 1 5": "minecraft:repeater[delay=3,facing=west,locked=false,powered=false]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {
+                        "6 1 5": "minecraft:redstone_lamp[lit=false]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                }
+            ]
+        },
+        {
+            "name": "repeater-delay-4",
+            "about": "A repeater set to 4 passes a signal on 4 redstone ticks later, at full strength, and holds it as long.",
+            "box": [0, 1, 2, 9, 4, 8],
+            "steps": [
+                "set 3 1 5 minecraft:lever[face=floor,facing=north,powered=false]",
+                "set 4 1 5 minecraft:redstone_wire",
+                "set 5 1 5 minecraft:repeater[delay=4,facing=west,locked=false,powered=false]",
+                "set 6 1 5 minecraft:redstone_lamp",
+                "use 3 1 5",
+                "tick 12",
+                "use 3 1 5",
+                "tick 12"
+            ],
+            "frames": [
+                {
+                    "step": "set 3 1 5 minecraft:lever[face=floor,facing=north,powered=false]",
+                    "changes": {
+                        "3 1 5": "minecraft:lever[face=floor,facing=north,powered=false]"
+                    }
+                },
+                {
+                    "step": "set 4 1 5 minecraft:redstone_wire",
+                    "changes": {
+                        "4 1 5": "minecraft:redstone_wire[east=side,north=none,power=0,south=none,west=side]"
+                    }
+                },
+                {
+                    "step": "set 5 1 5 minecraft:repeater[delay=4,facing=west,locked=false,powered=false]",
+                    "changes": {
+                        "5 1 5": "minecraft:repeater[delay=4,facing=west,locked=false,powered=false]"
+                    }
+                },
+                {
+                    "step": "set 6 1 5 minecraft:redstone_lamp",
+                    "changes": {
+                        "6 1 5": "minecraft:redstone_lamp[lit=false]"
+                    }
+                },
+                {
+                    "step": "use 3 1 5",
+                    "changes": {
+                        "3 1 5": "minecraft:lever[face=floor,facing=north,powered=true]",
+                        "4 1 5": "minecraft:redstone_wire[east=side,north=none,power=15,south=none,west=side]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {
+                        "5 1 5": "minecraft:repeater[delay=4,facing=west,locked=false,powered=true]",
+                        "6 1 5": "minecraft:redstone_lamp[lit=true]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "use 3 1 5",
+                    "changes": {
+                        "3 1 5": "minecraft:lever[face=floor,facing=north,powered=false]",
+                        "4 1 5": "minecraft:redstone_wire[east=side,north=none,power=0,south=none,west=side]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {
+                        "5 1 5": "minecraft:repeater[delay=4,facing=west,locked=false,powered=false]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {
+                        "6 1 5": "minecraft:redstone_lamp[lit=false]"
+                    }
+                }
+            ]
+        },
+        {
+            "name": "repeater-short-pulse",
+            "about": "A repeater stretches a pulse shorter than its delay to the delay.",
+            "box": [0, 1, 0, 8, 4, 8],
+            "steps": [
+                "set 3 1 5 minecraft:redstone_wire",
+                "set 4 1 5 minecraft:repeater[delay=4,facing=west,locked=false,powered=false]",
+                "set 5 1 5 minecraft:redstone_lamp",
+                "set 3 1 4 minecraft:observer[facing=north,powered=false]",
+                "set 3 1 3 minecraft:stone",
+                "set 3 1 3 minecraft:cobblestone",
+                "tick 14"
+            ],
+            "frames": [
+                {
+                    "step": "set 3 1 5 minecraft:redstone_wire",
+                    "changes": {
+                        "3 1 5": "minecraft:redstone_wire[east=side,north=side,power=0,south=side,west=side]"
+                    }
+                },
+                {
+                    "step": "set 4 1 5 minecraft:repeater[delay=4,facing=west,locked=false,powered=false]",
+                    "changes": {
+                        "3 1 5": "minecraft:redstone_wire[east=side,north=none,power=0,south=none,west=side]",
+                        "4 1 5": "minecraft:repeater[delay=4,facing=west,locked=false,powered=false]"
+                    }
+                },
+                {
+                    "step": "set 5 1 5 minecraft:redstone_lamp",
+                    "changes": {
+                        "5 1 5": "minecraft:redstone_lamp[lit=false]"
+                    }
+                },
+                {
+                    "step": "set 3 1 4 minecraft:observer[facing=north,powered=false]",
+                    "changes": {
+                        "3 1 4": "minecraft:observer[facing=north,powered=false]",
+                        "3 1 5": "minecraft:redstone_wire[east=side,north=side,power=0,south=none,west=none]"
+                    }
+                },
+                {
+                    "step": "set 3 1 3 minecraft:stone",
+                    "changes": {
+                        "3 1 3": "minecraft:stone"
+                    }
+                },
+                {
+                    "step": "set 3 1 3 minecraft:cobblestone",
+                    "changes": {
+                        "3 1 3": "minecraft:cobblestone"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {
+                        "3 1 4": "minecraft:observer[facing=north,powered=true]",
+                        "3 1 5": "minecraft:redstone_wire[east=side,north=side,power=15,south=none,west=none]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {
+                        "3 1 4": "minecraft:observer[facing=north,powered=false]",
+                        "3 1 5": "minecraft:redstone_wire[east=side,north=side,power=0,south=none,west=none]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {
+                        "4 1 5": "minecraft:repeater[delay=4,facing=west,locked=false,powered=true]",
+                        "5 1 5": "minecraft:redstone_lamp[lit=true]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                }
+            ]
+        },
+        {
+            "name": "repeater-lock",
+            "about": "A repeater powered from the side by another repeater locks and holds the output it had.",
+            "box": [0, 1, 0, 9, 4, 8],
+            "steps": [
+                "set 3 1 5 minecraft:lever[face=floor,facing=north,powered=false]",
+                "set 4 1 5 minecraft:redstone_wire",
+                "set 5 1 5 minecraft:repeater[delay=1,facing=west,locked=false,powered=false]",
+                "set 6 1 5 minecraft:redstone_lamp",
+                "set 5 1 3 minecraft:lever[face=floor,facing=north,powered=false]",
+                "set 5 1 4 minecraft:repeater[delay=1,facing=north,locked=false,powered=false]",
+                "use 5 1 3",
+                "tick 4",
+                "use 3 1 5",
+                "tick 4",
+                "use 5 1 3",
+                "tick 4",
+                "use 3 1 5",
+                "tick 4"
+            ],
+            "frames": [
+                {
+                    "step": "set 3 1 5 minecraft:lever[face=floor,facing=north,powered=false]",
+                    "changes": {
+                        "3 1 5": "minecraft:lever[face=floor,facing=north,powered=false]"
+                    }
+                },
+                {
+                    "step": "set 4 1 5 minecraft:redstone_wire",
+                    "changes": {
+                        "4 1 5": "minecraft:redstone_wire[east=side,north=none,power=0,south=none,west=side]"
+                    }
+                },
+                {
+                    "step": "set 5 1 5 minecraft:repeater[delay=1,facing=west,locked=false,powered=false]",
+                    "changes": {
+                        "5 1 5": "minecraft:repeater[delay=1,facing=west,locked=false,powered=false]"
+                    }
+                },
+                {
+                    "step": "set 6 1 5 minecraft:redstone_lamp",
+                    "changes": {
+                        "6 1 5": "minecraft:redstone_lamp[lit=false]"
+                    }
+                },
+                {
+                    "step": "set 5 1 3 minecraft:lever[face=floor,facing=north,powered=false]",
+                    "changes": {
+                        "5 1 3": "minecraft:lever[face=floor,facing=north,powered=false]"
+                    }
+                },
+                {
+                    "step": "set 5 1 4 minecraft:repeater[delay=1,facing=north,locked=false,powered=false]",
+                    "changes": {
+                        "5 1 4": "minecraft:repeater[delay=1,facing=north,locked=false,powered=false]"
+                    }
+                },
+                {
+                    "step": "use 5 1 3",
+                    "changes": {
+                        "5 1 3": "minecraft:lever[face=floor,facing=north,powered=true]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {
+                        "5 1 4": "minecraft:repeater[delay=1,facing=north,locked=false,powered=true]",
+                        "5 1 5": "minecraft:repeater[delay=1,facing=west,locked=true,powered=false]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "use 3 1 5",
+                    "changes": {
+                        "3 1 5": "minecraft:lever[face=floor,facing=north,powered=true]",
+                        "4 1 5": "minecraft:redstone_wire[east=side,north=none,power=15,south=none,west=side]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "use 5 1 3",
+                    "changes": {
+                        "5 1 3": "minecraft:lever[face=floor,facing=north,powered=false]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {
+                        "5 1 4": "minecraft:repeater[delay=1,facing=north,locked=false,powered=false]",
+                        "5 1 5": "minecraft:repeater[delay=1,facing=west,locked=false,powered=false]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {
+                        "5 1 5": "minecraft:repeater[delay=1,facing=west,locked=false,powered=true]",
+                        "6 1 5": "minecraft:redstone_lamp[lit=true]"
+                    }
+                },
+                {
+                    "step": "use 3 1 5",
+                    "changes": {
+                        "3 1 5": "minecraft:lever[face=floor,facing=north,powered=false]",
+                        "4 1 5": "minecraft:redstone_wire[east=side,north=none,power=0,south=none,west=side]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {
+                        "5 1 5": "minecraft:repeater[delay=1,facing=west,locked=false,powered=false]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                }
+            ]
+        },
+        {
+            "name": "repeater-cycle-delay",
+            "about": "Using a repeater steps its delay from 1 to 4 and back to 1.",
+            "box": [2, 1, 2, 8, 4, 8],
+            "steps": [
+                "set 5 1 5 minecraft:repeater[delay=1,facing=west,locked=false,powered=false]",
+                "use 5 1 5",
+                "use 5 1 5",
+                "use 5 1 5",
+                "use 5 1 5"
+            ],
+            "frames": [
+                {
+                    "step": "set 5 1 5 minecraft:repeater[delay=1,facing=west,locked=false,powered=false]",
+                    "changes": {
+                        "5 1 5": "minecraft:repeater[delay=1,facing=west,locked=false,powered=false]"
+                    }
+                },
+                {
+                    "step": "use 5 1 5",
+                    "changes": {
+                        "5 1 5": "minecraft:repeater[delay=2,facing=west,locked=false,powered=false]"
+                    }
+                },
+                {
+                    "step": "use 5 1 5",
+                    "changes": {
+                        "5 1 5": "minecraft:repeater[delay=3,facing=west,locked=false,powered=false]"
+                    }
+                },
+                {
+                    "step": "use 5 1 5",
+                    "changes": {
+                        "5 1 5": "minecraft:repeater[delay=4,facing=west,locked=false,powered=false]"
+                    }
+                },
+                {
+                    "step": "use 5 1 5",
+                    "changes": {
+                        "5 1 5": "minecraft:repeater[delay=1,facing=west,locked=false,powered=false]"
+                    }
+                }
+            ]
+        },
+        {
+            "name": "comparator-compare",
+            "about": "A comparator in compare mode passes its rear signal on while the side signal is no stronger.",
+            "box": [-2, 1, 0, 11, 4, 8],
+            "steps": [
+                "set 1 1 5 minecraft:redstone_block",
+                "fill 2 1 5 4 1 5 minecraft:redstone_wire",
+                "set 5 1 5 minecraft:comparator[facing=west,mode=compare,powered=false]",
+                "fill 6 1 5 8 1 5 minecraft:redstone_wire",
+                "set 5 1 3 minecraft:lever[face=floor,facing=north,powered=false]",
+                "set 5 1 4 minecraft:redstone_wire",
+                "tick 4",
+                "use 5 1 3",
+                "tick 4",
+                "use 5 1 5",
+                "tick 4",
+                "use 5 1 3",
+                "tick 4"
+            ],
+            "frames": [
+                {
+                    "step": "set 1 1 5 minecraft:redstone_block",
+                    "changes": {
+                        "1 1 5": "minecraft:redstone_block"
+                    }
+                },
+                {
+                    "step": "fill 2 1 5 4 1 5 minecraft:redstone_wire",
+                    "changes": {
+                        "2 1 5": "minecraft:redstone_wire[east=side,north=none,power=15,south=none,west=side]",
+                        "3 1 5": "minecraft:redstone_wire[east=side,north=none,power=14,south=none,west=side]",
+                        "4 1 5": "minecraft:redstone_wire[east=side,north=none,power=13,south=none,west=side]"
+                    }
+                },
+                {
+                    "step": "set 5 1 5 minecraft:comparator[facing=west,mode=compare,powered=false]",
+                    "changes": {
+                        "5 1 5": "minecraft:comparator[facing=west,mode=compare,powered=false]"
+                    }
+                },
+                {
+                    "step": "fill 6 1 5 8 1 5 minecraft:redstone_wire",
+                    "changes": {
+                        "6 1 5": "minecraft:redstone_wire[east=side,north=none,power=0,south=none,west=side]",
+                        "7 1 5": "minecraft:redstone_wire[east=side,north=none,power=0,south=none,west=side]",
+                        "8 1 5": "minecraft:redstone_wire[east=side,north=none,power=0,south=none,west=side]"
+                    }
+                },
+                {
+                    "step": "set 5 1 3 minecraft:lever[face=floor,facing=north,powered=false]",
+                    "changes": {
+                        "5 1 3": "minecraft:lever[face=floor,facing=north,powered=false]"
+                    }
+                },
+                {
+                    "step": "set 5 1 4 minecraft:redstone_wire",
+                    "changes": {
+                        "5 1 4": "minecraft:redstone_wire[east=none,north=side,power=0,south=side,west=none]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {
+                        "5 1 5": "minecraft:comparator[facing=west,mode=compare,powered=true]",
+                        "6 1 5": "minecraft:redstone_wire[east=side,north=none,power=13,south=none,west=side]",
+                        "7 1 5": "minecraft:redstone_wire[east=side,north=none,power=12,south=none,west=side]",
+                        "8 1 5": "minecraft:redstone_wire[east=side,north=none,power=11,south=none,west=side]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "use 5 1 3",
+                    "changes": {
+                        "5 1 3": "minecraft:lever[face=floor,facing=north,powered=true]",
+                        "5 1 4": "minecraft:redstone_wire[east=none,north=side,power=15,south=side,west=none]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {
+                        "5 1 5": "minecraft:comparator[facing=west,mode=compare,powered=false]",
+                        "6 1 5": "minecraft:redstone_wire[east=side,north=none,power=0,south=none,west=side]",
+                        "7 1 5": "minecraft:redstone_wire[east=side,north=none,power=0,south=none,west=side]",
+                        "8 1 5": "minecraft:redstone_wire[east=side,north=none,power=0,south=none,west=side]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "use 5 1 5",
+                    "changes": {
+                        "5 1 5": "minecraft:comparator[facing=west,mode=subtract,powered=false]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "use 5 1 3",
+                    "changes": {
+                        "5 1 3": "minecraft:lever[face=floor,facing=north,powered=false]",
+                        "5 1 4": "minecraft:redstone_wire[east=none,north=side,power=0,south=side,west=none]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {
+                        "5 1 5": "minecraft:comparator[facing=west,mode=subtract,powered=true]",
+                        "6 1 5": "minecraft:redstone_wire[east=side,north=none,power=13,south=none,west=side]",
+                        "7 1 5": "minecraft:redstone_wire[east=side,north=none,power=12,south=none,west=side]",
+                        "8 1 5": "minecraft:redstone_wire[east=side,north=none,power=11,south=none,west=side]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                }
+            ]
+        },
+        {
+            "name": "comparator-reads-cauldron",
+            "about": "A comparator reads a cauldron's water level through the block behind it, and follows it as it changes.",
+            "box": [1, 1, 2, 12, 4, 8],
+            "steps": [
+                "set 4 1 5 minecraft:water_cauldron[level=1]",
+                "set 5 1 5 minecraft:comparator[facing=west,mode=compare,powered=false]",
+                "fill 6 1 5 9 1 5 minecraft:redstone_wire",
+                "tick 4",
+                "set 4 1 5 minecraft:water_cauldron[level=3]",
+                "tick 4",
+                "set 4 1 5 minecraft:cauldron",
+                "tick 4"
+            ],
+            "frames": [
+                {
+                    "step": "set 4 1 5 minecraft:water_cauldron[level=1]",
+                    "changes": {
+                        "4 1 5": "minecraft:water_cauldron[level=1]"
+                    }
+                },
+                {
+                    "step": "set 5 1 5 minecraft:comparator[facing=west,mode=compare,powered=false]",
+                    "changes": {
+                        "5 1 5": "minecraft:comparator[facing=west,mode=compare,powered=false]"
+                    }
+                },
+                {
+                    "step": "fill 6 1 5 9 1 5 minecraft:redstone_wire",
+                    "changes": {
+                        "6 1 5": "minecraft:redstone_wire[east=side,north=none,power=0,south=none,west=side]",
+                        "7 1 5": "minecraft:redstone_wire[east=side,north=none,power=0,south=none,west=side]",
+                        "8 1 5": "minecraft:redstone_wire[east=side,north=none,power=0,south=none,west=side]",
+                        "9 1 5": "minecraft:redstone_wire[east=side,north=none,power=0,south=none,west=side]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {
+                        "5 1 5": "minecraft:comparator[facing=west,mode=compare,powered=true]",
+                        "6 1 5": "minecraft:redstone_wire[east=side,north=none,power=1,south=none,west=side]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "set 4 1 5 minecraft:water_cauldron[level=3]",
+                    "changes": {
+                        "4 1 5": "minecraft:water_cauldron[level=3]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {
+                        "6 1 5": "minecraft:redstone_wire[east=side,north=none,power=3,south=none,west=side]",
+                        "7 1 5": "minecraft:redstone_wire[east=side,north=none,power=2,south=none,west=side]",
+                        "8 1 5": "minecraft:redstone_wire[east=side,north=none,power=1,south=none,west=side]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "set 4 1 5 minecraft:cauldron",
+                    "changes": {
+                        "4 1 5": "minecraft:cauldron"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {
+                        "5 1 5": "minecraft:comparator[facing=west,mode=compare,powered=false]",
+                        "6 1 5": "minecraft:redstone_wire[east=side,north=none,power=0,south=none,west=side]",
+                        "7 1 5": "minecraft:redstone_wire[east=side,north=none,power=0,south=none,west=side]",
+                        "8 1 5": "minecraft:redstone_wire[east=side,north=none,power=0,south=none,west=side]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                }
+            ]
+        },
+        {
+            "name": "comparator-through-block",
+            "about": "A comparator reads a cake through a solid block behind it.",
+            "box": [0, 1, 2, 18, 4, 8],
+            "steps": [
+                "set 3 1 5 minecraft:cake[bites=2]",
+                "set 4 1 5 minecraft:stone",
+                "set 5 1 5 minecraft:comparator[facing=west,mode=compare,powered=false]",
+                "fill 6 1 5 15 1 5 minecraft:redstone_wire",
+                "tick 4",
+                "set 3 1 5 minecraft:cake[bites=5]",
+                "tick 4"
+            ],
+            "frames": [
+                {
+                    "step": "set 3 1 5 minecraft:cake[bites=2]",
+                    "changes": {
+                        "3 1 5": "minecraft:cake[bites=2]"
+                    }
+                },
+                {
+                    "step": "set 4 1 5 minecraft:stone",
+                    "changes": {
+                        "4 1 5": "minecraft:stone"
+                    }
+                },
+                {
+                    "step": "set 5 1 5 minecraft:comparator[facing=west,mode=compare,powered=false]",
+                    "changes": {
+                        "5 1 5": "minecraft:comparator[facing=west,mode=compare,powered=false]"
+                    }
+                },
+                {
+                    "step": "fill 6 1 5 15 1 5 minecraft:redstone_wire",
+                    "changes": {
+                        "10 1 5": "minecraft:redstone_wire[east=side,north=none,power=0,south=none,west=side]",
+                        "11 1 5": "minecraft:redstone_wire[east=side,north=none,power=0,south=none,west=side]",
+                        "12 1 5": "minecraft:redstone_wire[east=side,north=none,power=0,south=none,west=side]",
+                        "13 1 5": "minecraft:redstone_wire[east=side,north=none,power=0,south=none,west=side]",
+                        "14 1 5": "minecraft:redstone_wire[east=side,north=none,power=0,south=none,west=side]",
+                        "15 1 5": "minecraft:redstone_wire[east=side,north=none,power=0,south=none,west=side]",
+                        "6 1 5": "minecraft:redstone_wire[east=side,north=none,power=0,south=none,west=side]",
+                        "7 1 5": "minecraft:redstone_wire[east=side,north=none,power=0,south=none,west=side]",
+                        "8 1 5": "minecraft:redstone_wire[east=side,north=none,power=0,south=none,west=side]",
+                        "9 1 5": "minecraft:redstone_wire[east=side,north=none,power=0,south=none,west=side]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {
+                        "10 1 5": "minecraft:redstone_wire[east=side,north=none,power=6,south=none,west=side]",
+                        "11 1 5": "minecraft:redstone_wire[east=side,north=none,power=5,south=none,west=side]",
+                        "12 1 5": "minecraft:redstone_wire[east=side,north=none,power=4,south=none,west=side]",
+                        "13 1 5": "minecraft:redstone_wire[east=side,north=none,power=3,south=none,west=side]",
+                        "14 1 5": "minecraft:redstone_wire[east=side,north=none,power=2,south=none,west=side]",
+                        "15 1 5": "minecraft:redstone_wire[east=side,north=none,power=1,south=none,west=side]",
+                        "5 1 5": "minecraft:comparator[facing=west,mode=compare,powered=true]",
+                        "6 1 5": "minecraft:redstone_wire[east=side,north=none,power=10,south=none,west=side]",
+                        "7 1 5": "minecraft:redstone_wire[east=side,north=none,power=9,south=none,west=side]",
+                        "8 1 5": "minecraft:redstone_wire[east=side,north=none,power=8,south=none,west=side]",
+                        "9 1 5": "minecraft:redstone_wire[east=side,north=none,power=7,south=none,west=side]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "set 3 1 5 minecraft:cake[bites=5]",
+                    "changes": {
+                        "3 1 5": "minecraft:cake[bites=5]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {
+                        "10 1 5": "minecraft:redstone_wire[east=side,north=none,power=0,south=none,west=side]",
+                        "11 1 5": "minecraft:redstone_wire[east=side,north=none,power=0,south=none,west=side]",
+                        "12 1 5": "minecraft:redstone_wire[east=side,north=none,power=0,south=none,west=side]",
+                        "13 1 5": "minecraft:redstone_wire[east=side,north=none,power=0,south=none,west=side]",
+                        "14 1 5": "minecraft:redstone_wire[east=side,north=none,power=0,south=none,west=side]",
+                        "15 1 5": "minecraft:redstone_wire[east=side,north=none,power=0,south=none,west=side]",
+                        "6 1 5": "minecraft:redstone_wire[east=side,north=none,power=4,south=none,west=side]",
+                        "7 1 5": "minecraft:redstone_wire[east=side,north=none,power=3,south=none,west=side]",
+                        "8 1 5": "minecraft:redstone_wire[east=side,north=none,power=2,south=none,west=side]",
+                        "9 1 5": "minecraft:redstone_wire[east=side,north=none,power=1,south=none,west=side]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                }
+            ]
+        },
+        {
+            "name": "observer-pulse",
+            "about": "An observer gives a two-tick pulse two ticks after the block it faces changes.",
+            "box": [2, 1, 1, 8, 4, 9],
+            "steps": [
+                "set 5 1 4 minecraft:stone",
+                "set 5 1 5 minecraft:observer[facing=north,powered=false]",
+                "set 5 1 6 minecraft:redstone_lamp",
+                "tick 4",
+                "set 5 1 4 minecraft:cobblestone",
+                "tick 8"
+            ],
+            "frames": [
+                {
+                    "step": "set 5 1 4 minecraft:stone",
+                    "changes": {
+                        "5 1 4": "minecraft:stone"
+                    }
+                },
+                {
+                    "step": "set 5 1 5 minecraft:observer[facing=north,powered=false]",
+                    "changes": {
+                        "5 1 5": "minecraft:observer[facing=north,powered=false]"
+                    }
+                },
+                {
+                    "step": "set 5 1 6 minecraft:redstone_lamp",
+                    "changes": {
+                        "5 1 6": "minecraft:redstone_lamp[lit=false]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "set 5 1 4 minecraft:cobblestone",
+                    "changes": {
+                        "5 1 4": "minecraft:cobblestone"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {
+                        "5 1 5": "minecraft:observer[facing=north,powered=true]",
+                        "5 1 6": "minecraft:redstone_lamp[lit=true]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {
+                        "5 1 5": "minecraft:observer[facing=north,powered=false]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {
+                        "5 1 6": "minecraft:redstone_lamp[lit=false]"
+                    }
+                }
+            ]
+        },
+        {
+            "name": "observer-clock",
+            "about": "Two observers facing each other pulse each other forever.",
+            "box": [1, 1, 2, 10, 4, 8],
+            "steps": [
+                "set 4 1 5 minecraft:redstone_lamp",
+                "set 7 1 5 minecraft:redstone_lamp",
+                "set 5 1 5 minecraft:observer[facing=east,powered=false]",
+                "set 6 1 5 minecraft:observer[facing=west,powered=false]",
+                "tick 20"
+            ],
+            "frames": [
+                {
+                    "step": "set 4 1 5 minecraft:redstone_lamp",
+                    "changes": {
+                        "4 1 5": "minecraft:redstone_lamp[lit=false]"
+                    }
+                },
+                {
+                    "step": "set 7 1 5 minecraft:redstone_lamp",
+                    "changes": {
+                        "7 1 5": "minecraft:redstone_lamp[lit=false]"
+                    }
+                },
+                {
+                    "step": "set 5 1 5 minecraft:observer[facing=east,powered=false]",
+                    "changes": {
+                        "5 1 5": "minecraft:observer[facing=east,powered=false]"
+                    }
+                },
+                {
+                    "step": "set 6 1 5 minecraft:observer[facing=west,powered=false]",
+                    "changes": {
+                        "6 1 5": "minecraft:observer[facing=west,powered=false]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {
+                        "4 1 5": "minecraft:redstone_lamp[lit=true]",
+                        "5 1 5": "minecraft:observer[facing=east,powered=true]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {
+                        "5 1 5": "minecraft:observer[facing=east,powered=false]",
+                        "6 1 5": "minecraft:observer[facing=west,powered=true]",
+                        "7 1 5": "minecraft:redstone_lamp[lit=true]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {
+                        "6 1 5": "minecraft:observer[facing=west,powered=false]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {
+                        "5 1 5": "minecraft:observer[facing=east,powered=true]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {
+                        "5 1 5": "minecraft:observer[facing=east,powered=false]",
+                        "6 1 5": "minecraft:observer[facing=west,powered=true]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {
+                        "6 1 5": "minecraft:observer[facing=west,powered=false]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {
+                        "5 1 5": "minecraft:observer[facing=east,powered=true]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {
+                        "5 1 5": "minecraft:observer[facing=east,powered=false]",
+                        "6 1 5": "minecraft:observer[facing=west,powered=true]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {
+                        "6 1 5": "minecraft:observer[facing=west,powered=false]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {
+                        "5 1 5": "minecraft:observer[facing=east,powered=true]"
+                    }
+                }
+            ]
+        },
+        {
+            "name": "lamp-off-delay",
+            "about": "A lamp lights at once and goes dark four game ticks after its power goes.",
+            "box": [1, 1, 2, 8, 4, 8],
+            "steps": [
+                "set 4 1 5 minecraft:lever[face=floor,facing=north,powered=false]",
+                "set 5 1 5 minecraft:redstone_lamp",
+                "use 4 1 5",
+                "tick 2",
+                "use 4 1 5",
+                "tick 6"
+            ],
+            "frames": [
+                {
+                    "step": "set 4 1 5 minecraft:lever[face=floor,facing=north,powered=false]",
+                    "changes": {
+                        "4 1 5": "minecraft:lever[face=floor,facing=north,powered=false]"
+                    }
+                },
+                {
+                    "step": "set 5 1 5 minecraft:redstone_lamp",
+                    "changes": {
+                        "5 1 5": "minecraft:redstone_lamp[lit=false]"
+                    }
+                },
+                {
+                    "step": "use 4 1 5",
+                    "changes": {
+                        "4 1 5": "minecraft:lever[face=floor,facing=north,powered=true]",
+                        "5 1 5": "minecraft:redstone_lamp[lit=true]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "use 4 1 5",
+                    "changes": {
+                        "4 1 5": "minecraft:lever[face=floor,facing=north,powered=false]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {
+                        "5 1 5": "minecraft:redstone_lamp[lit=false]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                }
+            ]
+        },
+        {
+            "name": "stone-button",
+            "about": "A stone button stays pressed for 20 game ticks.",
+            "box": [2, 1, 1, 8, 4, 8],
+            "steps": [
+                "set 5 1 5 minecraft:redstone_lamp",
+                "set 5 1 4 minecraft:stone_button[face=wall,facing=north,powered=false]",
+                "use 5 1 4",
+                "tick 26"
+            ],
+            "frames": [
+                {
+                    "step": "set 5 1 5 minecraft:redstone_lamp",
+                    "changes": {
+                        "5 1 5": "minecraft:redstone_lamp[lit=false]"
+                    }
+                },
+                {
+                    "step": "set 5 1 4 minecraft:stone_button[face=wall,facing=north,powered=false]",
+                    "changes": {
+                        "5 1 4": "minecraft:stone_button[face=wall,facing=north,powered=false]"
+                    }
+                },
+                {
+                    "step": "use 5 1 4",
+                    "changes": {
+                        "5 1 4": "minecraft:stone_button[face=wall,facing=north,powered=true]",
+                        "5 1 5": "minecraft:redstone_lamp[lit=true]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {
+                        "5 1 4": "minecraft:stone_button[face=wall,facing=north,powered=false]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {
+                        "5 1 5": "minecraft:redstone_lamp[lit=false]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                }
+            ]
+        },
+        {
+            "name": "wooden-button",
+            "about": "A wooden button stays pressed for 30 game ticks.",
+            "box": [2, 1, 1, 8, 4, 8],
+            "steps": [
+                "set 5 1 5 minecraft:redstone_lamp",
+                "set 5 1 4 minecraft:oak_button[face=wall,facing=north,powered=false]",
+                "use 5 1 4",
+                "tick 36"
+            ],
+            "frames": [
+                {
+                    "step": "set 5 1 5 minecraft:redstone_lamp",
+                    "changes": {
+                        "5 1 5": "minecraft:redstone_lamp[lit=false]"
+                    }
+                },
+                {
+                    "step": "set 5 1 4 minecraft:oak_button[face=wall,facing=north,powered=false]",
+                    "changes": {
+                        "5 1 4": "minecraft:oak_button[face=wall,facing=north,powered=false]"
+                    }
+                },
+                {
+                    "step": "use 5 1 4",
+                    "changes": {
+                        "5 1 4": "minecraft:oak_button[face=wall,facing=north,powered=true]",
+                        "5 1 5": "minecraft:redstone_lamp[lit=true]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {
+                        "5 1 4": "minecraft:oak_button[face=wall,facing=north,powered=false]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {
+                        "5 1 5": "minecraft:redstone_lamp[lit=false]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                }
+            ]
+        },
+        {
+            "name": "button-powers-attached-block",
+            "about": "A button strongly powers the block it is on, which powers dust and lamps around that block.",
+            "box": [2, 1, 1, 9, 5, 9],
+            "steps": [
+                "set 5 1 5 minecraft:stone",
+                "set 5 1 4 minecraft:stone_button[face=wall,facing=north,powered=false]",
+                "set 5 1 6 minecraft:redstone_lamp",
+                "set 6 1 5 minecraft:redstone_wire",
+                "set 5 2 5 minecraft:redstone_lamp",
+                "use 5 1 4",
+                "tick 24"
+            ],
+            "frames": [
+                {
+                    "step": "set 5 1 5 minecraft:stone",
+                    "changes": {
+                        "5 1 5": "minecraft:stone"
+                    }
+                },
+                {
+                    "step": "set 5 1 4 minecraft:stone_button[face=wall,facing=north,powered=false]",
+                    "changes": {
+                        "5 1 4": "minecraft:stone_button[face=wall,facing=north,powered=false]"
+                    }
+                },
+                {
+                    "step": "set 5 1 6 minecraft:redstone_lamp",
+                    "changes": {
+                        "5 1 6": "minecraft:redstone_lamp[lit=false]"
+                    }
+                },
+                {
+                    "step": "set 6 1 5 minecraft:redstone_wire",
+                    "changes": {
+                        "6 1 5": "minecraft:redstone_wire[east=side,north=side,power=0,south=side,west=side]"
+                    }
+                },
+                {
+                    "step": "set 5 2 5 minecraft:redstone_lamp",
+                    "changes": {
+                        "5 2 5": "minecraft:redstone_lamp[lit=false]"
+                    }
+                },
+                {
+                    "step": "use 5 1 4",
+                    "changes": {
+                        "5 1 4": "minecraft:stone_button[face=wall,facing=north,powered=true]",
+                        "5 1 6": "minecraft:redstone_lamp[lit=true]",
+                        "5 2 5": "minecraft:redstone_lamp[lit=true]",
+                        "6 1 5": "minecraft:redstone_wire[east=side,north=side,power=15,south=side,west=side]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {
+                        "5 1 4": "minecraft:stone_button[face=wall,facing=north,powered=false]",
+                        "6 1 5": "minecraft:redstone_wire[east=side,north=side,power=0,south=side,west=side]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {
+                        "5 1 6": "minecraft:redstone_lamp[lit=false]",
+                        "5 2 5": "minecraft:redstone_lamp[lit=false]"
+                    }
+                }
+            ]
+        },
+        {
+            "name": "piston-push",
+            "about": "A piston pushes the block in front of it when powered and pulls nothing back when it retracts.",
+            "box": [0, 1, 2, 8, 4, 8],
+            "steps": [
+                "set 3 1 5 minecraft:lever[face=floor,facing=north,powered=false]",
+                "set 4 1 5 minecraft:piston[extended=false,facing=east]",
+                "set 5 1 5 minecraft:stone",
+                "use 3 1 5",
+                "tick 4",
+                "use 3 1 5",
+                "tick 4"
+            ],
+            "frames": [
+                {
+                    "step": "set 3 1 5 minecraft:lever[face=floor,facing=north,powered=false]",
+                    "changes": {
+                        "3 1 5": "minecraft:lever[face=floor,facing=north,powered=false]"
+                    }
+                },
+                {
+                    "step": "set 4 1 5 minecraft:piston[extended=false,facing=east]",
+                    "changes": {
+                        "4 1 5": "minecraft:piston[extended=false,facing=east]"
+                    }
+                },
+                {
+                    "step": "set 5 1 5 minecraft:stone",
+                    "changes": {
+                        "5 1 5": "minecraft:stone"
+                    }
+                },
+                {
+                    "step": "use 3 1 5",
+                    "changes": {
+                        "3 1 5": "minecraft:lever[face=floor,facing=north,powered=true]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {
+                        "4 1 5": "minecraft:piston[extended=true,facing=east]",
+                        "5 1 5": "minecraft:moving_piston[facing=east,type=normal]",
+                        "6 1 5": "minecraft:moving_piston[facing=east,type=normal]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {
+                        "5 1 5": "minecraft:piston_head[facing=east,short=false,type=normal]",
+                        "6 1 5": "minecraft:stone"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "use 3 1 5",
+                    "changes": {
+                        "3 1 5": "minecraft:lever[face=floor,facing=north,powered=false]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {
+                        "4 1 5": "minecraft:moving_piston[facing=east,type=normal]",
+                        "5 1 5": "minecraft:air"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {
+                        "4 1 5": "minecraft:piston[extended=false,facing=east]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                }
+            ]
+        },
+        {
+            "name": "sticky-piston-pull",
+            "about": "A sticky piston pulls the block in front of it back when it retracts.",
+            "box": [0, 1, 2, 8, 4, 8],
+            "steps": [
+                "set 3 1 5 minecraft:lever[face=floor,facing=north,powered=false]",
+                "set 4 1 5 minecraft:sticky_piston[extended=false,facing=east]",
+                "set 5 1 5 minecraft:stone",
+                "use 3 1 5",
+                "tick 4",
+                "use 3 1 5",
+                "tick 4"
+            ],
+            "frames": [
+                {
+                    "step": "set 3 1 5 minecraft:lever[face=floor,facing=north,powered=false]",
+                    "changes": {
+                        "3 1 5": "minecraft:lever[face=floor,facing=north,powered=false]"
+                    }
+                },
+                {
+                    "step": "set 4 1 5 minecraft:sticky_piston[extended=false,facing=east]",
+                    "changes": {
+                        "4 1 5": "minecraft:sticky_piston[extended=false,facing=east]"
+                    }
+                },
+                {
+                    "step": "set 5 1 5 minecraft:stone",
+                    "changes": {
+                        "5 1 5": "minecraft:stone"
+                    }
+                },
+                {
+                    "step": "use 3 1 5",
+                    "changes": {
+                        "3 1 5": "minecraft:lever[face=floor,facing=north,powered=true]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {
+                        "4 1 5": "minecraft:sticky_piston[extended=true,facing=east]",
+                        "5 1 5": "minecraft:moving_piston[facing=east,type=sticky]",
+                        "6 1 5": "minecraft:moving_piston[facing=east,type=normal]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {
+                        "5 1 5": "minecraft:piston_head[facing=east,short=false,type=sticky]",
+                        "6 1 5": "minecraft:stone"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "use 3 1 5",
+                    "changes": {
+                        "3 1 5": "minecraft:lever[face=floor,facing=north,powered=false]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {
+                        "4 1 5": "minecraft:moving_piston[facing=east,type=sticky]",
+                        "5 1 5": "minecraft:moving_piston[facing=east,type=normal]",
+                        "6 1 5": "minecraft:air"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {
+                        "4 1 5": "minecraft:sticky_piston[extended=false,facing=east]",
+                        "5 1 5": "minecraft:stone"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                }
+            ]
+        },
+        {
+            "name": "piston-push-limit",
+            "about": "A piston pushes twelve blocks and refuses thirteen.",
+            "box": [-2, 1, 0, 18, 4, 10],
+            "steps": [
+                "set 1 1 3 minecraft:lever[face=floor,facing=north,powered=false]",
+                "set 2 1 3 minecraft:piston[extended=false,facing=east]",
+                "fill 3 1 3 14 1 3 minecraft:stone",
+                "set 1 1 7 minecraft:lever[face=floor,facing=north,powered=false]",
+                "set 2 1 7 minecraft:piston[extended=false,facing=east]",
+                "fill 3 1 7 15 1 7 minecraft:stone",
+                "use 1 1 3",
+                "use 1 1 7",
+                "tick 4"
+            ],
+            "frames": [
+                {
+                    "step": "set 1 1 3 minecraft:lever[face=floor,facing=north,powered=false]",
+                    "changes": {
+                        "1 1 3": "minecraft:lever[face=floor,facing=north,powered=false]"
+                    }
+                },
+                {
+                    "step": "set 2 1 3 minecraft:piston[extended=false,facing=east]",
+                    "changes": {
+                        "2 1 3": "minecraft:piston[extended=false,facing=east]"
+                    }
+                },
+                {
+                    "step": "fill 3 1 3 14 1 3 minecraft:stone",
+                    "changes": {
+                        "10 1 3": "minecraft:stone",
+                        "11 1 3": "minecraft:stone",
+                        "12 1 3": "minecraft:stone",
+                        "13 1 3": "minecraft:stone",
+                        "14 1 3": "minecraft:stone",
+                        "3 1 3": "minecraft:stone",
+                        "4 1 3": "minecraft:stone",
+                        "5 1 3": "minecraft:stone",
+                        "6 1 3": "minecraft:stone",
+                        "7 1 3": "minecraft:stone",
+                        "8 1 3": "minecraft:stone",
+                        "9 1 3": "minecraft:stone"
+                    }
+                },
+                {
+                    "step": "set 1 1 7 minecraft:lever[face=floor,facing=north,powered=false]",
+                    "changes": {
+                        "1 1 7": "minecraft:lever[face=floor,facing=north,powered=false]"
+                    }
+                },
+                {
+                    "step": "set 2 1 7 minecraft:piston[extended=false,facing=east]",
+                    "changes": {
+                        "2 1 7": "minecraft:piston[extended=false,facing=east]"
+                    }
+                },
+                {
+                    "step": "fill 3 1 7 15 1 7 minecraft:stone",
+                    "changes": {
+                        "10 1 7": "minecraft:stone",
+                        "11 1 7": "minecraft:stone",
+                        "12 1 7": "minecraft:stone",
+                        "13 1 7": "minecraft:stone",
+                        "14 1 7": "minecraft:stone",
+                        "15 1 7": "minecraft:stone",
+                        "3 1 7": "minecraft:stone",
+                        "4 1 7": "minecraft:stone",
+                        "5 1 7": "minecraft:stone",
+                        "6 1 7": "minecraft:stone",
+                        "7 1 7": "minecraft:stone",
+                        "8 1 7": "minecraft:stone",
+                        "9 1 7": "minecraft:stone"
+                    }
+                },
+                {
+                    "step": "use 1 1 3",
+                    "changes": {
+                        "1 1 3": "minecraft:lever[face=floor,facing=north,powered=true]"
+                    }
+                },
+                {
+                    "step": "use 1 1 7",
+                    "changes": {
+                        "1 1 7": "minecraft:lever[face=floor,facing=north,powered=true]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {
+                        "10 1 3": "minecraft:moving_piston[facing=east,type=normal]",
+                        "11 1 3": "minecraft:moving_piston[facing=east,type=normal]",
+                        "12 1 3": "minecraft:moving_piston[facing=east,type=normal]",
+                        "13 1 3": "minecraft:moving_piston[facing=east,type=normal]",
+                        "14 1 3": "minecraft:moving_piston[facing=east,type=normal]",
+                        "15 1 3": "minecraft:moving_piston[facing=east,type=normal]",
+                        "2 1 3": "minecraft:piston[extended=true,facing=east]",
+                        "3 1 3": "minecraft:moving_piston[facing=east,type=normal]",
+                        "4 1 3": "minecraft:moving_piston[facing=east,type=normal]",
+                        "5 1 3": "minecraft:moving_piston[facing=east,type=normal]",
+                        "6 1 3": "minecraft:moving_piston[facing=east,type=normal]",
+                        "7 1 3": "minecraft:moving_piston[facing=east,type=normal]",
+                        "8 1 3": "minecraft:moving_piston[facing=east,type=normal]",
+                        "9 1 3": "minecraft:moving_piston[facing=east,type=normal]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {
+                        "10 1 3": "minecraft:stone",
+                        "11 1 3": "minecraft:stone",
+                        "12 1 3": "minecraft:stone",
+                        "13 1 3": "minecraft:stone",
+                        "14 1 3": "minecraft:stone",
+                        "15 1 3": "minecraft:stone",
+                        "3 1 3": "minecraft:piston_head[facing=east,short=false,type=normal]",
+                        "4 1 3": "minecraft:stone",
+                        "5 1 3": "minecraft:stone",
+                        "6 1 3": "minecraft:stone",
+                        "7 1 3": "minecraft:stone",
+                        "8 1 3": "minecraft:stone",
+                        "9 1 3": "minecraft:stone"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                }
+            ]
+        },
+        {
+            "name": "piston-quasi-connectivity",
+            "about": "A piston powered only from the space above it does not move until a block next to it changes.",
+            "box": [0, 1, 2, 8, 6, 8],
+            "steps": [
+                "set 4 1 5 minecraft:piston[extended=false,facing=east]",
+                "set 5 1 5 minecraft:stone",
+                "set 4 3 5 minecraft:redstone_block",
+                "tick 4",
+                "set 3 1 5 minecraft:stone",
+                "tick 4"
+            ],
+            "frames": [
+                {
+                    "step": "set 4 1 5 minecraft:piston[extended=false,facing=east]",
+                    "changes": {
+                        "4 1 5": "minecraft:piston[extended=false,facing=east]"
+                    }
+                },
+                {
+                    "step": "set 5 1 5 minecraft:stone",
+                    "changes": {
+                        "5 1 5": "minecraft:stone"
+                    }
+                },
+                {
+                    "step": "set 4 3 5 minecraft:redstone_block",
+                    "changes": {
+                        "4 3 5": "minecraft:redstone_block"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "set 3 1 5 minecraft:stone",
+                    "changes": {
+                        "3 1 5": "minecraft:stone"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {
+                        "4 1 5": "minecraft:piston[extended=true,facing=east]",
+                        "5 1 5": "minecraft:moving_piston[facing=east,type=normal]",
+                        "6 1 5": "minecraft:moving_piston[facing=east,type=normal]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {
+                        "5 1 5": "minecraft:piston_head[facing=east,short=false,type=normal]",
+                        "6 1 5": "minecraft:stone"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                }
+            ]
+        },
+        {
+            "name": "piston-breaks-dust",
+            "about": "A piston pushing onto dust breaks it, and the line it was part of goes dark.",
+            "box": [0, 1, 1, 9, 4, 9],
+            "steps": [
+                "set 3 1 5 minecraft:lever[face=floor,facing=north,powered=false]",
+                "set 4 1 5 minecraft:piston[extended=false,facing=east]",
+                "set 5 1 5 minecraft:stone",
+                "set 6 1 5 minecraft:redstone_wire",
+                "set 6 1 4 minecraft:redstone_block",
+                "set 6 1 6 minecraft:redstone_wire",
+                "use 3 1 5",
+                "tick 4"
+            ],
+            "frames": [
+                {
+                    "step": "set 3 1 5 minecraft:lever[face=floor,facing=north,powered=false]",
+                    "changes": {
+                        "3 1 5": "minecraft:lever[face=floor,facing=north,powered=false]"
+                    }
+                },
+                {
+                    "step": "set 4 1 5 minecraft:piston[extended=false,facing=east]",
+                    "changes": {
+                        "4 1 5": "minecraft:piston[extended=false,facing=east]"
+                    }
+                },
+                {
+                    "step": "set 5 1 5 minecraft:stone",
+                    "changes": {
+                        "5 1 5": "minecraft:stone"
+                    }
+                },
+                {
+                    "step": "set 6 1 5 minecraft:redstone_wire",
+                    "changes": {
+                        "6 1 5": "minecraft:redstone_wire[east=side,north=side,power=0,south=side,west=side]"
+                    }
+                },
+                {
+                    "step": "set 6 1 4 minecraft:redstone_block",
+                    "changes": {
+                        "6 1 4": "minecraft:redstone_block",
+                        "6 1 5": "minecraft:redstone_wire[east=none,north=side,power=15,south=side,west=none]"
+                    }
+                },
+                {
+                    "step": "set 6 1 6 minecraft:redstone_wire",
+                    "changes": {
+                        "6 1 6": "minecraft:redstone_wire[east=none,north=side,power=14,south=side,west=none]"
+                    }
+                },
+                {
+                    "step": "use 3 1 5",
+                    "changes": {
+                        "3 1 5": "minecraft:lever[face=floor,facing=north,powered=true]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {
+                        "4 1 5": "minecraft:piston[extended=true,facing=east]",
+                        "5 1 5": "minecraft:moving_piston[facing=east,type=normal]",
+                        "6 1 5": "minecraft:moving_piston[facing=east,type=normal]",
+                        "6 1 6": "minecraft:redstone_wire[east=side,north=side,power=0,south=side,west=side]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {
+                        "5 1 5": "minecraft:piston_head[facing=east,short=false,type=normal]",
+                        "6 1 5": "minecraft:stone"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                }
+            ]
+        },
+        {
+            "name": "note-block",
+            "about": "A note block records whether it is powered.",
+            "box": [1, 1, 2, 8, 4, 8],
+            "steps": [
+                "set 4 1 5 minecraft:lever[face=floor,facing=north,powered=false]",
+                "set 5 1 5 minecraft:note_block",
+                "use 4 1 5",
+                "tick 2",
+                "use 4 1 5",
+                "tick 2"
+            ],
+            "frames": [
+                {
+                    "step": "set 4 1 5 minecraft:lever[face=floor,facing=north,powered=false]",
+                    "changes": {
+                        "4 1 5": "minecraft:lever[face=floor,facing=north,powered=false]"
+                    }
+                },
+                {
+                    "step": "set 5 1 5 minecraft:note_block",
+                    "changes": {
+                        "5 1 5": "minecraft:note_block[instrument=harp,note=0,powered=false]"
+                    }
+                },
+                {
+                    "step": "use 4 1 5",
+                    "changes": {
+                        "4 1 5": "minecraft:lever[face=floor,facing=north,powered=true]",
+                        "5 1 5": "minecraft:note_block[instrument=harp,note=0,powered=true]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "use 4 1 5",
+                    "changes": {
+                        "4 1 5": "minecraft:lever[face=floor,facing=north,powered=false]",
+                        "5 1 5": "minecraft:note_block[instrument=harp,note=0,powered=false]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                }
+            ]
+        },
+        {
+            "name": "powered-openables",
+            "about": "An iron door, iron trapdoor and fence gate open while powered and close when the power goes.",
+            "box": [1, 1, 2, 8, 5, 12],
+            "steps": [
+                "set 4 1 5 minecraft:lever[face=floor,facing=north,powered=false]",
+                "set 5 1 5 minecraft:iron_door[facing=east,half=lower,hinge=left,open=false,powered=false]",
+                "set 5 2 5 minecraft:iron_door[facing=east,half=upper,hinge=left,open=false,powered=false]",
+                "set 4 1 7 minecraft:lever[face=floor,facing=north,powered=false]",
+                "set 5 1 7 minecraft:iron_trapdoor[facing=east,half=bottom,open=false,powered=false,waterlogged=false]",
+                "set 4 1 9 minecraft:lever[face=floor,facing=north,powered=false]",
+                "set 5 1 9 minecraft:oak_fence_gate[facing=north,in_wall=false,open=false,powered=false]",
+                "use 4 1 5",
+                "use 4 1 7",
+                "use 4 1 9",
+                "tick 2",
+                "use 4 1 5",
+                "use 4 1 7",
+                "use 4 1 9",
+                "tick 2"
+            ],
+            "frames": [
+                {
+                    "step": "set 4 1 5 minecraft:lever[face=floor,facing=north,powered=false]",
+                    "changes": {
+                        "4 1 5": "minecraft:lever[face=floor,facing=north,powered=false]"
+                    }
+                },
+                {
+                    "step": "set 5 1 5 minecraft:iron_door[facing=east,half=lower,hinge=left,open=false,powered=false]",
+                    "changes": {
+                        "5 1 5": "minecraft:iron_door[facing=east,half=lower,hinge=left,open=false,powered=false]"
+                    }
+                },
+                {
+                    "step": "set 5 2 5 minecraft:iron_door[facing=east,half=upper,hinge=left,open=false,powered=false]",
+                    "changes": {
+                        "5 2 5": "minecraft:iron_door[facing=east,half=upper,hinge=left,open=false,powered=false]"
+                    }
+                },
+                {
+                    "step": "set 4 1 7 minecraft:lever[face=floor,facing=north,powered=false]",
+                    "changes": {
+                        "4 1 7": "minecraft:lever[face=floor,facing=north,powered=false]"
+                    }
+                },
+                {
+                    "step": "set 5 1 7 minecraft:iron_trapdoor[facing=east,half=bottom,open=false,powered=false,waterlogged=false]",
+                    "changes": {
+                        "5 1 7": "minecraft:iron_trapdoor[facing=east,half=bottom,open=false,powered=false,waterlogged=false]"
+                    }
+                },
+                {
+                    "step": "set 4 1 9 minecraft:lever[face=floor,facing=north,powered=false]",
+                    "changes": {
+                        "4 1 9": "minecraft:lever[face=floor,facing=north,powered=false]"
+                    }
+                },
+                {
+                    "step": "set 5 1 9 minecraft:oak_fence_gate[facing=north,in_wall=false,open=false,powered=false]",
+                    "changes": {
+                        "5 1 9": "minecraft:oak_fence_gate[facing=north,in_wall=false,open=false,powered=false]"
+                    }
+                },
+                {
+                    "step": "use 4 1 5",
+                    "changes": {
+                        "4 1 5": "minecraft:lever[face=floor,facing=north,powered=true]",
+                        "5 1 5": "minecraft:iron_door[facing=east,half=lower,hinge=left,open=true,powered=true]",
+                        "5 2 5": "minecraft:iron_door[facing=east,half=upper,hinge=left,open=true,powered=true]"
+                    }
+                },
+                {
+                    "step": "use 4 1 7",
+                    "changes": {
+                        "4 1 7": "minecraft:lever[face=floor,facing=north,powered=true]",
+                        "5 1 7": "minecraft:iron_trapdoor[facing=east,half=bottom,open=true,powered=true,waterlogged=false]"
+                    }
+                },
+                {
+                    "step": "use 4 1 9",
+                    "changes": {
+                        "4 1 9": "minecraft:lever[face=floor,facing=north,powered=true]",
+                        "5 1 9": "minecraft:oak_fence_gate[facing=north,in_wall=false,open=true,powered=true]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "use 4 1 5",
+                    "changes": {
+                        "4 1 5": "minecraft:lever[face=floor,facing=north,powered=false]",
+                        "5 1 5": "minecraft:iron_door[facing=east,half=lower,hinge=left,open=false,powered=false]",
+                        "5 2 5": "minecraft:iron_door[facing=east,half=upper,hinge=left,open=false,powered=false]"
+                    }
+                },
+                {
+                    "step": "use 4 1 7",
+                    "changes": {
+                        "4 1 7": "minecraft:lever[face=floor,facing=north,powered=false]",
+                        "5 1 7": "minecraft:iron_trapdoor[facing=east,half=bottom,open=false,powered=false,waterlogged=false]"
+                    }
+                },
+                {
+                    "step": "use 4 1 9",
+                    "changes": {
+                        "4 1 9": "minecraft:lever[face=floor,facing=north,powered=false]",
+                        "5 1 9": "minecraft:oak_fence_gate[facing=north,in_wall=false,open=false,powered=false]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                }
+            ]
+        },
+        {
+            "name": "dispenser-trigger",
+            "about": "A dispenser and a dropper mark themselves triggered when powered and clear it when the power goes.",
+            "box": [1, 1, 2, 8, 4, 10],
+            "steps": [
+                "set 4 1 5 minecraft:lever[face=floor,facing=north,powered=false]",
+                "set 5 1 5 minecraft:dispenser[facing=east,triggered=false]",
+                "set 4 1 7 minecraft:lever[face=floor,facing=north,powered=false]",
+                "set 5 1 7 minecraft:dropper[facing=east,triggered=false]",
+                "use 4 1 5",
+                "use 4 1 7",
+                "tick 6",
+                "use 4 1 5",
+                "use 4 1 7",
+                "tick 2"
+            ],
+            "frames": [
+                {
+                    "step": "set 4 1 5 minecraft:lever[face=floor,facing=north,powered=false]",
+                    "changes": {
+                        "4 1 5": "minecraft:lever[face=floor,facing=north,powered=false]"
+                    }
+                },
+                {
+                    "step": "set 5 1 5 minecraft:dispenser[facing=east,triggered=false]",
+                    "changes": {
+                        "5 1 5": "minecraft:dispenser[facing=east,triggered=false]"
+                    }
+                },
+                {
+                    "step": "set 4 1 7 minecraft:lever[face=floor,facing=north,powered=false]",
+                    "changes": {
+                        "4 1 7": "minecraft:lever[face=floor,facing=north,powered=false]"
+                    }
+                },
+                {
+                    "step": "set 5 1 7 minecraft:dropper[facing=east,triggered=false]",
+                    "changes": {
+                        "5 1 7": "minecraft:dropper[facing=east,triggered=false]"
+                    }
+                },
+                {
+                    "step": "use 4 1 5",
+                    "changes": {
+                        "4 1 5": "minecraft:lever[face=floor,facing=north,powered=true]",
+                        "5 1 5": "minecraft:dispenser[facing=east,triggered=true]"
+                    }
+                },
+                {
+                    "step": "use 4 1 7",
+                    "changes": {
+                        "4 1 7": "minecraft:lever[face=floor,facing=north,powered=true]",
+                        "5 1 7": "minecraft:dropper[facing=east,triggered=true]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "use 4 1 5",
+                    "changes": {
+                        "4 1 5": "minecraft:lever[face=floor,facing=north,powered=false]",
+                        "5 1 5": "minecraft:dispenser[facing=east,triggered=false]"
+                    }
+                },
+                {
+                    "step": "use 4 1 7",
+                    "changes": {
+                        "4 1 7": "minecraft:lever[face=floor,facing=north,powered=false]",
+                        "5 1 7": "minecraft:dropper[facing=east,triggered=false]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                }
+            ]
+        },
+        {
+            "name": "hopper-lock",
+            "about": "A hopper is disabled while powered.",
+            "box": [1, 1, 2, 8, 4, 8],
+            "steps": [
+                "set 4 1 5 minecraft:lever[face=floor,facing=north,powered=false]",
+                "set 5 1 5 minecraft:hopper[enabled=true,facing=down]",
+                "use 4 1 5",
+                "tick 2",
+                "use 4 1 5",
+                "tick 2"
+            ],
+            "frames": [
+                {
+                    "step": "set 4 1 5 minecraft:lever[face=floor,facing=north,powered=false]",
+                    "changes": {
+                        "4 1 5": "minecraft:lever[face=floor,facing=north,powered=false]"
+                    }
+                },
+                {
+                    "step": "set 5 1 5 minecraft:hopper[enabled=true,facing=down]",
+                    "changes": {
+                        "5 1 5": "minecraft:hopper[enabled=true,facing=down]"
+                    }
+                },
+                {
+                    "step": "use 4 1 5",
+                    "changes": {
+                        "4 1 5": "minecraft:lever[face=floor,facing=north,powered=true]",
+                        "5 1 5": "minecraft:hopper[enabled=false,facing=down]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "use 4 1 5",
+                    "changes": {
+                        "4 1 5": "minecraft:lever[face=floor,facing=north,powered=false]",
+                        "5 1 5": "minecraft:hopper[enabled=true,facing=down]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                }
+            ]
+        },
+        {
+            "name": "powered-rail-line",
+            "about": "Powered rails pass power along themselves for eight rails from the source.",
+            "box": [-2, 1, 2, 15, 4, 8],
+            "steps": [
+                "set 1 1 5 minecraft:redstone_block",
+                "fill 2 1 5 12 1 5 minecraft:powered_rail[powered=false,shape=east_west,waterlogged=false]",
+                "tick 2",
+                "remove 1 1 5",
+                "tick 2"
+            ],
+            "frames": [
+                {
+                    "step": "set 1 1 5 minecraft:redstone_block",
+                    "changes": {
+                        "1 1 5": "minecraft:redstone_block"
+                    }
+                },
+                {
+                    "step": "fill 2 1 5 12 1 5 minecraft:powered_rail[powered=false,shape=east_west,waterlogged=false]",
+                    "changes": {
+                        "10 1 5": "minecraft:powered_rail[powered=true,shape=east_west,waterlogged=false]",
+                        "11 1 5": "minecraft:powered_rail[powered=false,shape=east_west,waterlogged=false]",
+                        "12 1 5": "minecraft:powered_rail[powered=false,shape=east_west,waterlogged=false]",
+                        "2 1 5": "minecraft:powered_rail[powered=true,shape=east_west,waterlogged=false]",
+                        "3 1 5": "minecraft:powered_rail[powered=true,shape=east_west,waterlogged=false]",
+                        "4 1 5": "minecraft:powered_rail[powered=true,shape=east_west,waterlogged=false]",
+                        "5 1 5": "minecraft:powered_rail[powered=true,shape=east_west,waterlogged=false]",
+                        "6 1 5": "minecraft:powered_rail[powered=true,shape=east_west,waterlogged=false]",
+                        "7 1 5": "minecraft:powered_rail[powered=true,shape=east_west,waterlogged=false]",
+                        "8 1 5": "minecraft:powered_rail[powered=true,shape=east_west,waterlogged=false]",
+                        "9 1 5": "minecraft:powered_rail[powered=true,shape=east_west,waterlogged=false]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "remove 1 1 5",
+                    "changes": {
+                        "1 1 5": "minecraft:air",
+                        "10 1 5": "minecraft:powered_rail[powered=false,shape=east_west,waterlogged=false]",
+                        "2 1 5": "minecraft:powered_rail[powered=false,shape=east_west,waterlogged=false]",
+                        "3 1 5": "minecraft:powered_rail[powered=false,shape=east_west,waterlogged=false]",
+                        "4 1 5": "minecraft:powered_rail[powered=false,shape=east_west,waterlogged=false]",
+                        "5 1 5": "minecraft:powered_rail[powered=false,shape=east_west,waterlogged=false]",
+                        "6 1 5": "minecraft:powered_rail[powered=false,shape=east_west,waterlogged=false]",
+                        "7 1 5": "minecraft:powered_rail[powered=false,shape=east_west,waterlogged=false]",
+                        "8 1 5": "minecraft:powered_rail[powered=false,shape=east_west,waterlogged=false]",
+                        "9 1 5": "minecraft:powered_rail[powered=false,shape=east_west,waterlogged=false]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                }
+            ]
+        },
+        {
+            "name": "activator-rail-line",
+            "about": "Activator rails pass power along themselves for eight rails from the source.",
+            "box": [-2, 1, 2, 15, 4, 8],
+            "steps": [
+                "set 1 1 5 minecraft:redstone_block",
+                "fill 2 1 5 12 1 5 minecraft:activator_rail[powered=false,shape=east_west,waterlogged=false]",
+                "tick 2",
+                "remove 1 1 5",
+                "tick 2"
+            ],
+            "frames": [
+                {
+                    "step": "set 1 1 5 minecraft:redstone_block",
+                    "changes": {
+                        "1 1 5": "minecraft:redstone_block"
+                    }
+                },
+                {
+                    "step": "fill 2 1 5 12 1 5 minecraft:activator_rail[powered=false,shape=east_west,waterlogged=false]",
+                    "changes": {
+                        "10 1 5": "minecraft:activator_rail[powered=true,shape=east_west,waterlogged=false]",
+                        "11 1 5": "minecraft:activator_rail[powered=false,shape=east_west,waterlogged=false]",
+                        "12 1 5": "minecraft:activator_rail[powered=false,shape=east_west,waterlogged=false]",
+                        "2 1 5": "minecraft:activator_rail[powered=true,shape=east_west,waterlogged=false]",
+                        "3 1 5": "minecraft:activator_rail[powered=true,shape=east_west,waterlogged=false]",
+                        "4 1 5": "minecraft:activator_rail[powered=true,shape=east_west,waterlogged=false]",
+                        "5 1 5": "minecraft:activator_rail[powered=true,shape=east_west,waterlogged=false]",
+                        "6 1 5": "minecraft:activator_rail[powered=true,shape=east_west,waterlogged=false]",
+                        "7 1 5": "minecraft:activator_rail[powered=true,shape=east_west,waterlogged=false]",
+                        "8 1 5": "minecraft:activator_rail[powered=true,shape=east_west,waterlogged=false]",
+                        "9 1 5": "minecraft:activator_rail[powered=true,shape=east_west,waterlogged=false]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "remove 1 1 5",
+                    "changes": {
+                        "1 1 5": "minecraft:air",
+                        "10 1 5": "minecraft:activator_rail[powered=false,shape=east_west,waterlogged=false]",
+                        "2 1 5": "minecraft:activator_rail[powered=false,shape=east_west,waterlogged=false]",
+                        "3 1 5": "minecraft:activator_rail[powered=false,shape=east_west,waterlogged=false]",
+                        "4 1 5": "minecraft:activator_rail[powered=false,shape=east_west,waterlogged=false]",
+                        "5 1 5": "minecraft:activator_rail[powered=false,shape=east_west,waterlogged=false]",
+                        "6 1 5": "minecraft:activator_rail[powered=false,shape=east_west,waterlogged=false]",
+                        "7 1 5": "minecraft:activator_rail[powered=false,shape=east_west,waterlogged=false]",
+                        "8 1 5": "minecraft:activator_rail[powered=false,shape=east_west,waterlogged=false]",
+                        "9 1 5": "minecraft:activator_rail[powered=false,shape=east_west,waterlogged=false]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                }
+            ]
+        },
+        {
+            "name": "copper-bulb",
+            "about": "A copper bulb toggles its light on each rising edge of power.",
+            "box": [1, 1, 2, 8, 4, 8],
+            "steps": [
+                "set 4 1 5 minecraft:lever[face=floor,facing=north,powered=false]",
+                "set 5 1 5 minecraft:copper_bulb[lit=false,powered=false]",
+                "use 4 1 5",
+                "tick 2",
+                "use 4 1 5",
+                "tick 2",
+                "use 4 1 5",
+                "tick 2"
+            ],
+            "frames": [
+                {
+                    "step": "set 4 1 5 minecraft:lever[face=floor,facing=north,powered=false]",
+                    "changes": {
+                        "4 1 5": "minecraft:lever[face=floor,facing=north,powered=false]"
+                    }
+                },
+                {
+                    "step": "set 5 1 5 minecraft:copper_bulb[lit=false,powered=false]",
+                    "changes": {
+                        "5 1 5": "minecraft:copper_bulb[lit=false,powered=false]"
+                    }
+                },
+                {
+                    "step": "use 4 1 5",
+                    "changes": {
+                        "4 1 5": "minecraft:lever[face=floor,facing=north,powered=true]",
+                        "5 1 5": "minecraft:copper_bulb[lit=true,powered=true]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "use 4 1 5",
+                    "changes": {
+                        "4 1 5": "minecraft:lever[face=floor,facing=north,powered=false]",
+                        "5 1 5": "minecraft:copper_bulb[lit=true,powered=false]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "use 4 1 5",
+                    "changes": {
+                        "4 1 5": "minecraft:lever[face=floor,facing=north,powered=true]",
+                        "5 1 5": "minecraft:copper_bulb[lit=false,powered=true]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                }
+            ]
+        },
+        {
+            "name": "redstone-block-lamps",
+            "about": "A redstone block lights the lamps on every side of it.",
+            "box": [1, 1, 1, 9, 5, 9],
+            "steps": [
+                "set 5 2 5 minecraft:redstone_lamp",
+                "set 4 1 5 minecraft:redstone_lamp",
+                "set 6 1 5 minecraft:redstone_lamp",
+                "set 5 1 4 minecraft:redstone_lamp",
+                "set 5 1 6 minecraft:redstone_lamp",
+                "set 5 1 5 minecraft:redstone_block",
+                "tick 2",
+                "remove 5 1 5",
+                "tick 6"
+            ],
+            "frames": [
+                {
+                    "step": "set 5 2 5 minecraft:redstone_lamp",
+                    "changes": {
+                        "5 2 5": "minecraft:redstone_lamp[lit=false]"
+                    }
+                },
+                {
+                    "step": "set 4 1 5 minecraft:redstone_lamp",
+                    "changes": {
+                        "4 1 5": "minecraft:redstone_lamp[lit=false]"
+                    }
+                },
+                {
+                    "step": "set 6 1 5 minecraft:redstone_lamp",
+                    "changes": {
+                        "6 1 5": "minecraft:redstone_lamp[lit=false]"
+                    }
+                },
+                {
+                    "step": "set 5 1 4 minecraft:redstone_lamp",
+                    "changes": {
+                        "5 1 4": "minecraft:redstone_lamp[lit=false]"
+                    }
+                },
+                {
+                    "step": "set 5 1 6 minecraft:redstone_lamp",
+                    "changes": {
+                        "5 1 6": "minecraft:redstone_lamp[lit=false]"
+                    }
+                },
+                {
+                    "step": "set 5 1 5 minecraft:redstone_block",
+                    "changes": {
+                        "4 1 5": "minecraft:redstone_lamp[lit=true]",
+                        "5 1 4": "minecraft:redstone_lamp[lit=true]",
+                        "5 1 5": "minecraft:redstone_block",
+                        "5 1 6": "minecraft:redstone_lamp[lit=true]",
+                        "5 2 5": "minecraft:redstone_lamp[lit=true]",
+                        "6 1 5": "minecraft:redstone_lamp[lit=true]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "remove 5 1 5",
+                    "changes": {
+                        "5 1 5": "minecraft:air"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {
+                        "4 1 5": "minecraft:redstone_lamp[lit=false]",
+                        "5 1 4": "minecraft:redstone_lamp[lit=false]",
+                        "5 1 6": "minecraft:redstone_lamp[lit=false]",
+                        "5 2 5": "minecraft:redstone_lamp[lit=false]",
+                        "6 1 5": "minecraft:redstone_lamp[lit=false]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                }
+            ]
+        },
+        {
+            "name": "tripwire-attach",
+            "about": "Two tripwire hooks facing each other across string attach to it, and let go when the string is cut.",
+            "box": [0, 1, 2, 10, 4, 8],
+            "steps": [
+                "set 3 1 5 minecraft:tripwire_hook[attached=false,facing=east,powered=false]",
+                "fill 4 1 5 6 1 5 minecraft:tripwire[attached=false,disarmed=false,east=true,north=false,powered=false,south=false,west=true]",
+                "set 7 1 5 minecraft:tripwire_hook[attached=false,facing=west,powered=false]",
+                "tick 2",
+                "remove 5 1 5",
+                "tick 12"
+            ],
+            "frames": [
+                {
+                    "step": "set 3 1 5 minecraft:tripwire_hook[attached=false,facing=east,powered=false]",
+                    "changes": {
+                        "3 1 5": "minecraft:tripwire_hook[attached=false,facing=east,powered=false]"
+                    }
+                },
+                {
+                    "step": "fill 4 1 5 6 1 5 minecraft:tripwire[attached=false,disarmed=false,east=true,north=false,powered=false,south=false,west=true]",
+                    "changes": {
+                        "4 1 5": "minecraft:tripwire[attached=false,disarmed=false,east=true,north=false,powered=false,south=false,west=true]",
+                        "5 1 5": "minecraft:tripwire[attached=false,disarmed=false,east=true,north=false,powered=false,south=false,west=true]",
+                        "6 1 5": "minecraft:tripwire[attached=false,disarmed=false,east=true,north=false,powered=false,south=false,west=true]"
+                    }
+                },
+                {
+                    "step": "set 7 1 5 minecraft:tripwire_hook[attached=false,facing=west,powered=false]",
+                    "changes": {
+                        "3 1 5": "minecraft:tripwire_hook[attached=true,facing=east,powered=false]",
+                        "4 1 5": "minecraft:tripwire[attached=true,disarmed=false,east=true,north=false,powered=false,south=false,west=true]",
+                        "5 1 5": "minecraft:tripwire[attached=true,disarmed=false,east=true,north=false,powered=false,south=false,west=true]",
+                        "6 1 5": "minecraft:tripwire[attached=true,disarmed=false,east=true,north=false,powered=false,south=false,west=true]",
+                        "7 1 5": "minecraft:tripwire_hook[attached=true,facing=west,powered=false]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "remove 5 1 5",
+                    "changes": {
+                        "3 1 5": "minecraft:tripwire_hook[attached=true,facing=east,powered=true]",
+                        "4 1 5": "minecraft:tripwire[attached=true,disarmed=false,east=false,north=false,powered=false,south=false,west=true]",
+                        "5 1 5": "minecraft:air",
+                        "6 1 5": "minecraft:tripwire[attached=true,disarmed=false,east=true,north=false,powered=false,south=false,west=false]",
+                        "7 1 5": "minecraft:tripwire_hook[attached=true,facing=west,powered=true]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {
+                        "3 1 5": "minecraft:tripwire_hook[attached=false,facing=east,powered=false]",
+                        "4 1 5": "minecraft:tripwire[attached=false,disarmed=false,east=false,north=false,powered=false,south=false,west=true]",
+                        "6 1 5": "minecraft:tripwire[attached=false,disarmed=false,east=true,north=false,powered=false,south=false,west=false]",
+                        "7 1 5": "minecraft:tripwire_hook[attached=false,facing=west,powered=false]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                }
+            ]
+        },
+        {
+            "name": "redstone-torch-tower",
+            "about": "A tower of torches on blocks alternates on and off up its height.",
+            "box": [2, 1, 2, 8, 9, 8],
+            "steps": [
+                "set 5 1 5 minecraft:stone",
+                "set 5 2 5 minecraft:redstone_torch",
+                "set 5 3 5 minecraft:stone",
+                "set 5 4 5 minecraft:redstone_torch",
+                "set 5 5 5 minecraft:stone",
+                "set 5 6 5 minecraft:redstone_torch",
+                "tick 10"
+            ],
+            "frames": [
+                {
+                    "step": "set 5 1 5 minecraft:stone",
+                    "changes": {
+                        "5 1 5": "minecraft:stone"
+                    }
+                },
+                {
+                    "step": "set 5 2 5 minecraft:redstone_torch",
+                    "changes": {
+                        "5 2 5": "minecraft:redstone_torch[lit=true]"
+                    }
+                },
+                {
+                    "step": "set 5 3 5 minecraft:stone",
+                    "changes": {
+                        "5 3 5": "minecraft:stone"
+                    }
+                },
+                {
+                    "step": "set 5 4 5 minecraft:redstone_torch",
+                    "changes": {
+                        "5 4 5": "minecraft:redstone_torch[lit=true]"
+                    }
+                },
+                {
+                    "step": "set 5 5 5 minecraft:stone",
+                    "changes": {
+                        "5 5 5": "minecraft:stone"
+                    }
+                },
+                {
+                    "step": "set 5 6 5 minecraft:redstone_torch",
+                    "changes": {
+                        "5 6 5": "minecraft:redstone_torch[lit=true]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {
+                        "5 4 5": "minecraft:redstone_torch[lit=false]"
+                    }
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                },
+                {
+                    "step": "tick",
+                    "changes": {}
+                }
+            ]
+        }
+    ]
+}
