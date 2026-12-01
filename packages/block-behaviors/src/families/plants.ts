@@ -817,17 +817,25 @@ const updateChorusPlant = (world: WorldActions, plant: HookBlock, face: BlockFac
         world.scheduleTick(plant.position, 1);
         return;
     }
+    setStates(world, plant, { [`minecraft:connection_${face}`]: chorusConnects(world, plant, face) });
+};
+
+/**
+ * Whether a chorus plant reaches toward one side: more chorus or a chorus flower there, or end
+ * stone below it.
+ *
+ * @javaSource ChorusPlantBlock.getStateWithConnections
+ */
+const chorusConnects = (world: WorldActions, plant: HookBlock, face: BlockFace): boolean => {
     const neighbor = world.getBlock(offset(plant.position, face));
     const name = neighbor === undefined ? '' : bareName(neighbor.identifier);
-    const connects =
-        name === 'chorus_plant' || name === 'chorus_flower' || (face === 'down' && supportsChorus(world, neighbor));
-    setStates(world, plant, { [`minecraft:connection_${face}`]: connects });
+    return name === 'chorus_plant' || name === 'chorus_flower' || (face === 'down' && supportsChorus(world, neighbor));
 };
 
 /** The stalks and the water plants: bamboo, kelp, chorus, coral and sea pickles. */
 export const bambooFamily = defineFamily(
     'jsprismarine:bamboo',
-    'Grows a stalk upward to its height limit, takes every block above with it when it breaks, kills coral that is not in water, places a sea pickle dead out of water, and breaks a chorus flower a projectile hits.',
+    'Grows a stalk upward to its height limit, takes every block above with it when it breaks, kills coral that is not in water, places a sea pickle dead out of water, refuses bamboo in water and a chorus plant with nothing to hold it, and breaks a chorus flower a projectile hits.',
     {
         /**
          * A projectile that may break blocks breaks a chorus flower.
@@ -840,12 +848,34 @@ export const bambooFamily = defineFamily(
         },
         // Java's `SeagrassBlock` and `KelpBlock` go down only into water, as their
         // `getStateForPlacement` reads the fluid at the position.
-        beforeOnPlayerPlace: (event, world) =>
-            WATER_PLANTS.has(bareName(event.block.identifier)) &&
-            !inWaterAt(world, event.block.position, world.getBlock(event.block.position))
-                ? true
-                : undefined,
+        beforeOnPlayerPlace: (event, world) => {
+            const name = bareName(event.block.identifier);
+            const wet = inWaterAt(world, event.block.position, world.getBlock(event.block.position));
+            if (WATER_PLANTS.has(name)) return wet ? undefined : true;
+            // Java's `BambooStalkBlock.getStateForPlacement` gives no state where there is fluid.
+            if (name === 'bamboo') return wet ? true : undefined;
+            // A chorus plant's survival waits a tick on a neighbor change, so the survival check
+            // run through the neighbor rules never sees it break: Java's `BlockItem.canPlace`
+            // asks `ChorusPlantBlock.canSurvive` here instead.
+            if (name === 'chorus_plant') return chorusSurvives(world, event.block) ? undefined : true;
+            return undefined;
+        },
         onPlace: (event, world) => {
+            if (bareName(event.block.identifier) === 'chorus_plant') {
+                // Java's `ChorusPlantBlock.getStateForPlacement` reaches toward every side that
+                // connects.
+                setStates(
+                    world,
+                    event.block,
+                    Object.fromEntries(
+                        BLOCK_FACES.map((face) => [
+                            `minecraft:connection_${face}`,
+                            chorusConnects(world, event.block, face)
+                        ])
+                    )
+                );
+                return;
+            }
             if (bareName(event.block.identifier).includes('coral')) {
                 scheduleCoralDeath(world, event.block);
                 return;

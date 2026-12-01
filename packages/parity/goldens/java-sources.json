@@ -178,6 +178,7 @@
         "ChiseledBookShelfBlock.getStateForPlacement": "net/minecraft/world/level/block/ChiseledBookShelfBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;",
         "ChorusFlowerBlock.onProjectileHit": "net/minecraft/world/level/block/ChorusFlowerBlock.onProjectileHit(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/phys/BlockHitResult;Lnet/minecraft/world/entity/projectile/Projectile;)V",
         "ChorusPlantBlock.canSurvive": "net/minecraft/world/level/block/ChorusPlantBlock.canSurvive(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;)Z",
+        "ChorusPlantBlock.getStateWithConnections": "net/minecraft/world/level/block/ChorusPlantBlock.getStateWithConnections(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;)Lnet/minecraft/world/level/block/state/BlockState;",
         "ChorusPlantBlock.tick": "net/minecraft/world/level/block/ChorusPlantBlock.tick(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/util/RandomSource;)V",
         "ChorusPlantBlock.updateShape": "net/minecraft/world/level/block/ChorusPlantBlock.updateShape(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/world/level/ScheduledTickAccess;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/util/RandomSource;)Lnet/minecraft/world/level/block/state/BlockState;",
         "ChunkAccess.isOldNoiseGeneration": "net/minecraft/world/level/chunk/ChunkAccess.isOldNoiseGeneration()Z",
@@ -4204,6 +4205,9 @@
         },
         "net/minecraft/world/level/block/ChorusPlantBlock.canSurvive(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;)Z": {
             "26.3": "sha256:a0396808465b4d464df074feb21ca49bddb8d5e788a6ca45f39ba71796d7a7e6"
+        },
+        "net/minecraft/world/level/block/ChorusPlantBlock.getStateWithConnections(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;)Lnet/minecraft/world/level/block/state/BlockState;": {
+            "26.3": "sha256:af02972f3101b40f2f0b09e3bbf6eb8e7005d2a94d329665e142a37b887f9f6c"
         },
         "net/minecraft/world/level/block/ChorusPlantBlock.tick(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/util/RandomSource;)V": {
             "26.3": "sha256:50c02146eaf2035d84563e6cbb15ac617ccbca8b2ce5e4cc94e24f5e7be7a814"

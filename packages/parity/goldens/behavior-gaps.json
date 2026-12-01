@@ -1310,21 +1310,6 @@
             "reason": "A piston moves a block together with its block entity, as Bedrock's does; Java's piston refuses any block with a block entity.",
             "reference": "Java PistonBaseBlock.isPushable and PistonStructureResolver"
         },
-        "placement-vectors:minecraft:bamboo": {
-            "kind": "defect",
-            "reason": "A block a player places takes the state Java's getStateForPlacement gives it, or is refused where Java's item refuses it, for every click, look, neighbor layout, water and sneak the placement vectors record; a block whose placement the port copies no rule for goes down through the server's own placement decision. Observed: 384 of 5184 placements differ, first down face, click -0.25, yaw 0, pitch 0, self clicked, self around, air in place, in water: Java refused, port minecraft:bamboo {\"age_bit\":0,\"bamboo_leaf_size\":\"no_leaves\",\"bamboo_stalk_thickness\":\"thin\"}.",
-            "reference": "packages/block-behaviors/vectors/26.3/placement.json, Java's getStateForPlacement run against the pinned server jar; issue #3997"
-        },
-        "placement-vectors:minecraft:chorus_plant": {
-            "kind": "defect",
-            "reason": "A block a player places takes the state Java's getStateForPlacement gives it, or is refused where Java's item refuses it, for every click, look, neighbor layout, water and sneak the placement vectors record; a block whose placement the port copies no rule for goes down through the server's own placement decision. Observed: 768 of 5184 placements differ, first down face, click -0.25, yaw 0, pitch 0, self clicked, self around, air in place: Java refused, port minecraft:chorus_plant {\"minecraft:connection_down\":0,\"minecraft:connection_east\":0,\"minecraft:connection_north\":0,\"minecraft:connection_south\":0,\"minecraft:connection_up\":0,\"minecraft:connection_west\":0}.",
-            "reference": "packages/block-behaviors/vectors/26.3/placement.json, Java's getStateForPlacement run against the pinned server jar; issue #3997"
-        },
-        "placement-vectors:minecraft:redstone_wire": {
-            "kind": "defect",
-            "reason": "A block a player places takes the state Java's getStateForPlacement gives it, or is refused where Java's item refuses it, for every click, look, neighbor layout, water and sneak the placement vectors record; a block whose placement the port copies no rule for goes down through the server's own placement decision. Observed: 2400 of 5184 placements differ, first down face, click -0.25, yaw 0, pitch 0, stone clicked, stone around, air in place: Java minecraft:redstone_wire {\"redstone_east\":\"side\",\"redstone_north\":\"side\",\"redstone_signal\":0,\"redstone_south\":\"side\",\"redstone_west\":\"side\"}, port minecraft:redstone_wire {\"redstone_east\":\"none\",\"redstone_north\":\"none\",\"redstone_signal\":0,\"redstone_south\":\"none\",\"redstone_west\":\"none\"}.",
-            "reference": "packages/block-behaviors/vectors/26.3/placement.json, Java's getStateForPlacement run against the pinned server jar; issue #3997"
-        },
         "shape-vectors:minecraft:cave_vines_plant": {
             "kind": "intentional",
             "reason": "Every difference starts from a body with none of its plant beyond it, which no Java world reaches: a body is only ever made with more of the plant there. Bedrock keeps head and body as one block, so that body reads as a head and keeps its age. A body whose plant beyond it is cut away becomes the head at a fresh age, which the growing-plant-body-cut row compares.",

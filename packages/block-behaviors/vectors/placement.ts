@@ -234,6 +234,11 @@ export interface ServerPlacer {
     ) => Placed;
     /** The family the server binds a Bedrock block to, whose guard and `onPlace` run next. */
     readonly familyOf: (identifier: string) => BlockFamily | undefined;
+    /**
+     * Gives the world what the server's host answers that a bare voxel world cannot, such as the
+     * shape a wire draws, before the family runs.
+     */
+    readonly host?: (dimension: VoxelDimension) => void;
 }
 
 /** A placement the port copies no rule for, put down by the server's own decision. */
@@ -262,6 +267,7 @@ const placeByServer = (
     if (family === undefined) return decided;
     const harness = bindFamily(family, decided.identifier);
     fillLayout(harness.dimension, group, member, placement);
+    server.host?.(harness.dimension);
     const placedBy = {
         identifier: 'minecraft:player',
         position: { x: at.x + 0.5, y: at.y + 2, z: at.z + 0.5 },
@@ -284,7 +290,13 @@ const placeByServer = (
     if (harness.survivesPlacement(at, options) === false) return null;
     harness.place(at, options);
     const block = harness.dimension.block(at);
-    return { identifier: block.identifier, states: { ...block.states } };
+    // A wire's power comes from Java's `RedstoneWireBlock.onPlace`, after the state the vectors
+    // record, so the wire is compared at the power its placement gives it.
+    const states =
+        group.class === 'RedstoneWireBlock' && 'redstone_signal' in block.states
+            ? { ...block.states, redstone_signal: decided.states['redstone_signal'] ?? 0 }
+            : { ...block.states };
+    return { identifier: block.identifier, states };
 };
 
 /** The rules `javaPlacement.ts` holds, run the way the server's interaction path runs them. */
