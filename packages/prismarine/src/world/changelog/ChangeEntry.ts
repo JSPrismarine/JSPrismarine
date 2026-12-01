@@ -202,6 +202,8 @@ export interface OccurrenceKinds {
         readonly volume: number;
         /** A multiplier on the definition's pitch. */
         readonly pitch: number;
+        /** The player whose click made it, whose Java client plays it itself, or null. */
+        readonly madeBy: EntityId | null;
     }>;
     /** A particle effect by its identifier, such as `minecraft:crop_growth_emitter`, at a point. */
     'named-particle': OccurrenceShape<{

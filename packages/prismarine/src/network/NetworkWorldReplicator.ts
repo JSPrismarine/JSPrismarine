@@ -899,7 +899,7 @@ export class NetworkWorldReplicator implements WorldChangeSink {
      * definition for. A Java sound event goes out as the Bedrock definition it plays as, and a
      * name that is none, such as Bedrock's own `random.fizz`, goes out as it is.
      */
-    private sendNamedSound({ x, y, z, name, volume, pitch }: OccurrenceKinds['named-sound']): Promise<void> {
+    private sendNamedSound({ x, y, z, name, volume, pitch, madeBy }: OccurrenceKinds['named-sound']): Promise<void> {
         const position = new Vector3(x, y, z);
         const packet = new PlaySoundPacket();
         packet.name = javaSoundToBedrock(name) ?? name;
@@ -911,7 +911,7 @@ export class NetworkWorldReplicator implements WorldChangeSink {
         return this.playSoundAround(
             position,
             { radius: SOUND_RADIUS },
-            { kind: 'named', name, volume, pitch, x, y, z }
+            { kind: 'named', name, volume, pitch, x, y, z, ...(madeBy === null ? {} : { madeBy }) }
         );
     }
 

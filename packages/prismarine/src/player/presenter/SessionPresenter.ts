@@ -189,6 +189,11 @@ export type ShownSound =
           readonly volume: number;
           /** A multiplier on the sound's pitch. */
           readonly pitch: number;
+          /**
+           * The entity id of the player whose click made it, such as a comparator switched by
+           * hand. Java's block class plays it with that player as the source.
+           */
+          readonly madeBy?: bigint;
       });
 
 /** The dimension a world is, as plain data. */

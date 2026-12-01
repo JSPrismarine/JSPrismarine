@@ -92,7 +92,7 @@ export interface ServerWorldSourceOptions {
  * @bdsSee press-button
  * @bdsSee step-on-pressure-plate
  */
-const BLOCK_SOUND_EVENTS: Readonly<Record<ContentBlockSound, LevelSoundEvent>> = {
+export const BLOCK_SOUND_EVENTS: Readonly<Record<ContentBlockSound, LevelSoundEvent>> = {
     'item-use-on': LevelSoundEvent.ITEM_USE_ON,
     'door-open': LevelSoundEvent.DOOR_OPEN,
     'door-close': LevelSoundEvent.DOOR_CLOSE,
@@ -115,7 +115,12 @@ const worldEffectSink = (world: () => World | undefined, dimension: string): Con
     };
 
     return {
-        playSound: (at, sound) => live().playNamedSound(at.x, at.y, at.z, sound),
+        playSound: (at, sound, options) =>
+            live().playNamedSoundAt(new Vector3(at.x + 0.5, at.y + 0.5, at.z + 0.5), sound, {
+                ...(options?.volume === undefined ? {} : { volume: options.volume }),
+                ...(options?.pitch === undefined ? {} : { pitch: options.pitch }),
+                ...(options?.source === undefined ? {} : { madeBy: BigInt(options.source) })
+            }),
         playBlockSound: (at, sound, source) =>
             live().playBlockSound(
                 new Vector3(at.x, at.y, at.z),
