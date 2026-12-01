@@ -271,6 +271,14 @@ export interface JavaBlockSoundType {
     fall: string;
 }
 
+/** A Java block's sounds as it switches, from its `BlockSetType` or, for a fence gate, `WoodType`. */
+export interface JavaToggleSounds {
+    /** A Java sound event id, such as `minecraft:block.wooden_door.open`. */
+    on: string;
+    /** A Java sound event id, such as `minecraft:block.wooden_door.close`. */
+    off: string;
+}
+
 /** The sounds one Java living entity's class picks, as an instance the dumper built returns them. */
 export interface JavaEntitySounds {
     /** The `SoundSource` it plays its sounds in, such as `hostile` or `neutral`. */
@@ -292,6 +300,11 @@ export interface JavaSounds {
     soundTypes: Record<string, JavaBlockSoundType>;
     /** Each Java block's sound type, by the name {@link JavaSounds.soundTypes} keys it under. */
     blocks: Record<string, string>;
+    /**
+     * The sounds of each door, trapdoor, fence gate, button and pressure plate, keyed by Java block
+     * identifier: `on` as it opens or is pressed, `off` as it closes or is released.
+     */
+    toggles: Record<string, JavaToggleSounds>;
     /** Each living entity type's sounds, keyed by Java entity identifier. The player is absent. */
     entities: Record<string, JavaEntitySounds>;
 }

@@ -401,6 +401,7 @@ public final class DumpJavaData {
                     Json.string(soundName(block.defaultBlockState(), soundNames)));
         }
         root.object("blocks", blocks);
+        root.raw("toggles", dumpToggleSounds());
         root.raw("entities", dumpEntitySounds());
         return root.toString() + "\n";
     }
@@ -429,6 +430,63 @@ public final class DumpJavaData {
             types.object(constant.getKey(), events);
         }
         return types.toString();
+    }
+
+    /**
+     * The block classes whose blocks switch with a sound of their own set: the class, the field type
+     * that holds the set, and the set's methods for the sound on and the sound off.
+     */
+    private static final List<String[]> TOGGLES = List.of(
+            new String[] {"DoorBlock", "BlockSetType", "doorOpen", "doorClose"},
+            new String[] {"TrapDoorBlock", "BlockSetType", "trapdoorOpen", "trapdoorClose"},
+            new String[] {"FenceGateBlock", "WoodType", "fenceGateOpen", "fenceGateClose"},
+            new String[] {"ButtonBlock", "BlockSetType", "buttonClickOn", "buttonClickOff"},
+            new String[] {"BasePressurePlateBlock", "BlockSetType", "pressurePlateClickOn", "pressurePlateClickOff"});
+
+    /**
+     * Each door, trapdoor, fence gate, button and pressure plate's sounds as it opens or is pressed
+     * (`on`) and as it closes or is released (`off`), read off the `BlockSetType` or `WoodType` the
+     * block holds. Reflection keeps one source compiling against a release that moved them.
+     */
+    private static String dumpToggleSounds() throws Exception {
+        Map<String, String> toggles = new TreeMap<>();
+        for (String[] toggle : TOGGLES) {
+            Class<?> blockClass;
+            try {
+                blockClass = Class.forName("net.minecraft.world.level.block." + toggle[0]);
+            } catch (ClassNotFoundException absent) {
+                continue;
+            }
+            for (Block block : BuiltInRegistries.BLOCK) {
+                if (!blockClass.isInstance(block)) continue;
+                Object set = fieldOfType(block, toggle[1]);
+                if (set == null) continue;
+                Map<String, String> sounds = new LinkedHashMap<>();
+                sounds.put("on", Json.string(soundOf(set, toggle[2])));
+                sounds.put("off", Json.string(soundOf(set, toggle[3])));
+                toggles.put(BuiltInRegistries.BLOCK.getKey(block).toString(), Json.object(sounds));
+            }
+        }
+        return Json.object(toggles);
+    }
+
+    /** The value of the first field of an object's class or a superclass whose type has a name. */
+    private static Object fieldOfType(Object owner, String typeName) throws IllegalAccessException {
+        for (Class<?> type = owner.getClass(); type != null; type = type.getSuperclass()) {
+            for (Field field : type.getDeclaredFields()) {
+                if (Modifier.isStatic(field.getModifiers()) || !field.getType().getSimpleName().equals(typeName))
+                    continue;
+                field.setAccessible(true);
+                return field.get(owner);
+            }
+        }
+        return null;
+    }
+
+    /** The id of the sound event a set's method returns. */
+    private static String soundOf(Object set, String method) throws ReflectiveOperationException {
+        SoundEvent sound = (SoundEvent) set.getClass().getMethod(method).invoke(set);
+        return sound.location().toString();
     }
 
     /** Each constant by its name, in name order. */
@@ -789,9 +847,14 @@ public final class DumpJavaData {
         }
 
         void object(String key, Map<String, String> encodedMembers) {
+            members.put(key, object(encodedMembers));
+        }
+
+        /** Encodes members already encoded as one object. */
+        static String object(Map<String, String> encodedMembers) {
             Json nested = new Json();
             nested.members.putAll(encodedMembers);
-            members.put(key, nested.toString());
+            return nested.toString();
         }
 
         boolean isEmpty() {

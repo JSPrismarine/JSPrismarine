@@ -3083,5 +3083,363 @@
             "hit": "minecraft:block.wool.hit",
             "fall": "minecraft:block.wool.fall"
         }
+    },
+    "toggles": {
+        "minecraft:acacia_button": {
+            "on": "minecraft:block.wooden_button.click_on",
+            "off": "minecraft:block.wooden_button.click_off"
+        },
+        "minecraft:acacia_door": {
+            "on": "minecraft:block.wooden_door.open",
+            "off": "minecraft:block.wooden_door.close"
+        },
+        "minecraft:acacia_fence_gate": {
+            "on": "minecraft:block.fence_gate.open",
+            "off": "minecraft:block.fence_gate.close"
+        },
+        "minecraft:acacia_pressure_plate": {
+            "on": "minecraft:block.wooden_pressure_plate.click_on",
+            "off": "minecraft:block.wooden_pressure_plate.click_off"
+        },
+        "minecraft:acacia_trapdoor": {
+            "on": "minecraft:block.wooden_trapdoor.open",
+            "off": "minecraft:block.wooden_trapdoor.close"
+        },
+        "minecraft:bamboo_button": {
+            "on": "minecraft:block.bamboo_wood_button.click_on",
+            "off": "minecraft:block.bamboo_wood_button.click_off"
+        },
+        "minecraft:bamboo_door": {
+            "on": "minecraft:block.bamboo_wood_door.open",
+            "off": "minecraft:block.bamboo_wood_door.close"
+        },
+        "minecraft:bamboo_fence_gate": {
+            "on": "minecraft:block.bamboo_wood_fence_gate.open",
+            "off": "minecraft:block.bamboo_wood_fence_gate.close"
+        },
+        "minecraft:bamboo_pressure_plate": {
+            "on": "minecraft:block.bamboo_wood_pressure_plate.click_on",
+            "off": "minecraft:block.bamboo_wood_pressure_plate.click_off"
+        },
+        "minecraft:bamboo_trapdoor": {
+            "on": "minecraft:block.bamboo_wood_trapdoor.open",
+            "off": "minecraft:block.bamboo_wood_trapdoor.close"
+        },
+        "minecraft:birch_button": {
+            "on": "minecraft:block.wooden_button.click_on",
+            "off": "minecraft:block.wooden_button.click_off"
+        },
+        "minecraft:birch_door": {
+            "on": "minecraft:block.wooden_door.open",
+            "off": "minecraft:block.wooden_door.close"
+        },
+        "minecraft:birch_fence_gate": {
+            "on": "minecraft:block.fence_gate.open",
+            "off": "minecraft:block.fence_gate.close"
+        },
+        "minecraft:birch_pressure_plate": {
+            "on": "minecraft:block.wooden_pressure_plate.click_on",
+            "off": "minecraft:block.wooden_pressure_plate.click_off"
+        },
+        "minecraft:birch_trapdoor": {
+            "on": "minecraft:block.wooden_trapdoor.open",
+            "off": "minecraft:block.wooden_trapdoor.close"
+        },
+        "minecraft:cherry_button": {
+            "on": "minecraft:block.cherry_wood_button.click_on",
+            "off": "minecraft:block.cherry_wood_button.click_off"
+        },
+        "minecraft:cherry_door": {
+            "on": "minecraft:block.cherry_wood_door.open",
+            "off": "minecraft:block.cherry_wood_door.close"
+        },
+        "minecraft:cherry_fence_gate": {
+            "on": "minecraft:block.cherry_wood_fence_gate.open",
+            "off": "minecraft:block.cherry_wood_fence_gate.close"
+        },
+        "minecraft:cherry_pressure_plate": {
+            "on": "minecraft:block.cherry_wood_pressure_plate.click_on",
+            "off": "minecraft:block.cherry_wood_pressure_plate.click_off"
+        },
+        "minecraft:cherry_trapdoor": {
+            "on": "minecraft:block.cherry_wood_trapdoor.open",
+            "off": "minecraft:block.cherry_wood_trapdoor.close"
+        },
+        "minecraft:copper_door": {
+            "on": "minecraft:block.copper_door.open",
+            "off": "minecraft:block.copper_door.close"
+        },
+        "minecraft:copper_trapdoor": {
+            "on": "minecraft:block.copper_trapdoor.open",
+            "off": "minecraft:block.copper_trapdoor.close"
+        },
+        "minecraft:crimson_button": {
+            "on": "minecraft:block.nether_wood_button.click_on",
+            "off": "minecraft:block.nether_wood_button.click_off"
+        },
+        "minecraft:crimson_door": {
+            "on": "minecraft:block.nether_wood_door.open",
+            "off": "minecraft:block.nether_wood_door.close"
+        },
+        "minecraft:crimson_fence_gate": {
+            "on": "minecraft:block.nether_wood_fence_gate.open",
+            "off": "minecraft:block.nether_wood_fence_gate.close"
+        },
+        "minecraft:crimson_pressure_plate": {
+            "on": "minecraft:block.nether_wood_pressure_plate.click_on",
+            "off": "minecraft:block.nether_wood_pressure_plate.click_off"
+        },
+        "minecraft:crimson_trapdoor": {
+            "on": "minecraft:block.nether_wood_trapdoor.open",
+            "off": "minecraft:block.nether_wood_trapdoor.close"
+        },
+        "minecraft:dark_oak_button": {
+            "on": "minecraft:block.wooden_button.click_on",
+            "off": "minecraft:block.wooden_button.click_off"
+        },
+        "minecraft:dark_oak_door": {
+            "on": "minecraft:block.wooden_door.open",
+            "off": "minecraft:block.wooden_door.close"
+        },
+        "minecraft:dark_oak_fence_gate": {
+            "on": "minecraft:block.fence_gate.open",
+            "off": "minecraft:block.fence_gate.close"
+        },
+        "minecraft:dark_oak_pressure_plate": {
+            "on": "minecraft:block.wooden_pressure_plate.click_on",
+            "off": "minecraft:block.wooden_pressure_plate.click_off"
+        },
+        "minecraft:dark_oak_trapdoor": {
+            "on": "minecraft:block.wooden_trapdoor.open",
+            "off": "minecraft:block.wooden_trapdoor.close"
+        },
+        "minecraft:exposed_copper_door": {
+            "on": "minecraft:block.copper_door.open",
+            "off": "minecraft:block.copper_door.close"
+        },
+        "minecraft:exposed_copper_trapdoor": {
+            "on": "minecraft:block.copper_trapdoor.open",
+            "off": "minecraft:block.copper_trapdoor.close"
+        },
+        "minecraft:heavy_weighted_pressure_plate": {
+            "on": "minecraft:block.metal_pressure_plate.click_on",
+            "off": "minecraft:block.metal_pressure_plate.click_off"
+        },
+        "minecraft:iron_door": {
+            "on": "minecraft:block.iron_door.open",
+            "off": "minecraft:block.iron_door.close"
+        },
+        "minecraft:iron_trapdoor": {
+            "on": "minecraft:block.iron_trapdoor.open",
+            "off": "minecraft:block.iron_trapdoor.close"
+        },
+        "minecraft:jungle_button": {
+            "on": "minecraft:block.wooden_button.click_on",
+            "off": "minecraft:block.wooden_button.click_off"
+        },
+        "minecraft:jungle_door": {
+            "on": "minecraft:block.wooden_door.open",
+            "off": "minecraft:block.wooden_door.close"
+        },
+        "minecraft:jungle_fence_gate": {
+            "on": "minecraft:block.fence_gate.open",
+            "off": "minecraft:block.fence_gate.close"
+        },
+        "minecraft:jungle_pressure_plate": {
+            "on": "minecraft:block.wooden_pressure_plate.click_on",
+            "off": "minecraft:block.wooden_pressure_plate.click_off"
+        },
+        "minecraft:jungle_trapdoor": {
+            "on": "minecraft:block.wooden_trapdoor.open",
+            "off": "minecraft:block.wooden_trapdoor.close"
+        },
+        "minecraft:light_weighted_pressure_plate": {
+            "on": "minecraft:block.metal_pressure_plate.click_on",
+            "off": "minecraft:block.metal_pressure_plate.click_off"
+        },
+        "minecraft:mangrove_button": {
+            "on": "minecraft:block.wooden_button.click_on",
+            "off": "minecraft:block.wooden_button.click_off"
+        },
+        "minecraft:mangrove_door": {
+            "on": "minecraft:block.wooden_door.open",
+            "off": "minecraft:block.wooden_door.close"
+        },
+        "minecraft:mangrove_fence_gate": {
+            "on": "minecraft:block.fence_gate.open",
+            "off": "minecraft:block.fence_gate.close"
+        },
+        "minecraft:mangrove_pressure_plate": {
+            "on": "minecraft:block.wooden_pressure_plate.click_on",
+            "off": "minecraft:block.wooden_pressure_plate.click_off"
+        },
+        "minecraft:mangrove_trapdoor": {
+            "on": "minecraft:block.wooden_trapdoor.open",
+            "off": "minecraft:block.wooden_trapdoor.close"
+        },
+        "minecraft:oak_button": {
+            "on": "minecraft:block.wooden_button.click_on",
+            "off": "minecraft:block.wooden_button.click_off"
+        },
+        "minecraft:oak_door": {
+            "on": "minecraft:block.wooden_door.open",
+            "off": "minecraft:block.wooden_door.close"
+        },
+        "minecraft:oak_fence_gate": {
+            "on": "minecraft:block.fence_gate.open",
+            "off": "minecraft:block.fence_gate.close"
+        },
+        "minecraft:oak_pressure_plate": {
+            "on": "minecraft:block.wooden_pressure_plate.click_on",
+            "off": "minecraft:block.wooden_pressure_plate.click_off"
+        },
+        "minecraft:oak_trapdoor": {
+            "on": "minecraft:block.wooden_trapdoor.open",
+            "off": "minecraft:block.wooden_trapdoor.close"
+        },
+        "minecraft:oxidized_copper_door": {
+            "on": "minecraft:block.copper_door.open",
+            "off": "minecraft:block.copper_door.close"
+        },
+        "minecraft:oxidized_copper_trapdoor": {
+            "on": "minecraft:block.copper_trapdoor.open",
+            "off": "minecraft:block.copper_trapdoor.close"
+        },
+        "minecraft:pale_oak_button": {
+            "on": "minecraft:block.wooden_button.click_on",
+            "off": "minecraft:block.wooden_button.click_off"
+        },
+        "minecraft:pale_oak_door": {
+            "on": "minecraft:block.wooden_door.open",
+            "off": "minecraft:block.wooden_door.close"
+        },
+        "minecraft:pale_oak_fence_gate": {
+            "on": "minecraft:block.fence_gate.open",
+            "off": "minecraft:block.fence_gate.close"
+        },
+        "minecraft:pale_oak_pressure_plate": {
+            "on": "minecraft:block.wooden_pressure_plate.click_on",
+            "off": "minecraft:block.wooden_pressure_plate.click_off"
+        },
+        "minecraft:pale_oak_trapdoor": {
+            "on": "minecraft:block.wooden_trapdoor.open",
+            "off": "minecraft:block.wooden_trapdoor.close"
+        },
+        "minecraft:polished_blackstone_button": {
+            "on": "minecraft:block.stone_button.click_on",
+            "off": "minecraft:block.stone_button.click_off"
+        },
+        "minecraft:polished_blackstone_pressure_plate": {
+            "on": "minecraft:block.stone_pressure_plate.click_on",
+            "off": "minecraft:block.stone_pressure_plate.click_off"
+        },
+        "minecraft:poplar_button": {
+            "on": "minecraft:block.wooden_button.click_on",
+            "off": "minecraft:block.wooden_button.click_off"
+        },
+        "minecraft:poplar_door": {
+            "on": "minecraft:block.wooden_door.open",
+            "off": "minecraft:block.wooden_door.close"
+        },
+        "minecraft:poplar_fence_gate": {
+            "on": "minecraft:block.fence_gate.open",
+            "off": "minecraft:block.fence_gate.close"
+        },
+        "minecraft:poplar_pressure_plate": {
+            "on": "minecraft:block.wooden_pressure_plate.click_on",
+            "off": "minecraft:block.wooden_pressure_plate.click_off"
+        },
+        "minecraft:poplar_trapdoor": {
+            "on": "minecraft:block.wooden_trapdoor.open",
+            "off": "minecraft:block.wooden_trapdoor.close"
+        },
+        "minecraft:spruce_button": {
+            "on": "minecraft:block.wooden_button.click_on",
+            "off": "minecraft:block.wooden_button.click_off"
+        },
+        "minecraft:spruce_door": {
+            "on": "minecraft:block.wooden_door.open",
+            "off": "minecraft:block.wooden_door.close"
+        },
+        "minecraft:spruce_fence_gate": {
+            "on": "minecraft:block.fence_gate.open",
+            "off": "minecraft:block.fence_gate.close"
+        },
+        "minecraft:spruce_pressure_plate": {
+            "on": "minecraft:block.wooden_pressure_plate.click_on",
+            "off": "minecraft:block.wooden_pressure_plate.click_off"
+        },
+        "minecraft:spruce_trapdoor": {
+            "on": "minecraft:block.wooden_trapdoor.open",
+            "off": "minecraft:block.wooden_trapdoor.close"
+        },
+        "minecraft:stone_button": {
+            "on": "minecraft:block.stone_button.click_on",
+            "off": "minecraft:block.stone_button.click_off"
+        },
+        "minecraft:stone_pressure_plate": {
+            "on": "minecraft:block.stone_pressure_plate.click_on",
+            "off": "minecraft:block.stone_pressure_plate.click_off"
+        },
+        "minecraft:warped_button": {
+            "on": "minecraft:block.nether_wood_button.click_on",
+            "off": "minecraft:block.nether_wood_button.click_off"
+        },
+        "minecraft:warped_door": {
+            "on": "minecraft:block.nether_wood_door.open",
+            "off": "minecraft:block.nether_wood_door.close"
+        },
+        "minecraft:warped_fence_gate": {
+            "on": "minecraft:block.nether_wood_fence_gate.open",
+            "off": "minecraft:block.nether_wood_fence_gate.close"
+        },
+        "minecraft:warped_pressure_plate": {
+            "on": "minecraft:block.nether_wood_pressure_plate.click_on",
+            "off": "minecraft:block.nether_wood_pressure_plate.click_off"
+        },
+        "minecraft:warped_trapdoor": {
+            "on": "minecraft:block.nether_wood_trapdoor.open",
+            "off": "minecraft:block.nether_wood_trapdoor.close"
+        },
+        "minecraft:waxed_copper_door": {
+            "on": "minecraft:block.copper_door.open",
+            "off": "minecraft:block.copper_door.close"
+        },
+        "minecraft:waxed_copper_trapdoor": {
+            "on": "minecraft:block.copper_trapdoor.open",
+            "off": "minecraft:block.copper_trapdoor.close"
+        },
+        "minecraft:waxed_exposed_copper_door": {
+            "on": "minecraft:block.copper_door.open",
+            "off": "minecraft:block.copper_door.close"
+        },
+        "minecraft:waxed_exposed_copper_trapdoor": {
+            "on": "minecraft:block.copper_trapdoor.open",
+            "off": "minecraft:block.copper_trapdoor.close"
+        },
+        "minecraft:waxed_oxidized_copper_door": {
+            "on": "minecraft:block.copper_door.open",
+            "off": "minecraft:block.copper_door.close"
+        },
+        "minecraft:waxed_oxidized_copper_trapdoor": {
+            "on": "minecraft:block.copper_trapdoor.open",
+            "off": "minecraft:block.copper_trapdoor.close"
+        },
+        "minecraft:waxed_weathered_copper_door": {
+            "on": "minecraft:block.copper_door.open",
+            "off": "minecraft:block.copper_door.close"
+        },
+        "minecraft:waxed_weathered_copper_trapdoor": {
+            "on": "minecraft:block.copper_trapdoor.open",
+            "off": "minecraft:block.copper_trapdoor.close"
+        },
+        "minecraft:weathered_copper_door": {
+            "on": "minecraft:block.copper_door.open",
+            "off": "minecraft:block.copper_door.close"
+        },
+        "minecraft:weathered_copper_trapdoor": {
+            "on": "minecraft:block.copper_trapdoor.open",
+            "off": "minecraft:block.copper_trapdoor.close"
+        }
     }
 }
