@@ -3,7 +3,8 @@
 /**
  * A Java Edition player sleeping through the night: a bed clicked at noon only tells it so, one
  * clicked at midnight lays it down, and once it has slept long enough the night passes, it gets
- * up beside the bed and its client is told. The Bedrock side of the same exchange is replayed
+ * up beside the bed and its client is told. A villager beside a bed lies down in it at night and
+ * gets up in the morning, and the client sees both. The Bedrock side of the player's exchange is replayed
  * against Bedrock Dedicated Server's capture in `packages/parity`.
  */
 import {
@@ -134,6 +135,41 @@ describe('sleeping', () => {
         const world = loopback.server.getSessionManager().getSessions()[0]!.getWorld();
         expect(world.getDayTime() % 24_000).toBeLessThan(MIDNIGHT - 12_000);
         // The chunk holds the bit as a byte.
+        expect(Boolean(world.loadedBlockAt(head.x, head.y, head.z)?.states['occupied_bit'])).toBe(false);
+    });
+
+    it('shows a villager lying down in the bed beside it at night, and getting up when clicked and in the morning', async () => {
+        const { foot, head } = await placeBed();
+        const { entityId } = java.getLogin()!;
+        expect((await loopback.command(`time set ${MIDNIGHT}`)).ran).toBe(true);
+        // On the foot, within reach of the head it claims and lies in.
+        const laid = java.next(
+            SetEntityData,
+            (data) => data.entityId !== entityId && JSON.stringify(bedIn(data.entries)) === JSON.stringify(head)
+        );
+        expect((await loopback.command(`summon villager ${foot.x + 0.5} ${foot.y + 1} ${foot.z + 0.5}`)).ran).toBe(
+            true
+        );
+        const { entityId: villager, entries } = await untilReceived(laid, 'the villager never lay down', 200);
+        expect(entries.find((entry) => entry.index === JavaEntityDataIndex.Pose)?.value).toBe(JavaPose.Sleeping);
+        const upAgain = () =>
+            java.next(SetEntityData, (data) => data.entityId === villager && bedIn(data.entries) === null);
+
+        // A player clicking the bed gets the villager out of it, and it lies down again a while later.
+        const kicked = upAgain();
+        click(foot);
+        await untilReceived(kicked, 'clicking the bed left the villager in it');
+        const back = java.next(
+            SetEntityData,
+            (data) => data.entityId === villager && JSON.stringify(bedIn(data.entries)) === JSON.stringify(head)
+        );
+        await untilReceived(back, 'the villager never went back to bed', 300);
+
+        // The schedule leaves rest at the day's first keyframe.
+        const rose = upAgain();
+        expect((await loopback.command('time set 1000')).ran).toBe(true);
+        await untilReceived(rose, 'the villager never got up', 100);
+        const world = loopback.server.getSessionManager().getSessions()[0]!.getWorld();
         expect(Boolean(world.loadedBlockAt(head.x, head.y, head.z)?.states['occupied_bit'])).toBe(false);
     });
 });

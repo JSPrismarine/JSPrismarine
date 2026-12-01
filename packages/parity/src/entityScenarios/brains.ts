@@ -1,8 +1,19 @@
+import type { EntityPosition } from '@jsprismarine/entities';
+import { isBedOccupied } from '@jsprismarine/prismarine/entity/data/bedSleep';
+
 import type { BehaviorScenario } from '../behaviorScenarios.ts';
 import { serverContent } from '../serverStack.ts';
 import { javaBrainActivities } from './javaEntityCode.ts';
+import { SANDBOX_ORIGIN, inSandbox } from './sandbox.ts';
 import type { EntitySubject } from './subjects.ts';
 import { javaEntityIds, mappedEntity } from './subjects.ts';
+
+/** The block a body stands in, from where it stands. */
+const blockOf = ({ x, y, z }: EntityPosition): EntityPosition => ({
+    x: Math.floor(x),
+    y: Math.floor(y),
+    z: Math.floor(z)
+});
 
 /**
  * The brain mobs' activities: each activity a Java mob's brain registers, against the brain the
@@ -34,6 +45,51 @@ export const brainScenarios: readonly BehaviorScenario<EntitySubject>[] = [
                 )
             );
             return names.has(subject.tag ?? '') ? undefined : `its brain registers no ${subject.tag ?? ''} activity`;
+        }
+    },
+    {
+        name: 'villager-sleeps-in-bed',
+        java: 'A villager resting at night claims the head of a free bed beside it as its home and lies down in it, and gets up once its schedule leaves rest in the morning, freeing the bed.',
+        reference: 'Java SleepInBed, WakeUp, VillagerGoalPackages.getRestPackage and the villager_schedule timeline',
+        subjects: () => {
+            const villager = mappedEntity('minecraft:villager', 'rest');
+            return villager === undefined ? [] : [villager];
+        },
+        idOf: (subject) => `${subject.javaId}/sleep`,
+        covers: (subject) => subject.javaId,
+        aspects: () => ['java-activity:rest'],
+        run: (subject) => {
+            const result = inSandbox(subject.bedrock, 'air', ({ stack, entity, tick }) => {
+                const { world } = stack;
+                const clockTo = (time: number) =>
+                    world.advance((time - (world.world.level.dayTime() % 24_000) + 24_000) % 24_000);
+                // Direction 1 points the bed west from its foot, so the head is beside the villager.
+                const origin = blockOf(SANDBOX_ORIGIN);
+                const head = { ...origin, x: origin.x + 1 };
+                world.setBlock(head, 'minecraft:bed', { direction: 1, head_piece_bit: true, occupied_bit: false });
+                world.setBlock({ ...head, x: head.x + 1 }, 'minecraft:bed', {
+                    direction: 1,
+                    head_piece_bit: false,
+                    occupied_bit: false
+                });
+                stack.runtime.invalidateBlockCaches();
+                const occupied = () => isBedOccupied(world.world, head);
+                const inBed = () => {
+                    const bed = entity.body.sleepingPos;
+                    return bed !== undefined && bed.x === head.x && bed.y === head.y && bed.z === head.z;
+                };
+
+                clockTo(13_000);
+                tick(40);
+                if (!inBed()) return 'it never lay down in the bed beside it at night';
+                if (!occupied()) return 'it lies in the bed without the bed marked occupied';
+                // Past the schedule's first keyframe of the day, which ends rest.
+                clockTo(100);
+                tick(30);
+                if (entity.body.sleepingPos !== undefined) return 'it stays in bed after its schedule left rest';
+                return occupied() ? 'the bed stays occupied after it got up' : undefined;
+            });
+            return result;
         }
     }
 ];
