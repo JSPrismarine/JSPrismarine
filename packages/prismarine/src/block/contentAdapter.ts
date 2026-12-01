@@ -13,6 +13,7 @@
  * assembles the four subsystems' groups into one adapter; this module only
  * knows how to build its own.
  */
+import { analogOutputOf } from '@jsprismarine/block-behaviors/rules/analog';
 import { BLOCK_FACES } from '@jsprismarine/blocks';
 import type { BlockFace, BlockStateValue, HookBlock } from '@jsprismarine/blocks';
 import {
@@ -178,6 +179,12 @@ const reactingBlocks = new WeakMap<object, Map<string, boolean>>();
  * @javaSource Block.updateFromNeighbourShapes
  */
 const UPDATE_SHAPE_ORDER = ['west', 'east', 'north', 'south', 'down', 'up'] as const satisfies readonly BlockFace[];
+
+/** The horizontal faces in the order Java walks them, `Direction.Plane.HORIZONTAL`. */
+const HORIZONTAL_ORDER = ['north', 'east', 'south', 'west'] as const satisfies readonly BlockFace[];
+
+const isComparator = (block: ContentBlock): boolean =>
+    block.identifier === 'minecraft:unpowered_comparator' || block.identifier === 'minecraft:powered_comparator';
 
 /** Whether a block identifier has a family that declares `onNeighborChanged`. */
 const reactsToNeighbors = (content: ContentLookup, identifier: string): boolean => {
@@ -345,6 +352,35 @@ export const createContentBlockGroup = (options: ContentBlockGroupOptions): Cont
         }
     };
 
+    /**
+     * Java's `Level.updateNeighbourForOutputSignal`: a block a comparator can read tells the
+     * comparators beside it, and those one block further on behind a block that conducts, that what
+     * they read may have changed.
+     *
+     * @javaSource Level.updateNeighbourForOutputSignal
+     */
+    const updateNeighborForOutputSignal = (at: ContentPosition, changed: HookBlock): void => {
+        if (analogOutputOf(changed) === undefined && blockEntities.at(at)?.items === undefined) return;
+        for (const face of HORIZONTAL_ORDER) {
+            let position = relative(at, face);
+            const beside = storage.at(position);
+            let comparator: ContentBlock | undefined;
+            if (beside === undefined) continue;
+            if (isComparator(beside)) comparator = beside;
+            else if (isRedstoneConductor({ name: beside.identifier, states: beside.states })) {
+                position = relative(position, face);
+                const behind = storage.at(position);
+                if (behind !== undefined && isComparator(behind)) comparator = behind;
+            }
+            if (comparator === undefined) continue;
+            hooksOf(content, comparator.identifier, comparator.states)?.dispatch('onNeighborChanged', {
+                block: { identifier: comparator.identifier, position, dimension, level, states: comparator.states },
+                face: opposite(face),
+                neighbor: changed
+            });
+        }
+    };
+
     const destroy = storage.destroy;
     const move = storage.move;
 
@@ -385,6 +421,17 @@ export const createContentBlockGroup = (options: ContentBlockGroupOptions): Cont
             };
             const hooks = hooksOf(content, block.identifier, block.states);
 
+            // Java's `LevelChunk.setBlockState` lets the block that was there reach its own
+            // neighbors once it is gone, for a write that tells them, before the new block's
+            // `onPlace`.
+            if (withNeighbors && previous !== undefined && previous.identifier !== block.identifier) {
+                hooksOf(content, previous.identifier, previous.states)?.dispatch('onRemove', {
+                    block: previous,
+                    replacedBy: placed,
+                    movedByPiston: false
+                });
+            }
+
             if (previous?.identifier === block.identifier) {
                 // The same block in a different state, which is a door opening or a crop
                 // growing rather than a block arriving. `onPlace` would be the wrong hook
@@ -408,7 +455,10 @@ export const createContentBlockGroup = (options: ContentBlockGroupOptions): Cont
                 });
             }
 
-            if (withNeighbors) notifyNeighbors(at, previous);
+            if (withNeighbors) {
+                notifyNeighbors(at, previous);
+                updateNeighborForOutputSignal(at, placed);
+            }
         },
         notifyNeighbors,
         updateShape,
