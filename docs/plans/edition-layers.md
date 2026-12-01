@@ -185,8 +185,9 @@ Progress:
   one there. `item/blockItems.ts` names the item a block is picked as, which is the block's own
   for most blocks and the standing one's for a torch, a sign, a banner, a head or a coral fan on a
   wall. `showHeldSlot` tells the client its hand, with `Set Held Slot` or `PlayerHotbar`. A pick
-  that asks for the block's data does not copy the block entity's data yet
-  ([#3969](https://github.com/JSPrismarine/JSPrismarine/issues/3969)).
+  in creative that asks for the block's data copies a container's slots onto the stack; the rest
+  of the block entity's data, such as a sign's text, is not copied yet
+  ([#4037](https://github.com/JSPrismarine/JSPrismarine/issues/4037)).
 - Slice 5.7, the enchanting table: merged in
   [#3973](https://github.com/JSPrismarine/JSPrismarine/pull/3973). A Java client opens it under
   `minecraft:enchantment` and `container.enchant`, and a click applies over `enchantingWindow`,

@@ -3,6 +3,7 @@ import { Vector3 } from '@jsprismarine/math';
 import { Gametype } from '@jsprismarine/minecraft';
 import { describe, expect, it } from 'vitest';
 
+import type { BlockEntityData } from '../../content/world/adapter';
 import { buildServerContent } from '../../content/ServerContent';
 import type { ServerContent } from '../../content/ServerContent';
 import { fixtureContentOptions } from '../../content/testing';
@@ -19,14 +20,26 @@ import PickBlockHandler from './PickBlockHandler';
 
 const content: ServerContent = buildServerContent(fixtureContentOptions());
 
-/** A player in `gamemode` with its hand on hotbar slot 2, two blocks from a stone block. */
-const scene = (gamemode: Gametype, block = 'minecraft:stone') => {
+/**
+ * A player in `gamemode` with its hand on hotbar slot 2, two blocks from a stone block, or from
+ * `block` holding the block entity record `data`.
+ */
+const scene = (gamemode: Gametype, block = 'minecraft:stone', data?: BlockEntityData) => {
     const inventory = new HumanInventory();
     inventory.setHandSlot(2);
     const shown: string[] = [];
     const world = stub<World>({
-        loadedBlockAt: () => ({ name: block, states: {} })
+        loadedBlockAt: () => ({ name: block, states: {} }),
+        getDimension: () => stub<ReturnType<World['getDimension']>>({ name: 'minecraft:overworld' }),
+        getLevel: () => stub<ReturnType<World['getLevel']>>({ name: 'world' })
     });
+    const blocks = stub<ReturnType<ServerContent['world']['blockWorld']['at']>>({ getBlockData: () => data });
+    const services = {
+        content: {
+            ...content,
+            world: { ...content.world, blockWorld: { ...content.world.blockWorld, at: () => blocks } }
+        }
+    };
     const session = stub<PlayerSession>({
         identity: STEVE,
         getPlayer: () => stubPlayerPort({ gamemode, getInventory: () => inventory }),
@@ -35,12 +48,12 @@ const scene = (gamemode: Gametype, block = 'minecraft:stone') => {
         sendOwnSlot: async (container, slot) => void shown.push(`${container} ${slot}`),
         presenter: stub<SessionPresenter>({ showHeldSlot: async (slot) => void shown.push(`hand ${slot}`) })
     });
-    const pick = async (position = { x: 2, y: 1, z: 0 }) => {
+    const pick = async (position = { x: 2, y: 1, z: 0 }, withData = false) => {
         const { context, settled } = inputContext(session, {
-            services: { content },
+            services,
             log: stub<Logger>({ verbose: () => {} })
         });
-        new PickBlockHandler().handle({ kind: 'pickBlock', position, withData: false }, context);
+        new PickBlockHandler().handle({ kind: 'pickBlock', position, withData }, context);
         await settled();
     };
     const slots = inventory.container('inventory');
@@ -88,6 +101,27 @@ describe('PickBlockHandler', () => {
 
         expect([inventory.getHandSlot(), named(2)]).toEqual([2, null]);
         expect(shown).toEqual(['hand 2']);
+    });
+
+    it('gives a creative player who asks for the data a chest holding what the chest holds', async () => {
+        const data = { items: [undefined, { identifier: 'minecraft:diamond', count: 5 }] };
+        const withData = scene(Gametype.CREATIVE, 'minecraft:chest', data);
+        const plain = scene(Gametype.CREATIVE, 'minecraft:chest', data);
+        const survival = scene(Gametype.SURVIVAL, 'minecraft:chest', data);
+        survival.slots.set(4, stack('minecraft:chest'));
+
+        await withData.pick(undefined, true);
+        await plain.pick();
+        await survival.pick(undefined, true);
+
+        const held = withData.slots.get(2);
+        expect(held?.getName()).toBe('minecraft:chest');
+        expect(held?.getContents().map((slot) => slot && [slot.getName(), slot.getAmount()])).toEqual([
+            null,
+            ['minecraft:diamond', 5]
+        ]);
+        expect(plain.slots.get(2)?.getContents()).toEqual([]);
+        expect(survival.slots.get(4)?.getContents()).toEqual([]);
     });
 
     it('picks nothing out of reach, for a block with no item, or for a spectator', async () => {
