@@ -4339,6 +4339,11 @@
             "reason": "FireworkExplosion$Shape.$VALUES changed its bytecode in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/prismarine/src/item/componentTags.ts then.",
             "reference": "Java 26.4-pre-1"
         },
+        "preview:FireworkRocketEntity.tick": {
+            "kind": "deferred",
+            "reason": "FireworkRocketEntity.tick changed its bytecode in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/prismarine/src/entity/data/fireworkRockets.ts then.",
+            "reference": "Java 26.4-pre-1"
+        },
         "preview:FlowingFluid.getSpread": {
             "kind": "deferred",
             "reason": "FlowingFluid.getSpread changed its bytecode in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/block-behaviors/src/rules/fluid.ts then.",

@@ -43,6 +43,7 @@ import { MOB_EQUIPMENT_SLOTS } from '../equipment';
 import type { MobEquipmentSet, MobEquipmentSlot } from '../equipment';
 import type { DataEntity } from './DataEntity';
 import { numberOf } from './numberOf';
+import { FIREWORKS_ROCKET_COMPONENT } from './fireworkRockets';
 
 /** The actor tag holding the whole record, as JSON. */
 export const DATA_ENTITY_TAG = 'jsprismarine:entity';
@@ -125,7 +126,10 @@ export interface DataEntityRecord {
     readonly fireTicks?: number;
     /** Ticks since a living entity died, Java's `DeathTime`, for one saved during its death. */
     readonly deathTime?: number;
-    /** Flight state for an entity carrying `minecraft:projectile`. */
+    /**
+     * Flight state for an entity carrying `minecraft:projectile`, or a firework rocket, which
+     * flies by its own system and keeps its motion as Java's rocket does.
+     */
     readonly projectile?: {
         readonly velocity: EntityPosition;
         readonly age: number;
@@ -203,7 +207,7 @@ export const dataEntityRecordOf = (
         ...(body.tradeTier === undefined ? {} : { tradeTier: body.tradeTier }),
         ...(body.fireTicks <= 0 ? {} : { fireTicks: body.fireTicks }),
         ...(body.deathTime <= 0 ? {} : { deathTime: body.deathTime }),
-        ...(instance.hasComponent('minecraft:projectile')
+        ...(instance.hasComponent('minecraft:projectile') || instance.hasComponent(FIREWORKS_ROCKET_COMPONENT)
             ? {
                   projectile: {
                       velocity: { ...body.velocity },

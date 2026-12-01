@@ -289,6 +289,7 @@ export const registerEntityComponents = (registry: EntityComponentRegistry): Ent
     register(dataComponent('jsprismarine:eye_of_ender_signal'));
     register(dataComponent('jsprismarine:evoker_fangs'));
     register(dataComponent('jsprismarine:ominous_item_spawner'));
+    register(dataComponent('jsprismarine:fireworks_rocket'));
     register(dataComponent('jsprismarine:hanging'));
     register(pushable);
     register(rideable);

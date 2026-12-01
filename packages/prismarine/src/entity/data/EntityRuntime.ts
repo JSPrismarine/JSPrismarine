@@ -249,6 +249,8 @@ import {
 import { HangingEntities, isHangingEntity } from './hangingEntities';
 import { placeablePaintingVariants } from './paintings';
 import { EyeOfEnderSignals, isEyeOfEnderSignal } from './eyeOfEnderSignals';
+import { FIREWORKS_ROCKET, FireworkRockets, isFireworkRocket, rocketFireworksOf } from './fireworkRockets';
+import type { RocketHit } from './fireworkRockets';
 import { PlayerSystems, writeSneaking } from './playerSystems';
 import { itemDropOf } from '../../inventory/persistence';
 import { maxStackSizeOf, resistsDamageOf } from '../../item/Item';
@@ -404,6 +406,16 @@ const SUPPRESSES_BOUNCE_TAG = 'minecraft:suppresses_bounce';
 
 /** The interval between projectile samples, small enough not to skip a target. */
 const PROJECTILE_SWEEP_STEP = 0.25;
+
+/** Java's name for the rocket a crossbow fires, which an item behavior launches it by. */
+const JAVA_FIREWORK_ROCKET = 'minecraft:firework_rocket';
+
+/**
+ * How far under the shooter's eyes a crossbow's rocket starts, Java's `getEyeY() - 0.15`.
+ *
+ * @javaSee CrossbowItem.createProjectile
+ */
+const CROSSBOW_ROCKET_DROP = 0.15;
 
 /** Vanilla expands a projectile target by this amount before checking a hit. */
 const PROJECTILE_HIT_MARGIN = 0.3;
@@ -1077,6 +1089,7 @@ export class EntityRuntime implements EntityScene {
 
     /** The eyes of ender in flight among this runtime's entities, and the system that flies them. */
     public readonly eyesOfEnder: EyeOfEnderSignals;
+    public readonly fireworkRockets: FireworkRockets;
     /** Every set of evoker fangs, which bites once and is gone. */
     public readonly evokerFangs: EvokerFangs;
     /** Every ominous item spawner, which lets its item go and is gone. */
@@ -1480,6 +1493,29 @@ export class EntityRuntime implements EntityScene {
             playSoundAt: (at, sound) => this.host.playSoundAt?.(at, sound),
             levelEvent: (at, event, data) => this.host.levelEvent?.(at, event, data),
             drop: (at, stack) => void this.droppedItems.spawn(at, { stack })
+        });
+        this.fireworkRockets = new FireworkRockets({
+            spawn: (identifier, at, options) => this.spawn(identifier, at, options),
+            remove: (id, reason) => this.remove(id, reason),
+            random: () => this.world.random.nextFloat(),
+            randomInt: (bound) => this.world.random.nextInt(bound),
+            byId: (id) => this.store.get(id),
+            isGliding: (id) => this.isGliding(id),
+            boostGlider: (id, ticks) => this.host.boostGlider?.(id, ticks),
+            move: (rocket, motion, moves, ignored) => this.moveRocket(rocket, motion, moves, ignored),
+            launched: (rocket) => this.host.fireworkLaunched?.(rocket.id, rocket.position),
+            exploded: (rocket) => this.host.fireworkExploded?.(rocket.id),
+            livingNear: (center, radius) =>
+                this.index
+                    .within(center, radius)
+                    .filter((other) => other.instance.attributes.get('health') !== undefined),
+            clear: (from, to) => this.hasLineOfSight(from, to),
+            // Java's `damageSources().fireworks(rocket, owner)`: graced as every `hurtServer` is.
+            hurt: (target, amount, rocket) =>
+                void this.hurt(target, rocket.body.owner ?? rocket.id, 'fireworks', amount, {
+                    route: 'explosion',
+                    graced: true
+                })
         });
         this.playerSystems = new PlayerSystems({
             written: (entity, field, before, after) => this.store.written(entity, field, before, after),
@@ -2420,6 +2456,7 @@ export class EntityRuntime implements EntityScene {
         this.merchantSnapshots.delete(id);
         this.fallingBlocks.delete(id);
         this.projectiles.delete(id);
+        this.fireworkRockets.forget(id);
         this.fallDistances.delete(id);
         this.floorBounces.delete(id);
         this.frozenTicks.delete(id);
@@ -2684,6 +2721,10 @@ export class EntityRuntime implements EntityScene {
         }
         if (isEyeOfEnderSignal(entity)) {
             this.eyesOfEnder.update(entity);
+            return;
+        }
+        if (isFireworkRocket(entity)) {
+            this.fireworkRockets.update(entity);
             return;
         }
         if (isEvokerFangs(entity)) {
@@ -5265,6 +5306,19 @@ export class EntityRuntime implements EntityScene {
         owner: number,
         data?: Readonly<Record<string, unknown>>
     ): DataEntity | undefined {
+        // A rocket a crossbow fires is shot at an angle from just under the eyes, and flies by
+        // its own system rather than a `minecraft:projectile` component.
+        if (identifier === FIREWORKS_ROCKET || identifier === JAVA_FIREWORK_ROCKET) {
+            return this.fireworkRockets.launch(
+                { x: at.x, y: at.y - CROSSBOW_ROCKET_DROP, z: at.z },
+                {
+                    fireworks: rocketFireworksOf(data),
+                    owner,
+                    shotAtAngle: true,
+                    velocity: projectileVelocity(direction, speed, inaccuracy, this.world.random)
+                }
+            );
+        }
         const entity = this.spawn(identifier, at, data === undefined ? undefined : { data });
         if (entity === undefined) return undefined;
         if (!entity.instance.hasComponent('minecraft:projectile')) {
@@ -8313,6 +8367,55 @@ export class EntityRuntime implements EntityScene {
         body.velocity = velocityAfterMove(flight, velocity, inWater);
     }
 
+    /**
+     * Sweeps a firework rocket along `motion` for what it meets, in the steps a projectile's sweep
+     * takes, and moves it there when `moves`: an entity ends the sweep, and a block the rocket
+     * runs into stops it on each axis that is blocked, as Java's `move` slides a body along a
+     * wall. The entity `ignored` is never met, which keeps a rocket from hitting its glider.
+     */
+    private moveRocket(
+        rocket: DataEntity,
+        motion: EntityPosition,
+        moves: boolean,
+        ignored: number | undefined
+    ): { readonly hit: RocketHit; readonly horizontalCollision: boolean } {
+        const state = this.projectiles.get(rocket.id) ?? { hitEntities: new Set<number>() };
+        this.projectiles.set(rocket.id, state);
+        if (ignored !== undefined) state.hitEntities.add(ignored);
+        rocket.body.projectileAge += 1;
+
+        const navigation = this.navigation();
+        const { box } = rocket.facts;
+        const fits = (at: EntityPosition): boolean => bodyCanOccupy(at, box, navigation);
+        const steps = Math.max(1, Math.ceil(Math.hypot(motion.x, motion.y, motion.z) / PROJECTILE_SWEEP_STEP));
+        let at = rocket.position;
+        let hit: RocketHit = { kind: 'none' };
+        let horizontalCollision = false;
+        for (let step = 1; step <= steps; step += 1) {
+            const next = { x: at.x + motion.x / steps, y: at.y + motion.y / steps, z: at.z + motion.z / steps };
+            const target = this.projectileTargetAt(rocket, next, state);
+            if (target !== undefined) {
+                hit = { kind: 'entity', id: target.id };
+                break;
+            }
+            if (fits(next)) {
+                at = next;
+                continue;
+            }
+            if (hit.kind === 'none') hit = { kind: 'block' };
+            // Up or down first, then each way across, as Java's `collideBoundingBox` resolves them.
+            let slid = at;
+            if (fits({ ...slid, y: next.y })) slid = { ...slid, y: next.y };
+            if (fits({ ...slid, x: next.x })) slid = { ...slid, x: next.x };
+            else if (motion.x !== 0) horizontalCollision = true;
+            if (fits({ ...slid, z: next.z })) slid = { ...slid, z: next.z };
+            else if (motion.z !== 0) horizontalCollision = true;
+            at = slid;
+        }
+        if (moves) rocket.position = at;
+        return { hit, horizontalCollision };
+    }
+
     /** Finds the first entity whose current hitbox intersects the projectile. */
     private projectileTargetAt(
         projectile: DataEntity,
@@ -8323,10 +8426,12 @@ export class EntityRuntime implements EntityScene {
         const owner = projectile.body.owner;
         for (const target of this.index.within(at, 16)) {
             // A player is the host's below, which a projectile passes in creative or spectator.
+            // A firework rocket is no `isPickable` entity, so Java's projectiles pass through it.
             if (
                 clientOwnsMovement(target.identifier) ||
                 target.id === projectile.id ||
                 target.instance.hasComponent('minecraft:projectile') ||
+                isFireworkRocket(target) ||
                 (target.id === owner && projectile.body.projectileAge <= PROJECTILE_OWNER_GRACE) ||
                 state.hitEntities.has(target.id)
             )

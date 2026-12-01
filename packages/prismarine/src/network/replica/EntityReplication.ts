@@ -30,6 +30,7 @@ import { healthAttributesOf } from '../../entity/data/actorView';
 import type { EntityView, ShownHealth, ShownPose } from '../../entity/data/actorView';
 import { ITEM_STATE_FIELD, itemStackOfState } from '../../entity/data/droppedItems';
 import { EXPERIENCE_ORB } from '../../entity/data/experienceOrbs';
+import { FIREWORKS_ROCKET, ROCKET_FIREWORKS, rocketAttachment, rocketState } from '../../entity/data/fireworkRockets';
 import { HANGING_STATE_FIELD, hangingFacingOf, paintingSightOf } from '../../entity/data/hangingEntities';
 import { PAINTING, PAINTING_STATE_FIELD } from '../../entity/data/paintings';
 import { boxOf } from '../../entity/data/facts';
@@ -47,7 +48,7 @@ import { itemOfSlotValue } from '../../inventory/slotLog';
 import type { EntityId } from '../../world/changelog/ChangeEntry';
 import type { SealedTick } from '../../world/changelog/ChangeLog';
 import { ACTOR_TRACKING_RANGE_CHUNKS, ITEM_TRACKING_RANGE_CHUNKS } from '../../world/ShownActor';
-import type { ShownEntity } from '../../world/ShownActor';
+import type { ShownEntity, ShownFirework } from '../../world/ShownActor';
 import { PLAYER_TRACKING_RANGE_CHUNKS } from '../../world/ShownPlayer';
 import { sameSyncedProperties } from '../../editions/bedrock/actorProperties';
 import { encodePacketBatchBySize } from '../encodePacketBatch';
@@ -62,6 +63,8 @@ import { shownEquipmentOf } from '../../player/presenter/shownInventory';
 import type { FirstSight, SightIdentity } from './firstSight';
 import { allSent } from '../allSent';
 
+/** The item a firework rocket in flight was, as Bedrock names it. */
+const ROCKET_ITEM = 'minecraft:firework_rocket';
 /** How far an entity has to move before the movement is worth putting on the wire, in blocks. */
 const MOVEMENT_EPSILON = 1e-4;
 
@@ -568,6 +571,21 @@ export class EntityReplication {
         return shown;
     }
 
+    /** A firework rocket as the replica holds it: the stack it was, its glider and how it flies. */
+    private fireworkOf(held: HeldEntity): ShownFirework {
+        const attachment = this.replica.field(held, `component:${rocketAttachment.component}`);
+        const flight = this.replica.field(held, `component:${rocketState.component}`);
+        return {
+            item: {
+                name: ROCKET_ITEM,
+                count: 1,
+                ...(held.fireworks === undefined ? {} : { components: { [ROCKET_FIREWORKS]: held.fireworks } })
+            },
+            ...(rocketAttachment.is(attachment) ? { attachedTo: BigInt(attachment.entity) } : {}),
+            shotAtAngle: rocketState.is(flight) && flight.shotAtAngle
+        };
+    }
+
     /** One entity as tracking reads it, showing what `shown` holds of it, or its state now. */
     private sightOf(entity: EntityId, held: HeldEntity, shown: Shown | undefined): ShownEntity {
         const view = this.replica.view(held, this.playerIdOf);
@@ -598,10 +616,12 @@ export class EntityReplication {
                 const stack =
                     kind === 'item' ? itemStackOfState(this.replica.field(held, ITEM_STATE_FIELD)) : undefined;
                 const facing = hangingFacingOf(this.replica.field(held, HANGING_STATE_FIELD));
+                const firework = held.identifier === FIREWORKS_ROCKET ? this.fireworkOf(held) : undefined;
                 return {
                     type: held.shownIdentifier,
                     ...(stack === undefined ? {} : { item: { name: stack.name, count: stack.count } }),
                     ...(held.shownIdentifier === EXPERIENCE_ORB ? { experience: held.orbValue } : {}),
+                    ...(firework === undefined ? {} : { firework }),
                     ...(facing === undefined ? {} : { facing }),
                     feet: { x: view.pose.x, y: view.pose.y, z: view.pose.z },
                     equipment: shownEquipmentOf(equipment),

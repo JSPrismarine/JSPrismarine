@@ -19,6 +19,7 @@ import { isRecord } from '@jsprismarine/entities';
 import type { EntityPosition } from '@jsprismarine/entities';
 import { peekAmount } from '@jsprismarine/entities/components/peek';
 import { Vector3 } from '@jsprismarine/math';
+import { NBTTagCompound } from '@jsprismarine/nbt';
 import { ActorDataID } from '@jsprismarine/minecraft/ActorDataID';
 import { ActorFlags } from '@jsprismarine/minecraft/ActorFlags';
 
@@ -29,6 +30,8 @@ import { blockStatesOf } from './blockStatesOf';
 import type { DataEntity } from './DataEntity';
 import { PLAYER_IDENTIFIER } from '../playerOverlay';
 import { EXPERIENCE_ORB_COMPONENT, orbValueOf } from './experienceOrbs';
+import { FIREWORKS_ROCKET_COMPONENT, ROCKET_FIREWORKS, rocketAttachedTo, rocketFireworksOf } from './fireworkRockets';
+import { addComponentTags } from '../../item/componentTags';
 
 /**
  * The width and the height of a sleeper's box, Java's `LivingEntity.SLEEPING_DIMENSIONS`, which
@@ -37,6 +40,13 @@ import { EXPERIENCE_ORB_COMPONENT, orbValueOf } from './experienceOrbs';
  * @bdsSee sleep-through-night
  */
 const SLEEPING_BOX = 0.2;
+
+/**
+ * Where a client draws a firework rocket's model above its feet, which Bedrock Dedicated Server
+ * sends every rocket.
+ * @bdsSee launch-firework
+ */
+const ROCKET_DISPLAY_OFFSET = { x: 0, y: 1, z: 0 };
 
 /**
  * The bit of a player's own `PLAYER_FLAGS` that says it sleeps, which Bedrock Dedicated Server
@@ -61,6 +71,9 @@ export type ActorPropertyProjection =
     | { readonly kind: 'int'; readonly id: number; readonly value: number }
     | { readonly kind: 'long'; readonly id: number; readonly value: bigint }
     | { readonly kind: 'position'; readonly id: number; readonly value: EntityPosition }
+    | { readonly kind: 'vector'; readonly id: number; readonly value: EntityPosition }
+    /** An item's tag, as the Java components it is written from. */
+    | { readonly kind: 'compound'; readonly id: number; readonly value: Readonly<Record<string, unknown>> }
     | { readonly kind: 'string'; readonly id: number; readonly value: string };
 
 /**
@@ -145,6 +158,7 @@ export interface ComponentMetadataFacts {
     readonly skinId: unknown;
     readonly fallingBlock: boolean;
     readonly experienceOrb: boolean;
+    readonly fireworkRocket: boolean;
 }
 
 const componentFactsByView = new WeakMap<ComponentView, ComponentMetadataFacts>();
@@ -209,7 +223,8 @@ export const componentMetadataFacts = (view: ComponentView): ComponentMetadataFa
         markVariant: view.componentParams('minecraft:mark_variant'),
         skinId: view.componentParams('minecraft:skin_id'),
         fallingBlock: has('jsprismarine:falling_block'),
-        experienceOrb: has(EXPERIENCE_ORB_COMPONENT)
+        experienceOrb: has(EXPERIENCE_ORB_COMPONENT),
+        fireworkRocket: has(FIREWORKS_ROCKET_COMPONENT)
     };
     componentFactsByView.set(view, facts);
     return facts;
@@ -250,6 +265,10 @@ export interface ActorMetadataState {
     readonly orbValue?: number;
     /** How far a shulker's shell is open, from 0 to 100, for an entity with `minecraft:peek`. */
     readonly peek?: number;
+    /** The `minecraft:fireworks` its spawn data gives it, which only a firework rocket shows. */
+    readonly fireworks?: Readonly<Record<string, unknown>> | undefined;
+    /** The entity a firework rocket rides along with, by runtime id. */
+    readonly attachedTo?: number | undefined;
 }
 
 /**
@@ -278,7 +297,9 @@ export const actorMetadataStateOf = (entity: DataEntity, leashHolderId?: number)
         spawnBlock: entity.spawnData?.['block'],
         spawnBlockStates: entity.spawnData?.['states'],
         orbValue: orbValueOf(entity.spawnData),
-        peek: peekAmount(entity.instance)
+        peek: peekAmount(entity.instance),
+        fireworks: rocketFireworksOf(entity.spawnData),
+        attachedTo: rocketAttachedTo(entity)
     };
 };
 
@@ -400,6 +421,20 @@ export const projectActorMetadata = (
     if (facts.experienceOrb)
         properties.push({ kind: 'int', id: MetadataFlag.EXPERIENCE_VALUE, value: state.orbValue ?? 0 });
 
+    // A rocket's item tag, which the client draws its burst from, where its model sits, and the
+    // entity it rides with or -1, as Bedrock Dedicated Server sends every rocket.
+    if (facts.fireworkRocket) {
+        properties.push(
+            {
+                kind: 'compound',
+                id: ActorDataID.DISPLAY_TILE_RUNTIME_ID,
+                value: state.fireworks === undefined ? {} : { [ROCKET_FIREWORKS]: state.fireworks }
+            },
+            { kind: 'vector', id: ActorDataID.DISPLAY_OFFSET, value: ROCKET_DISPLAY_OFFSET },
+            { kind: 'long', id: ActorDataID.CUSTOM_DISPLAY, value: BigInt(state.attachedTo ?? -1) }
+        );
+    }
+
     if (facts.fallingBlock) {
         const block = state.spawnBlock;
         if (typeof block === 'string') {
@@ -440,7 +475,17 @@ export const applyActorMetadataProjection = (
                 FlagType.POSITION,
                 new Vector3(property.value.x, property.value.y, property.value.z)
             );
-        else body.metadata.setString(property.id, property.value);
+        else if (property.kind === 'vector')
+            body.metadata.setPropertyValue(
+                property.id,
+                FlagType.VECTOR,
+                new Vector3(property.value.x, property.value.y, property.value.z)
+            );
+        else if (property.kind === 'compound') {
+            const tag = new NBTTagCompound('');
+            addComponentTags(tag, property.value);
+            body.metadata.setPropertyValue(property.id, FlagType.ITEM, tag);
+        } else body.metadata.setString(property.id, property.value);
     }
 };
 
@@ -464,9 +509,18 @@ export const sameActorMetadataProjection = (
         left.properties.every((entry, index) => {
             const next = right.properties[index];
             if (next === undefined || entry.kind !== next.kind || entry.id !== next.id) return false;
-            if (entry.kind === 'position' && next.kind === 'position')
+            if (
+                (entry.kind === 'position' && next.kind === 'position') ||
+                (entry.kind === 'vector' && next.kind === 'vector')
+            )
                 return (
                     entry.value.x === next.value.x && entry.value.y === next.value.y && entry.value.z === next.value.z
+                );
+            // The components come from the spawn data, which never changes, so the same component
+            // record is the same tag; the record around it is built anew by each projection.
+            if (entry.kind === 'compound' && next.kind === 'compound')
+                return Object.keys({ ...entry.value, ...next.value }).every(
+                    (component) => entry.value[component] === next.value[component]
                 );
             return entry.value === next.value;
         })

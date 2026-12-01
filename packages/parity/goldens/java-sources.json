@@ -475,6 +475,10 @@
         "FenceGateBlock.useWithoutItem": "net/minecraft/world/level/block/FenceGateBlock.useWithoutItem(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/phys/BlockHitResult;)Lnet/minecraft/world/InteractionResult;",
         "FilterMask.STREAM_CODEC": "net/minecraft/network/chat/FilterMask.STREAM_CODEC",
         "FireworkExplosion$Shape.$VALUES": "net/minecraft/world/item/component/FireworkExplosion$Shape.$VALUES",
+        "FireworkRocketEntity.<init>(Lnet/minecraft/world/level/Level;DDDLnet/minecraft/world/item/ItemStack;)V": "net/minecraft/world/entity/projectile/FireworkRocketEntity.<init>(Lnet/minecraft/world/level/Level;DDDLnet/minecraft/world/item/ItemStack;)V",
+        "FireworkRocketEntity.dealExplosionDamage": "net/minecraft/world/entity/projectile/FireworkRocketEntity.dealExplosionDamage(Lnet/minecraft/server/level/ServerLevel;)V",
+        "FireworkRocketEntity.explode": "net/minecraft/world/entity/projectile/FireworkRocketEntity.explode(Lnet/minecraft/server/level/ServerLevel;)V",
+        "FireworkRocketEntity.tick": "net/minecraft/world/entity/projectile/FireworkRocketEntity.tick()V",
         "FlatLevelSource.getSeaLevel": "net/minecraft/world/level/levelgen/FlatLevelSource.getSeaLevel()I",
         "FlowerBedBlock.getStateForPlacement": "net/minecraft/world/level/block/FlowerBedBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;",
         "FlowingFluid.canPassThroughWall": "net/minecraft/world/level/material/FlowingFluid.canPassThroughWall(Lnet/minecraft/core/Direction;Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;)Z",
@@ -3781,6 +3785,18 @@
         "net/minecraft/world/entity/projectile/EyeOfEnder.updateDeltaMovement(Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/phys/Vec3;)Lnet/minecraft/world/phys/Vec3;": {
             "26.3": "sha256:f875ccb4d7aa57c662379f8190a5435b1a9a4aec59e53906f8547c56459b3792",
             "26.4-pre-1": "sha256:f875ccb4d7aa57c662379f8190a5435b1a9a4aec59e53906f8547c56459b3792"
+        },
+        "net/minecraft/world/entity/projectile/FireworkRocketEntity.<init>(Lnet/minecraft/world/level/Level;DDDLnet/minecraft/world/item/ItemStack;)V": {
+            "26.3": "sha256:96e7bf682602909da45887250bac83945d8eafcf94d89d223f5245ba706d3980"
+        },
+        "net/minecraft/world/entity/projectile/FireworkRocketEntity.dealExplosionDamage(Lnet/minecraft/server/level/ServerLevel;)V": {
+            "26.3": "sha256:2ceec2b13aebfc0f493e3c840ba9d040d60916c6deb9058ae7f8dbfb82ecd819"
+        },
+        "net/minecraft/world/entity/projectile/FireworkRocketEntity.explode(Lnet/minecraft/server/level/ServerLevel;)V": {
+            "26.3": "sha256:c788ed833fa87079f0d7c3d7803c9eef48007a4bdb4c0c861c4d9705272ae3a4"
+        },
+        "net/minecraft/world/entity/projectile/FireworkRocketEntity.tick()V": {
+            "26.3": "sha256:32a0c124d56311d6c362b20ff0c95299b46487b8dcbae330cfbdb550ac4f4d9a"
         },
         "net/minecraft/world/entity/projectile/hurtingprojectile/AbstractHurtingProjectile.tick()V": {
             "26.3": "sha256:1506fc7a6bc016501b470399e8bbf1cbc359bec249d0becef9518f695e13b51a"

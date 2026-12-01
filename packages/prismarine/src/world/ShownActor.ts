@@ -66,6 +66,16 @@ export interface ShownProfile {
     readonly skinParts?: number;
 }
 
+/** A firework rocket as a client is shown it: the stack it was, and how it flies. */
+export interface ShownFirework {
+    /** The rocket stack, whose explosions the client draws its burst from. */
+    readonly item: ShownStack;
+    /** The entity it rides along with, which its client boosts when it is its own player. */
+    readonly attachedTo?: bigint;
+    /** Whether it flies straight, as one a crossbow fires does. */
+    readonly shotAtAngle: boolean;
+}
+
 /**
  * One entity as plain facts, for a client whose edition `spawnTo` does not speak: what it is, where
  * its feet are, where it faces, and a player's profile.
@@ -87,6 +97,8 @@ export interface ShownEntityFacts {
     readonly item?: ShownStack;
     /** The points an experience orb is worth, which its size shows. */
     readonly experience?: number;
+    /** What a firework rocket was and how it flies. */
+    readonly firework?: ShownFirework;
     /** The way a painting faces out from its wall; an entity that hangs from nothing has none. */
     readonly facing?: HangingFacing;
 }

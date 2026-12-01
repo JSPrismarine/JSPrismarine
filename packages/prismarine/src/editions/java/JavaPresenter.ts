@@ -1042,6 +1042,30 @@ export class JavaPresenter implements SessionPresenter {
             this.itemStacks.set(runtimeId, facts.item);
             this.sendItemStack(runtimeId, facts.item);
         }
+        // What a rocket's burst is drawn from, the glider it boosts, and whether it flies straight.
+        if (facts.firework !== undefined) {
+            const { item, attachedTo, shotAtAngle } = facts.firework;
+            this.send(SetEntityData, {
+                entityId: Number(runtimeId),
+                entries: [
+                    {
+                        index: JavaEntityDataIndex.FireworksItem,
+                        serializer: JavaEntityDataSerializer.ItemStack,
+                        value: this.javaStackOf(item)
+                    },
+                    {
+                        index: JavaEntityDataIndex.FireworksAttachedTo,
+                        serializer: JavaEntityDataSerializer.OptionalUnsignedInt,
+                        value: attachedTo === undefined ? null : Number(attachedTo)
+                    },
+                    {
+                        index: JavaEntityDataIndex.FireworksShotAtAngle,
+                        serializer: JavaEntityDataSerializer.Boolean,
+                        value: shotAtAngle
+                    }
+                ]
+            });
+        }
         if (facts.experience !== undefined) {
             this.send(SetEntityData, {
                 entityId: Number(runtimeId),
@@ -1100,6 +1124,20 @@ export class JavaPresenter implements SessionPresenter {
         this.entityData.set(player.getRuntimeId(), '');
         await this.showActorData(player);
     }
+
+    /**
+     * Sends `Entity Event` 17, the rocket's burst, as Java's `FireworkRocketEntity.explode` does.
+     * @javaSee FireworkRocketEntity.explode
+     */
+    public async showFireworkExplosion(rocket: bigint): Promise<void> {
+        this.send(EntityEvent, { entityId: Number(rocket), event: JavaEntityEvent.FireworksExplode });
+    }
+
+    /**
+     * Sends nothing: a Java client boosts its own player from the rocket's attached entity, which
+     * the rocket's entity data names.
+     */
+    public async showGlideBoost(): Promise<void> {}
 
     /** Sends `Set Entity Metadata` with the item entity's stack and its new count. */
     public async showItemCount(item: bigint, count: number): Promise<void> {

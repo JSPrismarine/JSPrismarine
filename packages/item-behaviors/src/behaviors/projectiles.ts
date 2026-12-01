@@ -11,8 +11,8 @@
  * `useDuration` carries how long it was held. That number is the bow's whole
  * power curve.
  */
-import type { ItemHooks, ItemStack } from '@jsprismarine/items';
-import { chargedProjectiles, fireworks } from '@jsprismarine/items';
+import type { BlockFace, ItemHooks, ItemStack } from '@jsprismarine/items';
+import { chargedProjectiles } from '@jsprismarine/items';
 
 import type { ItemBehaviorSpec } from '../behavior';
 import { canPerform, consumeOne, onCooldown, spendItemDurability, withCooldown } from '../behavior';
@@ -266,11 +266,28 @@ export const crossbowBehavior: ItemBehaviorSpec = {
     }
 };
 
+/** How far off the face it was used on a rocket starts, Java's `0.15` along the face. */
+const ROCKET_FACE_OFFSET = 0.15;
+
+/** The step one block toward each face. */
+const FACE_STEPS: Readonly<Record<BlockFace, { readonly x: number; readonly y: number; readonly z: number }>> = {
+    down: { x: 0, y: -1, z: 0 },
+    up: { x: 0, y: 1, z: 0 },
+    north: { x: 0, y: 0, z: -1 },
+    south: { x: 0, y: 0, z: 1 },
+    west: { x: -1, y: 0, z: 0 },
+    east: { x: 1, y: 0, z: 0 }
+};
+
 /**
- * A firework rocket: launched from the hand, or used to boost a glide.
+ * A firework rocket: set off from a block, or used in the air to boost a glide.
  *
- * Java's `FireworkRocketItem.use` spawns the entity either way; the boost is
- * the entity attaching itself to a gliding player rather than a second rule.
+ * Java's `FireworkRocketItem` takes a use on a block only from a player who is not gliding, and
+ * a use in the air only from one who is; either other use does nothing. The boost is the rocket
+ * riding along with the glider rather than a second rule.
+ *
+ * @javaSee FireworkRocketItem.use
+ * @javaSee FireworkRocketItem.useOn
  */
 export const fireworkRocketBehavior: ItemBehaviorSpec = {
     name: 'vanilla:firework_rocket',
@@ -278,28 +295,42 @@ export const fireworkRocketBehavior: ItemBehaviorSpec = {
     create: (context) => {
         if (!('minecraft:fireworks' in context.components)) return {};
 
-        const launch = (itemStack: ItemStack, source: ItemSource, at: { x: number; y: number; z: number }) => {
-            const state = context.world.stateOf(source);
-            const flight = itemStack.params(fireworks)?.flight_duration ?? 1;
+        const launch = (
+            itemStack: ItemStack,
+            source: ItemSource,
+            position: { readonly x: number; readonly y: number; readonly z: number },
+            attached: boolean
+        ) => {
+            if (!canPerform(context.world, 'launch-firework')) return {};
             context.world.perform({
-                kind: 'spawn-entity',
-                identifier: 'minecraft:firework_rocket',
-                position: at,
-                data: { 'minecraft:fireworks': itemStack.get('minecraft:fireworks'), flight_duration: flight },
-                ...(state.gliding ? { attachedTo: source } : {})
+                kind: 'launch-firework',
+                source,
+                position,
+                fireworks: itemStack.get('minecraft:fireworks'),
+                attached
             });
-            return { stack: consumeOne(itemStack, state.creative) };
+            return { stack: consumeOne(itemStack, context.world.stateOf(source).creative) };
         };
 
-        const onUse: ItemHooks['onUse'] = ({ itemStack, source }) =>
-            launch(itemStack, source, context.world.stateOf(source).position);
+        const onUse: ItemHooks['onUse'] = ({ itemStack, source }) => {
+            const state = context.world.stateOf(source);
+            return state.gliding ? launch(itemStack, source, state.position, true) : undefined;
+        };
 
-        const onUseOn: ItemHooks['onUseOn'] = ({ itemStack, source, faceLocation, block }) =>
-            launch(itemStack, source, {
-                x: block.position.x + faceLocation.x,
-                y: block.position.y + faceLocation.y,
-                z: block.position.z + faceLocation.z
-            });
+        const onUseOn: ItemHooks['onUseOn'] = ({ itemStack, source, faceLocation, block, blockFace }) => {
+            if (context.world.stateOf(source).gliding) return undefined;
+            const step = FACE_STEPS[blockFace];
+            return launch(
+                itemStack,
+                source,
+                {
+                    x: block.position.x + faceLocation.x + step.x * ROCKET_FACE_OFFSET,
+                    y: block.position.y + faceLocation.y + step.y * ROCKET_FACE_OFFSET,
+                    z: block.position.z + faceLocation.z + step.z * ROCKET_FACE_OFFSET
+                },
+                false
+            );
+        };
 
         return { onUse, onUseOn };
     }

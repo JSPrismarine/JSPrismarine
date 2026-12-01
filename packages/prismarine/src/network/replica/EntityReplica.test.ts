@@ -98,6 +98,21 @@ const divergences = (runtime: EntityRuntime, replica: EntityReplica): Divergence
     });
 
 describe('the entity replica', () => {
+    it("holds the glider a firework rocket rides with, as the rocket's live view shows it", () => {
+        const { runtime, content } = entityFixture(new TestEntityWorld({ random: [0.5] }));
+        const replica = new EntityReplica(() => content);
+        let rocket: DataEntity | undefined;
+        tickInto(runtime, replica, () => {
+            rocket = runtime.fireworkRockets.launch(GROUND, { fireworks: { flight_duration: 1 }, attachedTo: 42 });
+        });
+        if (rocket === undefined) throw new Error('the fixture declares no firework rocket');
+
+        const attachedTo = (properties: readonly { readonly id: number; readonly value: unknown }[] | undefined) =>
+            properties?.find((property) => property.id === ActorDataID.CUSTOM_DISPLAY)?.value;
+        expect(attachedTo(replica.view(BigInt(rocket.id))?.metadata.properties)).toBe(42n);
+        expect(divergences(runtime, replica)).toEqual([]);
+    });
+
     it('folds the view a store actor shows from live state, tick by tick', () => {
         const { runtime, content } = entityFixture(new TestEntityWorld({ random: [0.95, 0.5, 0.5, 0.1] }), {}, EXTRA);
         const replica = new EntityReplica(() => content);

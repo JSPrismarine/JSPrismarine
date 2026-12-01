@@ -513,6 +513,26 @@ const liveHost = (
         const player = players.of(playerId);
         if (player !== undefined) takeExperienceOrb(options, runtime(), player, value);
     },
+    fireworkLaunched: (id, at) =>
+        options.liveWorld()?.playEntitySoundAt(BigInt(id), new Vector3(at.x, at.y, at.z), LevelSoundEvent.LAUNCH),
+    fireworkExploded: (id) => {
+        const world = options.liveWorld();
+        const rocket = actors.actorOf(id);
+        if (world === undefined || rocket === undefined) return;
+        world.sendActorEvent(rocket, ActorEvent.FIREWORKS_EXPLODE);
+        // The event reaches Bedrock viewers; a Java viewer's presenter sends Java's own, and a
+        // Bedrock presenter sends nothing more.
+        const sends = world
+            .getViewers()
+            .filter((viewer) => viewer.tracks(BigInt(id)))
+            .map(async (viewer) => viewer.presenter.showFireworkExplosion(BigInt(id)));
+        void Promise.all(sends).catch((error: unknown) => options.report(String(error)));
+    },
+    boostGlider: (id, ticks) => {
+        const session = options.liveWorld()?.viewerOf(BigInt(id));
+        if (session === undefined) return;
+        session.released(session.presenter.showGlideBoost(ticks));
+    },
     itemBurnedAway: (itemId, at) =>
         options.liveWorld()?.playEntitySoundAt(BigInt(itemId), new Vector3(at.x, at.y, at.z), LevelSoundEvent.FIZZ),
     itemStackChanged: (itemId, count) => {

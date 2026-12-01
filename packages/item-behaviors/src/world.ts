@@ -106,15 +106,29 @@ export interface BreakBlockAction {
     readonly position: BlockPosition;
 }
 
-/** Spawn an entity, from a spawn egg, a mob bucket, a boat or a firework rocket. */
+/** Spawn an entity, from a spawn egg, a mob bucket or a boat. */
 export interface SpawnEntityAction {
     readonly kind: 'spawn-entity';
     readonly identifier: string;
     readonly position: BlockPosition;
     /** The entity's own stored data, such as a bucketed fish's variant. */
     readonly data?: Readonly<Record<string, unknown>>;
-    /** The entity the spawned one rides or is attached to, for a rocket boosting a glider. */
-    readonly attachedTo?: ItemSource;
+}
+
+/**
+ * Set a firework rocket off, from a block or to boost a glide. Its own action rather than a
+ * spawn, because the rocket is answerable to the one who set it off, and a boost rides with them.
+ */
+export interface LaunchFireworkAction {
+    readonly kind: 'launch-firework';
+    /** Who set it off, whom its blast is answerable to. */
+    readonly source: ItemSource;
+    /** Where it starts: just off the face it was used on, or the glider's feet for a boost. */
+    readonly position: { readonly x: number; readonly y: number; readonly z: number };
+    /** The rocket stack's `minecraft:fireworks`: its flight and its explosions. */
+    readonly fireworks: unknown;
+    /** Whether it rides along with `source`, boosting the glide. */
+    readonly attached: boolean;
 }
 
 /** Throw or shoot something, which covers arrows, snowballs, potions and tridents. */
@@ -367,6 +381,7 @@ export type ItemWorldAction =
     | GiveItemAction
     | GrantExperienceAction
     | IgniteAction
+    | LaunchFireworkAction
     | LaunchProjectileAction
     | MapAction
     | NameEntityAction

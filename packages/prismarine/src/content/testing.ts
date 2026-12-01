@@ -61,13 +61,17 @@ const blockFile = (identifier: string, hardness: number, lightEmission: number):
     }
 });
 
-/** The entity overlay's files for the entities Mojang's pack has no file for, by identifier. */
+/**
+ * The entity overlay's files for the entities Mojang's pack has no file for, or whose file lacks
+ * the host component the server runs it by, by identifier.
+ */
 const BUILT_IN_ENTITY_FILES = {
     'minecraft:item': 'item.json',
     'minecraft:eye_of_ender_signal': 'eye_of_ender_signal.json',
     'minecraft:evocation_fang': 'evocation_fang.json',
     'minecraft:falling_block': 'falling_block.json',
     'minecraft:ominous_item_spawner': 'ominous_item_spawner.json',
+    'minecraft:fireworks_rocket': 'fireworks_rocket.json',
     'minecraft:painting': 'painting.json',
     'minecraft:leash_knot': 'leash_knot.json',
     'minecraft:xp_orb': 'xp_orb.json',
@@ -76,8 +80,8 @@ const BUILT_IN_ENTITY_FILES = {
 
 /**
  * The built-in definitions of a dropped item, the eye of ender, the evoker's fangs, the falling
- * block, the ominous item spawner, the painting, the leash knot, the experience orb and the inert
- * actor, read from the entity overlay the server ships, so a fixture runs the definition the
+ * block, the ominous item spawner, the firework rocket, the painting, the leash knot, the
+ * experience orb and the inert actor, read from the entity overlay the server ships, so a fixture runs the definition the
  * server does rather than a copy of it.
  */
 export const builtInEntityDefinitions = (): [string, ReturnType<typeof definitionOf>][] =>

@@ -799,6 +799,20 @@ export interface SessionPresenter {
     showGlideRefused(player: ShownActorData): Promise<void>;
 
     /**
+     * Shows a firework rocket exploding, for a client the world's `FIREWORKS_EXPLODE` actor event
+     * does not reach.
+     *
+     * @param rocket - The rocket's runtime id.
+     */
+    showFireworkExplosion(rocket: bigint): Promise<void>;
+
+    /**
+     * Tells the client a firework rocket boosts its own gliding player for `ticks`, which the
+     * client flies itself.
+     */
+    showGlideBoost(ticks: number): Promise<void>;
+
+    /**
      * Opens the client's death screen, for a client the session's Bedrock respawn exchange does
      * not reach.
      *
