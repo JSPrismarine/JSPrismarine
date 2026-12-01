@@ -112,7 +112,8 @@ describe('the command set', () => {
         // `/fill … replace` then took Bedrock's `Replace` enum and the filter block after it.
         // `/scoreboard players list` then ran without a target, and `players operation` named its
         // first holder `targets`, as Java's command data has them.
-        expect(digest).toBe('876b983f04974eb467e1e8c25d9fcc6425b5d7bc');
+        // `/event entity <target> <eventName>` then joined the Bedrock-only commands.
+        expect(digest).toBe('c7b031a9ec2c2e18b7a61d1a72c82499447bfe75');
     });
 });
 

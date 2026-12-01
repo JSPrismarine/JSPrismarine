@@ -307,6 +307,16 @@ export const entityCommandHost = (server: Server, scoreboard: () => Scoreboard):
             return true;
         },
 
+        fireEvent: (ref, event) => {
+            const entity = resolveEntity(server, ref);
+            const instance = entity?.entity.instance;
+            if (instance === undefined || !instance.type.entity.events.has(event)) return false;
+            // At once, as Bedrock Dedicated Server's `/event` lands before the command answers.
+            instance.fire(event);
+            instance.applyQueuedEvents();
+            return true;
+        },
+
         damage: (ref, amount, damageType, origin) => {
             const entity = resolveEntity(server, ref);
             if (entity === undefined || !entity.isAlive()) return false;

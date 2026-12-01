@@ -161,6 +161,11 @@ export interface EntityCommandHost {
     ): EntityRef | undefined;
     kill(entity: EntityRef): boolean;
     /**
+     * Fires an event of an entity's definition on it, as Bedrock's `/event entity` does.
+     * @returns Whether its definition has the event.
+     */
+    fireEvent?(entity: EntityRef, event: string): boolean;
+    /**
      * Applies `/damage`.
      * @param damageType - A damage type id such as `minecraft:in_fire`; `minecraft:generic` by default.
      * @param origin - Who and where it came from. Without it the blow has no source entity, which is

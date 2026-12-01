@@ -299,6 +299,36 @@ describe('the Bedrock-only commands', () => {
         });
     });
 
+    describe('/event', () => {
+        it('fires the event on each target whose definition has it, and counts them', () => {
+            const fired: [string, string][] = [];
+            const result = run('event entity @e minecraft:become_unskilled', {
+                entities: {
+                    select: () => [pig, steve],
+                    fireEvent: (entity, event) => {
+                        if (entity.type !== 'minecraft:pig') return false;
+                        fired.push([entity.id, event]);
+                        return true;
+                    }
+                }
+            });
+            expect(fired).toEqual([['pig-1', 'minecraft:become_unskilled']]);
+            expect(result).toEqual([1]);
+        });
+
+        it('answers zero when no target has the event', () => {
+            expect(
+                run('event entity @e minecraft:nothing', { entities: { select: () => [pig], fireEvent: () => false } })
+            ).toEqual([0]);
+        });
+
+        it('answers zero on a host that cannot fire events', () => {
+            expect(run('event entity @e minecraft:become_unskilled', { entities: { select: () => [pig] } })).toEqual([
+                0
+            ]);
+        });
+    });
+
     describe('/fog', () => {
         /** What one line changed. */
         const changes = (line: string) => {

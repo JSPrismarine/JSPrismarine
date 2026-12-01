@@ -187,7 +187,7 @@ built can legitimately carry a Java-only argument on a connection whose player i
 
 `registerVanillaCommands()` returns a `CommandRegistry` holding 60 commands: the 46 names Java 26.3
 and Bedrock 1.26.50 share, plus `/data`, `/item`, `/attribute`, `/random` and `/return`, which are
-Java-only and which the datapack runtime cannot work without, plus nine of Bedrock's own. Aliases
+Java-only and which the datapack runtime cannot work without, plus ten of Bedrock's own. Aliases
 are registered as redirects, so `/tp`, `/msg`, `/w` and `/experience` parse and run as their
 owners.
 
@@ -197,10 +197,10 @@ help kick kill list locate loot me op particle place playsound recipe reload rid
 scoreboard setblock setworldspawn spawnpoint spreadplayers stop stopsound summon tag teleport
 tell tellraw time title transfer weather xp
 attribute data item random return
-camerashake daylock fog playanimation replaceitem testfor testforblock testforblocks titleraw
+camerashake daylock event fog playanimation replaceitem testfor testforblock testforblocks titleraw
 ```
 
-Four of the Bedrock nine are older spellings of something Java says differently, and they run the
+Four of the Bedrock ten are older spellings of something Java says differently, and they run the
 same host verbs rather than a second implementation: `/testfor` is `execute if entity`,
 `/testforblock` is `execute if block`, `/testforblocks` is `execute if blocks`, and `/daylock` is
 `gamerule doDaylightCycle` with the sense inverted. `/replaceitem` is the `/item replace` Java
@@ -208,6 +208,9 @@ renamed in 1.17 and Bedrock kept, and `/titleraw` is `/title` over a `rawtext` o
 the same tree so a `times` form cannot exist on one and not the other. `/camerashake`, `/fog` and
 `/playanimation` have no gameplay rule behind them at all: each asks the client to draw something
 and the server's whole part is the packet, which is why nothing about them is approximated.
+`/event entity` fires one of a mob's definition events, such as a villager's
+`minecraft:become_unskilled`, which only Bedrock's data-driven entities have; it calls the host's
+`entities.fireEvent`, and a host without one answers that it cannot.
 
 A registry can also be asked to hold only part of the set. `new CommandRegistry({ include })` turns
 a name away, and an excluded command is built but never registered, so nothing can parse it, no
