@@ -230,6 +230,21 @@ describe('JavaPresenter', () => {
         });
     });
 
+    it('leaves out the place sound of a block its own player placed, which its client plays itself', async () => {
+        const { sent, java } = presenter();
+        const stone = BlockRuntimeIds.getByName('minecraft:stone');
+        const placed = { kind: 'block', event: LevelSoundEvent.PLACE, block: stone, x: 0.5, y: 64.5, z: 0.5 } as const;
+
+        await java.playSound({ ...placed, madeBy: 7n });
+        await java.playSound({ ...placed, madeBy: 8n });
+        await java.playSound(placed);
+
+        expect(sent.map(({ value }) => value)).toMatchObject([
+            { sound: { id: 'minecraft:block.stone.place' } },
+            { sound: { id: 'minecraft:block.stone.place' } }
+        ]);
+    });
+
     it('plays a sound at its point in eighths of a block, with a new seed each time, and nothing Java lacks', async () => {
         const { sent, java } = presenter();
         const stone = BlockRuntimeIds.getByName('minecraft:stone');

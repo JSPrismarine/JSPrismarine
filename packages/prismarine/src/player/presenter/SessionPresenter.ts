@@ -178,6 +178,8 @@ export type ShownSound =
           readonly event: LevelSoundEvent;
           /** The Bedrock runtime id of the block that makes it. */
           readonly block: number;
+          /** The entity id of the player whose action made it, such as placing the block. */
+          readonly madeBy?: bigint;
       })
     | (ShownSoundAt & {
           readonly kind: 'named';

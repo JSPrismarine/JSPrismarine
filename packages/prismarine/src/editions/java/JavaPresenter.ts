@@ -8,7 +8,7 @@
  */
 import type { Weather } from '@jsprismarine/engine-systems';
 import type { Difficulty } from '@jsprismarine/minecraft';
-import { Gametype, WindowTypes } from '@jsprismarine/minecraft';
+import { Gametype, LevelSoundEvent, WindowTypes } from '@jsprismarine/minecraft';
 import type { JavaPacketDefinition, JavaPayload } from '@jsprismarine/protocol/java/packet/JavaPacket';
 import type { JavaItemStack } from '@jsprismarine/protocol/java/packet/itemStack';
 import type { TradeStack } from '@jsprismarine/trading';
@@ -1164,10 +1164,15 @@ export class JavaPresenter implements SessionPresenter {
 
     /**
      * Sends a sound as `Sound Effect`, at its point in eighths of a block, the way vanilla rounds
-     * it. A sound Java has no event for sends nothing.
+     * it. A sound Java has no event for sends nothing, and neither does the place sound of a block
+     * this client's own player placed: the client plays that one itself as it places the block,
+     * and vanilla's server leaves the placer out of the one it sends.
      * @javaSource ClientboundSoundPacket.<init>(Lnet/minecraft/core/Holder;Lnet/minecraft/sounds/SoundSource;DDDFFJ)V
+     * @javaSee BlockItem.place
      */
     public async playSound(sound: ShownSound): Promise<void> {
+        if (sound.kind === 'block' && sound.event === LevelSoundEvent.PLACE && sound.madeBy === this.ownRuntimeId)
+            return;
         const played = javaSoundOf(sound, this.soundTranslations);
         if (played === undefined) return;
         this.send(Sound, {

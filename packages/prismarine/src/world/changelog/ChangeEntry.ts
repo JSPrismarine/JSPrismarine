@@ -185,6 +185,12 @@ export interface OccurrenceKinds {
         readonly block: number;
         /** A player whose own client already plays it, or null when everybody near hears it. */
         readonly except: EntityId | null;
+        /**
+         * The player whose action made it, such as the one who placed the block, or null for
+         * none. A client of an edition that plays its own player's sound of that kind leaves it
+         * out.
+         */
+        readonly madeBy: EntityId | null;
     }>;
     /** A sound by its client definition's name, such as `random.chestopen`, at a point. */
     'named-sound': OccurrenceShape<{

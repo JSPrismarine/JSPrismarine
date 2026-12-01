@@ -123,7 +123,7 @@ describe('network', () => {
             {
                 kind: 'occurrence',
                 occurrence: 'block-sound',
-                data: { x: 1, y: 64, z: 1, sound: LevelSoundEvent.HIT, block: 1, except: null }
+                data: { x: 1, y: 64, z: 1, sound: LevelSoundEvent.HIT, block: 1, except: null, madeBy: null }
             },
             {
                 kind: 'occurrence',
@@ -638,7 +638,7 @@ describe('network', () => {
                 {
                     kind: 'occurrence',
                     occurrence: 'block-sound',
-                    data: { x: 3, y: 64, z: 4, sound: LevelSoundEvent.PLACE, block: 42, except: null }
+                    data: { x: 3, y: 64, z: 4, sound: LevelSoundEvent.PLACE, block: 42, except: null, madeBy: null }
                 },
                 {
                     kind: 'occurrence',
@@ -688,6 +688,22 @@ describe('network', () => {
                 expect(bedrock.sent.filter((packet) => packet instanceof LevelSoundEventPacket)).toEqual([]);
             });
 
+            it('tells a Java client who made a block sound, so its presenter can leave out its own', async () => {
+                const placer = javaListener(1n);
+                const replicator = replicatorOver([placer.session]);
+
+                sealOccurrences(replicator, {
+                    kind: 'occurrence',
+                    occurrence: 'block-sound',
+                    data: { x: 0, y: 64, z: 0, sound: LevelSoundEvent.PLACE, block: 42, except: null, madeBy: 1n }
+                });
+                await replicator.flushOccurrences();
+
+                expect(placer.played).toEqual([
+                    { kind: 'block', event: LevelSoundEvent.PLACE, block: 42, x: 0.5, y: 64.5, z: 0.5, madeBy: 1n }
+                ]);
+            });
+
             it("leaves out the player whose own client plays a block's sound or made a relayed one", async () => {
                 const placer = javaListener(1n);
                 const other = javaListener(2n);
@@ -698,7 +714,7 @@ describe('network', () => {
                     {
                         kind: 'occurrence',
                         occurrence: 'block-sound',
-                        data: { x: 0, y: 64, z: 0, sound: LevelSoundEvent.PLACE, block: 42, except: 1n }
+                        data: { x: 0, y: 64, z: 0, sound: LevelSoundEvent.PLACE, block: 42, except: 1n, madeBy: null }
                     },
                     {
                         kind: 'occurrence',
@@ -746,7 +762,7 @@ describe('network', () => {
                 sealOccurrences(replicator, {
                     kind: 'occurrence',
                     occurrence: 'block-sound',
-                    data: { x: 3, y: 64, z: 4, sound: LevelSoundEvent.HIT, block: 42, except: 1n }
+                    data: { x: 3, y: 64, z: 4, sound: LevelSoundEvent.HIT, block: 42, except: 1n, madeBy: 1n }
                 });
                 await replicator.flushOccurrences();
 
