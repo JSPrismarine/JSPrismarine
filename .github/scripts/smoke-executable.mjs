@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, renameSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -13,6 +13,11 @@ import path from 'node:path';
  * fails only when the binary first starts it: the generation pool while the start region is
  * prepared, the RakNet socket when the server listens, and LevelDB's table builder when `stop`
  * saves the world. Reaching "now listening" and then stopping cleanly exercises all three.
+ *
+ * The run hides the checkout's workspaces and `node_modules` first. A compiled executable answers
+ * `require.resolve` with the path a package had on the build machine, so a binary that reads
+ * through such a path passes on the runner that built it and crashes on every other host. Hiding
+ * the checkout makes the runner look like a user's host.
  *
  * Usage: node .github/scripts/smoke-executable.mjs <bun-target> <binary>
  * A target this host cannot run is skipped.
@@ -36,6 +41,25 @@ const executable = process.platform === 'win32' && !binary.toLowerCase().endsWit
 /** Long enough for a cold runner to provision its data and prepare the start region. */
 const BUDGET_MS = 600_000;
 
+/** What a user's host lacks: this checkout's workspaces and its install. */
+const repoRoot = path.resolve(import.meta.dirname, '..', '..');
+const hidden = ['packages', 'addons', 'tools', 'node_modules']
+    .map((name) => path.join(repoRoot, name))
+    .filter((checkoutPath) => existsSync(checkoutPath));
+const restore = () => {
+    for (const checkoutPath of hidden) {
+        if (existsSync(`${checkoutPath}.smoke-hidden`)) renameSync(`${checkoutPath}.smoke-hidden`, checkoutPath);
+    }
+};
+process.once('exit', restore);
+for (const signal of ['SIGINT', 'SIGTERM']) {
+    process.once(signal, () => {
+        restore();
+        process.exit(1);
+    });
+}
+for (const checkoutPath of hidden) renameSync(checkoutPath, `${checkoutPath}.smoke-hidden`);
+
 const directory = mkdtempSync(path.join(os.tmpdir(), 'jsp-smoke-'));
 // JSP_BSTATS=0: a smoke run never reports usage statistics.
 const child = spawn(path.resolve(executable), ['--no-tui'], {
@@ -54,7 +78,9 @@ const onOutput = (chunk) => {
     while ((newline = buffered.indexOf('\n')) !== -1) {
         const line = buffered.slice(0, newline).replace(/\u001b\[[0-9;]*m/g, '');
         buffered = buffered.slice(newline + 1);
-        if (/\bERROR\b|^error:|Cannot find module|ModuleNotFound/.test(line)) errors.push(line);
+        if (/\bERROR\b|^error:|Cannot find module|ModuleNotFound|ENOENT/.test(line)) errors.push(line);
+        // A pack the server cannot find costs it content without stopping it.
+        if (/ is not on disk; /.test(line)) errors.push(line);
         // The pool falls back to this process when it cannot start its host, and the server then
         // still starts and stops cleanly. The executable has to run its generation host.
         if (/Generating (in this process|terrain and features on the server thread)/.test(line)) errors.push(line);
@@ -78,6 +104,7 @@ const deadline = setTimeout(() => {
 const code = await new Promise((resolve) => child.once('exit', (exitCode) => resolve(exitCode)));
 clearTimeout(deadline);
 rmSync(directory, { recursive: true, force: true });
+restore();
 
 if (!listening) errors.push('the executable exited before it started listening');
 if (code !== 0) errors.push(`the executable exited with code ${code}`);
