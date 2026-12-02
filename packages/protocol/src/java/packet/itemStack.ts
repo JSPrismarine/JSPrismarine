@@ -91,6 +91,8 @@ export interface JavaItemComponents {
      * to the last one that holds something, null for an empty one.
      */
     readonly 'minecraft:container'?: readonly (JavaItemStack | null)[];
+    /** What a bundle holds, newest first. */
+    readonly 'minecraft:bundle_contents'?: readonly JavaItemStack[];
 }
 
 /** A component type this module reads and writes. */
@@ -263,6 +265,24 @@ const containerContents = custom<readonly (JavaItemStack | null)[]>(
     }
 );
 
+/**
+ * `BundleContents`: a VarInt count, then each stack the bundle holds, newest first, as an
+ * `Item Stack Template`. The list has no limit of its own; a bundle's weight keeps it short.
+ * @javaSource BundleContents.STREAM_CODEC
+ */
+const bundleContents = custom<readonly JavaItemStack[]>(
+    'Bundle Contents',
+    (s, stacks) => {
+        varInt.write(s, stacks.length);
+        for (const stack of stacks) itemStackTemplate.write(s, stack);
+    },
+    (s) => {
+        const stacks: JavaItemStack[] = [];
+        for (let left = varInt.read(s); left > 0; left -= 1) stacks.push(itemStackTemplate.read(s));
+        return stacks;
+    }
+);
+
 /** `Unit`: a component that is there or not, and writes nothing. */
 const unit = custom<true>(
     'Unit',
@@ -300,7 +320,8 @@ const CODECS: { readonly [K in JavaItemComponentType]: WireType<ComponentValues[
     'minecraft:tool': tool,
     'minecraft:equippable': equippable,
     'minecraft:banner_patterns': bannerPatterns,
-    'minecraft:container': containerContents
+    'minecraft:container': containerContents,
+    'minecraft:bundle_contents': bundleContents
 };
 
 const isComponentType = (name: string): name is JavaItemComponentType => Object.hasOwn(CODECS, name);
@@ -479,8 +500,14 @@ export const untrustedItemStack: WireType<JavaItemStack | null> = custom<JavaIte
         readStack(s, (input, id, components) => {
             const bytes = input.read(varInt.read(input));
             const name = DATA_COMPONENT_TYPES.nameOf(id);
-            if (name !== undefined && isComponentType(name))
+            if (name === undefined || !isComponentType(name)) return;
+            try {
                 components[name] = CODECS[name].read(new BinaryStream(bytes));
+            } catch (error) {
+                // A stack held inside, such as a bundle's, may set a component this module does
+                // not read, and the length in front lets the slot skip the whole value instead.
+                if (!(error instanceof ProtocolWireErrors.JavaItemComponentUnread)) throw error;
+            }
         })
 );
 
