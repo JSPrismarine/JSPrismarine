@@ -53,7 +53,16 @@ import {
     userPath
 } from './PermissionsFile';
 import type { PermissionView } from './resolve';
-import { commandLevelOf, directGroupsOf, hasPermission, metaOf, nodesOf, primaryGroupOf, wouldCycle } from './resolve';
+import {
+    commandLevelOf,
+    decisionOf,
+    directGroupsOf,
+    hasPermission,
+    metaOf,
+    nodesOf,
+    primaryGroupOf,
+    wouldCycle
+} from './resolve';
 
 /** An operator entry: a name with a subject, or a name with the login UUID it was keyed by before subjects. */
 const isOpEntry = (value: unknown): value is OpEntry =>
@@ -344,6 +353,11 @@ export class PermissionManager implements Service {
     /** Whether a player holds a node after resolution. */
     public has(player: PermissionHolder, node: string): boolean {
         return hasPermission(this.viewOf(player.subject), node);
+    }
+
+    /** A player's grant or negation of a node, or undefined when no entry names it. */
+    public decisionOf(player: PermissionHolder, node: string): boolean | undefined {
+        return decisionOf(this.viewOf(player.subject), node);
     }
 
     /** Every node that applies to a player, in resolution order. */

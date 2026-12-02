@@ -9,7 +9,8 @@ tick's work takes (MSPT) and your ping.
 
 An operator runs `/tpsbar` to turn the bar on, and again to turn it off. The bar is theirs alone:
 each player turns it on for themselves. The server remembers the choice, so the bar comes back
-when they rejoin and after a restart.
+when they rejoin and after a restart. To let every player use it, grant the node `jsp:tpsbar` to
+the `default` group in `permissions.json`, or run `/perms group default permission set jsp:tpsbar`.
 
 The bar redraws once a second. Each number is colored by its own thresholds:
 
