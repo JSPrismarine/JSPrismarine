@@ -172,6 +172,15 @@ matches, or once it has a `SINCE_` gate for R, restamp with
 `java:sources --update --java <R> --reviewed <spelling>` and run the third command again to drop
 its row. Read the advisory callees and tag the ones a copy depends on.
 
+A behavior gate compares the target's **data version**, not its format, since code changes in
+versions that share a format. Name the constant for the change, set it to the data version of the
+first pinned version that showed it (R's, from `vanilla-datapack/<R>/version.json`), and test with
+`readsSince` from `@jsprismarine/packs/javaDataTarget`. The copy gets the data version from the
+world it runs in: `level.javaDataVersion` in prismarine's content adapter,
+`GoalWorld.javaDataVersion()` and `WorldActions.javaDataVersion()` in the content packages, or a
+parameter on a pure function. Give it a two-sided test that runs the copy as both releases.
+`mthTrig` in `@jsprismarine/math/javaMth` is the worked example.
+
 Done when: every changed member is either restamped or has a deferred row, and each removed or
 renamed tag is fixed or has an issue.
 

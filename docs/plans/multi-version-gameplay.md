@@ -25,7 +25,7 @@ Branch `docs/multi-version-gameplay-plan`, 2026-12-02.
 | Slice | State |
 | --- | --- |
 | 1. Tracker, regeneration command and workflow (the proof of concept) | Done in this branch. |
-| 2. Behavior gates for copied code | Open. |
+| 2. Behavior gates for copied code | Done, stacked on slice 1 ([#4089](https://github.com/JSPrismarine/JSPrismarine/issues/4089)). |
 | 3. The 26.4 changes behind gates | Open. |
 | 4. Parity on the preview | Open. |
 | 5. The preview's Java client protocol | Open. |
@@ -40,7 +40,7 @@ Slices 2 to 9 are issues [#4089](https://github.com/JSPrismarine/JSPrismarine/is
 
 | Kind of difference | Example in 26.4 | Mechanism today | Runs as the preview? |
 | --- | --- | --- | --- |
-| Datapack grammar | `upscale` density functions, a material rule that places no block | `SINCE_` constants on the data pack format major, `readsSince` in `@jsprismarine/worldgen` | Yes |
+| Datapack grammar | `upscale` density functions, a material rule that places no block | `SINCE_` constants on the data pack format major, `readsSince` in `@jsprismarine/worldgen` (now in `@jsprismarine/packs`) | Yes |
 | Registry contents | New feature types, `domain_warp` | Per-release `registries.json`, the reviewed `unhandled` lists | Yes |
 | Generated tables | Block states, items, entity attributes, goals | Per-release directories under `mapping`, `items`, `bedrock-data/src/jsp/java/` | Yes |
 | Worldgen code | `Mth.sin` rounding in carvers, the `noise_biomes` chunk status | `SINCE_` constants on the format major, threaded as a `format` argument | Yes |
@@ -85,33 +85,41 @@ and pre-release included (5130 and 5131 for those two). A made-up example:
  */
 const SINCE_ARROW_STOPS_IN_WATERLOGGED = 5131;
 
-if (java.since(SINCE_ARROW_STOPS_IN_WATERLOGGED)) { ... }
+if (readsSince(world.javaDataVersion?.(), SINCE_ARROW_STOPS_IN_WATERLOGGED)) { ... }
 ```
 
 The constant is named for the change, lives in the package that owns the copy, and holds the data
-version of the first version with the new behavior. The two existing worldgen gates on code rather
-than grammar, `SINCE_ROUNDED_MTH_TRIG` and `SINCE_NOISE_BIOMES_STATUS`, move to data versions in
-slice 2.
+version of the first **pinned** version the change was measured in. The transcription check
+compares pinned jars, not every snapshot, so that is the version the repository knows has it; a
+release the server can't run never meets the gate. The two worldgen gates on code rather than
+grammar, `SINCE_ROUNDED_MTH_TRIG` and `SINCE_NOISE_BIOMES_STATUS`, moved to 5130, 26.4 Snapshot
+10's data version, in slice 2.
 
 ### How gameplay code sees the release
 
 Behavior code reaches the release through the world it runs in, not through a module-level
-constant, so one process can host a server per release in tests. Slice 2 adds a small value object
-in `@jsprismarine/packs`, beside `JavaDataTarget`:
+constant, so one process can host a server per release in tests. Slice 2 built it from what
+already existed rather than a new object:
 
-```ts
-interface JavaBehavior {
-    readonly target: JavaDataTarget;
-    /** Whether the target is the version with this data version or later. */
-    since(dataVersion: number): boolean;
-}
-```
+- `readsSince(value, since)` in `@jsprismarine/packs/javaDataTarget`, beside `JavaDataTarget`, is
+  the one gate helper for both kinds. Undefined reads as the oldest release, as format gates
+  already did. `packs` depends only on `@jsprismarine/errors`, so any package can import it.
+- Prismarine's world adapter reports the content's release as `level.javaDataVersion`, and
+  `Level.getJavaTarget()` hands out the target itself.
+- The world interfaces content packages already read gain one optional member each:
+  `GoalWorld.javaDataVersion()` in `entity-goals` and `WorldActions.javaDataVersion()` in
+  `block-behaviors`. Prismarine fills both from the adapter. A test double without it runs the
+  oldest release.
+- The worldgen registries carry `dataVersion` beside `format`, through the generation pool's
+  registry bundle, so a worker runs the same release as the server.
+- A pure function that copies Java takes the data version as a parameter, the way the carvers took
+  `format`, so a test runs it as both releases and asserts the two results.
 
-`Level` already holds the target. Each system that runs copied code (block behaviors, entity
-goals and brains, the item and combat code in `prismarine`) reads it from the level or the entity's
-level. A pure function that copies Java takes the `JavaBehavior` as a parameter, the way the
-carvers take `format` today. No package reads a global, so a test runs one function as both
-releases and asserts the two results: the two-sided test every gate already has.
+The example gate is `Mth.sin` and `Mth.cos`, which 26.4 changed from a truncating to a rounding
+table lookup. They were copied four times (worldgen, the dragon's flight, block placement and the
+explorer map preview), each as 26.3's. They are now one module, `@jsprismarine/math/javaMth`,
+whose `mthTrig(dataVersion)` returns the release's lookup, and every caller asks its world for the
+data version. Both members are restamped for the preview, which closed their two deferred rows.
 
 ### Closing a deferred row
 
@@ -210,9 +218,10 @@ Each slice merges on its own with CI green.
 1. **Tracker, regeneration command and workflow.** `java:track`, `java:regenerate`, the
    `java-track` workflow, and the `datapack.default` and `datapack.preview` families keyed by role.
    The skill names the commands. Done in this branch.
-2. **Behavior gates for copied code.** `JavaBehavior` in `@jsprismarine/packs`, reached from
-   `Level`; the two worldgen code gates moved to data versions; one copied member gated end to end
-   as the example, with its two-sided test.
+2. **Behavior gates for copied code.** `readsSince` in `@jsprismarine/packs`, the release's data
+   version on the world interfaces and the worldgen registries, the two worldgen code gates moved
+   to data versions, and `Mth.sin` and `Mth.cos` gated end to end as the example, with two-sided
+   tests. Done.
 3. **The 26.4 changes behind gates.** Close every deferred `java.transcriptions` row for the
    preview, package by package, by restamping or gating. Done when the preview has no deferred
    transcription rows.
