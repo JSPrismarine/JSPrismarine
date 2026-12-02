@@ -157,6 +157,7 @@
         "BrewingStandBlockEntity.serverTick": "net/minecraft/world/level/block/entity/BrewingStandBlockEntity.serverTick(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/block/entity/BrewingStandBlockEntity;)V",
         "BubbleColumnBlock.getFluidState": "net/minecraft/world/level/block/BubbleColumnBlock.getFluidState(Lnet/minecraft/world/level/block/state/BlockState;)Lnet/minecraft/world/level/material/FluidState;",
         "BubbleColumnBlock.updateColumn(Lnet/minecraft/world/level/block/Block;Lnet/minecraft/world/level/LevelAccessor;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/block/state/BlockState;)V": "net/minecraft/world/level/block/BubbleColumnBlock.updateColumn(Lnet/minecraft/world/level/block/Block;Lnet/minecraft/world/level/LevelAccessor;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/block/state/BlockState;)V",
+        "BundleContents.STREAM_CODEC": "net/minecraft/world/item/component/BundleContents.STREAM_CODEC",
         "BundleContents$Mutable.toggleSelectedItem": "net/minecraft/world/item/component/BundleContents$Mutable.toggleSelectedItem(I)V",
         "BundleItem.toggleSelectedItem": "net/minecraft/world/item/BundleItem.toggleSelectedItem(Lnet/minecraft/world/item/ItemStack;I)V",
         "BuriedTreasurePieces$BuriedTreasurePiece.isLiquid": "net/minecraft/world/level/levelgen/structure/structures/BuriedTreasurePieces$BuriedTreasurePiece.isLiquid(Lnet/minecraft/world/level/block/state/BlockState;)Z",
@@ -4165,6 +4166,9 @@
         },
         "net/minecraft/world/item/component/BlocksAttacks.resolveBlockedDamage(Lnet/minecraft/world/damagesource/DamageSource;FD)F": {
             "26.3": "sha256:9c9941d03bb7e66dffafc1f899ed6028403c34ed90d7f88b03baa6b2f3d39c2a"
+        },
+        "net/minecraft/world/item/component/BundleContents.STREAM_CODEC": {
+            "26.3": "sha256:f792cb6458e7456734a6c629d13fa556734b41ba115439a6e4330caacf5e0e3f"
         },
         "net/minecraft/world/item/component/BundleContents$Mutable.toggleSelectedItem(I)V": {
             "26.3": "sha256:c0f5fae9d551d5d5da84536781c32ac130e23b4998fc963652917d500a16f9de"

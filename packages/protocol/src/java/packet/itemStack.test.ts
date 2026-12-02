@@ -98,7 +98,11 @@ const EVERY_COMPONENT: JavaItemStack = {
             { pattern: 'minecraft:stripe_top', color: 14 },
             { pattern: 'minecraft:flower', color: 0 }
         ],
-        'minecraft:container': [null, { item: 3, count: 5, components: { 'minecraft:damage': 2 } }]
+        'minecraft:container': [null, { item: 3, count: 5, components: { 'minecraft:damage': 2 } }],
+        'minecraft:bundle_contents': [
+            { item: 4, count: 12 },
+            { item: 5, count: 1, components: { 'minecraft:bundle_contents': [{ item: 6, count: 3 }] } }
+        ]
     },
     removed: ['minecraft:tool']
 };
@@ -140,6 +144,54 @@ describe('Java item stacks', () => {
         };
         // The slot list: two slots, the first empty, the second item 4, five of it, an empty patch.
         expect([...bytesOf(itemStack, chest)]).toEqual([1, 9, 1, 0, idOf('minecraft:container'), 2, 0, 1, 4, 5, 0, 0]);
+    });
+
+    it("writes a bundle's stacks as a count and stack templates, newest first", () => {
+        const bundle: JavaItemStack = {
+            item: 9,
+            count: 1,
+            components: {
+                'minecraft:bundle_contents': [
+                    { item: 4, count: 5 },
+                    { item: 2, count: 1 }
+                ]
+            }
+        };
+        // Two stacks: item 4, five of it, an empty patch; then item 2, one of it, an empty patch.
+        expect([...bytesOf(itemStack, bundle)]).toEqual([
+            1,
+            9,
+            1,
+            0,
+            idOf('minecraft:bundle_contents'),
+            2,
+            4,
+            5,
+            0,
+            0,
+            2,
+            1,
+            0,
+            0
+        ]);
+    });
+
+    it("skips a client's bundle that holds a stack with a component it has no codec for", () => {
+        // A bundle holding item 4 with `minecraft:rarity`, then `minecraft:damage` after it.
+        const contents = [1, 4, 1, 1, 0, idOf('minecraft:rarity'), 2];
+        const bytes = [
+            1,
+            9,
+            2,
+            0,
+            idOf('minecraft:bundle_contents'),
+            contents.length,
+            ...contents,
+            idOf('minecraft:damage'),
+            1,
+            3
+        ];
+        expect(read(untrustedItemStack, bytes)).toEqual({ item: 9, count: 1, components: { 'minecraft:damage': 3 } });
     });
 
     it('writes a container item of 256 slots, and refuses to write one of 257', () => {
