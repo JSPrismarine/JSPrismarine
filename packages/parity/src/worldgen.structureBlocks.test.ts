@@ -1,3 +1,6 @@
+import { createHash } from 'node:crypto';
+
+import { javaServerCacheFolder } from '@jsprismarine/bedrock-data/sources';
 import { bedrockBlockToJava } from '@jsprismarine/mapping';
 import type Chunk from '@jsprismarine/prismarine/world/chunk/Chunk';
 import { dimensionByName } from '@jsprismarine/prismarine/world/DimensionType';
@@ -13,8 +16,10 @@ import { FAMILIES } from './families.ts';
 import { openGeneration } from './generation/capture.ts';
 import type { CapturedStructure } from './javaStructureBlocks.ts';
 import {
+    CAPTURED_NETHER_FOSSILS,
+    CAPTURED_OVERWORLD_STRUCTURES,
     capturedBlocksOf,
-    isNaturalJavaBlock,
+    isTerrainFor,
     loadJavaStructureBlocks,
     parseJavaStateKey,
     positionsOf
@@ -32,9 +37,11 @@ import { REFERENCES } from './references.ts';
  * kind of block a structure places, so a village's paths, its farm logs and its crops each get
  * a row of their own.
  *
- * A row for a Java block passes when every position Java put it at holds the same state here. A
- * row named `extra:<block>` lists positions where this server put a structure block that Java
- * left as terrain.
+ * A row for a Java block passes when every position Java put it at holds the same state here,
+ * water included for a waterlogged block. A row named `extra:<block>` lists positions where this
+ * server put a structure block that Java left as terrain. A row that differs carries a short hash
+ * of its differences in its id, so a known gap that changes, or a new difference in a row that
+ * already had one, is a row the gaps file does not know.
  */
 
 /** Generating a few hundred decorated chunks takes minutes. */
@@ -90,6 +97,11 @@ describeFamily(
     [REFERENCES.javaStructureBlocks, REFERENCES.javaWorldgenData, REFERENCES.javaServerJar],
     () => {
         const capture = loadJavaStructureBlocks();
+        if (capture.provenance.version !== javaServerCacheFolder) {
+            throw new Error(
+                `The structure block capture is of Java ${capture.provenance.version} and the pin is ${javaServerCacheFolder}; recapture it with ${capture.provenance.source}`
+            );
+        }
         const seed = BigInt(capture.provenance.seed);
         const rows: BlockRow[] = [];
 
@@ -126,11 +138,6 @@ describeFamily(
             };
 
             const translator = new JavaStateTranslator();
-            /** Whether a Bedrock block is one of the natural Java blocks under another name. */
-            const naturalHere = (bedrock: string): boolean => {
-                const java = bedrockBlockToJava(bedrock);
-                return java.length === 0 ? bedrock === 'minecraft:air' : java.some(isNaturalJavaBlock);
-            };
 
             try {
                 for (const structure of capture.structures) {
@@ -147,6 +154,12 @@ describeFamily(
                     };
 
                     const java = capturedBlocksOf(structure);
+                    const terrain = isTerrainFor(structure.structure, structure.dimension);
+                    /** Whether a Bedrock block is one of the natural Java blocks under another name. */
+                    const naturalHere = (bedrock: string): boolean => {
+                        const names = bedrockBlockToJava(bedrock);
+                        return names.length === 0 ? bedrock === 'minecraft:air' : names.some(terrain);
+                    };
                     const byBlock = new Map<string, { positions: number; differences: string[] }>();
                     const note = (block: string, difference: string | undefined): void => {
                         let row = byBlock.get(block);
@@ -171,11 +184,16 @@ describeFamily(
                         const { name, properties } = parseJavaStateKey(javaState);
                         const expected = translator.runtimeIdOf(name, properties);
                         const actual = chunk.getBlockRuntimeId(x & 15, y, z & 15);
+                        // Bedrock keeps a waterlogged block's water on the second layer, so the
+                        // block's own id says nothing about it.
+                        const wetHere = chunk.getBlock(x & 15, y, z & 15, 1).name.endsWith('water');
+                        const wetThere = properties.waterlogged === 'true';
+                        const wetAgrees = properties.waterlogged === undefined || wetHere === wetThere;
                         note(
                             name,
-                            expected === actual
+                            expected === actual && wetAgrees
                                 ? undefined
-                                : `${position} Java ${javaState} here ${here.name}${stateText(here.properties)}`
+                                : `${position} Java ${javaState} here ${here.name}${stateText(here.properties)}${wetHere ? ' in water' : ''}`
                         );
                     }
 
@@ -191,7 +209,10 @@ describeFamily(
             java: 'Java places this block at each of these positions when it generates the structure.',
             reference: `Java ${capture.provenance.version} saved chunks, ${capture.provenance.source}`,
             subjects: () => rows,
-            idOf: (row) => `${idOf(row.structure)}:${row.block}`,
+            idOf: (row) =>
+                row.differences.length === 0
+                    ? `${idOf(row.structure)}:${row.block}`
+                    : `${idOf(row.structure)}:${row.block}#${createHash('sha1').update(row.differences.join('\n')).digest('hex').slice(0, 8)}`,
             covers: () => undefined,
             run: (row) =>
                 row.differences.length === 0
@@ -205,20 +226,40 @@ describeFamily(
             }
         };
 
-        // Every captured structure answers here, so one whose block rows compare nothing is not
-        // silently left out of the family. The capture reads only inside this server's piece
-        // boxes, so an empty one says the two layouts do not overlap, not that Java built nothing.
-        const captured: BehaviorScenario<CapturedStructure> = {
+        /** One structure the capture has to hold: each named Overworld one, and each Nether fossil. */
+        interface Expected {
+            readonly id: string;
+            readonly structure: CapturedStructure | undefined;
+        }
+        const fossils = capture.structures.filter((structure) => structure.structure === 'minecraft:nether_fossil');
+        const expected: Expected[] = [
+            ...CAPTURED_OVERWORLD_STRUCTURES.map((name) => ({
+                id: name,
+                structure: capture.structures.find((structure) => structure.structure === name)
+            })),
+            ...Array.from({ length: CAPTURED_NETHER_FOSSILS }, (_, index) => ({
+                id: `minecraft:nether_fossil#${index + 1}`,
+                structure: fossils[index]
+            }))
+        ];
+
+        // Every structure the capture is meant to hold answers here, so one missing from the
+        // golden, or one whose block rows compare nothing, is not silently left out of the family.
+        // The capture reads only inside this server's piece boxes, so an empty one says the two
+        // layouts do not overlap, not that Java built nothing.
+        const captured: BehaviorScenario<Expected> = {
             name: 'captured',
             java: "Java places this structure's blocks inside the piece boxes this server lays it out in.",
             reference: `Java ${capture.provenance.version} saved chunks, ${capture.provenance.source}`,
-            subjects: () => capture.structures,
-            idOf,
+            subjects: () => expected,
+            idOf: (entry) => entry.id,
             covers: () => undefined,
-            run: (structure) =>
-                structure.blocks.length > 0
-                    ? undefined
-                    : "Java placed none of this structure's blocks inside this server's piece boxes, so its block rows compare nothing"
+            run: (entry) =>
+                entry.structure === undefined
+                    ? 'The golden holds no capture of this structure'
+                    : entry.structure.blocks.length > 0
+                      ? undefined
+                      : "Java placed none of this structure's blocks inside this server's piece boxes, so its block rows compare nothing"
         };
 
         it('places the blocks Java places for each captured structure', () => {

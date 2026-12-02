@@ -6,7 +6,7 @@ import { measureScenarioScope, scenarioGroup } from './behaviorScenarios.ts';
 import { FAMILIES } from './families.ts';
 import { openGeneration } from './generation/capture.ts';
 import type { StructureChunk } from './javaStructureStarts.ts';
-import { JAVA_STRUCTURE_SCENARIOS, loadJavaStructureStarts } from './javaStructureStarts.ts';
+import { JAVA_STRUCTURE_SCENARIOS, loadJavaStructureStarts, startLaidOutIn } from './javaStructureStarts.ts';
 import { describeFamily } from './measure.ts';
 import { REFERENCES } from './references.ts';
 
@@ -73,24 +73,8 @@ describeFamily(
             }
         }, TIMEOUT);
 
-        /**
-         * Whether the server starts the structure in the chunk. A start is listed for the chunks
-         * its pieces reach, and a turned ruined portal can reach only the chunk beside its own, so
-         * the chunks around it are asked too.
-         */
         const startsHere = (chunk: StructureChunk): boolean =>
-            [-1, 0, 1].some((dx) =>
-                [-1, 0, 1].some((dz) =>
-                    generator
-                        .structureStartsAt(chunk.chunkX + dx, chunk.chunkZ + dz, seed)
-                        .some(
-                            (start) =>
-                                start.structure === chunk.structure &&
-                                start.chunkX === chunk.chunkX &&
-                                start.chunkZ === chunk.chunkZ
-                        )
-                )
-            );
+            startLaidOutIn((x, z) => generator.structureStartsAt(x, z, seed), chunk) !== undefined;
 
         /**
          * Whether a stronghold row differs only where the biome search moved the ring position: the
