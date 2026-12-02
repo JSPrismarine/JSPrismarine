@@ -1426,7 +1426,7 @@
             "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3553"
         }
     },
-    "datapack.26.3": {
+    "datapack.default": {
         "registry-entry-count:minecraft:chat_type": {
             "kind": "intentional",
             "reason": "Chat formatting is the Bedrock client's; the server sends chat as Bedrock text packets.",
@@ -1458,7 +1458,7 @@
             "reference": "issue #2912"
         }
     },
-    "datapack.26.4-pre-1": {
+    "datapack.preview": {
         "registry-entry-count:minecraft:chat_type": {
             "kind": "intentional",
             "reason": "Chat formatting is the Bedrock client's; the server sends chat as Bedrock text packets.",

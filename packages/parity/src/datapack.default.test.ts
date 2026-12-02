@@ -1,3 +1,4 @@
+import { javaServerCacheFolder } from '@jsprismarine/bedrock-data/sources';
 import { beforeAll, it } from 'vitest';
 
 import { measureScenarios } from './behaviorScenarios.ts';
@@ -8,12 +9,13 @@ import { describeFamily } from './measure.ts';
 
 /**
  * The default Java release's vanilla datapack through the public loader, with its own target,
- * against its own data generator reports. The preview has the same rows in its own family.
+ * against its own data generator reports. The preview has the same rows in its own family. The
+ * release comes from `sources.json`, so flipping the default changes nothing here.
  */
-const RELEASE = '26.3';
+const RELEASE = javaServerCacheFolder;
 
 describeFamily(
-    FAMILIES.datapack26_3,
+    FAMILIES.datapackDefault,
     [javaReleaseData(RELEASE)],
     () => {
         // The strict load of the whole datapack is the slow part, so it runs once, before the rows.
@@ -23,7 +25,7 @@ describeFamily(
         }, 120_000);
 
         it('loads strict and agrees with its registry report', () => {
-            measureScenarios(FAMILIES.datapack26_3, import.meta.filename, ...javaReleaseDatapackScenarios(data, []));
+            measureScenarios(FAMILIES.datapackDefault, import.meta.filename, ...javaReleaseDatapackScenarios(data, []));
         });
     },
     { tags: ['real-data'] }
