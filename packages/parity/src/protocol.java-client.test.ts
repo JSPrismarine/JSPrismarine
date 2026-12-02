@@ -34,6 +34,7 @@ import {
     RenameItem,
     SelectBundleItem,
     SelectTrade,
+    SetBeacon,
     ContainerClick,
     ContainerCloseServerbound,
     ClientCommandAction,
@@ -1534,7 +1535,40 @@ const BEHAVIORS: readonly Behavior[] = [
         id: 'beacon',
         area: 'containers',
         java: "A client chooses a beacon's effects.",
-        needs: [read('play/serverbound/set_beacon')]
+        needs: [
+            decoded(
+                SetBeacon,
+                "choose a beacon's effects",
+                { primary: 'minecraft:haste', secondary: null },
+                { kind: 'setBeaconEffects', primary: 'minecraft:haste', secondary: null }
+            ),
+            shown(
+                'play/clientbound/container_set_data',
+                "a beacon's levels and effects",
+                async (presenter) => {
+                    const beacon = {
+                        windowId: 4,
+                        // The Java screen reads no position.
+                        position: stub<OpenBlockContainer['position']>({}),
+                        identifier: 'minecraft:beacon',
+                        screen: WindowTypes.BEACON,
+                        inputs: [],
+                        bookshelfPower: 0
+                    };
+                    await presenter.openContainer(beacon, [], {
+                        inventory: Array.from({ length: 36 }, () => null),
+                        armor: [],
+                        offhand: null,
+                        handSlot: 0
+                    });
+                    // Haste, by its Bedrock id, as the beacon's block entity keeps it.
+                    await presenter.showContainerData(beacon, new Map([[1, 3]]));
+                },
+                // Haste is Bedrock's effect 3 and the third entry of the release's mob effect
+                // registry, which the menu numbers from 1.
+                (payload) => isRecord(payload) && payload.property === 1 && payload.value === 3
+            )
+        ]
     },
     {
         id: 'books',
