@@ -34,7 +34,9 @@ import type { World } from '@jsprismarine/prismarine/world/World';
 import { buildNetworkContentPayloads } from '@jsprismarine/prismarine/editions/bedrock/contentPayloads';
 import { GameRules } from '@jsprismarine/prismarine/world/GameRuleManager';
 import { lootLevelOf } from '@jsprismarine/prismarine/world/lootLevel';
-import { MAP_SIZE } from '@jsprismarine/prismarine/world/savedMap';
+import { blankSavedMap, MAP_SIZE } from '@jsprismarine/prismarine/world/savedMap';
+import type { SavedMap } from '@jsprismarine/prismarine/world/savedMap';
+import { cartographyResultOf, takeCartographyResult } from '@jsprismarine/prismarine/inventory/workstationTakes';
 import { STATION_BY_TYPE, recipeIngredients, recipeResult } from '@jsprismarine/recipes';
 import type { Ingredient, Recipe, RecipeInput, RecipeItemStack } from '@jsprismarine/recipes';
 import { Attributes } from '@jsprismarine/protocol/bedrock/wire/structures/Attribute';
@@ -668,11 +670,53 @@ const workstationMenuMismatch = (id: string): string | undefined => {
         : `the window ends at ${layout.end}, Java's at ${Math.max(...constants)}`;
 };
 
+/** What the server still does with a Bedrock client's cartography table request. */
+const BEDROCK_CARTOGRAPHY_REFUSED = "the server refuses a Bedrock client's cartography table action";
+
+/**
+ * Where the server's cartography table differs from Java's `CartographyTableMenu.setupResultSlot`
+ * and `MapItem.onCraftedPostProcess`: an empty map clones a map into two, paper zooms an unlocked
+ * map out one step up to the widest zoom, and a glass pane locks an unlocked one, each zoomed or
+ * locked map saved under a new id.
+ * @returns The first difference, or undefined when there is none.
+ */
+const cartographyMismatch = (): string | undefined => {
+    const content = serverContent();
+    const maps = new Map<number, SavedMap>();
+    const level = {
+        getMap: (id: number) => maps.get(id),
+        addMap: (saved: SavedMap) => {
+            maps.set(maps.size + 1, saved);
+            return maps.size;
+        }
+    };
+    const save = (map: SavedMap) => new Item({ name: 'minecraft:filled_map', content }).withMapId(level.addMap(map));
+    const table = (map: Item, addition: string) => ({ inputs: [map, new Item({ name: addition, content })] });
+    const fresh = blankSavedMap({ dimension: 'minecraft:overworld', x: 0, z: 0, scale: 0 });
+
+    const cloned = takeCartographyResult(table(save(fresh), 'minecraft:empty_map'), level);
+    if (cloned?.getAmount() !== 2) return `an empty map clones ${String(cloned?.getAmount())} maps, Java 2`;
+    const zoomed = takeCartographyResult(table(save(fresh), 'minecraft:paper'), level);
+    const scale = maps.get(zoomed?.getMapId() ?? -1)?.scale;
+    if (scale !== 1) return `paper zooms a map to scale ${String(scale)}, Java 1`;
+    const locked = takeCartographyResult(table(save(fresh), 'minecraft:glass_pane'), level);
+    if (maps.get(locked?.getMapId() ?? -1)?.locked !== true) return 'a glass pane leaves the map unlocked';
+    const widest = save({ ...fresh, scale: 4 });
+    if (cartographyResultOf(table(widest, 'minecraft:paper'), level) !== undefined)
+        return 'paper zooms a map past the widest zoom';
+    const lockedMap = save({ ...fresh, locked: true });
+    for (const addition of ['minecraft:paper', 'minecraft:glass_pane']) {
+        if (cartographyResultOf(table(lockedMap, addition), level) !== undefined)
+            return `${addition} changes a locked map`;
+    }
+    return undefined;
+};
+
 const missingStationScenarios: readonly BehaviorScenario<GameplaySubject>[] = [
     {
         name: 'workstation-menus',
-        java: "A stonecutter's and a smithing table's screens number their inputs, result and the player's slots as vanilla's menus do, which a click and a shift-click name.",
-        reference: 'Java StonecutterMenu and SmithingMenu',
+        java: "A stonecutter's, a smithing table's and a cartography table's screens number their inputs, result and the player's slots as vanilla's menus do, which a click and a shift-click name.",
+        reference: 'Java StonecutterMenu, SmithingMenu and CartographyTableMenu',
         subjects: () => WORKSTATION_MENUS.map(({ id }) => subject('mechanic', id)),
         idOf: (entry) => entry.id,
         aspects: () => ['behavior'],
@@ -783,12 +827,15 @@ const missingStationScenarios: readonly BehaviorScenario<GameplaySubject>[] = [
         subjects: () => [subject('mechanic', 'cartography')],
         idOf: (entry) => entry.id,
         aspects: () => ['behavior'],
-        classify: () => ({
-            kind: 'defect',
-            reason: "The server takes the cartography table's action only with an anvil open, so it does nothing.",
-            reference: 'https://github.com/JSPrismarine/JSPrismarine/issues/3698'
-        }),
-        run: () => "the server refuses the cartography table's action"
+        classify: (_, difference) =>
+            difference === BEDROCK_CARTOGRAPHY_REFUSED
+                ? {
+                      kind: 'defect',
+                      reason: "A Java client's cartography table works; the server cannot read a Bedrock client's cartography table request, so it does nothing.",
+                      reference: 'https://github.com/JSPrismarine/JSPrismarine/issues/3698'
+                  }
+                : undefined,
+        run: () => cartographyMismatch() ?? BEDROCK_CARTOGRAPHY_REFUSED
     },
     {
         name: 'combat-cooldown-and-sweep',
