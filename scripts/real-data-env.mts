@@ -135,25 +135,34 @@ const GATES = [
     'JSP_VANILLA_TRADE_TABLES'
 ] as const;
 
-const missing = paths.filter((required) => !existsSync(required.value));
-if (missing.length > 0) {
-    const listing = missing.map((required) => `  ${required.name}: ${required.value}\n    run: ${required.filledBy}`);
-    const present = existsSync(cacheRoot) ? readdirSync(cacheRoot).join(', ') : 'nothing, the cache does not exist';
-    throw new Error(
-        `The real-data suites need ${missing.length} path(s) the cache does not have:\n${listing.join('\n')}\n` +
-            `The cache holds: ${present}.`
-    );
-}
+/** The paths the cache lacks, each with the script that fills it. */
+export const missingRealDataPaths = (): RequiredPath[] => paths.filter((required) => !existsSync(required.value));
 
-const assignments = [
+/** Every variable the real-data suites read, as `NAME=value`, whether or not its path exists. */
+export const realDataAssignments = (): string[] => [
     ...paths.map((required) => `${required.name}=${required.value}`),
     ...GATES.map((gate) => `${gate}=1`)
 ];
 
-const githubEnv = process.env['GITHUB_ENV'];
-if (process.argv.includes('--github-env')) {
-    if (githubEnv === undefined || githubEnv === '') throw new Error('--github-env needs GITHUB_ENV to be set');
-    appendFileSync(githubEnv, `${assignments.join('\n')}\n`);
-}
+if (import.meta.main) {
+    const missing = missingRealDataPaths();
+    if (missing.length > 0) {
+        const listing = missing.map(
+            (required) => `  ${required.name}: ${required.value}\n    run: ${required.filledBy}`
+        );
+        const present = existsSync(cacheRoot) ? readdirSync(cacheRoot).join(', ') : 'nothing, the cache does not exist';
+        throw new Error(
+            `The real-data suites need ${missing.length} path(s) the cache does not have:\n${listing.join('\n')}\n` +
+                `The cache holds: ${present}.`
+        );
+    }
 
-for (const assignment of assignments) console.log(assignment);
+    const assignments = realDataAssignments();
+    const githubEnv = process.env['GITHUB_ENV'];
+    if (process.argv.includes('--github-env')) {
+        if (githubEnv === undefined || githubEnv === '') throw new Error('--github-env needs GITHUB_ENV to be set');
+        appendFileSync(githubEnv, `${assignments.join('\n')}\n`);
+    }
+
+    for (const assignment of assignments) console.log(assignment);
+}

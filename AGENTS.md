@@ -301,6 +301,9 @@ by biome, `/locate`, or portals between dimensions.
   by path. Do not run `pnpm run test` or whole suites: CI uses
   `--changed`, against the pull request base or, on master, the last master commit whose tests
   passed, because those baselines are the same on every machine. A nightly run tests every suite.
+- `pnpm run test:changed` also sets the variables `scripts/real-data-env.mts` resolves when the
+  local cache holds every path they name, so the `real-data` suites a change reaches run as they do
+  in CI's real-data shards instead of skipping; with the cache incomplete it says which stay off.
 - `pnpm run test:changed` sets `JSP_SKIP_INTEGRATION=1`, which leaves out the test files tagged
   `// @module-tag integration`: the files that boot an in-process server, such as the loopback
   client scenarios and the parity suites that start a host. CI runs them. Run the ones your change
