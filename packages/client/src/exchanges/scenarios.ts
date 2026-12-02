@@ -14,8 +14,10 @@ import { ActorDataID } from '@jsprismarine/minecraft/ActorDataID';
 import { ActorFlags } from '@jsprismarine/minecraft/ActorFlags';
 import { Attribute, AttributeIds } from '@jsprismarine/protocol/bedrock/wire/structures/Attribute';
 import {
+    ContainerUiId,
     emptyItemStackDescriptor,
     HandSlot,
+    ItemStackRequestActionType,
     ItemUseActionType,
     PlayerActionPacket,
     PlayerActionType,
@@ -28,8 +30,10 @@ import InteractPacket, { InteractAction } from '@jsprismarine/protocol/bedrock/p
 import InventoryTransactionPacket from '@jsprismarine/protocol/bedrock/packet/InventoryTransactionPacket';
 import LevelSoundEventPacket from '@jsprismarine/protocol/bedrock/packet/LevelSoundEventPacket';
 import PlayerToggleCrafterSlotRequestPacket from '@jsprismarine/protocol/bedrock/packet/PlayerToggleCrafterSlotRequestPacket';
+import ItemStackRequestPacket from '@jsprismarine/protocol/bedrock/packet/ItemStackRequestPacket';
+import ItemStackResponsePacket from '@jsprismarine/protocol/bedrock/packet/ItemStackResponsePacket';
 
-import type { ItemStackDescriptorData } from '@jsprismarine/protocol';
+import type { ItemStackDescriptorData, ItemStackRequest } from '@jsprismarine/protocol';
 
 import type { DecodedPacket } from '../net/ClientPacketRegistry';
 import type { ExchangeDriver, ExchangedPacket, ExchangeScenario } from './exchange';
@@ -406,7 +410,12 @@ const openBrewingStand: ExchangeScenario = {
 };
 
 /** Sends a crafter slot toggle, as a retail client does when its player clicks an empty slot of the grid. */
-const toggleCrafterSlot = async (driver: ExchangeDriver, at: BlockAt, slot: number, disabled: boolean): Promise<void> => {
+const toggleCrafterSlot = async (
+    driver: ExchangeDriver,
+    at: BlockAt,
+    slot: number,
+    disabled: boolean
+): Promise<void> => {
     const toggle = new PlayerToggleCrafterSlotRequestPacket();
     toggle.posX = at.x;
     toggle.posY = at.y;
@@ -446,6 +455,140 @@ const toggleCrafterSlots: ExchangeScenario = {
         await driver.wait(5);
         await closeScreen(driver);
         await driver.command(`setblock ${at.x} ${at.y} ${at.z} minecraft:air`);
+    }
+};
+
+/** Bedrock's id for the Speed status effect, which a beacon on a one-level pyramid offers. */
+const SPEED = 1;
+
+/** The `Container Name`s a beacon payment names: the hotbar the ingot comes from and the beacon's payment slot. */
+const HOTBAR_CONTAINER = ContainerUiId.HOTBAR;
+const BEACON_PAYMENT_CONTAINER = ContainerUiId.BEACON_PAYMENT_CONTAINER;
+
+/**
+ * The slot a beacon's screen numbers its payment by, which a client names when it puts the payment
+ * in and when it spends it.
+ */
+const BEACON_PAYMENT_SLOT = 27;
+
+/** Sends one item stack request, as a retail client does for each move on a screen. */
+const stackRequest = async (driver: ExchangeDriver, request: ItemStackRequest): Promise<void> => {
+    const packet = new ItemStackRequestPacket();
+    packet.requests = [request];
+    await driver.client.getSession().send(packet);
+};
+
+/**
+ * A beacon paid for: a player puts an iron ingot in a beacon on a pyramid of iron blocks and
+ * chooses Speed with it, first spending nothing, then consuming the ingot as a craft's input, then
+ * destroying it. What is compared is the server's answer to each request: whether it was taken,
+ * and which containers and slots it names and how many each holds, but not the stack ids, which
+ * each server hands out its own way.
+ */
+const beaconPayment: ExchangeScenario = {
+    id: 'beacon-payment',
+    description: 'A player puts an iron ingot in a beacon on an iron pyramid and pays for Speed with it three ways.',
+    subjects: {
+        // The open without its window id, which counts the screens every scenario before this one opened.
+        ContainerOpenPacket: ['containerType', 'containerEntityId'],
+        ItemStackResponsePacket: [
+            'responses.length',
+            'responses.0.result',
+            'responses.0.requestId',
+            'responses.0.containers.length',
+            'responses.0.containers.0.container.containerId',
+            'responses.0.containers.0.slots.length',
+            'responses.0.containers.0.slots.0.slot',
+            'responses.0.containers.0.slots.0.count',
+            'responses.0.containers.1.container.containerId',
+            'responses.0.containers.1.slots.length',
+            'responses.0.containers.1.slots.0.slot',
+            'responses.0.containers.1.slots.0.count'
+        ]
+    },
+    settleTicks: 10,
+    run: async (driver) => {
+        const base = besideFeet(driver, 3);
+        const at = { x: base.x, y: base.y + 1, z: base.z };
+        await driver.command(`clear ${driver.name}`);
+        await driver.command(
+            `fill ${base.x - 1} ${base.y} ${base.z - 1} ${base.x + 1} ${base.y} ${base.z + 1} minecraft:iron_block`
+        );
+        await place(driver, at, 'minecraft:beacon');
+        // A beacon counts its pyramid every 80 ticks and offers no effect before it has, and a
+        // server refuses a click on a block it placed in the same moment.
+        await driver.wait(100);
+        driver.record();
+        await clickBlock(driver, at);
+        await driver.until(() => driver.world.getOpenContainer() !== undefined, 'the beacon never opened');
+        // Given once the screen is open, so the click that opens it is made with an empty hand.
+        await driver.command(`give ${driver.name} minecraft:iron_ingot 1`);
+        await driver.until(
+            () => (driver.world.inventory(0)[0]?.stackSize ?? 0) > 0,
+            'the iron ingot never reached the hotbar'
+        );
+        await driver.wait(5);
+
+        // The id the server gave the ingot once it is in the payment slot, which the step that
+        // spends it has to name.
+        let paymentId = 0;
+        const listen = ({ packet }: DecodedPacket): void => {
+            if (!(packet instanceof ItemStackResponsePacket)) return;
+            const slot = packet.responses
+                .flatMap(({ containers }) => containers)
+                .find(({ container }) => container.containerId === BEACON_PAYMENT_CONTAINER)?.slots[0];
+            if (slot !== undefined) paymentId = slot.itemStackId;
+        };
+        driver.client.on('packet', listen);
+
+        await stackRequest(driver, {
+            requestId: -1,
+            actions: [
+                {
+                    type: ItemStackRequestActionType.PLACE,
+                    count: 1,
+                    source: {
+                        container: { containerId: HOTBAR_CONTAINER, dynamicId: null },
+                        slotId: 0,
+                        stackNetId: driver.world.inventory(0)[0]?.stackNetId ?? 0
+                    },
+                    destination: {
+                        container: { containerId: BEACON_PAYMENT_CONTAINER, dynamicId: null },
+                        slotId: BEACON_PAYMENT_SLOT,
+                        stackNetId: 0
+                    }
+                }
+            ],
+            filterStrings: [],
+            filterStringCause: 0
+        });
+        await driver.until(() => paymentId !== 0, 'the payment slot was never answered');
+        // The payment slot, under the id the server gave the ingot.
+        const payment = {
+            container: { containerId: BEACON_PAYMENT_CONTAINER, dynamicId: null },
+            slotId: BEACON_PAYMENT_SLOT,
+            stackNetId: paymentId
+        };
+        const choose = { type: ItemStackRequestActionType.BEACON_PAYMENT, primaryEffect: SPEED, secondaryEffect: 0 };
+        // The choice with nothing spent, the choice with the payment consumed as a craft's input
+        // is, and the choice with the payment destroyed. The pinned servers refuse the first two
+        // and take the third, which spends the ingot.
+        const requests = [
+            [choose],
+            [choose, { type: ItemStackRequestActionType.CRAFTING_CONSUME_INPUT, count: 1, source: payment }],
+            [choose, { type: ItemStackRequestActionType.DESTROY, count: 1, source: payment }]
+        ];
+        for (const [index, actions] of requests.entries()) {
+            await stackRequest(driver, { requestId: -3 - 2 * index, actions, filterStrings: [], filterStringCause: 0 });
+            await driver.wait(5);
+        }
+        driver.client.off('packet', listen);
+        await closeScreen(driver);
+        await driver.command(
+            `fill ${base.x - 1} ${base.y} ${base.z - 1} ${base.x + 1} ${base.y + 1} ${base.z + 1} minecraft:air`
+        );
+        await driver.command(`effect ${driver.name} clear`);
+        await driver.command(`clear ${driver.name}`);
     }
 };
 
@@ -1090,6 +1233,7 @@ export const EXCHANGE_SCENARIOS: readonly ExchangeScenario[] = [
     openTrade,
     takeVillagerJob,
     villagerSleepsInBed,
+    beaconPayment,
     hurtAndKillMob,
     sleepThroughNight,
     bedByDay,
