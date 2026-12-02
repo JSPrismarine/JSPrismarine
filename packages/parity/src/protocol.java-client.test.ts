@@ -291,6 +291,16 @@ const handledOf = async <D extends JavaPacketDefinition>(
 /** The server's `/give`, as the session offers it. */
 const COMMAND_GRAPH: CommandGraph = commandGraph(buildVanillaCommands().getRoot(), new Set(['give']));
 
+/** Speed II for a minute, as `/effect` gives it. */
+const SPEED_EFFECT = {
+    id: 'minecraft:speed',
+    amplifier: 1,
+    durationTicks: 1200,
+    ambient: false,
+    showParticles: true,
+    showIcon: true
+};
+
 const read = (path: JavaPacketPath): Need => ({ kind: 'read', path });
 const sent = (path: JavaPacketPath): Need => ({ kind: 'sent', path });
 const shown = (
@@ -1933,7 +1943,7 @@ const BEHAVIORS: readonly Behavior[] = [
         java: 'A client is told its attributes, such as its speed, reach and scale.',
         needs: [
             shown('play/clientbound/update_attributes', "the player's speed", (presenter) =>
-                presenter.showAttributes(1n, [
+                presenter.showAttributes(7n, [
                     new Attribute({ name: AttributeIds.Movement, min: 0, max: 1024, def: 0.1, value: 0.13 })
                 ])
             )
@@ -1943,7 +1953,14 @@ const BEHAVIORS: readonly Behavior[] = [
         id: 'effects',
         area: 'player',
         java: 'A client is shown the effects it has, with their icons and the time they have left.',
-        needs: [sent('play/clientbound/update_mob_effect'), sent('play/clientbound/remove_mob_effect')]
+        needs: [
+            shown('play/clientbound/update_mob_effect', 'an effect added', (presenter) =>
+                presenter.showStatusEffect(7n, SPEED_EFFECT, 'add')
+            ),
+            shown('play/clientbound/remove_mob_effect', 'an effect removed', (presenter) =>
+                presenter.showStatusEffect(7n, SPEED_EFFECT, 'remove')
+            )
+        ]
     },
 
     // What the screen shows beside the world.

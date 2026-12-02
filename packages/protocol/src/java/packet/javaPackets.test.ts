@@ -81,6 +81,9 @@ import {
     SeenAdvancements,
     UpdateAdvancements,
     UpdateAttributes,
+    UpdateMobEffect,
+    RemoveMobEffect,
+    JavaMobEffectFlag,
     ConfirmTeleportation,
     ContainerSetContent,
     ContainerSetSlot,
@@ -487,6 +490,14 @@ const SAMPLES: readonly Sample[] = [
         pitch: 0.5,
         seed: 1_234_567_890_123n
     }),
+    sample(UpdateMobEffect, {
+        entityId: 7,
+        effect: 'minecraft:speed',
+        amplifier: 1,
+        duration: -1,
+        flags: JavaMobEffectFlag.Visible | JavaMobEffectFlag.ShowIcon | JavaMobEffectFlag.Blend
+    }),
+    sample(RemoveMobEffect, { entityId: 7, effect: 'minecraft:slowness' }),
     sample(UpdateAttributes, {
         entityId: 1,
         attributes: [

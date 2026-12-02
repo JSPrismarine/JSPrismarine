@@ -1346,6 +1346,37 @@ export const UpdateAttributes = defineJavaPacket('Update Attributes', 'play/clie
     attributes: list(attributeSnapshot)
 });
 
+/** The flags of `Update Mob Effect`. */
+export enum JavaMobEffectFlag {
+    Ambient = 0x01,
+    Visible = 0x02,
+    ShowIcon = 0x04,
+    /** The client fades the effect's look in, as for an effect just added. */
+    Blend = 0x08
+}
+
+/**
+ * `Update Mob Effect` (clientbound): an effect the entity has, its level (`amplifier`, one below
+ * the potency shown), the ticks it has left (-1 for no end) and a set of {@link JavaMobEffectFlag}s.
+ * @javaSource ClientboundUpdateMobEffectPacket.write
+ */
+export const UpdateMobEffect = defineJavaPacket('Entity Effect', 'play/clientbound/update_mob_effect', {
+    entityId: varInt,
+    effect: mobEffect,
+    amplifier: varInt,
+    duration: varInt,
+    flags: int8
+});
+
+/**
+ * `Remove Mob Effect` (clientbound): an effect the entity no longer has.
+ * @javaSource ClientboundRemoveMobEffectPacket.STREAM_CODEC
+ */
+export const RemoveMobEffect = defineJavaPacket('Remove Entity Effect', 'play/clientbound/remove_mob_effect', {
+    entityId: varInt,
+    effect: mobEffect
+});
+
 /**
  * `Combat Death` (clientbound): a player died, which opens its client's death screen with the message.
  * @javaSource ClientboundPlayerCombatKillPacket.STREAM_CODEC

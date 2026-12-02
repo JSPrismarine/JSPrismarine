@@ -26,7 +26,8 @@ const attributeSession = (effects: readonly StatusEffect[] = []) => {
     const player = stub<ShownActor & SessionPlayer>({
         getRuntimeId: () => 1n,
         attributes: new Attributes(Attributes.getPlayerDefaults()),
-        getStatusEffects: () => effects
+        getStatusEffects: () => effects,
+        isSprinting: () => false
     });
     const connection = { sendDataPacket: async (packet: UpdateAttributesPacket) => void sent.push(packet) };
     // The Bedrock presenter stamps the session's last input tick, as a session builds it with.
@@ -125,7 +126,8 @@ describe('network', () => {
             const player = stub<ShownActor & SessionPlayer>({
                 getRuntimeId: () => 1n,
                 attributes,
-                getStatusEffects: () => []
+                getStatusEffects: () => [],
+                isSprinting: () => false
             });
             const session: PlayerSession = Object.assign(Object.create(PlayerSession.prototype), {
                 connection: { sendDataPacket: async () => {} },

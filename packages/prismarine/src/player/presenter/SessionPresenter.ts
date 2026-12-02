@@ -18,6 +18,7 @@ import type { Weather } from '@jsprismarine/engine-systems';
 import type { Difficulty, Gametype, LevelSoundEvent } from '@jsprismarine/minecraft';
 import type { StackComponents } from '../../item/stackComponents';
 import type { DamageCause } from '../../entity/DamageCause';
+import type { StatusEffect, StatusEffectChange } from '../../entity/StatusEffect';
 
 import type { ListedPlayer } from '../../network/playerListEntry';
 import type { AbilityTarget } from '../../network/replica/firstSight';
@@ -565,6 +566,14 @@ export interface RecipeBookChange {
     readonly highlighted?: readonly string[];
 }
 
+/** What changes a player's own movement beside its attributes, which a client is shown with them. */
+export interface ShownMovement {
+    /** The player's effects; Speed and Slowness change its movement. */
+    readonly effects: readonly Pick<StatusEffect, 'id' | 'amplifier'>[];
+    /** Whether the player sprints, which a Java client adds to its movement itself. */
+    readonly sprinting: boolean;
+}
+
 /** The outbound contract of one session. */
 export interface SessionPresenter {
     /**
@@ -899,8 +908,21 @@ export interface SessionPresenter {
      * Shows the attributes of an entity that changed, the player's own or another's. A client
      * that has its own vitals and experience shown through {@link showVitals} and
      * {@link showExperience}, and other entities' with their replication, has nothing to send.
+     *
+     * @param runtimeId - Whose attributes these are.
+     * @param attributes - The attributes as the server keeps them, without the effects.
+     * @param own - For the player's own attributes, what changes its movement beside them.
      */
-    showAttributes(runtimeId: bigint, attributes: readonly Attribute[]): Promise<void>;
+    showAttributes(runtimeId: bigint, attributes: readonly Attribute[], own?: ShownMovement): Promise<void>;
+
+    /**
+     * Shows a change to one of an entity's status effects: an effect added, updated or removed.
+     *
+     * @param runtimeId - Whose effect it is, the player's own or another entity's.
+     * @param effect - The effect, as the change left it.
+     * @param change - Whether it was added, updated or removed.
+     */
+    showStatusEffect(runtimeId: bigint, effect: StatusEffect, change: StatusEffectChange): Promise<void>;
 
     /** Shows the player's own velocity, in blocks a tick, after a knockback or an impulse. */
     showMotion(motion: { readonly x: number; readonly y: number; readonly z: number }): Promise<void>;

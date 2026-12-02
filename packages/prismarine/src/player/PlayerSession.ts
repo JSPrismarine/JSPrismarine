@@ -53,11 +53,10 @@ import { commandPermissionOf } from '../command/CommandManager';
 import { consoleFirstNodeOf, namesNode } from '../command/updateCommands';
 import type { Attribute, Attributes } from '@jsprismarine/protocol/bedrock/wire/structures/Attribute';
 import type { ShownActor, ShownEntity } from '../world/ShownActor';
-import { statusEffectPacket } from '../network/replica/firstSight';
 import type { ShownPlayer } from '../world/ShownPlayer';
 import type { LiveOffer, TradeContext, TradeResult } from '@jsprismarine/trading';
 import type { StatusEffect, StatusEffectChange } from '../entity/StatusEffect';
-import { changesMovement, shownWithEffects } from '../entity/movementEffects';
+import { changesMovement } from '../entity/movementEffects';
 import type { Metadata } from '@jsprismarine/protocol/bedrock/wire/structures/Metadata';
 import type { DeathMessage } from '../entity/DeathMessages';
 import { eyePositionAt } from '../entity/playerEyes';
@@ -2114,11 +2113,12 @@ export default class PlayerSession {
     public async sendAttributesFor(entity: Pick<ShownActor, 'getRuntimeId'>, attributes: Attribute[]): Promise<void> {
         if (attributes.length === 0) return;
         const own = entity.getRuntimeId() === this.runtimeId;
-        // The player's own movement goes out with its Speed and Slowness applied, as its client
-        // moves it and a Bedrock server sends it; the attribute keeps the base.
-        const effects = own ? this.own().getStatusEffects() : [];
-        const sent = own ? attributes.map((attribute) => shownWithEffects(attribute, effects)) : attributes;
-        const shown = [this.presenter.showAttributes(entity.getRuntimeId(), sent)];
+        // The player's own movement goes out with what changes it beside the attribute, its
+        // Speed, Slowness and sprint, which each presenter shows as its client reads them.
+        const movement = own
+            ? { effects: this.own().getStatusEffects(), sprinting: this.getPlayer().isSprinting() }
+            : undefined;
+        const shown = [this.presenter.showAttributes(entity.getRuntimeId(), attributes, movement)];
         // The player's own vitals and experience, as plain values, for a client shown them so.
         if (own) {
             const own = this.own().attributes;
@@ -2823,14 +2823,7 @@ export default class PlayerSession {
         effect: StatusEffect,
         change: StatusEffectChange
     ): Promise<void> {
-        const runtimeId = entity.getRuntimeId();
-        const packet = statusEffectPacket(
-            runtimeId,
-            effect,
-            change,
-            runtimeId === this.runtimeId ? this.lastInputTick : 0n
-        );
-        if (packet !== undefined) await this.send(packet);
+        await this.presenter.showStatusEffect(entity.getRuntimeId(), effect, change);
     }
 
     /**
@@ -2847,7 +2840,10 @@ export default class PlayerSession {
             .getStatusEffects()
             .filter(({ id }) => id !== effect.id);
         if (change !== 'remove') effects.push(effect);
-        return this.presenter.showAttributes(this.runtimeId, [shownWithEffects(movement, effects)]);
+        return this.presenter.showAttributes(this.runtimeId, [movement], {
+            effects,
+            sprinting: this.getPlayer().isSprinting()
+        });
     }
 
     /**
