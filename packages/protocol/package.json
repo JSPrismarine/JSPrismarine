@@ -1036,6 +1036,11 @@
                 "import": "./dist/java/packet/itemBehavior.js",
                 "module": "./dist/java/packet/itemBehavior.js"
             },
+            "./java/packet/recipeDisplay": {
+                "types": "./dist/java/packet/recipeDisplay.d.ts",
+                "import": "./dist/java/packet/recipeDisplay.js",
+                "module": "./dist/java/packet/recipeDisplay.js"
+            },
             "./java/packet/itemStack": {
                 "types": "./dist/java/packet/itemStack.d.ts",
                 "import": "./dist/java/packet/itemStack.js",
@@ -2026,6 +2031,10 @@
         "./java/packet/itemBehavior": {
             "jsprismarine:dist": "./dist/java/packet/itemBehavior.js",
             "default": "./src/java/packet/itemBehavior.ts"
+        },
+        "./java/packet/recipeDisplay": {
+            "jsprismarine:dist": "./dist/java/packet/recipeDisplay.js",
+            "default": "./src/java/packet/recipeDisplay.ts"
         },
         "./java/packet/itemStack": {
             "jsprismarine:dist": "./dist/java/packet/itemStack.js",

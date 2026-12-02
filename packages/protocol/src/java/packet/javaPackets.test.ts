@@ -126,6 +126,15 @@ import {
     JavaCommandBlockFlag,
     RecipeBookChangeSettings,
     JavaRecipeBookType,
+    RecipeBookAdd,
+    RecipeBookRemove,
+    RecipeBookSettings,
+    PlaceGhostRecipe,
+    PlaceRecipe,
+    RecipeBookSeenRecipe,
+    UpdateRecipes,
+    RECIPE_BOOK_NOTIFICATION,
+    RECIPE_BOOK_HIGHLIGHT,
     PickItemFromBlock,
     PickItemFromEntity,
     PlayerInputFlag,
@@ -606,6 +615,141 @@ const SAMPLES: readonly Sample[] = [
     }),
     sample(SetCommandMinecart, { entityId: 9, command: 'say hi', trackOutput: false }),
     sample(RecipeBookChangeSettings, { bookType: JavaRecipeBookType.Smoker, isOpen: true, isFiltering: false }),
+    sample(
+        RecipeBookAdd,
+        {
+            entries: [
+                {
+                    contents: {
+                        id: 0,
+                        display: {
+                            type: 'minecraft:crafting_shaped',
+                            width: 2,
+                            height: 1,
+                            ingredients: [
+                                { type: 'minecraft:tag', items: ['minecraft:oak_planks', 'minecraft:spruce_planks'] },
+                                { type: 'minecraft:empty' }
+                            ],
+                            result: { type: 'minecraft:item_stack', stack: { item: 5, count: 4 } },
+                            craftingStation: { type: 'minecraft:item', item: 'minecraft:crafting_table' }
+                        },
+                        group: 3,
+                        category: 'minecraft:crafting_building_blocks',
+                        craftingRequirements: [['minecraft:oak_planks', 'minecraft:spruce_planks']]
+                    },
+                    flags: RECIPE_BOOK_NOTIFICATION | RECIPE_BOOK_HIGHLIGHT
+                },
+                {
+                    contents: {
+                        id: 1,
+                        display: {
+                            type: 'minecraft:furnace',
+                            ingredient: { type: 'minecraft:tag', items: { tag: 'minecraft:logs' } },
+                            fuel: { type: 'minecraft:any_fuel' },
+                            result: { type: 'minecraft:item_stack', stack: { item: 7, count: 1 } },
+                            craftingStation: { type: 'minecraft:item', item: 'minecraft:furnace' },
+                            duration: 200,
+                            experience: 0.25
+                        },
+                        group: null,
+                        category: 'minecraft:furnace_misc',
+                        craftingRequirements: null
+                    },
+                    flags: 0
+                }
+            ],
+            replace: true
+        },
+        {
+            entries: [
+                {
+                    contents: {
+                        id: 9,
+                        display: {
+                            type: 'minecraft:crafting_shapeless',
+                            ingredients: [
+                                { type: 'minecraft:tag', items: ['minecraft:leather_helmet'] },
+                                {
+                                    type: 'minecraft:only_with_component',
+                                    display: { type: 'minecraft:tag', items: ['minecraft:red_dye'] },
+                                    component: 'minecraft:dye'
+                                }
+                            ],
+                            result: {
+                                type: 'minecraft:dyed',
+                                dye: { type: 'minecraft:item', item: 'minecraft:red_dye' },
+                                target: { type: 'minecraft:with_any_potion', display: { type: 'minecraft:empty' } }
+                            },
+                            craftingStation: {
+                                type: 'minecraft:composite',
+                                contents: [
+                                    {
+                                        type: 'minecraft:with_remainder',
+                                        input: { type: 'minecraft:item', item: 'minecraft:milk_bucket' },
+                                        remainder: { type: 'minecraft:item', item: 'minecraft:bucket' }
+                                    }
+                                ]
+                            }
+                        },
+                        group: 0,
+                        category: 'minecraft:crafting_misc',
+                        craftingRequirements: []
+                    },
+                    flags: RECIPE_BOOK_NOTIFICATION
+                }
+            ],
+            replace: false
+        }
+    ),
+    sample(RecipeBookRemove, { recipes: [0, 7, 300] }),
+    sample(RecipeBookSettings, {
+        crafting: { open: true, filtering: false },
+        furnace: { open: false, filtering: true },
+        blastFurnace: { open: false, filtering: false },
+        smoker: { open: true, filtering: true }
+    }),
+    sample(
+        PlaceGhostRecipe,
+        {
+            window: 3,
+            recipe: {
+                type: 'minecraft:smithing',
+                template: { type: 'minecraft:tag', items: ['minecraft:coast_armor_trim_smithing_template'] },
+                base: { type: 'minecraft:tag', items: { tag: 'minecraft:trimmable_armor' } },
+                addition: { type: 'minecraft:tag', items: { tag: 'minecraft:trim_materials' } },
+                result: {
+                    type: 'minecraft:smithing_trim',
+                    base: { type: 'minecraft:tag', items: { tag: 'minecraft:trimmable_armor' } },
+                    material: { type: 'minecraft:tag', items: { tag: 'minecraft:trim_materials' } },
+                    pattern: 'minecraft:coast'
+                },
+                craftingStation: { type: 'minecraft:item', item: 'minecraft:smithing_table' }
+            }
+        },
+        {
+            window: 0,
+            recipe: {
+                type: 'minecraft:stonecutter',
+                input: { type: 'minecraft:tag', items: ['minecraft:stone'] },
+                result: { type: 'minecraft:item_stack', stack: { item: 1, count: 2 } },
+                craftingStation: { type: 'minecraft:item', item: 'minecraft:stonecutter' }
+            }
+        }
+    ),
+    sample(PlaceRecipe, { window: 2, recipe: 117, useMaxItems: true }),
+    sample(RecipeBookSeenRecipe, { recipe: 42 }),
+    sample(UpdateRecipes, {
+        propertySets: [
+            { id: 'minecraft:furnace_input', items: ['minecraft:iron_ore', 'minecraft:cobblestone'] },
+            { id: 'minecraft:smithing_template', items: [] }
+        ],
+        stonecutterRecipes: [
+            {
+                input: ['minecraft:stone'],
+                display: { type: 'minecraft:item_stack', stack: { item: 1, count: 2 } }
+            }
+        ]
+    }),
     // A location whose coordinates quantize exactly: one in each of the scale's units.
     sample(Interact, { entityId: 12, hand: JavaHand.Off, location: { x: 1, y: 0, z: -1 }, sneaking: true }),
     sample(SetHealth, { health: 20, food: 20, saturation: 5 }),
