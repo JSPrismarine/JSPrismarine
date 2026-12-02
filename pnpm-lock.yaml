@@ -8337,7 +8337,7 @@ snapshots:
 
   glob@15.0.0:
     dependencies:
-      minimatch: 11.0.9
+      minimatch: 11.0.10
       path-scurry: 4.1.0
 
   global-directory@5.0.0:
