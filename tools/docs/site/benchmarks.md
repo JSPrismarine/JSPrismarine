@@ -1,6 +1,6 @@
 ---
 title: Benchmarks
-description: JSPrismarine, Pumpkin and Bedrock Dedicated Server under one bot workload, with the method, every run's raw data and a history of each change.
+description: "How JSPrismarine runs next to Pumpkin and Bedrock Dedicated Server with the same players on each: CPU per player, memory and download speed."
 pageClass: is-wide
 aside: false
 outline: false

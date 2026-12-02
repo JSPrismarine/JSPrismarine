@@ -149,3 +149,30 @@ export const SCENARIO_TITLE: Record<ScenarioId, string> = {
  * these words, the units and the history. The page links them and `/llms.txt` lists them.
  */
 export const BENCHMARK_FILES = { csv: '/benchmarks.csv', json: '/benchmarks.json' } as const;
+
+/** One locale on the server and in every browser, so the hydrated numbers match the rendered ones. */
+export const number = (digits: number) =>
+    new Intl.NumberFormat('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits });
+
+const bytes = (value: number) =>
+    value >= 1024 ? `${number(1).format(value / 1024)} KiB` : `${number(0).format(value)} B`;
+const percent = (value: number) => `${number(value < 10 ? 1 : 0).format(value)}%`;
+const mib = (value: number) =>
+    value >= 1024 ? `${number(2).format(value / 1024)} GiB` : `${number(0).format(value)} MiB`;
+
+/** How the page and its link preview card print each figure. */
+export const FORMAT: Record<MetricId, (value: number) => string> = {
+    startupSeconds: (value) => `${number(1).format(value)} s`,
+    travelSeconds: (value) => `${number(1).format(value)} s`,
+    playKiBPerPlayerSecond: (value) => `${number(1).format(value)} KiB/s`,
+    playCpuPercentPerPlayer: percent,
+    playCpuPercent: percent,
+    idleRssMiB: mib,
+    peakRssMiB: mib,
+    idleCpuPercent: percent,
+    startupCpuSeconds: (value) => `${number(2).format(value)} s`,
+    columnsPerCpuSecond: (value) => number(value < 10 ? 1 : 0).format(value),
+    bytesPerColumn: bytes,
+    columns: (value) => number(0).format(value),
+    playColumns: (value) => number(0).format(value)
+};

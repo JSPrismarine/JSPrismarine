@@ -75,6 +75,8 @@ export interface CardContext {
     pages: readonly string[];
     /** The parity tracker's headline, Java's gameplay systems that match it, as its page shows it; undefined when no snapshot is staged. */
     parity?: { passed: number; tracked: number };
+    /** The benchmark page's headline figure, worded; undefined when the repository holds no results. */
+    benchmark?: { value: string; label: string };
     /** How many people the contributors page lists; undefined when GitHub could not be reached. */
     contributors?: number;
     /** A page's Markdown, as staged in the site folder. */
@@ -236,6 +238,7 @@ export function pageFigure(relativePath: string, context: CardContext): Figure |
             value: `${trackerPrimaryProgressPercent(context.parity.passed, context.parity.tracked)}%`,
             label: 'gameplay systems'
         };
+    if (relativePath === 'benchmarks.md' && context.benchmark) return context.benchmark;
     if (relativePath === 'contributors.md' && context.contributors) return count(context.contributors, 'contributor');
 
     const dated = pageDate(context.source(relativePath));

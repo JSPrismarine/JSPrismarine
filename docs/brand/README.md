@@ -242,7 +242,7 @@ about 400 pixels wide.
   the releases) and the section overviews, take the hero: the landing hero's forest slab, with a mono
   label and the title in display type at the top and the mark beside them. The label names the menu
   group that links the page, such as Status for the parity tracker. A figure the repository records,
-  such as the parity score, the latest version or a section's page count, is set large in accent in
+  such as the parity score, the latest version, JSPrismarine's memory on the benchmark page (counted, so it moves only when the code does) or a section's page count, is set large in accent in
   the lower left, with a mint label under it. A page with no figure sets its title and description
   there instead. The wordmark is in the lower right, clear of the domain label X lays over the lower
   left. The landing page's card repeats its headline.
