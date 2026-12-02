@@ -42,6 +42,9 @@ import { FURNACE_RESULT_SLOT, isCookingStation } from '../../../world/cooking';
 import type { HandlerLog, HandlerServices, InputContext } from '../../../player/context/HandlerContext';
 import type { InputLaneHandler } from '../../../player/context/SessionHandler';
 import { selectTrade } from './tradeScreen';
+import { BEACON_PAYMENT_SLOT } from '../../../inventory/beaconWindow';
+import { beaconChoiceRefusal, beaconEffectOfId, beaconLevelsIn, storeBeaconEffects } from '../../../world/beacon';
+import type { BeaconEffects } from '../../../world/beacon';
 import { refreshEnchantOptions } from '../../../enchantment/enchantingTable';
 import { LOOM_BANNER, LOOM_DYE, loomResultNamed } from '../../../crafting/loom';
 import {
@@ -124,6 +127,12 @@ const WORKSTATION = -1;
  * belonging to nothing.
  */
 const BLOCK_CONTAINER = -2;
+
+/**
+ * The slot a Bedrock beacon screen numbers its payment by, which the answer names when the server
+ * spends the payment itself. Unbacked by a capture: Dragonfly's beacon payment spends this slot.
+ */
+const BEDROCK_BEACON_PAYMENT_SLOT = 27;
 
 /**
  * A slot a request named: which store holds it and the index there, then the `Container Name`
@@ -596,6 +605,17 @@ export default class ItemStackRequestHandler implements InputLaneHandler<ItemSta
         // The same for a trader: its state moves only when the request that made the trade passed.
         const commits: Array<() => void> = [];
 
+        // The effects a beacon's screen chose, once its payment action passed, and what the
+        // request's consume steps spent of its payment.
+        let beaconChoice: BeaconEffects | null = null;
+        let beaconConsumed = 0;
+        const beaconPayment: Located = [
+            WORKSTATION,
+            BEACON_PAYMENT_SLOT,
+            ContainerUiId.BEACON_PAYMENT_CONTAINER,
+            BEDROCK_BEACON_PAYMENT_SLOT
+        ];
+
         // A craft whose request names no slot to spend is spent by the server, from the grid it
         // matched. The retail client at 1.26.52 names each one, but nothing says every client
         // does.
@@ -993,6 +1013,15 @@ export default class ItemStackRequestHandler implements InputLaneHandler<ItemSta
                     }
 
                     case ItemStackRequestActionType.CRAFTING_CONSUME_INPUT: {
+                        // A beacon's payment, spent by a step of the request that chose its
+                        // effects. What it spent is checked once every step has run.
+                        if (open?.screen === WindowTypes.BEACON) {
+                            const from = locate(action.source!);
+                            if (from === null || from[0] !== WORKSTATION) return deny('not a beacon payment slot');
+                            if (!take(from, action.count ?? 1)) return deny('the beacon payment slot holds too few');
+                            beaconConsumed += action.count ?? 1;
+                            break;
+                        }
                         if (autoCraftPlan !== null) {
                             const from = locate(action.source!);
                             if (
@@ -1126,8 +1155,31 @@ export default class ItemStackRequestHandler implements InputLaneHandler<ItemSta
                         // Nothing to move: the break itself is handled where the block is.
                         break;
 
+                    case ItemStackRequestActionType.BEACON_PAYMENT: {
+                        // The beacon's screen confirming a choice of effects, which the stack in
+                        // its payment slot pays for, under the rules a Java client's Set Beacon
+                        // is held to. It is checked against the payment as the request found it,
+                        // since another of its steps may spend it.
+                        if (open?.screen !== WindowTypes.BEACON) return deny('no beacon is open');
+                        const primary = beaconEffectOfId(action.primaryEffect ?? 0);
+                        const secondary = beaconEffectOfId(action.secondaryEffect ?? 0);
+                        if (primary === undefined || secondary === undefined) {
+                            return deny(`no status effect has id ${action.primaryEffect} or ${action.secondaryEffect}`);
+                        }
+                        const choice = { primary, secondary };
+                        const levels = beaconLevelsIn(
+                            services.content.world.blockWorld,
+                            context.session.getWorld(),
+                            blockPositionOf(open.position)
+                        );
+                        const refusal = beaconChoiceRefusal(before.inputs[BEACON_PAYMENT_SLOT] ?? null, choice, levels);
+                        if (refusal !== undefined) return deny(`the beacon refuses the choice: ${refusal}`);
+                        beaconChoice = choice;
+                        break;
+                    }
+
                     default:
-                        // Beacons and the rest - read so the packet stays aligned, refused
+                        // Lab tables and the rest - read so the packet stays aligned, refused
                         // because acting on half of one would be worse than not acting.
                         return deny(`action type ${action.type} is not acted on`);
                 }
@@ -1152,6 +1204,22 @@ export default class ItemStackRequestHandler implements InputLaneHandler<ItemSta
 
         // A craft whose steps spent less than it costs would hand the result over for less.
         if (unpaid()) return deny('the craft was not paid for in full');
+
+        // A beacon's choice costs one payment item, whichever step spends it. A request whose
+        // steps spent none has it spent here. One that spent more, or consumed a payment for no
+        // choice, is refused.
+        if (beaconChoice === null && beaconConsumed > 0) return deny('a beacon payment was spent on no choice');
+        if (beaconChoice !== null && open !== undefined) {
+            const spent =
+                (before.inputs[BEACON_PAYMENT_SLOT]?.getAmount() ?? 0) -
+                (open.inputs[BEACON_PAYMENT_SLOT]?.getAmount() ?? 0);
+            if (spent > 1) return deny(`the beacon payment slot spent ${spent}`);
+            if (spent < 1 && !take(beaconPayment, 1)) return deny('the beacon payment was not paid');
+            const choice = beaconChoice;
+            const world = context.session.getWorld();
+            const at = blockPositionOf(open.position);
+            commits.push(() => storeBeaconEffects(world, at, choice));
+        }
 
         // Written back only now, because everything up to here could still have been refused and
         // a refusal has to leave the block holding what it held.
