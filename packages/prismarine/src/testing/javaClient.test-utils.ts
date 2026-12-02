@@ -50,6 +50,11 @@ export const javaClient = async (port: number) => {
             const bytes = framed(compression === undefined ? packet : compressFrame(packet, compression));
             socket.write(cipher === undefined ? bytes : cipher.out.update(bytes));
         },
+        /** Sends a packet's bytes as they are, id first, for a packet the server's layouts would not write. */
+        sendPacket: (packet: Buffer): void => {
+            const bytes = framed(compression === undefined ? packet : compressFrame(packet, compression));
+            socket.write(cipher === undefined ? bytes : cipher.out.update(bytes));
+        },
         /** The next packet, which must be `definition`. */
         receive: async <D extends JavaPacketDefinition>(definition: D): Promise<JavaPayload<D>> => {
             const { id, body } = await next();
