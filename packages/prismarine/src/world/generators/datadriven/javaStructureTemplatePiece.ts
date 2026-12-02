@@ -406,19 +406,26 @@ export class TemplatePiece implements StructurePiece {
         return this.options.store.template(this.options.template) !== undefined;
     }
 
-    /** @inheritDoc */
-    public place(chunkWriter: StructureWriter, random: RandomSource): void {
+    /**
+     * Places the template, as Java's `StructureTemplate.placeInWorld` does.
+     *
+     * @returns Whether the template is there to place, which is what Java's pool element answers
+     *   and what stops a jigsaw list at a missing member.
+     *
+     * @javaSee StructureTemplate.placeInWorld
+     */
+    public place(chunkWriter: StructureWriter, random: RandomSource): boolean {
         let writer = chunkWriter;
         if (this.options.wholeFromCenterChunk === true) {
             const [centerX, centerY, centerZ] = boxCenter(this.boundingBox);
             const chunk = chunkWriter.chunkBox;
-            if (chunk !== undefined && !boxContains(chunk, centerX, centerY, centerZ)) return;
+            if (chunk !== undefined && !boxContains(chunk, centerX, centerY, centerZ)) return true;
             // The post-placement step writes past the template, as far as Java's region reaches.
             writer = chunkWriter.widened?.(inflated(this.boundingBox, WHOLE_PIECE_REACH)) ?? chunkWriter;
         }
         const variant = this.paletteVariant();
         const prepared = this.options.store.prepared(this.options.template, this.options.placement, variant);
-        if (prepared === undefined) return;
+        if (prepared === undefined) return false;
 
         const [originX, originY, originZ] = this.options.position;
         const named = this.options.store.processors(this.options.processors);
@@ -546,6 +553,7 @@ export class TemplatePiece implements StructurePiece {
             }
             action(this, writer, random, postPlacementAction.data);
         }
+        return true;
     }
 
     /**

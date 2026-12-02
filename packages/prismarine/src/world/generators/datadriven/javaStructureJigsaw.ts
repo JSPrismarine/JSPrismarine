@@ -14,9 +14,10 @@ import type {
     PlacedPiece,
     PoolElement,
     RandomSource,
-    Rotation
+    Rotation,
+    TemplatePosition
 } from '@jsprismarine/structures';
-import { createLegacyRandom, parsePoolAliases, startJigsaw } from '@jsprismarine/structures';
+import { createLegacyRandom, parsePoolAliases, poolElementCorner, startJigsaw } from '@jsprismarine/structures';
 
 import { sampleStructureHeight } from './javaStructureHeight';
 import type { StructureBuildContext, StructureBuilder, StructureLayout } from './javaStructureStarts';
@@ -162,14 +163,24 @@ export class FeaturePiece implements StructurePiece {
         this.junctions = options.junctions;
     }
 
-    /** @inheritDoc */
-    public place(writer: StructureWriter): void {
+    /**
+     * Runs the feature, answering whether it placed, as Java's `FeaturePoolElement.place` does.
+     *
+     * @javaSource FeaturePoolElement.place
+     */
+    public place(writer: StructureWriter): boolean {
         const [x, y, z] = this.position;
-        writer.placeFeature?.(this.feature, x, y, z);
+        return writer.placeFeature?.(this.feature, x, y, z) ?? true;
     }
 }
 
 registerStructurePieceFieldsCodec<FeaturePiece>('jigsaw-feature', FeaturePiece.prototype);
+
+/** What a list holds once its inner lists are flattened: templates and features. */
+type ListMember = TemplatePiece | FeaturePiece;
+
+const isListMember = (piece: StructurePiece): piece is ListMember =>
+    piece instanceof TemplatePiece || piece instanceof FeaturePiece;
 
 /**
  * A jigsaw list element: its members placed at one position, in list order, as one piece.
@@ -186,7 +197,7 @@ export class ListPiece implements StructurePiece {
 
     public constructor(
         public readonly boundingBox: BoundingBox,
-        public readonly members: readonly StructurePiece[],
+        public readonly members: readonly ListMember[],
         options: {
             readonly groundLevelDelta: number;
             readonly ignoresTerrainAdaptation: boolean;
@@ -198,9 +209,13 @@ export class ListPiece implements StructurePiece {
         this.junctions = options.junctions;
     }
 
-    /** @inheritDoc */
-    public place(writer: StructureWriter, random: RandomSource): void {
-        for (const member of this.members) member.place(writer, random);
+    /**
+     * Places the members in order and stops at the first that fails, keeping what the earlier
+     * ones wrote, as Java's list does.
+     */
+    public place(writer: StructureWriter, random: RandomSource): boolean {
+        for (const member of this.members) if (!member.place(writer, random)) return false;
+        return true;
     }
 }
 
@@ -225,7 +240,7 @@ registerStructurePieceTransferCodec<ListPiece>({
         };
         return new ListPiece(
             plan.boundingBox,
-            plan.members.map((member) => structurePieceFromPlan(member, context)),
+            plan.members.map((member) => structurePieceFromPlan(member, context)).filter(isListMember),
             plan
         );
     }
@@ -249,7 +264,17 @@ const piecesOf = (placed: PlacedPiece, context: StructureBuildContext): Structur
     };
 
     if (element.type === 'minecraft:list_pool_element') {
-        const members = (element.elements ?? []).flatMap((member) => memberPieceOf(member, placed, context));
+        // Every member is placed from the list's own template position, the block its box was
+        // turned about, which sits off the box's corner by the list's corner.
+        const corner = poolElementCorner(element, rawSizeOf(context), placed.rotation) ?? [0, 0, 0];
+        const blockZero: TemplatePosition = [
+            placed.position[0] - corner[0],
+            placed.position[1] - corner[1],
+            placed.position[2] - corner[2]
+        ];
+        const members = (element.elements ?? []).flatMap((member) =>
+            memberPieceOf(member, blockZero, placed.rotation, context)
+        );
         return members.length === 0 ? [] : [new ListPiece(placed.boundingBox, members, adaptation)];
     }
     if (element.type === 'minecraft:feature_pool_element') {
@@ -258,33 +283,49 @@ const piecesOf = (placed: PlacedPiece, context: StructureBuildContext): Structur
 
     const location = element.location;
     if (location === undefined) return [];
-    const piece = templatePieceOf(element, location, placed, context, {
+    const piece = templatePieceOf(element, location, placed.position, placed.rotation, context, {
         ...adaptation,
         boundingBox: placed.boundingBox
     });
     return piece.isPresent ? [piece] : [];
 };
 
-/** One member of a list element, placed where the list is and turned the way it is. */
-const memberPieceOf = (element: PoolElement, placed: PlacedPiece, context: StructureBuildContext): StructurePiece[] => {
+/** A template's size as saved, before any turn. */
+const rawSizeOf =
+    (context: StructureBuildContext) =>
+    (location: string): TemplatePosition | undefined =>
+        context.templates.size(location, {});
+
+/**
+ * One member of a list element, placed from the list's template position and turned the way it
+ * is, so members of different sizes each start at their own turned corner.
+ */
+const memberPieceOf = (
+    element: PoolElement,
+    blockZero: TemplatePosition,
+    rotation: Rotation,
+    context: StructureBuildContext
+): ListMember[] => {
     // A list may hold lists. Java's `ListPoolElement.place` places each member in turn, so an
     // inner list's members go in where the inner list stands, in its order.
     if (element.type === 'minecraft:list_pool_element') {
-        return (element.elements ?? []).flatMap((member) => memberPieceOf(member, placed, context));
+        return (element.elements ?? []).flatMap((member) => memberPieceOf(member, blockZero, rotation, context));
     }
     if (element.type === 'minecraft:feature_pool_element') {
         return element.feature === undefined
             ? []
             : [
-                  new FeaturePiece(element.feature, placed.position, {
+                  new FeaturePiece(element.feature, blockZero, {
                       groundLevelDelta: GROUND_LEVEL_DELTA,
                       ignoresTerrainAdaptation: true
                   })
               ];
     }
     const location = element.location;
-    if (location === undefined) return [];
-    const piece = templatePieceOf(element, location, placed, context, {});
+    const corner = poolElementCorner(element, rawSizeOf(context), rotation);
+    if (location === undefined || corner === undefined) return [];
+    const position: TemplatePosition = [blockZero[0] + corner[0], blockZero[1] + corner[1], blockZero[2] + corner[2]];
+    const piece = templatePieceOf(element, location, position, rotation, context, {});
     return piece.isPresent ? [piece] : [];
 };
 
@@ -292,15 +333,16 @@ const memberPieceOf = (element: PoolElement, placed: PlacedPiece, context: Struc
 const templatePieceOf = (
     element: PoolElement,
     location: string,
-    placed: PlacedPiece,
+    position: TemplatePosition,
+    rotation: Rotation,
     context: StructureBuildContext,
     extra: Pick<TemplatePieceOptions, 'boundingBox' | 'groundLevelDelta' | 'ignoresTerrainAdaptation' | 'junctions'>
 ): TemplatePiece =>
     new TemplatePiece({
         store: context.templates,
         template: location,
-        position: placed.position,
-        placement: { rotation: placed.rotation },
+        position,
+        placement: { rotation },
         ...extra,
         terrainMatching: element.projection === 'terrain_matching',
         // Java's `SinglePoolElement.getSettings` keeps a pool element's saved shapes.

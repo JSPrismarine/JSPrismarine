@@ -95,6 +95,7 @@ export {
     parsePoolAliases,
     parseTemplatePool,
     rotateDirection,
+    poolElementCorner,
     startJigsaw,
     type BoundingBox,
     type Direction,
