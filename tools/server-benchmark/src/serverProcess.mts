@@ -33,6 +33,8 @@ export class ServerProcess {
     private readonly spec: LaunchSpec;
     private readonly child: ChildProcess;
     private output = '';
+    /** Characters of output received in all, of which {@link output} keeps the last 64 KiB. */
+    private received = 0;
     private exited: { code: number | string } | undefined;
     public readonly startedAt = performance.now();
 
@@ -51,7 +53,9 @@ export class ServerProcess {
         const append = (chunk: Buffer) => {
             log.write(chunk);
             // Only the tail is searched; a long run must not hold its whole log in memory.
-            this.output = (this.output + chunk.toString('utf8')).slice(-64 * 1024);
+            const text = chunk.toString('utf8');
+            this.received += text.length;
+            this.output = (this.output + text).slice(-64 * 1024);
         };
         this.child.stdout?.on('data', append);
         this.child.stderr?.on('data', append);
@@ -92,6 +96,30 @@ export class ServerProcess {
     /** Types one console command. */
     public command(line: string): void {
         this.child.stdin?.write(`${line}\n`);
+    }
+
+    /**
+     * Types a console command and waits for the first line of output after it that matches.
+     * Throws when the server exits or the timeout passes first.
+     * @returns The match.
+     */
+    public async ask(line: string, answer: RegExp, timeoutMs: number): Promise<RegExpExecArray> {
+        const from = this.received;
+        this.command(line);
+        const deadline = performance.now() + timeoutMs;
+        for (;;) {
+            // Where the output after the command starts in the tail the process keeps.
+            const after = this.output.slice(Math.max(0, from - (this.received - this.output.length)));
+            const match = after
+                .split('\n')
+                .map((text) => answer.exec(text))
+                .find((found) => found !== null);
+            if (match !== undefined) return match;
+            if (this.exited) throw new Error(`the server exited with ${this.exited.code} before it answered ${line}`);
+            if (performance.now() > deadline)
+                throw new Error(`the server did not answer ${line} in ${timeoutMs / 1000} s`);
+            await sleep(50);
+        }
     }
 
     /**

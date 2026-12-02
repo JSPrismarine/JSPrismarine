@@ -57,7 +57,30 @@ export interface PhaseMeasurement {
      * was recorded.
      */
     readonly actions?: Readonly<Record<string, number>>;
+    /**
+     * The generation tasks the server ran during the phase, for a server that reports them, which
+     * only JSPrismarine does. Absent for the others and in files written before it was recorded.
+     */
+    readonly generation?: GenerationCounts;
 }
+
+/** What JSPrismarine's `/debug generation` reports: generation tasks by status since it started. */
+export interface GenerationCounts {
+    /** Tasks by chunk status, such as `terrain` and `features`. */
+    readonly tasks: Readonly<Record<string, number>>;
+    /** Tasks a worker ran without the native worldgen library, on the TypeScript fallback. */
+    readonly withoutNativeKernel: number;
+}
+
+/** The counts `after` holds beyond `before`, which a phase measures from two reports. */
+export const generationDelta = (before: GenerationCounts, after: GenerationCounts): GenerationCounts => ({
+    tasks: Object.fromEntries(
+        Object.entries(after.tasks)
+            .map(([status, count]) => [status, count - (before.tasks[status] ?? 0)] as const)
+            .filter(([, count]) => count > 0)
+    ),
+    withoutNativeKernel: after.withoutNativeKernel - before.withoutNativeKernel
+});
 
 /** One server, one scenario, one round. */
 export interface RunResult {

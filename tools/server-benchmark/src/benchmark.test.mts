@@ -4,9 +4,10 @@ import path from 'node:path';
 
 import { beforeAll, describe, expect, it } from 'vitest';
 
-import { busyCoresBetween, roundOrder, runOnce, stepTarget } from './benchmark.mts';
+import { busyCoresBetween, fallbackReason, roundOrder, runOnce, stepTarget } from './benchmark.mts';
 import { PLAY_BEHAVIORS } from './fleet.mts';
-import { SERVERS } from './servers.mts';
+import { generationDelta } from './results.mts';
+import { SERVERS, buildJspExecutable, parseGenerationCounts, useJspExecutable } from './servers.mts';
 
 import type { RunResult } from './results.mts';
 
@@ -22,6 +23,39 @@ describe('roundOrder', () => {
         for (const position of [0, 1, 2]) {
             expect(new Set(orders.map((order) => order[position]))).toEqual(new Set(servers));
         }
+    });
+});
+
+describe('generation counts', () => {
+    const report = parseGenerationCounts('{"tasks":{"terrain":12,"features":7},"withoutNativeKernel":0}');
+
+    it('reads what /debug generation prints and refuses anything else', () => {
+        expect(report).toEqual({ tasks: { terrain: 12, features: 7 }, withoutNativeKernel: 0 });
+        expect(() => parseGenerationCounts('{"tasks":{"terrain":"12"},"withoutNativeKernel":0}')).toThrow();
+        expect(() => parseGenerationCounts('{"tasks":{}}')).toThrow();
+    });
+
+    it('gives a phase the tasks it added, leaving out the statuses it ran none of', () => {
+        const later = { tasks: { terrain: 20, features: 7, full: 3 }, withoutNativeKernel: 2 };
+        expect(generationDelta(report, later)).toEqual({ tasks: { terrain: 8, full: 3 }, withoutNativeKernel: 2 });
+    });
+
+    it('fails a run whose generation fell back to TypeScript in any phase', () => {
+        const phase = (withoutNativeKernel: number) => ({
+            wallMs: 1,
+            cpuMs: 1,
+            columns: 0,
+            columnPackets: 0,
+            sections: 0,
+            bytesReceived: 0,
+            stepsTimedOut: 0,
+            generation: { tasks: { terrain: 4 }, withoutNativeKernel }
+        });
+        expect(fallbackReason(null)).toBeUndefined();
+        expect(fallbackReason({ join: phase(0), travel: phase(0), idle: phase(0) })).toBeUndefined();
+        expect(fallbackReason({ join: phase(0), travel: phase(3), idle: phase(0), play: phase(1) })).toMatch(
+            /^4 generation tasks ran without the native worldgen library/
+        );
     });
 });
 
@@ -65,7 +99,7 @@ describe('stepTarget', () => {
     });
 });
 
-// Starts a real JSPrismarine server from the built packages and joins a bot. It measures nothing
+// Compiles the Bun AOT executable, starts it and joins a bot. It measures nothing
 // the assertions depend on, but its run time depends on the machine, so CI leaves it out.
 describe('runOnce against JSPrismarine', { tags: ['performance'] }, () => {
     let result: RunResult;
@@ -73,6 +107,7 @@ describe('runOnce against JSPrismarine', { tags: ['performance'] }, () => {
     beforeAll(async () => {
         const workDir = mkdtempSync(path.join(tmpdir(), 'jsp-server-benchmark-test-'));
         try {
+            useJspExecutable(buildJspExecutable(path.join(workDir, 'stage'), () => {}));
             result = await runOnce({
                 server: SERVERS['jsprismarine-raknet'],
                 scenario: {
@@ -104,7 +139,7 @@ describe('runOnce against JSPrismarine', { tags: ['performance'] }, () => {
         } finally {
             rmSync(workDir, { recursive: true, force: true });
         }
-    }, 300_000);
+    }, 600_000);
 
     it('finishes every phase with the bot joined', () => {
         expect(result.error).toBeUndefined();
@@ -124,6 +159,11 @@ describe('runOnce against JSPrismarine', { tags: ['performance'] }, () => {
             break: expect.any(Number)
         });
         expect(result.phases?.idle.actions).toEqual({});
+    });
+
+    it('reads the generation tasks at every phase boundary, none of them on the fallback', () => {
+        expect(result.phases?.travel.generation?.withoutNativeKernel).toBe(0);
+        expect(result.phases?.play?.generation).toEqual(expect.objectContaining({ withoutNativeKernel: 0 }));
     });
 
     it('samples the memory of the server process', () => {

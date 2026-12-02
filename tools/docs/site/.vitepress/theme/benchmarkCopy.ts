@@ -123,6 +123,13 @@ export const METRIC_TEXT = {
         explain:
             'Distinct chunk columns the bots received while traveling. The travel figures compare like with like only where these are close.'
     },
+    playColumnsPerCpuSecond: {
+        group: 'deep',
+        label: 'Chunks per CPU second while playing',
+        question: 'What does new terrain cost while players walk into it?',
+        explain:
+            'Chunk columns the bots received while they walked, divided by the CPU time the server used meanwhile. Unlike CPU per player, it does not depend on how far the walks happened to reach.'
+    },
     playColumns: {
         group: 'deep',
         label: 'Chunks delivered while playing',
@@ -174,5 +181,6 @@ export const FORMAT: Record<MetricId, (value: number) => string> = {
     columnsPerCpuSecond: (value) => number(value < 10 ? 1 : 0).format(value),
     bytesPerColumn: bytes,
     columns: (value) => number(0).format(value),
+    playColumnsPerCpuSecond: (value) => number(value < 10 ? 1 : 0).format(value),
     playColumns: (value) => number(0).format(value)
 };

@@ -35,6 +35,13 @@ A run has five phases:
    runs after idle so the idle figures stay comparable with files written before it existed.
    `--play 0` leaves it out.
 
+At each phase boundary the harness also types `debug generation` into JSPrismarine's console,
+which answers with the generation tasks it has run, by status, and how many ran without the
+native worldgen library. Each phase records the tasks it added, so a results file says how many
+terrain tiles and feature passes each delivered column cost. A JSPrismarine run in which any task
+ran without the library fails: its figures would measure the TypeScript fallback, not the server
+users run.
+
 The harness reads the CPU time of the server's whole process tree at each phase boundary, samples
 its resident memory throughout, and counts the chunks and bytes the bots receive and the moves,
 turns and breaks they send. The bots tick on a timer of their own, so every server is given the same
@@ -58,13 +65,16 @@ measure the other two.
 pnpm --filter @jsprismarine/bedrock-data run fetch:sources
 pnpm --filter @jsprismarine/bedrock-data run ensure:worldgen        # JSPrismarine's terrain; needs a JDK
 pnpm --filter @jsprismarine/bedrock-data run ensure:bedrock-pack
-pnpm exec turbo run build --filter=@jsprismarine/server --filter=@jsprismarine/client
+pnpm exec turbo run build --filter=@jsprismarine/client
 pnpm run bench:servers
 ```
 
-JSPrismarine runs from that build on Node.js unless `--jsp-executable <file>` names a packaged
-executable. CI passes the Bun AOT build of the measured commit, which
-`.github/scripts/build-aot.mjs` compiles, because that is what users run. The harness starts the
+JSPrismarine always runs as the Bun AOT executable, because that is what users run, and the
+same code under Node.js spends its CPU differently. CI passes the one its nightly workflow built
+for the measured commit with `--jsp-executable <file>`. Without that option the harness compiles
+one from the checkout with `.github/scripts/build-aot.mjs` and the build metadata
+`.github/scripts/set-build-metadata.mjs` gives the benchmark channel, which needs
+[Bun](https://bun.sh) on the `PATH`. The harness starts the
 executable once on a flat world of its own before the first measured run, so the data it carries is
 unpacked and every measured start finds the directory warm.
 
