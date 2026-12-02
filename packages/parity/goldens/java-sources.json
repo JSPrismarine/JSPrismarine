@@ -287,6 +287,7 @@
         "ClientboundRecipeBookSettingsPacket.STREAM_CODEC": "net/minecraft/network/protocol/game/ClientboundRecipeBookSettingsPacket.STREAM_CODEC",
         "ClientboundRegistryDataPacket.STREAM_CODEC": "net/minecraft/network/protocol/configuration/ClientboundRegistryDataPacket.STREAM_CODEC",
         "ClientboundRemoveEntitiesPacket.STREAM_CODEC": "net/minecraft/network/protocol/game/ClientboundRemoveEntitiesPacket.STREAM_CODEC",
+        "ClientboundRemoveMobEffectPacket.STREAM_CODEC": "net/minecraft/network/protocol/game/ClientboundRemoveMobEffectPacket.STREAM_CODEC",
         "ClientboundResetScorePacket.STREAM_CODEC": "net/minecraft/network/protocol/game/ClientboundResetScorePacket.STREAM_CODEC",
         "ClientboundResourcePackPopPacket.STREAM_CODEC": "net/minecraft/network/protocol/common/ClientboundResourcePackPopPacket.STREAM_CODEC",
         "ClientboundResourcePackPushPacket.STREAM_CODEC": "net/minecraft/network/protocol/common/ClientboundResourcePackPushPacket.STREAM_CODEC",
@@ -330,6 +331,7 @@
         "ClientboundUpdateAttributesPacket$AttributeSnapshot.MODIFIER_STREAM_CODEC": "net/minecraft/network/protocol/game/ClientboundUpdateAttributesPacket$AttributeSnapshot.MODIFIER_STREAM_CODEC",
         "ClientboundUpdateAttributesPacket$AttributeSnapshot.STREAM_CODEC": "net/minecraft/network/protocol/game/ClientboundUpdateAttributesPacket$AttributeSnapshot.STREAM_CODEC",
         "ClientboundUpdateEnabledFeaturesPacket.STREAM_CODEC": "net/minecraft/network/protocol/configuration/ClientboundUpdateEnabledFeaturesPacket.STREAM_CODEC",
+        "ClientboundUpdateMobEffectPacket.write": "net/minecraft/network/protocol/game/ClientboundUpdateMobEffectPacket.write(Lnet/minecraft/network/RegistryFriendlyByteBuf;)V",
         "ClientboundUpdateRecipesPacket.STREAM_CODEC": "net/minecraft/network/protocol/game/ClientboundUpdateRecipesPacket.STREAM_CODEC",
         "ClientboundUpdateTagsPacket.STREAM_CODEC": "net/minecraft/network/protocol/common/ClientboundUpdateTagsPacket.STREAM_CODEC",
         "ClientIntentionPacket.STREAM_CODEC": "net/minecraft/network/protocol/handshake/ClientIntentionPacket.STREAM_CODEC",
@@ -742,6 +744,7 @@
         "LivingEntity.onClimbable": "net/minecraft/world/entity/LivingEntity.onClimbable()Z",
         "LivingEntity.playBlockFallSound": "net/minecraft/world/entity/LivingEntity.playBlockFallSound()V",
         "LivingEntity.pushEntities": "net/minecraft/world/entity/LivingEntity.pushEntities()V",
+        "LivingEntity.SPEED_MODIFIER_SPRINTING": "net/minecraft/world/entity/LivingEntity.SPEED_MODIFIER_SPRINTING",
         "LivingEntity.startSleeping": "net/minecraft/world/entity/LivingEntity.startSleeping(Lnet/minecraft/core/BlockPos;)Z",
         "LivingEntity.stopSleeping": "net/minecraft/world/entity/LivingEntity.stopSleeping()V",
         "LivingEntity.tick": "net/minecraft/world/entity/LivingEntity.tick()V",
@@ -1881,6 +1884,9 @@
             "26.3": "sha256:4b4a4b6eea24e5d53212479e571c2a6006afdce49b61ebcdafe8974680eb3da2",
             "26.4-pre-1": "sha256:4b4a4b6eea24e5d53212479e571c2a6006afdce49b61ebcdafe8974680eb3da2"
         },
+        "net/minecraft/network/protocol/game/ClientboundRemoveMobEffectPacket.STREAM_CODEC": {
+            "26.3": "sha256:d6f0170f891674b450e59aabaf2f94986396b44fcde680ee599358b89599373e"
+        },
         "net/minecraft/network/protocol/game/ClientboundResetScorePacket.STREAM_CODEC": {
             "26.3": "sha256:f93096d35a972647df2b6fe5c9e8c07a6fb1d85abcf51412dd3c60623885c10d",
             "26.4-pre-1": "sha256:f93096d35a972647df2b6fe5c9e8c07a6fb1d85abcf51412dd3c60623885c10d"
@@ -2028,6 +2034,9 @@
         "net/minecraft/network/protocol/game/ClientboundUpdateAttributesPacket$AttributeSnapshot.STREAM_CODEC": {
             "26.3": "sha256:e93754a39de79b81b88ce66f591f7daf3d85ed590262da14ef630774e131f68a",
             "26.4-pre-1": "sha256:e93754a39de79b81b88ce66f591f7daf3d85ed590262da14ef630774e131f68a"
+        },
+        "net/minecraft/network/protocol/game/ClientboundUpdateMobEffectPacket.write(Lnet/minecraft/network/RegistryFriendlyByteBuf;)V": {
+            "26.3": "sha256:37cb0eb1950cc343f8c649cc3f07cbd86ca79bb5ed3a30e7cb938f4d7e47a1f8"
         },
         "net/minecraft/network/protocol/game/ClientboundUpdateRecipesPacket.STREAM_CODEC": {
             "26.3": "sha256:516269f26bc85b8bd5f49b80009b9a0cb9301de06c997b048ce2d60da7169ac7",
@@ -3870,6 +3879,9 @@
         "net/minecraft/world/entity/LivingEntity.pushEntities()V": {
             "26.3": "sha256:56a72606c8b317f94313c33ea741030925865b92ef4f55d6acd6ab05e086b761",
             "26.4-pre-1": "sha256:56a72606c8b317f94313c33ea741030925865b92ef4f55d6acd6ab05e086b761"
+        },
+        "net/minecraft/world/entity/LivingEntity.SPEED_MODIFIER_SPRINTING": {
+            "26.3": "sha256:d06b3c170a6112bc32d263a1b8639515c5f1cda60cc0e76e7740dc1f0ec22f11"
         },
         "net/minecraft/world/entity/LivingEntity.startSleeping(Lnet/minecraft/core/BlockPos;)Z": {
             "26.3": "sha256:46878192298f0e6a721fa2abc0ce5373f7dd2e51720a640d86d1c1494ee1cd65",

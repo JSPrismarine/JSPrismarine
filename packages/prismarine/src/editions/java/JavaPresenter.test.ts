@@ -22,11 +22,13 @@ import type { WorldSystems } from '../../world/WorldSystems';
 import type PlayerSession from '../../player/PlayerSession';
 import type { OpenBlockContainer } from '../../player/PlayerSession';
 import { Item } from '../../item/Item';
+import { Attribute, AttributeIds } from '@jsprismarine/protocol/bedrock/wire/structures/Attribute';
 import type { ShownBossBar, ShownMessage, ShownSound } from '../../player/presenter/SessionPresenter';
 import type { ShownEntity, ShownEntityFacts } from '../../world/ShownActor';
 import {
     AddEntity,
     JavaAbilityFlag,
+    JavaMobEffectFlag,
     JavaBossBarColor,
     JavaBossBarOverlay,
     JavaBossEventOperation,
@@ -1589,6 +1591,107 @@ describe('tab list game modes', () => {
             },
             { flags: JavaAbilityFlag.Flying | JavaAbilityFlag.MayFly, flyingSpeed: 0.05, walkingSpeed: 0.1 }
         ]);
+    });
+
+    describe('attributes and effects', () => {
+        const record = () => {
+            const sent: { name: string; value: unknown }[] = [];
+            const java = new JavaPresenter((definition, value) => void sent.push({ name: definition.name, value }), 7n);
+            return { sent, java };
+        };
+        const movement = new Attribute({ name: AttributeIds.Movement, min: 0, max: 1024, def: 0.1, value: 0.1 });
+        const health = new Attribute({ name: AttributeIds.Health, min: 0, max: 24, def: 20, value: 17 });
+        const speed = {
+            id: 'minecraft:speed',
+            amplifier: 1,
+            durationTicks: 600,
+            ambient: false,
+            showParticles: true,
+            showIcon: true
+        };
+
+        it("sends its own speed with Speed's and the sprint's modifiers, and its maximum health", async () => {
+            const { sent, java } = record();
+
+            await java.showAttributes(7n, [movement, health], { effects: [speed], sprinting: true });
+
+            expect(sent).toEqual([
+                {
+                    name: 'Update Attributes',
+                    value: {
+                        entityId: 7,
+                        attributes: [
+                            {
+                                attribute: 'minecraft:movement_speed',
+                                base: 0.1,
+                                modifiers: [
+                                    {
+                                        id: 'minecraft:effect.speed',
+                                        amount: 0.20000000298023224 * 2,
+                                        operation: 'add_multiplied_total'
+                                    },
+                                    {
+                                        id: 'minecraft:sprinting',
+                                        amount: 0.30000001192092896,
+                                        operation: 'add_multiplied_total'
+                                    }
+                                ]
+                            },
+                            { attribute: 'minecraft:max_health', base: 24, modifiers: [] }
+                        ]
+                    }
+                }
+            ]);
+        });
+
+        it("sends no other entity's attributes, and nothing for attributes Java has no packet for", async () => {
+            const { sent, java } = record();
+            const hunger = new Attribute({ name: AttributeIds.PlayerHunger, min: 0, max: 20, def: 20, value: 20 });
+
+            await java.showAttributes(9n, [movement]);
+            await java.showAttributes(7n, [hunger]);
+
+            expect(sent).toEqual([]);
+        });
+
+        it("shows its own effects as they are added, updated and removed, and no other entity's", async () => {
+            const { sent, java } = record();
+
+            await java.showStatusEffect(7n, speed, 'add');
+            await java.showStatusEffect(7n, { ...speed, durationTicks: 300 }, 'update');
+            await java.showStatusEffect(7n, speed, 'remove');
+            await java.showStatusEffect(9n, speed, 'add');
+
+            const flags = JavaMobEffectFlag.Visible | JavaMobEffectFlag.ShowIcon;
+            expect(sent).toEqual([
+                {
+                    name: 'Entity Effect',
+                    value: {
+                        entityId: 7,
+                        effect: 'minecraft:speed',
+                        amplifier: 1,
+                        duration: 600,
+                        flags: flags | JavaMobEffectFlag.Blend
+                    }
+                },
+                {
+                    name: 'Entity Effect',
+                    value: { entityId: 7, effect: 'minecraft:speed', amplifier: 1, duration: 300, flags }
+                },
+                { name: 'Remove Entity Effect', value: { entityId: 7, effect: 'minecraft:speed' } }
+            ]);
+        });
+
+        it('shows a Bedrock effect by its Java name, and none Java lacks', async () => {
+            const { sent, java } = record();
+
+            await java.showStatusEffect(7n, { ...speed, id: 'minecraft:village_hero' }, 'add');
+            await java.showStatusEffect(7n, { ...speed, id: 'minecraft:empty' }, 'add');
+
+            expect(sent.map(({ value }) => (value as { effect: string }).effect)).toEqual([
+                'minecraft:hero_of_the_village'
+            ]);
+        });
     });
 
     it('updates its own entry once listed, and leaves a player it has no entry for alone', async () => {

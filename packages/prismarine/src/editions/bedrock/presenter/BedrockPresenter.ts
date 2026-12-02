@@ -81,7 +81,9 @@ import type PlayerSession from '../../../player/PlayerSession';
 import type { ShownEntity } from '../../../world/ShownActor';
 import type { ListedPlayer } from '../../../network/playerListEntry';
 import type { AbilityTarget } from '../../../network/replica/firstSight';
-import { abilitiesPacket } from '../../../network/replica/firstSight';
+import { abilitiesPacket, statusEffectPacket } from '../../../network/replica/firstSight';
+import { shownWithEffects } from '../../../entity/movementEffects';
+import type { StatusEffect, StatusEffectChange } from '../../../entity/StatusEffect';
 import { bossEventOf } from './bedrockBossBar';
 import { displaySlotPacketsOf, removeObjectivePacketOf, scorePacketOf } from './bedrockScoreboard';
 import { titlePacketOf } from './bedrockTitle';
@@ -105,6 +107,7 @@ import type {
     ShownDeath,
     ShownMessage,
     ShownMove,
+    ShownMovement,
     ShownObjective,
     ShownCommands,
     CommandOutcome,
@@ -634,13 +637,31 @@ export class BedrockPresenter implements SessionPresenter {
         );
     }
 
-    /** Sends `UpdateAttributes`, the player's vitals and experience among them. */
-    public async showAttributes(runtimeId: bigint, attributes: readonly Attribute[]): Promise<void> {
+    /**
+     * Sends `UpdateAttributes`, the player's vitals and experience among them. The player's own
+     * movement goes out with its Speed and Slowness applied, as its client moves it and a Bedrock
+     * server sends it; a Bedrock client works its sprint out itself.
+     * @bdsSee speed-and-slowness
+     */
+    public async showAttributes(
+        runtimeId: bigint,
+        attributes: readonly Attribute[],
+        own?: ShownMovement
+    ): Promise<void> {
         const packet = new UpdateAttributesPacket();
         packet.runtimeEntityId = runtimeId;
-        packet.attributes = [...attributes];
+        packet.attributes =
+            own === undefined
+                ? [...attributes]
+                : attributes.map((attribute) => shownWithEffects(attribute, own.effects));
         packet.tick = this.inputTickFor(runtimeId);
         await this.connection.sendDataPacket(packet);
+    }
+
+    /** Sends `MobEffect`, whose tick is the client's last input for its own player. */
+    public async showStatusEffect(runtimeId: bigint, effect: StatusEffect, change: StatusEffectChange): Promise<void> {
+        const packet = statusEffectPacket(runtimeId, effect, change, this.inputTickFor(runtimeId));
+        if (packet !== undefined) await this.connection.sendDataPacket(packet);
     }
 
     /**

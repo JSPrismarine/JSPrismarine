@@ -114,8 +114,16 @@ import {
     JavaFilterMaskType,
     PlayerChat,
     PlayerInfoInitializeChat,
-    TeleportEntity
+    TeleportEntity,
+    JavaMobEffectFlag,
+    RemoveMobEffect,
+    UpdateAttributes,
+    UpdateMobEffect
 } from '@jsprismarine/protocol/java/packet/play';
+import type { Attribute } from '@jsprismarine/protocol/bedrock/wire/structures/Attribute';
+import { AttributeIds } from '@jsprismarine/protocol/bedrock/wire/structures/Attribute';
+import { bedrockIdentifierToJava } from '@jsprismarine/mapping';
+import type { StatusEffect, StatusEffectChange } from '../../entity/StatusEffect';
 import {
     BLOCK_STATES,
     CONFIGURATION,
@@ -162,6 +170,7 @@ import type {
     ShownActorData,
     ShownMessage,
     ShownMove,
+    ShownMovement,
     ShownSleepStatus,
     ShownObjective,
     ShownRespawn,
@@ -668,6 +677,70 @@ const JAVA_FLYING_SPEED = 0.05;
  * @javaSource Abilities.<init>
  */
 const JAVA_WALKING_SPEED = 0.1;
+
+/** One attribute as `Update Attributes` carries it. */
+type JavaAttributeSnapshot = JavaPayload<typeof UpdateAttributes>['attributes'][number];
+
+/**
+ * The modifiers Speed and Slowness put on Java's `movement_speed` a level, under Java's ids.
+ * @javaSee MobEffects.SPEED
+ * @javaSee MobEffects.SLOWNESS
+ */
+const JAVA_MOVEMENT_EFFECTS = [
+    { effect: 'minecraft:speed', id: 'minecraft:effect.speed', perLevel: 0.20000000298023224 },
+    { effect: 'minecraft:slowness', id: 'minecraft:effect.slowness', perLevel: -0.15000000596046448 }
+] as const;
+
+/**
+ * The modifier a sprint puts on Java's `movement_speed`.
+ * @javaSource LivingEntity.SPEED_MODIFIER_SPRINTING
+ */
+const JAVA_SPRINTING_MODIFIER = {
+    id: 'minecraft:sprinting',
+    amount: 0.30000001192092896,
+    operation: 'add_multiplied_total'
+} as const;
+
+/** The modifiers on a player's movement: Speed's and Slowness's for its effects, and its sprint. */
+const javaMovementModifiersOf = ({ effects, sprinting }: ShownMovement): JavaAttributeSnapshot['modifiers'] => {
+    const held = new Map(effects.map(({ id, amplifier }) => [id, amplifier]));
+    const modifiers: JavaAttributeSnapshot['modifiers'] = JAVA_MOVEMENT_EFFECTS.flatMap(({ effect, id, perLevel }) => {
+        const amplifier = held.get(effect);
+        return amplifier === undefined
+            ? []
+            : [{ id, amount: perLevel * (amplifier + 1), operation: 'add_multiplied_total' as const }];
+    });
+    return sprinting ? [...modifiers, JAVA_SPRINTING_MODIFIER] : modifiers;
+};
+
+/**
+ * Java's attribute for each Bedrock attribute a Java client is shown of its own player, and the
+ * base it takes: a Bedrock health's maximum is Java's `max_health`.
+ */
+const JAVA_ATTRIBUTE_OF: ReadonlyMap<
+    string,
+    { readonly attribute: string; readonly base: (attribute: Attribute) => number }
+> = new Map([
+    [AttributeIds.Movement, { attribute: 'minecraft:movement_speed', base: (attribute) => attribute.getValue() }],
+    [AttributeIds.Health, { attribute: 'minecraft:max_health', base: (attribute) => attribute.getMax() }],
+    [
+        AttributeIds.KnockbackResistence,
+        { attribute: 'minecraft:knockback_resistance', base: (attribute) => attribute.getValue() }
+    ],
+    [AttributeIds.Luck, { attribute: 'minecraft:luck', base: (attribute) => attribute.getValue() }]
+]);
+
+/**
+ * A player's own attributes as `Update Attributes` carries them. The rest of what Bedrock keeps,
+ * the vitals and experience among it, reach a Java client through their own packets.
+ */
+export const javaAttributesOf = (attributes: readonly Attribute[], own: ShownMovement): JavaAttributeSnapshot[] =>
+    attributes.flatMap((attribute) => {
+        const java = JAVA_ATTRIBUTE_OF.get(attribute.getName());
+        if (java === undefined) return [];
+        const modifiers = attribute.getName() === AttributeIds.Movement ? javaMovementModifiersOf(own) : [];
+        return [{ attribute: java.attribute, base: java.base(attribute), modifiers }];
+    });
 
 /** Java's game modes, by Bedrock's numbers: Bedrock's spectator is 6, Java's is 3. */
 export const javaGameModeOf = (gamemode: Gametype): number =>
@@ -1742,8 +1815,54 @@ export class JavaPresenter implements SessionPresenter {
         });
     }
 
-    /** Sends nothing: a Java client's own vitals and experience come through their own calls, and other entities' attributes with their replication. */
-    public async showAttributes(): Promise<void> {}
+    /**
+     * Sends `Update Attributes` for the client's own player: its speed with Speed's, Slowness's and
+     * the sprint's modifiers, as Java keeps them, and its maximum health, knockback resistance and
+     * luck. The client replaces every modifier an attribute had with the ones sent, its own sprint
+     * among them, so the sprint goes with the speed. Another entity's attributes are not sent: a
+     * Java client refuses them for an entity that is not living, and draws no mob's attributes.
+     * @javaSee ServerEntity.sendDirtyEntityData
+     */
+    public async showAttributes(
+        runtimeId: bigint,
+        attributes: readonly Attribute[],
+        own?: ShownMovement
+    ): Promise<void> {
+        if (runtimeId !== this.ownRuntimeId) return;
+        const shown = javaAttributesOf(attributes, own ?? { effects: [], sprinting: false });
+        if (shown.length > 0) this.send(UpdateAttributes, { entityId: Number(runtimeId), attributes: shown });
+    }
+
+    /**
+     * Sends `Update Mob Effect` or `Remove Mob Effect` for the client's own player, which draws
+     * the effect's icon and the time it has left, as a Java server tells only the player itself.
+     * An effect Java has no entry for is not sent.
+     * @javaSee ServerPlayer.onEffectAdded
+     * @javaSee ServerPlayer.onEffectUpdated
+     * @javaSee ServerPlayer.onEffectsRemoved
+     */
+    public async showStatusEffect(runtimeId: bigint, effect: StatusEffect, change: StatusEffectChange): Promise<void> {
+        if (runtimeId !== this.ownRuntimeId) return;
+        const java = bedrockIdentifierToJava('mob_effect', effect.id);
+        if (java === undefined || MOB_EFFECTS.idOf(java) === undefined) return;
+        const entityId = Number(runtimeId);
+        if (change === 'remove') {
+            this.send(RemoveMobEffect, { entityId, effect: java });
+            return;
+        }
+        this.send(UpdateMobEffect, {
+            entityId,
+            effect: java,
+            amplifier: effect.amplifier,
+            duration: effect.durationTicks,
+            flags:
+                (effect.ambient ? JavaMobEffectFlag.Ambient : 0) |
+                (effect.showParticles ? JavaMobEffectFlag.Visible : 0) |
+                (effect.showIcon ? JavaMobEffectFlag.ShowIcon : 0) |
+                // An added effect fades in; an updated one is already on screen.
+                (change === 'add' ? JavaMobEffectFlag.Blend : 0)
+        });
+    }
 
     /**
      * Sends nothing yet. Known gap: `Set Entity Velocity` is not defined, so a knockback moves a

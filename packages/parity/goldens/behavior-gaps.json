@@ -4052,16 +4052,6 @@
             "reason": "In Java: A client's locator bar shows the waypoints of other players. For a Java client here: play/clientbound/waypoint is never sent.",
             "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3812"
         },
-        "player:attributes": {
-            "kind": "deferred",
-            "reason": "In Java: A client is told its attributes, such as its speed, reach and scale. For a Java client here: play/clientbound/update_attributes is never sent.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3772"
-        },
-        "player:effects": {
-            "kind": "deferred",
-            "reason": "In Java: A client is shown the effects it has, with their icons and the time they have left. For a Java client here: play/clientbound/update_mob_effect is never sent; play/clientbound/remove_mob_effect is never sent.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3772"
-        },
         "player:leashes": {
             "kind": "deferred",
             "reason": "In Java: A client sees a leash between a mob and what holds it. For a Java client here: play/clientbound/set_entity_link is never sent.",
