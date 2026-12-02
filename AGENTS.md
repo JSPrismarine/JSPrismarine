@@ -80,7 +80,9 @@ commit messages and comments.
 - For package changes that need a release, add a Changeset with `pnpm changeset`. Let Changesets
   manage package versions and release changelogs. Read [the versioning policy](docs/guide/versioning.md)
   before adding or editing a Changeset, and choose a bump for each affected package based on its
-  current version and the impact of the change.
+  current version and the impact of the change. Below `1.0.0`, use `patch` unless the change breaks
+  a stable surface the policy lists or the user calls it a milestone; `lint:changesets` rejects a
+  `minor` without a `Breaks:` or `Milestone:` line.
 - Treat `packages/bedrock-data/src/generated/` as generated output. Its inputs are the captures
   under `src/jsp/`, and `packages/bedrock-data/utils/build.js` generates the JSON files. Change the
   generator or its source inputs when the generated data needs to change. Run

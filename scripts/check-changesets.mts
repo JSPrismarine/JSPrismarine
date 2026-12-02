@@ -13,6 +13,10 @@
  *
  * It also fails on a `@jsprismarine/prismarine/<path>` import that a changeset, a guide or the
  * package README names and the published exports map lacks, which `--fix` leaves to the author.
+ * It also fails on a changeset that raises a package's leading version number, a `minor` below
+ * `1.0.0` or a `major` from `1.0.0` on, without a body line that starts with `Breaks:` or
+ * `Milestone:` to say why, as the versioning policy (`docs/guide/versioning.md`) requires.
+ *
  * The commit gate runs this script, so the check blocks the commit rather than a later CI run.
  */
 import { execFileSync } from 'node:child_process';
@@ -32,6 +36,28 @@ const RELEASE_LINE = /^\s*(["'])(?<name>[^"']+)\1\s*:\s*(?<bump>major|minor|patc
 /** The packages a changeset names, in the order its front matter lists them. */
 export const namedPackages = (text: string): string[] => releaseLines(text).map(({ name }) => name);
 
+/** A body line that justifies a leading-number bump. */
+const BUMP_REASON = /^\s*(?:Breaks|Milestone):\s*\S/m;
+
+/**
+ * The packages a changeset raises the leading version number of without saying why: a `minor`
+ * for a package below `1.0.0`, or a `major` for one at `1.0.0` or later, in a changeset whose body
+ * has no `Breaks:` or `Milestone:` line.
+ * @param text - The changeset file.
+ * @param versionOf - A package's current version, or undefined when it has none.
+ */
+export const unjustifiedBumps = (text: string, versionOf: (name: string) => string | undefined): string[] => {
+    const lines = text.split('\n');
+    const end = lines.indexOf('---', 1);
+    if (end !== -1 && BUMP_REASON.test(lines.slice(end + 1).join('\n'))) return [];
+    return releaseLines(text).flatMap(({ name, bump }) => {
+        const version = versionOf(name);
+        if (version === undefined) return [];
+        const stable = !version.startsWith('0.');
+        return bump === 'major' || (bump === 'minor' && !stable) ? [name] : [];
+    });
+};
+
 /**
  * The changeset without the packages Changesets skips, or undefined when it names nothing else
  * and should be deleted.
@@ -49,26 +75,29 @@ export const withoutSkipped = (text: string, releasable: (name: string) => boole
 };
 
 /** The front matter's lines that name a package, between the two `---` fences, by line index. */
-const releaseLines = (text: string): { index: number; name: string }[] => {
+const releaseLines = (text: string): { index: number; name: string; bump: string }[] => {
     const lines = text.split('\n');
     if (lines[0]?.trim() !== '---') return [];
     const end = lines.indexOf('---', 1);
     if (end === -1) return [];
     return lines.slice(1, end).flatMap((line, offset) => {
-        const name = RELEASE_LINE.exec(line)?.groups?.name;
-        return name === undefined ? [] : [{ index: offset + 1, name }];
+        const groups = RELEASE_LINE.exec(line)?.groups;
+        if (groups?.name === undefined || groups.bump === undefined) return [];
+        return [{ index: offset + 1, name: groups.name, bump: groups.bump }];
     });
 };
 
-/** The names of the workspace packages Changesets releases: those with a `version`. */
-const releasablePackages = (): Set<string> => {
+/** The workspace packages Changesets releases, those with a `version`, by name to version. */
+const releasablePackages = (): Map<string, string> => {
     const listed: unknown = JSON.parse(
         execFileSync('pnpm', ['-r', 'ls', '--json', '--depth', '-1'], { cwd: repoRoot, encoding: 'utf8' })
     );
-    if (!Array.isArray(listed)) return new Set();
-    return new Set(
-        listed.flatMap((entry) =>
-            isRecord(entry) && typeof entry.name === 'string' && typeof entry.version === 'string' ? [entry.name] : []
+    if (!Array.isArray(listed)) return new Map();
+    return new Map(
+        listed.flatMap((entry): [string, string][] =>
+            isRecord(entry) && typeof entry.name === 'string' && typeof entry.version === 'string'
+                ? [[entry.name, entry.version]]
+                : []
         )
     );
 };
@@ -84,6 +113,15 @@ if (import.meta.main) {
     let failed = 0;
     for (const file of files) {
         const text = fs.readFileSync(file, 'utf8');
+        const unjustified = unjustifiedBumps(text, (name) => releasable.get(name));
+        if (unjustified.length > 0) {
+            failed += 1;
+            console.error(
+                `${path.relative(repoRoot, file)} raises the leading version number of ${unjustified.join(', ')} ` +
+                    'without saying why. Use `patch`, or add a body line starting with `Breaks:` (the stable ' +
+                    'surface it breaks) or `Milestone:`. See docs/guide/versioning.md.'
+            );
+        }
         const skipped = namedPackages(text).filter((name) => !releasable.has(name));
         if (skipped.length === 0) continue;
         const relative = path.relative(repoRoot, file);
@@ -110,5 +148,6 @@ if (import.meta.main) {
         );
     }
     if (failed > 0) process.exit(1);
-    if (!fix) console.log(`Every changeset names only released packages (${files.length} checked).`);
+    if (!fix)
+        console.log(`Every changeset names only released packages and justifies its bumps (${files.length} checked).`);
 }
