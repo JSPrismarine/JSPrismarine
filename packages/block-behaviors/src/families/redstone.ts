@@ -33,7 +33,14 @@ import {
     updateNeighborsInFront,
     useDiode
 } from '../rules/diode';
-import { updatePoweredRail } from '../rules/poweredRail';
+import { isPoweredRail, updatePoweredRail } from '../rules/poweredRail';
+import {
+    isRailBlock,
+    isStraightRail,
+    potentialRailConnections,
+    railConnections,
+    updateRailShape
+} from '../rules/railState';
 import {
     checkTripwirePressed,
     disarmTripwire,
@@ -1179,25 +1186,113 @@ const DETECTOR_RAIL_CHECK_TICKS = 20;
  */
 const isMinecart = (identifier: string): boolean => bareName(identifier).endsWith('minecart');
 
+const isDetectorRail = (identifier: string): boolean => bareName(identifier) === 'detector_rail';
+
+/**
+ * Whether a rail has a block below that holds a rigid block, Java's `BaseRailBlock.canSurvive`.
+ *
+ * @javaSource BaseRailBlock.canSurvive
+ */
+const railSurvives = (world: WorldActions, block: HookBlock): boolean =>
+    isAttachedToward(world, block.position, 'down', 'rigid');
+
+/**
+ * Whether a rail has lost what holds it, Java's `BaseRailBlock.shouldBeRemoved`: a block below
+ * that holds a rigid block, and for a sloped rail the same of the block on its high side.
+ *
+ * @javaSource BaseRailBlock.shouldBeRemoved
+ */
+const railShouldBeRemoved = (world: WorldActions, block: HookBlock): boolean => {
+    if (!railSurvives(world, block)) return true;
+    const shape = javaStateOf(block)?.properties['shape'];
+    const high = shape?.startsWith('ascending_') === true ? shape.slice('ascending_'.length) : undefined;
+    const side = HORIZONTAL_FACES.find((face) => face === high);
+    return side !== undefined && !isFaceSturdyAt(world, offset(block.position, side), 'up', 'rigid');
+};
+
 /**
  * Java's `DetectorRailBlock.checkPressed`: powers the rail while a minecart is on it and releases
- * it once none is, telling the neighbors and the block below, which the rail powers strongly. A
- * powered rail checks again every second.
+ * it once none is, telling the rails it joins, its neighbors and the block below, which the rail
+ * powers strongly. A powered rail checks again every second.
  *
  * @javaSource DetectorRailBlock.checkPressed
  */
 const checkDetectorRail = (world: WorldActions, block: HookBlock): void => {
-    const powered = stateBoolean(block, 'rail_data_bit');
-    const pressed = world.entitiesAt(block.position).some((entity) => isMinecart(entity.identifier));
+    if (!railSurvives(world, block)) return;
+    const current = world.getBlock(block.position);
+    if (current === undefined || current.identifier !== block.identifier) return;
+    const powered = stateBoolean(current, 'rail_data_bit');
+    const pressed = world.entitiesAt(current.position).some((entity) => isMinecart(entity.identifier));
     if (pressed !== powered) {
-        setStates(world, block, { rail_data_bit: pressed });
-        world.notifyNeighbors(block.position);
-        world.notifyNeighbors(offset(block.position, 'down'));
+        setStates(world, current, { rail_data_bit: pressed });
+        updatePowerToConnected(world, current);
+        world.notifyNeighbors(current.position);
+        world.notifyNeighbors(offset(current.position, 'down'));
     }
-    if (pressed) world.scheduleTick(block.position, DETECTOR_RAIL_CHECK_TICKS);
+    if (pressed) world.scheduleTick(current.position, DETECTOR_RAIL_CHECK_TICKS);
 };
 
-const isDetectorRail = (identifier: string): boolean => bareName(identifier) === 'detector_rail';
+/**
+ * Tells each rail a detector rail runs into that something changed, which is how a powered rail
+ * on a slope above or below it hears of its power.
+ *
+ * @javaSource DetectorRailBlock.updatePowerToConnected
+ */
+const updatePowerToConnected = (world: WorldActions, block: HookBlock): void => {
+    for (const position of railConnections(world, block)) {
+        const rail = world.getBlock(position);
+        if (rail !== undefined && isRailBlock(world, rail)) railNeighborChanged(world, rail, rail);
+    }
+};
+
+/**
+ * What a rail does when a neighbor changes: it breaks once nothing holds it, a powered or
+ * activator rail follows the power reaching it, and a plain rail where three rails meet turns
+ * again when a redstone component beside it changes.
+ *
+ * @param source - The block that changed, as Java names it: what stood there before a write,
+ *   or the block telling its neighbors.
+ * @javaSource BaseRailBlock.neighborChanged
+ * @javaSource RailBlock.updateState
+ */
+const railNeighborChanged = (world: WorldActions, block: HookBlock, source: HookBlock | undefined): void => {
+    const current = world.getBlock(block.position);
+    if (current === undefined || current.identifier !== block.identifier) return;
+    if (railShouldBeRemoved(world, current)) {
+        popBlock(world, current);
+        return;
+    }
+    const java = javaStateOf(current);
+    if (java === undefined) return;
+    if (isPoweredRail(java)) {
+        updatePoweredRail(world, current);
+        return;
+    }
+    if (
+        !isStraightRail(java) &&
+        source !== undefined &&
+        world.isSignalSource?.(source) === true &&
+        potentialRailConnections(world, current) === 3
+    ) {
+        updateRailShape(world, current, false);
+    }
+};
+
+/**
+ * A rail just placed: it joins the rails around it, a straight rail then hears of itself as a
+ * neighbor would, and a detector rail looks for a minecart already on it.
+ *
+ * @javaSource BaseRailBlock.updateState(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Z)Lnet/minecraft/world/level/block/state/BlockState;
+ * @javaSee DetectorRailBlock.onPlace
+ */
+const placeRail = (world: WorldActions, block: HookBlock): void => {
+    const java = updateRailShape(world, block, true);
+    if (java === undefined) return;
+    const placed = world.getBlock(block.position);
+    if (placed === undefined || placed.identifier !== block.identifier) return;
+    if (isStraightRail(java)) railNeighborChanged(world, placed, placed);
+    if (isDetectorRail(block.identifier)) checkDetectorRail(world, placed);
+};
 
 /**
  * Breaks a wire with nothing to lie on, Java's `RedstoneWireBlock.canSurviveOn`: a sturdy top
@@ -1210,35 +1305,29 @@ const popWireWithoutSupport = (world: WorldActions, block: HookBlock): boolean =
     return popWithoutAttachment(world, block, 'down', 'full');
 };
 
-/**
- * Breaks a rail with nothing to hold it, Java's `BaseRailBlock.shouldBeRemoved`: a block below
- * that holds a rigid block, and for a sloped rail the same of the block on its high side.
- *
- * @javaSource BaseRailBlock.shouldBeRemoved
- */
-const popRailWithoutSupport = (world: WorldActions, block: HookBlock): boolean => {
-    if (popWithoutAttachment(world, block, 'down', 'rigid')) return true;
-    const java = bedrockBlockStateToJava(block.identifier, block.states);
-    const shape = java.kind === 'mapped' ? java.java.properties['shape'] : undefined;
-    const high = shape?.startsWith('ascending_') === true ? shape.slice('ascending_'.length) : undefined;
-    const side = HORIZONTAL_FACES.find((face) => face === high);
-    if (side === undefined || isFaceSturdyAt(world, offset(block.position, side), 'up', 'rigid')) return false;
-    popBlock(world, block);
-    return true;
-};
-
 /** The ten rail shapes, the power a powered rail carries, and the minecart a detector rail detects. */
 export const railFamily = defineFamily(
     'jsprismarine:rail',
-    'Pops without a block below, sets rail_data_bit on the powered rails from the signal reaching them, and on a detector rail while a minecart is on it.',
+    'Joins and curves into the rails around it, rises onto a rail one block higher, pops without a block below, sets rail_data_bit on the powered rails from the signal reaching them, and on a detector rail while a minecart is on it.',
     {
         onPlace: (event, world) => {
-            if (popRailWithoutSupport(world, event.block)) return;
-            updatePoweredRail(world, event.block);
+            placeRail(world, event.block);
         },
         onNeighborChanged: (event, world) => {
-            if (popRailWithoutSupport(world, event.block)) return;
-            updatePoweredRail(world, event.block);
+            railNeighborChanged(world, event.block, event.previous ?? event.neighbor);
+        },
+        // `BaseRailBlock.affectNeighborsAfterRemoval`: a slope tells the block above it, and a
+        // straight rail its own neighbors and those of the block below.
+        onRemove: (event, world) => {
+            if (event.movedByPiston) return;
+            const java = javaStateOf(event.block);
+            if (java === undefined) return;
+            if (java.properties['shape']?.startsWith('ascending_') === true)
+                world.notifyNeighbors(offset(event.block.position, 'up'));
+            if (isStraightRail(java)) {
+                world.notifyNeighbors(event.block.position);
+                world.notifyNeighbors(offset(event.block.position, 'down'));
+            }
         },
         // `DetectorRailBlock.entityInside`: a minecart moving onto an unpowered detector rail.
         onStepOn: (event, world) => {

@@ -413,6 +413,47 @@ public final class DumpCircuitVectors {
             "tick 2",
             "remove 1 1 5",
             "tick 2"));
+        circuits.add(circuit("rail-curve",
+            "A plain rail set beside two rails at a right angle bends into a curve joining them.",
+            "set 5 1 5 minecraft:rail[shape=north_south,waterlogged=false]",
+            "set 6 1 5 minecraft:rail[shape=north_south,waterlogged=false]",
+            "set 5 1 6 minecraft:rail[shape=north_south,waterlogged=false]"));
+        circuits.add(circuit("straight-rails-stay-straight",
+            "Powered, detector and activator rails join their neighbors but never curve.",
+            "set 3 1 3 minecraft:powered_rail[powered=false,shape=north_south,waterlogged=false]",
+            "set 4 1 3 minecraft:powered_rail[powered=false,shape=north_south,waterlogged=false]",
+            "set 3 1 4 minecraft:powered_rail[powered=false,shape=north_south,waterlogged=false]",
+            "set 8 1 3 minecraft:detector_rail[powered=false,shape=north_south,waterlogged=false]",
+            "set 9 1 3 minecraft:detector_rail[powered=false,shape=north_south,waterlogged=false]",
+            "set 8 1 4 minecraft:detector_rail[powered=false,shape=north_south,waterlogged=false]",
+            "set 3 1 9 minecraft:activator_rail[powered=false,shape=north_south,waterlogged=false]",
+            "set 4 1 9 minecraft:activator_rail[powered=false,shape=north_south,waterlogged=false]",
+            "set 3 1 10 minecraft:activator_rail[powered=false,shape=north_south,waterlogged=false]"));
+        circuits.add(circuit("rail-line",
+            "Rails set one after another along a line all turn to run along it.",
+            "fill 3 1 7 8 1 7 minecraft:rail[shape=north_south,waterlogged=false]"));
+        circuits.add(circuit("rail-slope",
+            "A rail beside a rail one block higher rises onto it, and both break when the block holding the upper one goes.",
+            "set 7 1 8 minecraft:stone",
+            "set 6 1 8 minecraft:rail[shape=north_south,waterlogged=false]",
+            "set 7 2 8 minecraft:rail[shape=north_south,waterlogged=false]",
+            "set 5 1 8 minecraft:rail[shape=north_south,waterlogged=false]",
+            "remove 7 1 8"));
+        circuits.add(circuit("rail-junction-switch",
+            "A plain rail where three rails meet turns toward the south and the west while a lever beside it is on, and back toward the east once it is off.",
+            "set 5 1 5 minecraft:rail[shape=north_south,waterlogged=false]",
+            "set 4 1 5 minecraft:rail[shape=north_south,waterlogged=false]",
+            "set 6 1 5 minecraft:rail[shape=north_south,waterlogged=false]",
+            "set 5 1 6 minecraft:rail[shape=north_south,waterlogged=false]",
+            "set 5 1 4 minecraft:lever[face=floor,facing=north,powered=false]",
+            "use 5 1 4",
+            "tick 2",
+            "use 5 1 4",
+            "tick 2"));
+        circuits.add(circuit("rail-loses-support",
+            "A rail breaks when the block under it goes.",
+            "set 5 1 5 minecraft:rail[shape=east_west,waterlogged=false]",
+            "remove 5 0 5"));
         circuits.add(circuit("copper-bulb",
             "A copper bulb toggles its light on each rising edge of power.",
             "set 4 1 5 minecraft:lever[face=floor,facing=north,powered=false]",
@@ -896,6 +937,7 @@ public final class DumpCircuitVectors {
             this.ticker = ticker;
         }
     }
+
 
     public static void main(final String[] args) throws Exception {
         if (args.length != 1) {

@@ -506,6 +506,13 @@ export interface WorldActions {
     /** The redstone power reaching a position, 0 to 15. */
     redstonePower(position: BlockPosition): number;
     /**
+     * Whether a block gives off redstone power of its own, such as a lever, a torch or dust,
+     * whether or not it does now. Absent on a world that cannot tell, where no block is one.
+     *
+     * @javaSee BlockBehaviour.isSignalSource
+     */
+    isSignalSource?(block: HookBlock): boolean;
+    /**
      * The power reaching a redstone wire at a position from everything but other wires, 0 to 15.
      * A wire takes power from another wire only one level lower, so counting wires here would let
      * two wires hold each other at full power. Absent, the wire reads {@link redstonePower}.

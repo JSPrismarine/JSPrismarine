@@ -7030,6 +7030,371 @@
             ]
         },
         {
+            "name": "rail-curve",
+            "about": "A plain rail set beside two rails at a right angle bends into a curve joining them.",
+            "box": [2, 1, 2, 9, 4, 9],
+            "steps": [
+                "set 5 1 5 minecraft:rail[shape=north_south,waterlogged=false]",
+                "set 6 1 5 minecraft:rail[shape=north_south,waterlogged=false]",
+                "set 5 1 6 minecraft:rail[shape=north_south,waterlogged=false]"
+            ],
+            "frames": [
+                {
+                    "step": "set 5 1 5 minecraft:rail[shape=north_south,waterlogged=false]",
+                    "changes": {
+                        "5 1 5": "minecraft:rail[shape=north_south,waterlogged=false]"
+                    },
+                    "items": {},
+                    "drops": [],
+                    "sounds": []
+                },
+                {
+                    "step": "set 6 1 5 minecraft:rail[shape=north_south,waterlogged=false]",
+                    "changes": {
+                        "5 1 5": "minecraft:rail[shape=east_west,waterlogged=false]",
+                        "6 1 5": "minecraft:rail[shape=east_west,waterlogged=false]"
+                    },
+                    "items": {},
+                    "drops": [],
+                    "sounds": []
+                },
+                {
+                    "step": "set 5 1 6 minecraft:rail[shape=north_south,waterlogged=false]",
+                    "changes": {
+                        "5 1 5": "minecraft:rail[shape=south_east,waterlogged=false]",
+                        "5 1 6": "minecraft:rail[shape=north_south,waterlogged=false]"
+                    },
+                    "items": {},
+                    "drops": [],
+                    "sounds": []
+                }
+            ]
+        },
+        {
+            "name": "straight-rails-stay-straight",
+            "about": "Powered, detector and activator rails join their neighbors but never curve.",
+            "box": [0, 1, 0, 12, 4, 13],
+            "steps": [
+                "set 3 1 3 minecraft:powered_rail[powered=false,shape=north_south,waterlogged=false]",
+                "set 4 1 3 minecraft:powered_rail[powered=false,shape=north_south,waterlogged=false]",
+                "set 3 1 4 minecraft:powered_rail[powered=false,shape=north_south,waterlogged=false]",
+                "set 8 1 3 minecraft:detector_rail[powered=false,shape=north_south,waterlogged=false]",
+                "set 9 1 3 minecraft:detector_rail[powered=false,shape=north_south,waterlogged=false]",
+                "set 8 1 4 minecraft:detector_rail[powered=false,shape=north_south,waterlogged=false]",
+                "set 3 1 9 minecraft:activator_rail[powered=false,shape=north_south,waterlogged=false]",
+                "set 4 1 9 minecraft:activator_rail[powered=false,shape=north_south,waterlogged=false]",
+                "set 3 1 10 minecraft:activator_rail[powered=false,shape=north_south,waterlogged=false]"
+            ],
+            "frames": [
+                {
+                    "step": "set 3 1 3 minecraft:powered_rail[powered=false,shape=north_south,waterlogged=false]",
+                    "changes": {
+                        "3 1 3": "minecraft:powered_rail[powered=false,shape=north_south,waterlogged=false]"
+                    },
+                    "items": {},
+                    "drops": [],
+                    "sounds": []
+                },
+                {
+                    "step": "set 4 1 3 minecraft:powered_rail[powered=false,shape=north_south,waterlogged=false]",
+                    "changes": {
+                        "3 1 3": "minecraft:powered_rail[powered=false,shape=east_west,waterlogged=false]",
+                        "4 1 3": "minecraft:powered_rail[powered=false,shape=east_west,waterlogged=false]"
+                    },
+                    "items": {},
+                    "drops": [],
+                    "sounds": []
+                },
+                {
+                    "step": "set 3 1 4 minecraft:powered_rail[powered=false,shape=north_south,waterlogged=false]",
+                    "changes": {
+                        "3 1 4": "minecraft:powered_rail[powered=false,shape=north_south,waterlogged=false]"
+                    },
+                    "items": {},
+                    "drops": [],
+                    "sounds": []
+                },
+                {
+                    "step": "set 8 1 3 minecraft:detector_rail[powered=false,shape=north_south,waterlogged=false]",
+                    "changes": {
+                        "8 1 3": "minecraft:detector_rail[powered=false,shape=north_south,waterlogged=false]"
+                    },
+                    "items": {},
+                    "drops": [],
+                    "sounds": []
+                },
+                {
+                    "step": "set 9 1 3 minecraft:detector_rail[powered=false,shape=north_south,waterlogged=false]",
+                    "changes": {
+                        "8 1 3": "minecraft:detector_rail[powered=false,shape=east_west,waterlogged=false]",
+                        "9 1 3": "minecraft:detector_rail[powered=false,shape=east_west,waterlogged=false]"
+                    },
+                    "items": {},
+                    "drops": [],
+                    "sounds": []
+                },
+                {
+                    "step": "set 8 1 4 minecraft:detector_rail[powered=false,shape=north_south,waterlogged=false]",
+                    "changes": {
+                        "8 1 4": "minecraft:detector_rail[powered=false,shape=north_south,waterlogged=false]"
+                    },
+                    "items": {},
+                    "drops": [],
+                    "sounds": []
+                },
+                {
+                    "step": "set 3 1 9 minecraft:activator_rail[powered=false,shape=north_south,waterlogged=false]",
+                    "changes": {
+                        "3 1 9": "minecraft:activator_rail[powered=false,shape=north_south,waterlogged=false]"
+                    },
+                    "items": {},
+                    "drops": [],
+                    "sounds": []
+                },
+                {
+                    "step": "set 4 1 9 minecraft:activator_rail[powered=false,shape=north_south,waterlogged=false]",
+                    "changes": {
+                        "3 1 9": "minecraft:activator_rail[powered=false,shape=east_west,waterlogged=false]",
+                        "4 1 9": "minecraft:activator_rail[powered=false,shape=east_west,waterlogged=false]"
+                    },
+                    "items": {},
+                    "drops": [],
+                    "sounds": []
+                },
+                {
+                    "step": "set 3 1 10 minecraft:activator_rail[powered=false,shape=north_south,waterlogged=false]",
+                    "changes": {
+                        "3 1 10": "minecraft:activator_rail[powered=false,shape=north_south,waterlogged=false]"
+                    },
+                    "items": {},
+                    "drops": [],
+                    "sounds": []
+                }
+            ]
+        },
+        {
+            "name": "rail-line",
+            "about": "Rails set one after another along a line all turn to run along it.",
+            "box": [0, 1, 4, 11, 4, 10],
+            "steps": ["fill 3 1 7 8 1 7 minecraft:rail[shape=north_south,waterlogged=false]"],
+            "frames": [
+                {
+                    "step": "fill 3 1 7 8 1 7 minecraft:rail[shape=north_south,waterlogged=false]",
+                    "changes": {
+                        "3 1 7": "minecraft:rail[shape=east_west,waterlogged=false]",
+                        "4 1 7": "minecraft:rail[shape=east_west,waterlogged=false]",
+                        "5 1 7": "minecraft:rail[shape=east_west,waterlogged=false]",
+                        "6 1 7": "minecraft:rail[shape=east_west,waterlogged=false]",
+                        "7 1 7": "minecraft:rail[shape=east_west,waterlogged=false]",
+                        "8 1 7": "minecraft:rail[shape=east_west,waterlogged=false]"
+                    },
+                    "items": {},
+                    "drops": [],
+                    "sounds": []
+                }
+            ]
+        },
+        {
+            "name": "rail-slope",
+            "about": "A rail beside a rail one block higher rises onto it, and both break when the block holding the upper one goes.",
+            "box": [2, 1, 5, 10, 5, 11],
+            "steps": [
+                "set 7 1 8 minecraft:stone",
+                "set 6 1 8 minecraft:rail[shape=north_south,waterlogged=false]",
+                "set 7 2 8 minecraft:rail[shape=north_south,waterlogged=false]",
+                "set 5 1 8 minecraft:rail[shape=north_south,waterlogged=false]",
+                "remove 7 1 8"
+            ],
+            "frames": [
+                {
+                    "step": "set 7 1 8 minecraft:stone",
+                    "changes": {
+                        "7 1 8": "minecraft:stone"
+                    },
+                    "items": {},
+                    "drops": [],
+                    "sounds": []
+                },
+                {
+                    "step": "set 6 1 8 minecraft:rail[shape=north_south,waterlogged=false]",
+                    "changes": {
+                        "6 1 8": "minecraft:rail[shape=north_south,waterlogged=false]"
+                    },
+                    "items": {},
+                    "drops": [],
+                    "sounds": []
+                },
+                {
+                    "step": "set 7 2 8 minecraft:rail[shape=north_south,waterlogged=false]",
+                    "changes": {
+                        "6 1 8": "minecraft:rail[shape=ascending_east,waterlogged=false]",
+                        "7 2 8": "minecraft:rail[shape=east_west,waterlogged=false]"
+                    },
+                    "items": {},
+                    "drops": [],
+                    "sounds": []
+                },
+                {
+                    "step": "set 5 1 8 minecraft:rail[shape=north_south,waterlogged=false]",
+                    "changes": {
+                        "5 1 8": "minecraft:rail[shape=east_west,waterlogged=false]"
+                    },
+                    "items": {},
+                    "drops": [],
+                    "sounds": []
+                },
+                {
+                    "step": "remove 7 1 8",
+                    "changes": {
+                        "6 1 8": "minecraft:air",
+                        "7 1 8": "minecraft:air",
+                        "7 2 8": "minecraft:air"
+                    },
+                    "items": {},
+                    "drops": [],
+                    "sounds": []
+                }
+            ]
+        },
+        {
+            "name": "rail-junction-switch",
+            "about": "A plain rail where three rails meet turns toward the south and the west while a lever beside it is on, and back toward the east once it is off.",
+            "box": [1, 1, 1, 9, 4, 9],
+            "steps": [
+                "set 5 1 5 minecraft:rail[shape=north_south,waterlogged=false]",
+                "set 4 1 5 minecraft:rail[shape=north_south,waterlogged=false]",
+                "set 6 1 5 minecraft:rail[shape=north_south,waterlogged=false]",
+                "set 5 1 6 minecraft:rail[shape=north_south,waterlogged=false]",
+                "set 5 1 4 minecraft:lever[face=floor,facing=north,powered=false]",
+                "use 5 1 4",
+                "tick 2",
+                "use 5 1 4",
+                "tick 2"
+            ],
+            "frames": [
+                {
+                    "step": "set 5 1 5 minecraft:rail[shape=north_south,waterlogged=false]",
+                    "changes": {
+                        "5 1 5": "minecraft:rail[shape=north_south,waterlogged=false]"
+                    },
+                    "items": {},
+                    "drops": [],
+                    "sounds": []
+                },
+                {
+                    "step": "set 4 1 5 minecraft:rail[shape=north_south,waterlogged=false]",
+                    "changes": {
+                        "4 1 5": "minecraft:rail[shape=east_west,waterlogged=false]",
+                        "5 1 5": "minecraft:rail[shape=east_west,waterlogged=false]"
+                    },
+                    "items": {},
+                    "drops": [],
+                    "sounds": []
+                },
+                {
+                    "step": "set 6 1 5 minecraft:rail[shape=north_south,waterlogged=false]",
+                    "changes": {
+                        "6 1 5": "minecraft:rail[shape=east_west,waterlogged=false]"
+                    },
+                    "items": {},
+                    "drops": [],
+                    "sounds": []
+                },
+                {
+                    "step": "set 5 1 6 minecraft:rail[shape=north_south,waterlogged=false]",
+                    "changes": {
+                        "5 1 6": "minecraft:rail[shape=north_south,waterlogged=false]"
+                    },
+                    "items": {},
+                    "drops": [],
+                    "sounds": []
+                },
+                {
+                    "step": "set 5 1 4 minecraft:lever[face=floor,facing=north,powered=false]",
+                    "changes": {
+                        "5 1 4": "minecraft:lever[face=floor,facing=north,powered=false]"
+                    },
+                    "items": {},
+                    "drops": [],
+                    "sounds": []
+                },
+                {
+                    "step": "use 5 1 4",
+                    "changes": {
+                        "5 1 4": "minecraft:lever[face=floor,facing=north,powered=true]",
+                        "5 1 5": "minecraft:rail[shape=south_west,waterlogged=false]"
+                    },
+                    "items": {},
+                    "drops": [],
+                    "sounds": ["5 1 4 minecraft:block.lever.click 0.3"]
+                },
+                {
+                    "step": "tick",
+                    "changes": {},
+                    "items": {},
+                    "drops": [],
+                    "sounds": []
+                },
+                {
+                    "step": "tick",
+                    "changes": {},
+                    "items": {},
+                    "drops": [],
+                    "sounds": []
+                },
+                {
+                    "step": "use 5 1 4",
+                    "changes": {
+                        "5 1 4": "minecraft:lever[face=floor,facing=north,powered=false]",
+                        "5 1 5": "minecraft:rail[shape=south_east,waterlogged=false]"
+                    },
+                    "items": {},
+                    "drops": [],
+                    "sounds": ["5 1 4 minecraft:block.lever.click 0.3"]
+                },
+                {
+                    "step": "tick",
+                    "changes": {},
+                    "items": {},
+                    "drops": [],
+                    "sounds": []
+                },
+                {
+                    "step": "tick",
+                    "changes": {},
+                    "items": {},
+                    "drops": [],
+                    "sounds": []
+                }
+            ]
+        },
+        {
+            "name": "rail-loses-support",
+            "about": "A rail breaks when the block under it goes.",
+            "box": [2, 1, 2, 8, 4, 8],
+            "steps": ["set 5 1 5 minecraft:rail[shape=east_west,waterlogged=false]", "remove 5 0 5"],
+            "frames": [
+                {
+                    "step": "set 5 1 5 minecraft:rail[shape=east_west,waterlogged=false]",
+                    "changes": {
+                        "5 1 5": "minecraft:rail[shape=east_west,waterlogged=false]"
+                    },
+                    "items": {},
+                    "drops": [],
+                    "sounds": []
+                },
+                {
+                    "step": "remove 5 0 5",
+                    "changes": {
+                        "5 1 5": "minecraft:air"
+                    },
+                    "items": {},
+                    "drops": [],
+                    "sounds": []
+                }
+            ]
+        },
+        {
             "name": "copper-bulb",
             "about": "A copper bulb toggles its light on each rising edge of power.",
             "box": [1, 1, 2, 8, 4, 8],
