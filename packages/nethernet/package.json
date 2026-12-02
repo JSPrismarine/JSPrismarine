@@ -54,7 +54,7 @@
         "@jsprismarine/errors": "workspace:*",
         "@jsprismarine/logger": "workspace:*",
         "@jsprismarine/native-network": "workspace:*",
-        "jose": "6.2.18"
+        "jose": "6.2.19"
     },
     "devDependencies": {
         "@types/node": "26.6.11",

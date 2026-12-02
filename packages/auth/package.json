@@ -105,7 +105,7 @@
     "dependencies": {
         "@jsprismarine/errors": "workspace:*",
         "@jsprismarine/minecraft": "workspace:*",
-        "jose": "6.2.18"
+        "jose": "6.2.19"
     },
     "peerDependencies": {
         "prismarine-auth": "^3.1.1"
