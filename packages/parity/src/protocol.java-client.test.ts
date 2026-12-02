@@ -1525,12 +1525,13 @@ const BEHAVIORS: readonly Behavior[] = [
     {
         id: 'workstations',
         area: 'containers',
-        java: 'A client opens a stonecutter and a smithing table, and picks a stonecutter recipe.',
+        java: 'A client opens a stonecutter, a smithing table and a cartography table, and picks a stonecutter recipe.',
         needs: [
             ...(
                 [
                     ['minecraft:stonecutter_block', WindowTypes.STONECUTTER, 'minecraft:stonecutter'],
-                    ['minecraft:smithing_table', WindowTypes.SMITHING_TABLE, 'minecraft:smithing']
+                    ['minecraft:smithing_table', WindowTypes.SMITHING_TABLE, 'minecraft:smithing'],
+                    ['minecraft:cartography_table', WindowTypes.CARTOGRAPHY, 'minecraft:cartography_table']
                 ] as const
             ).map(([identifier, screen, menu]) =>
                 shown(
