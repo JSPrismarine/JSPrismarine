@@ -40,6 +40,7 @@ export const shownEntityStateOf = (metadata: Metadata): ShownEntityState => {
         invisible: metadata.getGenericFlag(ActorFlags.INVISIBLE),
         gliding: metadata.getGenericFlag(ActorFlags.GLIDING),
         sleeping,
+        baby: metadata.getGenericFlag(ActorFlags.BABY),
         ...(bed === undefined ? {} : { bed }),
         ...(beam === undefined ? {} : { beam })
     };

@@ -399,11 +399,26 @@ const showVillagerOf =
             gliding: false,
             sleeping: false,
             invisible: false,
+            baby: false,
             villager: { type: 'minecraft:plains', profession: 'minecraft:librarian', level: 2 }
         });
     };
 
 /** Whether an entity data payload carries the plains librarian of level 2 at `index`. */
+/** Whether a `Set Entity Metadata` payload marks the entity a baby at `index`. */
+const carriesBaby =
+    (index: number | undefined) =>
+    (payload: unknown): boolean =>
+        isRecord(payload) &&
+        Array.isArray(payload['entries']) &&
+        payload['entries'].some(
+            (entry) =>
+                isRecord(entry) &&
+                entry['index'] === index &&
+                entry['serializer'] === JavaEntityDataSerializer.Boolean &&
+                entry['value'] === true
+        );
+
 const carriesVillagerData =
     (index: number | undefined) =>
     (payload: unknown): boolean =>
@@ -1483,7 +1498,8 @@ const BEHAVIORS: readonly Behavior[] = [
                     swimming: false,
                     gliding: false,
                     sleeping: false,
-                    invisible: false
+                    invisible: false,
+                    baby: false
                 });
             }),
             shown(
@@ -1499,6 +1515,24 @@ const BEHAVIORS: readonly Behavior[] = [
                 carriesVillagerData(
                     ENTITY_DATA.fieldOf('minecraft:zombie_villager', 'ZombieVillager.DATA_VILLAGER_DATA')?.index
                 )
+            ),
+            shown(
+                'play/clientbound/set_entity_data',
+                "a baby zombie's baby flag, which its model is drawn from",
+                async (presenter) => {
+                    await showEntityOf('minecraft:zombie')(presenter);
+                    await presenter.showEntityState(9n, {
+                        onFire: false,
+                        sneaking: false,
+                        sprinting: false,
+                        swimming: false,
+                        gliding: false,
+                        sleeping: false,
+                        invisible: false,
+                        baby: true
+                    });
+                },
+                carriesBaby(ENTITY_DATA.fieldOf('minecraft:zombie', 'Zombie.DATA_BABY_ID')?.index)
             ),
             shown('play/clientbound/player_info_update', 'a player listed as it comes into view', showAndHidePlayer),
             shown('play/clientbound/player_info_remove', 'a player unlisted as it leaves view', showAndHidePlayer)
