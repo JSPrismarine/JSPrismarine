@@ -42,7 +42,12 @@ import { fileURLToPath } from 'node:url';
 import { tagCitations } from '@jsprismarine/java-classfile/citations';
 import type { JavaClass } from '@jsprismarine/java-classfile/classFile';
 import { parseJavaClass } from '@jsprismarine/java-classfile/classFile';
-import { javaSourceFingerprint, javaSourceKey, javaSourceListing } from '@jsprismarine/java-classfile/fingerprint';
+import {
+    JavaSourceError,
+    javaSourceFingerprint,
+    javaSourceKey,
+    javaSourceListing
+} from '@jsprismarine/java-classfile/fingerprint';
 import type {
     JavaClassIndex,
     JavaReference,
@@ -51,13 +56,16 @@ import type {
 } from '@jsprismarine/java-classfile/sources';
 import {
     formatJavaSourceGolden,
+    javaSourceKeyIn,
     needsReview,
     readJavaSourceGolden,
     resolveJavaSource,
     scanRepository
 } from '@jsprismarine/java-classfile/sources';
 
+import { loadJavaServerData } from '../fetch/manifest.ts';
 import { pinnedServerJar, readServerClasses } from '../java-goals/run.ts';
+import { packageDir } from '../java/worldgen-cache.ts';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..');
 const goldenPath = join(repoRoot, 'packages', 'parity', 'goldens', 'java-sources.json');
@@ -162,21 +170,43 @@ const pinnedJarProblems = (
 /**
  * Resolves every tag against the jar and stamps the release's fingerprints into the golden.
  *
+ * For the default release a spelling's member is its `names` entry. Another pinned release, such
+ * as the preview, may have moved the member: to a superclass, to another descriptor, or under
+ * another name. A reviewed spelling that resolves to another member there, or that a `--moved
+ * <spelling>=<target>` names a target for, is recorded in `moves` for that release, so the
+ * default's name and fingerprint stay as they are.
+ *
+ * @param tags - Every `@javaSource` tag.
+ * @param golden - The committed golden.
+ * @param reviewed - The spellings a maintainer read the change of.
+ * @param moved - For a member the release no longer declares where the spelling points, the
+ *   spelling of the member it moved to, by the tag's spelling.
  * @returns The problems that kept a tag from being stamped.
  */
-const update = async (tags: readonly JavaSourceTag[], golden: JavaSourceGolden, reviewed: ReadonlySet<string>) => {
+const update = async (
+    tags: readonly JavaSourceTag[],
+    golden: JavaSourceGolden,
+    reviewed: ReadonlySet<string>,
+    moved: ReadonlyMap<string, string>
+) => {
     const { version, index } = await readJar();
+    const { defaultVersion } = await loadJavaServerData(join(packageDir, 'sources.json'));
+    const isDefault = version === defaultVersion;
 
     const problems: string[] = [];
     const names: Record<string, string> = {};
+    const moves: Record<string, string> = {};
     const sources: Record<string, Record<string, string>> = {};
+    const seen = new Set<string>();
     for (const tag of tags) {
-        if (names[tag.spelling] !== undefined) continue;
+        if (seen.has(tag.spelling)) continue;
+        seen.add(tag.spelling);
         try {
-            const member = resolveJavaSource(tag.spelling, index);
+            const target = moved.get(tag.spelling);
+            const member = resolveJavaSource(target ?? tag.spelling, index);
             const key = javaSourceKey(member);
             const fingerprint = javaSourceFingerprint(javaSourceListing(index.load, member));
-            const recorded = golden.names[tag.spelling];
+            const recorded = javaSourceKeyIn(golden, tag.spelling, version);
             if (recorded !== undefined && recorded !== key && !reviewed.has(tag.spelling)) {
                 problems.push(
                     `${tag.file}:${tag.line}: ${tag.spelling} resolves to ${key} in ${version}, not ${recorded}; read it against the code, then pass --reviewed ${tag.spelling}`
@@ -189,23 +219,42 @@ const update = async (tags: readonly JavaSourceTag[], golden: JavaSourceGolden, 
                 );
                 continue;
             }
-            names[tag.spelling] = key;
+            const name = golden.names[tag.spelling];
+            if (isDefault || name === undefined || name === key) names[tag.spelling] = key;
+            else moves[tag.spelling] = key;
             sources[key] = { ...golden.sources[key], ...sources[key], [version]: fingerprint };
         } catch (error) {
-            problems.push(`${tag.file}:${tag.line}: ${error instanceof Error ? error.message : String(error)}`);
+            const hint =
+                error instanceof JavaSourceError && !isDefault
+                    ? `; if ${version} moved it, pass --moved ${tag.spelling}=<its spelling there>`
+                    : '';
+            problems.push(`${tag.file}:${tag.line}: ${error instanceof Error ? error.message : String(error)}${hint}`);
         }
     }
-    // A member whose restamp was refused keeps its old entry, so the check still fails on it.
+    // A spelling whose restamp was refused, or that this release only moved, keeps its default
+    // name and every member it names keeps its fingerprints, so the check still fails on a refusal.
     for (const tag of tags) {
         const key = golden.names[tag.spelling];
-        if (names[tag.spelling] !== undefined || key === undefined) continue;
-        names[tag.spelling] = key;
+        if (key === undefined) continue;
+        names[tag.spelling] ??= key;
         const releases = golden.sources[key];
-        if (releases !== undefined) sources[key] = { ...releases };
+        if (releases !== undefined) sources[key] = { ...releases, ...sources[key] };
     }
-    writeFileSync(goldenPath, formatJavaSourceGolden({ names, sources }));
+    for (const [release, recorded] of Object.entries(golden.moves ?? {})) {
+        if (release === version) continue;
+        for (const key of Object.values(recorded)) {
+            const releases = golden.sources[key];
+            if (releases !== undefined) sources[key] = { ...releases, ...sources[key] };
+        }
+    }
+    const otherMoves = Object.fromEntries(
+        Object.entries(golden.moves ?? {}).filter(([release]) => release !== version && release !== defaultVersion)
+    );
+    const allMoves = Object.keys(moves).length === 0 ? otherMoves : { ...otherMoves, [version]: moves };
+    writeFileSync(goldenPath, formatJavaSourceGolden({ names, sources, moves: allMoves }));
     console.log(
-        `Stamped ${Object.keys(sources).length} Java sources for ${version} from ${Object.keys(names).length} tag spellings.`
+        `Stamped ${Object.keys(sources).length} Java sources for ${version} from ${Object.keys(names).length} tag spellings` +
+            `${Object.keys(moves).length === 0 ? '' : `, ${Object.keys(moves).length} of them moved`}.`
     );
     return problems;
 };
@@ -276,16 +325,24 @@ if (import.meta.filename === process.argv[1]) {
         }
     } else if (process.argv.includes('--update')) {
         const tags = [...scanRepository(repoRoot).values()].flatMap((scan) => scan.tags);
+        const moved = new Map(
+            flagValues(process.argv, '--moved').map((pair) => {
+                const at = pair.indexOf('=');
+                if (at < 1) throw new Error(`--moved takes <spelling>=<target spelling>, not ${pair}`);
+                return [pair.slice(0, at), pair.slice(at + 1)] as const;
+            })
+        );
         const problems = await update(
             tags,
             readJavaSourceGolden(goldenPath),
-            new Set(flagValues(process.argv, '--reviewed'))
+            new Set(flagValues(process.argv, '--reviewed')),
+            moved
         );
         for (const problem of problems) console.error(problem);
         if (problems.length > 0) process.exitCode = 1;
     } else {
         console.error(
-            'Pass --check, --update [--reviewed <spelling>]..., --list <spelling> or --tag <directory>, with an optional --java <release>.'
+            'Pass --check, --update [--reviewed <spelling>]... [--moved <spelling>=<target>]..., --list <spelling> or --tag <directory>, with an optional --java <release>.'
         );
         process.exitCode = 1;
     }

@@ -9,6 +9,7 @@ import {
 } from '@jsprismarine/java-classfile/fingerprint';
 import type { JavaClassIndex, JavaReference, JavaSourceTag } from '@jsprismarine/java-classfile/sources';
 import {
+    javaSourceKeyIn,
     javaSourceKindCounts,
     needsReview,
     readJavaSourceGolden,
@@ -82,18 +83,21 @@ const previewIndex = (): JavaClassIndex => ({
  * @param spelling - The tag's spelling.
  * @param index - The preview jar's classes.
  */
-const previewDifference = (spelling: string, index: JavaClassIndex): string | undefined => {
+const previewDifference = (spelling: string, release: string, index: JavaClassIndex): string | undefined => {
+    // A move a reviewer recorded names the member the preview holds the copied code in, by its key,
+    // which is itself a spelling the jar resolves.
+    const moved = golden.moves?.[release]?.[spelling];
     let member: JavaSourceMember;
     try {
-        member = resolveJavaSource(spelling, index);
+        member = resolveJavaSource(moved ?? spelling, index);
     } catch (error) {
         // A member the preview removed or renamed is a difference to read, not a broken row.
         if (error instanceof JavaSourceError) return `does not resolve: ${error.message}`;
         throw error;
     }
     const key = javaSourceKey(member);
-    if (golden.names[spelling] !== key)
-        return `resolves to ${key}, the golden says ${golden.names[spelling] ?? 'nothing'}`;
+    const expected = javaSourceKeyIn(golden, spelling, release);
+    if (expected !== key) return `resolves to ${key}, the golden says ${expected ?? 'nothing'}`;
     const fingerprint = javaSourceFingerprint(javaSourceListing(index.load, member));
     return needsReview(golden.sources[key], fingerprint) ? 'changed its bytecode' : undefined;
 };
@@ -179,7 +183,7 @@ describeFamily(FAMILIES.javaTranscriptions, [REFERENCES.javaPreviewServerJar], (
             idOf: (spelling) => spelling,
             covers: () => undefined,
             run: (spelling) => {
-                const difference = previewDifference(spelling, index);
+                const difference = previewDifference(spelling, preview, index);
                 return difference === undefined ? undefined : `${difference} in ${preview}`;
             },
             classify: (spelling, difference) => ({
