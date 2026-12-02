@@ -15,6 +15,7 @@ import {
     parseOrientation,
     parsePoolAliases,
     parseTemplatePool,
+    poolElementCorner,
     rotateDirection
 } from './jigsaw';
 import { createLegacyRandom } from './random';
@@ -325,6 +326,38 @@ describe('parseTemplatePool', () => {
         expect(pool.elements[0]?.element.elements?.[0]?.feature).toBe('minecraft:oak');
     });
 
+    it("gives a list's members the list's projection, as Java's ListPoolElement does", () => {
+        const pool = parseTemplatePool({
+            elements: [
+                {
+                    element: {
+                        element_type: 'minecraft:list_pool_element',
+                        projection: 'terrain_matching',
+                        elements: [
+                            { element_type: 'minecraft:single_pool_element', location: 'a', projection: 'rigid' },
+                            {
+                                element_type: 'minecraft:list_pool_element',
+                                projection: 'rigid',
+                                elements: [
+                                    {
+                                        element_type: 'minecraft:single_pool_element',
+                                        location: 'b',
+                                        projection: 'rigid'
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                }
+            ]
+        });
+        const list = pool.elements[0]!.element;
+
+        expect(list.elements?.[0]?.projection).toBe('terrain_matching');
+        expect(list.elements?.[1]?.projection).toBe('terrain_matching');
+        expect(list.elements?.[1]?.elements?.[0]?.projection).toBe('terrain_matching');
+    });
+
     it('rejects a pool with no elements and an unknown element type', () => {
         expect(() => parseTemplatePool({})).toThrow(StructureFormatError);
         expect(() =>
@@ -428,6 +461,84 @@ describe('assembleJigsaw', () => {
             clockwise_180: [-4, 0, -1, 0],
             counterclockwise_90: [0, 1, -4, 0]
         });
+    });
+
+    it('turns every member of a list about the same block zero, whatever its size', () => {
+        const long: BedrockStructureTemplate = { ...room([]), size: [5, 1, 2] };
+        const dot: BedrockStructureTemplate = { ...room([]), size: [1, 1, 1] };
+        const templates: Record<string, BedrockStructureTemplate> = { 'test:long': long, 'test:dot': dot };
+        const lists = parseTemplatePool({
+            elements: [
+                {
+                    element: {
+                        element_type: 'minecraft:list_pool_element',
+                        elements: [
+                            { element_type: 'minecraft:single_pool_element', location: 'test:dot' },
+                            { element_type: 'minecraft:single_pool_element', location: 'test:long' }
+                        ]
+                    },
+                    weight: 1
+                }
+            ],
+            fallback: 'test:empty'
+        });
+        const list = lists.elements[0]!.element;
+        const sizeOf = (location: string) => templates[location]?.size;
+
+        // The long member starts a block west of block zero under a quarter turn, the dot on it.
+        expect(poolElementCorner(list.elements![0]!, sizeOf, 'clockwise_90')).toEqual([0, 0, 0]);
+        expect(poolElementCorner(list.elements![1]!, sizeOf, 'clockwise_90')).toEqual([-1, 0, 0]);
+        expect(poolElementCorner(list, sizeOf, 'clockwise_90')).toEqual([-1, 0, 0]);
+
+        const boxes = new Map<string, readonly number[]>();
+        for (let draw = 0; draw < 64 && boxes.size < 4; draw++) {
+            const { pieces } = assembleJigsaw(
+                { startPool: 'test:lists', maxDepth: 0, startPosition: [0, 64, 0] },
+                sources(draw * 104_729 + 7, {
+                    pool: (identifier) => (identifier === 'test:lists' ? lists : POOLS[identifier]),
+                    template: (location) => templates[location] ?? TEMPLATES[location]
+                })
+            );
+            const box = pieces[0]!.boundingBox;
+            boxes.set(pieces[0]!.rotation, [box.minX, box.maxX, box.minZ, box.maxZ]);
+        }
+
+        // The box covers both members as each turns about block zero: the long one's box alone.
+        expect(Object.fromEntries(boxes)).toEqual({
+            none: [0, 4, 0, 1],
+            clockwise_90: [-1, 0, 0, 4],
+            clockwise_180: [-4, 0, -1, 0],
+            counterclockwise_90: [0, 1, -4, 0]
+        });
+    });
+
+    it("takes a list's jigsaws from its first member, even an empty one", () => {
+        const listOf = (first: Record<string, unknown>) =>
+            parseTemplatePool({
+                elements: [
+                    {
+                        element: {
+                            element_type: 'minecraft:list_pool_element',
+                            elements: [
+                                first,
+                                { element_type: 'minecraft:single_pool_element', location: 'test:center' }
+                            ]
+                        },
+                        weight: 1
+                    }
+                ],
+                fallback: 'test:empty'
+            });
+        const assemble = (first: Record<string, unknown>) =>
+            assembleJigsaw(
+                config,
+                sources(2024, {
+                    pool: (identifier) => (identifier === 'test:centers' ? listOf(first) : POOLS[identifier])
+                })
+            ).pieces.length;
+
+        expect(assemble({ element_type: 'minecraft:empty_pool_element' })).toBe(1);
+        expect(assemble({ element_type: 'minecraft:single_pool_element', location: 'test:center' })).toBeGreaterThan(1);
     });
 
     it('produces the same layout for the same seed', () => {

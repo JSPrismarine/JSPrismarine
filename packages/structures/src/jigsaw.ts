@@ -338,7 +338,12 @@ const parsePoolElement = (definition: unknown): PoolElement => {
         throw new StructuresErrors.PoolElementUnknownElementType({ type: String(type) });
     }
 
-    const nested = Array.isArray(definition.elements) ? definition.elements.map(parsePoolElement) : undefined;
+    const projection: Projection = definition.projection === 'terrain_matching' ? 'terrain_matching' : 'rigid';
+    // Java's `ListPoolElement` sets its own projection on every member, lists inside it included,
+    // so a rigid template in a terrain-matching list follows the ground.
+    const nested = Array.isArray(definition.elements)
+        ? definition.elements.map((member) => withProjection(parsePoolElement(member), projection))
+        : undefined;
     const processors = definition.processors;
     return {
         type: type as PoolElementType,
@@ -348,10 +353,64 @@ const parsePoolElement = (definition: unknown): PoolElement => {
             : isRecord(processors) && Array.isArray(processors.processors)
               ? { processors: { processors: processors.processors } }
               : {}),
-        projection: definition.projection === 'terrain_matching' ? 'terrain_matching' : 'rigid',
+        projection,
         ...(typeof definition.feature === 'string' ? { feature: definition.feature } : {}),
         ...(nested === undefined ? {} : { elements: nested })
     };
+};
+
+/**
+ * Java's `ListPoolElement.setProjectionOnEachElement`: an element and, for a list, each member
+ * under it, given one projection.
+ *
+ * @javaSource ListPoolElement.setProjectionOnEachElement
+ */
+const withProjection = (element: PoolElement, projection: Projection): PoolElement => ({
+    ...element,
+    projection,
+    ...(element.elements === undefined
+        ? {}
+        : { elements: element.elements.map((member) => withProjection(member, projection)) })
+});
+
+/**
+ * Where an element's box starts relative to the block its template's block zero lands on, Java's
+ * template position, under a rotation.
+ *
+ * Java turns a template about its block zero, so a turned template's box starts off it. A list
+ * places every member from the same block zero, so members of different sizes start at different
+ * corners, and the list's box starts at the lowest of them.
+ *
+ * @param rawSizeOf - A template's size as saved, before any turn.
+ * @returns The offset, or undefined for an element with no box: an empty element, a missing
+ *   template, or a list with no member that has one.
+ *
+ * @javaSee ListPoolElement.getBoundingBox
+ */
+export const poolElementCorner = (
+    element: PoolElement,
+    rawSizeOf: (location: string) => TemplatePosition | undefined,
+    rotation: Rotation
+): TemplatePosition | undefined => {
+    switch (element.type) {
+        case 'minecraft:single_pool_element':
+        case 'minecraft:legacy_single_pool_element': {
+            const size = element.location === undefined ? undefined : rawSizeOf(element.location);
+            return size === undefined ? undefined : pivotedCorner([0, 0, 0], size, { rotation }, [0, 0, 0]);
+        }
+        case 'minecraft:feature_pool_element':
+            return element.feature === undefined ? undefined : [0, 0, 0];
+        case 'minecraft:list_pool_element': {
+            const corners = (element.elements ?? [])
+                .map((member) => poolElementCorner(member, rawSizeOf, rotation))
+                .filter((corner) => corner !== undefined);
+            if (corners.length === 0) return undefined;
+            const lowest = (axis: 0 | 1 | 2): number => Math.min(...corners.map((corner) => corner[axis]));
+            return [lowest(0), lowest(1), lowest(2)];
+        }
+        case 'minecraft:empty_pool_element':
+            return undefined;
+    }
 };
 
 /**
@@ -560,6 +619,8 @@ interface ElementShape {
     readonly location: string;
     /** The size of the element's box under a rotation. */
     readonly size: (rotation: Rotation) => TemplatePosition;
+    /** Where the box starts relative to Java's template position, as {@link poolElementCorner}. */
+    readonly corner: (rotation: Rotation) => TemplatePosition;
     /** The element's jigsaw blocks at a position, in Java's order, drawing what Java draws. */
     readonly jigsaws: (rotation: Rotation, origin: TemplatePosition, random: RandomSource) => JigsawBlockInfo[];
 }
@@ -603,6 +664,7 @@ const shapeOf = (element: PoolElement, sources: JigsawSources): ElementShape | u
                 element,
                 location,
                 size: (rotation) => transformedSize(template.size, { rotation }),
+                corner: (rotation) => pivotedCorner([0, 0, 0], template.size, { rotation }, [0, 0, 0]),
                 jigsaws: (rotation, origin, random) => shuffledJigsaws(template, rotation, origin, random)
             };
         }
@@ -613,30 +675,54 @@ const shapeOf = (element: PoolElement, sources: JigsawSources): ElementShape | u
                 element,
                 location: feature,
                 size: () => FEATURE_SIZE,
+                corner: () => [0, 0, 0],
                 jigsaws: (_rotation, origin) => [featureJigsaw(origin)]
             };
         }
         case 'minecraft:list_pool_element': {
-            // Java's `ListPoolElement`: the box covers every member, and the jigsaws are the
-            // first member's. The vanilla lists stack members of one size, so their boxes share
-            // the corner a piece is placed by.
-            const members = (element.elements ?? [])
-                .filter((member) => member.type !== 'minecraft:empty_pool_element')
-                .map((member) => shapeOf(member, sources));
-            const first = members[0];
-            if (first === undefined || members.some((member) => member === undefined)) return undefined;
+            // Java's `ListPoolElement`: every member is placed from the same block zero, the box
+            // covers the members that have one, and the jigsaws are the first member's, even when
+            // that member is empty and so has none.
+            const all = element.elements ?? [];
+            const shapes = all.map((member) =>
+                member.type === 'minecraft:empty_pool_element' ? null : shapeOf(member, sources)
+            );
+            if (shapes.some((shape) => shape === undefined)) return undefined;
+            const first = shapes.find((shape) => shape !== null && shape !== undefined);
+            if (first === undefined || first === null) return undefined;
+            const rawSizeOf = (location: string): TemplatePosition | undefined => sources.template(location)?.size;
+            const cornerOf = (member: PoolElement, rotation: Rotation): TemplatePosition =>
+                poolElementCorner(member, rawSizeOf, rotation) ?? [0, 0, 0];
+            const leading = all[0];
             return {
                 element,
                 location: first.location,
+                corner: (rotation) => cornerOf(element, rotation),
                 size: (rotation) => {
+                    const corner = cornerOf(element, rotation);
                     const size: [number, number, number] = [0, 0, 0];
-                    for (const member of members) {
-                        const each = member?.size(rotation) ?? FEATURE_SIZE;
-                        for (let axis = 0; axis < 3; axis++) size[axis] = Math.max(size[axis] ?? 0, each[axis] ?? 0);
-                    }
+                    all.forEach((member, index) => {
+                        const shape = shapes[index];
+                        if (shape === undefined || shape === null) return;
+                        const at = cornerOf(member, rotation);
+                        const each = shape.size(rotation);
+                        for (let axis = 0; axis < 3; axis++) {
+                            size[axis] = Math.max(size[axis]!, at[axis]! - corner[axis]! + each[axis]!);
+                        }
+                    });
                     return size;
                 },
-                jigsaws: first.jigsaws
+                jigsaws: (rotation, origin, random) => {
+                    const lead = shapes[0];
+                    if (leading === undefined || lead === undefined || lead === null) return [];
+                    const corner = cornerOf(element, rotation);
+                    const at = cornerOf(leading, rotation);
+                    return lead.jigsaws(
+                        rotation,
+                        [origin[0] + at[0] - corner[0], origin[1] + at[1] - corner[1], origin[2] + at[2] - corner[2]],
+                        random
+                    );
+                }
             };
         }
         case 'minecraft:empty_pool_element':
@@ -787,7 +873,12 @@ export const startJigsaw = (config: JigsawConfig, sources: JigsawSources): Jigsa
 
     // Java places the start piece with its rotation pivot, block zero, on the start position, so
     // a turned piece spreads into negative x or z. Our pieces are placed by their lowest corner.
-    let startPosition = pivotedCorner(config.startPosition, start.size('none'), { rotation: startRotation }, [0, 0, 0]);
+    const startCorner = start.corner(startRotation);
+    let startPosition: TemplatePosition = [
+        config.startPosition[0] + startCorner[0],
+        config.startPosition[1] + startCorner[1],
+        config.startPosition[2] + startCorner[2]
+    ];
     let anchorY = 0;
     if (config.startJigsawName !== undefined) {
         const anchor = start
