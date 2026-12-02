@@ -45,6 +45,13 @@ const EXTRA = {
         component_groups: { grown: { 'minecraft:health': { value: 30, max: 30 }, 'minecraft:is_tamed': {} } },
         events: { grow: { add: { component_groups: ['grown'] } } }
     },
+    'jsprismarine:seat': {
+        description: { identifier: 'jsprismarine:seat', is_spawnable: true, is_summonable: true },
+        components: {
+            'minecraft:collision_box': { width: 1, height: 0.5 },
+            'minecraft:rideable': { seat_count: 2, seats: [{ position: [0, 0, 0] }, { position: [0, 0, -0.6] }] }
+        }
+    },
     'jsprismarine:shell': {
         description: { identifier: 'jsprismarine:shell', is_spawnable: true, is_summonable: true },
         components: {
@@ -223,6 +230,41 @@ describe('the entity replica', () => {
 
         expect(visited(3)).toEqual({ held: 3, read: 2, changed: 2 });
         expect(visited(300)).toEqual({ held: 300, read: 2, changed: 2 });
+    });
+
+    it('holds the riders of a vehicle in the order they got on, and forgets one that got off or left', () => {
+        const { runtime, content } = entityFixture(new TestEntityWorld(), {}, EXTRA);
+        const replica = new EntityReplica(() => content);
+        const spawn = (identifier: string): DataEntity => {
+            const entity = runtime.spawn(identifier, GROUND);
+            if (entity === undefined) throw new Error(`no ${identifier}`);
+            return entity;
+        };
+        let seat: DataEntity | undefined;
+        let first: DataEntity | undefined;
+        let second: DataEntity | undefined;
+        tickInto(runtime, replica, () => {
+            seat = spawn('jsprismarine:seat');
+            first = spawn('jsprismarine:shown');
+            second = spawn('jsprismarine:shown');
+        });
+        if (seat === undefined || first === undefined || second === undefined) throw new Error('no entities');
+        const [vehicle, front, back] = [seat, first, second];
+
+        const boarded = tickInto(runtime, replica, () => {
+            runtime.board(back.id, vehicle.id);
+            runtime.board(front.id, vehicle.id);
+        });
+        expect(replica.ridersOf(BigInt(vehicle.id))).toEqual([BigInt(back.id), BigInt(front.id)]);
+        expect(replica.vehicleOf(BigInt(front.id))).toBe(BigInt(vehicle.id));
+        expect(boarded.fields.get(BigInt(front.id))?.has('vehicle')).toBe(true);
+
+        tickInto(runtime, replica, () => runtime.leaveVehicle(back.id));
+        expect(replica.ridersOf(BigInt(vehicle.id))).toEqual([BigInt(front.id)]);
+        expect(replica.vehicleOf(BigInt(back.id))).toBeUndefined();
+
+        tickInto(runtime, replica, () => runtime.remove(front.id, 'killed'));
+        expect(replica.ridersOf(BigInt(vehicle.id))).toEqual([]);
     });
 
     it('holds an entity that entered between ticks from the next tick, with what it wrote since', () => {

@@ -1,0 +1,147 @@
+// @module-tag integration
+
+/**
+ * A joined player getting on and off the server's vehicles: the client clicks a boat, is shown
+ * the link that seats it, a second player sees the same link, and the client's leave button takes
+ * it off again.
+ *
+ * The boat is the Bedrock pack's, so the file is tagged `real-data`.
+ */
+import { emptyItemStackDescriptor, HandSlot, ItemUseOnActorActionType, TransactionType } from '@jsprismarine/protocol';
+import InteractPacket, { InteractAction } from '@jsprismarine/protocol/bedrock/packet/InteractPacket';
+import InventoryTransactionPacket from '@jsprismarine/protocol/bedrock/packet/InventoryTransactionPacket';
+import SetActorLinkPacket from '@jsprismarine/protocol/bedrock/packet/SetActorLinkPacket';
+import type { ActorLink } from '@jsprismarine/protocol/bedrock/wire/definitions/addActor';
+import { ActorLinkType } from '@jsprismarine/protocol/bedrock/wire/definitions/addActor';
+import { Vector3 } from '@jsprismarine/math';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+import type { DecodedPacket } from '../net/ClientPacketRegistry';
+import type { LoopbackPlayer, LoopbackServer } from '../testing/loopbackServer.test-utils';
+import { startLoopbackServer } from '../testing/loopbackServer.test-utils';
+import { leaveAndWait } from './scenarioSupport.test-utils';
+
+let jsp: LoopbackServer;
+
+beforeAll(async () => {
+    jsp = await startLoopbackServer({
+        name: 'riding-scenarios',
+        config: {
+            'view-distance': 4,
+            worlds: { world: { preset: 'minecraft:flat', provider: 'LevelDB', seed: '1' } }
+        }
+    });
+    await jsp.command('gamerule doMobSpawning false');
+}, 3_000_000);
+
+afterAll(async () => {
+    await jsp?.close();
+}, 120_000);
+
+/** Joins a player, has it record every link it is sent, and waits for the chunks around it. */
+const joinRecordingLinks = async (name: string): Promise<{ player: LoopbackPlayer; links: ActorLink[] }> => {
+    const player = await jsp.join(name);
+    const links: ActorLink[] = [];
+    const registry = player.client.getRegistry();
+    if (!registry.has(new SetActorLinkPacket().getId())) registry.register(SetActorLinkPacket);
+    player.client.on('packet', ({ packet }: DecodedPacket) => {
+        if (packet instanceof SetActorLinkPacket) links.push(packet.link);
+    });
+    await jsp.until(() => player.world.chunksLoadedAround(2), `${name} never loaded the chunks around it`);
+    return { player, links };
+};
+
+/** Clicks an actor with an empty hand, as a client's interact button does. */
+const interactWith = async (player: LoopbackPlayer, runtimeId: bigint): Promise<void> => {
+    const position = player.world.getPosition();
+    if (position === undefined) throw new Error(`${player.name} has no position to click from`);
+    await player.client.getSession().send(
+        new InventoryTransactionPacket({
+            legacyRequest: { legacyRequestId: 0, legacySlotChanges: [] },
+            transactionType: TransactionType.USE_ITEM_ON_ENTITY,
+            inventoryActions: [],
+            hand: HandSlot.MAINHAND,
+            transactionData: {
+                kind: 'useItemOnEntity',
+                entityRuntimeId: runtimeId,
+                actionType: ItemUseOnActorActionType.INTERACT,
+                hotbarSlot: 0,
+                itemInHand: emptyItemStackDescriptor(),
+                playerPosition: new Vector3(position.x, position.y, position.z),
+                clickPosition: new Vector3(0, 0.5, 0)
+            }
+        })
+    );
+    await jsp.tick();
+};
+
+describe('ride-boat', { tags: ['real-data'] }, () => {
+    it('seats a player who clicks a boat, shows the link to another player, and lets it off', async () => {
+        const { player: rider, links: riderLinks } = await joinRecordingLinks('Rower');
+        const { player: watcher, links: watcherLinks } = await joinRecordingLinks('Watcher');
+        const feet = rider.world.getPosition();
+        if (feet === undefined) throw new Error('the rider has no position');
+
+        await jsp.command(`summon minecraft:boat ${feet.x + 1} ${Math.floor(feet.y - 1.62)} ${feet.z}`);
+        await jsp.until(() => rider.world.actorsOfType('minecraft:boat').length > 0, 'the rider never saw the boat');
+        await jsp.until(() => watcher.world.actorsOfType('minecraft:boat').length > 0, 'the watcher never saw it');
+        const boat = rider.world.actorsOfType('minecraft:boat')[0]!;
+        const riderId = rider.client.getStartGame()?.runtimeEntityId ?? 0n;
+
+        await interactWith(rider, boat.runtimeId);
+        const seated = { targetA: boat.runtimeId, targetB: riderId, type: ActorLinkType.Riding };
+        await jsp.until(() => riderLinks.length > 0, 'the rider was never shown its seat');
+        await jsp.until(() => watcherLinks.length > 0, 'the watcher was never shown the rider seated');
+        expect(riderLinks[0]).toMatchObject(seated);
+        expect(watcherLinks[0]).toMatchObject(seated);
+
+        const leave = new InteractPacket();
+        leave.action = InteractAction.StopRiding;
+        leave.target = boat.runtimeId;
+        await rider.client.getSession().send(leave);
+        await jsp.tick();
+        const off = { targetA: boat.runtimeId, targetB: riderId, type: ActorLinkType.None };
+        await jsp.until(() => watcherLinks.length > 1, 'the watcher never saw the rider get off');
+        expect(riderLinks.at(-1)).toMatchObject(off);
+        expect(watcherLinks.at(-1)).toMatchObject(off);
+
+        await leaveAndWait(jsp, watcher);
+        await leaveAndWait(jsp, rider);
+    });
+
+    it('shows a player who arrives later the rider already seated', async () => {
+        const { player: rider } = await joinRecordingLinks('Sailor');
+        const feet = rider.world.getPosition();
+        if (feet === undefined) throw new Error('the rider has no position');
+        await jsp.command(`summon minecraft:boat ${feet.x - 1} ${Math.floor(feet.y - 1.62)} ${feet.z}`);
+        await jsp.until(() => rider.world.actorsOfType('minecraft:boat').length > 0, 'the rider never saw the boat');
+        const boats = rider.world.actorsOfType('minecraft:boat');
+        const boat = boats[boats.length - 1]!;
+        await interactWith(rider, boat.runtimeId);
+        const riderSession = rider.session();
+        expect(riderSession?.getWorld().dataEntities().runtime.vehicleIdOf(Number(riderSession.runtimeId))).toBe(
+            Number(boat.runtimeId)
+        );
+
+        // The links a join brings arrive before a listener can be added, so the latecomer walks
+        // away until it loses sight of the pair, and is shown them afresh on its way back.
+        const { player: late, links } = await joinRecordingLinks('Latecomer');
+        const home = late.world.getPosition();
+        if (home === undefined) throw new Error('the latecomer has no position');
+        await jsp.command(`teleport Latecomer ${home.x + 400} ${home.y - 1.62} ${home.z}`);
+        await jsp.until(
+            () => late.world.actor(boat.runtimeId) === undefined,
+            'the latecomer never lost sight of the boat'
+        );
+        links.length = 0;
+        await jsp.command(`teleport Latecomer ${home.x} ${home.y - 1.62} ${home.z}`);
+        const riderId = rider.client.getStartGame()?.runtimeEntityId ?? 0n;
+        await jsp.until(
+            () => links.some((link) => link.targetA === boat.runtimeId && link.targetB === riderId),
+            'the latecomer was never shown the rider seated'
+        );
+
+        await leaveAndWait(jsp, late);
+        await leaveAndWait(jsp, rider);
+    });
+});

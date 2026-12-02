@@ -113,4 +113,22 @@ export interface ShownEntity extends TrackableEntity {
     spawnTo(session: PlayerSession): Promise<void>;
     /** The entity as plain facts, or undefined when it cannot be shown yet. */
     describe?(): ShownEntityFacts | undefined;
+    /** What it rides and who rides it, which a client is shown once it is shown the entity. */
+    riding?(): ShownRiding;
 }
+
+/** One entity's place in a stack of riders. */
+export interface ShownRiding {
+    /** What it rides, when it rides anything. */
+    readonly vehicle?: bigint;
+    /** Everyone riding that vehicle, itself among them, in the order they got on. */
+    readonly vehicleRiders?: readonly bigint[];
+    /** Who rides it, in the order they got on. */
+    readonly riders: readonly bigint[];
+}
+
+/** The riders of a vehicle one client is shown: those it tracks, and its own player. */
+export const ridersShownTo = (
+    viewer: { readonly runtimeId: bigint; tracks(runtimeId: bigint): boolean },
+    riders: readonly bigint[]
+): readonly bigint[] => riders.filter((rider) => rider === viewer.runtimeId || viewer.tracks(rider));
