@@ -81,6 +81,8 @@ interface BundleIndex {
     readonly registries: ReadonlyArray<readonly [registry: string, entries: readonly BundleEntry[]]>;
     /** {@link JavaWorldgenRegistries.format}, so a worker parses with the same grammar. */
     readonly format?: number;
+    /** {@link JavaWorldgenRegistries.dataVersion}, so a worker runs the same release's Java copies. */
+    readonly dataVersion?: number;
     /** {@link JavaWorldgenRegistries.release}, so a worker reads the same release's templates. */
     readonly release?: string;
 }
@@ -113,6 +115,7 @@ export const buildRegistryBundle = (registries: JavaWorldgenRegistries): ArrayBu
         JSON.stringify({
             registries: index,
             format: registries.format,
+            dataVersion: registries.dataVersion,
             release: registries.release
         } satisfies BundleIndex)
     );
@@ -236,6 +239,7 @@ export const readRegistryBundle = (
         structureTags: registryOf('structureTags'),
         biomeParameters: registryOf('biomeParameters'),
         ...(index.format === undefined ? {} : { format: index.format }),
+        ...(index.dataVersion === undefined ? {} : { dataVersion: index.dataVersion }),
         ...(index.release === undefined ? {} : { release: index.release })
     };
 };

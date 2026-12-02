@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { reportProgress } from '../../../../.test/reportProgress';
-import { ROUNDING_MTH_TRIG } from '@jsprismarine/worldgen';
+import { ROUNDING_MTH_TRIG, SINCE_ROUNDED_MTH_TRIG } from '@jsprismarine/math/javaMth';
 
 import { WorldgenRandom } from '../placement/WorldgenRandom';
 import { blockState } from '../world/BlockState';
@@ -952,7 +952,7 @@ describe('crevasse', () => {
 });
 
 describe("the target release's Mth.sin", () => {
-    it("shapes ore veins with 26.4's rounding lookup from data pack format 128 on", () => {
+    it("shapes ore veins with 26.4's rounding lookup from the data version that introduced it", () => {
         const document = {
             type: 'minecraft:ore',
             size: 20,
@@ -964,10 +964,10 @@ describe("the target release's Mth.sin", () => {
                 }
             ]
         };
-        const roundingCalls = (format: number) => {
+        const roundingCalls = (dataVersion: number) => {
             const rounding = vi.spyOn(ROUNDING_MTH_TRIG, 'sin');
             try {
-                new FeatureLoader({ feature: () => undefined, placedFeature: () => undefined }, { format })
+                new FeatureLoader({ feature: () => undefined, placedFeature: () => undefined }, { dataVersion })
                     .readFeature(document, 'test')
                     .place(stoneWorld(), new WorldgenRandom(1n), { x: 0, y: 20, z: 0 });
                 return rounding.mock.calls.length;
@@ -975,7 +975,7 @@ describe("the target release's Mth.sin", () => {
                 rounding.mockRestore();
             }
         };
-        expect(roundingCalls(121)).toBe(0);
-        expect(roundingCalls(128)).toBe(20);
+        expect(roundingCalls(SINCE_ROUNDED_MTH_TRIG - 1)).toBe(0);
+        expect(roundingCalls(SINCE_ROUNDED_MTH_TRIG)).toBe(20);
     });
 });

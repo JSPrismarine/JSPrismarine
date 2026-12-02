@@ -1,6 +1,6 @@
 /** Parses a `minecraft:tree` configuration and its placers, size and decorators. */
 
-import type { MthTrig } from '@jsprismarine/worldgen';
+import type { MthTrig } from '@jsprismarine/math/javaMth';
 
 import { asArray, asInteger, asNumber, asObject, fail } from '../../json';
 import { parseDirection } from '../../providers/blockPredicate';

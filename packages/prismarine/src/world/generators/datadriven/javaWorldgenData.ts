@@ -80,6 +80,11 @@ export interface JavaWorldgenRegistries {
      */
     readonly format?: number;
     /**
+     * The data version of the Java release the documents come from, which picks between copies of
+     * Java code that changed, such as `Mth.sin`. Undefined reads the oldest release's behavior.
+     */
+    readonly dataVersion?: number;
+    /**
      * The Java release the documents come from, such as `26.3`, which picks the structure
      * templates extracted for that release. Undefined reads the default release's templates.
      */
@@ -158,16 +163,20 @@ const readBiomeParameterReports = (reports: string): Map<string, unknown> => {
  *   biome parameter reports no datapack carries.
  * @param format - The data pack format major of the Java release the stack targets.
  * @param release - The Java release the stack targets, which picks its structure templates.
+ * @param dataVersion - The data version of the Java release the stack targets, which picks the
+ *   release's copies of changed Java code.
  */
 export const loadJavaWorldgenRegistriesFrom = (
     definitions: Definitions,
     reports: string,
     format?: number,
-    release?: string
+    release?: string,
+    dataVersion?: number
 ): JavaWorldgenRegistries => ({
     // Left off when unknown rather than set to undefined: the terrain cache fingerprints the
     // registries, and its canonical form has no undefined.
     ...(format === undefined ? {} : { format }),
+    ...(dataVersion === undefined ? {} : { dataVersion }),
     ...(release === undefined ? {} : { release }),
     densityFunctions: worldgenKind(definitions, 'density_function'),
     noises: worldgenKind(definitions, 'noise'),
@@ -212,7 +221,13 @@ export const loadJavaWorldgenRegistries = (sources: JavaWorldgenSources): JavaWo
             ? undefined
             : { release: record.release, format: record.dataPackFormat, dataVersion: record.dataVersion };
     const { definitions } = load([{ kind: 'datapack', path: sources.datapack }], java === undefined ? {} : { java });
-    return loadJavaWorldgenRegistriesFrom(definitions, sources.reports, java?.format[0], java?.release);
+    return loadJavaWorldgenRegistriesFrom(
+        definitions,
+        sources.reports,
+        java?.format[0],
+        java?.release,
+        java?.dataVersion
+    );
 };
 
 /**

@@ -1,5 +1,6 @@
-import type { MthTrig, RandomSource } from '@jsprismarine/worldgen';
-import { TRUNCATING_MTH_TRIG } from '@jsprismarine/worldgen';
+import type { MthTrig } from '@jsprismarine/math/javaMth';
+import { TRUNCATING_MTH_TRIG } from '@jsprismarine/math/javaMth';
+import type { RandomSource } from '@jsprismarine/worldgen';
 
 import { asInteger, asNumber, asObject } from '../json';
 import type { PlacedFeature } from '../placement/pipeline';

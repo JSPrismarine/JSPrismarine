@@ -9,7 +9,7 @@ import type {
     TilingMode,
     UnaryDensityType
 } from './DensityFunction';
-import { readsSince } from '../dataPackFormat';
+import { readsSince } from '@jsprismarine/packs/javaDataTarget';
 import { WorldgenErrors } from '@jsprismarine/errors/worldgen';
 
 /** Resolves a `worldgen/density_function` reference to its parsed tree. */

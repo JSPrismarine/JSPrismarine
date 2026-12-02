@@ -40,12 +40,13 @@ const tiny = (): JavaWorldgenRegistries => ({
     ])
 });
 
-/** The registry fields: every field but the data pack `format`, which is a number. */
-type RegistryName = Exclude<keyof JavaWorldgenRegistries, 'format' | 'release'>;
+/** The registry fields: every field but the release's `format`, `dataVersion` and `release`. */
+type RegistryName = Exclude<keyof JavaWorldgenRegistries, 'format' | 'dataVersion' | 'release'>;
 
 const registryNames = (registries: JavaWorldgenRegistries): RegistryName[] =>
     Object.keys(registries).filter(
-        (name): name is RegistryName => name !== 'format' && name !== 'release' && name in registries
+        (name): name is RegistryName =>
+            name !== 'format' && name !== 'dataVersion' && name !== 'release' && name in registries
     );
 
 describe('the world generation registry bundle', () => {
@@ -63,6 +64,11 @@ describe('the world generation registry bundle', () => {
     it('carries the data pack format, so a worker parses with the same grammar', () => {
         expect(readRegistryBundle(buildRegistryBundle({ ...tiny(), format: 128 })).format).toBe(128);
         expect(readRegistryBundle(buildRegistryBundle(tiny())).format).toBeUndefined();
+    });
+
+    it('carries the data version, so a worker runs the same release of copied Java code', () => {
+        expect(readRegistryBundle(buildRegistryBundle({ ...tiny(), dataVersion: 5131 })).dataVersion).toBe(5131);
+        expect(readRegistryBundle(buildRegistryBundle(tiny())).dataVersion).toBeUndefined();
     });
 
     it("carries the Java release, so a worker reads the same release's structure templates", () => {

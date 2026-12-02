@@ -5,7 +5,7 @@ import type { DensityFunctionNode } from '../density/DensityFunction';
 import type { DensityFunctionResolver } from '../density/parse';
 import { parseDensityFunction } from '../density/parse';
 import { asObject, boolean, integer } from '../json';
-import { readsSince } from '../dataPackFormat';
+import { readsSince } from '@jsprismarine/packs/javaDataTarget';
 import { WorldgenErrors } from '@jsprismarine/errors/worldgen';
 
 /**

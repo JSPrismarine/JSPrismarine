@@ -1,7 +1,7 @@
 /** Java's trunk placers, from `straight_trunk_placer` to `cherry_trunk_placer`. */
 
-import type { MthTrig } from '@jsprismarine/worldgen';
-import { TRUNCATING_MTH_TRIG } from '@jsprismarine/worldgen';
+import type { MthTrig } from '@jsprismarine/math/javaMth';
+import { TRUNCATING_MTH_TRIG } from '@jsprismarine/math/javaMth';
 
 import { randomBetweenInclusive } from '../../placement/WorldgenRandom';
 import type { IntProvider } from '../../providers/valueProviders';

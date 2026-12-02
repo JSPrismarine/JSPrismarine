@@ -74,6 +74,7 @@
     },
     "dependencies": {
         "@jsprismarine/errors": "workspace:*",
+        "@jsprismarine/math": "workspace:*",
         "@jsprismarine/worldgen": "workspace:*"
     }
 }

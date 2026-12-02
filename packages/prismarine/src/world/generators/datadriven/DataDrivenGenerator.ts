@@ -3886,7 +3886,7 @@ export class DataDrivenGenerator implements Generator {
             // run: nothing climbs a rung until `generateChunk` asks the scheduler to.
             scheduler: new GenerationScheduler<GenerationChunk>({
                 holders,
-                pyramid: generationPyramidFor(this.options.registries.format),
+                pyramid: generationPyramidFor(this.options.registries.dataVersion),
                 tasks: {
                     terrain: (region) => this.runTerrain(region, pipeline),
                     features: (region) => this.runFeatures(region, pipeline),
@@ -3943,7 +3943,7 @@ export class DataDrivenGenerator implements Generator {
 
             const configs = references.flatMap((reference) => {
                 const raw = this.options.registries.carvers.get(reference);
-                return raw === undefined ? [] : [parseCarver(raw, reference, this.options.registries.format)];
+                return raw === undefined ? [] : [parseCarver(raw, reference, this.options.registries.dataVersion)];
             });
 
             cache.set(biome, configs);
@@ -3982,7 +3982,7 @@ export class DataDrivenGenerator implements Generator {
                 placedFeature: (id) => registries.placedFeatures.get(id),
                 blockStateProvider: (id) => registries.blockStateProviders.get(id)
             },
-            registries.format === undefined ? {} : { format: registries.format }
+            registries.dataVersion === undefined ? {} : { dataVersion: registries.dataVersion }
         );
 
         const byBiome = new Map<string, readonly (readonly string[])[]>();

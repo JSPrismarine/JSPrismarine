@@ -70,7 +70,8 @@ feature pass has already written through into the neighbor. Ours reads the eight
 `full` already guaranteed `initialize_light` at distance 1, which is above `features`.
 
 That table is `GENERATION_PYRAMID`, 26.3's. `NOISE_BIOMES_GENERATION_PYRAMID` is 26.4's, and
-`generationPyramidFor` picks it for a target at data pack format 128 or later. In it
+`generationPyramidFor` picks it for a target at `SINCE_NOISE_BIOMES_STATUS`, the data version it
+was first measured in, or later. In it
 `noise_biomes` reads `empty` out to 8, `biomes` reads only its eight neighbors at `noise_biomes`,
 `terrain` no longer reads `biomes` at distance 1, and `spawn` reads `features` at distance 1 where
 26.3's read `biomes`. The radius around a `full` chunk is 11 in both.

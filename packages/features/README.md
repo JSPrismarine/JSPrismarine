@@ -191,8 +191,9 @@ miss.
 
 `Mth.sin` and `Mth.cos` read a 65536-entry `float` table rather than calling `Math.sin`. The two
 differ by up to about 5e-5, which is enough to move an ore vein's sphere radii across a block
-boundary. `support.ts` has the table; the worldgen code that calls `Mth.sin` uses it, and the
-code that calls `java.lang.Math.sin` uses `Math.sin`.
+boundary. The table comes from `@jsprismarine/math/javaMth`, whose `mthTrig` picks the
+release's lookup by data version: 26.4 rounds where 26.3 truncated. `FeatureLoader` takes the
+target's `dataVersion` for that. The code that calls `java.lang.Math.sin` uses `Math.sin`.
 
 A tree collects its logs, leaves and roots into `HashSet`s, and the decorators then walk them.
 Java's iteration order is the hash table's bucket order, so which log gets the beehive and which

@@ -100,7 +100,8 @@ describe('the Java world generation registries', () => {
 
         it('reads the same registries through either entry point', () => {
             const { definitions } = load([{ kind: 'datapack', path: sources!.datapack }]);
-            // The datapack-only entry point reads the format from the datapack's `version.json`.
+            // The datapack-only entry point reads the format and data version from the datapack's
+            // `version.json`.
             const record = readGeneratedJavaVersion(sources!.datapack);
             expect(record).toBeDefined();
             expect(
@@ -108,7 +109,8 @@ describe('the Java world generation registries', () => {
                     definitions,
                     sources!.reports,
                     record?.dataPackFormat[0],
-                    record?.release
+                    record?.release,
+                    record?.dataVersion
                 )
             ).toEqual(registries);
         });

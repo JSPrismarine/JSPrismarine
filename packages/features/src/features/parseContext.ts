@@ -1,4 +1,4 @@
-import type { MthTrig } from '@jsprismarine/worldgen';
+import type { MthTrig } from '@jsprismarine/math/javaMth';
 
 import type { PlacedFeature } from '../placement/pipeline';
 import type { BlockStateProvider } from '../providers/blockStateProvider';
