@@ -695,6 +695,11 @@
                 "import": "./dist/world/beacon.js",
                 "module": "./dist/world/beacon.js"
             },
+            "./inventory/workstationWindow": {
+                "types": "./dist/inventory/workstationWindow.d.ts",
+                "import": "./dist/inventory/workstationWindow.js",
+                "module": "./dist/inventory/workstationWindow.js"
+            },
             "./command/CommandExecutor": {
                 "types": "./dist/command/CommandExecutor.d.ts",
                 "import": "./dist/command/CommandExecutor.js",
@@ -2634,6 +2639,10 @@
         "./world/beacon": {
             "jsprismarine:dist": "./dist/world/beacon.js",
             "default": "./src/world/beacon.ts"
+        },
+        "./inventory/workstationWindow": {
+            "jsprismarine:dist": "./dist/inventory/workstationWindow.js",
+            "default": "./src/inventory/workstationWindow.ts"
         },
         "./command/CommandExecutor": {
             "jsprismarine:dist": "./dist/command/CommandExecutor.js",

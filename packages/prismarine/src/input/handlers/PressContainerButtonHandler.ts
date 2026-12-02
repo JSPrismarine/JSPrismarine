@@ -9,6 +9,8 @@ import {
 import { ENCHANTING_ITEM_SLOT, ENCHANTING_LAPIS_SLOT, LAPIS, tableSlotsOf } from '../../inventory/enchantingWindow';
 import { pickLoomPattern } from '../../crafting/loom';
 import { loomSlotsOf } from '../../inventory/loomWindow';
+import { stonecutterSlotsOf } from '../../inventory/stonecutterWindow';
+import { pickStonecutterRecipe, STONECUTTER_DATA_RECIPE } from '../../inventory/workstationTakes';
 import type { InputContext } from '../../player/context/HandlerContext';
 import type { OpenBlockContainer } from '../../player/PlayerSession';
 import type { Intent } from '../Intent';
@@ -17,7 +19,9 @@ import type { IntentHandler } from '../IntentHandler';
 /**
  * The player pressed a button of an open screen.
  *
- * An enchanting table's buttons are its three rows. Pressing one enchants the item in the table
+ * A stonecutter's buttons are the recipes its input is cut by, by their place in the list.
+ * Pressing one picks it, as vanilla's menu does, and the stonecutter's result and its pick are
+ * shown back. An enchanting table's buttons are its three rows. Pressing one enchants the item in the table
  * as vanilla's menu does: the row has to hold something, the player has to have one lapis for the
  * top row, two for the middle and three for the bottom, and the row's cost in levels, unless it
  * has infinite materials, which also keeps its lapis. The rows are then drawn again from the seed
@@ -29,22 +33,31 @@ import type { IntentHandler } from '../IntentHandler';
  * and the loom's result is shown with it.
  * @javaSee EnchantmentMenu.clickMenuButton
  * @javaSee LoomMenu.clickMenuButton
+ * @javaSee StonecutterMenu.clickMenuButton
  */
 export default class PressContainerButtonHandler implements IntentHandler<'pressContainerButton'> {
     public static readonly Kind = 'pressContainerButton';
 
-    /** Presses the button of the open screen, then shows the screen's slots back. */
+    /** Carries the press out on the open screen it names. */
     public handle({ window, button }: Intent<'pressContainerButton'>, context: InputContext): undefined {
         const open = context.session.getOpenBlockContainer();
         if (open?.windowId !== window) return;
         if (open.screen === WindowTypes.ENCHANTMENT) this.enchant(open, button, context);
         else if (open.screen === WindowTypes.LOOM && pickLoomPattern(open, button)) {
             context.step.output(context.session.presenter.showContainerSlots(open, loomSlotsOf(open)));
-        }
+        } else if (open.screen === WindowTypes.STONECUTTER) this.pickStonecutterRecipe(open, button, context);
+    }
+
+    /** Picks a stonecutter recipe, then shows the stonecutter's slots and its pick. */
+    private pickStonecutterRecipe(open: OpenBlockContainer, button: number, { session, step, services }: InputContext) {
+        if (!pickStonecutterRecipe(open, services.content, button)) return;
+        step.output(session.presenter.showContainerSlots(open, stonecutterSlotsOf(open, services.content)));
+        step.output(session.presenter.showContainerData(open, new Map([[STONECUTTER_DATA_RECIPE, button]])));
     }
 
     /** Takes the enchanting table's row, then shows the table's slots and its new rows. */
-    private enchant(open: OpenBlockContainer, button: number, { session, step, services, log }: InputContext): void {
+    private enchant(open: OpenBlockContainer, button: number, context: InputContext) {
+        const { session, step, services, log } = context;
         if (!Number.isInteger(button) || button < 0 || button >= ENCHANTING_SLOTS) {
             log.verbose(`Dropped a press of button ${button} of an enchanting table from ${session.identity.name}`);
             return;

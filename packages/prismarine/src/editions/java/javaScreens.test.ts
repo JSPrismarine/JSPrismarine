@@ -84,7 +84,20 @@ describe('javaScreenOf', () => {
         });
     });
 
+    it('opens the stonecutter and the smithing table with their inputs and result above the player slots', () => {
+        expect(javaScreenOf('minecraft:stonecutter_block', WindowTypes.STONECUTTER, 0)).toEqual({
+            menu: 'minecraft:stonecutter',
+            title: 'container.stonecutter',
+            slots: 2
+        });
+        expect(javaScreenOf('minecraft:smithing_table', WindowTypes.SMITHING_TABLE, 0)).toEqual({
+            menu: 'minecraft:smithing',
+            title: 'container.upgrade',
+            slots: 4
+        });
+    });
+
     it('opens nothing for a screen with slots and properties of its own', () => {
-        expect(javaScreenOf('minecraft:stonecutter_block', WindowTypes.STONECUTTER, 0)).toBeUndefined();
+        expect(javaScreenOf('minecraft:cartography_table', WindowTypes.CARTOGRAPHY, 0)).toBeUndefined();
     });
 });

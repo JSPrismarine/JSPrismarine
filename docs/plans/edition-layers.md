@@ -289,6 +289,18 @@ Progress:
   take, and a Bedrock request is not held to that yet, which needs an exchange to show what the
   pinned servers refuse. A Bedrock craft still matches the recipe its client names by net id,
   where a Java click matches the grid through `gridCraft`.
+- Slice 5.13, the workstations: in progress. A Java client opens a stonecutter under
+  `minecraft:stonecutter` and `container.stonecutter`, and a smithing table under
+  `minecraft:smithing` and `container.upgrade`. Each window is numbered as vanilla's menu numbers
+  it, from one table of layouts (`inventory/workstationWindow.ts`): the inputs, the result, then
+  the player's slots. A click on an input applies over the window's own rules
+  (`stonecutterWindow`, `smithingWindow`), and a click on the result takes it as vanilla's result
+  slot does, through the takes in `inventory/workstationTakes.ts`: the stonecutter cuts one input
+  by the picked recipe and the smithing table spends one of each input. Both editions match the
+  two stations' slots as one recipe input (`crafting/stationCrafts.ts`), so a Bedrock client's
+  `ItemStackRequest` crafts from the same input. `Click Container Button` at a stonecutter picks a
+  recipe by its place in the input's list, which is the order `Update Recipes` sends the
+  stonecutter recipes in, and the pick goes out as the menu's data slot.
 
 ## Problem
 

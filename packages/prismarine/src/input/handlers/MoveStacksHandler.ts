@@ -8,6 +8,7 @@ import { autoCraftInputsMatch, javaRequirement } from '../../crafting/autoCraft'
 import type { ConsumedCraftingInput, CraftingRequirement } from '../../crafting/autoCraft';
 import CraftingInput from '../../crafting/CraftingInput';
 import { builtInResult, javaStackOf, postProcessedMap, transmuted } from '../../crafting/craftedStacks';
+import { smithingInputOf, stonecutterInputOf } from '../../crafting/stationCrafts';
 import { refreshEnchantOptions } from '../../enchantment/enchantingTable';
 import PlayerCraftEvent from '../../events/player/PlayerCraftEvent';
 import { BEACON_PAYMENT_SLOT } from '../../inventory/beaconWindow';
@@ -600,30 +601,18 @@ export default class MoveStacksHandler implements IntentHandler<'moveStacks'> {
                                     station: 'crafting',
                                     grid: { width: grid.width, height: grid.height, slots: stacks }
                                 };
-                            } else if (recipe.station === 'stonecutting' && open?.screen === WindowTypes.STONECUTTER) {
+                            } else if (
+                                (recipe.station === 'stonecutting' && open?.screen === WindowTypes.STONECUTTER) ||
+                                (recipe.station === 'smithing' && open?.screen === WindowTypes.SMITHING_TABLE)
+                            ) {
                                 costStore = 'station';
-                                const input = open.inputs[0];
-                                inputItems = [input ?? null];
-                                const stack = input == null ? null : javaStackOf(input);
-                                if (stack === undefined) return deny('the stonecutter input has no Java item mapping');
-                                recipeInput = { station: 'stonecutting', item: stack };
-                            } else if (recipe.station === 'smithing' && open?.screen === WindowTypes.SMITHING_TABLE) {
-                                costStore = 'station';
-                                inputItems = [open.inputs[0] ?? null, open.inputs[1] ?? null, open.inputs[2] ?? null];
-                                const stacks: (RecipeItemStack | null)[] = [];
-                                for (const [slot, item] of inputItems.entries()) {
-                                    const javaStack = item === null ? null : javaStackOf(item);
-                                    if (javaStack === undefined) {
-                                        return deny(`smithing slot ${slot} has no Java item mapping`);
-                                    }
-                                    stacks.push(javaStack);
-                                }
-                                recipeInput = {
-                                    station: 'smithing',
-                                    template: stacks[0] ?? null,
-                                    base: stacks[1] ?? null,
-                                    addition: stacks[2] ?? null
-                                };
+                                const station =
+                                    recipe.station === 'stonecutting'
+                                        ? stonecutterInputOf(open.inputs)
+                                        : smithingInputOf(open.inputs);
+                                if (typeof station === 'string') return deny(station);
+                                inputItems = [...station.items];
+                                recipeInput = station.input;
                             } else {
                                 return deny(`recipe ${recipe.id} requires an open ${recipe.station} station`);
                             }

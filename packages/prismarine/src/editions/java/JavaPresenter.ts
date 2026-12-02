@@ -194,6 +194,7 @@ import {
 import { FURNACE_DATA_BURN_DURATION, FURNACE_DATA_BURN_REMAINING, FURNACE_DATA_COOK_TICKS } from '../../world/cooking';
 import { CRAFTER_SLOTS } from '../../inventory/crafterSlots';
 import { SLEEP_STATUS_MESSAGES, SPAWN_SET_MESSAGE } from '../../world/sleeping';
+import { STONECUTTER_DATA_RECIPE } from '../../inventory/workstationTakes';
 import { BEACON_DATA_LEVELS, BEACON_DATA_PRIMARY, BEACON_DATA_SECONDARY, beaconEffectOfId } from '../../world/beacon';
 import { shownEntityStateOf } from '../../player/presenter/shownEntityState';
 import type { Metadata } from '@jsprismarine/protocol/bedrock/wire/structures/Metadata';
@@ -417,6 +418,12 @@ const JAVA_BEACON_DATA: JavaMenuData = {
 const JAVA_ANVIL_RESULT_SLOT = 2;
 const JAVA_ANVIL_COST = 0;
 
+/**
+ * The stonecutter menu's one data slot: the picked recipe's place in the input's list.
+ * @javaSee StonecutterMenu.selectedRecipeIndex
+ */
+const JAVA_STONECUTTER_DATA: JavaMenuData = { properties: new Map([[STONECUTTER_DATA_RECIPE, 0]]) };
+
 /** The merchant menu's slots before the player's: the two payments and the result. */
 const MERCHANT_SLOTS = 3;
 
@@ -438,7 +445,8 @@ const JAVA_MENU_DATA: ReadonlyMap<WindowTypes, JavaMenuData> = new Map([
         { properties: JAVA_BREWING_PROPERTIES, total: { property: JAVA_BREW_TOTAL, value: BREW_TICKS } }
     ],
     [WindowTypes.CRAFTER, { properties: JAVA_CRAFTER_PROPERTIES }],
-    [WindowTypes.BEACON, JAVA_BEACON_DATA]
+    [WindowTypes.BEACON, JAVA_BEACON_DATA],
+    [WindowTypes.STONECUTTER, JAVA_STONECUTTER_DATA]
 ]);
 
 /** The player's own inventory window, which the client always has. */
@@ -1455,10 +1463,12 @@ export class JavaPresenter implements SessionPresenter {
     }
 
     /**
-     * Sends `Open Screen` for a storage block's window, then the window's slots: the block's,
-     * then the player's main inventory and hotbar, then a station's properties, as vanilla's
-     * menu sends its data slots after its contents. A screen `javaScreenOf` has no menu for opens
-     * nothing ([#3769](https://github.com/JSPrismarine/JSPrismarine/issues/3769)).
+     * Sends `Open Screen` for a block's window, then the window's slots: the block's or the
+     * workstation's own, then the player's main inventory and hotbar, then a station's properties,
+     * as vanilla's menu sends its data slots after its contents. A screen `javaScreenOf` has no
+     * Java menu for opens nothing: the cartography table and the lectern
+     * ([#3769](https://github.com/JSPrismarine/JSPrismarine/issues/3769)). A villager's trades
+     * open through {@link openTrade}.
      * @javaSee AbstractContainerMenu.sendAllDataToRemote
      */
     public async openContainer(
@@ -1580,8 +1590,8 @@ export class JavaPresenter implements SessionPresenter {
     }
 
     /**
-     * Sends `Set Container Property` for each property of the open cooking station, brewing stand
-     * or crafter or beacon under the Java menu's id and as the menu numbers its value, and the
+     * Sends `Set Container Property` for each property of the open cooking station, brewing stand,
+     * crafter, beacon or stonecutter under the Java menu's id and as the menu numbers its value, and the
      * total a station's arrow is a fraction of the first time.
      */
     public async showContainerData(window: OpenBlockContainer, properties: ReadonlyMap<number, number>): Promise<void> {
