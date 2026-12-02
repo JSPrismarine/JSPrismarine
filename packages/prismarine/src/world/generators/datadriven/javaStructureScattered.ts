@@ -34,6 +34,7 @@ import type { StructureBuildContext, StructureBuilder, StructureLayout } from '.
 import type { StructureLevel, StructurePiece, StructureWriter } from './javaStructureWorld';
 import { registerStructurePieceFieldsCodec } from './javaStructureWorld';
 import { boxCenter, boxFromSize, firstOccupiedHeight } from './javaStructureWorld';
+import { mthRandomBetweenInclusive } from './javaMth';
 import { chestFacing } from './javaStructureStronghold';
 
 // ---------------------------------------------------------------------------
@@ -869,8 +870,8 @@ class DesertPyramidPiece extends ScatteredPiece {
             }
         }
         const pick = worldPositionalRandom(writer.seed ?? 0n, this.worldX(x1, z1), this.worldY(y), this.worldZ(x1, z1));
-        const x = x1 + pick.nextInt(x2 - x1 + 1);
-        const z = z1 + pick.nextInt(z2 - z1 + 1);
+        const x = mthRandomBetweenInclusive(pick, x1, x2);
+        const z = mthRandomBetweenInclusive(pick, z1, z2);
         return [this.worldX(x, z), this.worldY(y), this.worldZ(x, z)];
     }
 
