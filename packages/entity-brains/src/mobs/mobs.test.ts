@@ -38,6 +38,7 @@ import {
     showTradesToPlayer,
     giveGiftToHero,
     jumpOnBed,
+    meetPackage,
     playTagWithOtherKids,
     poiCompetitorScan,
     socializeAtBell,
@@ -1615,6 +1616,24 @@ describe('the villager', () => {
             me.brain.setMemory(MemoryModuleTypes.NEAREST_VISIBLE_LIVING_ENTITIES, visibleEntities(villagers));
             return { world, me, villagers };
         };
+
+        it('strolls around the meeting point at most once every 180 ticks', () => {
+            const { world, me } = atTheBell([]);
+            me.brain.eraseMemory(MemoryModuleTypes.NEAREST_VISIBLE_LIVING_ENTITIES);
+            world.nextRandomPos = { x: 3.5, y: 64, z: 0.5 };
+            // The package's first entry is the shuffled stroll-or-socialize gate.
+            const strollOrSocialize = meetPackage(0.5)[0]?.[1];
+            const strollsAt = (time: number): boolean => {
+                world.time = time;
+                me.brain.eraseMemory(MemoryModuleTypes.WALK_TARGET);
+                strollOrSocialize?.tryStart(me.body.context, time);
+                strollOrSocialize?.doStop(me.body.context, time);
+                return me.brain.hasMemoryValue(MemoryModuleTypes.WALK_TARGET);
+            };
+            expect(strollsAt(1000)).toBe(true);
+            expect(strollsAt(1100)).toBe(false);
+            expect(strollsAt(1181)).toBe(true);
+        });
 
         it('walks up to the nearest villager it sees within sqrt(32) blocks, at 0.3', () => {
             const { world, me, villagers } = atTheBell([
