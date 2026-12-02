@@ -117,7 +117,7 @@ const runSuite = (directory: string, changed?: string): string => {
 
 const inputs: DashboardInputs = (() => {
     if (values.changed !== undefined) {
-        const base = readInputs(inputsDirectory);
+        const base = readInputs(inputsDirectory, { base: true });
         const update = readInputs(runSuite(join(packageRoot, 'dist', 'changed'), values.changed));
         const result = overlayInputs(base, update, (file) => existsSync(join(repositoryRoot, file)));
         writeInputs(inputsDirectory, result);
@@ -127,9 +127,9 @@ const inputs: DashboardInputs = (() => {
         return result;
     }
     if (values.update === undefined) return readInputs(runSuite(inputsDirectory));
-    const update = mergeInputs(values.update.map(readInputs));
+    const update = mergeInputs(values.update.map((directory) => readInputs(directory)));
     if (values.base === undefined) return update;
-    const base = readInputs(values.base);
+    const base = readInputs(values.base, { base: true });
     const result = overlayInputs(base, update, (file) => existsSync(join(repositoryRoot, file)));
     console.error(
         `${update.report.testResults.length} files from this run over ${base.report.testResults.length} from the base: ${result.report.testResults.length} files.`

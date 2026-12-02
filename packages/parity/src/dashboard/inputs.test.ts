@@ -76,6 +76,28 @@ describe('readInputs and writeInputs', () => {
         expect(inputs.cases).toEqual([parityCase(BLOCKS, 'minecraft:stone')]);
     });
 
+    it("drops a base run's records of a family since renamed, and rejects them from a run", () => {
+        const kept = mkdtempSync(join(tmpdir(), 'parity-inputs-'));
+        directory = kept;
+        mkdirSync(join(kept, 'cases'));
+        // The record the docs job's base held after `datapack.26.3` became `datapack.default`.
+        const renamed = { ...parityCase(BLOCKS, 'strict-load:26.3'), family: 'datapack.26.3' };
+        writeFileSync(
+            join(kept, 'cases', 'cases.jsonl'),
+            [renamed, parityCase(BLOCKS, 'minecraft:stone')].map((entry) => `${JSON.stringify(entry)}\n`).join('')
+        );
+        writeFileSync(
+            join(kept, 'progress.jsonl'),
+            `${JSON.stringify({ family: 'datapack.26.3', name: 'files', value: 1 })}\n`
+        );
+
+        const base = readInputs(kept, { base: true });
+
+        expect(base.cases).toEqual([parityCase(BLOCKS, 'minecraft:stone')]);
+        expect(base.measurements).toEqual([]);
+        expect(() => readInputs(kept)).toThrow(/Invalid parity/);
+    });
+
     it('reads an empty directory as no inputs', () => {
         directory = mkdtempSync(join(tmpdir(), 'parity-inputs-'));
         expect(readInputs(directory)).toEqual({ report: { testResults: [] }, measurements: [], cases: [] });

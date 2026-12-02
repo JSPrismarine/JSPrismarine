@@ -81,10 +81,20 @@ const jsonLines = (path: string): unknown[] =>
  * repository-relative names, so a shard's report of every package it ran narrows to what the
  * dashboard reads.
  *
+ * A base commit's inputs can name a family that has since been renamed or removed, as when the
+ * Java datapack families were rekeyed by role. With `base`, a measurement or case of a family
+ * `families.ts` no longer declares is dropped: its test file is gone or was renamed, so
+ * {@link overlayInputs} would drop it anyway, and the run reports the family's new name. A run's
+ * own inputs keep the check, since a test that reports an undeclared family is a bug.
+ *
  * @param directory - Where the run wrote them.
+ * @param options - `base` when the directory holds an earlier commit's kept inputs.
  * @returns The inputs; a record of an unexpected shape throws.
  */
-export const readInputs = (directory: string): DashboardInputs => {
+export const readInputs = (directory: string, options: { base?: boolean } = {}): DashboardInputs => {
+    // A base record whose family is no longer declared, which `base` drops rather than rejects.
+    const retired = (value: unknown): boolean =>
+        options.base === true && isRecord(value) && typeof value.family === 'string' && !isFamily(value.family);
     const reportPath = join(directory, 'report.json');
     // Parsed JSON boundary: Vitest's JSON reporter wrote the file.
     const raw: unknown = existsSync(reportPath) ? JSON.parse(readFileSync(reportPath, 'utf-8')) : { testResults: [] };
@@ -95,15 +105,18 @@ export const readInputs = (directory: string): DashboardInputs => {
         const name = parityPath(file.name);
         if (name !== undefined) testResults.push({ ...file, name });
     }
-    const measurements = jsonLines(join(directory, 'progress.jsonl')).map((value) => {
-        if (!isParityMeasurement(value)) throw new Error(`Invalid parity measurement: ${JSON.stringify(value)}`);
-        return value;
-    });
+    const measurements = jsonLines(join(directory, 'progress.jsonl'))
+        .filter((value) => !retired(value))
+        .map((value) => {
+            if (!isParityMeasurement(value)) throw new Error(`Invalid parity measurement: ${JSON.stringify(value)}`);
+            return value;
+        });
     const casesDirectory = join(directory, 'cases');
     const cases = (existsSync(casesDirectory) ? readdirSync(casesDirectory) : [])
         .filter((name) => name.endsWith('.jsonl'))
         .sort()
         .flatMap((name) => jsonLines(join(casesDirectory, name)))
+        .filter((value) => !retired(value))
         .map((value) => {
             if (!isParityCase(value)) throw new Error(`Invalid parity case record: ${JSON.stringify(value)}`);
             return { ...value, sourceFile: parityPath(value.sourceFile) ?? value.sourceFile };
