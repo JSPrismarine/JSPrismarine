@@ -77,11 +77,6 @@ const ISSUES = 'https://github.com/JSPrismarine/JSPrismarine/issues';
 /** Which issue a differing row waits on; a row none of these covers is a new defect. */
 const KNOWN_GAPS: readonly KnownGap[] = [
     {
-        reason: 'Two village walls join the terrain beside them in Java, though their template saves them unjoined.',
-        reference: `${ISSUES}/4086`,
-        matches: (row) => row.block === 'minecraft:cobblestone_wall'
-    },
-    {
         reason: "Java decorates a chunk after its neighbors have written into it, so a tree, a hay pile or an ocean ruin lands on what they left; this server decorates against its neighbors' bare terrain.",
         reference: `${ISSUES}/4076`,
         matches: (row) =>

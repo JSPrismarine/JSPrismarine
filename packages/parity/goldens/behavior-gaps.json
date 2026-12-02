@@ -5497,8 +5497,8 @@
         },
         "block:minecraft:village_taiga@-112,93:minecraft:cobblestone_wall#e6706646": {
             "kind": "defect",
-            "reason": "Two village walls join the terrain beside them in Java, though their template saves them unjoined.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4086"
+            "reason": "Java decorates a chunk after its neighbors have written into it, so a tree, a hay pile or an ocean ruin lands on what they left; this server decorates against its neighbors' bare terrain.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4076"
         },
         "block:minecraft:village_taiga@-112,93:minecraft:spruce_log#2ac95fde": {
             "kind": "defect",
