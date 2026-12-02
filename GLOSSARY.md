@@ -48,6 +48,10 @@ _Avoid_: renderer, view, adapter
 Plain data that describes an attempted action before anything has validated it.
 _Avoid_: request, command
 
+**Stack request**:
+A client's list of moves of stacks between named slots, applied all or nothing and answered as a whole.
+_Avoid_: transaction, click
+
 ### Determinism
 
 **Tick**:
