@@ -345,6 +345,9 @@ const downloadView = () => {
     URL.revokeObjectURL(url);
 };
 
+/** A heading's id from its title, as VitePress makes one for a Markdown heading. */
+const slug = (title: string) => title.toLowerCase().replaceAll(' ', '-');
+
 const rounds = (count: number) => `${count} round${count === 1 ? '' : 's'}`;
 const players = (count: number) => `${count} player${count === 1 ? '' : 's'}`;
 const date = computed(() => results.value?.startedAt.slice(0, 10) ?? '');
@@ -678,9 +681,14 @@ const ratioCaption = (metric: MetricId) =>
             </template>
         </p>
 
-        <section v-if="scorecard.server && scorecard.baseline" class="bench-score" aria-labelledby="bench-score-title">
+        <section v-if="scorecard.server && scorecard.baseline" class="bench-score" aria-labelledby="head-to-head">
             <header class="bench-score-head">
-                <h2 id="bench-score-title" class="bench-score-title">Head to head</h2>
+                <h2 id="head-to-head" class="bench-score-title">
+                    Head to head
+                    <a class="header-anchor" href="#head-to-head" aria-label="Permalink to “Head to head”"
+                        >&ZeroWidthSpace;</a
+                    >
+                </h2>
                 <label class="bench-select">
                     <span>JSPrismarine against</span>
                     <span class="bench-select-box">
@@ -729,9 +737,17 @@ const ratioCaption = (metric: MetricId) =>
                 v-for="section in sections"
                 :key="section.id"
                 class="bench-group"
-                :aria-labelledby="`group-${section.id}`"
+                :aria-labelledby="slug(GROUPS[section.id].title)"
             >
-                <h2 :id="`group-${section.id}`" class="bench-title">{{ GROUPS[section.id].title }}</h2>
+                <h2 :id="slug(GROUPS[section.id].title)" class="bench-title">
+                    {{ GROUPS[section.id].title }}
+                    <a
+                        class="header-anchor"
+                        :href="`#${slug(GROUPS[section.id].title)}`"
+                        :aria-label="`Permalink to “${GROUPS[section.id].title}”`"
+                        >&ZeroWidthSpace;</a
+                    >
+                </h2>
                 <p class="bench-intro">{{ GROUPS[section.id].intro }}</p>
                 <div class="bench-grid">
                     <article
@@ -802,8 +818,13 @@ const ratioCaption = (metric: MetricId) =>
             </p>
         </template>
 
-        <section v-else class="bench-group" aria-labelledby="bench-table-title">
-            <h2 id="bench-table-title" class="bench-title">Every figure</h2>
+        <section v-else class="bench-group" aria-labelledby="every-figure">
+            <h2 id="every-figure" class="bench-title">
+                Every figure
+                <a class="header-anchor" href="#every-figure" aria-label="Permalink to “Every figure”"
+                    >&ZeroWidthSpace;</a
+                >
+            </h2>
             <p class="bench-intro">
                 Medians, with the lowest and highest round under each. <b class="lane-best">Best</b> marks a server
                 ahead of the next by 5% or more.
@@ -871,8 +892,11 @@ const ratioCaption = (metric: MetricId) =>
             </p>
         </aside>
 
-        <section v-if="history" class="bench-history" aria-labelledby="bench-history-title">
-            <h2 id="bench-history-title" class="bench-title">History</h2>
+        <section v-if="history" class="bench-history" aria-labelledby="history">
+            <h2 id="history" class="bench-title">
+                History
+                <a class="header-anchor" href="#history" aria-label="Permalink to “History”">&ZeroWidthSpace;</a>
+            </h2>
             <p class="bench-intro">
                 One point for each change to the servers or the harness, from runs whose rounds were all quiet. Pick a
                 figure; the chart follows the world and servers chosen above. Point at a mark to see its run and commit.
@@ -997,8 +1021,13 @@ const ratioCaption = (metric: MetricId) =>
             </details>
         </section>
 
-        <section class="bench-prose" aria-labelledby="bench-method-title">
-            <h2 id="bench-method-title" class="bench-title">How it was measured</h2>
+        <section class="bench-prose" aria-labelledby="how-it-was-measured">
+            <h2 id="how-it-was-measured" class="bench-title">
+                How it was measured
+                <a class="header-anchor" href="#how-it-was-measured" aria-label="Permalink to “How it was measured”"
+                    >&ZeroWidthSpace;</a
+                >
+            </h2>
             <p>
                 Each round runs every server once per world, one at a time. The order rotates from round to round, so no
                 server always runs first or last, and load on the machine falls on all three alike. Before each run the

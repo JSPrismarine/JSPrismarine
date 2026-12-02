@@ -2,6 +2,7 @@ import { useData, useRoute, withBase } from 'vitepress';
 import { computed, onMounted, reactive, ref, watch } from 'vue';
 
 import { claimingMenu } from '../menuClaims.ts';
+import { copyText } from '../clipboard.ts';
 import type { MegaMenu, ThemeConfigWithMegaMenus } from '../types.ts';
 import type { SearchResult } from './search.ts';
 
@@ -146,7 +147,7 @@ export function useSiteMenu() {
                 kind: 'action',
                 title: 'Copy a link to this page',
                 context: page.value.title || title.value,
-                run: () => navigator.clipboard?.writeText(pageUrl())
+                run: () => void copyText(pageUrl(), { message: 'Link copied' })
             }
         ];
         if (edit)

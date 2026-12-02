@@ -3,6 +3,7 @@ import { withBase } from 'vitepress';
 import { computed, onMounted, ref } from 'vue';
 
 import AddonIcon from '../AddonIcon.vue';
+import { copyText } from '../clipboard.ts';
 import type { Market, MarketAddon } from '../addonMarket';
 import { tagLabel } from '../addonMarket';
 import { plural } from '../plural';
@@ -78,11 +79,8 @@ function onKey(event: KeyboardEvent) {
 
 async function copy() {
     if (only.value === undefined) return;
-    try {
-        await navigator.clipboard.writeText(`addon install ${only.value.id}`);
-    } catch {
-        return;
-    }
+    // The button's label confirms in place; a copy that fails still shows the toast.
+    if (!(await copyText(`addon install ${only.value.id}`, { message: 'Command copied', toast: false }))) return;
     copied.value = true;
     clearTimeout(copiedTimer);
     copiedTimer = setTimeout(() => {
