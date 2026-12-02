@@ -39,6 +39,7 @@ import {
     PickItemFromBlock,
     PickItemFromEntity,
     Attack,
+    ChangeGameMode,
     Interact,
     JavaHand,
     UseItem,
@@ -540,6 +541,8 @@ describe('JavaConnections', () => {
         // A hit and a use on an entity, the off hand's use being the main hand's that did nothing,
         // then a draw at nothing and its release.
         java.send(Attack, { entityId: 12 });
+        // The F3+F4 switcher's spectator, Java's 3, which is Bedrock's 6.
+        java.send(ChangeGameMode, { mode: 3 });
         java.send(Interact, { entityId: 13, hand: JavaHand.Off, location: { x: 0, y: 1, z: 0 }, sneaking: false });
         java.send(Interact, { entityId: 12, hand: JavaHand.Main, location: { x: 0, y: 1, z: 0 }, sneaking: false });
         java.send(UseItem, { hand: JavaHand.Main, sequence: 3, yaw: 0, pitch: 0 });
@@ -608,6 +611,7 @@ describe('JavaConnections', () => {
             'intent {"kind":"pickBlock","position":{"x":1,"y":-60,"z":2},"withData":true}',
             'intent {"kind":"pickEntity","target":"12n","withData":false}',
             'intent {"kind":"attackEntity","target":"12n"}',
+            'intent {"kind":"changeGameMode","gamemode":6}',
             'intent {"kind":"interactEntity","target":"12n"}',
             'intent {"kind":"useItem","held":false}',
             'intent {"kind":"releaseItem","action":"release"}',

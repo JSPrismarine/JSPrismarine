@@ -947,6 +947,15 @@ export const SetHeldSlot = defineJavaPacket('Set Held Item', 'play/clientbound/s
 });
 
 /**
+ * `Change Game Mode` (serverbound): the game mode an operator picked in the F3+F4 switcher, by
+ * Java's game mode id.
+ * @javaSource ServerboundChangeGameModePacket.STREAM_CODEC
+ */
+export const ChangeGameMode = defineJavaPacket('Change Game Mode', 'play/serverbound/change_game_mode', {
+    mode: varInt
+});
+
+/**
  * `Set Held Item` (serverbound): the hotbar slot the player moved its hand to, 0 to 8.
  * @javaSource ServerboundSetCarriedItemPacket.STREAM_CODEC
  */

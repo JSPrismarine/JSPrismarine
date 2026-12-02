@@ -651,6 +651,20 @@ export type JavaSend = <D extends JavaPacketDefinition>(definition: D, value: Ja
 export const javaGameModeOf = (gamemode: Gametype): number =>
     gamemode === Gametype.SPECTATOR ? 3 : gamemode === Gametype.CREATIVE ? 1 : gamemode === Gametype.ADVENTURE ? 2 : 0;
 
+/**
+ * The game mode a Java game mode id names, by Bedrock's numbers. An id past Java's four is
+ * survival, as Java's `GameType.BY_ID` reads it.
+ * @javaSee GameType.BY_ID
+ */
+export const gametypeOfJava = (mode: number): Gametype =>
+    mode === 3
+        ? Gametype.SPECTATOR
+        : mode === 1
+          ? Gametype.CREATIVE
+          : mode === 2
+            ? Gametype.ADVENTURE
+            : Gametype.SURVIVAL;
+
 /** The dimension type registry a client was configured with, in network id order. */
 const DIMENSION_TYPES: readonly string[] =
     CONFIGURATION.registries.find(({ registry }) => registry === 'minecraft:dimension_type')?.entries ?? [];

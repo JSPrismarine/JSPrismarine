@@ -1030,6 +1030,7 @@
         "Sensor.DEFAULT_TARGETING_RANGE": "net/minecraft/world/entity/ai/sensing/Sensor.DEFAULT_TARGETING_RANGE",
         "ServerboundAcceptTeleportationPacket.STREAM_CODEC": "net/minecraft/network/protocol/game/ServerboundAcceptTeleportationPacket.STREAM_CODEC",
         "ServerboundAttackPacket.STREAM_CODEC": "net/minecraft/network/protocol/game/ServerboundAttackPacket.STREAM_CODEC",
+        "ServerboundChangeGameModePacket.STREAM_CODEC": "net/minecraft/network/protocol/game/ServerboundChangeGameModePacket.STREAM_CODEC",
         "ServerboundChatAckPacket.STREAM_CODEC": "net/minecraft/network/protocol/game/ServerboundChatAckPacket.STREAM_CODEC",
         "ServerboundChatCommandPacket.STREAM_CODEC": "net/minecraft/network/protocol/game/ServerboundChatCommandPacket.STREAM_CODEC",
         "ServerboundChatCommandSignedPacket.STREAM_CODEC": "net/minecraft/network/protocol/game/ServerboundChatCommandSignedPacket.STREAM_CODEC",
@@ -1950,6 +1951,9 @@
         },
         "net/minecraft/network/protocol/game/ServerboundAttackPacket.STREAM_CODEC": {
             "26.3": "sha256:5638460b9f6c20e7ec04b07dbebff348f498a925d78f4f328742bd1a9531a6cf"
+        },
+        "net/minecraft/network/protocol/game/ServerboundChangeGameModePacket.STREAM_CODEC": {
+            "26.3": "sha256:0a16020d2fbb541182213af724a2ae77a93d8590fcc84541d6b0cab957f38497"
         },
         "net/minecraft/network/protocol/game/ServerboundChatAckPacket.STREAM_CODEC": {
             "26.3": "sha256:8edd12ae9cd3d799a654047daa87193dbd1b63c22df04586b557ed36aa584846"
