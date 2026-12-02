@@ -411,6 +411,11 @@ export interface IntentPayloads {
     readonly placeRecipe: { readonly window: number; readonly recipe: string; readonly useMaxItems: boolean };
     /** The player looked at a recipe its book highlighted, by its Java recipe id. */
     readonly seeRecipe: { readonly recipe: string };
+    /**
+     * The player stabbed with the spear in its main hand, which hits every entity along the
+     * spear's reach.
+     */
+    readonly stab: Record<never, never>;
 }
 
 /** What the table declares about one intent. */
@@ -537,7 +542,9 @@ export const Intents = {
     // Moves stacks between the inventory and the open window's grid, and may drop some.
     placeRecipe: { lane: 'input' },
     // Writes the player's recipe book, which the record saves.
-    seeRecipe: { lane: 'input' }
+    seeRecipe: { lane: 'input' },
+    // Hurts the entities the spear reaches, which writes their health.
+    stab: { lane: 'input' }
 } as const satisfies { readonly [K in keyof IntentPayloads]: IntentDefinition };
 
 /** The name of an intent, as its `kind` field carries it. */
