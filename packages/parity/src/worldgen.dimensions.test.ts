@@ -626,6 +626,45 @@ describeFamily(
                 }
             });
 
+            it('rests each Nether fossil on the floor under the first air of its column', async () => {
+                // Java's `NetherFossilStructure.findGenerationPoint` draws a column inside the
+                // start chunk and a height, then walks the bare noise column down to the first
+                // air block over a floor, and starts the fossil at that floor block.
+                const nether = dimensions.find((entry) => entry.stemId === NETHER_TYPE_ID)!;
+                const bare = new DataDrivenGenerator({
+                    registries,
+                    templates: environment!.templates,
+                    decorate: false,
+                    carve: false,
+                    structures: false
+                }).forStem(nether.key);
+                const located = generator.forStem(nether.key);
+                const seen = new Set<string>();
+                for (let found = 0; found < 6; found++) {
+                    const start = located.locate?.({
+                        x: 0,
+                        z: 0,
+                        radius: 16,
+                        seed: SEED,
+                        wanted: (structure) => structure === 'minecraft:nether_fossil',
+                        skip: (_structure, chunkX, chunkZ) => seen.has(`${chunkX},${chunkZ}`)
+                    });
+                    expect(start, `fossil ${found}`).toBeDefined();
+                    const { startChunk, origin } = start!;
+                    const chunkX = origin.x >> 4;
+                    const chunkZ = origin.z >> 4;
+                    seen.add(`${chunkX},${chunkZ}`);
+
+                    // The drawn column is inside the chunk the fossil starts in.
+                    expect(startChunk).toEqual({ x: chunkX, z: chunkZ });
+                    const chunk = await bare.generateChunk(chunkX, chunkZ, SEED);
+                    const at = (y: number): string => chunk.getBlock(origin.x & 0xf, y, origin.z & 0xf).name;
+                    expect(at(origin.y + 1), `${origin.x},${origin.z}`).toBe('minecraft:air');
+                    expect(at(origin.y), `${origin.x},${origin.z}`).not.toBe('minecraft:air');
+                    expect(at(origin.y), `${origin.x},${origin.z}`).not.toBe('minecraft:lava');
+                }
+            });
+
             it(
                 'grows the End pillar and pending crystal the seed-derived spike list predicts',
                 async () => {

@@ -816,6 +816,7 @@
         "net/minecraft/server/commands/ExecuteCommand.countItems": "net/minecraft/server/commands/ExecuteCommand.countItems(Lnet/minecraft/commands/CommandSourceStack;Lnet/minecraft/server/commands/item/ItemAccessor;Lnet/minecraft/commands/arguments/SlotSourceArgument$Result;Ljava/util/function/Predicate;)I",
         "NetherFortressPieces$PieceWeight.doPlace": "net/minecraft/world/level/levelgen/structure/structures/NetherFortressPieces$PieceWeight.doPlace(I)Z",
         "NetherFortressStructure.generatePieces": "net/minecraft/world/level/levelgen/structure/structures/NetherFortressStructure.generatePieces(Lnet/minecraft/world/level/levelgen/structure/pieces/StructurePiecesBuilder;Lnet/minecraft/world/level/levelgen/structure/Structure$GenerationContext;)V",
+        "NetherFossilStructure.findGenerationPoint": "net/minecraft/world/level/levelgen/structure/structures/NetherFossilStructure.findGenerationPoint(Lnet/minecraft/world/level/levelgen/structure/Structure$GenerationContext;)Ljava/util/Optional;",
         "NetherPortalBlock.createDimensionTransition": "net/minecraft/world/level/block/NetherPortalBlock.createDimensionTransition(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/util/BlockUtil$FoundRectangle;Lnet/minecraft/core/Direction$Axis;Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/level/portal/TeleportTransition$PostTeleportTransition;)Lnet/minecraft/world/level/portal/TeleportTransition;",
         "NetherPortalBlock.getPortalDestination": "net/minecraft/world/level/block/NetherPortalBlock.getPortalDestination(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/Entity;Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/level/portal/TeleportTransition;",
         "NetherPortalBlock.getPortalTransitionTime": "net/minecraft/world/level/block/NetherPortalBlock.getPortalTransitionTime(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/Entity;)I",
@@ -5882,6 +5883,9 @@
         "net/minecraft/world/level/levelgen/structure/structures/NetherFortressStructure.generatePieces(Lnet/minecraft/world/level/levelgen/structure/pieces/StructurePiecesBuilder;Lnet/minecraft/world/level/levelgen/structure/Structure$GenerationContext;)V": {
             "26.3": "sha256:e7d0e349e2ef97424990f405b03ec723d8d323378265ecddd1f6b0ae6b36ec6c",
             "26.4-pre-1": "sha256:e7d0e349e2ef97424990f405b03ec723d8d323378265ecddd1f6b0ae6b36ec6c"
+        },
+        "net/minecraft/world/level/levelgen/structure/structures/NetherFossilStructure.findGenerationPoint(Lnet/minecraft/world/level/levelgen/structure/Structure$GenerationContext;)Ljava/util/Optional;": {
+            "26.3": "sha256:e787fa8bf6fb5ca6b5e69f42a979f8393c64bc83b0e58b2a14e44ad077c7be3d"
         },
         "net/minecraft/world/level/levelgen/structure/structures/OceanMonumentPieces$OceanMonumentPiece.makeBoundingBox(Lnet/minecraft/core/Direction;Lnet/minecraft/world/level/levelgen/structure/structures/OceanMonumentPieces$RoomDefinition;III)Lnet/minecraft/world/level/levelgen/structure/BoundingBox;": {
             "26.3": "sha256:8b4da4344efc4935daa6e08e51c483f0a541dcc330933af9e557b11b4e4ff2ae",
