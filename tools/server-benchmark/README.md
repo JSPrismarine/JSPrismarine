@@ -145,6 +145,10 @@ Below the newest run, the benchmark page draws every results file as a history, 
   as they were measured. Wall clock figures move with the runner's load, which no ratio cancels, so
   the history leaves them out.
 
+Under the charts, Compare two runs puts JSPrismarine's figures from any two quiet runs side by
+side, by the same rules: counted figures as measured, and CPU figures as JSPrismarine's over the
+pinned server's in each run.
+
 ## Updating Pumpkin
 
 `pumpkin.json` pins the Pumpkin release. To move to a newer one, set `tag` and `commit`, and copy

@@ -282,19 +282,26 @@ export interface JspBuild {
 }
 
 /**
+ * A build from its version and the commit it came from, as {@link jspBuild} reads them off a server
+ * description and the history keeps them for each run.
+ */
+export const namedBuild = (
+    version: string,
+    commit: { readonly sha: string; readonly dirty: boolean } | null
+): JspBuild => ({
+    version,
+    commit: commit?.sha ?? null,
+    dirty: commit?.dirty ?? false,
+    releaseOnly: commit !== null && /^\d+\.\d+\.\d+$/.test(version)
+});
+
+/**
  * Names the JSPrismarine build a server description measured: the version it reported and the
  * commit it came from. A stamped build reports a prerelease such as `0.27.1-benchmark+8faa488`;
  * an older file recorded the package version, which is the last release.
  */
-export const jspBuild = (server: ServerDescription): JspBuild => {
-    const commit = parseCommitSource(server.source);
-    return {
-        version: server.version,
-        commit: commit?.sha ?? null,
-        dirty: commit?.dirty ?? false,
-        releaseOnly: commit !== null && /^\d+\.\d+\.\d+$/.test(server.version)
-    };
-};
+export const jspBuild = (server: ServerDescription): JspBuild =>
+    namedBuild(server.version, parseCommitSource(server.source));
 
 /**
  * A build as one short label: its stamped version, or for a file that holds only the release number,
