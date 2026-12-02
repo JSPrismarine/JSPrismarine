@@ -833,6 +833,63 @@ describe.skipIf(!enabled)('the data-driven overworld', { tags: ['real-data'] }, 
         });
     });
 
+    describe('the holder retention limit of views apart', () => {
+        /**
+         * Generates two views of radius 2, 40 chunks apart, one chunk of each in turn, the way two
+         * players' sessions drain their views at once, and counts each tile's terrain fills.
+         */
+        const generateViews = async (retainedHolders: { initial: number; max: number }) => {
+            const fills = new Map<string, number>();
+            const generator = new DataDrivenGenerator({
+                registries,
+                carve: false,
+                structures: false,
+                retainedHolders,
+                onTerrainTileBuild: (_dimension, _seed, cx, cz) =>
+                    fills.set(`${cx},${cz}`, (fills.get(`${cx},${cz}`) ?? 0) + 1)
+            });
+            const view: [number, number][] = [];
+            for (let dx = -2; dx <= 2; dx++) {
+                for (let dz = -2; dz <= 2; dz++) if (dx * dx + dz * dz <= 4) view.push([dx, dz]);
+            }
+            view.sort(([ax, az], [bx, bz]) => ax * ax + az * az - (bx * bx + bz * bz));
+            for (const [x, z] of view) {
+                await generator.generateChunk(x, z, SEED);
+                await generator.generateChunk(x + 40, z, SEED);
+            }
+            let limit = 0;
+            // The pipeline is private; its retention limit is what this test is about.
+            const pipelines: unknown = Reflect.get(generator, 'pipelines');
+            if (!(pipelines instanceof Map)) throw new Error('the generator keeps no pipelines');
+            for (const pipeline of pipelines.values()) {
+                const retention: unknown = Reflect.get(pipeline, 'retention');
+                const value: unknown = retention instanceof Object ? Reflect.get(retention, 'limit') : undefined;
+                if (typeof value === 'number') limit = value;
+            }
+            generator.stopGenerating();
+            const refills = [...fills.values()].reduce((total, count) => total + count - 1, 0);
+            return { refills, limit };
+        };
+
+        let fixed: { refills: number; limit: number };
+        let growing: { refills: number; limit: number };
+        beforeAll(async () => {
+            fixed = await generateViews({ initial: 24, max: 24 });
+            growing = await generateViews({ initial: 24, max: 512 });
+        }, CHUNK_TIMEOUT * 52);
+
+        it('grows when a holder it evicted is asked for again, and fills fewer tiles twice', () => {
+            // Each view keeps more holders open than 24, so the fixed limit makes them evict one
+            // another's frontier and fill those tiles again.
+            expect(fixed.refills).toBeGreaterThan(0);
+            expect(fixed.limit).toBe(24);
+            expect(growing.limit).toBeGreaterThan(24);
+            expect(growing.refills).toBeLessThan(fixed.refills);
+            // One step of growth per holder asked for again, so it grows no further than it refilled.
+            expect(growing.limit - 24).toBeLessThanOrEqual(growing.refills);
+        });
+    });
+
     it(
         'refuses a request made after the shutdown, for a world it had never been asked about',
         async () => {
