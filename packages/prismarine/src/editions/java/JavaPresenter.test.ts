@@ -4,6 +4,7 @@ import type { JavaPacketDefinition, JavaPayload } from '@jsprismarine/protocol/j
 import {
     BLOCK_STATES,
     CONFIGURATION,
+    ENTITY_DATA,
     ENTITY_TYPES,
     ITEMS,
     VILLAGER_PROFESSIONS,
@@ -24,12 +25,13 @@ import { Item } from '../../item/Item';
 import type { ShownBossBar, ShownMessage, ShownSound } from '../../player/presenter/SessionPresenter';
 import type { ShownEntity, ShownEntityFacts } from '../../world/ShownActor';
 import {
+    AddEntity,
     JavaBossBarColor,
     JavaBossBarOverlay,
     JavaBossEventOperation,
-    JavaEntityDataIndex,
     JavaEntityDataSerializer,
-    JavaEntityEvent
+    JavaEntityEvent,
+    SetEntityData
 } from '@jsprismarine/protocol/java/packet/play';
 import {
     bossBarUuidOf,
@@ -37,8 +39,10 @@ import {
     javaGameModeOf,
     JavaPresenter,
     javaRawTextOf,
+    SKIN_PARTS_FIELD,
     javaTextOf
 } from './JavaPresenter';
+import { javaEntityTranslation } from './editionTranslation';
 import { JavaChat } from './javaSecureChat';
 
 /** An entity of a Bedrock type, standing at the origin, as the session shows one. */
@@ -771,6 +775,8 @@ describe('JavaPresenter', () => {
 
     it("shows a death as vanilla does: health 0 and the death event, then the puff and the body's removal", async () => {
         const { sent, java } = presenter();
+        await java.showEntity(shownAs(9n, 'minecraft:zombie'));
+        sent.length = 0;
 
         await java.showEntityDying(9n);
         await java.showEntityGone(9n);
@@ -784,7 +790,7 @@ describe('JavaPresenter', () => {
                     entityId: 9,
                     entries: [
                         {
-                            index: JavaEntityDataIndex.LivingEntityHealth,
+                            index: ENTITY_DATA.fieldOf('minecraft:zombie', 'LivingEntity.DATA_HEALTH_ID')?.index,
                             serializer: JavaEntityDataSerializer.Float,
                             value: 0
                         }
@@ -795,6 +801,16 @@ describe('JavaPresenter', () => {
             { name: 'Entity Event', value: { entityId: 9, event: JavaEntityEvent.Poof } },
             { name: 'Remove Entities', value: { entityIds: [9] } }
         ]);
+    });
+
+    it('shows no dying for an entity Java does not shape as a living one, which has no health', async () => {
+        const { sent, java } = presenter();
+        await java.showEntity(shownAs(9n, 'minecraft:ender_crystal'));
+        sent.length = 0;
+
+        await java.showEntityDying(9n);
+
+        expect(sent).toEqual([]);
     });
 
     it("shows a player's cape and outer layers as its client's settings name them, and all of another edition's", async () => {
@@ -986,7 +1002,7 @@ describe('JavaPresenter', () => {
         expect(entries.filter(({ serializer }) => serializer === JavaEntityDataSerializer.VillagerData)).toEqual([
             {
                 entityId: 10,
-                index: JavaEntityDataIndex.ZombieVillagerData,
+                index: ENTITY_DATA.fieldOf('minecraft:zombie_villager', 'ZombieVillager.DATA_VILLAGER_DATA')?.index,
                 serializer: JavaEntityDataSerializer.VillagerData,
                 value: {
                     type: VILLAGER_TYPES.idOf('minecraft:plains'),
@@ -995,6 +1011,74 @@ describe('JavaPresenter', () => {
                 }
             }
         ]);
+    });
+
+    it('sends every entity type only the fields the type has, each with its own serializer', async () => {
+        const { sent, java } = presenter();
+        const translation = javaEntityTranslation();
+        // Every state the server can send, so each type is offered every field there is.
+        const everything = {
+            ...standingState,
+            onFire: true,
+            sleeping: true,
+            bed: { x: 0, y: 64, z: 0 },
+            beam: { x: 0, y: 128, z: 0 },
+            villager: { type: 'minecraft:plains', profession: 'minecraft:butcher', level: 2 }
+        };
+        for (const [id, name] of ENTITY_TYPES.entries.entries()) {
+            const runtimeId = BigInt(100 + id);
+            await java.showEntity({
+                ...shownAs(runtimeId, translation.toBedrock(id) || name),
+                describe: () => ({
+                    type: translation.toBedrock(id) || name,
+                    feet: { x: 0, y: 64, z: 0 },
+                    yaw: 0,
+                    pitch: 0,
+                    headYaw: 0,
+                    facing: 'north',
+                    state: everything,
+                    item: { name: 'minecraft:stone', count: 1 },
+                    experience: 3,
+                    firework: { item: { name: 'minecraft:firework_rocket', count: 1 }, shotAtAngle: false }
+                })
+            });
+            await java.showItemCount(runtimeId, 2);
+            await java.showSkinParts(runtimeId, 0x7f);
+            await java.showEntityDying(runtimeId);
+        }
+
+        // The type each entity was shown as, then each field it was sent and the type's own field there.
+        const types = new Map(
+            sent.flatMap(({ name, value }) =>
+                name === AddEntity.name && isRecord(value) && typeof value['type'] === 'number'
+                    ? [[value['entityId'], ENTITY_TYPES.nameOf(value['type'])] as const]
+                    : []
+            )
+        );
+        const fields = sent.flatMap(({ name, value }) => {
+            if (name !== SetEntityData.name || !isRecord(value) || !Array.isArray(value['entries'])) return [];
+            const type = types.get(value['entityId']);
+            return value['entries'].map(({ index, serializer }) => {
+                const own = type === undefined ? undefined : ENTITY_DATA.fieldsOf(type)?.[index];
+                return { type, index, serializer, own: own?.serializer };
+            });
+        });
+        expect(types.size).toBeGreaterThan(0);
+        expect(fields.filter(({ serializer, own }) => serializer !== own)).toEqual([]);
+        // And the fields reach the types that have them.
+        const sentTo = (field: string) =>
+            fields
+                .filter(({ type, index }) => type !== undefined && ENTITY_DATA.fieldOf(type, field)?.index === index)
+                .map(({ type }) => type);
+        expect(sentTo('ZombieVillager.DATA_VILLAGER_DATA')).toContain('minecraft:zombie_villager');
+        expect(sentTo('Villager.DATA_VILLAGER_DATA')).toContain('minecraft:villager');
+        expect(sentTo('LivingEntity.DATA_HEALTH_ID')).toContain('minecraft:zombie');
+        expect(sentTo('LivingEntity.SLEEPING_POS_ID')).toContain('minecraft:villager');
+        expect(sentTo('EndCrystal.DATA_BEAM_TARGET')).toContain('minecraft:end_crystal');
+        expect(sentTo('ItemEntity.DATA_ITEM')).toContain('minecraft:item');
+        expect(sentTo('ExperienceOrb.DATA_VALUE')).toContain('minecraft:experience_orb');
+        expect(sentTo(SKIN_PARTS_FIELD)).toContain('minecraft:mannequin');
+        expect(sentTo('FireworkRocketEntity.DATA_SHOT_AT_ANGLE')).toContain('minecraft:firework_rocket');
     });
 
     it("sends an end crystal's beam target, and no target once the beam is gone", async () => {
@@ -1009,13 +1093,14 @@ describe('JavaPresenter', () => {
             sleeping: false
         };
 
+        await java.showEntity(shownAs(9n, 'minecraft:ender_crystal'));
         await java.showEntityState(9n, { ...standing, beam: { x: 0, y: 128, z: 0 } });
         await java.showEntityState(9n, { ...standing, beam: null });
 
-        const beams = sent.map(({ value }) =>
+        const beams = sent.flatMap(({ value }) =>
             isRecord(value) && Array.isArray(value['entries'])
-                ? value['entries'].find((entry) => entry.index === 8)
-                : undefined
+                ? value['entries'].filter((entry) => entry.index === 8)
+                : []
         );
         expect(beams).toEqual([
             { index: 8, serializer: 11, value: { x: 0, y: 128, z: 0 } },
@@ -1035,6 +1120,10 @@ describe('JavaPresenter', () => {
             sleeping: false
         };
 
+        await java.showEntity(shownAs(9n, 'minecraft:zombie'));
+        sent.length = 0;
+        // Nothing for an entity the client was never shown, which has no type to place fields by.
+        await java.showEntityState(10n, { ...standing, sneaking: true });
         await java.showEntityState(9n, standing);
         await java.showEntityState(9n, { ...standing, sneaking: true, onFire: true });
         await java.showEntityState(9n, { ...standing, sneaking: true, onFire: true });

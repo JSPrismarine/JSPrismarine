@@ -27,7 +27,6 @@ import {
     PlayerCommand,
     PlayerCommandAction,
     JavaEntityFlag,
-    JavaEntityDataIndex,
     JavaEntityEvent,
     JavaEntityDataSerializer,
     PlayClientInformation,
@@ -45,7 +44,13 @@ import {
 import { JavaChatVisibility, JavaMainHand, JavaParticleStatus } from '@jsprismarine/protocol/java/packet/configuration';
 import type { JavaItemStack } from '@jsprismarine/protocol/java/packet/itemStack';
 import type { JavaPayload } from '@jsprismarine/protocol/java/packet/JavaPacket';
-import { CUSTOM_STATS, ENTITY_TYPES, ITEMS, STAT_TYPES } from '@jsprismarine/protocol/java/versions/newest';
+import {
+    CUSTOM_STATS,
+    ENTITY_DATA,
+    ENTITY_TYPES,
+    ITEMS,
+    STAT_TYPES
+} from '@jsprismarine/protocol/java/versions/newest';
 import type { JavaText } from '@jsprismarine/protocol/java/wire/javaTypes';
 import { Vector3 } from '@jsprismarine/math';
 import ContainerSetDataPacket from '@jsprismarine/protocol/bedrock/packet/ContainerSetDataPacket';
@@ -56,6 +61,7 @@ import { ActorFlags } from '@jsprismarine/minecraft/ActorFlags';
 import { LevelSoundEvent } from '@jsprismarine/minecraft';
 import { FACINGS, hangingState } from '@jsprismarine/prismarine/entity/data/hangingEntities';
 import { paintingState } from '@jsprismarine/prismarine/entity/data/paintings';
+import { SKIN_PARTS_FIELD } from '@jsprismarine/prismarine/editions/java/JavaPresenter';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import type { JavaClient } from '../java/JavaClient';
@@ -66,6 +72,10 @@ import { shownText } from './scenarioSupport.test-utils';
 /** A text component's words, with every translation argument, as one string to search. */
 const wordsOf = (text: JavaText): string =>
     typeof text === 'string' ? text : [text.translate, ...(text.with ?? []).map(wordsOf)].join(' ');
+
+/** Where a firework rocket keeps one of its fields, as Java names it. */
+const fireworkField = (field: string): number | undefined =>
+    ENTITY_DATA.fieldOf('minecraft:firework_rocket', field)?.index;
 
 describe('a Java Edition client', () => {
     let loopback: LoopbackServer;
@@ -806,7 +816,12 @@ describe('a Java Edition client', () => {
             .next(
                 SetEntityData,
                 ({ entityId, entries }) =>
-                    entityId === self && entries.some((entry) => entry.index === JavaEntityDataIndex.SharedFlags)
+                    entityId === self &&
+                    entries.some(
+                        (entry) =>
+                            entry.index ===
+                            ENTITY_DATA.fieldOf('minecraft:player', 'Entity.DATA_SHARED_FLAGS_ID')?.index
+                    )
             )
             .then(
                 (shown) => {
@@ -818,7 +833,9 @@ describe('a Java Edition client', () => {
         java.send(PlayerCommand, { entityId: self ?? 0, action: PlayerCommandAction.StartFallFlying, data: 0 });
         await loopback.untilJava(() => corrected !== undefined, 'Alex was never told it was not gliding');
 
-        const flags = corrected?.entries.find((entry) => entry.index === JavaEntityDataIndex.SharedFlags)?.value;
+        const flags = corrected?.entries.find(
+            (entry) => entry.index === ENTITY_DATA.fieldOf('minecraft:player', 'Entity.DATA_SHARED_FLAGS_ID')?.index
+        )?.value;
         expect(typeof flags === 'number' && (flags & JavaEntityFlag.FallFlying) === 0).toBe(true);
         expect(sessionNamed('Alex').isGliding()).toBe(false);
     });
@@ -835,7 +852,7 @@ describe('a Java Edition client', () => {
         let data: JavaPayload<typeof SetEntityData> | undefined;
         void java
             .next(SetEntityData, ({ entries }) =>
-                entries.some((entry) => entry.index === JavaEntityDataIndex.FireworksShotAtAngle)
+                entries.some((entry) => entry.index === fireworkField('FireworkRocketEntity.DATA_SHOT_AT_ANGLE'))
             )
             .then(
                 (shown) => {
@@ -866,13 +883,13 @@ describe('a Java Edition client', () => {
         expect(rocket).toBeDefined();
         await loopback.untilJava(() => rocketId !== undefined && data !== undefined, 'Alex was never shown the rocket');
 
-        const entry = (index: JavaEntityDataIndex) => data?.entries.find((each) => each.index === index);
-        const item = entry(JavaEntityDataIndex.FireworksItem);
+        const entry = (field: string) => data?.entries.find((each) => each.index === fireworkField(field));
+        const item = entry('FireworkRocketEntity.DATA_ID_FIREWORKS_ITEM');
         expect(item?.serializer === JavaEntityDataSerializer.ItemStack ? item.value?.item : undefined).toBe(
             ITEMS.idOf('minecraft:firework_rocket')
         );
-        expect(entry(JavaEntityDataIndex.FireworksAttachedTo)?.value).toBeNull();
-        expect(entry(JavaEntityDataIndex.FireworksShotAtAngle)?.value).toBe(false);
+        expect(entry('FireworkRocketEntity.DATA_ATTACHED_TO_TARGET')?.value).toBeNull();
+        expect(entry('FireworkRocketEntity.DATA_SHOT_AT_ANGLE')?.value).toBe(false);
 
         await loopback.untilJava(() => burst !== undefined, 'Alex never saw the rocket burst');
         expect(burst?.entityId).toBe(rocketId);
@@ -930,7 +947,8 @@ describe('a Java Edition client', () => {
         const skinParts = (client: JavaClient, parts: number) =>
             client.next(SetEntityData, ({ entries }) =>
                 entries.some(
-                    ({ index, value }) => index === JavaEntityDataIndex.PlayerModeCustomisation && value === parts
+                    ({ index, value }) =>
+                        index === ENTITY_DATA.fieldOf('minecraft:player', SKIN_PARTS_FIELD)?.index && value === parts
                 )
             );
         /** Ticks until every one of `shown` arrived, and gives the entity ids they named. */

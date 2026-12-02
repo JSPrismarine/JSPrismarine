@@ -75,7 +75,6 @@ import {
     EntityEvent,
     JavaEntityEvent,
     JavaAnimation,
-    JavaEntityDataIndex,
     JavaEntityDataSerializer,
     JavaEntityFlag,
     JavaEquipmentSlot,
@@ -109,6 +108,7 @@ import {
 import {
     BLOCK_STATES,
     CONFIGURATION,
+    ENTITY_DATA,
     ENTITY_TYPES,
     ITEMS,
     VILLAGER_PROFESSIONS,
@@ -428,26 +428,41 @@ const JAVA_EQUIPMENT_SLOTS: readonly (readonly [keyof ShownEquipment, JavaEquipm
 ];
 
 /**
- * Where each Java entity type that carries villager data keeps it. The index follows the fields
- * of the type's superclasses, so a zombie villager's is not a villager's; sending one at the
- * other's index puts it on a field of another serializer, and a Java client drops the connection.
- * @javaSee Villager.DATA_VILLAGER_DATA
- * @javaSee ZombieVillager.DATA_VILLAGER_DATA
+ * Where a Java entity type keeps one of its synced fields, from the release's entity data layout,
+ * or undefined when the type has no such field or Java writes it with another serializer.
+ *
+ * Java numbers a class's fields after its superclasses', so the same field sits at different
+ * indices on different types, and a type without it holds some other field there. A client that
+ * reads a value of another serializer at an index drops the connection, so every entry the server
+ * sends is looked up here, by the type it showed the entity as.
+ * @param javaType - The Java entity type, such as `minecraft:zombie_villager`.
+ * @param field - The field as Java names it, such as `LivingEntity.DATA_HEALTH_ID`.
+ * @param serializer - The serializer the server writes the value with.
  */
-const VILLAGER_DATA_INDEX: ReadonlyMap<string, JavaEntityDataIndex> = new Map([
-    ['minecraft:villager', JavaEntityDataIndex.VillagerData],
-    ['minecraft:zombie_villager', JavaEntityDataIndex.ZombieVillagerData]
-]);
+export const javaFieldIndex = (
+    javaType: string | undefined,
+    field: string,
+    serializer: JavaEntityDataSerializer
+): number | undefined => {
+    const found = javaType === undefined ? undefined : ENTITY_DATA.fieldOf(javaType, field);
+    return found?.serializer === serializer ? found.index : undefined;
+};
 
 /**
- * An entity's state as Java's shared flags byte and pose.
+ * The fields that hold a villager's data, one for each class that declares its own: a villager's
+ * and a zombie villager's, which sit at different indices.
+ */
+const VILLAGER_DATA_FIELDS = ['Villager.DATA_VILLAGER_DATA', 'ZombieVillager.DATA_VILLAGER_DATA'] as const;
+
+/**
+ * An entity's state as Java's entity data: the shared flags byte and the pose, then the bed, the
+ * beam and the villager data the state carries and the type has fields for.
  * @param state - The state.
  * @param javaType - The Java entity type the client was shown, such as `minecraft:villager`,
- * which says where its villager data goes. Without one, or for a type with no villager data,
- * none is sent.
- * @returns The two entity data entries.
+ * which says where each field goes. Without one, nothing is sent.
+ * @returns The entity data entries.
  */
-export const javaEntityDataOf = (state: ShownEntityState, javaType?: string): JavaEntityDataEntry[] => {
+export const javaEntityDataOf = (state: ShownEntityState, javaType: string | undefined): JavaEntityDataEntry[] => {
     const flags =
         (state.onFire ? JavaEntityFlag.OnFire : 0) |
         (state.sneaking ? JavaEntityFlag.Crouching : 0) |
@@ -465,50 +480,26 @@ export const javaEntityDataOf = (state: ShownEntityState, javaType?: string): Ja
             : state.sneaking
               ? JavaPose.Crouching
               : JavaPose.Standing;
-    const villagerIndex = javaType === undefined ? undefined : VILLAGER_DATA_INDEX.get(javaType);
-    const villager =
-        state.villager === undefined || villagerIndex === undefined ? undefined : javaVillagerDataOf(state.villager);
-    const villagerData: JavaEntityDataEntry[] =
-        villager === undefined || villagerIndex === undefined
-            ? []
-            : [
-                  {
-                      index: villagerIndex,
-                      serializer: JavaEntityDataSerializer.VillagerData,
-                      value: villager
-                  }
-              ];
-    // Only for an entity that has lain in a bed, which a living entity alone does: the index is
-    // `LivingEntity`'s, and a client reads it as some other field of anything else.
-    const bed: JavaEntityDataEntry[] =
-        state.bed === undefined
-            ? []
-            : [
-                  {
-                      index: JavaEntityDataIndex.LivingEntitySleepingPos,
-                      serializer: JavaEntityDataSerializer.OptionalBlockPos,
-                      value: state.bed
-                  }
-              ];
-    // Only for an end crystal, the one entity whose state carries a beam: the index is
-    // `EndCrystal`'s, and a client reads it as some other field of anything else.
-    const beam: JavaEntityDataEntry[] =
-        state.beam === undefined
-            ? []
-            : [
-                  {
-                      index: JavaEntityDataIndex.EndCrystalBeamTarget,
-                      serializer: JavaEntityDataSerializer.OptionalBlockPos,
-                      value: state.beam
-                  }
-              ];
-    return [
-        { index: JavaEntityDataIndex.SharedFlags, serializer: JavaEntityDataSerializer.Byte, value: flags },
-        { index: JavaEntityDataIndex.Pose, serializer: JavaEntityDataSerializer.Pose, value: pose },
-        ...bed,
-        ...beam,
-        ...villagerData
-    ];
+    const entries: JavaEntityDataEntry[] = [];
+    const flagsAt = javaFieldIndex(javaType, 'Entity.DATA_SHARED_FLAGS_ID', JavaEntityDataSerializer.Byte);
+    if (flagsAt !== undefined)
+        entries.push({ index: flagsAt, serializer: JavaEntityDataSerializer.Byte, value: flags });
+    const poseAt = javaFieldIndex(javaType, 'Entity.DATA_POSE', JavaEntityDataSerializer.Pose);
+    if (poseAt !== undefined) entries.push({ index: poseAt, serializer: JavaEntityDataSerializer.Pose, value: pose });
+    // The bed an entity that has lain in one lies in, which only a living entity has a field for.
+    const bedAt = javaFieldIndex(javaType, 'LivingEntity.SLEEPING_POS_ID', JavaEntityDataSerializer.OptionalBlockPos);
+    if (state.bed !== undefined && bedAt !== undefined)
+        entries.push({ index: bedAt, serializer: JavaEntityDataSerializer.OptionalBlockPos, value: state.bed });
+    const beamAt = javaFieldIndex(javaType, 'EndCrystal.DATA_BEAM_TARGET', JavaEntityDataSerializer.OptionalBlockPos);
+    if (state.beam !== undefined && beamAt !== undefined)
+        entries.push({ index: beamAt, serializer: JavaEntityDataSerializer.OptionalBlockPos, value: state.beam });
+    const villagerAt = VILLAGER_DATA_FIELDS.map((field) =>
+        javaFieldIndex(javaType, field, JavaEntityDataSerializer.VillagerData)
+    ).find((index) => index !== undefined);
+    const villager = state.villager === undefined ? undefined : javaVillagerDataOf(state.villager);
+    if (villager !== undefined && villagerAt !== undefined)
+        entries.push({ index: villagerAt, serializer: JavaEntityDataSerializer.VillagerData, value: villager });
+    return entries;
 };
 
 /**
@@ -535,21 +526,31 @@ const javaVillagerDataOf = ({ type, profession, level }: ShownVillager): JavaVil
 export const ALL_SKIN_PARTS = 0x7f;
 
 /**
+ * The field that holds which parts of a player's skin are shown, as Java names it.
+ * @javaSee Avatar.DATA_PLAYER_MODE_CUSTOMISATION
+ */
+// biome-ignore lint/plugin/no-british-spellings: Java's own field name, which the layout looks it up by.
+export const SKIN_PARTS_FIELD = 'Avatar.DATA_PLAYER_MODE_CUSTOMISATION';
+
+/**
  * `Set Entity Metadata` with the parts of a player's skin a client draws. A Java client draws no
  * cape, jacket, sleeves, trouser legs or hat on a player, its own included, until it is told.
  * @param entityId - The player's entity id.
  * @param parts - One bit a part, as a Java client's settings name them.
+ * @param javaType - The Java type the client was shown the player as, which places the field.
+ * @returns The packet, with no entries for a type without skin parts.
  */
-export const javaSkinPartsOf = (entityId: number, parts: number): JavaPayload<typeof SetEntityData> => ({
-    entityId,
-    entries: [
-        {
-            index: JavaEntityDataIndex.PlayerModeCustomisation,
-            serializer: JavaEntityDataSerializer.Byte,
-            value: parts
-        }
-    ]
-});
+export const javaSkinPartsOf = (
+    entityId: number,
+    parts: number,
+    javaType: string | undefined
+): JavaPayload<typeof SetEntityData> => {
+    const index = javaFieldIndex(javaType, SKIN_PARTS_FIELD, JavaEntityDataSerializer.Byte);
+    return {
+        entityId,
+        entries: index === undefined ? [] : [{ index, serializer: JavaEntityDataSerializer.Byte, value: parts }]
+    };
+};
 
 /** Sends one Java packet to the session's client. */
 export type JavaSend = <D extends JavaPacketDefinition>(definition: D, value: JavaPayload<D>) => void;
@@ -768,7 +769,11 @@ export class JavaPresenter implements SessionPresenter {
         private readonly customItems?: Pick<JavaCustomItems, 'stackOf'>,
         private readonly chat?: JavaChat,
         private readonly chatSessionOf: (uuid: string) => JavaChatSession | undefined = () => undefined
-    ) {}
+    ) {
+        // The client's own player is never shown through `showEntity`, but its state and its skin
+        // parts are sent all the same.
+        this.javaTypes.set(ownRuntimeId, 'minecraft:player');
+    }
 
     /**
      * The parts of its own skin the client was last told to draw, which a respawn after a death
@@ -1045,37 +1050,43 @@ export class JavaPresenter implements SessionPresenter {
         // What a rocket's burst is drawn from, the glider it boosts, and whether it flies straight.
         if (facts.firework !== undefined) {
             const { item, attachedTo, shotAtAngle } = facts.firework;
-            this.send(SetEntityData, {
-                entityId: Number(runtimeId),
-                entries: [
-                    {
-                        index: JavaEntityDataIndex.FireworksItem,
-                        serializer: JavaEntityDataSerializer.ItemStack,
-                        value: this.javaStackOf(item)
-                    },
-                    {
-                        index: JavaEntityDataIndex.FireworksAttachedTo,
-                        serializer: JavaEntityDataSerializer.OptionalUnsignedInt,
-                        value: attachedTo === undefined ? null : Number(attachedTo)
-                    },
-                    {
-                        index: JavaEntityDataIndex.FireworksShotAtAngle,
-                        serializer: JavaEntityDataSerializer.Boolean,
-                        value: shotAtAngle
-                    }
-                ]
-            });
+            const entries: JavaEntityDataEntry[] = [];
+            const itemAt = javaFieldIndex(
+                javaType,
+                'FireworkRocketEntity.DATA_ID_FIREWORKS_ITEM',
+                JavaEntityDataSerializer.ItemStack
+            );
+            if (itemAt !== undefined)
+                entries.push({
+                    index: itemAt,
+                    serializer: JavaEntityDataSerializer.ItemStack,
+                    value: this.javaStackOf(item)
+                });
+            const attachedAt = javaFieldIndex(
+                javaType,
+                'FireworkRocketEntity.DATA_ATTACHED_TO_TARGET',
+                JavaEntityDataSerializer.OptionalUnsignedInt
+            );
+            if (attachedAt !== undefined)
+                entries.push({
+                    index: attachedAt,
+                    serializer: JavaEntityDataSerializer.OptionalUnsignedInt,
+                    value: attachedTo === undefined ? null : Number(attachedTo)
+                });
+            const angleAt = javaFieldIndex(
+                javaType,
+                'FireworkRocketEntity.DATA_SHOT_AT_ANGLE',
+                JavaEntityDataSerializer.Boolean
+            );
+            if (angleAt !== undefined)
+                entries.push({ index: angleAt, serializer: JavaEntityDataSerializer.Boolean, value: shotAtAngle });
+            if (entries.length > 0) this.send(SetEntityData, { entityId: Number(runtimeId), entries });
         }
-        if (facts.experience !== undefined) {
+        const valueAt = javaFieldIndex(javaType, 'ExperienceOrb.DATA_VALUE', JavaEntityDataSerializer.Int);
+        if (facts.experience !== undefined && valueAt !== undefined) {
             this.send(SetEntityData, {
                 entityId: Number(runtimeId),
-                entries: [
-                    {
-                        index: JavaEntityDataIndex.ExperienceOrbValue,
-                        serializer: JavaEntityDataSerializer.Int,
-                        value: facts.experience
-                    }
-                ]
+                entries: [{ index: valueAt, serializer: JavaEntityDataSerializer.Int, value: facts.experience }]
             });
         }
     }
@@ -1084,9 +1095,12 @@ export class JavaPresenter implements SessionPresenter {
      * Sends `Set Entity Metadata` with the shared flags and the pose, when they differ from what
      * the client was last sent; a client shows a new entity standing, with no flags. Bedrock's
      * metadata changes for much a Java client does not show, such as the air a player has left.
+     * An entity the client was never shown is sent nothing, since there is no type to place its
+     * fields by.
      */
     public async showEntityState(runtimeId: bigint, state: ShownEntityState): Promise<void> {
         const entries = javaEntityDataOf(state, this.javaTypes.get(runtimeId));
+        if (entries.length === 0) return;
         const shown = JSON.stringify(entries.map(({ value }) => value));
         if ((this.entityData.get(runtimeId) ?? NEW_ENTITY_DATA) === shown) return;
         this.entityData.set(runtimeId, shown);
@@ -1100,7 +1114,8 @@ export class JavaPresenter implements SessionPresenter {
      */
     public async showSkinParts(runtimeId: bigint, parts: number): Promise<void> {
         if (runtimeId === this.ownRuntimeId) this.ownSkinParts = parts;
-        this.send(SetEntityData, javaSkinPartsOf(Number(runtimeId), parts));
+        const skin = javaSkinPartsOf(Number(runtimeId), parts, this.javaTypes.get(runtimeId));
+        if (skin.entries.length > 0) this.send(SetEntityData, skin);
     }
 
     /** Every slot, so one emptied since the last send is cleared, in Java's slots and items. */
@@ -1150,15 +1165,15 @@ export class JavaPresenter implements SessionPresenter {
 
     /** Sends the stack an item entity holds, which Java has no count-only update for. */
     private sendItemStack(runtimeId: bigint, stack: ShownStack): void {
+        const index = javaFieldIndex(
+            this.javaTypes.get(runtimeId),
+            'ItemEntity.DATA_ITEM',
+            JavaEntityDataSerializer.ItemStack
+        );
+        if (index === undefined) return;
         this.send(SetEntityData, {
             entityId: Number(runtimeId),
-            entries: [
-                {
-                    index: JavaEntityDataIndex.ItemEntityStack,
-                    serializer: JavaEntityDataSerializer.ItemStack,
-                    value: this.javaStackOf(stack)
-                }
-            ]
+            entries: [{ index, serializer: JavaEntityDataSerializer.ItemStack, value: this.javaStackOf(stack) }]
         });
     }
 
@@ -1181,20 +1196,21 @@ export class JavaPresenter implements SessionPresenter {
     /**
      * Sends the entity's health as 0, then `Entity Event` 3, as vanilla's `LivingEntity.die` does.
      * The event alone tips a mob over, and a player only once its health reads 0: the client
-     * leaves a player's health to the server.
+     * leaves a player's health to the server. An entity Java does not shape as a living one has
+     * no health and no death animation, and is sent neither.
      * @javaSee LivingEntity.die
      */
     public async showEntityDying(runtimeId: bigint): Promise<void> {
         const entityId = Number(runtimeId);
+        const health = javaFieldIndex(
+            this.javaTypes.get(runtimeId),
+            'LivingEntity.DATA_HEALTH_ID',
+            JavaEntityDataSerializer.Float
+        );
+        if (health === undefined) return;
         this.send(SetEntityData, {
             entityId,
-            entries: [
-                {
-                    index: JavaEntityDataIndex.LivingEntityHealth,
-                    serializer: JavaEntityDataSerializer.Float,
-                    value: 0
-                }
-            ]
+            entries: [{ index: health, serializer: JavaEntityDataSerializer.Float, value: 0 }]
         });
         this.send(EntityEvent, { entityId, event: JavaEntityEvent.Death });
     }

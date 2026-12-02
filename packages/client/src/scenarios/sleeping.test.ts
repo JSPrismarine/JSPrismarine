@@ -10,7 +10,6 @@
 import {
     Animate,
     JavaAnimation,
-    JavaEntityDataIndex,
     JavaEntityDataSerializer,
     JavaPose,
     SetEntityData,
@@ -19,6 +18,7 @@ import {
     UseItemOn
 } from '@jsprismarine/protocol/java/packet/play';
 import type { JavaEntityDataEntry } from '@jsprismarine/protocol/java/packet/play';
+import { ENTITY_DATA } from '@jsprismarine/protocol/java/versions/newest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import type { JavaClient } from '../java/JavaClient';
@@ -95,7 +95,7 @@ describe('sleeping', () => {
     const bedIn = (entries: readonly JavaEntityDataEntry[]) =>
         entries.find(
             (entry) =>
-                entry.index === JavaEntityDataIndex.LivingEntitySleepingPos &&
+                entry.index === ENTITY_DATA.fieldOf('minecraft:player', 'LivingEntity.SLEEPING_POS_ID')?.index &&
                 entry.serializer === JavaEntityDataSerializer.OptionalBlockPos
         )?.value;
 
@@ -123,7 +123,10 @@ describe('sleeping', () => {
         click(foot);
         const { entries } = await untilReceived(laid, 'the player never lay down');
         expect(bedIn(entries)).toEqual(head);
-        expect(entries.find((entry) => entry.index === JavaEntityDataIndex.Pose)?.value).toBe(JavaPose.Sleeping);
+        expect(
+            entries.find((entry) => entry.index === ENTITY_DATA.fieldOf('minecraft:player', 'Entity.DATA_POSE')?.index)
+                ?.value
+        ).toBe(JavaPose.Sleeping);
 
         const woke = java.next(Animate, (animate) => animate.entityId === entityId);
         const stood = java.next(SynchronizePlayerPosition);
@@ -155,7 +158,11 @@ describe('sleeping', () => {
                 true
             );
             const { entityId: villager, entries } = await untilReceived(laid, 'the villager never lay down', 200);
-            expect(entries.find((entry) => entry.index === JavaEntityDataIndex.Pose)?.value).toBe(JavaPose.Sleeping);
+            expect(
+                entries.find(
+                    (entry) => entry.index === ENTITY_DATA.fieldOf('minecraft:player', 'Entity.DATA_POSE')?.index
+                )?.value
+            ).toBe(JavaPose.Sleeping);
             const upAgain = () =>
                 java.next(SetEntityData, (data) => data.entityId === villager && bedIn(data.entries) === null);
 
