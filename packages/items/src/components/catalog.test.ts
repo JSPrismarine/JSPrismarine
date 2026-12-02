@@ -167,6 +167,8 @@ describe('parsing the components vanilla uses as defaults', () => {
             min_reach: 2,
             mob_factor: 0.5
         });
+        const stab = { deals_knockback: false, dismounts: true, sound: 'minecraft:item.spear.attack' };
+        expect(accept('minecraft:piercing_weapon', stab)).toEqual(stab);
         expect(
             accept('minecraft:blocks_attacks', {
                 block_delay_seconds: 0.25,
