@@ -1,10 +1,10 @@
 // @module-tag integration
 
 /**
- * A Java Edition client at the workstations whose result a recipe makes of their inputs: it cuts
- * stone at a stonecutter and upgrades a sword at a smithing table, each time putting its stacks in
- * with shift-clicks, being shown the result and taking it. The recipes are the Java vanilla
- * datapack's, which only the real-data job has.
+ * A Java Edition client at the workstations whose result their inputs make: it cuts
+ * stone at a stonecutter, upgrades a sword at a smithing table and clones a map at a cartography
+ * table, each time putting its stacks in with shift-clicks, being shown the result and taking it.
+ * The recipes and item tags are the Java vanilla datapack's, which only the real-data job has.
  */
 import {
     ContainerButtonClick,
@@ -19,6 +19,9 @@ import {
 import type { JavaPayload } from '@jsprismarine/protocol/java/packet/JavaPacket';
 import { ITEMS } from '@jsprismarine/protocol/java/versions/newest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+import { Item } from '@jsprismarine/prismarine/item/Item';
+import { blankSavedMap } from '@jsprismarine/prismarine/world/savedMap';
 
 import type { JavaClient } from '../java/JavaClient';
 import type { LoopbackServer } from '../testing/loopbackServer.test-utils';
@@ -150,5 +153,42 @@ describe('java-workstations', { tags: ['real-data'] }, () => {
 
         const inputs = mason().getOpenBlockContainer()?.inputs ?? [];
         expect([inputs[0] ?? null, inputs[1] ?? null, inputs[2] ?? null]).toEqual([null, null, null]);
+
+        // Put down in the main inventory's first slot, window slot 4, for the next screen's cursor.
+        const putDown = java.next(SetCursorItem, ({ item }) => item === null);
+        click(window, 4);
+        await untilReceived(putDown, 'the netherite sword never left the cursor');
+    });
+
+    it('clones a map onto an empty map at a cartography table', async () => {
+        await give('empty_map');
+        // A map with saved data in the hotbar's second slot, as an empty map in use makes one.
+        const session = mason();
+        const level = session.getWorld().getLevel();
+        const id = level.addMap(blankSavedMap({ dimension: 'minecraft:overworld', x: 0, z: 0, scale: 0 }));
+        const map = new Item({ name: 'minecraft:filled_map', content: loopback.server.getContent() }).withMapId(id);
+        session.getPlayer().getInventory().container('inventory').set(1, map);
+        await session.sendInventory();
+
+        const { window, menu } = await open('cartography_table', 5);
+        expect(menu).toBe('minecraft:cartography_table');
+
+        const shown = java.next(
+            ContainerSetSlot,
+            (slot) =>
+                slot.window === window &&
+                slot.slot === 2 &&
+                slot.item?.item === ITEMS.idOf('minecraft:filled_map') &&
+                slot.item?.count === 2
+        );
+        // The map in window slot 31 into the map slot, then the empty map in slot 30.
+        click(window, 31, 'quickMove');
+        click(window, 30, 'quickMove');
+        await untilReceived(shown, 'the cartography table never showed the two maps');
+
+        const carried = java.next(SetCursorItem, ({ item }) => item?.count === 2);
+        click(window, 2);
+        await untilReceived(carried, 'the two maps never came onto the cursor');
+        expect(session.getPlayer().getInventory().container('cursor').get(0)?.getMapId()).toBe(id);
     });
 });
