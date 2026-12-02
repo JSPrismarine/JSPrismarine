@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { BundleEdit } from '../../item/bundleContents';
 import { Item } from '../../item/Item';
 import { testContent } from '../../testing/entityServer';
 import { shownStackOf } from './shownInventory';
@@ -25,6 +26,21 @@ describe('shownStackOf', () => {
             enchantments: new Map([['minecraft:efficiency', 3]]),
             components: { 'minecraft:item_model': 'loopback:pick' }
         });
+    });
+
+    it("shows what a bundle holds, newest first, and leaves an empty bundle's out", () => {
+        // Java's own item types, which the test content leaves the bundle out of.
+        const empty = new Item({ name: 'minecraft:bundle', count: 1 });
+        const contents = BundleEdit.of(empty);
+        contents?.insert(new Item({ name: 'minecraft:stick', count: 3 }));
+        contents?.insert(new Item({ name: 'minecraft:diamond', count: 2 }));
+        const bundle = contents?.bundle() ?? null;
+
+        expect(shownStackOf(bundle)?.bundle).toEqual([
+            { name: 'minecraft:diamond', count: 2 },
+            { name: 'minecraft:stick', count: 3 }
+        ]);
+        expect(shownStackOf(empty)).toEqual({ name: 'minecraft:bundle', count: 1 });
     });
 
     it('shows a plain stack as its name and count, and an empty slot as null', () => {

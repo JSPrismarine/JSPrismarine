@@ -1,6 +1,7 @@
 /** A player's inventory as the plain stacks a presenter of another edition shows. */
 import type HumanInventory from '../../inventory/HumanInventory';
 import type { ItemContainer } from '../../inventory/ItemContainer';
+import { bundleItemsOf } from '../../item/bundleContents';
 import type { Item } from '../../item/Item';
 import { hasStackComponents } from '../../item/stackComponents';
 import type { ViewableEquipment } from '../../entity/predicateView';
@@ -18,6 +19,7 @@ export const shownStackOf = (item: Item | null): ShownStack | null => {
     const enchantments = item.getEnchantments();
     const components = item.getComponents();
     const contents = item.getContents();
+    const bundle = (bundleItemsOf(item) ?? []).flatMap((held) => shownStackOf(held) ?? []);
     return {
         name: item.getName(),
         count: item.getAmount(),
@@ -26,7 +28,8 @@ export const shownStackOf = (item: Item | null): ShownStack | null => {
         ...(damage > 0 ? { damage } : {}),
         ...(enchantments.size === 0 ? {} : { enchantments }),
         ...(hasStackComponents(components) ? { components } : {}),
-        ...(contents.some((slot) => slot !== null) ? { contents: contents.map(shownStackOf) } : {})
+        ...(contents.some((slot) => slot !== null) ? { contents: contents.map(shownStackOf) } : {}),
+        ...(bundle.length === 0 ? {} : { bundle })
     };
 };
 

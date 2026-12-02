@@ -3,6 +3,7 @@ import { Gametype } from '@jsprismarine/minecraft';
 import { describe, expect, it } from 'vitest';
 
 import HumanInventory from '../../inventory/HumanInventory';
+import { bundleItemsOf } from '../../item/bundleContents';
 import type PlayerSession from '../../player/PlayerSession';
 import { inputContext } from '../../testing/handlerContext.test.helper';
 import { stubPlayerPort } from '../../testing/playerPort.test.helper';
@@ -55,6 +56,31 @@ describe('SetCreativeSlotHandler', () => {
         const creative = scene(Gametype.CREATIVE);
         await creative.set({ container: 'offhand', slot: 0, item: { name: 'minecraft:not_an_item', count: 1 } });
         expect(creative.resent).toEqual(['offhand 0']);
+    });
+
+    it('keeps what a bundle holds, newest first, less an item the server does not know', async () => {
+        const { inventory, set } = scene(Gametype.CREATIVE);
+
+        await set({
+            container: 'inventory',
+            slot: 0,
+            item: {
+                name: 'minecraft:bundle',
+                count: 1,
+                bundle: [
+                    { name: 'minecraft:diamond', count: 5 },
+                    { name: 'minecraft:not_an_item', count: 1 },
+                    { name: 'minecraft:stick', count: 2 }
+                ]
+            }
+        });
+
+        const bundle = inventory.container('inventory').get(0);
+        const held = bundle === null ? [] : (bundleItemsOf(bundle) ?? []);
+        expect(held.map((item) => `${item.getName()} x${item.getAmount()}`)).toEqual([
+            'minecraft:diamond x5',
+            'minecraft:stick x2'
+        ]);
     });
 
     it('keeps what a container item holds, and empties a slot of an item the server does not know', async () => {

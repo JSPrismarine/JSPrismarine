@@ -902,7 +902,8 @@ export class JavaPresenter implements SessionPresenter {
     /**
      * A stack in Java's terms; an item Java has nothing for shows as an empty slot. A container
      * item's slots go in its `minecraft:container`, up to the last one Java shows anything in, as
-     * vanilla lists them.
+     * vanilla lists them, and a bundle's stacks in its `minecraft:bundle_contents`, less any Java
+     * has nothing for.
      * @javaSee ItemContainerContents.fromItems
      */
     private javaStackOf(stack: ShownStack | null): JavaItemStack | null {
@@ -913,10 +914,12 @@ export class JavaPresenter implements SessionPresenter {
         if (item === undefined) return null;
         const slots = (stack.contents ?? []).map((slot) => this.javaStackOf(slot));
         const last = slots.findLastIndex((slot) => slot !== null);
+        const bundle = (stack.bundle ?? []).flatMap((held) => this.javaStackOf(held) ?? []);
         const components = {
             ...custom?.components,
             ...javaItemComponentsOf(stack),
-            ...(last < 0 ? {} : { 'minecraft:container': slots.slice(0, last + 1) })
+            ...(last < 0 ? {} : { 'minecraft:container': slots.slice(0, last + 1) }),
+            ...(bundle.length === 0 ? {} : { 'minecraft:bundle_contents': bundle })
         };
         return Object.keys(components).length === 0
             ? { item, count: stack.count }

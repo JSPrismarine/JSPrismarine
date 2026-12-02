@@ -1,5 +1,6 @@
 import { Gametype } from '@jsprismarine/minecraft';
 
+import { BUNDLE_CONTENTS, templateOf } from '../../item/bundleContents';
 import type { Item } from '../../item/Item';
 import { itemFromContent } from '../../item/itemFromContent';
 import { maxStackSizeOf } from '../../item/Item';
@@ -11,10 +12,11 @@ import type { IntentHandler } from '../IntentHandler';
 
 /**
  * A stack with what the client's stack changes from its item: its name, lore, enchantments, spent
- * durability, at most all of it, its other components and, for a container item, what it holds.
+ * durability, at most all of it, its other components and, for a container item or a bundle,
+ * what it holds.
  */
 const stackWith = (stack: Item, shown: ShownStack, content: ServerContent | undefined): Item => {
-    const { customName, lore, enchantments, damage, components, contents } = shown;
+    const { customName, lore, enchantments, damage, components, contents, bundle } = shown;
     let shaped = stack;
     if (contents !== undefined) shaped = shaped.withContents(contents.map((slot) => stackOf(slot, content)));
     if (customName !== undefined || (lore !== undefined && lore.length > 0))
@@ -23,6 +25,10 @@ const stackWith = (stack: Item, shown: ShownStack, content: ServerContent | unde
     const max = shaped.getMaxDurability();
     if (damage !== undefined && max > 0) shaped = shaped.withDurability(max - Math.min(Math.max(0, damage), max));
     if (components !== undefined) shaped = shaped.withComponents(components);
+    if (bundle !== undefined) {
+        const held = bundle.flatMap((entry) => stackOf(entry, content) ?? []);
+        shaped = shaped.withComponents({ [BUNDLE_CONTENTS]: held.map(templateOf) });
+    }
     return shaped;
 };
 
