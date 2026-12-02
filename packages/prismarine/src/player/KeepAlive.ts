@@ -29,12 +29,41 @@ export interface KeepAliveOptions {
     /** The id each ping carries; the time it is sent, in milliseconds, unless a test gives another. */
     readonly idOf?: () => bigint;
     readonly timer?: KeepAliveTimer;
+    /**
+     * Where the time between a ping and its answer goes, for an edition whose answer names the ping
+     * it answers. Left out, nothing is measured.
+     */
+    readonly roundTrip?: RoundTripTime;
+    /** The time in milliseconds the round trip is measured by; the monotonic clock unless a test gives its own. */
+    readonly now?: () => number;
+}
+
+/**
+ * A connection's round trip time, smoothed over the keep-alive answers as vanilla Java smooths a
+ * player's latency: each answer moves the estimate a quarter of the way to the new sample. The
+ * first sample is taken whole, where vanilla starts from 0 and climbs to it over several answers.
+ * @javaSee ServerCommonPacketListenerImpl.handleKeepAlive
+ */
+export class RoundTripTime {
+    private estimate: number | undefined;
+
+    /** Takes one ping's round trip, in milliseconds. */
+    public sample(ms: number): void {
+        this.estimate = this.estimate === undefined ? ms : (this.estimate * 3 + ms) / 4;
+    }
+
+    /** The smoothed round trip in milliseconds, or undefined before the first answer. */
+    public milliseconds(): number | undefined {
+        return this.estimate;
+    }
 }
 
 /** One connection's pings. */
 export class KeepAlive {
     private cancel: (() => void) | undefined;
     private awaiting: bigint | undefined;
+    /** When the ping in `awaiting` left, by `now`. */
+    private sentAt = 0;
 
     public constructor(private readonly options: KeepAliveOptions) {}
 
@@ -49,6 +78,7 @@ export class KeepAlive {
                 return;
             }
             this.awaiting = idOf();
+            this.sentAt = this.now();
             this.options.ping(this.awaiting);
         }, this.options.intervalMs);
     }
@@ -60,7 +90,12 @@ export class KeepAlive {
      *   counts.
      */
     public answered(id?: bigint): void {
+        if (id !== undefined && id === this.awaiting) this.options.roundTrip?.sample(this.now() - this.sentAt);
         if (id === undefined || id === this.awaiting) this.awaiting = undefined;
+    }
+
+    private now(): number {
+        return this.options.now?.() ?? performance.now();
     }
 
     /** Stops pinging, as the connection closes. */

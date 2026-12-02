@@ -13,6 +13,7 @@ import type { Logger } from '@jsprismarine/logger';
 import type { TranslationKey } from '../../chat/ConsoleText';
 import { errorMessage } from '../../utils/errorMessage';
 import type { KeepAlive } from '../../player/KeepAlive';
+import { RoundTripTime } from '../../player/KeepAlive';
 import type PlayerSession from '../../player/PlayerSession';
 import { JoinDiagnostics } from '../../network/JoinFailure';
 import type { TcpTransportConnection } from '../../network/transport/TcpTransport';
@@ -67,6 +68,11 @@ export class JavaConnection {
     public closed = false;
     /** The pings that check the client is still there, from its configuration on. */
     public keepAlive?: KeepAlive;
+    /**
+     * The round trip time the keep-alives measure, kept across the configuration and play phases
+     * as vanilla carries a player's latency from one to the other.
+     */
+    public readonly roundTrip = new RoundTripTime();
     /**
      * The view distance last asked of the session, which may not have applied yet: a request
      * waits for the input step, and a second one can arrive before it.
