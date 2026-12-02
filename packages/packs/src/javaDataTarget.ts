@@ -29,3 +29,24 @@ export interface JavaDataTarget {
  * A caller that knows which release it runs passes that release's target instead.
  */
 export const DEFAULT_JAVA_DATA_TARGET: JavaDataTarget = GENERATED_DEFAULT_JAVA_DATA_TARGET;
+
+/**
+ * Whether a target reads Java's behavior from the version that introduced it on.
+ *
+ * Gates come in two kinds, which compare different numbers:
+ *
+ * - A grammar gate asks which spelling a datapack file uses. It compares the target's data pack
+ *   format major, which Mojang moves exactly when a grammar breaks.
+ * - A behavior gate asks which version of a Java method a copy follows. It compares the target's
+ *   data version, which moves with every snapshot and pre-release, so it can tell apart two
+ *   versions that share a format.
+ *
+ * Either way the gate is a `SINCE_` constant named for the change, in the package that owns the
+ * copy. A behavior gate holds the data version of the first pinned version the change was
+ * measured in, since the transcription check compares pinned jars, not every snapshot.
+ *
+ * @param value - The target's format major or data version, or undefined for the oldest
+ *   behavior the caller reads.
+ * @param since - The format major or data version the changed behavior starts at.
+ */
+export const readsSince = (value: number | undefined, since: number): boolean => value !== undefined && value >= since;

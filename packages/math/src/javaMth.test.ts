@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { mthTrig, ROUNDING_MTH_TRIG, SINCE_ROUNDED_MTH_TRIG, TRUNCATING_MTH_TRIG } from './trig';
+import { mthTrig, ROUNDING_MTH_TRIG, SINCE_ROUNDED_MTH_TRIG, TRUNCATING_MTH_TRIG } from './javaMth';
 
 /** One table step, `2π / 65536`, and an angle 1.7 steps along, where truncating and rounding part. */
 const STEP = 1 / 10430.378350470453;
@@ -49,9 +49,14 @@ describe("Java's Mth.sin and Mth.cos", () => {
         });
     }
 
-    it('picks the rounding lookup from data pack format 128 on', () => {
+    it('picks the rounding lookup from the data version that introduced it', () => {
         expect(mthTrig(undefined)).toBe(TRUNCATING_MTH_TRIG);
         expect(mthTrig(SINCE_ROUNDED_MTH_TRIG - 1)).toBe(TRUNCATING_MTH_TRIG);
         expect(mthTrig(SINCE_ROUNDED_MTH_TRIG)).toBe(ROUNDING_MTH_TRIG);
+    });
+
+    it('reads a NaN angle as table entry 0, as Java casts it', () => {
+        expect(TRUNCATING_MTH_TRIG.sin(Number.NaN)).toBe(0);
+        expect(TRUNCATING_MTH_TRIG.cos(Number.NaN)).toBe(0);
     });
 });

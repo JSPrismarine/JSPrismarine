@@ -544,6 +544,9 @@ importers:
       '@jsprismarine/mapping':
         specifier: workspace:*
         version: link:../mapping
+      '@jsprismarine/math':
+        specifier: workspace:*
+        version: link:../math
     devDependencies:
       '@types/node':
         specifier: 26.6.11
@@ -634,6 +637,9 @@ importers:
       '@jsprismarine/errors':
         specifier: workspace:*
         version: link:../errors
+      '@jsprismarine/packs':
+        specifier: workspace:*
+        version: link:../packs
       piscina:
         specifier: 5.3.2
         version: 5.3.2
@@ -1047,6 +1053,9 @@ importers:
       '@jsprismarine/errors':
         specifier: workspace:*
         version: link:../errors
+      '@jsprismarine/math':
+        specifier: workspace:*
+        version: link:../math
       '@jsprismarine/worldgen':
         specifier: workspace:*
         version: link:../worldgen
@@ -1373,6 +1382,9 @@ importers:
       '@jsprismarine/color-parser':
         specifier: workspace:*
         version: link:../color-parser
+      '@jsprismarine/packs':
+        specifier: workspace:*
+        version: link:../packs
     devDependencies:
       '@types/node':
         specifier: 26.6.11
@@ -2360,9 +2372,15 @@ importers:
       '@jsprismarine/errors':
         specifier: workspace:*
         version: link:../errors
+      '@jsprismarine/math':
+        specifier: workspace:*
+        version: link:../math
       '@jsprismarine/native-worldgen':
         specifier: workspace:*
         version: link:../native-worldgen
+      '@jsprismarine/packs':
+        specifier: workspace:*
+        version: link:../packs
     devDependencies:
       '@types/node':
         specifier: 26.6.11

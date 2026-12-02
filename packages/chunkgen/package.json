@@ -99,6 +99,7 @@
     },
     "dependencies": {
         "@jsprismarine/errors": "workspace:*",
+        "@jsprismarine/packs": "workspace:*",
         "piscina": "5.3.2"
     }
 }

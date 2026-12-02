@@ -3,6 +3,7 @@ import { CHUNK_STATUSES } from './ChunkStatus';
 import type { ChunkStep } from './ChunkStep';
 import { ChunkStepBuilder } from './ChunkStep';
 import { ChunkgenErrors } from '@jsprismarine/errors/chunkgen';
+import { readsSince } from '@jsprismarine/packs/javaDataTarget';
 
 /** Declares one rung: the requirements the jar's builder adds, and the block write radius. */
 export type StepDeclaration = (builder: ChunkStepBuilder) => ChunkStepBuilder;
@@ -113,16 +114,20 @@ const NOISE_BIOMES_GENERATION_STEPS: Readonly<Record<ChunkStatus, StepDeclaratio
 /** 26.4's generation pyramid, which gives `noise_biomes` a step of its own. */
 export const NOISE_BIOMES_GENERATION_PYRAMID = new ChunkPyramid(NOISE_BIOMES_GENERATION_STEPS);
 
-/** 26.4 (data pack format 128) added the `noise_biomes` status and reshaped the pyramid around it. */
-export const SINCE_NOISE_BIOMES_STATUS = 128;
+/**
+ * 26.4 added the `noise_biomes` status and reshaped the pyramid around it. First measured in 26.4
+ * Snapshot 10, data version 5130.
+ */
+export const SINCE_NOISE_BIOMES_STATUS = 5130;
 
 /**
  * The generation pyramid of the release a target reads.
  *
- * @param format - The target's data pack format major, or undefined for the default release.
+ * @param dataVersion - The target release's data version, from its `JavaDataTarget`, or undefined
+ *   for the oldest release.
  */
-export const generationPyramidFor = (format: number | undefined): ChunkPyramid =>
-    format !== undefined && format >= SINCE_NOISE_BIOMES_STATUS ? NOISE_BIOMES_GENERATION_PYRAMID : GENERATION_PYRAMID;
+export const generationPyramidFor = (dataVersion: number | undefined): ChunkPyramid =>
+    readsSince(dataVersion, SINCE_NOISE_BIOMES_STATUS) ? NOISE_BIOMES_GENERATION_PYRAMID : GENERATION_PYRAMID;
 
 /**
  * The widest ring a chunk reaching `full` drags in, which is 11, so a 23 by 23 neighborhood.

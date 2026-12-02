@@ -82,7 +82,7 @@ describe("26.4's generation pyramid against the jar", () => {
         expect(NOISE_BIOMES_GENERATION_PYRAMID.stepTo('full').accumulatedDependencies.size).toBe(12);
     });
 
-    it('is the pyramid from data pack format 128 on', () => {
+    it('is the pyramid from the data version that introduced it on', () => {
         expect(generationPyramidFor(undefined)).toBe(GENERATION_PYRAMID);
         expect(generationPyramidFor(SINCE_NOISE_BIOMES_STATUS - 1)).toBe(GENERATION_PYRAMID);
         expect(generationPyramidFor(SINCE_NOISE_BIOMES_STATUS)).toBe(NOISE_BIOMES_GENERATION_PYRAMID);

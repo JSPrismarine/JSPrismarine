@@ -11,6 +11,11 @@
                 "import": "./dist/index.js",
                 "module": "./dist/index.js"
             },
+            "./javaMth": {
+                "types": "./dist/javaMth.d.ts",
+                "import": "./dist/javaMth.js",
+                "module": "./dist/javaMth.js"
+            },
             "./package.json": "./package.json"
         }
     },
@@ -26,6 +31,10 @@
         ".": {
             "jsprismarine:dist": "./dist/index.js",
             "default": "./src/index.ts"
+        },
+        "./javaMth": {
+            "jsprismarine:dist": "./dist/javaMth.js",
+            "default": "./src/javaMth.ts"
         },
         "./package.json": "./package.json"
     },
@@ -57,6 +66,7 @@
     },
     "dependencies": {
         "@jsprismarine/binaryutils": "workspace:*",
-        "@jsprismarine/color-parser": "workspace:*"
+        "@jsprismarine/color-parser": "workspace:*",
+        "@jsprismarine/packs": "workspace:*"
     }
 }

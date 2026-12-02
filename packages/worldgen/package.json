@@ -138,6 +138,8 @@
     },
     "dependencies": {
         "@jsprismarine/errors": "workspace:*",
-        "@jsprismarine/native-worldgen": "workspace:*"
+        "@jsprismarine/math": "workspace:*",
+        "@jsprismarine/native-worldgen": "workspace:*",
+        "@jsprismarine/packs": "workspace:*"
     }
 }

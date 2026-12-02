@@ -16,7 +16,7 @@ import { parseSimpleFeature } from './simple';
 import { parseStructuralFeature } from './structural';
 import { parseTreeFeature } from './tree';
 import { FeaturesErrors } from '@jsprismarine/errors/features';
-import { mthTrig } from '@jsprismarine/worldgen';
+import { mthTrig } from '@jsprismarine/math/javaMth';
 
 /**
  * Resolves `worldgen/feature` and `worldgen/placed_feature` identifiers.
@@ -42,10 +42,10 @@ export interface FeatureRegistry {
 /** What a {@link FeatureLoader} reads its documents as. */
 export interface FeatureLoaderOptions {
     /**
-     * The target release's data pack format major, such as 121 for 26.3 and 128 for 26.4, which
-     * picks the release's `Mth.sin` and `Mth.cos`. Undefined reads as the default release.
+     * The target release's data version, from its `JavaDataTarget`, which picks the release's
+     * `Mth.sin` and `Mth.cos`. Undefined reads as the oldest release.
      */
-    readonly format?: number;
+    readonly dataVersion?: number;
 }
 
 /** Reads the two feature registries, resolving references and caching what it builds. */
@@ -69,7 +69,7 @@ export class FeatureLoader {
             direction: (source, path) => readDirection(source, path),
             verticalDirection: (source, path) => readVerticalDirection(source, path),
             fluidState: (source, path) => readFluidState(source, path),
-            trig: mthTrig(options.format)
+            trig: mthTrig(options.dataVersion)
         };
     }
 

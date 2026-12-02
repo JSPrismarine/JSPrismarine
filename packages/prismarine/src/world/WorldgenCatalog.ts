@@ -45,7 +45,8 @@ export class WorldgenCatalog {
             definitions,
             requireJavaWorldgenSources(javaTarget.release).reports,
             javaTarget.format[0],
-            javaTarget.release
+            javaTarget.release,
+            javaTarget.dataVersion
         ));
     }
 

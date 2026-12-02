@@ -176,7 +176,8 @@
         "@jsprismarine/content": "workspace:*",
         "@jsprismarine/errors": "workspace:*",
         "@jsprismarine/items": "workspace:*",
-        "@jsprismarine/mapping": "workspace:*"
+        "@jsprismarine/mapping": "workspace:*",
+        "@jsprismarine/math": "workspace:*"
     },
     "devDependencies": {
         "@types/node": "26.6.11",

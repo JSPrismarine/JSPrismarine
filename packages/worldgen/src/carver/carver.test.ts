@@ -1,3 +1,4 @@
+import { SINCE_ROUNDED_MTH_TRIG } from '@jsprismarine/math/javaMth';
 import { describe, expect, it } from 'vitest';
 
 import biomeVectors from '../../vectors/26.3/biome-points.json' with { type: 'json' };
@@ -72,10 +73,10 @@ describe('the carver registry', () => {
         expect(cave.count).toEqual({ type: 'very_biased_to_bottom', minInclusive: 0, maxInclusive: 14 });
     });
 
-    it("walks with 26.4's rounding Mth.sin and Mth.cos from data pack format 128 on", () => {
+    it("walks with 26.4's rounding Mth.sin and Mth.cos from the data version that introduced it", () => {
         const document: unknown = JSON.parse(registryVectors.carvers['minecraft:cave']);
-        const truncating = parseCarver(document, 'minecraft:cave', 121);
-        const rounding = parseCarver(document, 'minecraft:cave', 128);
+        const truncating = parseCarver(document, 'minecraft:cave', SINCE_ROUNDED_MTH_TRIG - 1);
+        const rounding = parseCarver(document, 'minecraft:cave', SINCE_ROUNDED_MTH_TRIG);
         expect(truncating).not.toHaveProperty('roundedTrig');
         expect(rounding.roundedTrig).toBe(true);
 

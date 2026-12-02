@@ -15,9 +15,9 @@ import {
     sampleHeight,
     sampleInt
 } from './providers';
-import type { MthTrig } from './trig';
-import { randomBetween, ROUNDING_MTH_TRIG, SINCE_ROUNDED_MTH_TRIG, TRUNCATING_MTH_TRIG } from './trig';
-import { readsSince } from '../dataPackFormat';
+import type { MthTrig } from '@jsprismarine/math/javaMth';
+import { mthTrig, ROUNDING_MTH_TRIG, TRUNCATING_MTH_TRIG } from '@jsprismarine/math/javaMth';
+import { randomBetween } from './trig';
 import { asObject, number } from '../json';
 import { WorldgenErrors } from '@jsprismarine/errors/worldgen';
 
@@ -51,7 +51,7 @@ export interface CaveCarverConfig {
     readonly startVerticalRadiusMultiplier: FloatProvider;
     /** How much of the bottom of a tunnel stays solid, as a fraction of its height. */
     readonly floorLevel: FloatProvider;
-    /** Set when the target reads 26.4's rounding `Mth.sin` and `Mth.cos`; see {@link SINCE_ROUNDED_MTH_TRIG}. */
+    /** Set when the target reads 26.4's rounding `Mth.sin` and `Mth.cos`; see `SINCE_ROUNDED_MTH_TRIG` in `@jsprismarine/math/javaMth`. */
     readonly roundedTrig?: true;
 }
 
@@ -85,7 +85,7 @@ export interface CanyonCarverConfig {
     readonly verticalRotation: FloatProvider;
     /** The shape fields. */
     readonly shape: CanyonShape;
-    /** Set when the target reads 26.4's rounding `Mth.sin` and `Mth.cos`; see {@link SINCE_ROUNDED_MTH_TRIG}. */
+    /** Set when the target reads 26.4's rounding `Mth.sin` and `Mth.cos`; see `SINCE_ROUNDED_MTH_TRIG` in `@jsprismarine/math/javaMth`. */
     readonly roundedTrig?: true;
 }
 
@@ -104,14 +104,14 @@ const trigOf = (config: CarverConfig): MthTrig => (config.roundedTrig ? ROUNDING
  * 26.3 flattened the `config` object the older schema wrapped these fields in, so a loader
  * written against 1.21 data does not read this.
  *
- * @param format - The target's data pack format major, which picks the release's `Mth.sin` and
- *   `Mth.cos`; undefined reads as the default release.
+ * @param dataVersion - The target release's data version, which picks the release's `Mth.sin` and
+ *   `Mth.cos`; undefined reads as the oldest release.
  * @throws When the type is unknown or a field is missing.
  */
-export const parseCarver = (source: unknown, path = '<carver>', format?: number): CarverConfig => {
+export const parseCarver = (source: unknown, path = '<carver>', dataVersion?: number): CarverConfig => {
     const raw = asObject(source, path);
     const type = typeName(raw['type']);
-    const trig = readsSince(format, SINCE_ROUNDED_MTH_TRIG) ? ({ roundedTrig: true } as const) : {};
+    const trig = mthTrig(dataVersion) === ROUNDING_MTH_TRIG ? ({ roundedTrig: true } as const) : {};
     if (type === 'cave') {
         return {
             type: 'cave',
