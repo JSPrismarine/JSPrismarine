@@ -592,6 +592,321 @@ const beaconPayment: ExchangeScenario = {
     }
 };
 
+/**
+ * What a slot move's answer is compared by: whether it was taken, and which containers and slots
+ * it names and how many each holds, but not the stack ids, which each server hands out its own way.
+ */
+const MOVE_ANSWER = {
+    ItemStackResponsePacket: [
+        'responses.length',
+        'responses.0.result',
+        'responses.0.requestId',
+        'responses.0.containers.length',
+        'responses.0.containers.0.container.containerId',
+        'responses.0.containers.0.slots.0.slot',
+        'responses.0.containers.0.slots.0.count',
+        'responses.0.containers.1.container.containerId',
+        'responses.0.containers.1.slots.0.slot',
+        'responses.0.containers.1.slots.0.count'
+    ]
+} as const;
+
+/** One stack a slot move scenario puts from the hotbar into a slot, by the name the request gives it. */
+interface SlotMove {
+    readonly item: string;
+    readonly count: number;
+    readonly container: ContainerUiId;
+    readonly slot: number;
+}
+
+/**
+ * Puts each move's stack in a hotbar slot of its own, the first in slot 0, and waits until the
+ * client is shown every one.
+ */
+const giveMoves = async (driver: ExchangeDriver, moves: readonly SlotMove[]): Promise<void> => {
+    for (const [slot, { item, count }] of moves.entries()) {
+        await driver.command(`replaceitem entity ${driver.name} slot.hotbar ${slot} ${item} ${count}`);
+        await driver.until(
+            () => driver.world.inventory(0)[slot]?.stackSize === count,
+            `${item} never reached hotbar slot ${slot}`
+        );
+    }
+};
+
+/**
+ * Sends each move as a request of its own, from the hotbar slot `giveMoves` put its stack in, as a
+ * retail client sends a stack put down on a screen's slot.
+ */
+const sendMoves = async (driver: ExchangeDriver, moves: readonly SlotMove[]): Promise<void> => {
+    for (const [slot, move] of moves.entries()) {
+        await stackRequest(driver, {
+            requestId: -1 - 2 * slot,
+            actions: [
+                {
+                    type: ItemStackRequestActionType.PLACE,
+                    count: move.count,
+                    source: {
+                        container: { containerId: HOTBAR_CONTAINER, dynamicId: null },
+                        slotId: slot,
+                        stackNetId: driver.world.inventory(0)[slot]?.stackNetId ?? 0
+                    },
+                    destination: {
+                        container: { containerId: move.container, dynamicId: null },
+                        slotId: move.slot,
+                        stackNetId: 0
+                    }
+                }
+            ],
+            filterStrings: [],
+            filterStringCause: 0
+        });
+        await driver.wait(5);
+    }
+};
+
+/** What a slot move scenario does on a screen before its moves, and the answers to it it compares. */
+interface PreparedScreen {
+    run(driver: ExchangeDriver, at: BlockAt): Promise<void>;
+    readonly subjects: ExchangeScenario['subjects'];
+    keeps?: ExchangeScenario['keeps'];
+}
+
+/**
+ * A scenario that opens a block's screen and puts stacks into its slots that take only some
+ * items: each move is a request of its own, the ones the slot should refuse first and one it
+ * takes last. The open is compared without its window id, which counts the screens every scenario
+ * before it opened.
+ * @param id - The scenario's id.
+ * @param description - What it does.
+ * @param block - The block whose screen opens.
+ * @param moves - The moves, in the order they are sent.
+ * @param prepared - What to do once the screen is open, before the stacks are given, and the
+ * packets it is answered with that the scenario compares too.
+ */
+const slotMoves = (
+    id: string,
+    description: string,
+    block: string,
+    moves: readonly SlotMove[],
+    prepared?: PreparedScreen
+): ExchangeScenario => ({
+    id,
+    description,
+    subjects: { ContainerOpenPacket: ['containerType'], ...MOVE_ANSWER, ...prepared?.subjects },
+    ...(prepared?.keeps === undefined ? {} : { keeps: prepared.keeps }),
+    settleTicks: 10,
+    run: async (driver) => {
+        const at = besideFeet(driver, 3);
+        await driver.command(`clear ${driver.name}`);
+        await place(driver, at, block);
+        // A server refuses a click on a block it placed in the same moment.
+        await driver.wait(20);
+        driver.record();
+        await clickBlock(driver, at);
+        await driver.until(() => driver.world.getOpenContainer() !== undefined, `the ${block} never opened`);
+        await prepared?.run(driver, at);
+        // Given once the screen is open, so the click that opens it is made with an empty hand.
+        await giveMoves(driver, moves);
+        await driver.wait(5);
+        await sendMoves(driver, moves);
+        await closeScreen(driver);
+        await driver.command(`setblock ${at.x} ${at.y} ${at.z} minecraft:air`);
+        await driver.command(`clear ${driver.name}`);
+    }
+});
+
+/** A move of `count` of `item` into a slot, as a scenario lists it. */
+const move = (item: string, count: number, container: ContainerUiId, slot: number): SlotMove => ({
+    item,
+    count,
+    container,
+    slot
+});
+
+/** The slots a furnace's screen numbers its fuel and its result by, each under a container of its own. */
+const FURNACE_FUEL_SLOT = 1;
+const FURNACE_RESULT_SLOT = 2;
+
+/**
+ * A furnace's result and fuel slots: a stone into the result, a stone into the fuel, which does
+ * not burn, then coal, which does.
+ */
+const furnaceFuelSlot = slotMoves(
+    'furnace-fuel-slot',
+    "A player puts a stone into a furnace's result slot and into its fuel slot, then coal into its fuel slot.",
+    'minecraft:furnace',
+    [
+        move('minecraft:stone', 1, ContainerUiId.FURNACE_RESULT_CONTAINER, FURNACE_RESULT_SLOT),
+        move('minecraft:stone', 1, ContainerUiId.FURNACE_FUEL_CONTAINER, FURNACE_FUEL_SLOT),
+        move('minecraft:coal', 1, ContainerUiId.FURNACE_FUEL_CONTAINER, FURNACE_FUEL_SLOT)
+    ]
+);
+
+/** A stone put into the result slot of a cooking station other than the furnace. */
+const cookingResultSlot = (id: string, block: string, name: string): ExchangeScenario =>
+    slotMoves(id, `A player puts a stone into a ${name}'s result slot.`, block, [
+        move('minecraft:stone', 1, ContainerUiId.FURNACE_RESULT_CONTAINER, FURNACE_RESULT_SLOT)
+    ]);
+
+const blastFurnaceResultSlot = cookingResultSlot(
+    'blast-furnace-result-slot',
+    'minecraft:blast_furnace',
+    'blast furnace'
+);
+const smokerResultSlot = cookingResultSlot('smoker-result-slot', 'minecraft:smoker', 'smoker');
+
+/** A furnace's fuel slot and the empty bucket a lava bucket leaves there: two at once, then one. */
+const furnaceFuelBucket = slotMoves(
+    'furnace-fuel-bucket',
+    "A player puts two empty buckets, then one, into a furnace's fuel slot.",
+    'minecraft:furnace',
+    [
+        move('minecraft:bucket', 2, ContainerUiId.FURNACE_FUEL_CONTAINER, FURNACE_FUEL_SLOT),
+        move('minecraft:bucket', 1, ContainerUiId.FURNACE_FUEL_CONTAINER, FURNACE_FUEL_SLOT)
+    ]
+);
+
+/** A beacon's payment slot: a stone, two iron ingots at once, and one iron ingot. */
+const beaconPaymentSlot = slotMoves(
+    'beacon-payment-slot',
+    "A player puts a stone, two iron ingots and one iron ingot into a beacon's payment slot.",
+    'minecraft:beacon',
+    [
+        move('minecraft:stone', 1, BEACON_PAYMENT_CONTAINER, BEACON_PAYMENT_SLOT),
+        move('minecraft:iron_ingot', 2, BEACON_PAYMENT_CONTAINER, BEACON_PAYMENT_SLOT),
+        move('minecraft:iron_ingot', 1, BEACON_PAYMENT_CONTAINER, BEACON_PAYMENT_SLOT)
+    ]
+);
+
+/** The slots an enchanting table's screen numbers its item and its lapis by. */
+const ENCHANTING_ITEM_SLOT = 14;
+const ENCHANTING_LAPIS_SLOT = 15;
+
+/**
+ * An enchanting table's slots: a stone into the lapis slot, two books into the item slot, then
+ * lapis and one book.
+ */
+const enchantingSlots = slotMoves(
+    'enchanting-table-slots',
+    "A player puts a stone into an enchanting table's lapis slot and two books into its item slot, then lapis and a book.",
+    'minecraft:enchanting_table',
+    [
+        move('minecraft:stone', 1, ContainerUiId.ENCHANTING_MATERIAL_CONTAINER, ENCHANTING_LAPIS_SLOT),
+        move('minecraft:book', 2, ContainerUiId.ENCHANTING_INPUT_CONTAINER, ENCHANTING_ITEM_SLOT),
+        move('minecraft:lapis_lazuli', 1, ContainerUiId.ENCHANTING_MATERIAL_CONTAINER, ENCHANTING_LAPIS_SLOT),
+        move('minecraft:book', 1, ContainerUiId.ENCHANTING_INPUT_CONTAINER, ENCHANTING_ITEM_SLOT)
+    ]
+);
+
+/** The slots a brewing stand's screen numbers its ingredient, its bottles and its fuel by. */
+const BREWING_INGREDIENT_SLOT = 0;
+const BREWING_FUEL_SLOT = 4;
+
+/**
+ * A brewing stand's slots: a stone into a bottle slot and into the fuel slot and a glass bottle
+ * into a bottle slot, then a potion into the first bottle slot and into the last, blaze powder
+ * into the fuel slot and a stone into the ingredient slot. The client numbers the ingredient 0,
+ * the bottles 1 to 3 and the fuel 4.
+ */
+const brewingStandSlots = slotMoves(
+    'brewing-stand-slots',
+    "A player puts stones, potions, a glass bottle and blaze powder into a brewing stand's slots.",
+    'minecraft:brewing_stand',
+    [
+        move('minecraft:stone', 1, ContainerUiId.BREWING_STAND_RESULT_CONTAINER, 1),
+        move('minecraft:stone', 1, ContainerUiId.BREWING_STAND_FUEL_CONTAINER, BREWING_FUEL_SLOT),
+        move('minecraft:glass_bottle', 1, ContainerUiId.BREWING_STAND_RESULT_CONTAINER, 2),
+        move('minecraft:potion', 1, ContainerUiId.BREWING_STAND_RESULT_CONTAINER, 1),
+        move('minecraft:potion', 1, ContainerUiId.BREWING_STAND_RESULT_CONTAINER, 3),
+        move('minecraft:blaze_powder', 1, ContainerUiId.BREWING_STAND_FUEL_CONTAINER, BREWING_FUEL_SLOT),
+        move('minecraft:stone', 1, ContainerUiId.BREWING_STAND_INPUT_CONTAINER, BREWING_INGREDIENT_SLOT)
+    ]
+);
+
+/** A shulker box's slots: another shulker box, then a stone. */
+const shulkerBoxSlots = slotMoves(
+    'shulker-box-slots',
+    'A player puts a shulker box into a shulker box, then a stone.',
+    'minecraft:undyed_shulker_box',
+    [
+        move('minecraft:undyed_shulker_box', 1, ContainerUiId.SHULKER_BOX_CONTAINER, 0),
+        move('minecraft:stone', 1, ContainerUiId.SHULKER_BOX_CONTAINER, 1)
+    ]
+);
+
+/** Whether the crafter scenario has kept the update that turned its slot off, which its `keeps` reads. */
+let crafterTurnedOff = false;
+
+/** The crafter slot the crafter scenario turns off, its middle one. */
+const CRAFTER_OFF_SLOT = 4;
+
+/**
+ * A crafter's slots: a stone into the middle slot its player turned off, then into its first. A
+ * crafter's screen names its slots under `LEVEL_ENTITY_CONTAINER`.
+ */
+const crafterSlots = slotMoves(
+    'crafter-disabled-slot',
+    'A player turns off the middle slot of a crafter and puts a stone into it, then into its first slot.',
+    'minecraft:crafter',
+    [
+        move('minecraft:stone', 1, ContainerUiId.LEVEL_ENTITY_CONTAINER, CRAFTER_OFF_SLOT),
+        move('minecraft:stone', 1, ContainerUiId.LEVEL_ENTITY_CONTAINER, 0)
+    ],
+    {
+        run: async (driver, at) => {
+            crafterTurnedOff = false;
+            await toggleCrafterSlot(driver, at, CRAFTER_OFF_SLOT, true);
+            await driver.wait(5);
+        },
+        // The crafter's update that turns the slot off, which shows the slot was off when the stone
+        // came. Only the first: what a server sends the crafter after the stones go in is not what
+        // the scenario is about.
+        subjects: { BlockActorDataPacket: ['actorDataTags.children.disabled_slots'] },
+        keeps: (exchanged) => {
+            if (exchanged.name !== 'BlockActorDataPacket') return true;
+            if (crafterTurnedOff) return false;
+            crafterTurnedOff = true;
+            return true;
+        }
+    }
+);
+
+/** The armor slot a player's head wears. */
+const HEAD_SLOT = 0;
+
+/**
+ * A player's head slot, with its inventory open: a stone, a chestplate, then a helmet. Each is a
+ * request of its own, as {@link slotMoves} sends them.
+ */
+const armorSlots: ExchangeScenario = {
+    id: 'armor-slots',
+    description: "A player opens its inventory and puts a stone, a chestplate and a helmet into its head's armor slot.",
+    subjects: MOVE_ANSWER,
+    settleTicks: 10,
+    run: async (driver) => {
+        const moves: readonly SlotMove[] = [
+            move('minecraft:stone', 1, ContainerUiId.ARMOR_CONTAINER, HEAD_SLOT),
+            move('minecraft:iron_chestplate', 1, ContainerUiId.ARMOR_CONTAINER, HEAD_SLOT),
+            move('minecraft:iron_helmet', 1, ContainerUiId.ARMOR_CONTAINER, HEAD_SLOT)
+        ];
+        await driver.command(`clear ${driver.name}`);
+        await giveMoves(driver, moves);
+        await driver.wait(5);
+        driver.record();
+        const open = new InteractPacket();
+        open.action = InteractAction.OpenInventory;
+        open.target = driver.client.getStartGame()?.runtimeEntityId ?? 0n;
+        open.position = new Vector3(0, 0, 0);
+        await driver.client.getSession().send(open);
+        await driver.wait(5);
+        await sendMoves(driver, moves);
+        await closeScreen(driver);
+        // Taken off by name: JSPrismarine's `clear` leaves armor on (#4087).
+        await driver.command(`replaceitem entity ${driver.name} slot.armor.head 0 minecraft:air`);
+        await driver.command(`clear ${driver.name}`);
+    }
+};
+
 /** The `Action Type` of an entity transaction that interacts with the entity, rather than attacks it. */
 const INTERACT_WITH_ENTITY = 0;
 
@@ -1234,6 +1549,16 @@ export const EXCHANGE_SCENARIOS: readonly ExchangeScenario[] = [
     takeVillagerJob,
     villagerSleepsInBed,
     beaconPayment,
+    furnaceFuelSlot,
+    furnaceFuelBucket,
+    blastFurnaceResultSlot,
+    smokerResultSlot,
+    beaconPaymentSlot,
+    enchantingSlots,
+    brewingStandSlots,
+    shulkerBoxSlots,
+    crafterSlots,
+    armorSlots,
     hurtAndKillMob,
     sleepThroughNight,
     bedByDay,
