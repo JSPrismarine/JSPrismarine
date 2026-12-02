@@ -31,7 +31,7 @@ import { isRecord } from './isRecord.mts';
 import { commitSource } from './results.mts';
 import { ServerProcess } from './serverProcess.mts';
 
-import type { ScenarioId, ServerId, SettingChange, Transport } from './results.mts';
+import type { GenerationCounts, ScenarioId, ServerId, SettingChange, Transport } from './results.mts';
 import type { LaunchSpec } from './serverProcess.mts';
 
 /** The repository root. */
@@ -78,6 +78,11 @@ export interface ServerDefinition {
     world(scenario: ScenarioId): string;
     /** Writes a fresh data directory into `dir` and returns how to start the server in it. */
     prepare(dir: string, request: WorldRequest): Promise<PreparedServer>;
+    /**
+     * Asks the running server for the generation tasks it has run since it started. Only
+     * JSPrismarine reports them; the harness reads them at every phase boundary.
+     */
+    generationCounts?(server: ServerProcess): Promise<GenerationCounts>;
 }
 
 /** A setting change, kept only when the value differs from the default. */
@@ -103,25 +108,34 @@ const REASONS = {
 
 // --- JSPrismarine ---------------------------------------------------------------------------------
 
-const JSP_ENTRY = path.join(REPO, 'packages', 'server', 'dist', 'Server.js');
-
 const JSP_READY = /JSPrismarine is now listening on port/;
 
 /**
- * The packaged executable to benchmark in place of `node packages/server/dist/Server.js`, such as
- * the Bun AOT build `.github/scripts/build-aot.mjs` writes. Users run the executable, so CI
- * measures it; without one the harness runs the built entry, which is quicker to iterate on.
+ * The line `/debug generation` answers with, a fixed prefix and then JSON. The prefix is
+ * `GENERATION_DEBUG_PREFIX` in `packages/prismarine/src/command/jsprismarineCommands.ts`.
  */
-let jspExecutable: string | undefined;
+const JSP_GENERATION_LINE = /Generation stats: (\{.*\})/;
+
+/** Reads the JSON `/debug generation` prints, refusing anything that is not that shape. */
+export const parseGenerationCounts = (json: string): GenerationCounts => {
+    const parsed: unknown = JSON.parse(json);
+    if (!isRecord(parsed) || !isRecord(parsed.tasks) || typeof parsed.withoutNativeKernel !== 'number') {
+        throw new Error(`not a /debug generation report: ${json}`);
+    }
+    const tasks: Record<string, number> = {};
+    for (const [status, count] of Object.entries(parsed.tasks)) {
+        if (typeof count !== 'number') throw new Error(`not a /debug generation report: ${json}`);
+        tasks[status] = count;
+    }
+    return { tasks, withoutNativeKernel: parsed.withoutNativeKernel };
+};
 
 /**
- * The server package's version. A build from the checkout reports it, and it names the last
- * release, so a results file also records the commit beside it.
+ * The packaged executable the harness benchmarks for both JSPrismarine variants: the Bun AOT build
+ * `.github/scripts/build-aot.mjs` writes, which is what users run. CI names the one its nightly
+ * workflow built; otherwise {@link buildJspExecutable} compiles one from the checkout.
  */
-const packageVersion = (): string => {
-    const manifest: unknown = JSON.parse(readFileSync(path.join(REPO, 'packages', 'server', 'package.json'), 'utf8'));
-    return isRecord(manifest) && typeof manifest.version === 'string' ? manifest.version : 'unknown';
-};
+let jspExecutable: string | undefined;
 
 /**
  * The version a packaged executable reports, the first line `--version` prints. CI stamps the
@@ -138,7 +152,78 @@ const executableVersion = (executable: string): string => {
     );
 };
 
-/** Benchmarks this executable for both JSPrismarine variants. */
+/** Bun's `--target` for this host, or undefined where Bun builds no executable. */
+const hostBunTarget = (): string | undefined => {
+    const os = ({ linux: 'linux', darwin: 'darwin', win32: 'windows' } as const)[
+        process.platform as 'linux' | 'darwin' | 'win32'
+    ];
+    const arch = ({ x64: 'x64', arm64: 'arm64' } as const)[process.arch as 'x64' | 'arm64'];
+    return os === undefined || arch === undefined ? undefined : `bun-${os}-${arch}`;
+};
+
+/** Why this host cannot compile the executable, or null when it can. */
+export const jspBuildUnavailable = (): string | null => {
+    if (hostBunTarget() === undefined) return `Bun builds no executable for ${process.platform}-${process.arch}`;
+    try {
+        execFileSync('bun', ['--version'], { stdio: 'ignore' });
+        return null;
+    } catch {
+        return 'Bun is not installed, and it compiles the executable the benchmark runs; install it or pass --jsp-executable';
+    }
+};
+
+/**
+ * Compiles the checkout into the Bun AOT executable, the way the nightly workflow does, and
+ * benchmarks it. The build metadata comes from `.github/scripts/set-build-metadata.mjs` with the
+ * benchmark channel CI uses, so the executable names the commit it was built from.
+ * @param stageDir - The benchmark's stage directory, which holds the executable.
+ * @param log - Where progress goes.
+ * @returns The executable's path.
+ */
+export const buildJspExecutable = (stageDir: string, log: (line: string) => void): string => {
+    const target = hostBunTarget();
+    if (target === undefined) throw new Error(jspBuildUnavailable() ?? 'no Bun target for this host');
+    mkdirSync(stageDir, { recursive: true });
+    const output = path.join(stageDir, process.platform === 'win32' ? 'prismarine.exe' : 'prismarine');
+    // No pending Changesets: the version is the last release's patch bump, as a nightly's is when
+    // nothing bumps the server.
+    const releasePlan = path.join(stageDir, 'release-plan.json');
+    writeFileSync(releasePlan, '{ "releases": [] }\n');
+    const sha = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: REPO, encoding: 'utf8' }).trim();
+    const printed = execFileSync('node', [path.join(REPO, '.github', 'scripts', 'set-build-metadata.mjs')], {
+        cwd: REPO,
+        encoding: 'utf8',
+        // Empty, so the script prints the metadata instead of appending it to a workflow's files.
+        env: {
+            ...process.env,
+            BUILD_TYPE: 'nightly',
+            BUILD_CHANNEL: 'benchmark',
+            GITHUB_SHA: sha,
+            RELEASE_PLAN: releasePlan,
+            GITHUB_ENV: '',
+            GITHUB_OUTPUT: ''
+        }
+    });
+    const metadata = Object.fromEntries(
+        printed
+            .split('\n')
+            .map((line) => /^(BUILD_[A-Z_]+)=(.*)$/.exec(line))
+            .filter((match) => match !== null)
+            .map((match) => [match[1]!, match[2]!])
+    );
+    log(`compiling the ${target} executable as ${metadata.BUILD_VERSION ?? 'unknown'}`);
+    execFileSync('node', [path.join(REPO, '.github', 'scripts', 'build-aot.mjs'), target, output], {
+        cwd: REPO,
+        env: { ...process.env, ...metadata },
+        stdio: ['ignore', 'ignore', 'inherit']
+    });
+    return output;
+};
+
+/**
+ * Benchmarks this executable for both JSPrismarine variants. The harness's `main` names or builds
+ * it before it describes or prepares any server.
+ */
 export const useJspExecutable = (file: string): void => {
     jspExecutable = path.resolve(file);
 };
@@ -191,16 +276,21 @@ const jsprismarine = (transport: Transport): ServerDefinition => ({
     transport,
     unavailable: () => {
         if (jspExecutable !== undefined) return existsSync(jspExecutable) ? null : `${jspExecutable} is missing`;
-        return existsSync(JSP_ENTRY) ? null : `${path.relative(REPO, JSP_ENTRY)} is missing; run pnpm run build first`;
+        return jspBuildUnavailable();
     },
     describe: async () => {
-        const version = jspExecutable === undefined ? packageVersion() : executableVersion(jspExecutable);
+        if (jspExecutable === undefined) throw new Error('no JSPrismarine executable to benchmark');
+        const version = executableVersion(jspExecutable);
         const sha = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: REPO, encoding: 'utf8' }).trim();
         const dirty = execFileSync('git', ['status', '--porcelain', '--', 'packages'], { cwd: REPO, encoding: 'utf8' });
         return { version, source: commitSource(sha, dirty.trim() !== '') };
     },
     world: (scenario) =>
         scenario === 'flat' ? 'minecraft:flat preset' : 'minecraft:normal preset, Java Edition terrain',
+    generationCounts: async (server) => {
+        const [, json] = await server.ask('debug generation', JSP_GENERATION_LINE, 30_000);
+        return parseGenerationCounts(json!);
+    },
     prepare: async (dir, request) => {
         const preset = request.scenario === 'flat' ? 'minecraft:flat' : 'minecraft:normal';
         const config = {
@@ -217,22 +307,14 @@ const jsprismarine = (transport: Transport): ServerDefinition => ({
             worlds: { world: { preset, seed: request.seed } }
         };
         writeFileSync(path.join(dir, 'config.json'), `${JSON.stringify(config, null, 4)}\n`);
-        const launch: LaunchSpec =
-            jspExecutable === undefined
-                ? {
-                      command: process.execPath,
-                      args: ['--conditions=jsprismarine:dist', '--unhandled-rejections=strict', JSP_ENTRY, '--no-tui'],
-                      cwd: path.dirname(path.dirname(JSP_ENTRY)),
-                      env: { JSP_DIR: dir, NODE_ENV: 'production' },
-                      ready: JSP_READY
-                  }
-                : {
-                      command: jspExecutable,
-                      args: ['--no-tui'],
-                      cwd: await executableHome(jspExecutable, request),
-                      env: { JSP_DIR: dir, JSP_VANILLA_BEHAVIOR_PACK: fetchedBehaviorPacks() },
-                      ready: JSP_READY
-                  };
+        if (jspExecutable === undefined) throw new Error('no JSPrismarine executable to benchmark');
+        const launch: LaunchSpec = {
+            command: jspExecutable,
+            args: ['--no-tui'],
+            cwd: await executableHome(jspExecutable, request),
+            env: { JSP_DIR: dir, JSP_VANILLA_BEHAVIOR_PACK: fetchedBehaviorPacks() },
+            ready: JSP_READY
+        };
         return {
             launch,
             settings: [

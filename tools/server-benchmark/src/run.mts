@@ -2,7 +2,7 @@
  * Runs JSPrismarine, Pumpkin and Bedrock Dedicated Server under one bot workload and writes every
  * measurement to a results file.
  *
- * Run `pnpm run bench:servers` after building the server and the client; `--help` lists the options. Each round runs
+ * Run `pnpm run bench:servers` after building the client; `--help` lists the options. Each round runs
  * every server once per scenario, in an order that rotates from round to round, so background load
  * on the machine falls on all of them alike. Before each run the harness waits for the one minute
  * load to fall to a quarter of the logical CPUs, and it records the load before and after every run
@@ -29,7 +29,15 @@ import { PLAY_BEHAVIORS } from './fleet.mts';
 import { readInputs } from './inputs.mts';
 import { RESULTS_SCHEMA, SCENARIO_IDS, SERVER_IDS, failedJspRuns, mergeSettings } from './results.mts';
 import { resultsDirName } from './resultsFiles.mts';
-import { DEFAULT_PORT, REPO, SERVERS, bdsPin, useJspExecutable } from './servers.mts';
+import {
+    DEFAULT_PORT,
+    REPO,
+    SERVERS,
+    bdsPin,
+    buildJspExecutable,
+    jspBuildUnavailable,
+    useJspExecutable
+} from './servers.mts';
 import { isQuietBusy, quietLoadLimit } from './summary.mts';
 
 import type {
@@ -61,8 +69,9 @@ const HELP = `Usage: pnpm run bench:servers [options]
   --skip-unavailable      Leave out a server this host cannot run instead of stopping.
   --out <file>            Results file (docs/research/benchmarks/<start time>/results.json).
   --work <dir>            Directory for the servers' data (a new temporary directory).
-  --jsp-executable <file> Benchmark this packaged JSPrismarine executable instead of the built
-                          entry under Node.js, as CI does with the Bun AOT build.
+  --jsp-executable <file> Benchmark this Bun AOT build of JSPrismarine, as CI does with the one its
+                          nightly workflow built. Without it the harness compiles one from the
+                          checkout with Bun.
 `;
 
 const OPTIONS = {
@@ -147,7 +156,6 @@ const main = async (): Promise<void> => {
         process.stdout.write(HELP);
         return;
     }
-    if (values['jsp-executable'] !== undefined) useJspExecutable(values['jsp-executable']);
     const rounds = positiveInteger(values.rounds, 'rounds');
     const scenarioIds = listOf<ScenarioId>(values.scenarios, SCENARIO_IDS, 'scenarios');
     const requested = listOf<ServerId>(values.servers, SERVER_IDS, 'servers');
@@ -161,6 +169,19 @@ const main = async (): Promise<void> => {
         throw new Error(
             `the bots speak protocol ${PROTOCOL_VERSION}, but the pinned Bedrock Dedicated Server speaks ${pin.protocol}`
         );
+    }
+
+    const startedAt = new Date();
+    const out = path.resolve(
+        values.out ?? path.join(REPO, 'docs', 'research', 'benchmarks', resultsDirName(startedAt), 'results.json')
+    );
+    const workDir = path.resolve(values.work ?? mkdtempSync(path.join(tmpdir(), 'jsp-server-benchmark-')));
+
+    // Users run the Bun AOT executable, so that is what the benchmark measures: the one CI names,
+    // or one compiled from the checkout. A host that can do neither leaves JSPrismarine unavailable.
+    if (values['jsp-executable'] !== undefined) useJspExecutable(values['jsp-executable']);
+    else if (requested.some((id) => id.startsWith('jsprismarine-')) && jspBuildUnavailable() === null) {
+        useJspExecutable(buildJspExecutable(path.join(workDir, 'stage'), log));
     }
 
     const servers: ServerId[] = [];
@@ -190,11 +211,6 @@ const main = async (): Promise<void> => {
         stepTimeoutMs: id === 'flat' ? 60_000 : 300_000
     }));
 
-    const startedAt = new Date();
-    const out = path.resolve(
-        values.out ?? path.join(REPO, 'docs', 'research', 'benchmarks', resultsDirName(startedAt), 'results.json')
-    );
-    const workDir = path.resolve(values.work ?? mkdtempSync(path.join(tmpdir(), 'jsp-server-benchmark-')));
     mkdirSync(path.dirname(out), { recursive: true });
     log(`server data in ${workDir}, results in ${path.relative(process.cwd(), out)}`);
 

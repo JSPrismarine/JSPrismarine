@@ -125,6 +125,19 @@ export const METRICS = [
         }
     },
     {
+        // The play phase's own chunks per CPU second: the bots walk into terrain nobody has
+        // loaded, so this is what new terrain costs while players play, and it does not move with
+        // how far a run's random walks happened to reach, which the CPU per player figure does.
+        id: 'playColumnsPerCpuSecond',
+        kind: 'cpu',
+        better: 'higher',
+        unit: 'chunk columns per CPU second',
+        measure: (run) => {
+            const phase = run.phases?.play;
+            return phase === undefined || phase.cpuMs === 0 ? null : phase.columns / (phase.cpuMs / 1000);
+        }
+    },
+    {
         id: 'playColumns',
         kind: 'count',
         better: 'neither',

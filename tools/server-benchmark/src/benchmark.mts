@@ -18,10 +18,12 @@ import path from 'node:path';
 import { BenchmarkFleet } from './fleet.mts';
 import { ServerProcess } from './serverProcess.mts';
 import { TreeMonitor } from './processTree.mts';
+import { generationDelta } from './results.mts';
 import { REPO } from './servers.mts';
 
 import type { FleetCounters } from './fleet.mts';
 import type {
+    GenerationCounts,
     LoadAverages,
     PhaseMeasurement,
     RunResult,
@@ -190,32 +192,59 @@ export const describeLaunch = (launch: LaunchSpec, dir: string, repo: string): s
         .replaceAll(dir, '<data dir>')
         .replaceAll(`${repo}${path.sep}`, '');
 
-/** Measures one phase: the CPU and fleet counters before and after `body`. */
+/**
+ * Measures one phase: the CPU and fleet counters before and after `body`, and for a server that
+ * reports them, its generation tasks. Those are asked for outside the CPU and wall clock span, so
+ * the question costs the phase nothing.
+ */
 const phase = async (
     monitor: TreeMonitor,
     fleet: BenchmarkFleet,
-    body: () => Promise<number>
+    body: () => Promise<number>,
+    generationCounts?: () => Promise<GenerationCounts>
 ): Promise<PhaseMeasurement> => {
+    const generationBefore = await generationCounts?.();
     const startedAt = performance.now();
     const cpuBefore = monitor.sample().cpuMs;
     const before: FleetCounters = fleet.counters();
     const stepsTimedOut = await body();
+    const cpuAfter = monitor.sample().cpuMs;
+    const wallMs = Math.round(performance.now() - startedAt);
     const after = fleet.counters();
+    const generationAfter = await generationCounts?.();
     const actions = Object.fromEntries(
         Object.entries(after.actions)
             .map(([action, count]) => [action, count - (before.actions[action] ?? 0)] as const)
             .filter(([, count]) => count > 0)
     );
     return {
-        wallMs: Math.round(performance.now() - startedAt),
-        cpuMs: Math.round(monitor.sample().cpuMs - cpuBefore),
+        wallMs,
+        cpuMs: Math.round(cpuAfter - cpuBefore),
         columns: after.columns - before.columns,
         columnPackets: after.columnPackets - before.columnPackets,
         sections: after.sections - before.sections,
         bytesReceived: after.bytesReceived - before.bytesReceived,
         stepsTimedOut,
-        actions
+        actions,
+        ...(generationBefore === undefined || generationAfter === undefined
+            ? {}
+            : { generation: generationDelta(generationBefore, generationAfter) })
     };
+};
+
+/**
+ * Why a run's figures do not measure the server as users run it, or undefined when they do: a
+ * JSPrismarine run whose terrain generation fell back to TypeScript because a worker could not
+ * load the native worldgen library.
+ */
+export const fallbackReason = (phases: RunResult['phases']): string | undefined => {
+    const without = Object.values(phases ?? {}).reduce(
+        (total, measured) => total + (measured?.generation?.withoutNativeKernel ?? 0),
+        0
+    );
+    return without === 0
+        ? undefined
+        : `${without} generation tasks ran without the native worldgen library, so terrain generation measured the TypeScript fallback`;
 };
 
 /** Stops the server and bots of each run in progress. */
@@ -290,6 +319,8 @@ export const runOnce = async (options: RunOptions): Promise<RunResult> => {
         await serverProcess.waitReady(options.readyTimeoutMs);
         const running = serverProcess;
         const tree = monitor;
+        const generationCounts =
+            server.generationCounts === undefined ? undefined : () => server.generationCounts!(running);
 
         const tpAll = (place: (index: number) => { x: number; z: number }) => {
             for (const [index, name] of fleet.names.entries()) {
@@ -298,50 +329,65 @@ export const runOnce = async (options: RunOptions): Promise<RunResult> => {
             }
         };
 
-        const join = await phase(tree, fleet, async () => {
-            await fleet.joinFirst();
-            startupMs = Math.round(performance.now() - running.startedAt);
-            startupCpuMs = Math.round(tree.sample().cpuMs);
-            await fleet.joinRest();
-            log(`${fleet.joinedCount()} bots joined`);
-            const first = await fleet.settle({
-                quietMs: SETTLE_QUIET_MS,
-                graceMs: 0,
-                timeoutMs: scenario.stepTimeoutMs
-            });
-            fleet.markStep();
-            tpAll(() => ({ x: 0, z: 0 }));
-            const origin = await fleet.settle({
-                quietMs: SETTLE_QUIET_MS,
-                graceMs: 5000,
-                timeoutMs: scenario.stepTimeoutMs
-            });
-            return Number(first.timedOut) + Number(origin.timedOut);
-        });
-        log(`join: ${join.columns} columns, ${(join.cpuMs / 1000).toFixed(1)} CPU s`);
-
-        const travel = await phase(tree, fleet, async () => {
-            let timedOut = 0;
-            for (let step = 1; step <= scenario.steps; step++) {
-                fleet.markStep();
-                tpAll((index) => stepTarget(index, scenario.bots, step, scenario.stepBlocks));
-                const settled = await fleet.settle({
+        const join = await phase(
+            tree,
+            fleet,
+            async () => {
+                await fleet.joinFirst();
+                startupMs = Math.round(performance.now() - running.startedAt);
+                startupCpuMs = Math.round(tree.sample().cpuMs);
+                await fleet.joinRest();
+                log(`${fleet.joinedCount()} bots joined`);
+                const first = await fleet.settle({
                     quietMs: SETTLE_QUIET_MS,
-                    graceMs: 20_000,
+                    graceMs: 0,
                     timeoutMs: scenario.stepTimeoutMs
                 });
-                if (settled.timedOut) timedOut++;
-            }
-            return timedOut;
-        });
+                fleet.markStep();
+                tpAll(() => ({ x: 0, z: 0 }));
+                const origin = await fleet.settle({
+                    quietMs: SETTLE_QUIET_MS,
+                    graceMs: 5000,
+                    timeoutMs: scenario.stepTimeoutMs
+                });
+                return Number(first.timedOut) + Number(origin.timedOut);
+            },
+            generationCounts
+        );
+        log(`join: ${join.columns} columns, ${(join.cpuMs / 1000).toFixed(1)} CPU s`);
+
+        const travel = await phase(
+            tree,
+            fleet,
+            async () => {
+                let timedOut = 0;
+                for (let step = 1; step <= scenario.steps; step++) {
+                    fleet.markStep();
+                    tpAll((index) => stepTarget(index, scenario.bots, step, scenario.stepBlocks));
+                    const settled = await fleet.settle({
+                        quietMs: SETTLE_QUIET_MS,
+                        graceMs: 20_000,
+                        timeoutMs: scenario.stepTimeoutMs
+                    });
+                    if (settled.timedOut) timedOut++;
+                }
+                return timedOut;
+            },
+            generationCounts
+        );
         log(
             `travel: ${travel.columns} columns, ${(travel.cpuMs / 1000).toFixed(1)} CPU s, ${travel.stepsTimedOut} steps timed out`
         );
 
-        const idle = await phase(tree, fleet, async () => {
-            await sleep(scenario.idleMs);
-            return 0;
-        });
+        const idle = await phase(
+            tree,
+            fleet,
+            async () => {
+                await sleep(scenario.idleMs);
+                return 0;
+            },
+            generationCounts
+        );
         idleRssBytes = tree.sample().rssBytes;
         log(`idle: ${(idle.cpuMs / 1000).toFixed(1)} CPU s over ${(idle.wallMs / 1000).toFixed(0)} s`);
         phases = { join, travel, idle };
@@ -350,15 +396,21 @@ export const runOnce = async (options: RunOptions): Promise<RunResult> => {
         // Each bot plays where travel left it, so every bot has an area of the world to itself.
         const playMs = scenario.playMs ?? 0;
         if (playMs > 0) {
-            const play = await phase(tree, fleet, async () => {
-                fleet.setPlaying(true);
-                await sleep(playMs);
-                fleet.setPlaying(false);
-                return 0;
-            });
+            const play = await phase(
+                tree,
+                fleet,
+                async () => {
+                    fleet.setPlaying(true);
+                    await sleep(playMs);
+                    fleet.setPlaying(false);
+                    return 0;
+                },
+                generationCounts
+            );
             log(`play: ${(play.cpuMs / 1000).toFixed(1)} CPU s over ${(play.wallMs / 1000).toFixed(0)} s`);
             phases = { join, travel, idle, play };
         }
+        error = fallbackReason(phases);
         if (fleet.connectedCount() < scenario.bots) {
             error = `${scenario.bots - fleet.connectedCount()} bots left early: ${fleet.disconnects().join('; ')}`;
         }

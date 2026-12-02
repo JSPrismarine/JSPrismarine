@@ -138,6 +138,8 @@ describe('summarize', () => {
 
         expect(metrics.playCpuPercent.values).toEqual([10, 20]);
         expect(metrics.playColumns.values).toEqual([40, 40]);
+        // 40 columns over 6 and 12 CPU seconds.
+        expect(metrics.playColumnsPerCpuSecond.values.map((value) => value.toFixed(2))).toEqual(['6.67', '3.33']);
         expect(summarize(results([run(0, {})], [true])).cells[0]!.metrics.playCpuPercent.n).toBe(0);
     });
 
