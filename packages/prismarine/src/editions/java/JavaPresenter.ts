@@ -21,6 +21,8 @@ import type {
 } from '@jsprismarine/protocol/java/packet/play';
 import { LevelChunkWithLight } from '@jsprismarine/protocol/java/chunk/levelChunk';
 import {
+    JavaAbilityFlag,
+    PlayerAbilities,
     PlaceGhostRecipe,
     RECIPE_BOOK_HIGHLIGHT,
     RECIPE_BOOK_NOTIFICATION,
@@ -176,6 +178,7 @@ import type {
 } from '../../player/presenter/SessionPresenter';
 import type { ShownEntity, ShownProfile } from '../../world/ShownActor';
 import type { ChunkWire } from '../../player/ChunkView';
+import type { AbilityTarget } from '../../network/replica/firstSight';
 import { HOTBAR_SIZE } from '../../inventory/EntityInventory';
 import type { Item } from '../../item/Item';
 import type { OpenBlockContainer } from '../../player/PlayerSession';
@@ -647,6 +650,18 @@ export const javaSkinPartsOf = (
 /** Sends one Java packet to the session's client. */
 export type JavaSend = <D extends JavaPacketDefinition>(definition: D, value: JavaPayload<D>) => void;
 
+/**
+ * A player's flying speed, which Bedrock's abilities send too.
+ * @javaSource Abilities.<init>
+ */
+const JAVA_FLYING_SPEED = 0.05;
+
+/**
+ * A player's walking speed, which Bedrock's abilities send too.
+ * @javaSource Abilities.<init>
+ */
+const JAVA_WALKING_SPEED = 0.1;
+
 /** Java's game modes, by Bedrock's numbers: Bedrock's spectator is 6, Java's is 3. */
 export const javaGameModeOf = (gamemode: Gametype): number =>
     gamemode === Gametype.SPECTATOR ? 3 : gamemode === Gametype.CREATIVE ? 1 : gamemode === Gametype.ADVENTURE ? 2 : 0;
@@ -1004,8 +1019,23 @@ export class JavaPresenter implements SessionPresenter {
     /** Not shown: Java has no packet of its own for these; its abilities carry what it needs. */
     public async sendInteractionSettings(): Promise<void> {}
 
-    /** Not shown yet: abilities come with PR 10's player state, and a client keeps its own meanwhile. */
-    public async sendAbilities(): Promise<void> {}
+    /**
+     * Sends `Player Abilities` for the client's own player, from its game mode and flight as
+     * Bedrock's `UpdateAbilities` reads them. Another player's abilities are not shown to a Java
+     * client, which has no packet for them.
+     * @javaSee GameType.updatePlayerAbilities
+     */
+    public async sendAbilities(target: AbilityTarget): Promise<void> {
+        if (target.runtimeId !== this.ownRuntimeId) return;
+        const creative = target.gamemode === Gametype.CREATIVE;
+        const spectator = target.gamemode === Gametype.SPECTATOR;
+        const flags =
+            (creative || spectator ? JavaAbilityFlag.Invulnerable : 0) |
+            (spectator || target.flying ? JavaAbilityFlag.Flying : 0) |
+            (creative || spectator || target.canFly ? JavaAbilityFlag.MayFly : 0) |
+            (creative ? JavaAbilityFlag.Instabuild : 0);
+        this.send(PlayerAbilities, { flags, flyingSpeed: JAVA_FLYING_SPEED, walkingSpeed: JAVA_WALKING_SPEED });
+    }
 
     /** Not sent: a Java client's tab list fills as players come into view, from {@link showEntity}. */
     public async sendPlayerList(): Promise<void> {}

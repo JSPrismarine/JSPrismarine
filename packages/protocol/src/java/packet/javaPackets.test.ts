@@ -114,6 +114,9 @@ import {
     PlayerInfoRemove,
     PlayerInfoUpdateGameMode,
     PlayerInput,
+    PlayerAbilities,
+    PlayerAbilitiesServerbound,
+    JavaAbilityFlag,
     Attack,
     Interact,
     UseItem,
@@ -371,6 +374,12 @@ const SAMPLES: readonly Sample[] = [
     sample(MovePlayerStatusOnly, { flags: MOVE_ON_GROUND }),
     sample(PlayerCommand, { entityId: 7, action: PlayerCommandAction.StartSprinting, data: 0 }),
     sample(PlayerInput, { flags: PlayerInputFlag.Forward | PlayerInputFlag.Jump }),
+    sample(PlayerAbilities, {
+        flags: JavaAbilityFlag.Invulnerable | JavaAbilityFlag.MayFly | JavaAbilityFlag.Instabuild,
+        flyingSpeed: 0.5,
+        walkingSpeed: 0.25
+    }),
+    sample(PlayerAbilitiesServerbound, { flags: JavaAbilityFlag.Flying }),
     sample(PickItemFromBlock, { position: { x: -3, y: 70, z: 12 }, includeData: true }),
     sample(PickItemFromEntity, { entityId: 42, includeData: false }),
     sample(

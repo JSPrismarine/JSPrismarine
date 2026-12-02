@@ -35,6 +35,8 @@ import {
     PlayerCommand,
     PlayerCommandAction,
     PlayerInput,
+    PlayerAbilitiesServerbound,
+    JavaAbilityFlag,
     PlayerInputFlag,
     PickItemFromBlock,
     PickItemFromEntity,
@@ -534,6 +536,8 @@ describe('JavaConnections', () => {
         java.send(MovePlayerPos, { x: 40.5, y: 70.4, z: 8.5, flags: 0 });
         java.send(PlayerInput, { flags: PlayerInputFlag.Jump | PlayerInputFlag.Shift });
         java.send(PlayerCommand, { entityId: 7, action: PlayerCommandAction.StartSprinting, data: 0 });
+        // A double tap of jump in creative, which starts flying.
+        java.send(PlayerAbilitiesServerbound, { flags: JavaAbilityFlag.Flying });
         // Middle clicks on a block and on an entity, which name the entity by its runtime id.
         java.send(PickItemFromBlock, { position: { x: 1, y: -60, z: 2 }, includeData: true });
         java.send(PickItemFromEntity, { entityId: 12, includeData: false });
@@ -605,6 +609,7 @@ describe('JavaConnections', () => {
             'intent {"kind":"holdButtons","jump":true,"sneak":true}',
             'intent {"kind":"setSneaking","sneaking":true}',
             'intent {"kind":"setSprinting","sprinting":true}',
+            'intent {"kind":"setFlying","flying":true}',
             'intent {"kind":"pickBlock","position":{"x":1,"y":-60,"z":2},"withData":true}',
             'intent {"kind":"pickEntity","target":"12n","withData":false}',
             'intent {"kind":"attackEntity","target":"12n"}',

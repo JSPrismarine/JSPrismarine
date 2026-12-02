@@ -4897,11 +4897,6 @@
             "reason": "In Java: A client's locator bar shows the waypoints of other players. For a Java client here: play/clientbound/waypoint is never sent.",
             "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3812"
         },
-        "player:abilities": {
-            "kind": "deferred",
-            "reason": "In Java: A client is told whether it may fly and build, how fast it flies, and starts and stops flying. For a Java client here: play/clientbound/player_abilities (the player's abilities) is not sent; play/serverbound/player_abilities is not read.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3772"
-        },
         "player:attributes": {
             "kind": "deferred",
             "reason": "In Java: A client is told its attributes, such as its speed, reach and scale. For a Java client here: play/clientbound/update_attributes is never sent.",

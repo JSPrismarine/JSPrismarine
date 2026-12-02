@@ -1,5 +1,5 @@
 import { Vector3 } from '@jsprismarine/math';
-import { Difficulty, Gametype, LevelSoundEvent, WindowTypes } from '@jsprismarine/minecraft';
+import { CommandPermissionLevel, Difficulty, Gametype, LevelSoundEvent, WindowTypes } from '@jsprismarine/minecraft';
 import type { JavaPacketDefinition, JavaPayload } from '@jsprismarine/protocol/java/packet/JavaPacket';
 import {
     BLOCK_STATES,
@@ -26,6 +26,7 @@ import type { ShownBossBar, ShownMessage, ShownSound } from '../../player/presen
 import type { ShownEntity, ShownEntityFacts } from '../../world/ShownActor';
 import {
     AddEntity,
+    JavaAbilityFlag,
     JavaBossBarColor,
     JavaBossBarOverlay,
     JavaBossEventOperation,
@@ -1555,6 +1556,37 @@ describe('tab list game modes', () => {
         expect(gameModeUpdates(sent)).toEqual([
             { actions: 0x04, players: [{ uuid: '0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0', gameMode: 1 }] },
             { actions: 0x04, players: [{ uuid: '0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0', gameMode: 3 }] }
+        ]);
+    });
+
+    it("shows its own player's abilities by game mode and flight, and no other player's", async () => {
+        const sent: { name: string; value: unknown }[] = [];
+        const java = new JavaPresenter((definition, value) => void sent.push({ name: definition.name, value }), 7n);
+        const target = {
+            runtimeId: 7n,
+            canFly: false,
+            flying: false,
+            op: false,
+            commandLevel: CommandPermissionLevel.ANY
+        };
+
+        await java.sendAbilities({ ...target, gamemode: Gametype.CREATIVE });
+        await java.sendAbilities({ ...target, gamemode: Gametype.SPECTATOR });
+        await java.sendAbilities({ ...target, gamemode: Gametype.SURVIVAL, canFly: true, flying: true });
+        await java.sendAbilities({ ...target, runtimeId: 9n, gamemode: Gametype.CREATIVE });
+
+        expect(sent.filter(({ name }) => name === 'Player Abilities').map(({ value }) => value)).toEqual([
+            {
+                flags: JavaAbilityFlag.Invulnerable | JavaAbilityFlag.MayFly | JavaAbilityFlag.Instabuild,
+                flyingSpeed: 0.05,
+                walkingSpeed: 0.1
+            },
+            {
+                flags: JavaAbilityFlag.Invulnerable | JavaAbilityFlag.Flying | JavaAbilityFlag.MayFly,
+                flyingSpeed: 0.05,
+                walkingSpeed: 0.1
+            },
+            { flags: JavaAbilityFlag.Flying | JavaAbilityFlag.MayFly, flyingSpeed: 0.05, walkingSpeed: 0.1 }
         ]);
     });
 
