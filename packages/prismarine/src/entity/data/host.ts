@@ -262,6 +262,18 @@ export interface EntityHostFacts {
      */
     riderDismounted?(id: number, at: EntityPosition): void;
     /**
+     * A player got on a vehicle.
+     * @param id - The player's runtime id.
+     */
+    playerStartedRiding?(id: number): void;
+    /**
+     * A player's vehicle is in lava, and has been since `start`, where the player was when the
+     * vehicle went in.
+     * @param id - The player's runtime id.
+     * @param start - Where the player was when its vehicle went into the lava.
+     */
+    playerRidingInLava?(id: number, start: EntityPosition): void;
+    /**
      * Runs the `onStepOn` hook of the block at `at`, which a body's box has just moved into, as
      * Java's `Entity.checkInsideBlocks` calls `entityInside`.
      * @param at - The block's position.

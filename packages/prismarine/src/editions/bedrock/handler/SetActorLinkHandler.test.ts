@@ -37,7 +37,7 @@ describe('SetActorLinkHandler', () => {
         new SetActorLinkHandler().handle(packet(12n, 34n), context);
 
         expect(debug).toHaveBeenCalledExactlyOnceWith(
-            'Steve reported actor link type 1 between 12 and 34. Riding is not modeled'
+            'Steve reported actor link type 1 between 12 and 34, which the server decides'
         );
         expect(verbose).not.toHaveBeenCalled();
     });

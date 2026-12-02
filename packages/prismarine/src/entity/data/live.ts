@@ -58,6 +58,7 @@ import { BossBarColor } from '@jsprismarine/protocol/bedrock/packet/BossEventPac
 import type { EntityItemInteraction } from './itemInteraction';
 import type { ContentItemEntity, EntityHostFacts, EntityWorldFacts } from './host';
 import { EntityRuntime, PROJECTILE_EYE_HEIGHT_FRACTION } from './EntityRuntime';
+import { EYE_HEIGHT } from '../playerEyes';
 import type { StoreActor } from './storeActors';
 import { INERT_ACTOR, InertActor, StoreActors } from './storeActors';
 import { reattachStorePlayer, StorePlayerActor, StorePlayers } from './storePlayers';
@@ -99,7 +100,13 @@ import { intentOfHealthWrite, intentOfLegacyBlow, legacySourceOfIntent, viewable
 import type HumanInventory from '../../inventory/HumanInventory';
 import type PlayerSession from '../../player/PlayerSession';
 import type { StatusEffect } from '../StatusEffect';
-import { advancementDamage, advancementKill, advancementPickedUpItem } from '../../advancement/triggers';
+import {
+    advancementDamage,
+    advancementKill,
+    advancementPickedUpItem,
+    advancementRodeInLava,
+    advancementStartedRiding
+} from '../../advancement/triggers';
 import { raiseAdvancement } from '../../advancement/raise';
 import type { AdvancementRaiser } from '../../advancement/raise';
 import { itemDropOf, itemOfDrop } from '../../inventory/persistence';
@@ -630,6 +637,23 @@ const liveHost = (
 
         world.sendActorEvent(target, ActorEvent.HURT_ANIMATION);
         world.sendActorSound(target, LevelSoundEvent.HURT);
+    },
+    // Java's `ServerPlayer.dismountTo` teleports its client there; a Bedrock client places its
+    // own player, and Bedrock Dedicated Server sends it no position. @bdsSee ride-boat
+    riderDismounted: (id, at) => {
+        const session = options.liveWorld()?.viewerOf(BigInt(id));
+        if (session?.presenter.edition !== 'java') return;
+        session.released(
+            session.setPlayerPosition({ position: new Vector3(at.x, at.y + EYE_HEIGHT, at.z), type: 'teleport' })
+        );
+    },
+    playerStartedRiding: (id) => {
+        const session = options.liveWorld()?.viewerOf(BigInt(id));
+        if (session !== undefined) advancementStartedRiding(session);
+    },
+    playerRidingInLava: (id, start) => {
+        const session = options.liveWorld()?.viewerOf(BigInt(id));
+        if (session !== undefined) advancementRodeInLava(session, start);
     },
     wakePlayer: (id) => {
         const world = options.liveWorld();
