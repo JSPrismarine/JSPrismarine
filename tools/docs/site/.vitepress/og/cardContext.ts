@@ -4,9 +4,27 @@ import path from 'node:path';
 import { behaviorProgress } from '../../../../../packages/parity/src/dashboard/trackerProgress.ts';
 import { loadProject } from '../../../project.mts';
 import contributorList from '../../contributors.data.mts';
+import { readBenchmarkPage } from '../../benchmarks.data.mts';
 import { readTrackerIndex } from '../../parity.data.mts';
+import { FORMAT } from '../theme/benchmarkCopy.ts';
 import { megaMenus } from '../menus.mts';
 import type { CardContext } from './cardContent.ts';
+
+/**
+ * The benchmark card's figure: JSPrismarine's memory with every player connected in the flat world.
+ * Memory is counted, the same on any machine, so the card moves only when the code does; a CPU or
+ * wall clock figure would move with whichever runner GitHub assigned.
+ */
+export function benchmarkHeadline(): CardContext['benchmark'] {
+    const page = readBenchmarkPage();
+    const scenario = page?.results.scenarios.find(({ id }) => id === 'flat');
+    if (page === null || scenario === undefined) return undefined;
+    const median = page.summary.cells.find(
+        (cell) => cell.scenario === 'flat' && cell.server.startsWith('jsprismarine-')
+    )?.metrics.idleRssMiB.median;
+    if (median == null) return undefined;
+    return { value: FORMAT.idleRssMiB(median), label: `memory with ${scenario.bots} players` };
+}
 
 /**
  * What the cards read from the repository: the project's facts, the error catalog, the parity score,
@@ -40,6 +58,7 @@ export async function loadCardContext(srcDir: string, pages: readonly string[]):
         // The parity page's headline: the gameplay systems count, or the behavior score for an
         // index staged before the count was written.
         parity: tracker ? (tracker.systems ?? behaviorProgress(tracker.families)) : undefined,
+        benchmark: benchmarkHeadline(),
         contributors: contributors.length || undefined,
         source: (relativePath) => readFileSync(path.join(srcDir, relativePath), 'utf8')
     };

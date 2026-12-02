@@ -11,7 +11,16 @@ import { SERVER_IDS, jspBuild } from '../../../../server-benchmark/src/results.m
 import { BASELINE, METRICS, baselinesOf } from '../../../../server-benchmark/src/summary.mts';
 import type { BenchmarkPageData } from '../../benchmarks.data.mts';
 import BenchmarkHistoryChart from './BenchmarkHistoryChart.vue';
-import { BENCHMARK_FILES, GROUPS, GROUP_ORDER, METRIC_ORDER, METRIC_TEXT, SCENARIO_TITLE } from './benchmarkCopy.ts';
+import {
+    BENCHMARK_FILES,
+    FORMAT,
+    GROUPS,
+    GROUP_ORDER,
+    METRIC_ORDER,
+    METRIC_TEXT,
+    SCENARIO_TITLE,
+    number
+} from './benchmarkCopy.ts';
 import BrandButton from './components/BrandButton.vue';
 import type { GroupId } from './benchmarkCopy.ts';
 import type { ChartLine, ChartRule } from './BenchmarkHistoryChart.vue';
@@ -31,9 +40,6 @@ const results = computed(() => props.data?.results ?? null);
 const summary = computed(() => props.data?.summary ?? null);
 
 const repository = 'https://github.com/JSPrismarine/JSPrismarine';
-/** One locale on the server and in every browser, so the hydrated numbers match the rendered ones. */
-const number = (digits: number) =>
-    new Intl.NumberFormat('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits });
 const capitalized = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 /**
@@ -52,29 +58,6 @@ const quietTest = computed(() => {
 
 /** How long the bots played, from the first scenario, or 0 for a file from before the play phase. */
 const playMs = computed(() => results.value?.scenarios[0]?.playMs ?? 0);
-
-const bytes = (value: number) =>
-    value >= 1024 ? `${number(1).format(value / 1024)} KiB` : `${number(0).format(value)} B`;
-const percent = (value: number) => `${number(value < 10 ? 1 : 0).format(value)}%`;
-const mib = (value: number) =>
-    value >= 1024 ? `${number(2).format(value / 1024)} GiB` : `${number(0).format(value)} MiB`;
-
-/** How the page prints each figure. */
-const FORMAT: Record<MetricId, (value: number) => string> = {
-    startupSeconds: (value) => `${number(1).format(value)} s`,
-    travelSeconds: (value) => `${number(1).format(value)} s`,
-    playKiBPerPlayerSecond: (value) => `${number(1).format(value)} KiB/s`,
-    playCpuPercentPerPlayer: percent,
-    playCpuPercent: percent,
-    idleRssMiB: mib,
-    peakRssMiB: mib,
-    idleCpuPercent: percent,
-    startupCpuSeconds: (value) => `${number(2).format(value)} s`,
-    columnsPerCpuSecond: (value) => number(value < 10 ? 1 : 0).format(value),
-    bytesPerColumn: bytes,
-    columns: (value) => number(0).format(value),
-    playColumns: (value) => number(0).format(value)
-};
 
 const KIND_LABEL: Record<MetricKind, string> = {
     count: 'Counted',

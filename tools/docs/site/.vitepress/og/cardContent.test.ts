@@ -155,6 +155,12 @@ describe('figures', () => {
         expect(pageFigure('guide/joining.md', context)).toBeUndefined();
     });
 
+    it("shows the benchmark page JSPrismarine's memory in the newest run, and nothing without results", () => {
+        const benchmark = { value: '470 MiB', label: 'memory with 10 players' };
+        expect(pageFigure('benchmarks.md', { ...context, benchmark })).toEqual(benchmark);
+        expect(pageFigure('benchmarks.md', context)).toBeUndefined();
+    });
+
     it('counts the pages in a section overview', () => {
         expect(pageFigure('guide/index.md', context)).toEqual({ value: '2', label: 'guides' });
     });
