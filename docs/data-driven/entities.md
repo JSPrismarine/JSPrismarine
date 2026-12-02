@@ -677,6 +677,24 @@ become experience. An orb is gone after <!-- fact:experienceOrb.lifetime -->6000
 data, and its count and age are the component's state, so a merge, a pickup and a save keep them.
 Clients are sent the value as the actor's experience value, which sizes the orb.
 
+A firework rocket in flight is Bedrock's `minecraft:fireworks_rocket`, and the overlay's
+[`fireworks_rocket.json`](../../packages/entities/vanilla_overlay/entities/fireworks_rocket.json)
+repeats the shipped file with the host component `jsprismarine:fireworks_rocket` added, which holds
+the numbers Java's `FireworkRocketEntity` hardcodes. `FireworkRockets` flies it as Java does. A
+rocket flies <!-- fact:fireworkRocket.ticksPerFlight -->10<!-- /fact --> ticks for each stage of its stack's `flight_duration` and one stage more,
+plus a few random ticks, climbing faster each tick and speeding up sideways until it scrapes a
+wall, and then explodes. It explodes sooner when it flies into a mob, or into a block while it
+carries explosions. A rocket with explosions hurts the living entities it can see within
+<!-- fact:fireworkRocket.blastRadius -->5<!-- /fact --> blocks, by <!-- fact:fireworkRocket.explosionDamage -->5<!-- /fact --> and <!-- fact:fireworkRocket.damagePerExplosion -->2<!-- /fact --> more for each explosion, less the farther away they are. A crossbow
+fires a rocket straight from under the shooter's eyes. A rocket a gliding player uses rides along
+with that player, whose client flies the boost, and its blast hurts that player in full. The stack's
+`minecraft:fireworks` comes with the spawn data, and how long the rocket has flown, how long it
+flies and whether it flies straight are the component's state, so a save keeps them. The player it
+rides with is not saved, as Java saves none. Bedrock clients are sent the stack's tag, the offset
+the model is drawn at and the entity the rocket rides with as actor metadata, as Bedrock Dedicated
+Server sends them. Java clients are sent the stack, the entity the rocket rides with and whether it
+flies straight as entity data.
+
 A dropped stack's stack, age and pickup delay are the component state of `jsprismarine:item`, and
 its position and speed are the body's, so every change is logged. `DroppedItems` runs it in the
 entity pass as Bedrock Dedicated Server moves one: gravity, the move, then drag, coming to rest on

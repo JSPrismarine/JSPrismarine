@@ -1507,6 +1507,27 @@ function experienceOrbFacts() {
     );
 }
 
+/** The numbers a firework rocket flies by, read from its `jsprismarine:fireworks_rocket` component. */
+function fireworkRocketFacts() {
+    // Parsed JSON is an untyped boundary; only the host component's numbers are read.
+    const file: { 'minecraft:entity': { components: Record<string, Record<string, unknown>> } } = JSON.parse(
+        sourceText('packages', 'entities', 'vanilla_overlay', 'entities', 'fireworks_rocket.json')
+    );
+    const component = file['minecraft:entity'].components['jsprismarine:fireworks_rocket'];
+    const keys = ['ticks_per_flight', 'explosion_damage', 'damage_per_explosion', 'blast_radius'] as const;
+    return Object.fromEntries(
+        keys.map((key) => {
+            const value = component?.[key];
+            if (typeof value !== 'number')
+                throw new Error(`fireworks_rocket.json's jsprismarine:fireworks_rocket has no ${key}.`);
+            return [
+                `fireworkRocket.${key.replace(/_(\w)/g, (_, letter: string) => letter.toUpperCase())}`,
+                String(value)
+            ];
+        })
+    );
+}
+
 /**
  * How many palette blocks each block behavior family gets, read from the tally the overlay
  * generator writes, with the names the family rules can produce.
@@ -1726,6 +1747,7 @@ export async function loadFacts(): Promise<Facts> {
             ...(await addonFacts()),
             ...blockBehaviorFacts(),
             ...experienceOrbFacts(),
+            ...fireworkRocketFacts(),
             ...tpsBarFacts(),
             ...standardPlaceholdersFacts(),
             ...tabListFacts(),
