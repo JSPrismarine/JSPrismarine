@@ -30,6 +30,7 @@ import ResourcePacksReadyForValidationHandler from './handler/ResourcePacksReady
 import ServerSettingsRequestHandler from './handler/ServerSettingsRequestHandler';
 import ServerboundDataDrivenScreenClosedHandler from './handler/ServerboundDataDrivenScreenClosedHandler';
 import ServerboundDataStoreHandler from './handler/ServerboundDataStoreHandler';
+import ServerboundCursorItemDragHandler from './handler/ServerboundCursorItemDragHandler';
 import ServerboundDiagnosticsHandler from './handler/ServerboundDiagnosticsHandler';
 import ServerboundPackSettingChangeHandler from './handler/ServerboundPackSettingChangeHandler';
 import SetActorLinkHandler from './handler/SetActorLinkHandler';
@@ -72,6 +73,7 @@ export {
     ServerSettingsRequestHandler,
     ServerboundDataDrivenScreenClosedHandler,
     ServerboundDataStoreHandler,
+    ServerboundCursorItemDragHandler,
     ServerboundDiagnosticsHandler,
     ServerboundPackSettingChangeHandler,
     SetActorLinkHandler,
