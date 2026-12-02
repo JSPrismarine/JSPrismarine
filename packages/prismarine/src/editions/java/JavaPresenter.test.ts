@@ -262,7 +262,7 @@ describe('JavaPresenter', () => {
             const { sent, java } = presenter();
 
             await java.openContainer(
-                { ...chest, identifier: 'minecraft:grindstone', screen: WindowTypes.GRINDSTONE },
+                { ...chest, identifier: 'minecraft:stonecutter_block', screen: WindowTypes.STONECUTTER },
                 [],
                 inventory
             );

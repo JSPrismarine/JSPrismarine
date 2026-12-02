@@ -217,6 +217,15 @@ Progress:
   vanilla's `tryMoveItems` does, and a click applies over `merchantWindow`, numbered as vanilla's
   merchant menu. Taking the result trades through `takeMerchantOffer`, which Bedrock's
   `ItemStackRequest` takes through too.
+- Slice 5.10, the grindstone and the loom: under review. Both open for a Java client, the
+  grindstone under `minecraft:grindstone` and `container.grindstone_title` and the loom under
+  `minecraft:loom` and `container.loom`, and a click applies over `grindstoneWindow` and
+  `loomWindow`, numbered as vanilla's menus. Their rules are `enchantment/grindstone.ts` and
+  `crafting/loom.ts`, which Bedrock's `ItemStackRequest` takes its `CraftRepairAndDisenchant` and
+  `CraftLoom` actions through too. A Java client picks a loom pattern with `Click Container
+  Button`, which decodes into `pressContainerButton`, and a Bedrock client names it by its short
+  code. The result slot is shown through `showContainerSlots`, and a Java slot carries a banner's
+  `minecraft:banner_patterns`.
 
 ## Problem
 

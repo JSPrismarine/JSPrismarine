@@ -1495,6 +1495,11 @@
                 "import": "./dist/crafting/potionStacks.js",
                 "module": "./dist/crafting/potionStacks.js"
             },
+            "./crafting/loom": {
+                "types": "./dist/crafting/loom.d.ts",
+                "import": "./dist/crafting/loom.js",
+                "module": "./dist/crafting/loom.js"
+            },
             "./world/lootLevel": {
                 "types": "./dist/world/lootLevel.d.ts",
                 "import": "./dist/world/lootLevel.js",
@@ -3147,6 +3152,10 @@
         "./crafting/potionStacks": {
             "jsprismarine:dist": "./dist/crafting/potionStacks.js",
             "default": "./src/crafting/potionStacks.ts"
+        },
+        "./crafting/loom": {
+            "jsprismarine:dist": "./dist/crafting/loom.js",
+            "default": "./src/crafting/loom.ts"
         },
         "./world/lootLevel": {
             "jsprismarine:dist": "./dist/world/lootLevel.js",

@@ -1,6 +1,6 @@
 import type { Vector3 } from '@jsprismarine/math';
 import { sendContainerSlot } from '../containerSlot';
-import { javaItemToBedrock } from '@jsprismarine/mapping';
+import { bedrockBannerPatternToJava, javaItemToBedrock } from '@jsprismarine/mapping';
 import type { CraftingData, ItemStackData } from '@jsprismarine/protocol';
 import type { RecipeInput, RecipeItemStack } from '@jsprismarine/recipes';
 import { ingredientAccepts, recipeIngredients, recipeResult } from '@jsprismarine/recipes';
@@ -42,10 +42,16 @@ import type { HandlerLog, HandlerServices, InputContext } from '../../../player/
 import type { InputLaneHandler } from '../../../player/context/SessionHandler';
 import { selectTrade } from './tradeScreen';
 import { refreshEnchantOptions } from '../../../enchantment/enchantingTable';
+import { LOOM_BANNER, LOOM_DYE, loomResultNamed } from '../../../crafting/loom';
+import {
+    awardGrindstoneExperience,
+    GRINDSTONE_BOTTOM,
+    GRINDSTONE_TOP,
+    takeGrindstoneResult
+} from '../../../enchantment/grindstone';
 import {
     takeAnvilResult,
     takeEnchantOption,
-    takeGrindstoneResult,
     WORKSTATION_ITEM,
     WORKSTATION_MATERIAL,
     workstationContainerId,
@@ -481,6 +487,17 @@ export default class ItemStackRequestHandler implements InputLaneHandler<ItemSta
         // steps are paying it.
         let owed: Map<number, number> | null = null;
         let owedStore: number | null = null;
+        // What each owed workstation slot held when the craft began. A loom's banner goes into
+        // its result, so the step that pays for it has to spend that banner: one swapped in
+        // between would leave the player the patterned original and the result both.
+        const owedFrom = new Map<number, Item | null>();
+        /** Owes `cost` from the open workstation's slots, as they hold now. */
+        const oweFromWorkstation = (cost: Map<number, number>): void => {
+            owed = cost;
+            owedStore = WORKSTATION;
+            owedFrom.clear();
+            for (const slot of cost.keys()) owedFrom.set(slot, open?.inputs[slot] ?? null);
+        };
         const unpaid = (): boolean => owed !== null && [...owed.values()].some((due) => due > 0);
 
         /**
@@ -746,8 +763,7 @@ export default class ItemStackRequestHandler implements InputLaneHandler<ItemSta
 
                             created = trade.stack;
                             if (spendsByStep) {
-                                owed = trade.owed;
-                                owedStore = WORKSTATION;
+                                oweFromWorkstation(trade.owed);
                             } else {
                                 for (const [slot, amount] of trade.owed) {
                                     const at: Located = [WORKSTATION, slot, workstationContainerId(open, slot), 0];
@@ -937,6 +953,7 @@ export default class ItemStackRequestHandler implements InputLaneHandler<ItemSta
                             // against this once they have run.
                             owed = cost;
                             owedStore = costStore;
+                            owedFrom.clear();
                         } else {
                             for (const [slot, amount] of cost) {
                                 const at: Located =
@@ -1006,6 +1023,10 @@ export default class ItemStackRequestHandler implements InputLaneHandler<ItemSta
                         const amount = action.count ?? 1;
                         const due = owed.get(from[1]) ?? 0;
                         if (amount > due) return deny(`crafting slot ${from[3]} owes ${due}, not ${amount}`);
+                        const madeFrom = owedFrom.get(from[1]);
+                        const held = read(from);
+                        if (madeFrom !== undefined && (madeFrom === null || held === null || !sameItem(held, madeFrom)))
+                            return deny(`workstation slot ${from[3]} no longer holds what the craft was made from`);
                         if (!take(from, amount)) return deny(`cannot spend ${amount} from crafting slot ${from[3]}`);
 
                         owed.set(from[1], due - amount);
@@ -1039,24 +1060,46 @@ export default class ItemStackRequestHandler implements InputLaneHandler<ItemSta
                         // The grindstone: both inputs go into what comes out, and the experience
                         // the enchantments taken off were worth drops at the block as orbs.
                         if (open?.screen !== WindowTypes.GRINDSTONE) return deny('no grindstone is open');
-                        const world = context.session.getWorld();
-                        const result = takeGrindstoneResult(open, services.content, (bound) =>
+                        const result = takeGrindstoneResult(open.inputs, services.content, (bound) =>
                             Math.floor(services.random() * bound)
                         );
                         if (result === undefined) return deny('the grindstone makes nothing of its inputs');
 
                         created = result.stack;
-                        for (const slot of [WORKSTATION_ITEM, WORKSTATION_MATERIAL]) {
+                        for (const slot of [GRINDSTONE_TOP, GRINDSTONE_BOTTOM]) {
                             touch([WORKSTATION, slot, workstationContainerId(open, slot), 0]);
                         }
-                        if (result.experience > 0) {
-                            const at = open.position;
-                            world
-                                .dataEntities()
-                                .runtime.experienceOrbs.award(
-                                    { x: at.getX() + 0.5, y: at.getY() + 0.5, z: at.getZ() + 0.5 },
-                                    result.experience
-                                );
+                        awardGrindstoneExperience(
+                            () => context.session.getWorld().dataEntities().runtime.experienceOrbs,
+                            open.position,
+                            result.experience
+                        );
+                        break;
+                    }
+
+                    case ItemStackRequestActionType.CRAFTING_LOOM: {
+                        // The loom: the request names the pattern by Bedrock's short code. A banner
+                        // and a dye are spent, and the banner pattern item stays in its slot.
+                        if (open?.screen !== WindowTypes.LOOM) return deny('no loom is open');
+                        if (unpaid()) return deny('a loom craft began before the last craft was paid for');
+                        if ((action.repetitions ?? 1) > 1) return deny(`a loom craft of ${action.repetitions} banners`);
+                        const pattern = bedrockBannerPatternToJava(action.patternId ?? '');
+                        const made =
+                            pattern === undefined ? undefined : loomResultNamed(open.inputs, services.content, pattern);
+                        if (made === undefined) return deny(`the loom makes nothing with pattern ${action.patternId}`);
+
+                        created = made;
+                        const cost = new Map([
+                            [LOOM_BANNER, 1],
+                            [LOOM_DYE, 1]
+                        ]);
+                        if (spendsByStep) {
+                            oweFromWorkstation(cost);
+                        } else {
+                            for (const slot of cost.keys()) {
+                                if (!take([WORKSTATION, slot, workstationContainerId(open, slot), 0], 1))
+                                    return deny(`loom slot ${slot} is empty`);
+                            }
                         }
                         break;
                     }
@@ -1074,7 +1117,7 @@ export default class ItemStackRequestHandler implements InputLaneHandler<ItemSta
                         break;
 
                     default:
-                        // Beacons, looms and the rest - read so the packet stays aligned, refused
+                        // Beacons and the rest - read so the packet stays aligned, refused
                         // because acting on half of one would be worse than not acting.
                         return deny(`action type ${action.type} is not acted on`);
                 }

@@ -1388,8 +1388,8 @@ export class JavaPresenter implements SessionPresenter {
     /**
      * Sends `Open Screen` for a storage block's window, then the window's slots: the block's,
      * then the player's main inventory and hotbar, then a station's properties, as vanilla's
-     * menu sends its data slots after its contents. Every workstation opens nothing yet
-     * ([#3769](https://github.com/JSPrismarine/JSPrismarine/issues/3769)), nor does a villager's trades.
+     * menu sends its data slots after its contents. A screen `javaScreenOf` has no menu for opens
+     * nothing ([#3769](https://github.com/JSPrismarine/JSPrismarine/issues/3769)).
      * @javaSee AbstractContainerMenu.sendAllDataToRemote
      */
     public async openContainer(

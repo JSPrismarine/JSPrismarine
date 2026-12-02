@@ -41,6 +41,8 @@ import { blockFromContent } from '@jsprismarine/prismarine/block/Block';
 import { anvilPreview } from '@jsprismarine/prismarine/enchantment/anvil';
 import { enchantingRows } from '@jsprismarine/prismarine/enchantment/enchantingTable';
 import { Item } from '@jsprismarine/prismarine/item/Item';
+import { refreshLoom, takeLoomResult } from '@jsprismarine/prismarine/crafting/loom';
+import type { LoomWindow } from '@jsprismarine/prismarine/crafting/loom';
 import { restorePlacedContents } from '@jsprismarine/prismarine/inventory/containerStore';
 import { signStateOf } from '@jsprismarine/block-behaviors/rules/sign';
 import { entityFixture, FLOOR_Y, TestEntityWorld } from '@jsprismarine/prismarine/entity/data/testing';
@@ -1252,12 +1254,30 @@ const scenarios: readonly BehaviorScenario<ItemSubject>[] = [
         reference: 'Java LoomMenu and the provides_banner_patterns component',
         subjects: () => withComponent('minecraft:provides_banner_patterns'),
         idOf: (subject) => subject.javaId,
-        classify: () => ({
-            kind: 'defect',
-            reason: "The server refuses the loom's craft action, so no pattern item puts a pattern on a banner.",
-            reference: 'https://github.com/JSPrismarine/JSPrismarine/issues/4018'
-        }),
-        run: () => "the server refuses the loom's craft action"
+        run: (subject) => {
+            const content = serverContent();
+            const holders = subject.components['minecraft:provides_banner_patterns'];
+            const expected =
+                typeof holders === 'string' && holders.startsWith('#')
+                    ? content.tags.members('banner_pattern', holders.slice(1))
+                    : [holders];
+            const loom: LoomWindow = {
+                inputs: [
+                    new Item({ name: 'minecraft:banner', content }),
+                    new Item({ name: 'minecraft:red_dye', content }),
+                    new Item({ name: subject.bedrock, content })
+                ]
+            };
+            refreshLoom(loom, content);
+            const offered = loom.loomSelection?.patterns ?? [];
+            if (JSON.stringify(offered) !== JSON.stringify(expected))
+                return `the loom offers ${offered.join(', ') || 'nothing'}, Java ${expected.join(', ')}`;
+            const pattern = offered[0];
+            const layers = takeLoomResult(loom, content)?.getComponents()['minecraft:banner_patterns'];
+            if (JSON.stringify(layers) !== JSON.stringify([{ pattern, color: 'red' }]))
+                return `the banner comes out with ${JSON.stringify(layers)}, Java one red ${pattern}`;
+            return loom.inputs[2]?.getName() === subject.bedrock ? undefined : 'the pattern item leaves its slot';
+        }
     },
     {
         name: 'sherd-decorates-pot',

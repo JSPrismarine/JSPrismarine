@@ -40,6 +40,21 @@ describe('javaItemComponentsOf', () => {
         });
     });
 
+    it("gives a banner's layers with each dye by its Java id, leaving out a pattern the client does not know", () => {
+        expect(
+            javaItemComponentsOf({
+                name: 'minecraft:banner',
+                count: 1,
+                components: {
+                    'minecraft:banner_patterns': [
+                        { pattern: 'minecraft:flower', color: 'red' },
+                        { pattern: 'example:spiral', color: 'blue' }
+                    ]
+                }
+            })
+        ).toEqual({ 'minecraft:banner_patterns': [{ pattern: 'minecraft:flower', color: 14 }] });
+    });
+
     it('gives a plain stack no components', () => {
         expect(javaItemComponentsOf({ name: 'minecraft:stone', count: 64 })).toEqual({});
     });
@@ -81,6 +96,11 @@ describe('shownStackOfJava', () => {
                     'minecraft:unbreakable': {},
                     'minecraft:enchantment_glint_override': false
                 }
+            },
+            {
+                name: 'minecraft:banner',
+                count: 1,
+                components: { 'minecraft:banner_patterns': [{ pattern: 'minecraft:stripe_top', color: 'light_gray' }] }
             },
             { name: 'minecraft:enchanted_book', count: 1, enchantments: new Map([['minecraft:mending', 1]]) },
             { name: 'minecraft:stone', count: 64 }

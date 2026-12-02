@@ -11,11 +11,8 @@ import { ContainerUiId, WindowTypes } from '@jsprismarine/minecraft';
 import { enchantmentSeedOf, takeEnchantingRow } from '../../../enchantment/enchantingTable';
 import type { EnchantingPlayer } from '../../../enchantment/enchantingTable';
 import { takeFromAnvilSlots } from '../../../enchantment/anvil';
-import { enchantmentsForCrafting } from '@jsprismarine/enchantments';
-import { grindstoneExperience, grindstoneResult } from '@jsprismarine/enchantments/grindstone';
-import type { ServerContent } from '../../../content/ServerContent';
 import type { takeFromAnvil } from '../../../enchantment/anvil';
-import { Item } from '../../../item/Item';
+import type { Item } from '../../../item/Item';
 import type { KeyedPlayerHolder } from '../../../keyedPlayer';
 import type { OpenBlockContainer } from '../../../player/PlayerSession';
 
@@ -32,6 +29,11 @@ const SLOT_IDS: Partial<Record<WindowTypes, readonly number[]>> = {
     [WindowTypes.TRADE]: [ContainerUiId.TRADE2_INGREDIENT1_CONTAINER, ContainerUiId.TRADE2_INGREDIENT2_CONTAINER],
     [WindowTypes.STONECUTTER]: [ContainerUiId.STONECUTTER_INPUT_CONTAINER],
     [WindowTypes.GRINDSTONE]: [ContainerUiId.GRINDSTONE_INPUT_CONTAINER, ContainerUiId.GRINDSTONE_ADDITIONAL_CONTAINER],
+    [WindowTypes.LOOM]: [
+        ContainerUiId.LOOM_INPUT_CONTAINER,
+        ContainerUiId.LOOM_DYE_CONTAINER,
+        ContainerUiId.LOOM_MATERIAL_CONTAINER
+    ],
     [WindowTypes.SMITHING_TABLE]: [
         ContainerUiId.SMITHING_TABLE_TEMPLATE_CONTAINER,
         ContainerUiId.SMITHING_TABLE_INPUT_CONTAINER,
@@ -132,56 +134,4 @@ export const takeAnvilResult = (
 ): WorkstationCraft | undefined => {
     const outcome = takeFromAnvilSlots(registry, player, open.inputs, name, infinite);
     return outcome === undefined ? undefined : { stack: outcome.stack, cost: outcome.cost };
-};
-
-/** What a grindstone made, and the experience it gives back for what it took off. */
-export interface GrindstoneCraft {
-    /** The finished stack, which the client takes out of the result slot. */
-    readonly stack: Item;
-    /** Experience points the grindstone drops as orbs. */
-    readonly experience: number;
-}
-
-/**
- * Takes a grindstone's result: one item stripped of every enchantment but its curses, or two of
- * one kind merged, with the experience the enchantments taken off are worth. Both slots are
- * emptied, as Java's result slot takes both inputs.
- *
- * @param randomInt - The level's bounded integer draw, which the experience is drawn with.
- * @returns Undefined when the grindstone makes nothing of its slots.
- * @javaSee GrindstoneMenu.computeResult
- */
-export const takeGrindstoneResult = (
-    open: OpenBlockContainer,
-    content: ServerContent,
-    randomInt: (bound: number) => number
-): GrindstoneCraft | undefined => {
-    const top = open.inputs[WORKSTATION_ITEM] ?? null;
-    const bottom = open.inputs[WORKSTATION_MATERIAL] ?? null;
-    const base = top ?? bottom;
-    if (base === null) return undefined;
-    const registry = content.enchantments;
-    const topStack = top?.asPredicateStack();
-    const bottomStack = bottom?.asPredicateStack();
-    const output = grindstoneResult(registry, topStack, bottomStack);
-    if (output === undefined) return undefined;
-
-    const levels = enchantmentsForCrafting(output);
-    // An enchanted book left with no enchantment is a plain book; anything else keeps its kind.
-    let stack =
-        output.id === base.getName()
-            ? base.withEnchantments(levels).withCount(output.count)
-            : new Item({ name: output.id, count: output.count, content });
-    const repairCost = output.components.get('minecraft:repair_cost');
-    stack = stack.withComponents({
-        'minecraft:repair_cost': typeof repairCost === 'number' && repairCost > 0 ? repairCost : undefined
-    });
-    const limit = stack.getMaxDurability();
-    const damage = output.components.get('minecraft:damage');
-    if (limit > 0 && typeof damage === 'number') stack = stack.withDurability(Math.max(0, limit - damage));
-
-    const experience = grindstoneExperience(registry, topStack, bottomStack, randomInt);
-    open.inputs[WORKSTATION_ITEM] = null;
-    open.inputs[WORKSTATION_MATERIAL] = null;
-    return { stack, experience };
 };

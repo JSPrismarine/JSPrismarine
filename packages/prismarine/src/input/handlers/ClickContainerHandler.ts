@@ -17,6 +17,14 @@ import { MERCHANT_OWN_SLOTS_FROM_END, MERCHANT_RESULT_SLOT, merchantWindow } fro
 import { merchantOfferFor, merchantSlotsOf, takeMerchantOffer } from '../../inventory/merchantTrade';
 import { ANVIL_OWN_SLOTS_FROM_END, ANVIL_RESULT_SLOT, anvilWindow } from '../../inventory/anvilWindow';
 import { anvilPreview, showAnvilResult, takeFromAnvilSlots } from '../../enchantment/anvil';
+import { awardGrindstoneExperience, grindstonePreview, takeGrindstoneResult } from '../../enchantment/grindstone';
+import {
+    GRINDSTONE_OWN_SLOTS_FROM_END,
+    GRINDSTONE_RESULT_SLOT,
+    grindstoneWindow
+} from '../../inventory/grindstoneWindow';
+import { loomPreview, refreshLoom, takeLoomResult } from '../../crafting/loom';
+import { LOOM_OWN_SLOTS_FROM_END, LOOM_RESULT_SLOT, loomSlotsOf, loomWindow } from '../../inventory/loomWindow';
 import { ENCHANTING_ITEM_SLOT, enchantingWindow, tableSlotsOf } from '../../inventory/enchantingWindow';
 import { refreshEnchantOptions } from '../../enchantment/enchantingTable';
 import { otherViewersOf, windowBlockOf } from '../../inventory/containerViewers';
@@ -75,16 +83,98 @@ interface CraftingWindow {
     readonly station: Vector3 | undefined;
 }
 
+/** The sound a loom plays as its result is taken. */
+const LOOM_TAKE_SOUND = 'ui.loom.take_result';
+
+/**
+ * The sound a grindstone plays as its result is taken, which Java plays as level event 1042.
+ * @javaSee GrindstoneMenu$4.onTake
+ */
+const GRINDSTONE_USE_SOUND = 'block.grindstone.use';
+
 /** The most crafts one shift-click or Ctrl+Q makes, which a stack's worth of ingredients bounds. */
 const MAX_CRAFTS_AT_ONCE = 64;
+
+/** The input slots an open workstation keeps, as a window reads and writes them. */
+const inputsOf = (open: OpenBlockContainer): WindowGrid => ({
+    get: (at) => open.inputs[at] ?? null,
+    set: (at, item) => {
+        open.inputs[at] = item;
+    }
+});
+
+/**
+ * Takes a workstation's result as vanilla's result slot gives it: onto an empty cursor with a
+ * click, or onto a carried stack of the same item while it fits, into the player's slots with a
+ * shift-click while a whole result fits, again while the station still makes the same item, into
+ * the world with Q and into an empty hotbar slot with a number key.
+ * @param window - The station's window.
+ * @param click - The click on the result slot.
+ * @param result - What the result slot holds now, worked out afresh each time.
+ * @param take - Uses the station and returns what it made, or undefined when it makes nothing.
+ * @param own - The player's slots a shift-clicked result fills.
+ * @returns What the click threw.
+ * @javaSee AbstractContainerMenu.doClick
+ */
+const takeResult = (
+    window: ClickWindow<InventorySlot>,
+    { button, input }: Pick<ContainerClick, 'button' | 'input'>,
+    result: () => Item | undefined,
+    take: () => Item | undefined,
+    own: QuickMoveRange
+): readonly Item[] => {
+    const carried = window.read(window.cursor);
+    switch (input) {
+        case 'pickup': {
+            const made = result();
+            if (made === undefined) return [];
+            if (carried === null) {
+                const taken = take();
+                if (taken !== undefined) window.write(window.cursor, taken);
+            } else if (sameItem(carried, made) && carried.getAmount() + made.getAmount() <= carried.getMaxAmount()) {
+                const taken = take();
+                if (taken !== undefined)
+                    window.write(window.cursor, carried.withCount(carried.getAmount() + taken.getAmount()));
+            }
+            return [];
+        }
+        case 'quickMove': {
+            const first = result();
+            for (let takes = 0; takes < MAX_CRAFTS_AT_ONCE; takes++) {
+                const made = result();
+                if (made === undefined || first === undefined || !sameItem(made, first)) break;
+                if (roomInRange(window, made, own) < made.getAmount()) break;
+                const taken = take();
+                if (taken === undefined) break;
+                placeInRange(window, taken, own);
+            }
+            return [];
+        }
+        case 'throw': {
+            if (carried !== null || result() === undefined) return [];
+            const taken = take();
+            return taken === undefined ? [] : [taken];
+        }
+        case 'swap': {
+            const target = window.swapSlot(button);
+            if (target === undefined || window.read(target) !== null || result() === undefined) return [];
+            const taken = take();
+            if (taken !== undefined) window.write(target, taken);
+            return [];
+        }
+        default:
+            return [];
+    }
+};
 
 /**
  * The player clicked a slot of a window.
  *
- * A click in the player's own inventory, a storage block's screen, a cooking station's or a
- * brewing stand's moves stacks as vanilla's menus do (`containerClicks`), and throws what it
- * throws into the world. A move in a block's slots reaches every other player with the block
- * open. In the inventory a click on the crafting grid moves stacks in it, and taking its result
+ * A click in the player's own inventory, a storage block's screen, a cooking station's, a
+ * brewing stand's or a workstation's moves stacks as vanilla's menus do (`containerClicks`), and
+ * throws what it throws into the world. A click on a workstation's result uses the station: the
+ * crafting table, the anvil, the grindstone, the loom and a trader. A move in a block's slots
+ * reaches every other player with the block open. In the inventory a click on the crafting grid moves stacks in it, and taking its result
  * crafts (`gridCraft`), as at a crafting table. A click in any other screen moves nothing yet
  * ([#3769](https://github.com/JSPrismarine/JSPrismarine/issues/3769)), and nor does a spectator's,
  * as vanilla's does not.
@@ -113,15 +203,7 @@ export default class ClickContainerHandler implements IntentHandler<'clickContai
                     ? this.clickInventory(session, click, creative, services)
                     : blockWindow === undefined
                       ? []
-                      : blockWindow.screen === WindowTypes.WORKBENCH
-                        ? this.clickWorkbench(session, blockWindow, click, creative, services)
-                        : blockWindow.screen === WindowTypes.ENCHANTMENT
-                          ? this.clickEnchanting(session, blockWindow, click, creative, step, services)
-                          : blockWindow.screen === WindowTypes.ANVIL
-                            ? this.clickAnvil(session, blockWindow, click, creative, services)
-                            : blockWindow.screen === WindowTypes.TRADE
-                              ? this.clickTrade(session, blockWindow, click, creative, services)
-                              : this.clickBlock(session, blockWindow, click, creative, step);
+                      : this.clickScreen(session, blockWindow, click, creative, step, services);
             if (thrown.length > 0)
                 step.output(session.getWorld().dropFromPlayer(player, [...thrown], session.runtimeId));
         }
@@ -146,6 +228,17 @@ export default class ClickContainerHandler implements IntentHandler<'clickContai
                     player.gamemode === Gametype.CREATIVE
                 )
             );
+        } else if (blockWindow?.screen === WindowTypes.GRINDSTONE) {
+            const result = grindstonePreview(blockWindow.inputs, services.content) ?? null;
+            step.output(
+                session.presenter.showContainerSlots(blockWindow, [
+                    ...tableSlotsOf(blockWindow),
+                    { slot: GRINDSTONE_RESULT_SLOT, item: result }
+                ])
+            );
+        } else if (blockWindow?.screen === WindowTypes.LOOM) {
+            refreshLoom(blockWindow, services.content);
+            step.output(session.presenter.showContainerSlots(blockWindow, loomSlotsOf(blockWindow)));
         } else if (blockWindow !== undefined) {
             const contents = openContainerContents(session, windowBlockOf(blockWindow), blockWindow.identifier);
             step.output(
@@ -154,6 +247,33 @@ export default class ClickContainerHandler implements IntentHandler<'clickContai
                     contents.map((item, at) => ({ slot: at, item }))
                 )
             );
+        }
+    }
+
+    /** Carries a click out in a block's or a trader's screen, by the screen it is. */
+    private clickScreen(
+        session: PlayerSession,
+        open: OpenBlockContainer,
+        click: ContainerClick,
+        creative: boolean,
+        step: InputContext['step'],
+        services: InputContext['services']
+    ): readonly Item[] {
+        switch (open.screen) {
+            case WindowTypes.WORKBENCH:
+                return this.clickWorkbench(session, open, click, creative, services);
+            case WindowTypes.ENCHANTMENT:
+                return this.clickEnchanting(session, open, click, creative, step, services);
+            case WindowTypes.ANVIL:
+                return this.clickAnvil(session, open, click, creative, services);
+            case WindowTypes.GRINDSTONE:
+                return this.clickGrindstone(session, open, click, creative, services);
+            case WindowTypes.LOOM:
+                return this.clickLoom(session, open, click, creative, services);
+            case WindowTypes.TRADE:
+                return this.clickTrade(session, open, click, creative, services);
+            default:
+                return this.clickBlock(session, open, click, creative, step);
         }
     }
 
@@ -351,65 +471,111 @@ export default class ClickContainerHandler implements IntentHandler<'clickContai
         creative: boolean,
         services: InputContext['services']
     ): readonly Item[] {
-        const inputs: WindowGrid = {
-            get: (at) => open.inputs[at] ?? null,
-            set: (at, item) => {
-                open.inputs[at] = item;
-            }
-        };
-        const window = anvilWindow(session.getPlayer().getInventory(), inputs);
+        const window = anvilWindow(session.getPlayer().getInventory(), inputsOf(open));
         const drag = dragFor(session, open.windowId);
         if (slot !== ANVIL_RESULT_SLOT) return clickWindow(window, { slot, button, input }, creative, drag).thrown;
         if (endDrag(drag)) return [];
 
-        const base = open.inputs[0] ?? null;
-        const addition = open.inputs[1] ?? null;
         const registry = services.content.enchantments;
-        const preview =
-            base === null
-                ? undefined
-                : anvilPreview(registry, {
-                      base,
-                      ...(addition === null ? {} : { addition }),
-                      ...(open.typedName === undefined ? {} : { name: open.typedName }),
-                      unlimitedMaterials: creative
-                  });
-        const result = preview?.stack;
         const level = Math.trunc(session.getPlayer().getExperience().getLevel());
-        if (result === undefined || preview === undefined || preview.cost <= 0) return [];
-        if (!creative && level < preview.cost) return [];
+        /** The result while it costs something the player can pay, or has infinite materials for. */
+        const result = (): Item | undefined => {
+            const base = open.inputs[0] ?? null;
+            const addition = open.inputs[1] ?? null;
+            if (base === null) return undefined;
+            const preview = anvilPreview(registry, {
+                base,
+                ...(addition === null ? {} : { addition }),
+                ...(open.typedName === undefined ? {} : { name: open.typedName }),
+                unlimitedMaterials: creative
+            });
+            if (preview.stack === undefined || preview.cost <= 0) return undefined;
+            return creative || level >= preview.cost ? preview.stack : undefined;
+        };
+        return takeResult(
+            window,
+            { button, input },
+            result,
+            () => takeFromAnvilSlots(registry, session, open.inputs, open.typedName, creative)?.stack,
+            ANVIL_OWN_SLOTS_FROM_END
+        );
+    }
 
-        const take = (): Item | undefined =>
-            takeFromAnvilSlots(registry, session, open.inputs, open.typedName, creative)?.stack;
-        const carried = window.read(window.cursor);
-        switch (input) {
-            case 'pickup': {
-                if (carried !== null) return [];
-                const taken = take();
-                if (taken !== undefined) window.write(window.cursor, taken);
-                return [];
-            }
-            case 'quickMove': {
-                if (roomInRange(window, result, ANVIL_OWN_SLOTS_FROM_END) < result.getAmount()) return [];
-                const taken = take();
-                if (taken !== undefined) placeInRange(window, taken, ANVIL_OWN_SLOTS_FROM_END);
-                return [];
-            }
-            case 'throw': {
-                if (carried !== null) return [];
-                const taken = take();
-                return taken === undefined ? [] : [taken];
-            }
-            case 'swap': {
-                const target = window.swapSlot(button);
-                if (target === undefined || window.read(target) !== null) return [];
-                const taken = take();
-                if (taken !== undefined) window.write(target, taken);
-                return [];
-            }
-            default:
-                return [];
+    /**
+     * Carries a click out in a grindstone's screen, over the two input slots the window keeps. A
+     * click on the result uses the grindstone, as vanilla's result slot does: both inputs are spent
+     * and the experience the enchantments taken off were worth drops at the block as orbs.
+     * @returns What the click threw.
+     * @javaSee GrindstoneMenu$4.onTake
+     */
+    private clickGrindstone(
+        session: PlayerSession,
+        open: OpenBlockContainer,
+        { slot, button, input }: ContainerClick,
+        creative: boolean,
+        services: InputContext['services']
+    ): readonly Item[] {
+        const window = grindstoneWindow(session.getPlayer().getInventory(), inputsOf(open));
+        const drag = dragFor(session, open.windowId);
+        if (slot !== GRINDSTONE_RESULT_SLOT) return clickWindow(window, { slot, button, input }, creative, drag).thrown;
+        if (endDrag(drag)) return [];
+
+        const world = session.getWorld();
+        return takeResult(
+            window,
+            { button, input },
+            () => grindstonePreview(open.inputs, services.content),
+            () => {
+                const made = takeGrindstoneResult(open.inputs, services.content, (bound) =>
+                    Math.floor(services.random() * bound)
+                );
+                if (made === undefined) return undefined;
+                awardGrindstoneExperience(
+                    () => world.dataEntities().runtime.experienceOrbs,
+                    open.position,
+                    made.experience
+                );
+                world.playNamedSoundAt(open.position, GRINDSTONE_USE_SOUND);
+                return made.stack;
+            },
+            GRINDSTONE_OWN_SLOTS_FROM_END
+        );
+    }
+
+    /**
+     * Carries a click out in a loom's screen, over the three input slots the window keeps. A click
+     * on the result takes the banner with the picked pattern, spending a banner and a dye and
+     * keeping the banner pattern item, and plays the loom's sound.
+     * @returns What the click threw.
+     * @javaSee LoomMenu$6.onTake
+     */
+    private clickLoom(
+        session: PlayerSession,
+        open: OpenBlockContainer,
+        { slot, button, input }: ContainerClick,
+        creative: boolean,
+        services: InputContext['services']
+    ): readonly Item[] {
+        const window = loomWindow(session.getPlayer().getInventory(), inputsOf(open));
+        const drag = dragFor(session, open.windowId);
+        if (slot !== LOOM_RESULT_SLOT) {
+            const thrown = clickWindow(window, { slot, button, input }, creative, drag).thrown;
+            refreshLoom(open, services.content);
+            return thrown;
         }
+        if (endDrag(drag)) return [];
+
+        return takeResult(
+            window,
+            { button, input },
+            () => loomPreview(open),
+            () => {
+                const made = takeLoomResult(open, services.content);
+                if (made !== undefined) session.getWorld().playNamedSoundAt(open.position, LOOM_TAKE_SOUND);
+                return made;
+            },
+            LOOM_OWN_SLOTS_FROM_END
+        );
     }
 
     /**
