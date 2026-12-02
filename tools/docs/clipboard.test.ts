@@ -3,6 +3,7 @@ import path from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { copyText } from './site/.vitepress/theme/clipboard.ts';
+import { codeBlockText } from './site/.vitepress/theme/codeCopy.ts';
 import type { ClipboardWriter } from './site/.vitepress/theme/clipboard.ts';
 import { currentToast, dismissToast, showToast } from './site/.vitepress/theme/toast.ts';
 
@@ -92,5 +93,13 @@ describe('the toast', () => {
         expect(currentToast()?.id).toBe(second);
         dismissToast(second);
         expect(currentToast()).toBeNull();
+    });
+});
+
+describe('codeBlockText', () => {
+    it('collapses blank lines, and strips the prompt from a shell block as VitePress does', () => {
+        expect(codeBlockText('$ pnpm install\n\n$ pnpm run dev\n', 'bash')).toBe('pnpm install\npnpm run dev');
+        expect(codeBlockText('const a = 1;\n\n\nconst b = 2;\n', 'ts')).toBe('const a = 1;\nconst b = 2;\n');
+        expect(codeBlockText('$ not a prompt in TypeScript', 'ts')).toBe('$ not a prompt in TypeScript');
     });
 });

@@ -3,6 +3,7 @@ import DefaultTheme from 'vitepress/theme';
 import { useData } from 'vitepress';
 import { onBeforeUnmount, onMounted } from 'vue';
 import { copyText } from './clipboard.ts';
+import { copyCodeBlock } from './codeCopy.ts';
 import SiteToast from './components/SiteToast.vue';
 import HomeLanding from './HomeLanding.vue';
 import EditSource from './EditSource.vue';
@@ -32,8 +33,15 @@ function copyHeadingLink(event: MouseEvent) {
     });
 }
 
-onMounted(() => document.addEventListener('click', copyHeadingLink));
-onBeforeUnmount(() => document.removeEventListener('click', copyHeadingLink));
+onMounted(() => {
+    document.addEventListener('click', copyHeadingLink);
+    // In the capture phase, so it runs before VitePress's own copy listener on `window`.
+    window.addEventListener('click', copyCodeBlock, { capture: true });
+});
+onBeforeUnmount(() => {
+    document.removeEventListener('click', copyHeadingLink);
+    window.removeEventListener('click', copyCodeBlock, { capture: true });
+});
 </script>
 
 <template>
