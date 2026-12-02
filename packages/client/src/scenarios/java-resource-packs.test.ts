@@ -24,7 +24,7 @@ const encoder = new TextEncoder();
 /**
  * A Bedrock resource pack with one language file and a stone texture, as an addon's `.mcpack`
  * holds it. The texture retextures Java's stone, so the pack changes what a Java client shows and
- * is offered; a pack of translations alone is not, since they reach the client in the content pack.
+ * is offered; a pack of translations alone is not.
  */
 const mcpack = (uuid: string, lang: string, retextures = true): Uint8Array =>
     writeZip(
@@ -87,7 +87,8 @@ describe("a Java Edition client and an addon's resource pack", () => {
         const [pack, ...others] = addonPacks(java);
 
         expect(others).toEqual([]);
-        expect(java.getResourcePacks().size).toBe(2);
+        // No custom item or block draws, so there is no content pack beside it.
+        expect(java.getResourcePacks().size).toBe(1);
         expect(pack!.url).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/resource-packs\/[0-9a-f]{40}\.zip$/);
         expect(pack!.url).toContain(pack!.sha1);
         const files = readZip(pack!.bytes);
@@ -252,13 +253,8 @@ describe('a Java Edition client and an addon that changes nothing it shows', () 
         await loopback?.close();
     });
 
-    it("gets no pack of the addon's own, and its translations in the content pack", async () => {
+    it('gets no pack at all, not even one for its translations', async () => {
         const java = await loopback.joinJava('Alex');
-        expect(addonPacks(java)).toEqual([]);
-        const [content] = java.getResourcePacks().values();
-        expect(java.getResourcePacks().size).toBe(1);
-        expect(
-            JSON.parse(new TextDecoder().decode(readZip(content!.bytes).get('assets/bedrock/lang/en_us.json')))
-        ).toEqual({ 'tile.loopback:light.name': 'Loopback Light' });
+        expect(java.getResourcePacks().size).toBe(0);
     });
 });
