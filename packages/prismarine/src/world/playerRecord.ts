@@ -18,7 +18,13 @@ import { Attribute, AttributeIds } from '@jsprismarine/protocol/bedrock/wire/str
 import type { Attributes } from '@jsprismarine/protocol/bedrock/wire/structures/Attribute';
 
 import { storedAdvancements } from '../advancement/progress';
-import { recipeBookOf } from '../crafting/recipeBook';
+import {
+    isDefaultRecipeBookSettings,
+    recipeBookHighlightOf,
+    recipeBookOf,
+    recipeBookSettingsOf
+} from '../crafting/recipeBook';
+import type { RecipeBookSettings } from '../player/presenter/SessionPresenter';
 import { storedStatistics } from '../player/statistics';
 import type { WorldPlayerData } from '../config/JsonConfigTypes';
 import type { ServerContent } from '../content/ServerContent';
@@ -96,6 +102,10 @@ export interface PlayerServiceState {
     readonly statistics?: Readonly<Record<string, number>>;
     /** The recipe book, which a caller that has none leaves out of the record. */
     readonly recipeBook?: readonly string[];
+    /** Each screen's recipe book settings, which a caller that has none leaves out of the record. */
+    readonly recipeBookSettings?: RecipeBookSettings;
+    /** The recipes the book highlights, which a caller that has none leaves out of the record. */
+    readonly recipeBookHighlight?: readonly string[];
     readonly enchantmentSeed: number;
 }
 
@@ -140,6 +150,14 @@ export const playerRecordFrom = (
             ? {}
             : { statistics: { ...services.statistics } }),
         ...(services.recipeBook === undefined ? {} : { recipeBook: services.recipeBook }),
+        // Left out while they are the defaults, so a record of a player who never opened a book
+        // keeps its old bytes.
+        ...(services.recipeBookSettings === undefined || isDefaultRecipeBookSettings(services.recipeBookSettings)
+            ? {}
+            : { recipeBookSettings: services.recipeBookSettings }),
+        ...(services.recipeBookHighlight === undefined || services.recipeBookHighlight.length === 0
+            ? {}
+            : { recipeBookHighlight: services.recipeBookHighlight }),
         enchantmentSeed: services.enchantmentSeed,
         inventory: storedInventory(player.getInventory()),
         health: player.getHealth(),
@@ -198,6 +216,8 @@ export const playerRecordOf = (
             advancements: storedAdvancements(keyed),
             statistics: storedStatistics(keyed),
             recipeBook: recipeBookOf(keyed),
+            recipeBookSettings: recipeBookSettingsOf(keyed),
+            recipeBookHighlight: recipeBookHighlightOf(keyed),
             enchantmentSeed: enchantmentSeedOf(keyed)
         },
         dimension

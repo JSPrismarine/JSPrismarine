@@ -403,6 +403,8 @@ export interface IntentPayloads {
         readonly page: number;
         readonly totalPages: number;
     };
+    /** The player looked at a recipe its book highlighted, by its Java recipe id. */
+    readonly seeRecipe: { readonly recipe: string };
 }
 
 /** What the table declares about one intent. */
@@ -495,8 +497,8 @@ export const Intents = {
     damageAnvil: { lane: 'read' },
     toggleCrafterSlot: { lane: 'read' },
     useLabTable: { lane: 'read' },
-    // A preference the server does not keep yet, which a decoded packet cannot run on the connection lane.
-    setRecipeBook: { lane: 'read' },
+    // Writes the player's recipe book settings, which the record saves.
+    setRecipeBook: { lane: 'input' },
     // Settles a script's form, which changes what the scripts do next.
     answerForm: { lane: 'input' },
     // Reads the slot it names; books are not stored yet.
@@ -525,7 +527,9 @@ export const Intents = {
     // player was shown the actor and logs.
     pickEntity: { lane: 'read' },
     // Reads the block at the lectern's position; the page is not stored.
-    turnLecternPage: { lane: 'read' }
+    turnLecternPage: { lane: 'read' },
+    // Writes the player's recipe book, which the record saves.
+    seeRecipe: { lane: 'input' }
 } as const satisfies { readonly [K in keyof IntentPayloads]: IntentDefinition };
 
 /** The name of an intent, as its `kind` field carries it. */

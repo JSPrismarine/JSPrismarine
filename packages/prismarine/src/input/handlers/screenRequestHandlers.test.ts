@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import type { Logger } from '@jsprismarine/logger';
 import { sessionSeeingBlocks } from '../../editions/bedrock/handler/blockTargetSession.test.helper';
 import type PlayerSession from '../../player/PlayerSession';
-import { sessionContext } from '../../testing/handlerContext.test.helper';
+import { DEFAULT_RECIPE_BOOK_SETTINGS, forgetRecipeBook, recipeBookSettingsOf } from '../../crafting/recipeBook';
+import type { KeyedPlayer } from '../../keyedPlayer';
+import { inputContext } from '../../testing/handlerContext.test.helper';
 import { STEVE } from '../../testing/sessionIdentity.test.helper';
 import { stub } from '../../testing/stub.test.helper';
 import DamageAnvilHandler from './DamageAnvilHandler';
@@ -106,18 +107,21 @@ describe('UseLabTableHandler', () => {
 });
 
 describe('SetRecipeBookHandler', () => {
-    it("logs a book's settings, and leaves out whether it is open when the client did not say", () => {
-        const logged: string[] = [];
-        const log = stub<Logger>({ debug: (...message) => void logged.push(message[0] ?? '') });
-        const context = sessionContext(stub<PlayerSession>({ identity: STEVE }), { log });
+    it("keeps a book's settings, and keeps whether it is open when the client did not say", () => {
+        const key = 'recipe-book-settings';
+        const session = stub<PlayerSession>({ identity: STEVE, keyed: () => stub<KeyedPlayer>({ key }) });
+        const { context } = inputContext(session);
         const handler = new SetRecipeBookHandler();
 
         handler.handle({ kind: 'setRecipeBook', book: 'smoker', open: true, filtering: false }, context);
+        handler.handle({ kind: 'setRecipeBook', book: 'smoker', open: null, filtering: true }, context);
         handler.handle({ kind: 'setRecipeBook', book: 'crafting', open: null, filtering: true }, context);
 
-        expect(logged).toEqual([
-            'Steve set the smoker recipe book: open, filtering off. Recipe book settings are not stored',
-            'Steve set the crafting recipe book: filtering on. Recipe book settings are not stored'
-        ]);
+        expect(recipeBookSettingsOf(key)).toEqual({
+            ...DEFAULT_RECIPE_BOOK_SETTINGS,
+            smoker: { open: true, filtering: true },
+            crafting: { open: false, filtering: true }
+        });
+        forgetRecipeBook(key);
     });
 });

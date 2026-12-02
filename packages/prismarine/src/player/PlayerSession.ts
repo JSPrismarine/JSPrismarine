@@ -680,7 +680,10 @@ export default class PlayerSession {
         loadAdvancements(keyed, playerData.advancements);
         loadStatistics(keyed, playerData.statistics);
         // After the progress, which a record from before the book was saved fills the book from.
-        loadRecipeBook(keyed, playerData.recipeBook, this.presenter, () => rewardedRecipesOf(keyed));
+        loadRecipeBook(keyed, playerData.recipeBook, this.presenter, () => rewardedRecipesOf(keyed), {
+            settings: playerData.recipeBookSettings,
+            highlighted: playerData.recipeBookHighlight
+        });
         enchantmentSeedOf(keyed, playerData.enchantmentSeed);
 
         // Onto the store player while it is in no store, so the load logs nothing.

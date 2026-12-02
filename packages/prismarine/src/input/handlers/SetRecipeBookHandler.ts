@@ -1,23 +1,19 @@
-import type { SessionContext } from '../../player/context/HandlerContext';
+import { setRecipeBookSetting } from '../../crafting/recipeBook';
+import type { InputContext } from '../../player/context/HandlerContext';
 import type { Intent } from '../Intent';
 import type { IntentHandler } from '../IntentHandler';
 
 /**
- * The player changed a recipe book's settings.
- *
- * Recorded at debug level and dropped. The settings are a preference, and each client reapplies
- * its own on the next join, so nothing breaks by not keeping them. Known gap: the server does not
- * remember them across a rejoin, which needs a field on the player's saved data, and a Java
- * client is never sent them back in `Recipe Book Settings`.
+ * The player changed a recipe book's settings, which the player's book keeps and the record
+ * saves. A Java client is sent them back at its next join, in `Recipe Book Settings`. A Bedrock
+ * client says only whether a book filters, and keeps the rest of its screen's layout itself.
+ * @javaSee ServerGamePacketListenerImpl.handleRecipeBookChangeSettingsPacket
  */
 export default class SetRecipeBookHandler implements IntentHandler<'setRecipeBook'> {
     public static readonly Kind = 'setRecipeBook';
 
-    /** Logs the book's settings. */
-    public handle({ book, open, filtering }: Intent<'setRecipeBook'>, { session, log }: SessionContext): void {
-        const opened = open === null ? '' : `${open ? 'open' : 'closed'}, `;
-        log.debug(
-            `${session.identity.name} set the ${book} recipe book: ${opened}filtering ${filtering ? 'on' : 'off'}. Recipe book settings are not stored`
-        );
+    /** Keeps the book's settings. */
+    public handle({ book, open, filtering }: Intent<'setRecipeBook'>, { session }: InputContext): undefined {
+        setRecipeBookSetting(session.keyed(), book, open, filtering);
     }
 }
