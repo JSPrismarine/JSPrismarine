@@ -29,6 +29,7 @@ const MAX_ANCHOR_CHARGES = 4;
  * holds none, such as a container, whose reading is its contents.
  *
  * @javaSource CakeBlock.getAnalogOutputSignal
+ * @javaSee DetectorRailBlock.getAnalogOutputSignal
  */
 export const analogOutputOf = (block: HookBlock): number | undefined => {
     const mapped = bedrockBlockStateToJava(block.identifier, block.states);
@@ -47,6 +48,10 @@ export const analogOutputOf = (block: HookBlock): number | undefined => {
     if (name === 'respawn_anchor') return Math.floor((number('charges') / MAX_ANCHOR_CHARGES) * SIGNAL_MAX);
     if (name === 'end_portal_frame') return properties['eye'] === 'true' ? SIGNAL_MAX : 0;
     if (name.endsWith('copper_bulb')) return properties['lit'] === 'true' ? SIGNAL_MAX : 0;
+    // A detector rail reads what a container or command block minecart on it holds, and 0 for
+    // any other minecart or none. The block world carries no minecart's contents, so every
+    // minecart reads as holding nothing (issue #4113).
+    if (name === 'detector_rail') return 0;
     // `CopperGolemStatueBlock.getAnalogOutputSignal`: its pose's place in Java's order, plus one.
     if (name.endsWith('copper_golem_statue')) {
         const poses = blocksTable.blocks[mapped.java.name]?.properties?.['copper_golem_pose'] ?? [];
