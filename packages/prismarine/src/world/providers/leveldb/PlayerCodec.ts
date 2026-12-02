@@ -31,6 +31,7 @@ import type { StoredPlayerAttribute, WorldPlayerData } from '../../World';
 import type { StoredSpawnPoint } from '../../RespawnPoint';
 import { storedRecipeBookSettings } from '../../../crafting/recipeBook';
 import type { RecipeBookSettings } from '../../../player/presenter/SessionPresenter';
+import { isRecord } from '../../../utils/isRecord';
 import { dimensionByBedrockId, dimensionByName } from '../../DimensionType';
 import type { DimensionType } from '../../DimensionType';
 
@@ -383,6 +384,9 @@ export const playerDataToNbt = (data: WorldPlayerData, known: KnownDimensions = 
         saved.addValue('recipeBookSettings', new Types.StringVal(JSON.stringify(data.recipeBookSettings)));
     if (data.recipeBookHighlight !== undefined)
         saved.addValue('recipeBookHighlight', new Types.StringVal(JSON.stringify(data.recipeBookHighlight)));
+    // Each total by its criterion name, as the advancements are kept: Bedrock has no tag of its own for them.
+    if (data.statistics !== undefined)
+        saved.addValue('statistics', new Types.StringVal(JSON.stringify(data.statistics)));
 
     const position = new NBTTagCompound('position');
     position.addValue('x', new Types.DoubleVal(data.position.x));
@@ -422,6 +426,7 @@ export const playerDataFromNbt = (nbt: NBTTagCompound, known: KnownDimensions = 
     const recipeBookHighlight = saved?.has('recipeBookHighlight')
         ? parseRecipeBook(saved.getString('recipeBookHighlight', ''))
         : undefined;
+    const statistics = saved?.has('statistics') ? parseStatistics(saved.getString('statistics', '')) : undefined;
     const spawn = spawnFromNbt(nbt, saved, types);
     const dimension = dimensionFromNbt(
         saved?.getString('dimension', ''),
@@ -453,6 +458,7 @@ export const playerDataFromNbt = (nbt: NBTTagCompound, known: KnownDimensions = 
         ...(recipeBook === undefined ? {} : { recipeBook }),
         ...(recipeBookSettings === undefined ? {} : { recipeBookSettings }),
         ...(recipeBookHighlight === undefined ? {} : { recipeBookHighlight }),
+        ...(statistics === undefined ? {} : { statistics }),
         ...(spawn === undefined ? {} : { spawn }),
         ...(nbt.has('PortalCooldown') ? { portalCooldown: nbt.getNumber('PortalCooldown', 0) } : {}),
         ...(seenCredits === undefined ? {} : { seenCredits }),
@@ -469,10 +475,6 @@ export const playerDataFromNbt = (nbt: NBTTagCompound, known: KnownDimensions = 
     };
 };
 
-/**
- * The recipe book out of its JSON tag: the strings of the array, or undefined when the tag holds
- * no array, which reads as a record without a book.
- */
 /** The recipe book settings out of their JSON tag, each book a tag left out closed and unfiltered. */
 const parseRecipeBookSettings = (encoded: string): RecipeBookSettings | undefined => {
     try {
@@ -482,10 +484,30 @@ const parseRecipeBookSettings = (encoded: string): RecipeBookSettings | undefine
     }
 };
 
+/**
+ * The recipe book out of its JSON tag: the strings of the array, or undefined when the tag holds
+ * no array, which reads as a record without a book.
+ */
 const parseRecipeBook = (encoded: string): readonly string[] | undefined => {
     try {
         const parsed: unknown = JSON.parse(encoded);
         return Array.isArray(parsed) ? parsed.filter((entry): entry is string => typeof entry === 'string') : undefined;
+    } catch {
+        return undefined;
+    }
+};
+
+/**
+ * The statistics out of their JSON tag: each number by its criterion name, or undefined when the
+ * tag holds no object. `loadStatistics` drops a total that is not a count.
+ */
+const parseStatistics = (encoded: string): Readonly<Record<string, number>> | undefined => {
+    try {
+        const parsed: unknown = JSON.parse(encoded);
+        if (!isRecord(parsed)) return undefined;
+        return Object.fromEntries(
+            Object.entries(parsed).filter((entry): entry is [string, number] => typeof entry[1] === 'number')
+        );
     } catch {
         return undefined;
     }

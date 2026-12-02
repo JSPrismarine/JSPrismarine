@@ -137,6 +137,15 @@ describe('world', () => {
             expect(playerDataFromNbt(playerDataToNbt(record()))).not.toHaveProperty('recipeBookHighlight');
         });
 
+        it('round-trips the statistics, and leaves them out of a record that has none', () => {
+            const counted = record({
+                statistics: { 'minecraft.mined:minecraft.stone': 12, 'minecraft.custom:minecraft.jump': 3 }
+            });
+
+            expect(playerDataFromNbt(playerDataToNbt(counted))).toEqual(counted);
+            expect(playerDataFromNbt(playerDataToNbt(record()))).not.toHaveProperty('statistics');
+        });
+
         it("round-trips the ticks since rest under Bedrock's TimeSinceRest tag", () => {
             const data = record({ timeSinceRest: 80_000 });
             const nbt = playerDataToNbt(data);
