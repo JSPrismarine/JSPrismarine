@@ -14,7 +14,7 @@ import type {
 } from '@jsprismarine/prismarine/network/OutboundPacketTrace';
 import type { ReplayInitialStateManifest } from '@jsprismarine/prismarine/network/ReplayManifest';
 import { OutboundPacketTrace } from '@jsprismarine/prismarine/network/OutboundPacketTrace';
-import { networkToken } from '@jsprismarine/prismarine/modules/tokens';
+import { networkToken, userCacheToken } from '@jsprismarine/prismarine/modules/tokens';
 import { entityViewOf } from '@jsprismarine/prismarine/entity/data/actorView';
 import type { World } from '@jsprismarine/prismarine/world/World';
 import type { ChunkAdmissionRecord } from '@jsprismarine/prismarine/world/ChunkAdmissions';
@@ -346,6 +346,9 @@ const openSession = async (
             await Promise.all(clients.map((each) => each.getSession().settled()));
             await server.getChunkScheduler().settled();
             await Promise.all(connections().map((connection) => connection.settleOutbound()));
+            // A join writes the user cache in the background, and its file I/O is work a tick
+            // would otherwise run ahead of.
+            await server.getKernel().get(userCacheToken).flush();
             if (!quiet()) {
                 // Whatever is left waits on I/O, so let the event loop turn rather than spin.
                 await nextTurn();
