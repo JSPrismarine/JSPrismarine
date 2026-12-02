@@ -28,6 +28,7 @@ const SLOT_IDS: Partial<Record<WindowTypes, readonly number[]>> = {
     [WindowTypes.ANVIL]: [ContainerUiId.ANVIL_INPUT_CONTAINER, ContainerUiId.ANVIL_MATERIAL_CONTAINER],
     [WindowTypes.TRADE]: [ContainerUiId.TRADE2_INGREDIENT1_CONTAINER, ContainerUiId.TRADE2_INGREDIENT2_CONTAINER],
     [WindowTypes.STONECUTTER]: [ContainerUiId.STONECUTTER_INPUT_CONTAINER],
+    [WindowTypes.BEACON]: [ContainerUiId.BEACON_PAYMENT_CONTAINER],
     [WindowTypes.GRINDSTONE]: [ContainerUiId.GRINDSTONE_INPUT_CONTAINER, ContainerUiId.GRINDSTONE_ADDITIONAL_CONTAINER],
     [WindowTypes.LOOM]: [
         ContainerUiId.LOOM_INPUT_CONTAINER,

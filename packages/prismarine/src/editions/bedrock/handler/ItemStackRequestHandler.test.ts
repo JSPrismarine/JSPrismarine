@@ -37,6 +37,7 @@ import { ContainerUiId, ItemStackRequestActionType, newestRelease } from '@jspri
 import ItemStackRequestHandler from './ItemStackRequestHandler';
 import { testContent } from '../../../testing/entityServer';
 import { testKernel } from '../../../testing/kernel.test.helper';
+import { BEACON_AT, beaconContent, beaconWorld } from '../../../testing/beaconContent.test-utils';
 
 /**
  * A slot of the inventory's own two by two grid, as the client numbers it.
@@ -1649,6 +1650,92 @@ describe('network', () => {
             expect(response.responses[0]?.containers.map((container) => container.container.containerId)).toEqual([
                 ContainerUiId.COMBINED_HOTBAR_AND_INVENTORY
             ]);
+        });
+
+        describe('a beacon payment', () => {
+            const content = beaconContent();
+            /** A beacon's screen open on a pyramid of `layers`, its payment slot holding an iron ingot. */
+            const beacon = (layers: number) => {
+                const { world, stored, blockWorld } = beaconWorld(layers);
+                const pyramidContent = {
+                    ...content,
+                    world: { ...content.world, blockWorld: { ...content.world.blockWorld, ...blockWorld } }
+                };
+                const open: OpenBlockContainer = {
+                    windowId: 3,
+                    position: new Vector3(BEACON_AT.x, BEACON_AT.y, BEACON_AT.z),
+                    identifier: 'minecraft:beacon',
+                    screen: WindowTypes.BEACON,
+                    inputs: [new Item({ name: 'minecraft:iron_ingot', count: 1, content }), null, null],
+                    bookshelfPower: 0
+                };
+                const pay = (actions: ItemStackRequest['actions']) =>
+                    run(
+                        [{ requestId: -9, actions, filterStrings: [], filterStringCause: 0 }],
+                        new HumanInventory(),
+                        fakeServer([], { getContent: () => pyramidContent }),
+                        new CraftingInput(),
+                        { open, world }
+                    );
+                return { open, stored, pay };
+            };
+            /** Haste and regeneration, by their Bedrock effect ids. */
+            const payment = {
+                type: ItemStackRequestActionType.BEACON_PAYMENT,
+                primaryEffect: 3,
+                secondaryEffect: 10
+            } as const;
+            const paymentSlot = slot(27, ContainerUiId.BEACON_PAYMENT_CONTAINER);
+
+            it("spends the payment and keeps the beacon's effects, as a Java client's choice does", async () => {
+                const { open, stored, pay } = beacon(4);
+
+                const response = await pay([payment]);
+
+                expect(response.responses[0]?.result).toBe(ItemStackResponseResult.OK);
+                expect(response.responses[0]?.containers).toEqual([
+                    {
+                        container: { containerId: ContainerUiId.BEACON_PAYMENT_CONTAINER, dynamicId: null },
+                        slots: [expect.objectContaining({ slot: 27, count: 0, itemStackId: 0 })]
+                    }
+                ]);
+                expect(open.inputs[0]).toBeNull();
+                expect(stored()).toEqual({ primary: 'minecraft:haste', secondary: 'minecraft:regeneration' });
+            });
+
+            it('spends the payment once when a step of the request consumes it', async () => {
+                const { open, stored, pay } = beacon(4);
+
+                const response = await pay([
+                    payment,
+                    { type: ItemStackRequestActionType.CRAFTING_CONSUME_INPUT, count: 1, source: paymentSlot }
+                ]);
+
+                expect(response.responses[0]?.result).toBe(ItemStackResponseResult.OK);
+                expect(open.inputs[0]).toBeNull();
+                expect(stored().primary).toBe('minecraft:haste');
+            });
+
+            it('refuses a choice the pyramid does not offer, and keeps the payment', async () => {
+                const { open, stored, pay } = beacon(3);
+
+                const response = await pay([payment]);
+
+                expect(response.responses[0]?.result).toBe(ItemStackResponseResult.ERROR);
+                expect(open.inputs[0]?.getName()).toBe('minecraft:iron_ingot');
+                expect(stored()).toEqual({ primary: null, secondary: null });
+            });
+
+            it('refuses a payment consumed for no choice', async () => {
+                const { open, pay } = beacon(4);
+
+                const response = await pay([
+                    { type: ItemStackRequestActionType.CRAFTING_CONSUME_INPUT, count: 1, source: paymentSlot }
+                ]);
+
+                expect(response.responses[0]?.result).toBe(ItemStackResponseResult.ERROR);
+                expect(open.inputs[0]?.getName()).toBe('minecraft:iron_ingot');
+            });
         });
     });
 });
