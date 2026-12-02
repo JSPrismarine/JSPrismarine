@@ -39,7 +39,15 @@ export class ManualServerList implements ScriptServerListMembers {
 
 /** A server whose figures the test sets before each tick, and which keeps what each player sees. */
 export class ManualServer implements JsprismarineServerMembers {
-    public current: ScriptPerformance = { tps: 20, tpsAverages: [20, 20, 20], lastTickMs: 0, averageTickMs: 0 };
+    public current: ScriptPerformance = {
+        tps: 20,
+        tpsAverages: [20, 20, 20],
+        lastTickMs: 0,
+        averageTickMs: 0,
+        heapUsedBytes: 0,
+        heapAllocatedBytes: 0,
+        heapLimitBytes: 0
+    };
     public readonly pings = new Map<string, number>();
     /** Every bar call, as `show`, `update` or `hide` and the player. */
     public readonly calls: string[] = [];

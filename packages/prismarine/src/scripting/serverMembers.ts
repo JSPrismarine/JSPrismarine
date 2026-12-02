@@ -4,6 +4,8 @@
  * transport, boss bars on a player's own screen, the name a player's entry shows in every
  * client's player list, and the status every transport advertises in a server list.
  */
+import { getHeapStatistics } from 'node:v8';
+
 import { PrismarineServerErrors } from '@jsprismarine/errors/prismarine/server';
 import { BossBarColor } from '@jsprismarine/protocol/bedrock/packet/BossEventPacket';
 import type {
@@ -363,11 +365,29 @@ export const scriptServerMembers = (server: Server, level: Level): JsprismarineS
         ),
         levels: scriptLevelMembers(server, level, sessionOf),
         serverList: scriptServerListMembers(server.getServerStatus()),
+        // Getters, since a script reads one property at a time and the heap's figures cost more to read.
         performance: () => ({
-            tps: server.getTPS(),
-            tpsAverages: server.getTPSAverages(),
-            lastTickMs: server.getLastTickMs(),
-            averageTickMs: server.getTickMs()
+            get tps() {
+                return server.getTPS();
+            },
+            get tpsAverages() {
+                return server.getTPSAverages();
+            },
+            get lastTickMs() {
+                return server.getLastTickMs();
+            },
+            get averageTickMs() {
+                return server.getTickMs();
+            },
+            get heapUsedBytes() {
+                return getHeapStatistics().used_heap_size;
+            },
+            get heapAllocatedBytes() {
+                return getHeapStatistics().total_heap_size;
+            },
+            get heapLimitBytes() {
+                return getHeapStatistics().heap_size_limit;
+            }
         }),
         ping: (player) => sessionOf(player)?.getConnection().getRoundTripTime(),
         showBossBar: (player, id, state) => screens.show(player, id, state),

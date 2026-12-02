@@ -266,6 +266,9 @@ export const SCRIPT_SCENARIOS: readonly ScriptScenario[] = [
                         frozen: true,
                         performance: {
                             averageTickMs: 'number',
+                            heapAllocatedBytes: 'number',
+                            heapLimitBytes: 'number',
+                            heapUsedBytes: 'number',
                             lastTickMs: 'number',
                             tps: 'number',
                             tpsAverages: 'object'
