@@ -1650,6 +1650,11 @@
                 "import": "./dist/world/thunder.js",
                 "module": "./dist/world/thunder.js"
             },
+            "./world/precipitation": {
+                "types": "./dist/world/precipitation.d.ts",
+                "import": "./dist/world/precipitation.js",
+                "module": "./dist/world/precipitation.js"
+            },
             "./inventory/containerStore": {
                 "types": "./dist/inventory/containerStore.d.ts",
                 "import": "./dist/inventory/containerStore.js",
@@ -2288,6 +2293,10 @@
         "./world/thunder": {
             "jsprismarine:dist": "./dist/world/thunder.js",
             "default": "./src/world/thunder.ts"
+        },
+        "./world/precipitation": {
+            "jsprismarine:dist": "./dist/world/precipitation.js",
+            "default": "./src/world/precipitation.ts"
         },
         "./world/vanillaDimensionTypes": {
             "jsprismarine:dist": "./dist/world/vanillaDimensionTypes.js",

@@ -56,6 +56,9 @@ export const SPAWN_MOBS = idOf('doMobSpawning');
 /** `minecraft:spawn_phantoms`: whether phantoms come for a player who has not slept. */
 export const SPAWN_PHANTOMS = idOf('doInsomnia');
 
+/** `minecraft:max_snow_accumulation_height`: how many layers snow piles up to while it snows. */
+export const MAX_SNOW_ACCUMULATION_HEIGHT = idOf('snowAccumulationHeight');
+
 /** `minecraft:fire_spread_radius_around_player`: how far from a player fire ticks. */
 export const FIRE_SPREAD_RADIUS = idOf('doFireTick');
 
