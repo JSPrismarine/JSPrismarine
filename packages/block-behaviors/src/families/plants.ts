@@ -5,6 +5,7 @@
 import { BLOCK_FACES } from '@jsprismarine/blocks';
 import type { BlockFace, BlockNeighborChangedEvent, BlockPosition, HookBlock } from '@jsprismarine/blocks';
 import { bedrockBlockStateToJava, javaBlockStateToBedrock } from '@jsprismarine/mapping';
+import { readsSince } from '@jsprismarine/packs/javaDataTarget';
 
 import { defineFamily } from '../family';
 import { CARDINAL_DIRECTIONS, centerOf, faceOfFacingDirection, HORIZONTAL_FACES, offset, opposite } from '../geometry';
@@ -272,8 +273,18 @@ const MUSHROOM_MAX_LIGHT = 12;
 const OPAQUE_LIGHT_DAMPENING = 15;
 
 /**
- * Java's `MushroomBlock.canSurvive`: mycelium, podzol and nylium hold a mushroom up in any light,
- * and any other block whose faces render solid holds one up in the dark.
+ * 26.4 holds a small mushroom up by the block under it alone, in any light: Java's
+ * `MushroomBlock.canSurvive` became `canSupportCenter(level, pos.below(), UP)`, where 26.3 asked
+ * for the override tag or for dark and solid ground. First measured in 26.4 Pre-Release 1, data
+ * version 5131.
+ */
+export const SINCE_MUSHROOM_CENTER_SUPPORT = 5131;
+
+/**
+ * Java's `MushroomBlock.canSurvive`. In 26.3, mycelium, podzol and nylium hold a mushroom up in
+ * any light, and any other block whose faces render solid holds one up in the dark. From
+ * {@link SINCE_MUSHROOM_CENTER_SUPPORT} on, any block whose top face can hold up the center of
+ * another holds one up, in any light.
  *
  * Solid render reads as a full cube that lets no light through, since this world reports
  * collision shapes and light dampening but not occlusion shapes.
@@ -281,6 +292,9 @@ const OPAQUE_LIGHT_DAMPENING = 15;
  * @javaSource MushroomBlock.canSurvive
  */
 const mushroomHasSupport = (world: WorldActions, block: HookBlock, below: HookBlock): boolean => {
+    if (readsSince(world.javaDataVersion?.(), SINCE_MUSHROOM_CENTER_SUPPORT)) {
+        return isFaceSturdyAt(world, below.position, 'up', 'center');
+    }
     const overrides =
         world.hasBlockTag?.(below, MUSHROOM_LIGHT_OVERRIDE_TAG) ??
         MUSHROOM_LIGHT_OVERRIDE_FALLBACK_NAMES.has(bareName(below.identifier));

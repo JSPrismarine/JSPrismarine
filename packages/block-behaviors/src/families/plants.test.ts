@@ -15,6 +15,7 @@ import {
     floraFamily,
     leavesFamily,
     saplingFamily,
+    SINCE_MUSHROOM_CENTER_SUPPORT,
     TREE_TRUNK_HEIGHT
 } from './plants';
 
@@ -621,6 +622,30 @@ describe('floraFamily', () => {
         expect(harness.dimension.identifierAt(plant)).toBe('minecraft:brown_mushroom');
 
         harness.dimension.setLight(plant, 13);
+        harness.neighborChanged(plant, 'down');
+
+        expect(harness.dimension.identifierAt(plant)).toBe(AIR);
+    });
+
+    it("holds a mushroom up by the ground alone, in any light, from 26.4's center support on", () => {
+        const harness = bindFamily(floraFamily, 'minecraft:brown_mushroom');
+        harness.dimension.runsJavaDataVersion = SINCE_MUSHROOM_CENTER_SUPPORT;
+        harness.dimension.set(ground, 'minecraft:stone');
+        harness.dimension.set(plant, 'minecraft:brown_mushroom');
+        harness.dimension.setLight(plant, 15);
+
+        harness.neighborChanged(plant, 'down');
+
+        // 26.3 pops this one, as the daylight test above shows; 26.4 keeps it.
+        expect(harness.dimension.identifierAt(plant)).toBe('minecraft:brown_mushroom');
+
+        harness.dimension.set(ground, 'minecraft:glass');
+        harness.neighborChanged(plant, 'down');
+
+        // Glass holds a center up, so dampening no longer matters either.
+        expect(harness.dimension.identifierAt(plant)).toBe('minecraft:brown_mushroom');
+
+        harness.dimension.set(ground, AIR);
         harness.neighborChanged(plant, 'down');
 
         expect(harness.dimension.identifierAt(plant)).toBe(AIR);

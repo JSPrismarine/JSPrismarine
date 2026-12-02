@@ -178,7 +178,8 @@
         "@jsprismarine/content": "workspace:*",
         "@jsprismarine/entities": "workspace:*",
         "@jsprismarine/errors": "workspace:*",
-        "@jsprismarine/math": "workspace:*"
+        "@jsprismarine/math": "workspace:*",
+        "@jsprismarine/packs": "workspace:*"
     },
     "devDependencies": {
         "@jsprismarine/packs": "workspace:*",

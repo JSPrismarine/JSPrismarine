@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { GoalHarness, testMob } from '../harness';
 import { voxelGrid } from '../navigation/voxelGrid';
 import type { GoalMob, GoalWorld } from '../world';
-import { dragonPhaseState } from './dragonPhases';
+import { dragonPhaseState, SINCE_DRAGON_TENTH_CLIMB } from './dragonPhases';
 
 /** The single-entity family: the dragon phases, the squid states and the timer flags. */
 
@@ -153,6 +153,7 @@ describe('the ender dragon phases', () => {
         readonly mobs: readonly GoalMob[];
         readonly blocks?: Readonly<Record<string, string>>;
         readonly griefing?: boolean;
+        readonly javaDataVersion?: number;
     }) => {
         let clock = 0;
         const pushes: { id: string | number; x: number; y: number; z: number }[] = [];
@@ -167,6 +168,7 @@ describe('the ender dragon phases', () => {
             fightOrigin: () => ({ x: 0, y: 64, z: 0 }),
             surfaceY: () => 64,
             gameRule: (name) => (name === 'mobGriefing' ? (options.griefing ?? true) : undefined),
+            javaDataVersion: () => options.javaDataVersion,
             moveSelf: (position) => {
                 if (harness !== undefined) harness.actuator.at = position;
             },
@@ -225,6 +227,20 @@ describe('the ender dragon phases', () => {
             ])
         );
         expect(contact.blows.some((blow) => blow.id === 'far')).toBe(false);
+    });
+
+    it("climb toward their target ten times as hard from 26.4's aiStep on", () => {
+        // The first tick's climb is the only vertical speed a dragon starting at rest has.
+        const climbOf = (javaDataVersion: number) => {
+            const contact = contactWorld({ mobs: [], javaDataVersion });
+            const before = contact.dragon.actuator.at.y;
+            contact.run(1);
+            return contact.dragon.actuator.at.y - before;
+        };
+        const old = climbOf(SINCE_DRAGON_TENTH_CLIMB - 1);
+
+        expect(old).not.toBe(0);
+        expect(climbOf(SINCE_DRAGON_TENTH_CLIMB)).toBeCloseTo(old * 10, 12);
     });
 
     it('leave others alone for the 10 ticks after the dragon is hurt', () => {
