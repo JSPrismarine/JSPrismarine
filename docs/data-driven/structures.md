@@ -60,12 +60,12 @@ All 52 generate.
 | `jigsaw` | 28 | Generates |
 | `ruined_portal` | 7 | Generates |
 | `mineshaft` | 2 | Generates; a chest minecart becomes a chest on the floor |
-| `ocean_ruin` | 2 | Generates, without the satellite ruins around a large one |
+| `ocean_ruin` | 2 | Generates |
 | `shipwreck` | 2 | Generates |
 | `buried_treasure` | 1 | Generates |
-| `desert_pyramid` | 1 | Generates; the floor mosaic, sealed chamber and corridors are a reconstruction, and the corridor suspicious sand is left out |
+| `desert_pyramid` | 1 | Generates |
 | `igloo` | 1 | Generates |
-| `jungle_temple` | 1 | Generates; the basement is a reconstruction |
+| `jungle_temple` | 1 | Generates |
 | `nether_fossil` | 1 | Generates |
 | `ocean_monument` | 1 | Generates |
 | `stronghold` | 1 | Generates |
@@ -115,6 +115,12 @@ chunk border. These settle while they are laid out, so the whole of a structure 
 height. A desert pyramid, a jungle temple and a swamp hut settle the way Java settles them in the
 first chunk that places them, taking the chunk the structure starts in as that first chunk,
 because which chunk Java decorates first depends on the order chunks were requested in.
+
+**A chunk is decorated against its neighbors' bare terrain.** Java decorates a chunk after the
+neighbors that write into it, so a tree attempt can land on a neighbor's leaves and fail, and an
+ocean ruin settles onto a ruined portal's netherrack. Here each chunk reads its neighbors' terrain
+as the noise left it, and the writes are merged afterwards, so a few trees and hay piles around a
+structure land where Java's do not ([#4076](https://github.com/JSPrismarine/JSPrismarine/issues/4076)).
 
 **A stronghold's biome search breaks climate ties by tree order.** Java moves each of the 128
 ring positions to a chunk whose biome is in `stronghold_biased_to`, picked by a draw over the
