@@ -1,0 +1,31 @@
+{
+    "scenario": "toggle-crafter-slot",
+    "protocolVersion": 2193,
+    "server": "1.26.51.1",
+    "packets": [
+        {
+            "name": "ContainerOpenPacket",
+            "fields": {
+                "windowId": 5,
+                "containerType": 36,
+                "containerEntityId": "-1n"
+            }
+        },
+        {
+            "name": "BlockActorDataPacket",
+            "fields": {
+                "actorDataTags.children.disabled_slots": {
+                    "value": 16
+                }
+            }
+        },
+        {
+            "name": "BlockActorDataPacket",
+            "fields": {
+                "actorDataTags.children.disabled_slots": {
+                    "value": 0
+                }
+            }
+        }
+    ]
+}

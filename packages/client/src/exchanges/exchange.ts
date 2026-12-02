@@ -123,6 +123,11 @@ const valueAt = (payload: unknown, path: string): unknown => {
             value = value.getPropertyValue(word) === null ? undefined : value.getGenericFlag(id);
             continue;
         }
+        // An NBT compound's tag by name, `actorDataTags.children.disabled_slots`, kept in a map.
+        if (value instanceof Map) {
+            value = value.get(segment);
+            continue;
+        }
         value = Reflect.get(value, segment);
     }
     return value;
