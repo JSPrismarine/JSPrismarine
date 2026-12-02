@@ -14,10 +14,9 @@
  * through {@link JigsawSources.terrainHeight}, so an assembly still runs in a
  * test with no world; without it both settle where a rigid element would.
  *
- * Two parts of Java's placer are left out. Its free space is a voxel shape and
- * here it is a list of piece bounding boxes, which rejects a few placements
- * Java's deflated shape accepts. And `placement_priority`, which only the
- * trial chambers use, does not reorder the queue.
+ * Java's free space is a voxel shape and here it is a list of piece bounding
+ * boxes. Every box is whole blocks and Java deflates the candidate by a quarter
+ * block before it tests, so the two accept the same placements.
  */
 import { javaBlockStateToBedrock } from '@jsprismarine/mapping';
 
@@ -84,8 +83,11 @@ export interface JigsawBlockInfo {
     readonly front: Direction;
     /** The jigsaw's own up direction, which an `aligned` joint must match. */
     readonly top: Direction;
-    /** This jigsaw's name, which a parent's `target` matches against. */
-    readonly name: string;
+    /**
+     * This jigsaw's name, which a parent's `target` matches against. Absent on the one jigsaw a
+     * feature element has, which attaches to any target, as Java's null name does.
+     */
+    readonly name?: string;
     /** The jigsaw name this connection looks for in the next piece. */
     readonly target: string;
     /** The template pool the next piece is drawn from. */
@@ -438,12 +440,14 @@ const readJigsawBlocks = (template: BedrockStructureTemplate): readonly JigsawBl
 /**
  * Whether a child jigsaw can attach to a parent one: the two must face each
  * other, an `aligned` joint must also share a top facing, and the parent's
- * `target` must be the child's `name`.
+ * `target` must be the child's `name` when the child has one.
+ *
+ * @javaSource JigsawBlock.canAttach
  */
 export const canAttach = (parent: JigsawBlockInfo, child: JigsawBlockInfo): boolean =>
     parent.front === oppositeDirection(child.front) &&
     (parent.joint === 'rollable' || parent.top === child.top) &&
-    parent.target === child.name;
+    (child.name === undefined || parent.target === child.name);
 
 /** Moves a jigsaw block with its template under a rotation. */
 const rotateJigsaw = (
@@ -555,17 +559,102 @@ export const boxesOverlap = (left: BoundingBox, right: BoundingBox): boolean =>
     left.minZ <= right.maxZ &&
     left.maxZ >= right.minZ;
 
-interface Candidate {
+/**
+ * What the assembler reads of a pool element, whatever its type: Java's `getSize`, and
+ * `getShuffledJigsawBlocks` at a position.
+ *
+ * A single element is its template. A feature element is one block holding one jigsaw that faces
+ * down, so a village street's upward jigsaw can grow a tree or a hay bale on it. A list element is
+ * the box all its members cover, with the first member's jigsaws.
+ */
+interface ElementShape {
     readonly element: PoolElement;
+    /** The template identifier, the placed feature's for a feature, or a list's first member's. */
     readonly location: string;
-    readonly template: BedrockStructureTemplate;
+    /** The size of the element's box under a rotation. */
+    readonly size: (rotation: Rotation) => TemplatePosition;
+    /** The element's jigsaw blocks at a position, in Java's order, drawing what Java draws. */
+    readonly jigsaws: (rotation: Rotation, origin: TemplatePosition, random: RandomSource) => JigsawBlockInfo[];
 }
 
-/** The template a single pool element names, with its identifier. */
-const candidateOf = (element: PoolElement, sources: JigsawSources): Candidate | undefined => {
-    if (element.location === undefined) return undefined;
-    const template = sources.template(element.location);
-    return template === undefined ? undefined : { element, location: element.location, template };
+/**
+ * A feature element's box: Java's `FeaturePoolElement.getSize` is zero, which boxes one block.
+ *
+ * @javaSee FeaturePoolElement.getSize
+ */
+const FEATURE_SIZE: TemplatePosition = [1, 1, 1];
+
+/**
+ * The jigsaw a feature element carries, at the element's own position.
+ *
+ * It faces down with its top to the south, whatever the rotation, is rollable, has no name, and
+ * opens onto the empty pool. Java builds it fresh and never shuffles a list of one.
+ *
+ * @javaSource FeaturePoolElement.getShuffledJigsawBlocks
+ */
+const featureJigsaw = (origin: TemplatePosition): JigsawBlockInfo => ({
+    pos: origin,
+    front: 'down',
+    top: 'south',
+    target: 'minecraft:empty',
+    pool: 'minecraft:empty',
+    joint: 'rollable',
+    finalState: 'minecraft:air',
+    selectionPriority: 0,
+    placementPriority: 0
+});
+
+/** The shape of a pool element, or undefined for an empty element or one whose template is missing. */
+const shapeOf = (element: PoolElement, sources: JigsawSources): ElementShape | undefined => {
+    switch (element.type) {
+        case 'minecraft:single_pool_element':
+        case 'minecraft:legacy_single_pool_element': {
+            const location = element.location;
+            const template = location === undefined ? undefined : sources.template(location);
+            if (location === undefined || template === undefined) return undefined;
+            return {
+                element,
+                location,
+                size: (rotation) => transformedSize(template.size, { rotation }),
+                jigsaws: (rotation, origin, random) => shuffledJigsaws(template, rotation, origin, random)
+            };
+        }
+        case 'minecraft:feature_pool_element': {
+            const feature = element.feature;
+            if (feature === undefined) return undefined;
+            return {
+                element,
+                location: feature,
+                size: () => FEATURE_SIZE,
+                jigsaws: (_rotation, origin) => [featureJigsaw(origin)]
+            };
+        }
+        case 'minecraft:list_pool_element': {
+            // Java's `ListPoolElement`: the box covers every member, and the jigsaws are the
+            // first member's. The vanilla lists stack members of one size, so their boxes share
+            // the corner a piece is placed by.
+            const members = (element.elements ?? [])
+                .filter((member) => member.type !== 'minecraft:empty_pool_element')
+                .map((member) => shapeOf(member, sources));
+            const first = members[0];
+            if (first === undefined || members.some((member) => member === undefined)) return undefined;
+            return {
+                element,
+                location: first.location,
+                size: (rotation) => {
+                    const size: [number, number, number] = [0, 0, 0];
+                    for (const member of members) {
+                        const each = member?.size(rotation) ?? FEATURE_SIZE;
+                        for (let axis = 0; axis < 3; axis++) size[axis] = Math.max(size[axis] ?? 0, each[axis] ?? 0);
+                    }
+                    return size;
+                },
+                jigsaws: first.jigsaws
+            };
+        }
+        case 'minecraft:empty_pool_element':
+            return undefined;
+    }
 };
 
 /**
@@ -589,7 +678,7 @@ interface FreeSpace {
 
 interface QueuedPiece {
     readonly piece: PlacedPiece;
-    readonly template: BedrockStructureTemplate;
+    readonly shape: ElementShape;
     readonly depth: number;
     /** The space this piece was placed into, which its outward connections keep placing into. */
     readonly space: FreeSpace;
@@ -614,18 +703,52 @@ const shuffledJigsaws = (
         (left, right) => right.selectionPriority - left.selectionPriority
     );
 
-/** The tallest element of a pool, which is the room the expansion hack reserves. */
+/**
+ * The tallest element of a pool, which is the room the expansion hack reserves.
+ *
+ * Every element but the empty one counts, a feature element as the one block its box is.
+ *
+ * @javaSource StructureTemplatePool.getMaxSize
+ */
 const poolYSpan = (pool: TemplatePool | undefined, sources: JigsawSources): number => {
     if (pool === undefined) return 0;
 
     let span = 0;
     for (const entry of pool.elements) {
-        const location = entry.element.location;
-        const template = location === undefined ? undefined : sources.template(location);
-        if (template !== undefined) span = Math.max(span, template.size[1]);
+        const shape = shapeOf(entry.element, sources);
+        if (shape !== undefined) span = Math.max(span, shape.size('none')[1]);
     }
     return span;
 };
+
+/**
+ * Java's `SequencedPriorityIterator`: pieces wait by the placement priority of the jigsaw that
+ * placed them, the highest first, and in the order they were added within one priority.
+ *
+ * @javaSee SequencedPriorityIterator.add
+ * @javaSee SequencedPriorityIterator.computeNext
+ */
+class PlacementQueue {
+    private readonly byPriority = new Map<number, QueuedPiece[]>();
+
+    public add(piece: QueuedPiece, priority: number): void {
+        const queue = this.byPriority.get(priority);
+        if (queue === undefined) this.byPriority.set(priority, [piece]);
+        else queue.push(piece);
+    }
+
+    public next(): QueuedPiece | undefined {
+        let highest: QueuedPiece[] | undefined;
+        let priority = Number.NEGATIVE_INFINITY;
+        for (const [each, queue] of this.byPriority) {
+            if (queue.length > 0 && each > priority) {
+                highest = queue;
+                priority = each;
+            }
+        }
+        return highest?.shift();
+    }
+}
 
 /**
  * Grows a structure from a start pool.
@@ -670,24 +793,19 @@ export const startJigsaw = (config: JigsawConfig, sources: JigsawSources): Jigsa
     const startRotation = ROTATIONS[sources.random.nextInt(4)] ?? 'none';
     const startElements = expandByWeight(startPool);
     const startElement = startElements[sources.random.nextInt(Math.max(1, startElements.length))];
-    const start = startElement === undefined ? undefined : candidateOf(startElement, sources);
+    const start = startElement === undefined ? undefined : shapeOf(startElement, sources);
     if (start === undefined) return NO_START;
 
-    const startSize = transformedSize(start.template.size, { rotation: startRotation });
+    const startSize = start.size(startRotation);
 
     // Java places the start piece with its rotation pivot, block zero, on the start position, so
     // a turned piece spreads into negative x or z. Our pieces are placed by their lowest corner.
-    let startPosition = pivotedCorner(
-        config.startPosition,
-        start.template.size,
-        { rotation: startRotation },
-        [0, 0, 0]
-    );
+    let startPosition = pivotedCorner(config.startPosition, start.size('none'), { rotation: startRotation }, [0, 0, 0]);
     let anchorY = 0;
     if (config.startJigsawName !== undefined) {
-        const anchor = shuffledJigsaws(start.template, startRotation, [0, 0, 0], sources.random).find(
-            (jigsaw) => jigsaw.name === config.startJigsawName
-        );
+        const anchor = start
+            .jigsaws(startRotation, [0, 0, 0], sources.random)
+            .find((jigsaw) => jigsaw.name === config.startJigsawName);
         // A start pool whose element carries no such jigsaw places nothing at all, rather than
         // placing the piece somewhere the structure was not anchored to.
         if (anchor === undefined) return NO_START;
@@ -726,7 +844,7 @@ export const startJigsaw = (config: JigsawConfig, sources: JigsawSources): Jigsa
     // biome is read. An ancient city's anchor is high in its center, so this decides deep dark.
     const origin: TemplatePosition = [centerX, settledY + anchorY, centerZ];
 
-    return { origin, expand: () => expandJigsaw(config, sources, resolvePool, start.template, startPiece, origin) };
+    return { origin, expand: () => expandJigsaw(config, sources, resolvePool, start, startPiece, origin) };
 };
 
 /** The breadth-first walk out from a placed start piece, which is the expensive half. */
@@ -734,7 +852,7 @@ const expandJigsaw = (
     config: JigsawConfig,
     sources: JigsawSources,
     resolvePool: (identifier: string) => TemplatePool | undefined,
-    startTemplate: BedrockStructureTemplate,
+    startShape: ElementShape,
     startPiece: PlacedPiece,
     origin: TemplatePosition
 ): JigsawAssembly => {
@@ -742,7 +860,10 @@ const expandJigsaw = (
     // The structure's own region, with the start piece already cut out of it, which is what
     // Java hands the first call to `tryPlacingChildren`.
     const outer: FreeSpace = { taken: [startPiece.boundingBox] };
-    const queue: QueuedPiece[] = [{ piece: startPiece, template: startTemplate, depth: 0, space: outer }];
+    // Java grows nothing from the start piece when the structure's size is zero.
+    if (config.maxDepth <= 0) return { pieces, origin, rejectedForCollision: 0, unresolvedConnections: 0 };
+    const queue = new PlacementQueue();
+    queue.add({ piece: startPiece, shape: startShape, depth: 0, space: outer }, 0);
     let rejectedForCollision = 0;
     let unresolvedConnections = 0;
 
@@ -771,20 +892,12 @@ const expandJigsaw = (
     const insideSpace = (space: FreeSpace, box: BoundingBox): boolean =>
         space.bounds === undefined ? withinRange(box) : boxWithin(space.bounds, box);
 
-    while (queue.length > 0) {
-        const current = queue.shift();
-        if (current === undefined) break;
-
+    for (let current = queue.next(); current !== undefined; current = queue.next()) {
         // Made on the first connection that points back into the piece, as Java makes it, so a
         // piece with no inward jigsaw costs nothing.
         let inner: FreeSpace | undefined;
         const parentRigid = current.piece.element.projection === 'rigid';
-        const parentJigsaws = shuffledJigsaws(
-            current.template,
-            current.piece.rotation,
-            current.piece.position,
-            sources.random
-        );
+        const parentJigsaws = current.shape.jigsaws(current.piece.rotation, current.piece.position, sources.random);
 
         for (const parent of parentJigsaws) {
             const targetPool = resolvePool(parent.pool);
@@ -824,13 +937,13 @@ const expandJigsaw = (
                 if (placed) break;
                 if (element.type === 'minecraft:empty_pool_element') break;
 
-                const candidate = candidateOf(element, sources);
+                const candidate = shapeOf(element, sources);
                 if (candidate === undefined) continue;
 
                 for (const rotation of shuffled(ROTATIONS, sources.random)) {
                     if (placed) break;
-                    const size = transformedSize(candidate.template.size, { rotation });
-                    const childJigsaws = shuffledJigsaws(candidate.template, rotation, [0, 0, 0], sources.random);
+                    const size = candidate.size(rotation);
+                    const childJigsaws = candidate.jigsaws(rotation, [0, 0, 0], sources.random);
                     const reserved = expansionRoom(config, sources, size, childJigsaws, resolvePool);
 
                     for (const child of childJigsaws) {
@@ -882,7 +995,14 @@ const expandJigsaw = (
                         });
                         space.taken.push(box);
                         pieces.push(piece);
-                        queue.push({ piece, template: candidate.template, depth: current.depth + 1, space });
+                        // Java queues a piece only while it may still grow, by the placement
+                        // priority of the jigsaw that placed it.
+                        if (current.depth + 1 <= config.maxDepth) {
+                            queue.add(
+                                { piece, shape: candidate, depth: current.depth + 1, space },
+                                parent.placementPriority
+                            );
+                        }
                         placed = true;
                         break;
                     }
