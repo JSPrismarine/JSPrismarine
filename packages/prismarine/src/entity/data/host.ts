@@ -255,6 +255,13 @@ export interface EntityHostFacts {
      */
     wakePlayer?(id: number): boolean;
     /**
+     * Puts a player its vehicle let off where the vehicle sets it down, as Java's
+     * `ServerPlayer.dismountTo` teleports the player there.
+     * @param id - The player's runtime id.
+     * @param at - Where the vehicle lets it off.
+     */
+    riderDismounted?(id: number, at: EntityPosition): void;
+    /**
      * Runs the `onStepOn` hook of the block at `at`, which a body's box has just moved into, as
      * Java's `Entity.checkInsideBlocks` calls `entityInside`.
      * @param at - The block's position.

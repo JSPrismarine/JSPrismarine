@@ -26,6 +26,7 @@ import FinishCreditsHandler from './handlers/FinishCreditsHandler';
 import OpenLoadingScreenHandler from './handlers/OpenLoadingScreenHandler';
 import HoldButtonsHandler from './handlers/HoldButtonsHandler';
 import InteractEntityHandler from './handlers/InteractEntityHandler';
+import StopRidingHandler from './handlers/StopRidingHandler';
 import JumpHandler from './handlers/JumpHandler';
 import LeaveBedHandler from './handlers/LeaveBedHandler';
 import MineBlockHandler from './handlers/MineBlockHandler';
@@ -103,6 +104,7 @@ export {
     OpenLoadingScreenHandler,
     HoldButtonsHandler,
     InteractEntityHandler,
+    StopRidingHandler,
     JumpHandler,
     LeaveBedHandler,
     MineBlockHandler,

@@ -10,7 +10,7 @@ import { actorReachRefusal } from './entityReach';
 /**
  * The player used the item in hand on an actor. The content's behaviors get the click: the
  * actor's interactions, and the item's `onUse`, which reads the clicked actor, as a spawn egg
- * does. A click on an actor the world does not track or out of the player's reach, or one a
+ * does. A click neither takes boards the actor when its `minecraft:rideable` offers a seat. A click on an actor the world does not track or out of the player's reach, or one a
  * behavior throws on, does nothing.
  */
 export default class InteractEntityHandler implements IntentHandler<'interactEntity'> {
@@ -34,7 +34,7 @@ export default class InteractEntityHandler implements IntentHandler<'interactEnt
         }
 
         // The content rules take the session, which answers for the player and its client.
-        runContentUse(world, log, () =>
+        const used = runContentUse(world, log, () =>
             useItemOnEntity({
                 content: services.content,
                 actors: services.contentWorld.actorsAt(world.getDimension().name, world.getLevel().name),
@@ -45,6 +45,17 @@ export default class InteractEntityHandler implements IntentHandler<'interactEnt
                     position: { x: position.getX(), y: position.getY(), z: position.getZ() }
                 }
             })
+        );
+        if (used !== 'declined') return;
+
+        // A click nothing else took boards a vehicle that offers a seat, as Java's `Player.interactOn`
+        // hands the click to the entity's own `interact` once the items have passed.
+        runContentUse(world, log, () =>
+            world
+                .dataEntities()
+                .runtime.boardByClick(Number(runtimeId), Number(session.runtimeId), session.getPlayer().isSneaking())
+                ? 'handled'
+                : 'declined'
         );
     }
 }

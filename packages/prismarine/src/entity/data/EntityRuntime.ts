@@ -314,6 +314,8 @@ import { JAVA_POI_TYPES, PointsOfInterest } from './poi';
 import { ItemSteering } from './itemSteering';
 import { changeVillagerProfession, villagerProfessionOf } from './villagerProfession';
 import { RideIndex } from './riding';
+import { clickRefusal, rideableOf, seatPosition, seatRefusal } from './boarding';
+import { dismountLocation } from './dismount';
 import type { EntityScene, LastDamage, SpawnOptions } from './scene';
 import {
     loggedMerchantSource,
@@ -2802,6 +2804,7 @@ export class EntityRuntime implements EntityScene {
         // The client moves this body and reports where it went as an input (ADR 0008), and its
         // survival is the player systems'.
         if (clientOwnsMovement(entity.identifier)) {
+            this.tickPlayerRide(entity);
             this.tickGliding(entity);
             this.playerSystems.tick(entity, tick);
             return;
@@ -5542,7 +5545,93 @@ export class EntityRuntime implements EntityScene {
 
     /** Throws every rider off an entity, which is Java's `ejectPassengers`. */
     public ejectRiders(vehicle: MobBody): void {
-        for (const rider of [...this.rides.ridersOf(vehicle.id)]) this.rides.dismount(rider);
+        for (const rider of [...this.rides.ridersOf(vehicle.id)]) this.leaveVehicle(rider);
+    }
+
+    /**
+     * Puts an entity or a player on a vehicle, as Java's `Entity.startRiding` does: off whatever it
+     * rode first, never onto itself or onto anything riding it, and only onto a seat the vehicle's
+     * `minecraft:rideable` has free for the rider's families unless `force` says otherwise, as
+     * `/ride` forces past `canAddPassenger`. The vehicle's `on_rider_enter_event` fires.
+     *
+     * @param riderId - The rider's runtime id, a store entity's or a player's.
+     * @param vehicleId - The vehicle's runtime id.
+     * @param force - Seats the rider even where the rideable has no seat for it.
+     * @returns Whether the rider got on.
+     * @javaSee Entity.startRiding(Lnet/minecraft/world/entity/Entity;ZZ)Z
+     */
+    public board(riderId: number, vehicleId: number, force = false): boolean {
+        const vehicle = this.store.get(vehicleId);
+        if (vehicle === undefined || vehicle.removed !== undefined || riderId === vehicleId) return false;
+        if (this.rides.vehicleOf(riderId) === vehicleId) return false;
+        // A vehicle cannot end up carried by its own rider, however far down the stack.
+        for (let below: number | undefined = vehicleId; below !== undefined; below = this.rides.vehicleOf(below))
+            if (below === riderId) return false;
+        const rider = this.store.get(riderId);
+        const families =
+            rider === undefined
+                ? this.host.players().some((player) => player.id === riderId)
+                    ? ['player']
+                    : []
+                : this.componentFactsOf(rider).families;
+        const refusal = seatRefusal(rideableOf(vehicle), this.rides.ridersOf(vehicleId).length, families);
+        if (refusal !== undefined && !(force && refusal !== 'not rideable')) return false;
+
+        this.leaveVehicle(riderId);
+        this.rides.mount(riderId, vehicleId);
+        rider?.body.stopMoving();
+        const enter = rideableOf(vehicle)?.onRiderEnterEvent;
+        if (enter !== undefined) vehicle.instance.raise(enter, 'self', 'minecraft:rideable');
+        return true;
+    }
+
+    /**
+     * A player's click on a vehicle, which boards it when the rideable offers the interaction: Java's
+     * `AbstractBoat.interact`, `Minecart.interact` and the mounts' `mobInteract`, as the vehicle's
+     * definition writes them.
+     *
+     * @param vehicleId - The vehicle clicked.
+     * @param playerId - The player who clicked.
+     * @param sneaking - Whether the player sneaks, which passes a vehicle by.
+     * @returns Whether the player got on.
+     * @javaSee AbstractBoat.interact
+     * @javaSee Minecart.interact
+     */
+    public boardByClick(vehicleId: number, playerId: number, sneaking: boolean): boolean {
+        const vehicle = this.store.get(vehicleId);
+        if (vehicle === undefined || vehicle.removed !== undefined) return false;
+        if (clickRefusal(rideableOf(vehicle), this.rides.ridersOf(vehicleId).length, sneaking) !== undefined)
+            return false;
+        return this.board(playerId, vehicleId);
+    }
+
+    /**
+     * Takes an entity or a player off what it rides, as Java's `Entity.stopRiding` does: the
+     * vehicle's `on_rider_exit_event` fires and the rider is put where the vehicle lets it off.
+     *
+     * @param riderId - The rider's runtime id.
+     * @returns Whether it rode anything.
+     * @javaSee Entity.removeVehicle
+     */
+    public leaveVehicle(riderId: number): boolean {
+        const vehicleId = this.rides.dismount(riderId);
+        if (vehicleId === undefined) return false;
+        const vehicle = this.store.get(vehicleId);
+        if (vehicle === undefined) return true;
+        const exit = rideableOf(vehicle)?.onRiderExitEvent;
+        if (exit !== undefined) vehicle.instance.raise(exit, 'self', 'minecraft:rideable');
+
+        const rider = this.store.get(riderId);
+        const at = dismountLocation(
+            vehicle,
+            this.componentFactsOf(vehicle).families,
+            rider?.body.yaw ?? vehicle.body.yaw,
+            rider?.facts.box ?? FALLBACK_PLAYER_BOX,
+            this.navigation()
+        );
+        if (rider !== undefined && !clientOwnsMovement(rider.identifier)) rider.position = at;
+        else this.host.riderDismounted?.(riderId, at);
+        return true;
     }
 
     /**
@@ -5597,6 +5686,16 @@ export class EntityRuntime implements EntityScene {
         this.setLeashHolder(id, undefined);
         this.raiseLeashEvent(entity, 'on_unleash');
         return true;
+    }
+
+    /** The runtime id of what an entity or a player rides, or undefined when it rides nothing. */
+    public vehicleIdOf(riderId: number): number | undefined {
+        return this.rides.vehicleOf(riderId);
+    }
+
+    /** The runtime ids of who rides an entity, in the order they got on. */
+    public riderIdsOf(vehicleId: number): readonly number[] {
+        return this.rides.ridersOf(vehicleId);
     }
 
     /** What an entity rides, or undefined when it rides nothing. */
@@ -9664,12 +9763,31 @@ export class EntityRuntime implements EntityScene {
         entity.position = next;
     }
 
+    /**
+     * A player passenger holding sneak gets off, as Java's `Player.rideTick` asks
+     * `wantsToStopRiding`, which is `isShiftKeyDown`.
+     *
+     * @javaSource Player.rideTick
+     */
+    private tickPlayerRide(player: DataEntity): void {
+        if (this.rides.vehicleOf(player.id) === undefined) return;
+        if (this.playerSystems.componentsOf(player).get('movement.sneaking') === true) this.leaveVehicle(player.id);
+    }
+
     /** Keeps every rider where its vehicle is, which is what being carried means. */
     private carryRiders(vehicle: DataEntity): void {
-        for (const rider of this.rides.ridersOf(vehicle.id)) {
+        const riders = this.rides.ridersOf(vehicle.id);
+        if (riders.length === 0) return;
+        const rideable = rideableOf(vehicle);
+        // A vehicle that lost its seats, as a pig whose saddle came off, throws its riders off.
+        if (rideable === undefined) {
+            this.ejectRiders(vehicle.body);
+            return;
+        }
+        for (const [index, rider] of riders.entries()) {
             const carried = this.store.get(rider);
             if (carried === undefined) continue;
-            carried.position = vehicle.position;
+            carried.position = seatPosition(vehicle, rideable, index, riders.length);
             carried.body.stopMoving();
         }
     }
