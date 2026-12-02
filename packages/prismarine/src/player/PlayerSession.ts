@@ -1448,7 +1448,7 @@ export default class PlayerSession {
 
         const windowId = this.nextWindowId();
         this.openWindows.set(windowId, container.screen);
-        // A fresh screen has been told nothing yet, so the next tick sends it everything.
+        // A fresh screen has been told nothing yet.
         this.containerData.clear();
         const opened: OpenBlockContainer = {
             windowId,
@@ -1461,14 +1461,28 @@ export default class PlayerSession {
         this.blockContainer = opened;
         this.reportContainer(opened, true);
 
+        // A station's progress goes out with the open, so the next tick sends only what changed.
+        const properties = this.world.stationScreenDataAt(at) ?? new Map<number, number>();
+        for (const [id, value] of properties) this.containerData.set(id, value);
+
         try {
             // What the caller read out of the block rather than what the block type says it holds:
             // a double chest is 54 entries from two block entities, which `blockContainerOf` does
             // not know about and the caller does.
-            await this.presenter.openContainer(opened, contents, shownInventoryOf(this.own().getInventory()));
+            await this.presenter.openContainer(
+                opened,
+                contents,
+                shownInventoryOf(this.own().getInventory()),
+                properties
+            );
         } catch (error) {
             this.openWindows.delete(windowId);
-            if (this.blockContainer === opened) this.blockContainer = current;
+            if (this.blockContainer === opened) {
+                this.blockContainer = current;
+                // What was recorded as shown belonged to the open that failed, so the restored
+                // screen is told everything again on the next tick.
+                this.containerData.clear();
+            }
             throw error;
         }
 

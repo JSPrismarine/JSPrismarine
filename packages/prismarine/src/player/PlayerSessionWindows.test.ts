@@ -10,6 +10,7 @@ import type ClientConnection from '../network/ClientConnection';
 import type { ProtocolCodec } from '@jsprismarine/protocol';
 import type NetworkPacket from '@jsprismarine/protocol/NetworkPacket';
 import ContainerOpenPacket from '@jsprismarine/protocol/bedrock/packet/ContainerOpenPacket';
+import ContainerSetDataPacket from '@jsprismarine/protocol/bedrock/packet/ContainerSetDataPacket';
 import InventoryContentPacket from '@jsprismarine/protocol/bedrock/packet/InventoryContentPacket';
 import UpdateTradePacket from '@jsprismarine/protocol/bedrock/packet/UpdateTradePacket';
 import { Merchant, parseTradeTable } from '@jsprismarine/trading';
@@ -19,6 +20,7 @@ import PlayerSession from './PlayerSession';
 import type { TradingActor } from './PlayerSession';
 import { sessionPlayerFields } from '../testing/playerSession.test.helper';
 import type Server from '../Server';
+import type { World } from '../world/World';
 import { testKernel } from '../testing/kernel.test.helper';
 
 const protocolCodec = stub<ProtocolCodec>({ context: { protocolVersion: 2193 } });
@@ -31,13 +33,18 @@ const protocolCodec = stub<ProtocolCodec>({ context: { protocolVersion: 2193 } }
  * A session with the window state its constructor would give it, and a connection that records
  * sends. The player's inventory is recorded by window, with how many packets had gone before it.
  */
-const sessionFor = () => {
+const sessionFor = (stationData?: ReadonlyMap<number, number>) => {
     const sent: NetworkPacket[] = [];
+    // Set to make every send fail, as a connection that dropped does.
+    const link = { broken: false };
     // Each lid shown, with whether the session still had that container open, which is the count.
     const lids: Array<{ identifier: string; open: boolean }> = [];
     const connection = stub<ClientConnection>({
         codec: protocolCodec,
-        sendDataPacket: async (packet) => void sent.push(packet)
+        sendDataPacket: async (packet) => {
+            if (link.broken) throw new Error('the connection dropped');
+            sent.push(packet);
+        }
     });
     // The player's own inventory, which hands out the stack ids: one per stack, none for air.
     const inventory = new HumanInventory();
@@ -67,12 +74,14 @@ const sessionFor = () => {
         blockContainer: undefined,
         // A server whose bus no one listens on, so opening a screen raises nothing.
         server: stub<Server>({ getKernel: () => testKernel(), getTick: () => 0 }),
+        // A world whose block entity at the opened block reports `stationData` as its progress.
+        world: stub<World>({ stationScreenDataAt: () => stationData }),
         // The world the lid is counted in is not part of this double.
         showLid: (container: { identifier: string }) =>
             void lids.push({ identifier: container.identifier, open: session.getOpenBlockContainer() === container })
     });
 
-    return { session, sent, lids };
+    return { session, sent, lids, link };
 };
 
 describe('network', () => {
@@ -126,6 +135,67 @@ describe('network', () => {
                 { identifier: 'minecraft:chest', open: true },
                 { identifier: 'minecraft:chest', open: false }
             ]);
+        });
+
+        it("sends a brewing stand's properties before the open and the nonzero ones again after it", async () => {
+            // Brew time, fuel amount and fuel total, as the pinned servers send them (#3958).
+            const { session, sent } = sessionFor(
+                new Map([
+                    [0, 0],
+                    [1, 20],
+                    [2, 20]
+                ])
+            );
+
+            await session.openBlockContainer(new Vector3(0, 64, 0), 'minecraft:brewing_stand', []);
+
+            const shown = sent.flatMap((packet) => {
+                if (packet instanceof ContainerSetDataPacket)
+                    return [`data ${packet.containerId} ${packet.id}=${packet.value}`];
+                if (packet instanceof ContainerOpenPacket) return [`open ${packet.windowId}`];
+                return [];
+            });
+            expect(shown).toEqual([
+                `data ${WindowIds.FIRST} 0=0`,
+                `data ${WindowIds.FIRST} 1=20`,
+                `data ${WindowIds.FIRST} 2=20`,
+                `open ${WindowIds.FIRST}`,
+                `data ${WindowIds.FIRST} 1=20`,
+                `data ${WindowIds.FIRST} 2=20`
+            ]);
+
+            // Shown with the open, so the next tick has nothing new to tell the screen.
+            sent.length = 0;
+            await session.sendContainerData(
+                new Vector3(0, 64, 0),
+                new Map([
+                    [0, 0],
+                    [1, 20],
+                    [2, 20]
+                ])
+            );
+            expect(sent).toEqual([]);
+        });
+
+        it('tells the screen it falls back to everything again when another open fails', async () => {
+            const data = new Map([
+                [0, 0],
+                [1, 20],
+                [2, 20]
+            ]);
+            const { session, sent, link } = sessionFor(data);
+            const stand = new Vector3(0, 64, 0);
+            await session.openBlockContainer(stand, 'minecraft:brewing_stand', []);
+
+            link.broken = true;
+            await expect(
+                session.openBlockContainer(new Vector3(4, 64, 0), 'minecraft:brewing_stand', [])
+            ).rejects.toThrow();
+            link.broken = false;
+
+            sent.length = 0;
+            await session.sendContainerData(stand, data);
+            expect(sent.filter((packet) => packet instanceof ContainerSetDataPacket)).toHaveLength(3);
         });
 
         it.each(['minecraft:furnace', 'minecraft:blast_furnace', 'minecraft:smoker'])(

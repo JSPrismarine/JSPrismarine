@@ -102,6 +102,7 @@ import { outsideTick } from './TickContext';
 import { currentTickWaitTracker } from './TickWaits';
 import { ChunkTickets } from './ChunkTickets';
 import { isPortalBlock } from './portal/rules';
+import { BrewingStand, Furnace } from '../blockentity/BlockEntities';
 import { bottlesDiffer, brewingBottlesOf, brewingScreenData, tickBrewingStand } from './brewing';
 import { furnaceScreenData, takeFurnaceExperience, tickFurnace } from './cooking';
 import { tickInhabitedTime } from './inhabitedTime';
@@ -1155,6 +1156,23 @@ export class World implements Service {
                 if (blockChanged || inventoryChanged) notifyContentNeighbors(this, { x, y, z });
             }
         }
+    }
+
+    /**
+     * What the screen of the furnace or brewing stand at a position shows, by property id, read
+     * from its block entity in a loaded chunk. Undefined for any other block, or one whose chunk is
+     * not loaded.
+     *
+     * @param at - The block.
+     */
+    public stationScreenDataAt(at: Vector3): ReadonlyMap<number, number> | undefined {
+        const x = at.getX();
+        const y = at.getY();
+        const z = at.getZ();
+        const blockEntity = this.getLoadedChunk(x >> 4, z >> 4)?.getBlockEntity(x, y, z);
+        if (blockEntity instanceof Furnace) return furnaceScreenData(blockEntity);
+        if (blockEntity instanceof BrewingStand) return brewingScreenData(blockEntity);
+        return undefined;
     }
 
     /**
