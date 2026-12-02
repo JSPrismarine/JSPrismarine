@@ -25,6 +25,7 @@ import type { ChunkWire } from '../ChunkView';
 import type PlayerSession from '../PlayerSession';
 import type { OpenBlockContainer } from '../PlayerSession';
 import type { Item } from '../../item/Item';
+import type { StackAnswer } from '../../inventory/stackRequest';
 import type { ShownActor, ShownEntity } from '../../world/ShownActor';
 import type { Attribute } from '@jsprismarine/protocol/bedrock/wire/structures/Attribute';
 import type { GameRule } from '@jsprismarine/protocol/bedrock/wire/structures/GameRule';
@@ -284,6 +285,20 @@ export interface CommandRequest {
     readonly uuid: string;
     readonly requestId: string;
     readonly playerEntityId: bigint;
+}
+
+/**
+ * The answers to a player's stack requests (`inventory/stackRequest.ts`), gathered one request at
+ * a time and shown together.
+ */
+export interface StackAnswers {
+    /**
+     * Keeps how one request went. Called as soon as the request has run, before the next one
+     * does, so what the answer reads of each slot's stack is the stack as that request left it.
+     */
+    add(answer: StackAnswer): void;
+    /** Shows every answer kept, in the order they were kept. */
+    show(): Promise<void>;
 }
 
 /** How a command line a client waits on the answer to went. */
@@ -757,6 +772,12 @@ export interface SessionPresenter {
 
     /** Shows the properties of the open screen that changed, by id, which is how a progress bar moves. */
     showContainerData(window: OpenBlockContainer, properties: ReadonlyMap<number, number>): Promise<void>;
+
+    /**
+     * Starts the answers to the stack requests of one packet, which the `moveStacks` intent's
+     * handler adds to as each request runs and shows once all of them have.
+     */
+    answerStackRequests(): StackAnswers;
 
     /** Shows what some slots of the open block's screen hold now, numbered as its block entity numbers them. */
     showContainerSlots(

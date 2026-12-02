@@ -18,7 +18,7 @@
  * | --- | --- |
  * | `inventory_changed` | every changed slot of the inventory, armor and offhand, through `advancementSlotWatcher` |
  * | `thrown_item_picked_up_by_player` | a dropped stack picked up |
- * | `recipe_crafted` | `ItemStackRequestHandler`'s crafting action |
+ * | `recipe_crafted` | a craft of the `moveStacks` intent, and a Java click that takes a grid's result |
  * | `player_killed_entity`, `entity_killed_player` | the store's `damageCommitted` host fact, on a death |
  * | `player_hurt_entity`, `entity_hurt_player` | the store's `damageCommitted` host fact |
  * | `placed_block` | `useItemOnBlock`, when the block in hand went down |

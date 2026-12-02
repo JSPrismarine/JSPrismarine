@@ -4,6 +4,7 @@ import AttackEntityHandler from './handlers/AttackEntityHandler';
 import ChangeGameModeHandler from './handlers/ChangeGameModeHandler';
 import ChatHandler from './handlers/ChatHandler';
 import ClickContainerHandler from './handlers/ClickContainerHandler';
+import MoveStacksHandler from './handlers/MoveStacksHandler';
 import PressContainerButtonHandler from './handlers/PressContainerButtonHandler';
 import RenameItemHandler from './handlers/RenameItemHandler';
 import SelectTradeHandler from './handlers/SelectTradeHandler';
@@ -78,6 +79,7 @@ export {
     ChangeGameModeHandler,
     ChatHandler,
     ClickContainerHandler,
+    MoveStacksHandler,
     PressContainerButtonHandler,
     RenameItemHandler,
     SelectTradeHandler,

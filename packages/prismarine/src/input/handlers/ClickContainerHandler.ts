@@ -20,6 +20,7 @@ import { sameItem } from '../../inventory/stackMoves';
 import { openContainerContents, openContainerSlots } from '../../inventory/containerStore';
 import type { OpenContainerSlots } from '../../inventory/containerStore';
 import { furnaceWindow } from '../../inventory/furnaceWindow';
+import { payCookingExperienceTo } from '../../inventory/furnaceResult';
 import { MERCHANT_OWN_SLOTS_FROM_END, MERCHANT_RESULT_SLOT, merchantWindow } from '../../inventory/merchantWindow';
 import { merchantOfferFor, merchantSlotsOf, takeMerchantOffer } from '../../inventory/merchantTrade';
 import { ANVIL_OWN_SLOTS_FROM_END, ANVIL_RESULT_SLOT, anvilWindow } from '../../inventory/anvilWindow';
@@ -792,12 +793,7 @@ export default class ClickContainerHandler implements IntentHandler<'clickContai
         const changed = before.flatMap((held, at) => (block.get(at) === held ? [] : [at]));
         const tookResult =
             (before[FURNACE_RESULT_SLOT]?.getAmount() ?? 0) > (block.get(FURNACE_RESULT_SLOT)?.getAmount() ?? 0);
-        if (isCookingStation(open.identifier) && tookResult) {
-            const eyes = session.getPosition();
-            session
-                .getWorld()
-                .payCookingExperience(windowBlockOf(open), { x: eyes.getX(), y: session.getFeetY(), z: eyes.getZ() });
-        }
+        if (isCookingStation(open.identifier) && tookResult) payCookingExperienceTo(session, open);
         if (changed.length > 0) {
             for (const other of otherViewersOf(session, open)) {
                 step.output(

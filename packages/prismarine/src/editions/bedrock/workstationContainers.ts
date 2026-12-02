@@ -3,12 +3,10 @@
  * the screen that owns it.
  *
  * The slots are the ones `inventory/workstationTakes.ts` takes results out of, numbered from 0 in
- * {@link import('../../player/PlayerSession').OpenBlockContainer.inputs}. An `ItemStackRequest`
- * names each by a container of its own, and the answer names it back the same way.
+ * `OpenBlockContainer.inputs`. An `ItemStackRequest` names each by a container of its own, and
+ * the answer names it back the same way.
  */
 import { ContainerUiId, WindowTypes } from '@jsprismarine/minecraft';
-
-import type { OpenBlockContainer } from '../../player/PlayerSession';
 
 /** Which workstation slot each `ContainerUiId` names, by the screen that owns it. */
 const SLOT_IDS: Partial<Record<WindowTypes, readonly number[]>> = {
@@ -33,17 +31,17 @@ const SLOT_IDS: Partial<Record<WindowTypes, readonly number[]>> = {
 /**
  * The workstation slot a container name points at, or null when it points at none.
  *
- * @param open - The block container the session has open, or undefined when it has none.
+ * @param screen - The screen the session has open, or undefined when it has none.
  * @param containerId - The `Container Name` byte off the request.
  */
-export const workstationSlotOf = (open: OpenBlockContainer | undefined, containerId: number): number | null => {
-    const ids = open === undefined ? undefined : SLOT_IDS[open.screen];
+export const workstationSlotOf = (screen: WindowTypes | undefined, containerId: number): number | null => {
+    const ids = screen === undefined ? undefined : SLOT_IDS[screen];
     if (ids === undefined) return null;
 
     const slot = ids.indexOf(containerId);
     return slot === -1 ? null : slot;
 };
 
-/** The `Container Name` the client knows one workstation slot by, for the response. */
-export const workstationContainerId = (open: OpenBlockContainer, slot: number): number =>
-    SLOT_IDS[open.screen]?.[slot] ?? ContainerUiId.ANVIL_INPUT_CONTAINER;
+/** The `Container Name` the client knows each of a screen's workstation slots by, in slot order. */
+export const workstationContainers = (screen: WindowTypes | undefined): readonly number[] =>
+    (screen === undefined ? undefined : SLOT_IDS[screen]) ?? [];

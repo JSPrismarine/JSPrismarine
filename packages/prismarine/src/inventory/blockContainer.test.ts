@@ -1,3 +1,4 @@
+import { builtInIntents } from '../testing/handlerContext.test.helper';
 import { testKernel } from '../testing/kernel.test.helper';
 import { KernelEventBus } from '@jsprismarine/kernel';
 import type { ServerEvents } from '../events/ServerEvents';
@@ -198,6 +199,7 @@ const generator = (): Generator => ({
 
 /** A server whose content is built over the live world, which is what the container path needs. */
 const buildScene = async (name: string) => {
+    const intents = builtInIntents();
     const folder = path.join(scratch, 'worlds', name);
     let world: World | undefined;
     let content: ServerContent | undefined;
@@ -206,6 +208,9 @@ const buildScene = async (name: string) => {
     const server: Server = stub<Server>({
         getSessionManager: () => sessions,
         getChatManager: () => chat,
+        // The built-in intent handlers, which the stack request handler hands its moves to.
+        getPacketHandlerRegistry: () =>
+            stub<ReturnType<Server['getPacketHandlerRegistry']>>({ getIntentHandlers: () => intents }),
         on: () => server,
         getKernel: () => testKernel(),
         getTick: () => 0,
