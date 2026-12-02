@@ -1170,6 +1170,11 @@
                 "import": "./dist/entity/data/experienceOrbs.js",
                 "module": "./dist/entity/data/experienceOrbs.js"
             },
+            "./entity/data/fireworkRockets": {
+                "types": "./dist/entity/data/fireworkRockets.d.ts",
+                "import": "./dist/entity/data/fireworkRockets.js",
+                "module": "./dist/entity/data/fireworkRockets.js"
+            },
             "./entity/data/eyeOfEnderSignals": {
                 "types": "./dist/entity/data/eyeOfEnderSignals.d.ts",
                 "import": "./dist/entity/data/eyeOfEnderSignals.js",
@@ -1534,6 +1539,11 @@
                 "types": "./dist/entity/equipment.d.ts",
                 "import": "./dist/entity/equipment.js",
                 "module": "./dist/entity/equipment.js"
+            },
+            "./entity/gliding": {
+                "types": "./dist/entity/gliding.d.ts",
+                "import": "./dist/entity/gliding.js",
+                "module": "./dist/entity/gliding.js"
             },
             "./entity/data/observedCollections": {
                 "types": "./dist/entity/data/observedCollections.d.ts",
@@ -2906,6 +2916,10 @@
             "jsprismarine:dist": "./dist/entity/data/experienceOrbs.js",
             "default": "./src/entity/data/experienceOrbs.ts"
         },
+        "./entity/data/fireworkRockets": {
+            "jsprismarine:dist": "./dist/entity/data/fireworkRockets.js",
+            "default": "./src/entity/data/fireworkRockets.ts"
+        },
         "./entity/data/eyeOfEnderSignals": {
             "jsprismarine:dist": "./dist/entity/data/eyeOfEnderSignals.js",
             "default": "./src/entity/data/eyeOfEnderSignals.ts"
@@ -3169,6 +3183,10 @@
         "./entity/equipment": {
             "jsprismarine:dist": "./dist/entity/equipment.js",
             "default": "./src/entity/equipment.ts"
+        },
+        "./entity/gliding": {
+            "jsprismarine:dist": "./dist/entity/gliding.js",
+            "default": "./src/entity/gliding.ts"
         },
         "./entity/data/observedCollections": {
             "jsprismarine:dist": "./dist/entity/data/observedCollections.js",

@@ -31,7 +31,8 @@ const CLASS_NAME_EXCEPTIONS: Readonly<Record<string, string>> = {
     'minecraft:evoker': 'Evoker',
     'minecraft:end_crystal': 'EndCrystal',
     'minecraft:wind_charge': 'WindCharge',
-    'minecraft:breeze_wind_charge': 'BreezeWindCharge'
+    'minecraft:breeze_wind_charge': 'BreezeWindCharge',
+    'minecraft:firework_rocket': 'FireworkRocketEntity'
 };
 
 const pascalCase = (javaId: string): string =>
