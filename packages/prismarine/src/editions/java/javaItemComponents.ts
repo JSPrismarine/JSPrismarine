@@ -202,7 +202,7 @@ const bagOf = (components: JavaItemComponents): Record<string, unknown> => {
  * What a Java stack changes from its item's defaults, as a stack's plain data: the inverse of
  * {@link javaItemComponentsOf}, for a stack a Java client sends. A name or lore line that is a
  * translation rather than plain text, and a component the server keeps no field or bag entry for,
- * are left out. A container item's slots are read the same way.
+ * are left out. A container item's slots and a bundle's stacks are read the same way.
  * @param name - The stack's Bedrock identifier.
  * @param stack - The stack as the client sent it.
  * @param nameOf - The Bedrock identifier of a Java item network id, for the stacks a container item holds.
@@ -222,6 +222,9 @@ export const shownStackOfJava = (
     const contents = (components['minecraft:container'] ?? []).map((slot) =>
         slot === null ? null : shownStackOfJava(nameOf(slot.item), slot, nameOf)
     );
+    const bundle = (components['minecraft:bundle_contents'] ?? []).map((held) =>
+        shownStackOfJava(nameOf(held.item), held, nameOf)
+    );
     return {
         name,
         count,
@@ -230,6 +233,7 @@ export const shownStackOfJava = (
         ...(damage === undefined || damage <= 0 ? {} : { damage }),
         ...(enchantments.size === 0 ? {} : { enchantments }),
         ...(Object.keys(bag).length === 0 ? {} : { components: bag }),
-        ...(contents.some((slot) => slot !== null) ? { contents } : {})
+        ...(contents.some((slot) => slot !== null) ? { contents } : {}),
+        ...(bundle.length === 0 ? {} : { bundle })
     };
 };

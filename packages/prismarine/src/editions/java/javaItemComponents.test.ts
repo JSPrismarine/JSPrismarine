@@ -151,4 +151,30 @@ describe('shownStackOfJava', () => {
             contents: [null, { name: 'minecraft:diamond_sword', count: 5, damage: 2 }]
         });
     });
+
+    it("reads a bundle's stacks, newest first, naming each by its Bedrock identifier", () => {
+        expect(
+            shownStackOfJava(
+                'minecraft:bundle',
+                {
+                    item: 9,
+                    count: 1,
+                    components: {
+                        'minecraft:bundle_contents': [
+                            { item: 4, count: 1, components: { 'minecraft:damage': 2 } },
+                            { item: 5, count: 12 }
+                        ]
+                    }
+                },
+                (item) => (item === 4 ? 'minecraft:diamond_sword' : 'minecraft:stick')
+            )
+        ).toEqual({
+            name: 'minecraft:bundle',
+            count: 1,
+            bundle: [
+                { name: 'minecraft:diamond_sword', count: 1, damage: 2 },
+                { name: 'minecraft:stick', count: 12 }
+            ]
+        });
+    });
 });

@@ -315,6 +315,8 @@ export interface ShownStack {
     readonly components?: StackComponents;
     /** What a container item holds, one entry per slot and null for an empty one. */
     readonly contents?: readonly (ShownStack | null)[];
+    /** What a bundle holds, newest first, left out for an empty bundle. */
+    readonly bundle?: readonly ShownStack[];
 }
 
 /** What an entity holds and wears, by slot; a slot left out is empty. */
