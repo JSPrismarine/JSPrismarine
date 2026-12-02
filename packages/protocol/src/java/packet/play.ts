@@ -2381,3 +2381,34 @@ export const DisguisedChat = defineJavaPacket('Disguised Chat Message', 'play/cl
 export const DeleteChat = defineJavaPacket('Delete Message', 'play/clientbound/delete_chat', {
     signature: packedSignature
 });
+
+/**
+ * `Set Player Inventory Slot` (clientbound): one slot of the player's own inventory, numbered as
+ * the inventory numbers it rather than as a window does: the hotbar 0 to 8, the main inventory 9
+ * to 35, then the armor from the feet up and the offhand. Vanilla sends it for each slot a stack
+ * goes back into as a closing window returns what it held.
+ * @javaSource ClientboundSetPlayerInventoryPacket.STREAM_CODEC
+ */
+export const SetPlayerInventory = defineJavaPacket(
+    'Set Player Inventory Slot',
+    'play/clientbound/set_player_inventory',
+    {
+        slot: varInt,
+        item: itemStack
+    }
+);
+
+/**
+ * `Change Container Slot State`: the client turned one of an open crafter's nine slots off, or
+ * on again. `enabled` is the slot's new state, true for on.
+ * @javaSource ServerboundContainerSlotStateChangedPacket.write
+ */
+export const ContainerSlotStateChanged = defineJavaPacket(
+    'Change Container Slot State',
+    'play/serverbound/container_slot_state_changed',
+    {
+        slot: varInt,
+        window: varInt,
+        enabled: bool
+    }
+);

@@ -194,7 +194,9 @@ import {
     PlayResourcePackPop,
     PlayResourcePackPush,
     PlayResourcePackResponse,
-    UseItemOn
+    UseItemOn,
+    SetPlayerInventory,
+    ContainerSlotStateChanged
 } from './play';
 import { PingRequest, PongResponse, StatusRequest, StatusResponse } from './status';
 
@@ -1125,7 +1127,9 @@ const SAMPLES: readonly Sample[] = [
         emptyBlockMask: [0, 1, 2],
         skyLight: [Buffer.alloc(2048, 0xff)],
         blockLight: []
-    })
+    }),
+    sample(SetPlayerInventory, { slot: 3, item: { item: 5, count: 2 } }, { slot: 40, item: null }),
+    sample(ContainerSlotStateChanged, { slot: 4, window: 2, enabled: false })
 ];
 
 describe('every Java packet goes both ways', () => {

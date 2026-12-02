@@ -274,6 +274,7 @@
         "ClientboundSetHealthPacket.STREAM_CODEC": "net/minecraft/network/protocol/game/ClientboundSetHealthPacket.STREAM_CODEC",
         "ClientboundSetHeldSlotPacket.STREAM_CODEC": "net/minecraft/network/protocol/game/ClientboundSetHeldSlotPacket.STREAM_CODEC",
         "ClientboundSetObjectivePacket.STREAM_CODEC": "net/minecraft/network/protocol/game/ClientboundSetObjectivePacket.STREAM_CODEC",
+        "ClientboundSetPlayerInventoryPacket.STREAM_CODEC": "net/minecraft/network/protocol/game/ClientboundSetPlayerInventoryPacket.STREAM_CODEC",
         "ClientboundSetScorePacket.STREAM_CODEC": "net/minecraft/network/protocol/game/ClientboundSetScorePacket.STREAM_CODEC",
         "ClientboundSetSimulationDistancePacket.STREAM_CODEC": "net/minecraft/network/protocol/game/ClientboundSetSimulationDistancePacket.STREAM_CODEC",
         "ClientboundSetSubtitleTextPacket.STREAM_CODEC": "net/minecraft/network/protocol/game/ClientboundSetSubtitleTextPacket.STREAM_CODEC",
@@ -972,6 +973,7 @@
         "ServerboundContainerButtonClickPacket.STREAM_CODEC": "net/minecraft/network/protocol/game/ServerboundContainerButtonClickPacket.STREAM_CODEC",
         "ServerboundContainerClickPacket.STREAM_CODEC": "net/minecraft/network/protocol/game/ServerboundContainerClickPacket.STREAM_CODEC",
         "ServerboundContainerClosePacket.STREAM_CODEC": "net/minecraft/network/protocol/game/ServerboundContainerClosePacket.STREAM_CODEC",
+        "ServerboundContainerSlotStateChangedPacket.write": "net/minecraft/network/protocol/game/ServerboundContainerSlotStateChangedPacket.write(Lnet/minecraft/network/FriendlyByteBuf;)V",
         "ServerboundCustomPayloadPacket.STREAM_CODEC": "net/minecraft/network/protocol/common/ServerboundCustomPayloadPacket.STREAM_CODEC",
         "ServerboundEditBookPacket.STREAM_CODEC": "net/minecraft/network/protocol/game/ServerboundEditBookPacket.STREAM_CODEC",
         "ServerboundFinishConfigurationPacket.STREAM_CODEC": "net/minecraft/network/protocol/configuration/ServerboundFinishConfigurationPacket.STREAM_CODEC",
@@ -1792,6 +1794,9 @@
             "26.3": "sha256:02b690ea76f2cc1ac9bb506cc8711a8bd5b2482681d49c078bc8afd7596bcb4a",
             "26.4-pre-1": "sha256:02b690ea76f2cc1ac9bb506cc8711a8bd5b2482681d49c078bc8afd7596bcb4a"
         },
+        "net/minecraft/network/protocol/game/ClientboundSetPlayerInventoryPacket.STREAM_CODEC": {
+            "26.3": "sha256:9310c4d15e0c8c3e90272f816462fbe1f8393db923a1115f218ddf9a73a9dace"
+        },
         "net/minecraft/network/protocol/game/ClientboundSetScorePacket.STREAM_CODEC": {
             "26.3": "sha256:630c5668b4adffa326895a7fb41e3ccd8fb1b795d46e3a0c0a361b924027c26a",
             "26.4-pre-1": "sha256:630c5668b4adffa326895a7fb41e3ccd8fb1b795d46e3a0c0a361b924027c26a"
@@ -1902,6 +1907,9 @@
         },
         "net/minecraft/network/protocol/game/ServerboundContainerClosePacket.STREAM_CODEC": {
             "26.3": "sha256:73b6da9c4af860a7d7dc588efa4f64a59e0ae5f840b0469a8c97c22e9b3bd7be"
+        },
+        "net/minecraft/network/protocol/game/ServerboundContainerSlotStateChangedPacket.write(Lnet/minecraft/network/FriendlyByteBuf;)V": {
+            "26.3": "sha256:794774ce3e8d1acc1e93a5d06f411085b8a8fa9ade3096fc663513c51c2281f9"
         },
         "net/minecraft/network/protocol/game/ServerboundEditBookPacket.STREAM_CODEC": {
             "26.3": "sha256:fdc08a774d5bafaeae7049520202a12e2511ba4394beb30aeffaf9343d71e8de"
