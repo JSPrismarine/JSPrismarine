@@ -2,8 +2,8 @@
  * The Java screen a block's window opens as: the menu type a client draws, and the title vanilla
  * gives it.
  *
- * The storage screens, the cooking stations, the brewing stand, the crafting table, the
- * enchanting table, the anvil, the grindstone and the loom are here, whose window is the block's or
+ * The storage screens, the cooking stations, the brewing stand, the crafter, the crafting table,
+ * the enchanting table, the anvil, the grindstone and the loom are here, whose window is the block's or
  * the player's slots above the player's own inventory. Every other workstation lays out slots and properties of its own, and
  * opens nothing for a Java client yet
  * ([#3769](https://github.com/JSPrismarine/JSPrismarine/issues/3769)).
@@ -55,6 +55,7 @@ const STORAGE_TITLES: Readonly<Record<string, string>> = {
  * @javaSee AnvilBlock.CONTAINER_TITLE
  * @javaSee GrindstoneBlock.CONTAINER_TITLE
  * @javaSee LoomBlock.CONTAINER_TITLE
+ * @javaSee CrafterBlockEntity.DEFAULT_NAME
  * @param identifier - The block the window is open on.
  * @param screen - The screen the server opened it as.
  * @param slots - How many slots the block shows: 54 for a double chest.
@@ -95,6 +96,8 @@ export const javaScreenOf = (identifier: string, screen: WindowTypes, slots: num
             return { menu: 'minecraft:generic_3x3', title: 'container.dispenser' };
         case WindowTypes.DROPPER:
             return { menu: 'minecraft:generic_3x3', title: 'container.dropper' };
+        case WindowTypes.CRAFTER:
+            return { menu: 'minecraft:crafter_3x3', title: 'container.crafter' };
         default:
             return undefined;
     }

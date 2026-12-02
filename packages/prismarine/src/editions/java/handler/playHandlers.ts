@@ -22,6 +22,7 @@ import {
     ChatSessionUpdate,
     ClientCommand,
     ContainerButtonClick,
+    ContainerSlotStateChanged,
     RenameItem,
     SelectTrade,
     ContainerClick,
@@ -529,6 +530,20 @@ export const PLAY_HANDLERS: readonly JavaPacketHandler[] = [
                 javaSwapHandsIntentOf(action.status),
             // Only the block statuses are numbered for an answer, whether the server acted on them or not.
             sequence: isBlockStatus(action.status) ? action.sequence : undefined
+        };
+    }),
+    // A slot of the open crafter turned off or on. The packet names the crafter by its window, so a
+    // window that is not the open crafter's toggles nothing.
+    // @javaSee ServerGamePacketListenerImpl.handleContainerSlotStateChanged
+    intentHandler(ContainerSlotStateChanged, ({ slot, window, enabled }, context) => {
+        const open = inWorld(context, ContainerSlotStateChanged).session.getOpenBlockContainer();
+        if (open?.windowId !== window || open.screen !== WindowTypes.CRAFTER) return undefined;
+        const { position } = open;
+        return {
+            kind: 'toggleCrafterSlot',
+            position: { x: position.getX(), y: position.getY(), z: position.getZ() },
+            slot,
+            disabled: !enabled
         };
     })
 ];

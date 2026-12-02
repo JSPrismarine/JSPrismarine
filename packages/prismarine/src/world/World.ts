@@ -107,6 +107,8 @@ import { currentTickWaitTracker } from './TickWaits';
 import { ChunkTickets } from './ChunkTickets';
 import { isPortalBlock } from './portal/rules';
 import { BrewingStand, Furnace } from '../blockentity/BlockEntities';
+import { blockEntityRecord } from '../blockentity/contentRecord';
+import { crafterScreenData, disabledSlotsOf } from '../inventory/crafterSlots';
 import { bottlesDiffer, brewingBottlesOf, brewingScreenData, tickBrewingStand } from './brewing';
 import { furnaceScreenData, takeFurnaceExperience, tickFurnace } from './cooking';
 import { tickInhabitedTime } from './inhabitedTime';
@@ -1167,9 +1169,9 @@ export class World implements Service {
     }
 
     /**
-     * What the screen of the furnace or brewing stand at a position shows, by property id, read
-     * from its block entity in a loaded chunk. Undefined for any other block, or one whose chunk is
-     * not loaded.
+     * What the screen of the furnace, brewing stand or crafter at a position shows, by property
+     * id, read from its block entity in a loaded chunk. Undefined for any other block, or one whose
+     * chunk is not loaded. A crafter with no block entity yet has every slot on.
      *
      * @param at - The block.
      */
@@ -1177,9 +1179,13 @@ export class World implements Service {
         const x = at.getX();
         const y = at.getY();
         const z = at.getZ();
-        const blockEntity = this.getLoadedChunk(x >> 4, z >> 4)?.getBlockEntity(x, y, z);
+        const chunk = this.getLoadedChunk(x >> 4, z >> 4);
+        const blockEntity = chunk?.getBlockEntity(x, y, z);
         if (blockEntity instanceof Furnace) return furnaceScreenData(blockEntity);
         if (blockEntity instanceof BrewingStand) return brewingScreenData(blockEntity);
+        if (chunk?.getBlock(x, y, z).name === 'minecraft:crafter') {
+            return crafterScreenData(disabledSlotsOf(blockEntity ? blockEntityRecord(blockEntity.toNBT()) : undefined));
+        }
         return undefined;
     }
 

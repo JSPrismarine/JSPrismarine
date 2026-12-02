@@ -29,6 +29,7 @@ import {
     WIN_GAME,
     ClientCommand,
     ContainerButtonClick,
+    ContainerSlotStateChanged,
     JavaEntityDataSerializer,
     RenameItem,
     SelectTrade,
@@ -229,11 +230,13 @@ interface Handled {
  * Runs a play handler for a survival player in the world, as the connection runs it, and returns
  * what it did once its queued work settled, or undefined when no handler reads the packet.
  * @param rollingCredits - Whether the player's end credits are rolling.
+ * @param open - The block container the player has open, if any.
  */
 const handledOf = async <D extends JavaPacketDefinition>(
     definition: D,
     payload: JavaPayload<D>,
-    rollingCredits = false
+    rollingCredits = false,
+    open?: OpenBlockContainer
 ): Promise<Handled | undefined> => {
     const handler = handlerOf(pathOf(definition));
     if (handler === undefined) return undefined;
@@ -243,7 +246,7 @@ const handledOf = async <D extends JavaPacketDefinition>(
     const session = stub<PlayerSession>({
         getPlayer: () => stub<ReturnType<PlayerSession['getPlayer']>>({ gamemode: Gametype.SURVIVAL }),
         pendingCreditsArrival: () => (rollingCredits ? stub<Arrival>({}) : undefined),
-        getOpenBlockContainer: () => undefined,
+        getOpenBlockContainer: () => open,
         sendInventory: async () => {},
         released: (sent) => void sent,
         getServer: () =>
@@ -312,6 +315,22 @@ const decoded = <D extends JavaPacketDefinition>(
     expected,
     ...(answers === undefined ? {} : { answers }),
     handle: () => handledOf(definition, payload, rollingCredits)
+});
+
+/** A packet that names the window it acts in, decoded while the player has `open` open. */
+const decodedInWindow = <D extends JavaPacketDefinition>(
+    definition: D,
+    variant: string,
+    payload: JavaPayload<D>,
+    open: OpenBlockContainer,
+    expected: Readonly<Record<string, unknown>>
+): Need => ({
+    kind: 'decoded',
+    path: pathOf(definition),
+    variant,
+    payloadKey: JSON.stringify(payload),
+    expected,
+    handle: () => handledOf(definition, payload, false, open)
 });
 
 const playerAction = (
@@ -1337,7 +1356,20 @@ const BEHAVIORS: readonly Behavior[] = [
                 { window: 1, button: 0 },
                 { kind: 'pressContainerButton' }
             ),
-            read('play/serverbound/container_slot_state_changed')
+            decodedInWindow(
+                ContainerSlotStateChanged,
+                "turn an open crafter's slot off",
+                { slot: 4, window: 2, enabled: false },
+                {
+                    windowId: 2,
+                    position: stub<OpenBlockContainer['position']>({ getX: () => 3, getY: () => 64, getZ: () => 5 }),
+                    identifier: 'minecraft:crafter',
+                    screen: WindowTypes.CRAFTER,
+                    inputs: [],
+                    bookshelfPower: 0
+                },
+                { kind: 'toggleCrafterSlot', slot: 4, disabled: true }
+            )
         ]
     },
     {

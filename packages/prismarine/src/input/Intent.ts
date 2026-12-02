@@ -501,7 +501,8 @@ export const Intents = {
     releaseItem: { lane: 'input' },
     // The screens' requests read the block they name; none of them is stored yet.
     damageAnvil: { lane: 'read' },
-    toggleCrafterSlot: { lane: 'read' },
+    // Writes the crafter's block entity, which every player at the crafter is shown.
+    toggleCrafterSlot: { lane: 'input' },
     useLabTable: { lane: 'read' },
     // Writes the player's recipe book settings, which the record saves.
     setRecipeBook: { lane: 'input' },

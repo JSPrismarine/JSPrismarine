@@ -571,8 +571,14 @@ export class BedrockPresenter implements SessionPresenter {
      */
     public async showAnvilResult(): Promise<void> {}
 
-    /** Sends one `ContainerSetData` per property, which is how a progress bar moves. */
+    /**
+     * Sends one `ContainerSetData` per property, which is how a progress bar moves. A crafter's
+     * slots that are off go out as no property: a Bedrock client draws them from the crafter's
+     * block entity, whose change the pinned servers send instead.
+     * @bdsSee toggle-crafter-slot
+     */
     public async showContainerData(window: OpenBlockContainer, properties: ReadonlyMap<number, number>): Promise<void> {
+        if (window.screen === WindowTypes.CRAFTER) return;
         await Promise.all(
             [...properties].map(([id, value]) => {
                 const packet = new ContainerSetDataPacket();

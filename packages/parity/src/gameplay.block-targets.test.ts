@@ -5,7 +5,6 @@ import DamageAnvilHandler from '@jsprismarine/prismarine/input/handlers/DamageAn
 import type { SessionContext } from '@jsprismarine/prismarine/player/context/HandlerContext';
 import UseLabTableHandler from '@jsprismarine/prismarine/input/handlers/UseLabTableHandler';
 import TurnLecternPageHandler from '@jsprismarine/prismarine/input/handlers/TurnLecternPageHandler';
-import ToggleCrafterSlotHandler from '@jsprismarine/prismarine/input/handlers/ToggleCrafterSlotHandler';
 import EditStructureBlockHandler from '@jsprismarine/prismarine/input/handlers/EditStructureBlockHandler';
 import UseStructureBlockHandler from '@jsprismarine/prismarine/input/handlers/UseStructureBlockHandler';
 import type PlayerSession from '@jsprismarine/prismarine/player/PlayerSession';
@@ -43,8 +42,9 @@ import { reportParityCases } from './trackerCases.ts';
  * The row reads those calls out of the pinned jar, so a Java version that drops or reorders a
  * check fails it.
  *
- * On the server's side `blockTargetRejection` is where the rule lives, and the six read-lane
- * handlers that name a block go through it. The row runs it and each handler against a real
+ * On the server's side `blockTargetRejection` is where the rule lives, and the five read-lane
+ * handlers that name a block go through it, as does the crafter's slot toggle, which writes and so
+ * runs in the input lane. The row runs it and each handler against a real
  * `World` with one chunk in memory: a position in reach in a chunk that is not loaded is dropped
  * and no chunk is read from the provider, a position out of reach is dropped before the world is
  * asked, and the same packet aimed at the block in the loaded chunk goes ahead.
@@ -128,16 +128,6 @@ const HANDLERS: readonly {
                     page: 1,
                     totalPages: 3
                 },
-                context
-            )
-    },
-    {
-        packet: 'PlayerToggleCrafterSlotRequestPacket',
-        block: 'minecraft:crafter',
-        at: new BlockPosition(2, 64, 3),
-        handle: (position, context) =>
-            new ToggleCrafterSlotHandler().handle(
-                { kind: 'toggleCrafterSlot', position: plain(position), slot: 4, disabled: true },
                 context
             )
     },

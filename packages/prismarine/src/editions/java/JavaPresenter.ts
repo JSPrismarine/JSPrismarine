@@ -188,6 +188,7 @@ import {
     BREWING_DATA_FUEL_TOTAL
 } from '../../world/brewing';
 import { FURNACE_DATA_BURN_DURATION, FURNACE_DATA_BURN_REMAINING, FURNACE_DATA_COOK_TICKS } from '../../world/cooking';
+import { CRAFTER_SLOTS } from '../../inventory/crafterSlots';
 import { SLEEP_STATUS_MESSAGES, SPAWN_SET_MESSAGE } from '../../world/sleeping';
 import { shownEntityStateOf } from '../../player/presenter/shownEntityState';
 import type { Metadata } from '@jsprismarine/protocol/bedrock/wire/structures/Metadata';
@@ -359,14 +360,23 @@ const JAVA_BREWING_PROPERTIES: ReadonlyMap<number, number> = new Map([
 const JAVA_BREW_TOTAL = 2;
 
 /**
+ * A crafter's slots by the data slots a Java crafter menu shows them in: slot `n` is data slot `n`,
+ * 1 while the slot is off.
+ * @javaSee CrafterMenu.isSlotDisabled
+ */
+const JAVA_CRAFTER_PROPERTIES: ReadonlyMap<number, number> = new Map(
+    Array.from({ length: CRAFTER_SLOTS }, (_, slot) => [slot, slot])
+);
+
+/**
  * How a Java menu with properties numbers them, and the total its progress arrow is a fraction
  * of, which the block does not report and the client is told once.
  */
 interface JavaMenuData {
     /** The menu's id of each property, by the id the block reports it under. */
     readonly properties: ReadonlyMap<number, number>;
-    /** The menu's property for the total, and the total. */
-    readonly total: { readonly property: number; readonly value: number };
+    /** The menu's property for the total, and the total, for a menu with a progress arrow. */
+    readonly total?: { readonly property: number; readonly value: number };
 }
 
 /**
@@ -395,7 +405,8 @@ const JAVA_MENU_DATA: ReadonlyMap<WindowTypes, JavaMenuData> = new Map([
     [
         WindowTypes.BREWING_STAND,
         { properties: JAVA_BREWING_PROPERTIES, total: { property: JAVA_BREW_TOTAL, value: BREW_TICKS } }
-    ]
+    ],
+    [WindowTypes.CRAFTER, { properties: JAVA_CRAFTER_PROPERTIES }]
 ]);
 
 /** The player's own inventory window, which the client always has. */
@@ -1514,8 +1525,9 @@ export class JavaPresenter implements SessionPresenter {
     }
 
     /**
-     * Sends `Set Container Property` for each property of the open cooking station or brewing
-     * stand under the Java menu's id, and the total its arrow is a fraction of the first time.
+     * Sends `Set Container Property` for each property of the open cooking station, brewing stand
+     * or crafter under the Java menu's id, and the total a station's arrow is a fraction of the
+     * first time.
      */
     public async showContainerData(window: OpenBlockContainer, properties: ReadonlyMap<number, number>): Promise<void> {
         const open = this.openScreen;
@@ -1525,7 +1537,7 @@ export class JavaPresenter implements SessionPresenter {
             const property = menu.properties.get(id);
             if (property !== undefined) this.send(ContainerSetData, { window: open.window, property, value });
         }
-        if (open.totalShown !== true) {
+        if (menu.total !== undefined && open.totalShown !== true) {
             open.totalShown = true;
             this.send(ContainerSetData, { window: open.window, ...menu.total });
         }

@@ -31,6 +31,8 @@ import { otherViewersOf, windowBlockOf } from '../../inventory/containerViewers'
 import { INVENTORY_RESULT_SLOT, inventoryWindow } from '../../inventory/inventoryWindow';
 import type { InventorySlot, WindowGrid } from '../../inventory/inventoryWindow';
 import { isStorageScreen, storageWindow } from '../../inventory/storageWindow';
+import { crafterDisabledSlotsAt } from '../../inventory/crafterSlots';
+import { crafterWindow } from '../../inventory/crafterWindow';
 import { WORKBENCH_OWN_SLOTS_FROM_END, WORKBENCH_RESULT_SLOT, workbenchWindow } from '../../inventory/workbenchWindow';
 import type { StorageSlot } from '../../inventory/storageWindow';
 import { isBrewingFuelItem, isBrewingReagent, isBrewingStand, isPotionInput } from '../../world/brewing';
@@ -668,8 +670,8 @@ export default class ClickContainerHandler implements IntentHandler<'clickContai
     }
 
     /**
-     * The window a block's screen is laid out as, for a storage block, a cooking station or a
-     * brewing stand, or undefined for a screen whose clicks are not applied yet.
+     * The window a block's screen is laid out as, for a storage block, a crafter, a cooking station
+     * or a brewing stand, or undefined for a screen whose clicks are not applied yet.
      */
     private blockWindowOf(
         session: PlayerSession,
@@ -678,6 +680,9 @@ export default class ClickContainerHandler implements IntentHandler<'clickContai
     ): ClickWindow<StorageSlot> | undefined {
         const inventory = session.getPlayer().getInventory();
         if (isStorageScreen(open.screen)) return storageWindow(open.identifier, block, inventory);
+        if (open.screen === WindowTypes.CRAFTER) {
+            return crafterWindow(block, inventory, crafterDisabledSlotsAt(session, windowBlockOf(open)));
+        }
         const content = session.getServer().getContent();
         if (isBrewingStand(open.identifier)) {
             const stack = (item: Item) => ({ identifier: item.getName(), meta: item.meta });

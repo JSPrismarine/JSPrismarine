@@ -326,6 +326,8 @@
         "CoralBlock.scanForWater": "net/minecraft/world/level/block/CoralBlock.scanForWater(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;)Z",
         "CoralBlock.tick": "net/minecraft/world/level/block/CoralBlock.tick(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/util/RandomSource;)V",
         "CrafterBlock.getStateForPlacement": "net/minecraft/world/level/block/CrafterBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;",
+        "CrafterBlockEntity.setSlotState": "net/minecraft/world/level/block/entity/CrafterBlockEntity.setSlotState(IZ)V",
+        "CrafterMenu.quickMoveStack": "net/minecraft/world/inventory/CrafterMenu.quickMoveStack(Lnet/minecraft/world/entity/player/Player;I)Lnet/minecraft/world/item/ItemStack;",
         "Creaking.checkCanMove": "net/minecraft/world/entity/monster/creaking/Creaking.checkCanMove()Z",
         "Creeper.explodeCreeper": "net/minecraft/world/entity/monster/Creeper.explodeCreeper()V",
         "CropBlock.canSurvive": "net/minecraft/world/level/block/CropBlock.canSurvive(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;)Z",
@@ -4089,6 +4091,9 @@
         "net/minecraft/world/inventory/ChestMenu.quickMoveStack(Lnet/minecraft/world/entity/player/Player;I)Lnet/minecraft/world/item/ItemStack;": {
             "26.3": "sha256:0e78f2b8d721cc8aca8a203111503d23e999fa21321c0b084eb928c6ba6387cb"
         },
+        "net/minecraft/world/inventory/CrafterMenu.quickMoveStack(Lnet/minecraft/world/entity/player/Player;I)Lnet/minecraft/world/item/ItemStack;": {
+            "26.3": "sha256:249c1944b3808b12f63682aaa5fa07e58389987c99a9eb1e6070a731c06ecd32"
+        },
         "net/minecraft/world/inventory/EnchantmentMenu.getEnchantmentList(Lnet/minecraft/core/RegistryAccess;Lnet/minecraft/world/item/ItemStack;II)Ljava/util/List;": {
             "26.3": "sha256:a44bcd12d2435f3c93e28f947904ee930d787d0b7870a66afe1981940ba2ef49"
         },
@@ -4738,6 +4743,9 @@
         "net/minecraft/world/level/block/entity/CommandBlockEntity.scheduleTick()V": {
             "26.3": "sha256:50d4e305f1cc51b1c242bd376e33af7db205925e970a5edf3f80408a3fa74d04",
             "26.4-pre-1": "sha256:50d4e305f1cc51b1c242bd376e33af7db205925e970a5edf3f80408a3fa74d04"
+        },
+        "net/minecraft/world/level/block/entity/CrafterBlockEntity.setSlotState(IZ)V": {
+            "26.3": "sha256:34b4265d86acc8f680cd42a6410090cb12e08a06c48ad8e9a7f39117e2629eac"
         },
         "net/minecraft/world/level/block/entity/SignBlockEntity.getSlotPlayerIsFacing(Lnet/minecraft/world/entity/player/Player;)Lnet/minecraft/world/level/block/entity/SignTextSlot;": {
             "26.3": "sha256:c1c6fe8e5163e23ca61b44474c574870716063f29f98294161c09b09e05ca8b8"
