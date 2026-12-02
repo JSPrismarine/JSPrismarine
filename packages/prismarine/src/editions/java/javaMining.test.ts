@@ -8,7 +8,8 @@ import {
     javaBreakSpeedOf,
     javaCrackBreakerOf,
     javaDropIntentOf,
-    javaMiningIntentOf
+    javaMiningIntentOf,
+    javaStabIntentOf
 } from './javaMining';
 
 const dig = (status: PlayerActionStatus) => ({ status, position: { x: 1, y: -60, z: -2 }, face: 1, sequence: 4 });
@@ -83,5 +84,12 @@ describe('javaCrackBreakerOf', () => {
             expect(javaCrackBreakerOf(x, y, z)).toBe(javaCrackBreakerOf(x, y, z));
         }
         expect(javaCrackBreakerOf(1, -60, -2)).not.toBe(javaCrackBreakerOf(1, -60, -3));
+    });
+});
+
+describe('javaStabIntentOf', () => {
+    it('decodes a stab, and no other status', () => {
+        expect(javaStabIntentOf(PlayerActionStatus.Stab)).toEqual({ kind: 'stab' });
+        expect(javaStabIntentOf(PlayerActionStatus.ReleaseUseItem)).toBeUndefined();
     });
 });

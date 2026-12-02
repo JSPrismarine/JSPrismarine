@@ -65,6 +65,7 @@ describe('input/Intent', () => {
             'setSneaking',
             'setSprinting',
             'setViewDistance',
+            'stab',
             'swapHands',
             'toggleCrafterSlot',
             'turnLecternPage',

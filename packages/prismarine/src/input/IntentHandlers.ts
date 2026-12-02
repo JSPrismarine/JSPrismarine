@@ -63,6 +63,7 @@ import UseLabTableHandler from './handlers/UseLabTableHandler';
 import UseStructureBlockHandler from './handlers/UseStructureBlockHandler';
 import PlaceRecipeHandler from './handlers/PlaceRecipeHandler';
 import SeeRecipeHandler from './handlers/SeeRecipeHandler';
+import StabHandler from './handlers/StabHandler';
 
 /**
  * The built-in handler of every intent kind, which `IntentHandlerRegistry.enable` registers. A
@@ -133,5 +134,6 @@ export {
     UseLabTableHandler,
     UseStructureBlockHandler,
     PlaceRecipeHandler,
-    SeeRecipeHandler
+    SeeRecipeHandler,
+    StabHandler
 };

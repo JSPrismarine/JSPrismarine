@@ -1405,7 +1405,7 @@ const BEHAVIORS: readonly Behavior[] = [
                 }
             ),
             playerAction(PlayerActionStatus.ReleaseUseItem, 'release a used item', { kind: 'releaseItem' }),
-            playerAction(PlayerActionStatus.Stab, 'stab'),
+            playerAction(PlayerActionStatus.Stab, 'stab', { kind: 'stab' }),
             shown(
                 'play/clientbound/cooldown',
                 "a shield's cooldown",

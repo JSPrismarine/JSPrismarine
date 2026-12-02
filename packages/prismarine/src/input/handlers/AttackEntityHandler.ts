@@ -3,12 +3,11 @@ import { Gametype } from '@jsprismarine/minecraft';
 import { CREATIVE_REACH, meleeAttack, SURVIVAL_REACH } from '../../entity/Combat';
 import { EXHAUSTION } from '../../entity/playerHunger';
 import PlayerAttackEntityEvent from '../../events/player/PlayerAttackEntityEvent';
-import { Item } from '../../item/Item';
 import type { InputContext } from '../../player/context/HandlerContext';
 import type { Intent } from '../Intent';
 import type { IntentHandler } from '../IntentHandler';
 import { canCriticalAttack } from '../../entity/criticalHit';
-import { effectAttackDamage } from '../../entity/effectAttackDamage';
+import { playerAttackDamage } from './playerAttackDamage';
 
 /**
  * What sprinting is worth in knockback levels.
@@ -53,10 +52,7 @@ export default class AttackEntityHandler implements IntentHandler<'attackEntity'
         const landed = meleeAttack(attacker, target, {
             reach: player.gamemode === Gametype.CREATIVE ? CREATIVE_REACH : SURVIVAL_REACH,
 
-            // What they are holding, not their attack attribute: in vanilla the weapon *is*
-            // the number, and an empty hand is one point rather than none. Strength and
-            // weakness move the attack damage attribute, which Java keeps at 0 or more.
-            damage: Math.max(0, (held ?? Item.air()).getAttackDamage() + effectAttackDamage(player.getStatusEffects())),
+            damage: playerAttackDamage(player),
 
             // Falling, and actually descending: a player on the way up through a jump is off
             // the ground too, and vanilla does not let them crit from there.
