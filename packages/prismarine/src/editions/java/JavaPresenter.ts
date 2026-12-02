@@ -455,8 +455,20 @@ export const javaFieldIndex = (
 const VILLAGER_DATA_FIELDS = ['Villager.DATA_VILLAGER_DATA', 'ZombieVillager.DATA_VILLAGER_DATA'] as const;
 
 /**
- * An entity's state as Java's entity data: the shared flags byte and the pose, then the bed, the
- * beam and the villager data the state carries and the type has fields for.
+ * The fields that say a mob is a baby, one for each class that declares its own. A Java client
+ * draws a baby's model, which is not the adult's scaled down, only from this field: Bedrock's
+ * smaller `minecraft:scale` reaches it as nothing.
+ */
+const BABY_FIELDS = [
+    'AgeableMob.DATA_BABY_ID',
+    'Zombie.DATA_BABY_ID',
+    'Piglin.DATA_BABY_ID',
+    'Zoglin.DATA_BABY_ID'
+] as const;
+
+/**
+ * An entity's state as Java's entity data: the shared flags byte and the pose, whether it is a
+ * baby, then the bed, the beam and the villager data the state carries and the type has fields for.
  * @param state - The state.
  * @param javaType - The Java entity type the client was shown, such as `minecraft:villager`,
  * which says where each field goes. Without one, nothing is sent.
@@ -486,6 +498,11 @@ export const javaEntityDataOf = (state: ShownEntityState, javaType: string | und
         entries.push({ index: flagsAt, serializer: JavaEntityDataSerializer.Byte, value: flags });
     const poseAt = javaFieldIndex(javaType, 'Entity.DATA_POSE', JavaEntityDataSerializer.Pose);
     if (poseAt !== undefined) entries.push({ index: poseAt, serializer: JavaEntityDataSerializer.Pose, value: pose });
+    const babyAt = BABY_FIELDS.map((field) => javaFieldIndex(javaType, field, JavaEntityDataSerializer.Boolean)).find(
+        (index) => index !== undefined
+    );
+    if (babyAt !== undefined)
+        entries.push({ index: babyAt, serializer: JavaEntityDataSerializer.Boolean, value: state.baby === true });
     // The bed an entity that has lain in one lies in, which only a living entity has a field for.
     const bedAt = javaFieldIndex(javaType, 'LivingEntity.SLEEPING_POS_ID', JavaEntityDataSerializer.OptionalBlockPos);
     if (state.bed !== undefined && bedAt !== undefined)
@@ -502,12 +519,25 @@ export const javaEntityDataOf = (state: ShownEntityState, javaType: string | und
     return entries;
 };
 
+/** No flags, standing and grown, which a Java client draws a new entity with. */
+const NEW_ENTITY_STATE: ShownEntityState = {
+    onFire: false,
+    sneaking: false,
+    sprinting: false,
+    swimming: false,
+    invisible: false,
+    gliding: false,
+    sleeping: false,
+    baby: false
+};
+
 /**
- * What a client is told of an entity it has just been shown, as {@link JavaPresenter.showEntityState}
- * compares it: no flags and standing, which a client draws a new entity with, so a state that is
- * no more than that needs no send.
+ * What a client is told of an entity of a Java type it has just been shown, as
+ * {@link JavaPresenter.showEntityState} compares it: {@link NEW_ENTITY_STATE}, so a state that is
+ * no more than that needs no send. Which fields the type has decides how many values that is.
  */
-const NEW_ENTITY_DATA = JSON.stringify([0, 0]);
+const newEntityDataOf = (javaType: string | undefined): string =>
+    JSON.stringify(javaEntityDataOf(NEW_ENTITY_STATE, javaType).map(({ value }) => value));
 
 /**
  * A villager's data by the ids a Java client knows its type and its profession by, or undefined
@@ -1099,10 +1129,11 @@ export class JavaPresenter implements SessionPresenter {
      * fields by.
      */
     public async showEntityState(runtimeId: bigint, state: ShownEntityState): Promise<void> {
-        const entries = javaEntityDataOf(state, this.javaTypes.get(runtimeId));
+        const javaType = this.javaTypes.get(runtimeId);
+        const entries = javaEntityDataOf(state, javaType);
         if (entries.length === 0) return;
         const shown = JSON.stringify(entries.map(({ value }) => value));
-        if ((this.entityData.get(runtimeId) ?? NEW_ENTITY_DATA) === shown) return;
+        if ((this.entityData.get(runtimeId) ?? newEntityDataOf(javaType)) === shown) return;
         this.entityData.set(runtimeId, shown);
         this.send(SetEntityData, { entityId: Number(runtimeId), entries });
     }

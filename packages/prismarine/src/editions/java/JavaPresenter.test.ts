@@ -62,8 +62,12 @@ const standingState = {
     swimming: false,
     invisible: false,
     gliding: false,
-    sleeping: false
+    sleeping: false,
+    baby: false
 };
+
+/** Where a zombie keeps whether it is a baby, which every state sent to one carries. */
+const ZOMBIE_BABY = ENTITY_DATA.fieldOf('minecraft:zombie', 'Zombie.DATA_BABY_ID')?.index;
 
 /** A view centered on chunk `x`, `z`, as the session centers one. */
 const viewAt = (x: number, z: number) => ({ x, z, block: { x: x * 16, y: 64, z: z * 16 }, distance: 8 });
@@ -953,7 +957,8 @@ describe('JavaPresenter', () => {
             swimming: false,
             invisible: false,
             gliding: false,
-            sleeping: false
+            sleeping: false,
+            baby: false
         };
         const villager = { type: 'minecraft:desert', profession: 'minecraft:none', level: 1 };
 
@@ -1021,6 +1026,7 @@ describe('JavaPresenter', () => {
             ...standingState,
             onFire: true,
             sleeping: true,
+            baby: true,
             bed: { x: 0, y: 64, z: 0 },
             beam: { x: 0, y: 128, z: 0 },
             villager: { type: 'minecraft:plains', profession: 'minecraft:butcher', level: 2 }
@@ -1079,6 +1085,48 @@ describe('JavaPresenter', () => {
         expect(sentTo('ExperienceOrb.DATA_VALUE')).toContain('minecraft:experience_orb');
         expect(sentTo(SKIN_PARTS_FIELD)).toContain('minecraft:mannequin');
         expect(sentTo('FireworkRocketEntity.DATA_SHOT_AT_ANGLE')).toContain('minecraft:firework_rocket');
+        expect(sentTo('AgeableMob.DATA_BABY_ID')).toContain('minecraft:pig');
+        expect(sentTo('Zombie.DATA_BABY_ID')).toContain('minecraft:husk');
+        expect(sentTo('Piglin.DATA_BABY_ID')).toContain('minecraft:piglin');
+        expect(sentTo('Zoglin.DATA_BABY_ID')).toContain('minecraft:zoglin');
+    });
+
+    it('marks a baby as one, sends nothing for an adult, and sends the change once it grows up', async () => {
+        const { sent, java } = presenter();
+        const babyAt = ENTITY_DATA.fieldOf('minecraft:zombie', 'Zombie.DATA_BABY_ID')?.index;
+        expect(babyAt).toBeTypeOf('number');
+
+        await java.showEntity({
+            ...shownAs(9n, 'minecraft:zombie'),
+            describe: () => ({
+                type: 'minecraft:zombie',
+                feet: { x: 0, y: 64, z: 0 },
+                yaw: 0,
+                pitch: 0,
+                headYaw: 0,
+                state: { ...standingState, baby: true }
+            })
+        });
+        // A grown zombie is what a client draws a new one as, so it is told nothing.
+        await java.showEntity(shownAs(10n, 'minecraft:zombie'));
+        await java.showEntityState(10n, standingState);
+        await java.showEntityState(9n, standingState);
+
+        const babies = sent.flatMap(({ value }) =>
+            isRecord(value) && Array.isArray(value['entries']) && typeof value['entityId'] === 'number'
+                ? value['entries']
+                      .filter((entry) => entry.index === babyAt)
+                      .map((entry) => ({
+                          entityId: value['entityId'],
+                          value: entry.value,
+                          serializer: entry.serializer
+                      }))
+                : []
+        );
+        expect(babies).toEqual([
+            { entityId: 9, value: true, serializer: JavaEntityDataSerializer.Boolean },
+            { entityId: 9, value: false, serializer: JavaEntityDataSerializer.Boolean }
+        ]);
     });
 
     it("sends an end crystal's beam target, and no target once the beam is gone", async () => {
@@ -1090,7 +1138,8 @@ describe('JavaPresenter', () => {
             swimming: false,
             invisible: false,
             gliding: false,
-            sleeping: false
+            sleeping: false,
+            baby: false
         };
 
         await java.showEntity(shownAs(9n, 'minecraft:ender_crystal'));
@@ -1117,7 +1166,8 @@ describe('JavaPresenter', () => {
             swimming: false,
             invisible: false,
             gliding: false,
-            sleeping: false
+            sleeping: false,
+            baby: false
         };
 
         await java.showEntity(shownAs(9n, 'minecraft:zombie'));
@@ -1136,7 +1186,8 @@ describe('JavaPresenter', () => {
                     entityId: 9,
                     entries: [
                         { index: 0, serializer: 0, value: 0x03 },
-                        { index: 6, serializer: 20, value: 5 }
+                        { index: 6, serializer: 20, value: 5 },
+                        { index: ZOMBIE_BABY, serializer: 8, value: false }
                     ]
                 }
             },
@@ -1147,7 +1198,8 @@ describe('JavaPresenter', () => {
                     // Asleep wins the pose; the crouch stays a flag.
                     entries: [
                         { index: 0, serializer: 0, value: 0x02 },
-                        { index: 6, serializer: 20, value: 2 }
+                        { index: 6, serializer: 20, value: 2 },
+                        { index: ZOMBIE_BABY, serializer: 8, value: false }
                     ]
                 }
             }

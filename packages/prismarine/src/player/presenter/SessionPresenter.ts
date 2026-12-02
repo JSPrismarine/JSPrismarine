@@ -330,6 +330,11 @@ export interface ShownEntityState {
     readonly gliding: boolean;
     readonly sleeping: boolean;
     /**
+     * Whether it is a baby, for an edition that draws a baby's own model rather than the adult's
+     * scaled down. Left out for a grown entity.
+     */
+    readonly baby?: boolean;
+    /**
      * The bed the entity lies in, or null for one that has lain in a bed and got up, for an
      * edition that turns a sleeper the way its bed faces. Left out for an entity that never slept.
      */
