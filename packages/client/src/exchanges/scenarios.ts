@@ -27,6 +27,7 @@ import ContainerClosePacket from '@jsprismarine/protocol/bedrock/packet/Containe
 import InteractPacket, { InteractAction } from '@jsprismarine/protocol/bedrock/packet/InteractPacket';
 import InventoryTransactionPacket from '@jsprismarine/protocol/bedrock/packet/InventoryTransactionPacket';
 import LevelSoundEventPacket from '@jsprismarine/protocol/bedrock/packet/LevelSoundEventPacket';
+import PlayerToggleCrafterSlotRequestPacket from '@jsprismarine/protocol/bedrock/packet/PlayerToggleCrafterSlotRequestPacket';
 
 import type { ItemStackDescriptorData } from '@jsprismarine/protocol';
 
@@ -398,6 +399,50 @@ const openBrewingStand: ExchangeScenario = {
         driver.record();
         await clickBlock(driver, at);
         await driver.until(() => driver.world.getOpenContainer() !== undefined, 'the brewing stand never opened');
+        await driver.wait(5);
+        await closeScreen(driver);
+        await driver.command(`setblock ${at.x} ${at.y} ${at.z} minecraft:air`);
+    }
+};
+
+/** Sends a crafter slot toggle, as a retail client does when its player clicks an empty slot of the grid. */
+const toggleCrafterSlot = async (driver: ExchangeDriver, at: BlockAt, slot: number, disabled: boolean): Promise<void> => {
+    const toggle = new PlayerToggleCrafterSlotRequestPacket();
+    toggle.posX = at.x;
+    toggle.posY = at.y;
+    toggle.posZ = at.z;
+    toggle.slotIndex = slot;
+    toggle.isDisabled = disabled;
+    await driver.client.getSession().send(toggle);
+};
+
+/**
+ * A crafter's slot turned off and on again: what the server answers each toggle with. Only the
+ * crafter's `disabled_slots` tag is compared: the rest of the compound names where this run's spawn
+ * put the crafter, and the pinned servers send a crafter's update with fewer tags than its save.
+ * @bdsSee toggle-crafter-slot
+ */
+const toggleCrafterSlots: ExchangeScenario = {
+    id: 'toggle-crafter-slot',
+    description: 'A player opens a crafter, turns its middle slot off and then on again.',
+    subjects: {
+        ...OPENED,
+        BlockActorDataPacket: ['actorDataTags.children.disabled_slots'],
+        ContainerSetDataPacket: ['containerId', 'id', 'value']
+    },
+    settleTicks: 10,
+    run: async (driver) => {
+        const at = besideFeet(driver, 3);
+        await place(driver, at, 'minecraft:crafter');
+        // A server refuses a click on a block it placed in the same moment.
+        await driver.wait(20);
+        driver.record();
+        await clickBlock(driver, at);
+        await driver.until(() => driver.world.getOpenContainer() !== undefined, 'the crafter never opened');
+        await driver.wait(5);
+        await toggleCrafterSlot(driver, at, 4, true);
+        await driver.wait(5);
+        await toggleCrafterSlot(driver, at, 4, false);
         await driver.wait(5);
         await closeScreen(driver);
         await driver.command(`setblock ${at.x} ${at.y} ${at.z} minecraft:air`);
@@ -1041,6 +1086,7 @@ export const EXCHANGE_SCENARIOS: readonly ExchangeScenario[] = [
     burnInLava,
     burnInFire,
     openBrewingStand,
+    toggleCrafterSlots,
     openTrade,
     takeVillagerJob,
     villagerSleepsInBed,

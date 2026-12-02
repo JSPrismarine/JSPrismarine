@@ -6,7 +6,7 @@
         {
             "name": "UpdateTradePacket",
             "fields": {
-                "containerId": 5,
+                "containerId": 6,
                 "type": 15,
                 "traderTier": 0,
                 "useNewTradeScreen": true,
@@ -16,7 +16,7 @@
         {
             "name": "InventoryContentPacket",
             "fields": {
-                "windowId": 5,
+                "windowId": 6,
                 "containerId": 0,
                 "items.length": 3
             }

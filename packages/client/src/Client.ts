@@ -23,6 +23,7 @@ import {
 } from '@jsprismarine/protocol';
 import ActorEventPacket from '@jsprismarine/protocol/bedrock/packet/ActorEventPacket';
 import AnimatePacket from '@jsprismarine/protocol/bedrock/packet/AnimatePacket';
+import BlockActorDataPacket from '@jsprismarine/protocol/bedrock/packet/BlockActorDataPacket';
 import LevelEventPacket from '@jsprismarine/protocol/bedrock/packet/LevelEventPacket';
 import LevelSoundEventPacket from '@jsprismarine/protocol/bedrock/packet/LevelSoundEventPacket';
 import PlaySoundPacket from '@jsprismarine/protocol/bedrock/packet/PlaySoundPacket';
@@ -188,6 +189,8 @@ export default class Client extends EventEmitter {
             LevelSoundEventPacket,
             PlaySoundPacket,
             LevelEventPacket,
+            // A block entity's tags, such as the slots a crafter has turned off, which a listener may read.
+            BlockActorDataPacket,
             // The clock, by either packet a server keeps it with, and what an entity does where
             // everybody sees it, such as getting out of bed.
             SetTimePacket,
