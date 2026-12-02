@@ -1,5 +1,7 @@
 import { javaEntityTypeToBedrock } from '@jsprismarine/mapping';
 
+import type { ServerContent } from '../content/ServerContent';
+
 /**
  * Resolves a Java entity name to the identifier used by the Bedrock-backed entity runtime.
  *
@@ -27,3 +29,14 @@ export const bedrockEntityIdentifierOf = (
             return isRegistered(javaIdentifier) ? javaIdentifier : undefined;
     }
 };
+
+/**
+ * Resolves a Java entity name through the shared Java-to-Bedrock table and a content set's entity
+ * registry.
+ *
+ * @param identifier - The Java entity name, as an item's `minecraft:entity_data` carries it.
+ * @param content - The content whose registry decides which names are loaded.
+ * @returns The loaded entity identifier, or undefined when no mapping or definition exists.
+ */
+export const runtimeEntityIdentifierOf = (identifier: string, content: ServerContent): string | undefined =>
+    bedrockEntityIdentifierOf(identifier, (candidate) => content.entities.registry.has(candidate));

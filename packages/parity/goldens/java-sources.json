@@ -637,6 +637,7 @@
         "LeafLitterBlock.getStateForPlacement": "net/minecraft/world/level/block/LeafLitterBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;",
         "Leashable.canHaveALeashAttachedTo": "net/minecraft/world/entity/Leashable.canHaveALeashAttachedTo(Lnet/minecraft/world/entity/Entity;)Z",
         "Leashable.tickLeash": "net/minecraft/world/entity/Leashable.tickLeash(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/Entity;)V",
+        "LeashFenceKnotEntity.getPickResult": "net/minecraft/world/entity/decoration/LeashFenceKnotEntity.getPickResult()Lnet/minecraft/world/item/ItemStack;",
         "LeavesBlock.DECAY_DISTANCE": "net/minecraft/world/level/block/LeavesBlock.DECAY_DISTANCE",
         "LeavesBlock.getOptionalDistanceAt": "net/minecraft/world/level/block/LeavesBlock.getOptionalDistanceAt(Lnet/minecraft/world/level/block/state/BlockState;)Ljava/util/OptionalInt;",
         "LeavesBlock.getStateForPlacement": "net/minecraft/world/level/block/LeavesBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;",
@@ -1101,6 +1102,7 @@
         "SonicBoom.setCooldown": "net/minecraft/world/entity/ai/behavior/warden/SonicBoom.setCooldown(Lnet/minecraft/world/entity/LivingEntity;I)V",
         "SoundEvent.STREAM_CODEC": "net/minecraft/sounds/SoundEvent.STREAM_CODEC",
         "SoundSource.$VALUES": "net/minecraft/sounds/SoundSource.$VALUES",
+        "SpawnEggItem.byId": "net/minecraft/world/item/SpawnEggItem.byId(Lnet/minecraft/world/entity/EntityType;)Ljava/util/Optional;",
         "SpawnerBlockEntity.setEntityId": "net/minecraft/world/level/block/entity/SpawnerBlockEntity.setEntityId(Lnet/minecraft/world/entity/EntityType;Lnet/minecraft/util/RandomSource;)V",
         "SpearAttack$SpearStatus.$VALUES": "net/minecraft/world/entity/ai/behavior/SpearAttack$SpearStatus.$VALUES",
         "SpeleothemBlock.calculateSpeleothemThickness": "net/minecraft/world/level/block/SpeleothemBlock.calculateSpeleothemThickness(Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;Z)Lnet/minecraft/world/level/block/state/properties/SpeleothemThickness;",
@@ -3243,6 +3245,9 @@
             "26.3": "sha256:e9e53f6a3be88c39fac666c62497f385c8531c2d85831324a4d21f02fe8510f4",
             "26.4-pre-1": "sha256:e9e53f6a3be88c39fac666c62497f385c8531c2d85831324a4d21f02fe8510f4"
         },
+        "net/minecraft/world/entity/decoration/LeashFenceKnotEntity.getPickResult()Lnet/minecraft/world/item/ItemStack;": {
+            "26.3": "sha256:82a88cf22e2a5ab21208ef673d8b8afa1973589007dd697bb3e190ba57d11b0c"
+        },
         "net/minecraft/world/entity/decoration/painting/Painting.calculateBoundingBox(Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;)Lnet/minecraft/world/phys/AABB;": {
             "26.3": "sha256:1c924319a051d8539815399a1e44f1fa010b7d0ee50d50ebefadd13ddb30c330",
             "26.4-pre-1": "sha256:1c924319a051d8539815399a1e44f1fa010b7d0ee50d50ebefadd13ddb30c330"
@@ -4302,6 +4307,9 @@
         "net/minecraft/world/item/MapItem.renderBiomePreviewMap(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/item/ItemStack;)V": {
             "26.3": "sha256:81ceb17e3867c967f835532ee65eb2c947b40fc5425c95b3548a6fa407d493f1",
             "26.4-pre-1": "sha256:81ceb17e3867c967f835532ee65eb2c947b40fc5425c95b3548a6fa407d493f1"
+        },
+        "net/minecraft/world/item/SpawnEggItem.byId(Lnet/minecraft/world/entity/EntityType;)Ljava/util/Optional;": {
+            "26.3": "sha256:bc58f4abd44cc5dcc94d9dd96fde28b86af8e247b8330bc8eace864c5611fa42"
         },
         "net/minecraft/world/item/StandingAndWallBlockItem.getPlacementState(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;": {
             "26.3": "sha256:88020f0c9b788b5133ef2cc8ac3619168d2aa46e55077c3cc378fcff561229bb",
