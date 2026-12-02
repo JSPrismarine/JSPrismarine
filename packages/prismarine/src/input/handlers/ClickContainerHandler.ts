@@ -39,14 +39,17 @@ import { refreshEnchantOptions } from '../../enchantment/enchantingTable';
 import { smithingSlotTakes } from '../../crafting/stationCrafts';
 import { smithingSlotsOf, smithingWindow } from '../../inventory/smithingWindow';
 import { stonecutterSlotsOf, stonecutterWindow } from '../../inventory/stonecutterWindow';
-import { SMITHING_LAYOUT, STONECUTTER_LAYOUT } from '../../inventory/workstationWindow';
+import { CARTOGRAPHY_LAYOUT, SMITHING_LAYOUT, STONECUTTER_LAYOUT } from '../../inventory/workstationWindow';
+import { cartographySlotsOf, cartographyWindow } from '../../inventory/cartographyWindow';
 import {
     STONECUTTER_DATA_RECIPE,
     STONECUTTER_INPUT,
     stonecutterInputChanged,
     stonecutterRecipesFor,
     stonecutterResultOf,
+    cartographyResultOf,
     smithingResultOf,
+    takeCartographyResult,
     takeSmithingResult,
     takeStonecutterResult
 } from '../../inventory/workstationTakes';
@@ -133,6 +136,9 @@ const STONECUTTER_TAKE_SOUND = 'ui.stonecutter.take_result';
  */
 const SMITHING_USE_SOUND = 'block.smithing_table.use';
 
+/** The sound a cartography table plays as its result is taken. */
+const CARTOGRAPHY_TAKE_SOUND = 'ui.cartography_table.take_result';
+
 /** The most crafts one shift-click or Ctrl+Q makes, which a stack's worth of ingredients bounds. */
 const MAX_CRAFTS_AT_ONCE = 64;
 
@@ -218,10 +224,9 @@ const takeResult = (
  * (`gridCraft`), in the inventory as at a crafting table, and a click on a workstation's result
  * uses the station: the enchanting table, the anvil, the grindstone, the loom, a trader, the
  * beacon, the stonecutter and the smithing table each take it by the rule Bedrock's
- * `ItemStackRequest` takes it by. A click in a cartography table's or a lectern's screen moves
- * nothing yet
- * ([#3769](https://github.com/JSPrismarine/JSPrismarine/issues/3769)), and nor does a spectator's,
- * as vanilla's does not.
+ * `ItemStackRequest` takes it by, and the cartography table by vanilla's. A click in a lectern's
+ * screen moves nothing yet ([#3769](https://github.com/JSPrismarine/JSPrismarine/issues/3769)),
+ * and nor does a spectator's, as vanilla's does not.
  *
  * Whatever the click did, the window is shown back as the server holds it, cursor included: the
  * client moved the stacks on its own screen as it clicked, and a move the server did not make has
@@ -272,6 +277,9 @@ export default class ClickContainerHandler implements IntentHandler<'clickContai
             step.output(
                 session.presenter.showContainerSlots(blockWindow, smithingSlotsOf(blockWindow, services.content))
             );
+        } else if (blockWindow?.screen === WindowTypes.CARTOGRAPHY) {
+            const level = session.getWorld().getLevel();
+            step.output(session.presenter.showContainerSlots(blockWindow, cartographySlotsOf(blockWindow, level)));
         } else if (blockWindow?.screen === WindowTypes.ANVIL) {
             step.output(session.presenter.showContainerSlots(blockWindow, tableSlotsOf(blockWindow)));
             step.output(
@@ -332,6 +340,8 @@ export default class ClickContainerHandler implements IntentHandler<'clickContai
                 return this.clickStonecutter(session, open, click, creative, step, services);
             case WindowTypes.SMITHING_TABLE:
                 return this.clickSmithing(session, open, click, creative, services);
+            case WindowTypes.CARTOGRAPHY:
+                return this.clickCartography(session, open, click, creative);
             default:
                 return this.clickBlock(session, open, click, creative, step);
         }
@@ -546,6 +556,39 @@ export default class ClickContainerHandler implements IntentHandler<'clickContai
             () => smithingResultOf(open, content)?.stack,
             () => this.stationTaken(session, open, takeSmithingResult(open, content), SMITHING_USE_SOUND, services),
             SMITHING_LAYOUT.ownFromEnd
+        );
+    }
+
+    /**
+     * Carries a click out in a cartography table's screen, over the map and second slots the
+     * window keeps. A click on the result spends one of each and saves a zoomed or locked map
+     * under a new id, as vanilla's result slot does, and plays the table's sound at the block.
+     * @returns What the click threw.
+     * @javaSee CartographyTableMenu$5.onTake
+     */
+    private clickCartography(
+        session: PlayerSession,
+        open: OpenBlockContainer,
+        { slot, button, input }: ContainerClick,
+        creative: boolean
+    ): readonly Item[] {
+        const world = session.getWorld();
+        const level = world.getLevel();
+        const window = cartographyWindow(session.getPlayer().getInventory(), inputsOf(open));
+        const drag = dragFor(session, open.windowId);
+        if (slot !== CARTOGRAPHY_LAYOUT.result)
+            return this.carryOut(session, window, { slot, button, input }, creative, drag).thrown;
+        if (endDrag(drag)) return [];
+        return takeResult(
+            window,
+            { button, input },
+            () => cartographyResultOf(open, level),
+            () => {
+                const taken = takeCartographyResult(open, level);
+                if (taken !== undefined) world.playNamedSoundAt(open.position, CARTOGRAPHY_TAKE_SOUND);
+                return taken;
+            },
+            CARTOGRAPHY_LAYOUT.ownFromEnd
         );
     }
 

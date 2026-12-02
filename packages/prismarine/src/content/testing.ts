@@ -275,9 +275,13 @@ export const fixtureContentOptions = (overrides: ContentOptions = {}): ContentOp
  * blocks stay as they are; only the palette the payload builder reads is the vanilla one.
  *
  * @param recipes - Java recipe files by recipe id, merged over the fixture's.
+ * @param itemTags - Java item tags by tag id, each with the items it lists, merged over the fixture's.
  * @returns The content, whose `recipes.netIds` numbers each recipe as the crafting packet does.
  */
-export const fixtureRecipeContent = (recipes: Readonly<Record<string, unknown>>): ServerContent => {
+export const fixtureRecipeContent = (
+    recipes: Readonly<Record<string, unknown>>,
+    itemTags: Readonly<Record<string, readonly string[]>> = {}
+): ServerContent => {
     const base = fixtureDefinitions();
     const definitions = definitionsOf({
         ...base,
@@ -290,7 +294,10 @@ export const fixtureRecipeContent = (recipes: Readonly<Record<string, unknown>>)
             [
                 'item/minecraft:planks',
                 definitionOf('tags', 'item/minecraft:planks', { values: ItemTags['minecraft:planks'] })
-            ]
+            ],
+            ...Object.entries(itemTags).map(
+                ([id, values]) => [`item/${id}`, definitionOf('tags', `item/${id}`, { values })] as const
+            )
         ])
     });
     const content = buildServerContent({

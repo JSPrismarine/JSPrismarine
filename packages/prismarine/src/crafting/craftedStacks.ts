@@ -15,7 +15,7 @@ import { Item } from '../item/Item';
 import { stackComponentsOf } from '../item/stackComponents';
 import { isRecord } from '../utils/isRecord';
 import type { Level } from '../world/Level';
-import { scaledSavedMap } from '../world/savedMap';
+import { lockedSavedMap, scaledSavedMap } from '../world/savedMap';
 import { javaItemIdOf } from './javaItemId';
 
 /** Resolves a Bedrock stack's name and legacy data back to its Java recipe identity. */
@@ -84,24 +84,26 @@ export const builtInResult = (
 };
 
 /** Java's `minecraft:map_post_processing`, which marks a crafted map for {@link postProcessedMap}. */
-const MAP_POST_PROCESSING = 'minecraft:map_post_processing';
+export const MAP_POST_PROCESSING = 'minecraft:map_post_processing';
 
 /**
  * A crafted map after Java's `MapItem.onCraftedPostProcess`: a map extended with paper gets a
- * new id, saved as its old map one step further out. Any other stack, and a map whose saved
- * data the level does not have, comes back with the post-processing mark removed.
+ * new id, saved as its old map one step further out, and a map locked with a glass pane gets a
+ * new id, saved as a locked copy. Any other stack, and a map whose saved data the level does not
+ * have, comes back with the post-processing mark removed.
  *
  * @javaSource MapItem.onCraftedPostProcess
  */
-export const postProcessedMap = (item: Item, level: () => Level): Item => {
+export const postProcessedMap = (item: Item, level: () => Pick<Level, 'getMap' | 'addMap'>): Item => {
     const processing = item.getComponents()[MAP_POST_PROCESSING];
     if (processing === undefined) return item;
 
     const plain = item.withComponents({ [MAP_POST_PROCESSING]: undefined });
     const id = item.getMapId();
-    if (processing !== 'scale' || id === undefined) return plain;
+    if ((processing !== 'scale' && processing !== 'lock') || id === undefined) return plain;
     const saved = level().getMap(id);
-    return saved === undefined ? plain : plain.withMapId(level().addMap(scaledSavedMap(saved)));
+    if (saved === undefined) return plain;
+    return plain.withMapId(level().addMap(processing === 'scale' ? scaledSavedMap(saved) : lockedSavedMap(saved)));
 };
 
 /**

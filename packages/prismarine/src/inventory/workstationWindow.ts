@@ -1,7 +1,7 @@
 /**
  * The layout every workstation menu with a result slot shares: its input slots from 0, the result
- * right after them, then the player's main inventory and its hotbar. The stonecutter and the
- * smithing table are laid out this way. The inputs are the player's own
+ * right after them, then the player's main inventory and its hotbar. The stonecutter, the
+ * smithing table and the cartography table are laid out this way. The inputs are the player's own
  * while the screen is open, as `OpenBlockContainer.inputs` keeps them, and closing the screen gives
  * them back. The result is no slot a click moves stacks through: taking it is the workstation's
  * own rule, which the caller carries out (`inventory/workstationTakes.ts`).
@@ -46,10 +46,14 @@ export const STONECUTTER_LAYOUT = workstationLayout(1);
 /** The smithing table's window: the template, the base and the addition before the result. */
 export const SMITHING_LAYOUT = workstationLayout(3);
 
+/** The cartography table's window: the map and the paper, empty map or glass pane before the result. */
+export const CARTOGRAPHY_LAYOUT = workstationLayout(2);
+
 /** The layout of each workstation screen laid out this way, by the screen. */
 export const WORKSTATION_LAYOUTS: Partial<Record<WindowTypes, WorkstationLayout>> = {
     [WindowTypes.STONECUTTER]: STONECUTTER_LAYOUT,
-    [WindowTypes.SMITHING_TABLE]: SMITHING_LAYOUT
+    [WindowTypes.SMITHING_TABLE]: SMITHING_LAYOUT,
+    [WindowTypes.CARTOGRAPHY]: CARTOGRAPHY_LAYOUT
 };
 
 /** A range of window slots a shift-click fills in order. */

@@ -3,14 +3,14 @@
  * gives it.
  *
  * The storage screens, the cooking stations, the brewing stand, the crafter, the crafting table,
- * the enchanting table, the anvil, the grindstone, the loom, the beacon, the stonecutter and the
- * smithing table are here, whose window is the block's or the player's slots above the player's
- * own inventory. The cartography table and the lectern open nothing for a Java client yet
+ * the enchanting table, the anvil, the grindstone, the loom, the beacon, the stonecutter, the
+ * smithing table and the cartography table are here, whose window is the block's or the player's
+ * slots above the player's own inventory. The lectern opens nothing for a Java client yet
  * ([#3769](https://github.com/JSPrismarine/JSPrismarine/issues/3769)).
  */
 import { WindowTypes } from '@jsprismarine/minecraft';
 
-import { SMITHING_LAYOUT, STONECUTTER_LAYOUT } from '../../inventory/workstationWindow';
+import { CARTOGRAPHY_LAYOUT, SMITHING_LAYOUT, STONECUTTER_LAYOUT } from '../../inventory/workstationWindow';
 
 /** A Java screen: its `minecraft:menu` entry and the translation key of its title. */
 export interface JavaScreen {
@@ -61,6 +61,7 @@ const STORAGE_TITLES: Readonly<Record<string, string>> = {
  * @javaSee BeaconBlockEntity.DEFAULT_NAME
  * @javaSee StonecutterBlock.CONTAINER_TITLE
  * @javaSee SmithingTableBlock.CONTAINER_TITLE
+ * @javaSee CartographyTableBlock.CONTAINER_TITLE
  * @param identifier - The block the window is open on.
  * @param screen - The screen the server opened it as.
  * @param slots - How many slots the block shows: 54 for a double chest.
@@ -110,6 +111,12 @@ export const javaScreenOf = (identifier: string, screen: WindowTypes, slots: num
                 menu: 'minecraft:stonecutter',
                 title: 'container.stonecutter',
                 slots: STONECUTTER_LAYOUT.firstOwn
+            };
+        case WindowTypes.CARTOGRAPHY:
+            return {
+                menu: 'minecraft:cartography_table',
+                title: 'container.cartography_table',
+                slots: CARTOGRAPHY_LAYOUT.firstOwn
             };
         case WindowTypes.SMITHING_TABLE:
             return { menu: 'minecraft:smithing', title: 'container.upgrade', slots: SMITHING_LAYOUT.firstOwn };

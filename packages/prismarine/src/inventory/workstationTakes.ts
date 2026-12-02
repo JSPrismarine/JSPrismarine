@@ -1,9 +1,13 @@
 /**
  * Taking what a workstation other than the crafting grid makes: an enchanting table's row, an
- * anvil's result, a stonecutter's and a smithing table's, out of the inputs the player keeps in
+ * anvil's result, a stonecutter's, a smithing table's and a cartography table's, out of the
+ * inputs the player keeps in
  * {@link import('../player/PlayerSession').OpenBlockContainer.inputs} while the screen is open.
- * Both editions take through these: a Java client's click on a result slot and a Bedrock client's
- * `ItemStackRequest`. A grindstone's is `enchantment/grindstone.ts`.
+ * A Java client's click on a result slot takes through these. A Bedrock client's
+ * `ItemStackRequest` takes the enchanting table's and the anvil's through them, and crafts at the
+ * stonecutter and the smithing table from the same recipe input (`crafting/stationCrafts.ts`).
+ * A grindstone's is `enchantment/grindstone.ts`. The server cannot read a Bedrock cartography
+ * table's request yet ([#3698](https://github.com/JSPrismarine/JSPrismarine/issues/3698)).
  *
  * How a client names these slots is its edition's: Bedrock's container names are in
  * `editions/bedrock/workstationContainers.ts`, Java's window numbers in the window models under
@@ -20,6 +24,10 @@ import type { Item } from '../item/Item';
 import type { KeyedPlayerHolder } from '../keyedPlayer';
 import { smithingInputOf, stationRecipesOf, stationResultOf, stonecutterInputOf } from '../crafting/stationCrafts';
 import type { OpenBlockContainer } from '../player/PlayerSession';
+import { MAP_POST_PROCESSING, postProcessedMap } from '../crafting/craftedStacks';
+import { javaItemIdOf } from '../crafting/javaItemId';
+import type { Level } from '../world/Level';
+import { MAX_MAP_SCALE } from '../world/savedMap';
 
 /** The slot the item being worked on sits in. */
 export const WORKSTATION_ITEM = 0;
@@ -223,4 +231,84 @@ export const takeSmithingResult = (open: OpenBlockContainer, content: ServerCont
         open.inputs[slot] = left > 0 ? held.withCount(left) : null;
     }
     return { stack: made.stack, recipeId: made.match.recipe.id, spent };
+};
+
+/** The cartography table's map slot. */
+export const CARTOGRAPHY_MAP = 0;
+
+/** The cartography table's second slot: paper, an empty map or a glass pane. */
+export const CARTOGRAPHY_ADDITION = 1;
+
+/** The maps a cartography table zooms out with paper. */
+const EXTENDABLE_MAPS = 'minecraft:extendable_maps';
+
+/** The saved maps a cartography table reads, and saves a zoomed or locked copy in. */
+export type CartographyLevel = Pick<Level, 'getMap' | 'addMap'>;
+
+/** A stack's Java item, which the cartography table's rules name. */
+const javaItemOf = (item: Item | null | undefined): string | undefined =>
+    item == null ? undefined : javaItemIdOf(item.getName(), item.meta);
+
+/**
+ * Whether a cartography table's slot takes a stack: the map slot a map with saved data's id, the
+ * second slot paper, an empty map or a glass pane.
+ * @param slot - The slot: {@link CARTOGRAPHY_MAP} or {@link CARTOGRAPHY_ADDITION}.
+ * @javaSource CartographyTableMenu$3.mayPlace
+ * @javaSource CartographyTableMenu$4.mayPlace
+ */
+export const cartographySlotTakes = (slot: number, item: Item): boolean => {
+    if (slot === CARTOGRAPHY_MAP) return item.getMapId() !== undefined;
+    const id = javaItemOf(item);
+    return id === 'minecraft:paper' || id === 'minecraft:map' || id === 'minecraft:glass_pane';
+};
+
+/**
+ * The stack a cartography table's result slot holds: the map zoomed out one step with paper, while
+ * it is not locked and not at the widest zoom; locked with a glass pane, while it is not locked
+ * already; or cloned onto an empty map, two maps in all. The zoom and the lock are marked on the
+ * stack and made as it is taken, when the level saves the new map under an id of its own.
+ * @param level - The level the map is saved in.
+ * @returns Undefined when the slots make nothing, or the map has no saved data.
+ * @javaSource CartographyTableMenu.setupResultSlot
+ */
+export const cartographyResultOf = (
+    open: Pick<OpenBlockContainer, 'inputs'>,
+    level: CartographyLevel
+): Item | undefined => {
+    const map = open.inputs[CARTOGRAPHY_MAP] ?? null;
+    const addition = javaItemOf(open.inputs[CARTOGRAPHY_ADDITION]);
+    const id = map?.getMapId();
+    if (map === null || addition === undefined || id === undefined) return undefined;
+    const saved = level.getMap(id);
+    if (saved === undefined) return undefined;
+    if (addition === 'minecraft:paper') {
+        if (!map.hasJavaTag(EXTENDABLE_MAPS) || saved.locked || saved.scale >= MAX_MAP_SCALE) return undefined;
+        return map.withCount(1).withComponents({ [MAP_POST_PROCESSING]: 'scale' });
+    }
+    if (addition === 'minecraft:glass_pane') {
+        return saved.locked ? undefined : map.withCount(1).withComponents({ [MAP_POST_PROCESSING]: 'lock' });
+    }
+    return addition === 'minecraft:map' ? map.withCount(2) : undefined;
+};
+
+/**
+ * Takes a cartography table's result: one of each slot goes into it, and a zoomed or locked map
+ * is saved under a new id.
+ * @param level - The level the map is saved in.
+ * @returns Undefined when the slots make nothing.
+ * @javaSee CartographyTableMenu$5.onTake
+ */
+export const takeCartographyResult = (
+    open: Pick<OpenBlockContainer, 'inputs'>,
+    level: CartographyLevel
+): Item | undefined => {
+    const made = cartographyResultOf(open, level);
+    if (made === undefined) return undefined;
+    for (const slot of [CARTOGRAPHY_MAP, CARTOGRAPHY_ADDITION]) {
+        const held = open.inputs[slot] ?? null;
+        if (held === null) continue;
+        const left = held.getAmount() - 1;
+        open.inputs[slot] = left > 0 ? held.withCount(left) : null;
+    }
+    return postProcessedMap(made, () => level);
 };

@@ -315,6 +315,19 @@ export const biomePreviewColors = (
 };
 
 /**
+ * A locked copy of a map, as a cartography table locks one with a glass pane: the same center,
+ * zoom, markers and pixels, which no holder fills in any further.
+ *
+ * @javaSource MapItemSavedData.locked()Lnet/minecraft/world/level/saveddata/maps/MapItemSavedData;
+ */
+export const lockedSavedMap = (map: SavedMap): SavedMap => ({
+    ...map,
+    decorations: [...map.decorations],
+    locked: true,
+    colors: map.colors === undefined ? undefined : map.colors.slice()
+});
+
+/**
  * A map one step further out than `map`, around the same center, as a map extended with paper
  * in a crafting table becomes: Java's `MapItemSavedData.scaled`. Nothing is drawn on it yet.
  *
