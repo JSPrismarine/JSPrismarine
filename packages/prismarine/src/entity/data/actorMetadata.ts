@@ -26,6 +26,7 @@ import { ActorFlags } from '@jsprismarine/minecraft/ActorFlags';
 import { BlockRuntimeIds } from '../../block/state/BlockRuntimeIds';
 import { FlagType, MetadataFlag } from '@jsprismarine/protocol/bedrock/wire/structures/Metadata';
 import type { Metadata } from '@jsprismarine/protocol/bedrock/wire/structures/Metadata';
+import { withBoatVariant } from './bedrockBoats';
 import { blockStatesOf } from './blockStatesOf';
 import type { DataEntity, RiderSeat } from './DataEntity';
 import { PLAYER_IDENTIFIER } from '../playerOverlay';
@@ -326,7 +327,10 @@ export const actorMetadataStateOf = (entity: DataEntity, leashHolderId?: number)
  * @param leashHolderId - Runtime id of the entity holding this entity's leash, when one is loaded.
  */
 export const actorMetadataProjection = (entity: DataEntity, leashHolderId?: number): ActorMetadataProjection =>
-    projectActorMetadata(componentMetadataFacts(entity.instance), actorMetadataStateOf(entity, leashHolderId));
+    projectActorMetadata(
+        withBoatVariant(entity.identifier, entity.spawnData?.['variant'], componentMetadataFacts(entity.instance)),
+        actorMetadataStateOf(entity, leashHolderId)
+    );
 
 /**
  * The projection of one component set and one entity state, from plain values alone.

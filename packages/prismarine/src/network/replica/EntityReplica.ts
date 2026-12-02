@@ -51,18 +51,7 @@ import { estimatePlainBytes } from '../../world/changelog/changeLogCost';
 import type { PlainData, PlainRecord } from '../../world/changelog/PlainData';
 import { isPlainRecord } from '../../world/changelog/PlainData';
 import { syncedPropertiesOf } from '../../editions/bedrock/actorProperties';
-import { bedrockBoatVariantOf } from './bedrockBoats';
-
-/**
- * A boat's component facts with its wood as the variant, which no component declares: Bedrock's
- * engine sets a boat's variant from the item that placed it.
- *
- * @bdsSee place-boat-on-water
- */
-const boatFacts = <F extends { readonly variant: unknown }>(held: HeldEntity, facts: F): F => {
-    const variant = facts.variant ?? bedrockBoatVariantOf(held.identifier, held.spawnVariant);
-    return variant === facts.variant ? facts : { ...facts, variant };
-};
+import { withBoatVariant } from '../../entity/data/bedrockBoats';
 
 /** The entity a logged firework rocket attachment names, or undefined for none. */
 const attachedEntityIn = (value: PlainData): number | undefined =>
@@ -326,7 +315,11 @@ export class EntityReplica {
         const beam = bodyFieldValue('beamTarget', value('beamTarget'));
         const sleepingPos = bodyFieldValue('sleepingPos', value('sleepingPos'));
         const metadata = projectActorMetadata(
-            boatFacts(held, componentMetadataFacts(this.componentView(held.identifier, type, groups))),
+            withBoatVariant(
+                held.identifier,
+                held.spawnVariant,
+                componentMetadataFacts(this.componentView(held.identifier, type, groups))
+            ),
             {
                 onFire: bodyFieldValue('fireTicks', value('fireTicks')) > 0,
                 inWater: booleanField('condition')(value(conditionField('in_water'))),

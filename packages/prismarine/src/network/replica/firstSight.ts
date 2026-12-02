@@ -42,7 +42,7 @@ import { Item } from '../../item/Item';
 import { isMissingVanillaActor } from '../codec/actorTypes';
 import type Device from '../../utils/Device';
 import type { ShownProfile } from '../../world/ShownActor';
-import { bedrockYawOf } from './bedrockBoats';
+import { bedrockYawOf } from '../../entity/data/bedrockBoats';
 
 /** Who a player is, as the session that speaks for it holds it, which no log entry carries. */
 export interface SightIdentity {

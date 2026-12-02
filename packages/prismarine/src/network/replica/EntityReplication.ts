@@ -63,7 +63,7 @@ import { shownEntityStateOf } from '../../player/presenter/shownEntityState';
 import { shownEquipmentOf } from '../../player/presenter/shownInventory';
 import type { FirstSight, SightIdentity } from './firstSight';
 import { allSent } from '../allSent';
-import { bedrockYawOf } from './bedrockBoats';
+import { bedrockYawOf } from '../../entity/data/bedrockBoats';
 
 /** The item a firework rocket in flight was, as Bedrock names it. */
 const ROCKET_ITEM = 'minecraft:firework_rocket';
