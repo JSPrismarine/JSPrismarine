@@ -147,6 +147,14 @@ export const javaDyeColorIndexOf = (javaColor: string): number | undefined => {
 };
 
 /**
+ * The dye color word Java gives one palette index, the inverse of {@link javaDyeColorIndexOf}.
+ *
+ * @param index - The Java dye ordinal, 0 white to 15 black.
+ * @returns The word, or undefined for an index outside the palette.
+ */
+export const javaDyeColorAt = (index: number): string | undefined => JAVA_DYE_COLORS[index];
+
+/**
  * The index Bedrock files a banner's color under, for Java's word.
  *
  * Bedrock counts the sixteen the other way round, so Java's white is 15 and Java's black is 0.
@@ -244,6 +252,21 @@ export const javaBlockOfBedrockDyeIndex = (bedrockBlock: string, index: number):
  */
 export const javaBannerPatternToBedrock = (javaPattern: string): string | undefined =>
     BANNER_PATTERN_CODES[javaPattern];
+
+/** Each Bedrock short code's Java banner pattern, the inverse of {@link BANNER_PATTERN_CODES}. */
+const BANNER_PATTERNS_BY_CODE: ReadonlyMap<string, string> = new Map(
+    Object.entries(BANNER_PATTERN_CODES).map(([pattern, code]) => [code, pattern])
+);
+
+/**
+ * The Java banner pattern a Bedrock short code names, which is how a Bedrock loom names the
+ * pattern it applies.
+ *
+ * @param bedrockCode - The code, for example `tt`.
+ * @returns The Java pattern identifier, or undefined for a code no Java 26.3 pattern has.
+ */
+export const bedrockBannerPatternToJava = (bedrockCode: string): string | undefined =>
+    BANNER_PATTERNS_BY_CODE.get(bedrockCode);
 
 /** Every Java banner pattern this package has a Bedrock code for, for the totality check. */
 export const javaBannerPatternsWithBedrockCodes = (): readonly string[] => Object.keys(BANNER_PATTERN_CODES);

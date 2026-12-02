@@ -7,7 +7,10 @@ import {
     bedrockSignTextColorOf,
     javaSignTextColorOf,
     isOminousBannerPattern,
+    bedrockBannerPatternToJava,
     javaBannerPatternToBedrock,
+    javaDyeColorAt,
+    javaDyeColorIndexOf,
     javaBannerPatternsWithBedrockCodes,
     javaBlockOfBedrockDyeIndex
 } from './blockEntityContent';
@@ -33,6 +36,29 @@ const JAVA_DYE_ORDER = [
     'red',
     'black'
 ];
+
+describe('javaDyeColorAt', () => {
+    it('reads each palette index back as the word it was looked up by', () => {
+        for (const color of ['white', 'light_gray', 'black']) {
+            const index = javaDyeColorIndexOf(color);
+            expect(index === undefined ? undefined : javaDyeColorAt(index)).toBe(color);
+        }
+        expect(javaDyeColorAt(16)).toBeUndefined();
+    });
+});
+
+describe('bedrockBannerPatternToJava', () => {
+    it('reads every Bedrock code back as the Java pattern it was written for', () => {
+        for (const pattern of javaBannerPatternsWithBedrockCodes()) {
+            const code = javaBannerPatternToBedrock(pattern);
+            expect(code === undefined ? undefined : bedrockBannerPatternToJava(code)).toBe(pattern);
+        }
+    });
+
+    it('has no pattern for a code Bedrock does not use', () => {
+        expect(bedrockBannerPatternToJava('minecraft:flower')).toBeUndefined();
+    });
+});
 
 describe('javaBannerPatternToBedrock', () => {
     it('answers every banner pattern the pinned Java 26.3 census publishes', () => {

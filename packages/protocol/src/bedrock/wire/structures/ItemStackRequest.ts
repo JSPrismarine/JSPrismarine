@@ -68,6 +68,8 @@ export interface ItemStackRequestAction {
     hotbarSlot?: number;
     /** `CRAFTING_RECIPE` and `CRAFTING_RECIPE_AUTO`: Recipe Net Id, as numbered by `CraftingDataPacket`. */
     recipeNetId?: number;
+    /** `CRAFTING_LOOM`: Pattern Name Id, the short code Bedrock names a banner pattern by, such as `bo`. */
+    patternId?: string;
 }
 
 /**
@@ -306,10 +308,10 @@ const readAction = (
             return { type, repetitions };
         }
 
-        case ItemStackRequestActionType.CRAFTING_LOOM:
-            NetworkUtil.readString(stream); // Pattern Name Id.
-            stream.readByte(); // Num Crafts.
-            return { type };
+        case ItemStackRequestActionType.CRAFTING_LOOM: {
+            const patternId = NetworkUtil.readString(stream); // Pattern Name Id.
+            return { type, patternId, repetitions: stream.readByte() }; // Num Crafts.
+        }
 
         case ItemStackRequestActionType.CRAFTING_RESULTS_DEPRECATED: {
             // Craft Results: varuint count, then one network item instance descriptor each.
@@ -466,8 +468,8 @@ const writeAction = (stream: BinaryStream, action: ItemStackRequestAction, proto
             break;
 
         case ItemStackRequestActionType.CRAFTING_LOOM:
-            NetworkUtil.writeString(stream, ''); // Pattern Name Id, dropped by the reader.
-            stream.writeByte(0); // Num Crafts, dropped by the reader.
+            NetworkUtil.writeString(stream, action.patternId ?? ''); // Pattern Name Id.
+            stream.writeByte(action.repetitions ?? 0); // Num Crafts.
             break;
 
         case ItemStackRequestActionType.CRAFTING_RESULTS_DEPRECATED:
