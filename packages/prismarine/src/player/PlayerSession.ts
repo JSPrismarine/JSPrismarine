@@ -94,7 +94,13 @@ import { knownOverworldSpawnOf, overworldSpawnOf, playerSpawnPositionPacket } fr
 import { playerListAddOf, playerListRemoveOf } from '../editions/bedrock/presenter/bedrockPlayerList';
 import { listedPlayerOf, setPlayerListName } from '../network/playerListEntry';
 import { BedrockPresenter } from '../editions/bedrock/presenter/BedrockPresenter';
-import type { MoveMode, SessionPresenter, ShownDimension, ShownMessage } from './presenter/SessionPresenter';
+import type {
+    MoveMode,
+    SessionPresenter,
+    ShownDimension,
+    ShownInventory,
+    ShownMessage
+} from './presenter/SessionPresenter';
 import { shownInventoryOf, shownStackOf } from './presenter/shownInventory';
 import { EXPERIENCE_ATTRIBUTES, experienceOf, VITAL_ATTRIBUTES, vitalsOf } from './presenter/shownVitals';
 import type { GameRule } from '@jsprismarine/protocol/bedrock/wire/structures/GameRule';
@@ -1366,20 +1372,32 @@ export default class PlayerSession {
      * player's own slots, and the server authoritative inventory system will not move a stack
      * into a container it does not know. Every drag was refused on the client's side, before
      * an `ItemStackRequest` was ever sent.
+     *
+     * @param putBack - The inventory slots a screen that closed put its stacks back into, which an
+     *   edition that tells them apart is shown first.
      */
-    public sendInventory(): Promise<void> {
+    public sendInventory(putBack: readonly number[] = []): Promise<void> {
+        const player = this.own();
+        const shown = this.shownInventory();
+        if (putBack.length === 0) return this.presenter.showInventory(shown);
+        const slots = player.getInventory().container('inventory');
+        return this.presenter.showPutBack(
+            putBack.map((slot) => ({ slot, stack: shownStackOf(slots.get(slot)) })),
+            shown
+        );
+    }
+
+    /** What the player carries, with the inventory's 2x2 crafting grid while it holds something. */
+    private shownInventory(): ShownInventory {
         const player = this.own();
         const shown = shownInventoryOf(player.getInventory());
         const grid = Array.from({ length: INVENTORY_GRID_SLOTS }, (_, slot) => player.getCraftingInput().get(slot));
         // A crafting table's 3x3 grid is shown in its own screen, not as the inventory's 2x2 one.
         const small = player.getCraftingInput().gridSize() === CraftingInput.SMALL;
-        if (!small || grid.every((item) => item === null)) return this.presenter.showInventory(shown);
+        if (!small || grid.every((item) => item === null)) return shown;
         const content = this.server.getContent();
         const craft = content === undefined ? undefined : gridCraftOf(content, grid, CraftingInput.SMALL);
-        return this.presenter.showInventory({
-            ...shown,
-            crafting: { grid: grid.map(shownStackOf), result: shownStackOf(craft?.output ?? null) }
-        });
+        return { ...shown, crafting: { grid: grid.map(shownStackOf), result: shownStackOf(craft?.output ?? null) } };
     }
 
     /**

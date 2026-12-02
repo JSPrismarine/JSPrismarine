@@ -1307,8 +1307,21 @@ const BEHAVIORS: readonly Behavior[] = [
                 { kind: 'clickContainer', window: 0, slot: 36, button: 0, input: 'pickup' }
             ),
             decoded(ContainerCloseServerbound, 'close a window', { window: 2 }, { kind: 'closeContainer', window: 2 }),
-            sent('play/clientbound/set_cursor_item'),
-            sent('play/clientbound/set_player_inventory')
+            shown('play/clientbound/set_cursor_item', "the cursor's stack", (presenter) =>
+                presenter.showOwnSlot('cursor', 0, { name: 'minecraft:stone', count: 1 })
+            ),
+            shown(
+                'play/clientbound/set_player_inventory',
+                'a slot a closed screen put a stack back into',
+                (presenter) =>
+                    presenter.showPutBack([{ slot: 3, stack: { name: 'minecraft:stone', count: 1 } }], {
+                        inventory: [],
+                        armor: [],
+                        offhand: null,
+                        handSlot: 0
+                    }),
+                (payload) => isRecord(payload) && payload.slot === 3
+            )
         ]
     },
     {

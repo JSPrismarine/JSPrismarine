@@ -67,6 +67,7 @@ import {
     MerchantOffers,
     OpenScreen,
     SetCursorItem,
+    SetPlayerInventory,
     PlayerCombatKill,
     Respawn,
     SetHealth,
@@ -152,6 +153,7 @@ import type {
     ShownEquipment,
     ShownExperience,
     ShownInventory,
+    ShownOwnSlot,
     ShownActorData,
     ShownMessage,
     ShownMove,
@@ -1390,6 +1392,18 @@ export class JavaPresenter implements SessionPresenter {
         items[javaWindowSlotOf('offhand', 0)] = this.javaStackOf(offhand);
         this.send(ContainerSetContent, { window: INVENTORY_WINDOW, stateId: ++this.stateId, items, carried: null });
         this.send(SetHeldSlot, { slot: handSlot });
+    }
+
+    /**
+     * Sends `Set Player Inventory Slot` for each slot a closed screen put a stack back into, as
+     * vanilla's inventory does for each stack a closing menu returns, then the inventory window's
+     * whole content, which holds what the menu's next sync sends of the grid and the slots.
+     * @javaSee Inventory.placeItemBackInInventory(Lnet/minecraft/world/item/ItemStack;ZLnet/minecraft/util/Prediction;)V
+     * @javaSee Inventory.createInventoryUpdatePacket
+     */
+    public async showPutBack(putBack: readonly ShownOwnSlot[], inventory: ShownInventory): Promise<void> {
+        for (const { slot, stack } of putBack) this.send(SetPlayerInventory, { slot, item: this.javaStackOf(stack) });
+        await this.showInventory(inventory);
     }
 
     /** Sends one slot of the inventory window. */

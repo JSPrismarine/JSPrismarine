@@ -4842,11 +4842,6 @@
             "reason": "In Java: A client chooses the stack a bundle gives out. For a Java client here: play/serverbound/bundle_item_selected is not read.",
             "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3769"
         },
-        "containers:inventory-clicks": {
-            "kind": "deferred",
-            "reason": "In Java: A survival client moves, splits, drags and crafts stacks by clicking slots, and closes the window. For a Java client here: play/clientbound/set_player_inventory has no layout.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3769"
-        },
         "containers:pick-entity": {
             "kind": "deferred",
             "reason": "In Java: A client picks the entity it looks at into its hand, as the entity's spawn egg. For a Java client here: play/clientbound/set_held_slot (the picked spawn egg in hand) has no presenter call that sends it.",
