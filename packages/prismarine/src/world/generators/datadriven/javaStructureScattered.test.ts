@@ -224,7 +224,28 @@ describe('the desert pyramid', () => {
         )!;
         const plateY = Number(marker[0].split(',')[1]);
 
-        for (const at of recording.blockEntities.keys()) expect(Number(at.split(',')[1])).toBe(plateY);
+        const chests = [...recording.blockEntities.entries()].filter(([, request]) => request.id === 'minecraft:chest');
+        expect(chests).toHaveLength(4);
+        for (const [at] of chests) expect(Number(at.split(',')[1])).toBe(plateY);
+    });
+
+    it("buries six to eight suspicious sand in the cellar, as Java's afterPlace does", () => {
+        const recording = placed(buildDesertPyramid, 42);
+        const suspicious = [...recording.blocks.entries()].filter(
+            ([, state]) => state.name === 'minecraft:suspicious_sand'
+        );
+
+        // The roof's picked block, and five to seven of the cellar's sand.
+        expect(suspicious.length).toBeGreaterThanOrEqual(6);
+        expect(suspicious.length).toBeLessThanOrEqual(8);
+        for (const [at] of suspicious) {
+            expect(recording.blockEntities.get(at)).toMatchObject({
+                id: 'minecraft:brushable_block',
+                lootTable: 'minecraft:archaeology/desert_pyramid'
+            });
+        }
+        // The pick comes from the world seed, so the same pyramid buries it in the same places.
+        expect(fingerprint(placed(buildDesertPyramid, 42))).toEqual(fingerprint(recording));
     });
 });
 
