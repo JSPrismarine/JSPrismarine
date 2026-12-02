@@ -1,5 +1,6 @@
 import { TitleType } from '@jsprismarine/minecraft';
 import {
+    emptyItemStackDescriptor,
     AddActorPacket,
     AddItemActorPacket,
     AddPlayerPacket,
@@ -407,7 +408,8 @@ export default class ClientWorld {
             this.inventories.set(packet.windowId, [...packet.items]);
         } else if (packet instanceof InventorySlotPacket) {
             const items = this.inventories.get(packet.windowId) ?? [];
-            if (packet.item !== null) items[packet.inventorySlot] = packet.item;
+            // A slot sent without an item is one the server emptied.
+            items[packet.inventorySlot] = packet.item ?? emptyItemStackDescriptor();
             this.inventories.set(packet.windowId, items);
         } else if (packet instanceof ContainerOpenPacket) {
             this.openContainer = {
