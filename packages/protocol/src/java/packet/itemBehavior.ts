@@ -171,7 +171,8 @@ const readDetails = (s: BinaryStream): JavaEffectDetails => {
     return bool.read(s) ? { ...base, hidden: readDetails(s) } : base;
 };
 
-const mobEffect = registryEntry(MOB_EFFECTS, 'minecraft:mob_effect');
+/** A status effect, by its network id in the release's `minecraft:mob_effect` registry. */
+export const mobEffect = registryEntry(MOB_EFFECTS, 'minecraft:mob_effect');
 
 /**
  * `MobEffectInstance`: the effect's id, then its details.

@@ -116,7 +116,7 @@ const everyAction = (): ItemStackRequest => {
             },
             { type: ItemStackRequestActionType.CRAFTING_CREATE_SPECIFIC_RESULT },
             { type: ItemStackRequestActionType.LAB_TABLE_COMBINE },
-            { type: ItemStackRequestActionType.BEACON_PAYMENT },
+            { type: ItemStackRequestActionType.BEACON_PAYMENT, primaryEffect: 1, secondaryEffect: 10 },
             { type: ItemStackRequestActionType.MINE_BLOCK, hotbarSlot: 6 },
             { type: ItemStackRequestActionType.CRAFTING_RECIPE, recipeNetId: 11, repetitions: 2 },
             { type: ItemStackRequestActionType.CRAFTING_RECIPE_AUTO, recipeNetId: 12, repetitions: 3 },
@@ -276,7 +276,8 @@ describe('ItemStackRequestPacket', () => {
                     { type: ItemStackRequestActionType.CRAFTING_RECIPE, recipeNetId: 7, repetitions: 2 },
                     { type: ItemStackRequestActionType.MINE_BLOCK, hotbarSlot: 4 },
                     { type: ItemStackRequestActionType.LAB_TABLE_COMBINE },
-                    { type: ItemStackRequestActionType.CREATIVE_CREATE, creativeItemNetId: 99, repetitions: 1 }
+                    { type: ItemStackRequestActionType.CREATIVE_CREATE, creativeItemNetId: 99, repetitions: 1 },
+                    { type: ItemStackRequestActionType.BEACON_PAYMENT, primaryEffect: 3, secondaryEffect: 10 }
                 ],
                 filterStrings: ['Anvil Name'],
                 filterStringCause: 14
@@ -310,7 +311,8 @@ describe('ItemStackRequestPacket', () => {
             { type: ItemStackRequestActionType.CRAFTING_RECIPE, recipeNetId: 7, repetitions: 2 },
             { type: ItemStackRequestActionType.MINE_BLOCK, hotbarSlot: 4 },
             { type: ItemStackRequestActionType.LAB_TABLE_COMBINE },
-            { type: ItemStackRequestActionType.CREATIVE_CREATE, creativeItemNetId: 99, repetitions: 1 }
+            { type: ItemStackRequestActionType.CREATIVE_CREATE, creativeItemNetId: 99, repetitions: 1 },
+            { type: ItemStackRequestActionType.BEACON_PAYMENT, primaryEffect: 3, secondaryEffect: 10 }
         ]);
         expect(decoded.feof()).toBe(true);
     });

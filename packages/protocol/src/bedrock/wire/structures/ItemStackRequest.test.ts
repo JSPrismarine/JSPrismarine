@@ -114,7 +114,7 @@ describe('network', () => {
             expect(stream.feof()).toBe(true);
         });
 
-        it('reads an action it does nothing with, so the ones after it still line up', () => {
+        it("reads a beacon payment's two effects, so the actions after it still line up", () => {
             // The whole reason every type is decoded: an action cannot be stepped over
             // without reading it, and a mis-read one takes the rest of the packet with it.
             const stream = request(
@@ -133,6 +133,11 @@ describe('network', () => {
 
             const parsed = readItemStackRequest(stream);
 
+            expect(parsed.actions[0]).toEqual({
+                type: ItemStackRequestActionType.BEACON_PAYMENT,
+                primaryEffect: 1,
+                secondaryEffect: 2
+            });
             expect(parsed.actions[1]!.type).toBe(ItemStackRequestActionType.DESTROY);
             expect(parsed.actions[1]!.source!.slotId).toBe(8);
             expect(stream.feof()).toBe(true);

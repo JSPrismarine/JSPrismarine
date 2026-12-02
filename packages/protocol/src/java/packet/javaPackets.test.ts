@@ -179,6 +179,7 @@ import {
     SelectTrade,
     RenameItem,
     SelectBundleItem,
+    SetBeacon,
     ContainerCloseServerbound,
     ContainerClick,
     SetCursorItem,
@@ -546,6 +547,11 @@ const SAMPLES: readonly Sample[] = [
     sample(RenameItem, { name: 'Pick' }),
     sample(SelectBundleItem, { slot: 36, index: 2 }),
     sample(SelectBundleItem, { slot: 36, index: -1 }),
+    sample(
+        SetBeacon,
+        { primary: 'minecraft:haste', secondary: null },
+        { primary: 'minecraft:speed', secondary: 'minecraft:regeneration' }
+    ),
     sample(ContainerClick, {
         window: 2,
         stateId: 4,

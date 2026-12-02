@@ -70,6 +70,10 @@ export interface ItemStackRequestAction {
     recipeNetId?: number;
     /** `CRAFTING_LOOM`: Pattern Name Id, the short code Bedrock names a banner pattern by, such as `bo`. */
     patternId?: string;
+    /** `BEACON_PAYMENT`: Primary Effect Id, the Bedrock id of the status effect the beacon gives, or 0 for none. */
+    primaryEffect?: number;
+    /** `BEACON_PAYMENT`: Secondary Effect Id, the Bedrock id of the beacon's second effect, or 0 for none. */
+    secondaryEffect?: number;
 }
 
 /**
@@ -264,10 +268,11 @@ const readAction = (
         case ItemStackRequestActionType.CRAFTING_NON_IMPLEMENTED_DEPRECATED:
             return { type }; // Dataless: only the action type byte is serialized.
 
-        case ItemStackRequestActionType.BEACON_PAYMENT:
-            stream.readVarInt(); // Primary Effect Id.
-            stream.readVarInt(); // Secondary Effect Id.
-            return { type };
+        case ItemStackRequestActionType.BEACON_PAYMENT: {
+            const primaryEffect = stream.readVarInt(); // Primary Effect Id.
+            const secondaryEffect = stream.readVarInt(); // Secondary Effect Id.
+            return { type, primaryEffect, secondaryEffect };
+        }
 
         case ItemStackRequestActionType.MINE_BLOCK: {
             const hotbarSlot = stream.readVarInt(); // Slot.
@@ -430,8 +435,8 @@ const writeAction = (stream: BinaryStream, action: ItemStackRequestAction, proto
             break;
 
         case ItemStackRequestActionType.BEACON_PAYMENT:
-            stream.writeVarInt(0); // Primary Effect Id, dropped by the reader.
-            stream.writeVarInt(0); // Secondary Effect Id, dropped by the reader.
+            stream.writeVarInt(action.primaryEffect ?? 0); // Primary Effect Id.
+            stream.writeVarInt(action.secondaryEffect ?? 0); // Secondary Effect Id.
             break;
 
         case ItemStackRequestActionType.MINE_BLOCK:
