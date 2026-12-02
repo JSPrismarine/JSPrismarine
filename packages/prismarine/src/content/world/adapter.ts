@@ -40,11 +40,13 @@ import type {
     BlockSound as ItemBlockSound,
     EffectApplication,
     EnvironmentState,
+    FluidClip,
     HolderSet,
     ItemSource,
     ItemWorldAction,
     ItemWorldActionKind,
-    SourceState
+    SourceState,
+    ViewHit
 } from '@jsprismarine/item-behaviors';
 
 import type { FluidReplacement } from './fluidReplacement';
@@ -269,14 +271,15 @@ export interface ContentEntityAccess {
      *   corner, so a caller spawning on a block passes the point Java uses, such as the middle of
      *   its floor.
      * @param data - The entity's own stored data, such as the block a falling block carries.
-     * @param options - How the entity starts: the event it runs as it spawns and the way it faces.
+     * @param options - How the entity starts: the event it runs as it spawns, the way it faces and
+     *   the name it carries.
      * @returns The runtime id {@link ContentEntityAccess.remove} takes.
      */
     spawn(
         identifier: string,
         at: ContentPosition,
         data?: BlockEntityData,
-        options?: { readonly event?: string; readonly yaw?: number }
+        options?: { readonly event?: string; readonly yaw?: number; readonly name?: string }
     ): number;
     /** Removes an entity by its runtime id. */
     remove(id: number): void;
@@ -473,6 +476,12 @@ export interface ContentItemAccess {
     locate?(destination: string, origin: BlockPosition): BlockPosition | undefined;
     /** The sound event an instrument plays, from its registry entry. */
     instrumentSound?(instrument: string): string | undefined;
+    /** Where the source's view first meets a block, stopping at the fluids named; see `WorldActions.viewHit`. */
+    viewHit?(source: ItemSource, fluid: FluidClip): ViewHit | undefined;
+    /** Whether the source's eyes are inside an entity it could pick; see `WorldActions.eyesInEntity`. */
+    eyesInEntity?(source: ItemSource): boolean;
+    /** Whether a new entity of a type would stand clear at a position; see `WorldActions.entityFits`. */
+    entityFits?(identifier: string, position: BlockPosition): boolean;
     /** Whether an action of this kind is performed, so a behavior can keep its item when not. */
     supports?(action: ItemWorldActionKind): boolean;
     /** Does one thing to the world. */

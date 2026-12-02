@@ -84,7 +84,14 @@ const entityAccessOf = (runtime: EntityRuntime): ContentEntityAccess => ({
             runtime.spawn(identifier, at, {
                 ...(data === undefined ? {} : { data }),
                 ...(options?.event === undefined ? {} : { event: options.event }),
-                ...(options?.yaw === undefined ? {} : { yaw: options.yaw })
+                ...(options?.yaw === undefined ? {} : { yaw: options.yaw }),
+                ...(options?.name === undefined
+                    ? {}
+                    : {
+                          prepare: (entity: DataEntity) => {
+                              entity.body.nameTag = options.name;
+                          }
+                      })
             })?.id ?? 0
         );
     },
