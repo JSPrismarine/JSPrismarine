@@ -23,7 +23,7 @@ export type JavaHolderSet = { readonly tag: string } | readonly string[];
  * `HolderSet`: zero and then a tag's id, or the entry count plus one and then each entry's id.
  * @javaSource ByteBufCodecs.holderSet
  */
-const holderSet = (registry: JavaRegistry, name: string): WireType<JavaHolderSet> =>
+export const holderSet = (registry: JavaRegistry, name: string): WireType<JavaHolderSet> =>
     custom<JavaHolderSet>(
         `HolderSet<${name}>`,
         (s, set) => {

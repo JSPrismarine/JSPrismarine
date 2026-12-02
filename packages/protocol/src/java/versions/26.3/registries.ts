@@ -44,3 +44,12 @@ export const VILLAGER_PROFESSIONS = new JavaRegistry(registries.villager_profess
 
 /** Villager types, the biome a villager dresses for, which a villager's data names by id. */
 export const VILLAGER_TYPES = new JavaRegistry(registries.villager_type);
+
+/** Recipe display types, which a recipe book entry's display names by id. */
+export const RECIPE_DISPLAYS = new JavaRegistry(registries.recipe_display);
+
+/** Slot display types, which each slot of a recipe display names by id. */
+export const SLOT_DISPLAYS = new JavaRegistry(registries.slot_display);
+
+/** Recipe book categories, the tab a recipe book entry is listed under, by id. */
+export const RECIPE_BOOK_CATEGORIES = new JavaRegistry(registries.recipe_book_category);

@@ -140,7 +140,10 @@ export const STATIC_REGISTRIES = [
     'minecraft:attribute',
     'minecraft:menu',
     'minecraft:villager_profession',
-    'minecraft:villager_type'
+    'minecraft:villager_type',
+    'minecraft:recipe_display',
+    'minecraft:slot_display',
+    'minecraft:recipe_book_category'
 ] as const;
 
 /**
@@ -233,6 +236,18 @@ export const STATIC_REGISTRY_CONSTANTS: Readonly<
     'minecraft:villager_type': {
         constant: 'VILLAGER_TYPES',
         doc: "Villager types, the biome a villager dresses for, which a villager's data names by id."
+    },
+    'minecraft:recipe_display': {
+        constant: 'RECIPE_DISPLAYS',
+        doc: "Recipe display types, which a recipe book entry's display names by id."
+    },
+    'minecraft:slot_display': {
+        constant: 'SLOT_DISPLAYS',
+        doc: 'Slot display types, which each slot of a recipe display names by id.'
+    },
+    'minecraft:recipe_book_category': {
+        constant: 'RECIPE_BOOK_CATEGORIES',
+        doc: 'Recipe book categories, the tab a recipe book entry is listed under, by id.'
     }
 };
 

@@ -23,7 +23,10 @@ import {
     ATTRIBUTES as RELEASE_ATTRIBUTES,
     MENUS as RELEASE_MENUS,
     VILLAGER_PROFESSIONS as RELEASE_VILLAGER_PROFESSIONS,
-    VILLAGER_TYPES as RELEASE_VILLAGER_TYPES
+    VILLAGER_TYPES as RELEASE_VILLAGER_TYPES,
+    RECIPE_DISPLAYS as RELEASE_RECIPE_DISPLAYS,
+    SLOT_DISPLAYS as RELEASE_SLOT_DISPLAYS,
+    RECIPE_BOOK_CATEGORIES as RELEASE_RECIPE_BOOK_CATEGORIES
 } from './26.3/registries';
 
 /** Every block state's id, by block and property values. */
@@ -79,6 +82,15 @@ export const VILLAGER_PROFESSIONS = RELEASE_VILLAGER_PROFESSIONS;
 
 /** Villager types, the biome a villager dresses for, which a villager's data names by id. */
 export const VILLAGER_TYPES = RELEASE_VILLAGER_TYPES;
+
+/** Recipe display types, which a recipe book entry's display names by id. */
+export const RECIPE_DISPLAYS = RELEASE_RECIPE_DISPLAYS;
+
+/** Slot display types, which each slot of a recipe display names by id. */
+export const SLOT_DISPLAYS = RELEASE_SLOT_DISPLAYS;
+
+/** Recipe book categories, the tab a recipe book entry is listed under, by id. */
+export const RECIPE_BOOK_CATEGORIES = RELEASE_RECIPE_BOOK_CATEGORIES;
 
 /** The packet ids, by phase, direction and Mojang's name, which the packet paths are checked against. */
 export type NewestPackets = typeof PACKETS;

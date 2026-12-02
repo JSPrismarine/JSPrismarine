@@ -38,6 +38,7 @@ import { itemCost, itemStack, itemStackTemplate, untrustedItemStack } from './it
 import type { JavaItemStack } from './itemStack';
 import { defineJavaPacket } from './JavaPacket';
 import { enumOf, registryEntry } from './registryCodecs';
+import { itemSet, javaItem, recipeDisplay, recipeDisplayEntry, slotDisplay } from './recipeDisplay';
 import { ATTRIBUTES, DATA_COMPONENT_TYPES, ITEMS, MENUS } from '../versions/newest';
 
 /**
@@ -1016,6 +1017,93 @@ export const RecipeBookChangeSettings = defineJavaPacket(
     'play/serverbound/recipe_book_change_settings',
     { bookType: varInt, isOpen: bool, isFiltering: bool }
 );
+
+/** The flag a `Recipe Book Add` entry sets to pop a toast for a recipe the player just unlocked. */
+export const RECIPE_BOOK_NOTIFICATION = 1;
+
+/** The flag a `Recipe Book Add` entry sets to mark a recipe the player has not looked at yet. */
+export const RECIPE_BOOK_HIGHLIGHT = 2;
+
+/**
+ * `Recipe Book Add` (clientbound): recipes the player's book gained, each with its
+ * {@link RECIPE_BOOK_NOTIFICATION} and {@link RECIPE_BOOK_HIGHLIGHT} flags. With `replace` the
+ * entries are the whole book, which the client starts from at join.
+ * @javaSource ClientboundRecipeBookAddPacket.STREAM_CODEC
+ * @javaSource ClientboundRecipeBookAddPacket$Entry.STREAM_CODEC
+ */
+export const RecipeBookAdd = defineJavaPacket('Recipe Book Add', 'play/clientbound/recipe_book_add', {
+    entries: list(record({ contents: recipeDisplayEntry, flags: int8 })),
+    replace: bool
+});
+
+/**
+ * `Recipe Book Remove` (clientbound): the displays of the recipes the player's book lost.
+ * @javaSource ClientboundRecipeBookRemovePacket.STREAM_CODEC
+ */
+export const RecipeBookRemove = defineJavaPacket('Recipe Book Remove', 'play/clientbound/recipe_book_remove', {
+    recipes: list(varInt)
+});
+
+/** One recipe book's settings: whether it is open beside its screen, and whether it lists only what the player can make. */
+const recipeBookTypeSettings = record({ open: bool, filtering: bool });
+
+/**
+ * `Recipe Book Settings` (clientbound): each of the four books' settings, which the client opens
+ * its screens with.
+ * @javaSource ClientboundRecipeBookSettingsPacket.STREAM_CODEC
+ * @javaSource RecipeBookSettings.STREAM_CODEC
+ */
+export const RecipeBookSettings = defineJavaPacket('Recipe Book Settings', 'play/clientbound/recipe_book_settings', {
+    crafting: recipeBookTypeSettings,
+    furnace: recipeBookTypeSettings,
+    blastFurnace: recipeBookTypeSettings,
+    smoker: recipeBookTypeSettings
+});
+
+/**
+ * `Place Ghost Recipe` (clientbound): the recipe a `Place Recipe` asked for, which the inventory
+ * could not fill, drawn faded into the window's grid.
+ * @javaSource ClientboundPlaceGhostRecipePacket.STREAM_CODEC
+ */
+export const PlaceGhostRecipe = defineJavaPacket('Place Ghost Recipe', 'play/clientbound/place_ghost_recipe', {
+    window: varInt,
+    recipe: recipeDisplay
+});
+
+/**
+ * `Place Recipe` (serverbound): the player clicked a recipe in the book of an open window, by the
+ * display id the book lists it with. `useMaxItems` is a shift-click, which fills the grid with as
+ * many crafts as the inventory holds.
+ * @javaSource ServerboundPlaceRecipePacket.STREAM_CODEC
+ */
+export const PlaceRecipe = defineJavaPacket('Place Recipe', 'play/serverbound/place_recipe', {
+    window: varInt,
+    recipe: varInt,
+    useMaxItems: bool
+});
+
+/**
+ * `Recipe Book Seen Recipe` (serverbound): the player looked at a highlighted recipe, which stops
+ * being highlighted.
+ * @javaSource ServerboundRecipeBookSeenRecipePacket.STREAM_CODEC
+ */
+export const RecipeBookSeenRecipe = defineJavaPacket(
+    'Recipe Book Seen Recipe',
+    'play/serverbound/recipe_book_seen_recipe',
+    { recipe: varInt }
+);
+
+/**
+ * `Update Recipes` (clientbound): what the client needs of the server's recipes beside the book:
+ * the items each furnace, smithing and brewing slot takes, and every stonecutter recipe, which the
+ * stonecutter's screen lists by its input.
+ * @javaSource ClientboundUpdateRecipesPacket.STREAM_CODEC
+ * @javaSource RecipePropertySet.STREAM_CODEC
+ */
+export const UpdateRecipes = defineJavaPacket('Update Recipes', 'play/clientbound/update_recipes', {
+    propertySets: list(record({ id: identifier, items: list(javaItem) })),
+    stonecutterRecipes: list(record({ input: itemSet, display: slotDisplay }))
+});
 
 /**
  * `Edit Book` (serverbound): the pages of the book and quill in hotbar slot `slot`, or the off

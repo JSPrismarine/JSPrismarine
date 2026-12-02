@@ -110,7 +110,7 @@ export interface JavaItemStack {
 const identifier = javaString(32_767);
 
 /** A registry the server sent in configuration, whose entries a holder names by index. */
-const configuredRegistry = (name: string): readonly string[] =>
+export const configuredRegistry = (name: string): readonly string[] =>
     CONFIGURATION.registries.find(({ registry: id }) => id === name)?.entries ?? [];
 
 const ENCHANTMENTS = configuredRegistry('minecraft:enchantment');
