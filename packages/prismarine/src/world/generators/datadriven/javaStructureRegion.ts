@@ -7,6 +7,7 @@
  * blocks freely and the ones outside the chunk are dropped, exactly as they are dropped at the
  * edge of Java's write region.
  */
+import { bedrockBlockStateToJava } from '@jsprismarine/mapping';
 import type { BoundingBox } from '@jsprismarine/structures';
 
 import type { GenerationRegion } from './GenerationRegion';
@@ -103,8 +104,18 @@ export const createRegionStructureWriter = (
             }
             return true;
         },
-        setBedrockBlock: (x, y, z, state) => {
-            if (!boxContains(writeBox, x, y, z) || !region.writeBedrock(x, y, z, state)) return false;
+        setBedrockBlock: (x, y, z, state, waterlogged) => {
+            if (!boxContains(writeBox, x, y, z)) return false;
+            // The region keeps Java states, and a Java state carries its water in `waterlogged`.
+            const java = waterlogged === true ? bedrockBlockStateToJava(state.name, state.states) : undefined;
+            const written =
+                java?.kind === 'mapped' && 'waterlogged' in java.java.properties
+                    ? region.write(x, y, z, {
+                          name: java.java.name,
+                          properties: { ...java.java.properties, waterlogged: 'true' }
+                      })
+                    : region.writeBedrock(x, y, z, state);
+            if (!written) return false;
             region.markPostProcessOf(x, y, z, state.name);
             return true;
         },

@@ -6,7 +6,7 @@
  * files are covered by `javaStructures.test.ts`, which runs against the server jar.
  */
 import BinaryStream from '@jsprismarine/binaryutils';
-import type { BlockEntityRequest } from '@jsprismarine/features';
+import type { BlockEntityRequest, BlockState } from '@jsprismarine/features';
 import { ByteOrder, NBTTagCompound, Types } from '@jsprismarine/nbt';
 import { javaBlockStateToBedrock } from '@jsprismarine/mapping';
 import type { BedrockBlockState } from '@jsprismarine/structures';
@@ -354,5 +354,86 @@ describe('a block entity a processor made rather than the template', () => {
         expect(brushable?.request.id).toBe('minecraft:brushable_block');
         expect(brushable?.request.lootTable).toBe('minecraft:archaeology/trail_ruins_common');
         expect(brushable).toMatchObject({ x: 10, y: 64, z: 20 });
+    });
+});
+
+/** Two oak stairs side by side, saved dry, the way a shipwreck's are. */
+const stairsTemplate = () =>
+    encode(
+        compound({
+            DataVersion: int(5023),
+            size: triple(2, 1, 1),
+            palette: new Set([
+                compound({
+                    Name: str('minecraft:oak_stairs'),
+                    Properties: compound({
+                        facing: str('east'),
+                        half: str('bottom'),
+                        shape: str('straight'),
+                        waterlogged: str('false')
+                    })
+                })
+            ]),
+            blocks: new Set([
+                compound({ pos: triple(0, 0, 0), state: int(0) }),
+                compound({ pos: triple(1, 0, 0), state: int(0) })
+            ]),
+            entities: new Set([])
+        })
+    );
+
+describe('a template piece built into water', () => {
+    const STAIRS = 'test:stairs';
+    const stairsStore = () =>
+        createStructureTemplateStore(createTemplateSource(() => new Map([[STAIRS, stairsTemplate()]]), new Map()));
+
+    /** Places the stairs with still water where the first one goes and air where the second does. */
+    const placeIntoWater = (waterlogging: boolean | undefined): Map<string, boolean> => {
+        const wet = new Map<string, boolean>();
+        const names = new Map<string, string>([['10,64,20', 'minecraft:water']]);
+        const writer: StructureWriter = {
+            level,
+            blockAt: (x, y, z): BlockState => {
+                const key = `${x},${y},${z}`;
+                const name = names.get(key) ?? 'minecraft:air';
+                if (name === 'minecraft:water') return { name, properties: { level: '0' } };
+                if (name === 'minecraft:air') return { name, properties: {} };
+                return { name, properties: { waterlogged: wet.get(key) === true ? 'true' : 'false' } };
+            },
+            setBlock: () => true,
+            setBedrockBlock: (x, y, z, state, waterlogged) => {
+                const key = `${x},${y},${z}`;
+                names.set(key, state.name);
+                wet.set(key, waterlogged === true);
+                return true;
+            },
+            setBlockEntity: () => undefined,
+            spawnEntity: () => undefined,
+            heightAt: () => 64,
+            hasTag: () => false
+        };
+        new TemplatePiece({
+            store: stairsStore(),
+            template: STAIRS,
+            position: [10, 64, 20],
+            placement: {},
+            ...(waterlogging === undefined ? {} : { waterlogging })
+        }).place(writer, createLegacyRandom(1n));
+        return wet;
+    };
+
+    it('takes in the water a block is placed into, and passes it to the next block over', () => {
+        const wet = placeIntoWater(undefined);
+
+        expect(wet.get('10,64,20')).toBe(true);
+        // Placed in air, then waterlogged from the stair beside it, as Java's second pass does.
+        expect(wet.get('11,64,20')).toBe(true);
+    });
+
+    it('stays dry when the placement ignores waterlogging, as a trial chamber does', () => {
+        const wet = placeIntoWater(false);
+
+        expect(wet.get('10,64,20')).toBe(false);
+        expect(wet.get('11,64,20')).toBe(false);
     });
 });
