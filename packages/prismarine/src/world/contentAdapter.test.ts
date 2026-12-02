@@ -12,6 +12,7 @@
  */
 import type { Logger } from '@jsprismarine/logger';
 import { bedrockBiomeToJava, javaIdentifierToBedrock } from '@jsprismarine/mapping';
+import { DEFAULT_JAVA_DATA_TARGET } from '@jsprismarine/packs/javaDataTarget';
 import { constantRandom } from '@jsprismarine/predicates';
 import { beforeAll, describe, expect, it } from 'vitest';
 
@@ -64,6 +65,7 @@ const contentWith = (
     blocks: WorldContentFacts['blocks'] = blocksThatAre({}),
     leaves: readonly string[] = []
 ): WorldContentFacts => ({
+    javaTarget: DEFAULT_JAVA_DATA_TARGET,
     biomes: Object.entries(tags).map(([identifier, names]) => [
         identifier,
         definitionOf('biomes', identifier, {
@@ -303,6 +305,17 @@ describe.skipIf(!enabled)('the biomes of a generated overworld', { tags: ['real-
         },
         CHUNK_TIMEOUT
     );
+});
+
+describe('the Java release a world runs', () => {
+    it("reports the content's data version, which picks the release's copies of Java code", () => {
+        const preview = { ...contentWith({}), javaTarget: { dataVersion: 5131 } };
+
+        expect(groupsOver(new Chunk(0, 0), contentWith({})).level.javaDataVersion).toBe(
+            DEFAULT_JAVA_DATA_TARGET.dataVersion
+        );
+        expect(groupsOver(new Chunk(0, 0), preview).level.javaDataVersion).toBe(5131);
+    });
 });
 
 describe('the game rules a world carries', () => {

@@ -20,6 +20,7 @@ import { isLightningRod } from '@jsprismarine/block-behaviors/rules/lightning';
 import { DIFFICULTIES, isSolid } from '@jsprismarine/engine-systems';
 import { bedrockBiomeToJava } from '@jsprismarine/mapping';
 import type { Definition } from '@jsprismarine/packs';
+import type { JavaDataTarget } from '@jsprismarine/packs/javaDataTarget';
 import type { RandomSource } from '@jsprismarine/predicates';
 
 import { applyBlockEntityRecord, blockEntityCompound, blockEntityRecord } from '../blockentity/contentRecord';
@@ -113,6 +114,8 @@ export interface WorldContentFacts {
     };
     /** The merged tag stack, which `blocks.surfaceY` asks whether a block is leaves. */
     readonly tags: Pick<ContentTags, 'includes'>;
+    /** The Java release the content was loaded for, whose data version `level.javaDataVersion` reports. */
+    readonly javaTarget: Pick<JavaDataTarget, 'dataVersion'>;
 }
 
 /** What {@link worldContentGroups} is built over. */
@@ -228,6 +231,9 @@ export const worldContentGroups = (options: WorldContentGroupOptions): WorldCont
         },
         get hasSkyLight() {
             return type().java.hasSkylight;
+        },
+        get javaDataVersion() {
+            return options.content().javaTarget.dataVersion;
         },
         get hasFixedTime() {
             return type().java.hasFixedTime;

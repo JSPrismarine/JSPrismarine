@@ -103,7 +103,7 @@ export const tickCarriedMaps = (session: PlayerSession): Promise<void>[] => {
         // An explorer map's preview, and the number a client knows its dimension by, need its world.
         const mapWorld = level.loadedWorld(map.dimension);
         if (mapWorld === undefined) continue;
-        drawnColors(map, (x, z) => mapWorld.isMapWaterAt(x, z));
+        drawnColors(map, (x, z) => mapWorld.isMapWaterAt(x, z), level.getJavaTarget().dataVersion);
 
         if (!map.locked && held.has(id) && mapWorld === world) {
             const position = session.getPlayer().getPosition();

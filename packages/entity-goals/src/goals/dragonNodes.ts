@@ -9,7 +9,7 @@
  */
 import type { EntityPosition } from '@jsprismarine/entities';
 
-import { javaCos, javaSin } from '../javaMth';
+import type { MthTrig } from '@jsprismarine/math/javaMth';
 
 const f = Math.fround;
 
@@ -57,10 +57,11 @@ const CLOSEST_NODE_REACH = 10000;
  *
  * @param surfaceY - The first y above the ground of a column, Java's `MOTION_BLOCKING_NO_LEAVES`
  *   heightmap, or undefined when the world cannot say, which puts the node at 73.
+ * @param trig - Java's `Mth.sin` and `Mth.cos` for the release the world runs.
  * @javaSource EnderDragon.findClosestNode()I
  * @javaVerified vectors
  */
-export const dragonPathNodes = (surfaceY: (x: number, z: number) => number | undefined): PathNode[] => {
+export const dragonPathNodes = (surfaceY: (x: number, z: number) => number | undefined, trig: MthTrig): PathNode[] => {
     const nodes: PathNode[] = [];
     for (let index = 0; index < NODE_COUNT; index += 1) {
         const [radius, step, around, lift] =
@@ -70,8 +71,8 @@ export const dragonPathNodes = (surfaceY: (x: number, z: number) => number | und
                   ? [40, f(Math.PI / 8), index - 12, 15]
                   : [20, f(Math.PI / 4), index - 20, 5];
         const angle = f(2 * f(f(-Math.PI) + f(step * around)));
-        const x = Math.floor(f(radius * javaCos(angle)));
-        const z = Math.floor(f(radius * javaSin(angle)));
+        const x = Math.floor(f(radius * trig.cos(angle)));
+        const z = Math.floor(f(radius * trig.sin(angle)));
         nodes.push({ x, y: Math.max(LOWEST_NODE, (surfaceY(x, z) ?? LOWEST_NODE) + lift), z });
     }
     return nodes;

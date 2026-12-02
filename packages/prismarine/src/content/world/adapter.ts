@@ -345,6 +345,11 @@ export interface ContentLevelFacts {
     readonly maxY: number;
     /** Whether the dimension has sky light, which the nether does not. */
     readonly hasSkyLight: boolean;
+    /**
+     * The data version of the Java release the server runs, from its `JavaDataTarget`, which picks
+     * the release's copies of Java code that changed. Undefined runs the oldest release's.
+     */
+    readonly javaDataVersion?: number;
     /** Whether the dimension clock is fixed, which prevents Java from being bright outside. */
     readonly hasFixedTime?: boolean;
     /**

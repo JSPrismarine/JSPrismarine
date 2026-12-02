@@ -1026,6 +1026,14 @@ export class Level {
         return id;
     }
 
+    /**
+     * The Java release the level runs, whose data version picks the release's copies of Java code
+     * that changed.
+     */
+    public getJavaTarget(): JavaDataTarget {
+        return this.javaTarget;
+    }
+
     /** The map saved under an id, or undefined for an id this level never made. */
     public getMap(id: number): SavedMap | undefined {
         return this.maps.get(id);

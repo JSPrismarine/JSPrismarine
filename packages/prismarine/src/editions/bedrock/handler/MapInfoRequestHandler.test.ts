@@ -1,3 +1,4 @@
+import { DEFAULT_JAVA_DATA_TARGET } from '@jsprismarine/packs/javaDataTarget';
 import { describe, expect, it } from 'vitest';
 
 import type { Logger } from '@jsprismarine/logger';
@@ -34,6 +35,7 @@ const sessionWith = (loaded: boolean) => {
     });
     const level = stub<Level>({
         getMap: (id: number) => (id === 4 ? TREASURE : undefined),
+        getJavaTarget: () => DEFAULT_JAVA_DATA_TARGET,
         loadedWorld: (dimension: string) => (loaded && dimension === 'minecraft:overworld' ? world : undefined)
     });
     const session = stub<PlayerSession>({

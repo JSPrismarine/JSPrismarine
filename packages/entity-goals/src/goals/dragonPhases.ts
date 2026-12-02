@@ -27,11 +27,13 @@
 import type { EntityPosition } from '@jsprismarine/entities';
 import { defineComponentState, stateField } from '@jsprismarine/entities/componentState';
 
-import { DEGREES_TO_RADIANS, javaAtan2, javaCos, javaSin, wrapDegrees, wrapDegreesFloat } from '../javaMth';
+import { DEGREES_TO_RADIANS, javaAtan2, wrapDegrees, wrapDegreesFloat } from '../javaMth';
 import type { GoalSupport } from '../support';
 import type { NodePath, PathNode } from './dragonNodes';
 import { closestDragonNode, dragonPathNodes, findDragonPath, firstDragonNode, isDone } from './dragonNodes';
 import type { GoalMob, GoalWorld } from '../world';
+import type { MthTrig } from '@jsprismarine/math/javaMth';
+import { mthTrig } from '@jsprismarine/math/javaMth';
 
 /** Java's `EnderDragonPhase` values, by their Java names in lower case. */
 export const DRAGON_PHASES = [
@@ -283,12 +285,12 @@ const distanceToCenterSquared = (block: PathNode, at: EntityPosition): number =>
 const clamp = (value: number, min: number, max: number): number => (value < min ? min : Math.min(value, max));
 
 /** The angle between the dragon's heading and a direction in the horizontal plane, Java's strafe and scan aim. */
-const aimAngle = (yRot: number, aimX: number, aimZ: number): number => {
+const aimAngle = (trig: MthTrig, yRot: number, aimX: number, aimZ: number): number => {
     const aim = normalize({ x: aimX, y: 0, z: aimZ });
     const heading = normalize({
-        x: javaSin(f(yRot * DEGREES_TO_RADIANS)),
+        x: trig.sin(f(yRot * DEGREES_TO_RADIANS)),
         y: 0,
-        z: -javaCos(f(yRot * DEGREES_TO_RADIANS))
+        z: -trig.cos(f(yRot * DEGREES_TO_RADIANS))
     });
     return f(f(Math.acos(f(dot(heading, aim))) * RADIANS_TO_DEGREES) + 0.5);
 };
@@ -767,7 +769,7 @@ class DragonPhases {
             return;
         }
         this.fireballCharge += 1;
-        const angle = aimAngle(this.yRot, there.x - here.x, there.z - here.z);
+        const angle = aimAngle(this.trig(), this.yRot, there.x - here.x, there.z - here.z);
         if (this.fireballCharge >= FIREBALL_CHARGE && angle >= 0 && angle < 10) {
             this.support.world.shoot?.(target, 'minecraft:dragon_fireball');
             this.fireballCharge = 0;
@@ -858,8 +860,8 @@ class DragonPhases {
     private viewVector(xRot: number, yRot: number): EntityPosition {
         const pitch = f(xRot * DEGREES_TO_RADIANS);
         const yaw = f(-yRot * DEGREES_TO_RADIANS);
-        const xCos = javaCos(pitch);
-        return { x: f(javaSin(yaw) * xCos), y: -javaSin(pitch), z: f(javaCos(yaw) * xCos) };
+        const xCos = this.trig().cos(pitch);
+        return { x: f(this.trig().sin(yaw) * xCos), y: -this.trig().sin(pitch), z: f(this.trig().cos(yaw) * xCos) };
     }
 
     /**
@@ -885,7 +887,7 @@ class DragonPhases {
                 return;
             }
             const there = target.position();
-            const angle = aimAngle(this.yRot, there.x - here.x, there.z - here.z);
+            const angle = aimAngle(this.trig(), this.yRot, there.x - here.x, there.z - here.z);
             if (angle < 0 || angle > 10) {
                 const head = this.parts.head;
                 const dx = there.x - head.x;
@@ -1026,7 +1028,7 @@ class DragonPhases {
 
         const aim = normalize({ x: target.x - here.x, y: target.y - here.y, z: target.z - here.z });
         const radians = f(this.yRot * DEGREES_TO_RADIANS);
-        const facing = normalize({ x: javaSin(radians), y: this.velocity.y, z: -javaCos(radians) });
+        const facing = normalize({ x: this.trig().sin(radians), y: this.velocity.y, z: -this.trig().cos(radians) });
         const alignment = Math.max(f(f(f(dot(facing, aim)) + 0.5) / 1.5), 0);
         if (Math.abs(dx) > NORMALIZE_EPSILON || Math.abs(dz) > NORMALIZE_EPSILON) {
             const toward = f(f(180 - f(f(javaAtan2(dx, dz)) * RADIANS_TO_DEGREES)) - this.yRot);
@@ -1040,9 +1042,9 @@ class DragonPhases {
         const thrust = f(f(0.06) * f(f(alignment * closeness) + f(1 - closeness)));
         const turned = f(this.yRot * DEGREES_TO_RADIANS);
         this.velocity = {
-            x: this.velocity.x + thrust * javaSin(turned),
+            x: this.velocity.x + thrust * this.trig().sin(turned),
             y: this.velocity.y,
-            z: this.velocity.z - thrust * javaCos(turned)
+            z: this.velocity.z - thrust * this.trig().cos(turned)
         };
         // Java's `move` takes the velocity scaled by `0.8F` while the dragon pushes through a wall.
         const step = this.blocked ? IN_WALL_SPEED : 1;
@@ -1070,11 +1072,11 @@ class DragonPhases {
     private moveParts(): void {
         const here = this.support.position();
         const tilt = f(f(f(this.heightAgo(5) - this.heightAgo(10)) * 10) * DEGREES_TO_RADIANS);
-        const tiltCos = javaCos(tilt);
-        const tiltSin = javaSin(tilt);
+        const tiltCos = this.trig().cos(tilt);
+        const tiltSin = this.trig().sin(tilt);
         const yaw = f(this.yRot * DEGREES_TO_RADIANS);
-        const sin = javaSin(yaw);
-        const cos = javaCos(yaw);
+        const sin = this.trig().sin(yaw);
+        const cos = this.trig().cos(yaw);
         const at = (x: number, y: number, z: number): EntityPosition => ({
             x: here.x + x,
             y: here.y + y,
@@ -1085,8 +1087,8 @@ class DragonPhases {
         this.touch();
 
         const headYaw = f(yaw - f(this.yRotA * f(0.01)));
-        const headSin = javaSin(headYaw);
-        const headCos = javaCos(headYaw);
+        const headSin = this.trig().sin(headYaw);
+        const headCos = this.trig().cos(headYaw);
         const drop = isSittingDragonPhase(this.phaseName)
             ? SITTING_HEAD_DROP
             : f(this.heightAgo(5) - this.heightAgo(0));
@@ -1223,9 +1225,19 @@ class DragonPhases {
         return best;
     }
 
+    /**
+     * Java's `Mth.sin` and `Mth.cos` for the release the dragon's world runs, which 26.4 changed.
+     *
+     * @javaSee Mth.sin
+     * @javaSee Mth.cos
+     */
+    private trig(): MthTrig {
+        return mthTrig(this.support.world.javaDataVersion?.());
+    }
+
     /** Java's 24 path nodes over this world's ground, built on first use. */
     private pathNodes(): PathNode[] {
-        this.nodes ??= dragonPathNodes((x, z) => this.support.world.surfaceY?.(x, z));
+        this.nodes ??= dragonPathNodes((x, z) => this.support.world.surfaceY?.(x, z), this.trig());
         return this.nodes;
     }
 

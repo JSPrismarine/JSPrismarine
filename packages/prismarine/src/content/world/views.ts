@@ -260,6 +260,7 @@ const blockActionsOf = (
 
     const actions: BlockWorldActions = {
         getBlock: hookBlock,
+        javaDataVersion: () => adapter.level.javaDataVersion,
         getLiquid: (at) => {
             const liquid = adapter.blocks.liquid?.(at);
             return liquid && { identifier: liquid.identifier, position: at, dimension, states: liquid.states };
