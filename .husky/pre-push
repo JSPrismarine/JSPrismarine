@@ -1,0 +1,7 @@
+# A rebase merges pnpm-lock.yaml as text. Two updates that each left it valid can combine into one
+# that names a version it has no entry for, which fails every CI job's install. A frozen
+# lockfile-only install reads the lockfile against the manifests without touching node_modules.
+if ! pnpm install --frozen-lockfile --lockfile-only --silent; then
+    echo "pnpm-lock.yaml is broken. Run 'pnpm install --fix-lockfile', commit the result and push again." >&2
+    exit 1
+fi
