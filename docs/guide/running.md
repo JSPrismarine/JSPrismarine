@@ -615,8 +615,8 @@ player's do: other players see them crouch, sprint and glide, a jump tires them,
 they use in flight boosts the glide, and scripts hear their jump and sneak buttons. A Java player can break and place blocks, hit mobs and players, use the item in hand on
 nothing or on a mob, as a Bedrock player can, set their inventory in creative mode, and has a
 health bar the server keeps current, a death screen and a respawn. They go to the Nether and the
-End through portals and commands, and respawn in the dimension their spawn point is in. They cannot
-yet move items in a survival inventory or see their experience or status effects.
+End through portals and commands, and respawn in the dimension their spawn point is in. They see
+their own experience and status effects, but cannot yet move items in a survival inventory.
 [The Java multiprotocol plan](../plans/java-multiprotocol.md) tracks that work.
 
 When another program holds `java-port`, the server does not start, and its error names the port.
