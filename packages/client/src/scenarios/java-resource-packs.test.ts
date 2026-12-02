@@ -10,7 +10,7 @@ import path from 'node:path';
 
 import { ClientErrors } from '@jsprismarine/errors/client';
 import { JavaResourcePackAction } from '@jsprismarine/protocol/java/packet/configuration';
-import { PlayResourcePackPop } from '@jsprismarine/protocol/java/packet/play';
+import { PlayResourcePackPop, SystemChat } from '@jsprismarine/protocol/java/packet/play';
 import { readZip, writeZip } from '@jsprismarine/packs/zip';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -256,5 +256,19 @@ describe('a Java Edition client and an addon that changes nothing it shows', () 
     it('gets no pack at all, not even one for its translations', async () => {
         const java = await loopback.joinJava('Alex');
         expect(java.getResourcePacks().size).toBe(0);
+    });
+
+    it("is sent the addon's own text with a key of the addon's, which it shows for want of the key", async () => {
+        const java = await loopback.joinJava('Steve');
+        let content: unknown;
+        void java
+            .next(SystemChat, (packet) => typeof packet.content !== 'string')
+            .then((packet) => {
+                content = packet.content;
+            });
+        const sent = await loopback.command('tellraw @a {"rawtext":[{"translate":"tile.loopback:light.name"}]}');
+        expect(sent.ran).toBe(true);
+        await loopback.untilJava(() => content !== undefined, 'the tellraw never reached the Java client');
+        expect(content).toEqual({ translate: 'tile.loopback:light.name', fallback: 'Loopback Light' });
     });
 });
