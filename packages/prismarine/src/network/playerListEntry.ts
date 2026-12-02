@@ -1,9 +1,23 @@
+import { BuildPlatform } from '@jsprismarine/minecraft';
 import type PlayerListPacket from '@jsprismarine/protocol/bedrock/packet/PlayerListPacket';
 import type Skin from '@jsprismarine/protocol/bedrock/wire/structures/skin/Skin';
 import type UUID from '@jsprismarine/protocol/bedrock/wire/structures/UUID';
 
 import type { ShownPlayer } from '../world/ShownPlayer';
 import { playerListAddOf, playerListRemoveOf } from '../editions/bedrock/presenter/bedrockPlayerList';
+
+/**
+ * The platform a Bedrock client is told another player plays on: the one its own client reported,
+ * or Windows for a player with no Bedrock client, such as a Java Edition player.
+ *
+ * Every Bedrock player reports a platform, so the only players ever sent `UNKNOWN` (-1) were Java
+ * players, and a Bedrock client then drew their nametag only while looking at them, where it
+ * draws every other player's always. Naming a platform makes it show them the way it shows any
+ * Bedrock player.
+ * @param device - The device the player's own client reported, if it reported one.
+ */
+export const shownBuildPlatformOf = (device: { readonly os: number } | null | undefined): number =>
+    device?.os ?? BuildPlatform.WIN32;
 
 /**
  * A player as every client's player list shows it, which is how every other client learns its
@@ -16,7 +30,7 @@ export interface ListedPlayer {
     readonly name: string;
     readonly xuid: string;
     readonly platformChatId: string;
-    /** The platform the player plays on, or -1 when it is not known. */
+    /** The platform the player plays on, as {@link shownBuildPlatformOf} names it. */
     readonly buildPlatform: number;
     readonly skin: Skin;
 }
@@ -33,7 +47,7 @@ export const listedPlayerOf = (player: ShownPlayer, name = player.getName()): Li
     name,
     xuid: player.xuid,
     platformChatId: player.platformChatId,
-    buildPlatform: player.device?.os ?? -1,
+    buildPlatform: shownBuildPlatformOf(player.device),
     skin: player.skin!
 });
 

@@ -9,9 +9,10 @@
  * encoded batch is shared by every viewer in a codec and compression group.
  */
 import { Vector3 } from '@jsprismarine/math';
-import { BuildPlatform, CommandPermissionLevel, Gametype, PlayerPermissionLevel } from '@jsprismarine/minecraft';
+import { CommandPermissionLevel, Gametype, PlayerPermissionLevel } from '@jsprismarine/minecraft';
 import type { ProtocolContext } from '@jsprismarine/protocol';
 import type NetworkPacket from '@jsprismarine/protocol/NetworkPacket';
+import { shownBuildPlatformOf } from '../playerListEntry';
 import AddActorPacket from '@jsprismarine/protocol/bedrock/packet/AddActorPacket';
 import AddItemActorPacket from '@jsprismarine/protocol/bedrock/packet/AddItemActorPacket';
 import AddPaintingPacket from '@jsprismarine/protocol/bedrock/packet/AddPaintingPacket';
@@ -228,7 +229,7 @@ const playerSight = (sight: Extract<FirstSight, { kind: 'player' }>, context: Pr
             links: [],
             passengerOfBlock: null,
             deviceId: identity.device?.id ?? '',
-            buildPlatform: identity.device?.os ?? BuildPlatform.UNKNOWN
+            buildPlatform: shownBuildPlatformOf(identity.device)
         }),
         // No adventure settings here: that packet describes only the client receiving it, so it
         // has no place in showing somebody else.
