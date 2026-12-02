@@ -1,3 +1,5 @@
+// @module-tag integration
+
 /**
  * A behavior pack script shows a joined player a `@minecraft/server-ui` `CustomForm`: the client
  * gets the form's data store property and the screen, the player's toggle and click run the

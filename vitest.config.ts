@@ -128,7 +128,12 @@ export default defineConfig({
             { name: 'bedrock-server', description: 'Tests that boot the pinned Bedrock Dedicated Server.' },
             {
                 name: 'integration',
-                description: 'Files that boot an in-process server, often with a client joined to it.'
+                description: 'Files that boot an in-process server, often with a client joined to it.',
+                // A scenario drives a server for hundreds or thousands of ticks, which a CI runner
+                // with half the cores takes over twice as long to run as a laptop: the respawn
+                // scenario ran in 8 s locally and timed out at 20 s in CI. Every test in a tagged
+                // file gets the budget the scenarios used to pass one by one.
+                timeout: 120_000
             }
         ],
         environment: 'node',
@@ -176,7 +181,8 @@ export default defineConfig({
         // A test that hangs fails here instead of holding its shard. Under a full local run no
         // test without its own budget took over 10 s, the slowest a server boot or a real-server
         // client session, and 20 s leaves room for a CI runner with half the cores. The few tests
-        // that need longer, such as the worldgen determinism suites, pass their own timeout.
+        // that need longer, such as the worldgen determinism suites, pass their own timeout, and
+        // the `integration` tag above gives the files that boot a server theirs.
         testTimeout: 20_000,
 
         setupFiles: [`${__dirname}/.test/vitest.setup.ts`],
