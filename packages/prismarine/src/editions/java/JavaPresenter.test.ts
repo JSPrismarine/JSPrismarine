@@ -230,6 +230,28 @@ describe('JavaPresenter', () => {
             ]);
         });
 
+        it('opens a stonecutter with its input and result above the player slots, and shows its pick', async () => {
+            const { sent, java } = presenter();
+            const stonecutter = {
+                ...chest,
+                identifier: 'minecraft:stonecutter_block',
+                screen: WindowTypes.STONECUTTER
+            };
+            await java.openContainer(stonecutter, [], inventory);
+            const content = sent.map(({ value }) =>
+                isRecord(value) && Array.isArray(value.items) ? value.items.length : undefined
+            );
+            sent.length = 0;
+
+            await java.showContainerData(stonecutter, new Map([[0, 3]]));
+
+            // Two slots of its own and the player's 36.
+            expect(content).toContain(38);
+            expect(sent.map(({ value }) => (isRecord(value) ? [value.property, value.value] : undefined))).toEqual([
+                [0, 3]
+            ]);
+        });
+
         it("shows a beacon's levels, and each effect as its mob effect id plus one, with no total", async () => {
             const { sent, java } = presenter();
             const beacon = { ...chest, identifier: 'minecraft:beacon', screen: WindowTypes.BEACON };
@@ -286,7 +308,7 @@ describe('JavaPresenter', () => {
             const { sent, java } = presenter();
 
             await java.openContainer(
-                { ...chest, identifier: 'minecraft:stonecutter_block', screen: WindowTypes.STONECUTTER },
+                { ...chest, identifier: 'minecraft:cartography_table', screen: WindowTypes.CARTOGRAPHY },
                 [],
                 inventory
             );

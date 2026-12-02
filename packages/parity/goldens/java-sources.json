@@ -1170,6 +1170,8 @@
         "Stat.buildName": "net/minecraft/stats/Stat.buildName(Lnet/minecraft/stats/StatType;Ljava/lang/Object;)Ljava/lang/String;",
         "Stats.TIME_SINCE_REST": "net/minecraft/stats/Stats.TIME_SINCE_REST",
         "StonecutterBlock.getStateForPlacement": "net/minecraft/world/level/block/StonecutterBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;",
+        "StonecutterMenu.clickMenuButton": "net/minecraft/world/inventory/StonecutterMenu.clickMenuButton(Lnet/minecraft/world/entity/player/Player;I)Z",
+        "StonecutterMenu.slotsChanged": "net/minecraft/world/inventory/StonecutterMenu.slotsChanged(Lnet/minecraft/world/Container;)V",
         "StopAttackingIfTargetInvalid.TIMEOUT_TO_GET_WITHIN_ATTACK_RANGE": "net/minecraft/world/entity/ai/behavior/StopAttackingIfTargetInvalid.TIMEOUT_TO_GET_WITHIN_ATTACK_RANGE",
         "Strider.floatStrider": "net/minecraft/world/entity/monster/Strider.floatStrider()V",
         "Strider$StriderGoToLavaGoal.canContinueToUse": "net/minecraft/world/entity/monster/Strider$StriderGoToLavaGoal.canContinueToUse()Z",
@@ -4182,6 +4184,12 @@
         },
         "net/minecraft/world/inventory/ResultSlot.onTake(Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/item/ItemStack;)V": {
             "26.3": "sha256:e7a3a6dcb22408e143bb8c2db3c9759377a525d75bbf40a853680293c8d73140"
+        },
+        "net/minecraft/world/inventory/StonecutterMenu.clickMenuButton(Lnet/minecraft/world/entity/player/Player;I)Z": {
+            "26.3": "sha256:5465ca02153cf82c804aa123e7a276b940c145d827f9de19a8729ae062b115db"
+        },
+        "net/minecraft/world/inventory/StonecutterMenu.slotsChanged(Lnet/minecraft/world/Container;)V": {
+            "26.3": "sha256:83370a706235692f65578b7f7fd83fb1664b5b513f6034812612a47240635263"
         },
         "net/minecraft/world/item/alchemy/Potions.SWIFTNESS": {
             "26.3": "sha256:917b66727f6dcb436961047a3b8b8b494bf9c83ddaa64ea36eb099e81ab1a7cc"

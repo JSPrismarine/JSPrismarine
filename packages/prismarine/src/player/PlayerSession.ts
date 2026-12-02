@@ -252,6 +252,11 @@ export interface OpenBlockContainer {
      * -1 for none. Undefined until the loom's slots first change.
      */
     loomSelection?: { readonly patterns: readonly string[]; selected: number };
+    /**
+     * The stonecutter recipe the player picked, by its place in the list the input is cut by, or
+     * undefined before a stack first goes in, and -1 once the list changed with none picked.
+     */
+    pickedRecipe?: number;
 }
 
 /** What a trade screen needs from the trader it is open on. */

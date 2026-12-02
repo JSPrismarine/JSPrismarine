@@ -36,6 +36,21 @@ import { LOOM_OWN_SLOTS_FROM_END, LOOM_RESULT_SLOT, loomSlotsOf, loomWindow } fr
 import { ENCHANTING_ITEM_SLOT, enchantingWindow, tableSlotsOf } from '../../inventory/enchantingWindow';
 import { beaconSlotsOf, beaconWindow } from '../../inventory/beaconWindow';
 import { refreshEnchantOptions } from '../../enchantment/enchantingTable';
+import { smithingSlotTakes } from '../../crafting/stationCrafts';
+import { smithingSlotsOf, smithingWindow } from '../../inventory/smithingWindow';
+import { stonecutterSlotsOf, stonecutterWindow } from '../../inventory/stonecutterWindow';
+import { SMITHING_LAYOUT, STONECUTTER_LAYOUT } from '../../inventory/workstationWindow';
+import {
+    STONECUTTER_DATA_RECIPE,
+    STONECUTTER_INPUT,
+    stonecutterInputChanged,
+    stonecutterRecipesFor,
+    stonecutterResultOf,
+    smithingResultOf,
+    takeSmithingResult,
+    takeStonecutterResult
+} from '../../inventory/workstationTakes';
+import type { StationCraft } from '../../inventory/workstationTakes';
 import { otherViewersOf, windowBlockOf } from '../../inventory/containerViewers';
 import { INVENTORY_RESULT_SLOT, inventoryWindow } from '../../inventory/inventoryWindow';
 import type { InventorySlot, WindowGrid } from '../../inventory/inventoryWindow';
@@ -108,6 +123,15 @@ const LOOM_TAKE_SOUND = 'ui.loom.take_result';
  * @javaSee GrindstoneMenu$4.onTake
  */
 const GRINDSTONE_USE_SOUND = 'block.grindstone.use';
+
+/** The sound a stonecutter plays as its result is taken. */
+const STONECUTTER_TAKE_SOUND = 'ui.stonecutter.take_result';
+
+/**
+ * The sound a smithing table plays as its result is taken, which Java plays as level event 1044.
+ * @javaSee LevelEvent.SOUND_SMITHING_TABLE_USED
+ */
+const SMITHING_USE_SOUND = 'block.smithing_table.use';
 
 /** The most crafts one shift-click or Ctrl+Q makes, which a stack's worth of ingredients bounds. */
 const MAX_CRAFTS_AT_ONCE = 64;
@@ -188,11 +212,14 @@ const takeResult = (
  * The player clicked a slot of a window.
  *
  * A click in the player's own inventory, a storage block's screen, a cooking station's, a
- * brewing stand's or a workstation's moves stacks as vanilla's menus do (`containerClicks`), and
- * throws what it throws into the world. A click on a workstation's result uses the station: the
- * crafting table, the anvil, the grindstone, the loom and a trader. A move in a block's slots
- * reaches every other player with the block open. In the inventory a click on the crafting grid moves stacks in it, and taking its result
- * crafts (`gridCraft`), as at a crafting table. A click in any other screen moves nothing yet
+ * brewing stand's, a crafter's or a workstation's moves stacks as vanilla's menus do
+ * (`containerClicks`), and throws what it throws into the world. A move in a block's slots
+ * reaches every other player with the block open. A click on the crafting grid's result crafts
+ * (`gridCraft`), in the inventory as at a crafting table, and a click on a workstation's result
+ * uses the station: the enchanting table, the anvil, the grindstone, the loom, a trader, the
+ * beacon, the stonecutter and the smithing table each take it by the rule Bedrock's
+ * `ItemStackRequest` takes it by. A click in a cartography table's or a lectern's screen moves
+ * nothing yet
  * ([#3769](https://github.com/JSPrismarine/JSPrismarine/issues/3769)), and nor does a spectator's,
  * as vanilla's does not.
  *
@@ -237,6 +264,14 @@ export default class ClickContainerHandler implements IntentHandler<'clickContai
             );
         } else if (blockWindow?.screen === WindowTypes.BEACON) {
             step.output(session.presenter.showContainerSlots(blockWindow, beaconSlotsOf(blockWindow)));
+        } else if (blockWindow?.screen === WindowTypes.STONECUTTER) {
+            step.output(
+                session.presenter.showContainerSlots(blockWindow, stonecutterSlotsOf(blockWindow, services.content))
+            );
+        } else if (blockWindow?.screen === WindowTypes.SMITHING_TABLE) {
+            step.output(
+                session.presenter.showContainerSlots(blockWindow, smithingSlotsOf(blockWindow, services.content))
+            );
         } else if (blockWindow?.screen === WindowTypes.ANVIL) {
             step.output(session.presenter.showContainerSlots(blockWindow, tableSlotsOf(blockWindow)));
             step.output(
@@ -293,6 +328,10 @@ export default class ClickContainerHandler implements IntentHandler<'clickContai
                 return this.clickTrade(session, open, click, creative, services);
             case WindowTypes.BEACON:
                 return this.clickBeacon(session, open, click, creative);
+            case WindowTypes.STONECUTTER:
+                return this.clickStonecutter(session, open, click, creative, step, services);
+            case WindowTypes.SMITHING_TABLE:
+                return this.clickSmithing(session, open, click, creative, services);
             default:
                 return this.clickBlock(session, open, click, creative, step);
         }
@@ -425,6 +464,109 @@ export default class ClickContainerHandler implements IntentHandler<'clickContai
         };
         const window = beaconWindow(session.getPlayer().getInventory(), payment);
         return clickWindow(window, click, creative, dragFor(session, open.windowId)).thrown;
+    }
+
+    /**
+     * Carries a click out in a stonecutter's screen, over the input slot the window keeps. A click
+     * on the result cuts one of the input by the picked recipe, as vanilla's result slot does, and
+     * plays the stonecutter's sound at the block. The pick is forgotten when the kind of item in
+     * the input changes, and the client is told.
+     * @returns What the click threw.
+     * @javaSee StonecutterMenu$2.onTake
+     */
+    private clickStonecutter(
+        session: PlayerSession,
+        open: OpenBlockContainer,
+        { slot, button, input }: ContainerClick,
+        creative: boolean,
+        step: InputContext['step'],
+        services: InputContext['services']
+    ): readonly Item[] {
+        const { content } = services;
+        const picked = open.pickedRecipe;
+        const before = open.inputs[STONECUTTER_INPUT] ?? null;
+        const window = stonecutterWindow(
+            session.getPlayer().getInventory(),
+            inputsOf(open),
+            (item) => stonecutterRecipesFor({ inputs: [item] }, content).length > 0
+        );
+        const drag = dragFor(session, open.windowId);
+        let thrown: readonly Item[] = [];
+        if (slot !== STONECUTTER_LAYOUT.result) {
+            thrown = this.carryOut(session, window, { slot, button, input }, creative, drag).thrown;
+            stonecutterInputChanged(open, before);
+        } else if (!endDrag(drag)) {
+            thrown = takeResult(
+                window,
+                { button, input },
+                () => stonecutterResultOf(open, content),
+                () =>
+                    this.stationTaken(
+                        session,
+                        open,
+                        takeStonecutterResult(open, content),
+                        STONECUTTER_TAKE_SOUND,
+                        services
+                    ),
+                STONECUTTER_LAYOUT.ownFromEnd
+            );
+        }
+        if (open.pickedRecipe !== picked) {
+            const shown = new Map([[STONECUTTER_DATA_RECIPE, open.pickedRecipe ?? -1]]);
+            step.output(session.presenter.showContainerData(open, shown));
+        }
+        return thrown;
+    }
+
+    /**
+     * Carries a click out in a smithing table's screen, over the template, base and addition slots
+     * the window keeps. A click on the result spends one of each, as vanilla's result slot does,
+     * and plays the smithing table's sound at the block.
+     * @returns What the click threw.
+     * @javaSee SmithingMenu.onTake
+     */
+    private clickSmithing(
+        session: PlayerSession,
+        open: OpenBlockContainer,
+        { slot, button, input }: ContainerClick,
+        creative: boolean,
+        services: InputContext['services']
+    ): readonly Item[] {
+        const { content } = services;
+        const window = smithingWindow(session.getPlayer().getInventory(), inputsOf(open), (at, item) =>
+            smithingSlotTakes(content, at, item)
+        );
+        const drag = dragFor(session, open.windowId);
+        if (slot !== SMITHING_LAYOUT.result)
+            return this.carryOut(session, window, { slot, button, input }, creative, drag).thrown;
+        if (endDrag(drag)) return [];
+        return takeResult(
+            window,
+            { button, input },
+            () => smithingResultOf(open, content)?.stack,
+            () => this.stationTaken(session, open, takeSmithingResult(open, content), SMITHING_USE_SOUND, services),
+            SMITHING_LAYOUT.ownFromEnd
+        );
+    }
+
+    /**
+     * What a stonecutter's or a smithing table's take gives: the stack, after the recipe's
+     * advancement and the craft event are raised and the station's sound plays at the block for
+     * everyone near.
+     */
+    private stationTaken(
+        session: PlayerSession,
+        open: OpenBlockContainer,
+        made: StationCraft | undefined,
+        sound: string,
+        services: InputContext['services']
+    ): Item | undefined {
+        if (made === undefined) return undefined;
+        const world = session.getWorld();
+        advancementItemCrafted(session, made.recipeId, [...made.spent]);
+        services.events.post('playerCraft', new PlayerCraftEvent(session, world, made.stack, open.position));
+        world.playNamedSoundAt(open.position, sound);
+        return made.stack;
     }
 
     /**
