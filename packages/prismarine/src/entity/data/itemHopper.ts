@@ -47,21 +47,33 @@ export interface HopperCart {
 const overlaps = (low: number, high: number, otherLow: number, otherHigh: number): boolean =>
     low < otherHigh && otherLow < high;
 
+/**
+ * Whether an item entity lying at `item` is in a hopper's suck box: `Hopper.SUCK_AABB`, a block
+ * across from 11/16 of a block up to two blocks, moved so its center is the hopper's level point
+ * less a half block, as `HopperBlockEntity.getItemsAtAndAbove` moves it.
+ *
+ * @javaSee HopperBlockEntity.getItemsAtAndAbove
+ * @param level - The hopper's `getLevelX`, `getLevelY` and `getLevelZ`: a block hopper's center, or
+ *   a hopper minecart's position half a block up.
+ * @param item - Where the item entity lies, at the bottom of its box.
+ */
+export const inSuckBox = (level: ContentPosition, item: ContentPosition): boolean => {
+    const base = level.y - 0.5;
+    return (
+        overlaps(level.x - 0.5, level.x + 0.5, item.x - ITEM_HALF_WIDTH, item.x + ITEM_HALF_WIDTH) &&
+        overlaps(base + SUCK_BOTTOM, base + SUCK_TOP, item.y, item.y + ITEM_HEIGHT) &&
+        overlaps(level.z - 0.5, level.z + 0.5, item.z - ITEM_HALF_WIDTH, item.z + ITEM_HALF_WIDTH)
+    );
+};
+
 /** Whether an item entity lying at `item` is in one of the two areas a hopper minecart takes from. */
 export const inHopperReach = (cart: HopperCart, item: ContentPosition): boolean => {
     const { x, y, z } = cart.position;
+    if (inSuckBox({ x, y: y + LEVEL_Y_OFFSET, z }, item)) return true;
+
     const itemX = [item.x - ITEM_HALF_WIDTH, item.x + ITEM_HALF_WIDTH] as const;
     const itemY = [item.y, item.y + ITEM_HEIGHT] as const;
     const itemZ = [item.z - ITEM_HALF_WIDTH, item.z + ITEM_HALF_WIDTH] as const;
-
-    // The suck box: a block across, centered on the cart, moved to its level y less a half.
-    const levelBase = y + LEVEL_Y_OFFSET - 0.5;
-    const inSuckBox =
-        overlaps(x - 0.5, x + 0.5, ...itemX) &&
-        overlaps(levelBase + SUCK_BOTTOM, levelBase + SUCK_TOP, ...itemY) &&
-        overlaps(z - 0.5, z + 0.5, ...itemZ);
-    if (inSuckBox) return true;
-
     const half = cart.width / 2 + SIDEWAYS_REACH;
     return (
         overlaps(x - half, x + half, ...itemX) &&

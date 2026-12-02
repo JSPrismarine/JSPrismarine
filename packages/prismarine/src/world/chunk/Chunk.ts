@@ -13,7 +13,7 @@ import SubChunkHeightmapData, {
 } from '@jsprismarine/protocol/bedrock/structure/SubChunkHeightmapData';
 import type { Block } from '../../block/Block';
 import type { BlockEntity } from '../../blockentity/BlockEntity';
-import { BrewingStand, Furnace, MobSpawner } from '../../blockentity/BlockEntities';
+import { BrewingStand, Furnace, Hopper, MobSpawner } from '../../blockentity/BlockEntities';
 import { Dimensions } from '../DimensionType';
 import { maxSubChunk, maxY, minSubChunk, subChunkCount } from '../Dimension';
 import type { DimensionType } from '../DimensionType';
@@ -222,7 +222,9 @@ export default class Chunk {
         readonly order: number;
         readonly entity: MobSpawner;
     }> = [];
+    private readonly hoppers: Array<{ readonly index: number; readonly order: number; readonly entity: Hopper }> = [];
     private cachedFurnaces: readonly Furnace[] | undefined;
+    private cachedHoppers: readonly Hopper[] | undefined;
     private cachedBrewingStands: readonly BrewingStand[] | undefined;
     private cachedMobSpawners: readonly MobSpawner[] | undefined;
     private blockEntityRevision = 0;
@@ -994,12 +996,15 @@ export default class Chunk {
             this.removeIndexedBlockEntity(this.brewingStands, index);
         } else if (previous instanceof MobSpawner) {
             this.removeIndexedBlockEntity(this.mobSpawners, index);
+        } else if (previous instanceof Hopper) {
+            this.removeIndexedBlockEntity(this.hoppers, index);
         }
 
         if (previous instanceof Furnace || blockEntity instanceof Furnace) this.cachedFurnaces = undefined;
         if (previous instanceof BrewingStand || blockEntity instanceof BrewingStand)
             this.cachedBrewingStands = undefined;
         if (previous instanceof MobSpawner || blockEntity instanceof MobSpawner) this.cachedMobSpawners = undefined;
+        if (previous instanceof Hopper || blockEntity instanceof Hopper) this.cachedHoppers = undefined;
         this.blockEntities.set(index, blockEntity);
         if (blockEntity instanceof Furnace)
             this.insertIndexedBlockEntity(this.furnaces, { index, order, entity: blockEntity });
@@ -1007,6 +1012,8 @@ export default class Chunk {
             this.insertIndexedBlockEntity(this.brewingStands, { index, order, entity: blockEntity });
         else if (blockEntity instanceof MobSpawner)
             this.insertIndexedBlockEntity(this.mobSpawners, { index, order, entity: blockEntity });
+        else if (blockEntity instanceof Hopper)
+            this.insertIndexedBlockEntity(this.hoppers, { index, order, entity: blockEntity });
 
         this.markChanged();
         this.blockEntityRevision++;
@@ -1054,6 +1061,9 @@ export default class Chunk {
             } else if (removedEntity instanceof MobSpawner) {
                 this.removeIndexedBlockEntity(this.mobSpawners, index);
                 this.cachedMobSpawners = undefined;
+            } else if (removedEntity instanceof Hopper) {
+                this.removeIndexedBlockEntity(this.hoppers, index);
+                this.cachedHoppers = undefined;
             }
             this.markChanged();
             this.blockEntityRevision++;
@@ -1201,9 +1211,15 @@ export default class Chunk {
         return snapshot[Symbol.iterator]();
     }
 
+    /** Hoppers in their original insertion order, without scanning unrelated entities. */
+    public getHoppers(): IterableIterator<Hopper> {
+        const snapshot = (this.cachedHoppers ??= this.hoppers.map(({ entity }) => entity));
+        return snapshot[Symbol.iterator]();
+    }
+
     /** Number of block entities with a per-tick update. */
     public getTickableBlockEntityCount(): number {
-        return this.furnaces.length + this.brewingStands.length + this.mobSpawners.length;
+        return this.furnaces.length + this.brewingStands.length + this.mobSpawners.length + this.hoppers.length;
     }
 
     private insertIndexedBlockEntity<T extends BlockEntity>(

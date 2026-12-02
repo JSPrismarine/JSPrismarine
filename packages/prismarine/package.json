@@ -1500,6 +1500,21 @@
                 "import": "./dist/world/cooking.js",
                 "module": "./dist/world/cooking.js"
             },
+            "./world/hopper": {
+                "types": "./dist/world/hopper.d.ts",
+                "import": "./dist/world/hopper.js",
+                "module": "./dist/world/hopper.js"
+            },
+            "./world/hopperWorld": {
+                "types": "./dist/world/hopperWorld.d.ts",
+                "import": "./dist/world/hopperWorld.js",
+                "module": "./dist/world/hopperWorld.js"
+            },
+            "./crafting/javaItemId": {
+                "types": "./dist/crafting/javaItemId.d.ts",
+                "import": "./dist/crafting/javaItemId.js",
+                "module": "./dist/crafting/javaItemId.js"
+            },
             "./world/brewing": {
                 "types": "./dist/world/brewing.d.ts",
                 "import": "./dist/world/brewing.js",
@@ -3188,6 +3203,18 @@
         "./world/cooking": {
             "jsprismarine:dist": "./dist/world/cooking.js",
             "default": "./src/world/cooking.ts"
+        },
+        "./world/hopper": {
+            "jsprismarine:dist": "./dist/world/hopper.js",
+            "default": "./src/world/hopper.ts"
+        },
+        "./world/hopperWorld": {
+            "jsprismarine:dist": "./dist/world/hopperWorld.js",
+            "default": "./src/world/hopperWorld.ts"
+        },
+        "./crafting/javaItemId": {
+            "jsprismarine:dist": "./dist/crafting/javaItemId.js",
+            "default": "./src/crafting/javaItemId.ts"
         },
         "./world/brewing": {
             "jsprismarine:dist": "./dist/world/brewing.js",

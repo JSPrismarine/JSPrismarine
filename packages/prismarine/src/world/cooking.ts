@@ -93,6 +93,19 @@ export const stationCooks = (
     return content.recipes.match({ station: cooker.station, item: { id, count: 1 } }) !== undefined;
 };
 
+/**
+ * Whether an item burns in a furnace: whether its `minecraft:cooking_fuel` gives it a burn time,
+ * which is what a furnace's fuel slot asks of an item a hopper offers it.
+ *
+ * @param content - The server's content, whose item types carry the burn times.
+ * @param identifier - The item's Bedrock identifier.
+ * @javaSee AbstractFurnaceBlockEntity.canPlaceItem
+ */
+export const isFurnaceFuel = (content: ServerContent, identifier: string): boolean => {
+    const type = content.items.types.get(identifier);
+    return type !== undefined && burnTimeOf(type, DEFAULT_PROVIDER_CONTEXT) > 0;
+};
+
 /** The furnace's result slot, which Java's `FurnaceResultSlot` pays experience out of. */
 export const FURNACE_RESULT_SLOT = 2;
 

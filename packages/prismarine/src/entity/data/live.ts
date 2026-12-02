@@ -231,7 +231,7 @@ const lyingItemOf = (entity: DataEntity, content: ServerContent): ContentItemEnt
  * The dropped stacks within a pickup radius, from the runtime's index, in ascending runtime id
  * order. Live, so a stack another mob took earlier in the tick has already left it.
  */
-const lyingItemsNear = (
+export const lyingItemsNear = (
     runtime: EntityRuntime,
     center: ContentPosition,
     radius: number
