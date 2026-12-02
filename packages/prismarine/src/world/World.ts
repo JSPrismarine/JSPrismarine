@@ -27,6 +27,7 @@ import { BlockStateSchemas } from '../block/state/BlockStateSchema';
 import type { BlockState } from '../block/state/BlockState';
 import type { EntityIndex } from '../entity/data/entityIndex';
 import type { LiveEntityRuntime } from '../entity/data/live';
+import { lyingItemsNear } from '../entity/data/live';
 import type { DataEntityRecord } from '../entity/data/persistence';
 import { dataEntityRecordIn } from '../entity/data/persistence';
 import EntitySerializer from '../entity/EntitySerializer';
@@ -37,7 +38,7 @@ import { storedItemActorOf } from '../entity/EntitySerializer';
 import type { StoredActor } from '../entity/EntitySerializer';
 import type { StatusEffect, StatusEffectChange, StatusEffectInput } from '../entity/StatusEffect';
 import { PLAYER_IDENTIFIER } from '../entity/playerOverlay';
-import { itemOfDrop, storedInventory, storedItem } from '../inventory/persistence';
+import { itemDropOf, itemOfDrop, storedInventory, storedItem } from '../inventory/persistence';
 import type PlayerSession from '../player/PlayerSession';
 import { keyOfPlayer } from '../playerIdentity';
 import { playerRecordOf } from './playerRecord';
@@ -121,6 +122,9 @@ import {
 } from './beacon';
 import type { BeaconBlocks, BeaconPlayer } from './beacon';
 import { furnaceScreenData, takeFurnaceExperience, tickFurnace } from './cooking';
+import { NO_COOLDOWN_TIME, pushItemsTick } from './hopper';
+import type { HopperClock } from './hopper';
+import { HopperPass } from './hopperWorld';
 import { tickInhabitedTime } from './inhabitedTime';
 import type { InhabitingPlayer } from './inhabitedTime';
 import { tickSpawner } from './spawners';
@@ -686,6 +690,13 @@ export class World implements Service {
     private readonly players: Map<number, PlayerSession> = new Map();
     private readonly chunks: Map<number, Chunk> = new Map();
     /**
+     * Each hopper's timers, by position. Java keeps them on the block entity, but here a block
+     * entity write reaches every client holding the chunk, and a hopper counts its cooldown down
+     * every tick, so they stay in memory: a restart starts each hopper off its cooldown. An entry
+     * whose hopper did not tick in the last pass is dropped.
+     */
+    private readonly hopperClocks = new Map<string, HopperClock>();
+    /**
      * Chunks generated and not yet written, each with its change count when it was queued and the
      * mobs its generation left; see {@link World.writeFreshChunks}.
      */
@@ -1179,6 +1190,66 @@ export class World implements Service {
     }
 
     /**
+     * Runs a game tick of each hopper in a chunk that is currently simulated, in the order the
+     * chunks and their block entities were filed, and writes what each moved before the next one
+     * reads the world.
+     * @javaSee HopperBlockEntity.pushItemsTick
+     */
+    private tickHoppers(playerChunkRefCounts: PlayerChunkRefCounts): void {
+        const content = this.server.getContent?.();
+        if (content === undefined) return;
+
+        const gameTime = this.getTicks();
+        // Resolved on the first hopper met: most worlds have none, and this pass should cost them nothing.
+        let blocks: ReturnType<typeof content.world.blockWorld.at> | undefined;
+        const runtime = (): LiveEntityRuntime['runtime'] | undefined =>
+            this.server.hasEntityRuntime?.() === true ? this.dataEntities().runtime : undefined;
+        const clockAt = (at: ContentPosition): HopperClock => {
+            const key = `${at.x},${at.y},${at.z}`;
+            let clock = this.hopperClocks.get(key);
+            if (clock === undefined) {
+                clock = { cooldown: NO_COOLDOWN_TIME, tickedGameTime: 0 };
+                this.hopperClocks.set(key, clock);
+            }
+            return clock;
+        };
+
+        for (const chunk of this.simulationChunks(playerChunkRefCounts)) {
+            for (const blockEntity of chunk.getHoppers()) {
+                blocks ??= content.world.blockWorld.at(this.getDimension().name, this.getLevel().name);
+                const position = blockEntity.getPosition();
+                const at = { x: position.getX(), y: position.getY(), z: position.getZ() };
+                const pass = new HopperPass({
+                    blocks,
+                    content,
+                    gameTime,
+                    clockAt,
+                    itemsNear: (center, radius) => {
+                        const live = runtime();
+                        return live === undefined ? [] : lyingItemsNear(live, center, radius);
+                    },
+                    takeItem: (id, count) => {
+                        const taken = runtime()?.droppedItems.take(id, count);
+                        return taken === undefined ? undefined : itemDropOf(taken);
+                    }
+                });
+                const hopper = pass.hopperAt(at);
+                if (hopper === undefined) continue;
+                // Written whether or not the tick counts as a move: a dropped stack only partly
+                // taken counts as none, and the hopper still holds what it took.
+                pushItemsTick(pass, hopper);
+                for (const changed of pass.commit()) {
+                    for (const screen of changed.screens) this.sendCookingSlots(screen.at, screen.slots);
+                    for (const block of changed.blocks) notifyContentNeighbors(this, block);
+                }
+            }
+        }
+
+        for (const [key, clock] of this.hopperClocks)
+            if (clock.tickedGameTime !== gameTime) this.hopperClocks.delete(key);
+    }
+
+    /**
      * Pulses each beacon in a chunk that is currently simulated on every 80th tick, which gives
      * the players in an active beacon's reach its effects, and shows whoever has one open its
      * levels.
@@ -1590,6 +1661,7 @@ export class World implements Service {
         playerChunkRefCounts.synchronize(this.players);
         this.tickCookingStations(playerChunkRefCounts);
         this.tickBrewingStands(playerChunkRefCounts);
+        this.tickHoppers(playerChunkRefCounts);
         this.tickBeacons(playerChunkRefCounts);
         this.tickSpawners(playerChunkRefCounts);
         tickInhabitedTime(this.simulationChunks(playerChunkRefCounts), this.inhabitingPlayers());

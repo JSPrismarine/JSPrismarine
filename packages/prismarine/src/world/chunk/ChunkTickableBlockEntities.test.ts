@@ -69,4 +69,20 @@ describe('chunk tickable block-entity indexes', () => {
         expect([...chunk.getBrewingStands()]).toEqual([]);
         expect(chunk.getTickableBlockEntityCount()).toBe(1);
     });
+
+    it('indexes hoppers apart from other containers as entries change type', () => {
+        const chunk = new Chunk(0, 0);
+        chunk.setBlockEntity(entityAt('Hopper', 0));
+        chunk.setBlockEntity(entityAt('Chest', 1));
+        chunk.setBlockEntity(entityAt('Hopper', 2));
+
+        expect([...chunk.getHoppers()].map(xOf)).toEqual([0, 2]);
+        expect(chunk.getTickableBlockEntityCount()).toBe(2);
+
+        chunk.setBlockEntity(entityAt('Chest', 0));
+        expect([...chunk.getHoppers()].map(xOf)).toEqual([2]);
+        expect(chunk.removeBlockEntity(2, 64, 0)).toBe(true);
+        expect([...chunk.getHoppers()]).toEqual([]);
+        expect(chunk.getTickableBlockEntityCount()).toBe(0);
+    });
 });
