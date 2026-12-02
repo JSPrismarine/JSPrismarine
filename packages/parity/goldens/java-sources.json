@@ -157,8 +157,22 @@
         "BrewingStandBlockEntity.serverTick": "net/minecraft/world/level/block/entity/BrewingStandBlockEntity.serverTick(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/block/entity/BrewingStandBlockEntity;)V",
         "BubbleColumnBlock.getFluidState": "net/minecraft/world/level/block/BubbleColumnBlock.getFluidState(Lnet/minecraft/world/level/block/state/BlockState;)Lnet/minecraft/world/level/material/FluidState;",
         "BubbleColumnBlock.updateColumn(Lnet/minecraft/world/level/block/Block;Lnet/minecraft/world/level/LevelAccessor;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/block/state/BlockState;)V": "net/minecraft/world/level/block/BubbleColumnBlock.updateColumn(Lnet/minecraft/world/level/block/Block;Lnet/minecraft/world/level/LevelAccessor;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/block/state/BlockState;)V",
+        "BundleContents.asMutable": "net/minecraft/world/item/component/BundleContents.asMutable()Lnet/minecraft/world/item/component/BundleContents$Mutable;",
+        "BundleContents.canItemBeInBundle": "net/minecraft/world/item/component/BundleContents.canItemBeInBundle(Lnet/minecraft/world/item/ItemStack;)Z",
+        "BundleContents.computeContentWeight": "net/minecraft/world/item/component/BundleContents.computeContentWeight(Ljava/util/List;)Lcom/mojang/serialization/DataResult;",
+        "BundleContents.getWeight": "net/minecraft/world/item/component/BundleContents.getWeight(Lnet/minecraft/world/item/ItemInstance;)Lcom/mojang/serialization/DataResult;",
         "BundleContents.STREAM_CODEC": "net/minecraft/world/item/component/BundleContents.STREAM_CODEC",
+        "BundleContents$Mutable.getMaxAmountToAdd": "net/minecraft/world/item/component/BundleContents$Mutable.getMaxAmountToAdd(Lorg/apache/commons/lang3/math/Fraction;)I",
+        "BundleContents$Mutable.removeOne": "net/minecraft/world/item/component/BundleContents$Mutable.removeOne()Lnet/minecraft/world/item/ItemStack;",
         "BundleContents$Mutable.toggleSelectedItem": "net/minecraft/world/item/component/BundleContents$Mutable.toggleSelectedItem(I)V",
+        "BundleContents$Mutable.toImmutable": "net/minecraft/world/item/component/BundleContents$Mutable.toImmutable()Lnet/minecraft/world/item/component/BundleContents;",
+        "BundleContents$Mutable.tryInsert": "net/minecraft/world/item/component/BundleContents$Mutable.tryInsert(Lnet/minecraft/world/item/ItemStack;)I",
+        "BundleContents$Mutable.tryTransfer": "net/minecraft/world/item/component/BundleContents$Mutable.tryTransfer(Lnet/minecraft/world/inventory/Slot;Lnet/minecraft/world/entity/player/Player;)I",
+        "BundleItem.overrideOtherStackedOnMe": "net/minecraft/world/item/BundleItem.overrideOtherStackedOnMe(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/inventory/Slot;Lnet/minecraft/world/inventory/ClickAction;Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/entity/SlotAccess;)Z",
+        "BundleItem.overrideStackedOnOther": "net/minecraft/world/item/BundleItem.overrideStackedOnOther(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/inventory/Slot;Lnet/minecraft/world/inventory/ClickAction;Lnet/minecraft/world/entity/player/Player;)Z",
+        "BundleItem.playInsertFailSound": "net/minecraft/world/item/BundleItem.playInsertFailSound(Lnet/minecraft/world/entity/Entity;)V",
+        "BundleItem.playInsertSound": "net/minecraft/world/item/BundleItem.playInsertSound(Lnet/minecraft/world/entity/Entity;)V",
+        "BundleItem.playRemoveOneSound": "net/minecraft/world/item/BundleItem.playRemoveOneSound(Lnet/minecraft/world/entity/Entity;)V",
         "BundleItem.toggleSelectedItem": "net/minecraft/world/item/BundleItem.toggleSelectedItem(Lnet/minecraft/world/item/ItemStack;I)V",
         "BuriedTreasurePieces$BuriedTreasurePiece.isLiquid": "net/minecraft/world/level/levelgen/structure/structures/BuriedTreasurePieces$BuriedTreasurePiece.isLiquid(Lnet/minecraft/world/level/block/state/BlockState;)Z",
         "ButtonBlock.checkPressed": "net/minecraft/world/level/block/ButtonBlock.checkPressed(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;)V",
@@ -614,6 +628,7 @@
         "ItemCost.STREAM_CODEC": "net/minecraft/world/item/trading/ItemCost.STREAM_CODEC",
         "ItemEnchantments.STREAM_CODEC": "net/minecraft/world/item/enchantment/ItemEnchantments.STREAM_CODEC",
         "ItemStack.isSameItemSameComponents": "net/minecraft/world/item/ItemStack.isSameItemSameComponents(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/item/ItemStack;)Z",
+        "ItemStack.isStackable": "net/minecraft/world/item/ItemStack.isStackable()Z",
         "ItemStack.OPTIONAL_STREAM_CODEC": "net/minecraft/world/item/ItemStack.OPTIONAL_STREAM_CODEC",
         "ItemStack.OPTIONAL_UNTRUSTED_STREAM_CODEC": "net/minecraft/world/item/ItemStack.OPTIONAL_UNTRUSTED_STREAM_CODEC",
         "ItemStackTemplate.STREAM_CODEC": "net/minecraft/world/item/ItemStackTemplate.STREAM_CODEC",
@@ -4161,17 +4176,59 @@
         "net/minecraft/world/item/BlockItem.place(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/InteractionResult;": {
             "26.3": "sha256:5154f5d94f887c658509d29f4f055a9e1a2589a489c62cf2e870eb3851c1e1e3"
         },
+        "net/minecraft/world/item/BundleItem.overrideOtherStackedOnMe(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/inventory/Slot;Lnet/minecraft/world/inventory/ClickAction;Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/entity/SlotAccess;)Z": {
+            "26.3": "sha256:4e452e67e1a0a986bc0d1843792d47ca4ff1ae26811773d897cd0a3d62970da7"
+        },
+        "net/minecraft/world/item/BundleItem.overrideStackedOnOther(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/inventory/Slot;Lnet/minecraft/world/inventory/ClickAction;Lnet/minecraft/world/entity/player/Player;)Z": {
+            "26.3": "sha256:2b62f7d075f53b26ec43608963d7cda2bb1cb63298a983caf4e2ccaa6a8ce90b"
+        },
+        "net/minecraft/world/item/BundleItem.playInsertFailSound(Lnet/minecraft/world/entity/Entity;)V": {
+            "26.3": "sha256:91c42ee431cd411aca026fcff504687b941ea0581f6747251292dffc6d794295"
+        },
+        "net/minecraft/world/item/BundleItem.playInsertSound(Lnet/minecraft/world/entity/Entity;)V": {
+            "26.3": "sha256:aa3941a3707707ced038dadc329ccda7a3dd724f3d8ce621d34e674857166491"
+        },
+        "net/minecraft/world/item/BundleItem.playRemoveOneSound(Lnet/minecraft/world/entity/Entity;)V": {
+            "26.3": "sha256:d36205ec7cbfb51fe0c171dc7b6d5de93b88e81380bb713a83056cee17b9bd14"
+        },
         "net/minecraft/world/item/BundleItem.toggleSelectedItem(Lnet/minecraft/world/item/ItemStack;I)V": {
             "26.3": "sha256:12a18dc431d6efede8115d2f167e4da8b6d6c8284012b8232c6a554f2eb7e9b1"
         },
         "net/minecraft/world/item/component/BlocksAttacks.resolveBlockedDamage(Lnet/minecraft/world/damagesource/DamageSource;FD)F": {
             "26.3": "sha256:9c9941d03bb7e66dffafc1f899ed6028403c34ed90d7f88b03baa6b2f3d39c2a"
         },
+        "net/minecraft/world/item/component/BundleContents.asMutable()Lnet/minecraft/world/item/component/BundleContents$Mutable;": {
+            "26.3": "sha256:74ffbef3d91efeb18e07a80b5d2bdda117cb9e07f33841915ba844072029de87"
+        },
+        "net/minecraft/world/item/component/BundleContents.canItemBeInBundle(Lnet/minecraft/world/item/ItemStack;)Z": {
+            "26.3": "sha256:2b9ba86cf56a0bc2a69362cacc0e76aff7b4a45cd5f7483826d6286aedb8e92c"
+        },
+        "net/minecraft/world/item/component/BundleContents.computeContentWeight(Ljava/util/List;)Lcom/mojang/serialization/DataResult;": {
+            "26.3": "sha256:3c5ec6ce2765ed1e7fd3ef4e29f778d658eaec11562d3c7dbfd64fc41a0a3af7"
+        },
+        "net/minecraft/world/item/component/BundleContents.getWeight(Lnet/minecraft/world/item/ItemInstance;)Lcom/mojang/serialization/DataResult;": {
+            "26.3": "sha256:aca75cb907b513d166020184d356a0737300c1371f63f51984039b81f1ca898c"
+        },
         "net/minecraft/world/item/component/BundleContents.STREAM_CODEC": {
             "26.3": "sha256:f792cb6458e7456734a6c629d13fa556734b41ba115439a6e4330caacf5e0e3f"
         },
+        "net/minecraft/world/item/component/BundleContents$Mutable.getMaxAmountToAdd(Lorg/apache/commons/lang3/math/Fraction;)I": {
+            "26.3": "sha256:a71f9878e15ebdfe68d2de5264a4d2691047a3099d29918f64776b905c026256"
+        },
+        "net/minecraft/world/item/component/BundleContents$Mutable.removeOne()Lnet/minecraft/world/item/ItemStack;": {
+            "26.3": "sha256:222a139dad6ff1a94b1cd3c3273491660df3d3b351de54df87b3bdfe83f290af"
+        },
         "net/minecraft/world/item/component/BundleContents$Mutable.toggleSelectedItem(I)V": {
             "26.3": "sha256:c0f5fae9d551d5d5da84536781c32ac130e23b4998fc963652917d500a16f9de"
+        },
+        "net/minecraft/world/item/component/BundleContents$Mutable.toImmutable()Lnet/minecraft/world/item/component/BundleContents;": {
+            "26.3": "sha256:b4a769ab3c6f91b26d94601ce6b7d758bbb205be73589d104871ac7976f16170"
+        },
+        "net/minecraft/world/item/component/BundleContents$Mutable.tryInsert(Lnet/minecraft/world/item/ItemStack;)I": {
+            "26.3": "sha256:d343b974f95a5ba9b46c751c8db8575f68d11342805544634a3a4eb509447a03"
+        },
+        "net/minecraft/world/item/component/BundleContents$Mutable.tryTransfer(Lnet/minecraft/world/inventory/Slot;Lnet/minecraft/world/entity/player/Player;)I": {
+            "26.3": "sha256:c715bd80c5daea608f4de9dd5b0cb9dcd5cd4caf9a11261aaa930785e2f9401e"
         },
         "net/minecraft/world/item/component/Consumable.STREAM_CODEC": {
             "26.3": "sha256:02cac036af3db4e7846ab7b70d640ea38166a744f28384021faab15de4d65367"
@@ -4296,6 +4353,9 @@
         "net/minecraft/world/item/ItemStack.isSameItemSameComponents(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/item/ItemStack;)Z": {
             "26.3": "sha256:7f990ac3eb2a42aa30b693959a9e1026a1ede1628be5d0c88b37580b21727c86",
             "26.4-pre-1": "sha256:7f990ac3eb2a42aa30b693959a9e1026a1ede1628be5d0c88b37580b21727c86"
+        },
+        "net/minecraft/world/item/ItemStack.isStackable()Z": {
+            "26.3": "sha256:cc9cd392a289295c93f880971c9d823536874e12ed2bedf9c2cd8d251996f003"
         },
         "net/minecraft/world/item/ItemStack.OPTIONAL_STREAM_CODEC": {
             "26.3": "sha256:04d34530b81baf92fdcc48c00654e021238cda8e64660ef143efa525d7c8d579"

@@ -1,4 +1,4 @@
-import type { Vector3 } from '@jsprismarine/math';
+import { Vector3 } from '@jsprismarine/math';
 import { Gametype, WindowTypes } from '@jsprismarine/minecraft';
 
 import { brewingWindow } from '../../inventory/brewingWindow';
@@ -8,7 +8,14 @@ import { gridCraftOf, spendGridCraft, takenOutputOf, workbenchSlotsOf } from '..
 import type { GridCraft } from '../../crafting/gridCraft';
 import PlayerCraftEvent from '../../events/player/PlayerCraftEvent';
 import { clickWindow, endDrag, newDragState, placeInRange, roomInRange } from '../../inventory/containerClicks';
-import type { ClickWindow, ContainerClick, DragState, QuickMoveRange } from '../../inventory/containerClicks';
+import type {
+    ClickOutcome,
+    ClickSound,
+    ClickWindow,
+    ContainerClick,
+    DragState,
+    QuickMoveRange
+} from '../../inventory/containerClicks';
 import { sameItem } from '../../inventory/stackMoves';
 import { openContainerContents, openContainerSlots } from '../../inventory/containerStore';
 import type { OpenContainerSlots } from '../../inventory/containerStore';
@@ -66,6 +73,17 @@ const dragFor = (session: PlayerSession, window: number): DragState => {
     const drag = newDragState();
     drags.set(session, { window, drag });
     return drag;
+};
+
+/** Plays a sound a click made at the player's feet, for everyone near but the player's Java client. */
+const playClickSound = (session: PlayerSession, { name, volume, pitch }: ClickSound): void => {
+    const world = session.getWorld();
+    const at = session.getPosition();
+    world.playNamedSoundAt(new Vector3(at.getX(), session.getFeetY(), at.getZ()), name, {
+        volume,
+        pitch: typeof pitch === 'number' ? pitch : pitch.from + world.getServer().getRandom()() * pitch.spread,
+        madeBy: session.runtimeId
+    });
 };
 
 /** A window with a crafting grid in it, and what taking its result reads. */
@@ -275,6 +293,24 @@ export default class ClickContainerHandler implements IntentHandler<'clickContai
     }
 
     /**
+     * Carries a click out in a window, as `containerClicks` works it out, and plays the sound it
+     * made, such as a bundle's, at the player. The player's own Java client plays it itself.
+     * @returns What the click did.
+     * @javaSee Entity.playSound(Lnet/minecraft/sounds/SoundEvent;FF)V
+     */
+    private carryOut<S>(
+        session: PlayerSession,
+        window: ClickWindow<S>,
+        click: ContainerClick,
+        creative: boolean,
+        drag: DragState
+    ): ClickOutcome {
+        const outcome = clickWindow(window, click, creative, drag);
+        if (outcome.sound !== undefined) playClickSound(session, outcome.sound);
+        return outcome;
+    }
+
+    /**
      * Carries a click out in the player's own inventory, over its 2x2 crafting grid too. A click on
      * the grid's result crafts instead of moving a stack.
      * @returns What the click threw.
@@ -296,7 +332,7 @@ export default class ClickContainerHandler implements IntentHandler<'clickContai
         };
         const window = inventoryWindow(player.getInventory(), undefined, grid);
         const drag = dragFor(session, INVENTORY_WINDOW);
-        if (click.slot !== INVENTORY_RESULT_SLOT) return clickWindow(window, click, creative, drag).thrown;
+        if (click.slot !== INVENTORY_RESULT_SLOT) return this.carryOut(session, window, click, creative, drag).thrown;
         if (endDrag(drag)) return [];
         return this.takeCraft(
             session,
@@ -325,7 +361,7 @@ export default class ClickContainerHandler implements IntentHandler<'clickContai
         const grid: WindowGrid = { get: (slot) => input.get(slot), set: (slot, item) => input.set(slot, item) };
         const window = workbenchWindow(player.getInventory(), grid);
         const drag = dragFor(session, open.windowId);
-        if (click.slot !== WORKBENCH_RESULT_SLOT) return clickWindow(window, click, creative, drag).thrown;
+        if (click.slot !== WORKBENCH_RESULT_SLOT) return this.carryOut(session, window, click, creative, drag).thrown;
         if (endDrag(drag)) return [];
         return this.takeCraft(
             session,
@@ -358,7 +394,7 @@ export default class ClickContainerHandler implements IntentHandler<'clickContai
             }
         };
         const window = enchantingWindow(session.getPlayer().getInventory(), table);
-        const outcome = clickWindow(window, click, creative, dragFor(session, open.windowId));
+        const outcome = this.carryOut(session, window, click, creative, dragFor(session, open.windowId));
         if ((open.inputs[ENCHANTING_ITEM_SLOT] ?? null) !== before) {
             step.output(refreshEnchantOptions(session, open, services.content.enchantments, session.getWorld()));
         }
@@ -389,7 +425,8 @@ export default class ClickContainerHandler implements IntentHandler<'clickContai
         };
         const window = merchantWindow(session.getPlayer().getInventory(), payment);
         const drag = dragFor(session, open.windowId);
-        if (slot !== MERCHANT_RESULT_SLOT) return clickWindow(window, { slot, button, input }, creative, drag).thrown;
+        if (slot !== MERCHANT_RESULT_SLOT)
+            return this.carryOut(session, window, { slot, button, input }, creative, drag).thrown;
         if (endDrag(drag)) return [];
 
         const trade = open.trade;
@@ -470,7 +507,8 @@ export default class ClickContainerHandler implements IntentHandler<'clickContai
     ): readonly Item[] {
         const window = anvilWindow(session.getPlayer().getInventory(), inputsOf(open));
         const drag = dragFor(session, open.windowId);
-        if (slot !== ANVIL_RESULT_SLOT) return clickWindow(window, { slot, button, input }, creative, drag).thrown;
+        if (slot !== ANVIL_RESULT_SLOT)
+            return this.carryOut(session, window, { slot, button, input }, creative, drag).thrown;
         if (endDrag(drag)) return [];
 
         const registry = services.content.enchantments;
@@ -720,7 +758,7 @@ export default class ClickContainerHandler implements IntentHandler<'clickContai
         const window = block === undefined ? undefined : this.blockWindowOf(session, open, block);
         if (block === undefined || window === undefined) return [];
         const before = Array.from({ length: block.size }, (_, at) => block.get(at));
-        const outcome = clickWindow(window, click, creative, dragFor(session, open.windowId));
+        const outcome = this.carryOut(session, window, click, creative, dragFor(session, open.windowId));
         if (!outcome.applied) {
             block.rollBack();
             return [];
