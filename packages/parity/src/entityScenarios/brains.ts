@@ -1,6 +1,6 @@
 import type { EntityPosition } from '@jsprismarine/entities';
 import { MemoryModuleTypes } from '@jsprismarine/entity-brains';
-import { poiCompetitorScan, setClosestHomeAsWalkTarget } from '@jsprismarine/entity-brains/mobs/villager';
+import { jumpOnBed, poiCompetitorScan, setClosestHomeAsWalkTarget } from '@jsprismarine/entity-brains/mobs/villager';
 import { isBedOccupied } from '@jsprismarine/prismarine/entity/data/bedSleep';
 import { brainMobOf } from '@jsprismarine/prismarine/entity/data/brainWorld';
 
@@ -197,6 +197,50 @@ export const brainScenarios: readonly BehaviorScenario<EntitySubject>[] = [
                 return target !== undefined && target.x === head.x && target.y === head.y && target.z === head.z
                     ? undefined
                     : 'it set no walk target to the nearest bed';
+            })
+    },
+    {
+        name: 'villager-jumps-on-bed',
+        java: 'A baby villager standing on a bed bounces on it.',
+        reference: "Java JumpOnBed, in VillagerGoalPackages.getPlayPackage's choices",
+        subjects: () => {
+            const villager = mappedEntity('minecraft:villager', 'play');
+            return villager === undefined ? [] : [villager];
+        },
+        idOf: (subject) => `${subject.javaId}/jumps-on-bed`,
+        covers: (subject) => subject.javaId,
+        aspects: () => ['java-activity:play'],
+        run: (subject) =>
+            inSandbox(subject.bedrock, 'air', ({ stack, tick }) => {
+                const { runtime, world } = stack;
+                const bed = blockOf(SANDBOX_ORIGIN);
+                world.setBlock(bed, 'minecraft:bed', { direction: 1, head_piece_bit: true, occupied_bit: false });
+                runtime.invalidateBlockCaches();
+                // `entity_born` is the villager's breeding event, which adds the baby group.
+                const baby = runtime.spawn(
+                    subject.bedrock,
+                    { ...SANDBOX_ORIGIN, y: SANDBOX_ORIGIN.y + 0.6 },
+                    { event: 'minecraft:entity_born' }
+                );
+                if (baby === undefined) return 'the server spawned no baby villager';
+                try {
+                    // Dropped onto the bed and stood still on it, since a body jumps only from
+                    // the ground and with no impulse left from a step its brain took meanwhile.
+                    tick(2);
+                    baby.body.land();
+                    const brain = baby.brain;
+                    if (brain === undefined) return 'the baby villager runs no brain';
+                    brain.setMemory(MemoryModuleTypes.NEAREST_BED, bed);
+                    brain.eraseMemory(MemoryModuleTypes.WALK_TARGET);
+                    const context = { world: runtime.brainWorld(), body: brainMobOf(baby, brain, runtime) };
+                    const jump = jumpOnBed(0.5);
+                    const now = world.world.level.gameTime();
+                    if (!jump.tryStart(context, now)) return 'the baby villager would not start bouncing on the bed';
+                    jump.tickOrStop(context, now + 1);
+                    return baby.body.velocity.y > 0 ? undefined : 'the baby villager did not jump on the bed';
+                } finally {
+                    runtime.remove(baby.id, 'parity brain scenario is done with the baby villager');
+                }
             })
     },
     {

@@ -585,6 +585,11 @@
         "ItemStackTemplate.STREAM_CODEC": "net/minecraft/world/item/ItemStackTemplate.STREAM_CODEC",
         "ItemUseAnimation.STREAM_CODEC": "net/minecraft/world/item/ItemUseAnimation.STREAM_CODEC",
         "JigsawBlock.getStateForPlacement": "net/minecraft/world/level/block/JigsawBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;",
+        "JumpOnBed.canStillUse": "net/minecraft/world/entity/ai/behavior/JumpOnBed.canStillUse(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/Mob;J)Z",
+        "JumpOnBed.checkExtraStartConditions": "net/minecraft/world/entity/ai/behavior/JumpOnBed.checkExtraStartConditions(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/Mob;)Z",
+        "JumpOnBed.start": "net/minecraft/world/entity/ai/behavior/JumpOnBed.start(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/Mob;J)V",
+        "JumpOnBed.stop": "net/minecraft/world/entity/ai/behavior/JumpOnBed.stop(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/Mob;J)V",
+        "JumpOnBed.tick": "net/minecraft/world/entity/ai/behavior/JumpOnBed.tick(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/Mob;J)V",
         "JungleTemplePiece$MossStoneSelector.next": "net/minecraft/world/level/levelgen/structure/structures/JungleTemplePiece$MossStoneSelector.next(Lnet/minecraft/util/RandomSource;IIIZ)V",
         "KelpBlock.canAttachTo": "net/minecraft/world/level/block/KelpBlock.canAttachTo(Lnet/minecraft/world/level/block/state/BlockState;)Z",
         "LadderBlock.canAttachTo": "net/minecraft/world/level/block/LadderBlock.canAttachTo(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;)Z",
@@ -2308,6 +2313,21 @@
         },
         "net/minecraft/world/entity/ai/behavior/GoToPotentialJobSite.tick(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/npc/villager/Villager;J)V": {
             "26.3": "sha256:d87b0cbb083dcdd1ca36b95a5c2c1feba791acda84d88b4b9cb980b9f6ffc557"
+        },
+        "net/minecraft/world/entity/ai/behavior/JumpOnBed.canStillUse(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/Mob;J)Z": {
+            "26.3": "sha256:f090e9ff9a52c760ad088f02d1b3e83d317912ec6b350f8934e9928ab04b8e86"
+        },
+        "net/minecraft/world/entity/ai/behavior/JumpOnBed.checkExtraStartConditions(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/Mob;)Z": {
+            "26.3": "sha256:4a28342d942196e964fd42eb9f220c44263dc10c413a8a497d52e18d98654dbf"
+        },
+        "net/minecraft/world/entity/ai/behavior/JumpOnBed.start(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/Mob;J)V": {
+            "26.3": "sha256:507c4d4ca24c93ed91db411b01d4d1b1efee49c52e758f33b0fa9972f4b08869"
+        },
+        "net/minecraft/world/entity/ai/behavior/JumpOnBed.stop(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/Mob;J)V": {
+            "26.3": "sha256:637c459dbf36277cc3433d1caca04f72148998386969046e774db4fb257573cb"
+        },
+        "net/minecraft/world/entity/ai/behavior/JumpOnBed.tick(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/Mob;J)V": {
+            "26.3": "sha256:727abc0ecff41db3d9be79f13c29333d61d3c4b1f90f15c0142cb7fa4a6ef033"
         },
         "net/minecraft/world/entity/ai/behavior/MoveToTargetSink.MAX_COOLDOWN_BEFORE_RETRYING": {
             "26.3": "sha256:677166e1a140f98efd3ebe7acbdb14aed8239c09fd4fc2a5ff6b9d7e5e4056ef",

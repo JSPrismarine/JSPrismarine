@@ -1243,6 +1243,94 @@ export function workPackage(profession: VillagerProfession, speedModifier: numbe
     ];
 }
 
+/**
+ * Java's `BlockTags.VILLAGER_BABIES_CAN_JUMP_ON_BED`, which the vanilla datapack fills with every
+ * bed.
+ * @javaSee BlockTags.VILLAGER_BABIES_CAN_JUMP_ON_BED
+ */
+const VILLAGER_BABIES_CAN_JUMP_ON_BED = 'minecraft:villager_babies_can_jump_on_bed';
+
+/** The numbers `JumpOnBed` works to, in ticks. */
+const JUMP_ON_BED = {
+    /** How long a baby has to reach the bed before it gives up. */
+    timeToReachBed: 100,
+    /** A baby jumps three times, plus `nextInt(4)`. */
+    minJumps: 3,
+    extraJumps: 4,
+    /** The ticks between one jump and the next. */
+    jumpCooldown: 5
+} as const;
+
+/**
+ * Java's `JumpOnBed`: a baby villager walks to the bed its {@link NearestBedSensor} found and
+ * bounces on it three to six times, five ticks apart. It gives up when it has not reached the
+ * bed in 100 ticks, and the behavior's default 60-tick run cuts the visit short regardless.
+ *
+ * Adults pass through the idle package's copy without acting.
+ * @javaSource JumpOnBed.checkExtraStartConditions
+ * @javaSource JumpOnBed.start
+ * @javaSource JumpOnBed.canStillUse
+ * @javaSource JumpOnBed.tick
+ * @javaSource JumpOnBed.stop
+ */
+export function jumpOnBed(speedModifier: number): BehaviorControl {
+    let targetBed: BlockPos | undefined;
+    let remainingTimeToReachBed = 0;
+    let remainingJumps = 0;
+    let remainingCooldownUntilNextJump = 0;
+    const isJumpable = (world: BrainWorld, pos: BlockPos): boolean =>
+        world.blockTagsAt(pos).has(VILLAGER_BABIES_CAN_JUMP_ON_BED);
+    const onBedSurface = ({ world, body }: BrainContext): boolean => isJumpable(world, blockContaining(body.position));
+    const onOrOverBed = (context: BrainContext): boolean => {
+        const at = blockContaining(context.body.position);
+        return onBedSurface(context) || isJumpable(context.world, { x: at.x, y: at.y - 1, z: at.z });
+    };
+    return new Behavior(
+        'JumpOnBed',
+        conditions([MemoryModuleTypes.NEAREST_BED, 'value_present'], [MemoryModuleTypes.WALK_TARGET, 'value_absent']),
+        {
+            checkExtraStartConditions: (context) =>
+                context.body.baby &&
+                (onOrOverBed(context) || context.body.brain.hasMemoryValue(MemoryModuleTypes.NEAREST_BED)),
+            start: ({ body, world }) => {
+                const bed = body.brain.getMemory(MemoryModuleTypes.NEAREST_BED);
+                if (bed === undefined) return;
+                targetBed = bed;
+                remainingTimeToReachBed = JUMP_ON_BED.timeToReachBed;
+                remainingJumps = JUMP_ON_BED.minJumps + world.randomInt(JUMP_ON_BED.extraJumps);
+                remainingCooldownUntilNextJump = 0;
+                body.brain.setMemory(MemoryModuleTypes.WALK_TARGET, walkTarget(bed, speedModifier, 0));
+            },
+            canStillUse: (context) => {
+                if (!context.body.baby || targetBed === undefined || !isJumpable(context.world, targetBed)) {
+                    return false;
+                }
+                const over = onOrOverBed(context);
+                const tiredOfWalking = !over && remainingTimeToReachBed <= 0;
+                const tiredOfJumping = over && remainingJumps <= 0;
+                return !tiredOfWalking && !tiredOfJumping;
+            },
+            tick: (context) => {
+                if (!onOrOverBed(context)) {
+                    remainingTimeToReachBed--;
+                } else if (remainingCooldownUntilNextJump > 0) {
+                    remainingCooldownUntilNextJump--;
+                } else if (onBedSurface(context)) {
+                    context.body.jump();
+                    remainingJumps--;
+                    remainingCooldownUntilNextJump = JUMP_ON_BED.jumpCooldown;
+                }
+            },
+            stop: () => {
+                targetBed = undefined;
+                remainingTimeToReachBed = 0;
+                remainingJumps = 0;
+                remainingCooldownUntilNextJump = 0;
+            }
+        }
+    );
+}
+
 /** Java's `getPlayPackage`, the baby villager's whole day. */
 export function playPackage(speedModifier: number): readonly PrioritizedBehavior[] {
     return [
@@ -1257,7 +1345,7 @@ export function playPackage(speedModifier: number): readonly PrioritizedBehavior
                     [interactWith('minecraft:cat', 8, MemoryModuleTypes.INTERACTION_TARGET, speedModifier, 2), 1],
                     [randomStroll(speedModifier), 1],
                     [setWalkTargetFromLookTarget(speedModifier, 2), 1],
-                    [timedState('JumpOnBed', 1), 2],
+                    [jumpOnBed(speedModifier), 2],
                     [new DoNothing(20, 40), 2]
                 ],
                 new Map([[MemoryModuleTypes.VISIBLE_VILLAGER_BABIES, 'value_absent']])
@@ -1343,7 +1431,7 @@ export function idlePackage(speedModifier: number): readonly PrioritizedBehavior
                 [interactWith('minecraft:cat', 8, MemoryModuleTypes.INTERACTION_TARGET, speedModifier, 2), 1],
                 [randomStroll(speedModifier), 1],
                 [setWalkTargetFromLookTarget(speedModifier, 2), 1],
-                [timedState('JumpOnBed', 1), 1],
+                [jumpOnBed(speedModifier), 1],
                 [new DoNothing(30, 60), 1]
             ])
         ],

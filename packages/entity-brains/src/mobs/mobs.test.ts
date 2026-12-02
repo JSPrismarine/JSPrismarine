@@ -37,6 +37,7 @@ import {
     farmTask,
     showTradesToPlayer,
     giveGiftToHero,
+    jumpOnBed,
     poiCompetitorScan,
     tradeWithVillager,
     VILLAGER,
@@ -1663,6 +1664,46 @@ describe('the villager', () => {
             }
             expect(brain.hasMemoryValue(MemoryModuleTypes.HOME)).toBe(false);
             expect(brain.getMemory(MemoryModuleTypes.WALK_TARGET)?.target.currentBlockPosition()).toEqual(far);
+        });
+
+        it('bounces a baby on its nearest bed three to six times, five ticks apart', () => {
+            const world = new TestWorld({ gameTime: 1000 });
+            world.setBlock(BED, 'minecraft:red_bed', ['minecraft:villager_babies_can_jump_on_bed']);
+            const { body, brain } = spawn(VILLAGER_BRAIN, { world, entity: { baby: true }, brain: { baby: true } });
+            body.position = { x: 1.5, y: 64.5625, z: 0.5 };
+            brain.setMemory(MemoryModuleTypes.NEAREST_BED, BED);
+            const jump = jumpOnBed(0.5);
+
+            expect(jump.tryStart(body.context, world.gameTime())).toBe(true);
+            expect(brain.getMemory(MemoryModuleTypes.WALK_TARGET)?.closeEnoughDist).toBe(0);
+            brain.eraseMemory(MemoryModuleTypes.WALK_TARGET);
+            const jumpedAt: number[] = [];
+            for (let tick = 1; jump.status === 'running' && tick < 60; tick++) {
+                const before = body.jumps;
+                jump.tickOrStop(body.context, world.gameTime() + tick);
+                if (body.jumps > before) jumpedAt.push(tick);
+            }
+            // The test world's random draws 0, so three jumps.
+            expect(jumpedAt).toEqual([1, 7, 13]);
+            expect(jump.status).toBe('stopped');
+        });
+
+        it('leaves beds to babies, and stops bouncing once the bed is gone', () => {
+            const world = new TestWorld({ gameTime: 1000 });
+            world.setBlock(BED, 'minecraft:red_bed', ['minecraft:villager_babies_can_jump_on_bed']);
+            const adult = spawn(VILLAGER_BRAIN, { world });
+            adult.brain.setMemory(MemoryModuleTypes.NEAREST_BED, BED);
+            expect(jumpOnBed(0.5).tryStart(adult.body.context, world.gameTime())).toBe(false);
+
+            const { body, brain } = spawn(VILLAGER_BRAIN, { world, entity: { baby: true }, brain: { baby: true } });
+            body.position = { x: 1.5, y: 64.5625, z: 0.5 };
+            brain.setMemory(MemoryModuleTypes.NEAREST_BED, BED);
+            const jump = jumpOnBed(0.5);
+            expect(jump.tryStart(body.context, world.gameTime())).toBe(true);
+            world.setBlock(BED, 'minecraft:air');
+            jump.tickOrStop(body.context, world.gameTime() + 1);
+            expect(jump.status).toBe('stopped');
+            expect(body.jumps).toBe(0);
         });
 
         it('gets up when the schedule leaves rest, and stays up for 100 ticks after it woke', () => {
