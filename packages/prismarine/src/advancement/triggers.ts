@@ -10,7 +10,7 @@
  *
  * ## What is wired, and what is not
  *
- * Seventeen of the 58 fire, and a function is here only when something in this
+ * Nineteen of the 58 fire here, and a function is here only when something in this
  * server actually calls it. A helper for a trigger with no call site would
  * read as coverage while firing never, which is worth less than saying so.
  *
@@ -29,12 +29,14 @@
  * | `item_durability_changed` | the `consume-durability` action, beside it |
  * | `default_block_use`, `any_block_use` | `useItemOnBlock` |
  * | `item_used_on_block` | `useItemOnBlock`, when the item took the click |
+ * | `started_riding` | the entity runtime's `board`, for a player |
+ * | `ride_entity_in_lava` | the entity runtime's player tick, while the vehicle is in lava |
  *
- * The other 41 have no call site, and the reason is nearly always that the
+ * The other 39 have no call site, and the reason is nearly always that the
  * subsystem which would know the event does not exist. There is no status
  * effect system, so `effects_changed`, `levitation` and `used_totem` cannot
  * fire. Taking a brewed potion raises no `brewed_potion` yet (#3959), and
- * there is no beacon, fishing, breeding, taming, riding, trading, shearing or
+ * there is no beacon, fishing, breeding, taming, trading, shearing or
  * sleeping, so none of those can. There is no recipe
  * book, so `recipe_unlocked` has nothing to unlock, and no container loot
  * generation, so `player_generates_container_loot` has nothing to report.
@@ -429,6 +431,30 @@ export const advancementChangedDimension = (player: AdvancementPlayer, from: str
     if (from === to || !listening(player, 'changed_dimension')) return;
 
     raiseAdvancement(player, 'changed_dimension', { player: advancementSubject(player), from, to });
+};
+
+/**
+ * A player got on a vehicle, as Java's `ServerPlayer.startRiding` raises `started_riding`.
+ *
+ * @javaSee ServerPlayer.startRiding
+ */
+export const advancementStartedRiding = (player: AdvancementPlayer): void => {
+    if (!listening(player, 'started_riding')) return;
+
+    raiseAdvancement(player, 'started_riding', { player: advancementSubject(player) });
+};
+
+/**
+ * A player's vehicle is in lava, which it entered at `start`, as Java's
+ * `ServerPlayer.trackEnteredOrExitedLavaOnVehicle` raises `ride_entity_in_lava` each tick after
+ * the first.
+ *
+ * @javaSee ServerPlayer.trackEnteredOrExitedLavaOnVehicle
+ */
+export const advancementRodeInLava = (player: AdvancementPlayer, start: Vec3): void => {
+    if (!listening(player, 'ride_entity_in_lava')) return;
+
+    raiseAdvancement(player, 'ride_entity_in_lava', { player: advancementSubject(player), startPosition: start });
 };
 
 /**

@@ -1228,6 +1228,9 @@ export class EntityRuntime implements EntityScene {
     >();
     /** What a save kept of a restored trader, held until its merchant is first built from it. */
     private readonly merchantSnapshots = new Map<number, MerchantSnapshot>();
+    /** Where each player was when the vehicle it rides went into lava, while it stays there. */
+    private readonly lavaRideStarts = new Map<number, EntityPosition>();
+
     /** Who rides whom, which both the rider's and the vehicle's goals read. */
     private readonly rides = new RideIndex();
     /** The boost of each mount steered with an item that has taken one. */
@@ -2495,6 +2498,7 @@ export class EntityRuntime implements EntityScene {
         // Not through `setFuse`: an undo adds the entity back through `restore`, which starts its fuse again.
         this.fuses.delete(id);
         this.rides.remove(id);
+        this.lavaRideStarts.delete(id);
         this.leashHolders.delete(id);
         if (reason !== 'chunk unload') {
             for (const [leashedId, holderIdentity] of this.leashHolders) {
@@ -5587,6 +5591,7 @@ export class EntityRuntime implements EntityScene {
         this.leaveVehicle(riderId);
         this.rides.mount(riderId, vehicleId);
         rider?.body.stopMoving();
+        if (rider === undefined || clientOwnsMovement(rider.identifier)) this.host.playerStartedRiding?.(riderId);
         const enter = rideableOf(vehicle)?.onRiderEnterEvent;
         if (enter !== undefined) vehicle.instance.raise(enter, 'self', 'minecraft:rideable');
         return true;
@@ -9858,8 +9863,26 @@ export class EntityRuntime implements EntityScene {
      * @javaSource Player.rideTick
      */
     private tickPlayerRide(player: DataEntity): void {
-        if (this.rides.vehicleOf(player.id) === undefined) return;
-        if (this.playerSystems.componentsOf(player).get('movement.sneaking') === true) this.leaveVehicle(player.id);
+        const vehicleId = this.rides.vehicleOf(player.id);
+        if (vehicleId !== undefined && this.playerSystems.componentsOf(player).get('movement.sneaking') === true)
+            this.leaveVehicle(player.id);
+        this.trackLavaRide(player);
+    }
+
+    /**
+     * Notes where a player was when its vehicle went into lava, and tells the host each tick after
+     * while the vehicle stays in it.
+     *
+     * @javaSource ServerPlayer.trackEnteredOrExitedLavaOnVehicle
+     */
+    private trackLavaRide(player: DataEntity): void {
+        const vehicleId = this.rides.vehicleOf(player.id);
+        const inLava = vehicleId !== undefined && this.store.get(vehicleId)?.body.conditions.has('in_lava') === true;
+        const start = this.lavaRideStarts.get(player.id);
+        if (inLava) {
+            if (start === undefined) this.lavaRideStarts.set(player.id, { ...player.position });
+            else this.host.playerRidingInLava?.(player.id, start);
+        } else if (start !== undefined) this.lavaRideStarts.delete(player.id);
     }
 
     /** Writes the seat each rider of a vehicle sits in, which changes as riders get on and off. */

@@ -299,3 +299,21 @@ describe('a vehicle a player steers', () => {
         expect(boat.body.paddles).toBe(1);
     });
 });
+
+describe('what riding tells the host', () => {
+    it('reports a player getting on, and no other rider', () => {
+        const fixture = fixtureOf();
+        const started: number[] = [];
+        Object.assign(fixture.runtime.host, { playerStartedRiding: (id: number) => started.push(id) });
+        const walker = spawned(fixture, 'jsprismarine:walker');
+        const mount = spawned(fixture, 'jsprismarine:counted_mount');
+        const rider = fixture.runtime.spawn('minecraft:player', GROUND, {});
+        if (rider === undefined) throw new Error('the fixture spawns no player');
+
+        fixture.runtime.board(walker.id, mount.id, true);
+        expect(started).toEqual([]);
+        fixture.runtime.leaveVehicle(walker.id);
+        expect(fixture.runtime.boardByClick(mount.id, rider.id, false)).toBe(true);
+        expect(started).toEqual([rider.id]);
+    });
+});

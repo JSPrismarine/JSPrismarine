@@ -186,9 +186,10 @@ export default class InventoryTransactionHandler implements InputLaneHandler<Inv
                 return this.useItemIntentOf(data, context, interactionRotation);
 
             // The item in hand used on an entity, which is how a melee attack arrives: not
-            // through `InteractPacket`, which is what its name suggests. `InteractPacket` carries
-            // mounting, dismounting and opening a villager's trades, and a swing comes here. An
-            // interaction and a targeted item use, a spawn egg's, both go to the content.
+            // through `InteractPacket`, which is what its name suggests. A click that mounts a
+            // vehicle comes here too; `InteractPacket` carries the dismount. An interaction and a
+            // targeted item use, a spawn egg's, both go to the content.
+            // @bdsSee ride-boat
             case 'useItemOnEntity':
                 switch (data.actionType) {
                     case ItemUseOnActorActionType.ATTACK:

@@ -7,9 +7,9 @@ import type { ConnectionLaneHandler } from '../../../player/context/SessionHandl
  *
  * The link must have the sender at one end: this server numbers an entity once, so the unique
  * ids in the link are runtime ids, and one of them has to be the player's own. A link between
- * two other actors is dropped. An accepted link is recorded at debug level and dropped as well.
- * Known gap: riding is not modeled, so the server neither moves a passenger with its vehicle
- * nor tells other players about the link.
+ * two other actors is dropped. An accepted link is recorded at debug level and dropped as well:
+ * the server decides who rides what, from a click on the vehicle and the `stopRiding` intent, and
+ * sends every client the links that follow.
  */
 export default class SetActorLinkHandler implements ConnectionLaneHandler<SetActorLinkPacket> {
     public static PacketName = 'SetActorLinkPacket';
@@ -29,7 +29,7 @@ export default class SetActorLinkHandler implements ConnectionLaneHandler<SetAct
         }
 
         log.debug(
-            `${session.identity.name} reported actor link type ${type} between ${targetA} and ${targetB}. Riding is not modeled`
+            `${session.identity.name} reported actor link type ${type} between ${targetA} and ${targetB}, which the server decides`
         );
     }
 }
