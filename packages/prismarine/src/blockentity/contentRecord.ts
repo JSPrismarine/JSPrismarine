@@ -24,6 +24,12 @@ import { bedrockSignTextColorOf, javaSignTextColorOf } from '@jsprismarine/mappi
 import { NBTTagCompound, Types } from '@jsprismarine/nbt';
 
 import type { BlockEntityData, ContentPosition } from '../content/world/adapter';
+import {
+    DISABLED_SLOTS_FIELD,
+    disabledSlotBits,
+    disabledSlotsOf,
+    slotsOfDisabledBits
+} from '../inventory/crafterSlots';
 import { ITEMS_TAG, itemSlotsFromNbt, itemSlotsToNbt } from '../inventory/itemNbt';
 import { itemDropOf, storedItemDrop } from '../inventory/persistence';
 import type { BlockEntity } from './BlockEntity';
@@ -196,6 +202,19 @@ const dyeIndexFromNbt = (nbt: NBTTagCompound): number | undefined => {
     return native.width === 'byte' ? nbt.getByte(native.tag, 0) : nbt.getNumber(native.tag, 0);
 };
 
+/** The block entity id of a crafter, and Bedrock's tag for the slots it has turned off. */
+const CRAFTER_ID = 'Crafter';
+const DISABLED_SLOTS_TAG = 'disabled_slots';
+
+/**
+ * The slots a crafter compound has turned off, out of Bedrock's short, or undefined for any other
+ * compound or a crafter without the tag.
+ */
+const disabledSlotsFromNbt = (nbt: NBTTagCompound): number[] | undefined => {
+    if (nbt.getString('id', '') !== CRAFTER_ID || !nbt.has(DISABLED_SLOTS_TAG)) return undefined;
+    return slotsOfDisabledBits(nbt.getShort(DISABLED_SLOTS_TAG, 0));
+};
+
 /** The two block entities a sign keeps its faces in, a standing or wall sign's and a hanging one's. */
 const SIGN_IDS: ReadonlySet<string> = new Set(['Sign', 'HangingSign']);
 
@@ -263,7 +282,11 @@ export const blockEntityRecord = (nbt: NBTTagCompound): BlockEntityData => {
     const sign = signFromNbt(nbt);
     const withSign = sign === undefined ? withCommandBlock : { ...withCommandBlock, [SIGN_FIELD]: sign };
 
-    return items === undefined ? withSign : { ...withSign, items };
+    // A crafter's slots that are off are Bedrock's own short, which the client draws the grid from.
+    const disabledSlots = disabledSlotsFromNbt(nbt);
+    const withCrafter = disabledSlots === undefined ? withSign : { ...withSign, [DISABLED_SLOTS_FIELD]: disabledSlots };
+
+    return items === undefined ? withCrafter : { ...withCrafter, items };
 };
 
 /**
@@ -307,7 +330,15 @@ export const applyBlockEntityRecord = (nbt: NBTTagCompound, data: BlockEntityDat
         applySignFaceToNbt(nbt, 'BackText', sign.back);
     }
     const { [SIGN_FIELD]: _sign, ...withoutSign } = afterCommandBlock;
-    const recordFields = isSign ? withoutSign : afterCommandBlock;
+    const afterSign = isSign ? withoutSign : afterCommandBlock;
+
+    // And a crafter's slots that are off, as the short a Bedrock client reads.
+    const isCrafter = nbt.getString('id', '') === CRAFTER_ID;
+    if (isCrafter && afterSign[DISABLED_SLOTS_FIELD] !== undefined) {
+        nbt.addValue(DISABLED_SLOTS_TAG, new Types.ShortVal(disabledSlotBits(disabledSlotsOf(afterSign))));
+    }
+    const { [DISABLED_SLOTS_FIELD]: _disabledSlots, ...withoutCrafter } = afterSign;
+    const recordFields = isCrafter ? withoutCrafter : afterSign;
 
     const encoded = JSON.stringify(recordFields);
     if (encoded === undefined || encoded === '{}') {

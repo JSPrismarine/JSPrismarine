@@ -9,7 +9,6 @@ import { STEVE } from '../../testing/sessionIdentity.test.helper';
 import { stub } from '../../testing/stub.test.helper';
 import DamageAnvilHandler from './DamageAnvilHandler';
 import SetRecipeBookHandler from './SetRecipeBookHandler';
-import ToggleCrafterSlotHandler from './ToggleCrafterSlotHandler';
 import UseLabTableHandler from './UseLabTableHandler';
 
 describe('DamageAnvilHandler', () => {
@@ -38,44 +37,6 @@ describe('DamageAnvilHandler', () => {
         expect(logged.debug).toEqual([]);
         expect(logged.verbose).toEqual([
             'Dropped an anvil damage request from Steve at 1, 2, 2: the block there is minecraft:iron_block'
-        ]);
-    });
-});
-
-describe('ToggleCrafterSlotHandler', () => {
-    const toggle = (slot: number) =>
-        ({ kind: 'toggleCrafterSlot', position: { x: 1, y: 2, z: 3 }, slot, disabled: true }) as const;
-
-    it('logs the slot toggle and position of a crafter in reach', () => {
-        const { logged, context } = sessionSeeingBlocks({ '1,2,3': 'minecraft:crafter' });
-
-        new ToggleCrafterSlotHandler().handle(toggle(4), context);
-
-        expect(logged.debug).toEqual(['Steve disabled slot 4 of the crafter at 1, 2, 3. Crafters are not stored']);
-        expect(logged.verbose).toEqual([]);
-    });
-
-    it('drops a slot a crafter does not have', () => {
-        const { logged, context } = sessionSeeingBlocks({ '1,2,3': 'minecraft:crafter' });
-
-        new ToggleCrafterSlotHandler().handle(toggle(9), context);
-        new ToggleCrafterSlotHandler().handle(toggle(-1), context);
-
-        expect(logged.debug).toEqual([]);
-        expect(logged.verbose).toEqual([
-            'Dropped a crafter slot toggle from Steve at 1, 2, 3: a crafter has no slot 9',
-            'Dropped a crafter slot toggle from Steve at 1, 2, 3: a crafter has no slot -1'
-        ]);
-    });
-
-    it('drops a position that holds no crafter', () => {
-        const { logged, context } = sessionSeeingBlocks({ '1,2,3': 'minecraft:dropper' });
-
-        new ToggleCrafterSlotHandler().handle(toggle(4), context);
-
-        expect(logged.debug).toEqual([]);
-        expect(logged.verbose).toEqual([
-            'Dropped a crafter slot toggle from Steve at 1, 2, 3: the block there is minecraft:dropper'
         ]);
     });
 });

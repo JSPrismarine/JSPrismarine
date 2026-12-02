@@ -226,6 +226,16 @@ Progress:
   Button`, which decodes into `pressContainerButton`, and a Bedrock client names it by its short
   code. The result slot is shown through `showContainerSlots`, and a Java slot carries a banner's
   `minecraft:banner_patterns`.
+- Slice 5.11, the crafter: in progress. A Java client opens a crafter under `minecraft:crafter_3x3`
+  and `container.crafter`, and `Change Container Slot State` decodes into the `toggleCrafterSlot`
+  intent Bedrock's `PlayerToggleCrafterSlotRequest` already did. Its handler turns an empty slot off
+  or on in the crafter's record, which keeps it under Bedrock's `disabled_slots` short, so every
+  Bedrock client holding the chunk is sent the crafter's `BlockActorData`, as the pinned servers
+  send it in the `toggle-crafter-slot` exchange. Every player with the crafter open is shown the
+  slot as the screen's property of that slot, which a Java client is sent as `Set Container
+  Property` and a Bedrock client is not. A click applies over `crafterWindow`, numbered as
+  vanilla's crafter menu, and a slot that is off takes nothing, in a Java click and in Bedrock's
+  `ItemStackRequest` alike. A crafter does not craft yet, so its result slot stays empty.
 
 ## Problem
 

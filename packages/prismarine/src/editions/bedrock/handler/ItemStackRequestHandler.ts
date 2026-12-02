@@ -16,6 +16,7 @@ import type HumanInventory from '../../../inventory/HumanInventory';
 import type { ItemContainer } from '../../../inventory/ItemContainer';
 import { blockSlotName, blockSlotOf, isTakeOnlySlot, screenStoresSlots } from '../../../inventory/containerSlots';
 import { openContainerSlots } from '../../../inventory/containerStore';
+import { crafterDisabledSlotsAt } from '../../../inventory/crafterSlots';
 import { otherViewersOf } from '../../../inventory/containerViewers';
 import type { ContainerViewer, OpenContainerSlots } from '../../../inventory/containerStore';
 import { Item } from '../../../item/Item';
@@ -142,6 +143,9 @@ type Located = readonly [store: number, index: number, container: number, slot: 
  * player's own inventory - never go near a block at all.
  */
 type OpenContainerLookup = () => OpenContainerSlots | null;
+
+/** Whether a slot of the open block, by its index there, takes nothing right now. */
+type BlockSlotRefusal = (slot: number) => boolean;
 
 /** What one request may reach into besides the player's own containers. */
 interface WorkstationContext {
@@ -461,6 +465,11 @@ export default class ItemStackRequestHandler implements InputLaneHandler<ItemSta
                 open === undefined || !screenStoresSlots(open.screen)
                     ? null
                     : (openContainerSlots(player, blockPositionOf(open.position), open.identifier) ?? null));
+        // A crafter's slots its player turned off, read on first use like the slots themselves.
+        let disabled: ReadonlySet<number> | undefined;
+        const blockRefuses: BlockSlotRefusal = (slot) =>
+            open?.screen === WindowTypes.CRAFTER &&
+            (disabled ??= crafterDisabledSlotsAt(player, blockPositionOf(open.position))).has(slot);
 
         // Everything this request may change, as it stands before it runs.
         //
@@ -535,7 +544,7 @@ export default class ItemStackRequestHandler implements InputLaneHandler<ItemSta
         const write = (at: Located, item: Item | null): void => {
             this.writeAt(at, item, inventory, craftingInput, open, container);
         };
-        const slots = this.stackSlots(inventory, craftingInput, open, container);
+        const slots = this.stackSlots(inventory, craftingInput, open, container, blockRefuses);
 
         /** Takes `amount` off a slot, keeping what is left and its id. */
         const take = (at: Located, amount: number): boolean => {
@@ -666,7 +675,8 @@ export default class ItemStackRequestHandler implements InputLaneHandler<ItemSta
                             craftingInput,
                             action.count,
                             open,
-                            container
+                            container,
+                            blockRefuses
                         );
                         if (!moved)
                             return deny(
@@ -1286,13 +1296,15 @@ export default class ItemStackRequestHandler implements InputLaneHandler<ItemSta
         craftingInput: CraftingInput,
         count?: number,
         open?: OpenBlockContainer,
-        container: OpenContainerLookup = () => null
+        container: OpenContainerLookup = () => null,
+        blockRefuses: BlockSlotRefusal = () => false
     ): Located[] | null {
         const source = this.locate(from, craftingInput, open, container);
         const destination = this.locate(to, craftingInput, open, container);
         if (!source || !destination) return null;
 
-        if (!moveStack(this.stackSlots(inventory, craftingInput, open, container), source, destination, count)) {
+        const slots = this.stackSlots(inventory, craftingInput, open, container, blockRefuses);
+        if (!moveStack(slots, source, destination, count)) {
             return null;
         }
         return [source, destination];
@@ -1300,18 +1312,23 @@ export default class ItemStackRequestHandler implements InputLaneHandler<ItemSta
 
     /**
      * The stores a request reaches, as the moves of `stackMoves` read and write them: a block's
-     * slot that only gives items out, such as a furnace's result, takes nothing.
+     * slot that only gives items out, such as a furnace's result, takes nothing, and neither does
+     * one `blockRefuses` names, such as a crafter's slot its player turned off.
      */
     private stackSlots(
         inventory: HumanInventory,
         craftingInput: CraftingInput,
         open: OpenBlockContainer | undefined,
-        container: OpenContainerLookup
+        container: OpenContainerLookup,
+        blockRefuses: BlockSlotRefusal = () => false
     ): StackSlots<Located> {
         return {
             read: (at) => this.readAt(at, inventory, craftingInput, open, container),
             write: (at, item) => this.writeAt(at, item, inventory, craftingInput, open, container),
-            takesNothing: (at) => open !== undefined && at[0] === BLOCK_CONTAINER && isTakeOnlySlot(open.screen, at[1])
+            takesNothing: (at) =>
+                open !== undefined &&
+                at[0] === BLOCK_CONTAINER &&
+                (isTakeOnlySlot(open.screen, at[1]) || blockRefuses(at[1]))
         };
     }
 
