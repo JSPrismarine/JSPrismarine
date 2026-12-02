@@ -162,6 +162,15 @@ export async function loadSettings(): Promise<SettingData[]> {
     return [...written.matchAll(/^ {4}\/\/ (.+)\n {4}"([^"]+)":/gm)].map(([, comment, key]) => ({ key, comment }));
 }
 
+/**
+ * One top-level setting's value in the file a fresh server writes.
+ * @param key - The setting, such as `console-command-dialect`.
+ */
+export async function freshSettingValue(key: string): Promise<unknown> {
+    const { parseConfigDocument } = await import('../../packages/prismarine/src/config/ConfigDocument.ts');
+    return parseConfigDocument(await freshConfigText()).get([key]);
+}
+
 /** The settings a fresh config leaves out, which the server still reads, with their comments. */
 export async function loadOptionalSettings(): Promise<SettingData[]> {
     const { optionalSettings } = await import('../../packages/prismarine/src/config/Config.ts');

@@ -436,7 +436,7 @@ describe('command', () => {
             await commandManager.enable();
 
             expect(
-                commandManager.runScriptCommand('gamerule fall_damage false', { dimension: 'minecraft:overworld' })
+                commandManager.runScriptCommand('gamerule falldamage false', { dimension: 'minecraft:overworld' })
             ).toEqual({
                 successCount: 1
             });

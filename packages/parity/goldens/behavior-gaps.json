@@ -1431,6 +1431,413 @@
             "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3553"
         }
     },
+    "commands.tree": {
+        "bedrock-overload:clear [player:SELECTION] [itemName:ITEM] [data:INT] [maxCount:INT]": {
+            "kind": "deferred",
+            "reason": "The server has no host verb or hand-written form for the overload yet.",
+            "reference": "issue #4072"
+        },
+        "bedrock-overload:damage <target:SELECTION> <amount:INT> <cause:DAMAGECAUSE> <origin:DAMAGEORIGINACTOR> <damager:SELECTION>": {
+            "kind": "deferred",
+            "reason": "The server has no host verb or hand-written form for the overload yet.",
+            "reference": "issue #4072"
+        },
+        "bedrock-overload:difficulty <difficulty:INT>": {
+            "kind": "deferred",
+            "reason": "The server has no host verb or hand-written form for the overload yet.",
+            "reference": "issue #4072"
+        },
+        "bedrock-overload:effect <player:SELECTION> <effect:EFFECT> <Mode:ADDINFINITEEFFECT> [amplifier:INT] [hideParticles:BOOLEAN]": {
+            "kind": "deferred",
+            "reason": "The server has no host verb or hand-written form for the overload yet.",
+            "reference": "issue #4072"
+        },
+        "bedrock-overload:enchant <player:SELECTION> <enchantmentId:INT> [level:INT]": {
+            "kind": "deferred",
+            "reason": "The server has no host verb or hand-written form for the overload yet.",
+            "reference": "issue #4072"
+        },
+        "bedrock-overload:gamemode <gameMode:INT> [player:SELECTION]": {
+            "kind": "deferred",
+            "reason": "The server has no host verb or hand-written form for the overload yet.",
+            "reference": "issue #4072"
+        },
+        "bedrock-overload:gamerule": {
+            "kind": "deferred",
+            "reason": "The server has no host verb or hand-written form for the overload yet.",
+            "reference": "issue #4072"
+        },
+        "bedrock-overload:gamerule <rule:PLAYERWAYPOINTSRULE> <value:PLAYERWAYPOINTSVALUES>": {
+            "kind": "deferred",
+            "reason": "The server has no host verb or hand-written form for the overload yet.",
+            "reference": "issue #4072"
+        },
+        "bedrock-overload:give <player:SELECTION> <itemName:ITEM> [amount:INT] [data:INT] [components:JSON_OBJECT]": {
+            "kind": "deferred",
+            "reason": "The server has no host verb or hand-written form for the overload yet.",
+            "reference": "issue #4072"
+        },
+        "bedrock-overload:help <page:INT>": {
+            "kind": "deferred",
+            "reason": "The server has no host verb or hand-written form for the overload yet.",
+            "reference": "issue #4072"
+        },
+        "bedrock-overload:locate <subcommand:LOCATESUBCOMMANDSTRUCTURE> <structure:STRUCTUREFEATURE> [useNewChunksOnly:BOOLEAN]": {
+            "kind": "deferred",
+            "reason": "The server has no host verb or hand-written form for the overload yet.",
+            "reference": "issue #4072"
+        },
+        "bedrock-overload:loot <target:TARGETGIVE> <players:SELECTION> <source:SOURCEKILL> <entity:SELECTION> [<tool>|mainhand|offhand:TOOL]": {
+            "kind": "deferred",
+            "reason": "The server has no host verb or hand-written form for the overload yet.",
+            "reference": "issue #4072"
+        },
+        "bedrock-overload:loot <target:TARGETGIVE> <players:SELECTION> <source:SOURCELOOT> <loot_table:ID> [<tool>|mainhand|offhand:TOOL]": {
+            "kind": "deferred",
+            "reason": "The server has no host verb or hand-written form for the overload yet.",
+            "reference": "issue #4072"
+        },
+        "bedrock-overload:loot <target:TARGETINSERT> <position:POSITION_FLOAT> <source:SOURCEKILL> <entity:SELECTION> [<tool>|mainhand|offhand:TOOL]": {
+            "kind": "deferred",
+            "reason": "The server has no host verb or hand-written form for the overload yet.",
+            "reference": "issue #4072"
+        },
+        "bedrock-overload:loot <target:TARGETINSERT> <position:POSITION_FLOAT> <source:SOURCELOOT> <loot_table:ID> [<tool>|mainhand|offhand:TOOL]": {
+            "kind": "deferred",
+            "reason": "The server has no host verb or hand-written form for the overload yet.",
+            "reference": "issue #4072"
+        },
+        "bedrock-overload:loot <target:TARGETREPLACE> <block:TARGETBLOCK> <position:POSITION_FLOAT> <slotType:BLOCKEQUIPMENTSLOT> <slotId:INT> <count:INT> <source:SOURCEKILL> <entity:SELECTION> [<tool>|mainhand|offhand:TOOL]": {
+            "kind": "deferred",
+            "reason": "The server has no host verb or hand-written form for the overload yet.",
+            "reference": "issue #4072"
+        },
+        "bedrock-overload:loot <target:TARGETREPLACE> <block:TARGETBLOCK> <position:POSITION_FLOAT> <slotType:BLOCKEQUIPMENTSLOT> <slotId:INT> <count:INT> <source:SOURCELOOT> <loot_table:ID> [<tool>|mainhand|offhand:TOOL]": {
+            "kind": "deferred",
+            "reason": "The server has no host verb or hand-written form for the overload yet.",
+            "reference": "issue #4072"
+        },
+        "bedrock-overload:loot <target:TARGETREPLACE> <block:TARGETBLOCK> <position:POSITION_FLOAT> <slotType:BLOCKEQUIPMENTSLOT> <slotId:INT> <count:INT> <source:SOURCEMINE> <TargetBlockPosition:POSITION_FLOAT> [<tool>|mainhand|offhand:TOOL]": {
+            "kind": "deferred",
+            "reason": "The server has no host verb or hand-written form for the overload yet.",
+            "reference": "issue #4072"
+        },
+        "bedrock-overload:loot <target:TARGETREPLACE> <block:TARGETBLOCK> <position:POSITION_FLOAT> <slotType:BLOCKEQUIPMENTSLOT> <slotId:INT> <source:SOURCEKILL> <entity:SELECTION> [<tool>|mainhand|offhand:TOOL]": {
+            "kind": "deferred",
+            "reason": "The server has no host verb or hand-written form for the overload yet.",
+            "reference": "issue #4072"
+        },
+        "bedrock-overload:loot <target:TARGETREPLACE> <block:TARGETBLOCK> <position:POSITION_FLOAT> <slotType:BLOCKEQUIPMENTSLOT> <slotId:INT> <source:SOURCELOOT> <loot_table:ID> [<tool>|mainhand|offhand:TOOL]": {
+            "kind": "deferred",
+            "reason": "The server has no host verb or hand-written form for the overload yet.",
+            "reference": "issue #4072"
+        },
+        "bedrock-overload:loot <target:TARGETREPLACE> <entity:TARGETENTITY> <entity:SELECTION> <slotType:ENTITYEQUIPMENTSLOT> <slotId:INT> <count:INT> <source:SOURCEKILL> <entity:SELECTION> [<tool>|mainhand|offhand:TOOL]": {
+            "kind": "deferred",
+            "reason": "The server has no host verb or hand-written form for the overload yet.",
+            "reference": "issue #4072"
+        },
+        "bedrock-overload:loot <target:TARGETREPLACE> <entity:TARGETENTITY> <entity:SELECTION> <slotType:ENTITYEQUIPMENTSLOT> <slotId:INT> <count:INT> <source:SOURCELOOT> <loot_table:ID> [<tool>|mainhand|offhand:TOOL]": {
+            "kind": "deferred",
+            "reason": "The server has no host verb or hand-written form for the overload yet.",
+            "reference": "issue #4072"
+        },
+        "bedrock-overload:loot <target:TARGETREPLACE> <entity:TARGETENTITY> <entity:SELECTION> <slotType:ENTITYEQUIPMENTSLOT> <slotId:INT> <count:INT> <source:SOURCEMINE> <TargetBlockPosition:POSITION_FLOAT> [<tool>|mainhand|offhand:TOOL]": {
+            "kind": "deferred",
+            "reason": "The server has no host verb or hand-written form for the overload yet.",
+            "reference": "issue #4072"
+        },
+        "bedrock-overload:loot <target:TARGETREPLACE> <entity:TARGETENTITY> <entity:SELECTION> <slotType:ENTITYEQUIPMENTSLOT> <slotId:INT> <source:SOURCEKILL> <entity:SELECTION> [<tool>|mainhand|offhand:TOOL]": {
+            "kind": "deferred",
+            "reason": "The server has no host verb or hand-written form for the overload yet.",
+            "reference": "issue #4072"
+        },
+        "bedrock-overload:loot <target:TARGETREPLACE> <entity:TARGETENTITY> <entity:SELECTION> <slotType:ENTITYEQUIPMENTSLOT> <slotId:INT> <source:SOURCELOOT> <loot_table:ID> [<tool>|mainhand|offhand:TOOL]": {
+            "kind": "deferred",
+            "reason": "The server has no host verb or hand-written form for the overload yet.",
+            "reference": "issue #4072"
+        },
+        "bedrock-overload:loot <target:TARGETSPAWN> <position:POSITION_FLOAT> <source:SOURCEKILL> <entity:SELECTION> [<tool>|mainhand|offhand:TOOL]": {
+            "kind": "deferred",
+            "reason": "The server has no host verb or hand-written form for the overload yet.",
+            "reference": "issue #4072"
+        },
+        "bedrock-overload:loot <target:TARGETSPAWN> <position:POSITION_FLOAT> <source:SOURCELOOT> <loot_table:ID> [<tool>|mainhand|offhand:TOOL]": {
+            "kind": "deferred",
+            "reason": "The server has no host verb or hand-written form for the overload yet.",
+            "reference": "issue #4072"
+        },
+        "bedrock-overload:place <action:PLACEFEATURERULEACTION> <featurerule:FEATURERULES> [position:POSITION]": {
+            "kind": "deferred",
+            "reason": "The server has no host verb or hand-written form for the overload yet.",
+            "reference": "issue #4072"
+        },
+        "bedrock-overload:place <action:PLACEJIGSAWACTION> <pool:PATHCOMMAND> <jigsawTarget:ID> <maxDepth:INT> [pos:POSITION] [keepJigsaws:BOOLEAN] [includeEntities:BOOLEAN] [liquidSettings:LIQUIDSETTINGS]": {
+            "kind": "deferred",
+            "reason": "The server has no host verb or hand-written form for the overload yet.",
+            "reference": "issue #4072"
+        },
+        "bedrock-overload:place <action:PLACESTRUCTUREACTION> <structure:JIGSAWSTRUCTURE> [pos:POSITION] [ignoreStartHeight:BOOLEAN] [keepJigsaws:BOOLEAN] [includeEntities:BOOLEAN] [liquidSettings:LIQUIDSETTINGS]": {
+            "kind": "deferred",
+            "reason": "The server has no host verb or hand-written form for the overload yet.",
+            "reference": "issue #4072"
+        },
+        "bedrock-overload:playsound <sound:ID> [player:SELECTION] [position:POSITION_FLOAT] [volume:VAL] [pitch:VAL] [minimumVolume:VAL]": {
+            "kind": "deferred",
+            "reason": "The server has no host verb or hand-written form for the overload yet.",
+            "reference": "issue #4072"
+        },
+        "bedrock-overload:reload [all:RELOAD_ALL]": {
+            "kind": "deferred",
+            "reason": "The server has no host verb or hand-written form for the overload yet.",
+            "reference": "issue #4072"
+        },
+        "bedrock-overload:replaceitem <block:REPLACEITEMBLOCK> <position:POSITION> <slotType:BLOCKEQUIPMENTSLOT> <slotId:INT> <itemName:ITEM> [amount:INT] [data:INT] [components:JSON_OBJECT]": {
+            "kind": "deferred",
+            "reason": "The server has no host verb or hand-written form for the overload yet.",
+            "reference": "issue #4072"
+        },
+        "bedrock-overload:replaceitem <block:REPLACEITEMBLOCK> <position:POSITION> <slotType:BLOCKEQUIPMENTSLOT> <slotId:INT> <oldItemHandling:REPLACEMODE> <itemName:ITEM> [amount:INT] [data:INT] [components:JSON_OBJECT]": {
+            "kind": "deferred",
+            "reason": "The server has no host verb or hand-written form for the overload yet.",
+            "reference": "issue #4072"
+        },
+        "bedrock-overload:replaceitem <entity:REPLACEITEMENTITY> <target:SELECTION> <slotType:ENTITYEQUIPMENTSLOT> <slotId:INT> <itemName:ITEM> [amount:INT] [data:INT] [components:JSON_OBJECT]": {
+            "kind": "deferred",
+            "reason": "The server has no host verb or hand-written form for the overload yet.",
+            "reference": "issue #4072"
+        },
+        "bedrock-overload:replaceitem <entity:REPLACEITEMENTITY> <target:SELECTION> <slotType:ENTITYEQUIPMENTSLOT> <slotId:INT> <oldItemHandling:REPLACEMODE> <itemName:ITEM> [amount:INT] [data:INT] [components:JSON_OBJECT]": {
+            "kind": "deferred",
+            "reason": "The server has no host verb or hand-written form for the overload yet.",
+            "reference": "issue #4072"
+        },
+        "bedrock-overload:ride <riders:SELECTION> <mode:RIDEMODESTART> <ride:SELECTION> [teleportRules:TELEPORTRULES] [howToFill:FILLTYPE]": {
+            "kind": "deferred",
+            "reason": "The server has no host verb or hand-written form for the overload yet.",
+            "reference": "issue #4072"
+        },
+        "bedrock-overload:ride <riders:SELECTION> <mode:RIDEMODESTOP>": {
+            "kind": "deferred",
+            "reason": "The server has no host verb or hand-written form for the overload yet.",
+            "reference": "issue #4072"
+        },
+        "bedrock-overload:ride <riders:SELECTION> <mode:RIDEMODESUMMONRIDE> <entityType:ENTITYTYPE> [rideRules:RIDERULES] [spawnEvent:ID] [nameTag:ID]": {
+            "kind": "deferred",
+            "reason": "The server has no host verb or hand-written form for the overload yet.",
+            "reference": "issue #4072"
+        },
+        "bedrock-overload:ride <rides:SELECTION> <mode:RIDEMODEEVICT>": {
+            "kind": "deferred",
+            "reason": "The server has no host verb or hand-written form for the overload yet.",
+            "reference": "issue #4072"
+        },
+        "bedrock-overload:ride <rides:SELECTION> <mode:RIDEMODESUMMONRIDER> <entityType:ENTITYTYPE> [spawnEvent:ID] [nameTag:ID]": {
+            "kind": "deferred",
+            "reason": "The server has no host verb or hand-written form for the overload yet.",
+            "reference": "issue #4072"
+        },
+        "bedrock-overload:schedule <mode:SCHEDULEACTIONDELAY> <condition:REQUESTACTIONADD> <function:PATHCOMMAND> <time:INT> [DelayMode:DELAYMODE]": {
+            "kind": "deferred",
+            "reason": "The server has no host verb or hand-written form for the overload yet.",
+            "reference": "issue #4072"
+        },
+        "bedrock-overload:schedule <mode:SCHEDULEACTIONDELAY> <condition:REQUESTACTIONADD> <function:PATHCOMMAND> <time:POSTFIX_D> [DelayMode:DELAYMODE]": {
+            "kind": "deferred",
+            "reason": "The server has no host verb or hand-written form for the overload yet.",
+            "reference": "issue #4072"
+        },
+        "bedrock-overload:schedule <mode:SCHEDULEACTIONDELAY> <condition:REQUESTACTIONADD> <function:PATHCOMMAND> <time:POSTFIX_S> [DelayMode:DELAYMODE]": {
+            "kind": "deferred",
+            "reason": "The server has no host verb or hand-written form for the overload yet.",
+            "reference": "issue #4072"
+        },
+        "bedrock-overload:schedule <mode:SCHEDULEACTIONDELAY> <condition:REQUESTACTIONADD> <function:PATHCOMMAND> <time:POSTFIX_T> [DelayMode:DELAYMODE]": {
+            "kind": "deferred",
+            "reason": "The server has no host verb or hand-written form for the overload yet.",
+            "reference": "issue #4072"
+        },
+        "bedrock-overload:schedule <mode:SCHEDULEACTIONDELAY> <condition:REQUESTACTIONCLEAR> <function:PATHCOMMAND>": {
+            "kind": "deferred",
+            "reason": "The server has no host verb or hand-written form for the overload yet.",
+            "reference": "issue #4072"
+        },
+        "bedrock-overload:schedule <mode:SCHEDULEACTIONONAREALOADED> <condition:REQUESTACTIONADD> <from:POSITION> <to:POSITION> <function:PATHCOMMAND>": {
+            "kind": "deferred",
+            "reason": "The server has no host verb or hand-written form for the overload yet.",
+            "reference": "issue #4072"
+        },
+        "bedrock-overload:schedule <mode:SCHEDULEACTIONONAREALOADED> <condition:REQUESTACTIONADD> <type:CIRCLEAREA> <center:POSITION> <radius:INT> <function:PATHCOMMAND>": {
+            "kind": "deferred",
+            "reason": "The server has no host verb or hand-written form for the overload yet.",
+            "reference": "issue #4072"
+        },
+        "bedrock-overload:schedule <mode:SCHEDULEACTIONONAREALOADED> <condition:REQUESTACTIONADD> <type:TICKINGAREA> <name:ID> <function:PATHCOMMAND>": {
+            "kind": "deferred",
+            "reason": "The server has no host verb or hand-written form for the overload yet.",
+            "reference": "issue #4072"
+        },
+        "bedrock-overload:schedule <mode:SCHEDULEACTIONONAREALOADED> <condition:REQUESTACTIONCLEAR> <cleartype:FUNCTIONNAME> <function:PATHCOMMAND>": {
+            "kind": "deferred",
+            "reason": "The server has no host verb or hand-written form for the overload yet.",
+            "reference": "issue #4072"
+        },
+        "bedrock-overload:schedule <mode:SCHEDULEACTIONONAREALOADED> <condition:REQUESTACTIONCLEAR> <cleartype:TICKINGAREANAME> <name:ID> [function:PATHCOMMAND]": {
+            "kind": "deferred",
+            "reason": "The server has no host verb or hand-written form for the overload yet.",
+            "reference": "issue #4072"
+        },
+        "bedrock-overload:scoreboard <category:SCOREBOARDOBJECTIVESCATEGORY> <action:SCOREBOARDSETDISPLAYACTION> <displaySlot:SCOREBOARDDISPLAYSLOTSORTABLE> [objective:SCOREBOARDOBJECTIVES] [sortOrder:SCOREBOARDSORTORDER]": {
+            "kind": "deferred",
+            "reason": "The server has no host verb or hand-written form for the overload yet.",
+            "reference": "issue #4072"
+        },
+        "bedrock-overload:scoreboard <category:SCOREBOARDPLAYERSCATEGORY> <action:SCOREBOARDRANDOMACTION> <player:WILDCARDSELECTION> <objective:SCOREBOARDOBJECTIVES> <min:INT> <max:INT>": {
+            "kind": "deferred",
+            "reason": "The server has no host verb or hand-written form for the overload yet.",
+            "reference": "issue #4072"
+        },
+        "bedrock-overload:scoreboard <category:SCOREBOARDPLAYERSCATEGORY> <action:SCOREBOARDTESTACTION> <player:WILDCARDSELECTION> <objective:SCOREBOARDOBJECTIVES> <min:WILDCARDINT> [max:WILDCARDINT]": {
+            "kind": "deferred",
+            "reason": "The server has no host verb or hand-written form for the overload yet.",
+            "reference": "issue #4072"
+        },
+        "bedrock-overload:spreadplayers <x:RVAL> <z:RVAL> <spreadDistance:VAL> <maxRange:VAL> <victim:SELECTION> [maxHeight:RVAL]": {
+            "kind": "deferred",
+            "reason": "The server has no host verb or hand-written form for the overload yet.",
+            "reference": "issue #4072"
+        },
+        "bedrock-overload:summon <entityType:ENTITYTYPE> [spawnPos:POSITION_FLOAT] [yRot:RVAL] [xRot:RVAL] [spawnEvent:ENTITYEVENTS] [nameTag:ID]": {
+            "kind": "deferred",
+            "reason": "The server has no host verb or hand-written form for the overload yet.",
+            "reference": "issue #4072"
+        },
+        "bedrock-overload:summon <entityType:ENTITYTYPE> [spawnPos:POSITION_FLOAT] <facing:TELEPORTFACING> <lookAtEntity:SELECTION> [spawnEvent:ENTITYEVENTS] [nameTag:ID]": {
+            "kind": "deferred",
+            "reason": "The server has no host verb or hand-written form for the overload yet.",
+            "reference": "issue #4072"
+        },
+        "bedrock-overload:summon <entityType:ENTITYTYPE> [spawnPos:POSITION_FLOAT] <facing:TELEPORTFACING> <lookAtPosition:POSITION_FLOAT> [spawnEvent:ENTITYEVENTS] [nameTag:ID]": {
+            "kind": "deferred",
+            "reason": "The server has no host verb or hand-written form for the overload yet.",
+            "reference": "issue #4072"
+        },
+        "bedrock-overload:summon <entityType:ENTITYTYPE> <nameTag:ID> [spawnPos:POSITION_FLOAT]": {
+            "kind": "deferred",
+            "reason": "The server has no host verb or hand-written form for the overload yet.",
+            "reference": "issue #4072"
+        },
+        "bedrock-overload:teleport <destination:POSITION_FLOAT> [checkForBlocks:BOOLEAN] [forceProvidedPositionOnDimensionChange:BOOLEAN]": {
+            "kind": "deferred",
+            "reason": "The server has no host verb or hand-written form for the overload yet.",
+            "reference": "issue #4072"
+        },
+        "bedrock-overload:teleport <destination:POSITION_FLOAT> [yRot:RVAL] [xRot:RVAL] [checkForBlocks:BOOLEAN] [forceProvidedPositionOnDimensionChange:BOOLEAN]": {
+            "kind": "deferred",
+            "reason": "The server has no host verb or hand-written form for the overload yet.",
+            "reference": "issue #4072"
+        },
+        "bedrock-overload:teleport <destination:POSITION_FLOAT> <facing:TELEPORTFACING> <lookAtEntity:SELECTION> [checkForBlocks:BOOLEAN] [forceProvidedPositionOnDimensionChange:BOOLEAN]": {
+            "kind": "deferred",
+            "reason": "The server has no host verb or hand-written form for the overload yet.",
+            "reference": "issue #4072"
+        },
+        "bedrock-overload:teleport <destination:POSITION_FLOAT> <facing:TELEPORTFACING> <lookAtPosition:POSITION_FLOAT> [checkForBlocks:BOOLEAN] [forceProvidedPositionOnDimensionChange:BOOLEAN]": {
+            "kind": "deferred",
+            "reason": "The server has no host verb or hand-written form for the overload yet.",
+            "reference": "issue #4072"
+        },
+        "bedrock-overload:teleport <victim:SELECTION> <destination:POSITION_FLOAT> [checkForBlocks:BOOLEAN] [forceProvidedPositionOnDimensionChange:BOOLEAN]": {
+            "kind": "deferred",
+            "reason": "The server has no host verb or hand-written form for the overload yet.",
+            "reference": "issue #4072"
+        },
+        "bedrock-overload:teleport <victim:SELECTION> <destination:POSITION_FLOAT> [yRot:RVAL] [xRot:RVAL] [checkForBlocks:BOOLEAN] [forceProvidedPositionOnDimensionChange:BOOLEAN]": {
+            "kind": "deferred",
+            "reason": "The server has no host verb or hand-written form for the overload yet.",
+            "reference": "issue #4072"
+        },
+        "bedrock-overload:teleport <victim:SELECTION> <destination:POSITION_FLOAT> <facing:TELEPORTFACING> <lookAtEntity:SELECTION> [checkForBlocks:BOOLEAN] [forceProvidedPositionOnDimensionChange:BOOLEAN]": {
+            "kind": "deferred",
+            "reason": "The server has no host verb or hand-written form for the overload yet.",
+            "reference": "issue #4072"
+        },
+        "bedrock-overload:teleport <victim:SELECTION> <destination:POSITION_FLOAT> <facing:TELEPORTFACING> <lookAtPosition:POSITION_FLOAT> [checkForBlocks:BOOLEAN] [forceProvidedPositionOnDimensionChange:BOOLEAN]": {
+            "kind": "deferred",
+            "reason": "The server has no host verb or hand-written form for the overload yet.",
+            "reference": "issue #4072"
+        },
+        "bedrock-overload:teleport <victim:SELECTION> <destination:SELECTION> [checkForBlocks:BOOLEAN] [forceProvidedPositionOnDimensionChange:BOOLEAN]": {
+            "kind": "deferred",
+            "reason": "The server has no host verb or hand-written form for the overload yet.",
+            "reference": "issue #4072"
+        },
+        "bedrock-overload:time <command:TIMEOFCOMMAND> <clockName:WORLDCLOCKS> <mode:TIMEMODEADD> <amount:INT>": {
+            "kind": "deferred",
+            "reason": "The server has no host verb or hand-written form for the overload yet.",
+            "reference": "issue #4072"
+        },
+        "bedrock-overload:time <command:TIMEOFCOMMAND> <clockName:WORLDCLOCKS> <mode:TIMEMODEPAUSE>": {
+            "kind": "deferred",
+            "reason": "The server has no host verb or hand-written form for the overload yet.",
+            "reference": "issue #4072"
+        },
+        "bedrock-overload:time <command:TIMEOFCOMMAND> <clockName:WORLDCLOCKS> <mode:TIMEMODEQUERY> <clockQuery:CLOCKTIMEQUERY>": {
+            "kind": "deferred",
+            "reason": "The server has no host verb or hand-written form for the overload yet.",
+            "reference": "issue #4072"
+        },
+        "bedrock-overload:time <command:TIMEOFCOMMAND> <clockName:WORLDCLOCKS> <mode:TIMEMODERESUME>": {
+            "kind": "deferred",
+            "reason": "The server has no host verb or hand-written form for the overload yet.",
+            "reference": "issue #4072"
+        },
+        "bedrock-overload:time <command:TIMEOFCOMMAND> <clockName:WORLDCLOCKS> <mode:TIMEMODESET> <amount:INT>": {
+            "kind": "deferred",
+            "reason": "The server has no host verb or hand-written form for the overload yet.",
+            "reference": "issue #4072"
+        },
+        "bedrock-overload:time <command:TIMEOFCOMMAND> <clockName:WORLDCLOCKS> <mode:TIMEMODESET> <timeMarkerName:CLOCK_TIMEMARKER_NAME> [timeMarkerOccurrence:TIMEMARKEROCCURRENCE]": {
+            "kind": "deferred",
+            "reason": "The server has no host verb or hand-written form for the overload yet.",
+            "reference": "issue #4072"
+        },
+        "bedrock-overload:time <mode:TIMEMODEPAUSE>": {
+            "kind": "deferred",
+            "reason": "The server has no host verb or hand-written form for the overload yet.",
+            "reference": "issue #4072"
+        },
+        "bedrock-overload:time <mode:TIMEMODERESUME>": {
+            "kind": "deferred",
+            "reason": "The server has no host verb or hand-written form for the overload yet.",
+            "reference": "issue #4072"
+        },
+        "bedrock-overload:time <mode:TIMEMODESET> <timeMarkerName:CLOCK_TIMEMARKER_NAME> [timeMarkerOccurrence:TIMEMARKEROCCURRENCE]": {
+            "kind": "deferred",
+            "reason": "The server has no host verb or hand-written form for the overload yet.",
+            "reference": "issue #4072"
+        },
+        "bedrock-overload:transfer <pfidOrMSA:ID> <server:ID> [port:INT]": {
+            "kind": "deferred",
+            "reason": "The server has no host verb or hand-written form for the overload yet.",
+            "reference": "issue #4072"
+        },
+        "bedrock-overload:weather <query:WEATHERQUERY>": {
+            "kind": "deferred",
+            "reason": "The server has no host verb or hand-written form for the overload yet.",
+            "reference": "issue #4072"
+        },
+        "bedrock-overload:xp <amount:INT> [player:SELECTION]": {
+            "kind": "deferred",
+            "reason": "The server has no host verb or hand-written form for the overload yet.",
+            "reference": "issue #4072"
+        },
+        "bedrock-overload:xp <amount:POSTFIX_L> [player:SELECTION]": {
+            "kind": "deferred",
+            "reason": "The server has no host verb or hand-written form for the overload yet.",
+            "reference": "issue #4072"
+        }
+    },
     "datapack.default": {
         "registry-entry-count:minecraft:chat_type": {
             "kind": "intentional",

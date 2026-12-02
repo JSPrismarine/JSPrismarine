@@ -134,7 +134,9 @@ describe('the command set', () => {
         // The packet then came from Bedrock's own tree: no Java-only commands, and no argument
         // retyped by the Java signatures, which join only Java's tree now. `/time set` then took
         // Bedrock's `CLOCK_TIMEMARKER_NAME` for a marker.
-        expect(digest).toBe('898ba110cf8887f59a3b0add03729aa37055d944');
+        // Each command's overloads then came from Mojang's Bedrock metadata, left out where no
+        // hand-written executor runs them.
+        expect(digest).toBe('8b51cf52093690b9e8da49f11ee4601f318d801f');
     });
 
     it("keeps the Java command graph and usage strings at Java 26.3's baseline", () => {

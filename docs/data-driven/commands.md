@@ -24,9 +24,19 @@ both to the running server.
 A command line runs against the tree of the edition it was written in. What a player types uses
 their client's edition. A behavior pack's functions and scripts use Bedrock's, and a datapack's
 functions use Java's, whoever calls them. The console uses the `console-command-dialect` setting,
-`java` by default, except for a command only the other edition has, such as `/testfor` at a console
-that reads Java's syntax, which runs in that edition's tree. So `/scoreboard` on a Java client takes Java's form, and the same name on a
+<!-- fact:config.consoleCommandDialect -->`java`<!-- /fact --> by default, except for a command
+only the other edition has, such as `/testfor` at a console that reads Java's syntax, which runs in
+that edition's tree. So `/scoreboard` on a Java client takes Java's form, and the same name on a
 Bedrock client takes Bedrock's, and each client is only offered its own edition's commands.
+
+Each tree's syntax comes from its edition's published data. Java's command report adds its
+signatures to the server's own commands. Bedrock's tree is built from Mojang's Bedrock command
+metadata, below, one route per overload, so a Bedrock client is sent each overload exactly as
+Mojang spells it, and a selector a Bedrock player types reads Bedrock's grammar, as `@e[c=1]`. An
+overload the server has no implementation for is not sent, and one whose optional tail it cannot
+read is sent without the tail
+([#4072](https://github.com/JSPrismarine/JSPrismarine/issues/4072)), and `/execute` keeps the
+server's own tree, since its subcommands chain and fork.
 
 Java 26.3 has 94 root commands. Its command graph is 2475 nodes, 1 root plus 1197 literal and 1277
 argument nodes, built from 59 distinct argument parsers. The shape matters more than the size.

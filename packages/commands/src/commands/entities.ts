@@ -181,17 +181,46 @@ export const registerEntityCommands = (registry: CommandRegistry<CommandSource>)
                 )
             )
             .then(
-                arg('targets', entityArgument()).then(
-                    arg('position', positionArgument())
-                        .executes(command((context) => teleportTo(context, undefined)))
-                        .then(
-                            arg('yaw', relativeValueArgument()).then(
-                                arg('pitch', relativeValueArgument()).executes(
-                                    command((context) => teleportTo(context, 'rotation'))
+                arg('location', positionArgument()).executes(
+                    command((context) => {
+                        const current = source(context);
+                        if (current.entity === undefined) return report(current, 0, 'No entity to teleport');
+                        const position = resolvePosition(value(context, 'location'), current);
+                        const moved = current.host.entities.teleport(
+                            current.entity,
+                            position,
+                            current.entity.rotation,
+                            current.dimension
+                        );
+                        return report(current, moved ? 1 : 0, `Teleported to ${current.entity.name}`);
+                    })
+                )
+            )
+            .then(
+                arg('targets', entityArgument())
+                    .then(
+                        arg('destination', entityArgument()).executes(
+                            command((context) => {
+                                const current = source(context);
+                                const to = selectOne(current, value(context, 'destination'));
+                                const moved = select(current, value(context, 'targets')).filter((entity) =>
+                                    current.host.entities.teleport(entity, to.position, to.rotation, to.dimension)
+                                ).length;
+                                return report(current, moved, `Teleported ${moved} entities to ${to.name}`);
+                            })
+                        )
+                    )
+                    .then(
+                        arg('position', positionArgument())
+                            .executes(command((context) => teleportTo(context, undefined)))
+                            .then(
+                                arg('yaw', relativeValueArgument()).then(
+                                    arg('pitch', relativeValueArgument()).executes(
+                                        command((context) => teleportTo(context, 'rotation'))
+                                    )
                                 )
                             )
-                        )
-                )
+                    )
             ),
         { description: 'Teleports entities.', aliases: ['tp'], ...CHEATS }
     );

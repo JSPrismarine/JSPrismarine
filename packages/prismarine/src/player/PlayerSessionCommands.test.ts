@@ -157,13 +157,12 @@ describe('PlayerSession', () => {
                 commands.find(({ commandName }) => commandName === name)?.overloads.map(spell);
 
             expect(overloadsOf('say')).toEqual([[`message: ${CommandParameterType.MessageRoot}`]]);
-            // The current Java schema keeps `add` and `set` as separate subcommands and leaves
-            // the other clock routes beside them, while preserving these shared forms.
+            // Bedrock's overloads come from Mojang's metadata, spelled as it spells them.
             expect(overloadsOf('time')).toEqual(
                 expect.arrayContaining([
-                    ['add: OPTION_ADD', `time: ${CommandParameterType.Int}`],
-                    ['set: OPTION_SET', `time: ${CommandParameterType.Int}`],
-                    ['query: OPTION_QUERY', 'unit: TimeQuery']
+                    ['mode: TimeModeAdd', `amount: ${CommandParameterType.Int}`],
+                    ['mode: TimeModeSet', `amount: ${CommandParameterType.Int}`],
+                    ['mode: TimeModeQuery', 'time: TimeQuery2']
                 ])
             );
         });

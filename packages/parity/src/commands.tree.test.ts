@@ -114,7 +114,9 @@ describeFamily(FAMILIES.commandsTree, [REFERENCES.bedrockCommandMetadata], () =>
     });
 
     it('carries no stale allow-list entry', () => {
-        expect(verdict.stale).toEqual([]);
+        // `commands.overloads.test.ts` records its `bedrock-overload:` rows under this family too,
+        // and checks them itself.
+        expect(verdict.stale.filter((id) => !id.startsWith('bedrock-overload:'))).toEqual([]);
     });
 
     it('reports the current Bedrock command comparison volume', () => {
@@ -148,7 +150,9 @@ const compareSummonEnum = (): { gaps: string[]; detail: string[]; cases: ReturnT
     });
 
     const summon = flattenCommandTree(registry).commands.find((command) => command.name === 'summon');
-    const shape = summon?.overloads[0]?.parameters.find((parameter) => parameter.name === 'entity')?.shape;
+    const shape = summon?.overloads[0]?.parameters.find(
+        (parameter) => parameter.shape.kind === 'enum' && parameter.shape.name === 'EntityType'
+    )?.shape;
     const advertised = new Set(shape?.kind === 'enum' ? shape.values : []);
     const offered = (identifier: string) =>
         advertised.has(identifier) ||

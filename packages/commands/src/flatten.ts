@@ -239,6 +239,24 @@ class Flattener<S> {
         };
     }
 
+    /**
+     * Takes the overloads a command publishes, such as one Bedrock's metadata built, under the
+     * same overload cap as a flattened tree.
+     */
+    public publishedCommand(
+        name: string,
+        published: readonly FlattenedOverload[]
+    ): {
+        overloads: readonly FlattenedOverload[];
+        chainedSubcommands: ChainedSubcommandTable[];
+    } {
+        this.command = name;
+        this.truncated = false;
+        const limit = this.options.overloadLimit ?? DEFAULT_OVERLOAD_LIMIT;
+        if (published.length > limit) this.cut(name, published.length, limit);
+        return { overloads: published.slice(0, limit), chainedSubcommands: [] };
+    }
+
     private note(path: readonly string[], reason: FlattenReason, severity: FlattenSeverity, message: string): void {
         this.notes.push({ command: this.command, path: path.join(' '), reason, severity, message });
     }
@@ -462,7 +480,11 @@ export const flattenCommandTree = <S>(registry: CommandRegistry<S>, options: Fla
         if (metadata === undefined) continue;
         if (options.source !== undefined && !child.canUse(options.source)) continue;
 
-        const { overloads, chainedSubcommands } = flattener.flattenCommand(child);
+        const published = registry.getPublishedOverloads(child.getName());
+        const { overloads, chainedSubcommands } =
+            published === undefined
+                ? flattener.flattenCommand(child)
+                : flattener.publishedCommand(child.getName(), published);
         commands.push({
             name: child.getName(),
             description: metadata.description,
