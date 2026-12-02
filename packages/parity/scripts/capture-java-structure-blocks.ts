@@ -638,6 +638,8 @@ const checkReusedWorld = (world: string): void => {
 
 const reused = process.env.JSP_CAPTURE_WORLD;
 const dir = reused ?? mkdtempSync(join(tmpdir(), 'jsp-java-structure-blocks-'));
+/** Whether the capture finished; a failed one keeps its world for the error to point into. */
+let captured = false;
 try {
     const chosen = await targets();
     console.error(`Laid out ${chosen.length} structures`);
@@ -684,6 +686,7 @@ try {
         .map((structure) => JSON.stringify(structure))
         .join(',\n')}\n]}\n`;
     writeFileSync(join(repoRoot, JAVA_STRUCTURE_BLOCKS_PATH), text);
+    captured = true;
     console.error(
         `Wrote ${JAVA_STRUCTURE_BLOCKS_PATH}: ${structures.length} structures, ${structures.reduce(
             (sum, structure) => sum + structure.blocks.length / 2,
@@ -692,7 +695,7 @@ try {
     );
 } finally {
     await vite.close();
-    if (reused === undefined && process.env.JSP_KEEP_CAPTURE === undefined)
+    if (reused === undefined && captured && process.env.JSP_KEEP_CAPTURE === undefined)
         rmSync(dir, { recursive: true, force: true });
     else console.error(`Kept the Java world in ${dir}`);
 }

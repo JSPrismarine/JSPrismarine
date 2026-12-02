@@ -223,6 +223,37 @@ describe('buildIgloo', () => {
     });
 });
 
+describe("the igloo's hatch", () => {
+    /** A wool dome with one blue block where Java's `IglooPiece` puts the hatch, (3, 0, 5). */
+    const marked = (): JavaStructureTemplate => {
+        const dome = template(7, 5, 8, 'minecraft:white_wool');
+        return {
+            ...dome,
+            palette: [...dome.palette, { name: 'minecraft:blue_wool', properties: {} }],
+            blocks: dome.blocks.map((block) =>
+                block.pos[0] === 3 && block.pos[1] === 0 && block.pos[2] === 5 ? { ...block, state: 2 } : block
+            )
+        };
+    };
+    const igloo = sourceOf((identifier) =>
+        identifier === 'minecraft:igloo/top' ? marked() : template(3, 4, 3, 'minecraft:stone_bricks')
+    );
+
+    it("caps the hole over ground with snow where the dome's template puts it, however it turned", () => {
+        const domesAlone = Array.from({ length: 200 }, (_, seed) => laidOut(buildIgloo(contextOf({}, igloo, seed)))!)
+            .filter((layout) => layout.pieces.length === 1)
+            .slice(0, 8);
+        expect(domesAlone).not.toHaveLength(0);
+
+        for (const layout of domesAlone) {
+            const names = [...placed(layout).blocks.values()];
+            // The snow lands on the marked block and nowhere else.
+            expect(names.filter((name) => name === 'minecraft:snow_block')).toHaveLength(1);
+            expect(names).not.toContain('minecraft:blue_wool');
+        }
+    });
+});
+
 describe('buildOceanRuin', () => {
     const ruin = sourceOf(() => template(10, 8, 10, 'minecraft:stone_bricks', 'chest'));
 
