@@ -199,7 +199,7 @@
         ["carrots",["growth"],[[0],[1],[2],[3],[4],[5],[6],[7]]],
         ["cartography_table",[],[[]]],
         ["carved_pumpkin",["minecraft:cardinal_direction"],[["north"],["south"],["west"],["east"]]],
-        ["cauldron",["cauldron_liquid","fill_level"],[["water",0],["lava",6],["powder_snow",3],["powder_snow",4],["powder_snow",6],["water",3],["water",4],["water",6]]],
+        ["cauldron",["cauldron_liquid","fill_level"],[["water",0],["lava",6],["powder_snow",2],["powder_snow",4],["powder_snow",6],["water",2],["water",4],["water",6]]],
         ["cave_vines_head_with_berries",["growing_plant_age"],[[0],[1],[2],[3],[4],[5],[6],[7],[8],[9],[10],[11],[12],[13],[14],[15],[16],[17],[18],[19],[20],[21],[22],[23],[24],[25]]],
         ["cave_vines",["growing_plant_age"],[[0],[1],[2],[3],[4],[5],[6],[7],[8],[9],[10],[11],[12],[13],[14],[15],[16],[17],[18],[19],[20],[21],[22],[23],[24],[25]]],
         ["cave_vines_body_with_berries",["growing_plant_age"],[[0]]],

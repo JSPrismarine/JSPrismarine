@@ -31,7 +31,7 @@ import LevelSoundEventPacket from '@jsprismarine/protocol/bedrock/packet/LevelSo
 import type { ItemStackDescriptorData } from '@jsprismarine/protocol';
 
 import type { DecodedPacket } from '../net/ClientPacketRegistry';
-import type { ExchangeDriver, ExchangeScenario } from './exchange';
+import type { ExchangeDriver, ExchangedPacket, ExchangeScenario } from './exchange';
 
 /** How far a player's eyes are above its feet. */
 const EYE_HEIGHT = 1.62;
@@ -968,6 +968,66 @@ const speedAndSlowness: ExchangeScenario = {
     }
 };
 
+/** The cauldron the bottle scenario fills, and the state it last kept there, which its `keeps` reads. */
+let cauldronAt: BlockAt | undefined;
+let cauldronState: unknown;
+
+/**
+ * Whether a packet is a block update that changes the cauldron the bottle scenario fills. A
+ * Bedrock Dedicated Server sends each change several times over, and the scenario is about the
+ * levels, so a repeat of the state last kept is left out.
+ */
+const changesCauldron = (exchanged: ExchangedPacket, payload: unknown): boolean => {
+    if (cauldronAt === undefined || typeof payload !== 'object' || payload === null) return false;
+    if (!('x' in payload && 'y' in payload && 'z' in payload)) return false;
+    if (payload.x !== cauldronAt.x || payload.y !== cauldronAt.y || payload.z !== cauldronAt.z) return false;
+    const state = exchanged.fields['blockRuntimeId'];
+    if (state === cauldronState) return false;
+    cauldronState = state;
+    return true;
+};
+
+/**
+ * Three water bottles poured into an empty cauldron, one at a time: the `fill_level` each bottle
+ * leaves, by the hashed runtime id of the cauldron's state, which both servers hash alike.
+ */
+const fillCauldronFromBottles: ExchangeScenario = {
+    id: 'fill-cauldron-from-bottles',
+    description: 'A player pours three water bottles into an empty cauldron, one at a time.',
+    subjects: { UpdateBlockPacket: ['blockRuntimeId', 'layer'] },
+    keeps: changesCauldron,
+    settleTicks: 10,
+    run: async (driver) => {
+        const at = inFront(driver);
+        cauldronAt = at;
+        cauldronState = undefined;
+        await support(driver, at);
+        await place(driver, at, 'minecraft:cauldron');
+        await driver.wait(20);
+        driver.record();
+        for (let bottle = 1; bottle <= 3; bottle++) {
+            // Emptied first, so the wait below cannot mistake the last pour's glass bottle for a
+            // new water bottle.
+            await driver.command(`replaceitem entity ${driver.name} slot.hotbar 0 minecraft:air`);
+            await driver.until(() => (driver.world.inventory(0)[0]?.stackSize ?? 0) === 0, 'the hand never emptied');
+            await driver.command(`replaceitem entity ${driver.name} slot.hotbar 0 minecraft:potion 1`);
+            await driver.until(
+                () => (driver.world.inventory(0)[0]?.stackSize ?? 0) > 0,
+                'the water bottle was never given'
+            );
+            const before = driver.world.blockAt(at.x, at.y, at.z);
+            await clickBlock(driver, at, TOP, driver.world.inventory(0)[0]);
+            await driver.until(
+                () => driver.world.blockAt(at.x, at.y, at.z) !== before,
+                `bottle ${bottle} never poured`
+            );
+            await driver.wait(10);
+        }
+        await driver.command(`setblock ${at.x} ${at.y} ${at.z} minecraft:air`);
+        await driver.command(`replaceitem entity ${driver.name} slot.hotbar 0 minecraft:air`);
+    }
+};
+
 /** Every exchange, in the order a capture and a replay run them. */
 export const EXCHANGE_SCENARIOS: readonly ExchangeScenario[] = [
     openChest,
@@ -977,6 +1037,7 @@ export const EXCHANGE_SCENARIOS: readonly ExchangeScenario[] = [
     toggleFenceGate,
     pressButton,
     stepOnPressurePlate,
+    fillCauldronFromBottles,
     burnInLava,
     burnInFire,
     openBrewingStand,

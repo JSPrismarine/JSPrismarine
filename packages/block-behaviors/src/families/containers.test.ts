@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { bedrockBlockStateToJava, javaBlockStateToBedrock } from '@jsprismarine/mapping';
 
 import { bindFamily, heldItem } from '../harness';
 import {
@@ -373,6 +374,26 @@ describe('cauldronFamily', () => {
 
         expect(harness.dimension.stateAt(origin, 'fill_level')).toBe(0);
         expect(harness.dimension.drops).toEqual([]);
+    });
+
+    it('fills to the level the block mapping gives each Java water cauldron level', () => {
+        // Regression for #4008: a bottle's level and a stalactite drip's, which goes through the
+        // mapping, must land on one spelling of each Java level.
+        const harness = emptyCauldron();
+        for (const level of ['1', '2', '3']) {
+            harness.interact(origin, { itemStack: heldItem('minecraft:potion') });
+            const poured = {
+                fill_level: Number(harness.dimension.stateAt(origin, 'fill_level')),
+                cauldron_liquid: 'water'
+            };
+
+            const mapped = javaBlockStateToBedrock('minecraft:water_cauldron', { level });
+            expect(mapped.kind === 'mapped' ? mapped.bedrock.states : undefined).toEqual(poured);
+            expect(bedrockBlockStateToJava('minecraft:cauldron', poured)).toEqual({
+                kind: 'mapped',
+                java: { name: 'minecraft:water_cauldron', properties: { level } }
+            });
+        }
     });
 
     it('refuses a brewed potion, which is not water', () => {

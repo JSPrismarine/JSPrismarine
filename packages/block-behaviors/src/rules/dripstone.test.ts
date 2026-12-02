@@ -45,8 +45,8 @@ describe("a stalactite's drip", () => {
         expect(world.scheduled).toEqual([{ position: CAULDRON, delay: 53 }]);
 
         harness.tick(CAULDRON);
-        // Java's water cauldron at level 1, which the mapping spells as fill level 3.
-        expect(world.stateAt(CAULDRON, 'fill_level')).toBe(3);
+        // Java's water cauldron at level 1, which every pinned server writes as fill level 2.
+        expect(world.stateAt(CAULDRON, 'fill_level')).toBe(2);
         expect(world.stateAt(CAULDRON, 'cauldron_liquid')).toBe('water');
     });
 

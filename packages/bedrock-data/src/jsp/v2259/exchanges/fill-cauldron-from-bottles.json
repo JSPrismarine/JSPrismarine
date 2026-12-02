@@ -1,0 +1,35 @@
+{
+    "scenario": "fill-cauldron-from-bottles",
+    "protocolVersion": 2259,
+    "server": "1.26.70.24",
+    "packets": [
+        {
+            "name": "UpdateBlockPacket",
+            "fields": {
+                "blockRuntimeId": 1399965468,
+                "layer": 0
+            }
+        },
+        {
+            "name": "UpdateBlockPacket",
+            "fields": {
+                "blockRuntimeId": 1522915114,
+                "layer": 0
+            }
+        },
+        {
+            "name": "UpdateBlockPacket",
+            "fields": {
+                "blockRuntimeId": 1645864760,
+                "layer": 0
+            }
+        },
+        {
+            "name": "UpdateBlockPacket",
+            "fields": {
+                "blockRuntimeId": 3690217760,
+                "layer": 0
+            }
+        }
+    ]
+}
