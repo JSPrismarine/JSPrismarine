@@ -20,6 +20,7 @@ import {
     ChatAck,
     ChatCommandSigned,
     ChatSessionUpdate,
+    ChangeGameMode,
     ClientCommand,
     ContainerButtonClick,
     ContainerSlotStateChanged,
@@ -92,6 +93,7 @@ import {
     javaStabIntentOf
 } from '../javaMining';
 import { javaGameRuleOf } from '../javaGameRules';
+import { gametypeOfJava } from '../JavaPresenter';
 import { javaUseItemOnIntentOf } from '../javaUseItemOn';
 import { javaRecipeDisplaysOf } from '../javaRecipeBook';
 import { outOfTurn } from './loginHandlers';
@@ -348,6 +350,10 @@ export const PLAY_HANDLERS: readonly JavaPacketHandler[] = [
     })),
     moveHandler(MovePlayerRot, ({ yaw, pitch, flags }) => ({ rotation: { yaw, pitch }, flags })),
     moveHandler(MovePlayerStatusOnly, ({ flags }) => ({ flags })),
+    // The F3+F4 switcher's pick, which the handler applies only for a player who may run
+    // `/gamemode`, as Bedrock's dropdown is.
+    // @javaSee ServerGamePacketListenerImpl.handleChangeGameMode
+    intentHandler(ChangeGameMode, ({ mode }) => ({ kind: 'changeGameMode', gamemode: gametypeOfJava(mode) })),
     intentHandler(SetCarriedItem, ({ slot }) => javaHotbarIntentOf(slot)),
     intentHandler(SetCreativeModeSlot, (stack, { services }) =>
         javaCreativeSlotIntentOf(stack, services.items, services.options.customItems)

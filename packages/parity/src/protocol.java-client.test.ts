@@ -49,6 +49,7 @@ import {
     PlayerInputFlag,
     PickItemFromBlock,
     Attack,
+    ChangeGameMode,
     Interact,
     JavaHand,
     UseItem,
@@ -1036,7 +1037,7 @@ const BEHAVIORS: readonly Behavior[] = [
         id: 'game-mode-switcher',
         area: 'player',
         java: "An operator's client changes its game mode from the F3+F4 switcher.",
-        needs: [read('play/serverbound/change_game_mode')]
+        needs: [decoded(ChangeGameMode, 'pick spectator', { mode: 3 }, { kind: 'changeGameMode', gamemode: 6 })]
     },
 
     // Blocks.

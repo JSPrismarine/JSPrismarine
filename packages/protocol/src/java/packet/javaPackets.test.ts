@@ -167,6 +167,7 @@ import {
     PlayTransfer,
     ServerData,
     SetCarriedItem,
+    ChangeGameMode,
     SetCenterChunk,
     SetCreativeModeSlot,
     SetDisplayObjective,
@@ -585,6 +586,7 @@ const SAMPLES: readonly Sample[] = [
     sample(ContainerSetData, { window: 3, property: 2, value: 140 }),
     sample(Cooldown, { cooldownGroup: 'minecraft:shield', duration: 100 }),
     sample(SetCarriedItem, { slot: 3 }),
+    sample(ChangeGameMode, { mode: 3 }),
     sample(
         SetCreativeModeSlot,
         { slot: 36, item: { item: 5, count: 1 } },
