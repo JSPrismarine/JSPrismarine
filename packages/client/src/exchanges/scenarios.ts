@@ -911,11 +911,16 @@ const armorSlots: ExchangeScenario = {
 const INTERACT_WITH_ENTITY = 0;
 
 /**
- * Clicks an actor with the empty hotbar slot 0, as a retail client does: the `InteractUpdate`
- * its cursor sends on reaching the actor, then the item use transaction. The click lands on the
- * actor's chest height, as a position relative to its feet.
+ * Clicks an actor with hotbar slot 0, as a retail client does: the `InteractUpdate` its cursor
+ * sends on reaching the actor, then the item use transaction. The slot is empty unless `held`
+ * says what it holds. The click lands on the actor's chest height, as a position relative to its
+ * feet.
  */
-const clickActor = async (driver: ExchangeDriver, runtimeId: bigint): Promise<void> => {
+const clickActor = async (
+    driver: ExchangeDriver,
+    runtimeId: bigint,
+    held: ItemStackDescriptorData = emptyItemStackDescriptor()
+): Promise<void> => {
     const interact = new InteractPacket();
     interact.action = InteractAction.InteractUpdate;
     interact.target = runtimeId;
@@ -932,7 +937,7 @@ const clickActor = async (driver: ExchangeDriver, runtimeId: bigint): Promise<vo
                 entityRuntimeId: runtimeId,
                 actionType: INTERACT_WITH_ENTITY,
                 hotbarSlot: 0,
-                itemInHand: emptyItemStackDescriptor(),
+                itemInHand: held,
                 playerPosition: playerPosition(driver),
                 clickPosition: new Vector3(0, 1.2, -0.3)
             }
@@ -1531,6 +1536,233 @@ const fillCauldronFromBottles: ExchangeScenario = {
     }
 };
 
+/** The vehicle a riding scenario is about, and the rider, so other actors' packets stay out of it. */
+let ridden: { readonly vehicle: bigint; readonly rider: bigint } | undefined;
+
+/** Whether a packet's payload concerns the vehicle or the rider of a riding scenario. */
+const concernsRide = (payload: unknown): boolean => {
+    const runtimeId = Reflect.get(Object(payload), 'runtimeEntityId');
+    return ridden !== undefined && (runtimeId === ridden.vehicle || runtimeId === ridden.rider);
+};
+
+/** The actor data key of where a rider sits relative to its vehicle, which the docs leave unnamed. */
+const SEAT_OFFSET = ActorDataID.RESERVED_056;
+
+/**
+ * What a mount and a dismount change on the rider and the vehicle: the link between them, the
+ * `RIDING` and `WASD_CONTROLLED` flags, the seat's offset and its hold on the rider's rotation.
+ * The links' actor ids are left out, since a server picks them. Bedrock Dedicated Server sets
+ * neither flag on either actor: it sends the rider's seat before the link, only the seat values
+ * that changed since the rider's last ride, and leaves them as they are on the dismount.
+ * @bdsSee ride-boat
+ * @bdsSee ride-minecart
+ * @bdsSee ride-pig
+ */
+const RIDE_SUBJECTS = {
+    SetActorLinkPacket: ['link.type', 'link.immediate', 'link.passengerInitiated', 'link.vehicleAngularVelocity'],
+    SetActorDataPacket: [
+        `metadata.flag${ActorFlags.RIDING}`,
+        `metadata.flag${ActorFlags.WASD_CONTROLLED}`,
+        `metadata.${SEAT_OFFSET}`,
+        `metadata.${ActorDataID.SEAT_LOCK_PASSENGER_ROTATION}`,
+        `metadata.${ActorDataID.SEAT_LOCK_PASSENGER_ROTATION_DEGREES}`,
+        `metadata.${ActorDataID.SEAT_ROTATION_OFFSET}`,
+        `metadata.${ActorDataID.SEAT_ROTATION_OFFSET_DEGREES}`
+    ]
+} as const;
+
+/**
+ * What an actor says of a ride before it is in one: no flags, and a seat that holds nothing. A
+ * `SetActorData` that repeats these is about something else, such as a boat starting to move.
+ */
+const NOT_RIDING: Readonly<Record<string, unknown>> = {
+    [`metadata.flag${ActorFlags.RIDING}`]: false,
+    [`metadata.flag${ActorFlags.WASD_CONTROLLED}`]: false,
+    [`metadata.${ActorDataID.SEAT_LOCK_PASSENGER_ROTATION}`]: 0,
+    [`metadata.${ActorDataID.SEAT_LOCK_PASSENGER_ROTATION_DEGREES}`]: 0,
+    [`metadata.${ActorDataID.SEAT_ROTATION_OFFSET}`]: 0,
+    [`metadata.${ActorDataID.SEAT_ROTATION_OFFSET_DEGREES}`]: 0
+};
+
+/** What the rider and the vehicle last said about the ride, by runtime id and field. */
+let rideState = new Map<bigint, Readonly<Record<string, unknown>>>();
+
+/** Whether the last link a riding scenario was sent joins the two, rather than parts them. */
+let linked = false;
+
+/** The `Type` of a link that parts a rider from its vehicle. */
+const UNLINKED = 0;
+
+/**
+ * Keeps every link, and a `SetActorData` of the rider or the vehicle that changes what it says of
+ * the ride. Every mob around sends `SetActorData` as it moves, and a key a packet leaves out says
+ * nothing, as for a sleeping player.
+ */
+const keepsRide = (exchanged: ExchangedPacket, payload: unknown): boolean => {
+    if (exchanged.name === 'SetActorLinkPacket') {
+        linked = exchanged.fields['link.type'] !== UNLINKED;
+        return true;
+    }
+    if (!concernsRide(payload)) return false;
+    const runtimeId = BigInt(Reflect.get(Object(payload), 'runtimeEntityId'));
+    const before = rideState.get(runtimeId) ?? NOT_RIDING;
+    const changed = Object.entries(exchanged.fields).filter(
+        ([field, value]) => value !== undefined && JSON.stringify(value) !== JSON.stringify(before[field])
+    );
+    if (changed.length === 0) return false;
+    rideState.set(runtimeId, { ...before, ...Object.fromEntries(changed) });
+    return true;
+};
+
+/** How long a riding scenario sits in the seat before it gets off, in ticks. */
+const RIDE_TICKS = 20;
+
+/** Gets off the vehicle, as a client whose player presses sneak does. */
+const leaveVehicle = async (driver: ExchangeDriver, vehicle: bigint): Promise<void> => {
+    const leave = new InteractPacket();
+    leave.action = InteractAction.StopRiding;
+    leave.target = vehicle;
+    leave.position = new Vector3(0, 0, 0);
+    await driver.client.getSession().send(leave);
+};
+
+/** Summons `type` on the block `at`, and returns its runtime id once the client has been shown it. */
+const summonVehicle = async (driver: ExchangeDriver, type: string, at: BlockAt): Promise<bigint> => {
+    await driver.command(`summon ${type} ${at.x + 0.5} ${at.y} ${at.z + 0.5}`);
+    await driver.until(() => driver.world.actorsOfType(type).length > 0, `the ${type} never reached the client`);
+    const [vehicle] = driver.world.actorsOfType(type);
+    if (vehicle === undefined) {
+        throw new ClientErrors.ExchangeNeverHappened({ what: `the ${type} never reached the client`, ticks: '0' });
+    }
+    return vehicle.runtimeId;
+};
+
+/**
+ * Mounts the vehicle with a click of the empty hand, sits for {@link RIDE_TICKS}, and gets off.
+ * The recording starts at the click, so it holds the mount and the dismount.
+ */
+const rideAndLeave = async (driver: ExchangeDriver, vehicle: bigint): Promise<void> => {
+    const rider = driver.client.getStartGame()?.runtimeEntityId ?? 0n;
+    ridden = { vehicle, rider };
+    rideState = new Map();
+    linked = false;
+    await driver.wait(10);
+    driver.record();
+    await clickActor(driver, vehicle);
+    await driver.until(() => linked, 'the player never sat down');
+    await driver.wait(RIDE_TICKS);
+    await leaveVehicle(driver, vehicle);
+    await driver.until(() => !linked, 'the player never got off');
+};
+
+/** A player gets into an oak boat on the ground in front of it, sits a second and gets out. */
+const rideBoat: ExchangeScenario = {
+    id: 'ride-boat',
+    description: 'A player gets into an oak boat on the ground, sits a second and gets out.',
+    subjects: RIDE_SUBJECTS,
+    keeps: keepsRide,
+    settleTicks: 10,
+    run: async (driver) => {
+        const at = inFront(driver);
+        await support(driver, at);
+        const boat = await summonVehicle(driver, 'minecraft:boat', at);
+        await rideAndLeave(driver, boat);
+        await driver.command('kill @e[type=boat]');
+        await driver.command('kill @e[type=item]');
+    }
+};
+
+/** A player gets into a minecart on a rail in front of it, sits a second and gets out. */
+const rideMinecart: ExchangeScenario = {
+    id: 'ride-minecart',
+    description: 'A player gets into a minecart on a rail, sits a second and gets out.',
+    subjects: RIDE_SUBJECTS,
+    keeps: keepsRide,
+    settleTicks: 10,
+    run: async (driver) => {
+        const at = inFront(driver);
+        await support(driver, at);
+        await place(driver, at, 'minecraft:rail');
+        const cart = await summonVehicle(driver, 'minecraft:minecart', at);
+        await rideAndLeave(driver, cart);
+        await driver.command('kill @e[type=minecart]');
+        await driver.command('kill @e[type=item]');
+        await driver.command(`setblock ${at.x} ${at.y} ${at.z} minecraft:air`);
+    }
+};
+
+/**
+ * A player saddles a pig in front of it with the saddle in its hand, then climbs on with the
+ * empty hand, sits a second and gets off.
+ */
+const ridePig: ExchangeScenario = {
+    id: 'ride-pig',
+    description: 'A player saddles a pig, climbs on, sits a second and gets off.',
+    subjects: RIDE_SUBJECTS,
+    keeps: keepsRide,
+    settleTicks: 10,
+    run: async (driver) => {
+        const at = inFront(driver);
+        await support(driver, at);
+        const pig = await summonVehicle(driver, 'minecraft:pig', at);
+        await driver.command(`replaceitem entity ${driver.name} slot.hotbar 0 minecraft:saddle 1`);
+        await driver.until(() => (driver.world.inventory(0)[0]?.stackSize ?? 0) > 0, 'the saddle was never given');
+        await clickActor(driver, pig, driver.world.inventory(0)[0]);
+        await driver.until(() => (driver.world.inventory(0)[0]?.stackSize ?? 0) === 0, 'the pig was never saddled');
+        await rideAndLeave(driver, pig);
+        await driver.command('kill @e[type=pig]');
+        await driver.command('kill @e[type=item]');
+    }
+};
+
+/** The boat the water scenario put down, so its own actor is the one compared. */
+const BOAT = 'minecraft:boat';
+
+/**
+ * An oak boat used on water: the boat's actor and which way it faces. The player looks south and
+ * clicks the top of a water block two in front of it, as a retail client's boat use clicks the
+ * water it is aimed at. Bedrock Dedicated Server turns the boat to face along the player's look,
+ * a yaw 90 degrees from the player's.
+ * @bdsSee place-boat-on-water
+ */
+const placeBoatOnWater: ExchangeScenario = {
+    id: 'place-boat-on-water',
+    description: 'A player uses an oak boat on water in front of it.',
+    subjects: {
+        AddActorPacket: ['type', 'yaw', 'headYaw', 'bodyYaw', 'pitch', `metadata.${ActorDataID.VARIANT}`]
+    },
+    keeps: (exchanged) => exchanged.fields['type'] === BOAT,
+    settleTicks: 10,
+    run: async (driver) => {
+        const at = inFront(driver);
+        const pool = { ...at, y: at.y - 1 };
+        const ground = driver.world.blockAt(pool.x, pool.y, pool.z);
+        await driver.command(
+            `fill ${pool.x - 1} ${pool.y - 1} ${pool.z - 1} ${pool.x + 1} ${pool.y - 1} ${pool.z + 1} minecraft:stone`
+        );
+        await driver.command(
+            `fill ${pool.x - 1} ${pool.y} ${pool.z - 1} ${pool.x + 1} ${pool.y} ${pool.z + 1} minecraft:water`
+        );
+        await driver.until(
+            () => driver.world.blockAt(pool.x, pool.y, pool.z) !== ground,
+            'the water never reached the client'
+        );
+        await driver.command(`replaceitem entity ${driver.name} slot.hotbar 0 minecraft:oak_boat 1`);
+        await driver.until(() => (driver.world.inventory(0)[0]?.stackSize ?? 0) > 0, 'the boat was never given');
+        await driver.wait(10);
+        driver.record();
+        await clickBlock(driver, pool, TOP, driver.world.inventory(0)[0]);
+        await driver.until(() => driver.world.actorsOfType(BOAT).length > 0, 'the boat was never put down');
+        await driver.wait(10);
+        await driver.command('kill @e[type=boat]');
+        await driver.command('kill @e[type=item]');
+        await driver.command(`replaceitem entity ${driver.name} slot.hotbar 0 minecraft:air`);
+        await driver.command(
+            `fill ${pool.x - 1} ${pool.y} ${pool.z - 1} ${pool.x + 1} ${pool.y} ${pool.z + 1} minecraft:grass_block`
+        );
+    }
+};
+
 /** Every exchange, in the order a capture and a replay run them. */
 export const EXCHANGE_SCENARIOS: readonly ExchangeScenario[] = [
     openChest,
@@ -1566,5 +1798,9 @@ export const EXCHANGE_SCENARIOS: readonly ExchangeScenario[] = [
     respawn,
     speedAndSlowness,
     launchFirework,
+    rideBoat,
+    rideMinecart,
+    ridePig,
+    placeBoatOnWater,
     toTheNether
 ];
