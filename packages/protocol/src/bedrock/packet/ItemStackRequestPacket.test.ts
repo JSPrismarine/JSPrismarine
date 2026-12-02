@@ -123,7 +123,7 @@ const everyAction = (): ItemStackRequest => {
             { type: ItemStackRequestActionType.CREATIVE_CREATE, creativeItemNetId: 400, repetitions: 1 },
             { type: ItemStackRequestActionType.CRAFTING_RECIPE_OPTIONAL },
             { type: ItemStackRequestActionType.CRAFT_REPAIR_AND_DISENCHANT, repetitions: 1 },
-            { type: ItemStackRequestActionType.CRAFTING_LOOM },
+            { type: ItemStackRequestActionType.CRAFTING_LOOM, patternId: 'flo', repetitions: 1 },
             { type: ItemStackRequestActionType.CRAFTING_NON_IMPLEMENTED_DEPRECATED },
             { type: ItemStackRequestActionType.CRAFTING_RESULTS_DEPRECATED }
         ],

@@ -51,6 +51,14 @@ export interface JavaFood {
     readonly canAlwaysEat: boolean;
 }
 
+/** One layer of a banner or shield as a slot carries it. */
+export interface JavaBannerLayer {
+    /** The pattern, an entry of the `minecraft:banner_pattern` registry the server sent in configuration. */
+    readonly pattern: string;
+    /** The dye, by its `DyeColor` id: 0 white to 15 black. */
+    readonly color: number;
+}
+
 /** The components a slot can carry, by component type, with the value each one's codec writes. */
 export interface JavaItemComponents {
     readonly 'minecraft:max_stack_size'?: number;
@@ -76,6 +84,8 @@ export interface JavaItemComponents {
     readonly 'minecraft:consumable'?: JavaConsumable;
     readonly 'minecraft:tool'?: JavaTool;
     readonly 'minecraft:equippable'?: JavaEquippable;
+    /** A banner's or a shield's layers, bottom first. */
+    readonly 'minecraft:banner_patterns'?: readonly JavaBannerLayer[];
     /**
      * What a container item holds, such as a shulker box broken while full: one entry per slot up
      * to the last one that holds something, null for an empty one.
@@ -188,6 +198,44 @@ const food = custom<JavaFood>(
     (s) => ({ nutrition: varInt.read(s), saturation: float.read(s), canAlwaysEat: bool.read(s) })
 );
 
+const BANNER_PATTERNS = configuredRegistry('minecraft:banner_pattern');
+const BANNER_PATTERN_IDS = new Map(BANNER_PATTERNS.map((name, id) => [name, id]));
+
+/**
+ * `BannerPatternLayers`: a VarInt count, then each layer's pattern as a registry holder, its
+ * registry index plus one, and its dye by `DyeColor` id. An inline pattern, holder 0, which only a
+ * datapack's own makes, is not read.
+ * @javaSee BannerPatternLayers.STREAM_CODEC
+ * @javaSee BannerPatternLayers$Layer.STREAM_CODEC
+ */
+const bannerPatterns = custom<readonly JavaBannerLayer[]>(
+    'Banner Pattern Layers',
+    (s, layers) => {
+        varInt.write(s, layers.length);
+        for (const { pattern, color } of layers) {
+            const id = BANNER_PATTERN_IDS.get(pattern);
+            if (id === undefined)
+                throw new ProtocolWireErrors.JavaRegistryEntryUnknown({
+                    registry: 'minecraft:banner_pattern',
+                    entry: pattern
+                });
+            varInt.write(s, id + 1);
+            varInt.write(s, color);
+        }
+    },
+    (s) =>
+        Array.from({ length: varInt.read(s) }, () => {
+            const holder = varInt.read(s);
+            const pattern = BANNER_PATTERNS[holder - 1];
+            if (pattern === undefined)
+                throw new ProtocolWireErrors.JavaRegistryEntryUnknown({
+                    registry: 'minecraft:banner_pattern',
+                    entry: `#${holder - 1}`
+                });
+            return { pattern, color: varInt.read(s) };
+        })
+);
+
 /** The most slots a container item lists. */
 const MAX_CONTAINER_SLOTS = 256;
 
@@ -251,6 +299,7 @@ const CODECS: { readonly [K in JavaItemComponentType]: WireType<ComponentValues[
     'minecraft:consumable': consumable,
     'minecraft:tool': tool,
     'minecraft:equippable': equippable,
+    'minecraft:banner_patterns': bannerPatterns,
     'minecraft:container': containerContents
 };
 

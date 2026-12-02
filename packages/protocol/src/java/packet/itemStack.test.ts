@@ -94,6 +94,10 @@ const EVERY_COMPONENT: JavaItemStack = {
             canBeSheared: false,
             shearingSound: { id: 'minecraft:item.shears.snip' }
         },
+        'minecraft:banner_patterns': [
+            { pattern: 'minecraft:stripe_top', color: 14 },
+            { pattern: 'minecraft:flower', color: 0 }
+        ],
         'minecraft:container': [null, { item: 3, count: 5, components: { 'minecraft:damage': 2 } }]
     },
     removed: ['minecraft:tool']
