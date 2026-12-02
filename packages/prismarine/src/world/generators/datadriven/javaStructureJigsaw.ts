@@ -351,6 +351,9 @@ const templatePieceOf = (
         // air inside a village house leaves the ground under it alone instead of punching a hole
         // in the hillside the house is bearded into.
         overwrite: element.type !== 'minecraft:legacy_single_pool_element',
+        // Java's `JigsawStructure.liquidSettings`, which the trial chambers set to keep their
+        // blocks dry; every other jigsaw structure takes in the water it is built into.
+        waterlogging: context.definition.liquid_settings !== 'ignore_waterlogging',
         ...(element.processors === undefined ? {} : { processors: element.processors satisfies ProcessorsReference })
     });
 

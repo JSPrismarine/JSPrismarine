@@ -77,8 +77,13 @@ export interface StructureWriter {
     blockAt(x: number, y: number, z: number): BlockState;
     /** Writes a Java state. Returns whether it landed. */
     setBlock(x: number, y: number, z: number, state: BlockState): boolean;
-    /** Writes a Bedrock state, which is what a structure template resolves to. */
-    setBedrockBlock(x: number, y: number, z: number, state: BedrockBlockState): boolean;
+    /**
+     * Writes a Bedrock state, which is what a structure template resolves to.
+     *
+     * @param waterlogged - Whether the block holds water, which Bedrock keeps on its second layer
+     *   and Java in the block's `waterlogged` property. Ignored for a block that cannot hold it.
+     */
+    setBedrockBlock(x: number, y: number, z: number, state: BedrockBlockState, waterlogged?: boolean): boolean;
     /** Attaches block entity data to the block at a position. */
     setBlockEntity(x: number, y: number, z: number, request: BlockEntityRequest): void;
     /**

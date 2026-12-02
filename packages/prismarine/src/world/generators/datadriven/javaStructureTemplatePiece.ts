@@ -14,7 +14,7 @@
  * location test and a street's gravity read.
  */
 import type { BlockEntityRequest, BlockState } from '@jsprismarine/features';
-import { bedrockBlockStateToJava, javaBlockStateToBedrock } from '@jsprismarine/mapping';
+import { bedrockBlockStateToJava, javaBlockFluidKindOf, javaBlockStateToBedrock } from '@jsprismarine/mapping';
 import { NBTTagCompound, Types } from '@jsprismarine/nbt';
 import type {
     BedrockBlockState,
@@ -337,6 +337,11 @@ export interface TemplatePieceOptions {
     readonly wholeFromCenterChunk?: boolean;
     /** Whether the template's air overwrites what the world already has. Java's default is yes. */
     readonly overwrite?: boolean;
+    /**
+     * Whether a block placed in or beside source water takes the water in, Java's
+     * `LiquidSettings.APPLY_WATERLOGGING`. Java's default is yes; a trial chamber says no.
+     */
+    readonly waterlogging?: boolean;
     /** Whether a jigsaw block stays rather than being replaced by its `final_state`. */
     readonly keepJigsaws?: boolean;
     /** Java's `getGroundLevelDelta`, which only a jigsaw pool piece carries. */
@@ -453,6 +458,12 @@ export class TemplatePiece implements StructurePiece {
 
         const overwrite = this.options.overwrite ?? true;
 
+        const waterlogging = this.options.waterlogging !== false;
+        /** The template's own water sources, which a waiting block does not take its water from. */
+        const ownSources = new Set<string>();
+        /** Blocks that can hold water and were placed out of a source, waiting for one beside them. */
+        const waiting: Array<readonly [number, number, number]> = [];
+
         const placed: Array<readonly [number, number, number]> = [];
         for (const block of processed.blocks) {
             if (block.state === NO_BLOCK) continue;
@@ -464,8 +475,14 @@ export class TemplatePiece implements StructurePiece {
             const x = originX + block.pos[0];
             const y = originY + block.pos[1];
             const z = originZ + block.pos[2];
-            if (!writer.setBedrockBlock(x, y, z, state)) continue;
+            const saved = block.extraState !== NO_BLOCK && processed.palette[block.extraState]?.name === WATER;
+            const java = waterlogging ? javaViewOf(state) : undefined;
+            const holdsWater = java !== undefined && 'waterlogged' in java.properties;
+            const inSource = holdsWater && isWaterSource(writer.blockAt(x, y, z));
+            if (!writer.setBedrockBlock(x, y, z, state, saved || inSource)) continue;
             placed.push([x, y, z]);
+            if (java !== undefined && isWaterSource(java)) ownSources.add(`${x},${y},${z}`);
+            else if (holdsWater && !saved && !inSource) waiting.push([x, y, z]);
 
             const request =
                 block.nbt === undefined
@@ -482,6 +499,8 @@ export class TemplatePiece implements StructurePiece {
             // the same: a village's hay pile and its trees draw from the same stream after it.
             if (RANDOMIZABLE_CONTAINERS.has(request.id)) random.nextLong();
         }
+
+        if (waiting.length > 0) waterlogFromNeighbors(writer, waiting, ownSources);
 
         // Java settles every block it placed against its neighbors, unless the placement says
         // their shapes are already known, as a jigsaw element's does.
@@ -511,8 +530,11 @@ export class TemplatePiece implements StructurePiece {
                     return state === undefined ? undefined : javaViewOf(state);
                 }),
                 (x, y, z, state) => {
+                    // Bedrock's state has no water in it, so a settled block that held water says so.
                     const bedrock = bedrockViewOf(state);
-                    if (bedrock !== undefined) writer.setBedrockBlock(x, y, z, bedrock);
+                    if (bedrock !== undefined) {
+                        writer.setBedrockBlock(x, y, z, bedrock, state.properties.waterlogged === 'true');
+                    }
                 }
             );
         }
@@ -675,6 +697,67 @@ const turnedYaw = (yaw: number, placement: Placement): number => {
 const bedrockViewOf = (state: { name: string; properties: Readonly<Record<string, string>> }) => {
     const mapped = javaBlockStateToBedrock(state.name, state.properties);
     return mapped.kind === 'unknown' ? undefined : mapped.bedrock;
+};
+
+/** Water, as the second layer of a template block that Java saved waterlogged. */
+const WATER = 'minecraft:water';
+
+/**
+ * Whether a Java state holds still water: a water source, or a block holding one, such as a
+ * waterlogged stair, kelp or a bubble column.
+ */
+const isWaterSource = (state: BlockState): boolean =>
+    javaBlockFluidKindOf(state) === 'water' && !(state.name === WATER && (state.properties.level ?? '0') !== '0');
+
+/** The sides Java's template placement looks for water on, in its order. */
+const WATER_SIDES: ReadonlyArray<readonly [number, number, number]> = [
+    [0, 1, 0],
+    [0, 0, -1],
+    [1, 0, 0],
+    [0, 0, 1],
+    [-1, 0, 0]
+];
+
+/**
+ * The second half of Java's waterlogging in `StructureTemplate.placeInWorld`: a block that can
+ * hold water and was placed out of a source takes the water in from a source above it or beside
+ * it, one that is not the template's own, and each block that takes it in can pass it on, until a
+ * pass changes nothing.
+ *
+ * @javaSee StructureTemplate.placeInWorld
+ */
+const waterlogFromNeighbors = (
+    writer: StructureWriter,
+    waiting: Array<readonly [number, number, number]>,
+    ownSources: ReadonlySet<string>
+): void => {
+    let changed = true;
+    while (changed && waiting.length > 0) {
+        changed = false;
+        // Forward, as Java's iterator walks it, so a block that takes water in early in a pass can
+        // pass it to one later in the same pass.
+        for (let index = 0; index < waiting.length;) {
+            const [x, y, z] = waiting[index]!;
+            let source = isWaterSource(writer.blockAt(x, y, z));
+            for (const [dx, dy, dz] of WATER_SIDES) {
+                if (source) break;
+                const key = `${x + dx},${y + dy},${z + dz}`;
+                source = isWaterSource(writer.blockAt(x + dx, y + dy, z + dz)) && !ownSources.has(key);
+            }
+            if (!source) {
+                index++;
+                continue;
+            }
+
+            const state = writer.blockAt(x, y, z);
+            const bedrock = 'waterlogged' in state.properties ? bedrockViewOf(state) : undefined;
+            if (bedrock !== undefined && state.properties.waterlogged !== 'true') {
+                writer.setBedrockBlock(x, y, z, bedrock, true);
+            }
+            changed = true;
+            waiting.splice(index, 1);
+        }
+    }
 };
 
 /**
