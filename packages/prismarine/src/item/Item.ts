@@ -217,6 +217,17 @@ export class Item {
     public stackNetworkId = 0;
 
     /**
+     * The place in the stack's `minecraft:bundle_contents` of the stack the player picked in the
+     * bundle's tooltip, or -1 for none; see `bundleContents.ts`.
+     *
+     * Changed in place, as vanilla changes its stack, because the client that picked it already
+     * shows it: like vanilla's it is neither saved nor sent, and a slot is not shown again for it.
+     * Every copy keeps it but one with new bundle contents.
+     * @javaSee BundleContents.selectedItem
+     */
+    public selectedBundleItem = -1;
+
+    /**
      * The stack's `minecraft:enchantments`, by namespaced id.
      *
      * Held here rather than in a general component bag because this is the one
@@ -536,7 +547,9 @@ export class Item {
             if (value === undefined) delete merged[id];
             else merged[id] = value;
         }
-        return this.copyWith({ components: merged });
+        const copy = this.copyWith({ components: merged });
+        if ('minecraft:bundle_contents' in changes) copy.selectedBundleItem = -1;
+        return copy;
     }
 
     /**
@@ -641,6 +654,7 @@ export class Item {
             ...changes
         });
         copy.durability = this.durability;
+        copy.selectedBundleItem = this.selectedBundleItem;
         return copy;
     }
 

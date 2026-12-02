@@ -238,6 +238,15 @@ Progress:
   `ItemStackRequest` alike. A crafter does not craft yet, so its result slot stays empty. A
   screen that closes and puts its stacks back into the inventory names each slot they went into
   through the presenter's `showPutBack`, which a Java client is sent as `Set Player Inventory Slot`.
+- Bundles, the pick: under review. `Bundle Item Selected` decodes into the `selectBundleItem`
+  intent, which puts the picked place in the bundle's contents on the bundle's stack in the open
+  window, as vanilla's `toggleSelectedItem` does. `item/bundleContents.ts` reads a bundle's
+  contents off its `minecraft:bundle_contents` component and names the stack a right click takes
+  out: the picked one, or the newest. The pick lasts on a stack in the player's own slots and in a
+  screen's inputs; a block's slots are read from its record each time, so a pick there is lost.
+  Bedrock has no packet for a pick. Putting stacks into a bundle and taking them out on a click,
+  and a Java slot carrying a bundle's contents, are still missing
+  ([#3769](https://github.com/JSPrismarine/JSPrismarine/issues/3769)).
 
 ## Problem
 

@@ -416,6 +416,12 @@ export interface IntentPayloads {
      * spear's reach.
      */
     readonly stab: Record<never, never>;
+    /**
+     * The player picked a stack in a bundle's tooltip: the slot of its open window the bundle is
+     * in, numbered as the window numbers its slots, and the stack's place in the bundle, or -1
+     * for none.
+     */
+    readonly selectBundleItem: { readonly slot: number; readonly index: number };
 }
 
 /** What the table declares about one intent. */
@@ -544,7 +550,9 @@ export const Intents = {
     // Writes the player's recipe book, which the record saves.
     seeRecipe: { lane: 'input' },
     // Hurts the entities the spear reaches, which writes their health.
-    stab: { lane: 'input' }
+    stab: { lane: 'input' },
+    // Writes the pick onto the bundle's stack, which the next right click on it reads.
+    selectBundleItem: { lane: 'input' }
 } as const satisfies { readonly [K in keyof IntentPayloads]: IntentDefinition };
 
 /** The name of an intent, as its `kind` field carries it. */

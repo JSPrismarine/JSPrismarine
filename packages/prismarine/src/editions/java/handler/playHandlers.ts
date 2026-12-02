@@ -24,6 +24,7 @@ import {
     ContainerButtonClick,
     ContainerSlotStateChanged,
     RenameItem,
+    SelectBundleItem,
     SelectTrade,
     ContainerClick,
     ContainerCloseServerbound,
@@ -388,6 +389,11 @@ export const PLAY_HANDLERS: readonly JavaPacketHandler[] = [
     intentHandler(RenameItem, ({ name }) => ({ kind: 'renameItem', name })),
     // A press of one of a window's buttons, such as an enchanting table's rows.
     intentHandler(ContainerButtonClick, ({ window, button }) => ({ kind: 'pressContainerButton', window, button })),
+    // The stack picked in a bundle's tooltip. Vanilla refuses an index below -1 as it reads the
+    // packet, and the server drops it.
+    intentHandler(SelectBundleItem, ({ slot, index }) =>
+        index >= -1 ? { kind: 'selectBundleItem', slot, index } : undefined
+    ),
     // A tab the advancements screen opened. Closing the screen changes nothing.
     intentHandler(SeenAdvancements, ({ seen }) =>
         seen.action === JavaSeenAdvancementsAction.OpenedTab
