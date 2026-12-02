@@ -1024,6 +1024,7 @@
         "ServerboundSelectBundleItemPacket.write": "net/minecraft/network/protocol/game/ServerboundSelectBundleItemPacket.write(Lnet/minecraft/network/FriendlyByteBuf;)V",
         "ServerboundSelectKnownPacks.STREAM_CODEC": "net/minecraft/network/protocol/configuration/ServerboundSelectKnownPacks.STREAM_CODEC",
         "ServerboundSelectTradePacket.write": "net/minecraft/network/protocol/game/ServerboundSelectTradePacket.write(Lnet/minecraft/network/FriendlyByteBuf;)V",
+        "ServerboundSetBeaconPacket.STREAM_CODEC": "net/minecraft/network/protocol/game/ServerboundSetBeaconPacket.STREAM_CODEC",
         "ServerboundSetCarriedItemPacket.STREAM_CODEC": "net/minecraft/network/protocol/game/ServerboundSetCarriedItemPacket.STREAM_CODEC",
         "ServerboundSetCommandBlockPacket.write": "net/minecraft/network/protocol/game/ServerboundSetCommandBlockPacket.write(Lnet/minecraft/network/FriendlyByteBuf;)V",
         "ServerboundSetCommandMinecartPacket.write": "net/minecraft/network/protocol/game/ServerboundSetCommandMinecartPacket.write(Lnet/minecraft/network/FriendlyByteBuf;)V",
@@ -1999,6 +2000,9 @@
         },
         "net/minecraft/network/protocol/game/ServerboundSelectTradePacket.write(Lnet/minecraft/network/FriendlyByteBuf;)V": {
             "26.3": "sha256:d4b46f301e01cb72fd13eb1b72b16f7b4e72022fe30c40df9e04e451062a11ae"
+        },
+        "net/minecraft/network/protocol/game/ServerboundSetBeaconPacket.STREAM_CODEC": {
+            "26.3": "sha256:b7d28ff268ed94c0d69a2abff0c72e70680412243858e19015265ac3d9d292e0"
         },
         "net/minecraft/network/protocol/game/ServerboundSetCarriedItemPacket.STREAM_CODEC": {
             "26.3": "sha256:0365f3e62e6a8dc4940723d31f5fd7fc3f37f85571ff41682f814c16ac6895b5",

@@ -33,7 +33,7 @@ import {
     RESOURCE_PACK_RESPONSE
 } from './configuration';
 import { commandNode } from './commandNodes';
-import { soundEvent } from './itemBehavior';
+import { mobEffect, soundEvent } from './itemBehavior';
 import { itemCost, itemStack, itemStackTemplate, untrustedItemStack } from './itemStack';
 import type { JavaItemStack } from './itemStack';
 import { defineJavaPacket } from './JavaPacket';
@@ -805,6 +805,17 @@ export const ContainerButtonClick = defineJavaPacket(
 export const SelectBundleItem = defineJavaPacket('Bundle Item Selected', 'play/serverbound/bundle_item_selected', {
     slot: varInt,
     index: varInt
+});
+
+/**
+ * `Set Beacon`: the effects the player chose on a beacon's screen, each by its status effect, or
+ * null for none. The client sends it from the screen's confirm button, with an item in the
+ * payment slot.
+ * @javaSource ServerboundSetBeaconPacket.STREAM_CODEC
+ */
+export const SetBeacon = defineJavaPacket('Set Beacon', 'play/serverbound/set_beacon', {
+    primary: optional(mobEffect),
+    secondary: optional(mobEffect)
 });
 
 /** How a `Click Container` click moves stacks, by id. */
