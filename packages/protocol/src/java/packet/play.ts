@@ -473,6 +473,40 @@ export const SetPassengers = defineJavaPacket('Set Passengers', 'play/clientboun
 });
 
 /**
+ * `Move Vehicle` (clientbound): where the vehicle a client steers is, which puts it back there.
+ * @javaSource ClientboundMoveVehiclePacket.STREAM_CODEC
+ */
+export const MoveVehicleClientbound = defineJavaPacket('Move Vehicle', 'play/clientbound/move_vehicle', {
+    x: double,
+    y: double,
+    z: double,
+    yaw: float,
+    pitch: float
+});
+
+/**
+ * `Move Vehicle` (serverbound): where the client moved the vehicle its player steers.
+ * @javaSource ServerboundMoveVehiclePacket.STREAM_CODEC
+ */
+export const MoveVehicleServerbound = defineJavaPacket('Move Vehicle', 'play/serverbound/move_vehicle', {
+    x: double,
+    y: double,
+    z: double,
+    yaw: float,
+    pitch: float,
+    onGround: bool
+});
+
+/**
+ * `Paddle Boat` (serverbound): which of its boat's paddles the player rows with.
+ * @javaSource ServerboundPaddleBoatPacket.STREAM_CODEC
+ */
+export const PaddleBoat = defineJavaPacket('Paddle Boat', 'play/serverbound/paddle_boat', {
+    left: bool,
+    right: bool
+});
+
+/**
  * `Remove Entities` (clientbound): entities leaving view.
  * @javaSource ClientboundRemoveEntitiesPacket.STREAM_CODEC
  */
