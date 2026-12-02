@@ -9,7 +9,7 @@ import { megaMenus } from './menus.mts';
 import { overviewGroups } from './overviewGroups.mts';
 import { siteIconHead } from '../../brand-assets.mts';
 import { markdownHeaders, markdownPages, writeLlmsFiles, writeMarkdownPages } from '../../llms.mts';
-import { writeBenchmarkFiles } from '../../benchmarkFiles.mts';
+import { benchmarkDataset, writeBenchmarkFiles } from '../../benchmarkFiles.mts';
 import { BENCHMARK_FILES } from './theme/benchmarkCopy.ts';
 import { benchmarkDataLinks, loadGeneratedCopies } from '../../llmsPages.mts';
 import { readBenchmarkPage } from '../benchmarks.data.mts';
@@ -276,7 +276,20 @@ export default defineConfig({
         };
         // Last, so the JSON-LD reads the finished head and date.
         const { relativePath, lastUpdated, frontmatter } = pageData;
-        const page = { relativePath, url, title, description, lastUpdated, frontmatter };
+        // The benchmark page adds its figures as a `Dataset`, whose dates come from the results files, so
+        // the build writes the node rather than the page's front matter.
+        const benchmarks = relativePath === 'benchmarks.md' ? readBenchmarkPage() : null;
+        const structured =
+            benchmarks === null
+                ? frontmatter
+                : {
+                      ...frontmatter,
+                      jsonLd: {
+                          main: { about: { '@id': '#dataset' } },
+                          graph: [benchmarkDataset(benchmarks, { siteUrl })]
+                      }
+                  };
+        const page = { relativePath, url, title, description, lastUpdated, frontmatter: structured };
         frontmatter.head.push(...structuredDataHead(page, { siteUrl, discordInvite, site: siteConfig.site }));
     },
     vite: {
