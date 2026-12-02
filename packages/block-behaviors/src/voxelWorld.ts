@@ -225,6 +225,17 @@ export class VoxelDimension implements WorldActions {
         else this.redstoneConductors.delete(keyOf(position));
     }
 
+    /**
+     * The data version of the Java release {@link WorldActions.javaDataVersion} reports, so a test
+     * runs a gated copy of Java code as either release. Unset runs the oldest release.
+     */
+    public runsJavaDataVersion: number | undefined;
+
+    /** The data version a test set in {@link VoxelDimension.runsJavaDataVersion}. */
+    public javaDataVersion(): number | undefined {
+        return this.runsJavaDataVersion;
+    }
+
     /** Sets the light level {@link WorldActions.lightLevel} reports; unset positions read 15. */
     public setLight(position: BlockPosition, level: number): void {
         this.light.set(keyOf(position), level);

@@ -547,6 +547,9 @@ importers:
       '@jsprismarine/math':
         specifier: workspace:*
         version: link:../math
+      '@jsprismarine/packs':
+        specifier: workspace:*
+        version: link:../packs
     devDependencies:
       '@types/node':
         specifier: 26.6.11
@@ -1004,10 +1007,10 @@ importers:
       '@jsprismarine/math':
         specifier: workspace:*
         version: link:../math
-    devDependencies:
       '@jsprismarine/packs':
         specifier: workspace:*
         version: link:../packs
+    devDependencies:
       '@types/node':
         specifier: 26.6.11
         version: 26.6.11

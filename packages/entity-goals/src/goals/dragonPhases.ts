@@ -34,6 +34,7 @@ import { closestDragonNode, dragonPathNodes, findDragonPath, firstDragonNode, is
 import type { GoalMob, GoalWorld } from '../world';
 import type { MthTrig } from '@jsprismarine/math/javaMth';
 import { mthTrig } from '@jsprismarine/math/javaMth';
+import { readsSince } from '@jsprismarine/packs/javaDataTarget';
 
 /** Java's `EnderDragonPhase` values, by their Java names in lower case. */
 export const DRAGON_PHASES = [
@@ -84,6 +85,13 @@ const SITTING_PHASES: readonly DragonPhaseName[] = ['sitting_scanning', 'sitting
  * @javaSee DragonPhaseInstance.isSitting
  */
 export const isSittingDragonPhase = (phase: DragonPhaseName): boolean => SITTING_PHASES.includes(phase);
+
+/**
+ * 26.4 climbs and dives ten times as hard: `EnderDragon.aiStep` adds a tenth of the clamped climb
+ * to the dragon's vertical speed each tick, where 26.3 added a hundredth. First measured in 26.4
+ * Pre-Release 1, data version 5131.
+ */
+export const SINCE_DRAGON_TENTH_CLIMB = 5131;
 
 /** How much of its health a sitting dragon takes before it flies off, Java's `0.25F * getMaxHealth()`. */
 const SITTING_DAMAGE_SHARE = 0.25;
@@ -1023,7 +1031,8 @@ class DragonPhases {
         const rise = this.flySpeed(phase);
         const across = Math.sqrt(dx * dx + dz * dz);
         if (across > 0) dy = clamp(dy / across, -rise, rise);
-        this.velocity = { ...this.velocity, y: this.velocity.y + dy * 0.01 };
+        const climb = readsSince(this.support.world.javaDataVersion?.(), SINCE_DRAGON_TENTH_CLIMB) ? 0.1 : 0.01;
+        this.velocity = { ...this.velocity, y: this.velocity.y + dy * climb };
         this.yRot = wrapDegreesFloat(this.yRot);
 
         const aim = normalize({ x: target.x - here.x, y: target.y - here.y, z: target.z - here.z });
