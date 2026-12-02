@@ -21,7 +21,7 @@ import {
     opposite
 } from '../geometry';
 import { AIR } from '../identifiers';
-import { spillContainer } from '../rules/container';
+import { emptyContainer, spillContainer } from '../rules/container';
 import { isIgniter, isShears } from '../rules/heldItem';
 import { dropBlockExperience } from '../rules/experience';
 import {
@@ -533,6 +533,13 @@ export const redstoneFamily = defineFamily(
                 const state = javaStateOf(block);
                 if (state !== undefined) updateTripwireSource(world, block, state);
                 return;
+            }
+            // A hopper gets its block entity as it is placed, as Java's `HopperBlock` does, since the
+            // server ticks a hopper through it: one never given a stack would otherwise never pick
+            // anything up. A change of the hopper's own state, such as power locking it, runs this
+            // too and keeps what it holds.
+            if (name === 'hopper' && world.getBlockData(block.position) === undefined) {
+                world.setBlockData(block.position, emptyContainer(block.identifier));
             }
             const diode = diodeOf(block);
             if (diode !== undefined) {
