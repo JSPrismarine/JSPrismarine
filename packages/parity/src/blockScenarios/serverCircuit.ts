@@ -1,7 +1,8 @@
+import { CONTAINER_SLOTS, slotsOf } from '@jsprismarine/block-behaviors';
 import type { HookBlock } from '@jsprismarine/blocks';
 import { TickScheduler, createEngine } from '@jsprismarine/engine-systems';
 import type { Engine } from '@jsprismarine/engine-systems';
-import { bedrockBlockStateToJava, javaBlockStateToBedrock } from '@jsprismarine/mapping';
+import { bedrockBlockStateToJava, javaBlockStateToBedrock, javaItemToBedrock } from '@jsprismarine/mapping';
 import { createContentBlockGroup } from '@jsprismarine/prismarine/block/contentAdapter';
 import { BLOCK_SOUND_EVENTS } from '@jsprismarine/prismarine/content/world/serverSource';
 import { javaSoundOf } from '@jsprismarine/prismarine/editions/java/javaSounds';
@@ -12,7 +13,11 @@ import { singleDimension } from '@jsprismarine/prismarine/content/world/adapter'
 import { buildServerContent } from '@jsprismarine/prismarine/content/ServerContent';
 import type { ServerContent } from '@jsprismarine/prismarine/content/ServerContent';
 import { entityContentGroups } from '@jsprismarine/prismarine/entity/contentAdapter';
+import { javaItemIdOf } from '@jsprismarine/prismarine/crafting/javaItemId';
 import { EntityRuntime } from '@jsprismarine/prismarine/entity/data/EntityRuntime';
+import { itemViewOf } from '@jsprismarine/prismarine/entity/data/droppedItems';
+import { lyingItemsNear } from '@jsprismarine/prismarine/entity/data/live';
+import { itemDropOf, storedItemDrop } from '@jsprismarine/prismarine/inventory/persistence';
 import { TestEntityWorld } from '@jsprismarine/prismarine/entity/data/testing';
 import { stub } from '@jsprismarine/prismarine/testing/stub.test.helper';
 import { Dimensions } from '@jsprismarine/prismarine/world/DimensionType';
@@ -20,6 +25,9 @@ import type { Level } from '@jsprismarine/prismarine/world/Level';
 import { contentRedstoneUpdateHandlers } from '@jsprismarine/prismarine/world/redstoneUpdates';
 import type { ContentRedstoneUpdateHandlers } from '@jsprismarine/prismarine/world/redstoneUpdates';
 import type { World } from '@jsprismarine/prismarine/world/World';
+import { NO_COOLDOWN_TIME, pushItemsTick } from '@jsprismarine/prismarine/world/hopper';
+import type { HopperClock } from '@jsprismarine/prismarine/world/hopper';
+import { HopperPass } from '@jsprismarine/prismarine/world/hopperWorld';
 
 const AIR: ContentBlock = { identifier: 'minecraft:air', states: {} };
 const DIMENSION = 'minecraft:overworld';
@@ -62,6 +70,10 @@ interface CircuitState {
     readonly ticks: TickScheduler;
     readonly redstone: ContentRedstoneUpdateHandlers;
     readonly engine: Engine;
+    /** Each hopper's timers, by position, which the world keeps in memory too. */
+    readonly hopperClocks: Map<string, HopperClock>;
+    /** The item entities the circuit dropped, in the order it dropped them. */
+    readonly drops: number[];
 }
 
 /**
@@ -78,6 +90,7 @@ export class ServerCircuit {
     private readonly content: ServerContent;
     private readonly world: ServerWorldAdapter;
     private readonly entityWorld = new TestEntityWorld();
+    private readonly runtime: EntityRuntime;
     private state!: CircuitState;
 
     public constructor() {
@@ -86,12 +99,12 @@ export class ServerCircuit {
             if (content === undefined) throw new Error('the circuit was used before the content build finished');
             return content;
         };
-        const runtime = new EntityRuntime({
+        const runtime = (this.runtime = new EntityRuntime({
             content: lookup,
             world: this.entityWorld.world,
             host: this.entityWorld.host,
             report: () => undefined
-        });
+        }));
         const group = createContentBlockGroup({
             storage: {
                 at: (at) => this.state.blocks.get(keyOf(at)) ?? AIR,
@@ -207,12 +220,19 @@ export class ServerCircuit {
         });
         this.sounds = [];
         this.soundBlocks.length = 0;
+        // The stacks an earlier circuit dropped and no hopper took.
+        this.runtime.store.beginTick();
+        for (const entity of this.runtime.entities().toArray())
+            if (entity.removed === undefined) this.runtime.remove(entity.id, 'parity circuit reset');
+        this.runtime.store.sealTick();
         this.state = {
             blocks: new Map(),
             blockEntities: new Map(),
             ticks: new TickScheduler(),
             redstone,
-            engine
+            engine,
+            hopperClocks: new Map(),
+            drops: []
         };
     }
 
@@ -267,7 +287,78 @@ export class ServerCircuit {
         });
     }
 
-    /** Runs one game tick: the clock, then the block and fluid tick lists, as `WorldSystems.tick` does. */
+    /**
+     * Puts a stack of a Java item in one slot of the container at a position, as `/item replace
+     * block` does, and tells the comparators reading it.
+     */
+    public put(at: ContentPosition, slot: number, javaItem: string, count: number): void {
+        const mapped = javaItemToBedrock(javaItem);
+        if (mapped.kind === 'unknown') throw new Error(`${javaItem} maps to no Bedrock item`);
+        const blocks = this.blocks();
+        const stored = this.state.blocks.get(keyOf(at)) ?? AIR;
+        const size = slotsOf(stored.identifier);
+        const data = blocks.getBlockData(at);
+        const items = Array.from({ length: size }, (_, index) => data?.items?.[index]);
+        items[slot] = {
+            identifier: mapped.bedrock.identifier,
+            count,
+            ...(mapped.bedrock.data === undefined ? {} : { meta: mapped.bedrock.data })
+        };
+        blocks.setBlockData(at, { ...data, items, capacity: size });
+        blocks.notifyNeighbors(at);
+    }
+
+    /** Drops a stack of a Java item lying still at a point, as an item entity. */
+    public drop(at: ContentPosition, javaItem: string, count: number): void {
+        const mapped = javaItemToBedrock(javaItem);
+        if (mapped.kind === 'unknown') throw new Error(`${javaItem} maps to no Bedrock item`);
+        const stack = storedItemDrop({
+            identifier: mapped.bedrock.identifier,
+            count,
+            ...(mapped.bedrock.data === undefined ? {} : { meta: mapped.bedrock.data })
+        });
+        this.runtime.store.beginTick();
+        const entity = this.runtime.droppedItems.spawn(at, { stack });
+        this.runtime.store.sealTick();
+        if (entity === undefined) throw new Error(`no item entity for ${javaItem}`);
+        this.state.drops.push(entity.id);
+    }
+
+    /** The dropped stacks still lying, as the dump spells them: `index item count`, by the order dropped. */
+    public dropsLying(): readonly string[] {
+        return this.state.drops.flatMap((id, index) => {
+            const entity = this.runtime.byId(id);
+            const view = entity === undefined || entity.removed !== undefined ? undefined : itemViewOf(entity);
+            if (view === undefined) return [];
+            const item = itemDropOf(view.stack);
+            return [`${index} ${javaItemIdOf(item.identifier, item.meta) ?? item.identifier} ${item.count}`];
+        });
+    }
+
+    /**
+     * The slots of the container at a position as the dump spells them: Java's `item count` or
+     * empty, joined by commas. A container that was never given a stack has no record and reads
+     * as empty. Undefined for a block that holds no slots.
+     */
+    public contentsAt(at: ContentPosition): string | undefined {
+        const data = this.state.blockEntities.get(keyOf(at));
+        const stored = this.state.blocks.get(keyOf(at)) ?? AIR;
+        const name = stored.identifier.replace(/^[^:]*:/, '');
+        const container = CONTAINER_SLOTS[name] !== undefined || name.endsWith('shulker_box');
+        if (data?.items === undefined && !container) return undefined;
+        const size = data?.capacity ?? data?.items?.length ?? slotsOf(stored.identifier);
+        return Array.from({ length: size }, (_, index) => {
+            const item = data?.items?.[index];
+            if (item === undefined) return '';
+            return `${javaItemIdOf(item.identifier, item.meta) ?? item.identifier} ${item.count}`;
+        }).join(',');
+    }
+
+    /**
+     * Runs one game tick: the clock, then the block and fluid tick lists, as `WorldSystems.tick`
+     * does, then the hoppers in the order their block entities were made, as the world runs them
+     * after its block ticks.
+     */
     public tick(): void {
         this.entityWorld.advance(1);
         const now = this.now();
@@ -285,6 +376,47 @@ export class ServerCircuit {
                 tick: now
             });
         });
+        this.tickHoppers(now);
+    }
+
+    private blocks() {
+        return this.content.world.blockWorld.at(DIMENSION);
+    }
+
+    /** One pass of the world's hopper tick over the hoppers in the circuit. */
+    private tickHoppers(now: number): void {
+        const blocks = this.blocks();
+        const clockAt = (at: ContentPosition): HopperClock => {
+            const key = keyOf(at);
+            let clock = this.state.hopperClocks.get(key);
+            if (clock === undefined) {
+                clock = { cooldown: NO_COOLDOWN_TIME, tickedGameTime: 0 };
+                this.state.hopperClocks.set(key, clock);
+            }
+            return clock;
+        };
+        for (const key of [...this.state.blockEntities.keys()]) {
+            const [x, y, z] = key.split(' ').map(Number);
+            const at = { x: x ?? 0, y: y ?? 0, z: z ?? 0 };
+            const pass = new HopperPass({
+                blocks,
+                content: this.content,
+                gameTime: now,
+                clockAt,
+                itemsNear: (center, radius) => lyingItemsNear(this.runtime, center, radius),
+                takeItem: (id, count) => {
+                    const taken = this.runtime.droppedItems.take(id, count);
+                    return taken === undefined ? undefined : itemDropOf(taken);
+                }
+            });
+            const hopper = pass.hopperAt(at);
+            if (hopper === undefined) continue;
+            // Taking from a dropped stack writes the entity store, which only an open tick may.
+            this.runtime.store.beginTick();
+            pushItemsTick(pass, hopper);
+            this.runtime.store.sealTick();
+            for (const changed of pass.commit()) for (const block of changed.blocks) blocks.notifyNeighbors(block);
+        }
     }
 
     /**

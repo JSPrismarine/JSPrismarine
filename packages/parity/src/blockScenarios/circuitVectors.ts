@@ -51,6 +51,12 @@ const perform = (circuit: ServerCircuit, step: CircuitStep): void => {
         case 'remove':
             circuit.remove(step.at);
             return;
+        case 'put':
+            circuit.put(step.at, step.slot, step.item, step.count);
+            return;
+        case 'drop':
+            circuit.drop(step.at, step.item, step.count);
+            return;
         case 'tick':
             circuit.tick();
             return;
@@ -79,9 +85,10 @@ const misalignment = (vector: CircuitVector, steps: readonly CircuitStep[]): str
     return undefined;
 };
 
-/** What differed in one circuit's replay: its blocks, and the sounds its steps played. */
+/** What differed in one circuit's replay: its blocks, its containers' slots, and the sounds its steps played. */
 interface CircuitReplay {
     readonly blocks: string | undefined;
+    readonly containers: string | undefined;
     readonly sounds: string | undefined;
     /** Whether every block ended where Java's did, whatever happened on the way. */
     readonly settled: boolean;
@@ -126,11 +133,19 @@ const replayCircuit = (vector: CircuitVector): CircuitReplay => {
     const steps = circuitStepsOf(vector);
     const misaligned = misalignment(vector, steps);
     if (misaligned !== undefined) {
-        const replay = { blocks: misaligned, sounds: misaligned, settled: false, sameSounds: false };
+        const replay = {
+            blocks: misaligned,
+            containers: misaligned,
+            sounds: misaligned,
+            settled: false,
+            sameSounds: false
+        };
         replays.set(vector.name, replay);
         return replay;
     }
     const blocks = { first: undefined as string | undefined, differing: 0 };
+    const containers = { first: undefined as string | undefined, differing: 0 };
+    const javaItems = new Map<string, string>();
     const sounds = { first: undefined as string | undefined, differing: 0 };
     let label = '';
     let ticks = 0;
@@ -153,6 +168,20 @@ const replayCircuit = (vector: CircuitVector): CircuitReplay => {
             const actual = circuit.javaStateAt(at) ?? 'an unmapped block';
             return expected === actual ? [] : [`${keyOf(at)} is ${actual}, Java ${expected}`];
         });
+        for (const [at, contents] of Object.entries(frame.items)) javaItems.set(at, contents);
+        const slotDifferences = [...javaItems].flatMap(([key, expected]) => {
+            const [x, y, z] = key.split(' ').map(Number);
+            const actual = circuit.contentsAt({ x: x ?? 0, y: y ?? 0, z: z ?? 0 }) ?? 'no slots';
+            return expected === actual ? [] : [`${key} holds ${actual}, Java ${expected}`];
+        });
+        const lying = circuit.dropsLying().join('; ');
+        const javaLying = frame.drops.join('; ');
+        if (lying !== javaLying)
+            slotDifferences.push(`dropped stacks lying are ${lying || 'none'}, Java ${javaLying || 'none'}`);
+        if (slotDifferences.length > 0) {
+            containers.differing++;
+            containers.first ??= `${when}: ${slotDifferences.slice(0, 2).join('; ')}`;
+        }
         settled = differences.length === 0;
         if (differences.length > 0) {
             blocks.differing++;
@@ -173,6 +202,7 @@ const replayCircuit = (vector: CircuitVector): CircuitReplay => {
         first === undefined ? undefined : `${differing} of ${vector.frames.length} steps differ, first ${first}`;
     const replay = {
         blocks: summary(blocks),
+        containers: summary(containers),
         sounds: summary(sounds),
         settled,
         sameSounds: sortedSounds(allPlayed) === sortedSounds(allJava)
@@ -189,6 +219,15 @@ const PISTON_GAP = {
     kind: 'deferred',
     reason: "The server moves a piston's blocks in the step that powers it, where Java queues a block event for the next tick and leaves moving_piston blocks for two more. Matching it writes Bedrock moving_block entities the client draws, which waits on a capture of BDS's own piston exchange.",
     reference: 'https://github.com/JSPrismarine/JSPrismarine/issues/4039'
+} as const;
+
+/** The containers a hopper does not reach yet, by the circuit that shows each. */
+const HOPPER_CONTAINER_GAP_CIRCUITS: ReadonlySet<string> = new Set(['hopper-decorated-pot']);
+
+const HOPPER_CONTAINER_GAP = {
+    kind: 'deferred',
+    reason: "A hopper treats a decorated pot, a brewing stand, a crafter, a composter, a chiseled bookshelf, a jukebox and a container minecart as no container, where Java's HopperBlockEntity reads each through its own slot rules.",
+    reference: 'https://github.com/JSPrismarine/JSPrismarine/issues/4120'
 } as const;
 
 /**
@@ -209,6 +248,17 @@ export const circuitScenarios: readonly BehaviorScenario<CircuitVector>[] = [
         // Only the timing is deferred: a piston circuit whose blocks end anywhere but where
         // Java's do is a defect of its own.
         classify: (vector) => (movesPiston(vector) && replayCircuit(vector).settled ? PISTON_GAP : undefined)
+    },
+    {
+        name: 'circuit-containers',
+        java: "A container in a circuit holds, game tick by game tick, the slots Java's held with the same blocks set and the same stacks put in or dropped, and the same dropped stacks are left lying: a hopper takes a stack lying on it, through soul sand, a slab or a carpet but not out of a full block, pulls from the container above it and pushes into the one it faces one item every eight ticks, a furnace takes its input from above and its fuel from the side and gives up its result below, a shulker box refuses another shulker box, a double chest fills its right half first, and a powered hopper holds what it has.",
+        reference:
+            "packages/block-behaviors/vectors/26.3/circuit.json, Java's HopperBlockEntity and the containers it reaches run tick by tick against the pinned server jar",
+        subjects: () => circuitVectors.circuits,
+        idOf: (vector) => vector.name,
+        covers: () => undefined,
+        run: (vector) => replayCircuit(vector).containers,
+        classify: (vector) => (HOPPER_CONTAINER_GAP_CIRCUITS.has(vector.name) ? HOPPER_CONTAINER_GAP : undefined)
     },
     {
         name: 'circuit-sounds',
