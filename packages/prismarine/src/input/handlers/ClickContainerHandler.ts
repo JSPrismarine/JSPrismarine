@@ -225,7 +225,7 @@ const takeResult = (
  * uses the station: the enchanting table, the anvil, the grindstone, the loom, a trader, the
  * beacon, the stonecutter and the smithing table each take it by the rule Bedrock's
  * `ItemStackRequest` takes it by, and the cartography table by vanilla's. A click in a lectern's
- * screen moves nothing yet ([#3769](https://github.com/JSPrismarine/JSPrismarine/issues/3769)),
+ * screen moves nothing yet ([#4080](https://github.com/JSPrismarine/JSPrismarine/issues/4080)),
  * and nor does a spectator's, as vanilla's does not.
  *
  * Whatever the click did, the window is shown back as the server holds it, cursor included: the

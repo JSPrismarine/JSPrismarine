@@ -1466,8 +1466,8 @@ export class JavaPresenter implements SessionPresenter {
      * Sends `Open Screen` for a block's window, then the window's slots: the block's or the
      * workstation's own, then the player's main inventory and hotbar, then a station's properties,
      * as vanilla's menu sends its data slots after its contents. A screen `javaScreenOf` has no
-     * Java menu for opens nothing: the lectern
-     * ([#3769](https://github.com/JSPrismarine/JSPrismarine/issues/3769)). A villager's trades
+     * Java menu for opens nothing: the lectern, which holds no book yet
+     * ([#4080](https://github.com/JSPrismarine/JSPrismarine/issues/4080)). A villager's trades
      * open through {@link openTrade}.
      * @javaSee AbstractContainerMenu.sendAllDataToRemote
      */
