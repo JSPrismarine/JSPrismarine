@@ -4837,11 +4837,6 @@
             "reason": "In Java: A client chooses a beacon's effects. For a Java client here: play/serverbound/set_beacon is not read.",
             "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3769"
         },
-        "containers:bundles": {
-            "kind": "deferred",
-            "reason": "In Java: A client chooses the stack a bundle gives out. For a Java client here: play/serverbound/bundle_item_selected is not read.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3769"
-        },
         "hud:tab-list-game-modes": {
             "kind": "deferred",
             "reason": "In Java: A client's tab list shows each player's game mode, latency and display name. For a Java client here: play/clientbound/player_info_update (a player's latency) has no presenter call that sends it; play/clientbound/player_info_update (a player's display name) has no presenter call that sends it.",

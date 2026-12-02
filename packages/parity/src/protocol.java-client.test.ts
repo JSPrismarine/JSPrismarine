@@ -32,6 +32,7 @@ import {
     ContainerSlotStateChanged,
     JavaEntityDataSerializer,
     RenameItem,
+    SelectBundleItem,
     SelectTrade,
     ContainerClick,
     ContainerCloseServerbound,
@@ -1445,7 +1446,14 @@ const BEHAVIORS: readonly Behavior[] = [
         id: 'bundles',
         area: 'containers',
         java: 'A client chooses the stack a bundle gives out.',
-        needs: [read('play/serverbound/bundle_item_selected')]
+        needs: [
+            decoded(
+                SelectBundleItem,
+                'pick a stack in a bundle',
+                { slot: 36, index: 2 },
+                { kind: 'selectBundleItem', slot: 36, index: 2 }
+            )
+        ]
     },
     {
         id: 'recipe-book',
