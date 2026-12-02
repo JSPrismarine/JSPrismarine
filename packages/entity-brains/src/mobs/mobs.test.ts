@@ -38,6 +38,7 @@ import {
     showTradesToPlayer,
     giveGiftToHero,
     jumpOnBed,
+    playTagWithOtherKids,
     poiCompetitorScan,
     tradeWithVillager,
     VILLAGER,
@@ -1600,6 +1601,62 @@ describe('the villager', () => {
             other.first.brain.setMemory(MemoryModuleTypes.POTENTIAL_JOB_SITE, site(other.world));
             yieldJobSite(villagerProfession(undefined), 0.5).tryStart(other.first.body.context, 0);
             expect(other.first.brain.hasMemoryValue(MemoryModuleTypes.POTENTIAL_JOB_SITE)).toBe(true);
+        });
+    });
+
+    describe('playing tag', () => {
+        const baby = (world: TestWorld, x: number) =>
+            spawn(VILLAGER_BRAIN, {
+                world,
+                position: { x, y: 64, z: 0 },
+                entity: { baby: true },
+                brain: { baby: true }
+            });
+
+        it('chases the friend with the fewest chasers', () => {
+            const world = new TestWorld({ gameTime: 1000 });
+            const [me, chaser, chased, idle] = [baby(world, 0), baby(world, 2), baby(world, 4), baby(world, 6)];
+            chaser.brain.setMemory(MemoryModuleTypes.INTERACTION_TARGET, chased.body);
+            me.brain.setMemory(MemoryModuleTypes.VISIBLE_VILLAGER_BABIES, [idle.body, chaser.body, chased.body]);
+
+            expect(playTagWithOtherKids().tryStart(me.body.context, world.gameTime())).toBe(true);
+            expect(me.brain.getMemory(MemoryModuleTypes.INTERACTION_TARGET)).toBe(chased.body);
+            const walk = me.brain.getMemory(MemoryModuleTypes.WALK_TARGET);
+            expect(walk?.target.entity).toBe(chased.body);
+            expect(walk?.speedModifier).toBe(0.6);
+            expect(walk?.closeEnoughDist).toBe(1);
+        });
+
+        it('chases any friend when nobody is being chased', () => {
+            const world = new TestWorld({ gameTime: 1000 });
+            const [me, first, second] = [baby(world, 0), baby(world, 2), baby(world, 4)];
+            me.brain.setMemory(MemoryModuleTypes.VISIBLE_VILLAGER_BABIES, [first.body, second.body]);
+
+            playTagWithOtherKids().tryStart(me.body.context, world.gameTime());
+            expect(me.brain.getMemory(MemoryModuleTypes.INTERACTION_TARGET)).toBe(first.body);
+        });
+
+        it('runs from a chaser only to a spot inside the village', () => {
+            const world = new TestWorld({ gameTime: 1000 });
+            const [me, chaser] = [baby(world, 0), baby(world, 2)];
+            chaser.brain.setMemory(MemoryModuleTypes.INTERACTION_TARGET, me.body);
+            me.brain.setMemory(MemoryModuleTypes.VISIBLE_VILLAGER_BABIES, [chaser.body]);
+            world.nextRandomPos = { x: 40.5, y: 64, z: 0.5 };
+
+            // No village around the spot: the baby still counts as playing, but stays put.
+            expect(playTagWithOtherKids().tryStart(me.body.context, world.gameTime())).toBe(true);
+            expect(me.brain.hasMemoryValue(MemoryModuleTypes.WALK_TARGET)).toBe(false);
+            expect(me.brain.hasMemoryValue(MemoryModuleTypes.INTERACTION_TARGET)).toBe(false);
+
+            // A bed three chunk sections away is too far; one in the next section makes it a village.
+            world.addPoi({ x: 80, y: 64, z: 0 }, 'minecraft:home');
+            playTagWithOtherKids().tryStart(me.body.context, world.gameTime());
+            expect(me.brain.hasMemoryValue(MemoryModuleTypes.WALK_TARGET)).toBe(false);
+            world.addPoi({ x: 50, y: 64, z: 0 }, 'minecraft:home');
+            playTagWithOtherKids().tryStart(me.body.context, world.gameTime());
+            const walk = me.brain.getMemory(MemoryModuleTypes.WALK_TARGET);
+            expect(walk?.target.currentPosition()).toEqual({ x: 40.5, y: 64, z: 0.5 });
+            expect(walk?.closeEnoughDist).toBe(0);
         });
     });
 

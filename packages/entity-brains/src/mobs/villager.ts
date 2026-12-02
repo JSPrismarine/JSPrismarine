@@ -51,7 +51,7 @@ import {
     VillagerBabiesSensor,
     VillagerHostilesSensor
 } from '../sensing/sensors.js';
-import type { BlockPos, BrainContext, BrainMob, BrainWorld, VillagerRaidEffect } from '../world.js';
+import type { BlockPos, BrainContext, BrainEntity, BrainMob, BrainWorld, VillagerRaidEffect } from '../world.js';
 import {
     blockContaining,
     blockKey,
@@ -1331,12 +1331,121 @@ export function jumpOnBed(speedModifier: number): BehaviorControl {
     );
 }
 
+/**
+ * Whether a point of interest type marks a village: a job site, a bed or a meeting point. Java's
+ * `PoiTypeTags.VILLAGE`, which the vanilla datapack fills with `#acquirable_job_site`,
+ * `minecraft:home` and `minecraft:meeting`.
+ * @javaSee PoiTypeTags.VILLAGE
+ */
+const isVillagePoi = (type: string): boolean =>
+    type === 'minecraft:home' || type === 'minecraft:meeting' || JOB_SITE_POI_TYPES.includes(type);
+
+/**
+ * The farthest a block can be from a block in a chunk section next to its own: three axes of 32
+ * blocks, rounded up.
+ */
+const NEIGHBOR_SECTION_REACH = Math.ceil(Math.sqrt(3) * 32);
+
+/** The chunk section a block lies in, on one axis. */
+const sectionOf = (coordinate: number): number => coordinate >> 4;
+
+/**
+ * Java's `ServerLevel.isVillage(BlockPos)`: whether a village point of interest lies in the
+ * position's chunk section or one of the 26 around it. Java keeps each section's distance to the
+ * nearest village in `PoiManager`'s section tracker and asks for one or less; this finds the same
+ * sections from the points of interest themselves.
+ * @javaSee ServerLevel.isVillage(Lnet/minecraft/core/BlockPos;)Z
+ * @javaSee PoiManager.sectionsToVillage
+ */
+export function isVillage(world: BrainWorld, pos: BlockPos): boolean {
+    return world
+        .pointsOfInterest(pos, NEIGHBOR_SECTION_REACH, isVillagePoi)
+        .some(
+            (poi) =>
+                Math.abs(sectionOf(poi.pos.x) - sectionOf(pos.x)) <= 1 &&
+                Math.abs(sectionOf(poi.pos.y) - sectionOf(pos.y)) <= 1 &&
+                Math.abs(sectionOf(poi.pos.z) - sectionOf(pos.z)) <= 1
+        );
+}
+
+/** The numbers `PlayTagWithOtherKids` works to. */
+const PLAY_TAG = {
+    /** A tenth of the time it is asked, `nextInt(10) == 0`. */
+    chance: 10,
+    speedModifier: 0.6,
+    /** A friend with more chasers than this is left alone. */
+    maxChasers: 5,
+    /** Draws for a spot in the village to run to, `LandRandomPos.getPos(mob, 20, 8)`. */
+    fleeAttempts: 10,
+    fleeXzRange: 20,
+    fleeYRange: 8
+} as const;
+
+/**
+ * Java's `PlayTagWithOtherKids`: one time in ten, a baby villager joins a game of tag with the
+ * babies it sees. A baby somebody chases runs to a random spot that is still in the village. One
+ * nobody chases runs after the friend with the fewest chasers, up to five, or else after any
+ * friend.
+ *
+ * Java counts chasers in a `HashMap` keyed by entity, so among friends with as few chasers its
+ * pick follows identity hash codes; this takes the first such friend it sees.
+ * @javaSource PlayTagWithOtherKids.create
+ */
+export function playTagWithOtherKids(): BehaviorControl {
+    const interactionTarget = (world: BrainWorld, kid: BrainEntity): BrainEntity | undefined =>
+        world.brainMobOf?.(kid)?.brain.getMemory(MemoryModuleTypes.INTERACTION_TARGET);
+    return behavior('PlayTagWithOtherKids')
+        .present(MemoryModuleTypes.VISIBLE_VILLAGER_BABIES)
+        .absent(MemoryModuleTypes.WALK_TARGET)
+        .registered(MemoryModuleTypes.LOOK_TARGET)
+        .registered(MemoryModuleTypes.INTERACTION_TARGET)
+        .build((context, babies, walk, look, interaction) => {
+            const { world, body } = context;
+            if (world.randomInt(PLAY_TAG.chance) !== 0) return false;
+            const friends = babies.get();
+            const chaseKid = (kid: BrainEntity): void => {
+                interaction.set(kid);
+                look.set(entityTracker(kid));
+                walk.set(walkTarget(entityTracker(kid), PLAY_TAG.speedModifier, 1));
+            };
+            if (friends.some((friend) => interactionTarget(world, friend)?.id === body.id)) {
+                for (let attempt = 0; attempt < PLAY_TAG.fleeAttempts; attempt++) {
+                    const spot = world.randomPos(body, {
+                        xzRange: PLAY_TAG.fleeXzRange,
+                        yRange: PLAY_TAG.fleeYRange,
+                        medium: 'land'
+                    });
+                    if (spot !== undefined && isVillage(world, blockContaining(spot))) {
+                        walk.set(walkTarget(spot, PLAY_TAG.speedModifier, 0));
+                        break;
+                    }
+                }
+                return true;
+            }
+            const chasers = new Map<string, { kid: BrainEntity; count: number }>();
+            for (const friend of friends) {
+                const chased = interactionTarget(world, friend);
+                if (chased === undefined) continue;
+                const entry = chasers.get(chased.id);
+                if (entry === undefined) chasers.set(chased.id, { kid: chased, count: 1 });
+                else entry.count++;
+            }
+            const beingChased = [...chasers.values()]
+                .sort((a, b) => a.count - b.count)
+                .find((entry) => entry.count > 0 && entry.count <= PLAY_TAG.maxChasers);
+            const [anyFriend] = friends;
+            const kid = beingChased?.kid ?? anyFriend;
+            if (kid !== undefined) chaseKid(kid);
+            return true;
+        });
+}
+
 /** Java's `getPlayPackage`, the baby villager's whole day. */
 export function playPackage(speedModifier: number): readonly PrioritizedBehavior[] {
     return [
         [0, moveToTargetSink({ minDuration: 80, maxDuration: 120 })],
         fullLookBehavior(),
-        [5, timedState('PlayTagWithOtherKids', 1)],
+        [5, playTagWithOtherKids()],
         [
             5,
             new RunOne(

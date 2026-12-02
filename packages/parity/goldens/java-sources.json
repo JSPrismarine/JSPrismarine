@@ -834,6 +834,7 @@
         "PlayerAdvancements.flushDirty": "net/minecraft/server/PlayerAdvancements.flushDirty(Lnet/minecraft/server/level/ServerPlayer;Z)V",
         "PlayerAdvancements.setSelectedTab": "net/minecraft/server/PlayerAdvancements.setSelectedTab(Lnet/minecraft/advancements/AdvancementHolder;)V",
         "PlayerList.respawn": "net/minecraft/server/players/PlayerList.respawn(Lnet/minecraft/server/level/ServerPlayer;ZLnet/minecraft/world/entity/Entity$RemovalReason;)Lnet/minecraft/server/level/ServerPlayer;",
+        "PlayTagWithOtherKids.create": "net/minecraft/world/entity/ai/behavior/PlayTagWithOtherKids.create()Lnet/minecraft/world/entity/ai/behavior/BehaviorControl;",
         "PoiCompetitorScan.competesForSameJobsite": "net/minecraft/world/entity/ai/behavior/PoiCompetitorScan.competesForSameJobsite(Lnet/minecraft/core/GlobalPos;Lnet/minecraft/core/Holder;Lnet/minecraft/world/entity/npc/villager/Villager;)Z",
         "PoiCompetitorScan.create": "net/minecraft/world/entity/ai/behavior/PoiCompetitorScan.create()Lnet/minecraft/world/entity/ai/behavior/BehaviorControl;",
         "PoiCompetitorScan.selectWinner": "net/minecraft/world/entity/ai/behavior/PoiCompetitorScan.selectWinner(Lnet/minecraft/world/entity/npc/villager/Villager;Lnet/minecraft/world/entity/npc/villager/Villager;)Lnet/minecraft/world/entity/npc/villager/Villager;",
@@ -2335,6 +2336,9 @@
         },
         "net/minecraft/world/entity/ai/behavior/MoveToTargetSink.tryComputePath(Lnet/minecraft/world/entity/Mob;Lnet/minecraft/world/entity/ai/memory/WalkTarget;J)Z": {
             "26.3": "sha256:ab1e4abc39792cff268e15053f8962a1ccf52c14eef9f370a60e5de677cb3936"
+        },
+        "net/minecraft/world/entity/ai/behavior/PlayTagWithOtherKids.create()Lnet/minecraft/world/entity/ai/behavior/BehaviorControl;": {
+            "26.3": "sha256:da3fd359ad3f62d814a1b06a04846211370fd6d14ab188b476e2f1da7d71eb78"
         },
         "net/minecraft/world/entity/ai/behavior/PoiCompetitorScan.competesForSameJobsite(Lnet/minecraft/core/GlobalPos;Lnet/minecraft/core/Holder;Lnet/minecraft/world/entity/npc/villager/Villager;)Z": {
             "26.3": "sha256:6de6522bf42e6c592c867322c69b4300459803f244f3422190e549525b383136"

@@ -1,11 +1,16 @@
 import type { EntityPosition } from '@jsprismarine/entities';
 import { MemoryModuleTypes } from '@jsprismarine/entity-brains';
-import { jumpOnBed, poiCompetitorScan, setClosestHomeAsWalkTarget } from '@jsprismarine/entity-brains/mobs/villager';
+import {
+    jumpOnBed,
+    playTagWithOtherKids,
+    poiCompetitorScan,
+    setClosestHomeAsWalkTarget
+} from '@jsprismarine/entity-brains/mobs/villager';
 import { isBedOccupied } from '@jsprismarine/prismarine/entity/data/bedSleep';
 import { brainMobOf } from '@jsprismarine/prismarine/entity/data/brainWorld';
 
 import type { BehaviorScenario } from '../behaviorScenarios.ts';
-import { serverContent } from '../serverStack.ts';
+import { serverContent, varyingRealStack } from '../serverStack.ts';
 import { javaBrainActivities } from './javaEntityCode.ts';
 import { SANDBOX_ORIGIN, inSandbox } from './sandbox.ts';
 import type { EntitySubject } from './subjects.ts';
@@ -242,6 +247,66 @@ export const brainScenarios: readonly BehaviorScenario<EntitySubject>[] = [
                     runtime.remove(baby.id, 'parity brain scenario is done with the baby villager');
                 }
             })
+    },
+    {
+        name: 'villager-plays-tag',
+        java: 'A baby villager playing tag runs after the friend another baby already chases.',
+        reference: 'Java PlayTagWithOtherKids.create, in VillagerGoalPackages.getPlayPackage',
+        subjects: () => {
+            const villager = mappedEntity('minecraft:villager', 'play');
+            return villager === undefined ? [] : [villager];
+        },
+        idOf: (subject) => `${subject.javaId}/plays-tag`,
+        covers: (subject) => subject.javaId,
+        aspects: () => ['java-activity:play'],
+        run: (subject) =>
+            inSandbox(
+                subject.bedrock,
+                'air',
+                ({ stack }) => {
+                    const { runtime, world } = stack;
+                    const spawned = [1, 2, 3].map((dx) =>
+                        // `entity_born` is the villager's breeding event, which adds the baby group.
+                        runtime.spawn(
+                            subject.bedrock,
+                            { ...SANDBOX_ORIGIN, x: SANDBOX_ORIGIN.x + dx },
+                            { event: 'minecraft:entity_born' }
+                        )
+                    );
+                    try {
+                        const [me, chaser, chased] = spawned;
+                        if (me === undefined || chaser === undefined || chased === undefined)
+                            return 'the server spawned no baby villagers';
+                        if (me.brain === undefined || chaser.brain === undefined)
+                            return 'a baby villager runs no brain';
+                        const brainWorld = runtime.brainWorld();
+                        const view = (entity: typeof me) => brainWorld.entityById?.(String(entity.id));
+                        const chasedView = view(chased);
+                        const chaserView = view(chaser);
+                        if (chasedView === undefined || chaserView === undefined)
+                            return "the playing baby's brain cannot see its friends";
+                        chaser.brain.setMemory(MemoryModuleTypes.INTERACTION_TARGET, chasedView);
+                        const brain = me.brain;
+                        const context = { world: brainWorld, body: brainMobOf(me, brain, runtime) };
+                        const play = playTagWithOtherKids();
+                        // Java plays one time in ten it is asked, so the row draws from a world random that varies.
+                        for (let attempt = 0; attempt < 200; attempt++) {
+                            brain.setMemory(MemoryModuleTypes.VISIBLE_VILLAGER_BABIES, [chaserView, chasedView]);
+                            brain.eraseMemory(MemoryModuleTypes.WALK_TARGET);
+                            if (play.tryStart(context, world.world.level.gameTime())) break;
+                        }
+                        return brain.getMemory(MemoryModuleTypes.INTERACTION_TARGET)?.id === chasedView.id &&
+                            brain.getMemory(MemoryModuleTypes.WALK_TARGET)?.target.entity?.id === chasedView.id
+                            ? undefined
+                            : 'the baby villager did not run after the chased friend';
+                    } finally {
+                        for (const baby of spawned)
+                            if (baby !== undefined)
+                                runtime.remove(baby.id, 'parity brain scenario is done with the baby villager');
+                    }
+                },
+                { stack: varyingRealStack() }
+            )
     },
     {
         name: 'villager-job-site-contest',
