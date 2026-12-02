@@ -101,6 +101,12 @@ describe('Java wire types', () => {
         expect(textComponent.read(new BinaryStream(Buffer.from(bytes)))).toEqual(text);
     });
 
+    it("writes a translation's fallback, the text a client without the key shows, and reads it back", () => {
+        const text = { translate: 'example.greeting', with: ['Steve'], fallback: 'Hello, %s' };
+
+        expect(textComponent.read(new BinaryStream(Buffer.from(bytesOf(textComponent, text))))).toEqual(text);
+    });
+
     describe('LpVec3', () => {
         it('writes the zero vector, and one too small to tell from it, as one zero byte', () => {
             expect(bytesOf(lpVec3, { x: 0, y: 0, z: 0 })).toEqual([0]);
