@@ -226,6 +226,11 @@ export interface IndexSource extends Omit<MarkdownSite, 'outDir'> {
     overviewGroups: (section: DocSection) => OverviewGroup[] | undefined;
     /** When a page's source last changed, in milliseconds, for a dated section's page that gives no date. */
     updatedAt: (page: string) => number | undefined;
+    /**
+     * Data files the build publishes for a page, such as the benchmark figures as CSV and JSON,
+     * listed right after the page. Absent, or empty for a page, lists none.
+     */
+    dataFiles?: (page: string) => readonly IndexLink[];
 }
 
 /** A dated record's age, for a page in a section marked `dated`: the date it gives, its status, or its last change. */
@@ -268,7 +273,8 @@ export function llmsIndex(source: IndexSource): LlmsIndex {
                 link,
                 note: label && summary ? `${label}. ${summary}` : label || summary,
                 page
-            }
+            },
+            ...(source.dataFiles?.(page) ?? [])
         ];
     };
 

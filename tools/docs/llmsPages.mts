@@ -16,6 +16,8 @@ import {
     trackerProgressTotal
 } from '../../packages/parity/src/dashboard/trackerProgress.ts';
 import { jspBuild } from '../server-benchmark/src/results.mts';
+import { BENCHMARK_FILES } from './site/.vitepress/theme/benchmarkCopy.ts';
+import type { IndexLink } from './llms.mts';
 import { BASELINE, METRICS } from '../server-benchmark/src/summary.mts';
 import {
     type ChangelogRelease,
@@ -220,6 +222,20 @@ export function parityMarkdown(summary: TrackerSummary, { description }: { descr
         .concat('\n');
 }
 
+/** The benchmark data files as `/llms.txt` lists them, under the Benchmarks page. */
+export const benchmarkDataLinks: readonly IndexLink[] = [
+    {
+        title: 'Benchmark figures as CSV',
+        link: BENCHMARK_FILES.csv,
+        note: 'One row per world, server and figure: the median, the lowest and highest round, the unit and every round.'
+    },
+    {
+        title: 'Benchmark figures as JSON',
+        link: BENCHMARK_FILES.json,
+        note: 'The same rows with what each figure measures, the builds and machine that ran, and the history of every change.'
+    }
+];
+
 /** A benchmark figure as the copy prints it: four significant digits, or a dash for none. */
 const figure = (value: number | null) => (value === null ? '–' : String(Number(value.toPrecision(4))));
 
@@ -260,6 +276,7 @@ export function benchmarksMarkdown(
     return [
         '# Benchmarks',
         description,
+        `The figures are also published as [CSV](${BENCHMARK_FILES.csv}) and [JSON](${BENCHMARK_FILES.json}); the JSON adds what each figure measures, its unit and the history.`,
         `The newest run, from ${results.startedAt.slice(0, 10)}: ${summary.quietRounds} of ${summary.rounds} rounds stayed at or under a one minute load of ${results.quietLoadLimit}, so the run is ${summary.quiet ? 'quiet' : 'indicative'}. Wall clock figures move with everything else on the machine and are indicative either way. Its raw data is [\`${file}\`](${repositoryUrl}/blob/master/${file}).`,
         ...scenarios
     ]

@@ -9,7 +9,10 @@ import { megaMenus } from './menus.mts';
 import { overviewGroups } from './overviewGroups.mts';
 import { siteIconHead } from '../../brand-assets.mts';
 import { markdownHeaders, markdownPages, writeLlmsFiles, writeMarkdownPages } from '../../llms.mts';
-import { loadGeneratedCopies } from '../../llmsPages.mts';
+import { writeBenchmarkFiles } from '../../benchmarkFiles.mts';
+import { BENCHMARK_FILES } from './theme/benchmarkCopy.ts';
+import { benchmarkDataLinks, loadGeneratedCopies } from '../../llmsPages.mts';
+import { readBenchmarkPage } from '../benchmarks.data.mts';
 import { loadProject } from '../../project.mts';
 import { updateFeedRedirects } from '../../updateFeed.mts';
 import { isStagedPage, pageSource, pageUrl, sections, sourceUpdatedAt } from '../../sections.mts';
@@ -141,6 +144,11 @@ export default defineConfig({
             siteUrl,
             generated: generatedCopies(siteConfig.srcDir)
         };
+        const benchmarks = readBenchmarkPage();
+        if (benchmarks !== null) {
+            const written = writeBenchmarkFiles(benchmarks, { outDir: siteConfig.outDir, siteUrl, repositoryUrl });
+            console.log(`Benchmark data: ${written.csvBytes} bytes of CSV, ${written.jsonBytes} bytes of JSON.`);
+        }
         const markdownPages = writeMarkdownPages(site);
         console.log(`Markdown copies: ${markdownPages} pages.`);
         const llms = writeLlmsFiles({
@@ -152,7 +160,8 @@ export default defineConfig({
             sectionLinks: (section) => sidebarLinks(sidebar[`/${section.dir}/`] ?? []),
             overviewGroups: (section) =>
                 cardPages.has(`${section.dir}/index.md`) ? overviewGroups(section.dir) : undefined,
-            updatedAt: sourceUpdatedAt
+            updatedAt: sourceUpdatedAt,
+            dataFiles: (page) => (page === 'benchmarks.md' && benchmarks !== null ? benchmarkDataLinks : [])
         });
         console.log(`llms.txt: ${llms.links} links; llms-full.txt: ${llms.fullTextBytes} bytes.`);
         // Crawlers find the sitemap through robots.txt. Cloudflare adds its managed content signals to
@@ -174,7 +183,14 @@ export default defineConfig({
                 'https://:deployment.:project.pages.dev/*',
                 '  X-Robots-Tag: noindex',
                 '',
-                ...markdownHeaders
+                ...markdownHeaders,
+                // The benchmark figures are for tools and models as much as people, so any origin may fetch them.
+                ...Object.values(BENCHMARK_FILES).flatMap((file) => [
+                    file,
+                    '  Access-Control-Allow-Origin: *',
+                    ...(file.endsWith('.csv') ? ['  Content-Type: text/csv; charset=utf-8'] : []),
+                    ''
+                ])
             ].join('\n')
         );
         writeFileSync(path.join(siteConfig.outDir, '_redirects'), updateFeedRedirects());
@@ -219,6 +235,27 @@ export default defineConfig({
                               rel: 'alternate',
                               type: 'text/markdown',
                               href: new URL(pageData.relativePath, siteUrl).href
+                          }
+                      ] satisfies HeadConfig
+                  ]
+                : []),
+            // The benchmark page names its figures' data files, which the build writes beside it.
+            ...(pageData.relativePath === 'benchmarks.md'
+                ? [
+                      [
+                          'link',
+                          {
+                              rel: 'alternate',
+                              type: 'text/csv',
+                              href: new URL(BENCHMARK_FILES.csv.slice(1), siteUrl).href
+                          }
+                      ] satisfies HeadConfig,
+                      [
+                          'link',
+                          {
+                              rel: 'alternate',
+                              type: 'application/json',
+                              href: new URL(BENCHMARK_FILES.json.slice(1), siteUrl).href
                           }
                       ] satisfies HeadConfig
                   ]
