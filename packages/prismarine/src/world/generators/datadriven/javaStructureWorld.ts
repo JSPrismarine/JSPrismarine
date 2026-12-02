@@ -55,6 +55,8 @@ export interface StructureLevel {
 export interface StructureWriter {
     /** The level the structure was laid out against, for a piece that settles as it writes. */
     readonly level: StructureLevel;
+    /** The world seed, which a `capped` processor forks its draws from. Absent in a test. */
+    readonly seed?: bigint;
     /** The state already at a position. */
     blockAt(x: number, y: number, z: number): BlockState;
     /** Writes a Java state. Returns whether it landed. */
@@ -75,6 +77,16 @@ export interface StructureWriter {
     heightAt(heightmap: HeightmapType, x: number, z: number): number;
     /** Whether a block identifier is in a Java block tag. */
     hasTag(identifier: string, tag: string): boolean;
+    /**
+     * Runs a placed feature from a position, the way a jigsaw feature element grows a village's
+     * trees and hay bales. The feature writes where any feature may, which reaches past the
+     * chunk the piece is placed in.
+     *
+     * Absent from a writer that has no features to run, such as a test's.
+     *
+     * @returns Whether the feature placed anything.
+     */
+    placeFeature?(feature: string, x: number, y: number, z: number): boolean;
 }
 
 /** One part of a structure: a box and the blocks it writes inside it. */

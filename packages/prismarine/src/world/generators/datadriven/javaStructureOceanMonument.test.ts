@@ -82,7 +82,8 @@ const contextOf = (seed: number, chunkX = 2, chunkZ = -3): StructureBuildContext
         processors: () => [],
         javaBlockOf: () => undefined
     },
-    pool: () => undefined
+    pool: () => undefined,
+    startRandom: () => createLegacyRandom(0)
 });
 
 /** A seed whose monument comes out facing differently from {@link SEED}. */

@@ -123,6 +123,7 @@ export const placeJavaTemplate = (
             : applyProcessors(ownCompounds(transformed.template, javaBlocks), processors, {
                   origin: [origin.x, origin.y, origin.z],
                   random: createLegacyRandom(seedOf(seed, origin)),
+                  seed,
                   placement,
                   blockAt: ([x, y, z]) => bedrockStateOf(target.blockAt(x, y, z)),
                   heightAt: (heightmap, x, z) => target.heightAt(heightmapOf(heightmap), x, z),

@@ -194,7 +194,8 @@ const contextOf = (store: StructureTemplateStore, seed: number, level = levelOf(
     random: createLegacyRandom(seed),
     level,
     templates: store,
-    pool: () => undefined
+    pool: () => undefined,
+    startRandom: () => createLegacyRandom(0)
 });
 
 /** One mansion laid out, with its deferred pieces assembled once. */

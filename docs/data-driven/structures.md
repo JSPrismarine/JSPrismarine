@@ -112,11 +112,9 @@ affects.
 which runs once per chunk the structure covers and draws from that chunk's own random. A beached
 shipwreck therefore draws its sink depth separately in each chunk and can end up sheared along a
 chunk border. These settle while they are laid out, so the whole of a structure lands at one
-height.
-
-**The jigsaw free space is a list of boxes.** Java's is a voxel shape, which accepts a few
-placements a box rejects. `placement_priority`, which only the trial chambers use, does not
-reorder the placement queue.
+height. A desert pyramid, a jungle temple and a swamp hut settle the way Java settles them in the
+first chunk that places them, taking the chunk the structure starts in as that first chunk,
+because which chunk Java decorates first depends on the order chunks were requested in.
 
 **A stronghold's biome search breaks climate ties by tree order.** Java moves each of the 128
 ring positions to a chunk whose biome is in `stronghold_biased_to`, picked by a draw over the
@@ -137,6 +135,13 @@ border gets two patterns. Those draws happen once here, after every draw Java ma
 the monument out, so the floor plan is unchanged and the room is whole.
 
 ## Comparing the output
+
+The `worldgen.structure-blocks` parity family compares the blocks each structure places with the
+chunks Java's own dedicated server generated for seed 1234: five villages, a pillager outpost, two
+abandoned camps, the scattered temples, ruins, wrecks and three Nether fossils.
+`pnpm --filter @jsprismarine/parity run capture:java-structure-blocks` writes the capture,
+`goldens/java-structure-blocks.json`, and each kind of block a structure places is a row. The rows
+that still differ are recorded in `goldens/behavior-gaps.json` against the issues that track them.
 
 `DataDrivenGenerator.structureStartsAt(chunkX, chunkZ, seed)` answers the starts that reach into
 a chunk without generating it. A start carries the structure identifier, the set that offered the

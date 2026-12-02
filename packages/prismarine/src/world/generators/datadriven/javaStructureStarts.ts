@@ -17,7 +17,7 @@
 import { performance } from 'node:perf_hooks';
 
 import type { DecorationStep } from '@jsprismarine/features';
-import { DECORATION_STEPS } from '@jsprismarine/features';
+import { DECORATION_STEPS, WorldgenRandom } from '@jsprismarine/features';
 import type {
     BoundingBox,
     ChunkPosition,
@@ -48,6 +48,7 @@ import {
     structureAttemptsAt
 } from './javaStructurePlacement';
 import { structureRandomSeed } from './javaStructurePlacement';
+import { asStructureRandom } from './javaStructureRandom';
 import type { StructureTemplateStore } from './javaStructureTemplatePiece';
 import type { StructureLevel, StructurePiece, StructurePiecePlan } from './javaStructureWorld';
 import {
@@ -106,6 +107,15 @@ export interface StructureBuildContext {
     readonly templates: StructureTemplateStore;
     /** Resolves a `worldgen/template_pool` identifier, parsed once and kept. */
     readonly pool: (identifier: string) => TemplatePool | undefined;
+    /**
+     * The stream the start chunk's decoration hands this structure's pieces, freshly seeded.
+     *
+     * A piece that settles itself the first time it is placed, as a desert pyramid sinks into
+     * the sand, decides from that first chunk's random in Java. Which chunk Java decorates first
+     * depends on the order they were requested in; this server takes the chunk the structure
+     * starts in, so the answer is the same every time.
+     */
+    readonly startRandom: () => RandomSource;
     /**
      * The biomes a `worldgen/biome` tag holds, given without its `#`. A builder whose Java
      * structure checks a biome tag reads it here; without it, as in a test with no registries,
@@ -724,6 +734,7 @@ export class StructureStartSource {
             level: this.options.level,
             templates: this.options.templates,
             pool: (identifier) => this.poolAt(identifier),
+            startRandom: () => this.decorationRandom(structure, definition, chunkX, chunkZ),
             biomeTag: this.biomeTag
         });
         if (layout === undefined) return null;
@@ -753,6 +764,28 @@ export class StructureStartSource {
                 z: chunkZ * 16 + named.set.placement.locateOffset[2]
             }
         };
+    }
+
+    /**
+     * The random the decoration of a chunk seeds for one structure before placing its pieces,
+     * which is `ChunkGenerator.applyBiomeDecoration`'s `setFeatureSeed` for the structure's index
+     * in its step.
+     */
+    private decorationRandom(
+        structure: string,
+        definition: Record<string, unknown>,
+        chunkX: number,
+        chunkZ: number
+    ): RandomSource {
+        const step = stepOf(definition.step);
+        const random = new WorldgenRandom();
+        const populationSeed = random.setDecorationSeed(this.options.seed, chunkX * 16, chunkZ * 16);
+        random.setFeatureSeed(
+            populationSeed,
+            this.structuresInStep(step).indexOf(structure),
+            DECORATION_STEPS.indexOf(step)
+        );
+        return asStructureRandom(random);
     }
 
     /** Java's `isValidBiome`: the biome at the generation point, read at quart resolution. */

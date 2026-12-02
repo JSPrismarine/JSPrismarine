@@ -138,6 +138,9 @@ export const buildShipwreck: StructureBuilder = (context): StructureLayout | und
                 store: context.templates,
                 template,
                 position: [corner[0], y, corner[2]],
+                // Java's template sits at the chunk corner and turns about its pivot, and the
+                // wood a wreck is built of is drawn from where it sits.
+                javaPosition: [context.chunkX * 16, y, context.chunkZ * 16],
                 placement,
                 // Java's ShipwreckPiece uses STRUCTURE_AND_AIR, leaving the water or shore
                 // terrain under the template's air blocks in place.
@@ -197,7 +200,6 @@ const IGLOO_OFFSETS: Readonly<Record<string, TemplatePosition>> = {
  */
 export const buildIgloo: StructureBuilder = (context): StructureLayout | undefined => {
     const middle = chunkMiddle(context.chunkX, context.chunkZ);
-    const surface = context.level.baseHeight(middle.x, middle.z, 'WORLD_SURFACE_WG');
 
     return {
         origin: {
@@ -216,36 +218,63 @@ export const buildIgloo: StructureBuilder = (context): StructureLayout | undefin
                 for (let rung = 0; rung < depth - 1; rung++) shaft.push({ name: 'middle', down: rung * 3 });
             }
 
-            // Java settles each piece in its own `postProcess` call; settling once here keeps the
-            // dome and the shaft under it at the same height whichever chunk writes them.
-            const lift = surface - IGLOO_LAYOUT_Y - 1;
             return [...shaft, { name: 'top', down: 0 }].flatMap(({ name, down }) =>
-                iglooPiece(context, name, corner, rotation, down, lift)
+                iglooPiece(context, name, corner, rotation, down)
             );
         }
     };
 };
 
+/**
+ * Java's `StructureTemplate.transform` of a position about a pivot, for a rotation alone.
+ *
+ * @javaSource StructureTemplate.transform(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/Mirror;Lnet/minecraft/world/level/block/Rotation;Lnet/minecraft/core/BlockPos;)Lnet/minecraft/core/BlockPos;
+ */
+const turnedAbout = (
+    [x, y, z]: TemplatePosition,
+    rotation: Rotation,
+    [pivotX, , pivotZ]: TemplatePosition
+): TemplatePosition => {
+    switch (rotation) {
+        case 'clockwise_90':
+            return [pivotX + pivotZ - z, y, pivotZ - pivotX + x];
+        case 'counterclockwise_90':
+            return [pivotX - pivotZ + z, y, pivotX + pivotZ - x];
+        case 'clockwise_180':
+            return [pivotX + pivotX - x, y, pivotZ + pivotZ - z];
+        case 'none':
+            return [x, y, z];
+    }
+};
+
+/**
+ * One igloo piece, settled the way Java's `IglooPiece.postProcess` settles it: on the surface of
+ * one column of its own, three blocks in from its template's corner and turned with it.
+ *
+ * Each piece reads its own column, so on a slope Java's basement can sit at another height than
+ * the dome above it, and this server's does too.
+ *
+ * @javaSource IglooPieces$IglooPiece.postProcess
+ */
 const iglooPiece = (
     context: StructureBuildContext,
     name: string,
     corner: TemplatePosition,
     rotation: Rotation,
-    down: number,
-    lift: number
+    down: number
 ): StructurePiece[] => {
     const template = `minecraft:igloo/${name}`;
     const base = context.templates.template(template);
     if (base === undefined) return [];
 
     const offset = IGLOO_OFFSETS[name] ?? [0, 0, 0];
+    const pivot = IGLOO_PIVOTS[name] ?? [0, 0, 0];
     const placement: Placement = { rotation };
-    const position = pivotedCorner(
-        [corner[0] + offset[0], corner[1] + offset[1] - down + lift, corner[2] + offset[2]],
-        base.size,
-        placement,
-        IGLOO_PIVOTS[name] ?? [0, 0, 0]
-    );
+    const origin: TemplatePosition = [corner[0] + offset[0], corner[1] + offset[1] - down, corner[2] + offset[2]];
+    const sample = turnedAbout([3 - offset[0], 0, -offset[2]], rotation, pivot);
+    const surface = context.level.baseHeight(origin[0] + sample[0], origin[2] + sample[2], 'WORLD_SURFACE_WG');
+    const lift = surface - IGLOO_LAYOUT_Y - 1;
+    const position = pivotedCorner([origin[0], origin[1] + lift, origin[2]], base.size, placement, pivot);
 
     return pieceOf({
         store: context.templates,
@@ -348,10 +377,12 @@ export const buildOceanRuin: StructureBuilder = (context): StructureLayout | und
             const corner: TemplatePosition = [context.chunkX * 16, 0, context.chunkZ * 16];
             const floors = footprintHeights(context, corner, size, 'OCEAN_FLOOR_WG');
 
+            // Java turns the template about its origin at the chunk's corner.
+            const unturned = context.templates.size(template, {}) ?? size;
             return pieceOf({
                 store: context.templates,
                 template,
-                position: [corner[0], floors.lowest - 1, corner[2]],
+                position: pivotedCorner([corner[0], floors.lowest - 1, corner[2]], unturned, placement, [0, 0, 0]),
                 placement,
                 // Java's OceanRuinPiece uses STRUCTURE_AND_AIR, leaving the sea or terrain under
                 // the template's air blocks in place.
@@ -408,11 +439,16 @@ export const buildNetherFossil: StructureBuilder = (context): StructureLayout | 
         pieces: () => {
             // Java's `NetherFossilPieces.addPieces` draws the rotation before the template.
             const rotation = rotationOf(random.nextInt(4));
+            const template = randomOf(NETHER_FOSSILS, random);
+            const placement: Placement = { rotation };
+            // Java turns the template about its origin, which stays on the floor block; a piece
+            // here is placed by the turned template's lowest corner.
+            const size = context.templates.size(template, {}) ?? [0, 0, 0];
             return pieceOf({
                 store: context.templates,
-                template: randomOf(NETHER_FOSSILS, random),
-                position: [x, y, z],
-                placement: { rotation },
+                template,
+                position: pivotedCorner([x, y, z], size, placement, [0, 0, 0]),
+                placement,
                 // Java places a fossil through `BlockIgnoreProcessor.STRUCTURE_AND_AIR`, so the
                 // bone blocks go in and the air between them leaves the netherrack alone.
                 overwrite: false

@@ -20,7 +20,7 @@ import type {
     HeightmapType,
     TemplateRequest
 } from '@jsprismarine/features';
-import { javaBlockStateToBedrock } from '@jsprismarine/mapping';
+import { bedrockBlockStateToJava, javaBlockStateToBedrock } from '@jsprismarine/mapping';
 import type { BedrockBlockState } from '@jsprismarine/structures';
 import type { CellFluids, SurfaceChunk } from '@jsprismarine/worldgen';
 
@@ -527,6 +527,8 @@ export class GenerationRegion {
 
     /** Lazily computed heightmaps, one entry per heightmap and region column. */
     private readonly heightmapCaches = new Map<HeightmapType, Int32Array<ArrayBuffer>>();
+    /** A feature view's worldgen heightmaps, read from its terrain tiles and never invalidated. */
+    private readonly terrainHeightmapCaches = new Map<HeightmapType, Int32Array<ArrayBuffer>>();
     /** Predicates are shared across lookups so a height query does not allocate a closure. */
     private readonly heightmapPredicates = new Map<HeightmapType, (state: BlockState) => boolean>();
 
@@ -1626,6 +1628,16 @@ export class GenerationRegion {
         const column = this.columnIndex(x, z);
         if (column === -1) return this.minY;
 
+        // Java's `terrain` status keeps the final heightmaps, so once a chunk's terrain is done
+        // nothing updates its two worldgen ones again: a structure's street drops onto the
+        // carved terrain, not onto the floor of the well another piece just placed beside it,
+        // and a feature that asks for `OCEAN_FLOOR_WG` sees the sea floor under a shipwreck.
+        // The terrain tiles under a feature view are exactly that terrain.
+        const sources = this.terrainSources;
+        if (sources !== undefined && (heightmap === 'WORLD_SURFACE_WG' || heightmap === 'OCEAN_FLOOR_WG')) {
+            return this.terrainHeightAt(sources, heightmap, column, x, z);
+        }
+
         let cache = this.heightmapCaches.get(heightmap);
         if (cache === undefined) {
             this.directTerrainWriting = false;
@@ -1646,6 +1658,42 @@ export class GenerationRegion {
 
         cache[column] = this.minY;
         return this.minY;
+    }
+
+    /** A worldgen heightmap of the terrain tiles under a feature view, which decoration never moves. */
+    private terrainHeightAt(
+        sources: readonly (GenerationRegion | undefined)[],
+        heightmap: 'WORLD_SURFACE_WG' | 'OCEAN_FLOOR_WG',
+        column: number,
+        x: number,
+        z: number
+    ): number {
+        let cache = this.terrainHeightmapCaches.get(heightmap);
+        if (cache === undefined) {
+            // A valid heightmap answer is at least minY, so minY - 1 marks an uncached column.
+            cache = new Int32Array(this.highest.length).fill(this.minY - 1);
+            this.terrainHeightmapCaches.set(heightmap, cache);
+        }
+        const cachedHeight = cache[column]!;
+        if (cachedHeight !== this.minY - 1) return cachedHeight;
+
+        const localX = x - this.originX;
+        const localZ = z - this.originZ;
+        const tile = sources[(localX >> 4) * 3 + (localZ >> 4)];
+        const matches = this.heightmapPredicate(heightmap);
+        let height = this.minY;
+        if (tile !== undefined) {
+            const tileColumn = tile.columnIndex(x, z);
+            for (let y = tile.highest[tileColumn]!; y >= this.minY; y--) {
+                const block = tile.palette[tile.states[tileColumn * this.height + (y - this.minY)]!];
+                if (block !== undefined && matches(block.java)) {
+                    height = y + 1;
+                    break;
+                }
+            }
+        }
+        cache[column] = height;
+        return height;
     }
 
     /** Invalidates heightmap answers after a block changes in one column. */
@@ -1677,7 +1725,17 @@ export class GenerationRegion {
         const existing = this.paletteIndex.get(key);
         if (existing !== undefined) return existing;
 
-        const slot = this.addPaletteBlock({ java: { name: state.name, properties: {} }, bedrock: state });
+        // Everything that reads the region back speaks Java: a later structure piece's rule
+        // tests the block it lands on, a feature its ground. A template's block therefore carries
+        // the Java state it stands for, and only a Bedrock-only block keeps its own name.
+        const java = bedrockBlockStateToJava(state.name, state.states);
+        const slot = this.addPaletteBlock({
+            java:
+                java.kind === 'mapped'
+                    ? { name: java.java.name, properties: { ...java.java.properties } }
+                    : { name: state.name, properties: {} },
+            bedrock: state
+        });
         this.paletteIndex.set(key, slot);
         return slot;
     }
