@@ -178,6 +178,7 @@ import {
     MerchantOffers,
     SelectTrade,
     RenameItem,
+    SelectBundleItem,
     ContainerCloseServerbound,
     ContainerClick,
     SetCursorItem,
@@ -543,6 +544,8 @@ const SAMPLES: readonly Sample[] = [
         canRestock: true
     }),
     sample(RenameItem, { name: 'Pick' }),
+    sample(SelectBundleItem, { slot: 36, index: 2 }),
+    sample(SelectBundleItem, { slot: 36, index: -1 }),
     sample(ContainerClick, {
         window: 2,
         stateId: 4,

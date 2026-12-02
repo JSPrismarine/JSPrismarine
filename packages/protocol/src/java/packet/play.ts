@@ -796,6 +796,17 @@ export const ContainerButtonClick = defineJavaPacket(
     }
 );
 
+/**
+ * `Bundle Item Selected`: the stack the player picked in a bundle's tooltip, which the next
+ * right click takes out of it. The slot is the open window's, and the index the stack's place
+ * in the bundle's contents, or -1 for none.
+ * @javaSource ServerboundSelectBundleItemPacket.write
+ */
+export const SelectBundleItem = defineJavaPacket('Bundle Item Selected', 'play/serverbound/bundle_item_selected', {
+    slot: varInt,
+    index: varInt
+});
+
 /** How a `Click Container` click moves stacks, by id. */
 export const JAVA_CONTAINER_INPUTS = [
     'pickup',
