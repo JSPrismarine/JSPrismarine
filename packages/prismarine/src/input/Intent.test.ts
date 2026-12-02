@@ -53,6 +53,7 @@ describe('input/Intent', () => {
             'scriptMessage',
             'seeRecipe',
             'selectAdvancementsTab',
+            'selectBundleItem',
             'selectHotbarSlot',
             'selectTrade',
             'setCreativeSlot',

@@ -13,6 +13,7 @@
         "AbstractCandleBlock.onProjectileHit": "net/minecraft/world/level/block/AbstractCandleBlock.onProjectileHit(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/phys/BlockHitResult;Lnet/minecraft/world/entity/projectile/Projectile;)V",
         "AbstractCauldronBlock.tick": "net/minecraft/world/level/block/AbstractCauldronBlock.tick(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/util/RandomSource;)V",
         "AbstractContainerMenu.moveItemStackTo": "net/minecraft/world/inventory/AbstractContainerMenu.moveItemStackTo(Lnet/minecraft/world/item/ItemStack;IIZ)Z",
+        "AbstractContainerMenu.setSelectedBundleItemIndex": "net/minecraft/world/inventory/AbstractContainerMenu.setSelectedBundleItemIndex(II)V",
         "AbstractFurnaceBlockEntity.awardUsedRecipesAndPopExperience": "net/minecraft/world/level/block/entity/AbstractFurnaceBlockEntity.awardUsedRecipesAndPopExperience(Lnet/minecraft/server/level/ServerPlayer;)V",
         "AbstractFurnaceBlockEntity.createExperience": "net/minecraft/world/level/block/entity/AbstractFurnaceBlockEntity.createExperience(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/phys/Vec3;IF)V",
         "AbstractFurnaceBlockEntity.getRecipesToAwardAndPopExperience": "net/minecraft/world/level/block/entity/AbstractFurnaceBlockEntity.getRecipesToAwardAndPopExperience(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/phys/Vec3;)Ljava/util/List;",
@@ -156,6 +157,8 @@
         "BrewingStandBlockEntity.serverTick": "net/minecraft/world/level/block/entity/BrewingStandBlockEntity.serverTick(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/block/entity/BrewingStandBlockEntity;)V",
         "BubbleColumnBlock.getFluidState": "net/minecraft/world/level/block/BubbleColumnBlock.getFluidState(Lnet/minecraft/world/level/block/state/BlockState;)Lnet/minecraft/world/level/material/FluidState;",
         "BubbleColumnBlock.updateColumn(Lnet/minecraft/world/level/block/Block;Lnet/minecraft/world/level/LevelAccessor;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/block/state/BlockState;)V": "net/minecraft/world/level/block/BubbleColumnBlock.updateColumn(Lnet/minecraft/world/level/block/Block;Lnet/minecraft/world/level/LevelAccessor;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/block/state/BlockState;)V",
+        "BundleContents$Mutable.toggleSelectedItem": "net/minecraft/world/item/component/BundleContents$Mutable.toggleSelectedItem(I)V",
+        "BundleItem.toggleSelectedItem": "net/minecraft/world/item/BundleItem.toggleSelectedItem(Lnet/minecraft/world/item/ItemStack;I)V",
         "BuriedTreasurePieces$BuriedTreasurePiece.isLiquid": "net/minecraft/world/level/levelgen/structure/structures/BuriedTreasurePieces$BuriedTreasurePiece.isLiquid(Lnet/minecraft/world/level/block/state/BlockState;)Z",
         "ButtonBlock.checkPressed": "net/minecraft/world/level/block/ButtonBlock.checkPressed(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;)V",
         "ButtonBlock.entityInside": "net/minecraft/world/level/block/ButtonBlock.entityInside(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/entity/InsideBlockEffectApplier;Z)V",
@@ -4091,6 +4094,9 @@
         "net/minecraft/world/inventory/AbstractContainerMenu.moveItemStackTo(Lnet/minecraft/world/item/ItemStack;IIZ)Z": {
             "26.3": "sha256:5589573ca700aa5ed56980f46bc966e346ec4bff2bad34b1b0d53de1a888be47"
         },
+        "net/minecraft/world/inventory/AbstractContainerMenu.setSelectedBundleItemIndex(II)V": {
+            "26.3": "sha256:97c0bad11ab66d270c34da0bbd523f0e1b8f409e12abf8fb810505758a211fc4"
+        },
         "net/minecraft/world/inventory/AnvilMenu.onTake(Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/item/ItemStack;)V": {
             "26.3": "sha256:1536bed226b32eba0d954182463f5acc979f2c64f890dd12c77af9a70695b157"
         },
@@ -4154,8 +4160,14 @@
         "net/minecraft/world/item/BlockItem.place(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/InteractionResult;": {
             "26.3": "sha256:5154f5d94f887c658509d29f4f055a9e1a2589a489c62cf2e870eb3851c1e1e3"
         },
+        "net/minecraft/world/item/BundleItem.toggleSelectedItem(Lnet/minecraft/world/item/ItemStack;I)V": {
+            "26.3": "sha256:12a18dc431d6efede8115d2f167e4da8b6d6c8284012b8232c6a554f2eb7e9b1"
+        },
         "net/minecraft/world/item/component/BlocksAttacks.resolveBlockedDamage(Lnet/minecraft/world/damagesource/DamageSource;FD)F": {
             "26.3": "sha256:9c9941d03bb7e66dffafc1f899ed6028403c34ed90d7f88b03baa6b2f3d39c2a"
+        },
+        "net/minecraft/world/item/component/BundleContents$Mutable.toggleSelectedItem(I)V": {
+            "26.3": "sha256:c0f5fae9d551d5d5da84536781c32ac130e23b4998fc963652917d500a16f9de"
         },
         "net/minecraft/world/item/component/Consumable.STREAM_CODEC": {
             "26.3": "sha256:02cac036af3db4e7846ab7b70d640ea38166a744f28384021faab15de4d65367"

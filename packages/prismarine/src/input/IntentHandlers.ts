@@ -64,6 +64,7 @@ import UseStructureBlockHandler from './handlers/UseStructureBlockHandler';
 import PlaceRecipeHandler from './handlers/PlaceRecipeHandler';
 import SeeRecipeHandler from './handlers/SeeRecipeHandler';
 import StabHandler from './handlers/StabHandler';
+import SelectBundleItemHandler from './handlers/SelectBundleItemHandler';
 
 /**
  * The built-in handler of every intent kind, which `IntentHandlerRegistry.enable` registers. A
@@ -135,5 +136,6 @@ export {
     UseStructureBlockHandler,
     PlaceRecipeHandler,
     SeeRecipeHandler,
-    StabHandler
+    StabHandler,
+    SelectBundleItemHandler
 };
