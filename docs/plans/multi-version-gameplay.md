@@ -26,7 +26,7 @@ Branch `docs/multi-version-gameplay-plan`, 2026-12-02.
 | --- | --- |
 | 1. Tracker, regeneration command and workflow (the proof of concept) | Done in this branch. |
 | 2. Behavior gates for copied code | Done, stacked on slice 1 ([#4089](https://github.com/JSPrismarine/JSPrismarine/issues/4089)). |
-| 3. The 26.4 changes behind gates | Open. |
+| 3. The 26.4 changes behind gates | Done for every row but the Java client protocol ([#4090](https://github.com/JSPrismarine/JSPrismarine/issues/4090)); see section 5. |
 | 4. Parity on the preview | Open. |
 | 5. The preview's Java client protocol | Open. |
 | 6. A flip with nothing typed by hand | Done in this branch ([#4093](https://github.com/JSPrismarine/JSPrismarine/issues/4093)). |
@@ -222,9 +222,13 @@ Each slice merges on its own with CI green.
    version on the world interfaces and the worldgen registries, the two worldgen code gates moved
    to data versions, and `Mth.sin` and `Mth.cos` gated end to end as the example, with two-sided
    tests. Done.
-3. **The 26.4 changes behind gates.** Close every deferred `java.transcriptions` row for the
-   preview, package by package, by restamping or gating. Done when the preview has no deferred
-   transcription rows.
+3. **The 26.4 changes behind gates.** Done against 26.4 Pre-Release 1. Of 182 deferred rows,
+   168 closed: 153 were refactors that leave the copy as it is, two needed gates (the mushroom's
+   support and the dragon's climb), seven moved to another member, and six change code the server
+   does not copy, which [#4114](https://github.com/JSPrismarine/JSPrismarine/issues/4114) tracks.
+   The 14 left are Java client packets and sounds, which wait for slice 5. The golden gained
+   per-release `moves` so a moved member can be stamped for the preview without breaking the
+   default. [The review](../research/java-26.4-pre-1-transcription-review.md) lists every verdict.
 4. **Parity on the preview.** `JSP_JAVA_RELEASE` in the parity runner, a merge-group and nightly
    job that runs the behavior families on the preview, deferred rows per release, a dashboard
    column per release.

@@ -181,6 +181,13 @@ world it runs in: `level.javaDataVersion` in prismarine's content adapter,
 parameter on a pure function. Give it a two-sided test that runs the copy as both releases.
 `mthTrig` in `@jsprismarine/math/javaMth` is the worked example.
 
+A member R moved to a superclass, to another descriptor or under another name keeps its 26.3
+spelling, since the default still resolves it there. Restamp it as a move: a reviewed spelling
+that resolves to another member in R is recorded in the golden's `moves` for R, and one R no longer
+resolves at all takes `--moved <spelling>=<its spelling in R>`. The family checks R against the
+moved member. Most of a release's changed members are refactors; normalize the two listings
+before reading them, as `docs/research/java-26.4-pre-1-transcription-review.md` describes.
+
 Done when: every changed member is either restamped or has a deferred row, and each removed or
 renamed tag is fixed or has an issue.
 
@@ -243,6 +250,8 @@ pnpm --filter @jsprismarine/bedrock-data run generate
 Run `pnpm run docs:facts`, update `blending.json` and the guide pages that name the release the
 server runs. Every `java.transcriptions` row of R in `behavior-gaps.json` has to be read and
 restamped before the flip, since the family then checks R's fingerprints and fails on a change.
+Retag each spelling the golden's `moves` records for R with the spelling it moved to, and run
+`java:sources --update`, which turns R's moves into its names now that R is the default.
 
 Done when: `pnpm run test` passes with the old release's directories gone, and a search for the
 old release id outside dated notes finds only gates named for a change.
