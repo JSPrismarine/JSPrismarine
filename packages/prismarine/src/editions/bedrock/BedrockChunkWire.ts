@@ -352,7 +352,9 @@ export class BedrockChunkWire implements ChunkWire {
             centerPos: new SubChunkPos(packet.centerPos.x, packet.centerPos.y, packet.centerPos.z),
             entries
         });
-        await this.connection.sendDataPacket(response);
+        // A sub chunk answer is terrain, sent as often as a chunk is, so it deflates on libuv's
+        // pool like a chunk batch does. `sendDataPacket` would deflate it on the main thread.
+        await this.connection.sendPacketsAsync([response]);
         return entries.length;
     }
 }
