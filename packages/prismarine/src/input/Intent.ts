@@ -268,6 +268,8 @@ export interface IntentPayloads {
     readonly attackEntity: { readonly target: bigint };
     /** The player used the item in hand on an actor, by runtime id, which is how a spawn egg or a lead works. */
     readonly interactEntity: { readonly target: bigint };
+    /** The player asked to get off what it rides. */
+    readonly stopRiding: Record<never, never>;
     /**
      * The player let go of the item it was using: `release` for a bow's arrow leaving or a meal
      * cut short, `consume` for a client saying the use ran its course.
@@ -531,6 +533,8 @@ export const Intents = {
     attackEntity: { lane: 'input' },
     // Runs the content's behaviors for the actor and the item, which may write the world.
     interactEntity: { lane: 'input' },
+    // Takes the player off its vehicle, which every player that sees the two is shown.
+    stopRiding: { lane: 'input' },
     // Ends a draw, which looses an arrow into the world.
     releaseItem: { lane: 'input' },
     // The screens' requests read the block they name; none of them is stored yet.

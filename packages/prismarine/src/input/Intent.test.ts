@@ -70,6 +70,7 @@ describe('input/Intent', () => {
             'setSprinting',
             'setViewDistance',
             'stab',
+            'stopRiding',
             'swapHands',
             'toggleCrafterSlot',
             'turnLecternPage',

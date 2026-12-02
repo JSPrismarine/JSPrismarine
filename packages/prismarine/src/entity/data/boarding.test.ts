@@ -1,0 +1,251 @@
+import { describe, expect, it } from 'vitest';
+
+import type { DataEntity } from './DataEntity';
+import type { EntityFixture } from './testing';
+import { entityFixture, FLOOR_Y, TestEntityWorld } from './testing';
+import { escapeVector } from './dismount';
+
+const GROUND = { x: 0.5, y: FLOOR_Y + 1, z: 0.5 };
+const PLAYER = 9001;
+const OTHER_PLAYER = 9002;
+
+const BOAT_SEATS = {
+    interact_text: 'action.interact.ride.boat',
+    seat_count: 2,
+    seats: [
+        { min_rider_count: 0, max_rider_count: 1, position: [0, -0.2, 0] },
+        { min_rider_count: 2, max_rider_count: 2, position: [0.2, -0.2, 0] },
+        { min_rider_count: 2, max_rider_count: 2, position: [-0.6, -0.2, 0] }
+    ]
+};
+
+/** A boat, a one-seat cart, a pig that seats only a baby zombie, and a mount with exit events. */
+const fixtureOf = (): EntityFixture =>
+    entityFixture(
+        new TestEntityWorld({
+            players: [
+                { id: PLAYER, identifier: 'minecraft:player', position: { ...GROUND, x: GROUND.x + 1 } },
+                { id: OTHER_PLAYER, identifier: 'minecraft:player', position: { ...GROUND, x: GROUND.x - 1 } }
+            ]
+        }),
+        {},
+        {
+            'minecraft:boat': {
+                components: {
+                    'minecraft:type_family': { family: ['boat', 'inanimate'] },
+                    'minecraft:collision_box': { width: 1.375, height: 0.5625 },
+                    'minecraft:rideable': BOAT_SEATS
+                }
+            },
+            'minecraft:minecart': {
+                components: {
+                    'minecraft:type_family': { family: ['minecart', 'inanimate'] },
+                    'minecraft:collision_box': { width: 0.98, height: 0.7 },
+                    'minecraft:rideable': {
+                        interact_text: 'action.interact.ride.minecart',
+                        seat_count: 1,
+                        seats: { position: [0, -0.2, 0] }
+                    }
+                }
+            },
+            'jsprismarine:unsaddled': {
+                components: {
+                    'minecraft:health': { value: 10, max: 10 },
+                    'minecraft:rideable': {
+                        seat_count: 1,
+                        family_types: ['baby_undead'],
+                        seats: { position: [0, 0.7, 0] }
+                    }
+                }
+            },
+            'jsprismarine:counted_mount': {
+                components: {
+                    'minecraft:health': { value: 10, max: 10 },
+                    'minecraft:rideable': {
+                        interact_text: 'action.interact.mount',
+                        seat_count: 1,
+                        seats: { position: [0, 1, 0] },
+                        on_rider_enter_event: 'jsprismarine:entered',
+                        on_rider_exit_event: 'jsprismarine:left'
+                    }
+                },
+                component_groups: {
+                    'jsprismarine:ridden': { 'minecraft:is_tamed': {} }
+                },
+                events: {
+                    'jsprismarine:entered': { add: { component_groups: ['jsprismarine:ridden'] } },
+                    'jsprismarine:left': { remove: { component_groups: ['jsprismarine:ridden'] } }
+                }
+            },
+            'jsprismarine:saddled': {
+                components: { 'minecraft:health': { value: 10, max: 10 } },
+                component_groups: {
+                    'jsprismarine:saddle': {
+                        'minecraft:rideable': { seat_count: 1, seats: { position: [0, 0.7, 0] } }
+                    }
+                },
+                events: {
+                    'minecraft:entity_spawned': { add: { component_groups: ['jsprismarine:saddle'] } },
+                    'jsprismarine:unsaddle': { remove: { component_groups: ['jsprismarine:saddle'] } }
+                }
+            },
+            'jsprismarine:walker': {
+                components: { 'minecraft:health': { value: 10, max: 10 } }
+            }
+        }
+    );
+
+const spawned = (fixture: EntityFixture, identifier: string): DataEntity => {
+    const entity = fixture.runtime.spawn(identifier, GROUND, {});
+    if (entity === undefined) throw new Error(`the fixture declares no ${identifier}`);
+    return entity;
+};
+
+const ridersOf = (fixture: EntityFixture, vehicle: DataEntity): readonly number[] =>
+    fixture.runtime.riderIdsOf(vehicle.id);
+
+describe('a player clicking a vehicle', () => {
+    it('boards a boat, and a second player takes the other seat', () => {
+        const fixture = fixtureOf();
+        const boat = spawned(fixture, 'minecraft:boat');
+
+        expect(fixture.runtime.boardByClick(boat.id, PLAYER, false)).toBe(true);
+        expect(fixture.runtime.boardByClick(boat.id, OTHER_PLAYER, false)).toBe(true);
+        expect(ridersOf(fixture, boat)).toEqual([PLAYER, OTHER_PLAYER]);
+    });
+
+    it('passes a vehicle by while sneaking, and finds no seat in a full one', () => {
+        const fixture = fixtureOf();
+        const cart = spawned(fixture, 'minecraft:minecart');
+
+        expect(fixture.runtime.boardByClick(cart.id, PLAYER, true)).toBe(false);
+        expect(fixture.runtime.boardByClick(cart.id, PLAYER, false)).toBe(true);
+        expect(fixture.runtime.boardByClick(cart.id, OTHER_PLAYER, false)).toBe(false);
+        expect(ridersOf(fixture, cart)).toEqual([PLAYER]);
+    });
+
+    it('boards nothing whose rideable offers no interaction or seats only other families', () => {
+        const fixture = fixtureOf();
+        const pig = spawned(fixture, 'jsprismarine:unsaddled');
+        const walker = spawned(fixture, 'jsprismarine:walker');
+
+        expect(fixture.runtime.boardByClick(pig.id, PLAYER, false)).toBe(false);
+        expect(fixture.runtime.boardByClick(walker.id, PLAYER, false)).toBe(false);
+    });
+
+    it('moves a player from one vehicle to the next, emptying the first', () => {
+        const fixture = fixtureOf();
+        const boat = spawned(fixture, 'minecraft:boat');
+        const cart = spawned(fixture, 'minecraft:minecart');
+
+        fixture.runtime.boardByClick(boat.id, PLAYER, false);
+        fixture.runtime.boardByClick(cart.id, PLAYER, false);
+        expect(ridersOf(fixture, boat)).toEqual([]);
+        expect(ridersOf(fixture, cart)).toEqual([PLAYER]);
+    });
+});
+
+describe('boarding', () => {
+    it('never seats a vehicle on its own rider', () => {
+        const fixture = fixtureOf();
+        const boat = spawned(fixture, 'minecraft:boat');
+        const mount = spawned(fixture, 'jsprismarine:counted_mount');
+
+        expect(fixture.runtime.board(mount.id, boat.id)).toBe(true);
+        expect(fixture.runtime.board(boat.id, mount.id, true)).toBe(false);
+        expect(fixture.runtime.board(boat.id, boat.id, true)).toBe(false);
+    });
+
+    it('forces a rider past the families and the seat count, as /ride does', () => {
+        const fixture = fixtureOf();
+        const pig = spawned(fixture, 'jsprismarine:unsaddled');
+        const walker = spawned(fixture, 'jsprismarine:walker');
+
+        expect(fixture.runtime.board(walker.id, pig.id)).toBe(false);
+        expect(fixture.runtime.board(walker.id, pig.id, true)).toBe(true);
+        expect(fixture.runtime.board(PLAYER, pig.id, true)).toBe(true);
+        expect(ridersOf(fixture, pig)).toEqual([walker.id, PLAYER]);
+    });
+
+    it('raises the enter and exit events of the rideable on the vehicle', () => {
+        const fixture = fixtureOf();
+        const mount = spawned(fixture, 'jsprismarine:counted_mount');
+
+        expect(fixture.runtime.boardByClick(mount.id, PLAYER, false)).toBe(true);
+        // The events land on the vehicle's next tick.
+        fixture.runtime.tick(0);
+        expect(mount.instance.activeComponentGroups()).toContain('jsprismarine:ridden');
+        fixture.runtime.leaveVehicle(PLAYER);
+        fixture.runtime.tick(1);
+        expect(mount.instance.activeComponentGroups()).not.toContain('jsprismarine:ridden');
+    });
+});
+
+describe('a vehicle carrying riders', () => {
+    it('sits a lone rider in the first seat and two riders fore and aft along its facing', () => {
+        const fixture = fixtureOf();
+        const boat = spawned(fixture, 'minecraft:boat');
+        const front = spawned(fixture, 'jsprismarine:walker');
+        const back = spawned(fixture, 'jsprismarine:walker');
+        boat.body.yaw = 0;
+
+        fixture.runtime.board(front.id, boat.id);
+        fixture.runtime.tick(0);
+        expect(front.position.y).toBeCloseTo(boat.position.y - 0.2);
+        expect(front.position.z).toBeCloseTo(boat.position.z);
+
+        fixture.runtime.board(back.id, boat.id);
+        fixture.runtime.tick(1);
+        // Yaw 0 faces +z, as Java's facing does.
+        expect(front.position.z).toBeCloseTo(boat.position.z + 0.2);
+        expect(back.position.z).toBeCloseTo(boat.position.z - 0.6);
+    });
+
+    it('throws its riders off once it loses its seats', () => {
+        const fixture = fixtureOf();
+        const mount = spawned(fixture, 'jsprismarine:saddled');
+        const walker = spawned(fixture, 'jsprismarine:walker');
+        expect(fixture.runtime.board(walker.id, mount.id)).toBe(true);
+
+        mount.instance.raise('jsprismarine:unsaddle', 'self', 'test');
+        fixture.runtime.tick(0);
+        expect(fixture.runtime.vehicleIdOf(walker.id)).toBeUndefined();
+    });
+});
+
+describe('leaving a vehicle', () => {
+    it('sets a rider down beside a boat on the side it faces', () => {
+        const fixture = fixtureOf();
+        const boat = spawned(fixture, 'minecraft:boat');
+        const walker = spawned(fixture, 'jsprismarine:walker');
+        fixture.runtime.board(walker.id, boat.id);
+        walker.body.yaw = 90;
+
+        expect(fixture.runtime.leaveVehicle(walker.id)).toBe(true);
+        const escape = escapeVector(boat.facts.box.width * Math.fround(Math.SQRT2), walker.facts.box.width, 90);
+        expect(walker.position.x).toBeCloseTo(boat.position.x + escape.x);
+        expect(walker.position.z).toBeCloseTo(boat.position.z + escape.z);
+        expect(walker.position.y).toBeCloseTo(GROUND.y);
+        expect(fixture.runtime.leaveVehicle(walker.id)).toBe(false);
+    });
+
+    it('takes every rider off a vehicle that is removed', () => {
+        const fixture = fixtureOf();
+        const boat = spawned(fixture, 'minecraft:boat');
+        fixture.runtime.boardByClick(boat.id, PLAYER, false);
+
+        fixture.runtime.remove(boat.id, 'killed');
+        expect(fixture.runtime.vehicleIdOf(PLAYER)).toBeUndefined();
+    });
+});
+
+describe('escapeVector', () => {
+    it('reaches past both half widths toward the facing, stretched onto the square', () => {
+        const straight = escapeVector(2, 1, 0);
+        expect(straight.x).toBeCloseTo(0);
+        expect(straight.z).toBeCloseTo(1.500005);
+        const diagonal = escapeVector(2, 1, 45);
+        expect(Math.abs(diagonal.x)).toBeCloseTo(1.500005);
+        expect(Math.abs(diagonal.z)).toBeCloseTo(1.500005);
+    });
+});

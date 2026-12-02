@@ -27,13 +27,19 @@ describe('InteractDecoder', () => {
         expect(logged).toEqual(['Dropped an inventory open from tester: it names actor 8, not themselves']);
     });
 
-    it('ignores a mouse over and a dismount without logging anything', () => {
+    it('ignores a mouse over without logging anything', () => {
         const { view, logged } = decodeView();
-        const decoder = new InteractDecoder();
 
-        expect(decoder.decode(interact(InteractAction.InteractUpdate, 8n), view)).toEqual([]);
-        expect(decoder.decode(interact(InteractAction.StopRiding, 8n), view)).toEqual([]);
+        expect(new InteractDecoder().decode(interact(InteractAction.InteractUpdate, 8n), view)).toEqual([]);
         expect(logged).toEqual([]);
+    });
+
+    it('decodes leaving a vehicle into a request to stop riding, whatever vehicle it names', () => {
+        const { view } = decodeView();
+
+        expect(new InteractDecoder().decode(interact(InteractAction.StopRiding, 8n), view)).toStrictEqual([
+            { kind: 'stopRiding' }
+        ]);
     });
 
     it('decodes an NPC open for an actor the client has been shown, leaving reach to the world', () => {
@@ -59,6 +65,6 @@ describe('InteractDecoder', () => {
     });
 
     it('declares the kinds it returns, so its handler runs in the input lane', () => {
-        expect([...new InteractDecoder().intents].sort()).toEqual(['openInventory', 'openNpc']);
+        expect([...new InteractDecoder().intents].sort()).toEqual(['openInventory', 'openNpc', 'stopRiding']);
     });
 });

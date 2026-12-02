@@ -10,6 +10,7 @@
         "AbstractBedBlock.playerWillDestroy": "net/minecraft/world/level/block/AbstractBedBlock.playerWillDestroy(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/entity/player/Player;)Lnet/minecraft/world/level/block/state/BlockState;",
         "AbstractBedBlock.useWithoutItem": "net/minecraft/world/level/block/AbstractBedBlock.useWithoutItem(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/phys/BlockHitResult;)Lnet/minecraft/world/InteractionResult;",
         "AbstractBoat.getDefaultGravity": "net/minecraft/world/entity/vehicle/boat/AbstractBoat.getDefaultGravity()D",
+        "AbstractBoat.getDismountLocationForPassenger": "net/minecraft/world/entity/vehicle/boat/AbstractBoat.getDismountLocationForPassenger(Lnet/minecraft/world/entity/LivingEntity;)Lnet/minecraft/world/phys/Vec3;",
         "AbstractCandleBlock.onExplosionHit": "net/minecraft/world/level/block/AbstractCandleBlock.onExplosionHit(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/Explosion;Ljava/util/function/BiConsumer;)V",
         "AbstractCandleBlock.onProjectileHit": "net/minecraft/world/level/block/AbstractCandleBlock.onProjectileHit(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/phys/BlockHitResult;Lnet/minecraft/world/entity/projectile/Projectile;)V",
         "AbstractCauldronBlock.tick": "net/minecraft/world/level/block/AbstractCauldronBlock.tick(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/util/RandomSource;)V",
@@ -314,6 +315,7 @@
         "ClientboundSetHealthPacket.STREAM_CODEC": "net/minecraft/network/protocol/game/ClientboundSetHealthPacket.STREAM_CODEC",
         "ClientboundSetHeldSlotPacket.STREAM_CODEC": "net/minecraft/network/protocol/game/ClientboundSetHeldSlotPacket.STREAM_CODEC",
         "ClientboundSetObjectivePacket.STREAM_CODEC": "net/minecraft/network/protocol/game/ClientboundSetObjectivePacket.STREAM_CODEC",
+        "ClientboundSetPassengersPacket.STREAM_CODEC": "net/minecraft/network/protocol/game/ClientboundSetPassengersPacket.STREAM_CODEC",
         "ClientboundSetPlayerInventoryPacket.STREAM_CODEC": "net/minecraft/network/protocol/game/ClientboundSetPlayerInventoryPacket.STREAM_CODEC",
         "ClientboundSetScorePacket.STREAM_CODEC": "net/minecraft/network/protocol/game/ClientboundSetScorePacket.STREAM_CODEC",
         "ClientboundSetSimulationDistancePacket.STREAM_CODEC": "net/minecraft/network/protocol/game/ClientboundSetSimulationDistancePacket.STREAM_CODEC",
@@ -425,6 +427,7 @@
         "Direction$Axis.values": "net/minecraft/core/Direction$Axis.values()[Lnet/minecraft/core/Direction$Axis;",
         "Direction$Plane.getRandomDirection": "net/minecraft/core/Direction$Plane.getRandomDirection(Lnet/minecraft/util/RandomSource;)Lnet/minecraft/core/Direction;",
         "Direction$Plane.HORIZONTAL": "net/minecraft/core/Direction$Plane.HORIZONTAL",
+        "DismountHelper.isBlockFloorValid": "net/minecraft/world/entity/vehicle/DismountHelper.isBlockFloorValid(D)Z",
         "DismountOrSkipMounting.create": "net/minecraft/world/entity/ai/behavior/DismountOrSkipMounting.create(ILjava/util/function/BiPredicate;)Lnet/minecraft/world/entity/ai/behavior/BehaviorControl;",
         "DispenserBlock.getStateForPlacement": "net/minecraft/world/level/block/DispenserBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;",
         "DisplayInfo.serializeToNetwork": "net/minecraft/advancements/DisplayInfo.serializeToNetwork(Lnet/minecraft/network/RegistryFriendlyByteBuf;)V",
@@ -496,8 +499,10 @@
         "Entity.getBlockPosBelowThatAffectsMyMovement": "net/minecraft/world/entity/Entity.getBlockPosBelowThatAffectsMyMovement()Lnet/minecraft/core/BlockPos;",
         "Entity.getBlockSpeedFactor": "net/minecraft/world/entity/Entity.getBlockSpeedFactor()F",
         "Entity.getBoundingBox": "net/minecraft/world/entity/Entity.getBoundingBox()Lnet/minecraft/world/phys/AABB;",
+        "Entity.getCollisionHorizontalEscapeVector": "net/minecraft/world/entity/Entity.getCollisionHorizontalEscapeVector(DDF)Lnet/minecraft/world/phys/Vec3;",
         "Entity.getControlledVehicle": "net/minecraft/world/entity/Entity.getControlledVehicle()Lnet/minecraft/world/entity/Entity;",
         "Entity.getDimensionChangingDelay": "net/minecraft/world/entity/Entity.getDimensionChangingDelay()I",
+        "Entity.getDismountLocationForPassenger": "net/minecraft/world/entity/Entity.getDismountLocationForPassenger(Lnet/minecraft/world/entity/LivingEntity;)Lnet/minecraft/world/phys/Vec3;",
         "Entity.getSoundSource": "net/minecraft/world/entity/Entity.getSoundSource()Lnet/minecraft/sounds/SoundSource;",
         "Entity.getTicksRequiredToFreeze": "net/minecraft/world/entity/Entity.getTicksRequiredToFreeze()I",
         "Entity.hurt": "net/minecraft/world/entity/Entity.hurt(Lnet/minecraft/world/damagesource/DamageSource;F)V",
@@ -960,6 +965,7 @@
         "Player.hurtServer": "net/minecraft/world/entity/player/Player.hurtServer(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/damagesource/DamageSource;F)Z",
         "Player.isMobilityRestricted": "net/minecraft/world/entity/player/Player.isMobilityRestricted()Z",
         "Player.onEnchantmentPerformed": "net/minecraft/world/entity/player/Player.onEnchantmentPerformed(Lnet/minecraft/world/item/ItemStack;I)V",
+        "Player.rideTick": "net/minecraft/world/entity/player/Player.rideTick()V",
         "Player.tryToStartFallFlying": "net/minecraft/world/entity/player/Player.tryToStartFallFlying()Z",
         "PlayerAdvancements.flushDirty": "net/minecraft/server/PlayerAdvancements.flushDirty(Lnet/minecraft/server/level/ServerPlayer;Z)V",
         "PlayerAdvancements.setSelectedTab": "net/minecraft/server/PlayerAdvancements.setSelectedTab(Lnet/minecraft/advancements/AdvancementHolder;)V",
@@ -1984,6 +1990,9 @@
         "net/minecraft/network/protocol/game/ClientboundSetObjectivePacket.STREAM_CODEC": {
             "26.3": "sha256:02b690ea76f2cc1ac9bb506cc8711a8bd5b2482681d49c078bc8afd7596bcb4a",
             "26.4-pre-1": "sha256:02b690ea76f2cc1ac9bb506cc8711a8bd5b2482681d49c078bc8afd7596bcb4a"
+        },
+        "net/minecraft/network/protocol/game/ClientboundSetPassengersPacket.STREAM_CODEC": {
+            "26.3": "sha256:1e7c3cb6b08275cf2c1b6a6c4db01f4e5cea9c6517c10e92b0ae0d50d8f7028b"
         },
         "net/minecraft/network/protocol/game/ClientboundSetPlayerInventoryPacket.STREAM_CODEC": {
             "26.3": "sha256:9310c4d15e0c8c3e90272f816462fbe1f8393db923a1115f218ddf9a73a9dace",
@@ -3668,6 +3677,9 @@
             "26.3": "sha256:f74e51e4745e18ee0714f37caaf05bd18964d2921dd0da2b354573089353e772",
             "26.4-pre-1": "sha256:f74e51e4745e18ee0714f37caaf05bd18964d2921dd0da2b354573089353e772"
         },
+        "net/minecraft/world/entity/Entity.getCollisionHorizontalEscapeVector(DDF)Lnet/minecraft/world/phys/Vec3;": {
+            "26.3": "sha256:9b55bba015696d953c83d39606f028473cf8326dbd1f14955e909f7f3c5ad549"
+        },
         "net/minecraft/world/entity/Entity.getControlledVehicle()Lnet/minecraft/world/entity/Entity;": {
             "26.3": "sha256:7075024101832116c1106d35d70c601174f4a49bb56e1fc2424305a47e9817ea",
             "26.4-pre-1": "sha256:7075024101832116c1106d35d70c601174f4a49bb56e1fc2424305a47e9817ea"
@@ -3675,6 +3687,9 @@
         "net/minecraft/world/entity/Entity.getDimensionChangingDelay()I": {
             "26.3": "sha256:c34368d97c3427407940b4cd9619d1694df35c88079c26721157f3404dd3db34",
             "26.4-pre-1": "sha256:c34368d97c3427407940b4cd9619d1694df35c88079c26721157f3404dd3db34"
+        },
+        "net/minecraft/world/entity/Entity.getDismountLocationForPassenger(Lnet/minecraft/world/entity/LivingEntity;)Lnet/minecraft/world/phys/Vec3;": {
+            "26.3": "sha256:40826e3c8bcafcb78cf7bda6b830351e2e5346ec468e00ea9ec3118d7fcc6fa2"
         },
         "net/minecraft/world/entity/Entity.getSoundSource()Lnet/minecraft/sounds/SoundSource;": {
             "26.3": "sha256:148c6d3ab54345353cf0540b33b58155a0c6622a22500d6feaa2e984c829c1fc",
@@ -4376,6 +4391,9 @@
             "26.3": "sha256:c9a28cb8e38355e4cfec50958bed5caefd527908c21e9d7d4d7605cd9d102084",
             "26.4-pre-1": "sha256:c9a28cb8e38355e4cfec50958bed5caefd527908c21e9d7d4d7605cd9d102084"
         },
+        "net/minecraft/world/entity/player/Player.rideTick()V": {
+            "26.3": "sha256:173dd3121e7770af1efd93e4a2ac65140c7f46103fa30bb60dc2417a56184f8b"
+        },
         "net/minecraft/world/entity/player/Player.tryToStartFallFlying()Z": {
             "26.3": "sha256:659f07c3669fed6b610383e40b36274a0e0e3636e458f8e034c3ac8440ea55fa",
             "26.4-pre-1": "sha256:659f07c3669fed6b610383e40b36274a0e0e3636e458f8e034c3ac8440ea55fa"
@@ -4499,6 +4517,12 @@
         "net/minecraft/world/entity/vehicle/boat/AbstractBoat.getDefaultGravity()D": {
             "26.3": "sha256:f7312c48b3b38a2873cd8c9448f235c6a5008217feb4e4f18ee47b89872166db",
             "26.4-pre-1": "sha256:f7312c48b3b38a2873cd8c9448f235c6a5008217feb4e4f18ee47b89872166db"
+        },
+        "net/minecraft/world/entity/vehicle/boat/AbstractBoat.getDismountLocationForPassenger(Lnet/minecraft/world/entity/LivingEntity;)Lnet/minecraft/world/phys/Vec3;": {
+            "26.3": "sha256:3d23c4b8e5af26e848ed8ea6ba81e3a1262693506397e64a1dbfff5825af3199"
+        },
+        "net/minecraft/world/entity/vehicle/DismountHelper.isBlockFloorValid(D)Z": {
+            "26.3": "sha256:eed07f0c5881fc1fe191fa5e492ce49f8477755b8ffee0d330adf48673f5cefe"
         },
         "net/minecraft/world/entity/vehicle/minecart/MinecartCommandBlock.activateMinecart(Lnet/minecraft/server/level/ServerLevel;IIIZ)V": {
             "26.3": "sha256:98d1751028109ddffd0b08ed756d2bc494253f93923178b9e5f5db01a0409c6a",
