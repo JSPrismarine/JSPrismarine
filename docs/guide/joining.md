@@ -26,6 +26,11 @@ To see a JSPrismarine server before you have one to join, add the demo server: t
 [landing page](https://jsprismarine.dev/#demo) also has a button that opens Minecraft and joins it
 for you.
 
+Java Edition <!-- fact:java.version -->26.3<!-- /fact --> players can join it too. In
+**Multiplayer → Add Server**, enter <!-- fact:demo.address -->`demo.jsprismarine.dev`<!-- /fact -->.
+It listens for Java on port <!-- fact:demo.javaPort -->25565<!-- /fact -->, Java's default, so the
+address alone is enough.
+
 <!-- fact:demo.sponsor -->RespawnHost<!-- /fact --> provides part of its hosting. Rent a server of
 your own at <!-- fact:demo.sponsorLink -->[rspwn.click/jsprismarine](https://rspwn.click/jsprismarine)<!-- /fact --> for
 <!-- fact:demo.discount -->15%<!-- /fact --> off, and you help pay for our test servers.

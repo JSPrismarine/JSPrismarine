@@ -1700,6 +1700,7 @@ export async function loadFacts(): Promise<Facts> {
             'server.queryPort': String(project.queryPort),
             'demo.address': project.demo.address,
             'demo.port': String(project.demo.port),
+            'demo.javaPort': String(project.demo.javaPort),
             'demo.sponsor': project.demo.sponsor.name,
             'demo.discount': project.demo.sponsor.discount,
             // A whole Markdown link, since a marker cannot sit inside a link's target.
