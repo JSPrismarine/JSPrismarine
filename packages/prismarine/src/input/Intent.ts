@@ -317,11 +317,14 @@ export interface IntentPayloads {
         readonly tickDelay?: number;
         readonly executeOnFirstTick?: boolean;
     };
-    /** The player wrote both faces of a sign, which a client sends whole each time. */
+    /**
+     * The player wrote a sign. A Bedrock client sends both faces each time and a Java client the
+     * face it edited, so a face left out keeps its text.
+     */
     readonly editSign: {
         readonly position: { readonly x: number; readonly y: number; readonly z: number };
-        readonly front: string;
-        readonly back: string;
+        readonly front?: string;
+        readonly back?: string;
     };
     /** The player left a structure block's screen with `structure` as the structure's name. */
     readonly editStructureBlock: {

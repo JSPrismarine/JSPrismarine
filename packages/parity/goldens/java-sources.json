@@ -214,6 +214,7 @@
         "CeilingHangingSignBlock.canSurvive": "net/minecraft/world/level/block/CeilingHangingSignBlock.canSurvive(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;)Z",
         "CeilingHangingSignBlock.getStateForPlacement": "net/minecraft/world/level/block/CeilingHangingSignBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;",
         "CelebrateVillagersSurvivedRaid.tick": "net/minecraft/world/entity/ai/behavior/CelebrateVillagersSurvivedRaid.tick(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/npc/villager/Villager;J)V",
+        "ChatFormatting.STRIP_FORMATTING_PATTERN": "net/minecraft/ChatFormatting.STRIP_FORMATTING_PATTERN",
         "ChatType$Bound.STREAM_CODEC": "net/minecraft/network/chat/ChatType$Bound.STREAM_CODEC",
         "ChestBlock.getStateForPlacement": "net/minecraft/world/level/block/ChestBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;",
         "ChestBlock.isBlockedChestByBlock": "net/minecraft/world/level/block/ChestBlock.isBlockedChestByBlock(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;)Z",
@@ -1082,6 +1083,7 @@
         "ServerboundSetCreativeModeSlotPacket.STREAM_CODEC": "net/minecraft/network/protocol/game/ServerboundSetCreativeModeSlotPacket.STREAM_CODEC",
         "ServerboundSetGameRulePacket.STREAM_CODEC": "net/minecraft/network/protocol/game/ServerboundSetGameRulePacket.STREAM_CODEC",
         "ServerboundSetStructureBlockPacket.write": "net/minecraft/network/protocol/game/ServerboundSetStructureBlockPacket.write(Lnet/minecraft/network/FriendlyByteBuf;)V",
+        "ServerboundSignUpdatePacket.STREAM_CODEC": "net/minecraft/network/protocol/game/ServerboundSignUpdatePacket.STREAM_CODEC",
         "ServerboundStatusRequestPacket.STREAM_CODEC": "net/minecraft/network/protocol/status/ServerboundStatusRequestPacket.STREAM_CODEC",
         "ServerboundUseItemOnPacket.STREAM_CODEC": "net/minecraft/network/protocol/game/ServerboundUseItemOnPacket.STREAM_CODEC",
         "ServerboundUseItemPacket.STREAM_CODEC": "net/minecraft/network/protocol/game/ServerboundUseItemPacket.STREAM_CODEC",
@@ -1428,6 +1430,9 @@
         },
         "net/minecraft/advancements/TreeNodePosition.thirdWalk(F)V": {
             "26.3": "sha256:176607d161e37aa1d961b3b432d1da1857955a2a6420638e450490e6316a0ba9"
+        },
+        "net/minecraft/ChatFormatting.STRIP_FORMATTING_PATTERN": {
+            "26.3": "sha256:8d026be538579a7f2debcafbffb5ea453a65efacbb3a17c608c908ad6885579b"
         },
         "net/minecraft/commands/functions/MacroFunction.stringify(Lnet/minecraft/nbt/Tag;)Ljava/lang/String;": {
             "26.3": "sha256:c7b2faebd6692d5f79b5bcbaf2236798f724cc91c1172f2877e9f9d037139028",
@@ -2091,6 +2096,9 @@
         },
         "net/minecraft/network/protocol/game/ServerboundSetStructureBlockPacket.write(Lnet/minecraft/network/FriendlyByteBuf;)V": {
             "26.3": "sha256:27dcf4a969ecfff64abdefbba0d35fa9276f637cd846ec68af31c416a2ee9b17"
+        },
+        "net/minecraft/network/protocol/game/ServerboundSignUpdatePacket.STREAM_CODEC": {
+            "26.3": "sha256:f7323b68efc7254a3c3bc9f5bc4bda450f50317b542267bedfe53f32cdfbba72"
         },
         "net/minecraft/network/protocol/game/ServerboundUseItemOnPacket.STREAM_CODEC": {
             "26.3": "sha256:becd29ca40fb94b40285514d888d80f82cd5e768f5fabc011fc2f0926c32a4f9",

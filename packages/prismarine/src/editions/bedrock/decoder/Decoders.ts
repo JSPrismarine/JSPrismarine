@@ -2,6 +2,7 @@ import ActorEventDecoder from './ActorEventDecoder';
 import ActorPickRequestDecoder from './ActorPickRequestDecoder';
 import AnimateDecoder from './AnimateDecoder';
 import AnvilDamageDecoder from './AnvilDamageDecoder';
+import BlockActorDataDecoder from './BlockActorDataDecoder';
 import BlockPickRequestDecoder from './BlockPickRequestDecoder';
 import BookEditDecoder from './BookEditDecoder';
 import BossEventDecoder from './BossEventDecoder';
@@ -43,6 +44,7 @@ export {
     ActorPickRequestDecoder,
     AnimateDecoder,
     AnvilDamageDecoder,
+    BlockActorDataDecoder,
     BlockPickRequestDecoder,
     BookEditDecoder,
     BossEventDecoder,

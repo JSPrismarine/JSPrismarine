@@ -125,6 +125,8 @@ import {
     EditBook,
     SetCommandBlock,
     SetCommandMinecart,
+    SignUpdate,
+    JavaSignTextSlot,
     JavaCommandBlockMode,
     JavaCommandBlockFlag,
     RecipeBookChangeSettings,
@@ -636,6 +638,11 @@ const SAMPLES: readonly Sample[] = [
         flags: JavaCommandBlockFlag.TrackOutput | JavaCommandBlockFlag.Automatic
     }),
     sample(SetCommandMinecart, { entityId: 9, command: 'say hi', trackOutput: false }),
+    sample(SignUpdate, {
+        position: { x: 1, y: 64, z: -2 },
+        lines: ['one', '', 'three', ''],
+        slot: JavaSignTextSlot.Back
+    }),
     sample(RecipeBookChangeSettings, { bookType: JavaRecipeBookType.Smoker, isOpen: true, isFiltering: false }),
     sample(
         RecipeBookAdd,

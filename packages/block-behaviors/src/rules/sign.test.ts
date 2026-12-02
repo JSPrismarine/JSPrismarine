@@ -13,6 +13,15 @@ describe('editSignText', () => {
         expect(edited?.back.text).toHaveLength(384);
     });
 
+    it('keeps the text of a face the edit leaves out', () => {
+        const sign = { ...BLANK_SIGN, back: { text: 'kept', color: 'black', glowing: false } };
+
+        expect(editSignText(sign, 'new')).toEqual({
+            ...sign,
+            front: { ...sign.front, text: 'new' }
+        });
+    });
+
     it('takes no edit on a waxed sign', () => {
         expect(editSignText({ ...BLANK_SIGN, waxed: true }, 'hi', '')).toBeUndefined();
     });

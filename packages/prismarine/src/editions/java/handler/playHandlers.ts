@@ -66,6 +66,8 @@ import {
     SetCarriedItem,
     SetCommandBlock,
     SetCommandMinecart,
+    SignUpdate,
+    JavaSignTextSlot,
     SetStructureBlock,
     SetCreativeModeSlot,
     SetGameRule,
@@ -120,6 +122,12 @@ const HOTBAR_SLOTS = 9;
 
 /** The most pages vanilla's `Edit Book` codec takes. */
 const MAX_JAVA_BOOK_PAGES = 100;
+
+/**
+ * Java's formatting codes, which a sign's lines lose before they are kept.
+ * @javaSource ChatFormatting.STRIP_FORMATTING_PATTERN
+ */
+const FORMATTING_CODE = /§[0-9a-fk-or]/gi;
 
 /** The action each of vanilla's structure block update types asks for, beside the settings every one carries. */
 const STRUCTURE_OPERATION_OF: ReadonlyMap<number, string> = new Map([
@@ -513,6 +521,15 @@ export const PLAY_HANDLERS: readonly JavaPacketHandler[] = [
                   command,
                   trackOutput: (flags & JavaCommandBlockFlag.TrackOutput) !== 0
               };
+    }),
+    // One face of a sign, its lines without their formatting codes. An id past the two faces is
+    // the back, as vanilla's `SignTextSlot.BY_ID` reads it.
+    // @javaSee ServerGamePacketListenerImpl.handleSignUpdate
+    intentHandler(SignUpdate, ({ position, lines, slot }) => {
+        const text = lines.map((line) => line.replaceAll(FORMATTING_CODE, '')).join('\n');
+        return slot === JavaSignTextSlot.Front
+            ? { kind: 'editSign', position, front: text }
+            : { kind: 'editSign', position, back: text };
     }),
     intentHandler(SetCommandMinecart, ({ entityId, command, trackOutput }) => ({
         kind: 'editCommandMinecart',

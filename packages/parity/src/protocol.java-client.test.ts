@@ -58,6 +58,8 @@ import {
     EditBook,
     SetCommandBlock,
     SetCommandMinecart,
+    SignUpdate,
+    JavaSignTextSlot,
     JavaCommandBlockMode,
     RecipeBookChangeSettings,
     JavaRecipeBookType,
@@ -1626,7 +1628,15 @@ const BEHAVIORS: readonly Behavior[] = [
         id: 'signs',
         area: 'tools',
         java: 'A client is opened the sign editor and writes the sign.',
-        needs: [sent('play/clientbound/open_sign_editor'), read('play/serverbound/sign_update')]
+        needs: [
+            sent('play/clientbound/open_sign_editor'),
+            decoded(
+                SignUpdate,
+                "write a sign's front",
+                { position: { x: 0, y: 64, z: 0 }, lines: ['hi', '', '', ''], slot: JavaSignTextSlot.Front },
+                { kind: 'editSign', front: 'hi\n\n\n' }
+            )
+        ]
     },
 
     // Items on the ground and experience.

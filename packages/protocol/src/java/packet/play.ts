@@ -1176,6 +1176,38 @@ export const EditBook = defineJavaPacket('Edit Book', 'play/serverbound/edit_boo
     title: optional(javaString(32))
 });
 
+/** Which face of a sign a `Sign Update` writes, by vanilla's `SignTextSlot` id. */
+export enum JavaSignTextSlot {
+    Back = 0,
+    Front = 1
+}
+
+/** The lines a sign face holds, which `Sign Update` sends with no count before them. */
+const SIGN_UPDATE_LINES = 4;
+
+/** One line of a sign, as vanilla's codec reads it. */
+const signLine = javaString(384);
+
+/** A sign face's four lines, each up to 384 characters; a write pads a shorter list with empty lines. */
+const signLines = custom<string[]>(
+    `list<${signLine.wire}, ${SIGN_UPDATE_LINES}>`,
+    (stream, lines) => {
+        for (let line = 0; line < SIGN_UPDATE_LINES; line++) signLine.write(stream, lines[line] ?? '');
+    },
+    (stream) => Array.from({ length: SIGN_UPDATE_LINES }, () => signLine.read(stream))
+);
+
+/**
+ * `Update Sign` (serverbound): the lines the player wrote on one face of the sign at `position`.
+ * `slot` is a {@link JavaSignTextSlot}.
+ * @javaSource ServerboundSignUpdatePacket.STREAM_CODEC
+ */
+export const SignUpdate = defineJavaPacket('Update Sign', 'play/serverbound/sign_update', {
+    position: blockPosition,
+    lines: signLines,
+    slot: varInt
+});
+
 /** A command block's mode, by its ordinal in vanilla's `CommandBlockEntity.Mode`. */
 export enum JavaCommandBlockMode {
     Sequence = 0,
