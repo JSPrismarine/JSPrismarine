@@ -102,6 +102,8 @@ export class HostedGenerationPool implements GenerationTransport {
     /** The reusable inputs the host holds, kept in step with the host's own record. */
     private readonly held = new ReusableCache<true>(REUSABLE_CAPACITY);
     private valuesSent = 0;
+    /** What each top-level input field sent the host, by value and by key alone. */
+    private readonly sentByField = new Map<string, { values: number; keys: number }>();
 
     /**
      * Why a host cannot be started here, or undefined when one can.
@@ -153,6 +155,16 @@ export class HostedGenerationPool implements GenerationTransport {
      */
     public get reusableValuesSent(): number {
         return this.valuesSent;
+    }
+
+    /**
+     * How many of one input field's reusable parts went to a host over the pool's life: with their
+     * value, and by key alone because the host held them.
+     * @param field - The top-level input field that held the parts, such as `terrain`.
+     */
+    public reusableSentFor(field: string): { readonly values: number; readonly keys: number } {
+        const sent = this.sentByField.get(field);
+        return { values: sent?.values ?? 0, keys: sent?.keys ?? 0 };
     }
 
     public get queued(): number {
@@ -273,7 +285,17 @@ export class HostedGenerationPool implements GenerationTransport {
 
         entry.sentTo = child;
         const encoded = encodeReusable(entry.task.input, this.held);
-        for (const slot of encoded?.slots ?? []) if (slot.sent) this.valuesSent++;
+        for (const slot of encoded?.slots ?? []) {
+            let sent = this.sentByField.get(slot.field);
+            if (sent === undefined) {
+                sent = { values: 0, keys: 0 };
+                this.sentByField.set(slot.field, sent);
+            }
+            if (slot.sent) {
+                this.valuesSent++;
+                sent.values++;
+            } else sent.keys++;
+        }
         const run = { type: 'run', id: entry.id, task: entry.task, priority: entry.priority } as const;
         this.post(
             encoded === undefined

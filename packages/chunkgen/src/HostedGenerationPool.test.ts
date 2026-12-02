@@ -117,6 +117,8 @@ describe('HostedGenerationPool', () => {
         expect(bytesOf(await hosted.run(task(1)))[3]).toBe(5);
         expect(bytesOf(await hosted.run(task(2)))[3]).toBe(5);
         expect(hosted.reusableValuesSent).toBe(1);
+        expect(hosted.reusableSentFor('value')).toEqual({ values: 1, keys: 1 });
+        expect(hosted.reusableSentFor('terrain')).toEqual({ values: 0, keys: 0 });
 
         const firstPid = hosted.hostPid!;
         process.kill(firstPid, 'SIGKILL');
@@ -125,6 +127,7 @@ describe('HostedGenerationPool', () => {
         // The replacement holds nothing, so the value goes again.
         expect(bytesOf(await hosted.run(task(3)))[3]).toBe(5);
         expect(hosted.reusableValuesSent).toBe(2);
+        expect(hosted.reusableSentFor('value')).toEqual({ values: 2, keys: 1 });
         expect(hosted.hostPid).not.toBe(firstPid);
         // The in-process pool takes the marker's value too.
         const local = track(new GenerationPool({ pipeline: FAKE_PIPELINE, workers: 1 }));

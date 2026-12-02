@@ -973,6 +973,9 @@ export class DataDrivenGenerator implements Generator {
     /** A worker's view of each persistent cache directory a task named; see {@link buildTerrainTile}. */
     private readonly workerTerrainCaches = new Map<string, TerrainProtoCache>();
     private nextTileKey = 0;
+    /** Each laid-out start's key as a reusable feature input; see {@link reusablePlan}. */
+    private readonly planKeys = new WeakMap<StructureStartPlanEntry, string>();
+    private nextPlanKey = 0;
     /** The candidate starts each structure-start task lays out, by its input, so a later request can promote it. */
     private readonly structureStartTaskKeys = new WeakMap<object, ReadonlySet<string>>();
 
@@ -2474,13 +2477,18 @@ export class DataDrivenGenerator implements Generator {
                     stagePool,
                     urgency
                 );
-                // Each tile goes to the generation host once; the eight neighbors that read it
-                // again name it by key. A worker receives the payloads either way.
-                const input: Omit<FeatureTaskInput, 'terrain'> & { readonly terrain: readonly ReusableInput[] } = {
+                // Each tile and each laid-out start goes to the generation host once; the chunks
+                // that read it again name it by key. A worker receives the payloads either way.
+                const input: Omit<FeatureTaskInput, 'terrain' | 'structureStartPlans'> & {
+                    readonly terrain: readonly ReusableInput[];
+                    readonly structureStartPlans?: readonly (StructureStartPlanEntry | ReusableInput)[];
+                } = {
                     ...this.taskInput(pipeline),
                     terrain: tiles.map((tile) => reusableInput(this.tileKeyOf(tile), tile.workerInput())),
                     ...(blending === undefined ? {} : { blending }),
-                    ...(structureStartPlans === undefined ? {} : { structureStartPlans })
+                    ...(structureStartPlans === undefined
+                        ? {}
+                        : { structureStartPlans: structureStartPlans.map((plan) => this.reusablePlan(plan)) })
                 };
                 const result = await stagePool.run(
                     {
@@ -2522,6 +2530,25 @@ export class DataDrivenGenerator implements Generator {
     /** A key no tile has been sent under. */
     private newTileKey(): string {
         return `terrain:${this.nextTileKey++}`;
+    }
+
+    /**
+     * A laid-out start as a feature task carries it: by key when it has pieces, since every chunk
+     * its pieces reach carries it again, and as it is when it has none, which is smaller than the
+     * slot that would name it.
+     *
+     * The key belongs to the plan object, which the broker freezes and hands out again until it
+     * trims its cache, so a key never names two plans. A plan laid out again after a trim gets a
+     * new key and is sent once more.
+     */
+    private reusablePlan(plan: StructureStartPlanEntry): StructureStartPlanEntry | ReusableInput {
+        if (plan.start === null) return plan;
+        let key = this.planKeys.get(plan);
+        if (key === undefined) {
+            key = `plan:${this.nextPlanKey++}`;
+            this.planKeys.set(plan, key);
+        }
+        return reusableInput(key, plan);
     }
 
     /**

@@ -187,8 +187,19 @@ try {
     const hostPool: unknown = Reflect.get(hostStagePool, 'stagePool');
     if (!(hostPool instanceof HostedGenerationPool)) {
         blockPassProblems.push('the generation host pool is not a hosted pool');
-    } else if (hostPool.reusableValuesSent !== 0) {
-        blockPassProblems.push(`the generation host pool sent ${hostPool.reusableValuesSent} tiles back to the host`);
+    } else {
+        const tiles = hostPool.reusableSentFor('terrain');
+        if (tiles.values !== 0) {
+            blockPassProblems.push(`the generation host pool sent ${tiles.values} tiles back to the host`);
+        }
+        // A laid-out start goes with the first feature task its pieces reach, and the adjacent
+        // chunks here, which its pieces reach too, name it by key.
+        const plans = hostPool.reusableSentFor('structureStartPlans');
+        if (plans.values === 0 || plans.keys === 0) {
+            blockPassProblems.push(
+                `the generation host pool sent ${plans.values} structure starts and named ${plans.keys} by key`
+            );
+        }
     }
 
     // Counted, not timed: every chunk a stage pool built had its block pass run in a worker, so
