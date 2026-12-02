@@ -14,6 +14,7 @@ import BoardingPass from './components/BoardingPass.vue';
 import BrandButton from './components/BrandButton.vue';
 import CopyButton from './components/CopyButton.vue';
 import DemoServer from './components/DemoServer.vue';
+import HeadingAnchor from './components/HeadingAnchor.vue';
 import LatestRelease from './components/LatestRelease.vue';
 import PackageDirectory from './components/PackageDirectory.vue';
 import ParityBars from './components/ParityBars.vue';
@@ -46,6 +47,7 @@ const brandComponents = {
     BrandButton,
     CopyButton,
     DemoServer,
+    HeadingAnchor,
     LatestRelease,
     PackageDirectory,
     ParityBars,

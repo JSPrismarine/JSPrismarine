@@ -7,6 +7,7 @@ import { copyText } from '../clipboard.ts';
 import type { MarketAddonPage } from '../addonMarket';
 import { installCommand, releaseLabel, tagLabel } from '../addonMarket';
 import BrandButton from './BrandButton.vue';
+import HeadingAnchor from './HeadingAnchor.vue';
 import PrismMark from './PrismMark.vue';
 
 /**
@@ -151,7 +152,7 @@ async function copy() {
 
                 <aside class="addon-page__rail" aria-label="About this addon">
                     <section>
-                        <h2>Details</h2>
+                        <h2 id="addon-details">Details <HeadingAnchor id="addon-details" title="Details" /></h2>
                         <dl class="addon-page__facts">
                             <div>
                                 <dt>Published by</dt>
@@ -176,7 +177,7 @@ async function copy() {
                         </dl>
                     </section>
                     <section>
-                        <h2>Versions</h2>
+                        <h2 id="addon-versions">Versions <HeadingAnchor id="addon-versions" title="Versions" /></h2>
                         <ul class="addon-page__versions">
                             <li v-for="(entry, i) in addon.versions" :key="entry.version">
                                 <code>{{ entry.version }}</code>
@@ -189,7 +190,7 @@ async function copy() {
                         </p>
                     </section>
                     <section>
-                        <h2>Problems</h2>
+                        <h2 id="addon-problems">Problems <HeadingAnchor id="addon-problems" title="Problems" /></h2>
                         <p class="addon-page__small">
                             Report them on <a :href="addon.issuesUrl">{{ addon.repository }}</a>.
                         </p>

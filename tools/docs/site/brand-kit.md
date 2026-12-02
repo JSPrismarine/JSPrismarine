@@ -159,6 +159,23 @@ shows it.
 <CopyButton text="pnpm run dev" />
 ```
 
+### HeadingAnchor
+
+A component that draws its own section headings puts a `HeadingAnchor` last inside each, with the
+heading's id, so its `#` copies the link as a Markdown heading's does. Point at the heading below,
+or look beside it on a touch screen.
+
+<div class="kit-heading-demo">
+<h4 id="kit-heading-anchor">A component's heading <HeadingAnchor id="kit-heading-anchor" title="A component's heading" /></h4>
+</div>
+
+```vue
+<h2 :id="area.id">
+    {{ area.title }}
+    <HeadingAnchor :id="area.id" :title="area.title" />
+</h2>
+```
+
 ### SiteToast
 
 The layout holds the one toast, so a page shows it rather than placing another. `copyText` from

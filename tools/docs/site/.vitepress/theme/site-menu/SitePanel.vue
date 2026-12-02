@@ -64,6 +64,7 @@ const preview = computed(() => {
 
         <div class="site-panel__groups">
             <section v-for="group in section.sections" :key="group.text" class="site-panel__group">
+                <!-- no-anchor: a menu group's label -->
                 <h2 class="site-panel__heading">{{ group.text }}</h2>
                 <a
                     v-for="item in group.items"

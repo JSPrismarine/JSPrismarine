@@ -169,8 +169,14 @@ into the favicon, the touch icons and the web app manifest, which are not checke
   pass's stamp, passes `toast: false`, and a copy that fails still shows the toast with what to do
   instead. `clipboard.test.ts` in `tools/docs` fails on any other use of `navigator.clipboard`.
 - The `#` beside a heading moves the address to that heading and copies its link, confirmed by
-  the toast. A component that draws its own headings gives each an id and a `header-anchor` link
-  after its text, so its headings behave the same.
+  the toast. With a mouse it shows when the heading is pointed at; on a touch screen it stays in
+  view after the heading's text, in the muted color, with a target the size of a control. A
+  component that draws its own section headings gives each an id and a `HeadingAnchor` last inside
+  it, so its headings behave the same. A heading that is a label rather than a section, such as a
+  tile's or a menu group's, says why on the line before it with `<!-- no-anchor: … -->`.
+  `headingAnchors.test.ts` in `tools/docs` fails on a component heading that does neither.
+- A code block's Copy button copies through `copyText` too, and confirms in place by turning to
+  Copied, as VitePress draws it.
 - Motion is short and mechanical. Honor `prefers-reduced-motion` by stopping tickers and cursors.
   Anything that moves on its own also stops on hover and has a Pause button, for readers who have not
   set reduced motion. With a mouse, the button shows on hover, on keyboard focus and while paused;
@@ -355,6 +361,7 @@ component, give it a line there, register it in `theme/index.ts`, and run `pnpm 
 | `BentoTile`        | One solid color tile, for a short claim or a figure.                                                                                                                                                  |
 | `ParityBars`       | The gameplay systems count and the behavior bars, counted as the tracker counts.                                                                                                                      |
 | `CopyButton`       | Copies a command to the clipboard.                                                                                                                                                                    |
+| `HeadingAnchor`    | The `#` last inside a heading a component draws, so it copies the heading's link as a Markdown heading's does.                                                                                        |
 | `SiteToast`        | The one popup: a slip at the foot of the window that confirms an action the reader cannot see, such as a copy. The layout holds it; show it with `showToast` or `copyText`, never by placing another. |
 | `DemoServer`       | The demo server's full-width band: a `WindowBlind` with the pitch and a `BoardingPass` to join with.                                                                                                  |
 | `WindowBlind`      | A cabin window with a blind to pull. The blind carries a heading; the land passes while it is up.                                                                                                     |
@@ -407,7 +414,11 @@ Each page's graph holds the site's `WebSite` and `Organization`, and one main no
 itself, whose `@id` is the page's URL. The main node's type follows from where the page comes from;
 the comment at the top of `structuredData.mts` lists the cases. A page from `docs/` is a
 `TechArticle`, for example, and the landing page describes the server as a `SoftwareApplication`.
-A page below a section's root also gets a `BreadcrumbList` that follows the sidebar.
+A page below a section's root also gets a `BreadcrumbList` that follows the sidebar. The benchmark
+page also gets a `Dataset` node for its figures, which names every measure with its unit and points
+dataset search at `/benchmarks.csv` and `/benchmarks.json`. The build writes that node from the
+results files (`benchmarkDataset` in `tools/docs/benchmarkFiles.mts`), since its dates change with
+every run.
 
 Most pages need nothing more. When a page needs to say more, or something else, it sets `jsonLd` in
 its frontmatter:

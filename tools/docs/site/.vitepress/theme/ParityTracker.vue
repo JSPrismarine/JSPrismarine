@@ -12,6 +12,7 @@ import {
 import type { TrackerSummaryFamily } from '../../../../../packages/parity/src/dashboard/trackerSummary.ts';
 import type { ParityPageData } from '../../parity.data.mts';
 import { groupProgress, useTrackerCases, withCases } from './parity';
+import HeadingAnchor from './components/HeadingAnchor.vue';
 
 /**
  * The page renders from the build-time summary, on the server and on the client's first render, so
@@ -224,6 +225,7 @@ const percentage = trackerProgressPercent;
                     >{{ trackerPrimaryProgressPercent(headline.passed, headline.tracked) }}<span>%</span></strong
                 >
                 <div class="score-copy">
+                    <!-- no-anchor: the label of the score tile, not a section to link to -->
                     <h2>{{ summary.systems ? 'gameplay systems' : 'behavior parity' }}</h2>
                     <span v-if="summary.systems"
                         >{{ summary.systems.passed }} of Java's {{ summary.systems.tracked }} gameplay systems, such as
@@ -294,7 +296,9 @@ const percentage = trackerProgressPercent;
             </p>
         </details>
 
-        <h2 class="tracker-section-title">Behavior groups</h2>
+        <h2 id="behavior-groups" class="tracker-section-title">
+            Behavior groups <HeadingAnchor id="behavior-groups" title="Behavior groups" />
+        </h2>
         <!-- The tiles filter the cases once the page is interactive; before that they are figures, not dead buttons. -->
         <section class="group-picker" :aria-label="hydrated ? 'Filter by family group' : undefined">
             <component
@@ -332,7 +336,7 @@ const percentage = trackerProgressPercent;
             </component>
         </section>
 
-        <h2 class="tracker-section-title">Cases</h2>
+        <h2 id="cases" class="tracker-section-title">Cases <HeadingAnchor id="cases" title="Cases" /></h2>
         <section class="case-list" aria-label="Parity cases" :aria-busy="hydrated && cases === null && !loadError">
             <!-- Filtering needs the cases, so the controls wait for them; they never render without JavaScript. -->
             <div v-if="hydrated && !loadError" class="controls">
