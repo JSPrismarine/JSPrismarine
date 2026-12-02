@@ -1417,10 +1417,9 @@ describeFamily(
             runtime.villagerRaidEffect(villager.body, 'ring_bell');
             runtime.villagerRaidEffect(villager.body, 'move_to_sky_seeing_spot');
             runtime.villagerRaidEffect(villager.body, 'celebrate_victory');
-            runtime.villagerRaidEffect(villager.body, 'reset_status');
 
             const effects = world.villagerRaidEffects.slice(effectsBefore).map(({ effect }) => effect);
-            const expected = ['ring_bell', 'move_to_sky_seeing_spot', 'celebrate_victory', 'reset_status'];
+            const expected = ['ring_bell', 'move_to_sky_seeing_spot', 'celebrate_victory'];
             const matches =
                 JSON.stringify(runtime.villagerRaidState(villager.body)) === JSON.stringify(world.villagerRaidState) &&
                 JSON.stringify(effects) === JSON.stringify(expected);

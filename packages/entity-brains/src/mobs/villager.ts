@@ -1196,6 +1196,22 @@ function setRaidStatus(): BehaviorControl {
     });
 }
 
+/**
+ * Java's `ResetRaidStatus`: one tick in twenty, a villager whose raid is over goes back to its
+ * schedule. The host drops a stopped or lost raid, so a villager with no raid where it stands is
+ * one whose raid ended. It is the only way out of `raid` and `pre_raid`.
+ * @javaSource ResetRaidStatus.create
+ */
+function resetRaidStatus(): BehaviorControl {
+    return new OneShot('ResetRaidStatus', [], ({ body, world }) => {
+        if (world.randomInt(20) !== 0) return false;
+        if (world.villagerRaidState(body) !== undefined) return false;
+        body.brain.setDefaultActivity(Activities.IDLE);
+        body.brain.updateActivityFromSchedule(world.gameTime(), world.dayTime());
+        return true;
+    });
+}
+
 /** Lets a world-owned raid effect run from the corresponding brain activity. */
 function villagerRaidEffect(name: string, effect: VillagerRaidEffect, interval = 0): BehaviorControl {
     let lastRun = Number.NEGATIVE_INFINITY;
@@ -1849,7 +1865,7 @@ export function preRaidPackage(speedModifier: number): readonly PrioritizedBehav
             ])
         ],
         minimalLookBehavior(),
-        [99, villagerRaidEffect('ResetRaidStatus', 'reset_status', 20)]
+        [99, resetRaidStatus()]
     ];
 }
 
@@ -1861,7 +1877,7 @@ export function raidPackage(speedModifier: number): readonly PrioritizedBehavior
         [0, villagerRaidEffect('CelebrateVillagersSurvivedRaid', 'celebrate_victory')],
         [2, locateHidingPlace(VILLAGER.raidHideSearchDistance, speedModifier * 1.4, 1)],
         minimalLookBehavior(),
-        [99, villagerRaidEffect('ResetRaidStatus', 'reset_status', 20)]
+        [99, resetRaidStatus()]
     ];
 }
 
@@ -1933,6 +1949,9 @@ export function makeVillagerBrain(profession: VillagerProfession, baby: boolean)
     });
 }
 
+/** The brains whose schedule {@link VILLAGER_BRAIN} has read once, as Java does when it builds one. */
+const scheduleRead = new WeakSet<Brain>();
+
 /**
  * The villager's registry entry. `makeBrain` reads the profession and the baby flag off the
  * options, and `updateActivity` goes through the schedule rather than a priority list.
@@ -1955,12 +1974,24 @@ export const VILLAGER_BRAIN: BrainMobDefinition = {
     makeBrain: (options?: BrainMobOptions) =>
         makeVillagerBrain(villagerProfession(options?.variant), options?.baby ?? false),
     /**
-     * The villager is the one mob whose activity comes from its schedule rather than from a
-     * priority list, which is why this reads the time of day instead of calling
-     * `setActiveActivityToFirstValid`.
+     * Reads the schedule once, on the brain's first tick, as `Villager.registerBrainGoals` does
+     * when it builds the brain, and never again from here.
+     *
+     * Java's villager has no per-tick activity update: `Villager.customServerAiStep` only ticks
+     * the brain. After the first read the schedule is read by the behaviors that own it, the
+     * `UpdateActivityFromSchedule` each scheduled package ends with, `VillagerCalmDown`,
+     * `SetHiddenState` and `ResetRaidStatus`. Reading it from here every tick would pull a
+     * panicking villager back to its schedule once a second, and `VillagerPanicTrigger` would then
+     * erase the walk target it was fleeing to.
+     * @javaSee Villager.registerBrainGoals
+     * @javaSee Villager.customServerAiStep
      */
-    updateActivity: (context: BrainContext) =>
-        context.body.brain.updateActivityFromSchedule(context.world.gameTime(), context.world.dayTime()),
+    updateActivity: (context: BrainContext) => {
+        const { brain } = context.body;
+        if (scheduleRead.has(brain)) return;
+        scheduleRead.add(brain);
+        brain.updateActivityFromSchedule(context.world.gameTime(), context.world.dayTime());
+    },
     /**
      * Remembers when the villager woke, which keeps `SleepInBed` from laying it down again for 100
      * ticks.

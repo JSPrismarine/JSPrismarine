@@ -7556,8 +7556,6 @@ export class EntityRuntime implements EntityScene {
             case 'celebrate_victory':
                 this.celebrateVictory(body);
                 return;
-            case 'reset_status':
-                return;
         }
     }
 
