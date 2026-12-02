@@ -98,6 +98,8 @@
         "fetch:sources": "node utils/fetch/fetch-sources.ts",
         "generate": "node utils/build.js",
         "java:diff": "node utils/java/diff.ts",
+        "java:regenerate": "node utils/java/regenerate.ts",
+        "java:track": "node utils/java/track.ts",
         "build": "pnpm run generate && vite build && node ../../scripts/emit-dts.mts",
         "build:watch": "pnpm run build",
         "typecheck": "tsc-ts --noEmit -p tsconfig.test.json"

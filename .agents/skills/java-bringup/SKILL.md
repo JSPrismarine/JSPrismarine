@@ -16,8 +16,9 @@ takes the same steps with these differences:
 
 - Mark its `sources.json` entry `"preview": true`. The manifest allows one preview, and refuses a
   preview older than `defaultVersion`.
-- Keep one preview only. A new preview replaces the previous one: delete the old entry, its cache
-  directories, its delta note and its `datapack.<old>` parity family.
+- Keep one preview only. A new preview replaces the previous one: delete the old entry and its
+  cache directories. Its delta note stays as a dated record. The `datapack.preview` parity family
+  reads the preview from `sources.json`, so it needs no edit.
 - Re-pin the preview only when the data pack format major changes or Mojang publishes a
   pre-release. A minor-only format bump is backward compatible by Mojang's definition and needs
   no gate: attach its diff to the tracking issue and keep the current pin.
@@ -26,9 +27,17 @@ takes the same steps with these differences:
 Work the steps in order; each later step consumes the one before it. Commit each completed,
 validated slice (commit-discipline skill) and add Changesets per [docs/guide/versioning.md](../../../docs/guide/versioning.md).
 
+The scheduled `java-track` workflow runs `java:track`, which decides from piston-meta whether to
+re-pin the preview, promote a shipped release or start a preview, and makes the change with
+`--apply`. It then runs steps 1, 2, 3, 5 and the mechanical half of 6, and opens a draft pull
+request. Bringing that pull request in is steps 4, 6's reviews, 7 and 8. The rules it decides by
+are in `packages/bedrock-data/utils/java/tracking.ts`.
+
 ## 1. Pin
 
-Find R in Mojang's piston-meta version manifest and open its version JSON. Copy the server
+`pnpm --filter @jsprismarine/bedrock-data run java:track --apply` does this step for whatever
+piston-meta has published, and also moves the retired preview's release directories to the new id.
+To pin a version it would not pick, do it by hand: find R in Mojang's piston-meta version manifest and open its version JSON. Copy the server
 download's `url` and `sha1`, download it, and measure its sha256 (`shasum -a 256`) and size. Add
 an entry under `javaServer.versions` in `packages/bedrock-data/sources.json`, shaped like the
 existing ones; a snapshot also gets `"preview": true`. A release that is not yet the default gets
@@ -105,17 +114,15 @@ and `structures` pass against R.
 ## 5. Derived data
 
 ```sh
-pnpm --filter @jsprismarine/bedrock-data run dump:java --java <R>
-pnpm --filter @jsprismarine/bedrock-data run dump:java-goals --java <R>
-pnpm --filter @jsprismarine/mapping run generate:tables --java <R>
-pnpm --filter @jsprismarine/mapping run generate:block-properties --java <R>
-pnpm --filter @jsprismarine/mapping run generate:block-support --java <R>
-pnpm --filter @jsprismarine/mapping run generate:block-states --java <R>
-pnpm --filter @jsprismarine/items run generate:item-types --java <R>
-pnpm --filter @jsprismarine/bedrock-data run dump:java-protocol --java <R>
-pnpm --filter @jsprismarine/bedrock-data run dump:java-textures --java <R>
-pnpm --filter @jsprismarine/bedrock-data run dump:java-management --java <R>
+pnpm --filter @jsprismarine/bedrock-data run java:regenerate --java <R>
 ```
+
+`java:regenerate` runs each generator below in order with `--java <R>` and stops at the first
+failure; `packages/bedrock-data/utils/java/regenerate.ts` holds the list. It skips
+`dump:java-management` unless R is the default, and `dump:java-textures` when R pins no client
+jar. The generators: `dump:java`, `dump:java-goals`, `generate:tables`,
+`generate:block-properties`, `generate:block-support`, `generate:block-states`,
+`generate:item-types`, `dump:java-protocol`, `dump:java-textures` and `dump:java-management`.
 
 `dump:java-management` copies R's `reports/json-rpc-api-schema.json`, the Server Management
 Protocol's method catalog, into `packages/management-protocol/src/mojangApi.json` and regenerates
@@ -183,10 +190,11 @@ Done when: every stage reports PASS and the command exits 0.
 
 ## 8. Parity family
 
-Declare a family `datapack.<R>` in `packages/parity/src/families.ts` and add a test that loads
-R's vanilla datapack through the public loader and asserts registry counts and corpus results
-against R's own reports. The default release keeps its existing families; the preview gets its
-own row, so the dashboard shows both. CI fails a declared family with no test.
+The `datapack.default` and `datapack.preview` families load the default's and the preview's
+vanilla datapack through the public loader and assert registry counts and corpus results against
+each release's own reports. Both read their release from `sources.json`, so a new R needs no new
+family: run `packages/parity/src/datapack.preview.test.ts`, or the default's when R is a release,
+and record the rows R leaves open in its reviewed list.
 
 Each Java packet definition names its vanilla codec with `@javaSource`, so with R's jar cached
 the `java.transcriptions` family lists each packet whose layout R changed. Read each against its

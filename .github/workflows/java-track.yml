@@ -1,0 +1,158 @@
+name: Java Track
+
+env:
+    GIT_CONFIG_COUNT: '1'
+    GIT_CONFIG_KEY_0: init.defaultBranch
+    GIT_CONFIG_VALUE_0: master
+
+# Follows Mojang's Java releases. `java:track` compares piston-meta with the Java pins in
+# `packages/bedrock-data/sources.json` and names one change: re-pin the preview to a newer
+# pre-release or release candidate, promote a shipped release to the default, or start a preview
+# for a new cycle. When it names one, this job makes it and runs the java-bringup skill's
+# mechanical steps (fetch, generate, diff, derived data, transcriptions), then opens a draft pull
+# request. The gates and reviews the regenerated data asks for stay with a maintainer, and the
+# pull request's own CI shows which are left.
+#
+# It starts no job on pull requests or pushes. Most days the decision step finds nothing and the
+# run ends after the install.
+on:
+    schedule:
+        - cron: '29 6 * * *'
+    workflow_dispatch:
+
+concurrency:
+    group: ${{ github.workflow }}
+    cancel-in-progress: false
+
+permissions:
+    contents: write
+    pull-requests: write
+
+jobs:
+    track:
+        name: ☕ Track Mojang's Java releases
+        runs-on: ubuntu-latest
+        timeout-minutes: 120
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+              with:
+                  # Persist the machine user's token, not GITHUB_TOKEN, so the branch this job
+                  # pushes is attributed to a real user. A push or pull request made with
+                  # GITHUB_TOKEN starts no workflows, so CI would never run on the pull request.
+                  token: ${{ secrets.MACHINE_USER }}
+
+            - name: 📦 Install
+              uses: ./.github/common/install
+
+            - name: 🔎 Decide what to pin
+              id: decide
+              env:
+                  GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+              run: |
+                  set -euo pipefail
+                  pnpm --filter @jsprismarine/bedrock-data run java:track
+                  # Read the outputs `java:track` wrote, to look for a pull request already open.
+                  to="$(grep '^to=' "$GITHUB_OUTPUT" | tail -n 1 | cut -d= -f2)"
+                  if [ -n "$to" ] && [ -n "$(gh pr list --head "java-track/$to" --state open --json number --jq '.[].number')" ]; then
+                      echo "A pull request for $to is already open."
+                      echo "open=true" >> "$GITHUB_OUTPUT"
+                  fi
+
+            - name: ☕ Setup JDK
+              if: ${{ steps.decide.outputs.action != 'none' && steps.decide.outputs.open != 'true' }}
+              uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+              with:
+                  distribution: temurin
+                  # The JDK the new version's jar declares, from its piston-meta package.
+                  java-version: ${{ steps.decide.outputs.jdk }}
+
+            - name: Cache the fetched sources
+              if: ${{ steps.decide.outputs.action != 'none' && steps.decide.outputs.open != 'true' }}
+              uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+              with:
+                  path: node_modules/.cache/jsprismarine
+                  key: ${{ runner.os }}-jsp-java-track-${{ steps.decide.outputs.to }}
+                  restore-keys: |
+                      ${{ runner.os }}-jsp-java-track-
+
+            - name: 📌 Pin and regenerate
+              if: ${{ steps.decide.outputs.action != 'none' && steps.decide.outputs.open != 'true' }}
+              env:
+                  ACTION: ${{ steps.decide.outputs.action }}
+                  BASE: ${{ steps.decide.outputs.base }}
+                  TO: ${{ steps.decide.outputs.to }}
+              run: |
+                  set -euo pipefail
+                  data() { pnpm --filter @jsprismarine/bedrock-data run "$@"; }
+                  data java:track --apply
+                  # The base release is the one the diff and the transcriptions compare against.
+                  for release in "$BASE" "$TO"; do
+                      data fetch:sources --java "$release"
+                      data datagen:java --java "$release"
+                  done
+                  data java:diff "$BASE" "$TO" --out "docs/research/java-$TO-delta.md"
+                  data java:regenerate --java "$TO"
+                  data java:transcriptions --java "$TO"
+                  data java:sources --update --java "$TO"
+                  PARITY_UPDATE_BEHAVIOR_GAPS=1 pnpm exec vitest run packages/parity/src/java.transcriptions.test.ts
+                  if [ "$ACTION" = promote ]; then data generate; fi
+                  pnpm run docs:facts
+                  pnpm run format
+
+            # The proof stages run for the record; their failures are what the pull request is for.
+            - name: 🧪 Bring-up report
+              id: bringup
+              if: ${{ steps.decide.outputs.action != 'none' && steps.decide.outputs.open != 'true' }}
+              env:
+                  TO: ${{ steps.decide.outputs.to }}
+              run: |
+                  set -uo pipefail
+                  pnpm run bringup:java --java "$TO" --quick 2>&1 | tee "$RUNNER_TEMP/bringup.txt"
+                  echo "status=${PIPESTATUS[0]}" >> "$GITHUB_OUTPUT"
+
+            # Opened as the machine user, like the branch push, so CI runs on it.
+            - name: 🔀 Open a draft pull request
+              if: ${{ steps.decide.outputs.action != 'none' && steps.decide.outputs.open != 'true' }}
+              env:
+                  GH_TOKEN: ${{ secrets.MACHINE_USER }}
+                  ACTION: ${{ steps.decide.outputs.action }}
+                  FROM: ${{ steps.decide.outputs.from }}
+                  TO: ${{ steps.decide.outputs.to }}
+                  BRINGUP_STATUS: ${{ steps.bringup.outputs.status }}
+                  BASE_BRANCH: ${{ github.ref_name }}
+                  RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+              run: |
+                  set -euo pipefail
+                  branch="java-track/$TO"
+                  case "$ACTION" in
+                      repin) title="feat(bedrock-data): track Java $TO as the preview" ;;
+                      promote) title="feat(bedrock-data): run Java $TO as the default release" ;;
+                      *) title="feat(bedrock-data): pin Java $TO as the preview" ;;
+                  esac
+                  git config user.name 'github-actions[bot]'
+                  git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+                  git switch -c "$branch"
+                  git add -A
+                  git commit -m "$title"
+                  git push --force origin "$branch"
+                  {
+                      echo "\`java:track\` decided **$ACTION**${FROM:+ from \`$FROM\`} to \`$TO\` and ran the java-bringup skill's mechanical steps: pin, fetch, generate, \`java:diff\`, \`java:regenerate\`, \`java:transcriptions\` and \`java:sources --update\`."
+                      echo
+                      echo "What is left is the skill's judgment work:"
+                      echo
+                      echo "- [ ] Read \`docs/research/java-$TO-delta.md\` against Mojang's changelog and add a \`SINCE_\` gate per grammar change (skill step 4)."
+                      echo "- [ ] Read each changed transcription in the note and restamp it with \`--reviewed\`, or gate it (skill step 6)."
+                      echo "- [ ] Point each new \`behavior-gaps.json\` row at its issue."
+                      if [ "$ACTION" = promote ]; then
+                          echo "- [ ] Retire \`$FROM\`, the previous default, which stays pinned with \`bedrockProtocol\` (skill step 9)."
+                      fi
+                      echo
+                      echo "\`bringup:java --java $TO --quick\` exited with status $BRINGUP_STATUS:"
+                      echo
+                      echo '```'
+                      tail -n 60 "$RUNNER_TEMP/bringup.txt"
+                      echo '```'
+                      echo
+                      echo "Run: $RUN_URL"
+                  } > "$RUNNER_TEMP/body.md"
+                  gh pr create --draft --base "$BASE_BRANCH" --head "$branch" --title "$title" --body-file "$RUNNER_TEMP/body.md"

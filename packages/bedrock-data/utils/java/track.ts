@@ -1,0 +1,286 @@
+/**
+ * Compares the Java releases `sources.json` pins with what Mojang has published, and with
+ * `--apply` makes the change the java-bringup skill's first step would.
+ *
+ * ```sh
+ * pnpm --filter @jsprismarine/bedrock-data run java:track           # print the decision
+ * pnpm --filter @jsprismarine/bedrock-data run java:track --json    # the decision as JSON
+ * pnpm --filter @jsprismarine/bedrock-data run java:track --apply   # and make it
+ * ```
+ *
+ * `tracking.ts` holds the rules. `--apply` then:
+ *
+ * - downloads the new version's server jar to measure its sha256 and checks Mojang's sha1 and
+ *   size, and for a release does the same for the client jar, which `dump:java-textures` reads;
+ * - rewrites `javaServer` in `sources.json`;
+ * - for a re-pin or a promotion, moves every tracked directory named for the retired preview to
+ *   the new id, so the regenerated files show as changes rather than as a delete and an add, and
+ *   drops the retired preview's fingerprints, recorded gaps and pack hash, which the regeneration
+ *   records again for the new id;
+ * - points the guide's link to the preview's delta note at the new note;
+ * - writes a Changeset.
+ *
+ * It stops there. The scheduled `java-track` workflow runs the rest of the skill's mechanical
+ * steps (fetch, generate, diff, derived data, transcriptions) and opens a pull request; the gates
+ * and reviews the regenerated data asks for are a maintainer's.
+ *
+ * In GitHub Actions it also writes `action`, `from`, `to`, `base` (the default before the change,
+ * which `java:diff` measures the new version against) and `jdk` to `$GITHUB_OUTPUT`.
+ */
+import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { appendFile, readFile, writeFile } from 'node:fs/promises';
+import { join, relative } from 'node:path';
+import { parseArgs } from 'node:util';
+
+import type { JavaServerData, JavaVersion } from '../fetch/manifest.ts';
+import { isRecord } from '../isRecord.ts';
+import { decideJavaTracking, javaVersionKind, type PistonManifest, type TrackingDecision } from './tracking.ts';
+import { packageDir } from './worldgen-cache.ts';
+
+const VERSION_MANIFEST_URL = 'https://piston-meta.mojang.com/mc/game/version_manifest_v2.json';
+const repoRoot = join(packageDir, '../..');
+const sourcesPath = join(packageDir, 'sources.json');
+
+/** The fields of one version's piston-meta JSON the tracker reads. */
+interface PistonDownload {
+    readonly url: string;
+    readonly sha1: string;
+    readonly size: number;
+}
+interface PistonVersionDetails {
+    readonly downloads: { readonly server: PistonDownload; readonly client: PistonDownload };
+    readonly javaVersion: { readonly majorVersion: number };
+}
+
+const fetchJson = async (url: string): Promise<unknown> => {
+    const response = await fetch(url);
+    if (!response.ok) throw new Error(`GET ${url} failed: ${response.status}`);
+    return response.json();
+};
+
+const readJson = async (path: string): Promise<Record<string, unknown>> => {
+    const value: unknown = JSON.parse(await readFile(path, 'utf8'));
+    if (!isRecord(value)) throw new Error(`${relative(repoRoot, path)} is not a JSON object`);
+    return value;
+};
+
+/** Writes JSON the way the repository's JSON files are formatted: four spaces and a newline. */
+const writeJson = (path: string, value: unknown): Promise<void> =>
+    writeFile(path, `${JSON.stringify(value, null, 4)}\n`);
+
+/**
+ * Downloads a jar to measure its sha256, checking Mojang's sha1 and size on the way. The jar is
+ * not kept: `fetch:sources` caches it under the id it is pinned as.
+ */
+const measure = async (download: PistonDownload): Promise<JavaVersion & { sha1: string }> => {
+    const response = await fetch(download.url);
+    if (!response.ok || response.body === null) throw new Error(`GET ${download.url} failed: ${response.status}`);
+    const sha1 = createHash('sha1');
+    const sha256 = createHash('sha256');
+    let size = 0;
+    for await (const chunk of response.body) {
+        sha1.update(chunk);
+        sha256.update(chunk);
+        size += chunk.byteLength;
+    }
+    const measuredSha1 = sha1.digest('hex');
+    if (measuredSha1 !== download.sha1 || size !== download.size) {
+        throw new Error(
+            `${download.url} is ${size} bytes with sha1 ${measuredSha1}; piston-meta announces ` +
+                `${download.size} bytes with sha1 ${download.sha1}`
+        );
+    }
+    return { url: download.url, sha1: download.sha1, sha256: sha256.digest('hex'), sizeInBytes: size };
+};
+
+/** The `$comment` a tracked entry carries, so a reader of `sources.json` knows where it came from. */
+const entryComment = (id: string, role: 'preview' | 'default'): string[] => [
+    `Java Edition ${id}, ${role === 'preview' ? 'the preview' : 'the default release'}, pinned by \`java:track\`.`,
+    `URLs, sha1s and sizes from the version's piston-meta package; sha256 measured on ${new Date().toISOString().slice(0, 10)}.`,
+    ...(role === 'preview' ? ['Replaced, not kept beside, when a later pre-release ships or the release does.'] : [])
+];
+
+/** Rebuilds an object with one key renamed in place, keeping every other key's position. */
+const renameKey = (
+    record: Record<string, unknown>,
+    from: string,
+    to: string,
+    value: unknown
+): Record<string, unknown> =>
+    Object.fromEntries(Object.entries(record).map(([key, entry]) => (key === from ? [to, value] : [key, entry])));
+
+/** The new `javaServer` section for a decision, with the measured entry for `to`. */
+const nextJavaServer = (
+    data: JavaServerData & Record<string, unknown>,
+    decision: Exclude<TrackingDecision, { action: 'none' }>,
+    entry: Record<string, unknown>,
+    bedrockDefault: number
+): Record<string, unknown> => {
+    const versions: Record<string, unknown> = { ...data.versions };
+    switch (decision.action) {
+        case 'repin':
+            return { ...data, versions: renameKey(versions, decision.from, decision.to, entry) };
+        case 'start-preview':
+            return { ...data, versions: { ...versions, [decision.to]: entry } };
+        case 'promote': {
+            // The old default stays pinned beside the new one until a maintainer retires it, which
+            // the skill's last step does by hand; an entry that is neither the default nor the
+            // preview has to name the Bedrock protocol it pairs with.
+            const kept = { ...data.versions[decision.from], bedrockProtocol: bedrockDefault };
+            const withRelease =
+                decision.preview === undefined
+                    ? { ...versions, [decision.to]: entry }
+                    : renameKey(versions, decision.preview, decision.to, entry);
+            return { ...data, defaultVersion: decision.to, versions: { ...withRelease, [decision.from]: kept } };
+        }
+    }
+};
+
+const git = (...args: string[]): string => {
+    const result = spawnSync('git', args, { cwd: repoRoot, encoding: 'utf8' });
+    if (result.status !== 0) throw new Error(`git ${args.join(' ')} failed: ${result.stderr}`);
+    return result.stdout;
+};
+
+/**
+ * Moves every tracked directory named exactly `from` to `to`, outside the dated notes under
+ * `docs/`. These are the release directories of generated data: tables, goldens, vectors.
+ */
+const moveReleaseDirectories = (from: string, to: string): string[] => {
+    const roots = new Set<string>();
+    for (const file of git('ls-files', '-z').split('\0')) {
+        if (file === '' || file.startsWith('docs/')) continue;
+        const segments = file.split('/');
+        const index = segments.indexOf(from);
+        if (index > 0 && index < segments.length - 1) roots.add(segments.slice(0, index + 1).join('/'));
+    }
+    for (const root of roots) git('mv', root, join(root, '..', to));
+    return [...roots];
+};
+
+/** Drops what the regeneration records again under the new id. */
+const dropRetiredRecords = async (from: string): Promise<void> => {
+    const goldens = join(repoRoot, 'packages/parity/goldens');
+
+    const fingerprints = await readJson(join(goldens, 'java-sources.json'));
+    const sources = fingerprints.sources;
+    if (isRecord(sources)) {
+        for (const releases of Object.values(sources)) if (isRecord(releases)) delete releases[from];
+    }
+    await writeJson(join(goldens, 'java-sources.json'), fingerprints);
+
+    const gaps = await readJson(join(goldens, 'behavior-gaps.json'));
+    for (const rows of Object.values(gaps)) {
+        if (!isRecord(rows)) continue;
+        for (const [id, row] of Object.entries(rows)) {
+            if (isRecord(row) && row.reference === `Java ${from}`) delete rows[id];
+        }
+    }
+    await writeJson(join(goldens, 'behavior-gaps.json'), gaps);
+
+    const hashes = await readJson(join(packageDir, 'pack-hashes.json'));
+    delete hashes[`java-server/${from}`];
+    await writeJson(join(packageDir, 'pack-hashes.json'), hashes);
+};
+
+/** Points the guide's link to the retired preview's delta note at the new one. */
+const relinkGuide = async (from: string, to: string): Promise<void> => {
+    const guide = join(repoRoot, 'docs/guide/java-versions.md');
+    const text = await readFile(guide, 'utf8');
+    await writeFile(guide, text.replaceAll(`java-${from}-delta.md`, `java-${to}-delta.md`));
+};
+
+const changeset = (decision: Exclude<TrackingDecision, { action: 'none' }>): string => {
+    const summary =
+        decision.action === 'promote'
+            ? `Java ${decision.to} is now the default release, in place of ${decision.from}, which stays pinned. ` +
+              `A server with no \`content-java-version\` runs ${decision.to}.`
+            : decision.action === 'repin'
+              ? `The Java preview is now ${decision.to}, in place of ${decision.from}. A server whose ` +
+                `\`content-java-version\` names ${decision.from} now stops at startup and needs ${decision.to}.`
+              : `${decision.to} is pinned as the Java preview.`;
+    return [
+        '---',
+        "'@jsprismarine/bedrock-data': patch",
+        "'@jsprismarine/mapping': patch",
+        "'@jsprismarine/items': patch",
+        '---',
+        '',
+        summary,
+        ''
+    ].join('\n');
+};
+
+const apply = async (decision: Exclude<TrackingDecision, { action: 'none' }>, details: PistonVersionDetails) => {
+    const manifest = await readJson(sourcesPath);
+    const { javaServer, bds } = manifest;
+    if (!isRecord(javaServer) || !isRecord(bds) || typeof bds.defaultProtocolVersion !== 'number') {
+        throw new Error('sources.json has no javaServer or bds section');
+    }
+    // `validateJavaServerData` checks this shape when the manifest is next loaded.
+    const pinned = javaServer as JavaServerData & Record<string, unknown>;
+
+    const release = javaVersionKind(decision.to) === 'release';
+    const entry = {
+        $comment: entryComment(decision.to, decision.action === 'promote' ? 'default' : 'preview'),
+        ...(release ? {} : { preview: true }),
+        ...(await measure(details.downloads.server)),
+        ...(release ? { client: await measure(details.downloads.client) } : {})
+    };
+    manifest.javaServer = nextJavaServer(pinned, decision, entry, bds.defaultProtocolVersion);
+    await writeJson(sourcesPath, manifest);
+
+    const retired =
+        decision.action === 'repin' ? decision.from : decision.action === 'promote' ? decision.preview : undefined;
+    if (retired !== undefined) {
+        const moved = moveReleaseDirectories(retired, decision.to);
+        for (const root of moved) console.log(`moved ${root} to ${decision.to}`);
+        await dropRetiredRecords(retired);
+        await relinkGuide(retired, decision.to);
+    }
+    await writeFile(join(repoRoot, '.changeset', `java-${decision.to.replaceAll('.', '-')}.md`), changeset(decision));
+};
+
+const main = async (): Promise<void> => {
+    const { values } = parseArgs({
+        options: { apply: { type: 'boolean', default: false }, json: { type: 'boolean', default: false } }
+    });
+
+    // piston-meta's manifest and the pinned section, parsed JSON read through the fields used.
+    const published = (await fetchJson(VERSION_MANIFEST_URL)) as PistonManifest;
+    const pinned = (await readJson(sourcesPath)).javaServer as JavaServerData;
+    const decision = decideJavaTracking(published, pinned);
+
+    const details =
+        decision.action === 'none'
+            ? undefined
+            : // A version's piston-meta JSON, parsed and read through the fields used.
+              ((await fetchJson(
+                  published.versions.find((version) => version.id === decision.to)?.url ?? ''
+              )) as PistonVersionDetails);
+    const jdk = details?.javaVersion.majorVersion;
+
+    if (values.json) console.log(JSON.stringify({ ...decision, jdk }, null, 4));
+    else if (decision.action === 'none') {
+        console.log('The pins are current.');
+        for (const { id, reason } of decision.skipped) console.log(`  left ${id}: ${reason}`);
+    } else {
+        const from = decision.action === 'start-preview' ? 'nothing' : decision.from;
+        console.log(`${decision.action}: ${from} -> ${decision.to} (JDK ${jdk})`);
+    }
+
+    const output = process.env.GITHUB_OUTPUT;
+    if (output !== undefined && output !== '') {
+        const from = decision.action === 'none' || decision.action === 'start-preview' ? '' : decision.from;
+        const to = decision.action === 'none' ? '' : decision.to;
+        await appendFile(
+            output,
+            `action=${decision.action}\nfrom=${from}\nto=${to}\nbase=${pinned.defaultVersion}\njdk=${jdk ?? ''}\n`
+        );
+    }
+
+    if (values.apply && decision.action !== 'none' && details !== undefined) await apply(decision, details);
+};
+
+await main();
