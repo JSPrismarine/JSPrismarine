@@ -80,7 +80,7 @@
         "@jsprismarine/nethernet": "workspace:*",
         "@jsprismarine/protocol": "workspace:*",
         "@jsprismarine/raknet": "workspace:*",
-        "jose": "6.2.18",
+        "jose": "6.2.19",
         "yargs": "18.2.0"
     }
 }
