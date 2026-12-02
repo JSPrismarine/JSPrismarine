@@ -141,6 +141,26 @@ describe('summarize', () => {
         expect(summarize(results([run(0, {})], [true])).cells[0]!.metrics.playCpuPercent.n).toBe(0);
     });
 
+    it('splits the play phase CPU and traffic between the bots that joined', () => {
+        const played = run(
+            0,
+            {},
+            {
+                phases: {
+                    join: phase(),
+                    travel: phase(),
+                    idle: phase(),
+                    play: phase({ cpuMs: 30_000, wallMs: 60_000, bytesReceived: 5 * 60 * 2048 })
+                },
+                bots: { requested: 10, joined: 5, grantedRadius: [10], disconnects: [] }
+            }
+        );
+        const metrics = summarize(results([played], [true])).cells[0]!.metrics;
+
+        expect(metrics.playCpuPercentPerPlayer.values).toEqual([10]);
+        expect(metrics.playKiBPerPlayerSecond.values).toEqual([2]);
+    });
+
     it('leaves failed runs out of the figures and lists why they failed', () => {
         const summary = summarize(
             results(
