@@ -68,6 +68,8 @@ export interface DemoServer {
     /** The name the "Add to Minecraft" link gives the server in a player's list. */
     name: string;
     port: number;
+    /** The TCP port the demo server listens on for Java Edition clients, as `java-port`. */
+    javaPort: number;
     sponsor: { discount: string; name: string; url: string };
 }
 
@@ -79,6 +81,7 @@ export const demoServer: DemoServer = {
     address: 'demo.jsprismarine.dev',
     name: 'JSPrismarine demo',
     port: 19132,
+    javaPort: 25565,
     sponsor: { discount: '15%', name: 'RespawnHost', url: 'https://rspwn.click/jsprismarine' }
 };
 
