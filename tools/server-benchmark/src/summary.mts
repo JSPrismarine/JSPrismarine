@@ -93,6 +93,30 @@ export const METRICS = [
             return phase === undefined || phase.wallMs === 0 ? null : (100 * phase.cpuMs) / phase.wallMs;
         }
     },
+    {
+        id: 'playCpuPercentPerPlayer',
+        kind: 'cpu',
+        better: 'lower',
+        measure: (run) => {
+            const phase = run.phases?.play;
+            return phase === undefined || phase.wallMs === 0 || run.bots.joined === 0
+                ? null
+                : (100 * phase.cpuMs) / phase.wallMs / run.bots.joined;
+        }
+    },
+    {
+        // The play phase runs for a fixed time on the harness's timer, so this is a count of bytes
+        // over a set span rather than a figure the machine's speed moves.
+        id: 'playKiBPerPlayerSecond',
+        kind: 'count',
+        better: 'lower',
+        measure: (run) => {
+            const phase = run.phases?.play;
+            return phase === undefined || phase.wallMs === 0 || run.bots.joined === 0
+                ? null
+                : phase.bytesReceived / 1024 / run.bots.joined / (phase.wallMs / 1000);
+        }
+    },
     { id: 'playColumns', kind: 'count', better: 'neither', measure: (run) => run.phases?.play?.columns ?? null },
     {
         id: 'peakRssMiB',
