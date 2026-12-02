@@ -96,6 +96,7 @@ const KELP_HEAD: GrowingPlantHead = {
     chance: 0.14,
     isPart: (name) => name === 'kelp',
     canGrowInto: (name) => name === 'water' || name === 'flowing_water',
+    holdsWater: true,
     grownHead: (_world, head, age) => ({ identifier: head.identifier, states: { ...head.states, kelp_age: age } })
 };
 

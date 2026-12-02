@@ -232,6 +232,14 @@ export interface GrowingPlantHead {
         head: HookBlock,
         age: number
     ) => { readonly identifier: string; readonly states: HookBlock['states'] };
+    /**
+     * Whether the plant holds a water source, Java's `LiquidBlockContainer` for kelp. Bedrock keeps
+     * that water in the liquid layer, so a grown head without it renders as an air pocket. The
+     * water is a source whatever the head grew into.
+     *
+     * @javaSee KelpBlock.getFluidState
+     */
+    readonly holdsWater?: boolean;
     /** What the old head becomes once a new head is below or above it, when that differs. */
     readonly bodyOf?: (head: HookBlock) => string | undefined;
     /** What a body becomes once it is the head again, when that differs: `bodyOf` backwards. */
@@ -266,6 +274,7 @@ export const growPlantHead = (world: WorldActions, block: HookBlock, plant: Grow
 
     const grown = plant.grownHead(world, block, Math.min(age + 1, GROWING_PLANT_MAX_AGE));
     world.setBlock(target, grown.identifier, grown.states);
+    if (plant.holdsWater === true) world.setLiquid?.(target, 'minecraft:water', { liquid_depth: 0 });
     const body = plant.bodyOf?.(block);
     if (body !== undefined && body !== block.identifier) world.setBlock(block.position, body, block.states);
     world.notifyNeighbors(target);
