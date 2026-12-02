@@ -206,24 +206,30 @@ const wallConnects = (writer: ShapeReader, neighbor: BlockState, sturdy: boolean
     (isGate(neighbor) && gateConnects(neighbor, OPPOSITE[side]));
 
 /**
- * Java's `WallBlock.updateShape` from its four sides and the block above it: a side the block
- * above covers stands tall, and the post rises at an end, a corner or a lone post.
+ * A wall's sides recomputed against its neighbors, all four or just one, and its post raised to
+ * match: a side the block above covers stands tall, and the post rises at an end, a corner or a
+ * lone post.
  *
  * @javaSource WallBlock.shouldRaisePost
  */
-const wallState = (writer: ShapeReader, state: BlockState, at: readonly [number, number, number]): BlockState => {
+const wallState = (
+    writer: ShapeReader,
+    state: BlockState,
+    at: readonly [number, number, number],
+    sides: readonly Side[] = SIDES
+): BlockState => {
     const above = writer.blockAt(at[0], at[1] + 1, at[2]);
     const aboveSolid = writer.isFaceSturdy(above, 'down');
     const covers = (side: Side): boolean =>
         isWall(above) ? (above.properties[side] ?? 'none') !== 'none' : aboveSolid;
 
     const properties: Record<string, string> = { ...state.properties };
-    for (const side of SIDES) {
+    for (const side of sides) {
         const { state: neighbor, sturdy } = neighborOf(writer, at, side);
         properties[side] = wallConnects(writer, neighbor, sturdy, side) ? (covers(side) ? 'tall' : 'low') : 'none';
     }
 
-    const none = (side: Side): boolean => properties[side] === 'none';
+    const none = (side: Side): boolean => (properties[side] ?? 'none') === 'none';
     const tall = (side: Side): boolean => properties[side] === 'tall';
     let post: boolean;
     if (isWall(above) && above.properties.up === 'true') post = true;
@@ -254,8 +260,13 @@ const doorState = (writer: ShapeReader, state: BlockState, at: readonly [number,
     return { name: other.name, properties: { ...other.properties, half } };
 };
 
-/** The state a block settles to against its neighbors, or the same state for one that does not. */
-const settled = (writer: ShapeReader, state: BlockState, at: readonly [number, number, number]): BlockState => {
+/**
+ * The state a block settles to against its neighbors, or the same state for one that does not:
+ * Java's `Block.updateFromNeighbourShapes` for one block.
+ *
+ * @javaSee Block.updateFromNeighbourShapes
+ */
+export const settled = (writer: ShapeReader, state: BlockState, at: readonly [number, number, number]): BlockState => {
     if (isStairs(state) && 'shape' in state.properties) {
         return { name: state.name, properties: { ...state.properties, shape: stairShape(writer, state, at) } };
     }
@@ -277,6 +288,89 @@ const settled = (writer: ShapeReader, state: BlockState, at: readonly [number, n
         return { name: state.name, properties };
     }
     return state;
+};
+
+/** A side of a block, the six faces `updateShapeAtEdge` walks. */
+type Face = Side | 'up' | 'down';
+
+/**
+ * A block's shape update from one side only: what it becomes when the block on that side
+ * changes, the rest of its state left as it was.
+ *
+ * @javaSee BlockBehaviour.updateShape
+ */
+const settledToward = (
+    writer: ShapeReader,
+    state: BlockState,
+    at: readonly [number, number, number],
+    face: Face
+): BlockState => {
+    if (face === 'up' || face === 'down') {
+        // A wall rises or drops its sides with what stands above it; a door half follows the
+        // half on the side the change came from.
+        if (isWall(state) && face === 'up') return wallState(writer, state, at);
+        if (isDoor(state) && (state.properties.half === 'lower') === (face === 'up')) {
+            return doorState(writer, state, at);
+        }
+        return state;
+    }
+    if (isStairs(state) && 'shape' in state.properties) {
+        return { name: state.name, properties: { ...state.properties, shape: stairShape(writer, state, at) } };
+    }
+    if (isWall(state)) return wallState(writer, state, at, [face]);
+    const fence = isFence(state) && !isGate(state);
+    if (fence || isBars(state)) {
+        const { state: neighbor, sturdy } = neighborOf(writer, at, face);
+        const joins = fence
+            ? fenceConnects(writer, state, neighbor, sturdy, face)
+            : barsConnect(writer, neighbor, sturdy);
+        return { name: state.name, properties: { ...state.properties, [face]: joins ? 'true' : 'false' } };
+    }
+    return state;
+};
+
+const FACE_STEPS: ReadonlyArray<readonly [Face, readonly [number, number, number]]> = [
+    ['west', [-1, 0, 0]],
+    ['east', [1, 0, 0]],
+    ['down', [0, -1, 0]],
+    ['up', [0, 1, 0]],
+    ['north', [0, 0, -1]],
+    ['south', [0, 0, 1]]
+];
+
+const FACE_OPPOSITE: Readonly<Record<Face, Face>> = {
+    west: 'east',
+    east: 'west',
+    down: 'up',
+    up: 'down',
+    north: 'south',
+    south: 'north'
+};
+
+/**
+ * Java's `StructureTemplate.updateShapeAtEdge` for a template placed without a known shape: each
+ * block outside the template that faces one of its blocks updates its shape toward it, so a
+ * fence beside the template joins a wall the template put next to it. The template's own blocks
+ * are settled after, which is the other half of each face.
+ *
+ * @javaSee StructureTemplate.updateShapeAtEdge(Lnet/minecraft/world/level/LevelAccessor;ILnet/minecraft/world/phys/shapes/DiscreteVoxelShape;III)V
+ */
+export const updateShapesAtEdge = (
+    writer: StructureWriter,
+    positions: readonly (readonly [number, number, number])[],
+    reader: ShapeReader,
+    write: (x: number, y: number, z: number, state: BlockState) => void
+): void => {
+    const inside = new Set(positions.map((at) => at.join(',')));
+    for (const [x, y, z] of positions) {
+        for (const [face, [dx, dy, dz]] of FACE_STEPS) {
+            const at = [x + dx, y + dy, z + dz] as const;
+            if (inside.has(at.join(','))) continue;
+            const state = writer.blockAt(at[0], at[1], at[2]);
+            const next = settledToward(reader, state, at, FACE_OPPOSITE[face]);
+            if (!sameState(state, next)) write(at[0], at[1], at[2], next);
+        }
+    }
 };
 
 const sameState = (a: BlockState, b: BlockState): boolean =>

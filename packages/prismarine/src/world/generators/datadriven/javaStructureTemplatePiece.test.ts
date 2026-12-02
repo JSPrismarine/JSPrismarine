@@ -357,25 +357,27 @@ describe('a block entity a processor made rather than the template', () => {
     });
 });
 
-/** Two oak stairs side by side, saved dry, the way a shipwreck's are. */
-const stairsTemplate = () =>
+/** An oak stair as a template palette entry, saved wet or dry. */
+const oakStairs = (waterlogged: boolean) =>
+    compound({
+        Name: str('minecraft:oak_stairs'),
+        Properties: compound({
+            facing: str('east'),
+            half: str('bottom'),
+            shape: str('straight'),
+            waterlogged: str(waterlogged ? 'true' : 'false')
+        })
+    });
+
+/** Two oak stairs side by side, saved dry the way a shipwreck's are unless the first is wet. */
+const stairsTemplate = (firstWet = false) =>
     encode(
         compound({
             DataVersion: int(5023),
             size: triple(2, 1, 1),
-            palette: new Set([
-                compound({
-                    Name: str('minecraft:oak_stairs'),
-                    Properties: compound({
-                        facing: str('east'),
-                        half: str('bottom'),
-                        shape: str('straight'),
-                        waterlogged: str('false')
-                    })
-                })
-            ]),
+            palette: new Set([oakStairs(false), oakStairs(true)]),
             blocks: new Set([
-                compound({ pos: triple(0, 0, 0), state: int(0) }),
+                compound({ pos: triple(0, 0, 0), state: int(firstWet ? 1 : 0) }),
                 compound({ pos: triple(1, 0, 0), state: int(0) })
             ]),
             entities: new Set([])
@@ -384,13 +386,30 @@ const stairsTemplate = () =>
 
 describe('a template piece built into water', () => {
     const STAIRS = 'test:stairs';
+    const WET_FIRST = 'test:wet-first';
     const stairsStore = () =>
-        createStructureTemplateStore(createTemplateSource(() => new Map([[STAIRS, stairsTemplate()]]), new Map()));
+        createStructureTemplateStore(
+            createTemplateSource(
+                () =>
+                    new Map([
+                        [STAIRS, stairsTemplate()],
+                        [WET_FIRST, stairsTemplate(true)]
+                    ]),
+                new Map()
+            )
+        );
 
-    /** Places the stairs with still water where the first one goes and air where the second does. */
-    const placeIntoWater = (waterlogging: boolean | undefined): Map<string, boolean> => {
+    /**
+     * Places two stairs, with still water where the first one goes unless the world is dry, and
+     * air where the second does.
+     */
+    const placeIntoWater = (
+        waterlogging: boolean | undefined,
+        template = STAIRS,
+        dryWorld = false
+    ): Map<string, boolean> => {
         const wet = new Map<string, boolean>();
-        const names = new Map<string, string>([['10,64,20', 'minecraft:water']]);
+        const names = new Map<string, string>(dryWorld ? [] : [['10,64,20', 'minecraft:water']]);
         const writer: StructureWriter = {
             level,
             blockAt: (x, y, z): BlockState => {
@@ -414,7 +433,7 @@ describe('a template piece built into water', () => {
         };
         new TemplatePiece({
             store: stairsStore(),
-            template: STAIRS,
+            template,
             position: [10, 64, 20],
             placement: {},
             ...(waterlogging === undefined ? {} : { waterlogging })
@@ -430,10 +449,63 @@ describe('a template piece built into water', () => {
         expect(wet.get('11,64,20')).toBe(true);
     });
 
+    it("keeps a block dry beside water the template saved, which is the template's own", () => {
+        const wet = placeIntoWater(undefined, WET_FIRST, true);
+
+        expect(wet.get('10,64,20')).toBe(true);
+        expect(wet.get('11,64,20')).toBe(false);
+    });
+
     it('stays dry when the placement ignores waterlogging, as a trial chamber does', () => {
         const wet = placeIntoWater(false);
 
         expect(wet.get('10,64,20')).toBe(false);
         expect(wet.get('11,64,20')).toBe(false);
+    });
+});
+
+describe('a template with nothing saved in it', () => {
+    /** A template of one block's extent that holds no block and no entity. */
+    const emptyTemplate = () =>
+        encode(
+            compound({
+                DataVersion: int(5023),
+                size: triple(1, 1, 1),
+                palette: new Set([compound({ Name: str('minecraft:stone') })]),
+                blocks: new Set([]),
+                entities: new Set([])
+            })
+        );
+
+    it('answers that it placed nothing, as Java does, so a jigsaw list stops at it', () => {
+        const writer: StructureWriter = {
+            level,
+            blockAt: () => ({ name: 'minecraft:air', properties: {} }),
+            setBlock: () => true,
+            setBedrockBlock: () => true,
+            setBlockEntity: () => undefined,
+            spawnEntity: () => undefined,
+            heightAt: () => 64,
+            hasTag: () => false
+        };
+        const piece = (template: string) =>
+            new TemplatePiece({
+                store: createStructureTemplateStore(
+                    createTemplateSource(
+                        () =>
+                            new Map([
+                                ['test:empty', emptyTemplate()],
+                                [TEMPLATE, roomTemplate()]
+                            ]),
+                        new Map()
+                    )
+                ),
+                template,
+                position: [0, 64, 0],
+                placement: {}
+            });
+
+        expect(piece('test:empty').place(writer, createLegacyRandom(1n))).toBe(false);
+        expect(piece(TEMPLATE).place(writer, createLegacyRandom(1n))).toBe(true);
     });
 });

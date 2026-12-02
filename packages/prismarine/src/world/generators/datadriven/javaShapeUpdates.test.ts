@@ -1,7 +1,7 @@
 import type { BlockState } from '@jsprismarine/features';
 import { describe, expect, it } from 'vitest';
 
-import { settleShapes } from './javaShapeUpdates';
+import { settleShapes, shapeReaderOf, updateShapesAtEdge } from './javaShapeUpdates';
 import type { StructureWriter } from './javaStructureWorld';
 
 const AIR: BlockState = { name: 'minecraft:air', properties: {} };
@@ -25,7 +25,8 @@ const writerOver = (blocks: Map<string, BlockState>): StructureWriter => ({
     setBlockEntity: () => undefined,
     spawnEntity: () => undefined,
     heightAt: () => 64,
-    hasTag: () => false
+    hasTag: () => false,
+    isFaceSturdy: (state) => state.name === 'minecraft:stone'
 });
 
 const door = (name: string, half: string, facing: string): BlockState => ({
@@ -71,5 +72,47 @@ describe('settleShapes on a door', () => {
         expect(blocks.get('0,64,0')).toEqual(AIR);
         // An upper half above another upper half has no lower half under it.
         expect(blocks.get('5,71,5')).toEqual(AIR);
+    });
+});
+
+describe('updateShapesAtEdge', () => {
+    const fence = (east: string): BlockState => ({
+        name: 'minecraft:oak_fence',
+        properties: { east, north: 'false', south: 'false', west: 'false', waterlogged: 'false' }
+    });
+
+    it('turns a block beside a template toward what the template placed next to it', () => {
+        const blocks = new Map([
+            ['0,64,0', fence('false')],
+            ['1,64,0', { name: 'minecraft:stone', properties: {} }]
+        ]);
+        const writer = writerOver(blocks);
+
+        // The template placed the stone alone, so only the stone is inside it.
+        updateShapesAtEdge(writer, [[1, 64, 0]], shapeReaderOf(writer), (x, y, z, state) =>
+            writer.setBlock(x, y, z, state)
+        );
+
+        expect(blocks.get('0,64,0')).toEqual(fence('true'));
+    });
+
+    it('leaves the blocks inside the template to their own settling', () => {
+        const blocks = new Map([
+            ['0,64,0', fence('false')],
+            ['1,64,0', { name: 'minecraft:stone', properties: {} }]
+        ]);
+        const writer = writerOver(blocks);
+
+        updateShapesAtEdge(
+            writer,
+            [
+                [0, 64, 0],
+                [1, 64, 0]
+            ],
+            shapeReaderOf(writer),
+            (x, y, z, state) => writer.setBlock(x, y, z, state)
+        );
+
+        expect(blocks.get('0,64,0')).toEqual(fence('false'));
     });
 });
