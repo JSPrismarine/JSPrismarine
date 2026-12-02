@@ -1,4 +1,5 @@
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
@@ -9,6 +10,7 @@ import { JavaSourceError } from './fingerprint.mts';
 import {
     formatJavaSourceGolden,
     goldenProblems,
+    javaSourceKeyIn,
     javaSourceKindCounts,
     needsReview,
     readJavaSourceGolden,
@@ -113,6 +115,24 @@ describe('goldenProblems', () => {
         expect(problems.join('\n')).toMatch(/fingerprints net\/example\/Sponge\.gone\(\)V/);
     });
 
+    it('counts a member a release moved a spelling to as named, and reports a move no tag uses', () => {
+        const moved = 'net/example/Base.absorb([I)I';
+        const golden = {
+            names: { 'Sponge.absorb': 'net/example/Sponge.absorb([I)I' },
+            sources: { 'net/example/Sponge.absorb([I)I': { '26.3': 'sha256:0' }, [moved]: { '26.4': 'sha256:1' } },
+            moves: { '26.4': { 'Sponge.absorb': moved, 'Sponge.gone': moved } }
+        };
+
+        const problems = goldenProblems(
+            [{ file: 'a.ts', line: 1, spelling: 'Sponge.absorb', verified: undefined }],
+            golden
+        );
+
+        expect(problems).toEqual(['the golden moves Sponge.gone in 26.4, which no tag uses']);
+        expect(javaSourceKeyIn(golden, 'Sponge.absorb', '26.4')).toBe(moved);
+        expect(javaSourceKeyIn(golden, 'Sponge.absorb', '26.3')).toBe('net/example/Sponge.absorb([I)I');
+    });
+
     it('writes the golden with sorted keys', () => {
         const text = formatJavaSourceGolden({
             names: { b: 'k', a: 'k' },
@@ -179,6 +199,20 @@ describe('readJavaSourceGolden', () => {
             sources: {}
         });
         expect(() => readJavaSourceGolden(import.meta.dirname)).toThrow(/EISDIR/);
+    });
+
+    it('reads back the moves it writes, and writes none when there are none', () => {
+        const dir = mkdtempSync(join(tmpdir(), 'java-sources-'));
+        const path = join(dir, 'golden.json');
+        const golden = {
+            names: { 'Sponge.absorb': 'k' },
+            sources: { k: { '26.3': 'x' }, m: { '26.4': 'y' } },
+            moves: { '26.4': { 'Sponge.absorb': 'm' } }
+        };
+        writeFileSync(path, formatJavaSourceGolden(golden));
+
+        expect(readJavaSourceGolden(path)).toEqual(golden);
+        expect(formatJavaSourceGolden({ names: golden.names, sources: golden.sources })).not.toContain('moves');
     });
 });
 

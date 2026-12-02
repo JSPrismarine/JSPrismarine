@@ -242,11 +242,28 @@ export const scanRepository = (root: string): Map<string, JavaSourceScan> =>
 
 /** The golden: which member each spelling names, and each member's fingerprint by Java release. */
 export interface JavaSourceGolden {
-    /** Each tag spelling in use, and the key of the member it resolves to. */
+    /** Each tag spelling in use, and the key of the member it resolves to in the default release. */
     readonly names: Readonly<Record<string, string>>;
     /** Each member's fingerprint by release id, keyed as `javaSourceKey` spells it. */
     readonly sources: Readonly<Record<string, Readonly<Record<string, string>>>>;
+    /**
+     * The member a spelling names in another pinned release, by release id, where that release
+     * moved it: to a superclass, to another descriptor, or under another name. A reviewer records
+     * each one, and the member's fingerprint for that release sits under the moved key. When the
+     * release becomes the default its moves become its names.
+     */
+    readonly moves?: Readonly<Record<string, Readonly<Record<string, string>>>>;
 }
+
+/**
+ * The key of the member a spelling names in a release: its recorded move, or its default name.
+ *
+ * @param golden - The golden.
+ * @param spelling - The tag's spelling.
+ * @param release - The release the member is looked up in.
+ */
+export const javaSourceKeyIn = (golden: JavaSourceGolden, spelling: string, release: string): string | undefined =>
+    golden.moves?.[release]?.[spelling] ?? golden.names[spelling];
 
 const isStringRecord = (value: unknown): value is Record<string, string> =>
     typeof value === 'object' &&
@@ -278,7 +295,19 @@ export const readJavaSourceGolden = (path: string): JavaSourceGolden => {
     if (!isStringRecord(names)) throw new Error(`${path}: names must map spellings to keys`);
     if (typeof sources !== 'object' || sources === null || !Object.values(sources).every(isStringRecord))
         throw new Error(`${path}: sources must map keys to fingerprints by release`);
-    return { names, sources: Object.fromEntries(Object.entries(sources).filter((entry) => isStringRecord(entry[1]))) };
+    const moves = 'moves' in parsed ? parsed.moves : undefined;
+    if (
+        moves !== undefined &&
+        (typeof moves !== 'object' || moves === null || !Object.values(moves).every(isStringRecord))
+    )
+        throw new Error(`${path}: moves must map releases to spellings and keys`);
+    return {
+        names,
+        sources: Object.fromEntries(Object.entries(sources).filter((entry) => isStringRecord(entry[1]))),
+        ...(moves === undefined
+            ? {}
+            : { moves: Object.fromEntries(Object.entries(moves).filter((entry) => isStringRecord(entry[1]))) })
+    };
 };
 
 /** The golden as the committed file spells it, with its keys sorted. */
@@ -290,7 +319,14 @@ export const formatJavaSourceGolden = (golden: JavaSourceGolden): string => {
             names: sorted(golden.names),
             sources: Object.fromEntries(
                 Object.entries(sorted(golden.sources)).map(([key, releases]) => [key, sorted(releases)])
-            )
+            ),
+            ...(golden.moves === undefined || Object.keys(golden.moves).length === 0
+                ? {}
+                : {
+                      moves: Object.fromEntries(
+                          Object.entries(sorted(golden.moves)).map(([release, moved]) => [release, sorted(moved)])
+                      )
+                  })
         },
         null,
         4
@@ -312,7 +348,14 @@ export const goldenProblems = (tags: readonly JavaSourceTag[], golden: JavaSourc
             problems.push(`${tag.file}:${tag.line}: ${tag.spelling} has no fingerprint in the golden`);
     for (const spelling of Object.keys(golden.names))
         if (!spellings.has(spelling)) problems.push(`the golden names ${spelling}, which no tag uses`);
-    const named = new Set(Object.values(golden.names));
+    for (const [release, moved] of Object.entries(golden.moves ?? {}))
+        for (const spelling of Object.keys(moved))
+            if (!spellings.has(spelling))
+                problems.push(`the golden moves ${spelling} in ${release}, which no tag uses`);
+    const named = new Set([
+        ...Object.values(golden.names),
+        ...Object.values(golden.moves ?? {}).flatMap((moved) => Object.values(moved))
+    ]);
     for (const key of Object.keys(golden.sources))
         if (!named.has(key)) problems.push(`the golden fingerprints ${key}, which no name points at`);
     for (const [spelling, key] of Object.entries(golden.names))
