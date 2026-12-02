@@ -463,6 +463,16 @@ export const AddEntity = defineJavaPacket('Spawn Entity', 'play/clientbound/add_
 });
 
 /**
+ * `Set Passengers` (clientbound): who rides an entity, in the order they got on, the first of
+ * them steering it. A client seats each one it knows and lets off any it had seated before.
+ * @javaSource ClientboundSetPassengersPacket.STREAM_CODEC
+ */
+export const SetPassengers = defineJavaPacket('Set Passengers', 'play/clientbound/set_passengers', {
+    vehicle: varInt,
+    passengers: list(varInt)
+});
+
+/**
  * `Remove Entities` (clientbound): entities leaving view.
  * @javaSource ClientboundRemoveEntitiesPacket.STREAM_CODEC
  */

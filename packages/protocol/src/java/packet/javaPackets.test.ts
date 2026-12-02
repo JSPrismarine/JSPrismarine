@@ -150,6 +150,7 @@ import {
     PlayerInputFlag,
     PlayerLoaded,
     RemoveEntities,
+    SetPassengers,
     ResetScore,
     Respawn,
     RotateHead,
@@ -432,6 +433,7 @@ const SAMPLES: readonly Sample[] = [
         data: 0
     }),
     sample(RemoveEntities, { entityIds: [8, 9] }),
+    sample(SetPassengers, { vehicle: 7, passengers: [8, 9] }),
     sample(TeleportEntity, {
         entityId: 8,
         x: 1,
