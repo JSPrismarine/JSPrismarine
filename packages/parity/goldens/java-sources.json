@@ -284,6 +284,7 @@
         "ClientboundLoginFinishedPacket.STREAM_CODEC": "net/minecraft/network/protocol/login/ClientboundLoginFinishedPacket.STREAM_CODEC",
         "ClientboundLoginPacket.STREAM_CODEC": "net/minecraft/network/protocol/game/ClientboundLoginPacket.STREAM_CODEC",
         "ClientboundMerchantOffersPacket.write": "net/minecraft/network/protocol/game/ClientboundMerchantOffersPacket.write(Lnet/minecraft/network/RegistryFriendlyByteBuf;)V",
+        "ClientboundMoveVehiclePacket.STREAM_CODEC": "net/minecraft/network/protocol/game/ClientboundMoveVehiclePacket.STREAM_CODEC",
         "ClientboundOpenScreenPacket.STREAM_CODEC": "net/minecraft/network/protocol/game/ClientboundOpenScreenPacket.STREAM_CODEC",
         "ClientboundPlaceGhostRecipePacket.STREAM_CODEC": "net/minecraft/network/protocol/game/ClientboundPlaceGhostRecipePacket.STREAM_CODEC",
         "ClientboundPlayerAbilitiesPacket.write": "net/minecraft/network/protocol/game/ClientboundPlayerAbilitiesPacket.write(Lnet/minecraft/network/FriendlyByteBuf;)V",
@@ -1108,6 +1109,8 @@
         "ServerboundMovePlayerPacket$PosRot.STREAM_CODEC": "net/minecraft/network/protocol/game/ServerboundMovePlayerPacket$PosRot.STREAM_CODEC",
         "ServerboundMovePlayerPacket$Rot.STREAM_CODEC": "net/minecraft/network/protocol/game/ServerboundMovePlayerPacket$Rot.STREAM_CODEC",
         "ServerboundMovePlayerPacket$StatusOnly.STREAM_CODEC": "net/minecraft/network/protocol/game/ServerboundMovePlayerPacket$StatusOnly.STREAM_CODEC",
+        "ServerboundMoveVehiclePacket.STREAM_CODEC": "net/minecraft/network/protocol/game/ServerboundMoveVehiclePacket.STREAM_CODEC",
+        "ServerboundPaddleBoatPacket.STREAM_CODEC": "net/minecraft/network/protocol/game/ServerboundPaddleBoatPacket.STREAM_CODEC",
         "ServerboundPickItemFromBlockPacket.STREAM_CODEC": "net/minecraft/network/protocol/game/ServerboundPickItemFromBlockPacket.STREAM_CODEC",
         "ServerboundPickItemFromEntityPacket.STREAM_CODEC": "net/minecraft/network/protocol/game/ServerboundPickItemFromEntityPacket.STREAM_CODEC",
         "ServerboundPingRequestPacket.STREAM_CODEC": "net/minecraft/network/protocol/ping/ServerboundPingRequestPacket.STREAM_CODEC",
@@ -1885,6 +1888,9 @@
             "26.3": "sha256:e4411ec8f8dab3f732f817df25503ebf74f6b0143e7b023d910b00369b71f84a",
             "26.4-pre-1": "sha256:e4411ec8f8dab3f732f817df25503ebf74f6b0143e7b023d910b00369b71f84a"
         },
+        "net/minecraft/network/protocol/game/ClientboundMoveVehiclePacket.STREAM_CODEC": {
+            "26.3": "sha256:ed465e9f649616ad4e3a9ce2b243a5b0b7f837d47d6b528acbf8fac5f9941d0b"
+        },
         "net/minecraft/network/protocol/game/ClientboundOpenScreenPacket.STREAM_CODEC": {
             "26.3": "sha256:c33bb22eaaea18bb69c06b1f5a4dcf0136c0148844f2175abf1593ec0da301b2",
             "26.4-pre-1": "sha256:c33bb22eaaea18bb69c06b1f5a4dcf0136c0148844f2175abf1593ec0da301b2"
@@ -2182,6 +2188,12 @@
         "net/minecraft/network/protocol/game/ServerboundMovePlayerPacket$StatusOnly.STREAM_CODEC": {
             "26.3": "sha256:2bb81c851dafbf6995b3d84732e7554eccc56ad322dc25ab3423bf7cd268e3c8",
             "26.4-pre-1": "sha256:2bb81c851dafbf6995b3d84732e7554eccc56ad322dc25ab3423bf7cd268e3c8"
+        },
+        "net/minecraft/network/protocol/game/ServerboundMoveVehiclePacket.STREAM_CODEC": {
+            "26.3": "sha256:8b266ad3e448e9a61a904914ad455adf89f3aded2c527e86d10283baad37676f"
+        },
+        "net/minecraft/network/protocol/game/ServerboundPaddleBoatPacket.STREAM_CODEC": {
+            "26.3": "sha256:f1e1007e9f9861e557b3396b8f1ec52a34275729711addd5acb4c6201ff1a7ef"
         },
         "net/minecraft/network/protocol/game/ServerboundPickItemFromBlockPacket.STREAM_CODEC": {
             "26.3": "sha256:42190c284a2a862d77b92e8baf7abb5760463f822f7955efee73169385188e4f",
