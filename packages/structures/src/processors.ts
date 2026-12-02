@@ -14,6 +14,7 @@ import { javaBlockStateToBedrock } from '@jsprismarine/mapping';
 import { NBTTagCompound as NBTCompound, Types } from '@jsprismarine/nbt';
 
 import type { RandomSource } from './random';
+import { createLegacyRandom, positionalRandom, positionSeed } from './random';
 import type { Placement } from './transform';
 import { stateDomainsOf, transformBedrockState } from './transform';
 import type { BedrockBlockState, BedrockStructureTemplate, TemplatePosition } from './types';
@@ -89,8 +90,23 @@ export interface ProcessorBlock {
 export interface ProcessorContext {
     /** The world position the template's origin corner is placed at. */
     readonly origin: TemplatePosition;
-    /** The random source; every processor that draws takes its draws from here. */
-    readonly random: RandomSource;
+    /**
+     * The placement settings' random, Java's `StructurePlaceSettings.setRandom`, which a template
+     * feature such as a fossil sets and a structure piece never does. With it `block_rot` and
+     * `block_age` draw from this shared stream; without it each seeds its own from the block's
+     * position. `rule` and `capped` never read it.
+     *
+     * @javaSee StructurePlaceSettings.setRandom
+     */
+    readonly random?: RandomSource;
+    /** The world seed, which `capped` forks its draws from at the template's position. Absent is 0. */
+    readonly seed?: bigint;
+    /**
+     * Java's own position for the template, where its block zero lands once turned, which is what
+     * `capped` seeds from. It is {@link origin} unless the template is turned. Absent is
+     * {@link origin}.
+     */
+    readonly templatePosition?: TemplatePosition;
     /** The block already in the world at a world position, for the location and protection tests. */
     readonly blockAt?: (pos: TemplatePosition) => BedrockBlockState | undefined;
     /** The surface height of a world column for the named heightmap, for the gravity processor. */
@@ -165,8 +181,13 @@ const sameState = (left: BedrockBlockState, right: BedrockBlockState): boolean =
     );
 };
 
+/** What a rule's tests read: the chain's context and the stream the rule processor seeded for the block. */
+interface RuleContext extends ProcessorContext {
+    readonly random: RandomSource;
+}
+
 /** A rule test over the template's block, the world's block and the position. */
-type RuleTest = (state: BedrockBlockState, worldY: number, context: ProcessorContext) => boolean;
+type RuleTest = (state: BedrockBlockState, worldY: number, context: RuleContext) => boolean;
 
 const createRuleTest = (definition: unknown): RuleTest => {
     if (!isRecord(definition)) throw new StructuresErrors.RuleTestExpectedObject();
@@ -229,7 +250,7 @@ type PosRuleTest = (
     inTemplate: TemplatePosition,
     world: TemplatePosition,
     reference: TemplatePosition,
-    context: ProcessorContext
+    context: RuleContext
 ) => boolean;
 
 const clampedLerp = (start: number, end: number, delta: number): number =>
@@ -344,11 +365,14 @@ const createRuleProcessor = (definition: Record<string, unknown>): StructureProc
         type: 'minecraft:rule',
         process(block, context) {
             const world = worldPositionOf(block.pos, context.origin);
+            // Java's `RuleProcessor` seeds a stream from the block's own position, after any
+            // earlier processor moved it, and every rule's tests draw from that one stream.
+            const ruleContext: RuleContext = { ...context, random: positionalRandom(world[0], world[1], world[2]) };
             for (const rule of rules) {
                 const existing = context.blockAt?.(world);
-                if (!rule.input(block.state, world[1], context)) continue;
-                if (existing !== undefined && !rule.location(existing, world[1], context)) continue;
-                if (!rule.position(block.pos, world, context.origin, context)) continue;
+                if (!rule.input(block.state, world[1], ruleContext)) continue;
+                if (existing !== undefined && !rule.location(existing, world[1], ruleContext)) continue;
+                if (!rule.position(block.pos, world, context.origin, ruleContext)) continue;
                 const nbt = rule.modifier(block.nbt);
                 return { ...block, state: introducedState(rule.output, context), nbt };
             }
@@ -370,6 +394,18 @@ const withPropertiesOf = (target: BedrockBlockState, source: BedrockBlockState):
 };
 
 const defaultStateOf = (javaId: string): BedrockBlockState => bedrockStateOf(javaId, 'processor default state');
+
+/**
+ * Java's `StructurePlaceSettings.getRandom(pos)` for a block: the settings' own random when the
+ * caller set one, and otherwise a stream seeded from the block's position.
+ *
+ * @javaSource StructurePlaceSettings.getRandom
+ */
+const settingsRandom = (block: ProcessorBlock, context: ProcessorContext): RandomSource => {
+    if (context.random !== undefined) return context.random;
+    const [x, y, z] = worldPositionOf(block.pos, context.origin);
+    return positionalRandom(x, y, z);
+};
 
 const createBlockAgeProcessor = (mossiness: number): StructureProcessor => {
     const crackedStoneBricks = defaultStateOf('minecraft:cracked_stone_bricks');
@@ -406,7 +442,7 @@ const createBlockAgeProcessor = (mossiness: number): StructureProcessor => {
     return {
         type: 'minecraft:block_age',
         process(block, context) {
-            const { random } = context;
+            const random = settingsRandom(block, context);
             const { name } = block.state;
             let replacement: BedrockBlockState | undefined;
 
@@ -517,25 +553,31 @@ const createCappedProcessor = (definition: Record<string, unknown>): StructurePr
         process: (block) => block,
         finalize(processed, context) {
             const result = [...processed];
-            if (maxOfIntProvider(limit) === 0) return result;
+            if (maxOfIntProvider(limit) === 0 || result.length === 0) return result;
 
-            const cap = Math.min(sampleIntProvider(limit, context.random, 'capped limit'), result.length);
+            // Java forks a positional factory off the world seed and takes the template's
+            // position from it, so the cap and the shuffle are the same however the chunk is
+            // reached. `RandomSource.createThreadLocalInstance` is the same generator.
+            const [x, y, z] = context.templatePosition ?? context.origin;
+            const factorySeed = createLegacyRandom(context.seed ?? 0n).nextLong();
+            const random = createLegacyRandom(positionSeed(x, y, z) ^ factorySeed);
+
+            const cap = Math.min(sampleIntProvider(limit, random, 'capped limit'), result.length);
             if (cap < 1) return result;
 
-            // Java shuffles the index range and walks it until `cap` blocks
-            // have actually changed, so which blocks the delegate reaches is
-            // a property of the seed rather than of the template's order.
+            // Java shuffles the index range and walks it until `cap` blocks have actually
+            // changed, so which blocks the delegate reaches is a property of the seed rather than
+            // of the template's order. A block the delegate drops is left as it was.
             const order = shuffled(
                 Array.from({ length: result.length }, (_, index) => index),
-                context.random
+                random
             );
             let changed = 0;
             for (const index of order) {
                 if (changed >= cap) break;
                 const current = result[index];
-                if (current === undefined) continue;
-                const altered = delegate.process(current, context);
-                if (altered === undefined || altered !== current) {
+                const altered = current === undefined ? undefined : delegate.process(current, context);
+                if (altered !== undefined && altered !== current) {
                     result[index] = altered;
                     changed++;
                 }
@@ -589,9 +631,11 @@ export const createProcessor = (definition: unknown): StructureProcessor => {
             return {
                 type: 'minecraft:block_rot',
                 process: (block, context) => {
+                    // Java takes the settings' random before it reads the tag.
+                    const random = settingsRandom(block, context);
                     const rottable = tag === undefined || (context.hasTag?.(block.state.name, tag) ?? false);
                     if (!rottable) return block;
-                    return context.random.nextFloat() <= integrity ? block : undefined;
+                    return random.nextFloat() <= integrity ? block : undefined;
                 }
             };
         }
@@ -721,10 +765,21 @@ export const applyProcessors = (
             };
         });
 
-    let current: (ProcessorBlock | undefined)[] = blocksIn;
+    // Java's `processBlockInfos`: each block runs the whole chain and is dropped at the first
+    // processor that drops it, and only then does each processor's finalizing pass run, over the
+    // blocks that survived.
+    let current: ProcessorBlock[] = [];
+    for (const block of blocksIn) {
+        let processed: ProcessorBlock | undefined = block;
+        for (const processor of processors) {
+            processed = processor.process(processed, context);
+            if (processed === undefined) break;
+        }
+        if (processed !== undefined) current.push(processed);
+    }
     for (const processor of processors) {
-        current = current.map((block) => (block === undefined ? undefined : processor.process(block, context)));
-        if (processor.finalize !== undefined) current = processor.finalize(current, context);
+        if (processor.finalize === undefined) continue;
+        current = processor.finalize(current, context).filter((block) => block !== undefined);
     }
 
     const palette: BedrockBlockState[] = [];

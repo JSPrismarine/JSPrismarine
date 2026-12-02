@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 import { reportProgress } from '../../../.test/reportProgress';
 
-import type { ProcessorBlock, ProcessorContext } from './processors';
+import type { ProcessorBlock, ProcessorContext, StructureProcessor } from './processors';
 import {
     BLOCK_ENTITY_MODIFIER_TYPES,
     POS_RULE_TEST_TYPES,
@@ -15,7 +15,7 @@ import {
     createProcessorList,
     parseBlockStateString
 } from './processors';
-import { createLegacyRandom } from './random';
+import { createLegacyRandom, positionSeed } from './random';
 import type { BedrockBlockState, BedrockStructureTemplate } from './types';
 import { NO_BLOCK } from './types';
 import { StructureFormatError } from '@jsprismarine/errors/structures';
@@ -28,7 +28,6 @@ const bedrockOf = (javaId: string, properties: Record<string, string> = {}): Bed
 
 const context = (overrides: Partial<ProcessorContext> = {}): ProcessorContext => ({
     origin: [0, 0, 0],
-    random: createLegacyRandom(1234),
     ...overrides
 });
 
@@ -154,7 +153,7 @@ describe('the rule processor', () => {
         );
     });
 
-    it('draws for random_block_match, so a seed decides the outcome', () => {
+    it('draws random_block_match from the block position, so the position decides the outcome', () => {
         const processor = createProcessor({
             processor_type: 'minecraft:rule',
             rules: [
@@ -169,16 +168,27 @@ describe('the rule processor', () => {
                 }
             ]
         });
-        const run = (seed: number) => {
-            const shared = context({ random: createLegacyRandom(seed) });
-            return Array.from(
-                { length: 6 },
-                () => processor.process(block({ state: bedrockOf('minecraft:gravel') }), shared)?.state.name
+        const run = (shared: ProcessorContext) =>
+            Array.from(
+                { length: 16 },
+                (_, x) =>
+                    processor.process(block({ pos: [x, 0, 0], state: bedrockOf('minecraft:gravel') }), shared)?.state
+                        .name
             );
-        };
 
-        expect(run(42)).toEqual(run(42));
-        expect(new Set(run(42)).size).toBe(2);
+        // Java's `RuleProcessor` seeds `RandomSource.create(Mth.getSeed(pos))` for each block, so
+        // a shared stream handed in changes nothing and the same block answers the same.
+        expect(run(context())).toEqual(run(context({ random: createLegacyRandom(42) })));
+        expect(new Set(run(context())).size).toBe(2);
+        expect(run(context({ origin: [100, 0, 0] }))).not.toEqual(run(context()));
+    });
+
+    it('agrees with Java on the position hash a processor seeds from', () => {
+        // `Mth.getSeed`, checked against `@jsprismarine/worldgen`'s own copy of it.
+        expect(positionSeed(0, 0, 0)).toBe(0n);
+        expect(positionSeed(1, 2, 3)).toBe(-33674130277896n);
+        expect(positionSeed(-1000, 64, 2000)).toBe(45548369363316n);
+        expect(positionSeed(812, 62, -543)).toBe(-98563185421042n);
     });
 
     it('checks the world block through the location predicate', () => {
@@ -206,12 +216,11 @@ describe('the rule processor', () => {
                 max_dist: 10
             }
         });
-        const replacedAt = (y: number) => {
-            const shared = context({ random: createLegacyRandom(7) });
-            return Array.from({ length: 40 }, () =>
-                processor.process(block({ pos: [0, y, 0], state: bedrockOf('minecraft:gravel') }), shared)
+        // Forty blocks along x at one height, each drawing from its own position.
+        const replacedAt = (y: number) =>
+            Array.from({ length: 40 }, (_, x) =>
+                processor.process(block({ pos: [x, y, 0], state: bedrockOf('minecraft:gravel') }), context())
             ).filter((result) => result?.state.name === 'minecraft:suspicious_gravel').length;
-        };
 
         expect(replacedAt(0)).toBe(0);
         expect(replacedAt(20)).toBe(40);
@@ -598,7 +607,7 @@ describe('the capped processor', () => {
         });
 
     it('replaces no more blocks than the limit allows', () => {
-        const result = applyProcessors(template(20), [cappedReplace(3)], context({ random: createLegacyRandom(2024) }));
+        const result = applyProcessors(template(20), [cappedReplace(3)], context({ seed: 2024n }));
         const replaced = result.blocks.filter(
             (entry) => result.palette[entry.state]?.name === 'minecraft:suspicious_gravel'
         );
@@ -606,20 +615,37 @@ describe('the capped processor', () => {
         expect(replaced).toHaveLength(3);
     });
 
-    it('picks the same blocks for the same seed and different blocks for another', () => {
-        const positions = (seed: number) => {
-            const result = applyProcessors(
-                template(20),
-                [cappedReplace(3)],
-                context({ random: createLegacyRandom(seed) })
-            );
+    it('picks the same blocks for the same world seed and place, and others elsewhere', () => {
+        const positions = (overrides: Partial<ProcessorContext>) => {
+            const result = applyProcessors(template(20), [cappedReplace(3)], context(overrides));
             return result.blocks
                 .filter((entry) => result.palette[entry.state]?.name === 'minecraft:suspicious_gravel')
                 .map((entry) => entry.pos[0]);
         };
 
-        expect(positions(2024)).toEqual(positions(2024));
-        expect(positions(2024)).not.toEqual(positions(7));
+        // Java forks the cap's stream off the world seed at the template's position, and never
+        // reads the placement's own random.
+        expect(positions({ seed: 2024n })).toEqual(positions({ seed: 2024n, random: createLegacyRandom(9) }));
+        expect(positions({ seed: 2024n })).not.toEqual(positions({ seed: 7n }));
+        expect(positions({ seed: 2024n })).not.toEqual(positions({ seed: 2024n, origin: [64, 0, 0] }));
+    });
+
+    it('caps over the blocks that survived the whole chain, after every processor ran', () => {
+        // A rot that drops every other block, written after the cap in the list: Java runs each
+        // block through the whole chain first, so the cap only ever sees the survivors and still
+        // replaces its full count among them.
+        const dropOdd: StructureProcessor = {
+            type: 'minecraft:nop',
+            process: (entry) => (entry.pos[0] % 2 === 1 ? undefined : entry)
+        };
+        const result = applyProcessors(template(20), [cappedReplace(3), dropOdd], context({ seed: 2024n }));
+        const replaced = result.blocks.filter(
+            (entry) => result.palette[entry.state]?.name === 'minecraft:suspicious_gravel'
+        );
+
+        expect(result.blocks).toHaveLength(10);
+        expect(replaced).toHaveLength(3);
+        expect(replaced.every((entry) => entry.pos[0] % 2 === 0)).toBe(true);
     });
 
     it('does nothing when the limit is zero', () => {
@@ -632,7 +658,7 @@ describe('the capped processor', () => {
         const result = applyProcessors(
             template(20),
             [cappedReplace({ type: 'minecraft:uniform', min_inclusive: 2, max_inclusive: 4 })],
-            context({ random: createLegacyRandom(2024) })
+            context({ seed: 2024n })
         );
         const replaced = result.blocks.filter(
             (entry) => result.palette[entry.state]?.name === 'minecraft:suspicious_gravel'
