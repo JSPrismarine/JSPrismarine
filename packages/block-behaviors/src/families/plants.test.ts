@@ -848,6 +848,8 @@ describe('bambooFamily', () => {
         expect(harness.dimension.stateAt({ x: 0, y: 0, z: 0 }, 'kelp_age')).toBe(2);
         expect(harness.dimension.identifierAt({ x: 0, y: 2, z: 0 })).toBe('minecraft:kelp');
         expect(harness.dimension.stateAt({ x: 0, y: 2, z: 0 }, 'kelp_age')).toBe(4);
+        // The grown head keeps its water, or the client draws an air pocket around it (#3891).
+        expect(harness.dimension.getLiquid({ x: 0, y: 2, z: 0 })?.identifier).toBe('minecraft:water');
     });
 
     it('grows a stalk up to its limit', () => {
