@@ -4039,6 +4039,21 @@
             "reason": "BubbleColumnBlock.updateColumn(Lnet/minecraft/world/level/block/Block;Lnet/minecraft/world/level/LevelAccessor;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/block/state/BlockState;)V changed its bytecode in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/block-behaviors/src/families/world.ts then.",
             "reference": "Java 26.4-pre-1"
         },
+        "preview:BundleItem.overrideOtherStackedOnMe": {
+            "kind": "deferred",
+            "reason": "BundleItem.overrideOtherStackedOnMe changed its bytecode in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/prismarine/src/inventory/bundleClicks.ts then.",
+            "reference": "Java 26.4-pre-1"
+        },
+        "preview:BundleItem.overrideStackedOnOther": {
+            "kind": "deferred",
+            "reason": "BundleItem.overrideStackedOnOther changed its bytecode in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/prismarine/src/inventory/bundleClicks.ts then.",
+            "reference": "Java 26.4-pre-1"
+        },
+        "preview:BundleItem.playInsertFailSound": {
+            "kind": "deferred",
+            "reason": "BundleItem.playInsertFailSound changed its bytecode in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/prismarine/src/inventory/bundleClicks.ts then.",
+            "reference": "Java 26.4-pre-1"
+        },
         "preview:ByteBufCodecs.holderSet": {
             "kind": "deferred",
             "reason": "ByteBufCodecs.holderSet changed its bytecode in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/protocol/src/java/packet/itemBehavior.ts then.",

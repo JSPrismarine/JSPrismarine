@@ -6,7 +6,7 @@
  */
 import { WindowTypes } from '@jsprismarine/minecraft';
 
-import type { Item } from '../item/Item';
+import { fitsInsideContainerItems } from '../item/fitsInsideContainerItems';
 import type { ClickWindow, QuickMoveRange } from './containerClicks';
 import type { OpenContainerSlots } from './containerStore';
 import type HumanInventory from './HumanInventory';
@@ -33,13 +33,6 @@ const OWN_SLOTS = 36;
 /** Where the main inventory starts in the player's own container, after the hotbar. */
 const FIRST_MAIN = 9;
 const HOTBAR = 9;
-
-/**
- * Whether an item may go inside a container item: everything but a shulker box, which a shulker
- * box's slots refuse.
- * @javaSee ShulkerBoxSlot.mayPlace
- */
-const fitsInsideContainerItems = (item: Item): boolean => !item.getName().endsWith('shulker_box');
 
 /**
  * A block's window's slots in order: the block's `size`, then the player's main inventory and its
@@ -90,6 +83,7 @@ export const storageWindow = (
         slots: blockWindowSlots(size),
         ...blockWindowAccess(block, inventory),
         clickable: () => true,
+        // A shulker box's slots refuse what may not go inside a container item (`ShulkerBoxSlot.mayPlace`).
         capacity: (at, item) =>
             at.container === 'block' && shulker && !fitsInsideContainerItems(item) ? 0 : item.getMaxAmount(),
         swapSlot: ownSwapSlot,

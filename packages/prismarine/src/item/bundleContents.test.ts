@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
-import { bundleContentsOf, bundleItemToTake, toggleSelectedBundleItem } from './bundleContents';
+import {
+    BundleEdit,
+    bundleContentsOf,
+    bundleItemToTake,
+    bundleItemsOf,
+    templateOf,
+    toggleSelectedBundleItem
+} from './bundleContents';
 import { Item } from './Item';
 
 const DIAMOND = { id: 'minecraft:diamond', count: 3 };
@@ -56,5 +63,104 @@ describe('a bundle', () => {
         toggleSelectedBundleItem(stick, 0);
         expect(stick.selectedBundleItem).toBe(-1);
         expect(bundleItemToTake(stick)).toBeUndefined();
+    });
+});
+
+const stack = (name: string, count = 1): Item => new Item({ name, count });
+
+/** Starts an edit of a bundle, which the tests know is one. */
+const edit = (bundle: Item = new Item({ name: 'minecraft:bundle' })): BundleEdit => {
+    const started = BundleEdit.of(bundle);
+    if (started === undefined) throw new TypeError(`${bundle.getName()} is no bundle`);
+    return started;
+};
+
+describe("a bundle's room", () => {
+    it('holds 64 of what stacks to 64, 16 of what stacks to 16 and one of what does not stack', () => {
+        for (const [name, fits] of [
+            ['minecraft:stick', 64],
+            ['minecraft:ender_pearl', 16],
+            ['minecraft:diamond_sword', 1]
+        ] as const) {
+            const contents = edit();
+            expect(contents.insert(stack(name, 99)), name).toBe(fits);
+            expect(contents.insert(stack(name)), name).toBe(0);
+        }
+    });
+
+    it('fills by weight across items: half a bundle of sticks leaves room for 8 ender pearls', () => {
+        const contents = edit();
+        expect(contents.insert(stack('minecraft:stick', 32))).toBe(32);
+        expect(contents.roomFor(stack('minecraft:ender_pearl'))).toBe(8);
+    });
+
+    it('counts a bundle inside at what it holds and a sixteenth more', () => {
+        const inner = edit();
+        inner.insert(stack('minecraft:stick', 32));
+        const outer = edit();
+        expect(outer.insert(inner.bundle())).toBe(1);
+        // 1 - (1/2 + 1/16) leaves 7/16, which is 28 sticks.
+        expect(outer.roomFor(stack('minecraft:stick'))).toBe(28);
+    });
+
+    it('refuses a shulker box', () => {
+        expect(edit().insert(stack('minecraft:shulker_box'))).toBe(0);
+        expect(edit().insert(stack('minecraft:red_shulker_box'))).toBe(0);
+    });
+
+    it('merges a stack onto the same item it holds, which becomes the newest', () => {
+        const contents = edit();
+        contents.insert(stack('minecraft:stick', 4));
+        contents.insert(stack('minecraft:apple', 2));
+        contents.insert(stack('minecraft:stick', 3));
+        expect(contents.contents().map((item) => [item.getName(), item.getAmount()])).toEqual([
+            ['minecraft:stick', 7],
+            ['minecraft:apple', 2]
+        ]);
+    });
+
+    it('keeps two of an item that does not stack apart', () => {
+        const contents = edit();
+        contents.insert(stack('minecraft:bundle'));
+        contents.insert(stack('minecraft:bundle'));
+        expect(contents.contents()).toHaveLength(2);
+    });
+});
+
+describe('taking out of a bundle', () => {
+    it('takes the newest, then the pick, and clears the pick', () => {
+        const contents = edit(filledBundle());
+        expect(contents.removeOne()?.getName()).toBe('minecraft:diamond');
+
+        const bundle = filledBundle();
+        toggleSelectedBundleItem(bundle, 2);
+        const picked = edit(bundle);
+        expect(picked.removeOne()?.getName()).toBe('minecraft:apple');
+        expect(picked.bundle().selectedBundleItem).toBe(-1);
+        expect(bundleContentsOf(picked.bundle())).toEqual([DIAMOND, STICK]);
+    });
+
+    it('gives back the room it took', () => {
+        const contents = edit();
+        contents.insert(stack('minecraft:stick', 64));
+        contents.removeOne();
+        expect(contents.roomFor(stack('minecraft:stick'))).toBe(64);
+        expect(contents.removeOne()).toBeUndefined();
+    });
+});
+
+describe("a bundle's templates", () => {
+    it("keeps a stack's name, enchantments and spent durability", () => {
+        const sword = stack('minecraft:diamond_sword')
+            .withDisplay('Edge')
+            .withEnchantments({ 'minecraft:sharpness': 3 })
+            .withDurability(100);
+        const contents = edit();
+        contents.insert(sword);
+        const [back] = bundleItemsOf(contents.bundle()) ?? [];
+        expect(back?.getCustomName()).toBe('Edge');
+        expect(back?.getEnchantmentLevel('minecraft:sharpness')).toBe(3);
+        expect(back?.getDurability()).toBe(100);
+        expect(templateOf(stack('minecraft:stick', 5))).toEqual({ id: 'minecraft:stick', count: 5 });
     });
 });

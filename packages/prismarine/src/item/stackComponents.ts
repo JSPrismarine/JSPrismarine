@@ -44,7 +44,7 @@ const HELD_ELSEWHERE: ReadonlySet<string> = new Set([
  * The loot and predicate grammars build some values as maps, and a map written to a record
  * with `JSON.stringify` comes back as an empty object.
  */
-const jsonValue = (value: unknown): unknown => {
+export const jsonValue = (value: unknown): unknown => {
     if (value === undefined || typeof value === 'function' || typeof value === 'symbol') return undefined;
     if (typeof value === 'bigint') return Number(value);
     if (value instanceof Map) return jsonValue(Object.fromEntries(value));

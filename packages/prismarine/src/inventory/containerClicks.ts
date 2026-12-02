@@ -13,6 +13,7 @@
  * @javaSee AbstractContainerMenu.doClick
  */
 import type { Item } from '../item/Item';
+import { bundleStackedOnSlot, stackedOnBundle } from './bundleClicks';
 import { moveStack, sameItem, splitOff, swapStacks, takeStack } from './stackMoves';
 import type { StackSlots } from './stackMoves';
 
@@ -63,10 +64,22 @@ export interface ClickWindow<S> extends StackSlots<S> {
     gathersFrom(index: number): boolean;
 }
 
-/** What a click did: whether the window applied it, and what it threw out of the window. */
+/** A sound a click makes, such as a bundle's as a stack goes in, by the name a resource pack gives it. */
+export interface ClickSound {
+    readonly name: string;
+    readonly volume: number;
+    /** The pitch, or a range a random pitch is picked from. */
+    readonly pitch: number | { readonly from: number; readonly spread: number };
+}
+
+/**
+ * What a click did: whether the window applied it, what it threw out of the window, and the sound
+ * it made, if any.
+ */
 export interface ClickOutcome {
     readonly applied: boolean;
     readonly thrown: readonly Item[];
+    readonly sound?: ClickSound;
 }
 
 const NOT_APPLIED: ClickOutcome = { applied: false, thrown: [] };
@@ -256,6 +269,9 @@ const pickup = <S>(window: ClickWindow<S>, { slot: index, button }: ContainerCli
     }
     const slot = window.slots[index];
     if (slot === undefined) return NOT_APPLIED;
+    // A bundle on the cursor or in the slot takes the click first.
+    const bundled = bundleStackedOnSlot(window, slot, button) ?? stackedOnBundle(window, slot, button);
+    if (bundled !== undefined) return bundled;
     const held = window.read(slot);
 
     if (held === null) {

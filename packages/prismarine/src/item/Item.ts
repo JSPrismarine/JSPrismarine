@@ -313,6 +313,11 @@ export class Item {
         return this.name;
     }
 
+    /** The content the stack reads its item type from, or undefined for Java's committed table. */
+    public getContent(): ServerContent | undefined {
+        return this.content;
+    }
+
     /** The Bedrock tags attached to this item type, or an empty list when it has no type. */
     public getTags(): readonly string[] {
         return this.type()?.tags ?? [];
