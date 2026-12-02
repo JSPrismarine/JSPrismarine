@@ -16,6 +16,7 @@ import {
     parsePoolAliases,
     parseTemplatePool,
     poolElementCorner,
+    elementWaterlogs,
     rotateDirection
 } from './jigsaw';
 import { createLegacyRandom } from './random';
@@ -326,6 +327,46 @@ describe('parseTemplatePool', () => {
         expect(pool.elements[0]?.element.elements?.[0]?.feature).toBe('minecraft:oak');
     });
 
+    it('keeps a feature written inline and an element override of the liquid settings', () => {
+        const pool = parseTemplatePool({
+            elements: [
+                {
+                    element: {
+                        element_type: 'minecraft:feature_pool_element',
+                        feature: { feature: 'minecraft:pile_hay', placement: [] },
+                        projection: 'rigid'
+                    }
+                },
+                {
+                    element: {
+                        element_type: 'minecraft:single_pool_element',
+                        location: 'a',
+                        projection: 'rigid',
+                        override_liquid_settings: 'apply_waterlogging'
+                    }
+                }
+            ]
+        });
+
+        expect(pool.elements[0]?.element.feature).toEqual({ feature: 'minecraft:pile_hay', placement: [] });
+        expect(pool.elements[1]?.element.liquidSettings).toBe('apply_waterlogging');
+    });
+
+    it("takes an element's own liquid setting over the structure's, in both directions", () => {
+        const element = (override?: 'apply_waterlogging' | 'ignore_waterlogging') => ({
+            type: 'minecraft:single_pool_element' as const,
+            location: 'a',
+            projection: 'rigid' as const,
+            ...(override === undefined ? {} : { liquidSettings: override })
+        });
+
+        expect(elementWaterlogs(element('apply_waterlogging'), 'ignore_waterlogging')).toBe(true);
+        expect(elementWaterlogs(element('ignore_waterlogging'), 'apply_waterlogging')).toBe(false);
+        expect(elementWaterlogs(element(), 'ignore_waterlogging')).toBe(false);
+        // Java's default, when the structure names no setting.
+        expect(elementWaterlogs(element(), undefined)).toBe(true);
+    });
+
     it("gives a list's members the list's projection, as Java's ListPoolElement does", () => {
         const pool = parseTemplatePool({
             elements: [
@@ -510,6 +551,35 @@ describe('assembleJigsaw', () => {
             clockwise_180: [-4, 0, -1, 0],
             counterclockwise_90: [0, 1, -4, 0]
         });
+    });
+
+    it('keeps the templates of a list whose feature is written inline', () => {
+        const lists = parseTemplatePool({
+            elements: [
+                {
+                    element: {
+                        element_type: 'minecraft:list_pool_element',
+                        elements: [
+                            { element_type: 'minecraft:single_pool_element', location: 'test:center' },
+                            {
+                                element_type: 'minecraft:feature_pool_element',
+                                feature: { feature: 'minecraft:pile_hay', placement: [] }
+                            }
+                        ]
+                    },
+                    weight: 1
+                }
+            ],
+            fallback: 'test:empty'
+        });
+        const { pieces } = assembleJigsaw(
+            config,
+            sources(2024, { pool: (identifier) => (identifier === 'test:centers' ? lists : POOLS[identifier]) })
+        );
+
+        expect(pieces[0]?.location).toBe('test:center');
+        // The start's jigsaws are the template's, so its streets still grow from it.
+        expect(pieces.length).toBeGreaterThan(1);
     });
 
     it("takes a list's jigsaws from its first member, even an empty one", () => {

@@ -522,6 +522,19 @@ describe('the registry', () => {
         expect(resolved.children?.[0]?.type).toBe('simple_block');
     });
 
+    it('reads a placed feature named by identifier or written inline', () => {
+        const documents = {
+            'minecraft:dandelion': { type: 'minecraft:simple_block', to_place: { id: 'minecraft:dandelion' } },
+            'minecraft:placed_dandelion': { feature: 'minecraft:dandelion', placement: [] }
+        };
+        const named = loader(documents).placedFeature('minecraft:placed_dandelion');
+        const inline = loader(documents).placedFeature({ feature: 'minecraft:dandelion', placement: [] });
+
+        expect(named.feature.type).toBe('simple_block');
+        expect(inline.feature.type).toBe('simple_block');
+        expect(inline.placement).toEqual([]);
+    });
+
     it('refuses a reference cycle rather than recursing forever', () => {
         const documents = {
             'minecraft:a': { type: 'minecraft:sequence', features: [{ feature: 'minecraft:b', placement: [] }] },

@@ -64,11 +64,40 @@ export interface PoolElement {
      */
     readonly processors?: PoolElementProcessors;
     readonly projection: Projection;
-    /** The placed feature identifier, for a feature element. */
-    readonly feature?: string;
+    /** The placed feature, for a feature element: an identifier, or a definition written inline. */
+    readonly feature?: PlacedFeatureReference;
     /** The members of a list element, all placed at the same position. */
     readonly elements?: readonly PoolElement[];
+    /**
+     * A single element's own `override_liquid_settings`, which Java's `SinglePoolElement` uses in
+     * place of the structure's `liquid_settings` when it is set.
+     */
+    readonly liquidSettings?: LiquidSettings;
 }
+
+/**
+ * A placed feature as a pool element names it, Java's `Holder<PlacedFeature>`: a registry
+ * identifier, or a `worldgen/placed_feature` document written in place.
+ */
+export type PlacedFeatureReference = string | Readonly<Record<string, unknown>>;
+
+/** Java's `LiquidSettings`: whether a placed block takes in the still water it is built into. */
+export type LiquidSettings = 'apply_waterlogging' | 'ignore_waterlogging';
+
+const isLiquidSettings = (value: unknown): value is LiquidSettings =>
+    value === 'apply_waterlogging' || value === 'ignore_waterlogging';
+
+/**
+ * Whether an element's template takes in water: its own override, or else the structure's
+ * setting, which is Java's default of yes when the structure names none.
+ *
+ * @param structureSetting - The structure's `liquid_settings`, as its document spells it.
+ *
+ * @javaSee SinglePoolElement.getSettings
+ */
+export const elementWaterlogs = (element: PoolElement, structureSetting: unknown): boolean =>
+    (element.liquidSettings ?? (isLiquidSettings(structureSetting) ? structureSetting : 'apply_waterlogging')) ===
+    'apply_waterlogging';
 
 /** A `worldgen/template_pool`: weighted elements and the pool to fall back to. */
 export interface TemplatePool {
@@ -354,8 +383,13 @@ const parsePoolElement = (definition: unknown): PoolElement => {
               ? { processors: { processors: processors.processors } }
               : {}),
         projection,
-        ...(typeof definition.feature === 'string' ? { feature: definition.feature } : {}),
-        ...(nested === undefined ? {} : { elements: nested })
+        ...(typeof definition.feature === 'string' || isRecord(definition.feature)
+            ? { feature: definition.feature }
+            : {}),
+        ...(nested === undefined ? {} : { elements: nested }),
+        ...(isLiquidSettings(definition.override_liquid_settings)
+            ? { liquidSettings: definition.override_liquid_settings }
+            : {})
     };
 };
 
@@ -632,6 +666,9 @@ interface ElementShape {
  */
 const FEATURE_SIZE: TemplatePosition = [1, 1, 1];
 
+/** The location a placed piece reports for a feature element that defines its feature inline. */
+const INLINE_FEATURE = 'minecraft:inline_feature';
+
 /**
  * The jigsaw a feature element carries, at the element's own position.
  *
@@ -673,7 +710,8 @@ const shapeOf = (element: PoolElement, sources: JigsawSources): ElementShape | u
             if (feature === undefined) return undefined;
             return {
                 element,
-                location: feature,
+                // A feature written inline has no name, so it goes by the kind of feature it is.
+                location: typeof feature === 'string' ? feature : INLINE_FEATURE,
                 size: () => FEATURE_SIZE,
                 corner: () => [0, 0, 0],
                 jigsaws: (_rotation, origin) => [featureJigsaw(origin)]
