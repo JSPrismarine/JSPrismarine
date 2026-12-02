@@ -256,29 +256,71 @@ describe('buildOceanRuin', () => {
 describe('buildNetherFossil', () => {
     const fossil = sourceOf(() => template(5, 4, 5, 'minecraft:bone_block'));
 
-    it('places the bones at the drawn height and leaves the rock between them', () => {
-        const layout = laidOut(
-            buildNetherFossil(
-                contextOf(
-                    {
-                        height: {
-                            type: 'minecraft:uniform',
-                            min_inclusive: { absolute: 40 },
-                            max_inclusive: { absolute: 44 }
-                        }
-                    },
-                    fossil,
-                    3
-                )
-            )
-        )!;
+    /** A nether cavern: lava up to the sea, a netherrack shelf, open air and a netherrack roof. */
+    const NETHER_SEA = 32;
+    const SHELF = 50;
+    const ROOF = 90;
+    const cavern = (shelf: 'minecraft:netherrack' | 'minecraft:soul_sand' | 'minecraft:lava'): StructureLevel => ({
+        minY: 0,
+        height: 128,
+        seaLevel: NETHER_SEA,
+        baseHeight: () => ROOF,
+        baseBlock: (_x, y) => ({
+            name:
+                y <= NETHER_SEA
+                    ? 'minecraft:lava'
+                    : y === SHELF
+                      ? shelf
+                      : y < SHELF || y >= ROOF
+                        ? 'minecraft:netherrack'
+                        : 'minecraft:air',
+            properties: {}
+        }),
+        noiseBiome: () => 'minecraft:soul_sand_valley'
+    });
 
-        expect(layout.pieces).toHaveLength(1);
-        expect(layout.origin.y).toBeGreaterThanOrEqual(40);
-        expect(layout.origin.y).toBeLessThanOrEqual(44);
+    /** Draws its height from the open air between the shelf and the roof. */
+    const OPEN_AIR = {
+        height: { type: 'minecraft:uniform', min_inclusive: { absolute: 60 }, max_inclusive: { absolute: 80 } }
+    };
 
-        const written = placed(layout);
-        expect([...written.blocks.values()]).toContain('minecraft:bone_block');
+    it('rests on the floor below the drawn height rather than hanging at it', () => {
+        for (const seed of SPREAD_SEEDS) {
+            const layout = laidOut(
+                buildNetherFossil(contextOf(OPEN_AIR, fossil, seed, cavern('minecraft:netherrack')))
+            )!;
+
+            // Java's origin is the floor block itself, under the first air above it.
+            expect(layout.origin.y).toBe(SHELF);
+            expect(layout.pieces[0]!.boundingBox.minY).toBe(SHELF);
+        }
+    });
+
+    it('takes soul sand as a floor', () => {
+        const layout = buildNetherFossil(contextOf(OPEN_AIR, fossil, 3, cavern('minecraft:soul_sand')));
+
+        expect(layout?.origin.y).toBe(SHELF);
+    });
+
+    it('starts nothing when the column has no floor above the lava sea', () => {
+        expect(buildNetherFossil(contextOf(OPEN_AIR, fossil, 3, cavern('minecraft:lava')))).toBeUndefined();
+    });
+
+    it('draws its position inside the start chunk and stands the bones there', () => {
+        const columns = new Set<string>();
+        for (const seed of SPREAD_SEEDS) {
+            const layout = laidOut(
+                buildNetherFossil(contextOf(OPEN_AIR, fossil, seed, cavern('minecraft:netherrack')))
+            )!;
+            const { x, z } = layout.origin;
+            columns.add(`${x},${z}`);
+
+            expect(x >> 4).toBe(2);
+            expect(z >> 4).toBe(-3);
+            expect([...placed(layout).blocks.values()]).toContain('minecraft:bone_block');
+        }
+
+        expect(columns.size).toBeGreaterThan(1);
     });
 });
 

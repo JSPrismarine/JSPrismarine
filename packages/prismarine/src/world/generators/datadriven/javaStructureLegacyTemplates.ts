@@ -369,21 +369,49 @@ export const buildOceanRuin: StructureBuilder = (context): StructureLayout | und
 /** The fourteen bone spines a nether fossil is one of. */
 const NETHER_FOSSILS = numbered('fossil', 1, 14).map((name) => `minecraft:nether_fossils/${name}`);
 
-/** Lays out a nether fossil: one bone spine at a drawn height in the soul sand valley. */
+/**
+ * Whether a block of a noise column takes a fossil on top of it, Java's
+ * `isFaceSturdy(EmptyBlockGetter.INSTANCE, pos, Direction.UP)`.
+ *
+ * A base column holds only air, the dimension's default block and the fluids the aquifer and the
+ * default fluid put in it. The default block is a full cube and a fluid has no collision, so
+ * anything that is neither air nor a fluid is sturdy on top.
+ */
+const sturdyInNoiseColumn = (name: string): boolean =>
+    name !== 'minecraft:air' && name !== 'minecraft:water' && name !== 'minecraft:lava';
+
+/**
+ * Lays out a nether fossil: one bone spine resting on the first floor below a drawn height.
+ *
+ * @javaSource NetherFossilStructure.findGenerationPoint
+ */
 export const buildNetherFossil: StructureBuilder = (context): StructureLayout | undefined => {
-    const middle = chunkMiddle(context.chunkX, context.chunkZ);
-    // The drawn height is the generation point's own y, so it is settled before the biome check
-    // rather than behind it.
-    const y = sampleStructureHeight(context.definition.height, context.random, context.level, context.level.minY);
+    const { level, random } = context;
+    const x = context.chunkX * 16 + random.nextInt(16);
+    const z = context.chunkZ * 16 + random.nextInt(16);
+    let y = sampleStructureHeight(context.definition.height, random, level, level.minY);
+
+    // Java walks down the bare noise column from the drawn height to the first air block that
+    // stands on soul sand or on a sturdy top face, and the fossil goes in at the block under that
+    // air. The drawn height alone lands most fossils inside the netherrack or in the open air
+    // over a lava lake.
+    while (y > level.seaLevel) {
+        const state = level.baseBlock(x, y, z).name;
+        y--;
+        const below = level.baseBlock(x, y, z).name;
+        if (state === 'minecraft:air' && (below === 'minecraft:soul_sand' || sturdyInNoiseColumn(below))) break;
+    }
+    if (y <= level.seaLevel) return undefined;
 
     return {
-        origin: { x: middle.x, y, z: middle.z },
+        origin: { x, y, z },
         pieces: () => {
-            const rotation = rotationOf(context.random.nextInt(4));
+            // Java's `NetherFossilPieces.addPieces` draws the rotation before the template.
+            const rotation = rotationOf(random.nextInt(4));
             return pieceOf({
                 store: context.templates,
-                template: randomOf(NETHER_FOSSILS, context.random),
-                position: [context.chunkX * 16, y, context.chunkZ * 16],
+                template: randomOf(NETHER_FOSSILS, random),
+                position: [x, y, z],
                 placement: { rotation },
                 // Java places a fossil through `BlockIgnoreProcessor.STRUCTURE_AND_AIR`, so the
                 // bone blocks go in and the air between them leaves the netherrack alone.

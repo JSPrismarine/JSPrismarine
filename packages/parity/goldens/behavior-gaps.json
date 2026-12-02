@@ -4534,6 +4534,11 @@
             "reason": "net/minecraft/server/commands/ExecuteCommand.countItems resolves to net/minecraft/server/commands/ExecuteCommand.countItems(Lnet/minecraft/commands/CommandSourceStack;Lnet/minecraft/server/commands/item/ItemAccessor;Lnet/minecraft/commands/arguments/SlotSourceArgument$SlotResult;Ljava/util/function/Predicate;)I, the golden says net/minecraft/server/commands/ExecuteCommand.countItems(Lnet/minecraft/commands/CommandSourceStack;Lnet/minecraft/server/commands/item/ItemAccessor;Lnet/minecraft/commands/arguments/SlotSourceArgument$Result;Ljava/util/function/Predicate;)I in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/prismarine/src/command/host/slotSource.ts then.",
             "reference": "Java 26.4-pre-1"
         },
+        "preview:NetherFossilStructure.findGenerationPoint": {
+            "kind": "deferred",
+            "reason": "NetherFossilStructure.findGenerationPoint changed its bytecode in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/prismarine/src/world/generators/datadriven/javaStructureLegacyTemplates.ts then.",
+            "reference": "Java 26.4-pre-1"
+        },
         "preview:OceanMonumentStructure.findGenerationPoint": {
             "kind": "deferred",
             "reason": "OceanMonumentStructure.findGenerationPoint changed its bytecode in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/prismarine/src/world/generators/datadriven/javaStructureOceanMonument.ts then.",
