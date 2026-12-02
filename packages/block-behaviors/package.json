@@ -21,6 +21,11 @@
                 "import": "./dist/families/commandBlock.js",
                 "module": "./dist/families/commandBlock.js"
             },
+            "./rules/beacon": {
+                "types": "./dist/rules/beacon.d.ts",
+                "import": "./dist/rules/beacon.js",
+                "module": "./dist/rules/beacon.js"
+            },
             "./rules/container": {
                 "types": "./dist/rules/container.d.ts",
                 "import": "./dist/rules/container.js",
@@ -94,6 +99,10 @@
         "./families/commandBlock": {
             "jsprismarine:dist": "./dist/families/commandBlock.js",
             "default": "./src/families/commandBlock.ts"
+        },
+        "./rules/beacon": {
+            "jsprismarine:dist": "./dist/rules/beacon.js",
+            "default": "./src/rules/beacon.ts"
         },
         "./rules/container": {
             "jsprismarine:dist": "./dist/rules/container.js",

@@ -88,6 +88,12 @@
         "BaseRailBlock.getStateForPlacement": "net/minecraft/world/level/block/BaseRailBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;",
         "BaseRailBlock.shouldBeRemoved": "net/minecraft/world/level/block/BaseRailBlock.shouldBeRemoved(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/Level;Lnet/minecraft/world/level/block/state/properties/RailShape;)Z",
         "BaseTorchBlock.canSurvive": "net/minecraft/world/level/block/BaseTorchBlock.canSurvive(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;)Z",
+        "BeaconBlockEntity.applyEffects": "net/minecraft/world/level/block/entity/BeaconBlockEntity.applyEffects(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;ILnet/minecraft/core/Holder;Lnet/minecraft/core/Holder;)V",
+        "BeaconBlockEntity.BEACON_EFFECTS": "net/minecraft/world/level/block/entity/BeaconBlockEntity.BEACON_EFFECTS",
+        "BeaconBlockEntity.getRequiredLevelsFor": "net/minecraft/world/level/block/entity/BeaconBlockEntity.getRequiredLevelsFor(Lnet/minecraft/core/Holder;)I",
+        "BeaconBlockEntity.updateBase": "net/minecraft/world/level/block/entity/BeaconBlockEntity.updateBase(Lnet/minecraft/world/level/Level;III)I",
+        "BeaconBlockEntity.validateEffects": "net/minecraft/world/level/block/entity/BeaconBlockEntity.validateEffects(Lnet/minecraft/core/Holder;Lnet/minecraft/core/Holder;I)Z",
+        "BeaconMenu.encodeEffect": "net/minecraft/world/inventory/BeaconMenu.encodeEffect(Lnet/minecraft/core/Holder;)I",
         "BedRule$Rule.test": "net/minecraft/world/attribute/BedRule$Rule.test(Lnet/minecraft/world/level/Level;)Z",
         "Bee$BeeWanderGoal.findPos": "net/minecraft/world/entity/animal/bee/Bee$BeeWanderGoal.findPos()Lnet/minecraft/world/phys/Vec3;",
         "BeehiveBlock.getStateForPlacement": "net/minecraft/world/level/block/BeehiveBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;",
@@ -4123,6 +4129,9 @@
         "net/minecraft/world/inventory/AnvilMenu.setItemName(Ljava/lang/String;)Z": {
             "26.3": "sha256:d76e326eed43dbf587d4cfba1eb3e1f332fbb217c1115810051d26ff892ab769"
         },
+        "net/minecraft/world/inventory/BeaconMenu.encodeEffect(Lnet/minecraft/core/Holder;)I": {
+            "26.3": "sha256:bcd1519bfd41e216b5923dd6d5d25d49c70db06c72bd5fe36a14e53437d5222f"
+        },
         "net/minecraft/world/inventory/ChestMenu.quickMoveStack(Lnet/minecraft/world/entity/player/Player;I)Lnet/minecraft/world/item/ItemStack;": {
             "26.3": "sha256:0e78f2b8d721cc8aca8a203111503d23e999fa21321c0b084eb928c6ba6387cb"
         },
@@ -4815,6 +4824,21 @@
         },
         "net/minecraft/world/level/block/entity/AbstractFurnaceBlockEntity.getRecipesToAwardAndPopExperience(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/phys/Vec3;)Ljava/util/List;": {
             "26.3": "sha256:b0fd89ac30b6a8e4745cd345d90bed61c9f2493eed47ea7a1f94c943391f4f27"
+        },
+        "net/minecraft/world/level/block/entity/BeaconBlockEntity.applyEffects(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;ILnet/minecraft/core/Holder;Lnet/minecraft/core/Holder;)V": {
+            "26.3": "sha256:8d227e9367b87e80e503c095369dd87c67e7951c65023eb5d97c33ab286950b0"
+        },
+        "net/minecraft/world/level/block/entity/BeaconBlockEntity.BEACON_EFFECTS": {
+            "26.3": "sha256:122db57c62879a0b52b134a1da20c452ce95023af99045eb3b6afc49537d1e7a"
+        },
+        "net/minecraft/world/level/block/entity/BeaconBlockEntity.getRequiredLevelsFor(Lnet/minecraft/core/Holder;)I": {
+            "26.3": "sha256:3403556cd8c62ce4cfe454bcdd99e433e7d8b48e3655819fe96656d416983545"
+        },
+        "net/minecraft/world/level/block/entity/BeaconBlockEntity.updateBase(Lnet/minecraft/world/level/Level;III)I": {
+            "26.3": "sha256:5010441353a1de41cac936fd2151b2e088b0a479aad7f7d1303ebbe610591a60"
+        },
+        "net/minecraft/world/level/block/entity/BeaconBlockEntity.validateEffects(Lnet/minecraft/core/Holder;Lnet/minecraft/core/Holder;I)Z": {
+            "26.3": "sha256:703b75e97949ecb962dcc85d57daa5d33952bc2e90a8d995d52cf43d9fc5205e"
         },
         "net/minecraft/world/level/block/entity/BellBlockEntity.updateEntities()V": {
             "26.3": "sha256:2b4abfabd4e864b9c2e1ca1875c9e89b0a5eda3ef30f9bf3f9c0dbe9adcdbae5",

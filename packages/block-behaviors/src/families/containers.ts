@@ -20,6 +20,7 @@ import {
 } from '../geometry';
 import { placementFacing } from '../rules/placement';
 import { AIR, isWater, isWaterOrWaterPlant } from '../identifiers';
+import { beaconLevels } from '../rules/beacon';
 import { emptyContainer, slotsOf, spillContainer } from '../rules/container';
 import { cauldronTakesDrip, dripOverCauldron, javaCauldronOf } from '../rules/dripstone';
 import type { DripFluid } from '../rules/dripstone';
@@ -549,32 +550,6 @@ export const flowerPotFamily = defineFamily(
         }
     }
 );
-
-/** The blocks a beacon pyramid is built from. */
-export const BEACON_BASE_NAMES: ReadonlySet<string> = new Set([
-    'iron_block',
-    'gold_block',
-    'emerald_block',
-    'diamond_block',
-    'netherite_block'
-]);
-
-/** How many levels of pyramid sit under a beacon. */
-export const beaconLevels = (world: WorldActions, position: BlockPosition): number => {
-    let levels = 0;
-    for (let level = 1; level <= 4; level += 1) {
-        let complete = true;
-        for (let x = -level; x <= level && complete; x += 1) {
-            for (let z = -level; z <= level && complete; z += 1) {
-                const block = world.getBlock({ x: position.x + x, y: position.y - level, z: position.z + z });
-                if (block === undefined || !BEACON_BASE_NAMES.has(bareName(block.identifier))) complete = false;
-            }
-        }
-        if (!complete) break;
-        levels = level;
-    }
-    return levels;
-};
 
 /** How far from a sponge, in steps, water is soaked up, and the most blocks one sponge soaks. */
 const SPONGE_RANGE = 6;
