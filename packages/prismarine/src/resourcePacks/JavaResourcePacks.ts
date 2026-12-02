@@ -2,8 +2,9 @@
  * The Java resource packs the server offers Java clients: each installed addon's Bedrock resource
  * packs converted into a Java pack of its own by `@jsprismarine/java-packs`, or into one pack per
  * `java-resource-pack-merge` entry, and one more pack for the custom items and blocks every addon
- * draws and the translations every addon holds. Only a pack that changes what a Java client shows
- * is offered. Each is kept on disk by a key of what went into it and served by the SHA-1 a client
+ * draws, with the translations every addon holds. Only a pack that changes what a Java client
+ * shows is offered, and translations alone do not: the content pack goes out only when a custom
+ * item or block draws with it. Each is kept on disk by a key of what went into it and served by the SHA-1 a client
  * downloads it by.
  */
 import { createHash } from 'node:crypto';
@@ -25,7 +26,7 @@ import {
     JAVA_PACK_CONVERTER_VERSION
 } from '@jsprismarine/java-packs/convert';
 import { isPng } from '@jsprismarine/java-packs/image';
-import { changesJavaClients, texturesDrawnBy } from '@jsprismarine/java-packs/usage';
+import { changesJavaClients, drawsCustomContent, texturesDrawnBy } from '@jsprismarine/java-packs/usage';
 import { readZip, writeZip } from '@jsprismarine/packs/zip';
 
 import { SerialQueue } from '../utils/serialQueue';
@@ -242,7 +243,7 @@ export class JavaResourcePacks {
                     )
             });
         }
-        // Always planned, for the translations it carries; a build drops it when it holds none.
+        // Always planned; a build drops it when no custom item or block draws with it.
         plans.push({
             slot: 'content',
             key: javaPackKey(target, bedrock, ['content', content]),
@@ -305,8 +306,8 @@ export class JavaResourcePacks {
             }
             built.push({ plan, bytes });
         }
-        // Only the packs that change what a Java client shows are offered: the content pack when it
-        // holds anything, and an addon's when it replaces a vanilla texture or font, or holds a
+        // Only the packs that change what a Java client shows are offered: the content pack when a
+        // custom item or block draws with it, and an addon's when it replaces a vanilla texture or font, or holds a
         // texture the content draws. The rest stay in the cache, so the next build reads them.
         const filesOf = built.map(({ bytes }) => readZip(bytes));
         const contentAt = built.findIndex(({ plan }) => plan.slot === 'content');
@@ -314,16 +315,14 @@ export class JavaResourcePacks {
         const packs: JavaResourcePack[] = [];
         for (const [index, { plan, bytes }] of built.entries()) {
             const files = filesOf[index]!;
-            const used =
-                plan.slot === 'content'
-                    ? [...files.keys()].some((file) => file !== 'pack.mcmeta')
-                    : changesJavaClients(files, drawn);
+            const used = plan.slot === 'content' ? drawsCustomContent(files) : changesJavaClients(files, drawn);
             if (!used) {
                 this.unused.add(`${plan.key}.zip`);
-                if (plan.slot !== 'content')
-                    log.info(
-                        `Java clients get no pack for ${plan.slot.slice(plan.slot.indexOf(':') + 1)}: it changes nothing they show`
-                    );
+                log.info(
+                    plan.slot === 'content'
+                        ? 'Java clients get no custom content pack: no custom item or block draws with it'
+                        : `Java clients get no pack for ${plan.slot.slice(plan.slot.indexOf(':') + 1)}: it changes nothing they show`
+                );
                 continue;
             }
             const pack: JavaResourcePack = {

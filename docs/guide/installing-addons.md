@@ -338,13 +338,13 @@ resource pack installs gets it the next time they join.
 Java Edition players get the same packs converted into Java resource packs, one per addon, which
 they download as they join, from the server's own Java port. Each shows in the game's pack list
 with its addon's name, description and icon, so a player can turn one off without the rest. The
-custom items and blocks of every addon, and every addon's translations, come in one more pack,
-pushed last. The converted pack holds what a vanilla Java client can draw: the textures, with a
+custom items and blocks of every addon, with every addon's translations, come in one more pack,
+pushed last, which a server whose addons add no custom item or block does not offer. The converted pack holds what a vanilla Java client can draw: the textures, with a
 pack's retextured vanilla blocks and items applied to Java's own, their animations, the sounds that
 ship as Ogg Vorbis and the glyph fonts. An addon whose pack changes nothing a Java client shows,
 one that retextures nothing of Java's, draws no font and holds no texture a custom item or block
 draws, gets no pack of its own, and the console says so; its translations still arrive in the
-content pack. [`@jsprismarine/java-packs`](../../packages/java-packs/README.md) lists what converts and
+content pack when that pack is offered. [`@jsprismarine/java-packs`](../../packages/java-packs/README.md) lists what converts and
 what it leaves out, and the console names what each pack lost.
 
 An addon's custom items reach Java players too. Each one is sent as paper, or as a bow or a
