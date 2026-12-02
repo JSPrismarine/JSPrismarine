@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { bedrockBlockStateToJava, javaBlockStateToBedrock } from '@jsprismarine/mapping';
 
 import { bindFamily, heldItem } from '../harness';
+import { beaconLevels } from '../rules/beacon';
 import {
-    beaconLevels,
     chestOpeningBlocked,
     CAULDRON_BOTTLE_LEVELS,
     CAULDRON_FULL,
