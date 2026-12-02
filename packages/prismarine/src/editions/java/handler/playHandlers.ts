@@ -21,6 +21,7 @@ import {
     ChatCommandSigned,
     ChatSessionUpdate,
     ChangeGameMode,
+    ChangeDifficultyServerbound,
     ClientCommand,
     ContainerButtonClick,
     ContainerSlotStateChanged,
@@ -116,6 +117,9 @@ const COMMAND_BLOCK_MODE_OF: ReadonlyMap<number, CommandBlockModeName> = new Map
     [JavaCommandBlockMode.Auto, 'repeat'],
     [JavaCommandBlockMode.Sequence, 'chain']
 ]);
+
+/** Java's difficulties, peaceful to hard, which its difficulty ids wrap around. */
+const JAVA_DIFFICULTIES = 4;
 
 /** The hotbar's slots, which a Java book edit names; 40, the off hand, is no slot of the inventory's. */
 const HOTBAR_SLOTS = 9;
@@ -362,6 +366,13 @@ export const PLAY_HANDLERS: readonly JavaPacketHandler[] = [
     // `/gamemode`, as Bedrock's dropdown is.
     // @javaSee ServerGamePacketListenerImpl.handleChangeGameMode
     intentHandler(ChangeGameMode, ({ mode }) => ({ kind: 'changeGameMode', gamemode: gametypeOfJava(mode) })),
+    // The options screen's difficulty, which the handler applies only for a player who may run
+    // `/difficulty`. An id past the four wraps, as Java's `Difficulty.BY_ID` reads it.
+    // @javaSee Difficulty.BY_ID
+    intentHandler(ChangeDifficultyServerbound, ({ difficulty }) => ({
+        kind: 'setDifficulty',
+        difficulty: ((difficulty % JAVA_DIFFICULTIES) + JAVA_DIFFICULTIES) % JAVA_DIFFICULTIES
+    })),
     intentHandler(SetCarriedItem, ({ slot }) => javaHotbarIntentOf(slot)),
     intentHandler(SetCreativeModeSlot, (stack, { services }) =>
         javaCreativeSlotIntentOf(stack, services.items, services.options.customItems)

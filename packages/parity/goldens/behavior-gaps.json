@@ -5059,7 +5059,7 @@
         },
         "world:difficulty": {
             "kind": "deferred",
-            "reason": "In Java: A client is shown the difficulty, and an operator changes or locks it from the options screen. For a Java client here: play/serverbound/change_difficulty is not read; play/serverbound/lock_difficulty is not read.",
+            "reason": "In Java: A client is shown the difficulty, and an operator changes or locks it from the options screen. For a Java client here: play/serverbound/lock_difficulty is not read.",
             "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3813"
         },
         "world:explosions": {

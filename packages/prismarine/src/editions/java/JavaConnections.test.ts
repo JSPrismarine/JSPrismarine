@@ -42,6 +42,7 @@ import {
     PickItemFromEntity,
     Attack,
     ChangeGameMode,
+    ChangeDifficultyServerbound,
     Interact,
     JavaHand,
     UseItem,
@@ -549,6 +550,8 @@ describe('JavaConnections', () => {
         java.send(Attack, { entityId: 12 });
         // The F3+F4 switcher's spectator, Java's 3, which is Bedrock's 6.
         java.send(ChangeGameMode, { mode: 3 });
+        // The options screen's difficulty, an id past the four wrapping to easy.
+        java.send(ChangeDifficultyServerbound, { difficulty: 5 });
         java.send(Interact, { entityId: 13, hand: JavaHand.Off, location: { x: 0, y: 1, z: 0 }, sneaking: false });
         java.send(Interact, { entityId: 12, hand: JavaHand.Main, location: { x: 0, y: 1, z: 0 }, sneaking: false });
         java.send(UseItem, { hand: JavaHand.Main, sequence: 3, yaw: 0, pitch: 0 });
@@ -625,6 +628,7 @@ describe('JavaConnections', () => {
             'intent {"kind":"pickEntity","target":"12n","withData":false}',
             'intent {"kind":"attackEntity","target":"12n"}',
             'intent {"kind":"changeGameMode","gamemode":6}',
+            'intent {"kind":"setDifficulty","difficulty":1}',
             'intent {"kind":"interactEntity","target":"12n"}',
             'intent {"kind":"useItem","held":false}',
             'intent {"kind":"releaseItem","action":"release"}',

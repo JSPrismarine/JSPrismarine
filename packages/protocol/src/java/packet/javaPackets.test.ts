@@ -47,6 +47,7 @@ import {
     BlockUpdate,
     BossEvent,
     ChangeDifficulty,
+    ChangeDifficultyServerbound,
     Sound,
     SoundEntity,
     ChatCommand,
@@ -1121,6 +1122,7 @@ const SAMPLES: readonly Sample[] = [
         pitch: 0
     }),
     sample(ChangeDifficulty, { difficulty: JavaDifficulty.Hard, locked: true }),
+    sample(ChangeDifficultyServerbound, { difficulty: JavaDifficulty.Hard }),
     sample(ForgetLevelChunk, { z: -3, x: 4 }),
     sample(SetChunkCacheRadius, { radius: 10 }),
     sample(SetSimulationDistance, { distance: 8 }),

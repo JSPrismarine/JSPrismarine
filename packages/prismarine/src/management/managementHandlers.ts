@@ -31,6 +31,7 @@ import { DIFFICULTIES, difficultyName } from '../config/Config';
 import type PlayerSession from '../player/PlayerSession';
 import type Server from '../Server';
 import type GameRuleManager from '../world/GameRuleManager';
+import { changeDifficulty } from '../world/difficultyChange';
 
 /** The part of the server the handlers act on. */
 export type ManagementServerSlice = Pick<
@@ -256,8 +257,7 @@ export const managementHandlers = (server: ManagementServerSlice, notify: Notify
 
     const setDifficulty = async (difficulty: MsmpDifficulty): Promise<MsmpDifficulty> => {
         const wanted = DIFFICULTIES[difficulty]!;
-        server.getConfig().setDifficulty(wanted, true);
-        await Promise.all(sessions().map((session) => session.presenter.showDifficulty(wanted)));
+        await changeDifficulty(server.getConfig(), sessions(), wanted, true);
         return difficulty;
     };
     const difficulty = (): MsmpDifficulty => {

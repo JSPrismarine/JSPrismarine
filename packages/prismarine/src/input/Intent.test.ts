@@ -60,6 +60,7 @@ describe('input/Intent', () => {
             'setBeaconEffects',
             'setCreativeSlot',
             'setDefaultGameMode',
+            'setDifficulty',
             'setFlying',
             'setGameRules',
             'setGliding',
