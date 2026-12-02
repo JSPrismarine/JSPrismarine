@@ -8,11 +8,13 @@
  * (`craftedStacks`).
  * @javaSee ResultSlot.onTake
  */
-import type { RecipeItemStack } from '@jsprismarine/recipes';
+import type { RecipeItemStack, RecipeMatch } from '@jsprismarine/recipes';
 
 import type { ServerContent } from '../content/ServerContent';
 import type { Item } from '../item/Item';
 import type { Level } from '../world/Level';
+import { WORKBENCH_GRID_SLOTS, WORKBENCH_RESULT_SLOT } from '../inventory/workbenchWindow';
+import CraftingInput from './CraftingInput';
 import { builtInResult, javaStackOf, postProcessedMap, transmuted } from './craftedStacks';
 
 /** One craft a grid makes. */
@@ -30,6 +32,51 @@ export interface GridCraft {
     readonly remainder: readonly (Item | null)[];
 }
 
+/** A slot's stack, or null for an empty slot or air. */
+const filledOrNull = (item: Item | null): Item | null =>
+    item === null || item.getName() === 'minecraft:air' ? null : item;
+
+/**
+ * Every recipe a square grid's stacks match, in registry order. A grid with nothing in it, or a
+ * stack with no Java identity, matches none.
+ * @param content - The server's content, whose recipes are matched.
+ * @param slots - The grid's slots, row by row.
+ * @param size - The grid's side: 2 for the inventory's, 3 for a crafting table's.
+ */
+export const gridRecipesOf = (
+    content: ServerContent,
+    slots: readonly (Item | null)[],
+    size: number
+): readonly RecipeMatch[] => {
+    const inputs = slots.map(filledOrNull);
+    if (inputs.every((item) => item === null)) return [];
+    const stacks: (RecipeItemStack | null)[] = [];
+    for (const item of inputs) {
+        const stack = item === null ? null : javaStackOf(item);
+        if (stack === undefined) return [];
+        stacks.push(stack);
+    }
+    return content.recipes.matchAll({ station: 'crafting', grid: { width: size, height: size, slots: stacks } });
+};
+
+/**
+ * The crafting table's grid and the stack it makes, by the window slot the client shows each in:
+ * 0 the result, then the grid from 1.
+ * @param content - The server's content, whose recipes are matched.
+ * @param grid - The player's crafting grid, all nine slots.
+ */
+export const workbenchSlotsOf = (
+    content: ServerContent,
+    grid: { get(slot: number): Item | null }
+): { readonly slot: number; readonly item: Item | null }[] => {
+    const slots = Array.from({ length: WORKBENCH_GRID_SLOTS }, (_, slot) => grid.get(slot));
+    const made = gridCraftOf(content, slots, CraftingInput.LARGE);
+    return [
+        { slot: WORKBENCH_RESULT_SLOT, item: made?.output ?? null },
+        ...slots.map((item, slot) => ({ slot: WORKBENCH_RESULT_SLOT + 1 + slot, item }))
+    ];
+};
+
 /**
  * The craft a square grid makes, or undefined when its stacks match no recipe.
  * @param content - The server's content, whose recipes are matched.
@@ -41,19 +88,8 @@ export const gridCraftOf = (
     slots: readonly (Item | null)[],
     size: number
 ): GridCraft | undefined => {
-    const inputs = slots.map((item) => (item === null || item.getName() === 'minecraft:air' ? null : item));
-    if (inputs.every((item) => item === null)) return undefined;
-    const stacks: (RecipeItemStack | null)[] = [];
-    for (const item of inputs) {
-        const stack = item === null ? null : javaStackOf(item);
-        // A stack with no Java identity matches no recipe.
-        if (stack === undefined) return undefined;
-        stacks.push(stack);
-    }
-    const [matched] = content.recipes.matchAll({
-        station: 'crafting',
-        grid: { width: size, height: size, slots: stacks }
-    });
+    const inputs = slots.map(filledOrNull);
+    const [matched] = gridRecipesOf(content, inputs, size);
     if (matched === undefined) return undefined;
     const made = builtInResult(matched.result, inputs, content);
     if (made === undefined) return undefined;

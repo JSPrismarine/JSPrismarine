@@ -4634,6 +4634,16 @@
             "reason": "ServerLevel.findLightningTargetAround changed its bytecode in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/prismarine/src/world/thunder.ts, packages/prismarine/src/world/thunder.ts then.",
             "reference": "Java 26.4-pre-1"
         },
+        "preview:ServerPlaceRecipe.placeRecipe(Lnet/minecraft/recipebook/ServerPlaceRecipe$CraftingMenuAccess;IILjava/util/List;Ljava/util/List;Lnet/minecraft/world/entity/player/Inventory;Lnet/minecraft/world/item/crafting/RecipeHolder;ZZ)Lnet/minecraft/world/inventory/RecipeBookMenu$PostPlaceAction;": {
+            "kind": "deferred",
+            "reason": "ServerPlaceRecipe.placeRecipe(Lnet/minecraft/recipebook/ServerPlaceRecipe$CraftingMenuAccess;IILjava/util/List;Ljava/util/List;Lnet/minecraft/world/entity/player/Inventory;Lnet/minecraft/world/item/crafting/RecipeHolder;ZZ)Lnet/minecraft/world/inventory/RecipeBookMenu$PostPlaceAction; changed its bytecode in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/prismarine/src/crafting/placeRecipe.ts then.",
+            "reference": "Java 26.4-pre-1"
+        },
+        "preview:ServerPlaceRecipe.testClearGrid": {
+            "kind": "deferred",
+            "reason": "ServerPlaceRecipe.testClearGrid changed its bytecode in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/prismarine/src/crafting/placeRecipe.ts then.",
+            "reference": "Java 26.4-pre-1"
+        },
         "preview:ServerPlayer.setExperiencePoints": {
             "kind": "deferred",
             "reason": "ServerPlayer.setExperiencePoints changed its bytecode in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/prismarine/src/command/host/entities.ts then.",
@@ -4845,11 +4855,6 @@
         "containers:pick-entity": {
             "kind": "deferred",
             "reason": "In Java: A client picks the entity it looks at into its hand, as the entity's spawn egg. For a Java client here: play/clientbound/set_held_slot (the picked spawn egg in hand) has no presenter call that sends it.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3769"
-        },
-        "containers:recipe-book": {
-            "kind": "deferred",
-            "reason": "In Java: A client is sent the recipes it knows, fills the crafting grid from its recipe book and keeps its settings. For a Java client here: play/clientbound/update_recipes is never sent; play/clientbound/recipe_book_add is never sent; play/clientbound/recipe_book_remove is never sent; play/clientbound/recipe_book_settings is never sent; play/serverbound/place_recipe is not read; play/clientbound/place_ghost_recipe is never sent; play/serverbound/recipe_book_change_settings is not read; play/serverbound/recipe_book_seen_recipe is not read.",
             "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3769"
         },
         "containers:use-items": {

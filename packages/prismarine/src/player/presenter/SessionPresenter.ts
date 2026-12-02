@@ -36,7 +36,7 @@ import type { CommandSuggestions } from '../../command/CommandManager';
 import type { ShownGameRule } from '../../content/world/gameRules';
 import type { ShownStatistic } from '../statistics';
 import type { ShownAdvancements } from '../../advancement/shown';
-import type { RecipeBook as RecipeRegistry } from '@jsprismarine/recipes';
+import type { Recipe, RecipeBook as RecipeRegistry } from '@jsprismarine/recipes';
 import type { RecipeBook } from '../../input/Intent';
 
 /**
@@ -1110,6 +1110,15 @@ export interface SessionPresenter {
      * @param change - The recipes the book now holds, or the ones it gained or lost.
      */
     showRecipeBook(change: RecipeBookChange): Promise<void>;
+
+    /**
+     * Shows a recipe faded into a window's grid, as the answer to a click in the recipe book
+     * that the inventory could not fill.
+     *
+     * @param window - The window the player clicked the book of.
+     * @param recipe - The recipe.
+     */
+    showGhostRecipe(window: number, recipe: Recipe): Promise<void>;
 
     /**
      * Sends the client to another server, as `/transfer` does. The client leaves this one and

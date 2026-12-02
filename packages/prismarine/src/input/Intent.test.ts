@@ -37,6 +37,7 @@ describe('input/Intent', () => {
             'openNpc',
             'pickBlock',
             'pickEntity',
+            'placeRecipe',
             'playSound',
             'playerInitialized',
             'pressContainerButton',

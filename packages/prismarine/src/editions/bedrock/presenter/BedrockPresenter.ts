@@ -1200,6 +1200,12 @@ export class BedrockPresenter implements SessionPresenter {
         );
     }
 
+    /**
+     * Not shown: a Bedrock client fills its grid from its recipe book itself, through
+     * `ItemStackRequest`, and lays out the ghost of a recipe it lacks the items for on its own.
+     */
+    public async showGhostRecipe(): Promise<void> {}
+
     /** Sends `Transfer`, which keeps the world the client has loaded until the other server's arrives. */
     public async transfer(host: string, port: number): Promise<void> {
         await this.connection.sendDataPacket(

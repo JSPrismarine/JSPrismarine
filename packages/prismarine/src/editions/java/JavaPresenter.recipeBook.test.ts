@@ -5,6 +5,7 @@ import { RECIPE_BOOK_HIGHLIGHT, RECIPE_BOOK_NOTIFICATION } from '@jsprismarine/p
 import { loadRecipes } from '@jsprismarine/recipes';
 
 import { DEFAULT_RECIPE_BOOK_SETTINGS } from '../../crafting/recipeBook';
+import { isRecord } from '../../utils/isRecord';
 import { JavaPresenter } from './JavaPresenter';
 import { javaRecipeDisplaysOf } from './javaRecipeBook';
 
@@ -103,5 +104,14 @@ describe("JavaPresenter's recipe book", () => {
         await java.showRecipeBook({ kind: 'initial', recipes: ['minecraft:torch'] });
 
         expect(sent).toEqual([]);
+    });
+
+    it("shows a recipe the inventory cannot fill as a ghost in the window's grid", async () => {
+        const { sent, java } = presenter();
+
+        await java.showGhostRecipe(3, registry.get('minecraft:torch')!);
+
+        expect(sent.map(({ name }) => name)).toEqual(['Place Ghost Recipe']);
+        expect(isRecord(sent[0]?.value) && sent[0].value).toEqual({ window: 3, recipe: torch?.display });
     });
 });

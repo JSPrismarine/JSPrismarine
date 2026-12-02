@@ -54,6 +54,7 @@ import {
     PlayPongResponse,
     PlayServerboundPluginMessage,
     RecipeBookChangeSettings,
+    PlaceRecipe,
     RecipeBookSeenRecipe,
     ServerboundKeepAlive,
     SetCarriedItem,
@@ -456,8 +457,12 @@ export const PLAY_HANDLERS: readonly JavaPacketHandler[] = [
         const book = RECIPE_BOOK_OF.get(bookType);
         return book === undefined ? undefined : { kind: 'setRecipeBook', book, open: isOpen, filtering: isFiltering };
     }),
-    // A look at a highlighted recipe, naming it by its display's id. An id past the server's
-    // displays names no recipe.
+    // A click on a recipe in a window's book, and a look at a highlighted one, each naming the
+    // recipe by its display's id. An id past the server's displays names no recipe.
+    intentHandler(PlaceRecipe, ({ window, recipe, useMaxItems }, context) => {
+        const id = recipeOfDisplay(context, PlaceRecipe, recipe);
+        return id === undefined ? undefined : { kind: 'placeRecipe', window, recipe: id, useMaxItems };
+    }),
     intentHandler(RecipeBookSeenRecipe, ({ recipe }, context) => {
         const id = recipeOfDisplay(context, RecipeBookSeenRecipe, recipe);
         return id === undefined ? undefined : { kind: 'seeRecipe', recipe: id };
