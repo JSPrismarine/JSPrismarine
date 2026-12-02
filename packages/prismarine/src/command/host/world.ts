@@ -26,6 +26,7 @@ import { bedrockBlockEntityIdOf } from '../../blockentity/bedrockBlockEntityIds'
 import { writeBlockEntity } from '../../blockentity/blockEntityWrite';
 import { blockEntityCompound } from '../../blockentity/contentRecord';
 import { DIFFICULTIES, difficultyName } from '../../config/Config';
+import { changeDifficulty } from '../../world/difficultyChange';
 import PlaySoundPacket from '@jsprismarine/protocol/bedrock/packet/PlaySoundPacket';
 import SetSpawnPositionPacket, {
     SpawnPositionType
@@ -443,12 +444,10 @@ export const worldCommandHost = (
             const wanted = DIFFICULTIES[difficulty.toLowerCase()];
             if (wanted === undefined) return false;
 
-            server.getConfig().setDifficulty(wanted);
-            const shown = server
-                .getSessionManager()
-                .getSessions()
-                .map((session) => session.presenter.showDifficulty(wanted));
-            return carryOut(Promise.all(shown), true);
+            return carryOut(
+                changeDifficulty(server.getConfig(), server.getSessionManager().getSessions(), wanted),
+                true
+            );
         },
 
         setWorldSpawn: (dimension, position, angle) => {

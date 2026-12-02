@@ -33,7 +33,6 @@ import ServerboundDataStoreHandler from './handler/ServerboundDataStoreHandler';
 import ServerboundDiagnosticsHandler from './handler/ServerboundDiagnosticsHandler';
 import ServerboundPackSettingChangeHandler from './handler/ServerboundPackSettingChangeHandler';
 import SetActorLinkHandler from './handler/SetActorLinkHandler';
-import SetDifficultyHandler from './handler/SetDifficultyHandler';
 import SimpleEventHandler from './handler/SimpleEventHandler';
 import SubChunkRequestHandler from './handler/SubChunkRequestHandler';
 import SubClientLoginHandler from './handler/SubClientLoginHandler';
@@ -76,7 +75,6 @@ export {
     ServerboundDiagnosticsHandler,
     ServerboundPackSettingChangeHandler,
     SetActorLinkHandler,
-    SetDifficultyHandler,
     SimpleEventHandler,
     SubChunkRequestHandler,
     SubClientLoginHandler,

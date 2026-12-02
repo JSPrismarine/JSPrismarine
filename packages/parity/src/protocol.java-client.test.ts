@@ -51,6 +51,7 @@ import {
     Attack,
     Punch,
     ChangeGameMode,
+    ChangeDifficultyServerbound,
     Interact,
     JavaHand,
     UseItem,
@@ -1032,7 +1033,12 @@ const BEHAVIORS: readonly Behavior[] = [
             shown('play/clientbound/change_difficulty', 'the difficulty', (presenter) =>
                 presenter.showDifficulty(Difficulty.HARD)
             ),
-            read('play/serverbound/change_difficulty'),
+            decoded(
+                ChangeDifficultyServerbound,
+                'pick hard',
+                { difficulty: 3 },
+                { kind: 'setDifficulty', difficulty: 3 }
+            ),
             read('play/serverbound/lock_difficulty')
         ]
     },

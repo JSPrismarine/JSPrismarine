@@ -35,6 +35,7 @@ export type HandlerConfig = Pick<
     Config,
     | 'getViewDistance'
     | 'getDifficulty'
+    | 'setDifficulty'
     | 'getGamemode'
     | 'getServerAuthoritativeBlockBreaking'
     | 'getEducationFeatures'

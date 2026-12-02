@@ -134,6 +134,8 @@ export interface IntentPayloads {
      * render, or zero when it stated none.
      */
     readonly setViewDistance: { readonly radius: number; readonly maxRadius: number };
+    /** The player picked the server's difficulty, as a `Difficulty` id or any number a client sent. */
+    readonly setDifficulty: { readonly difficulty: number };
     /** The player picked a game mode for itself, as a `Gametype` id or any number a client sent. */
     readonly changeGameMode: { readonly gamemode: number };
     /**
@@ -468,6 +470,8 @@ export const Intents = {
     // Sets the player's view distance, which decides the chunks the world keeps loaded.
     setViewDistance: { lane: 'input' },
     changeGameMode: { lane: 'input' },
+    // Writes the server's difficulty, which every player is shown.
+    setDifficulty: { lane: 'input' },
     requestAbility: { lane: 'input' },
     // Completes a held world change.
     finishCredits: { lane: 'input' },

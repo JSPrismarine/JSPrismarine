@@ -1991,6 +1991,15 @@ export const ChangeDifficulty = defineJavaPacket('Change Difficulty', 'play/clie
 });
 
 /**
+ * `Change Difficulty` (serverbound): the difficulty an operator picked on the options screen, by
+ * Java's id, which Bedrock's `Difficulty` numbers alike.
+ * @javaSource ServerboundChangeDifficultyPacket.STREAM_CODEC
+ */
+export const ChangeDifficultyServerbound = defineJavaPacket('Change Difficulty', 'play/serverbound/change_difficulty', {
+    difficulty: varInt
+});
+
+/**
  * `Unload Chunk` (clientbound): a chunk the client drops. The position is vanilla's packed
  * `ChunkPos`, a long whose high half is z and low half x, so z comes first on the wire.
  * @javaSource ClientboundForgetLevelChunkPacket.STREAM_CODEC

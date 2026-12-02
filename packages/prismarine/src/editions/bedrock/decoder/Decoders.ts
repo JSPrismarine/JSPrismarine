@@ -23,6 +23,7 @@ import RequestPermissionsDecoder from './RequestPermissionsDecoder';
 import RespawnDecoder from './RespawnDecoder';
 import ScriptMessageDecoder from './ScriptMessageDecoder';
 import SetDefaultGameTypeDecoder from './SetDefaultGameTypeDecoder';
+import SetDifficultyDecoder from './SetDifficultyDecoder';
 import SetLocalPlayerAsInitializedDecoder from './SetLocalPlayerAsInitializedDecoder';
 import SetPlayerFurnaceOptionsDecoder from './SetPlayerFurnaceOptionsDecoder';
 import SetPlayerGameTypeDecoder from './SetPlayerGameTypeDecoder';
@@ -65,6 +66,7 @@ export {
     RespawnDecoder,
     ScriptMessageDecoder,
     SetDefaultGameTypeDecoder,
+    SetDifficultyDecoder,
     SetLocalPlayerAsInitializedDecoder,
     SetPlayerFurnaceOptionsDecoder,
     SetPlayerGameTypeDecoder,
