@@ -15,6 +15,7 @@ import { availableParallelism, totalmem } from 'node:os';
 import path from 'node:path';
 
 import { isRecord } from '../../scripts/isRecord.mts';
+import { escapeJavaMembers } from './apiJavaMembers.mts';
 import { hashFiles } from './build-cache.mts';
 import { repoRoot } from './project.mts';
 
@@ -158,3 +159,11 @@ execFileSync(
     ],
     { cwd: docsDir, stdio: 'inherit' }
 );
+
+// A Java constructor a doc comment names, `Class.<init>`, would otherwise fail the VitePress build.
+for (const page of globSync('site/api/**/*.md', { cwd: docsDir })) {
+    const file = path.join(docsDir, page);
+    const text = readFileSync(file, 'utf8');
+    const escaped = escapeJavaMembers(text);
+    if (escaped !== text) writeFileSync(file, escaped);
+}
