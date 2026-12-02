@@ -1,7 +1,7 @@
 import { ContainerUiId, WindowTypes } from '@jsprismarine/minecraft';
 import { describe, expect, it } from 'vitest';
 
-import { blockSlotName, blockSlotOf, isTakeOnlySlot, screenStoresSlots } from './containerSlots';
+import { blockSlotName, blockSlotOf, clientSlotOrder, isTakeOnlySlot, screenStoresSlots } from './containerSlots';
 
 describe('the slots a block screen owns', () => {
     it('numbers a chest from zero under one container', () => {
@@ -30,10 +30,22 @@ describe('the slots a block screen owns', () => {
         expect(blockSlotOf(WindowTypes.SMOKER, ContainerUiId.SMOKER_INGREDIENT_CONTAINER, 0, 3)).toBe(0);
     });
 
-    it("puts a brewing stand's three bottles first, then the ingredient and the fuel", () => {
-        expect(blockSlotOf(WindowTypes.BREWING_STAND, ContainerUiId.BREWING_STAND_RESULT_CONTAINER, 2, 5)).toBe(2);
-        expect(blockSlotOf(WindowTypes.BREWING_STAND, ContainerUiId.BREWING_STAND_INPUT_CONTAINER, 3, 5)).toBe(3);
+    it("reads a brewing stand's client slots, the ingredient 0 and the bottles 1 to 3, as its own", () => {
+        expect(blockSlotOf(WindowTypes.BREWING_STAND, ContainerUiId.BREWING_STAND_INPUT_CONTAINER, 0, 5)).toBe(3);
+        expect(blockSlotOf(WindowTypes.BREWING_STAND, ContainerUiId.BREWING_STAND_RESULT_CONTAINER, 1, 5)).toBe(0);
+        expect(blockSlotOf(WindowTypes.BREWING_STAND, ContainerUiId.BREWING_STAND_RESULT_CONTAINER, 3, 5)).toBe(2);
         expect(blockSlotOf(WindowTypes.BREWING_STAND, ContainerUiId.BREWING_STAND_FUEL_CONTAINER, 4, 5)).toBe(4);
+    });
+
+    it("refuses a brewing stand's client slot under another run's container", () => {
+        expect(blockSlotOf(WindowTypes.BREWING_STAND, ContainerUiId.BREWING_STAND_RESULT_CONTAINER, 0, 5)).toBeNull();
+        expect(blockSlotOf(WindowTypes.BREWING_STAND, ContainerUiId.BREWING_STAND_RESULT_CONTAINER, 4, 5)).toBeNull();
+        expect(blockSlotOf(WindowTypes.BREWING_STAND, ContainerUiId.BREWING_STAND_INPUT_CONTAINER, 3, 5)).toBeNull();
+    });
+
+    it("names a crafter's slots as a storage block's", () => {
+        expect(blockSlotOf(WindowTypes.CRAFTER, ContainerUiId.LEVEL_ENTITY_CONTAINER, 4, 9)).toBe(4);
+        expect(blockSlotOf(WindowTypes.CRAFTER, ContainerUiId.CRAFTER_LEVEL_ENTITY_CONTAINER, 4, 9)).toBeNull();
     });
 
     it('refuses a container name the open screen does not use', () => {
@@ -54,6 +66,26 @@ describe('the slots a block screen owns', () => {
             containerId: ContainerUiId.BREWING_STAND_FUEL_CONTAINER,
             slotId: 4
         });
+        expect(blockSlotName(WindowTypes.BREWING_STAND, 0)).toEqual({
+            containerId: ContainerUiId.BREWING_STAND_RESULT_CONTAINER,
+            slotId: 1
+        });
+        expect(blockSlotName(WindowTypes.BREWING_STAND, 3)).toEqual({
+            containerId: ContainerUiId.BREWING_STAND_INPUT_CONTAINER,
+            slotId: 0
+        });
+    });
+
+    it("orders a brewing stand's slots as the client numbers them, and a chest's as its own", () => {
+        const stand = ['bottle 0', 'bottle 1', 'bottle 2', 'ingredient', 'fuel'];
+        expect(clientSlotOrder(WindowTypes.BREWING_STAND, stand)).toEqual([
+            'ingredient',
+            'bottle 0',
+            'bottle 1',
+            'bottle 2',
+            'fuel'
+        ]);
+        expect(clientSlotOrder(WindowTypes.CONTAINER, ['a', 'b', 'c'])).toEqual(['a', 'b', 'c']);
     });
 
     it("calls a furnace's output take-only and nothing else", () => {

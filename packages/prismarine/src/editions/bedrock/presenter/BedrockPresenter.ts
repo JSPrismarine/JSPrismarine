@@ -7,7 +7,7 @@ import PlayerStartItemCooldownPacket from '@jsprismarine/protocol/bedrock/packet
 import PlayerEnchantOptionsPacket from '@jsprismarine/protocol/bedrock/packet/PlayerEnchantOptionsPacket';
 import PlayerHotbarPacket from '@jsprismarine/protocol/bedrock/packet/PlayerHotbarPacket';
 import UpdateTradePacket from '@jsprismarine/protocol/bedrock/packet/UpdateTradePacket';
-import { blockSlotName } from '../../../inventory/containerSlots';
+import { blockSlotName, clientSlotOrder } from '../../../inventory/containerSlots';
 import type { OpenBlockContainer } from '../../../player/PlayerSession';
 import { deathAnimationPacket } from '../deathAnimation';
 import { tradeOffersPayload } from '../tradeOffers';
@@ -480,7 +480,7 @@ export class BedrockPresenter implements SessionPresenter {
 
     /**
      * The `InventoryContent` packet that carries what a block's screen holds, none for an empty
-     * one. Every slot goes in one packet under the window, numbered as the block numbers it, with
+     * one. Every slot goes in one packet under the window, numbered as the client numbers it, with
      * no container name, as the pinned servers send a chest's. A furnace's requests name each of
      * its slots' containers apart, but its contents still go out as one window.
      * @bdsSee open-chest
@@ -494,7 +494,7 @@ export class BedrockPresenter implements SessionPresenter {
         const content = new InventoryContentPacket();
         content.windowId = window.windowId;
         content.containerId = NO_CONTAINER_NAME;
-        content.items = contents.map((held) => {
+        content.items = clientSlotOrder(window.screen, contents).map((held) => {
             const item = wireStackOf(held);
             return item.toStackDescriptor(context, this.stackIdFor(item));
         });
