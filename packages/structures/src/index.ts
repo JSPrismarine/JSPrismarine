@@ -43,7 +43,9 @@ export {
     largeFeatureWithSaltSeed,
     positionalRandom,
     positionSeed,
-    type RandomSource
+    type RandomSource,
+    shuffled,
+    worldPositionalRandom
 } from './random';
 export {
     BLOCK_ENTITY_MODIFIER_TYPES,

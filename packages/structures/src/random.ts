@@ -110,6 +110,34 @@ export const positionalRandom = (x: number, y: number, z: number): RandomSource 
     createLegacyRandom(positionSeed(x, y, z));
 
 /**
+ * Java's `RandomSource.createThreadLocalInstance(seed).forkPositional().at(pos)`: the stream a
+ * structure draws from at one position, the same in every chunk that places it.
+ *
+ * @javaSee LegacyRandomSource$LegacyPositionalRandomFactory.at
+ */
+export const worldPositionalRandom = (seed: bigint, x: number, y: number, z: number): RandomSource =>
+    createLegacyRandom(positionSeed(x, y, z) ^ createLegacyRandom(seed).nextLong());
+
+/**
+ * Shuffles a copy of a list the way Java's `Util.shuffle` does: from the end, swapping each slot
+ * with a draw in `[0, i)`.
+ *
+ * @javaSource Util.shuffle
+ */
+export const shuffled = <T>(values: readonly T[], random: RandomSource): T[] => {
+    const result = [...values];
+    for (let index = result.length; index > 1; index--) {
+        const swap = random.nextInt(index);
+        const last = result[index - 1];
+        const chosen = result[swap];
+        if (last === undefined || chosen === undefined) continue;
+        result[index - 1] = chosen;
+        result[swap] = last;
+    }
+    return result;
+};
+
+/**
  * The seed Java's `WorldgenRandom.setLargeFeatureWithSalt` derives for a
  * structure region, which is what decides whether a region holds a structure
  * and where in it.
