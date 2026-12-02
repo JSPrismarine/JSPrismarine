@@ -72,6 +72,9 @@ const packetSentTo = async ({
         isOp: () => op,
         // An operator holds every node through the `operator` group.
         hasPermission: (node: string) => op || holds(permissions, node),
+        // A `-node` entry negates the node; nothing else here decides one but a grant.
+        permissionDecision: (node: string) =>
+            permissions.includes(`-${node}`) ? false : op || holds(permissions, node) ? true : undefined,
         getCommandLevel: () => (op ? CommandPermissionLevel.OWNER : CommandPermissionLevel.ANY)
     });
     sessions.push(session);
@@ -317,6 +320,23 @@ describe('PlayerSession', () => {
             expect(commandNamesOf(packet)).not.toContain('jsp:tpsbar');
             expect(commandNamesOf(packet)).not.toContain('tpsbar');
             expect(commandNamesOf(packet)).toContain('help');
+        });
+
+        it("sends a script's command to a player whose permissions name it, at their own level", async () => {
+            const commands = await commandsSentTo({
+                permissions: [...DEFAULT_PERMISSIONS, 'jsp:tpsbar'],
+                scripts: TPS_BAR
+            });
+
+            expect(commands.find(({ commandName }) => commandName === 'jsp:tpsbar')?.permission).toBe(
+                CommandPermissionLevel.ANY
+            );
+        });
+
+        it("leaves out a script's command an operator's permissions negate", async () => {
+            const commands = await commandsSentTo({ op: true, permissions: ['-jsp:tpsbar'], scripts: TPS_BAR });
+
+            expect(commands.map(({ commandName }) => commandName)).not.toContain('jsp:tpsbar');
         });
     });
 });

@@ -1848,8 +1848,9 @@ export default class PlayerSession {
             // names the node, since the command refuses an operator's `*`.
             const consoleFirst = consoleFirstNodeOf(command.name);
             if (consoleFirst !== undefined) return namesNode(this, consoleFirst);
-            // A script's command has no permission node: its level alone decides, as on BDS.
-            if (commandManager.isScriptCommand(command.name)) return command.permissionLevel <= own;
+            if (commandManager.isScriptCommand(command.name)) {
+                return commandManager.mayRunScriptCommand(this, command.name, own);
+            }
             return this.server.getPermissionManager().can(this).execute(commandPermissionOf(command.name));
         });
         // The level the command declares, capped at the player's own: a
@@ -3146,6 +3147,11 @@ export default class PlayerSession {
     /** Whether the player holds a node after resolution, read on every call like {@link PlayerSession.isOp}. */
     public hasPermission(node: string): boolean {
         return this.server.getPermissionManager().has(this.identity, node);
+    }
+
+    /** The player's grant or negation of a node, or undefined when no entry names it. */
+    public permissionDecision(node: string): boolean | undefined {
+        return this.server.getPermissionManager().decisionOf(this.identity, node);
     }
 
     /** The command level the player runs at: the `level` meta, or 4 for an operator. */

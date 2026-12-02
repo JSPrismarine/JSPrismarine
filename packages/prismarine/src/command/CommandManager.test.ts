@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 import type { Logger } from '@jsprismarine/logger';
+import { CommandPermissionLevel } from '@jsprismarine/minecraft';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type Server from '../Server';
 import type { ChatManager } from '../chat/ChatManager';
@@ -705,6 +706,7 @@ describe('command', () => {
                     {
                         getName: () => 'Filfat',
                         hasPermission: (node: string) => permissionManager.has(filfat, node),
+                        permissionDecision: (node: string) => permissionManager.decisionOf(filfat, node),
                         getPermissions: () => permissionManager.nodesOf(filfat),
                         getCommandLevel: () => permissionManager.commandLevelOf(filfat),
                         isOp: () => permissionManager.isOp(filfat.subject),
@@ -756,6 +758,48 @@ describe('command', () => {
                     true
                 );
                 expect(permissionManager.isOp({ kind: 'offline', name: 'Target' })).toBe(true);
+            });
+
+            it("lets permissions.json grant a script's command below its level, or take it away", async () => {
+                const { commandManager, permissionManager, filfat, owner } = await integration();
+                const runs: string[] = [];
+                commandManager.setScriptCommands({
+                    enums: [],
+                    commands: [
+                        {
+                            name: 'jsp:tpsbar',
+                            description: 'Shows or hides the TPS bar.',
+                            permissionLevel: CommandPermissionLevel.GAME_DIRECTORS,
+                            cheatsRequired: false,
+                            mandatoryParameters: [],
+                            optionalParameters: []
+                        }
+                    ],
+                    run: (name) => {
+                        runs.push(name);
+                        return { status: 'success' };
+                    }
+                });
+                const run = (line: string) => commandManager.dispatchCommand(owner, owner, line);
+
+                // Without `*` the owner runs at level 0, below the pack's game director level.
+                await permissionManager.revokeUser(filfat, '*');
+                await expect(run('/jsp:tpsbar')).resolves.toBe(false);
+                expect(runs).toEqual([]);
+
+                // The node every player holds opens it, by name and by alias.
+                await permissionManager.grantGroup('default', 'jsp:tpsbar');
+                await expect(run('/jsp:tpsbar')).resolves.toBe(true);
+                await expect(run('/tpsbar')).resolves.toBe(true);
+                expect(runs).toEqual(['jsp:tpsbar', 'jsp:tpsbar']);
+
+                // A negation takes it from an operator's `*`, nested in `/execute` too.
+                runs.length = 0;
+                await permissionManager.grantUser(filfat, '*');
+                await permissionManager.grantUser(filfat, '-jsp:tpsbar');
+                await expect(run('/jsp:tpsbar')).resolves.toBe(false);
+                await expect(run('/execute run jsp:tpsbar')).resolves.toBe(false);
+                expect(runs).toEqual([]);
             });
 
             it('lists in /help only the commands the player may run', async () => {

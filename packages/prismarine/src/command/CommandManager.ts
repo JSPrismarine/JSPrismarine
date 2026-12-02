@@ -58,6 +58,8 @@ export interface PlayerCommandSender extends CommandExecutor, ReferencedEntity {
     isOp(): boolean;
     /** Whether the sender holds a node after resolution. */
     hasPermission(node: string): boolean;
+    /** The sender's grant (true) or negation (false) of a node, or undefined when no entry names it. */
+    permissionDecision(node: string): boolean | undefined;
     /** Every node that applies to the sender, as the permission entries name them. */
     getPermissions(): string[];
     /** The level the sender runs commands at: the `level` meta, or 4 for an operator. */
@@ -289,18 +291,21 @@ export class CommandManager implements Service {
      * for the command typed and for every command nested in it through `execute ... run` or a
      * function. The typed command is also checked up front, with a message; this gate is what
      * stops a nested one from running on the typed command's node alone, or above the player's
-     * level. The console, a script and a function the server runs type nothing and pass; so does
-     * a script's custom command, whose pack decides who runs it.
+     * level. The console, a script and a function the server runs type nothing and pass. A
+     * script's custom command asks {@link CommandManager.mayRunScriptCommand}.
      */
     private readonly mayUse = (name: string, source: CommandSource): boolean => {
-        if (source.caller === undefined || this.isScriptCommand(name)) return true;
-        const level = this.vanillaRegistry().getMetadata(name)?.permissionLevel ?? CommandPermissionLevel.ANY;
-        if (level > source.permissionLevel) return false;
+        if (source.caller === undefined) return true;
         // The caller's session by its runtime id among the online players, not through the world
         // that views it: a Java player is sent its command tree as it joins, before any world
         // views it, and a lookup through the world would find no session and refuse every node.
         const { id } = source.caller;
         const session = /^\d+$/.test(id) ? this.server.getSessionManager().sessionOf(BigInt(id)) : null;
+        if (this.isScriptCommand(name)) {
+            return session !== null && this.mayRunScriptCommand(session, name, source.permissionLevel);
+        }
+        const level = this.vanillaRegistry().getMetadata(name)?.permissionLevel ?? CommandPermissionLevel.ANY;
+        if (level > source.permissionLevel) return false;
         return session !== null && this.server.getPermissionManager().can(session).execute(commandPermissionOf(name));
     };
 
@@ -601,11 +606,29 @@ export class CommandManager implements Service {
     }
 
     /**
-     * Whether a command is one a behavior pack script registered. A custom command is gated by its
-     * permission level alone, as on BDS, and has no permission node.
+     * Whether a command is one a behavior pack script registered. A custom command's permission
+     * node is its name, such as `jsp:tpsbar`; see {@link CommandManager.mayRunScriptCommand}.
      */
     public isScriptCommand(name: string): boolean {
         return this.scriptCommands?.commands.some((command) => command.name === name) === true;
+    }
+
+    /**
+     * Whether a player may run a custom command a behavior pack script registered. A permission
+     * entry that grants or negates the command's name, such as `jsp:tpsbar`, decides, whatever
+     * level the pack asked for, so `permissions.json` can open an operator command to every player
+     * or take one away from an operator. When no entry names it, the player's level decides, as
+     * on BDS. An operator's `*` names every command, so an operator runs them all.
+     *
+     * @param level - The level the player runs commands at.
+     */
+    public mayRunScriptCommand(
+        player: Pick<PlayerCommandSender, 'permissionDecision'>,
+        name: string,
+        level: CommandPermissionLevel
+    ): boolean {
+        const required = this.vanillaRegistry().getMetadata(name)?.permissionLevel ?? CommandPermissionLevel.ANY;
+        return player.permissionDecision(name) ?? required <= level;
     }
 
     /** The vanilla command set, for the session that has to advertise it. */
@@ -1033,7 +1056,19 @@ export class CommandManager implements Service {
         }
 
         const source = this.vanillaSource(sender, target);
-        if (metadata.permissionLevel > source.permissionLevel) {
+        if (isPlayerSender(sender) && this.isScriptCommand(name)) {
+            if (!this.mayRunScriptCommand(sender, name, source.permissionLevel)) {
+                started.push(
+                    Promise.resolve(
+                        sender.sendMessage(
+                            "§cI'm sorry, but you do not have permission to perform this command. " +
+                                'Please contact the server administrators if you believe that this is in error.'
+                        )
+                    )
+                );
+                return false;
+            }
+        } else if (metadata.permissionLevel > source.permissionLevel) {
             started.push(Promise.resolve(sender.sendMessage('§cThat command needs a higher permission level')));
             return false;
         }

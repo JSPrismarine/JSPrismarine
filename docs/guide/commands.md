@@ -28,6 +28,13 @@ function, so holding `minecraft.command.execute` does not stand in for the node 
 runs. A command the server runs for a behavior pack script or a function tag has no typing player,
 and runs with the level a game director has.
 
+A command an addon's script registers, such as `/jsp:tpsbar`, is not in the table. Its node is its
+full name, `jsp:tpsbar`. When no entry names that node, the level the script asked for decides, as
+on Bedrock Dedicated Server, so a command registered for game directors needs an operator or a
+`level` meta. An entry that grants the node lets a player run the command at any level, and a
+negation takes the command away, even from an operator. Granting `jsp:tpsbar` to the `default`
+group lets every player run `/tpsbar`.
+
 The **level** column is the command's permission level, which follows Java Edition. A player runs
 at level 0 unless a `level` meta in `permissions.json` raises it, an operator at 4 and the console
 at 5, so a command at level 1 or above needs an operator or a `level` even when a permission node

@@ -156,7 +156,11 @@ const registerOne = (
     const run = (count: number) =>
         command((context) => {
             const from = source(context);
-            if (from.permissionLevel < custom.permissionLevel) return SCRIPT_COMMAND_FAILED as unknown as number;
+            // A typing player passed the registry's gate, which a permission node can open below
+            // the command's level; a source nobody typed for has only its level.
+            if (from.caller === undefined && from.permissionLevel < custom.permissionLevel) {
+                return SCRIPT_COMMAND_FAILED as unknown as number;
+            }
             const args = parameters
                 .slice(0, count)
                 .map((parameter, index) => kinds[index]!.read(context, parameter.name));

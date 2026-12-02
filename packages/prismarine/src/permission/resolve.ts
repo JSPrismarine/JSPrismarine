@@ -129,16 +129,22 @@ const tiersOf = function* (view: PermissionView): Generator<Tier> {
 };
 
 /**
- * Whether the subject holds a node after resolution.
- * @returns True for a grant, false for a negation or for a node nothing names.
+ * What resolution says about a node.
+ * @returns True for a grant, false for a negation, undefined when no entry names the node.
  */
-export const hasPermission = (view: PermissionView, node: string): boolean => {
+export const decisionOf = (view: PermissionView, node: string): boolean | undefined => {
     for (const tier of tiersOf(view)) {
         const decision = decideTier(tier.nodes, node, view.now);
         if (decision !== undefined) return decision;
     }
-    return false;
+    return undefined;
 };
+
+/**
+ * Whether the subject holds a node after resolution.
+ * @returns True for a grant, false for a negation or for a node nothing names.
+ */
+export const hasPermission = (view: PermissionView, node: string): boolean => decisionOf(view, node) ?? false;
 
 /** The resolved value of a meta key, or undefined when nothing sets it. */
 export const metaOf = (view: PermissionView, key: string): string | undefined => {
