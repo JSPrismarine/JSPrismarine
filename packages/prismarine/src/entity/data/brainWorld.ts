@@ -31,6 +31,8 @@ import { hasPathMalus } from '@jsprismarine/entity-goals/navigation/profile';
 import { landPositionAt } from '@jsprismarine/entity-goals/navigation/view';
 import { javaEntityTypeToBedrock } from '@jsprismarine/mapping';
 
+import { javaDamageTypeOf } from '../damageTypes';
+import { damageTagsOf } from '../mobLoot';
 import { EYE_HEIGHT } from '../playerEyes';
 import { javaBlockTagsForBedrock } from '../../content/javaTags';
 import type { ContentTags } from '../../content/tags';
@@ -354,6 +356,19 @@ export const brainMobOf = (entity: DataEntity, brain: Brain, scene: EntityScene)
             return player === undefined ? undefined : brainEntityById(player, scene);
         },
         wasHurtRecently: () => scene.wasHurtRecently(entity),
+        lastDamageSource: () => {
+            const blow = scene.lastDamage(entity);
+            if (blow === undefined) return undefined;
+            const type = javaDamageTypeOf(blow.cause, blow.damageType);
+            // Java keeps the attacker only when it is a living entity, which every entity the
+            // runtime names as an attacker is.
+            const attacker = blow.attacker === undefined ? undefined : brainEntityById(blow.attacker, scene);
+            return {
+                type,
+                tags: new Set(damageTagsOf(scene.content(), type)),
+                ...(attacker === undefined ? {} : { entity: attacker })
+            };
+        },
         setCondition: (condition, value) => {
             if (value) entity.conditions.add(condition);
             else entity.conditions.delete(condition);

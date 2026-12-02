@@ -571,6 +571,7 @@
         "HopperBlock.getStateForPlacement": "net/minecraft/world/level/block/HopperBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;",
         "HugeMushroomBlock.getStateForPlacement": "net/minecraft/world/level/block/HugeMushroomBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;",
         "HugeMushroomBlock.updateShape": "net/minecraft/world/level/block/HugeMushroomBlock.updateShape(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/world/level/ScheduledTickAccess;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/util/RandomSource;)Lnet/minecraft/world/level/block/state/BlockState;",
+        "HurtBySensor.doTick": "net/minecraft/world/entity/ai/sensing/HurtBySensor.doTick(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/LivingEntity;)V",
         "Identifier.bySeparator": "net/minecraft/resources/Identifier.bySeparator(Ljava/lang/String;C)Lnet/minecraft/resources/Identifier;",
         "Identifier.read(Ljava/lang/String;)Lcom/mojang/serialization/DataResult;": "net/minecraft/resources/Identifier.read(Ljava/lang/String;)Lcom/mojang/serialization/DataResult;",
         "InfestedBlock.spawnAfterBreak": "net/minecraft/world/level/block/InfestedBlock.spawnAfterBreak(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/item/ItemStack;Z)V",
@@ -2642,6 +2643,9 @@
         "net/minecraft/world/entity/ai/sensing/GolemSensor.GOLEM_SCAN_RATE": {
             "26.3": "sha256:0c1a644c7afd6eac6c5f44918ed6bac5e11cd62e9f5627ee4d306502c13b03c3",
             "26.4-pre-1": "sha256:0c1a644c7afd6eac6c5f44918ed6bac5e11cd62e9f5627ee4d306502c13b03c3"
+        },
+        "net/minecraft/world/entity/ai/sensing/HurtBySensor.doTick(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/LivingEntity;)V": {
+            "26.3": "sha256:e85a720f0b32186437208808b570ec27229a79fe7fe960e59a880ced6f4afa06"
         },
         "net/minecraft/world/entity/ai/sensing/NearestBedSensor.CACHE_TIMEOUT": {
             "26.3": "sha256:ce134540af55e98f883d29c4df02ffeac2cb414ef4d37bf333a7d12bb0446f82",

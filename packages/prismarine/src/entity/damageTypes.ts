@@ -104,9 +104,18 @@ const TYPE_BY_CAUSE: Readonly<Record<string, string>> = {
     self_destruct: 'minecraft:generic_kill'
 };
 
+/**
+ * The Java damage type a blow stands for: the one it names, else the one its cause stands for,
+ * else `minecraft:generic`.
+ * @param cause - The cause name the blow carries.
+ * @param damageType - The Java damage type the blow names, when it names one.
+ */
+export const javaDamageTypeOf = (cause: string, damageType?: string): string =>
+    damageType ?? TYPE_BY_CAUSE[cause] ?? 'minecraft:generic';
+
 /** The declaration of the Java damage type a blow names, or the one its cause stands for. */
 const damageTypeData = (content: ServerContent, cause: string, damageType?: string): unknown =>
-    content.definitions.damageTypes.get(damageType ?? TYPE_BY_CAUSE[cause] ?? 'minecraft:generic')?.data;
+    content.definitions.damageTypes.get(javaDamageTypeOf(cause, damageType))?.data;
 
 /**
  * The food exhaustion a blow that takes a player's health costs, Java's

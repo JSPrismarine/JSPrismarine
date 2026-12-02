@@ -148,9 +148,12 @@ export class NearestItemSensor extends Sensor {
 }
 
 /**
- * Java's `HurtBySensor`: copies the last damage source and its attacker into memory.
+ * Java's `HurtBySensor`: copies the mob's last damage source and its attacker into memory, and
+ * forgets the source once the blow is 40 ticks old.
  *
- * It is what makes `AnimalPanic` fire, and it forgets the attacker once it dies or leaves.
+ * It is what makes `AnimalPanic` and `VillagerPanicTrigger` fire, and it forgets the attacker once
+ * it dies.
+ * @javaSource HurtBySensor.doTick
  */
 export class HurtBySensor extends Sensor {
     public readonly name = 'HurtBySensor';
@@ -161,9 +164,14 @@ export class HurtBySensor extends Sensor {
 
     protected doTick(context: BrainContext): void {
         const brain = context.body.brain;
-        const hurtBy = brain.getMemory(MemoryModuleTypes.HURT_BY);
-        if (hurtBy?.entity !== undefined) {
-            brain.setMemory(MemoryModuleTypes.HURT_BY_ENTITY, hurtBy.entity);
+        const source = context.body.lastDamageSource();
+        if (source === undefined) {
+            brain.eraseMemory(MemoryModuleTypes.HURT_BY);
+        } else {
+            brain.setMemory(MemoryModuleTypes.HURT_BY, source);
+            if (source.entity !== undefined) {
+                brain.setMemory(MemoryModuleTypes.HURT_BY_ENTITY, source.entity);
+            }
         }
         const attacker = brain.getMemory(MemoryModuleTypes.HURT_BY_ENTITY);
         if (attacker !== undefined && !attacker.alive) {

@@ -10,6 +10,7 @@
  */
 
 import type { Brain } from './brain.js';
+import type { BrainDamageSource } from './memory.js';
 
 /** A position in world space. Java's `Vec3`. */
 export interface Vec3 {
@@ -314,6 +315,13 @@ export interface BrainMob extends BrainEntity {
      * ticks, while its `hurtTime` counts down. A host that cannot tell leaves it out.
      */
     wasHurtRecently?(): boolean;
+    /**
+     * Java's `LivingEntity::getLastDamageSource`: the last blow that landed on the mob, for 40
+     * ticks after it landed, and undefined after that. `HurtBySensor` reads it, which is how a
+     * brain learns it was hit.
+     * @javaSee LivingEntity.getLastDamageSource()Lnet/minecraft/world/damagesource/DamageSource;
+     */
+    lastDamageSource(): BrainDamageSource | undefined;
 }
 
 /**

@@ -314,7 +314,7 @@ import { JAVA_POI_TYPES, PointsOfInterest } from './poi';
 import { ItemSteering } from './itemSteering';
 import { changeVillagerProfession, villagerProfessionOf } from './villagerProfession';
 import { RideIndex } from './riding';
-import type { EntityScene, SpawnOptions } from './scene';
+import type { EntityScene, LastDamage, SpawnOptions } from './scene';
 import {
     loggedMerchantSource,
     MERCHANT_FIELD,
@@ -561,6 +561,12 @@ const TICKS_PER_SECOND = 20;
  * @javaSee LivingEntity.handleDamageEvent
  */
 const HURT_DURATION_TICKS = 10;
+
+/**
+ * How many ticks after a blow lands `LivingEntity.getLastDamageSource` still reports it.
+ * @javaSee LivingEntity.getLastDamageSource()Lnet/minecraft/world/damagesource/DamageSource;
+ */
+const LAST_DAMAGE_SOURCE_TICKS = 40;
 
 /** Bedrock's player collision box, which the server uses for entity interactions. */
 const PLAYER_ENTITY_BOX = PLAYER_BOX;
@@ -1154,6 +1160,8 @@ export class EntityRuntime implements EntityScene {
      * combat record leaves out.
      */
     private readonly lastHurtAt = new WeakMap<DataEntity, number>();
+    /** The last blow that landed on each entity and the tick it landed, Java's `lastDamageSource` and `lastDamageStamp`. */
+    private readonly lastDamageOf = new WeakMap<DataEntity, { readonly blow: LastDamage; readonly at: number }>();
     /** The last walk of each body's blocks; see {@link EntityRuntime.contentsOf}. */
     private readonly contentsByEntity = new WeakMap<DataEntity, BodyContents>();
     /** Last area-attack hit time per attacker and target. */
@@ -4116,6 +4124,10 @@ export class EntityRuntime implements EntityScene {
         if (result.amount > 0) this.keepBrainMemories(entity);
         // Java's `hurtTime` belongs to `LivingEntity`, and a dropped item is none.
         if (result.amount > 0 && source.route !== 'item') this.setLastHurtAt(entity, this.world.level.gameTime());
+        // `hurtServer` keeps a blow as the last damage source when a shield did not take it whole
+        // or it took health; one inside the grace period that did neither returned before that.
+        if (source.route !== 'item' && (result.amount > 0 || (fresh && !wholeBlocked)))
+            this.setLastDamage(entity, intent);
         if (result.amount > 0 && source.remembered !== false) {
             this.keepDamageRecord(entity);
             entity.body.damage.record(intent.attacker, intent.cause, result.amount);
@@ -4623,6 +4635,17 @@ export class EntityRuntime implements EntityScene {
         return lastHurt !== undefined && this.world.level.gameTime() - lastHurt < HURT_DURATION_TICKS;
     }
 
+    /**
+     * The last blow that landed on the entity while it is at most 40 ticks old, Java's
+     * `LivingEntity::getLastDamageSource`, which a brain's `HurtBySensor` reads.
+     */
+    public lastDamage(entity: DataEntity): LastDamage | undefined {
+        const last = this.lastDamageOf.get(entity);
+        return last !== undefined && this.world.level.gameTime() - last.at <= LAST_DAMAGE_SOURCE_TICKS
+            ? last.blow
+            : undefined;
+    }
+
     /** The blows an entity or a player remembers, as its goal mob answers them. */
     public combatOf(id: number): Pick<GoalMob, 'lastHurt' | 'lastHurtBy'> {
         return {
@@ -4674,6 +4697,26 @@ export class EntityRuntime implements EntityScene {
         this.store.undoWith(() => {
             if (before === undefined) this.lastHurtAt.delete(entity);
             else this.lastHurtAt.set(entity, before);
+        });
+    }
+
+    /**
+     * Records the blow that last landed on an entity, with an undo, so a unit that took the blow
+     * back does not leave a brain fleeing from it.
+     */
+    private setLastDamage(entity: DataEntity, intent: DamageIntent): void {
+        const before = this.lastDamageOf.get(entity);
+        this.lastDamageOf.set(entity, {
+            blow: {
+                cause: intent.cause,
+                ...(intent.source.damageType === undefined ? {} : { damageType: intent.source.damageType }),
+                ...(intent.attacker === undefined ? {} : { attacker: intent.attacker })
+            },
+            at: this.world.level.gameTime()
+        });
+        this.store.undoWith(() => {
+            if (before === undefined) this.lastDamageOf.delete(entity);
+            else this.lastDamageOf.set(entity, before);
         });
     }
 
