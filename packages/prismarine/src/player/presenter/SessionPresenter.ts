@@ -37,6 +37,7 @@ import type { CommandSuggestions } from '../../command/CommandManager';
 import type { ShownGameRule } from '../../content/world/gameRules';
 import type { ShownStatistic } from '../statistics';
 import type { ShownAdvancements } from '../../advancement/shown';
+import type { AdvancementDisplay } from '@jsprismarine/advancements';
 import type { Recipe, RecipeBook as RecipeRegistry } from '@jsprismarine/recipes';
 import type { RecipeBook } from '../../input/Intent';
 
@@ -96,6 +97,16 @@ export interface ShownSleepStatus {
     readonly needed: number;
     /** Whether that many are, so the night passes once they have slept long enough. */
     readonly skipping: boolean;
+}
+
+/** A player earning an advancement that announces itself, as everyone who hears of it is told. */
+export interface ShownAdvancementMade {
+    /** The name of the player who earned it. */
+    readonly player: string;
+    /** Its display: the frame picks Java's wording, and the title is the datapack's text component. */
+    readonly display: AdvancementDisplay;
+    /** Its title in English, for a client that has no string for the title's translation key. */
+    readonly name: string;
 }
 
 /** One message for a session's client. */
@@ -1039,6 +1050,13 @@ export interface SessionPresenter {
 
     /** Tells the player that using a bed moved its spawn there. */
     showSpawnSet(): Promise<void>;
+
+    /**
+     * Tells the player in chat that somebody, the player included, earned an advancement.
+     *
+     * @param made - Who earned it, and the advancement's display and English title.
+     */
+    showAdvancementMade(made: ShownAdvancementMade): Promise<void>;
 
     /**
      * Tells the player how the night's sleep stands in its dimension, each time it changes while

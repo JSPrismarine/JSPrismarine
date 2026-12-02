@@ -147,6 +147,7 @@ import type {
     ShownContainer,
     ShownEnchantOffer,
     ShownDeath,
+    ShownAdvancementMade,
     ShownDimension,
     ShownEntityMove,
     ShownEntityState,
@@ -213,7 +214,7 @@ import type { ShownGameRule } from '../../content/world/gameRules';
 import type { JavaChunkLight } from './javaChunk';
 import { JavaChunkTranslator } from './javaChunk';
 import type { JavaCustomItems } from './JavaCustomItems';
-import { javaItemComponentsOf } from './javaItemComponents';
+import { javaComponentTextOf, javaItemComponentsOf } from './javaItemComponents';
 import {
     javaBlockTranslation,
     javaEntityTranslation,
@@ -1841,6 +1842,25 @@ export class JavaPresenter implements SessionPresenter {
      */
     public async showSpawnSet(): Promise<void> {
         this.send(SystemChat, { content: { translate: SPAWN_SET_MESSAGE }, overlay: false });
+    }
+
+    /**
+     * Sends the line vanilla broadcasts: `chat.type.advancement.<frame>` with the player's name and
+     * the title in square brackets, which the client reads in its own language. Vanilla also colors
+     * the title by its frame and shows the description on hover, which {@link JavaText} cannot
+     * carry yet.
+     * @javaSee AdvancementType.createAnnouncement
+     * @javaSee Advancement.decorateName
+     */
+    public async showAdvancementMade({ player, display, name }: ShownAdvancementMade): Promise<void> {
+        const title = javaComponentTextOf(display.title) ?? name;
+        this.send(SystemChat, {
+            content: {
+                translate: `chat.type.advancement.${display.frame}`,
+                with: [player, { translate: 'chat.square_brackets', with: [title] }]
+            },
+            overlay: false
+        });
     }
 
     /**

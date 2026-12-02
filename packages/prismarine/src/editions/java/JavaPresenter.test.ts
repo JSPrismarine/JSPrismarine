@@ -44,6 +44,7 @@ import {
 } from './JavaPresenter';
 import { javaEntityTranslation } from './editionTranslation';
 import { JavaChat } from './javaSecureChat';
+import type { AdvancementDisplay, AdvancementFrame } from '@jsprismarine/advancements';
 
 /** An entity of a Bedrock type, standing at the origin, as the session shows one. */
 const shownAs = (runtimeId: bigint, type: string): ShownEntity => ({
@@ -1920,5 +1921,88 @@ describe('secure chat', () => {
         await java.sendMessage(line({ sender: { uuid: STEVE, signature } }));
 
         expect(sent.map(({ name }) => name)).toEqual(['System Chat Message']);
+    });
+});
+
+describe('JavaPresenter.showAdvancementMade', () => {
+    const presenter = () => {
+        const sent: { name: string; value: unknown }[] = [];
+        const send = <D extends JavaPacketDefinition>(definition: D, value: JavaPayload<D>) =>
+            void sent.push({ name: definition.name, value });
+        return { sent, java: new JavaPresenter(send, 7n) };
+    };
+    /** A display that announces itself, with the frame and title a test gives it. */
+    const display = (frame: AdvancementFrame, title: unknown): AdvancementDisplay => ({
+        icon: { id: 'minecraft:stone_pickaxe', count: 1 },
+        title,
+        description: { translate: 'advancements.story.mine_stone.description' },
+        frame,
+        showToast: true,
+        announceToChat: true,
+        hidden: false
+    });
+
+    it("words the line by the frame, as vanilla does, and leaves the title's key to the client", async () => {
+        const { sent, java } = presenter();
+
+        await java.showAdvancementMade({
+            player: 'Steve',
+            display: display('task', { translate: 'advancements.story.mine_stone.title' }),
+            name: 'Stone Age'
+        });
+        await java.showAdvancementMade({
+            player: 'Steve',
+            display: display('challenge', { translate: 'advancements.nether.all_effects.title' }),
+            name: 'How Did We Get Here?'
+        });
+
+        expect(sent).toEqual([
+            {
+                name: 'System Chat Message',
+                value: {
+                    content: {
+                        translate: 'chat.type.advancement.task',
+                        with: [
+                            'Steve',
+                            {
+                                translate: 'chat.square_brackets',
+                                with: [{ translate: 'advancements.story.mine_stone.title' }]
+                            }
+                        ]
+                    },
+                    overlay: false
+                }
+            },
+            {
+                name: 'System Chat Message',
+                value: {
+                    content: {
+                        translate: 'chat.type.advancement.challenge',
+                        with: [
+                            'Steve',
+                            {
+                                translate: 'chat.square_brackets',
+                                with: [{ translate: 'advancements.nether.all_effects.title' }]
+                            }
+                        ]
+                    },
+                    overlay: false
+                }
+            }
+        ]);
+    });
+
+    it('falls back to the English name when the title is no text component', async () => {
+        const { sent, java } = presenter();
+
+        await java.showAdvancementMade({ player: 'Steve', display: display('goal', 42), name: 'custom:goal' });
+
+        expect(sent[0]?.value).toEqual({
+            content: {
+                translate: 'chat.type.advancement.goal',
+                with: ['Steve', { translate: 'chat.square_brackets', with: ['custom:goal'] }]
+            },
+            overlay: false
+        });
     });
 });

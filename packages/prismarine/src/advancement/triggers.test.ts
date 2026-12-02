@@ -17,6 +17,7 @@ import type { ContentEntityAccess } from '../content/world/adapter';
 import { unwiredWorld } from '../content/world/unwired';
 import { testContent } from '../testing/entityServer';
 import { stub } from '../testing/stub.test.helper';
+import type { SessionPresenter } from '../player/presenter/SessionPresenter';
 import { sessionOnPrototype } from '../testing/storePlayer.test.helper';
 import { advancementsOf, loadAdvancements, storedAdvancements } from './progress';
 import {
@@ -248,7 +249,7 @@ const scene = (english: ReadonlyMap<string, string> = new Map()) => {
     /** Whoever is holding the item, as the item runtime names one: this scene's player. */
     const source = { identifier: 'minecraft:player', runtimeId: Number(runtimeId) };
     const built = content();
-    const announced: Array<{ key: string; parameters: string[] }> = [];
+    const announced: Array<{ player: string; frame: string; name: string }> = [];
     const inventory = new HumanInventory();
 
     const server = stub<Server>({ getContent: () => built, getJavaEnglish: () => english });
@@ -281,10 +282,11 @@ const scene = (english: ReadonlyMap<string, string> = new Map()) => {
             getFood: () => 20,
             getSaturation: () => 5,
             addFood: () => {},
-            sendMessage: async (delivery) => {
-                if (typeof delivery !== 'string')
-                    announced.push({ key: delivery.message, parameters: [...(delivery.parameters ?? [])] });
-            }
+            presenter: stub<SessionPresenter>({
+                showAdvancementMade: async ({ player, display, name }) => {
+                    announced.push({ player, frame: display.frame, name });
+                }
+            })
         },
         {
             runtimeId,
@@ -448,7 +450,7 @@ describe('earning vanilla advancements by playing', () => {
         inventory.container('inventory').set(0, new Item({ name: 'minecraft:cobblestone' }));
         // With no Java strings to name it by, the key is all there is.
         expect(announced).toEqual([
-            { key: 'chat.type.achievement', parameters: [player.getName(), 'advancements.story.mine_stone.title'] }
+            { player: player.getName(), frame: 'task', name: 'advancements.story.mine_stone.title' }
         ]);
     });
 
@@ -456,7 +458,7 @@ describe('earning vanilla advancements by playing', () => {
         const { player, inventory, announced } = scene(new Map([['advancements.story.mine_stone.title', 'Stone Age']]));
         inventory.container('inventory').set(0, new Item({ name: 'minecraft:cobblestone' }));
 
-        expect(announced).toEqual([{ key: 'chat.type.achievement', parameters: [player.getName(), 'Stone Age'] }]);
+        expect(announced).toEqual([{ player: player.getName(), frame: 'task', name: 'Stone Age' }]);
     });
 
     it('earns husbandry/root the first time the player eats anything', () => {
