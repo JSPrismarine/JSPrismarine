@@ -1743,6 +1743,13 @@ const placeBoatOnWater: ExchangeScenario = {
         await driver.command(
             `fill ${pool.x - 1} ${pool.y} ${pool.z - 1} ${pool.x + 1} ${pool.y} ${pool.z + 1} minecraft:water`
         );
+        // Clear over the pool: the blocks and vehicles earlier scenarios left in front of the
+        // player would stand where the boat goes, and Java's boat is refused where it collides.
+        await driver.command(
+            `fill ${pool.x - 1} ${pool.y + 1} ${pool.z - 1} ${pool.x + 1} ${pool.y + 1} ${pool.z + 1} minecraft:air`
+        );
+        await driver.command('kill @e[type=boat]');
+        await driver.command('kill @e[type=minecart]');
         await driver.until(
             () => driver.world.blockAt(pool.x, pool.y, pool.z) !== ground,
             'the water never reached the client'
