@@ -1540,19 +1540,14 @@ export function restPackage(speedModifier: number): readonly PrioritizedBehavior
 
 /** Java's `getMeetPackage`. */
 export function meetPackage(speedModifier: number): readonly PrioritizedBehavior[] {
+    // Built once, not on each run: the stroll keeps its 180-tick wait between runs.
+    const stroll = strollAroundPoi(MemoryModuleTypes.MEETING_POINT, VILLAGER.strollSpeedModifier, 40);
     const socialize = socializeAtBell();
     return [
         [
             2,
             triggerOneShuffled([
-                [
-                    (context, timestamp) =>
-                        strollAroundPoi(MemoryModuleTypes.MEETING_POINT, VILLAGER.strollSpeedModifier, 40).trigger(
-                            context,
-                            timestamp
-                        ),
-                    2
-                ],
+                [(context, timestamp) => stroll.trigger(context, timestamp), 2],
                 [(context, timestamp) => socialize.trigger(context, timestamp), 2]
             ])
         ],

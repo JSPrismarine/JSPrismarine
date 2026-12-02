@@ -3,6 +3,7 @@ import { MemoryModuleTypes } from '@jsprismarine/entity-brains';
 import { visibleEntities } from '@jsprismarine/entity-brains/memory';
 import {
     jumpOnBed,
+    meetPackage,
     playTagWithOtherKids,
     poiCompetitorScan,
     setClosestHomeAsWalkTarget,
@@ -357,6 +358,46 @@ export const brainScenarios: readonly BehaviorScenario<EntitySubject>[] = [
                 },
                 { stack: varyingRealStack() }
             )
+    },
+    {
+        name: 'villager-meeting-stroll-cooldown',
+        java: 'A villager at its meeting point strolls around it at most once every 180 ticks.',
+        reference: 'Java StrollAroundPoi.MIN_TIME_BETWEEN_STROLLS, in VillagerGoalPackages.getMeetPackage',
+        subjects: () => {
+            const villager = mappedEntity('minecraft:villager', 'meet');
+            return villager === undefined ? [] : [villager];
+        },
+        idOf: (subject) => `${subject.javaId}/meeting-stroll-cooldown`,
+        covers: (subject) => subject.javaId,
+        aspects: () => ['java-activity:meet'],
+        run: (subject) =>
+            inSandbox(subject.bedrock, 'air', ({ stack, entity }) => {
+                const { runtime, world } = stack;
+                const brain = entity.brain;
+                if (brain === undefined) return 'the villager runs no brain';
+                const context = { world: runtime.brainWorld(), body: brainMobOf(entity, brain, runtime) };
+                const [entry] = meetPackage(0.5);
+                if (entry === undefined) return 'the meet package is empty';
+                const [, strollOrSocialize] = entry;
+                const strolls = (): boolean => {
+                    brain.setMemory(MemoryModuleTypes.MEETING_POINT, {
+                        dimension: world.world.level.dimension,
+                        pos: blockOf(SANDBOX_ORIGIN)
+                    });
+                    // With nobody in sight it cannot socialize, so only the stroll can run.
+                    brain.eraseMemory(MemoryModuleTypes.NEAREST_VISIBLE_LIVING_ENTITIES);
+                    brain.eraseMemory(MemoryModuleTypes.WALK_TARGET);
+                    const now = world.world.level.gameTime();
+                    strollOrSocialize.tryStart(context, now);
+                    strollOrSocialize.doStop(context, now);
+                    return brain.hasMemoryValue(MemoryModuleTypes.WALK_TARGET);
+                };
+                if (!strolls()) return 'the villager did not stroll around its meeting point';
+                world.advance(100);
+                if (strolls()) return 'the villager strolled again 100 ticks later';
+                world.advance(81);
+                return strolls() ? undefined : 'the villager did not stroll again 181 ticks later';
+            })
     },
     {
         name: 'villager-job-site-contest',
