@@ -4021,59 +4021,14 @@
             "reason": "The pinned Bedrock Dedicated Server of the protocol answers the scenario with the captured packets. Observed: AddActorPacket's yaw is 0 where BDS sends 90; AddActorPacket's bodyYaw is 0 where BDS sends 90; AddActorPacket's metadata.2 is undefined where BDS sends 0.",
             "reference": "packages/bedrock-data/src/jsp/v<protocol>/exchanges"
         },
-        "v2193:ride-boat": {
-            "kind": "defect",
-            "reason": "The pinned Bedrock Dedicated Server of the protocol answers the scenario with the captured packets. Observed: the replay stopped: the player never sat down, after 600 ticks.",
-            "reference": "packages/bedrock-data/src/jsp/v<protocol>/exchanges"
-        },
-        "v2193:ride-minecart": {
-            "kind": "defect",
-            "reason": "The pinned Bedrock Dedicated Server of the protocol answers the scenario with the captured packets. Observed: the replay stopped: the player never sat down, after 600 ticks.",
-            "reference": "packages/bedrock-data/src/jsp/v<protocol>/exchanges"
-        },
-        "v2193:ride-pig": {
-            "kind": "defect",
-            "reason": "The pinned Bedrock Dedicated Server of the protocol answers the scenario with the captured packets. Observed: the replay stopped: the pig was never saddled, after 600 ticks.",
-            "reference": "packages/bedrock-data/src/jsp/v<protocol>/exchanges"
-        },
         "v2225:place-boat-on-water": {
             "kind": "defect",
             "reason": "The pinned Bedrock Dedicated Server of the protocol answers the scenario with the captured packets. Observed: AddActorPacket's yaw is 0 where BDS sends 90; AddActorPacket's bodyYaw is 0 where BDS sends 90; AddActorPacket's metadata.2 is undefined where BDS sends 0.",
             "reference": "packages/bedrock-data/src/jsp/v<protocol>/exchanges"
         },
-        "v2225:ride-boat": {
-            "kind": "defect",
-            "reason": "The pinned Bedrock Dedicated Server of the protocol answers the scenario with the captured packets. Observed: the replay stopped: the player never sat down, after 600 ticks.",
-            "reference": "packages/bedrock-data/src/jsp/v<protocol>/exchanges"
-        },
-        "v2225:ride-minecart": {
-            "kind": "defect",
-            "reason": "The pinned Bedrock Dedicated Server of the protocol answers the scenario with the captured packets. Observed: the replay stopped: the player never sat down, after 600 ticks.",
-            "reference": "packages/bedrock-data/src/jsp/v<protocol>/exchanges"
-        },
-        "v2225:ride-pig": {
-            "kind": "defect",
-            "reason": "The pinned Bedrock Dedicated Server of the protocol answers the scenario with the captured packets. Observed: the replay stopped: the pig was never saddled, after 600 ticks.",
-            "reference": "packages/bedrock-data/src/jsp/v<protocol>/exchanges"
-        },
         "v2259:place-boat-on-water": {
             "kind": "defect",
             "reason": "The pinned Bedrock Dedicated Server of the protocol answers the scenario with the captured packets. Observed: AddActorPacket's yaw is 0 where BDS sends 90; AddActorPacket's bodyYaw is 0 where BDS sends 90; AddActorPacket's metadata.2 is undefined where BDS sends 0.",
-            "reference": "packages/bedrock-data/src/jsp/v<protocol>/exchanges"
-        },
-        "v2259:ride-boat": {
-            "kind": "defect",
-            "reason": "The pinned Bedrock Dedicated Server of the protocol answers the scenario with the captured packets. Observed: the replay stopped: the player never sat down, after 600 ticks.",
-            "reference": "packages/bedrock-data/src/jsp/v<protocol>/exchanges"
-        },
-        "v2259:ride-minecart": {
-            "kind": "defect",
-            "reason": "The pinned Bedrock Dedicated Server of the protocol answers the scenario with the captured packets. Observed: the replay stopped: the player never sat down, after 600 ticks.",
-            "reference": "packages/bedrock-data/src/jsp/v<protocol>/exchanges"
-        },
-        "v2259:ride-pig": {
-            "kind": "defect",
-            "reason": "The pinned Bedrock Dedicated Server of the protocol answers the scenario with the captured packets. Observed: the replay stopped: the pig was never saddled, after 600 ticks.",
             "reference": "packages/bedrock-data/src/jsp/v<protocol>/exchanges"
         }
     },

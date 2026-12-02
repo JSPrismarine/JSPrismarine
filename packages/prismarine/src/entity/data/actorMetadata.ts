@@ -27,7 +27,7 @@ import { BlockRuntimeIds } from '../../block/state/BlockRuntimeIds';
 import { FlagType, MetadataFlag } from '@jsprismarine/protocol/bedrock/wire/structures/Metadata';
 import type { Metadata } from '@jsprismarine/protocol/bedrock/wire/structures/Metadata';
 import { blockStatesOf } from './blockStatesOf';
-import type { DataEntity } from './DataEntity';
+import type { DataEntity, RiderSeat } from './DataEntity';
 import { PLAYER_IDENTIFIER } from '../playerOverlay';
 import { EXPERIENCE_ORB_COMPONENT, orbValueOf } from './experienceOrbs';
 import { FIREWORKS_ROCKET_COMPONENT, ROCKET_FIREWORKS, rocketAttachedTo, rocketFireworksOf } from './fireworkRockets';
@@ -57,6 +57,16 @@ const PLAYER_FLAG_SLEEP = 2;
 
 /** The end crystal, the one entity that draws a beam at its `BLOCK_TARGET`. */
 export const END_CRYSTAL_IDENTIFIER = 'minecraft:ender_crystal';
+
+/**
+ * The data id a rider's seat offset goes under. Mojang's protocol documentation lists it as
+ * reserved, and Bedrock Dedicated Server sends the seat's offset in it.
+ * @bdsSee ride-boat
+ */
+const SEAT_OFFSET = ActorDataID.RESERVED_056;
+
+/** The `lock_rider_rotation` that locks nothing, the component's default. */
+const NO_SEAT_LOCK = 181;
 
 /** One actor flag and the value the component state projects onto it. */
 export interface ActorFlagProjection {
@@ -269,6 +279,8 @@ export interface ActorMetadataState {
     readonly fireworks?: Readonly<Record<string, unknown>> | undefined;
     /** The entity a firework rocket rides along with, by runtime id. */
     readonly attachedTo?: number | undefined;
+    /** The seat the entity last sat in, which a Bedrock client keeps once it gets off. */
+    readonly seat?: RiderSeat | undefined;
 }
 
 /**
@@ -299,7 +311,8 @@ export const actorMetadataStateOf = (entity: DataEntity, leashHolderId?: number)
         orbValue: orbValueOf(entity.spawnData),
         peek: peekAmount(entity.instance),
         fireworks: rocketFireworksOf(entity.spawnData),
-        attachedTo: rocketAttachedTo(entity)
+        attachedTo: rocketAttachedTo(entity),
+        seat: body.seat
     };
 };
 
@@ -410,6 +423,20 @@ export const projectActorMetadata = (
         });
     } else if (state.endCrystal === true) {
         properties.push({ kind: 'position', id: ActorDataID.BLOCK_TARGET, value: { x: 0, y: 0, z: 0 } });
+    }
+
+    // Where a rider sits and how its seat turns it, which a Bedrock client places its rider by.
+    // Bedrock Dedicated Server leaves them as they were once the rider gets off.
+    // @bdsSee ride-boat
+    if (state.seat !== undefined) {
+        const { offset, lockDegrees, rotationDegrees } = state.seat;
+        properties.push(
+            { kind: 'vector', id: SEAT_OFFSET, value: offset },
+            { kind: 'byte', id: ActorDataID.SEAT_LOCK_PASSENGER_ROTATION, value: lockDegrees < NO_SEAT_LOCK ? 1 : 0 },
+            { kind: 'float', id: ActorDataID.SEAT_LOCK_PASSENGER_ROTATION_DEGREES, value: lockDegrees },
+            { kind: 'byte', id: ActorDataID.SEAT_ROTATION_OFFSET, value: rotationDegrees === null ? 0 : 1 },
+            { kind: 'float', id: ActorDataID.SEAT_ROTATION_OFFSET_DEGREES, value: rotationDegrees ?? 0 }
+        );
     }
 
     if (typeof color === 'number') properties.push({ kind: 'byte', id: MetadataFlag.COLOR, value: color });

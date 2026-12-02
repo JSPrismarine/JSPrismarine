@@ -156,6 +156,18 @@ const DEFAULT_JUMP_POWER = 0.42;
 const FLUID_JUMP_IMPULSE = 0.04;
 
 /**
+ * Where a rider sits on its vehicle, as a Bedrock client is shown it: the offset from the
+ * vehicle, and how far the rider may turn from the seat's facing and is turned by it.
+ */
+export type RiderSeat = {
+    readonly offset: { readonly x: number; readonly y: number; readonly z: number };
+    /** `lock_rider_rotation`, in degrees; 181 locks nothing. */
+    readonly lockDegrees: number;
+    /** `rotate_rider_by` for this rider, in degrees, or null for a seat that turns nobody. */
+    readonly rotationDegrees: number | null;
+};
+
+/**
  * The body fields a save or a replay digest reads, each held once and written through one
  * setter that reports the change ({@link MobBody.onWrite}).
  */
@@ -210,6 +222,8 @@ export interface LoggedBodyState {
      * emptied them are written back into them.
      */
     inventorySize: number;
+    /** The seat a rider sits in, as its last vehicle placed it, or undefined for one that never rode. */
+    seat: RiderSeat | undefined;
 }
 
 /**
@@ -430,6 +444,18 @@ export class MobBody {
      * @javaSee LivingEntity.getSleepingPos
      * @javaSee LivingEntity.isSleeping
      */
+    /**
+     * The seat this body last sat in. It stays once the body gets off, as a Bedrock client keeps
+     * the seat it was last sent.
+     */
+    public get seat(): RiderSeat | undefined {
+        return this.logged.seat;
+    }
+
+    public set seat(seat: RiderSeat | undefined) {
+        this.write('seat', seat);
+    }
+
     public get sleepingPos(): EntityPosition | undefined {
         return this.logged.sleepingPos;
     }
@@ -832,7 +858,8 @@ export class MobBody {
             projectileAge: 0,
             projectileStuck: false,
             teleports: 0,
-            inventorySize: 0
+            inventorySize: 0,
+            seat: undefined
         };
         this.live = typeFacts;
         this.tags.observer = (before) => this.report('tags', before, [...this.tags]);

@@ -19,7 +19,7 @@ export default class InteractEntityHandler implements IntentHandler<'interactEnt
     /** Offers the click to the content. */
     public handle(
         { target: runtimeId }: Intent<'interactEntity'>,
-        { session, services, log }: InputContext
+        { session, services, log, step }: InputContext
     ): undefined {
         if (session.getPlayer().gamemode === Gametype.SPECTATOR) return;
         const world = session.getWorld();
@@ -33,6 +33,9 @@ export default class InteractEntityHandler implements IntentHandler<'interactEnt
             return;
         }
 
+        const inventory = session.getPlayer().getInventory();
+        const slot = inventory.getHandSlot();
+        const before = inventory.container('inventory').get(slot);
         // The content rules take the session, which answers for the player and its client.
         const used = runContentUse(world, log, () =>
             useItemOnEntity({
@@ -46,7 +49,15 @@ export default class InteractEntityHandler implements IntentHandler<'interactEnt
                 }
             })
         );
-        if (used !== 'declined') return;
+        if (used !== 'declined') {
+            // An interaction that took or swapped the held item, as a saddle put on a pig does,
+            // leaves the client's hand to be told; Bedrock Dedicated Server sends the slot.
+            // @bdsSee ride-pig
+            const after = inventory.container('inventory').get(slot);
+            if (after?.getName() !== before?.getName() || after?.getAmount() !== before?.getAmount())
+                step.output(session.sendOwnSlot('inventory', slot));
+            return;
+        }
 
         // A click nothing else took boards a vehicle that offers a seat, as Java's `Player.interactOn`
         // hands the click to the entity's own `interact` once the items have passed.

@@ -8,13 +8,17 @@ import { ActorLinkType } from '@jsprismarine/protocol/bedrock/wire/definitions/a
 /** The link a rider in seat `index` has: the first one rides and steers, the rest are passengers. */
 const linkTypeOf = (index: number): ActorLink['type'] => (index === 0 ? ActorLinkType.Riding : ActorLinkType.Passenger);
 
-/** One link between a vehicle and a rider. */
+/**
+ * One link between a vehicle and a rider, which Bedrock Dedicated Server sends as the rider's
+ * own doing.
+ * @bdsSee ride-boat
+ */
 const linkOf = (vehicle: bigint, rider: bigint, type: ActorLink['type']): ActorLink => ({
     targetA: vehicle,
     targetB: rider,
     type,
     immediate: false,
-    passengerInitiated: false,
+    passengerInitiated: true,
     vehicleAngularVelocity: 0
 });
 

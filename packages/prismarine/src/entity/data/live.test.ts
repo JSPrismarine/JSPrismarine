@@ -732,6 +732,7 @@ const playerAt = (world: World, x: number, z: number, uuid?: string): PlayerSess
             tracks: () => false,
             send: async () => {},
             sendInventory: async () => {},
+            sendOwnSlot: async () => {},
             getConnection: () =>
                 stub<ReturnType<PlayerSession['getConnection']>>({
                     codec: Codec2193,

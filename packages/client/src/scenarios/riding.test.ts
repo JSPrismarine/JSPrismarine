@@ -145,3 +145,24 @@ describe('ride-boat', { tags: ['real-data'] }, () => {
         await leaveAndWait(jsp, rider);
     });
 });
+
+describe('ride-pig', { tags: ['real-data'] }, () => {
+    it('saddles a pig with the saddle in hand, which leaves the hand, then seats the player on it', async () => {
+        const { player, links } = await joinRecordingLinks('Swineherd');
+        const feet = player.world.getPosition();
+        if (feet === undefined) throw new Error('the player has no position');
+        await jsp.command(`summon minecraft:pig ${feet.x + 1} ${Math.floor(feet.y - 1.62)} ${feet.z}`);
+        await jsp.until(() => player.world.actorsOfType('minecraft:pig').length > 0, 'the player never saw the pig');
+        const pig = player.world.actorsOfType('minecraft:pig')[0]!;
+        await jsp.command('replaceitem entity Swineherd slot.hotbar 0 minecraft:saddle 1');
+        await jsp.until(() => (player.world.inventory(0)[0]?.stackSize ?? 0) > 0, 'the saddle never reached the hand');
+
+        await interactWith(player, pig.runtimeId);
+        await jsp.until(() => (player.world.inventory(0)[0]?.stackSize ?? 0) === 0, 'the saddle never left the hand');
+        await jsp.tick(2);
+        await interactWith(player, pig.runtimeId);
+        await jsp.until(() => links.some((link) => link.targetA === pig.runtimeId), 'the player never sat on the pig');
+
+        await leaveAndWait(jsp, player);
+    });
+});
