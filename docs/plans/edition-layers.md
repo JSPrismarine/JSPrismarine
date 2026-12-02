@@ -235,7 +235,8 @@ Progress:
   slot as the screen's property of that slot, which a Java client is sent as `Set Container
   Property` and a Bedrock client is not. A click applies over `crafterWindow`, numbered as
   vanilla's crafter menu, and a slot that is off takes nothing, in a Java click and in Bedrock's
-  `ItemStackRequest` alike. A crafter does not craft yet, so its result slot stays empty. A
+  `ItemStackRequest` alike. A crafter does not craft yet, so its result slot stays empty
+  ([#4079](https://github.com/JSPrismarine/JSPrismarine/issues/4079)). A
   screen that closes and puts its stacks back into the inventory names each slot they went into
   through the presenter's `showPutBack`, which a Java client is sent as `Set Player Inventory Slot`.
 - Bundles, the pick: under review. `Bundle Item Selected` decodes into the `selectBundleItem`
@@ -249,7 +250,7 @@ Progress:
   with a stack on a bundle, moves stacks in or out of the bundle as vanilla's `BundleItem`
   overrides do (`inventory/bundleClicks.ts`), by the weights `BundleEdit` keeps, and plays the
   bundle's sounds. A Java slot carries a bundle's stacks as `minecraft:bundle_contents`, both ways.
-  Still missing ([#3769](https://github.com/JSPrismarine/JSPrismarine/issues/3769)): holding use
+  Still missing ([#4013](https://github.com/JSPrismarine/JSPrismarine/issues/4013)): holding use
   with a bundle in the air to drop what it holds, which needs an item use that ticks; and a Bedrock
   client's bundle, which keeps its stacks in a dynamic container named by the bundle's id. The
   server sends no such container, and `ItemStackRequestHandler` refuses a move that names one.
@@ -263,7 +264,7 @@ Progress:
   `validateEffects` asks, one payment item is spent and the block entity keeps the effects as
   Bedrock ids. Every 80 ticks an active beacon gives its effects to the players in its reach.
   The beacon plays no activation or deactivation sound and raises no `construct_beacon`
-  advancement yet.
+  advancement yet ([#4081](https://github.com/JSPrismarine/JSPrismarine/issues/4081)).
 - Slice 5.12, stack requests: in progress. Bedrock's `ItemStackRequest` decodes into the
   `moveStacks` intent, one per packet, which carries each request's moves in order
   (`inventory/stackRequest.ts`): take, place, swap, drop, destroy, a creative pick, a craft and the

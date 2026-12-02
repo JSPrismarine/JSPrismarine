@@ -6,7 +6,7 @@
  * the enchanting table, the anvil, the grindstone, the loom, the beacon, the stonecutter, the
  * smithing table and the cartography table are here, whose window is the block's or the player's
  * slots above the player's own inventory. The lectern opens nothing for a Java client yet
- * ([#3769](https://github.com/JSPrismarine/JSPrismarine/issues/3769)).
+ * ([#4080](https://github.com/JSPrismarine/JSPrismarine/issues/4080)).
  */
 import { WindowTypes } from '@jsprismarine/minecraft';
 
