@@ -24,12 +24,16 @@ import { parseSelector } from '@jsprismarine/commands/selector';
 import { CommandPermissionLevel } from '@jsprismarine/minecraft';
 
 import type Server from '../Server';
-import type { Subject, SubjectKind } from '../identity/Subject';
-import { isSubjectKind, parseSubject, sameSubject, subjectKey } from '../identity/Subject';
+import type { Subject } from '../identity/Subject';
+import { parseSubject, sameSubject, subjectKey } from '../identity/Subject';
 import type { NamedSubject } from '../permission/PermissionManager';
 import type { Group, Membership, Node, User } from '../permission/model';
 import { isExpired, parseInstant } from '../permission/model';
 import { deferCommandWork } from './deferred';
+import { qualifiedSubject, splitQualified } from './qualifiedSubject';
+import { USER_CACHE_FILE } from '../identity/userCacheFile';
+import { accountLinksToken, userCacheToken } from '../modules/tokens';
+import { playingAs } from '../identity/playingAs';
 import { playerSessionOf, refuse } from './host/support';
 
 /** The node that gates `/perms`; each subcommand's node is under it. */
@@ -93,20 +97,6 @@ const expiryOf = (raw: string, now: number): string => {
     return new Date(now + Number(amount) * (DURATION_UNITS[unit] ?? 0)).toISOString();
 };
 
-/**
- * The qualified form a target takes to pick one platform, `xbox:Steve`, or one account of a
- * platform by its key, `xbox:2535428842768200`. An offline player's key is their name.
- */
-const qualified = (kind: SubjectKind, key: string): string => `${kind}:${key}`;
-
-/** Splits a qualified target into its kind and name, or undefined for a name without a kind. */
-const splitQualified = (raw: string): { kind: SubjectKind; name: string } | undefined => {
-    const colon = raw.indexOf(':');
-    if (colon < 0) return undefined;
-    const kind = raw.slice(0, colon);
-    return isSubjectKind(kind) ? { kind, name: raw.slice(colon + 1) } : undefined;
-};
-
 /** One line of `info` for a node or a membership, with the expiry when it has one. */
 const describe = (entry: Node | Membership, now: number): string => {
     const name = 'node' in entry ? entry.node : entry.group;
@@ -123,6 +113,8 @@ const metaLines = (meta: Readonly<Record<string, string>>): string[] => {
 /** Registers `/perms` into the registry the server dispatches. */
 export const registerPermsCommand = (registry: CommandRegistry<CommandSource>, server: Server): void => {
     const permissions = () => server.getPermissionManager();
+    const users = () => server.getKernel().get(userCacheToken);
+    const links = () => server.getKernel().get(accountLinksToken);
 
     /**
      * Whether the sender may run a subcommand. The console may run every one; a player needs the
@@ -157,8 +149,9 @@ export const registerPermsCommand = (registry: CommandRegistry<CommandSource>, s
 
     /**
      * The player a `<target>` names: an online player by selector or by name, or a name the file
-     * knows, in the qualified form when the name names more than one player: `kind:Name`, or
-     * `kind:key` for two stored users of one kind that share a name.
+     * or the user cache knows, in the qualified form when the name names more than one player:
+     * `kind:Name`, or `kind:key` for two stored users of one kind that share a name. The cache
+     * matches a name without regard to case and answers with the name the player joined with.
      */
     const targetOf = (current: CommandSource, raw: string): NamedSubject => {
         if (raw.startsWith('@')) {
@@ -186,6 +179,8 @@ export const registerPermsCommand = (registry: CommandRegistry<CommandSource>, s
             if (session !== undefined) return session.identity;
             const stored = permissions().userOf(keyed);
             if (stored !== undefined) return { subject: keyed, name: stored.name };
+            const cached = users().of(keyed);
+            if (cached !== undefined) return playingAs(links(), [cached])[0]!;
         }
         const online = server
             .getSessionManager()
@@ -195,21 +190,30 @@ export const registerPermsCommand = (registry: CommandRegistry<CommandSource>, s
                     identity.name === name && (split === undefined || identity.subject.kind === split.kind)
             )
             .map(({ identity }) => identity);
-        const known = permissions()
+        const ofKind = ({ subject }: { readonly subject: Subject }) =>
+            split === undefined || subject.kind === split.kind;
+        const filed = permissions()
             .subjectsNamed(name)
-            .filter((subject) => split === undefined || subject.kind === split.kind)
-            .filter((subject) => !online.some((identity) => sameSubject(identity.subject, subject)));
-        const candidates = [...online, ...known.map((subject) => ({ subject, name }))];
+            .map((subject): NamedSubject => ({ subject, name }))
+            .filter(ofKind);
+        // A cached account is matched by its own kind, then read as the account it plays as.
+        const cached = playingAs(links(), users().named(name).filter(ofKind)).filter(
+            ({ subject }) => !filed.some((known) => sameSubject(known.subject, subject))
+        );
+        const known = [...filed, ...cached].filter(
+            ({ subject }) => !online.some((identity) => sameSubject(identity.subject, subject))
+        );
+        const candidates = [...online, ...known];
         if (candidates.length === 1) return candidates[0]!;
         if (candidates.length === 0) {
             return refuse(
                 split === undefined
-                    ? `No player named ${name} is online or in permissions.json`
-                    : `No ${split.kind} player named ${name} is online or in permissions.json`
+                    ? `No player named ${name} is online, in permissions.json or in ${USER_CACHE_FILE}`
+                    : `No ${split.kind} player named ${name} is online, in permissions.json or in ${USER_CACHE_FILE}`
             );
         }
         // Each candidate by its key, which tells two accounts of one kind apart where the name cannot.
-        const forms = candidates.map(({ subject }) => qualified(subject.kind, subjectKey(subject))).join(', ');
+        const forms = candidates.map(({ subject }) => qualifiedSubject(subject)).join(', ');
         return refuse(`${name} names more than one player; name one of ${forms}`);
     };
 

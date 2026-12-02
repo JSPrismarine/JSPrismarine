@@ -1291,6 +1291,44 @@ describe('permission', () => {
             expect(text).toContain('// The owner.');
         });
 
+        it('ops and deops a player who is offline by their account, and changes nothing twice', async () => {
+            const xbox = { kind: 'xbox', xuid: '2535400000000001' } as const;
+            const changes: unknown[] = [];
+            manager.onChange((change) => void changes.push(change));
+
+            expect(await manager.setOfflineOp({ subject: xbox, name: 'Steve' }, true)).toBe(true);
+            expect(await manager.setOfflineOp({ subject: xbox, name: 'Steve' }, true)).toBe(false);
+            expect(manager.isOp(xbox)).toBe(true);
+            expect(plain(readFileSync(path.join(directory, 'ops.json'), 'utf8'))).toStrictEqual([
+                { name: 'Steve', kind: 'xbox', id: '2535400000000001', level: 4 }
+            ]);
+
+            expect(await manager.setOfflineOp({ subject: xbox, name: 'Steve' }, false)).toBe(true);
+            expect(manager.isOp(xbox)).toBe(false);
+            expect(plain(readFileSync(path.join(directory, 'ops.json'), 'utf8'))).toStrictEqual([]);
+            expect(changes).toEqual([
+                { subject: xbox, name: 'Steve' },
+                { subject: xbox, name: 'Steve' }
+            ]);
+        });
+
+        it('undoes an offline operator change whose write fails, so the same command tries it again', async () => {
+            const xbox = { kind: 'xbox', xuid: '2535400000000002' } as const;
+            const file = path.join(directory, 'ops.json');
+            // A directory where the file goes makes the write fail.
+            rmSync(file, { force: true });
+            mkdirSync(file);
+
+            expect(await manager.setOfflineOp({ subject: xbox, name: 'Steve' }, true)).toBe(false);
+            expect(manager.isOp(xbox)).toBe(false);
+
+            rmSync(file, { recursive: true });
+            expect(await manager.setOfflineOp({ subject: xbox, name: 'Steve' }, true)).toBe(true);
+            expect(plain(readFileSync(file, 'utf8'))).toStrictEqual([
+                { name: 'Steve', kind: 'xbox', id: '2535400000000002', level: 4 }
+            ]);
+        });
+
         /**
          * A real session, connected to a real permission manager over this test's directory. Its
          * sends are doubles: the command list reports whether the player could run `/stop` each

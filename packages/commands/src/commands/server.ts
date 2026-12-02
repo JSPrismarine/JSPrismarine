@@ -22,9 +22,10 @@ import {
     timeArgument
 } from '../argumentTypes';
 import type { CommandSource } from '../host';
+import type { SelectorModel } from '../selector';
 import type { CommandRegistry } from '../tree';
 import type { Context } from './support';
-import { arg, command, lit, report, select, selectOne, source, value } from './support';
+import { arg, command, lit, refuse, report, select, selectOne, source, value } from './support';
 
 const ADMIN = { permissionLevel: CommandPermissionLevel.ADMIN } as const;
 const OWNER = { permissionLevel: CommandPermissionLevel.OWNER } as const;
@@ -301,12 +302,42 @@ export const registerTitleRaw = (registry: CommandRegistry<CommandSource>): void
     });
 };
 
+/**
+ * `/op` and `/deop`. A name that matches nobody online is looked up among the players who joined
+ * recently, as Java's game profile argument looks a name up in its user cache, so an operator can
+ * be named while they are away.
+ * @javaSee GameProfileArgument.getGameProfiles
+ */
 const operators = (context: Context, grant: boolean): number => {
     const current = source(context);
-    const changed = select(current, value(context, 'targets')).filter((entity) =>
+    const targets = value<SelectorModel>(context, 'targets');
+    const online = select(current, targets);
+    if (online.length === 0 && targets.literal !== undefined) {
+        return offlineOperator(current, targets.literal, grant);
+    }
+    const changed = online.filter((entity) =>
         grant ? current.host.server.addOperator(entity) : current.host.server.removeOperator(entity)
     ).length;
     return report(current, changed, `${grant ? 'Opped' : 'Deopped'} ${changed} players`);
+};
+
+/** `/op` or `/deop` of a player who is offline, by the name they last joined with. */
+const offlineOperator = (current: CommandSource, name: string, grant: boolean): number => {
+    const change = current.host.server.setOfflineOperator(name, grant);
+    switch (change.kind) {
+        case 'changed':
+            return report(current, 1, `${grant ? 'Opped' : 'Deopped'} 1 players`);
+        case 'unchanged':
+            return report(current, 0, `${grant ? 'Opped' : 'Deopped'} 0 players`);
+        case 'unknown':
+            return refuse('That player does not exist');
+        case 'ambiguous': {
+            const retries = change.accounts.map((account) => `/${grant ? 'op' : 'deop'} ${account}`);
+            return refuse(`${name} names more than one player; run one of ${retries.join(', ')}`);
+        }
+        default:
+            return change satisfies never;
+    }
 };
 
 const kick = (context: Context, reason: string): number => {

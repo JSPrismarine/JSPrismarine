@@ -1833,6 +1833,59 @@ describe('the chat and administration commands', () => {
         expect(feedback).toEqual(['Kicked Alex']);
     });
 
+    it('/op and /deop take the name of a player who is offline, as Java looks it up in its user cache', () => {
+        const asked: [string, boolean][] = [];
+        const server = {
+            setOfflineOperator: (name: string, op: boolean) => {
+                asked.push([name, op]);
+                return { kind: 'changed' } as const;
+            }
+        };
+
+        expect(run('op Steve', { server }).results).toEqual([1]);
+        expect(run('deop Steve', { server }).results).toEqual([1]);
+        expect(asked).toEqual([
+            ['Steve', true],
+            ['Steve', false]
+        ]);
+    });
+
+    it('/op asks for nobody offline when the name or selector matches a player online', () => {
+        const asked: string[] = [];
+        const { results } = run('op Steve', {
+            entities: { select: () => [testEntity()] },
+            server: {
+                addOperator: () => true,
+                setOfflineOperator: (name) => {
+                    asked.push(name);
+                    return { kind: 'changed' };
+                }
+            }
+        });
+        // A selector that matches nobody is not a name to look up.
+        run('op @a', {
+            server: {
+                setOfflineOperator: (name) => {
+                    asked.push(name);
+                    return { kind: 'changed' };
+                }
+            }
+        });
+
+        expect(results).toEqual([1]);
+        expect(asked).toEqual([]);
+    });
+
+    it('/op refuses a name nobody joined under, and one more than one account did', () => {
+        expect(() => run('op Nobody')).toThrow(CommandSyntaxException);
+        expect(() =>
+            run('op Steve', {
+                server: { setOfflineOperator: () => ({ kind: 'ambiguous', accounts: ['xbox:1', 'java:2'] }) }
+            })
+        ).toThrow(CommandSyntaxException);
+        expect(run('op Steve', { server: { setOfflineOperator: () => ({ kind: 'unchanged' }) } }).results).toEqual([0]);
+    });
+
     it('/stop asks the host to stop', () => {
         let stopped = false;
         run('stop', {

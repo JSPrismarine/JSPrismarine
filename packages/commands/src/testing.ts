@@ -152,6 +152,7 @@ const server = (): ServerCommandHost => ({
     allowList: allowList(),
     addOperator: () => false,
     removeOperator: () => false,
+    setOfflineOperator: () => ({ kind: 'unknown' }),
     kick: () => false,
     listPlayers: () => [],
     stop: () => {},

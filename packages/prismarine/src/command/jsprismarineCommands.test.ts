@@ -13,7 +13,11 @@ import type PlayerSession from '../player/PlayerSession';
 import { identityNamed } from '../testing/sessionIdentity.test.helper';
 import { stub } from '../testing/stub.test.helper';
 import { collectAsyncCommands } from './deferred';
-import { kernelWithUpdates } from '../modules/updates.test-utils';
+import { Kernel } from '@jsprismarine/kernel';
+import type { ServerEvents } from '../events/ServerEvents';
+import { UNCHECKED_UPDATES } from '../modules/updates.test-utils';
+import { updatesToken, userCacheToken } from '../modules/tokens';
+import { UserCache } from '../identity/UserCache';
 import { registerJsprismarineCommands } from './jsprismarineCommands';
 import type { ProtocolProvider } from '../protocolProviders';
 import { bedrockProtocolProvider, describeProtocolProviders } from '../protocolProviders';
@@ -32,8 +36,20 @@ const debuggerSettings = (changes: Partial<ScriptDebuggerConfig>): ScriptDebugge
     ...changes
 });
 
-/** A kernel whose update checks have not run yet, which `/version` reads. */
-const updatesKernel = await kernelWithUpdates();
+/** The accounts that have joined, which `/ban` reads for a name nobody online holds. */
+const users = new UserCache({ load: async () => [], save: async () => {} });
+/**
+ * A kernel whose update checks have not run yet, which `/version` reads, beside the user cache.
+ */
+const updatesKernel = new Kernel<ServerEvents>();
+updatesKernel.register({
+    id: 'test:services',
+    register: (ctx) => {
+        ctx.provide(updatesToken, UNCHECKED_UPDATES);
+        ctx.provide(userCacheToken, users);
+    }
+});
+await updatesKernel.registerAll();
 
 describe("this server's own commands", () => {
     let registry: CommandRegistry<CommandSource>;
@@ -103,6 +119,16 @@ describe("this server's own commands", () => {
         expect(kick).not.toHaveBeenCalled();
         // Nobody online says which platform the name is on, so the ban names the name alone.
         expect(setBanned).toHaveBeenCalledWith({ name: 'someoneElse' });
+    });
+
+    it('bans the account that last joined under a name nobody online holds', async () => {
+        const subject = { kind: 'xbox', xuid: '2535400000000009' } as const;
+        users.remember({ name: 'Returnee', uuid: '00000000-0000-0000-0000-000000000009', subject });
+
+        await run('ban returnee');
+
+        expect(kick).not.toHaveBeenCalled();
+        expect(setBanned).toHaveBeenCalledWith({ name: 'returnee', subject });
     });
 
     it('pardons a name', async () => {

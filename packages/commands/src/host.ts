@@ -695,11 +695,31 @@ export interface RecipeChange {
     readonly recipes: number;
 }
 
+/**
+ * What `/op` or `/deop` did to a player who is offline, named by the name they last joined with.
+ */
+export type OfflineOperatorChange =
+    /** The player's operator status changed. */
+    | { readonly kind: 'changed' }
+    /** The player already had the status asked for. */
+    | { readonly kind: 'unchanged' }
+    /** No player who joined recently has the name. */
+    | { readonly kind: 'unknown' }
+    /** More than one account joined under the name, each in the qualified form `/op` takes. */
+    | { readonly kind: 'ambiguous'; readonly accounts: readonly string[] };
+
 /** The administrative verbs a command needs. */
 export interface ServerCommandHost {
     readonly allowList: AllowListCommandHost;
     addOperator(player: EntityRef): boolean;
     removeOperator(player: EntityRef): boolean;
+    /**
+     * Grants or revokes operator status for a player who is offline, found by the name they last
+     * joined with, as Java's `/op` finds a name in its user cache.
+     * @param name - The name, matched without regard to case.
+     * @param op - Whether the player should be an operator.
+     */
+    setOfflineOperator(name: string, op: boolean): OfflineOperatorChange;
     kick(player: EntityRef, reason: string): boolean;
     listPlayers(): readonly EntityRef[];
     stop(): void;

@@ -36,7 +36,7 @@ import { ScriptDebuggerMessages } from '../scripting/ScriptDebugger';
 import { serverVersion, softwareLabel } from '../version';
 import { registerAddonCommand } from './addonCommand';
 import { CONSOLE_FIRST_COMMAND_PERMISSIONS, registerUpdateCommands } from './updateCommands';
-import { updatesToken } from '../modules/tokens';
+import { updatesToken, userCacheToken } from '../modules/tokens';
 import { describeUpdateStatus } from '../updates/status';
 import { deferCommandWork } from './deferred';
 import { registerGametestCommand } from './gametestCommand';
@@ -218,8 +218,11 @@ const ban = async (server: Server, target: string, reason?: string): Promise<str
             server.getLogger().error(error);
         }
     }
-    // Online, the ban names the one account; offline, it names the name until a login claims it.
-    const banned = { name: target, ...(session === undefined ? {} : { subject: session.identity.subject }) };
+    // Online, the ban names the one account. Offline, it names the account that last joined under
+    // the name when only one did, and otherwise the name alone until a login claims it.
+    const cached = session === undefined ? server.getKernel().get(userCacheToken).named(target) : [];
+    const subject = session?.identity.subject ?? (cached.length === 1 ? cached[0]!.subject : undefined);
+    const banned = { name: target, ...(subject === undefined ? {} : { subject }) };
     if (reason === undefined) await server.getBanManager().setBanned(banned);
     else await server.getBanManager().setBanned(banned, reason);
     return reason === undefined ? `Banned ${name}` : `Banned ${name} due to: ${reason}!`;
