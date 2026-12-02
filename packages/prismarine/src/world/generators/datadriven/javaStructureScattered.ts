@@ -21,20 +21,20 @@
  * have already run. Buried treasure settles the same way: Java walks down from the sea floor
  * inside `postProcess`, and the walk happens here against `StructureLevel.baseBlock` instead.
  *
- * The swamp hut and buried treasure are complete. The pyramid's and the temple's interiors are
- * reconstructions rather than block-exact copies of Java's classes. The comment on each piece
- * marks what is taken from Java and what is not.
+ * Each piece writes the blocks its Java class writes, in the same order, so the draws it takes
+ * from the chunk's random line up with Java's.
  */
 import type { BlockState, Direction } from '@jsprismarine/features';
 import { DIRECTION_STEPS } from '@jsprismarine/features';
 import type { BoundingBox, RandomSource } from '@jsprismarine/structures';
-import { rotateDirection } from '@jsprismarine/structures';
+import { rotateDirection, shuffled, worldPositionalRandom } from '@jsprismarine/structures';
 
 import { rotationOf } from './javaStructureJigsaw';
 import type { StructureBuildContext, StructureBuilder, StructureLayout } from './javaStructureStarts';
 import type { StructureLevel, StructurePiece, StructureWriter } from './javaStructureWorld';
 import { registerStructurePieceFieldsCodec } from './javaStructureWorld';
-import { boxFromSize, firstOccupiedHeight } from './javaStructureWorld';
+import { boxCenter, boxFromSize, firstOccupiedHeight } from './javaStructureWorld';
+import { chestFacing } from './javaStructureStronghold';
 
 // ---------------------------------------------------------------------------
 // The frame a scattered piece is written in
@@ -273,7 +273,6 @@ const settledScatteredPiece = <T>(
 const block = (name: string, properties: Readonly<Record<string, string>> = {}): BlockState => ({ name, properties });
 
 const AIR = block('minecraft:air');
-const CAVE_AIR = block('minecraft:cave_air');
 const SAND = block('minecraft:sand');
 const SANDSTONE = block('minecraft:sandstone');
 const CHISELED_SANDSTONE = block('minecraft:chiseled_sandstone');
@@ -282,9 +281,13 @@ const ORANGE_TERRACOTTA = block('minecraft:orange_terracotta');
 const BLUE_TERRACOTTA = block('minecraft:blue_terracotta');
 const TNT = block('minecraft:tnt');
 const STONE_PRESSURE_PLATE = block('minecraft:stone_pressure_plate');
+const SANDSTONE_SLAB = block('minecraft:sandstone_slab');
+const SUSPICIOUS_SAND = block('minecraft:suspicious_sand');
+const CHISELED_STONE_BRICKS = block('minecraft:chiseled_stone_bricks');
+const SANDSTONE_STAIRS = 'minecraft:sandstone_stairs';
+const COBBLESTONE_STAIRS = 'minecraft:cobblestone_stairs';
 const COBBLESTONE = block('minecraft:cobblestone');
 const MOSSY_COBBLESTONE = block('minecraft:mossy_cobblestone');
-const REDSTONE_WIRE = block('minecraft:redstone_wire');
 const CHEST = block('minecraft:chest');
 const SPRUCE_PLANKS = block('minecraft:spruce_planks');
 const OAK_LOG = block('minecraft:oak_log', { axis: 'y' });
@@ -292,6 +295,20 @@ const OAK_FENCE = block('minecraft:oak_fence');
 const CAULDRON = block('minecraft:cauldron');
 const CRAFTING_TABLE = block('minecraft:crafting_table');
 const POTTED_RED_MUSHROOM = block('minecraft:potted_red_mushroom');
+
+/** The three airs, which Java's air test answers yes for. */
+const AIR_BLOCKS: ReadonlySet<string> = new Set(['minecraft:air', 'minecraft:cave_air', 'minecraft:void_air']);
+
+/**
+ * Java's `isSolidRender`, which `reorient` turns a chest away from: a block every face of which
+ * is sturdy. A writer that cannot tell takes every block but air as solid.
+ */
+const isSolidRender = (writer: StructureWriter, state: BlockState): boolean => {
+    if (writer.isFaceSturdy === undefined) return !AIR_BLOCKS.has(state.name);
+    return (['north', 'east', 'south', 'west', 'up', 'down'] as const).every((face) =>
+        writer.isFaceSturdy?.(state, face)
+    );
+};
 
 /** The states a column may be filled through, which is Java's air-or-fluid test. */
 const PASSABLE_COLUMN: ReadonlySet<string> = new Set([
@@ -373,37 +390,101 @@ abstract class ScatteredPiece implements StructurePiece {
     }
 
     /**
-     * Java's `StructurePiece.createChest`, without the `reorient` pass over the neighbors.
+     * Java's `StructurePiece.getBlock`: the block at a local position, or air outside the chunk
+     * being written, which is all of the world a piece's `postProcess` may read.
      *
-     * @javaSource StructurePiece.createChest(Lnet/minecraft/world/level/WorldGenLevel;Lnet/minecraft/world/level/levelgen/structure/BoundingBox;Lnet/minecraft/util/RandomSource;IIILnet/minecraft/resources/ResourceKey;)Z
+     * Reading past the chunk answers air rather than the neighbor's block, so a write it gates
+     * is skipped there; the write would have been dropped at the chunk's edge anyway.
+     *
+     * @javaSource StructurePiece.getBlock
      */
-    protected chest(writer: StructureWriter, x: number, y: number, z: number, lootTable: string): void {
-        this.put(writer, x, y, z, CHEST);
-        this.attach(writer, x, y, z, { id: 'minecraft:chest', lootTable });
+    protected blockAt(writer: StructureWriter, x: number, y: number, z: number): BlockState {
+        return writer.blockAt(this.worldX(x, z), this.worldY(y), this.worldZ(x, z));
     }
 
     /**
-     * Java's `StructurePiece.createDispenser`.
+     * Java's `StructurePiece.createChest`: a chest turned by `reorient` against the blocks beside
+     * it, written without the piece's own turn, with a loot seed drawn from the piece's random.
+     *
+     * @returns Whether the chest landed, which is when Java draws the seed.
+     *
+     * @javaSource StructurePiece.createChest(Lnet/minecraft/world/level/ServerLevelAccessor;Lnet/minecraft/world/level/levelgen/structure/BoundingBox;Lnet/minecraft/util/RandomSource;Lnet/minecraft/core/BlockPos;Lnet/minecraft/resources/ResourceKey;Lnet/minecraft/world/level/block/state/BlockState;)Z
+     */
+    protected createChest(
+        writer: StructureWriter,
+        random: RandomSource,
+        x: number,
+        y: number,
+        z: number,
+        lootTable: string
+    ): boolean {
+        const worldX = this.worldX(x, z);
+        const worldY = this.worldY(y);
+        const worldZ = this.worldZ(x, z);
+        if (writer.blockAt(worldX, worldY, worldZ).name === CHEST.name) return false;
+
+        const facing = chestFacing(writer, worldX, worldY, worldZ, (state) => isSolidRender(writer, state));
+        if (!writer.setBlock(worldX, worldY, worldZ, block(CHEST.name, { facing }))) return false;
+        writer.setBlockEntity(worldX, worldY, worldZ, { id: CHEST.name, lootTable });
+        random.nextLong();
+        return true;
+    }
+
+    /**
+     * Java's `StructurePiece.createDispenser`: a dispenser turned with the piece, with a loot seed
+     * drawn from the piece's random.
      *
      * @javaSource StructurePiece.createDispenser
      */
-    protected dispenser(
+    protected createDispenser(
         writer: StructureWriter,
+        random: RandomSource,
         x: number,
         y: number,
         z: number,
         facing: Direction,
         lootTable: string
-    ): void {
-        this.put(writer, x, y, z, block('minecraft:dispenser', { facing, triggered: 'false' }));
+    ): boolean {
+        if (this.blockAt(writer, x, y, z).name === 'minecraft:dispenser') return false;
+        const state = block('minecraft:dispenser', { facing, triggered: 'false' });
+        if (!writer.setBlock(this.worldX(x, z), this.worldY(y), this.worldZ(x, z), turnState(state, this.transform))) {
+            return false;
+        }
         this.attach(writer, x, y, z, { id: 'minecraft:dispenser', lootTable });
+        random.nextLong();
+        return true;
     }
 
     /**
-     * Java's `StructurePiece.generateBox` with one state, which walks y, then x, then z.
+     * Java's `StructurePiece.generateBox` with an edge and an inner state, which walks y, then x,
+     * then z. With `skipAir` it leaves the air it finds, so a room is cut only into what stands.
      *
      * @javaSource StructurePiece.generateBox(Lnet/minecraft/world/level/WorldGenLevel;Lnet/minecraft/world/level/levelgen/structure/BoundingBox;IIIIIILnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/block/state/BlockState;Z)V
      */
+    protected generateBox(
+        writer: StructureWriter,
+        x1: number,
+        y1: number,
+        z1: number,
+        x2: number,
+        y2: number,
+        z2: number,
+        edge: BlockState,
+        inner: BlockState,
+        skipAir = false
+    ): void {
+        for (let y = y1; y <= y2; y++) {
+            for (let x = x1; x <= x2; x++) {
+                for (let z = z1; z <= z2; z++) {
+                    if (skipAir && AIR_BLOCKS.has(this.blockAt(writer, x, y, z).name)) continue;
+                    const onEdge = y === y1 || y === y2 || x === x1 || x === x2 || z === z1 || z === z2;
+                    this.put(writer, x, y, z, onEdge ? edge : inner);
+                }
+            }
+        }
+    }
+
+    /** {@link generateBox} with one state for the edge and the inside. */
     protected fill(
         writer: StructureWriter,
         x1: number,
@@ -414,11 +495,7 @@ abstract class ScatteredPiece implements StructurePiece {
         z2: number,
         state: BlockState
     ): void {
-        for (let y = y1; y <= y2; y++) {
-            for (let x = x1; x <= x2; x++) {
-                for (let z = z1; z <= z2; z++) this.put(writer, x, y, z, state);
-            }
-        }
+        this.generateBox(writer, x1, y1, z1, x2, y2, z2, state, state);
     }
 
     /**
@@ -473,31 +550,35 @@ abstract class ScatteredPiece implements StructurePiece {
 /** The extent of Java's `DesertPyramidPiece`, which it passes to `ScatteredFeaturePiece`. */
 const DESERT_PYRAMID = { width: 21, height: 15, depth: 21 } as const;
 
-/** The four corners of the hidden chamber a chest stands in. */
-const DESERT_CHAMBER_CHESTS: readonly (readonly [number, number])[] = [
-    [9, 9],
-    [11, 9],
-    [9, 11],
-    [11, 11]
+/**
+ * Where Java's `DesertPyramidPiece.addCellar` puts the middle of the cellar's floor.
+ *
+ * @javaSee DesertPyramidPiece.addCellar
+ */
+const DESERT_CELLAR: readonly [number, number, number] = [16, -4, 13];
+
+const stairs = (name: string, facing: PieceFacing): BlockState => block(name, { facing });
+
+/**
+ * One band of a tower's face, bottom to top, as the three blocks across it: the cut sandstone
+ * and orange terracotta stripes with a chiseled eye in the middle of two of them.
+ */
+const TOWER_SIDE_BANDS: ReadonlyArray<readonly [number, readonly [BlockState, BlockState, BlockState]]> = [
+    [2, [CUT_SANDSTONE, ORANGE_TERRACOTTA, CUT_SANDSTONE]],
+    [3, [CUT_SANDSTONE, ORANGE_TERRACOTTA, CUT_SANDSTONE]],
+    [4, [ORANGE_TERRACOTTA, CHISELED_SANDSTONE, ORANGE_TERRACOTTA]],
+    [5, [CUT_SANDSTONE, ORANGE_TERRACOTTA, CUT_SANDSTONE]],
+    [6, [ORANGE_TERRACOTTA, CHISELED_SANDSTONE, ORANGE_TERRACOTTA]],
+    [7, [ORANGE_TERRACOTTA, ORANGE_TERRACOTTA, ORANGE_TERRACOTTA]],
+    [8, [CUT_SANDSTONE, CUT_SANDSTONE, CUT_SANDSTONE]]
 ];
 
 /**
- * Java's `DesertPyramidPiece`.
+ * Java's `DesertPyramidPiece`, block for block: the stepped body, the two towers, the corridors,
+ * the floor mosaic, the trapped chamber with its four chests, and the cellar whose sand
+ * `DesertPyramidStructure.afterPlace` turns partly suspicious.
  *
- * The outer shell is Java's: the buried slab, the nine stepped rings, the columns carried down
- * to the ground, the two front towers with their four sandstone stairs and the entrance arch.
- * The floor mosaic and the sealed chamber under it are a reconstruction. The chamber holds the
- * blue terracotta, the stone pressure plate, the nine TNT under the floor and the four chests
- * that make a desert pyramid what it is, but their exact local coordinates are not checked
- * against Java's source.
- *
- * Java's suspicious sand, which 1.20 added to the corridors, is left out. The seam carries it:
- * the four chests below attach a block entity with a loot table, `minecraft:suspicious_sand`
- * maps to Bedrock's brushable block, and `archaeology/desert_pyramid` is in the loot data beside
- * the well's and the trail ruins' tables, which both reach a chunk. What is missing is where the
- * sand goes. Those positions live in Java's `DesertPyramidPiece` rather than in any data this
- * server reads, and the corridors and the rooms here are already a reconstruction, so sand put
- * at a coordinate of this file's own choosing would hand a player loot Java has nowhere.
+ * @javaSource DesertPyramidPiece.postProcess
  */
 class DesertPyramidPiece extends ScatteredPiece {
     public constructor(boundingBox: BoundingBox, facing: PieceFacing) {
@@ -506,85 +587,330 @@ class DesertPyramidPiece extends ScatteredPiece {
 
     public place(writer: StructureWriter, random: RandomSource): void {
         // Java draws the sink in every chunk it places the pyramid in, though only the first
-        // chunk's draw moves it; the rest of the chunk's stream comes after this draw.
+        // chunk's draw moves it; the layout made that move, and the stream still takes the draw.
         random.nextInt(3);
         const width = DESERT_PYRAMID.width;
         const depth = DESERT_PYRAMID.depth;
 
         this.fill(writer, 0, -4, 0, width - 1, 0, depth - 1, SANDSTONE);
-
         for (let step = 1; step <= 9; step++) {
             this.fill(writer, step, step, step, width - 1 - step, step, depth - 1 - step, SANDSTONE);
             this.fill(writer, step + 1, step, step + 1, width - 2 - step, step, depth - 2 - step, AIR);
         }
-
         for (let x = 0; x < width; x++) {
             for (let z = 0; z < depth; z++) this.fillColumnDown(writer, SANDSTONE, x, -5, z);
         }
 
-        this.placeTowers(writer, width);
-        this.placeEntrance(writer, width);
-        this.placeMosaic(writer);
-        this.placeChamber(writer);
-    }
+        const north = stairs(SANDSTONE_STAIRS, 'north');
+        const south = stairs(SANDSTONE_STAIRS, 'south');
+        const east = stairs(SANDSTONE_STAIRS, 'east');
+        const west = stairs(SANDSTONE_STAIRS, 'west');
 
-    /** The two towers at the front corners, each capped and ringed with sandstone stairs. */
-    private placeTowers(writer: StructureWriter, width: number): void {
-        const north = block('minecraft:sandstone_stairs', { facing: 'north' });
-        const south = block('minecraft:sandstone_stairs', { facing: 'south' });
-        const east = block('minecraft:sandstone_stairs', { facing: 'east' });
-        const west = block('minecraft:sandstone_stairs', { facing: 'west' });
-
-        this.fill(writer, 0, 0, 0, 4, 9, 4, SANDSTONE);
+        // The two towers at the front corners, hollow, capped and ringed with stairs.
+        this.generateBox(writer, 0, 0, 0, 4, 9, 4, SANDSTONE, AIR);
         this.fill(writer, 1, 10, 1, 3, 10, 3, SANDSTONE);
         this.put(writer, 2, 10, 0, north);
         this.put(writer, 2, 10, 4, south);
         this.put(writer, 0, 10, 2, east);
         this.put(writer, 4, 10, 2, west);
-
-        this.fill(writer, width - 5, 0, 0, width - 1, 9, 4, SANDSTONE);
+        this.generateBox(writer, width - 5, 0, 0, width - 1, 9, 4, SANDSTONE, AIR);
         this.fill(writer, width - 4, 10, 1, width - 2, 10, 3, SANDSTONE);
         this.put(writer, width - 3, 10, 0, north);
         this.put(writer, width - 3, 10, 4, south);
         this.put(writer, width - 5, 10, 2, east);
         this.put(writer, width - 1, 10, 2, west);
+
+        // The entrance and the corridors either side of it.
+        this.generateBox(writer, 8, 0, 0, 12, 4, 4, SANDSTONE, AIR);
+        this.fill(writer, 9, 1, 0, 11, 3, 4, AIR);
+        for (const [x, y] of [
+            [9, 1],
+            [9, 2],
+            [9, 3],
+            [10, 3],
+            [11, 3],
+            [11, 2],
+            [11, 1]
+        ] as const) {
+            this.put(writer, x, y, 1, CUT_SANDSTONE);
+        }
+        this.generateBox(writer, 4, 1, 1, 8, 3, 3, SANDSTONE, AIR);
+        this.fill(writer, 4, 1, 2, 8, 2, 2, AIR);
+        this.generateBox(writer, 12, 1, 1, 16, 3, 3, SANDSTONE, AIR);
+        this.fill(writer, 12, 1, 2, 16, 2, 2, AIR);
+
+        // The main hall: its floor, its four pillars, the side galleries and their windows.
+        this.fill(writer, 5, 4, 5, width - 6, 4, depth - 6, SANDSTONE);
+        this.fill(writer, 9, 4, 9, 11, 4, 11, AIR);
+        this.fill(writer, 8, 1, 8, 8, 3, 8, CUT_SANDSTONE);
+        this.fill(writer, 12, 1, 8, 12, 3, 8, CUT_SANDSTONE);
+        this.fill(writer, 8, 1, 12, 8, 3, 12, CUT_SANDSTONE);
+        this.fill(writer, 12, 1, 12, 12, 3, 12, CUT_SANDSTONE);
+        this.fill(writer, 1, 1, 5, 4, 4, 11, SANDSTONE);
+        this.fill(writer, width - 5, 1, 5, width - 2, 4, 11, SANDSTONE);
+        this.fill(writer, 6, 7, 9, 6, 7, 11, SANDSTONE);
+        this.fill(writer, width - 7, 7, 9, width - 7, 7, 11, SANDSTONE);
+        this.fill(writer, 5, 5, 9, 5, 7, 11, CUT_SANDSTONE);
+        this.fill(writer, width - 6, 5, 9, width - 6, 7, 11, CUT_SANDSTONE);
+        this.put(writer, 5, 5, 10, AIR);
+        this.put(writer, 5, 6, 10, AIR);
+        this.put(writer, 6, 6, 10, AIR);
+        this.put(writer, width - 6, 5, 10, AIR);
+        this.put(writer, width - 6, 6, 10, AIR);
+        this.put(writer, width - 7, 6, 10, AIR);
+        this.fill(writer, 2, 4, 4, 2, 6, 4, AIR);
+        this.fill(writer, width - 3, 4, 4, width - 3, 6, 4, AIR);
+        this.put(writer, 2, 4, 5, north);
+        this.put(writer, 2, 3, 4, north);
+        this.put(writer, width - 3, 4, 5, north);
+        this.put(writer, width - 3, 3, 4, north);
+        this.fill(writer, 1, 1, 3, 2, 2, 3, SANDSTONE);
+        this.fill(writer, width - 3, 1, 3, width - 2, 2, 3, SANDSTONE);
+        this.put(writer, 1, 1, 2, SANDSTONE);
+        this.put(writer, width - 2, 1, 2, SANDSTONE);
+        this.put(writer, 1, 2, 2, SANDSTONE_SLAB);
+        this.put(writer, width - 2, 2, 2, SANDSTONE_SLAB);
+        this.put(writer, 2, 1, 2, west);
+        this.put(writer, width - 3, 1, 2, east);
+        this.fill(writer, 4, 3, 5, 4, 3, 17, SANDSTONE);
+        this.fill(writer, width - 5, 3, 5, width - 5, 3, 17, SANDSTONE);
+        this.fill(writer, 3, 1, 5, 4, 2, 16, AIR);
+        this.fill(writer, width - 6, 1, 5, width - 5, 2, 16, AIR);
+        for (let z = 5; z <= 17; z += 2) {
+            this.put(writer, 4, 1, z, CUT_SANDSTONE);
+            this.put(writer, 4, 2, z, CHISELED_SANDSTONE);
+            this.put(writer, width - 5, 1, z, CUT_SANDSTONE);
+            this.put(writer, width - 5, 2, z, CHISELED_SANDSTONE);
+        }
+
+        // The floor mosaic over the chamber.
+        for (const [x, z] of [
+            [10, 7],
+            [10, 8],
+            [9, 9],
+            [11, 9],
+            [8, 10],
+            [12, 10],
+            [7, 10],
+            [13, 10],
+            [9, 11],
+            [11, 11],
+            [10, 12],
+            [10, 13]
+        ] as const) {
+            this.put(writer, x, 0, z, ORANGE_TERRACOTTA);
+        }
+        this.put(writer, 10, 0, 10, BLUE_TERRACOTTA);
+
+        // The banded faces of the two towers, outward and to the front.
+        for (const x of [0, width - 1]) {
+            for (const [y, band] of TOWER_SIDE_BANDS) {
+                this.put(writer, x, y, 1, band[0]);
+                this.put(writer, x, y, 2, band[1]);
+                this.put(writer, x, y, 3, band[2]);
+            }
+        }
+        for (const x of [2, width - 3]) {
+            for (const [y, band] of TOWER_SIDE_BANDS) {
+                this.put(writer, x - 1, y, 0, band[0]);
+                this.put(writer, x, y, 0, band[1]);
+                this.put(writer, x + 1, y, 0, band[2]);
+            }
+        }
+        this.fill(writer, 8, 4, 0, 12, 6, 0, CUT_SANDSTONE);
+        this.put(writer, 8, 6, 0, AIR);
+        this.put(writer, 12, 6, 0, AIR);
+        this.put(writer, 9, 5, 0, ORANGE_TERRACOTTA);
+        this.put(writer, 10, 5, 0, CHISELED_SANDSTONE);
+        this.put(writer, 11, 5, 0, ORANGE_TERRACOTTA);
+
+        // The chamber: a shaft down from the mosaic, the pressure plate over the TNT, and the four
+        // alcoves a chest each.
+        this.fill(writer, 8, -14, 8, 12, -11, 12, CUT_SANDSTONE);
+        this.fill(writer, 8, -10, 8, 12, -10, 12, CHISELED_SANDSTONE);
+        this.fill(writer, 8, -9, 8, 12, -9, 12, CUT_SANDSTONE);
+        this.fill(writer, 8, -8, 8, 12, -1, 12, SANDSTONE);
+        this.fill(writer, 9, -11, 9, 11, -1, 11, AIR);
+        this.put(writer, 10, -11, 10, STONE_PRESSURE_PLATE);
+        this.generateBox(writer, 9, -13, 9, 11, -13, 11, TNT, AIR);
+        for (const [x, z, outX, outZ] of [
+            [8, 10, 7, 10],
+            [12, 10, 13, 10],
+            [10, 8, 10, 7],
+            [10, 12, 10, 13]
+        ] as const) {
+            this.put(writer, x, -11, z, AIR);
+            this.put(writer, x, -10, z, AIR);
+            this.put(writer, outX, -10, outZ, CHISELED_SANDSTONE);
+            this.put(writer, outX, -11, outZ, CUT_SANDSTONE);
+        }
+        // Java walks `Direction.Plane.HORIZONTAL` and steps two blocks along each direction's
+        // world step, read here as a local step, which is what Java's code does.
+        for (const direction of HORIZONTAL_DIRECTIONS) {
+            const [stepX, , stepZ] = DIRECTION_STEPS[direction];
+            this.createChest(writer, random, 10 + stepX * 2, -11, 10 + stepZ * 2, 'minecraft:chests/desert_pyramid');
+        }
+
+        const sand = this.addCellar(writer, writer.regionRandom ?? random);
+        this.placeSuspiciousSand(writer, sand);
     }
 
-    /** The entrance between the towers, with the chiseled sandstone frame around the doorway. */
-    private placeEntrance(writer: StructureWriter, width: number): void {
-        this.fill(writer, 8, 0, 0, 12, 4, 4, SANDSTONE);
-        this.fill(writer, 9, 1, 0, 11, 3, 4, CAVE_AIR);
-        this.put(writer, 9, 1, 1, CHISELED_SANDSTONE);
-        this.put(writer, 9, 2, 1, CUT_SANDSTONE);
-        this.put(writer, 9, 3, 1, CHISELED_SANDSTONE);
-        this.put(writer, 10, 3, 1, CUT_SANDSTONE);
-        this.put(writer, 11, 3, 1, CHISELED_SANDSTONE);
-        this.put(writer, 11, 2, 1, CUT_SANDSTONE);
-        this.put(writer, 11, 1, 1, CHISELED_SANDSTONE);
+    /**
+     * Java's `DesertPyramidPiece.addCellar`: the stairs down from the east gallery and the
+     * cellar under it.
+     *
+     * @returns The cellar's sand, as Java's `afterPlace` reads it: the positions that may turn
+     *   suspicious, and the one in the roof that always does.
+     *
+     * @javaSource DesertPyramidPiece.addCellar
+     */
+    private addCellar(
+        writer: StructureWriter,
+        regionRandom: RandomSource
+    ): {
+        readonly positions: Array<readonly [number, number, number]>;
+        readonly roof: readonly [number, number, number];
+    } {
+        const [cx, cy, cz] = DESERT_CELLAR;
 
-        // The two corridors that run from the entrance to the inner room.
-        this.fill(writer, 4, 1, 1, 8, 3, 3, SANDSTONE);
-        this.fill(writer, 4, 1, 2, 8, 2, 2, CAVE_AIR);
-        this.fill(writer, width - 9, 1, 1, width - 5, 3, 3, SANDSTONE);
-        this.fill(writer, width - 9, 1, 2, width - 5, 2, 2, CAVE_AIR);
+        // `addCellarStairs`: Java's default stair turned a quarter counterclockwise.
+        const down = stairs(SANDSTONE_STAIRS, 'west');
+        this.put(writer, 13, -1, 17, down);
+        this.put(writer, 14, -2, 17, down);
+        this.put(writer, 15, -3, 17, down);
+        const flip = regionRandom.nextBoolean();
+        for (let dx = -4; dx <= 0; dx++) this.put(writer, cx + dx, cy + 4, cz + 4, SAND);
+        this.put(writer, cx - 2, cy + 3, cz + 4, SAND);
+        this.put(writer, cx - 1, cy + 3, cz + 4, flip ? SAND : SANDSTONE);
+        this.put(writer, cx, cy + 3, cz + 4, flip ? SANDSTONE : SAND);
+        this.put(writer, cx - 1, cy + 2, cz + 4, SAND);
+        this.put(writer, cx, cy + 2, cz + 4, SANDSTONE);
+        this.put(writer, cx, cy + 1, cz + 4, SAND);
+
+        // `addCellarRoom`: three rings of wall, cut into what stands and not into open air.
+        for (const [y, state] of [
+            [cy + 1, CUT_SANDSTONE],
+            [cy + 2, CHISELED_SANDSTONE],
+            [-1, CUT_SANDSTONE]
+        ] as const) {
+            this.generateBox(writer, cx - 3, y, cz - 3, cx - 3, y, cz + 2, state, state, true);
+            this.generateBox(writer, cx + 3, y, cz - 3, cx + 3, y, cz + 2, state, state, true);
+            this.generateBox(writer, cx - 3, y, cz - 3, cx + 3, y, cz - 2, state, state, true);
+            this.generateBox(writer, cx - 3, y, cz + 3, cx + 3, y, cz + 3, state, state, true);
+        }
+
+        const positions: Array<readonly [number, number, number]> = [];
+        const sandAt = (x: number, y: number, z: number): void => {
+            positions.push([this.worldX(x, z), this.worldY(y), this.worldZ(x, z)]);
+        };
+        for (let y = cy + 1; y <= cy + 3; y++) {
+            for (let x = cx - 2; x <= cx + 2; x++) {
+                for (let z = cz - 2; z <= cz + 2; z++) sandAt(x, y, z);
+            }
+        }
+
+        const roof = this.placeCollapsedRoof(writer, regionRandom, cx - 2, cy + 4, cz - 2, cx + 2, cz + 2);
+
+        this.put(writer, cx, cy, cz, BLUE_TERRACOTTA);
+        for (const [dx, dz] of [
+            [1, -1],
+            [1, 1],
+            [-1, -1],
+            [-1, 1],
+            [2, 0],
+            [-2, 0],
+            [0, 2],
+            [0, -2]
+        ] as const) {
+            this.put(writer, cx + dx, cy, cz + dz, ORANGE_TERRACOTTA);
+        }
+        this.put(writer, cx + 3, cy, cz, ORANGE_TERRACOTTA);
+        sandAt(cx + 3, cy + 1, cz);
+        sandAt(cx + 3, cy + 2, cz);
+        this.put(writer, cx + 4, cy + 1, cz, CUT_SANDSTONE);
+        this.put(writer, cx + 4, cy + 2, cz, CHISELED_SANDSTONE);
+        this.put(writer, cx - 3, cy, cz, ORANGE_TERRACOTTA);
+        sandAt(cx - 3, cy + 1, cz);
+        sandAt(cx - 3, cy + 2, cz);
+        this.put(writer, cx - 4, cy + 1, cz, CUT_SANDSTONE);
+        this.put(writer, cx - 4, cy + 2, cz, CHISELED_SANDSTONE);
+        this.put(writer, cx, cy, cz + 3, ORANGE_TERRACOTTA);
+        sandAt(cx, cy + 1, cz + 3);
+        sandAt(cx, cy + 2, cz + 3);
+        this.put(writer, cx, cy, cz - 3, ORANGE_TERRACOTTA);
+        sandAt(cx, cy + 1, cz - 3);
+        sandAt(cx, cy + 2, cz - 3);
+        this.put(writer, cx, cy + 1, cz - 4, CUT_SANDSTONE);
+        this.put(writer, cx, -2, cz - 4, CHISELED_SANDSTONE);
+        return { positions, roof };
     }
 
-    /** The floor pattern over the chamber: an orange border, a blue square, an orange middle. */
-    private placeMosaic(writer: StructureWriter): void {
-        this.fill(writer, 8, 0, 8, 12, 0, 12, ORANGE_TERRACOTTA);
-        this.fill(writer, 9, 0, 9, 11, 0, 11, BLUE_TERRACOTTA);
-        this.put(writer, 10, 0, 10, ORANGE_TERRACOTTA);
+    /**
+     * Java's `DesertPyramidPiece.placeCollapsedRoof`: the roof over the cellar, a third of it
+     * sandstone and the rest sand, drawn from the chunk's region random, and one block of it
+     * picked from the world seed to turn suspicious.
+     *
+     * @returns The world position of the picked block.
+     *
+     * @javaSource DesertPyramidPiece.placeCollapsedRoof
+     */
+    private placeCollapsedRoof(
+        writer: StructureWriter,
+        regionRandom: RandomSource,
+        x1: number,
+        y: number,
+        z1: number,
+        x2: number,
+        z2: number
+    ): readonly [number, number, number] {
+        for (let x = x1; x <= x2; x++) {
+            for (let z = z1; z <= z2; z++) {
+                this.put(writer, x, y, z, regionRandom.nextFloat() < 0.33 ? SANDSTONE : SAND);
+            }
+        }
+        const pick = worldPositionalRandom(writer.seed ?? 0n, this.worldX(x1, z1), this.worldY(y), this.worldZ(x1, z1));
+        const x = x1 + pick.nextInt(x2 - x1 + 1);
+        const z = z1 + pick.nextInt(z2 - z1 + 1);
+        return [this.worldX(x, z), this.worldY(y), this.worldZ(x, z)];
     }
 
-    /** The sealed chamber: four chests in the corners, a pressure plate over nine TNT. */
-    private placeChamber(writer: StructureWriter): void {
-        this.fill(writer, 8, -15, 8, 12, -10, 12, SANDSTONE);
-        this.fill(writer, 9, -12, 9, 11, -11, 11, CAVE_AIR);
-        this.fill(writer, 9, -14, 9, 11, -14, 11, TNT);
-        this.put(writer, 10, -13, 10, BLUE_TERRACOTTA);
-        this.put(writer, 10, -12, 10, STONE_PRESSURE_PLATE);
+    /**
+     * Java's `DesertPyramidStructure.afterPlace`: the roof's picked block and five to seven of
+     * the cellar's sand turn suspicious, the rest stay sand. The order is the positions sorted
+     * and shuffled from the world seed at the pyramid's center, so it is the same in every chunk.
+     *
+     * @javaSource DesertPyramidStructure.afterPlace
+     */
+    private placeSuspiciousSand(
+        writer: StructureWriter,
+        sand: {
+            readonly positions: ReadonlyArray<readonly [number, number, number]>;
+            readonly roof: readonly [number, number, number];
+        }
+    ): void {
+        const suspicious = ([x, y, z]: readonly [number, number, number]): void => {
+            if (!writer.setBlock(x, y, z, SUSPICIOUS_SAND)) return;
+            writer.setBlockEntity(x, y, z, {
+                id: 'minecraft:brushable_block',
+                lootTable: 'minecraft:archaeology/desert_pyramid'
+            });
+        };
+        suspicious(sand.roof);
 
-        for (const [x, z] of DESERT_CHAMBER_CHESTS) this.chest(writer, x, -12, z, 'minecraft:chests/desert_pyramid');
+        // Java's `SortedArraySet` under `Vec3i.compareTo`: by y, then z, then x, each once.
+        const byKey = new Map(sand.positions.map((position) => [position.join(','), position] as const));
+        const sorted = [...byKey.values()].sort((a, b) => a[1] - b[1] || a[2] - b[2] || a[0] - b[0]);
+        const random = worldPositionalRandom(writer.seed ?? 0n, ...boxCenter(this.boundingBox));
+        const order = shuffled(sorted, random);
+        let remaining = Math.min(sorted.length, 5 + random.nextInt(3));
+        for (const position of order) {
+            if (remaining > 0) {
+                remaining--;
+                suspicious(position);
+            } else {
+                writer.setBlock(position[0], position[1], position[2], SAND);
+            }
+        }
     }
 }
 
@@ -614,30 +940,27 @@ const JUNGLE_TEMPLE = { width: 12, height: 10, depth: 15 } as const;
  */
 const mossStone = (random: RandomSource): BlockState => (random.nextFloat() < 0.4 ? COBBLESTONE : MOSSY_COBBLESTONE);
 
-/** The four corner spires of the temple roof. */
-const JUNGLE_TEMPLE_SPIRES: readonly (readonly [number, number])[] = [
-    [2, 2],
-    [9, 2],
-    [2, 12],
-    [9, 12]
-];
+const tripwireHook = (facing: PieceFacing): BlockState =>
+    block('minecraft:tripwire_hook', { facing, attached: 'true' });
 
-/** The four studs that sit one layer under the roof's ridge. */
-const JUNGLE_TEMPLE_STUDS: readonly (readonly [number, number])[] = [
-    [4, 4],
-    [7, 4],
-    [4, 10],
-    [7, 10]
-];
+/** A tripwire running along an axis, attached to its hooks. */
+const tripwire = (along: 'x' | 'z'): BlockState =>
+    block(
+        'minecraft:tripwire',
+        along === 'x'
+            ? { east: 'true', west: 'true', attached: 'true' }
+            : { north: 'true', south: 'true', attached: 'true' }
+    );
+
+/** Redstone dust connected to the named sides, the way Java's `setValue` chain spells it. */
+const redstone = (sides: Readonly<Partial<Record<PieceFacing, 'side' | 'up'>>>): BlockState =>
+    block('minecraft:redstone_wire', sides);
 
 /**
- * Java's `JungleTemplePiece`.
+ * Java's `JungleTemplePiece`, block for block: the stepped temple, the stairs down, the two arrow
+ * traps with their dispensers and the lever puzzle that opens onto the hidden chest.
  *
- * The shell boxes are Java's: the sunken base, the two floors, the pillared facade, the stepped
- * roof and the cobblestone stairs on top. The basement is a reconstruction. It keeps the two
- * arrow traps, each a tripwire run between two hooks wired to a dispenser, the three-lever
- * puzzle and the two chests, but the redstone is wired by hand rather than copied from Java's
- * `postProcess`, so the puzzle is a likeness and not a working circuit.
+ * @javaSource JungleTemplePiece.postProcess
  */
 class JungleTemplePiece extends ScatteredPiece {
     public constructor(boundingBox: BoundingBox, facing: PieceFacing) {
@@ -645,124 +968,152 @@ class JungleTemplePiece extends ScatteredPiece {
     }
 
     public place(writer: StructureWriter, random: RandomSource): void {
-        this.placeShell(writer, random);
-        this.placeRoof(writer, random);
-        this.placeBasement(writer, random);
-        this.placeTraps(writer);
-        this.placePuzzle(writer);
-    }
+        const moss = (x1: number, y1: number, z1: number, x2: number, y2: number, z2: number): void =>
+            this.fillSelected(writer, random, x1, y1, z1, x2, y2, z2, mossStone);
+        const air = (x1: number, y1: number, z1: number, x2: number, y2: number, z2: number): void =>
+            this.fill(writer, x1, y1, z1, x2, y2, z2, AIR);
 
-    /** The base, the two floors and the walls, all drawn from the moss selector. */
-    private placeShell(writer: StructureWriter, random: RandomSource): void {
-        this.fillSelected(writer, random, 0, -4, 0, 11, 0, 14, mossStone);
-        this.fillSelected(writer, random, 2, 1, 2, 9, 2, 2, mossStone);
-        this.fillSelected(writer, random, 2, 1, 12, 9, 2, 12, mossStone);
-        this.fillSelected(writer, random, 2, 1, 3, 2, 2, 11, mossStone);
-        this.fillSelected(writer, random, 9, 1, 3, 9, 2, 11, mossStone);
-        this.fillSelected(writer, random, 1, 3, 1, 10, 6, 1, mossStone);
-        this.fillSelected(writer, random, 1, 3, 13, 10, 6, 13, mossStone);
-        this.fillSelected(writer, random, 1, 3, 2, 1, 6, 12, mossStone);
-        this.fillSelected(writer, random, 10, 3, 2, 10, 6, 12, mossStone);
-        this.fillSelected(writer, random, 2, 3, 2, 9, 3, 12, mossStone);
-        this.fillSelected(writer, random, 2, 6, 2, 9, 6, 12, mossStone);
+        moss(0, -4, 0, JUNGLE_TEMPLE.width - 1, 0, JUNGLE_TEMPLE.depth - 1);
+        moss(2, 1, 2, 9, 2, 2);
+        moss(2, 1, 12, 9, 2, 12);
+        moss(2, 1, 3, 2, 2, 11);
+        moss(9, 1, 3, 9, 2, 11);
+        moss(1, 3, 1, 10, 6, 1);
+        moss(1, 3, 13, 10, 6, 13);
+        moss(1, 3, 2, 1, 6, 12);
+        moss(10, 3, 2, 10, 6, 12);
+        moss(2, 3, 2, 9, 3, 12);
+        moss(2, 6, 2, 9, 6, 12);
+        moss(3, 7, 3, 8, 7, 11);
+        moss(4, 8, 4, 7, 8, 10);
+        air(3, 1, 3, 8, 2, 11);
+        air(4, 3, 6, 7, 3, 9);
+        air(2, 4, 2, 9, 5, 12);
+        air(4, 6, 5, 7, 6, 9);
+        air(5, 7, 6, 6, 7, 8);
+        air(5, 1, 2, 6, 2, 2);
+        air(5, 2, 12, 6, 2, 12);
+        air(5, 5, 1, 6, 5, 1);
+        air(5, 5, 13, 6, 5, 13);
+        this.put(writer, 1, 5, 5, AIR);
+        this.put(writer, 10, 5, 5, AIR);
+        this.put(writer, 1, 5, 9, AIR);
+        this.put(writer, 10, 5, 9, AIR);
 
-        this.fill(writer, 3, 1, 3, 8, 2, 11, CAVE_AIR);
-        this.fill(writer, 4, 3, 6, 7, 3, 9, CAVE_AIR);
-        this.fill(writer, 2, 4, 2, 9, 5, 12, CAVE_AIR);
-        this.fill(writer, 4, 6, 5, 7, 6, 9, CAVE_AIR);
-        this.fill(writer, 5, 1, 2, 6, 2, 2, CAVE_AIR);
-        this.fill(writer, 5, 2, 12, 6, 2, 12, CAVE_AIR);
-        this.fill(writer, 5, 5, 1, 6, 5, 1, CAVE_AIR);
-        this.fill(writer, 5, 5, 13, 6, 5, 13, CAVE_AIR);
-        this.put(writer, 1, 5, 5, CAVE_AIR);
-        this.put(writer, 10, 5, 5, CAVE_AIR);
-        this.put(writer, 1, 5, 9, CAVE_AIR);
-        this.put(writer, 10, 5, 9, CAVE_AIR);
-
-        // The pillars on the front and back faces, and the ones along the two sides.
         for (const z of [0, 14]) {
-            for (const x of [2, 4, 7, 9]) this.fillSelected(writer, random, x, 4, z, x, 5, z, mossStone);
+            for (const x of [2, 4, 7, 9]) moss(x, 4, z, x, 5, z);
         }
-        this.fillSelected(writer, random, 5, 6, 0, 6, 6, 0, mossStone);
-
+        moss(5, 6, 0, 6, 6, 0);
         for (const x of [0, 11]) {
-            for (let z = 2; z <= 12; z += 2) this.fillSelected(writer, random, x, 4, z, x, 5, z, mossStone);
-            this.fillSelected(writer, random, x, 6, 5, x, 6, 5, mossStone);
-            this.fillSelected(writer, random, x, 6, 9, x, 6, 9, mossStone);
+            for (let z = 2; z <= 12; z += 2) moss(x, 4, z, x, 5, z);
+            moss(x, 6, 5, x, 6, 5);
+            moss(x, 6, 9, x, 6, 9);
         }
-    }
+        moss(2, 7, 2, 2, 9, 2);
+        moss(9, 7, 2, 9, 9, 2);
+        moss(2, 7, 12, 2, 9, 12);
+        moss(9, 7, 12, 9, 9, 12);
+        moss(4, 9, 4, 4, 9, 4);
+        moss(7, 9, 4, 7, 9, 4);
+        moss(4, 9, 10, 4, 9, 10);
+        moss(7, 9, 10, 7, 9, 10);
+        moss(5, 9, 7, 6, 9, 7);
 
-    /** The stepped roof and the four corner spires. */
-    private placeRoof(writer: StructureWriter, random: RandomSource): void {
-        this.fillSelected(writer, random, 3, 7, 3, 8, 7, 11, mossStone);
-        this.fillSelected(writer, random, 4, 8, 4, 7, 8, 10, mossStone);
-        this.fill(writer, 5, 7, 6, 6, 7, 8, CAVE_AIR);
+        const east = stairs(COBBLESTONE_STAIRS, 'east');
+        const west = stairs(COBBLESTONE_STAIRS, 'west');
+        const south = stairs(COBBLESTONE_STAIRS, 'south');
+        const north = stairs(COBBLESTONE_STAIRS, 'north');
+        this.put(writer, 5, 9, 6, north);
+        this.put(writer, 6, 9, 6, north);
+        this.put(writer, 5, 9, 8, south);
+        this.put(writer, 6, 9, 8, south);
+        for (let x = 4; x <= 7; x++) this.put(writer, x, 0, 0, north);
+        this.put(writer, 4, 1, 8, north);
+        this.put(writer, 4, 2, 9, north);
+        this.put(writer, 4, 3, 10, north);
+        this.put(writer, 7, 1, 8, north);
+        this.put(writer, 7, 2, 9, north);
+        this.put(writer, 7, 3, 10, north);
+        moss(4, 1, 9, 4, 1, 9);
+        moss(7, 1, 9, 7, 1, 9);
+        moss(4, 1, 10, 7, 2, 10);
+        moss(5, 4, 5, 6, 4, 5);
+        this.put(writer, 4, 4, 5, east);
+        this.put(writer, 7, 4, 5, west);
 
-        for (const [x, z] of JUNGLE_TEMPLE_SPIRES) this.fillSelected(writer, random, x, 7, z, x, 9, z, mossStone);
-        for (const [x, z] of JUNGLE_TEMPLE_STUDS) this.fillSelected(writer, random, x, 9, z, x, 9, z, mossStone);
-
-        this.fillSelected(writer, random, 5, 9, 7, 6, 9, 7, mossStone);
-        const east = block('minecraft:cobblestone_stairs', { facing: 'east' });
-        const west = block('minecraft:cobblestone_stairs', { facing: 'west' });
-        this.put(writer, 5, 9, 6, west);
-        this.put(writer, 6, 9, 6, west);
-        this.put(writer, 5, 9, 8, east);
-        this.put(writer, 6, 9, 8, east);
-    }
-
-    /** The corridors under the temple, cut out of the base slab. */
-    private placeBasement(writer: StructureWriter, random: RandomSource): void {
-        this.fill(writer, 1, -3, 12, 10, -1, 13, CAVE_AIR);
-        this.fill(writer, 1, -3, 1, 3, -1, 13, CAVE_AIR);
-        this.fill(writer, 1, -3, 1, 9, -1, 5, CAVE_AIR);
-
-        for (let z = 1; z <= 13; z += 2) this.fillSelected(writer, random, 1, -3, z, 1, -2, z, mossStone);
-        for (let z = 2; z <= 12; z += 2) this.fillSelected(writer, random, 1, -1, z, 3, -1, z, mossStone);
-
-        this.fillSelected(writer, random, 2, -2, 1, 5, -2, 1, mossStone);
-        this.fillSelected(writer, random, 7, -2, 1, 9, -2, 1, mossStone);
-        this.fillSelected(writer, random, 6, -3, 1, 6, -3, 1, mossStone);
-        this.fillSelected(writer, random, 6, -1, 1, 6, -1, 1, mossStone);
-
-        // The staircase from the ground floor down into the basement.
-        const stairs = block('minecraft:cobblestone_stairs', { facing: 'north' });
-        for (let step = 0; step < 3; step++) this.put(writer, 8, -1 - step, 11 - step, stairs);
-    }
-
-    /** The two arrow traps: a tripwire between two hooks, wired to a dispenser in the wall. */
-    private placeTraps(writer: StructureWriter): void {
-        const dispenserLoot = 'minecraft:chests/jungle_temple_dispenser';
-
-        // The west corridor, tripped by walking along it.
-        this.put(writer, 1, -3, 8, block('minecraft:tripwire_hook', { facing: 'east', attached: 'true' }));
-        this.put(writer, 4, -3, 8, block('minecraft:tripwire_hook', { facing: 'west', attached: 'true' }));
-        for (const x of [2, 3]) {
-            this.put(writer, x, -3, 8, block('minecraft:tripwire', { attached: 'true', east: 'true', west: 'true' }));
+        // The stairs down into the basement, and the basement's corridors.
+        for (let step = 0; step < 4; step++) {
+            this.put(writer, 5, -step, 6 + step, south);
+            this.put(writer, 6, -step, 6 + step, south);
+            air(5, -step, 7 + step, 6, -step, 9 + step);
         }
-        this.put(writer, 0, -3, 8, REDSTONE_WIRE);
-        this.dispenser(writer, 0, -2, 8, 'east', dispenserLoot);
+        air(1, -3, 12, 10, -1, 13);
+        air(1, -3, 1, 3, -1, 13);
+        air(1, -3, 1, 9, -1, 5);
+        for (let z = 1; z <= 13; z += 2) moss(1, -3, z, 1, -2, z);
+        for (let z = 2; z <= 12; z += 2) moss(1, -1, z, 3, -1, z);
+        moss(2, -2, 1, 5, -2, 1);
+        moss(7, -2, 1, 9, -2, 1);
+        moss(6, -3, 1, 6, -3, 1);
+        moss(6, -1, 1, 6, -1, 1);
 
-        // The north corridor, which runs across the first one.
-        this.put(writer, 7, -3, 1, block('minecraft:tripwire_hook', { facing: 'south', attached: 'true' }));
-        this.put(writer, 7, -3, 5, block('minecraft:tripwire_hook', { facing: 'north', attached: 'true' }));
-        for (const z of [2, 3, 4]) {
-            this.put(writer, 7, -3, z, block('minecraft:tripwire', { attached: 'true', north: 'true', south: 'true' }));
+        // The first arrow trap: a tripwire across the west corridor, wired to a dispenser.
+        this.put(writer, 1, -3, 8, tripwireHook('east'));
+        this.put(writer, 4, -3, 8, tripwireHook('west'));
+        this.put(writer, 2, -3, 8, tripwire('x'));
+        this.put(writer, 3, -3, 8, tripwire('x'));
+        const alongZ = redstone({ north: 'side', south: 'side' });
+        for (let z = 7; z >= 2; z--) this.put(writer, 5, -3, z, alongZ);
+        this.put(writer, 5, -3, 1, redstone({ north: 'side', west: 'side' }));
+        this.put(writer, 4, -3, 1, redstone({ east: 'side', west: 'side' }));
+        this.put(writer, 3, -3, 1, MOSSY_COBBLESTONE);
+        this.createDispenser(writer, random, 3, -2, 1, 'north', 'minecraft:chests/jungle_temple_dispenser');
+        this.put(writer, 3, -2, 2, block('minecraft:vine', { south: 'true' }));
+
+        // The second arrow trap, along the north corridor.
+        this.put(writer, 7, -3, 1, tripwireHook('north'));
+        this.put(writer, 7, -3, 5, tripwireHook('south'));
+        for (let z = 2; z <= 4; z++) this.put(writer, 7, -3, z, tripwire('z'));
+        this.put(writer, 8, -3, 6, redstone({ east: 'side', west: 'side' }));
+        this.put(writer, 9, -3, 6, redstone({ west: 'side', south: 'side' }));
+        this.put(writer, 9, -3, 5, redstone({ north: 'side', south: 'up' }));
+        this.put(writer, 9, -3, 4, MOSSY_COBBLESTONE);
+        this.put(writer, 9, -2, 4, alongZ);
+        this.createDispenser(writer, random, 9, -2, 3, 'west', 'minecraft:chests/jungle_temple_dispenser');
+        this.put(writer, 8, -1, 3, block('minecraft:vine', { east: 'true' }));
+        this.put(writer, 8, -2, 3, block('minecraft:vine', { east: 'true' }));
+        this.createChest(writer, random, 8, -3, 3, 'minecraft:chests/jungle_temple');
+        for (const [x, y, z] of [
+            [9, -3, 2],
+            [8, -3, 1],
+            [4, -3, 5],
+            [5, -2, 5],
+            [5, -1, 5],
+            [6, -3, 5],
+            [7, -2, 5],
+            [7, -1, 5],
+            [8, -3, 5]
+        ] as const) {
+            this.put(writer, x, y, z, MOSSY_COBBLESTONE);
         }
-        this.put(writer, 8, -3, 3, REDSTONE_WIRE);
-        this.dispenser(writer, 9, -2, 3, 'west', dispenserLoot);
+        moss(9, -1, 1, 9, -1, 5);
 
-        this.chest(writer, 2, -3, 10, 'minecraft:chests/jungle_temple');
-    }
-
-    /** The three levers and the pistons they drive, with the hidden chest behind them. */
-    private placePuzzle(writer: StructureWriter): void {
-        const lever = block('minecraft:lever', { face: 'wall', facing: 'south', powered: 'false' });
-        for (const x of [8, 9, 10]) this.put(writer, x, -2, 12, lever);
-
-        const piston = block('minecraft:sticky_piston', { facing: 'up', extended: 'false' });
-        for (const x of [8, 9, 10]) this.put(writer, x, -3, 11, piston);
-
-        this.chest(writer, 9, -3, 13, 'minecraft:chests/jungle_temple');
+        // The lever puzzle: three levers drive the sticky pistons that open the hidden chest.
+        air(8, -3, 8, 10, -1, 10);
+        for (let x = 8; x <= 10; x++) this.put(writer, x, -2, 11, CHISELED_STONE_BRICKS);
+        const lever = block('minecraft:lever', { facing: 'north', face: 'wall' });
+        for (let x = 8; x <= 10; x++) this.put(writer, x, -2, 12, lever);
+        moss(8, -3, 8, 8, -3, 10);
+        moss(10, -3, 8, 10, -3, 10);
+        this.put(writer, 10, -2, 9, MOSSY_COBBLESTONE);
+        this.put(writer, 8, -2, 9, alongZ);
+        this.put(writer, 8, -2, 10, alongZ);
+        this.put(writer, 10, -1, 9, redstone({ north: 'side', south: 'side', east: 'side', west: 'side' }));
+        this.put(writer, 9, -2, 8, block('minecraft:sticky_piston', { facing: 'up' }));
+        this.put(writer, 10, -2, 8, block('minecraft:sticky_piston', { facing: 'west' }));
+        this.put(writer, 10, -1, 8, block('minecraft:sticky_piston', { facing: 'west' }));
+        this.put(writer, 10, -2, 10, block('minecraft:repeater', { facing: 'north' }));
+        this.createChest(writer, random, 9, -3, 10, 'minecraft:chests/jungle_temple');
     }
 }
 
