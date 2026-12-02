@@ -4,7 +4,8 @@ import {
     DURATION_BUCKET_BOUNDS_MS,
     GenerationStatsRecorder,
     mergeGenerationStats,
-    shareLongerThan
+    shareLongerThan,
+    workerSampleFields
 } from './GenerationStats';
 
 const sample = (over: Partial<Parameters<GenerationStatsRecorder['record']>[0]> = {}) => ({
@@ -80,5 +81,21 @@ describe('GenerationStatsRecorder', () => {
         expect(full.tasks).toBe(2);
         expect(full.turnaround.maxMs).toBe(40);
         expect(full.turnaround.totalMs).toBe(43);
+    });
+
+    it('counts the tasks whose worker ran without its native kernel, and merges the count', () => {
+        const left = new GenerationStatsRecorder();
+        const right = new GenerationStatsRecorder();
+        left.record(sample(workerSampleFields({ wallUs: 1000, cpuUs: 900, nativeKernel: false })));
+        left.record(sample(workerSampleFields({ wallUs: 1000, cpuUs: 900, nativeKernel: true })));
+        // A worker that does not say counts as neither.
+        left.record(sample(workerSampleFields({ wallUs: 1000, cpuUs: 900 })));
+        left.record(sample(workerSampleFields(undefined)));
+        right.record(sample(workerSampleFields({ wallUs: 1000, cpuUs: 900, nativeKernel: false })));
+
+        expect(left.snapshot().byTask[0]!.withoutNativeKernel).toBe(1);
+        expect(left.snapshot().byTask[0]!.workerCpu.totalMs).toBe(2.7);
+        const merged = mergeGenerationStats([left.snapshot(), right.snapshot()]);
+        expect(merged.byTask[0]!.withoutNativeKernel).toBe(2);
     });
 });

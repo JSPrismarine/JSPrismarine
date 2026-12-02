@@ -26,7 +26,7 @@ import {
     workerExecArgv
 } from './GenerationPool';
 import type { GenerationStatsSnapshot } from './GenerationStats';
-import { GenerationStatsRecorder } from './GenerationStats';
+import { GenerationStatsRecorder, workerSampleFields } from './GenerationStats';
 import type { GenerationTransport } from './GenerationTransport';
 import type { HostCommand, HostEvent } from './hostProtocol';
 import { encodeShared } from './hostProtocol';
@@ -421,12 +421,7 @@ export class HostedGenerationPool implements GenerationTransport {
                 // The host's own backlog is inside the turnaround; the host does not report it.
                 backlogWaitMs: 0,
                 turnaroundMs,
-                ...(event.result.workerStats === undefined
-                    ? {}
-                    : {
-                          workerWallMs: event.result.workerStats.wallUs / 1000,
-                          workerCpuMs: event.result.workerStats.cpuUs / 1000
-                      })
+                ...workerSampleFields(event.result.workerStats)
             });
             // The host kept the result under this key before it posted it.
             if (entry.task.keepResult !== undefined) this.held.put(entry.task.keepResult.key, true);

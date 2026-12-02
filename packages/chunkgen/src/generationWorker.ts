@@ -30,6 +30,7 @@ import type {
     WorkerPipeline,
     WorkerPipelineFactory
 } from './GenerationPool';
+import type { WorkerTaskStats } from './GenerationStats';
 import { ChunkgenErrors } from '@jsprismarine/errors/chunkgen';
 
 /** Raised when the module the pool named is not a pipeline module. */
@@ -111,11 +112,13 @@ export default async function runGenerationTask(task: GenerationTask): Promise<G
     // which the main thread cannot see, and `threadCpuUsage` is one cheap call.
     const startedWall = performance.now();
     const startedCpu = process.threadCpuUsage();
-    const result = await (await pipeline).run(task);
+    const loaded = await pipeline;
+    const result = await loaded.run(task);
     const taskCpu = process.threadCpuUsage(startedCpu);
-    const workerStats = {
+    const workerStats: WorkerTaskStats = {
         wallUs: Math.round((performance.now() - startedWall) * 1000),
-        cpuUs: taskCpu.user + taskCpu.system
+        cpuUs: taskCpu.user + taskCpu.system,
+        ...(loaded.nativeKernel === undefined ? {} : { nativeKernel: loaded.nativeKernel })
     };
 
     if (

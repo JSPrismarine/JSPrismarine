@@ -84,7 +84,8 @@ const poolEntry = (cpuMs: number): GenerationTaskStats => ({
     backlogWait: duration(0),
     turnaround: duration(cpuMs),
     workerWall: duration(cpuMs),
-    workerCpu: duration(cpuMs)
+    workerCpu: duration(cpuMs),
+    withoutNativeKernel: 0
 });
 
 describe('preload arms', () => {

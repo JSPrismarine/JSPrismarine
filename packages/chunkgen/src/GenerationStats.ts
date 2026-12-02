@@ -45,6 +45,11 @@ export interface GenerationTaskStats {
     readonly workerWall: DurationSummary;
     /** Thread CPU time inside the worker, in the same sense as {@link workerWall}. */
     readonly workerCpu: DurationSummary;
+    /**
+     * Tasks whose worker said its pipeline's native kernel was not loaded, so the task ran the
+     * slower fallback the kernel replaces. A task whose worker did not say is not counted.
+     */
+    readonly withoutNativeKernel: number;
 }
 
 /** A point-in-time copy of everything a pool recorded. */
@@ -62,13 +67,34 @@ export interface GenerationTaskSample {
     /** Absent when the worker did not say, which is every runner that predates the field. */
     readonly workerWallMs?: number;
     readonly workerCpuMs?: number;
+    /** Whether the worker's pipeline had its native kernel loaded; absent when it did not say. */
+    readonly nativeKernel?: boolean;
 }
 
 /** What a worker reports about one task it ran, in microseconds. */
 export interface WorkerTaskStats {
     readonly wallUs: number;
     readonly cpuUs: number;
+    /** `WorkerPipeline.nativeKernel` of the pipeline that ran the task, when it has one. */
+    readonly nativeKernel?: boolean;
 }
+
+/**
+ * The fields of a {@link GenerationTaskSample} a worker's report supplies, for a pool to spread
+ * into the sample it records. Empty when the worker sent no report.
+ * @param stats - What the worker reported, if anything.
+ * @returns The worker's wall and CPU time in milliseconds, and its native kernel state.
+ */
+export const workerSampleFields = (
+    stats: WorkerTaskStats | undefined
+): Pick<GenerationTaskSample, 'workerWallMs' | 'workerCpuMs' | 'nativeKernel'> =>
+    stats === undefined
+        ? {}
+        : {
+              workerWallMs: stats.wallUs / 1000,
+              workerCpuMs: stats.cpuUs / 1000,
+              ...(stats.nativeKernel === undefined ? {} : { nativeKernel: stats.nativeKernel })
+          };
 
 interface MutableDuration {
     count: number;
@@ -102,6 +128,7 @@ interface MutableTaskStats {
     turnaround: MutableDuration;
     workerWall: MutableDuration;
     workerCpu: MutableDuration;
+    withoutNativeKernel: number;
 }
 
 /** Records settled tasks by status and priority band. */
@@ -121,7 +148,8 @@ export class GenerationStatsRecorder {
                 backlogWait: emptyDuration(),
                 turnaround: emptyDuration(),
                 workerWall: emptyDuration(),
-                workerCpu: emptyDuration()
+                workerCpu: emptyDuration(),
+                withoutNativeKernel: 0
             };
             this.byKey.set(key, entry);
         }
@@ -132,6 +160,7 @@ export class GenerationStatsRecorder {
         addDuration(entry.turnaround, sample.turnaroundMs);
         if (sample.workerWallMs !== undefined) addDuration(entry.workerWall, sample.workerWallMs);
         if (sample.workerCpuMs !== undefined) addDuration(entry.workerCpu, sample.workerCpuMs);
+        if (sample.nativeKernel === false) entry.withoutNativeKernel++;
     }
 
     /** Copies the current figures, leaving the recorder running. */
@@ -147,7 +176,8 @@ export class GenerationStatsRecorder {
                 backlogWait: copy(entry.backlogWait),
                 turnaround: copy(entry.turnaround),
                 workerWall: copy(entry.workerWall),
-                workerCpu: copy(entry.workerCpu)
+                workerCpu: copy(entry.workerCpu),
+                withoutNativeKernel: entry.withoutNativeKernel
             }))
         };
     }
@@ -184,7 +214,8 @@ export const mergeGenerationStats = (snapshots: readonly GenerationStatsSnapshot
                           backlogWait: mergeDuration(existing.backlogWait, entry.backlogWait),
                           turnaround: mergeDuration(existing.turnaround, entry.turnaround),
                           workerWall: mergeDuration(existing.workerWall, entry.workerWall),
-                          workerCpu: mergeDuration(existing.workerCpu, entry.workerCpu)
+                          workerCpu: mergeDuration(existing.workerCpu, entry.workerCpu),
+                          withoutNativeKernel: existing.withoutNativeKernel + entry.withoutNativeKernel
                       }
             );
         }
