@@ -1,4 +1,5 @@
 import { OfflineAuthProvider } from '@jsprismarine/auth';
+import ItemStackResponsePacket from '@jsprismarine/protocol/bedrock/packet/ItemStackResponsePacket';
 import { Logger } from '@jsprismarine/logger';
 import {
     ChangeDimensionPacket,
@@ -197,6 +198,8 @@ export default class Client extends EventEmitter {
             SyncWorldClocksPacket,
             AnimatePacket,
             ActorEventPacket,
+            // The server's answer to each item stack request, which a listener may read.
+            ItemStackResponsePacket,
             // A behavior pack's data-driven `@minecraft/server-ui` screens.
             ...DataDrivenScreens.PACKETS
         ]);
