@@ -46,7 +46,8 @@ export const beginPlay = async ({ connection, services }: JavaContext, world: Ja
             connection.send(PlayDisconnect, { reason });
             await connection.close();
         },
-        connection.chat
+        connection.chat,
+        () => connection.roundTrip.milliseconds()
     );
     // The join ended before the player was in the world, and hung up on the client.
     if (joined === undefined) return;
@@ -107,6 +108,7 @@ export const beginPlay = async ({ connection, services }: JavaContext, world: Ja
     connection.keepAlive = new KeepAlive({
         intervalMs: services.options.keepAliveIntervalMs(),
         ...(services.options.keepAliveTimer === undefined ? {} : { timer: services.options.keepAliveTimer }),
+        roundTrip: connection.roundTrip,
         ping: (id) => connection.send(ClientboundKeepAlive, { id }),
         timedOut: () => {
             services.options.log.debug(`Java connection ${connection.transport.id} missed a keep-alive; closing it`);

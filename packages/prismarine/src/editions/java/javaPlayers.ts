@@ -77,14 +77,23 @@ export const javaPlayerSkin = (): Skin =>
         PieceTintColors: []
     });
 
-/** A transport connection no Bedrock packet leaves by: the Java client reads Java packets only. */
-const javaSide = (id: ConnectionId, address: InetAddress): TransportConnection => ({
+/**
+ * A transport connection no Bedrock packet leaves by: the Java client reads Java packets only. Its
+ * round trip time is the one the Java keep-alives measure, so a Java player has a ping wherever a
+ * Bedrock player's transport gives one.
+ */
+const javaSide = (
+    id: ConnectionId,
+    address: InetAddress,
+    roundTripTime: () => number | undefined
+): TransportConnection => ({
     id,
     address,
     capabilities: { encrypted: false, reliableOrdered: true, maxFrameSize: Number.MAX_SAFE_INTEGER },
     transport: TransportNames.java,
     sendFrame: () => {},
-    close: () => {}
+    close: () => {},
+    roundTripTime
 });
 
 /**
@@ -106,9 +115,10 @@ class JavaClientConnection extends ClientConnection {
         id: ConnectionId,
         address: InetAddress,
         logger: ConstructorParameters<typeof ClientConnection>[1],
-        private readonly hangUp: (reason: JavaText) => Promise<void>
+        private readonly hangUp: (reason: JavaText) => Promise<void>,
+        roundTripTime: () => number | undefined
     ) {
-        super(javaSide(id, address), logger);
+        super(javaSide(id, address, roundTripTime), logger);
     }
 
     public override async disconnect(
@@ -142,6 +152,8 @@ export interface JavaPlayers {
      * @param skinParts - The parts of its skin the client's settings show, or undefined when it
      *   sent none, which shows them all.
      * @param hangUp - Tells the client why it is disconnected and closes its connection.
+     * @param roundTripTime - The round trip time the connection's keep-alives measure, in
+     *   milliseconds, or undefined before the first answer. Left out, the player has no ping.
      * @returns The session, where the player's feet are, and the dimension they are in; undefined
      *   when the join ended before the player was in the world, because a later login of the same
      *   account replaced it or a `playerSpawn` listener cancelled it.
@@ -155,7 +167,8 @@ export interface JavaPlayers {
         skinParts: number | undefined,
         send: JavaSend,
         hangUp: (reason: JavaText) => Promise<void>,
-        chat?: JavaChat
+        chat?: JavaChat,
+        roundTripTime?: () => number | undefined
     ): Promise<
         | {
               readonly session: PlayerSession;
@@ -270,10 +283,16 @@ export const javaPlayersOf = (
                 server.getConfig().getMaxPlayers()
             ),
 
-        join: async (profile, verified, id, address, locale, skinParts, send, hangUp, chat) => {
+        join: async (profile, verified, id, address, locale, skinParts, send, hangUp, chat, roundTripTime) => {
             // A new login starts without a session until its client names one.
             chatSessions.delete(profile.id);
-            const connection = new JavaClientConnection(id, address, server.getLogger(), hangUp);
+            const connection = new JavaClientConnection(
+                id,
+                address,
+                server.getLogger(),
+                hangUp,
+                roundTripTime ?? (() => undefined)
+            );
             connection.codec = latestCodec;
             connection.phase = 'play';
             const login = ConnectionContexts.of(server).loginServices(inputs);

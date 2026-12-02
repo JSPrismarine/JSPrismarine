@@ -218,7 +218,7 @@ export default class ClientConnection extends MinecraftSession {
 
     /**
      * The round trip time to the client in milliseconds, or undefined before the transport has
-     * a sample or when it measures none, as NetherNet does not yet.
+     * a sample or when it measures none. A Java player's is the one its keep-alives measure.
      */
     public getRoundTripTime(): number | undefined {
         return this.transportConnection.roundTripTime?.();

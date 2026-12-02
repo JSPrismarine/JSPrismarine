@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { KeepAlive } from './KeepAlive';
+import { KeepAlive, RoundTripTime } from './KeepAlive';
 
 /** A keep-alive on a timer the test fires by hand, recording what it does. */
 const keepAlive = (intervalMs = 15_000) => {
@@ -72,5 +72,61 @@ describe('KeepAlive', () => {
         tick();
 
         expect(did).toEqual([]);
+    });
+
+    it('measures each answered ping and smooths the samples as vanilla Java does', () => {
+        let clock = 1000;
+        let fire: (() => void) | undefined;
+        let next = 0n;
+        const roundTrip = new RoundTripTime();
+        const pings = new KeepAlive({
+            intervalMs: 15_000,
+            ping: () => {},
+            timedOut: () => {},
+            idOf: () => ++next,
+            timer: (run) => {
+                fire = run;
+                return () => {};
+            },
+            roundTrip,
+            now: () => clock
+        });
+
+        pings.start();
+        expect(roundTrip.milliseconds()).toBeUndefined();
+        fire?.();
+        clock += 80;
+        pings.answered(1n);
+        expect(roundTrip.milliseconds()).toBe(80);
+
+        fire?.();
+        clock += 40;
+        // An answer naming another ping is not a sample.
+        pings.answered(7n);
+        expect(roundTrip.milliseconds()).toBe(80);
+        pings.answered(2n);
+        expect(roundTrip.milliseconds()).toBe(70);
+    });
+
+    it('measures nothing from an answer that names no ping', () => {
+        const roundTrip = new RoundTripTime();
+        let fire: (() => void) | undefined;
+        const pings = new KeepAlive({
+            intervalMs: 15_000,
+            ping: () => {},
+            timedOut: () => {},
+            timer: (run) => {
+                fire = run;
+                return () => {};
+            },
+            roundTrip,
+            now: () => 0
+        });
+
+        pings.start();
+        fire?.();
+        pings.answered();
+
+        expect(roundTrip.milliseconds()).toBeUndefined();
     });
 });

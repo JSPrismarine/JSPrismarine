@@ -87,6 +87,39 @@ describe('network', () => {
                 expect(events).toEqual(['replaced', 'spawn read']);
             });
 
+            it("gives a Java player's connection the round trip time its keep-alives measure, as a Bedrock transport gives one", async () => {
+                const sessions = new SessionManager();
+                const links = new AccountLinks({ load: async () => [], save: async () => {} }, () => true);
+                const world = stub<World>({ getSpawnPosition: () => new Promise<Vector3>(() => {}) });
+                const server = stub<Server>({
+                    getKernel: () => testKernel(undefined, links),
+                    getLogger: () => stub<Logger>({ debug: () => {}, verbose: () => {} }),
+                    getSessionManager: () => sessions,
+                    getWorldManager: () =>
+                        stub<WorldManager>({ getEntryWorld: () => world, returningLevelOf: () => undefined })
+                });
+                let measured: number | undefined;
+
+                void javaPlayersOf(server, new InputQueue(() => false)).join(
+                    { id: JAVA_UUID, name: 'Alex', properties: [] },
+                    true,
+                    2,
+                    new InetAddress('127.0.0.1', 50_000),
+                    undefined,
+                    undefined,
+                    () => {},
+                    async () => {},
+                    undefined,
+                    () => measured
+                );
+                await settle();
+
+                const connection = sessions.get(2);
+                expect(connection?.getRoundTripTime()).toBeUndefined();
+                measured = 42.5;
+                expect(connection?.getRoundTripTime()).toBe(42.5);
+            });
+
             it('holds a Java player inputs under its connection, which a replacing login removes it behind', async () => {
                 const inputs = new InputQueue(() => true);
                 const sources: unknown[] = [];

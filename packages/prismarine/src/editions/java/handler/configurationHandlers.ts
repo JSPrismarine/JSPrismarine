@@ -40,6 +40,7 @@ export const beginConfiguration = ({ connection, services }: JavaContext): void 
     connection.keepAlive = new KeepAlive({
         intervalMs: services.options.keepAliveIntervalMs(),
         ...(services.options.keepAliveTimer === undefined ? {} : { timer: services.options.keepAliveTimer }),
+        roundTrip: connection.roundTrip,
         ping: (id) => connection.send(ConfigurationClientboundKeepAlive, { id }),
         timedOut: () => {
             services.options.log.debug(`Java connection ${connection.transport.id} missed a keep-alive; closing it`);
