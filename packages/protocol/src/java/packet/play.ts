@@ -1443,7 +1443,14 @@ export enum JavaEntityDataIndex {
      * A villager's type, profession and level, which its outfit and its badge are drawn from.
      * @javaSee Villager.DATA_VILLAGER_DATA
      */
-    VillagerData = 19
+    VillagerData = 19,
+    /**
+     * A zombie villager's type, profession and level, which its outfit and its badge are drawn
+     * from. It follows `Zombie`'s three and its own conversion flag, so it sits one past a
+     * villager's.
+     * @javaSee ZombieVillager.DATA_VILLAGER_DATA
+     */
+    ZombieVillagerData = 20
 }
 
 /**

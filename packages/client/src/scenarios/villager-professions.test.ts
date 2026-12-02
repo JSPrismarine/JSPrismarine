@@ -19,6 +19,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { JavaClient } from '../java/JavaClient';
 import type { LoopbackPlayer, LoopbackServer } from '../testing/loopbackServer.test-utils';
 import { startLoopbackServer } from '../testing/loopbackServer.test-utils';
+import { onJavaPacket } from './scenarioSupport.test-utils';
 
 describe('villager-professions', { tags: ['real-data'] }, () => {
     let loopback: LoopbackServer;
@@ -88,5 +89,24 @@ describe('villager-professions', { tags: ['real-data'] }, () => {
         } finally {
             steve.client.off('packet', listener);
         }
+    });
+
+    it("sends a zombie villager's villager data at its own index, where a Java client keeps it", async () => {
+        const pose = java.getPose()!;
+        const at = { x: Math.floor(pose.x) - 3, y: Math.floor(pose.y), z: Math.floor(pose.z) };
+        // Both listeners run as each packet arrives, so the data that follows the spawn is caught.
+        let entityId: number | undefined;
+        const indices: number[] = [];
+        onJavaPacket(java, AddEntity, ({ type, entityId: id }) => {
+            if (type === ENTITY_TYPES.idOf('minecraft:zombie_villager')) entityId = id;
+        });
+        onJavaPacket(java, SetEntityData, (payload) => {
+            if (payload.entityId !== entityId) return;
+            for (const entry of payload.entries)
+                if (entry.serializer === JavaEntityDataSerializer.VillagerData) indices.push(entry.index);
+        });
+        expect((await loopback.command(`summon zombie_villager ${at.x + 0.5} ${at.y} ${at.z + 0.5}`)).ran).toBe(true);
+        await loopback.untilJava(() => indices.length > 0, "the zombie villager's villager data never arrived");
+        expect(new Set(indices)).toEqual(new Set([JavaEntityDataIndex.ZombieVillagerData]));
     });
 });
