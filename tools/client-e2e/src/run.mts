@@ -10,6 +10,8 @@
  * pnpm --filter @jsprismarine/client-e2e run e2e --run-skipped           # also the scenarios pin-skips.mts skips
  * pnpm --filter @jsprismarine/client-e2e run e2e --shard 2/4             # the second of four shares of the suites
  * pnpm --filter @jsprismarine/client-e2e run e2e --shard 2/4 --suite-times times.json # shares of similar recorded time
+ * pnpm --filter @jsprismarine/client-e2e run e2e --showcase              # record the README's clips (see showcase.mts)
+ * pnpm --filter @jsprismarine/client-e2e run e2e --showcase --world-cache dir # reuse or save the showcase's world
  * ```
  *
  * Evidence lands in `--artifacts` (default: a fresh temporary directory, printed at the end).
@@ -42,6 +44,7 @@ import { parseShard, shardSuites, weightByTimes } from './shard.mts';
 import { cachedChunkDelivery } from './scenarios/cached-chunk-delivery.mts';
 import type { ScenarioSuite } from './suites.mts';
 import { suites } from './suites.mts';
+import { showcasePrepareSuite, showcaseSuites } from './showcase.mts';
 import { runQueued } from './suite-queue.mts';
 import { applySkips, describeSkip, skipProblems } from './skips.mts';
 
@@ -52,6 +55,8 @@ const { values, positionals } = parseArgs({
     args: argv,
     options: {
         record: { type: 'boolean', default: false },
+        showcase: { type: 'boolean', default: false },
+        'world-cache': { type: 'string' },
         retry: { type: 'boolean', default: false },
         'run-skipped': { type: 'boolean', default: false },
         artifacts: { type: 'string' },
@@ -70,7 +75,42 @@ const { values, positionals } = parseArgs({
     allowNegative: true
 });
 
-const allScenarios = suites.flatMap((suite) => suite.scenarios);
+/**
+ * The suites this run chooses from. `--showcase` swaps the e2e suites for the showcase's, whose
+ * scenarios record the README's clips themselves.
+ */
+const catalog = values.showcase ? showcaseSuites : suites;
+if (values['world-cache'] !== undefined && !values.showcase) {
+    console.error('--world-cache is for --showcase runs; the e2e suites always start from a fresh world');
+    process.exit(2);
+}
+/**
+ * The showcase's noise world, generated once and reused, since generating it is most of a
+ * showcase run. With an empty or missing directory, the run first plays
+ * {@link showcasePrepareSuite}, which generates every spot the clips use and changes nothing, and
+ * saves that world there. Each showcase suite then starts from a copy, so the fixtures its
+ * scenarios build never reach the saved world and a rerun builds them on the same ground.
+ */
+const worldCache = values['world-cache'];
+const worldCached = (): boolean =>
+    worldCache !== undefined && fs.existsSync(worldCache) && fs.readdirSync(worldCache).length > 0;
+const prepareWorld = worldCache !== undefined && !worldCached();
+if (worldCache !== undefined) {
+    console.log(
+        prepareWorld
+            ? `showcase world: generating, then saving to ${worldCache}`
+            : `showcase world: reusing ${worldCache}`
+    );
+}
+/** The world a suite's server starts from or saves to, when the run keeps the showcase's world. */
+const suiteWorld = (suite: ScenarioSuite): { from?: string; saveTo?: string } | undefined => {
+    if (worldCache === undefined) return undefined;
+    // By name: applySkips hands the runner copies of the suites.
+    if (suite.name === showcasePrepareSuite.name) return { saveTo: worldCache };
+    // A preparation that failed saved nothing; the suite then generates its world as it goes.
+    return worldCached() ? { from: worldCache } : undefined;
+};
+const allScenarios = catalog.flatMap((suite) => suite.scenarios);
 
 /**
  * Whether Mojang's world generation data is on this machine. The `worldgen-spawn` suite boots a
@@ -109,7 +149,7 @@ if (new Set(requestedNames).size !== requestedNames.length) {
     throw new Error('each scenario can only be selected once in a run');
 }
 const requested = new Set(requestedNames);
-const selectedSuitesOfEveryShard = suites
+const selectedSuitesOfEveryShard = catalog
     .map((suite) => ({ ...suite, scenarios: suite.scenarios.filter((scenario) => requested.has(scenario.name)) }))
     .filter((suite) => suite.scenarios.length > 0);
 const shard = values.shard === undefined ? undefined : parseShard(values.shard);
@@ -130,10 +170,12 @@ const suiteTimes = ((): Map<string, number> => {
     );
 })();
 // CI runs a shard per runner; see shard.mts for how the suites are split.
-const requestedSuites =
+const shardSuitesRequested =
     shard === undefined
         ? selectedSuitesOfEveryShard
-        : shardSuites(selectedSuitesOfEveryShard, shard, weightByTimes(suiteTimes, suites));
+        : shardSuites(selectedSuitesOfEveryShard, shard, weightByTimes(suiteTimes, catalog));
+// The preparation runs first: noise-world suites run one at a time, in this order.
+const requestedSuites = prepareWorld ? [showcasePrepareSuite, ...shardSuitesRequested] : shardSuitesRequested;
 if (shard !== undefined) {
     const names = requestedSuites.map((suite) => suite.name).join(', ') || 'no suites';
     console.log(`shard ${shard.index}/${shard.total}: ${names}`);
@@ -191,7 +233,8 @@ const exitOnSkipProblems = (problems: readonly string[]): void => {
 };
 const runSkipped = values['run-skipped'];
 const skipContext = {
-    scenarios: allScenarios.map((scenario) => scenario.name),
+    // The skips name e2e scenarios, so they are checked against those even in a showcase run.
+    scenarios: suites.flatMap((suite) => suite.scenarios.map((scenario) => scenario.name)),
     versions: readManifest().versions,
     // Running a stale skip is how its fix is confirmed before the skip is deleted, so neither
     // pass below may stop the run over one: a skip whose `fixedIn` is its own commit is stale to
@@ -264,7 +307,8 @@ const scenarioFloor = 'fill -2 63 -2 2 63 20 minecraft:stone';
 
 const resetBetweenScenarios = async (
     server: Awaited<ReturnType<typeof startServer>>,
-    client: CinnabarClient
+    client: CinnabarClient,
+    noiseWorld: boolean
 ): Promise<void> => {
     // Creative until the player stands on the floor again: a scenario can finish far from the spawn
     // pad, where the floor is not loaded and the pad is not there yet, and a survival player
@@ -300,7 +344,13 @@ const resetBetweenScenarios = async (
     const resetComplete = server.waitForLine(new RegExp(reset), 15_000);
     server.command(`clear ${playerName}`);
     server.command('kill @e[type=item]');
-    server.command(`execute in minecraft:overworld run teleport ${playerName} 0.5 64 0.5`);
+    // A noise world has terrain of its own at the spawn, which can stand above y 64; there the
+    // player goes onto the ground instead of onto the flat world's floor.
+    server.command(
+        noiseWorld
+            ? `execute in minecraft:overworld run spreadplayers 0 0 0 1 false ${playerName}`
+            : `execute in minecraft:overworld run teleport ${playerName} 0.5 64 0.5`
+    );
     server.command(`say ${reset}`);
     await resetComplete;
     // A scenario starts with the suite's player alone on the server. The extra clients the last
@@ -317,8 +367,10 @@ const resetBetweenScenarios = async (
     await client.waitFor({ chunks_loaded: { radius: 2 } }, 60_000);
 
     // Only now does the fill land, since the chunks it writes to are loaded around the player.
-    server.command(scenarioFloor);
-    await standAt({ server, client, playerName }, { x: 0.5, y: 64, z: 0.5 });
+    if (!noiseWorld) {
+        server.command(scenarioFloor);
+        await standAt({ server, client, playerName }, { x: 0.5, y: 64, z: 0.5 });
+    }
     const { dimension } = await client.state();
     if (![0, 'minecraft:overworld', 'Overworld'].some((value) => value === dimension)) {
         throw new Error(`client did not return to the overworld; dimension ${String(dimension)}`);
@@ -417,6 +469,7 @@ const runSuite = async (suite: ScenarioSuite, index: number): Promise<ScenarioRe
                 ? { naturalCowSpawning: true }
                 : {}),
             ...(worldgenSuite ? { worldgenSpawn: true } : {}),
+            ...(suiteWorld(suite) === undefined ? {} : { world: suiteWorld(suite) }),
             ...(suite.scenarios.some((scenario) => scenario.serverOptions?.secondLevel === true)
                 ? { secondLevel: true }
                 : {}),
@@ -453,7 +506,8 @@ const runSuite = async (suite: ScenarioSuite, index: number): Promise<ScenarioRe
                 userRoot: path.join(suiteServer.dir, 'client-user-root'),
                 clientBinary: cinnabar.clientBinary,
                 displayName: playerName,
-                recorded: values.record
+                // A showcase scenario records its own clip, and it needs the recorded quality.
+                recorded: values.record || values.showcase
             });
             return launched;
         };
@@ -631,7 +685,7 @@ const runSuite = async (suite: ScenarioSuite, index: number): Promise<ScenarioRe
             if (scenarioIndex < suite.scenarios.length - 1) {
                 try {
                     try {
-                        await resetBetweenScenarios(server, client);
+                        await resetBetweenScenarios(server, client, worldgenSuite);
                     } catch (error) {
                         // A client the server dropped under load is not a failure of the next
                         // scenarios: bring a fresh one in and reset again. Any other reset failure
@@ -645,7 +699,7 @@ const runSuite = async (suite: ScenarioSuite, index: number): Promise<ScenarioRe
                         await client.waitFor('in_world', 120_000);
                         await client.waitForScreenAbsent('Loading', 120_000);
                         await rejoined;
-                        await resetBetweenScenarios(server, client);
+                        await resetBetweenScenarios(server, client, worldgenSuite);
                     }
                 } catch (error) {
                     const note = `suite reset failed: ${error instanceof Error ? error.message : String(error)}`;

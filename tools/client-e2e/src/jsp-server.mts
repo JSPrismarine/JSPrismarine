@@ -191,6 +191,9 @@ export const answersRakNetPing = (port: number): Promise<boolean> =>
         socket.send(ping, port, '127.0.0.1');
     });
 
+/** The default level's name, its `worlds` key and its folder under `worlds/`. */
+const LEVEL_NAME = 'e2e';
+
 /** The second level's `worlds` key, when a suite asks for one with `secondLevel`. */
 export const SECOND_LEVEL = 'e2e_other';
 
@@ -253,6 +256,10 @@ const fixturePackFormat = (release: string = javaServerCacheFolder): Record<stri
  *   to it, such as an `.mcpack` under `addons/` that the server installs as it boots.
  * @param options.config - Config entries written over the harness's own, for a setting no other
  *   option covers.
+ * @param options.world - A saved copy of the default level: `from` is copied in before the server
+ *   starts, and the level is copied out to `saveTo` once the server has stopped and saved it. Only
+ *   the showcase uses it, to generate its noise world once per release (see showcase.mts); the e2e
+ *   suites always start from a fresh world.
  * @throws When the process exits or the readiness line does not appear in time.
  */
 export const startServer = async (
@@ -283,6 +290,8 @@ export const startServer = async (
         files?: Readonly<Record<string, Uint8Array>>;
         /** Config entries written over the harness's own. */
         config?: Readonly<Record<string, unknown>>;
+        /** A saved copy of the default level to start from, or to save the level to on stop. */
+        world?: { readonly from?: string; readonly saveTo?: string };
     } = {}
 ): Promise<JspServer> => {
     const layout = options.udpPorts ?? 'shared';
@@ -728,9 +737,9 @@ export const startServer = async (
         // minimum difficulty above peaceful; the cow fixture has none.
         ...(options.naturalCowSpawning === true ? { difficulty: 'peaceful' } : {}),
         ...(options.protocolWindow === undefined ? {} : { 'protocol-window': options.protocolWindow }),
-        'level-name': 'e2e',
+        'level-name': LEVEL_NAME,
         worlds: {
-            e2e: {
+            [LEVEL_NAME]: {
                 seed: options.worldgenSpawn === true ? '1234' : '1',
                 preset: options.worldgenSpawn === true ? 'minecraft:normal' : 'minecraft:flat',
                 dimensions: {
@@ -785,6 +794,8 @@ export const startServer = async (
         fs.mkdirSync(path.dirname(file), { recursive: true });
         fs.writeFileSync(file, data);
     }
+    const levelDir = path.join(dir, 'worlds', LEVEL_NAME);
+    if (options.world?.from !== undefined) fs.cpSync(options.world.from, levelDir, { recursive: true });
 
     const serverPackage = path.join(repoRoot, 'packages', 'server');
     const entryMode = process.env.JSP_E2E_SERVER_ENTRY ?? 'source';
@@ -934,11 +945,25 @@ export const startServer = async (
             return undefined;
         },
         stop: async () => {
+            let stoppedWhenAsked = false;
             if (child.exitCode === null && child.signalCode === null) {
                 child.stdin?.write('stop\n');
-                const killer = setTimeout(() => child.kill('SIGKILL'), 15_000);
+                let killed = false;
+                const killer = setTimeout(() => {
+                    killed = true;
+                    child.kill('SIGKILL');
+                }, 15_000);
                 await exited;
                 clearTimeout(killer);
+                stoppedWhenAsked = !killed;
+            }
+            // Only a server that stopped when asked has saved every chunk; a killed or crashed one
+            // may not have. Its exit code says nothing here: the server that saved and said goodbye exited
+            // with a code other than 0.
+            const saveTo = options.world?.saveTo;
+            if (saveTo !== undefined && stoppedWhenAsked && fs.existsSync(levelDir)) {
+                fs.rmSync(saveTo, { recursive: true, force: true });
+                fs.cpSync(levelDir, saveTo, { recursive: true });
             }
             if (!options.profile) fs.rmSync(dir, { recursive: true, force: true });
         }
