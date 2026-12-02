@@ -2,6 +2,7 @@
     "names": {
         "AABB.distanceToSqr(Lnet/minecraft/world/phys/AABB;)D": "net/minecraft/world/phys/AABB.distanceToSqr(Lnet/minecraft/world/phys/AABB;)D",
         "AABB.intersects(Lnet/minecraft/world/phys/AABB;)Z": "net/minecraft/world/phys/AABB.intersects(Lnet/minecraft/world/phys/AABB;)Z",
+        "Abilities.<init>": "net/minecraft/world/entity/player/Abilities.<init>()V",
         "AbstractArrow.doKnockback": "net/minecraft/world/entity/projectile/arrow/AbstractArrow.doKnockback(Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/world/damagesource/DamageSource;)V",
         "AbstractArrow.tick": "net/minecraft/world/entity/projectile/arrow/AbstractArrow.tick()V",
         "AbstractBedBlock.getStateForPlacement": "net/minecraft/world/level/block/AbstractBedBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;",
@@ -272,6 +273,7 @@
         "ClientboundMerchantOffersPacket.write": "net/minecraft/network/protocol/game/ClientboundMerchantOffersPacket.write(Lnet/minecraft/network/RegistryFriendlyByteBuf;)V",
         "ClientboundOpenScreenPacket.STREAM_CODEC": "net/minecraft/network/protocol/game/ClientboundOpenScreenPacket.STREAM_CODEC",
         "ClientboundPlaceGhostRecipePacket.STREAM_CODEC": "net/minecraft/network/protocol/game/ClientboundPlaceGhostRecipePacket.STREAM_CODEC",
+        "ClientboundPlayerAbilitiesPacket.write": "net/minecraft/network/protocol/game/ClientboundPlayerAbilitiesPacket.write(Lnet/minecraft/network/FriendlyByteBuf;)V",
         "ClientboundPlayerChatPacket.STREAM_CODEC": "net/minecraft/network/protocol/game/ClientboundPlayerChatPacket.STREAM_CODEC",
         "ClientboundPlayerCombatKillPacket.STREAM_CODEC": "net/minecraft/network/protocol/game/ClientboundPlayerCombatKillPacket.STREAM_CODEC",
         "ClientboundPlayerInfoRemovePacket.STREAM_CODEC": "net/minecraft/network/protocol/game/ClientboundPlayerInfoRemovePacket.STREAM_CODEC",
@@ -1059,6 +1061,7 @@
         "ServerboundPickItemFromEntityPacket.STREAM_CODEC": "net/minecraft/network/protocol/game/ServerboundPickItemFromEntityPacket.STREAM_CODEC",
         "ServerboundPingRequestPacket.STREAM_CODEC": "net/minecraft/network/protocol/ping/ServerboundPingRequestPacket.STREAM_CODEC",
         "ServerboundPlaceRecipePacket.STREAM_CODEC": "net/minecraft/network/protocol/game/ServerboundPlaceRecipePacket.STREAM_CODEC",
+        "ServerboundPlayerAbilitiesPacket.write": "net/minecraft/network/protocol/game/ServerboundPlayerAbilitiesPacket.write(Lnet/minecraft/network/FriendlyByteBuf;)V",
         "ServerboundPlayerActionPacket.STREAM_CODEC": "net/minecraft/network/protocol/game/ServerboundPlayerActionPacket.STREAM_CODEC",
         "ServerboundPlayerCommandPacket.STREAM_CODEC": "net/minecraft/network/protocol/game/ServerboundPlayerCommandPacket.STREAM_CODEC",
         "ServerboundPlayerInputPacket.STREAM_CODEC": "net/minecraft/network/protocol/game/ServerboundPlayerInputPacket.STREAM_CODEC",
@@ -1772,6 +1775,9 @@
         "net/minecraft/network/protocol/game/ClientboundPlaceGhostRecipePacket.STREAM_CODEC": {
             "26.3": "sha256:afe077e0d93b1e4b70b51b8b0adc70f679d6d7a60f5e28d99affecccde637122"
         },
+        "net/minecraft/network/protocol/game/ClientboundPlayerAbilitiesPacket.write(Lnet/minecraft/network/FriendlyByteBuf;)V": {
+            "26.3": "sha256:078bfd03e6f98b9830a5fa24e69baef355a0db265d10ef8737e6584794bb4ee5"
+        },
         "net/minecraft/network/protocol/game/ClientboundPlayerChatPacket.STREAM_CODEC": {
             "26.3": "sha256:c43da739eb5c46eabe4ba256eaf894ef89580c315f59463486da8c4e1b638c42"
         },
@@ -2021,6 +2027,9 @@
         },
         "net/minecraft/network/protocol/game/ServerboundPlaceRecipePacket.STREAM_CODEC": {
             "26.3": "sha256:09594a5debf30028396131dfc71d4b5a9148222b230825f08163102bea50b54e"
+        },
+        "net/minecraft/network/protocol/game/ServerboundPlayerAbilitiesPacket.write(Lnet/minecraft/network/FriendlyByteBuf;)V": {
+            "26.3": "sha256:2605fd12461298b4d7f4c761bfa25704ab0acf9ad88b58bbb99af2bd27b1f756"
         },
         "net/minecraft/network/protocol/game/ServerboundPlayerActionPacket.STREAM_CODEC": {
             "26.3": "sha256:7d481b06a7cb659e228ed48ae99b47978bea0a01be7feee95c896011a2cffcf2",
@@ -3994,6 +4003,9 @@
         "net/minecraft/world/entity/npc/villager/VillagerProfession.NONE": {
             "26.3": "sha256:47617cc5c36ff54b9a993ef87719f480a8d6c4dbedf13873b37b2166ac1462df",
             "26.4-pre-1": "sha256:47617cc5c36ff54b9a993ef87719f480a8d6c4dbedf13873b37b2166ac1462df"
+        },
+        "net/minecraft/world/entity/player/Abilities.<init>()V": {
+            "26.3": "sha256:600dc911536b0e85fc2c701027d5f7fea51614bfe3b2d0dbd5c87a80ae7f56a1"
         },
         "net/minecraft/world/entity/player/Inventory.findSlotMatchingCraftingIngredient(Lnet/minecraft/core/Holder;Lnet/minecraft/world/item/ItemStack;)I": {
             "26.3": "sha256:c1deba030cd653b6430f26bf4802839482002e968d04d2e7ceb2e3466b0d19a7"

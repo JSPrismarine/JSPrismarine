@@ -330,6 +330,34 @@ export enum PlayerInputFlag {
  */
 export const PlayerInput = defineJavaPacket('Player Input', 'play/serverbound/player_input', { flags: uint8 });
 
+/** The flags of `Player Abilities`, both ways. A serverbound one carries only {@link JavaAbilityFlag.Flying}. */
+export enum JavaAbilityFlag {
+    Invulnerable = 0x01,
+    Flying = 0x02,
+    MayFly = 0x04,
+    Instabuild = 0x08
+}
+
+/**
+ * `Player Abilities` (clientbound): what the player may do, a set of {@link JavaAbilityFlag}s, and
+ * how fast it flies and walks.
+ * @javaSource ClientboundPlayerAbilitiesPacket.write
+ */
+export const PlayerAbilities = defineJavaPacket('Player Abilities', 'play/clientbound/player_abilities', {
+    flags: uint8,
+    flyingSpeed: float,
+    walkingSpeed: float
+});
+
+/**
+ * `Player Abilities` (serverbound): the player started or stopped flying, as
+ * {@link JavaAbilityFlag.Flying} in `flags`.
+ * @javaSource ServerboundPlayerAbilitiesPacket.write
+ */
+export const PlayerAbilitiesServerbound = defineJavaPacket('Player Abilities', 'play/serverbound/player_abilities', {
+    flags: uint8
+});
+
 /** The move flags' bit for a player standing on the ground. */
 export const MOVE_ON_GROUND = 0x01;
 

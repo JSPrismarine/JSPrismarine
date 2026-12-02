@@ -50,6 +50,8 @@ import {
     PlayerCommand,
     PlayerCommandAction,
     PlayerInput,
+    PlayerAbilitiesServerbound,
+    JavaAbilityFlag,
     PlayerInputFlag,
     PlayClientInformation,
     PlayerLoaded,
@@ -441,6 +443,12 @@ export const PLAY_HANDLERS: readonly JavaPacketHandler[] = [
         );
         connection.queue(world.players.intent(session, { kind: 'setSneaking', sneaking: sneak }));
     }),
+    // A double tap of jump that starts or stops flying, which the handler allows only for a
+    // player who may fly, as vanilla's `handlePlayerAbilities` does.
+    intentHandler(PlayerAbilitiesServerbound, ({ flags }) => ({
+        kind: 'setFlying',
+        flying: (flags & JavaAbilityFlag.Flying) !== 0
+    })),
     // A middle click. Java's entity ids are the server's runtime ids.
     intentHandler(PickItemFromBlock, ({ position, includeData }) => ({
         kind: 'pickBlock',

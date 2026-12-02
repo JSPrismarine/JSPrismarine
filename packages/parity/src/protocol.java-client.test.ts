@@ -44,6 +44,8 @@ import {
     PlayerCommandAction,
     PlayerInfoAction,
     PlayerInput,
+    PlayerAbilitiesServerbound,
+    JavaAbilityFlag,
     PlayerInputFlag,
     PickItemFromBlock,
     Attack,
@@ -1892,9 +1894,19 @@ const BEHAVIORS: readonly Behavior[] = [
         java: 'A client is told whether it may fly and build, how fast it flies, and starts and stops flying.',
         needs: [
             shown('play/clientbound/player_abilities', "the player's abilities", (presenter) =>
-                presenter.sendAbilities(stub<Parameters<SessionPresenter['sendAbilities']>[0]>({}))
+                presenter.sendAbilities(
+                    stub<Parameters<SessionPresenter['sendAbilities']>[0]>({
+                        runtimeId: 7n,
+                        gamemode: Gametype.CREATIVE
+                    })
+                )
             ),
-            read('play/serverbound/player_abilities')
+            decoded(
+                PlayerAbilitiesServerbound,
+                'start flying',
+                { flags: JavaAbilityFlag.Flying },
+                { kind: 'setFlying', flying: true }
+            )
         ]
     },
     {
