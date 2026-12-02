@@ -334,7 +334,8 @@ export class EntityReplica {
                 orbValue: held.orbValue,
                 peek: peekAmountOf(value('component:minecraft:peek')),
                 fireworks: held.fireworks,
-                attachedTo: attachedEntityIn(value(`component:${rocketAttachment.component}`))
+                attachedTo: attachedEntityIn(value(`component:${rocketAttachment.component}`)),
+                seat: bodyFieldValue('seat', value('seat'))
             }
         );
 

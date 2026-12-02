@@ -182,23 +182,22 @@ describe('boarding', () => {
 });
 
 describe('a vehicle carrying riders', () => {
-    it('sits a lone rider in the first seat and two riders fore and aft along its facing', () => {
+    it('seats a lone rider in the first seat and two riders fore and aft, a player above its seat', () => {
         const fixture = fixtureOf();
         const boat = spawned(fixture, 'minecraft:boat');
         const front = spawned(fixture, 'jsprismarine:walker');
         const back = spawned(fixture, 'jsprismarine:walker');
-        boat.body.yaw = 0;
 
         fixture.runtime.board(front.id, boat.id);
-        fixture.runtime.tick(0);
-        expect(front.position.y).toBeCloseTo(boat.position.y - 0.2);
-        expect(front.position.z).toBeCloseTo(boat.position.z);
-
+        expect(front.body.seat?.offset).toEqual({ x: 0, y: -0.2, z: 0 });
         fixture.runtime.board(back.id, boat.id);
-        fixture.runtime.tick(1);
-        // Yaw 0 faces +z, as Java's facing does.
-        expect(front.position.z).toBeCloseTo(boat.position.z + 0.2);
-        expect(back.position.z).toBeCloseTo(boat.position.z - 0.6);
+        expect(front.body.seat?.offset).toEqual({ x: 0.2, y: -0.2, z: 0 });
+        expect(back.body.seat?.offset).toEqual({ x: -0.6, y: -0.2, z: 0 });
+
+        // A seat stays as it was once its rider gets off, as a Bedrock client keeps it.
+        fixture.runtime.leaveVehicle(back.id);
+        expect(back.body.seat?.offset).toEqual({ x: -0.6, y: -0.2, z: 0 });
+        expect(front.body.seat?.offset).toEqual({ x: 0, y: -0.2, z: 0 });
     });
 
     it('throws its riders off once it loses its seats', () => {

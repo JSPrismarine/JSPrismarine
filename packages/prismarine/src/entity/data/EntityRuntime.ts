@@ -314,7 +314,7 @@ import { JAVA_POI_TYPES, PointsOfInterest } from './poi';
 import { ItemSteering } from './itemSteering';
 import { changeVillagerProfession, villagerProfessionOf } from './villagerProfession';
 import { RideIndex } from './riding';
-import { clickRefusal, rideableOf, seatPosition, seatRefusal } from './boarding';
+import { clickRefusal, rideableOf, riderSeatOf, sameSeat, seatRefusal } from './boarding';
 import { dismountLocation } from './dismount';
 import type { EntityScene, LastDamage, SpawnOptions } from './scene';
 import {
@@ -1568,6 +1568,8 @@ export class EntityRuntime implements EntityScene {
         });
         this.rides.onChange = (rider, before, after) => {
             const entity = this.store.get(rider);
+            // Each rider's seat first, so a client is shown where it sits before it is seated.
+            for (const vehicle of [before, after]) if (vehicle !== undefined) this.seatRiders(vehicle);
             if (entity !== undefined) this.store.written(entity, 'vehicle', before, after);
             else this.store.writtenLegacy(rider, 'vehicle', before, after);
         };
@@ -9774,6 +9776,23 @@ export class EntityRuntime implements EntityScene {
         if (this.playerSystems.componentsOf(player).get('movement.sneaking') === true) this.leaveVehicle(player.id);
     }
 
+    /** Writes the seat each rider of a vehicle sits in, which changes as riders get on and off. */
+    private seatRiders(vehicleId: number): void {
+        const vehicle = this.store.get(vehicleId);
+        const rideable = vehicle === undefined ? undefined : rideableOf(vehicle);
+        if (rideable === undefined) return;
+        const riders = this.rides.ridersOf(vehicleId);
+        for (const [index, riderId] of riders.entries()) {
+            const rider = this.store.get(riderId);
+            if (rider === undefined) continue;
+            const seat = riderSeatOf(rideable, index, riders.length, clientOwnsMovement(rider.identifier), (source) => {
+                const value = rider.instance.evaluate(source);
+                return typeof value === 'number' ? value : undefined;
+            });
+            if (!sameSeat(rider.body.seat, seat)) rider.body.seat = seat;
+        }
+    }
+
     /** Keeps every rider where its vehicle is, which is what being carried means. */
     private carryRiders(vehicle: DataEntity): void {
         const riders = this.rides.ridersOf(vehicle.id);
@@ -9784,10 +9803,12 @@ export class EntityRuntime implements EntityScene {
             this.ejectRiders(vehicle.body);
             return;
         }
-        for (const [index, rider] of riders.entries()) {
+        // Where the vehicle is: a client draws each rider on its seat, and a rider that steers
+        // finds its paths from the ground its vehicle stands on.
+        for (const rider of riders) {
             const carried = this.store.get(rider);
             if (carried === undefined) continue;
-            carried.position = seatPosition(vehicle, rideable, index, riders.length);
+            carried.position = vehicle.position;
             carried.body.stopMoving();
         }
     }

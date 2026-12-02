@@ -8,11 +8,10 @@
  * A saddled pig seats a player and an unsaddled one only a baby undead, as `Pig.mobInteract`
  * checks `isSaddled` and the definitions swap the rideable's `family_types`.
  */
-import type { EntityPosition } from '@jsprismarine/entities';
 import type { RideableParams } from '@jsprismarine/entities/riding';
 import { isRideableParams } from '@jsprismarine/entities/riding';
 
-import type { DataEntity } from './DataEntity';
+import type { DataEntity, RiderSeat } from './DataEntity';
 
 /** The parsed `minecraft:rideable` an entity has now, or undefined when it carries none. */
 export const rideableOf = (vehicle: DataEntity): RideableParams | undefined => {
@@ -63,33 +62,49 @@ export const clickRefusal = (
 };
 
 /**
- * Where the rider at `index` of `count` sits: the seat the rideable gives that rider at that
- * count, turned with the vehicle. A seat's first coordinate runs along the vehicle's facing, as a
- * boat's two seats sit 0.2 ahead and 0.6 behind its middle, which Java's
- * `AbstractBoat.getPassengerAttachmentPoint` writes as the same offsets along its facing.
+ * How far above its seat a player sits, as Bedrock Dedicated Server sends a player's seat
+ * offset: a boat's seat at -0.2 is sent at 1.02001, and a saddled pig's at 0.63 at 1.85001.
+ * @bdsSee ride-boat
+ * @bdsSee ride-pig
+ */
+const PLAYER_SEAT_HEIGHT = 1.22001;
+
+/**
+ * The seat the rider at `index` of `count` is shown in: its offset, and the turning the seat
+ * allows and gives it.
  *
- * @param vehicle - The vehicle, whose position and yaw the seat is relative to.
  * @param rideable - The vehicle's `minecraft:rideable`.
  * @param index - The rider's place in the order they got on.
  * @param count - How many ride.
- * @javaSee AbstractBoat.getPassengerAttachmentPoint
+ * @param player - Whether the rider is a player.
+ * @param evaluate - Evaluates a seat's Molang `rotate_rider_by` for the rider.
  */
-export const seatPosition = (
-    vehicle: DataEntity,
+export const riderSeatOf = (
     rideable: RideableParams,
     index: number,
-    count: number
-): EntityPosition => {
+    count: number,
+    player: boolean,
+    evaluate: (source: string) => number | undefined
+): RiderSeat | undefined => {
     const fitting = rideable.seats.filter((seat) => seat.minRiderCount <= count && count <= seat.maxRiderCount);
     const seat = fitting[index] ?? rideable.seats[index] ?? rideable.seats[0];
-    if (seat === undefined) return { ...vehicle.position };
-    const [along, up, across] = seat.position;
-    const radians = vehicle.body.yaw * (Math.PI / 180);
-    const forward = { x: -Math.sin(radians), z: Math.cos(radians) };
-    const side = { x: -forward.z, z: forward.x };
+    if (seat === undefined) return undefined;
+    const [x, y, z] = seat.position;
+    const rotate = seat.rotateRiderBy;
     return {
-        x: vehicle.position.x + forward.x * along + side.x * across,
-        y: vehicle.position.y + up,
-        z: vehicle.position.z + forward.z * along + side.z * across
+        offset: { x, y: y + (player ? PLAYER_SEAT_HEIGHT : 0), z },
+        lockDegrees: seat.lockRiderRotation,
+        rotationDegrees: typeof rotate === 'string' ? (evaluate(rotate) ?? 0) : (rotate ?? null)
     };
 };
+
+/** Whether two seats are the same, so an unchanged seat is not written again. */
+export const sameSeat = (left: RiderSeat | undefined, right: RiderSeat | undefined): boolean =>
+    left === right ||
+    (left !== undefined &&
+        right !== undefined &&
+        left.offset.x === right.offset.x &&
+        left.offset.y === right.offset.y &&
+        left.offset.z === right.offset.z &&
+        left.lockDegrees === right.lockDegrees &&
+        left.rotationDegrees === right.rotationDegrees);

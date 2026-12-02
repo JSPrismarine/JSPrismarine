@@ -17,7 +17,7 @@ import { isPlainList, isPlainRecord } from '../../world/changelog/PlainData';
 import type { MobEquipmentSlot } from '../equipment';
 import { MOB_EQUIPMENT_SLOTS } from '../equipment';
 import type { StatusEffect } from '../StatusEffect';
-import type { LoggedBodyState, StatusEffectClock } from './DataEntity';
+import type { LoggedBodyState, RiderSeat, StatusEffectClock } from './DataEntity';
 import { positionOf } from './persistence';
 import { PrismarineEntityErrors } from '@jsprismarine/errors/prismarine/entity';
 
@@ -86,7 +86,8 @@ const BODY_FIELDS: { readonly [K in keyof LoggedBodyState]: (value: PlainData) =
     projectileAge: numberField('projectileAge'),
     projectileStuck: booleanField('projectileStuck'),
     teleports: numberField('teleports'),
-    inventorySize: numberField('inventorySize')
+    inventorySize: numberField('inventorySize'),
+    seat: (value) => (value === null ? undefined : riderSeatIn(value))
 };
 
 /** Whether a logged field name is one of the body's {@link LoggedBodyState} fields. */
@@ -101,6 +102,19 @@ export const stringsIn = (field: string, value: PlainData): string[] =>
     isPlainList(value) && value.every((item) => typeof item === 'string')
         ? value.filter((item): item is string => typeof item === 'string')
         : wrong(field, value);
+
+/** Reads a logged rider seat. */
+const riderSeatIn = (value: PlainData): RiderSeat => {
+    if (!isPlainRecord(value)) return wrong('seat', value);
+    const offset = positionOf(value['offset'] ?? null);
+    const lockDegrees = value['lockDegrees'];
+    const rotationDegrees = value['rotationDegrees'];
+    return offset !== undefined &&
+        typeof lockDegrees === 'number' &&
+        (rotationDegrees === null || typeof rotationDegrees === 'number')
+        ? { offset, lockDegrees, rotationDegrees }
+        : wrong('seat', value);
+};
 
 /** Reads a logged status effect clock. */
 const statusEffectClockIn = (value: PlainData): StatusEffectClock =>
