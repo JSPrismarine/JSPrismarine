@@ -1938,3 +1938,37 @@ describe('DimensionTravel through an end gateway', () => {
         await scene.level.disable();
     });
 });
+
+describe('DimensionTravel.track', () => {
+    it('counts work filed before a move among the preparations, until it settles either way', async () => {
+        const travel = new DimensionTravel(stub<Server>());
+        let finish: () => void = () => {};
+        let fail: (error: unknown) => void = () => {};
+        const read = travel.track(
+            new Promise<void>((resolve) => {
+                finish = resolve;
+            })
+        );
+        const refused = travel.track(
+            new Promise<void>((_, reject) => {
+                fail = reject;
+            })
+        );
+        void refused.catch(() => {});
+        let prepared = false;
+        void travel.prepared().then(() => {
+            prepared = true;
+        });
+
+        expect(travel.isPrepared()).toBe(false);
+        finish();
+        await read;
+        expect(travel.isPrepared()).toBe(false);
+        expect(prepared).toBe(false);
+
+        fail(new Error('the record could not be read'));
+        await travel.prepared();
+        expect(prepared).toBe(true);
+        expect(travel.isPrepared()).toBe(true);
+    });
+});

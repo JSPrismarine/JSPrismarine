@@ -208,11 +208,16 @@ export const startLoopbackServer = async (options: LoopbackServerOptions): Promi
         server.getKernel().get(networkToken).isInboundSettled() &&
         clients.every((client) => client.getSession().isIdle()) &&
         connections().every((connection) => connection.isOutboundSettled()) &&
-        server.getChunkScheduler().isIdle();
+        server.getChunkScheduler().isIdle() &&
+        server.getDimensionTravel().isPrepared();
     const settle = async (): Promise<void> => {
         for (;;) {
             await Promise.all(clients.map((client) => client.getSession().settled()));
             await server.getChunkScheduler().settled();
+            // A move to another world or level reads and builds its arrival outside every tick, and
+            // the move waits for a tick until that is done; a wait that counts ticks would count them
+            // past it on a slow host.
+            await server.getDimensionTravel().prepared();
             await Promise.all(connections().map((connection) => connection.settleOutbound()));
             await nextTurn();
             if (quiet()) {
