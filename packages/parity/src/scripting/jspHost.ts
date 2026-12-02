@@ -276,7 +276,15 @@ const isJson = (text: string): boolean => {
  * list entry, and nobody sees the server list.
  */
 const SCENARIO_MEMBERS: JsprismarineServerMembers = {
-    performance: () => ({ tps: 20, tpsAverages: [20, 20, 20], lastTickMs: 0, averageTickMs: 0 }),
+    performance: () => ({
+        tps: 20,
+        tpsAverages: [20, 20, 20],
+        lastTickMs: 0,
+        averageTickMs: 0,
+        heapUsedBytes: 0,
+        heapAllocatedBytes: 0,
+        heapLimitBytes: 0
+    }),
     ping: () => undefined,
     showBossBar: () => {},
     updateBossBar: () => {},

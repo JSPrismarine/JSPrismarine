@@ -26,6 +26,7 @@ if (jsp !== undefined) {
         const tps: number = performance.tps;
         const averages: readonly number[] = performance.tpsAverages;
         const milliseconds: number[] = [performance.lastTickMs, performance.averageTickMs];
+        const heap: number[] = [performance.heapUsedBytes, performance.heapAllocatedBytes, performance.heapLimitBytes];
         // A Player of @minecraft/server fits, since the module names only what it reads.
         const player = { id: '-4294967295', name: 'Steve', isOp: () => false };
         const ping: number | undefined = getPing(player);
@@ -36,7 +37,7 @@ if (jsp !== undefined) {
         bar.update({ color: 'gold' });
         // @ts-expect-error The list is read-only.
         averages.push(20);
-        void [milliseconds, ping, bar.player.id];
+        void [milliseconds, heap, ping, bar.player.id];
     }
 
     if ('playerList' in jsp) {

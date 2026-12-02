@@ -113,7 +113,8 @@ export const JSPRISMARINE_SERVER = {
     },
     performance: {
         kind: 'live',
-        summary: 'How fast the server ticks. Each property reads the server when the script reads it.',
+        summary:
+            'How fast the server ticks and how much memory its JavaScript heap holds. Each property reads the server when the script reads it.',
         properties: {
             tps: {
                 type: 'number',
@@ -133,6 +134,20 @@ export const JSPRISMARINE_SERVER = {
                 type: 'number',
                 summary:
                     "How long a tick's work has taken lately, in milliseconds, as a moving average over the recent ticks. Zero before the first tick."
+            },
+            heapUsedBytes: {
+                type: 'number',
+                summary:
+                    "The bytes the server's JavaScript heap holds now, garbage not yet collected included. Buffers and native memory outside the heap are not counted."
+            },
+            heapAllocatedBytes: {
+                type: 'number',
+                summary: 'The bytes the runtime has reserved for the heap, which `heapUsedBytes` fills.'
+            },
+            heapLimitBytes: {
+                type: 'number',
+                summary:
+                    'The most bytes the heap may grow to before the runtime runs out of memory, which `--max-old-space-size` sets on Node.js.'
             }
         }
     },

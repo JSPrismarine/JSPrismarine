@@ -890,7 +890,15 @@ system.run(() => {
         }
 
         class RecordingMembers implements JsprismarineServerMembers {
-            public current: ScriptPerformance = { tps: 20, tpsAverages: [20, 20, 20], lastTickMs: 0, averageTickMs: 0 };
+            public current: ScriptPerformance = {
+                tps: 20,
+                tpsAverages: [20, 20, 20],
+                lastTickMs: 0,
+                averageTickMs: 0,
+                heapUsedBytes: 0,
+                heapAllocatedBytes: 0,
+                heapLimitBytes: 0
+            };
             public readonly pings = new Map<string, number>();
             public readonly calls: string[] = [];
             public permissions?: RecordingPermissions;
@@ -970,13 +978,27 @@ system.run(() => {
 
         it('reads performance from the server each time a script reads it', () => {
             const { scripts, log, members } = startWithMembers(`
-                system.runInterval(() => show('tick', () => [jsp.performance.tps, jsp.performance.tpsAverages, jsp.performance.lastTickMs, jsp.performance.averageTickMs, Object.isFrozen(jsp.performance.tpsAverages)]), 1);`);
+                system.runInterval(() => show('tick', () => {
+                    const { performance } = jsp;
+                    return [performance.tps, performance.tpsAverages, performance.lastTickMs, performance.averageTickMs, Object.isFrozen(performance.tpsAverages), performance.heapUsedBytes, performance.heapAllocatedBytes, performance.heapLimitBytes];
+                }), 1);`);
             scripts.flush();
             scripts.flush();
-            members.current = { tps: 12.5, tpsAverages: [19, 18.5, 18], lastTickMs: 80, averageTickMs: 61.25 };
+            members.current = {
+                tps: 12.5,
+                tpsAverages: [19, 18.5, 18],
+                lastTickMs: 80,
+                averageTickMs: 61.25,
+                heapUsedBytes: 300_000_000,
+                heapAllocatedBytes: 400_000_000,
+                heapLimitBytes: 4_000_000_000
+            };
             scripts.flush();
 
-            expect(log.printed()).toEqual(['tick [20,[20,20,20],0,0,true]', 'tick [12.5,[19,18.5,18],80,61.25,true]']);
+            expect(log.printed()).toEqual([
+                'tick [20,[20,20,20],0,0,true,0,0,0]',
+                'tick [12.5,[19,18.5,18],80,61.25,true,300000000,400000000,4000000000]'
+            ]);
         });
 
         it("gives a player's ping, undefined without a sample or once they left, and refuses what is not a player", () => {

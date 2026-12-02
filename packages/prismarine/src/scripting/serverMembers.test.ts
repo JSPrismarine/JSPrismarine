@@ -202,12 +202,23 @@ describe('scriptServerMembers', () => {
     });
 
     it("reads the ticker's figures each time", () => {
-        expect(scriptServerMembers(server([]), stub<Level>()).performance()).toEqual({
+        expect(scriptServerMembers(server([]), stub<Level>()).performance()).toMatchObject({
             tps: 18.75,
             tpsAverages: [19.9, 19.5, 19],
             lastTickMs: 61,
             averageTickMs: 44.5
         });
+    });
+
+    it("reads the heap's figures, used within allocated within the limit", () => {
+        const { heapUsedBytes, heapAllocatedBytes, heapLimitBytes } = scriptServerMembers(
+            server([]),
+            stub<Level>()
+        ).performance();
+
+        expect(heapUsedBytes).toBeGreaterThan(0);
+        expect(heapUsedBytes).toBeLessThanOrEqual(heapAllocatedBytes);
+        expect(heapAllocatedBytes).toBeLessThanOrEqual(heapLimitBytes);
     });
 
     it("gives a player's round trip time from their connection, and undefined without one", () => {

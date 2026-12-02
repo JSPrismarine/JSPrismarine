@@ -171,7 +171,13 @@ describe.skipIf(!scriptHostAvailable())('the TPS bar addon', () => {
         const { server, steve, tick } = withBar();
         server.pings.set(steve, 0);
         // The last tick took far longer than the average; the bar shows the average.
-        server.current = { tps, tpsAverages: [tps, tps, tps], lastTickMs: mspt * 4, averageTickMs: mspt };
+        server.current = {
+            ...server.current,
+            tps,
+            tpsAverages: [tps, tps, tps],
+            lastTickMs: mspt * 4,
+            averageTickMs: mspt
+        };
         tick(20);
 
         const shown = server.screens.get(steve);
@@ -381,7 +387,13 @@ describe.skipIf(!scriptHostAvailable())('the standard placeholders addon', () =>
         world.setWeather('minecraft:the_nether', 'Thunder', 100);
         world.worldSystem.setAbsoluteTime(2 * 24_000 + 13_500);
         server.pings.set(steve, 41.6);
-        server.current = { tps: 19.26, tpsAverages: [19, 19, 19], lastTickMs: 60, averageTickMs: 12.345 };
+        server.current = {
+            ...server.current,
+            tps: 19.26,
+            tpsAverages: [19, 19, 19],
+            lastTickMs: 60,
+            averageTickMs: 12.345
+        };
         world.join('Alex');
         const { tick } = start(world, server);
         tick(2 * 1200);
