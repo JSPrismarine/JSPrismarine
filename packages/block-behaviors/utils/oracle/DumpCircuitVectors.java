@@ -18,16 +18,22 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.data.registries.VanillaRegistries;
 import net.minecraft.server.Bootstrap;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.Container;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Abilities;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.flag.FeatureFlagSet;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.flag.FeatureFlags;
 import net.minecraft.world.level.BlockEventData;
 import net.minecraft.world.level.BlockGetter;
@@ -95,6 +101,10 @@ public final class DumpCircuitVectors {
      * - `fill x1 y1 z1 x2 y2 z2 state`: `set` for each position in the box, in x, then y, then z order.
      * - `use x y z`: a player in survival uses the block with an empty hand.
      * - `remove x y z`: `level.setBlock(pos, air, 3)`.
+     * - `put x y z slot item count`: puts a stack of an item in one slot of the container block
+     *   entity at a position, as `/item replace block` does, and marks it changed.
+     * - `drop x y z item count`: an item entity holding a stack, lying still at a point. Entities
+     *   do not tick, so it stays there until a hopper takes it.
      * - `tick n`: runs n game ticks, recording after each one.
      */
     private static List<Circuit> circuits() {
@@ -443,6 +453,95 @@ public final class DumpCircuitVectors {
             "set 5 5 5 minecraft:stone",
             "set 5 6 5 minecraft:redstone_torch",
             "tick 10"));
+        circuits.add(circuit("hopper-chest-chain",
+            "A hopper pulls one item every eight ticks from the chest above it and passes it to the chest below, and a comparator reads the lower chest filling.",
+            "set 5 3 5 minecraft:chest[facing=north,type=single,waterlogged=false]",
+            "set 5 2 5 minecraft:hopper[enabled=true,facing=down]",
+            "set 5 1 5 minecraft:chest[facing=north,type=single,waterlogged=false]",
+            "set 6 1 5 minecraft:comparator[facing=west,mode=compare,powered=false]",
+            "set 7 1 5 minecraft:redstone_lamp[lit=false]",
+            "put 5 3 5 1 minecraft:stone 3",
+            "put 5 3 5 4 minecraft:dirt 1",
+            "tick 45"));
+        circuits.add(circuit("hopper-side-chain",
+            "A hopper facing sideways passes items to the next hopper, which gives a hopper that took an item the same cooldown whichever of the two ticks first.",
+            "set 4 2 5 minecraft:hopper[enabled=true,facing=east]",
+            "set 5 2 5 minecraft:hopper[enabled=true,facing=down]",
+            "set 5 1 5 minecraft:barrel[facing=up,open=false]",
+            "put 4 2 5 0 minecraft:cobblestone 2",
+            "put 4 2 5 3 minecraft:oak_planks 1",
+            "tick 40"));
+        circuits.add(circuit("hopper-furnace-faces",
+            "A hopper above a furnace fills its input, a hopper at its side fills its fuel slot with fuel or an empty bucket only, and a hopper under it takes the result and then the bucket.",
+            "set 5 2 5 minecraft:furnace[facing=north,lit=false]",
+            "set 5 3 5 minecraft:hopper[enabled=true,facing=down]",
+            "set 4 2 5 minecraft:hopper[enabled=true,facing=east]",
+            "set 5 1 5 minecraft:hopper[enabled=true,facing=north]",
+            "put 5 3 5 0 minecraft:raw_iron 2",
+            "put 4 2 5 0 minecraft:cobblestone 1",
+            "put 4 2 5 1 minecraft:bucket 1",
+            "put 5 2 5 2 minecraft:iron_ingot 2",
+            "tick 30"));
+        circuits.add(circuit("hopper-shulker-box",
+            "A hopper puts any item into a shulker box but another shulker box.",
+            "set 5 2 5 minecraft:hopper[enabled=true,facing=down]",
+            "set 5 1 5 minecraft:shulker_box[facing=up]",
+            "put 5 2 5 0 minecraft:red_shulker_box 1",
+            "put 5 2 5 1 minecraft:stone 1",
+            "tick 20"));
+        circuits.add(circuit("hopper-double-chest",
+            "A hopper above the left half of a double chest fills the right half first, which is the half Java's compound container reads first.",
+            "set 5 1 5 minecraft:chest[facing=north,type=right,waterlogged=false]",
+            "set 4 1 5 minecraft:chest[facing=north,type=left,waterlogged=false]",
+            "set 4 2 5 minecraft:hopper[enabled=true,facing=down]",
+            "put 4 2 5 0 minecraft:stone 2",
+            "tick 12"));
+        circuits.add(circuit("hopper-pickup",
+            "A hopper takes the dropped stacks lying on it, a whole stack a move, and takes what fits of one it has no room for.",
+            "set 5 1 5 minecraft:hopper[enabled=true,facing=down]",
+            "put 5 1 5 0 minecraft:dirt 64",
+            "put 5 1 5 1 minecraft:dirt 64",
+            "put 5 1 5 2 minecraft:dirt 64",
+            "drop 5.5 2.0 5.5 minecraft:stone 10",
+            "drop 5.5 2.0 5.5 minecraft:stone 60",
+            "drop 5.5 2.0 5.5 minecraft:dirt 3",
+            "drop 5.5 2.0 5.5 minecraft:cobblestone 1",
+            "tick 20"));
+        circuits.add(circuit("hopper-pickup-through-blocks",
+            "A hopper takes a stack lying on soul sand, mud, a bottom slab, a carpet or a honey block above it, and one inside a beehive, but not one inside a full block.",
+            "fill 1 1 5 13 1 5 minecraft:hopper[enabled=true,facing=down]",
+            "set 1 2 5 minecraft:soul_sand",
+            "set 3 2 5 minecraft:mud",
+            "set 5 2 5 minecraft:stone_slab[type=bottom,waterlogged=false]",
+            "set 7 2 5 minecraft:white_carpet",
+            "set 9 2 5 minecraft:honey_block",
+            "set 11 2 5 minecraft:beehive[facing=north,honey_level=0]",
+            "set 13 2 5 minecraft:stone",
+            "drop 1.5 2.875 5.5 minecraft:stone 1",
+            "drop 3.5 2.875 5.5 minecraft:stone 2",
+            "drop 5.5 2.5 5.5 minecraft:stone 3",
+            "drop 7.5 2.0625 5.5 minecraft:stone 4",
+            "drop 9.5 2.9375 5.5 minecraft:stone 5",
+            "drop 11.5 2.5 5.5 minecraft:stone 6",
+            "drop 13.5 2.5 5.5 minecraft:stone 7",
+            "tick 3"));
+        circuits.add(circuit("hopper-decorated-pot",
+            "A hopper fills a decorated pot with one kind of item, up to a stack.",
+            "set 5 1 5 minecraft:decorated_pot[cracked=false,facing=north,waterlogged=false]",
+            "set 5 2 5 minecraft:hopper[enabled=true,facing=down]",
+            "put 5 2 5 0 minecraft:stone 2",
+            "put 5 2 5 1 minecraft:dirt 1",
+            "tick 20"));
+        circuits.add(circuit("hopper-lock-items",
+            "A powered hopper holds its items, and passes them on again once the power is gone.",
+            "set 4 1 5 minecraft:lever[face=floor,facing=north,powered=false]",
+            "set 5 1 5 minecraft:hopper[enabled=true,facing=east]",
+            "set 6 1 5 minecraft:chest[facing=north,type=single,waterlogged=false]",
+            "use 4 1 5",
+            "put 5 1 5 0 minecraft:stone 2",
+            "tick 12",
+            "use 4 1 5",
+            "tick 12"));
         return circuits;
     }
 
@@ -465,7 +564,10 @@ public final class DumpCircuitVectors {
         LinkedHashSet<BlockEventData> blockEvents;
         GameRules gameRules;
         List<String> sounds;
+        List<ItemEntity> items;
+        int entityIds;
         LootlessServer server;
+        net.minecraft.world.item.crafting.RecipeManager recipes;
         long gameTime;
         long subTicks;
 
@@ -486,6 +588,7 @@ public final class DumpCircuitVectors {
             fluidTicks.addContainer(new ChunkPos(0, 0), new LevelChunkTicks<>());
             blockEvents = new LinkedHashSet<>();
             sounds = new ArrayList<>();
+            items = new ArrayList<>();
             gameRules = new GameRules(FeatureFlags.VANILLA_SET);
             gameTime = 0;
             subTicks = 0;
@@ -682,13 +785,38 @@ public final class DumpCircuitVectors {
             sounds.add(at.getX() + " " + at.getY() + " " + at.getZ() + " " + sound + " " + volume + (predicted ? " predicted" : ""));
         }
         @Override public void sendBlockUpdated(final BlockPos pos, final BlockState from, final BlockState to, final int flags) {}
+        /** There is no chunk to mark unsaved; `BlockEntity.setChanged` still tells the comparators. */
+        @Override public void blockEntityChanged(final BlockPos pos) {}
+
+        /**
+         * A recipe manager with no recipes, which a furnace given an item reads for its cook time. A
+         * circuit never gives a furnace both something to cook and fuel, so nothing it records turns
+         * on a recipe.
+         */
+        @Override public net.minecraft.world.item.crafting.RecipeManager recipeAccess() {
+            return recipes;
+        }
         @Override public void setBlocksDirty(final BlockPos pos, final BlockState from, final BlockState to) {}
         @Override public void updatePOIOnBlockStateChange(final BlockPos pos, final BlockState from, final BlockState to) {}
         @Override public boolean addFreshEntity(final Entity entity) { return false; }
         @Override public List<Entity> getEntities(final Entity except, final AABB box, final Predicate<? super Entity> predicate) { return List.of(); }
         @Override public <T extends Entity> void getEntities(final EntityTypeTest<Entity, T> type, final AABB box, final Predicate<? super T> predicate, final List<? super T> into, final int limit) {}
         @Override public <T extends Entity> List<T> getEntities(final EntityTypeTest<Entity, T> type, final AABB box, final Predicate<? super T> predicate) { return List.of(); }
-        @Override public <T extends Entity> List<T> getEntitiesOfClass(final Class<T> type, final AABB box, final Predicate<? super T> predicate) { return List.of(); }
+        /** An id for a new entity; there is no chunk source to check one against. */
+        @Override public int getNextEntityId() {
+            return ++entityIds;
+        }
+
+        /** The item entities a circuit dropped, in the order it dropped them, as Java's entity sections list them. */
+        @Override public <T extends Entity> List<T> getEntitiesOfClass(final Class<T> type, final AABB box, final Predicate<? super T> predicate) {
+            List<T> found = new ArrayList<>();
+            for (ItemEntity item : items) {
+                if (!type.isInstance(item) || !item.getBoundingBox().intersects(box)) continue;
+                T entity = type.cast(item);
+                if (predicate.test(entity)) found.add(entity);
+            }
+            return found;
+        }
         @Override public List<ServerPlayer> players() { return List.of(); }
 
         /**
@@ -776,6 +904,11 @@ public final class DumpCircuitVectors {
         }
         SharedConstants.tryDetectVersion();
         Bootstrap.bootStrap();
+        bindVanillaTags();
+        // An item stack reads its item's components, which only a loaded server binds. A hopper
+        // reads the stack size and a furnace the fuel component, so the vanilla ones are bound.
+        BuiltInRegistries.DATA_COMPONENT_INITIALIZERS.build(VanillaRegistries.createWorldLookup())
+            .forEach(net.minecraft.core.component.DataComponentInitializers.PendingComponents::apply);
 
         Field unsafeField = sun.misc.Unsafe.class.getDeclaredField("theUnsafe");
         unsafeField.setAccessible(true);
@@ -787,6 +920,9 @@ public final class DumpCircuitVectors {
         setField(unsafe, net.minecraft.world.level.Level.class, level, "soundSeedGenerator", RandomSource.create(0L));
 
         level.server = (LootlessServer) unsafe.allocateInstance(LootlessServer.class);
+        // Allocated like the level: its constructor reads a recipe registry this level has none of.
+        level.recipes = (net.minecraft.world.item.crafting.RecipeManager) unsafe.allocateInstance(net.minecraft.world.item.crafting.RecipeManager.class);
+        setField(unsafe, net.minecraft.world.item.crafting.RecipeManager.class, level.recipes, "recipes", net.minecraft.world.item.crafting.RecipeMap.EMPTY);
 
         ServerPlayer player = (ServerPlayer) unsafe.allocateInstance(ServerPlayer.class);
         setField(unsafe, Player.class, player, "abilities", new Abilities());
@@ -810,6 +946,7 @@ public final class DumpCircuitVectors {
             }
             int[] box = boxOf(circuit);
             Map<BlockPos, BlockState> seen = snapshot(level, box);
+            Map<BlockPos, String> seenItems = new HashMap<>();
             List<String> frames = new ArrayList<>();
             for (String step : circuit.steps()) {
                 String[] parts = step.split(" ");
@@ -819,7 +956,7 @@ public final class DumpCircuitVectors {
                         BlockState state = placed(level, at, parts[4], connectionState, cross);
                         level.setBlock(at, state, 3);
                         placedBy(level, at, state, player);
-                        frames.add(frame(step, level, box, seen));
+                        frames.add(frame(step, level, box, seen, seenItems));
                     }
                     case "fill" -> {
                         int[] from = { Integer.parseInt(parts[1]), Integer.parseInt(parts[2]), Integer.parseInt(parts[3]) };
@@ -834,24 +971,39 @@ public final class DumpCircuitVectors {
                                 }
                             }
                         }
-                        frames.add(frame(step, level, box, seen));
+                        frames.add(frame(step, level, box, seen, seenItems));
                     }
                     case "use" -> {
                         BlockPos at = new BlockPos(Integer.parseInt(parts[1]), Integer.parseInt(parts[2]), Integer.parseInt(parts[3]));
                         BlockState state = level.getBlockState(at);
                         state.useWithoutItem(level, player, new BlockHitResult(Vec3.atCenterOf(at), Direction.UP, at, false));
-                        frames.add(frame(step, level, box, seen));
+                        frames.add(frame(step, level, box, seen, seenItems));
+                    }
+                    case "put" -> {
+                        BlockPos at = new BlockPos(Integer.parseInt(parts[1]), Integer.parseInt(parts[2]), Integer.parseInt(parts[3]));
+                        Container container = (Container) level.getBlockEntity(at);
+                        Item item = BuiltInRegistries.ITEM.getValue(Identifier.parse(parts[5]));
+                        container.setItem(Integer.parseInt(parts[4]), new ItemStack(item, Integer.parseInt(parts[6])));
+                        container.setChanged();
+                        frames.add(frame(step, level, box, seen, seenItems));
+                    }
+                    case "drop" -> {
+                        Item item = BuiltInRegistries.ITEM.getValue(Identifier.parse(parts[4]));
+                        ItemEntity entity = new ItemEntity(level, Double.parseDouble(parts[1]), Double.parseDouble(parts[2]), Double.parseDouble(parts[3]), new ItemStack(item, Integer.parseInt(parts[5])));
+                        entity.setDeltaMovement(Vec3.ZERO);
+                        level.items.add(entity);
+                        frames.add(frame(step, level, box, seen, seenItems));
                     }
                     case "remove" -> {
                         BlockPos at = new BlockPos(Integer.parseInt(parts[1]), Integer.parseInt(parts[2]), Integer.parseInt(parts[3]));
                         level.setBlock(at, Blocks.AIR.defaultBlockState(), 3);
-                        frames.add(frame(step, level, box, seen));
+                        frames.add(frame(step, level, box, seen, seenItems));
                     }
                     case "tick" -> {
                         int count = Integer.parseInt(parts[1]);
                         for (int i = 0; i < count; i++) {
                             level.runTick();
-                            frames.add(frame("tick", level, box, seen));
+                            frames.add(frame("tick", level, box, seen, seenItems));
                         }
                     }
                     default -> throw new IllegalArgumentException(circuit.name() + ": unknown step " + step);
@@ -863,6 +1015,21 @@ public final class DumpCircuitVectors {
                 + ",\"frames\":[" + String.join(",", frames) + "]}");
         }
         Files.writeString(Path.of(args[0]), "{\"circuits\":[" + String.join(",", entries) + "]}", StandardCharsets.UTF_8);
+    }
+
+    /**
+     * Binds the vanilla data pack's tags to the built-in registries, as a server does on start, so
+     * a block or an item asked about a tag answers as it would in a world: a furnace gives up an
+     * empty bucket through its bottom by `#minecraft:furnace_fuel_bottom_takeable`.
+     */
+    private static void bindVanillaTags() {
+        net.minecraft.server.packs.repository.PackRepository packs = net.minecraft.server.packs.repository.ServerPacksSource.createVanillaTrustedRepository();
+        packs.reload();
+        packs.setSelected(List.of("vanilla"));
+        try (net.minecraft.server.packs.resources.MultiPackResourceManager resources = new net.minecraft.server.packs.resources.MultiPackResourceManager(net.minecraft.server.packs.PackType.SERVER_DATA, packs.openAllSelected())) {
+            net.minecraft.core.RegistryAccess.Frozen builtIn = net.minecraft.core.RegistryAccess.fromRegistryOfRegistries(BuiltInRegistries.REGISTRY);
+            net.minecraft.tags.TagLoader.loadTagsForExistingRegistries(resources, builtIn).forEach(net.minecraft.core.Registry.PendingTags::apply);
+        }
     }
 
     /**
@@ -891,7 +1058,7 @@ public final class DumpCircuitVectors {
             int corners = parts[0].equals("fill") ? 2 : 1;
             for (int corner = 0; corner < corners; corner++) {
                 for (int axis = 0; axis < 3; axis++) {
-                    int value = Integer.parseInt(parts[1 + corner * 3 + axis]);
+                    int value = (int) Math.floor(Double.parseDouble(parts[1 + corner * 3 + axis]));
                     box[axis] = Math.min(box[axis], value);
                     box[axis + 3] = Math.max(box[axis + 3], value);
                 }
@@ -918,8 +1085,31 @@ public final class DumpCircuitVectors {
         return states;
     }
 
-    /** One step's record: what it was, each watched block whose state it changed, and the sounds it played. */
-    private static String frame(final String step, final CircuitLevel level, final int[] box, final Map<BlockPos, BlockState> seen) {
+    /**
+     * The slots of each container block entity in the box, by position: one entry per slot,
+     * `item count` or empty, joined by commas.
+     */
+    private static Map<BlockPos, String> containers(final CircuitLevel level, final int[] box) {
+        Map<BlockPos, String> contents = new HashMap<>();
+        for (Map.Entry<BlockPos, BlockEntity> entry : level.blockEntities.entrySet()) {
+            BlockPos at = entry.getKey();
+            if (at.getX() < box[0] || at.getY() < box[1] || at.getZ() < box[2] || at.getX() > box[3] || at.getY() > box[4] || at.getZ() > box[5]) continue;
+            if (!(entry.getValue() instanceof Container container)) continue;
+            List<String> slots = new ArrayList<>();
+            for (int slot = 0; slot < container.getContainerSize(); slot++) {
+                ItemStack stack = container.getItem(slot);
+                slots.add(stack.isEmpty() ? "" : BuiltInRegistries.ITEM.getKey(stack.getItem()) + " " + stack.getCount());
+            }
+            contents.put(at, String.join(",", slots));
+        }
+        return contents;
+    }
+
+    /**
+     * One step's record: what it was, each watched block whose state it changed, each container
+     * whose slots it changed, and the sounds it played.
+     */
+    private static String frame(final String step, final CircuitLevel level, final int[] box, final Map<BlockPos, BlockState> seen, final Map<BlockPos, String> seenItems) {
         Map<String, String> changes = new TreeMap<>();
         for (Map.Entry<BlockPos, BlockState> entry : snapshot(level, box).entrySet()) {
             BlockState before = seen.get(entry.getKey());
@@ -930,9 +1120,23 @@ public final class DumpCircuitVectors {
         }
         List<String> fields = new ArrayList<>();
         for (Map.Entry<String, String> entry : changes.entrySet()) fields.add(quote(entry.getKey()) + ":" + quote(entry.getValue()));
+        Map<String, String> items = new TreeMap<>();
+        for (Map.Entry<BlockPos, String> entry : containers(level, box).entrySet()) {
+            if (entry.getValue().equals(seenItems.get(entry.getKey()))) continue;
+            seenItems.put(entry.getKey(), entry.getValue());
+            BlockPos at = entry.getKey();
+            items.put(at.getX() + " " + at.getY() + " " + at.getZ(), entry.getValue());
+        }
+        List<String> itemFields = new ArrayList<>();
+        for (Map.Entry<String, String> entry : items.entrySet()) itemFields.add(quote(entry.getKey()) + ":" + quote(entry.getValue()));
+        List<String> drops = new ArrayList<>();
+        for (int index = 0; index < level.items.size(); index++) {
+            ItemEntity item = level.items.get(index);
+            if (item.isAlive()) drops.add(quote(index + " " + BuiltInRegistries.ITEM.getKey(item.getItem().getItem()) + " " + item.getItem().getCount()));
+        }
         List<String> sounds = level.sounds.stream().map(DumpCircuitVectors::quote).toList();
         level.sounds.clear();
-        return "{\"step\":" + quote(step) + ",\"changes\":{" + String.join(",", fields) + "},\"sounds\":[" + String.join(",", sounds) + "]}";
+        return "{\"step\":" + quote(step) + ",\"changes\":{" + String.join(",", fields) + "},\"items\":{" + String.join(",", itemFields) + "},\"drops\":[" + String.join(",", drops) + "],\"sounds\":[" + String.join(",", sounds) + "]}";
     }
 
     private static BlockState parse(final String spelling) throws Exception {

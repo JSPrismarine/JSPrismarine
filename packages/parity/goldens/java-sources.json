@@ -16,8 +16,13 @@
         "AbstractContainerMenu.moveItemStackTo": "net/minecraft/world/inventory/AbstractContainerMenu.moveItemStackTo(Lnet/minecraft/world/item/ItemStack;IIZ)Z",
         "AbstractContainerMenu.setSelectedBundleItemIndex": "net/minecraft/world/inventory/AbstractContainerMenu.setSelectedBundleItemIndex(II)V",
         "AbstractFurnaceBlockEntity.awardUsedRecipesAndPopExperience": "net/minecraft/world/level/block/entity/AbstractFurnaceBlockEntity.awardUsedRecipesAndPopExperience(Lnet/minecraft/server/level/ServerPlayer;)V",
+        "AbstractFurnaceBlockEntity.canPlaceItem": "net/minecraft/world/level/block/entity/AbstractFurnaceBlockEntity.canPlaceItem(ILnet/minecraft/world/item/ItemStack;)Z",
+        "AbstractFurnaceBlockEntity.canTakeItemThroughFace": "net/minecraft/world/level/block/entity/AbstractFurnaceBlockEntity.canTakeItemThroughFace(ILnet/minecraft/world/item/ItemStack;Lnet/minecraft/core/Direction;)Z",
         "AbstractFurnaceBlockEntity.createExperience": "net/minecraft/world/level/block/entity/AbstractFurnaceBlockEntity.createExperience(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/phys/Vec3;IF)V",
         "AbstractFurnaceBlockEntity.getRecipesToAwardAndPopExperience": "net/minecraft/world/level/block/entity/AbstractFurnaceBlockEntity.getRecipesToAwardAndPopExperience(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/phys/Vec3;)Ljava/util/List;",
+        "AbstractFurnaceBlockEntity.SLOTS_FOR_DOWN": "net/minecraft/world/level/block/entity/AbstractFurnaceBlockEntity.SLOTS_FOR_DOWN",
+        "AbstractFurnaceBlockEntity.SLOTS_FOR_SIDES": "net/minecraft/world/level/block/entity/AbstractFurnaceBlockEntity.SLOTS_FOR_SIDES",
+        "AbstractFurnaceBlockEntity.SLOTS_FOR_UP": "net/minecraft/world/level/block/entity/AbstractFurnaceBlockEntity.SLOTS_FOR_UP",
         "AbstractHorse.handleEating": "net/minecraft/world/entity/animal/equine/AbstractHorse.handleEating(Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/item/ItemStack;)Z",
         "AbstractHorse.tameWithName": "net/minecraft/world/entity/animal/equine/AbstractHorse.tameWithName(Lnet/minecraft/world/entity/player/Player;)Z",
         "AbstractHurtingProjectile.tick": "net/minecraft/world/entity/projectile/hurtingprojectile/AbstractHurtingProjectile.tick()V",
@@ -394,6 +399,8 @@
         "Direction.from2DDataValue": "net/minecraft/core/Direction.from2DDataValue(I)Lnet/minecraft/core/Direction;",
         "Direction.fromYRot": "net/minecraft/core/Direction.fromYRot(D)Lnet/minecraft/core/Direction;",
         "Direction.getClockWise()Lnet/minecraft/core/Direction;": "net/minecraft/core/Direction.getClockWise()Lnet/minecraft/core/Direction;",
+        "Direction.getCounterClockWise()Lnet/minecraft/core/Direction;": "net/minecraft/core/Direction.getCounterClockWise()Lnet/minecraft/core/Direction;",
+        "Direction.getOpposite": "net/minecraft/core/Direction.getOpposite()Lnet/minecraft/core/Direction;",
         "Direction.orderedByNearest": "net/minecraft/core/Direction.orderedByNearest(Lnet/minecraft/world/entity/Entity;)[Lnet/minecraft/core/Direction;",
         "Direction.toYRot": "net/minecraft/core/Direction.toYRot()F",
         "Direction.values": "net/minecraft/core/Direction.values()[Lnet/minecraft/core/Direction;",
@@ -631,6 +638,18 @@
         "HoglinBase.throwTarget": "net/minecraft/world/entity/monster/hoglin/HoglinBase.throwTarget(Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/world/entity/LivingEntity;)V",
         "HoneycombItem.tryApplyToSign": "net/minecraft/world/item/HoneycombItem.tryApplyToSign(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/level/block/entity/SignBlockEntity;Lnet/minecraft/world/level/block/entity/SignTextSlot;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/entity/player/Player;)Z",
         "HopperBlock.getStateForPlacement": "net/minecraft/world/level/block/HopperBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;",
+        "HopperBlockEntity.addItem(Lnet/minecraft/world/Container;Lnet/minecraft/world/Container;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/core/Direction;)Lnet/minecraft/world/item/ItemStack;": "net/minecraft/world/level/block/entity/HopperBlockEntity.addItem(Lnet/minecraft/world/Container;Lnet/minecraft/world/Container;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/core/Direction;)Lnet/minecraft/world/item/ItemStack;",
+        "HopperBlockEntity.addItem(Lnet/minecraft/world/Container;Lnet/minecraft/world/entity/item/ItemEntity;)Z": "net/minecraft/world/level/block/entity/HopperBlockEntity.addItem(Lnet/minecraft/world/Container;Lnet/minecraft/world/entity/item/ItemEntity;)Z",
+        "HopperBlockEntity.canMergeItems": "net/minecraft/world/level/block/entity/HopperBlockEntity.canMergeItems(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/item/ItemStack;)Z",
+        "HopperBlockEntity.ejectItems": "net/minecraft/world/level/block/entity/HopperBlockEntity.ejectItems(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/entity/HopperBlockEntity;)Z",
+        "HopperBlockEntity.inventoryFull": "net/minecraft/world/level/block/entity/HopperBlockEntity.inventoryFull()Z",
+        "HopperBlockEntity.isFullContainer": "net/minecraft/world/level/block/entity/HopperBlockEntity.isFullContainer(Lnet/minecraft/world/Container;Lnet/minecraft/core/Direction;)Z",
+        "HopperBlockEntity.MOVE_ITEM_SPEED": "net/minecraft/world/level/block/entity/HopperBlockEntity.MOVE_ITEM_SPEED",
+        "HopperBlockEntity.pushItemsTick": "net/minecraft/world/level/block/entity/HopperBlockEntity.pushItemsTick(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/block/entity/HopperBlockEntity;)V",
+        "HopperBlockEntity.suckInItems": "net/minecraft/world/level/block/entity/HopperBlockEntity.suckInItems(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/level/block/entity/Hopper;)Z",
+        "HopperBlockEntity.tryMoveInItem": "net/minecraft/world/level/block/entity/HopperBlockEntity.tryMoveInItem(Lnet/minecraft/world/Container;Lnet/minecraft/world/Container;Lnet/minecraft/world/item/ItemStack;ILnet/minecraft/core/Direction;)Lnet/minecraft/world/item/ItemStack;",
+        "HopperBlockEntity.tryMoveItems": "net/minecraft/world/level/block/entity/HopperBlockEntity.tryMoveItems(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/block/entity/HopperBlockEntity;Ljava/util/function/BooleanSupplier;)Z",
+        "HopperBlockEntity.tryTakeInItemFromSlot": "net/minecraft/world/level/block/entity/HopperBlockEntity.tryTakeInItemFromSlot(Lnet/minecraft/world/level/block/entity/Hopper;Lnet/minecraft/world/Container;ILnet/minecraft/core/Direction;)Z",
         "HugeMushroomBlock.getStateForPlacement": "net/minecraft/world/level/block/HugeMushroomBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;",
         "HugeMushroomBlock.updateShape": "net/minecraft/world/level/block/HugeMushroomBlock.updateShape(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/world/level/ScheduledTickAccess;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/util/RandomSource;)Lnet/minecraft/world/level/block/state/BlockState;",
         "HurtBySensor.doTick": "net/minecraft/world/entity/ai/sensing/HurtBySensor.doTick(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/LivingEntity;)V",
@@ -1125,6 +1144,7 @@
         "ShelfBlock.getStateForPlacement": "net/minecraft/world/level/block/ShelfBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;",
         "ShelfMushroomBlock.canSurvive": "net/minecraft/world/level/block/ShelfMushroomBlock.canSurvive(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;)Z",
         "ShelfMushroomBlock.getStateForPlacement": "net/minecraft/world/level/block/ShelfMushroomBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;",
+        "ShulkerBoxBlockEntity.canPlaceItemThroughFace": "net/minecraft/world/level/block/entity/ShulkerBoxBlockEntity.canPlaceItemThroughFace(ILnet/minecraft/world/item/ItemStack;Lnet/minecraft/core/Direction;)Z",
         "ShulkerBullet.tick": "net/minecraft/world/entity/projectile/ShulkerBullet.tick()V",
         "SignalGetter.getControlInputSignal": "net/minecraft/world/level/SignalGetter.getControlInputSignal(Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;Z)I",
         "SignBlock.useItemOn": "net/minecraft/world/level/block/SignBlock.useItemOn(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/InteractionHand;Lnet/minecraft/world/phys/BlockHitResult;)Lnet/minecraft/world/InteractionResult;",
@@ -1487,6 +1507,12 @@
         "net/minecraft/core/Direction.getClockWise()Lnet/minecraft/core/Direction;": {
             "26.3": "sha256:3472c1dc37d8c889b738f291e859e283dcbe0b8b89eff560544c489d98919ce6",
             "26.4-pre-1": "sha256:3472c1dc37d8c889b738f291e859e283dcbe0b8b89eff560544c489d98919ce6"
+        },
+        "net/minecraft/core/Direction.getCounterClockWise()Lnet/minecraft/core/Direction;": {
+            "26.3": "sha256:1d2a041dbcc0c9eb19b2faaffa68d6709f356d7e3f63e2b678bdde9080bea907"
+        },
+        "net/minecraft/core/Direction.getOpposite()Lnet/minecraft/core/Direction;": {
+            "26.3": "sha256:5e6e7bd56b9389bce1697fe879b0381466576ac330012c3b85bd49c5b7fa422d"
         },
         "net/minecraft/core/Direction.orderedByNearest(Lnet/minecraft/world/entity/Entity;)[Lnet/minecraft/core/Direction;": {
             "26.3": "sha256:58a51dfc10d49ff9c639743335cd7248999819075db67be1a52e07dcc429a46a",
@@ -5272,12 +5298,27 @@
             "26.3": "sha256:3762e96e755e96874210cff6232b0270b875126c0e67f53ac9d636c828bbde86",
             "26.4-pre-1": "sha256:3762e96e755e96874210cff6232b0270b875126c0e67f53ac9d636c828bbde86"
         },
+        "net/minecraft/world/level/block/entity/AbstractFurnaceBlockEntity.canPlaceItem(ILnet/minecraft/world/item/ItemStack;)Z": {
+            "26.3": "sha256:3d05fc6d34d9f4116073c242ccfb365d89e849450caa84fd5759319663bc54d4"
+        },
+        "net/minecraft/world/level/block/entity/AbstractFurnaceBlockEntity.canTakeItemThroughFace(ILnet/minecraft/world/item/ItemStack;Lnet/minecraft/core/Direction;)Z": {
+            "26.3": "sha256:01bb0c456201ec5856e24532686860cb0d077935bb016a95bc0514aa5f948405"
+        },
         "net/minecraft/world/level/block/entity/AbstractFurnaceBlockEntity.createExperience(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/phys/Vec3;IF)V": {
             "26.3": "sha256:4c66550019a1f4caaed76d350ce6b8d3e9002b7d56807fd8314b901bbcab7c2e",
             "26.4-pre-1": "sha256:4c66550019a1f4caaed76d350ce6b8d3e9002b7d56807fd8314b901bbcab7c2e"
         },
         "net/minecraft/world/level/block/entity/AbstractFurnaceBlockEntity.getRecipesToAwardAndPopExperience(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/phys/Vec3;)Ljava/util/List;": {
             "26.3": "sha256:b0fd89ac30b6a8e4745cd345d90bed61c9f2493eed47ea7a1f94c943391f4f27"
+        },
+        "net/minecraft/world/level/block/entity/AbstractFurnaceBlockEntity.SLOTS_FOR_DOWN": {
+            "26.3": "sha256:d739416799c426952b1f57d9a6cefde53916741bdd4cd6cd3f167987b8a35d21"
+        },
+        "net/minecraft/world/level/block/entity/AbstractFurnaceBlockEntity.SLOTS_FOR_SIDES": {
+            "26.3": "sha256:84914db5b91ce795cccca2d46e5f3e8e0331d56d0813315cf6c67d7072ce32e2"
+        },
+        "net/minecraft/world/level/block/entity/AbstractFurnaceBlockEntity.SLOTS_FOR_UP": {
+            "26.3": "sha256:34746b3abc01593491ca1a6353efe4797da7d1da18454e28b565aecc36159544"
         },
         "net/minecraft/world/level/block/entity/BeaconBlockEntity.applyEffects(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;ILnet/minecraft/core/Holder;Lnet/minecraft/core/Holder;)V": {
             "26.3": "sha256:8d227e9367b87e80e503c095369dd87c67e7951c65023eb5d97c33ab286950b0",
@@ -5326,6 +5367,45 @@
         "net/minecraft/world/level/block/entity/CrafterBlockEntity.setSlotState(IZ)V": {
             "26.3": "sha256:34b4265d86acc8f680cd42a6410090cb12e08a06c48ad8e9a7f39117e2629eac",
             "26.4-pre-1": "sha256:34b4265d86acc8f680cd42a6410090cb12e08a06c48ad8e9a7f39117e2629eac"
+        },
+        "net/minecraft/world/level/block/entity/HopperBlockEntity.addItem(Lnet/minecraft/world/Container;Lnet/minecraft/world/Container;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/core/Direction;)Lnet/minecraft/world/item/ItemStack;": {
+            "26.3": "sha256:56b278d956b50f636d55e84bd1598bdf787c0e81982cc96ab1187693a69ea867"
+        },
+        "net/minecraft/world/level/block/entity/HopperBlockEntity.addItem(Lnet/minecraft/world/Container;Lnet/minecraft/world/entity/item/ItemEntity;)Z": {
+            "26.3": "sha256:cf608365f903064980933b949f6ab52a9edb8ff1db0efb1349e6a5b0715a5715"
+        },
+        "net/minecraft/world/level/block/entity/HopperBlockEntity.canMergeItems(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/item/ItemStack;)Z": {
+            "26.3": "sha256:709292dc125a842478cfdcd9b4d33050e9c3467bf242663eb7765fd03a907c23"
+        },
+        "net/minecraft/world/level/block/entity/HopperBlockEntity.ejectItems(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/entity/HopperBlockEntity;)Z": {
+            "26.3": "sha256:e4e1cb0e9a38abc4acc8b308f4d57f2728b9fd2aff3fa69d8f1c2e2480a6650a"
+        },
+        "net/minecraft/world/level/block/entity/HopperBlockEntity.inventoryFull()Z": {
+            "26.3": "sha256:42338fe4f40ea868ca7597dd981ce0813cdf9250c5ca5b367ff5c5dc819effe5"
+        },
+        "net/minecraft/world/level/block/entity/HopperBlockEntity.isFullContainer(Lnet/minecraft/world/Container;Lnet/minecraft/core/Direction;)Z": {
+            "26.3": "sha256:d12052fdb91ae1851b28f34da1a9c37c0dd7982bb89bd3523a433d6df2ad7399"
+        },
+        "net/minecraft/world/level/block/entity/HopperBlockEntity.MOVE_ITEM_SPEED": {
+            "26.3": "sha256:beda458554c4df7a1b4f2269efb28aa555921edc8831b1e475c9d7a9edea7c43"
+        },
+        "net/minecraft/world/level/block/entity/HopperBlockEntity.pushItemsTick(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/block/entity/HopperBlockEntity;)V": {
+            "26.3": "sha256:d7a2026205e7ed09b2c049818c9f367da3d52cc8c34bc555c2ce291a21892c15"
+        },
+        "net/minecraft/world/level/block/entity/HopperBlockEntity.suckInItems(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/level/block/entity/Hopper;)Z": {
+            "26.3": "sha256:90f029706959b0b3f523397196d585c9802d74c291608236c73d25aed19b2165"
+        },
+        "net/minecraft/world/level/block/entity/HopperBlockEntity.tryMoveInItem(Lnet/minecraft/world/Container;Lnet/minecraft/world/Container;Lnet/minecraft/world/item/ItemStack;ILnet/minecraft/core/Direction;)Lnet/minecraft/world/item/ItemStack;": {
+            "26.3": "sha256:c5badd97c03f9390369c027b8e9c5cdb05b5f143d0ac6f44864a6afa7d568a05"
+        },
+        "net/minecraft/world/level/block/entity/HopperBlockEntity.tryMoveItems(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/block/entity/HopperBlockEntity;Ljava/util/function/BooleanSupplier;)Z": {
+            "26.3": "sha256:ee0bd5594dc40695dbe2a59cecb273f86ba9749036a07dc8eaf6071438078959"
+        },
+        "net/minecraft/world/level/block/entity/HopperBlockEntity.tryTakeInItemFromSlot(Lnet/minecraft/world/level/block/entity/Hopper;Lnet/minecraft/world/Container;ILnet/minecraft/core/Direction;)Z": {
+            "26.3": "sha256:90fd46fcfb1b492aa39dfce4a82c6e7e5cb8f29f98467ae3eea9b0bf0a3681bc"
+        },
+        "net/minecraft/world/level/block/entity/ShulkerBoxBlockEntity.canPlaceItemThroughFace(ILnet/minecraft/world/item/ItemStack;Lnet/minecraft/core/Direction;)Z": {
+            "26.3": "sha256:767e9795629cb04874eb3c39230d63b49b1d0eb9c70affc74d0ef9e72eb0f6f7"
         },
         "net/minecraft/world/level/block/entity/SignBlockEntity.getSlotPlayerIsFacing(Lnet/minecraft/world/entity/player/Player;)Lnet/minecraft/world/level/block/entity/SignTextSlot;": {
             "26.3": "sha256:c1c6fe8e5163e23ca61b44474c574870716063f29f98294161c09b09e05ca8b8",
