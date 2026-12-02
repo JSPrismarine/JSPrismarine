@@ -245,10 +245,21 @@ export const mobVisibility = dataComponent(
 /** `minecraft:ominous_bottle_amplifier`: the bad omen level the bottle gives. */
 export const ominousBottleAmplifier = dataComponent('minecraft:ominous_bottle_amplifier', int(0, 4));
 
-/** `minecraft:piercing_weapon`: the attack and hit sounds of a piercing weapon. */
+/**
+ * `minecraft:piercing_weapon`: a stab's sounds, and whether it pushes what it hits back and knocks
+ * a rider off its mount. Java reads an absent `deals_knockback` as true and `dismounts` as false.
+ */
 export const piercingWeapon = dataComponent(
     'minecraft:piercing_weapon',
-    object({}, { sound: either(identifier, compound), hit_sound: either(identifier, compound) })
+    object(
+        {},
+        {
+            deals_knockback: bool,
+            dismounts: bool,
+            sound: either(identifier, compound),
+            hit_sound: either(identifier, compound)
+        }
+    )
 );
 
 /** `minecraft:pot_decorations`: the four sherds of a decorated pot item. */
