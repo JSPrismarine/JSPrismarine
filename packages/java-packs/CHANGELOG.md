@@ -1,5 +1,23 @@
 # @jsprismarine/java-packs
 
+## 0.28.0
+
+### Patch Changes
+
+- [#3999](https://github.com/JSPrismarine/JSPrismarine/pull/3999) [`b195a6a`](https://github.com/JSPrismarine/JSPrismarine/commit/b195a6ad225881ee1f231276eeaea8c70ee82121) Thanks [@renovate](https://github.com/apps/renovate)! - chore(deps): update dependency glob to v14.0.7
+
+- [#4006](https://github.com/JSPrismarine/JSPrismarine/pull/4006) [`07bd99a`](https://github.com/JSPrismarine/JSPrismarine/commit/07bd99a858b4eeb5dfa12716ed86713f43c85122) Thanks [@renovate](https://github.com/apps/renovate)! - chore(deps): update dependency glob to v15
+
+- [#4069](https://github.com/JSPrismarine/JSPrismarine/pull/4069) [`bc4383c`](https://github.com/JSPrismarine/JSPrismarine/commit/bc4383c0c8ccf265fa6625f9a7c67182fdf600b2) Thanks [@renovate](https://github.com/apps/renovate)! - chore(deps): update dependency vite to v8.4.1
+
+- [#4103](https://github.com/JSPrismarine/JSPrismarine/pull/4103) [`3e54409`](https://github.com/JSPrismarine/JSPrismarine/commit/3e544094db458d477014a5f79e0ea039a7405170) Thanks [@filiphsps](https://github.com/filiphsps)! - Add `drawsCustomContent(files)` to `@jsprismarine/java-packs/usage`. It says whether a converted custom content pack draws anything: a model, an item definition or a block's states. A pack that holds only translations draws nothing.
+
+- [#4103](https://github.com/JSPrismarine/JSPrismarine/pull/4103) [`2ddcb36`](https://github.com/JSPrismarine/JSPrismarine/commit/2ddcb36da84b0e8854064d074c0c93144d5dbf16) Thanks [@filiphsps](https://github.com/filiphsps)! - Add `javaLanguageOf(files, locale)` to `@jsprismarine/java-packs/lang`. It reads the Bedrock keys and their text that a converted pack holds for one Java locale.
+
+- [#3987](https://github.com/JSPrismarine/JSPrismarine/pull/3987) [`4272b15`](https://github.com/JSPrismarine/JSPrismarine/commit/4272b152fbbb8301f1d04a553f4e9aa8a580beac) Thanks [@filiphsps](https://github.com/filiphsps)! - Read each pack's `item_texture.json` and `terrain_texture.json` once per conversion. The custom content conversion used to parse the file again for every material of every custom block state, which stalled a server's ticks for seconds after an addon with many block states was installed.
+- Updated dependencies [[`b195a6a`](https://github.com/JSPrismarine/JSPrismarine/commit/b195a6ad225881ee1f231276eeaea8c70ee82121), [`07bd99a`](https://github.com/JSPrismarine/JSPrismarine/commit/07bd99a858b4eeb5dfa12716ed86713f43c85122), [`bc4383c`](https://github.com/JSPrismarine/JSPrismarine/commit/bc4383c0c8ccf265fa6625f9a7c67182fdf600b2), [`34e12d5`](https://github.com/JSPrismarine/JSPrismarine/commit/34e12d5c2666427a3cf59c9cdf810859299ab220), [`8b57cda`](https://github.com/JSPrismarine/JSPrismarine/commit/8b57cdae9d6948ce80fbcc512faa1c520e70e0c7)]:
+  - @jsprismarine/packs@0.28.0
+
 ## 0.27.0
 
 ### Minor Changes

@@ -1,5 +1,35 @@
 # @jsprismarine/worldgen
 
+## 0.28.0
+
+### Minor Changes
+
+- [`8b57cda`](https://github.com/JSPrismarine/JSPrismarine/commit/8b57cdae9d6948ce80fbcc512faa1c520e70e0c7) Thanks [@filiphsps](https://github.com/filiphsps)! - Copied Java code now runs as the Java release the server targets, not always as 26.3. Behavior gates compare the target's data version, which moves with every snapshot and pre-release, where grammar gates keep comparing the data pack format major.
+  
+  - `@jsprismarine/packs/javaDataTarget` exports `readsSince`, the one gate helper for both kinds.
+  - `@jsprismarine/math/javaMth` holds Java's `Mth.sin` and `Mth.cos`: `TRUNCATING_MTH_TRIG` (26.3), `ROUNDING_MTH_TRIG` (26.4) and `mthTrig(dataVersion)`. World generation, the ender dragon's flight, block placement and explorer map previews read it, so a server running the 26.4 preview carves, flies, faces placed blocks and draws maps with 26.4's rounding lookup.
+  - `GoalWorld` in `@jsprismarine/entity-goals` and `WorldActions` in `@jsprismarine/block-behaviors` gain an optional `javaDataVersion()`, which the server fills from the world's release.
+  - The server's worldgen registries carry the release's `dataVersion`, and `Level.getJavaTarget()` returns the level's target.
+  
+  Breaking: `@jsprismarine/worldgen` no longer exports `MthTrig`, `TRUNCATING_MTH_TRIG`, `ROUNDING_MTH_TRIG`, `mthTrig`, `mthSin`, `mthCos` or `SINCE_ROUNDED_MTH_TRIG`; import them from `@jsprismarine/math/javaMth`. `parseCarver`'s third argument is the target's data version, not its format. `FeatureLoader` in `@jsprismarine/features` takes `dataVersion` in place of `format`. `generationPyramidFor` in `@jsprismarine/chunkgen` takes the target's data version, and `SINCE_NOISE_BIOMES_STATUS` is the data version 5130.
+
+### Patch Changes
+
+- [#4130](https://github.com/JSPrismarine/JSPrismarine/pull/4130) [`71b1aaf`](https://github.com/JSPrismarine/JSPrismarine/commit/71b1aaf14f4dc7536be254abc978ca0c987da809) Thanks [@filiphsps](https://github.com/filiphsps)! - Terrain near a structure generates for less CPU and comes out the same. A chunk that a structure's terrain adaptation reaches used to sample every cell through the TypeScript beardifier path, with no native fill and no skipping of cells proven to be air. Now only the cells within some piece's reach do: the rest get exactly 0 from the beardifier, so they are walked as if the chunk had none. `SampleContext.beardifierReaches` tells the walk which columns a beardifier can reach. The beardifier's inverse square root also no longer allocates a BigInt on every sample.
+
+- [#4125](https://github.com/JSPrismarine/JSPrismarine/pull/4125) [`9d4ea3b`](https://github.com/JSPrismarine/JSPrismarine/commit/9d4ea3b63cfdea2981bcb18d334ec1f92dccc5e4) Thanks [@filiphsps](https://github.com/filiphsps)! - `/debug generation` prints the generation tasks the default world ran since the server started, by status, and how many of them ran without the native worldgen library, as one line of JSON. The server benchmark reads it to check that terrain generation ran in C. `@jsprismarine/worldgen/noise/nativeNoise` is now exported, so a pipeline can ask whether the library loaded.
+
+- [#3999](https://github.com/JSPrismarine/JSPrismarine/pull/3999) [`b195a6a`](https://github.com/JSPrismarine/JSPrismarine/commit/b195a6ad225881ee1f231276eeaea8c70ee82121) Thanks [@renovate](https://github.com/apps/renovate)! - chore(deps): update dependency glob to v14.0.7
+
+- [#4006](https://github.com/JSPrismarine/JSPrismarine/pull/4006) [`07bd99a`](https://github.com/JSPrismarine/JSPrismarine/commit/07bd99a858b4eeb5dfa12716ed86713f43c85122) Thanks [@renovate](https://github.com/apps/renovate)! - chore(deps): update dependency glob to v15
+
+- [#4069](https://github.com/JSPrismarine/JSPrismarine/pull/4069) [`bc4383c`](https://github.com/JSPrismarine/JSPrismarine/commit/bc4383c0c8ccf265fa6625f9a7c67182fdf600b2) Thanks [@renovate](https://github.com/apps/renovate)! - chore(deps): update dependency vite to v8.4.1
+- Updated dependencies [[`b195a6a`](https://github.com/JSPrismarine/JSPrismarine/commit/b195a6ad225881ee1f231276eeaea8c70ee82121), [`07bd99a`](https://github.com/JSPrismarine/JSPrismarine/commit/07bd99a858b4eeb5dfa12716ed86713f43c85122), [`bc4383c`](https://github.com/JSPrismarine/JSPrismarine/commit/bc4383c0c8ccf265fa6625f9a7c67182fdf600b2), [`34e12d5`](https://github.com/JSPrismarine/JSPrismarine/commit/34e12d5c2666427a3cf59c9cdf810859299ab220), [`8b57cda`](https://github.com/JSPrismarine/JSPrismarine/commit/8b57cdae9d6948ce80fbcc512faa1c520e70e0c7), [`7a8ae5a`](https://github.com/JSPrismarine/JSPrismarine/commit/7a8ae5ab4869aeb957a561ab5b698c334c249bde), [`89ae12e`](https://github.com/JSPrismarine/JSPrismarine/commit/89ae12e4bc77970f3f6233731659db7bb1b94454)]:
+  - @jsprismarine/errors@0.28.0
+  - @jsprismarine/math@0.28.0
+  - @jsprismarine/native-worldgen@0.28.0
+  - @jsprismarine/packs@0.28.0
+
 ## 0.27.0
 
 ### Patch Changes

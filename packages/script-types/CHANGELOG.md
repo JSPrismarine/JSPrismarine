@@ -1,5 +1,11 @@
 # @jsprismarine/script-types
 
+## 0.28.0
+
+### Patch Changes
+
+- [#4119](https://github.com/JSPrismarine/JSPrismarine/pull/4119) [`abb92d2`](https://github.com/JSPrismarine/JSPrismarine/commit/abb92d29407289c81c29d772099d42402253d363) Thanks [@filiphsps](https://github.com/filiphsps)! - `performance` in `@jsprismarine/server` reads the server's JavaScript heap: `heapUsedBytes`, `heapAllocatedBytes` and `heapLimitBytes`, which a pack can show as a RAM bar. JSPrismarine reads them from `v8.getHeapStatistics()` only when a script reads one.
+
 ## 0.27.0
 
 ### Patch Changes

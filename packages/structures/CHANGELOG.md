@@ -1,5 +1,50 @@
 # @jsprismarine/structures
 
+## 0.28.0
+
+### Minor Changes
+
+- [#4077](https://github.com/JSPrismarine/JSPrismarine/pull/4077) [`b0ad69c`](https://github.com/JSPrismarine/JSPrismarine/commit/b0ad69c09c9f41d84833885d711af9d988ae8546) Thanks [@filiphsps](https://github.com/filiphsps)! - Grow jigsaw structures as Java's `JigsawPlacement` does. Feature and list pool elements now place: a feature element is a one-block piece whose downward jigsaw attaches to any target, so a village street grows its trees, flowers and hay piles, and a list element is one piece covering its members. The queue orders pieces by the placement priority of the jigsaw that placed them, a piece is queued only while the structure may still grow, and a pool's height for the expansion hack counts every non-empty element. `JigsawBlockInfo.name` is optional: a feature element's jigsaw has none.
+
+- [#4077](https://github.com/JSPrismarine/JSPrismarine/pull/4077) [`b20fbb7`](https://github.com/JSPrismarine/JSPrismarine/commit/b20fbb7f6c1381e01d408f8346fbbec258bfa576) Thanks [@filiphsps](https://github.com/filiphsps)! - Draw structure processor randomness where Java draws it. A `rule` processor seeds its stream from each block's position, `block_rot` and `block_age` from the block's position unless the placement sets a random, and `capped` from the world seed at the template's position. Each block runs the whole chain before any finalizing pass, and `capped` caps over the blocks that survived. `ProcessorContext.random` is optional and means the placement's own random, and the context takes the world `seed` and Java's `templatePosition`. `positionSeed` and `positionalRandom` are exported.
+
+### Patch Changes
+
+- [#3999](https://github.com/JSPrismarine/JSPrismarine/pull/3999) [`b195a6a`](https://github.com/JSPrismarine/JSPrismarine/commit/b195a6ad225881ee1f231276eeaea8c70ee82121) Thanks [@renovate](https://github.com/apps/renovate)! - chore(deps): update dependency glob to v14.0.7
+
+- [#4006](https://github.com/JSPrismarine/JSPrismarine/pull/4006) [`07bd99a`](https://github.com/JSPrismarine/JSPrismarine/commit/07bd99a858b4eeb5dfa12716ed86713f43c85122) Thanks [@renovate](https://github.com/apps/renovate)! - chore(deps): update dependency glob to v15
+
+- [#4069](https://github.com/JSPrismarine/JSPrismarine/pull/4069) [`bc4383c`](https://github.com/JSPrismarine/JSPrismarine/commit/bc4383c0c8ccf265fa6625f9a7c67182fdf600b2) Thanks [@renovate](https://github.com/apps/renovate)! - chore(deps): update dependency vite to v8.4.1
+
+- [#4077](https://github.com/JSPrismarine/JSPrismarine/pull/4077) [`e38880a`](https://github.com/JSPrismarine/JSPrismarine/commit/e38880aedc5c289e9d12abc321339925d703cfca) Thanks [@filiphsps](https://github.com/filiphsps)! - Place structures the way Java's generator does. Village streets and farms now match Java's for the same seed:
+  - A village street drops onto the terrain as it was after carving, not onto the floor of a house or well another piece just built, and it may lay a path over a farm as Java's does.
+  - A block a structure placed reads back as its Java state, so a later street sees a path rather than an unknown block.
+  - Jigsaw feature elements run their placed feature, and a list element is one piece.
+  - A chest or barrel draws its loot seed from the piece's random, which keeps the trees and piles after it in step.
+  - A shipwreck draws its wood from its position.
+  - Desert pyramids sink to the lowest ground under them, and jungle temples and swamp huts settle on the ground of the chunk they start in.
+  - Nether fossils and ocean ruins turn about their own corner, and each igloo piece settles on its own column.
+  - Desert pyramids and jungle temples are Java's pieces block for block, with the pyramid's cellar and its suspicious sand.
+  - Ocean ruins draw their size, integrity and satellite ruins as Java's do, and hide suspicious sand and gravel.
+  - A ruined portal places itself whole from the chunk holding its center, with Java's netherrack spread, drips, vines and leaves.
+  - Stairs, fences, panes, walls and doors from a structure template settle against their neighbors, and a fence joins the back of a stair. A door half with no door beside it becomes air.
+  - A template block placed in or beside still water takes the water in, as Java's `APPLY_WATERLOGGING` does, so a shipwreck's stairs and slabs are waterlogged. The trial chambers keep theirs dry.
+  - A jigsaw list places every member from the same template position, stops at the first member that fails, gives its members its own projection, and takes its connectors from its first member.
+  - A template placed without a known shape turns the blocks around it toward it first, so a fence beside a new wall joins it. An empty template places nothing and stops a list.
+  - A pool element's own `override_liquid_settings` wins over its structure's, and a feature element may define its placed feature inline.
+  - Disks, lakes and fallen trees mark the blocks resting on what they replace for the chunk's final settle, as Java's `markAboveForPostProcessing` does.
+  
+  `StructureBuildContext` takes a required `startRandom`, the stream the start chunk's decoration hands the structure, so code that builds a context has to supply one. `StructureTemplateStore.prepared` and `javaBlockOf` take an optional palette variant, and `StructureWriter` optional `seed`, `placeFeature`, `regionRandom`, `chunkBox`, `widened` and `isFaceSturdy` members. `StructureWriter.setBedrockBlock` takes an optional `waterlogged` flag, `StructureWriter.placeFeature` takes a feature written inline as well as an identifier, and `TemplatePiece.place` answers whether the template had anything to place. `StructureTemplateStore.template` takes an optional palette variant. `TemplatePieceOptions` takes optional `wholeFromCenterChunk` and `waterlogging`. `GenerationRegion` gains `holdsColumn`.
+  
+  `@jsprismarine/structures` exports `shuffled` and `worldPositionalRandom`, and a `./jigsaw` entry point exports `poolElementCorner`, `elementWaterlogs` and the `PlacedFeatureReference` and `LiquidSettings` types; `PoolElement.feature` may be an inline definition and `PoolElement.liquidSettings` is new. Its `block_age` processor turns the stairs it draws a facing for with the template, and `parseTemplatePool` gives a list's members the list's projection.
+  
+  `@jsprismarine/features`' `FeatureLoader.placedFeature` reads a placed feature named by identifier or written inline, and `markAboveForPostProcessing` is new.
+- Updated dependencies [[`3ed14b2`](https://github.com/JSPrismarine/JSPrismarine/commit/3ed14b290c296fd1616df14f0f1a34cc613a13c7), [`5cb97e9`](https://github.com/JSPrismarine/JSPrismarine/commit/5cb97e94daa518c076694e1ab589169f36de40a7), [`31b7472`](https://github.com/JSPrismarine/JSPrismarine/commit/31b7472d6ce32640e9eb7006ecbdc5afa65e1dc3), [`1f9e1dc`](https://github.com/JSPrismarine/JSPrismarine/commit/1f9e1dc165fa0e077702fe1be7b1e20127d3edba), [`b195a6a`](https://github.com/JSPrismarine/JSPrismarine/commit/b195a6ad225881ee1f231276eeaea8c70ee82121), [`07bd99a`](https://github.com/JSPrismarine/JSPrismarine/commit/07bd99a858b4eeb5dfa12716ed86713f43c85122), [`bc4383c`](https://github.com/JSPrismarine/JSPrismarine/commit/bc4383c0c8ccf265fa6625f9a7c67182fdf600b2), [`7a8ae5a`](https://github.com/JSPrismarine/JSPrismarine/commit/7a8ae5ab4869aeb957a561ab5b698c334c249bde), [`124c13a`](https://github.com/JSPrismarine/JSPrismarine/commit/124c13a195bb98eeb8f94b88608111c2937a44a2), [`89ae12e`](https://github.com/JSPrismarine/JSPrismarine/commit/89ae12e4bc77970f3f6233731659db7bb1b94454), [`8f1a755`](https://github.com/JSPrismarine/JSPrismarine/commit/8f1a7551bdbe56659f87dc26a06bcfc7e16e3d99)]:
+  - @jsprismarine/mapping@0.28.0
+  - @jsprismarine/binaryutils@0.28.0
+  - @jsprismarine/errors@0.28.0
+  - @jsprismarine/nbt@0.28.0
+
 ## 0.27.0
 
 ### Minor Changes

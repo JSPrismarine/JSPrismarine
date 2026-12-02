@@ -1,5 +1,59 @@
 # @jsprismarine/entity-brains
 
+## 0.28.0
+
+### Minor Changes
+
+- [#4068](https://github.com/JSPrismarine/JSPrismarine/pull/4068) [`90f06a0`](https://github.com/JSPrismarine/JSPrismarine/commit/90f06a00f1f40dd34e29189698f6ffa956ed194a) Thanks [@filiphsps](https://github.com/filiphsps)! - A brain mob now learns it was hit. `HurtBySensor` reads the mob's last damage source for 40 ticks, as Java's does, through the new required `BrainMob.lastDamageSource()`. Until now nothing wrote `hurt_by`, so a villager hit in its bed got up and stood there instead of panicking, and no brain mob panicked at a blow.
+
+- [#3990](https://github.com/JSPrismarine/JSPrismarine/pull/3990) [`d664b77`](https://github.com/JSPrismarine/JSPrismarine/commit/d664b777161ace5148c438cadc2d4a19503baf0f) Thanks [@filiphsps](https://github.com/filiphsps)! - Villagers take jobs as Java's do. A villager with no profession claims a workstation within 48 blocks, walks to it, and takes the profession that works there once it is within two blocks, with its happy particles; a nitwit never does. A villager that loses its workstation before it has traded goes back to having no profession, and its offers are drawn again for the next one it takes. Villagers also look for beds, bells and workstations 48 blocks out, as Java's do, rather than 14.
+  
+  Breaking: `VillagerProfession` in `@jsprismarine/entity-brains` replaces `jobSitePoi` with `heldJobSite` and `acquirableJobSite`, which `villagerProfession(id)` builds for a profession id, and `EntityScene` in `@jsprismarine/prismarine` gains the required `setVillagerProfession` and `villagerStanding`.
+
+- [#4068](https://github.com/JSPrismarine/JSPrismarine/pull/4068) [`d6707c1`](https://github.com/JSPrismarine/JSPrismarine/commit/d6707c1c64adaa8de581bbb7bd3cb4ae56aa3d7c) Thanks [@filiphsps](https://github.com/filiphsps)! - A villager's brain now reads its schedule only where Java's does: once when the brain is built, and then from its own behaviors. The host used to read it every tick, which pulled a panicking villager back to its schedule once a second and restarted its flight. `ResetRaidStatus` now takes a villager out of a raid that is over, and `VillagerRaidEffect` no longer has a `reset_status` member.
+
+- [#4028](https://github.com/JSPrismarine/JSPrismarine/pull/4028) [`955a242`](https://github.com/JSPrismarine/JSPrismarine/commit/955a242c2f5c4af54ccabc4669241419a7d25019) Thanks [@filiphsps](https://github.com/filiphsps)! - Villagers sleep in beds as Java's do. A villager claims the head of a free bed as its home, and once its schedule turns to rest it lies down in the bed when it stands within two blocks of it, closing the doors it left open on the way. It gets up when the schedule leaves rest, when it is hurt, when its bed is broken or when a player clicks the bed, and stays up for 100 ticks after it woke. A villager gives up a bed somebody else lies in. Both clients see the villager lie down and get up.
+  
+  Breaking changes:
+  
+  - `BrainMob` gains `isSleeping`, `startSleeping` and `stopSleeping`, and `BrainWorld` gains `isBedOccupied` and `isVillagerSleepingIn`.
+  - `EntityScene` gains `startSleeping` and `stopSleeping`.
+  - The home point of interest is a bed's head alone, as Java's `PoiTypes.HOME` is.
+
+### Patch Changes
+
+- [#3999](https://github.com/JSPrismarine/JSPrismarine/pull/3999) [`b195a6a`](https://github.com/JSPrismarine/JSPrismarine/commit/b195a6ad225881ee1f231276eeaea8c70ee82121) Thanks [@renovate](https://github.com/apps/renovate)! - chore(deps): update dependency glob to v14.0.7
+
+- [#4006](https://github.com/JSPrismarine/JSPrismarine/pull/4006) [`07bd99a`](https://github.com/JSPrismarine/JSPrismarine/commit/07bd99a858b4eeb5dfa12716ed86713f43c85122) Thanks [@renovate](https://github.com/apps/renovate)! - chore(deps): update dependency glob to v15
+
+- [#4069](https://github.com/JSPrismarine/JSPrismarine/pull/4069) [`bc4383c`](https://github.com/JSPrismarine/JSPrismarine/commit/bc4383c0c8ccf265fa6625f9a7c67182fdf600b2) Thanks [@renovate](https://github.com/apps/renovate)! - chore(deps): update dependency vite to v8.4.1
+
+- [#4033](https://github.com/JSPrismarine/JSPrismarine/pull/4033) [`e03e7bf`](https://github.com/JSPrismarine/JSPrismarine/commit/e03e7bf694068226934160cfc1a6cbd417ed68c8) Thanks [@filiphsps](https://github.com/filiphsps)! - Claim a villager's bed, job site and meeting point on Java's `AcquirePoi` schedule. A villager first looks 0 to 19 ticks after its brain starts and then every 20 to 39 ticks, instead of every tick. Each look takes the nearest of the five closest free points it can walk to. One it cannot reach is skipped for 40 to 400 ticks. A baby claims no job site or meeting point, and claiming a bed or a bell shows the happy villager particles.
+
+- [#4035](https://github.com/JSPrismarine/JSPrismarine/pull/4035) [`459a247`](https://github.com/JSPrismarine/JSPrismarine/commit/459a247de854ae162cc1a175bf73d544770dbc04) Thanks [@filiphsps](https://github.com/filiphsps)! - Walk a resting villager with no bed of its own toward the nearest bed it can reach, as Java's `SetClosestHomeAsWalkTarget` does, instead of doing nothing on that turn of its homeless choices. `setClosestHomeAsWalkTarget` is exported from `@jsprismarine/entity-brains/mobs/villager`.
+
+- [#4030](https://github.com/JSPrismarine/JSPrismarine/pull/4030) [`2b66f7b`](https://github.com/JSPrismarine/JSPrismarine/commit/2b66f7b8dcf6190fac5851a53ab077da362dca5e) Thanks [@filiphsps](https://github.com/filiphsps)! - Villagers contest job sites as Java's do. Of two villagers holding one workstation with a profession that works there, the one with more trading experience keeps it, and on a tie the rival does. A villager with no profession walking to a workstation gives it up to a villager near it whose profession works there and who has none, or who already holds that one.
+  
+  `BrainWorld` gains an optional `villagerProfessionOf`, which tells a brain a neighbor's profession.
+
+- [#4053](https://github.com/JSPrismarine/JSPrismarine/pull/4053) [`8f0d626`](https://github.com/JSPrismarine/JSPrismarine/commit/8f0d62669d8bd92957e6b944d4140c53c1b9980e) Thanks [@filiphsps](https://github.com/filiphsps)! - Baby villagers bounce on a nearby bed, as Java's `JumpOnBed` does, where they used to stand still for a tick.
+
+- [#4060](https://github.com/JSPrismarine/JSPrismarine/pull/4060) [`ff4cc0d`](https://github.com/JSPrismarine/JSPrismarine/commit/ff4cc0dd15817581a8963e53220e0ceaa50b7b48) Thanks [@filiphsps](https://github.com/filiphsps)! - Villagers run the last three of Java's goal behaviors they were missing: they follow and look at the player they trade with, a worker walks to the blocks its job site needs, and a homeless villager outside every village walks toward the nearest one. `BrainMob` gains optional `tradingPlayer` and `wasHurtRecently` members, which the server answers.
+  
+  The server's point-of-interest index keeps the blocks it reads by chunk section instead of by exact height, and drops its oldest entry when full instead of all of them, so searches from different heights share what they read.
+
+- [#4058](https://github.com/JSPrismarine/JSPrismarine/pull/4058) [`f67a127`](https://github.com/JSPrismarine/JSPrismarine/commit/f67a127c6131ac229d7733b941e30162a546de8d) Thanks [@filiphsps](https://github.com/filiphsps)! - A villager at its meeting point strolls around it at most once every 180 ticks, as in Java, where it used to pick a new spot each time the behavior ran.
+
+- [#4056](https://github.com/JSPrismarine/JSPrismarine/pull/4056) [`3fde9aa`](https://github.com/JSPrismarine/JSPrismarine/commit/3fde9aaca0c16d22f8ab263d9ac9910963b6feea) Thanks [@filiphsps](https://github.com/filiphsps)! - Baby villagers play tag, as Java's `PlayTagWithOtherKids` does: one runs after the friend with the fewest chasers, and one that is chased runs to a spot still inside the village.
+
+- [#4058](https://github.com/JSPrismarine/JSPrismarine/pull/4058) [`f955a19`](https://github.com/JSPrismarine/JSPrismarine/commit/f955a1902e9005d305665be768bc989101144f60) Thanks [@filiphsps](https://github.com/filiphsps)! - Villagers gathered at their meeting point walk up to a villager standing nearby, as Java's `SocializeAtBell` does.
+
+- [#4032](https://github.com/JSPrismarine/JSPrismarine/pull/4032) [`6e3de29`](https://github.com/JSPrismarine/JSPrismarine/commit/6e3de29f1a7f08e68723ae135039565f7100f212) Thanks [@filiphsps](https://github.com/filiphsps)! - Walk a villager to the bed, job site or meeting point it remembers as Java's `SetWalkTargetFromBlockMemory` does. It used to set no walk target while the block was within 150 blocks, so a villager slept only in a bed it already stood beside. A block that it cannot reach for too long, that is in another dimension or that is too far for any position drawn toward it, is now given up and its ticket released.
+
+- [#4052](https://github.com/JSPrismarine/JSPrismarine/pull/4052) [`3111909`](https://github.com/JSPrismarine/JSPrismarine/commit/3111909a4ec2d76bf4cdc0147d073358587178cf) Thanks [@filiphsps](https://github.com/filiphsps)! - Let villagers who won a raid celebrate as Java's `CelebrateVillagersSurvivedRaid` does, tick by tick: a cheer one tick in a hundred, and one tick in two hundred, under open sky, a firework rocket from their eyes that bursts in a random dye's color. Before, a celebrating villager cheered every second and set nothing off.
+- Updated dependencies [[`b195a6a`](https://github.com/JSPrismarine/JSPrismarine/commit/b195a6ad225881ee1f231276eeaea8c70ee82121), [`07bd99a`](https://github.com/JSPrismarine/JSPrismarine/commit/07bd99a858b4eeb5dfa12716ed86713f43c85122), [`bc4383c`](https://github.com/JSPrismarine/JSPrismarine/commit/bc4383c0c8ccf265fa6625f9a7c67182fdf600b2), [`7a8ae5a`](https://github.com/JSPrismarine/JSPrismarine/commit/7a8ae5ab4869aeb957a561ab5b698c334c249bde), [`89ae12e`](https://github.com/JSPrismarine/JSPrismarine/commit/89ae12e4bc77970f3f6233731659db7bb1b94454)]:
+  - @jsprismarine/errors@0.28.0
+
 ## 0.27.0
 
 ### Patch Changes

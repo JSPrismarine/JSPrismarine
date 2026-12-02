@@ -1,6 +1,6 @@
 {
     "name": "@jsprismarine/management-protocol",
-    "version": "0.27.0",
+    "version": "0.28.0",
     "description": "Minecraft Server Management Protocol: JSON-RPC 2.0 over WebSocket, with Mojang's method catalog",
     "sideEffects": false,
     "publishConfig": {
