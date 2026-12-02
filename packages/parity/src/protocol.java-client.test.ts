@@ -49,6 +49,7 @@ import {
     PlayerInputFlag,
     PickItemFromBlock,
     Attack,
+    Punch,
     ChangeGameMode,
     Interact,
     JavaHand,
@@ -1796,7 +1797,7 @@ const BEHAVIORS: readonly Behavior[] = [
         java: 'A client attacks the entity it hits, and swings its arm at an entity or at the air.',
         needs: [
             decoded(Attack, 'hit an entity', { entityId: 1 }, { kind: 'attackEntity' }),
-            read('play/serverbound/punch')
+            decoded(Punch, 'swing the main hand', {}, { kind: 'animate', animation: 'swing' })
         ]
     },
     {
