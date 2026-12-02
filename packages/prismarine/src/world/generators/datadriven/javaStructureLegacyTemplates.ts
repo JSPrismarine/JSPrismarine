@@ -28,6 +28,7 @@ import { TemplatePiece } from './javaStructureTemplatePiece';
 import type { StructurePiece } from './javaStructureWorld';
 import { firstOccupiedHeight } from './javaStructureWorld';
 import { PrismarineGenerationErrors } from '@jsprismarine/errors/prismarine/generation';
+import { mthNextInt } from './javaMth';
 
 /**
  * Java's `Util.getRandom`: one entry of an array, by a single draw.
@@ -324,14 +325,6 @@ function numbered(prefix: string, from: number, to: number): string[] {
 }
 
 /**
- * Java's `Mth.nextInt(random, min, max)`: inclusive at both ends, one draw unless they meet.
- *
- * @javaSource Mth.nextInt(Lnet/minecraft/util/RandomSource;II)I
- */
-const nextIntBetween = (random: RandomSource, min: number, max: number): number =>
-    min >= max ? min : random.nextInt(max - min + 1) + min;
-
-/**
  * Lays out an ocean ruin, as Java's `OceanRuinStructure` and `OceanRuinPieces` do.
  *
  * A warm ruin is one building. A cold ruin is the same building three times over, its brick,
@@ -417,7 +410,7 @@ const clusterRuins = (
     ];
 
     const positions = clusterPositions(random, origin);
-    const count = nextIntBetween(random, 4, 8);
+    const count = mthNextInt(random, 4, 8);
     const pieces: StructurePiece[] = [];
     for (let attempt = 0; attempt < count; attempt++) {
         if (positions.length === 0) continue;
@@ -440,22 +433,22 @@ const clusterPositions = (random: RandomSource, [x, y, z]: TemplatePosition): Te
     const at = (dx: number, dz: number): TemplatePosition => [x + dx, y, z + dz];
     const spots: TemplatePosition[] = [];
     // Each line draws its x offset before its z offset, as Java evaluates the arguments.
-    let dx = -16 + nextIntBetween(random, 1, 8);
-    spots.push(at(dx, 16 + nextIntBetween(random, 1, 7)));
-    dx = -16 + nextIntBetween(random, 1, 8);
-    spots.push(at(dx, nextIntBetween(random, 1, 7)));
-    dx = -16 + nextIntBetween(random, 1, 8);
-    spots.push(at(dx, -16 + nextIntBetween(random, 4, 8)));
-    dx = nextIntBetween(random, 1, 7);
-    spots.push(at(dx, 16 + nextIntBetween(random, 1, 7)));
-    dx = nextIntBetween(random, 1, 7);
-    spots.push(at(dx, -16 + nextIntBetween(random, 4, 6)));
-    dx = 16 + nextIntBetween(random, 1, 7);
-    spots.push(at(dx, 16 + nextIntBetween(random, 3, 8)));
-    dx = 16 + nextIntBetween(random, 1, 7);
-    spots.push(at(dx, nextIntBetween(random, 1, 7)));
-    dx = 16 + nextIntBetween(random, 1, 7);
-    spots.push(at(dx, -16 + nextIntBetween(random, 4, 8)));
+    let dx = -16 + mthNextInt(random, 1, 8);
+    spots.push(at(dx, 16 + mthNextInt(random, 1, 7)));
+    dx = -16 + mthNextInt(random, 1, 8);
+    spots.push(at(dx, mthNextInt(random, 1, 7)));
+    dx = -16 + mthNextInt(random, 1, 8);
+    spots.push(at(dx, -16 + mthNextInt(random, 4, 8)));
+    dx = mthNextInt(random, 1, 7);
+    spots.push(at(dx, 16 + mthNextInt(random, 1, 7)));
+    dx = mthNextInt(random, 1, 7);
+    spots.push(at(dx, -16 + mthNextInt(random, 4, 6)));
+    dx = 16 + mthNextInt(random, 1, 7);
+    spots.push(at(dx, 16 + mthNextInt(random, 3, 8)));
+    dx = 16 + mthNextInt(random, 1, 7);
+    spots.push(at(dx, mthNextInt(random, 1, 7)));
+    dx = 16 + mthNextInt(random, 1, 7);
+    spots.push(at(dx, -16 + mthNextInt(random, 4, 8)));
     return spots;
 };
 

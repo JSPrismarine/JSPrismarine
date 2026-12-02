@@ -710,6 +710,7 @@
         "LightningRodBlock.onLightningStrike": "net/minecraft/world/level/block/LightningRodBlock.onLightningStrike(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;)V",
         "LightningRodBlock.tick": "net/minecraft/world/level/block/LightningRodBlock.tick(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/util/RandomSource;)V",
         "ListPoolElement.place": "net/minecraft/world/level/levelgen/structure/pools/ListPoolElement.place(Lnet/minecraft/world/level/levelgen/structure/templatesystem/StructureTemplateManager;Lnet/minecraft/world/level/WorldGenLevel;Lnet/minecraft/world/level/StructureManager;Lnet/minecraft/world/level/chunk/ChunkGenerator;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/Rotation;Lnet/minecraft/world/level/levelgen/structure/BoundingBox;Lnet/minecraft/util/RandomSource;Lnet/minecraft/world/level/levelgen/structure/templatesystem/LiquidSettings;Z)Z",
+        "ListPoolElement.setProjectionOnEachElement": "net/minecraft/world/level/levelgen/structure/pools/ListPoolElement.setProjectionOnEachElement(Lnet/minecraft/world/level/levelgen/structure/pools/StructureTemplatePool$Projection;)V",
         "LivingEntity.aiStep": "net/minecraft/world/entity/LivingEntity.aiStep()V",
         "LivingEntity.applyItemBlocking": "net/minecraft/world/entity/LivingEntity.applyItemBlocking(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/damagesource/DamageSource;F)F",
         "LivingEntity.breakItem": "net/minecraft/world/entity/LivingEntity.breakItem(Lnet/minecraft/world/item/ItemStack;)V",
@@ -5849,6 +5850,9 @@
         },
         "net/minecraft/world/level/levelgen/structure/pools/ListPoolElement.place(Lnet/minecraft/world/level/levelgen/structure/templatesystem/StructureTemplateManager;Lnet/minecraft/world/level/WorldGenLevel;Lnet/minecraft/world/level/StructureManager;Lnet/minecraft/world/level/chunk/ChunkGenerator;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/Rotation;Lnet/minecraft/world/level/levelgen/structure/BoundingBox;Lnet/minecraft/util/RandomSource;Lnet/minecraft/world/level/levelgen/structure/templatesystem/LiquidSettings;Z)Z": {
             "26.3": "sha256:7e90065521836ff167fe82bc4288b9d42929d2c64ebb0bb9655c5f8916d7eef8"
+        },
+        "net/minecraft/world/level/levelgen/structure/pools/ListPoolElement.setProjectionOnEachElement(Lnet/minecraft/world/level/levelgen/structure/pools/StructureTemplatePool$Projection;)V": {
+            "26.3": "sha256:4cde8250110bcb99b3b6510343f6e863376929b669678308c9c68ca01559024b"
         },
         "net/minecraft/world/level/levelgen/structure/pools/StructureTemplatePool.getMaxSize(Lnet/minecraft/world/level/levelgen/structure/templatesystem/StructureTemplateManager;)I": {
             "26.3": "sha256:c5877b269de6c73d2b143eb9c6ce6517b4bf93ef9fbcd47be89c7a517521163e"

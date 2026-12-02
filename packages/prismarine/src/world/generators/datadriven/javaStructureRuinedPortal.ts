@@ -28,6 +28,7 @@ import type { TemplatePieceOptions } from './javaStructureTemplatePiece';
 import { registerTemplatePiecePostPlacementHandler, TemplatePiece } from './javaStructureTemplatePiece';
 import type { StructurePiece, StructureWriter } from './javaStructureWorld';
 import { boxCenter, firstOccupiedHeight } from './javaStructureWorld';
+import { mthRandomBetweenInclusive } from './javaMth';
 
 /** Java's six `VerticalPlacement` values, which decide the heightmap and the y search. */
 type VerticalPlacement =
@@ -205,10 +206,10 @@ const suitableY = (
     switch (setup.placement) {
         case 'in_nether':
             start = airPocket
-                ? inclusive(random, 32, 100)
+                ? mthRandomBetweenInclusive(random, 32, 100)
                 : random.nextFloat() < 0.5
-                  ? inclusive(random, 27, 29)
-                  : inclusive(random, 29, 100);
+                  ? mthRandomBetweenInclusive(random, 27, 29)
+                  : mthRandomBetweenInclusive(random, 29, 100);
             break;
         case 'in_mountain':
             start = withinInterval(random, 70, surface - ySpan);
@@ -217,7 +218,7 @@ const suitableY = (
             start = withinInterval(random, floor, surface - ySpan);
             break;
         case 'partly_buried':
-            start = surface - ySpan + inclusive(random, 2, 8);
+            start = surface - ySpan + mthRandomBetweenInclusive(random, 2, 8);
             break;
         case 'on_land_surface':
         case 'on_ocean_floor':
@@ -255,17 +256,9 @@ const isOpaque = (name: string, heightmap: 'WORLD_SURFACE_WG' | 'OCEAN_FLOOR_WG'
     return heightmap === 'WORLD_SURFACE_WG' || (name !== 'minecraft:water' && name !== 'minecraft:lava');
 };
 
-/**
- * Java's `Mth.randomBetweenInclusive`.
- *
- * @javaSource Mth.randomBetweenInclusive
- */
-const inclusive = (random: RandomSource, min: number, max: number): number =>
-    max <= min ? min : min + random.nextInt(max - min + 1);
-
 /** Java's `getRandomWithinInterval`, which gives up and takes the top of an empty interval. */
 const withinInterval = (random: RandomSource, min: number, max: number): number =>
-    min < max ? inclusive(random, min, max) : max;
+    min < max ? mthRandomBetweenInclusive(random, min, max) : max;
 
 /**
  * The processor chain Java builds for a portal, as the document `createProcessorList` reads.
