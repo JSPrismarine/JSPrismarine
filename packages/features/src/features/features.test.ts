@@ -353,6 +353,23 @@ describe('post-processing marks', () => {
         expect(placed.every((write) => !write.postProcess)).toBe(true);
     });
 
+    it('marks the blocks over the top of each column a disk replaces, as markAboveForPostProcessing does', () => {
+        const world = stoneWorld();
+        const gravelDisk = {
+            type: 'minecraft:disk',
+            state_provider: { type: 'minecraft:simple', state: { Name: 'minecraft:gravel' } },
+            target: { type: 'minecraft:matching_blocks', blocks: 'minecraft:dirt' },
+            radius: 1,
+            half_height: 2
+        };
+
+        expect(build(gravelDisk).place(world, new WorldgenRandom(1n), { x: 0, y: 61, z: 0 })).toBe(true);
+        const tops = world.writes.filter((write) => write.state.name === 'minecraft:gravel' && write.position.y === 63);
+        expect(tops.length).toBeGreaterThan(0);
+        // One mark per column, on the grass the top gravel now carries; the air above stops it.
+        expect(world.postProcessMarks).toEqual(tops.map(({ position }) => ({ ...position, y: 64 })));
+    });
+
     it('marks every face a multiface growth places, as placeGrowthIfPossible does', () => {
         const world = stoneWorld();
         world.fill({ x: -2, y: 20, z: -2 }, { x: 2, y: 22, z: 2 }, blockState('minecraft:air'));

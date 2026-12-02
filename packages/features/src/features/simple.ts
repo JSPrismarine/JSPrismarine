@@ -35,7 +35,8 @@ import {
     outsideBuildHeight,
     relative,
     shuffledCopy,
-    withinManhattan
+    withinManhattan,
+    markAboveForPostProcessing
 } from './support';
 import type { FeatureParsers } from './parseContext';
 
@@ -573,13 +574,20 @@ export const disk = (
             const dx = column.x - origin.x;
             const dz = column.z - origin.z;
             if (dx * dx + dz * dz > drawn * drawn) continue;
+            // Java marks the blocks over the top of each run of placed blocks, not over every one.
+            let placedAbove = false;
             for (let y = top; y > bottom; y--) {
                 const position = { x: column.x, y, z: column.z };
-                if (!target(world, position)) continue;
+                if (!target(world, position)) {
+                    placedAbove = false;
+                    continue;
+                }
                 const state = stateProvider.getOptionalState(world, random, position);
                 if (state === undefined) continue;
                 world.setBlock(position, state);
+                if (!placedAbove) markAboveForPostProcessing(world, position);
                 placedAny = true;
+                placedAbove = true;
             }
         }
         return placedAny;
