@@ -38,7 +38,7 @@ import {
 } from '@jsprismarine/structures';
 
 import { javaBlockEntityTypeForBedrockBlock } from '../../../blockentity/bedrockBlockEntityIds';
-import { settleShapes, shapeReaderOf } from './javaShapeUpdates';
+import { settleShapes, shapeReaderOf, updateShapesAtEdge } from './javaShapeUpdates';
 import type { StructurePiece, StructurePieceTransferContext, StructureWriter } from './javaStructureWorld';
 import { registerStructurePieceTransferCodec } from './javaStructureWorld';
 import { boxCenter, boxContains, boxFromSize, inflated } from './javaStructureWorld';
@@ -433,6 +433,16 @@ export class TemplatePiece implements StructurePiece {
             writer = chunkWriter.widened?.(inflated(this.boundingBox, WHOLE_PIECE_REACH)) ?? chunkWriter;
         }
         const variant = this.paletteVariant();
+        // Java's `placeInWorld` answers false for a template with nothing saved in it, before any
+        // marker is lifted out: no blocks and no entities, or no extent.
+        const drawn = this.options.store.template(this.options.template, variant);
+        if (
+            drawn === undefined ||
+            (drawn.blocks.length === 0 && drawn.entities.length === 0) ||
+            drawn.size.some((extent) => extent < 1)
+        ) {
+            return false;
+        }
         const prepared = this.options.store.prepared(this.options.template, this.options.placement, variant);
         if (prepared === undefined) return false;
 
@@ -485,7 +495,9 @@ export class TemplatePiece implements StructurePiece {
             const inSource = holdsWater && isWaterSource(writer.blockAt(x, y, z));
             if (!writer.setBedrockBlock(x, y, z, state, saved || inSource)) continue;
             placed.push([x, y, z]);
-            if (java !== undefined && isWaterSource(java)) ownSources.add(`${x},${y},${z}`);
+            // Java locks the sources the template itself places, a block it saved waterlogged
+            // among them; a block that only took water in from the world can still pass it on.
+            if (saved || (java !== undefined && isWaterSource(java))) ownSources.add(`${x},${y},${z}`);
             else if (holdsWater && !saved && !inSource) waiting.push([x, y, z]);
 
             const request =
@@ -525,22 +537,26 @@ export class TemplatePiece implements StructurePiece {
             const rank = original === undefined ? undefined : javaListRanks(original, this.options.placement, writer);
             const rankOf = (at: readonly [number, number, number]): number =>
                 rank?.get(`${at[0] - originX},${at[1] - originY},${at[2] - originZ}`) ?? Number.MAX_SAFE_INTEGER;
+            const reader = shapeReaderOf(writer, (x, y, z) => {
+                const key = `${x},${y},${z}`;
+                const state = inChunk.has(key) ? undefined : own.get(key);
+                return state === undefined ? undefined : javaViewOf(state);
+            });
+            const write = (x: number, y: number, z: number, state: BlockState): void => {
+                // Bedrock's state has no water in it, so a settled block that held water says so.
+                const bedrock = bedrockViewOf(state);
+                if (bedrock !== undefined) {
+                    writer.setBedrockBlock(x, y, z, bedrock, state.properties.waterlogged === 'true');
+                }
+            };
+            // Java first turns the blocks around the template toward it, then settles its own.
+            updateShapesAtEdge(writer, placed, reader, write);
             settleShapes(
                 writer,
                 // A stable sort, so a block the template does not list keeps its place at the end.
                 [...placed].sort((a, b) => rankOf(a) - rankOf(b)),
-                shapeReaderOf(writer, (x, y, z) => {
-                    const key = `${x},${y},${z}`;
-                    const state = inChunk.has(key) ? undefined : own.get(key);
-                    return state === undefined ? undefined : javaViewOf(state);
-                }),
-                (x, y, z, state) => {
-                    // Bedrock's state has no water in it, so a settled block that held water says so.
-                    const bedrock = bedrockViewOf(state);
-                    if (bedrock !== undefined) {
-                        writer.setBedrockBlock(x, y, z, bedrock, state.properties.waterlogged === 'true');
-                    }
-                }
+                reader,
+                write
             );
         }
 
