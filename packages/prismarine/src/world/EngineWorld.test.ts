@@ -284,6 +284,26 @@ describe('world', () => {
             expect(again(3, GROUND, 3)).toBe(idOf(named('minecraft:oak_sapling')));
         });
 
+        it('checks the content build once a tick, however many sections it draws from', async () => {
+            const world = await flatWorld();
+            const engine = createEngineWorld(world);
+            const origin = { x: 0, y: 48, z: 0 };
+            const wheat = named('minecraft:wheat', { growth: 3 });
+            place(world, 1, GROUND, 1, wheat);
+            const reads = vi.spyOn(world.getServer(), 'getContent');
+
+            world.setTicks(world.getTicks() + 1);
+            for (let section = 0; section < 10; section++) {
+                expect(engine.sectionRandomTickIds!(origin)!(1, GROUND, 1)).toBe(idOf(wheat));
+            }
+            expect(reads).toHaveBeenCalledTimes(1);
+
+            // The next tick looks again, so a reload between ticks is seen by its first draw.
+            world.setTicks(world.getTicks() + 1);
+            expect(engine.sectionRandomTickIds!(origin)!(1, GROUND, 1)).toBe(idOf(wheat));
+            expect(reads).toHaveBeenCalledTimes(2);
+        });
+
         it('draws from the section a random tick hands over, without looking its chunk up again', async () => {
             const world = await flatWorld();
             const engine = createEngineWorld(world);

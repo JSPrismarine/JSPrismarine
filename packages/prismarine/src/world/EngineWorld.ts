@@ -61,6 +61,10 @@ export const createEngineWorld = (world: World): WorldSystemsAccess & ExplosionW
     let flagsByStorage = new WeakMap<ReadonlyBlockStorage, Uint8Array>();
     let flagsLookup = ticks;
     let flagsRevision = -1;
+    // The level tick the lookup and the schema revision were last checked at. Content reloads and
+    // block schemas register between ticks, so a check per tick rather than per section sees every
+    // change before a draw reads it, and a tick draws from tens of thousands of sections.
+    let checkedTick = Number.NaN;
     const readTickSection = (x: number, y: number, z: number): number | undefined => {
         const storage = tickStorage;
         if (storage === undefined) return undefined;
@@ -122,12 +126,16 @@ export const createEngineWorld = (world: World): WorldSystemsAccess & ExplosionW
                     ? origin.section
                     : world.getLoadedChunk(origin.x >> 4, origin.z >> 4)?.getSubChunk(origin.y >> 4);
             if (section === null || section === undefined) return undefined;
-            ticks = blockCache.randomTickingLookup();
-            const revision = BlockStateSchemas.getRevision();
-            if (ticks !== flagsLookup || revision !== flagsRevision) {
-                flagsByStorage = new WeakMap();
-                flagsLookup = ticks;
-                flagsRevision = revision;
+            const tick = world.getTicks();
+            if (tick !== checkedTick) {
+                checkedTick = tick;
+                ticks = blockCache.randomTickingLookup();
+                const revision = BlockStateSchemas.getRevision();
+                if (ticks !== flagsLookup || revision !== flagsRevision) {
+                    flagsByStorage = new WeakMap();
+                    flagsLookup = ticks;
+                    flagsRevision = revision;
+                }
             }
             tickStorage = section.getBlockStorage(0);
             if (tickStorage === undefined) {

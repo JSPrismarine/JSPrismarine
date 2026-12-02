@@ -44,6 +44,14 @@ const bitsForPaletteSize = (paletteSize: number): number => {
     return VALID_BITS_PER_BLOCK.find((bits) => bits >= needed) ?? 16;
 };
 
+/**
+ * How many indices one 32 bit word holds at each width, and the mask of one index, read from
+ * tables because a random tick decodes a few indices out of each of tens of thousands of sections
+ * every tick, and a float division per decode was most of what it cost.
+ */
+const INDICES_PER_WORD = Uint8Array.from({ length: 17 }, (_, bits) => (bits === 0 ? 0 : Math.floor(32 / bits)));
+const INDEX_MASK = Uint32Array.from({ length: 17 }, (_, bits) => (1 << bits) - 1);
+
 /** Packs XZY-ordered palette indices into Bedrock's non-crossing 32 bit word slots. */
 const packIndices = (indices: ArrayLike<number>, bitsPerBlock: number): Uint32Array => {
     if (bitsPerBlock === 0) return new Uint32Array();
@@ -444,12 +452,13 @@ export default class BlockStorage implements ReadonlyBlockStorage {
      */
     public getPaletteIndexAtIndex(index: number): number {
         if (this.packedWords === undefined) return this.blocks[index]!;
-        if (this.packedBitsPerBlock === 0) return 0;
+        const bits = this.packedBitsPerBlock;
+        if (bits === 0) return 0;
 
-        const blocksPerWord = Math.floor(32 / this.packedBitsPerBlock);
-        const word = this.packedWords[Math.floor(index / blocksPerWord)]!;
-        const slot = index % blocksPerWord;
-        return (word >>> (slot * this.packedBitsPerBlock)) & ((1 << this.packedBitsPerBlock) - 1);
+        const perWord = INDICES_PER_WORD[bits]!;
+        const wordIndex = (index / perWord) | 0;
+        const word = this.packedWords[wordIndex]!;
+        return (word >>> ((index - wordIndex * perWord) * bits)) & INDEX_MASK[bits]!;
     }
 
     /**
@@ -495,12 +504,12 @@ export default class BlockStorage implements ReadonlyBlockStorage {
     }
 
     private setPackedIndex(index: number, paletteIndex: number): void {
-        if (this.packedBitsPerBlock === 0) return;
-        const blocksPerWord = Math.floor(32 / this.packedBitsPerBlock);
-        const wordIndex = Math.floor(index / blocksPerWord);
-        const slot = index % blocksPerWord;
-        const shift = slot * this.packedBitsPerBlock;
-        const mask = ((1 << this.packedBitsPerBlock) - 1) << shift;
+        const bits = this.packedBitsPerBlock;
+        if (bits === 0) return;
+        const perWord = INDICES_PER_WORD[bits]!;
+        const wordIndex = (index / perWord) | 0;
+        const shift = (index - wordIndex * perWord) * bits;
+        const mask = INDEX_MASK[bits]! << shift;
         this.packedWords![wordIndex] = (this.packedWords![wordIndex]! & ~mask) | (paletteIndex << shift);
     }
 
