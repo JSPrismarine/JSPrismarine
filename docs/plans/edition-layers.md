@@ -253,6 +253,17 @@ Progress:
   with a bundle in the air to drop what it holds, which needs an item use that ticks; and a Bedrock
   client's bundle, which keeps its stacks in a dynamic container named by the bundle's id. The
   server sends no such container, and `ItemStackRequestHandler` refuses a move that names one.
+- The beacon: under review. A Java client opens it under `minecraft:beacon` and
+  `container.beacon`, and a click applies over `beaconWindow`, numbered as vanilla's beacon menu:
+  the payment slot holds one item of `minecraft:beacon_payment_items`. The screen's levels and
+  effects go through `showContainerData`, which a Java client is sent as the menu's three data
+  slots. `Set Beacon` decodes into the `setBeaconEffects` intent, and Bedrock's `BEACON_PAYMENT`
+  request action pays through the same rules in `world/beacon.ts`, inside the request so its
+  answer names the spent payment: the pyramid has to offer the choice, as vanilla's
+  `validateEffects` asks, one payment item is spent and the block entity keeps the effects as
+  Bedrock ids. Every 80 ticks an active beacon gives its effects to the players in its reach.
+  The beacon plays no activation or deactivation sound and raises no `construct_beacon`
+  advancement yet.
 
 ## Problem
 
