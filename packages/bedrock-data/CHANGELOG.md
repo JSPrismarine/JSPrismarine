@@ -1,5 +1,29 @@
 # @jsprismarine/bedrock-data
 
+## 0.28.0
+
+### Patch Changes
+
+- [#3983](https://github.com/JSPrismarine/JSPrismarine/pull/3983) [`3ed14b2`](https://github.com/JSPrismarine/JSPrismarine/commit/3ed14b290c296fd1616df14f0f1a34cc613a13c7) Thanks [@filiphsps](https://github.com/filiphsps)! - Java Edition players hear the world. A mob's hurt, death and ambient calls, a block placed or broken, and every sound the server plays by name reach a Java client as `Sound Effect`, in the category Java plays them in. The server names each sound by Java's own data: an entity's event by its type where Java's sound registry has it, else the sound its class returns, so a mooshroom moos as a cow; a block's by its Java sound type, at the volume and pitch Java plays it; and a Bedrock sound definition, such as `random.chestopen`, by the Java event that plays it.
+  
+  Bedrock players hear a mob's ambient call again. The sound an entity file's `play_sound`, `spawn_sound`, `angry_sound` or interaction `play_sounds` names, such as `ambient`, `mad` or `milk`, is a level sound event, and now plays as the entity's own, which a Bedrock client voices by the entity's type, instead of as a sound definition of that name, which no client has. A Bedrock client is no longer sent a hurt level sound event beside each blow, which no pinned Bedrock Dedicated Server sends: the client plays an actor's hurt sound with the hurt animation.
+  
+  `@jsprismarine/bedrock-data` exports `java_sounds`, the block sound types and living entities' sounds dumped from the pinned Java server jar. `@jsprismarine/mapping/soundMapping` exports `bedrockSoundToJava`. `@jsprismarine/minecraft` exports `levelSoundEventOf`, which looks a level sound event up by its name. `@jsprismarine/protocol` defines Java's `Sound` and `SoundEntity` packets and `JAVA_SOUND_SOURCES`. The server's `SessionPresenter` gains `playSound`.
+
+- [#3999](https://github.com/JSPrismarine/JSPrismarine/pull/3999) [`b195a6a`](https://github.com/JSPrismarine/JSPrismarine/commit/b195a6ad225881ee1f231276eeaea8c70ee82121) Thanks [@renovate](https://github.com/apps/renovate)! - chore(deps): update dependency glob to v14.0.7
+
+- [#4006](https://github.com/JSPrismarine/JSPrismarine/pull/4006) [`07bd99a`](https://github.com/JSPrismarine/JSPrismarine/commit/07bd99a858b4eeb5dfa12716ed86713f43c85122) Thanks [@renovate](https://github.com/apps/renovate)! - chore(deps): update dependency glob to v15
+
+- [#4069](https://github.com/JSPrismarine/JSPrismarine/pull/4069) [`bc4383c`](https://github.com/JSPrismarine/JSPrismarine/commit/bc4383c0c8ccf265fa6625f9a7c67182fdf600b2) Thanks [@renovate](https://github.com/apps/renovate)! - chore(deps): update dependency vite to v8.4.1
+
+- [#4098](https://github.com/JSPrismarine/JSPrismarine/pull/4098) [`34e12d5`](https://github.com/JSPrismarine/JSPrismarine/commit/34e12d5c2666427a3cf59c9cdf810859299ab220) Thanks [@filiphsps](https://github.com/filiphsps)! - `DEFAULT_JAVA_DATA_TARGET` is generated from the default Java release's `version.json`, so it follows `javaServer.defaultVersion` in `@jsprismarine/bedrock-data`'s `sources.json` when the default moves. `dump:java-target` writes it, and `java:regenerate` runs it for the default release.
+  
+  Breaking: `DATA_PACK_FORMAT` from `@jsprismarine/packs/mcmeta` and `DATA_PACK_RELEASE` from `@jsprismarine/packs/mcdocValidator` are removed. Read `format` and `release` from `DEFAULT_JAVA_DATA_TARGET`, or from the target you pass to `load` and `createMcdocValidator`.
+
+- [`c2d7198`](https://github.com/JSPrismarine/JSPrismarine/commit/c2d719865cab06e5b9e416f4a93e89c2dd8140b8) Thanks [@filiphsps](https://github.com/filiphsps)! - `@jsprismarine/bedrock-data/sources` exports `javaPreviewRelease`, the Java snapshot, pre-release or release candidate `sources.json` pins as the preview, or `undefined` when it pins none.
+
+- [#4047](https://github.com/JSPrismarine/JSPrismarine/pull/4047) [`5ba9bb7`](https://github.com/JSPrismarine/JSPrismarine/commit/5ba9bb7cce8dee252a79fb1cc1e6d8f9d3b6f627) Thanks [@filiphsps](https://github.com/filiphsps)! - `java_sounds` gains `toggles`: each Java door, trapdoor, fence gate, button and pressure plate's sound as it opens or is pressed (`on`) and as it closes or is released (`off`), read from the `BlockSetType` or `WoodType` the block holds in the pinned Java server jar. `JavaToggleSounds` types an entry.
+
 ## 0.27.0
 
 ### Patch Changes

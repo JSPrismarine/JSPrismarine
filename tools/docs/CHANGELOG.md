@@ -1,5 +1,11 @@
 # @jsprismarine/docs
 
+## 0.28.0
+
+### Patch Changes
+
+- [#4027](https://github.com/JSPrismarine/JSPrismarine/pull/4027) [`01f0f0b`](https://github.com/JSPrismarine/JSPrismarine/commit/01f0f0b15604f0a6f3b22be80124bb9c49c6624c) Thanks [@renovate](https://github.com/apps/renovate)! - chore(deps): update all non-major dependencies
+
 ## 0.27.0
 
 ### Patch Changes

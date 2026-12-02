@@ -1,5 +1,34 @@
 # @jsprismarine/mapping
 
+## 0.28.0
+
+### Patch Changes
+
+- [#3983](https://github.com/JSPrismarine/JSPrismarine/pull/3983) [`3ed14b2`](https://github.com/JSPrismarine/JSPrismarine/commit/3ed14b290c296fd1616df14f0f1a34cc613a13c7) Thanks [@filiphsps](https://github.com/filiphsps)! - Java Edition players hear the world. A mob's hurt, death and ambient calls, a block placed or broken, and every sound the server plays by name reach a Java client as `Sound Effect`, in the category Java plays them in. The server names each sound by Java's own data: an entity's event by its type where Java's sound registry has it, else the sound its class returns, so a mooshroom moos as a cow; a block's by its Java sound type, at the volume and pitch Java plays it; and a Bedrock sound definition, such as `random.chestopen`, by the Java event that plays it.
+  
+  Bedrock players hear a mob's ambient call again. The sound an entity file's `play_sound`, `spawn_sound`, `angry_sound` or interaction `play_sounds` names, such as `ambient`, `mad` or `milk`, is a level sound event, and now plays as the entity's own, which a Bedrock client voices by the entity's type, instead of as a sound definition of that name, which no client has. A Bedrock client is no longer sent a hurt level sound event beside each blow, which no pinned Bedrock Dedicated Server sends: the client plays an actor's hurt sound with the hurt animation.
+  
+  `@jsprismarine/bedrock-data` exports `java_sounds`, the block sound types and living entities' sounds dumped from the pinned Java server jar. `@jsprismarine/mapping/soundMapping` exports `bedrockSoundToJava`. `@jsprismarine/minecraft` exports `levelSoundEventOf`, which looks a level sound event up by its name. `@jsprismarine/protocol` defines Java's `Sound` and `SoundEntity` packets and `JAVA_SOUND_SOURCES`. The server's `SessionPresenter` gains `playSound`.
+
+- [`5cb97e9`](https://github.com/JSPrismarine/JSPrismarine/commit/5cb97e94daa518c076694e1ab589169f36de40a7) Thanks [@filiphsps](https://github.com/filiphsps)! - Carry Java's movement properties for each block state. The mapping's property table and the block table now hold the speed factor, jump factor, bounce restitution and fall distance reduction. The overlay writes them into `jsprismarine:block_properties` as `speed_factor`, `jump_factor`, `bounce_restitution` and `fall_distance_reduction`, only where a block differs from the default.
+
+- [#4122](https://github.com/JSPrismarine/JSPrismarine/pull/4122) [`31b7472`](https://github.com/JSPrismarine/JSPrismarine/commit/31b7472d6ce32640e9eb7006ecbdc5afa65e1dc3) Thanks [@filiphsps](https://github.com/filiphsps)! - Answer Java's `isCollisionShapeFullBlock` for a Bedrock block state through the new `collisionFull` field of `bedrockBlockSupportOf`. Soul sand, mud, a honey block and a bottom slab do not fill their cell; stone, glass and leaves do.
+
+- [#4067](https://github.com/JSPrismarine/JSPrismarine/pull/4067) [`1f9e1dc`](https://github.com/JSPrismarine/JSPrismarine/commit/1f9e1dc165fa0e077702fe1be7b1e20127d3edba) Thanks [@filiphsps](https://github.com/filiphsps)! - The block mapping writes Java's water and powder snow cauldron levels 1, 2 and 3 as Bedrock `fill_level` 2, 4 and 6, the levels each pinned Bedrock Dedicated Server writes for one, two and three bottles. It wrote 3, 4 and 6, and read 2 back as an empty cauldron, so a bottle poured into a cauldron and a stalactite's drip landed on different levels. The exchange scenarios add `fill-cauldron-from-bottles`.
+
+- [#3999](https://github.com/JSPrismarine/JSPrismarine/pull/3999) [`b195a6a`](https://github.com/JSPrismarine/JSPrismarine/commit/b195a6ad225881ee1f231276eeaea8c70ee82121) Thanks [@renovate](https://github.com/apps/renovate)! - chore(deps): update dependency glob to v14.0.7
+
+- [#4006](https://github.com/JSPrismarine/JSPrismarine/pull/4006) [`07bd99a`](https://github.com/JSPrismarine/JSPrismarine/commit/07bd99a858b4eeb5dfa12716ed86713f43c85122) Thanks [@renovate](https://github.com/apps/renovate)! - chore(deps): update dependency glob to v15
+
+- [#4069](https://github.com/JSPrismarine/JSPrismarine/pull/4069) [`bc4383c`](https://github.com/JSPrismarine/JSPrismarine/commit/bc4383c0c8ccf265fa6625f9a7c67182fdf600b2) Thanks [@renovate](https://github.com/apps/renovate)! - chore(deps): update dependency vite to v8.4.1
+
+- [#4067](https://github.com/JSPrismarine/JSPrismarine/pull/4067) [`124c13a`](https://github.com/JSPrismarine/JSPrismarine/commit/124c13a195bb98eeb8f94b88608111c2937a44a2) Thanks [@filiphsps](https://github.com/filiphsps)! - `ItemStackRequest` reads a Bedrock loom's `CraftLoom` action with its pattern code and number of crafts, as `patternId` and `repetitions`, and a Java item stack carries `minecraft:banner_patterns`, each layer's pattern by its registry entry and its dye by `DyeColor` id. `@jsprismarine/mapping` adds `bedrockBannerPatternToJava`, the inverse of `javaBannerPatternToBedrock`, and `javaDyeColorAt`, the inverse of `javaDyeColorIndexOf`.
+
+- [`8f1a755`](https://github.com/JSPrismarine/JSPrismarine/commit/8f1a7551bdbe56659f87dc26a06bcfc7e16e3d99) Thanks [@filiphsps](https://github.com/filiphsps)! - Add `javaSignTextColorOf`, which reads a sign face's `SignTextColor` back into Java's dye word, with Bedrock's own white read as white.
+- Updated dependencies [[`3ed14b2`](https://github.com/JSPrismarine/JSPrismarine/commit/3ed14b290c296fd1616df14f0f1a34cc613a13c7), [`b195a6a`](https://github.com/JSPrismarine/JSPrismarine/commit/b195a6ad225881ee1f231276eeaea8c70ee82121), [`07bd99a`](https://github.com/JSPrismarine/JSPrismarine/commit/07bd99a858b4eeb5dfa12716ed86713f43c85122), [`bc4383c`](https://github.com/JSPrismarine/JSPrismarine/commit/bc4383c0c8ccf265fa6625f9a7c67182fdf600b2), [`7a8ae5a`](https://github.com/JSPrismarine/JSPrismarine/commit/7a8ae5ab4869aeb957a561ab5b698c334c249bde), [`89ae12e`](https://github.com/JSPrismarine/JSPrismarine/commit/89ae12e4bc77970f3f6233731659db7bb1b94454)]:
+  - @jsprismarine/minecraft@0.28.0
+  - @jsprismarine/errors@0.28.0
+
 ## 0.27.0
 
 ### Patch Changes

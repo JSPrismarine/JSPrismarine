@@ -1,5 +1,50 @@
 # @jsprismarine/item-behaviors
 
+## 0.28.0
+
+### Minor Changes
+
+- [`844c9a1`](https://github.com/JSPrismarine/JSPrismarine/commit/844c9a1887e0afccca82250ace257bb4360d5638) Thanks [@filiphsps](https://github.com/filiphsps)! - Bone meal asks the block whether it takes the bone meal. `WorldActions.fertilize(block)` replaces the `fertilize` world action and returns whether the block was a target. Bone meal stays in the hand on a block that is no target. The server runs the block's `onBoneMeal` hook and falls back to one random tick for a family that has no hook yet.
+
+- [#4052](https://github.com/JSPrismarine/JSPrismarine/pull/4052) [`c3ed93e`](https://github.com/JSPrismarine/JSPrismarine/commit/c3ed93e7b41bdf466aca9d1d07791bdca6d6123d) Thanks [@filiphsps](https://github.com/filiphsps)! - Load a crossbow with the whole rocket stack, as Java's `ChargedProjectiles` keeps it, so a rocket it fires flies and bursts by its own flight and explosions. A crossbow's rocket now flies straight from just under the shooter's eyes at Java's speed of 1.6 and explodes on what it hits.
+  
+  Breaking for `@jsprismarine/item-behaviors`: `WorldActions.takeAmmo` returns an `AmmoStack`, the item and the components its stack carries, rather than the item's identifier.
+
+- [#4052](https://github.com/JSPrismarine/JSPrismarine/pull/4052) [`79489bf`](https://github.com/JSPrismarine/JSPrismarine/commit/79489bf6537a6436dc4e30a5f88dc66e6fdf1b54) Thanks [@filiphsps](https://github.com/filiphsps)! - Fly firework rockets as Java 26.3's `FireworkRocketEntity` does. A rocket climbs for ten ticks a stage of flight plus Java's random extra, speeds up sideways unless it scrapes a wall, and explodes when its time is up, when it flies into a mob, or when it carries explosions and meets a block. A rocket with explosions hurts the living things within five blocks it can see, less the farther they are, and the player it boosts by the whole of it. Bedrock players see the rocket and its burst as the pinned Bedrock Dedicated Server shows them, and Java players see Java's.
+  
+  A firework rocket used on a block sets off from just off the face, and one used in the air by a gliding player rides along with them and boosts the glide; any other use does nothing, as in Java. The entity overlay ships `minecraft:fireworks_rocket` with the `jsprismarine:fireworks_rocket` component that carries Java's numbers.
+  
+  Breaking for `@jsprismarine/item-behaviors`: the firework rocket behavior performs a new `launch-firework` action, which names who set the rocket off and whether it rides with them, and `spawn-entity` no longer has `attachedTo`. A host's exhaustive switch over `ItemWorldAction` has to handle the new kind.
+
+### Patch Changes
+
+- [#4129](https://github.com/JSPrismarine/JSPrismarine/pull/4129) [`5774812`](https://github.com/JSPrismarine/JSPrismarine/commit/5774812dcc2364cdf69196d4c8efcfad0d7c8a5d) Thanks [@filiphsps](https://github.com/filiphsps)! - Place a boat or raft where its user looks, as Java's `BoatItem.use` does: on the water surface the view meets, facing the user's way, and not when the view meets nothing, the user's eyes are inside an entity or the boat would collide. A click on a block runs the same placement, and a placed boat or minecart carries the stack's custom name. `WorldActions` gains the optional `viewHit`, `eyesInEntity` and `entityFits` queries, `SourceState` an optional `yaw`, and the `spawn-entity` action an optional `yaw` and `name`.
+
+- [`b9ecb8c`](https://github.com/JSPrismarine/JSPrismarine/commit/b9ecb8cdfb0c561bdeab9d4da6174ef25b7061e9) Thanks [@filiphsps](https://github.com/filiphsps)! - A bow or crossbow starts drawing only when its holder carries ammo or is in creative, as in Java. `createTestWorld` takes an `ammo` option that makes its `takeAmmo` answer.
+
+- [`a24e267`](https://github.com/JSPrismarine/JSPrismarine/commit/a24e267a5e24d2db36e2563ded4d98fbb0edb6b6) Thanks [@filiphsps](https://github.com/filiphsps)! - Make a bow use arrows as Java's `BowItem` does: it shoots only with an arrow, spectral arrow or tipped arrow in the off hand, the main hand or the inventory, and takes one per shot, except in creative or for Infinity on a plain arrow. Before, a bow shot without ammo and never took any. Item worlds can answer the new optional `takeAmmo`.
+
+- [`d219ae4`](https://github.com/JSPrismarine/JSPrismarine/commit/d219ae4f7e871b01ff955d6df7b2e57a1e142e22) Thanks [@filiphsps](https://github.com/filiphsps)! - Load a crossbow from real ammo as Java's `CrossbowItem` does: an arrow from a hand or the inventory, or a firework rocket from a hand, taking it unless the loader is creative. Before, a crossbow loaded an arrow from nothing.
+
+- [#3999](https://github.com/JSPrismarine/JSPrismarine/pull/3999) [`b195a6a`](https://github.com/JSPrismarine/JSPrismarine/commit/b195a6ad225881ee1f231276eeaea8c70ee82121) Thanks [@renovate](https://github.com/apps/renovate)! - chore(deps): update dependency glob to v14.0.7
+
+- [#4006](https://github.com/JSPrismarine/JSPrismarine/pull/4006) [`07bd99a`](https://github.com/JSPrismarine/JSPrismarine/commit/07bd99a858b4eeb5dfa12716ed86713f43c85122) Thanks [@renovate](https://github.com/apps/renovate)! - chore(deps): update dependency glob to v15
+
+- [#4069](https://github.com/JSPrismarine/JSPrismarine/pull/4069) [`bc4383c`](https://github.com/JSPrismarine/JSPrismarine/commit/bc4383c0c8ccf265fa6625f9a7c67182fdf600b2) Thanks [@renovate](https://github.com/apps/renovate)! - chore(deps): update dependency vite to v8.4.1
+
+- [`5554daa`](https://github.com/JSPrismarine/JSPrismarine/commit/5554daa9b3c16b347fa3ffccd379d72733532a49) Thanks [@filiphsps](https://github.com/filiphsps)! - Tie the mobs a player leads within 7 blocks of a fence to a knot on it when the player clicks the fence, whatever the hand holds, as Java's `FenceBlock.useWithoutItem` and `LeadItem.bindPlayerMobs` do, reusing a knot already there. A lead used on a fence with nothing to tie no longer leaves a knot behind.
+
+- [`e04d7dc`](https://github.com/JSPrismarine/JSPrismarine/commit/e04d7dca4e4c18eb664685dfacddd9b272121b60) Thanks [@filiphsps](https://github.com/filiphsps)! - Place entities where Java does: a minecart only on a rail, as the entity its item names (a hopper minecart is no longer a plain minecart), at the rail's bottom center; a boat at the click point; an armor stand at the bottom center of the cell against the face; and a cushion only on top of a block.
+
+- [`80c88f2`](https://github.com/JSPrismarine/JSPrismarine/commit/80c88f2a821768120dd1f3d9012026311ce147ea) Thanks [@filiphsps](https://github.com/filiphsps)! - Pour a water bucket or a mob bucket's water into nothing, with a fizz, in a dimension whose type sets `minecraft:gameplay/water_evaporates`, as Java does in the Nether. The item environment gains `waterEvaporates`.
+
+- [`2d2b15f`](https://github.com/JSPrismarine/JSPrismarine/commit/2d2b15f75d7e22866ff0c6bd5c04c4f4103357db) Thanks [@filiphsps](https://github.com/filiphsps)! - Spawn a spawn egg's mob inside the water or lava source it was used at, as Java's `SpawnEggItem.use` does, rather than on top of it.
+
+- [`01f4c3e`](https://github.com/JSPrismarine/JSPrismarine/commit/01f4c3ee84c51b15578bb24c3645ab0adef2faac) Thanks [@filiphsps](https://github.com/filiphsps)! - Throw experience bottles, splash potions and lingering potions 20 degrees above the view, as Java does. A launch action now carries an optional `pitchOffset`.
+- Updated dependencies [[`b195a6a`](https://github.com/JSPrismarine/JSPrismarine/commit/b195a6ad225881ee1f231276eeaea8c70ee82121), [`07bd99a`](https://github.com/JSPrismarine/JSPrismarine/commit/07bd99a858b4eeb5dfa12716ed86713f43c85122), [`bc4383c`](https://github.com/JSPrismarine/JSPrismarine/commit/bc4383c0c8ccf265fa6625f9a7c67182fdf600b2), [`9c630dd`](https://github.com/JSPrismarine/JSPrismarine/commit/9c630dd15d9d69d64553d61d44f6f3d8315c4413), [`ce95c84`](https://github.com/JSPrismarine/JSPrismarine/commit/ce95c84e5d7ac22345deb7f9cc95246b5a3960cc)]:
+  - @jsprismarine/content@0.28.0
+  - @jsprismarine/items@0.28.0
+
 ## 0.27.0
 
 ### Minor Changes

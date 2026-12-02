@@ -1,5 +1,31 @@
 # @jsprismarine/entities
 
+## 0.28.0
+
+### Patch Changes
+
+- [#3999](https://github.com/JSPrismarine/JSPrismarine/pull/3999) [`b195a6a`](https://github.com/JSPrismarine/JSPrismarine/commit/b195a6ad225881ee1f231276eeaea8c70ee82121) Thanks [@renovate](https://github.com/apps/renovate)! - chore(deps): update dependency glob to v14.0.7
+
+- [#4006](https://github.com/JSPrismarine/JSPrismarine/pull/4006) [`07bd99a`](https://github.com/JSPrismarine/JSPrismarine/commit/07bd99a858b4eeb5dfa12716ed86713f43c85122) Thanks [@renovate](https://github.com/apps/renovate)! - chore(deps): update dependency glob to v15
+
+- [#4069](https://github.com/JSPrismarine/JSPrismarine/pull/4069) [`bc4383c`](https://github.com/JSPrismarine/JSPrismarine/commit/bc4383c0c8ccf265fa6625f9a7c67182fdf600b2) Thanks [@renovate](https://github.com/apps/renovate)! - chore(deps): update dependency vite to v8.4.1
+
+- [#4052](https://github.com/JSPrismarine/JSPrismarine/pull/4052) [`79489bf`](https://github.com/JSPrismarine/JSPrismarine/commit/79489bf6537a6436dc4e30a5f88dc66e6fdf1b54) Thanks [@filiphsps](https://github.com/filiphsps)! - Fly firework rockets as Java 26.3's `FireworkRocketEntity` does. A rocket climbs for ten ticks a stage of flight plus Java's random extra, speeds up sideways unless it scrapes a wall, and explodes when its time is up, when it flies into a mob, or when it carries explosions and meets a block. A rocket with explosions hurts the living things within five blocks it can see, less the farther they are, and the player it boosts by the whole of it. Bedrock players see the rocket and its burst as the pinned Bedrock Dedicated Server shows them, and Java players see Java's.
+  
+  A firework rocket used on a block sets off from just off the face, and one used in the air by a gliding player rides along with them and boosts the glide; any other use does nothing, as in Java. The entity overlay ships `minecraft:fireworks_rocket` with the `jsprismarine:fireworks_rocket` component that carries Java's numbers.
+  
+  Breaking for `@jsprismarine/item-behaviors`: the firework rocket behavior performs a new `launch-firework` action, which names who set the rocket off and whether it rides with them, and `spawn-entity` no longer has `attachedTo`. A host's exhaustive switch over `ItemWorldAction` has to handle the new kind.
+
+- [`8e6c213`](https://github.com/JSPrismarine/JSPrismarine/commit/8e6c213666378c098335b25512305c6af88957a1) Thanks [@filiphsps](https://github.com/filiphsps)! - Calm the angry mobs near a player who died, while `forgive_dead_players` holds, as Java does: each forgets the player and calms through its own `calm_event`. The new `./components/combat` entry point exports `calmAnger`.
+
+- [`75c268d`](https://github.com/JSPrismarine/JSPrismarine/commit/75c268d574b1adc324eb7a82ef56da1bd27f996b) Thanks [@filiphsps](https://github.com/filiphsps)! - Mobs find a target only within their range scaled by how visible it is, as Java's `getVisibilityPercent` scales it: four fifths for a sneaking target, 0.7 times the armor it wears for an invisible one, and a worn head's `minecraft:mob_visibility` for the mobs it names, never under two blocks. `FilterItemView` gains `component`, a player's filter view answers `has_mob_effect`, and `@jsprismarine/entity-goals/visibility` exports `visibilityPercent`.
+- Updated dependencies [[`3ed14b2`](https://github.com/JSPrismarine/JSPrismarine/commit/3ed14b290c296fd1616df14f0f1a34cc613a13c7), [`5cb97e9`](https://github.com/JSPrismarine/JSPrismarine/commit/5cb97e94daa518c076694e1ab589169f36de40a7), [`31b7472`](https://github.com/JSPrismarine/JSPrismarine/commit/31b7472d6ce32640e9eb7006ecbdc5afa65e1dc3), [`1f9e1dc`](https://github.com/JSPrismarine/JSPrismarine/commit/1f9e1dc165fa0e077702fe1be7b1e20127d3edba), [`b195a6a`](https://github.com/JSPrismarine/JSPrismarine/commit/b195a6ad225881ee1f231276eeaea8c70ee82121), [`07bd99a`](https://github.com/JSPrismarine/JSPrismarine/commit/07bd99a858b4eeb5dfa12716ed86713f43c85122), [`bc4383c`](https://github.com/JSPrismarine/JSPrismarine/commit/bc4383c0c8ccf265fa6625f9a7c67182fdf600b2), [`34e12d5`](https://github.com/JSPrismarine/JSPrismarine/commit/34e12d5c2666427a3cf59c9cdf810859299ab220), [`8b57cda`](https://github.com/JSPrismarine/JSPrismarine/commit/8b57cdae9d6948ce80fbcc512faa1c520e70e0c7), [`7a8ae5a`](https://github.com/JSPrismarine/JSPrismarine/commit/7a8ae5ab4869aeb957a561ab5b698c334c249bde), [`124c13a`](https://github.com/JSPrismarine/JSPrismarine/commit/124c13a195bb98eeb8f94b88608111c2937a44a2), [`89ae12e`](https://github.com/JSPrismarine/JSPrismarine/commit/89ae12e4bc77970f3f6233731659db7bb1b94454), [`8f1a755`](https://github.com/JSPrismarine/JSPrismarine/commit/8f1a7551bdbe56659f87dc26a06bcfc7e16e3d99)]:
+  - @jsprismarine/mapping@0.28.0
+  - @jsprismarine/content@0.28.0
+  - @jsprismarine/errors@0.28.0
+  - @jsprismarine/molang@0.28.0
+  - @jsprismarine/packs@0.28.0
+
 ## 0.27.0
 
 ### Patch Changes

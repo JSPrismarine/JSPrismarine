@@ -1,5 +1,62 @@
 # @jsprismarine/blocks
 
+## 0.28.0
+
+### Patch Changes
+
+- [`63d4ae2`](https://github.com/JSPrismarine/JSPrismarine/commit/63d4ae27607c1fc9a77e8ee93183eafb737ec190) Thanks [@filiphsps](https://github.com/filiphsps)! - Give the experience Java gives for breaking a block: ores draw from their own range (coal 0 to 2, diamond and emerald 3 to 7, redstone 1 to 5), a sculk sensor and a shrieker give 5, and silk touch or a creative break gives none. Block break events carry a new `dropsExperience` flag the server sets for a survival break with the right tool.
+
+- [`5cb97e9`](https://github.com/JSPrismarine/JSPrismarine/commit/5cb97e94daa518c076694e1ab589169f36de40a7) Thanks [@filiphsps](https://github.com/filiphsps)! - Carry Java's movement properties for each block state. The mapping's property table and the block table now hold the speed factor, jump factor, bounce restitution and fall distance reduction. The overlay writes them into `jsprismarine:block_properties` as `speed_factor`, `jump_factor`, `bounce_restitution` and `fall_distance_reduction`, only where a block differs from the default.
+
+- [#4042](https://github.com/JSPrismarine/JSPrismarine/pull/4042) [`5046e12`](https://github.com/JSPrismarine/JSPrismarine/commit/5046e12946c4f780ce498e685cd9ed799a27d98b) Thanks [@filiphsps](https://github.com/filiphsps)! - Add the `onRemove` block hook, Java's `affectNeighborsAfterRemoval`: a write that tells its neighbors and replaces a block with a different one raises it on the block that was there, after the new block is written and before its `onPlace`. Removing redstone dust now tells the dust at its corners, a step up or down, which goes dark and redraws, and a removed tripwire hook or piece of string lets the string go. The server also tells comparators when a block they read changes, as Java's `updateNeighbourForOutputSignal` does, so a comparator follows a cake or cauldron behind it.
+
+- [`068721f`](https://github.com/JSPrismarine/JSPrismarine/commit/068721f3e0d1cf1a8a2d2f56dc75e11e06de089d) Thanks [@filiphsps](https://github.com/filiphsps)! - Add an `onBoneMeal` block hook. The crop and sapling families implement it with Java's rules. A crop or stem grows two to five stages and a beetroot a third of that. Cocoa and a sweet berry bush grow one stage, and a cave vine grows berries. A sapling advances on 45% of uses. A grown block declines the bone meal. The sapling family now grows bamboo out of a bamboo sapling, as Java's `BambooSaplingBlock` does, instead of a tree of logs that do not exist. A sapling's random tick also rolls Java's one in seven.
+
+- [`0f2c186`](https://github.com/JSPrismarine/JSPrismarine/commit/0f2c186a19d9c08ec9ae99b551cb07dfde10bdb2) Thanks [@filiphsps](https://github.com/filiphsps)! - Connect glass panes and copper bars to their neighbors. Panes now take the pane family instead of glass, and copper bars take the bars' pane rule. A wall drops its post on a straight run whose sides are tall, as Java's `WallBlock.shouldRaisePost` does. A side under another wall is tall only where that wall has an arm. A fence gate placed beside power opens. Concrete powder placed into water, or where seagrass stands, hardens at once.
+
+- [`b7b311a`](https://github.com/JSPrismarine/JSPrismarine/commit/b7b311a2c1a3e9692b30fd5fe5ea1694be6a1ad5) Thanks [@filiphsps](https://github.com/filiphsps)! - Give copper chests the container family: they get their block entity when placed, pair with any copper chest and take the less oxidized stage of the pair, spill their contents when broken, and oxidize, wax and scrape together with their partner.
+
+- [`789ca10`](https://github.com/JSPrismarine/JSPrismarine/commit/789ca10470d301077f848df04bc8700fcd7b88d3) Thanks [@filiphsps](https://github.com/filiphsps)! - Take the other half of a bed or a tall plant away without a drop when a creative player breaks the bed's foot or the plant's top, as Java does, instead of letting the other half break and drop an item. Block break events carry a new `preventsDrops` flag for a creative breaker. Only sugar cane, cactus and bamboo still take the stalk above them along when broken.
+
+- [#3999](https://github.com/JSPrismarine/JSPrismarine/pull/3999) [`b195a6a`](https://github.com/JSPrismarine/JSPrismarine/commit/b195a6ad225881ee1f231276eeaea8c70ee82121) Thanks [@renovate](https://github.com/apps/renovate)! - chore(deps): update dependency glob to v14.0.7
+
+- [#4006](https://github.com/JSPrismarine/JSPrismarine/pull/4006) [`07bd99a`](https://github.com/JSPrismarine/JSPrismarine/commit/07bd99a858b4eeb5dfa12716ed86713f43c85122) Thanks [@renovate](https://github.com/apps/renovate)! - chore(deps): update dependency glob to v15
+
+- [#4069](https://github.com/JSPrismarine/JSPrismarine/pull/4069) [`bc4383c`](https://github.com/JSPrismarine/JSPrismarine/commit/bc4383c0c8ccf265fa6625f9a7c67182fdf600b2) Thanks [@renovate](https://github.com/apps/renovate)! - chore(deps): update dependency vite to v8.4.1
+
+- [`6321e33`](https://github.com/JSPrismarine/JSPrismarine/commit/6321e33e192dd76c2b6ad589abf9dd78dbbdc68f) Thanks [@filiphsps](https://github.com/filiphsps)! - Hatch eggs as Java does: frogspawn hatches two to five tadpoles on a scheduled tick 3600 to 12000 ticks after it is placed, a sniffer egg cracks on scheduled ticks, sooner on moss, and a turtle egg cracks only on sand, every tick in the hour before dawn and rarely otherwise, with a baby turtle for each egg.
+
+- [`b8681e4`](https://github.com/JSPrismarine/JSPrismarine/commit/b8681e4290a79cf2c169096c9bd1fa4a9fe05c61) Thanks [@filiphsps](https://github.com/filiphsps)! - Add the `onExplosionHit` block hook, raised when a blast that triggers blocks reaches one, and answer it as Java does: a button presses, a lever flips, a door, trapdoor or fence gate swings unless it is iron or powered, a bell rings and a lit candle goes out.
+
+- [`65161af`](https://github.com/JSPrismarine/JSPrismarine/commit/65161af0f2b1cbbded9e3ac987f837e142f7ef44) Thanks [@filiphsps](https://github.com/filiphsps)! - Hand the player the plant a flower pot gives back, as Java's `FlowerPotBlock.useWithoutItem` does, instead of dropping it on the ground. A block's `onPlayerInteract` result can now carry `givesItem`, which the server puts in the inventory, or on the ground when that is full.
+
+- [#4031](https://github.com/JSPrismarine/JSPrismarine/pull/4031) [`60fad86`](https://github.com/JSPrismarine/JSPrismarine/commit/60fad86dd3be58db4ece7f8c79b706f0f0fc54f2) Thanks [@filiphsps](https://github.com/filiphsps)! - Kelp, cave vines and twisting and weeping vines whose plant beyond them is cut away become the head of the plant at an age drawn afresh below 25, as Java's `GrowingPlantBodyBlock` does, so a cut plant can grow again. A cave vine keeps its berries ([#3993](https://github.com/JSPrismarine/JSPrismarine/issues/3993)).
+  
+  `BlockNeighborChangedEvent` gains an optional `previous`, the neighbor before the change, and the block-behaviors harness's `neighborChanged` takes it. The server reports it for every write that notifies its neighbors: `ContentBlockAccess.notifyNeighbors` takes the block the change replaced, and `ServerBlockWorld` gains `notifyNeighbors`, which passes it on.
+  
+  Breaking: code outside this package that implements `ServerBlockWorld` has to add `notifyNeighbors`.
+
+- [`4c72ab2`](https://github.com/JSPrismarine/JSPrismarine/commit/4c72ab2b990c3b819c6560ce1a2c3902cb223ca9) Thanks [@filiphsps](https://github.com/filiphsps)! - Give huge mushroom blocks a family of their own, `jsprismarine:huge_mushroom`, so the plain blocks react to no neighbor again and the server sends them no neighbor updates.
+
+- [`c993aa5`](https://github.com/JSPrismarine/JSPrismarine/commit/c993aa5e940a8cbdbd1fe51716144a26a5e8dbf2) Thanks [@filiphsps](https://github.com/filiphsps)! - Release a silverfish from an infested block broken without silk touch or caught in a blast, as Java does. The infested blocks get a `jsprismarine:infested` family of their own.
+
+- [`9dab689`](https://github.com/JSPrismarine/JSPrismarine/commit/9dab68982804727e5e467b148cd60dc6e788adb6) Thanks [@filiphsps](https://github.com/filiphsps)! - Give every lightning rod, at every stage of oxidation, the `jsprismarine:lightning_rod` family: redstone no longer powers a rod, a struck rod powers for 8 ticks, and an unwaxed one weathers and takes wax and an axe. Adds the `rules/lightning` entry point, whose `strikeLightning` does a bolt's work on the blocks: the fires it lights on normal and hard, soul fire over soul sand, and the rod it powers.
+
+- [`27a77f1`](https://github.com/JSPrismarine/JSPrismarine/commit/27a77f17540c5a5529c8a8501ac91f69f589885b) Thanks [@filiphsps](https://github.com/filiphsps)! - Keep blocks standing where Java keeps them when a neighbor changes. Huge mushroom blocks, mangrove roots and chains no longer break when the block under them goes. They now take the plain block family instead of the plant and climbing families. A candle stays without a block under it, as Java's does. A candle cake still breaks. A flower pot no longer breaks when the block under it goes.
+
+- [`b3cfe3e`](https://github.com/JSPrismarine/JSPrismarine/commit/b3cfe3ecaf42867c622c362741f09b29adbc8956) Thanks [@filiphsps](https://github.com/filiphsps)! - Refuse a placement Java's item refuses. A new `survivesPlacement` block hook answers whether a block would stay where it goes. Every family with an `onPlace` or neighbor rule implements it by running those rules in a scratch world, and the server keeps the item in hand when the answer is no. So a door, torch, rail, wire or plant with nothing to hold it is no longer placed. A door is also refused under a block that does not give way, instead of overwriting it. Seagrass and kelp go down only in water. A sea pickle is placed dead out of water, and it and seagrass stand on stone as on sand. A torch picks floor or wall from the player's look, as Java's does. Bamboo and kelp blocks no longer break without soil under them, and the bamboo shelf acts as a shelf.
+
+- [`6357ccc`](https://github.com/JSPrismarine/JSPrismarine/commit/6357ccca90d94cfad984c27c8f7e7ccb40c03cdc) Thanks [@filiphsps](https://github.com/filiphsps)! - Add the `onProjectileHit` block hook and answer it as Java does: a burning projectile lights a candle and a campfire and primes TNT, a fast thrown trident breaks pointed dripstone and a sulfur spike, a projectile that may break blocks breaks a chorus flower, and a projectile rings a bell and amethyst and tips a big dripleaf over.
+
+- [`3644077`](https://github.com/JSPrismarine/JSPrismarine/commit/3644077e99595d53a6a47381a3c889e12013687a) Thanks [@filiphsps](https://github.com/filiphsps)! - Give the tripwire the redstone family under its Bedrock name, `trip_wire`, and connect it to the tripwire and hooks beside it when it is placed and when a neighbor changes, as Java's `TripWireBlock` does.
+- Updated dependencies [[`3ed14b2`](https://github.com/JSPrismarine/JSPrismarine/commit/3ed14b290c296fd1616df14f0f1a34cc613a13c7), [`5cb97e9`](https://github.com/JSPrismarine/JSPrismarine/commit/5cb97e94daa518c076694e1ab589169f36de40a7), [`31b7472`](https://github.com/JSPrismarine/JSPrismarine/commit/31b7472d6ce32640e9eb7006ecbdc5afa65e1dc3), [`1f9e1dc`](https://github.com/JSPrismarine/JSPrismarine/commit/1f9e1dc165fa0e077702fe1be7b1e20127d3edba), [`b195a6a`](https://github.com/JSPrismarine/JSPrismarine/commit/b195a6ad225881ee1f231276eeaea8c70ee82121), [`07bd99a`](https://github.com/JSPrismarine/JSPrismarine/commit/07bd99a858b4eeb5dfa12716ed86713f43c85122), [`bc4383c`](https://github.com/JSPrismarine/JSPrismarine/commit/bc4383c0c8ccf265fa6625f9a7c67182fdf600b2), [`34e12d5`](https://github.com/JSPrismarine/JSPrismarine/commit/34e12d5c2666427a3cf59c9cdf810859299ab220), [`8b57cda`](https://github.com/JSPrismarine/JSPrismarine/commit/8b57cdae9d6948ce80fbcc512faa1c520e70e0c7), [`7a8ae5a`](https://github.com/JSPrismarine/JSPrismarine/commit/7a8ae5ab4869aeb957a561ab5b698c334c249bde), [`124c13a`](https://github.com/JSPrismarine/JSPrismarine/commit/124c13a195bb98eeb8f94b88608111c2937a44a2), [`89ae12e`](https://github.com/JSPrismarine/JSPrismarine/commit/89ae12e4bc77970f3f6233731659db7bb1b94454), [`8f1a755`](https://github.com/JSPrismarine/JSPrismarine/commit/8f1a7551bdbe56659f87dc26a06bcfc7e16e3d99)]:
+  - @jsprismarine/mapping@0.28.0
+  - @jsprismarine/minecraft@0.28.0
+  - @jsprismarine/content@0.28.0
+  - @jsprismarine/errors@0.28.0
+  - @jsprismarine/molang@0.28.0
+  - @jsprismarine/packs@0.28.0
+
 ## 0.27.0
 
 ### Minor Changes

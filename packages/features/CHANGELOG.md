@@ -1,5 +1,58 @@
 # @jsprismarine/features
 
+## 0.28.0
+
+### Minor Changes
+
+- [`8b57cda`](https://github.com/JSPrismarine/JSPrismarine/commit/8b57cdae9d6948ce80fbcc512faa1c520e70e0c7) Thanks [@filiphsps](https://github.com/filiphsps)! - Copied Java code now runs as the Java release the server targets, not always as 26.3. Behavior gates compare the target's data version, which moves with every snapshot and pre-release, where grammar gates keep comparing the data pack format major.
+  
+  - `@jsprismarine/packs/javaDataTarget` exports `readsSince`, the one gate helper for both kinds.
+  - `@jsprismarine/math/javaMth` holds Java's `Mth.sin` and `Mth.cos`: `TRUNCATING_MTH_TRIG` (26.3), `ROUNDING_MTH_TRIG` (26.4) and `mthTrig(dataVersion)`. World generation, the ender dragon's flight, block placement and explorer map previews read it, so a server running the 26.4 preview carves, flies, faces placed blocks and draws maps with 26.4's rounding lookup.
+  - `GoalWorld` in `@jsprismarine/entity-goals` and `WorldActions` in `@jsprismarine/block-behaviors` gain an optional `javaDataVersion()`, which the server fills from the world's release.
+  - The server's worldgen registries carry the release's `dataVersion`, and `Level.getJavaTarget()` returns the level's target.
+  
+  Breaking: `@jsprismarine/worldgen` no longer exports `MthTrig`, `TRUNCATING_MTH_TRIG`, `ROUNDING_MTH_TRIG`, `mthTrig`, `mthSin`, `mthCos` or `SINCE_ROUNDED_MTH_TRIG`; import them from `@jsprismarine/math/javaMth`. `parseCarver`'s third argument is the target's data version, not its format. `FeatureLoader` in `@jsprismarine/features` takes `dataVersion` in place of `format`. `generationPyramidFor` in `@jsprismarine/chunkgen` takes the target's data version, and `SINCE_NOISE_BIOMES_STATUS` is the data version 5130.
+
+### Patch Changes
+
+- [#3983](https://github.com/JSPrismarine/JSPrismarine/pull/3983) [`ac434fc`](https://github.com/JSPrismarine/JSPrismarine/commit/ac434fcbd454e8901ed82a3d1414c775b82d8b25) Thanks [@filiphsps](https://github.com/filiphsps)! - `betweenClosed` walks a box in Java's `BlockPos.betweenClosed` order, x fastest, then y, then z ([#3976](https://github.com/JSPrismarine/JSPrismarine/issues/3976)). It ran x outermost and z fastest, so a feature that draws from its random once per position, such as `block_pile`, picked different cells than Java for the same seed.
+
+- [#4077](https://github.com/JSPrismarine/JSPrismarine/pull/4077) [`deae08a`](https://github.com/JSPrismarine/JSPrismarine/commit/deae08a317f073b98485922f73f606ac47f07528) Thanks [@filiphsps](https://github.com/filiphsps)! - Compare a block pile's spread threshold in `float`, as Java does, so a hay or pumpkin pile draws the same stream and lands the same blocks.
+
+- [#3999](https://github.com/JSPrismarine/JSPrismarine/pull/3999) [`b195a6a`](https://github.com/JSPrismarine/JSPrismarine/commit/b195a6ad225881ee1f231276eeaea8c70ee82121) Thanks [@renovate](https://github.com/apps/renovate)! - chore(deps): update dependency glob to v14.0.7
+
+- [#4006](https://github.com/JSPrismarine/JSPrismarine/pull/4006) [`07bd99a`](https://github.com/JSPrismarine/JSPrismarine/commit/07bd99a858b4eeb5dfa12716ed86713f43c85122) Thanks [@renovate](https://github.com/apps/renovate)! - chore(deps): update dependency glob to v15
+
+- [#4069](https://github.com/JSPrismarine/JSPrismarine/pull/4069) [`bc4383c`](https://github.com/JSPrismarine/JSPrismarine/commit/bc4383c0c8ccf265fa6625f9a7c67182fdf600b2) Thanks [@renovate](https://github.com/apps/renovate)! - chore(deps): update dependency vite to v8.4.1
+
+- [#4077](https://github.com/JSPrismarine/JSPrismarine/pull/4077) [`e38880a`](https://github.com/JSPrismarine/JSPrismarine/commit/e38880aedc5c289e9d12abc321339925d703cfca) Thanks [@filiphsps](https://github.com/filiphsps)! - Place structures the way Java's generator does. Village streets and farms now match Java's for the same seed:
+  - A village street drops onto the terrain as it was after carving, not onto the floor of a house or well another piece just built, and it may lay a path over a farm as Java's does.
+  - A block a structure placed reads back as its Java state, so a later street sees a path rather than an unknown block.
+  - Jigsaw feature elements run their placed feature, and a list element is one piece.
+  - A chest or barrel draws its loot seed from the piece's random, which keeps the trees and piles after it in step.
+  - A shipwreck draws its wood from its position.
+  - Desert pyramids sink to the lowest ground under them, and jungle temples and swamp huts settle on the ground of the chunk they start in.
+  - Nether fossils and ocean ruins turn about their own corner, and each igloo piece settles on its own column.
+  - Desert pyramids and jungle temples are Java's pieces block for block, with the pyramid's cellar and its suspicious sand.
+  - Ocean ruins draw their size, integrity and satellite ruins as Java's do, and hide suspicious sand and gravel.
+  - A ruined portal places itself whole from the chunk holding its center, with Java's netherrack spread, drips, vines and leaves.
+  - Stairs, fences, panes, walls and doors from a structure template settle against their neighbors, and a fence joins the back of a stair. A door half with no door beside it becomes air.
+  - A template block placed in or beside still water takes the water in, as Java's `APPLY_WATERLOGGING` does, so a shipwreck's stairs and slabs are waterlogged. The trial chambers keep theirs dry.
+  - A jigsaw list places every member from the same template position, stops at the first member that fails, gives its members its own projection, and takes its connectors from its first member.
+  - A template placed without a known shape turns the blocks around it toward it first, so a fence beside a new wall joins it. An empty template places nothing and stops a list.
+  - A pool element's own `override_liquid_settings` wins over its structure's, and a feature element may define its placed feature inline.
+  - Disks, lakes and fallen trees mark the blocks resting on what they replace for the chunk's final settle, as Java's `markAboveForPostProcessing` does.
+  
+  `StructureBuildContext` takes a required `startRandom`, the stream the start chunk's decoration hands the structure, so code that builds a context has to supply one. `StructureTemplateStore.prepared` and `javaBlockOf` take an optional palette variant, and `StructureWriter` optional `seed`, `placeFeature`, `regionRandom`, `chunkBox`, `widened` and `isFaceSturdy` members. `StructureWriter.setBedrockBlock` takes an optional `waterlogged` flag, `StructureWriter.placeFeature` takes a feature written inline as well as an identifier, and `TemplatePiece.place` answers whether the template had anything to place. `StructureTemplateStore.template` takes an optional palette variant. `TemplatePieceOptions` takes optional `wholeFromCenterChunk` and `waterlogging`. `GenerationRegion` gains `holdsColumn`.
+  
+  `@jsprismarine/structures` exports `shuffled` and `worldPositionalRandom`, and a `./jigsaw` entry point exports `poolElementCorner`, `elementWaterlogs` and the `PlacedFeatureReference` and `LiquidSettings` types; `PoolElement.feature` may be an inline definition and `PoolElement.liquidSettings` is new. Its `block_age` processor turns the stairs it draws a facing for with the template, and `parseTemplatePool` gives a list's members the list's projection.
+  
+  `@jsprismarine/features`' `FeatureLoader.placedFeature` reads a placed feature named by identifier or written inline, and `markAboveForPostProcessing` is new.
+- Updated dependencies [[`71b1aaf`](https://github.com/JSPrismarine/JSPrismarine/commit/71b1aaf14f4dc7536be254abc978ca0c987da809), [`9d4ea3b`](https://github.com/JSPrismarine/JSPrismarine/commit/9d4ea3b63cfdea2981bcb18d334ec1f92dccc5e4), [`b195a6a`](https://github.com/JSPrismarine/JSPrismarine/commit/b195a6ad225881ee1f231276eeaea8c70ee82121), [`07bd99a`](https://github.com/JSPrismarine/JSPrismarine/commit/07bd99a858b4eeb5dfa12716ed86713f43c85122), [`bc4383c`](https://github.com/JSPrismarine/JSPrismarine/commit/bc4383c0c8ccf265fa6625f9a7c67182fdf600b2), [`8b57cda`](https://github.com/JSPrismarine/JSPrismarine/commit/8b57cdae9d6948ce80fbcc512faa1c520e70e0c7), [`7a8ae5a`](https://github.com/JSPrismarine/JSPrismarine/commit/7a8ae5ab4869aeb957a561ab5b698c334c249bde), [`89ae12e`](https://github.com/JSPrismarine/JSPrismarine/commit/89ae12e4bc77970f3f6233731659db7bb1b94454)]:
+  - @jsprismarine/worldgen@0.28.0
+  - @jsprismarine/errors@0.28.0
+  - @jsprismarine/math@0.28.0
+
 ## 0.27.0
 
 ### Patch Changes
