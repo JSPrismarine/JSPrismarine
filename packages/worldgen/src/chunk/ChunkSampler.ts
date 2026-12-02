@@ -140,6 +140,8 @@ export class ChunkSampler {
     /** The block each {@link NativeFluid} code but `none` stands for. */
     private readonly fluidNames: readonly string[];
     private nativeAquiferCells = 0;
+    /** Cells of a chunk with a beardifier that lay beyond every piece's reach. */
+    private beardlessCells = 0;
     /** The {@link CellFluids} handed to a bulk visitor, rewritten for each cell. */
     private cellFluids:
         | {
@@ -352,6 +354,40 @@ export class ChunkSampler {
         const firstZ = Math.max(volume.minBlockZ, originZ * this.cellSizeXz);
         const lastZ = Math.min(volume.maxBlockZ, originZ * this.cellSizeXz + this.cellSizeXz - 1);
 
+        // A cell no structure piece reaches gets exactly 0 from the beardifier, so it is walked
+        // as if the chunk had none, which keeps it on the native fill and the proven-cell skip.
+        // Only the cells inside some piece's reach pay for the beardifier's TypeScript path.
+        const context = this.context;
+        const beardifier = context.beardifier;
+        if (beardifier !== undefined && context.beardifierReaches?.(firstX, lastX, firstZ, lastZ) === false) {
+            context.beardifier = undefined;
+            this.beardlessCells++;
+            try {
+                this.walkCell(firstX, lastX, firstY, lastY, firstZ, lastZ, visit, visitCell);
+            } finally {
+                context.beardifier = beardifier;
+            }
+            return;
+        }
+        this.walkCell(firstX, lastX, firstY, lastY, firstZ, lastZ, visit, visitCell);
+    }
+
+    /** How many cells of a chunk with a beardifier were walked without it, being out of its reach. */
+    public get beardlessCellCount(): number {
+        return this.beardlessCells;
+    }
+
+    /** {@link ChunkSampler.forEachCellBlock} for one cell's block range. */
+    private walkCell(
+        firstX: number,
+        lastX: number,
+        firstY: number,
+        lastY: number,
+        firstZ: number,
+        lastZ: number,
+        visit: (x: number, y: number, z: number, state: string, scheduleFluidUpdate: boolean) => void,
+        visitCell: ((cell: CellFluids) => void) | undefined
+    ): void {
         const aquifer = this.aquifer;
         if (
             this.skipProvenCells &&
