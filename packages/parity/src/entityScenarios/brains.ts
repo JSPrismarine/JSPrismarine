@@ -1,10 +1,12 @@
 import type { EntityPosition } from '@jsprismarine/entities';
 import { MemoryModuleTypes } from '@jsprismarine/entity-brains';
+import { visibleEntities } from '@jsprismarine/entity-brains/memory';
 import {
     jumpOnBed,
     playTagWithOtherKids,
     poiCompetitorScan,
-    setClosestHomeAsWalkTarget
+    setClosestHomeAsWalkTarget,
+    socializeAtBell
 } from '@jsprismarine/entity-brains/mobs/villager';
 import { isBedOccupied } from '@jsprismarine/prismarine/entity/data/bedSleep';
 import { brainMobOf } from '@jsprismarine/prismarine/entity/data/brainWorld';
@@ -303,6 +305,54 @@ export const brainScenarios: readonly BehaviorScenario<EntitySubject>[] = [
                         for (const baby of spawned)
                             if (baby !== undefined)
                                 runtime.remove(baby.id, 'parity brain scenario is done with the baby villager');
+                    }
+                },
+                { stack: varyingRealStack() }
+            )
+    },
+    {
+        name: 'villager-socializes-at-bell',
+        java: 'A villager standing at its meeting point walks up to a villager it sees nearby.',
+        reference: 'Java SocializeAtBell.create, in VillagerGoalPackages.getMeetPackage',
+        subjects: () => {
+            const villager = mappedEntity('minecraft:villager', 'meet');
+            return villager === undefined ? [] : [villager];
+        },
+        idOf: (subject) => `${subject.javaId}/socializes-at-bell`,
+        covers: (subject) => subject.javaId,
+        aspects: () => ['java-activity:meet'],
+        run: (subject) =>
+            inSandbox(
+                subject.bedrock,
+                'air',
+                ({ stack, entity }) => {
+                    const { runtime, world } = stack;
+                    const friend = runtime.spawn(subject.bedrock, { ...SANDBOX_ORIGIN, x: SANDBOX_ORIGIN.x + 3 });
+                    if (friend === undefined) return 'the server spawned no second villager';
+                    try {
+                        const brain = entity.brain;
+                        if (brain === undefined) return 'the villager runs no brain';
+                        const brainWorld = runtime.brainWorld();
+                        const seen = brainWorld.entityById?.(String(friend.id));
+                        if (seen === undefined) return "the villager's brain cannot see its friend";
+                        const socialize = socializeAtBell();
+                        const context = { world: brainWorld, body: brainMobOf(entity, brain, runtime) };
+                        // Java socializes one time in a hundred it is asked, so the row draws from a
+                        // world random that varies.
+                        for (let attempt = 0; attempt < 2000; attempt++) {
+                            brain.setMemory(MemoryModuleTypes.MEETING_POINT, {
+                                dimension: world.world.level.dimension,
+                                pos: blockOf(SANDBOX_ORIGIN)
+                            });
+                            brain.setMemory(MemoryModuleTypes.NEAREST_VISIBLE_LIVING_ENTITIES, visibleEntities([seen]));
+                            brain.eraseMemory(MemoryModuleTypes.INTERACTION_TARGET);
+                            if (socialize.trigger(context, world.world.level.gameTime())) break;
+                        }
+                        return brain.getMemory(MemoryModuleTypes.WALK_TARGET)?.target.entity?.id === seen.id
+                            ? undefined
+                            : 'the villager did not walk up to the villager beside it';
+                    } finally {
+                        runtime.remove(friend.id, 'parity brain scenario is done with the second villager');
                     }
                 },
                 { stack: varyingRealStack() }

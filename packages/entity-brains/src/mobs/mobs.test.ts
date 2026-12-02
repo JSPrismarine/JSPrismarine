@@ -10,7 +10,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { Activities } from '../activity.js';
 import type { Brain } from '../brain.js';
-import { MemoryModuleTypes, UNIT } from '../memory.js';
+import { MemoryModuleTypes, UNIT, visibleEntities } from '../memory.js';
 import type { BrainMobDefinition, BrainMobOptions } from '../registry.js';
 import type { TestEntityOptions, TestMob } from '../testWorld.js';
 import { TestWorld } from '../testWorld.js';
@@ -40,6 +40,7 @@ import {
     jumpOnBed,
     playTagWithOtherKids,
     poiCompetitorScan,
+    socializeAtBell,
     tradeWithVillager,
     VILLAGER,
     VILLAGER_SCHEDULE,
@@ -1601,6 +1602,42 @@ describe('the villager', () => {
             other.first.brain.setMemory(MemoryModuleTypes.POTENTIAL_JOB_SITE, site(other.world));
             yieldJobSite(villagerProfession(undefined), 0.5).tryStart(other.first.body.context, 0);
             expect(other.first.brain.hasMemoryValue(MemoryModuleTypes.POTENTIAL_JOB_SITE)).toBe(true);
+        });
+    });
+
+    describe('at the bell', () => {
+        const MEETING = { x: 0, y: 64, z: 0 };
+        const atTheBell = (others: readonly Vec3[]) => {
+            const world = new TestWorld({ gameTime: 1000 });
+            const me = spawn(VILLAGER_BRAIN, { world, position: { x: 0.5, y: 64, z: 0.5 } });
+            const villagers = others.map((position) => spawn(VILLAGER_BRAIN, { world, position }).body);
+            me.brain.setMemory(MemoryModuleTypes.MEETING_POINT, { dimension: world.dimension, pos: MEETING });
+            me.brain.setMemory(MemoryModuleTypes.NEAREST_VISIBLE_LIVING_ENTITIES, visibleEntities(villagers));
+            return { world, me, villagers };
+        };
+
+        it('walks up to the nearest villager it sees within sqrt(32) blocks, at 0.3', () => {
+            const { world, me, villagers } = atTheBell([
+                { x: 3.5, y: 64, z: 0.5 },
+                { x: 4.5, y: 64, z: 0.5 }
+            ]);
+            expect(socializeAtBell().trigger(me.body.context, world.gameTime())).toBe(true);
+            expect(me.brain.getMemory(MemoryModuleTypes.INTERACTION_TARGET)).toBe(villagers[0]);
+            const walk = me.brain.getMemory(MemoryModuleTypes.WALK_TARGET);
+            expect(walk?.target.entity).toBe(villagers[0]);
+            expect(walk?.speedModifier).toBe(0.3);
+            expect(walk?.closeEnoughDist).toBe(1);
+        });
+
+        it('stands still beside a villager farther than sqrt(32), and only near the meeting point', () => {
+            const far = atTheBell([{ x: 6.5, y: 64, z: 0.5 }]);
+            expect(socializeAtBell().trigger(far.me.body.context, far.world.gameTime())).toBe(true);
+            expect(far.me.brain.hasMemoryValue(MemoryModuleTypes.WALK_TARGET)).toBe(false);
+
+            const away = atTheBell([{ x: 3.5, y: 64, z: 0.5 }]);
+            away.me.body.position = { x: 5.5, y: 64, z: 0.5 };
+            expect(socializeAtBell().trigger(away.me.body.context, away.world.gameTime())).toBe(false);
+            expect(away.me.brain.hasMemoryValue(MemoryModuleTypes.INTERACTION_TARGET)).toBe(false);
         });
     });
 

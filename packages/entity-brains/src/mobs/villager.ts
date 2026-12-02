@@ -1440,6 +1440,57 @@ export function playTagWithOtherKids(): BehaviorControl {
         });
 }
 
+/** The numbers `SocializeAtBell` works to. */
+const SOCIALIZE_AT_BELL = {
+    /** A hundredth of the time it is asked, `nextInt(100) == 0`. */
+    chance: 100,
+    /** How close to the meeting point's center the villager must stand. */
+    meetingDistance: 4,
+    /** The farthest, squared, a villager it walks up to may be. */
+    partnerDistSqr: 32,
+    speedModifier: 0.3
+} as const;
+
+/**
+ * Java's `SocializeAtBell`: one time in a hundred, a villager standing within four blocks of its
+ * meeting point walks up to the nearest villager it sees within `sqrt(32)` blocks, looking at it.
+ * It counts as having run once it sees any villager, even one too far to walk up to.
+ * @javaSource SocializeAtBell.create
+ */
+export function socializeAtBell(): OneShot {
+    const isVillager = (entity: BrainEntity): boolean => entity.type === 'minecraft:villager';
+    return behavior('SocializeAtBell')
+        .registered(MemoryModuleTypes.WALK_TARGET)
+        .registered(MemoryModuleTypes.LOOK_TARGET)
+        .present(MemoryModuleTypes.MEETING_POINT)
+        .present(MemoryModuleTypes.NEAREST_VISIBLE_LIVING_ENTITIES)
+        .absent(MemoryModuleTypes.INTERACTION_TARGET)
+        .build((context, walk, look, meeting, visible, interaction) => {
+            const { world, body } = context;
+            const point = meeting.get();
+            const seen = visible.get();
+            if (
+                world.randomInt(SOCIALIZE_AT_BELL.chance) !== 0 ||
+                world.dimension !== point.dimension ||
+                !closerToCenterThan(point.pos, body.position, SOCIALIZE_AT_BELL.meetingDistance) ||
+                seen.findClosest(isVillager) === undefined
+            ) {
+                return false;
+            }
+            const partner = seen.findClosest(
+                (entity) =>
+                    isVillager(entity) &&
+                    distanceSquared(entity.position, body.position) <= SOCIALIZE_AT_BELL.partnerDistSqr
+            );
+            if (partner !== undefined) {
+                interaction.set(partner);
+                look.set(entityTracker(partner));
+                walk.set(walkTarget(entityTracker(partner), SOCIALIZE_AT_BELL.speedModifier, 1));
+            }
+            return true;
+        });
+}
+
 /** Java's `getPlayPackage`, the baby villager's whole day. */
 export function playPackage(speedModifier: number): readonly PrioritizedBehavior[] {
     return [
@@ -1489,6 +1540,7 @@ export function restPackage(speedModifier: number): readonly PrioritizedBehavior
 
 /** Java's `getMeetPackage`. */
 export function meetPackage(speedModifier: number): readonly PrioritizedBehavior[] {
+    const socialize = socializeAtBell();
     return [
         [
             2,
@@ -1501,7 +1553,7 @@ export function meetPackage(speedModifier: number): readonly PrioritizedBehavior
                         ),
                     2
                 ],
-                [(context, timestamp) => timedState('SocializeAtBell', 1).tryStart(context, timestamp), 2]
+                [(context, timestamp) => socialize.trigger(context, timestamp), 2]
             ])
         ],
         [10, showTradesToPlayer(VILLAGER.showTradesDuration.min, VILLAGER.showTradesDuration.max)],

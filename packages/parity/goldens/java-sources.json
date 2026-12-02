@@ -1034,6 +1034,7 @@
         "SnifferEggBlock.onPlace": "net/minecraft/world/level/block/SnifferEggBlock.onPlace(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Z)V",
         "SnifferEggBlock.tick": "net/minecraft/world/level/block/SnifferEggBlock.tick(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/util/RandomSource;)V",
         "SnowLayerBlock.canSurvive": "net/minecraft/world/level/block/SnowLayerBlock.canSurvive(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;)Z",
+        "SocializeAtBell.create": "net/minecraft/world/entity/ai/behavior/SocializeAtBell.create()Lnet/minecraft/world/entity/ai/behavior/OneShot;",
         "SonicBoom.setCooldown": "net/minecraft/world/entity/ai/behavior/warden/SonicBoom.setCooldown(Lnet/minecraft/world/entity/LivingEntity;I)V",
         "SoundEvent.STREAM_CODEC": "net/minecraft/sounds/SoundEvent.STREAM_CODEC",
         "SoundSource.$VALUES": "net/minecraft/sounds/SoundSource.$VALUES",
@@ -2402,6 +2403,9 @@
         },
         "net/minecraft/world/entity/ai/behavior/SleepInBed.stop(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/LivingEntity;J)V": {
             "26.3": "sha256:5c3b199e30e692e29c63cf96f287226479b9125b9e923e76af32ae7826b6783e"
+        },
+        "net/minecraft/world/entity/ai/behavior/SocializeAtBell.create()Lnet/minecraft/world/entity/ai/behavior/OneShot;": {
+            "26.3": "sha256:9f72e7a81f5c5ac2de219dd9f301d1c26452139179f03d6427ebf7852edccc94"
         },
         "net/minecraft/world/entity/ai/behavior/SpearAttack$SpearStatus.$VALUES": {
             "26.3": "sha256:7e770ee6ba22ba4827f485ae8d075112a21d5f13ef442ebfeeaf1a0040de1429",
