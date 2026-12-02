@@ -247,10 +247,12 @@ describe('buildOceanRuin', () => {
         );
     });
 
-    it('rests the ruin on the lowest column of its footprint', () => {
+    it('rests the ruin on top of a level sea floor', () => {
         const layout = laidOut(buildOceanRuin(contextOf({ biome_temp: 'cold', large_probability: 0 }, ruin, 5)))!;
 
-        expect(layout.pieces[0]!.boundingBox.minY).toBe(GROUND);
+        // Java's `getHeight` keeps the floor heightmap's height, the first block above the
+        // ground, unless enough of the footprint drops more than two blocks below it.
+        expect(layout.pieces[0]!.boundingBox.minY).toBe(GROUND + 1);
     });
 });
 
@@ -348,9 +350,36 @@ describe('buildRuinedPortal', () => {
         const layout = laidOut(buildRuinedPortal(contextOf(setup(), portal, 17)))!;
         const written = placed(layout);
 
-        expect(layout.pieces).toHaveLength(2);
+        // One piece, as Java's: the netherrack is the portal's own step after its template.
+        expect(layout.pieces).toHaveLength(1);
         expect([...written.blocks.values()]).toContain('minecraft:obsidian');
         expect([...written.blocks.values()]).toContain('minecraft:netherrack');
+    });
+
+    it('places itself whole from the chunk that holds its center and from no other', () => {
+        const layout = laidOut(buildRuinedPortal(contextOf(setup(), portal, 17)))!;
+        const box = layout.pieces[0]!.boundingBox;
+        const centerX = box.minX + Math.trunc((box.maxX - box.minX + 1) / 2);
+        const centerZ = box.minZ + Math.trunc((box.maxZ - box.minZ + 1) / 2);
+        const chunkAt = (chunkX: number, chunkZ: number) => ({
+            minX: chunkX * 16,
+            minY: -64,
+            minZ: chunkZ * 16,
+            maxX: chunkX * 16 + 15,
+            maxY: 319,
+            maxZ: chunkZ * 16 + 15
+        });
+        const placeFrom = (chunk: ReturnType<typeof chunkAt>): Written => {
+            const written = writerOf(levelOf());
+            const writer: StructureWriter = { ...written.writer, chunkBox: chunk, widened: () => writer };
+            layout.pieces[0]!.place(writer, createLegacyRandom(7));
+            return written;
+        };
+
+        const home = placeFrom(chunkAt(Math.floor(centerX / 16), Math.floor(centerZ / 16)));
+        expect([...home.blocks.values()]).toContain('minecraft:obsidian');
+        expect([...home.blocks.values()]).toContain('minecraft:netherrack');
+        expect(placeFrom(chunkAt(Math.floor(centerX / 16) + 1, Math.floor(centerZ / 16))).blocks.size).toBe(0);
     });
 
     it('sinks a partly buried portal below the surface', () => {

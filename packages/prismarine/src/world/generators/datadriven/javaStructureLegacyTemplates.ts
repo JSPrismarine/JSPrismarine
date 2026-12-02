@@ -287,44 +287,16 @@ const iglooPiece = (
                   // Java caps the ladder hole with snow when the dome has no basement under it.
                   postPlacementAction: {
                       type: 'igloo-snow-cap',
+                      // Java's `IglooPiece.postProcess`: its own template position, plus
+                      // `(3, 0, 5)` turned about the dome's pivot.
                       data: (() => {
-                          const hole = pivotedCorner(
-                              [position[0], position[1], position[2]],
-                              base.size,
-                              placement,
-                              [0, 0, 0]
-                          );
-                          const spot = capPosition(hole, base.size, placement);
-                          return [spot.x, spot.y, spot.z] as const;
+                          const hole = turnedAbout([3, 0, 5], rotation, pivot);
+                          return [origin[0] + hole[0], origin[1] + lift + hole[1], origin[2] + hole[2]] as const;
                       })()
                   }
               }
             : {})
     });
-};
-
-/** Where the dome's trapdoor hole sits once the template is turned, Java's `(3, 0, 5)`. */
-const capPosition = (
-    corner: TemplatePosition,
-    size: TemplatePosition,
-    placement: Placement
-): { x: number; y: number; z: number } => {
-    const local = turnedOffset([3, 0, 5], size, placement);
-    return { x: corner[0] + local[0], y: corner[1] + local[1], z: corner[2] + local[2] };
-};
-
-/** A template-space offset, turned the way the template is turned. */
-const turnedOffset = (offset: TemplatePosition, size: TemplatePosition, placement: Placement): TemplatePosition => {
-    switch (placement.rotation) {
-        case 'clockwise_90':
-            return [size[2] - 1 - offset[2], offset[1], offset[0]];
-        case 'clockwise_180':
-            return [size[0] - 1 - offset[0], offset[1], size[2] - 1 - offset[2]];
-        case 'counterclockwise_90':
-            return [offset[2], offset[1], size[0] - 1 - offset[0]];
-        default:
-            return offset;
-    }
 };
 
 // ---------------------------------------------------------------------------
@@ -333,11 +305,17 @@ const turnedOffset = (offset: TemplatePosition, size: TemplatePosition, placemen
 
 const SMALL_WARM_RUINS = numbered('warm', 1, 8);
 const BIG_WARM_RUINS = numbered('big_warm', 4, 7);
-const SMALL_COLD_RUINS = [...numbered('brick', 1, 8), ...numbered('cracked', 1, 8), ...numbered('mossy', 1, 8)];
-const BIG_COLD_RUINS = ['brick', 'cracked', 'mossy'].flatMap((kind) => [
-    ...numbered(`big_${kind}`, 1, 3),
-    `big_${kind}_8`
-]);
+/** Java's three parallel arrays of cold ruins: one index picks a building in all three. */
+const COLD_RUINS = {
+    brick: numbered('brick', 1, 8),
+    cracked: numbered('cracked', 1, 8),
+    mossy: numbered('mossy', 1, 8)
+};
+const BIG_COLD_RUINS = {
+    brick: [...numbered('big_brick', 1, 3), 'big_brick_8'],
+    cracked: [...numbered('big_cracked', 1, 3), 'big_cracked_8'],
+    mossy: [...numbered('big_mossy', 1, 3), 'big_mossy_8']
+};
 
 function numbered(prefix: string, from: number, to: number): string[] {
     const names: string[] = [];
@@ -346,11 +324,21 @@ function numbered(prefix: string, from: number, to: number): string[] {
 }
 
 /**
- * Lays out an ocean ruin: one building on the sea floor, large or small by the structure's own
- * probability.
+ * Java's `Mth.nextInt(random, min, max)`: inclusive at both ends, one draw unless they meet.
  *
- * Java also scatters four to eight satellite ruins around a large one. They are left out, so a
- * large ruin is the single building rather than the cluster.
+ * @javaSource Mth.nextInt(Lnet/minecraft/util/RandomSource;II)I
+ */
+const nextIntBetween = (random: RandomSource, min: number, max: number): number =>
+    min >= max ? min : random.nextInt(max - min + 1) + min;
+
+/**
+ * Lays out an ocean ruin, as Java's `OceanRuinStructure` and `OceanRuinPieces` do.
+ *
+ * A warm ruin is one building. A cold ruin is the same building three times over, its brick,
+ * cracked and mossy templates rotted at falling integrities, so the stone ages unevenly. A large
+ * ruin may also scatter four to eight small ones around it.
+ *
+ * @javaSource OceanRuinPieces.addPieces
  */
 export const buildOceanRuin: StructureBuilder = (context): StructureLayout | undefined => {
     const middle = chunkMiddle(context.chunkX, context.chunkZ);
@@ -362,36 +350,240 @@ export const buildOceanRuin: StructureBuilder = (context): StructureLayout | und
             z: middle.z
         },
         pieces: () => {
+            const { random } = context;
+            // Java draws the rotation before the size, in `OceanRuinStructure.generatePieces`.
+            const rotation = rotationOf(random.nextInt(4));
             const warm = context.definition.biome_temp === 'warm';
-            const largeProbability = numberAt(context.definition, 'large_probability', 0);
-            const large = context.random.nextFloat() <= largeProbability;
-            const names = large ? (warm ? BIG_WARM_RUINS : BIG_COLD_RUINS) : warm ? SMALL_WARM_RUINS : SMALL_COLD_RUINS;
-            const template = `minecraft:underwater_ruin/${randomOf(names, context.random)}`;
+            const large = random.nextFloat() <= numberAt(context.definition, 'large_probability', 0);
+            const corner: TemplatePosition = [context.chunkX * 16, 90, context.chunkZ * 16];
 
-            const base = context.templates.template(template);
-            if (base === undefined) return [];
-
-            const rotation = rotationOf(context.random.nextInt(4));
-            const placement: Placement = { rotation };
-            const size = context.templates.size(template, placement)!;
-            const corner: TemplatePosition = [context.chunkX * 16, 0, context.chunkZ * 16];
-            const floors = footprintHeights(context, corner, size, 'OCEAN_FLOOR_WG');
-
-            // Java turns the template about its origin at the chunk's corner.
-            const unturned = context.templates.size(template, {}) ?? size;
-            return pieceOf({
-                store: context.templates,
-                template,
-                position: pivotedCorner([corner[0], floors.lowest - 1, corner[2]], unturned, placement, [0, 0, 0]),
-                placement,
-                // Java's OceanRuinPiece uses STRUCTURE_AND_AIR, leaving the sea or terrain under
-                // the template's air blocks in place.
-                overwrite: false,
-                markerAction: { type: 'ocean-ruin', data: { large } }
-            });
+            const pieces = ruinPieces(context, corner, rotation, warm, large, large ? 0.9 : 0.8);
+            if (large && random.nextFloat() <= numberAt(context.definition, 'cluster_probability', 0)) {
+                pieces.push(...clusterRuins(context, rotation, corner, warm));
+            }
+            return pieces;
         }
     };
 };
+
+/**
+ * One ruin building: a warm template, or a cold one's brick, cracked and mossy layers.
+ *
+ * @javaSource OceanRuinPieces.addPiece
+ */
+const ruinPieces = (
+    context: StructureBuildContext,
+    corner: TemplatePosition,
+    rotation: Rotation,
+    warm: boolean,
+    large: boolean,
+    integrity: number
+): StructurePiece[] => {
+    const { random } = context;
+    if (warm) {
+        const template = randomOf(large ? BIG_WARM_RUINS : SMALL_WARM_RUINS, random);
+        return ruinPiece(context, template, corner, rotation, integrity, warm, large);
+    }
+
+    const ruins = large ? BIG_COLD_RUINS : COLD_RUINS;
+    const index = random.nextInt(ruins.brick.length);
+    return [
+        ...ruinPiece(context, ruins.brick[index]!, corner, rotation, integrity, warm, large),
+        ...ruinPiece(context, ruins.cracked[index]!, corner, rotation, 0.7, warm, large),
+        ...ruinPiece(context, ruins.mossy[index]!, corner, rotation, 0.5, warm, large)
+    ];
+};
+
+/**
+ * The small ruins a large one may gather: eight candidate spots around it, four to eight of them
+ * drawn, each a small ruin turned its own way unless it would overlap the large one.
+ *
+ * @javaSource OceanRuinPieces.addClusterRuins
+ */
+const clusterRuins = (
+    context: StructureBuildContext,
+    rotation: Rotation,
+    corner: TemplatePosition,
+    warm: boolean
+): StructurePiece[] => {
+    const { random } = context;
+    const base: TemplatePosition = [corner[0], 90, corner[2]];
+    const reach = turnedAbout([15, 0, 15], rotation, [0, 0, 0]);
+    const large = boxFromCorners(base, [base[0] + reach[0], base[1], base[2] + reach[2]]);
+    const origin: TemplatePosition = [
+        Math.min(base[0], base[0] + reach[0]),
+        base[1],
+        Math.min(base[2], base[2] + reach[2])
+    ];
+
+    const positions = clusterPositions(random, origin);
+    const count = nextIntBetween(random, 4, 8);
+    const pieces: StructurePiece[] = [];
+    for (let attempt = 0; attempt < count; attempt++) {
+        if (positions.length === 0) continue;
+        const [spot] = positions.splice(random.nextInt(positions.length), 1);
+        const turned = rotationOf(random.nextInt(4));
+        const far = turnedAbout([5, 0, 6], turned, [0, 0, 0]);
+        const box = boxFromCorners(spot!, [spot![0] + far[0], spot![1], spot![2] + far[2]]);
+        if (boxesIntersect(box, large)) continue;
+        pieces.push(...ruinPieces(context, spot!, turned, warm, false, 0.8));
+    }
+    return pieces;
+};
+
+/**
+ * Java's eight candidate spots for a cluster's small ruins, drawn in its order.
+ *
+ * @javaSource OceanRuinPieces.allPositions
+ */
+const clusterPositions = (random: RandomSource, [x, y, z]: TemplatePosition): TemplatePosition[] => {
+    const at = (dx: number, dz: number): TemplatePosition => [x + dx, y, z + dz];
+    const spots: TemplatePosition[] = [];
+    // Each line draws its x offset before its z offset, as Java evaluates the arguments.
+    let dx = -16 + nextIntBetween(random, 1, 8);
+    spots.push(at(dx, 16 + nextIntBetween(random, 1, 7)));
+    dx = -16 + nextIntBetween(random, 1, 8);
+    spots.push(at(dx, nextIntBetween(random, 1, 7)));
+    dx = -16 + nextIntBetween(random, 1, 8);
+    spots.push(at(dx, -16 + nextIntBetween(random, 4, 8)));
+    dx = nextIntBetween(random, 1, 7);
+    spots.push(at(dx, 16 + nextIntBetween(random, 1, 7)));
+    dx = nextIntBetween(random, 1, 7);
+    spots.push(at(dx, -16 + nextIntBetween(random, 4, 6)));
+    dx = 16 + nextIntBetween(random, 1, 7);
+    spots.push(at(dx, 16 + nextIntBetween(random, 3, 8)));
+    dx = 16 + nextIntBetween(random, 1, 7);
+    spots.push(at(dx, nextIntBetween(random, 1, 7)));
+    dx = 16 + nextIntBetween(random, 1, 7);
+    spots.push(at(dx, -16 + nextIntBetween(random, 4, 8)));
+    return spots;
+};
+
+/**
+ * Java's `BoundingBox.fromCorners`, for two corners on one level.
+ *
+ * @javaSource BoundingBox.fromCorners
+ */
+const boxFromCorners = (a: TemplatePosition, b: TemplatePosition) => ({
+    minX: Math.min(a[0], b[0]),
+    minZ: Math.min(a[2], b[2]),
+    maxX: Math.max(a[0], b[0]),
+    maxZ: Math.max(a[2], b[2])
+});
+
+const boxesIntersect = (a: ReturnType<typeof boxFromCorners>, b: ReturnType<typeof boxFromCorners>): boolean =>
+    a.maxX >= b.minX && a.minX <= b.maxX && a.maxZ >= b.minZ && a.minZ <= b.maxZ;
+
+/** Whether a sea floor scan passes through a block: air, water or ice. */
+const sinksThrough = (name: string): boolean =>
+    name === 'minecraft:air' ||
+    name === 'minecraft:water' ||
+    name === 'minecraft:ice' ||
+    name === 'minecraft:packed_ice' ||
+    name === 'minecraft:blue_ice' ||
+    name === 'minecraft:frosted_ice';
+
+/**
+ * The height Java's `OceanRuinPiece` settles at: the sea floor at its corner, dropped to the
+ * lowest floor under it when enough of the footprint sits more than two blocks lower.
+ *
+ * @javaSource OceanRuinPieces$OceanRuinPiece.postProcess
+ * @javaSource OceanRuinPieces$OceanRuinPiece.getHeight
+ */
+const ruinHeight = (
+    context: StructureBuildContext,
+    corner: TemplatePosition,
+    size: TemplatePosition,
+    rotation: Rotation
+): number => {
+    const { level } = context;
+    const surface = level.baseHeight(corner[0], corner[2], 'OCEAN_FLOOR_WG');
+    const far = turnedAbout([size[0] - 1, 0, size[2] - 1], rotation, [0, 0, 0]);
+    const farX = corner[0] + far[0];
+    const farZ = corner[2] + far[2];
+
+    const below = surface - 1;
+    let lowest = 512;
+    let sunk = 0;
+    for (let x = Math.min(corner[0], farX); x <= Math.max(corner[0], farX); x++) {
+        for (let z = Math.min(corner[2], farZ); z <= Math.max(corner[2], farZ); z++) {
+            let y = below;
+            while (sinksThrough(level.baseBlock(x, y, z).name) && y > level.minY + 1) y--;
+            lowest = Math.min(lowest, y);
+            if (y < below - 2) sunk++;
+        }
+    }
+
+    const span = Math.abs(corner[0] - farX);
+    return below - lowest > 2 && sunk > span - 2 ? lowest + 1 : surface;
+};
+
+/** One ruin template, settled onto the sea floor and processed the way Java's piece is. */
+const ruinPiece = (
+    context: StructureBuildContext,
+    template: string,
+    corner: TemplatePosition,
+    rotation: Rotation,
+    integrity: number,
+    warm: boolean,
+    large: boolean
+): StructurePiece[] => {
+    const location = `minecraft:underwater_ruin/${template}`;
+    const size = context.templates.size(location, {});
+    if (size === undefined) return [];
+
+    const placement: Placement = { rotation };
+    const at: TemplatePosition = [corner[0], ruinHeight(context, corner, size, rotation), corner[2]];
+    return pieceOf({
+        store: context.templates,
+        template: location,
+        // Java turns the template about its own corner.
+        position: pivotedCorner(at, size, placement, [0, 0, 0]),
+        javaPosition: at,
+        placement,
+        processors: ruinProcessors(integrity, warm),
+        markerAction: { type: 'ocean-ruin', data: { large } }
+    });
+};
+
+/**
+ * Java's `OceanRuinPiece.makeSettings`: rot to the piece's integrity, drop the template's air and
+ * structure blocks so the sea stays, then bury up to five archaeology blocks in its gravel or sand.
+ *
+ * @javaSource OceanRuinPieces$OceanRuinPiece.makeSettings
+ */
+const ruinProcessors = (integrity: number, warm: boolean) => ({
+    processors: [
+        { processor_type: 'minecraft:block_rot', integrity },
+        {
+            processor_type: 'minecraft:block_ignore',
+            blocks: [{ Name: 'minecraft:structure_block' }, { Name: 'minecraft:air' }]
+        },
+        {
+            processor_type: 'minecraft:capped',
+            limit: 5,
+            delegate: {
+                processor_type: 'minecraft:rule',
+                rules: [
+                    {
+                        input_predicate: {
+                            predicate_type: 'minecraft:block_match',
+                            block: warm ? 'minecraft:sand' : 'minecraft:gravel'
+                        },
+                        location_predicate: { predicate_type: 'minecraft:always_true' },
+                        output_state: warm ? 'minecraft:suspicious_sand' : 'minecraft:suspicious_gravel',
+                        block_entity_modifier: {
+                            type: 'minecraft:append_loot',
+                            loot_table: warm
+                                ? 'minecraft:archaeology/ocean_ruin_warm'
+                                : 'minecraft:archaeology/ocean_ruin_cold'
+                        }
+                    }
+                ]
+            }
+        }
+    ]
+});
 
 // ---------------------------------------------------------------------------
 // Nether fossil
@@ -491,13 +683,31 @@ registerTemplatePiecePostPlacementHandler('igloo-snow-cap', (_piece, writer, _ra
     }
 });
 
-registerTemplatePieceMarkerHandler('ocean-ruin', (marker, writer, _random, data) => {
+registerTemplatePieceMarkerHandler('ocean-ruin', (marker, writer, random, data) => {
+    if (marker.value === 'drowned') {
+        // Java spawns a drowned where the marker stood, and leaves air above the sea or water
+        // below it.
+        writer.spawnEntity('minecraft:drowned', marker.x + 0.5, marker.y, marker.z + 0.5, 0);
+        writer.setBlock(marker.x, marker.y, marker.z, {
+            name: marker.y > writer.level.seaLevel ? 'minecraft:air' : 'minecraft:water',
+            properties: {}
+        });
+        return;
+    }
     if (marker.value !== 'chest') return;
     if (typeof data !== 'object' || data === null || !('large' in data) || typeof data.large !== 'boolean') {
         throw new PrismarineGenerationErrors.OceanRuinMarkerWithoutSize();
     }
 
-    writer.setBlockEntity(marker.x, marker.y - 1, marker.z, {
+    // Java puts the chest where the marker stood, drowned when the sea is there, and seeds its
+    // loot from the piece's random.
+    const flooded = writer.blockAt(marker.x, marker.y, marker.z).name === 'minecraft:water';
+    writer.setBlock(marker.x, marker.y, marker.z, {
+        name: 'minecraft:chest',
+        properties: { facing: 'north', type: 'single', waterlogged: flooded ? 'true' : 'false' }
+    });
+    random.nextLong();
+    writer.setBlockEntity(marker.x, marker.y, marker.z, {
         id: 'minecraft:chest',
         lootTable: data.large ? 'minecraft:chests/underwater_ruin_big' : 'minecraft:chests/underwater_ruin_small'
     });
