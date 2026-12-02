@@ -1523,6 +1523,45 @@ const BEHAVIORS: readonly Behavior[] = [
         needs: [decoded(RenameItem, 'name the item in an anvil', { name: 'Edge' }, { kind: 'renameItem' })]
     },
     {
+        id: 'workstations',
+        area: 'containers',
+        java: 'A client opens a stonecutter and a smithing table, and picks a stonecutter recipe.',
+        needs: [
+            ...(
+                [
+                    ['minecraft:stonecutter_block', WindowTypes.STONECUTTER, 'minecraft:stonecutter'],
+                    ['minecraft:smithing_table', WindowTypes.SMITHING_TABLE, 'minecraft:smithing']
+                ] as const
+            ).map(([identifier, screen, menu]) =>
+                shown(
+                    'play/clientbound/open_screen',
+                    `a ${menu.slice('minecraft:'.length)} screen`,
+                    (presenter) =>
+                        presenter.openContainer(
+                            {
+                                windowId: 5,
+                                // The Java screen reads no position.
+                                position: stub<OpenBlockContainer['position']>({}),
+                                identifier,
+                                screen,
+                                inputs: [null, null, null],
+                                bookshelfPower: 0
+                            },
+                            [],
+                            { inventory: Array.from({ length: 36 }, () => null), armor: [], offhand: null, handSlot: 0 }
+                        ),
+                    (payload) => isRecord(payload) && payload.menu === menu
+                )
+            ),
+            decoded(
+                ContainerButtonClick,
+                "pick a stonecutter's recipe",
+                { window: 5, button: 2 },
+                { kind: 'pressContainerButton', window: 5, button: 2 }
+            )
+        ]
+    },
+    {
         id: 'trading',
         area: 'containers',
         java: "A client is shown a villager's offers and chooses one.",

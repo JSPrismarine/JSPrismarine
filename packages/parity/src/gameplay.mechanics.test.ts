@@ -43,6 +43,8 @@ import { bedRuleAllows, bedRuleOf } from '@jsprismarine/prismarine/world/bedRule
 import { PLAYER_REST_PREVENTERS, morningAfter, sleepersNeeded } from '@jsprismarine/prismarine/world/sleeping';
 import { VANILLA_DIMENSION_TYPES } from '@jsprismarine/prismarine/world/vanillaDimensionTypes';
 import { beaconPowers, validBeaconEffects } from '@jsprismarine/prismarine/world/beacon';
+import { WindowTypes } from '@jsprismarine/minecraft';
+import { WORKSTATION_LAYOUTS } from '@jsprismarine/prismarine/inventory/workstationWindow';
 import { expect, it } from 'vitest';
 
 import type { BehaviorScenario } from './behaviorScenarios.ts';
@@ -617,7 +619,65 @@ const beaconMismatch = (): string | undefined => {
     return undefined;
 };
 
+/**
+ * The vanilla menus a workstation's window is numbered as, by the subject that tracks each: the
+ * menu class, the method whose code numbers its slots, and the slots the method's constants name.
+ * `quickMoveStack` names the result, the first player slot, the first hotbar slot and the end, as
+ * the ranges it moves stacks between. A smithing table's are worked out by `ItemCombinerMenu`, so
+ * its own constants are the slot definitions, in which every third number from the first is a
+ * slot: the three inputs, then the result.
+ */
+const WORKSTATION_MENUS = [
+    { id: 'stonecutter-menu', screen: WindowTypes.STONECUTTER, menu: 'StonecutterMenu', method: 'quickMoveStack' },
+    {
+        id: 'smithing-menu',
+        screen: WindowTypes.SMITHING_TABLE,
+        menu: 'SmithingMenu',
+        method: 'createInputSlotDefinitions'
+    }
+] as const;
+
+/**
+ * Where the server numbers a workstation's window otherwise than Java's menu does.
+ * @returns The first difference, or undefined when there is none.
+ */
+const workstationMenuMismatch = (id: string): string | undefined => {
+    const entry = WORKSTATION_MENUS.find((candidate) => `mechanic/${candidate.id}` === id);
+    const layout = entry === undefined ? undefined : WORKSTATION_LAYOUTS[entry.screen];
+    if (entry === undefined || layout === undefined) return `the server lays out no window for ${id}`;
+    const method = pinnedJavaClass(`net/minecraft/world/inventory/${entry.menu}`).find(
+        (candidate) => candidate.name === entry.method
+    );
+    const constants = numericConstants(method);
+    if (entry.method === 'createInputSlotDefinitions') {
+        const slots = constants.filter((_, index) => index % 3 === 0);
+        return slots.at(-1) === layout.result
+            ? undefined
+            : `the result is slot ${layout.result}, Java's slot ${String(slots.at(-1))}`;
+    }
+    for (const [name, slot] of [
+        ['the result', layout.result],
+        ['the first player slot', layout.firstOwn],
+        ['the first hotbar slot', layout.firstHotbar],
+        ['the end', layout.end]
+    ] as const) {
+        if (!constants.includes(slot)) return `${name} is slot ${slot}, which Java's ${entry.method} never names`;
+    }
+    return Math.max(...constants) === layout.end
+        ? undefined
+        : `the window ends at ${layout.end}, Java's at ${Math.max(...constants)}`;
+};
+
 const missingStationScenarios: readonly BehaviorScenario<GameplaySubject>[] = [
+    {
+        name: 'workstation-menus',
+        java: "A stonecutter's and a smithing table's screens number their inputs, result and the player's slots as vanilla's menus do, which a click and a shift-click name.",
+        reference: 'Java StonecutterMenu and SmithingMenu',
+        subjects: () => WORKSTATION_MENUS.map(({ id }) => subject('mechanic', id)),
+        idOf: (entry) => entry.id,
+        aspects: () => ['behavior'],
+        run: (entry) => workstationMenuMismatch(entry.id)
+    },
     {
         name: 'beacon-and-conduit-powers',
         java: 'A paid beacon gives its powers to players in range every 80 ticks, and an active conduit gives Conduit Power to players in water near its frame.',
