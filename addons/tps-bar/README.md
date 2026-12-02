@@ -67,6 +67,19 @@ and the bar turn at different shares:
 The bar shows a strip of directions centered on where you face, with `S`, `SW`, `W` and so on
 between markers, and turns with you four times a second.
 
+## The config file
+
+The addon writes `addons/tps-bar.config.json`, beside the addon's folder, the first time it loads,
+and adds any setting the file lacks:
+
+| Key                   | Default                                                                         | What it does                                                                                           |
+| --------------------- | ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `showTpsBarByDefault` | <!-- fact:addons.tps-bar.showTpsBarByDefault -->`false`<!-- /fact --> | Shows the TPS bar to every player who has not turned it off with `/tpsbar`. |
+
+The server watches the file, so a change takes effect without a restart. A player's own choice
+always wins over the default. On a JSPrismarine too old to give addons config files, there is no file
+and the TPS bar stays off until a player turns it on.
+
 ## Installing it
 
 From the server console:

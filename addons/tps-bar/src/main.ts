@@ -4,6 +4,7 @@ import { CommandPermissionLevel, CustomCommandStatus, system, world } from '@min
 
 import { barOptions } from './bar.ts';
 import { compassBarOptions } from './compass.ts';
+import { completedConfig, readConfig } from './config.ts';
 import { ramBarOptions } from './ram.ts';
 
 /** The members of `@jsprismarine/server` the bars need, which JSPrismarine 0.23.0 added. */
@@ -16,8 +17,10 @@ interface BarKind {
     readonly description: string;
     /** The bar's name in the command's answers, such as `TPS bar`. */
     readonly title: string;
-    /** The player dynamic property that says the player turned the bar on. */
+    /** The player dynamic property that holds the player's choice: true for on, false for off. */
     readonly property: string;
+    /** Whether a player who never ran the command sees the bar, by the config file. */
+    shownByDefault(): boolean;
     /** Ticks between two redraws. */
     readonly refreshTicks: number;
     /** Why the bar cannot be shown on a server without what it needs. */
@@ -37,6 +40,7 @@ const BARS: readonly BarKind[] = [
         // Once a second at 20 TPS.
         refreshTicks: 20,
         unavailable: 'The TPS bar needs JSPrismarine 0.23.0 or newer, and this server is not one.',
+        shownByDefault: () => config.showTpsBarByDefault,
         supported: () => true,
         options: (server, player) => barOptions(server.performance, server.getPing(player))
     },
@@ -47,6 +51,7 @@ const BARS: readonly BarKind[] = [
         property: 'jsp:rambar',
         refreshTicks: 20,
         unavailable: "The RAM bar needs a JSPrismarine that reports its heap's memory, and this server is not one.",
+        shownByDefault: () => false,
         supported: (server) => 'heapUsedBytes' in server.performance,
         options: (server) => ramBarOptions(server.performance)
     },
@@ -58,6 +63,7 @@ const BARS: readonly BarKind[] = [
         // Four times a second, so the strip follows the player's turning.
         refreshTicks: 5,
         unavailable: 'The compass needs JSPrismarine 0.23.0 or newer, and this server is not one.',
+        shownByDefault: () => false,
         supported: () => true,
         options: (_server, player) => compassBarOptions(player.getRotation().y)
     }
@@ -68,6 +74,8 @@ const BARS: readonly BarKind[] = [
  * before then, on Bedrock Dedicated Server, and on a JSPrismarine older than 0.23.0.
  */
 let jsp: Jsprismarine | undefined;
+/** The config file as last read. A server without `config` keeps the defaults. */
+let config = readConfig(undefined);
 /** The bar of each kind each player sees, by kind and then player id. */
 const bars = new Map<BarKind, Map<string, BossBar>>(BARS.map((kind) => [kind, new Map()]));
 /**
@@ -79,8 +87,11 @@ const pending = new Map<BarKind, Map<string, boolean>>(BARS.map((kind) => [kind,
 /** Whether a command's source is a player. */
 const isPlayer = (entity: Entity | undefined): entity is Player => entity?.typeId === 'minecraft:player';
 
-/** Whether the player turned the bar on. */
-const isEnabled = (kind: BarKind, player: Player): boolean => player.getDynamicProperty(kind.property) === true;
+/** Whether the player sees the bar: their own choice, or the config's default when they never made one. */
+const isEnabled = (kind: BarKind, player: Player): boolean => {
+    const choice = player.getDynamicProperty(kind.property);
+    return typeof choice === 'boolean' ? choice : kind.shownByDefault();
+};
 
 /** The bars of one kind, by player id. */
 const barsOf = (kind: BarKind): Map<string, BossBar> => bars.get(kind) ?? new Map();
@@ -125,7 +136,8 @@ const toggle = (kind: BarKind, origin: CustomCommandOrigin): CustomCommandResult
     system.run(() => {
         if (choices.get(player.id) === on) choices.delete(player.id);
         if (!player.isValid) return;
-        player.setDynamicProperty(kind.property, on ? true : undefined);
+        // Off is stored as false rather than cleared, so it holds when the config shows the bar by default.
+        player.setDynamicProperty(kind.property, on);
         if (on) draw(loaded, kind, player);
         else hide(kind, player);
     });
@@ -151,6 +163,16 @@ import('@jsprismarine/server').then(
     (module) => {
         if (!('bossBars' in module) || !('performance' in module) || !('getPing' in module)) return;
         jsp = module;
+        if ('config' in module) {
+            // Writes the file with its defaults on first load, so the owner finds every setting in it.
+            const apply = (value: unknown): void => {
+                config = readConfig(value);
+                const completed = completedConfig(value);
+                if (completed !== undefined) module.config.write(completed);
+            };
+            apply(module.config.value);
+            module.config.afterEvents.change.subscribe(({ value }) => apply(value));
+        }
         for (const kind of BARS) {
             if (kind.supported(module)) system.runInterval(() => refresh(module, kind), kind.refreshTicks);
         }
