@@ -784,9 +784,35 @@ export class DimensionTravel {
         this.preparing.add(preparing);
     }
 
-    /** Settles once the destination of every filed trip and move has been prepared as far as it can be. */
+    /**
+     * Settles once the destination of every filed trip and move has been prepared as far as it can
+     * be, and every piece of work {@link track} was handed has finished.
+     */
     public async prepared(): Promise<void> {
-        await Promise.all(this.preparing);
+        while (this.preparing.size > 0) await Promise.all(this.preparing);
+    }
+
+    /** Whether no preparation is running, so {@link prepared} would settle at once. */
+    public isPrepared(): boolean {
+        return this.preparing.size === 0;
+    }
+
+    /**
+     * Counts work that comes before a move is filed among the preparations {@link prepared} waits
+     * for, such as reading a player's record in the level they move to. The work has to finish
+     * without a tick, as a preparation does.
+     *
+     * @param work - The work, already started.
+     * @returns The same work.
+     */
+    public track<T>(work: Promise<T>): Promise<T> {
+        const tracked: Promise<void> = work.then(
+            () => {},
+            () => {}
+        );
+        this.preparing.add(tracked);
+        void tracked.finally(() => this.preparing.delete(tracked));
+        return work;
     }
 
     /**

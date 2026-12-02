@@ -20,6 +20,7 @@ import { keyOfPlayer } from '../playerIdentity';
 import type Server from '../Server';
 import { toNetworkGameRule } from './GameRuleManager';
 import type { Level } from './Level';
+import type { World } from './World';
 import { lastPlayerRecord } from './PlayerRecords';
 import { sharedParts, withSharedParts } from './playerDataGroups';
 import { applyPlayerRecord, playerRecordOf, recordedPosition } from './playerRecord';
@@ -62,32 +63,18 @@ const sendLevelState = (session: PlayerSession, level: Level): void => {
 };
 
 /**
- * Moves a player to another level: to the place they last were there, or to its spawn when they
- * have never been in it or `toSpawn` asks for it. Between two levels of a `player-data-groups`
- * group, the parts the group shares come along from the player as they are, the position too
- * when it is shared. Their record in the level they leave is saved
- * as they leave, and their record in the level they arrive in, or a fresh one, is put on them as
- * they arrive. A move within the player's own level goes to its spawn.
- *
- * @param server - The server.
- * @param session - The player.
- * @param level - The level to move them to.
- * @param options - `toSpawn` sends them to the level's spawn even when they were there before.
- * @returns Whether the move landed.
+ * Where a player moving to another level arrives, and the record they arrive with: their last
+ * one there, or a fresh one, with the parts a group of levels shares carried from the player.
  */
-export const transferToLevel = async (
+const arrivalOf = async (
     server: Server,
     session: PlayerSession,
     level: Level,
-    options: { readonly toSpawn?: boolean } = {}
-): Promise<boolean> => {
-    const overworld = level.loadedWorld(OVERWORLD_STEM_ID);
-    if (overworld === undefined) return false;
+    overworld: World,
+    options: { readonly toSpawn?: boolean }
+): Promise<{ readonly data: Partial<WorldPlayerData>; readonly target: MoveTarget }> => {
     const player = session.getPlayer();
     const facing = { yaw: player.yaw, pitch: player.pitch };
-    const travel = server.getDimensionTravel();
-    if (session.getWorld().getLevel() === level) return travel.moveTo(session, spawnTarget(overworld, facing));
-
     const defaultGamemode = server.getConfig().getGamemode();
     const record = await lastPlayerRecord(player, overworld, level);
     // A record with no position is the one a level answers for a player it has never seen.
@@ -116,6 +103,39 @@ export const transferToLevel = async (
                   prepare: async () => {}
               };
 
+    return { data, target };
+};
+
+/**
+ * Moves a player to another level: to the place they last were there, or to its spawn when they
+ * have never been in it or `toSpawn` asks for it. Between two levels of a `player-data-groups`
+ * group, the parts the group shares come along from the player as they are, the position too
+ * when it is shared. Their record in the level they leave is saved
+ * as they leave, and their record in the level they arrive in, or a fresh one, is put on them as
+ * they arrive. A move within the player's own level goes to its spawn.
+ *
+ * @param server - The server.
+ * @param session - The player.
+ * @param level - The level to move them to.
+ * @param options - `toSpawn` sends them to the level's spawn even when they were there before.
+ * @returns Whether the move landed.
+ */
+export const transferToLevel = async (
+    server: Server,
+    session: PlayerSession,
+    level: Level,
+    options: { readonly toSpawn?: boolean } = {}
+): Promise<boolean> => {
+    const overworld = level.loadedWorld(OVERWORLD_STEM_ID);
+    if (overworld === undefined) return false;
+    const player = session.getPlayer();
+    const facing = { yaw: player.yaw, pitch: player.pitch };
+    const travel = server.getDimensionTravel();
+    if (session.getWorld().getLevel() === level) return travel.moveTo(session, spawnTarget(overworld, facing));
+
+    const defaultGamemode = server.getConfig().getGamemode();
+    // Read before the move is filed, outside every tick; counted as the move's preparation.
+    const { data, target } = await travel.track(arrivalOf(server, session, level, overworld, options));
     const landed = await travel.moveTo(session, target, () => {
         // After the change, so the record of the level left was written from the player as they
         // were there, and the viewers of that level never see the new one's inventory.

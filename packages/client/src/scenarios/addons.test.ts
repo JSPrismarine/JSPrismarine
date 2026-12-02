@@ -144,36 +144,46 @@ describe('multiverse', () => {
         // A console caller's `Created` and `Unloaded` lines go to the server log as script warnings,
         // so the waits read the level list those lines report.
         const attached = (): boolean => jsp.server.getWorldManager().getLevel(WORLD) !== undefined;
-        await jsp.command(`mv create ${WORLD} minecraft:flat 1`);
-        await jsp.until(attached, `/mv create never created ${WORLD}`, 400);
-        await jsp.command(`mv modify ${WORLD} alias ${ALIAS}`);
-        await jsp.tick(5);
 
-        /** Sends the player to a world with `/mv tp`, and waits until the client closed the loading screen. */
-        const visit = async (world: string): Promise<void> => {
-            const before = changes;
-            await player.runCommand(`mv tp ${world}`);
-            await jsp.until(
-                () =>
-                    player.session()?.getWorld().getLevel().name === world &&
-                    changes > before &&
-                    player.client.getDimensionChange().getPending() === null,
-                `the player never arrived in ${world}`,
-                400
-            );
-            await jsp.tick(20);
-        };
+        // The player leaves and the world closes whatever happens, so a failure here leaves the
+        // scenarios after it the server they expect (#4009).
+        try {
+            await jsp.command(`mv create ${WORLD} minecraft:flat 1`);
+            await jsp.until(attached, `/mv create never created ${WORLD}`, 400);
+            await jsp.command(`mv modify ${WORLD} alias ${ALIAS}`);
+            await jsp.tick(5);
 
-        await visit(WORLD);
-        await answers(player, 'mv coords', `${WORLD} (${ALIAS}), minecraft:overworld`);
+            /** Sends the player to a world with `/mv tp`, and waits until the client closed the loading screen. */
+            const visit = async (world: string): Promise<void> => {
+                const before = changes;
+                await player.runCommand(`mv tp ${world}`);
+                await jsp.until(
+                    () =>
+                        player.session()?.getWorld().getLevel().name === world &&
+                        changes > before &&
+                        player.client.getDimensionChange().getPending() === null,
+                    `the player never arrived in ${world}`,
+                    400
+                );
+                await jsp.tick(20);
+            };
 
-        await visit(ENTRY);
-        await answers(player, 'mv coords', `${ENTRY}, minecraft:overworld`);
+            await visit(WORLD);
+            await answers(player, 'mv coords', `${WORLD} (${ALIAS}), minecraft:overworld`);
 
-        await jsp.command(`mv unload ${WORLD}`);
-        await jsp.until(() => !attached(), `/mv unload never closed ${WORLD}`, 400);
-        player.leave();
-        await jsp.tick();
+            await visit(ENTRY);
+            await answers(player, 'mv coords', `${ENTRY}, minecraft:overworld`);
+
+            await jsp.command(`mv unload ${WORLD}`);
+            await jsp.until(() => !attached(), `/mv unload never closed ${WORLD}`, 400);
+        } finally {
+            player.leave();
+            if (attached()) {
+                await jsp.command(`mv unload ${WORLD}`);
+                await jsp.until(() => !attached(), `/mv unload never closed ${WORLD}`, 400);
+            }
+            await jsp.tick();
+        }
     });
 });
 
