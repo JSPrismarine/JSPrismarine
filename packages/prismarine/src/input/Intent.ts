@@ -204,6 +204,11 @@ export interface IntentPayloads {
     /** The player typed a name into an open anvil's field: the whole field as it stands. */
     readonly renameItem: { readonly name: string };
     /**
+     * The player chose an open beacon's effects, each by namespaced id, such as `minecraft:speed`,
+     * or null for none, and pays for them with the stack in the beacon's payment slot.
+     */
+    readonly setBeaconEffects: { readonly primary: string | null; readonly secondary: string | null };
+    /**
      * The player pressed one of a window's buttons, by window id and the id the screen gives the
      * button: an enchanting table's rows are 0 to 2.
      */
@@ -488,6 +493,8 @@ export const Intents = {
     pressContainerButton: { lane: 'input' },
     // Keeps the name on the open anvil, which the result it shows is worked out from.
     renameItem: { lane: 'input' },
+    // Spends the beacon's payment and writes its effects into the block entity.
+    setBeaconEffects: { lane: 'input' },
     // Moves the payment for the picked offer between the player's slots and the trade screen's.
     selectTrade: { lane: 'input' },
     // Writes the hand slot, which replication shows the players that see the sender.

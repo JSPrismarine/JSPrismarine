@@ -690,6 +690,11 @@
                 "import": "./dist/world/sleeping.js",
                 "module": "./dist/world/sleeping.js"
             },
+            "./world/beacon": {
+                "types": "./dist/world/beacon.d.ts",
+                "import": "./dist/world/beacon.js",
+                "module": "./dist/world/beacon.js"
+            },
             "./command/CommandExecutor": {
                 "types": "./dist/command/CommandExecutor.d.ts",
                 "import": "./dist/command/CommandExecutor.js",
@@ -2625,6 +2630,10 @@
         "./world/sleeping": {
             "jsprismarine:dist": "./dist/world/sleeping.js",
             "default": "./src/world/sleeping.ts"
+        },
+        "./world/beacon": {
+            "jsprismarine:dist": "./dist/world/beacon.js",
+            "default": "./src/world/beacon.ts"
         },
         "./command/CommandExecutor": {
             "jsprismarine:dist": "./dist/command/CommandExecutor.js",

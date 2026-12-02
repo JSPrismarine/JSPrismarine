@@ -7,6 +7,7 @@ import ClickContainerHandler from './handlers/ClickContainerHandler';
 import PressContainerButtonHandler from './handlers/PressContainerButtonHandler';
 import RenameItemHandler from './handlers/RenameItemHandler';
 import SelectTradeHandler from './handlers/SelectTradeHandler';
+import SetBeaconEffectsHandler from './handlers/SetBeaconEffectsHandler';
 import CloseContainerHandler from './handlers/CloseContainerHandler';
 import CompleteCommandHandler from './handlers/CompleteCommandHandler';
 import DamageAnvilHandler from './handlers/DamageAnvilHandler';
@@ -80,6 +81,7 @@ export {
     PressContainerButtonHandler,
     RenameItemHandler,
     SelectTradeHandler,
+    SetBeaconEffectsHandler,
     CloseContainerHandler,
     CompleteCommandHandler,
     DamageAnvilHandler,

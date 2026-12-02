@@ -33,6 +33,7 @@ import {
 import { loomPreview, refreshLoom, takeLoomResult } from '../../crafting/loom';
 import { LOOM_OWN_SLOTS_FROM_END, LOOM_RESULT_SLOT, loomSlotsOf, loomWindow } from '../../inventory/loomWindow';
 import { ENCHANTING_ITEM_SLOT, enchantingWindow, tableSlotsOf } from '../../inventory/enchantingWindow';
+import { beaconSlotsOf, beaconWindow } from '../../inventory/beaconWindow';
 import { refreshEnchantOptions } from '../../enchantment/enchantingTable';
 import { otherViewersOf, windowBlockOf } from '../../inventory/containerViewers';
 import { INVENTORY_RESULT_SLOT, inventoryWindow } from '../../inventory/inventoryWindow';
@@ -233,6 +234,8 @@ export default class ClickContainerHandler implements IntentHandler<'clickContai
             step.output(
                 session.presenter.showContainerSlots(blockWindow, merchantSlotsOf(blockWindow, services.content))
             );
+        } else if (blockWindow?.screen === WindowTypes.BEACON) {
+            step.output(session.presenter.showContainerSlots(blockWindow, beaconSlotsOf(blockWindow)));
         } else if (blockWindow?.screen === WindowTypes.ANVIL) {
             step.output(session.presenter.showContainerSlots(blockWindow, tableSlotsOf(blockWindow)));
             step.output(
@@ -287,6 +290,8 @@ export default class ClickContainerHandler implements IntentHandler<'clickContai
                 return this.clickLoom(session, open, click, creative, services);
             case WindowTypes.TRADE:
                 return this.clickTrade(session, open, click, creative, services);
+            case WindowTypes.BEACON:
+                return this.clickBeacon(session, open, click, creative);
             default:
                 return this.clickBlock(session, open, click, creative, step);
         }
@@ -399,6 +404,26 @@ export default class ClickContainerHandler implements IntentHandler<'clickContai
             step.output(refreshEnchantOptions(session, open, services.content.enchantments, session.getWorld()));
         }
         return outcome.thrown;
+    }
+
+    /**
+     * Carries a click out in a beacon's screen, over the payment slot the window keeps.
+     * @returns What the click threw.
+     */
+    private clickBeacon(
+        session: PlayerSession,
+        open: OpenBlockContainer,
+        click: ContainerClick,
+        creative: boolean
+    ): readonly Item[] {
+        const payment: WindowGrid = {
+            get: (slot) => open.inputs[slot] ?? null,
+            set: (slot, item) => {
+                open.inputs[slot] = item;
+            }
+        };
+        const window = beaconWindow(session.getPlayer().getInventory(), payment);
+        return clickWindow(window, click, creative, dragFor(session, open.windowId)).thrown;
     }
 
     /**
