@@ -1,0 +1,108 @@
+import { describe, expect, it } from 'vitest';
+
+import type { JavaServerData, JavaVersion } from '../fetch/manifest.ts';
+import { decideJavaTracking, javaReleaseCycle, javaVersionKind, type PistonManifest } from './tracking.ts';
+
+const jar: JavaVersion = { url: 'https://example.invalid/server.jar', sha1: 'a', sha256: 'b', sizeInBytes: 1 };
+
+/** A `javaServer` section pinning `defaultVersion` and, when given, `preview`. */
+const pins = (defaultVersion: string, preview?: string): JavaServerData => ({
+    defaultVersion,
+    versions: {
+        [defaultVersion]: jar,
+        ...(preview === undefined ? {} : { [preview]: { ...jar, preview: true } })
+    }
+});
+
+/** A piston-meta manifest listing these ids, typed the way Mojang files them. */
+const published = (...ids: string[]): PistonManifest => ({
+    versions: ids.map((id) => ({
+        id,
+        type: id.includes('-') ? 'snapshot' : 'release',
+        url: `https://example.invalid/${id}.json`,
+        releaseTime: '2026-12-01T00:00:00+00:00'
+    }))
+});
+
+describe('javaVersionKind', () => {
+    it('reads the kind from the spelling, since piston-meta files pre-releases as snapshots', () => {
+        expect(javaVersionKind('26.4-snapshot-10')).toBe('snapshot');
+        expect(javaVersionKind('26.4-pre-3')).toBe('pre-release');
+        expect(javaVersionKind('26.4-rc-1')).toBe('release-candidate');
+        expect(javaVersionKind('26.4')).toBe('release');
+    });
+
+    it('names the release each version leads to', () => {
+        expect(javaReleaseCycle('26.4-pre-3')).toBe('26.4');
+        expect(javaReleaseCycle('26.10')).toBe('26.10');
+    });
+});
+
+describe('decideJavaTracking', () => {
+    it('re-pins the preview to the newest pre-release of its cycle', () => {
+        const manifest = published('26.4-pre-3', '26.4-pre-2', '26.4-pre-1', '26.4-snapshot-10', '26.3');
+
+        expect(decideJavaTracking(manifest, pins('26.3', '26.4-pre-1'))).toEqual({
+            action: 'repin',
+            from: '26.4-pre-1',
+            to: '26.4-pre-3'
+        });
+    });
+
+    it('re-pins a snapshot preview to a release candidate', () => {
+        const manifest = published('26.4-rc-1', '26.4-snapshot-10', '26.3');
+
+        expect(decideJavaTracking(manifest, pins('26.3', '26.4-snapshot-10'))).toMatchObject({
+            action: 'repin',
+            to: '26.4-rc-1'
+        });
+    });
+
+    it('leaves a snapshot preview alone for a newer snapshot, which needs the jar to judge', () => {
+        const decision = decideJavaTracking(
+            published('26.4-snapshot-9', '26.4-snapshot-8'),
+            pins('26.3', '26.4-snapshot-8')
+        );
+
+        expect(decision).toMatchObject({ action: 'none', skipped: [{ id: '26.4-snapshot-9' }] });
+    });
+
+    it('promotes the shipped release and retires the preview of its cycle', () => {
+        const manifest = published('26.4', '26.4-rc-1', '26.4-pre-3', '26.3');
+
+        expect(decideJavaTracking(manifest, pins('26.3', '26.4-pre-3'))).toEqual({
+            action: 'promote',
+            from: '26.3',
+            to: '26.4',
+            preview: '26.4-pre-3'
+        });
+    });
+
+    it('promotes a release even when no preview was pinned', () => {
+        expect(decideJavaTracking(published('26.4', '26.3'), pins('26.3'))).toEqual({
+            action: 'promote',
+            from: '26.3',
+            to: '26.4',
+            preview: undefined
+        });
+    });
+
+    it('starts a preview with the newest version of the next cycle when none is pinned', () => {
+        const manifest = published('26.5-snapshot-2', '26.5-snapshot-1', '26.4');
+
+        expect(decideJavaTracking(manifest, pins('26.4'))).toEqual({ action: 'start-preview', to: '26.5-snapshot-2' });
+    });
+
+    it('keeps the preview slot for the current cycle when the next one starts before it ships', () => {
+        const decision = decideJavaTracking(published('26.5-snapshot-1', '26.4-pre-3'), pins('26.3', '26.4-pre-3'));
+
+        expect(decision).toMatchObject({ action: 'none', skipped: [{ id: '26.5-snapshot-1' }] });
+    });
+
+    it('does nothing when the pins are current', () => {
+        expect(decideJavaTracking(published('26.4-pre-3', '26.3'), pins('26.3', '26.4-pre-3'))).toEqual({
+            action: 'none',
+            skipped: []
+        });
+    });
+});

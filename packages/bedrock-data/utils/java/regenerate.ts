@@ -1,0 +1,53 @@
+/**
+ * Regenerates every table derived from one pinned Java release, in the order each one reads the
+ * one before it. This is the java-bringup skill's derived-data step as one command, which the
+ * skill and the scheduled `java-track` workflow both run.
+ *
+ * ```sh
+ * pnpm --filter @jsprismarine/bedrock-data run java:regenerate --java 26.4-pre-3
+ * ```
+ *
+ * The release's jar has to be fetched and its datapack generated first (`fetch:sources` and
+ * `datagen:java`). The Server Management Protocol catalog is copied only for the default release,
+ * the one the server speaks. A failed generator stops the run with its exit status.
+ */
+import { spawnSync } from 'node:child_process';
+import { join } from 'node:path';
+
+import { loadJavaServerData, parseJavaArgument } from '../fetch/manifest.ts';
+import { packageDir } from './worldgen-cache.ts';
+
+/** Each generator as a workspace filter and a script, in the order they run. */
+const GENERATORS: readonly (readonly [filter: string, script: string, defaultOnly?: boolean])[] = [
+    ['@jsprismarine/bedrock-data', 'dump:java'],
+    ['@jsprismarine/bedrock-data', 'dump:java-goals'],
+    ['@jsprismarine/mapping', 'generate:tables'],
+    ['@jsprismarine/mapping', 'generate:block-properties'],
+    ['@jsprismarine/mapping', 'generate:block-support'],
+    ['@jsprismarine/mapping', 'generate:block-states'],
+    ['@jsprismarine/items', 'generate:item-types'],
+    ['@jsprismarine/bedrock-data', 'dump:java-protocol'],
+    ['@jsprismarine/bedrock-data', 'dump:java-textures'],
+    ['@jsprismarine/bedrock-data', 'dump:java-management', true]
+];
+
+const pinned = await loadJavaServerData(join(packageDir, 'sources.json'));
+const release = parseJavaArgument(process.argv) ?? pinned.defaultVersion;
+if (pinned.versions[release] === undefined) {
+    throw new Error(`sources.json pins no Java Edition release ${release}`);
+}
+
+for (const [filter, script, defaultOnly] of GENERATORS) {
+    if (defaultOnly === true && release !== pinned.defaultVersion) {
+        console.log(`skip ${filter} ${script}: it is generated for the default release only`);
+        continue;
+    }
+    // `dump:java-textures` reads the client jar, which only a release pins.
+    if (script === 'dump:java-textures' && pinned.versions[release]?.client === undefined) {
+        console.log(`skip ${filter} ${script}: sources.json pins no client jar for ${release}`);
+        continue;
+    }
+    console.log(`\n> ${filter} ${script} --java ${release}`);
+    const result = spawnSync('pnpm', ['--filter', filter, 'run', script, '--java', release], { stdio: 'inherit' });
+    if (result.status !== 0) process.exit(result.status ?? 1);
+}
