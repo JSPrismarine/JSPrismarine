@@ -83,8 +83,21 @@ describe('a Java Edition client', () => {
     const chat: string[] = [];
     /** The entity ids the client was shown, which it names an entity by. */
     const shownEntities: number[] = [];
-    /** Steve, a Bedrock player, once he joins to chat. */
+    /** Steve, a Bedrock player, once {@link joinSteve} has joined him. */
     let steveClient: LoopbackPlayer;
+    let steveJoined = false;
+    /**
+     * Joins Steve the first time a test needs him. The real-data shard runs only the tagged tests,
+     * so the advancement test cannot count on the chat test having joined him: once it found nobody
+     * to give its stone to. A full run still joins him in the chat test, where he always joined.
+     */
+    const joinSteve = async (): Promise<LoopbackPlayer> => {
+        if (!steveJoined) {
+            steveClient = await loopback.join('Steve');
+            steveJoined = true;
+        }
+        return steveClient;
+    };
     /** A player's session on the server, by name. */
     const sessionNamed = (name: string) => {
         const found = loopback.server
@@ -154,8 +167,7 @@ describe('a Java Edition client', () => {
     });
 
     it('chats with a Bedrock player, both ways', async () => {
-        const steve = await loopback.join('Steve');
-        steveClient = steve;
+        const steve = await joinSteve();
 
         java.chat('hello from Java');
         await loopback.untilJava(
@@ -178,6 +190,7 @@ describe('a Java Edition client', () => {
             const heard =
                 /^chat\.type\.advancement\.task Steve chat\.square_brackets advancements\.story\.mine_stone\.title$/;
 
+            await joinSteve();
             expect((await loopback.command('give Steve cobblestone')).ran).toBe(true);
             await loopback.untilJava(
                 () => chat.some((line) => heard.test(line)),
