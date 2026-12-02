@@ -59,6 +59,7 @@ import {
     PlayPingRequest,
     PlayPongResponse,
     PlayServerboundPluginMessage,
+    Punch,
     RecipeBookChangeSettings,
     PlaceRecipe,
     RecipeBookSeenRecipe,
@@ -481,6 +482,10 @@ export const PLAY_HANDLERS: readonly JavaPacketHandler[] = [
         sequence
     })),
     intentHandler(Attack, ({ entityId }) => ({ kind: 'attackEntity', target: BigInt(entityId) })),
+    // A swing of the main hand, which the client sends with every left click, whether or not it
+    // hit anything. It names no cause, so the swing carries none.
+    // @javaSee ServerGamePacketListenerImpl.handlePunch
+    intentHandler(Punch, () => ({ kind: 'animate', animation: 'swing', data: 0, swingSource: null })),
     // The off hand's interaction follows the main hand's that did nothing, as a use's does.
     intentHandler(Interact, ({ entityId, hand }) =>
         hand === JavaHand.Main ? { kind: 'interactEntity', target: BigInt(entityId) } : undefined

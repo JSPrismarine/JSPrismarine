@@ -118,6 +118,7 @@ import {
     PlayerAbilitiesServerbound,
     JavaAbilityFlag,
     Attack,
+    Punch,
     Interact,
     UseItem,
     SetStructureBlock,
@@ -611,6 +612,7 @@ const SAMPLES: readonly Sample[] = [
     }),
     sample(UseItem, { hand: JavaHand.Main, sequence: 6, yaw: 90, pitch: -45 }),
     sample(Attack, { entityId: 12 }),
+    sample(Punch, {}),
     sample(SetStructureBlock, {
         position: { x: 4, y: 64, z: -3 },
         updateType: JavaStructureUpdateType.SaveArea,

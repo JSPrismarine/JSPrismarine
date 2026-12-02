@@ -4852,11 +4852,6 @@
     },
     "protocol.bedrock-exchanges": {},
     "protocol.java-client": {
-        "combat:attack-entities": {
-            "kind": "deferred",
-            "reason": "In Java: A client attacks the entity it hits, and swings its arm at an entity or at the air. For a Java client here: play/serverbound/punch is not read.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3767"
-        },
         "combat:combat-tracking": {
             "kind": "deferred",
             "reason": "In Java: A client is told when it enters and leaves combat, for its narrator and death message. For a Java client here: play/clientbound/player_combat_enter is never sent; play/clientbound/player_combat_end is never sent.",

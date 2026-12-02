@@ -1045,6 +1045,12 @@ export const UseItem = defineJavaPacket('Use Item', 'play/serverbound/use_item',
 export const Attack = defineJavaPacket('Attack', 'play/serverbound/attack', { entityId: varInt });
 
 /**
+ * `Punch` (serverbound): the player swung its main hand, at an entity, a block or the air.
+ * @javaSource ServerboundPunchPacket.STREAM_CODEC
+ */
+export const Punch = defineJavaPacket('Punch', 'play/serverbound/punch', {});
+
+/**
  * `Interact` (serverbound): the player used the item in `hand` on the entity `entityId`,
  * clicking it at `location`, relative to the entity's position. `sneaking` is whether the
  * player held the sneak key, vanilla's secondary action.
