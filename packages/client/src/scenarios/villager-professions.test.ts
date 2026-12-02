@@ -6,13 +6,8 @@
  * The villager and its job groups come from the Bedrock pack, which only the real-data job has.
  */
 import { ActorDataID } from '@jsprismarine/minecraft/ActorDataID';
-import {
-    AddEntity,
-    JavaEntityDataIndex,
-    JavaEntityDataSerializer,
-    SetEntityData
-} from '@jsprismarine/protocol/java/packet/play';
-import { ENTITY_TYPES, VILLAGER_PROFESSIONS } from '@jsprismarine/protocol/java/versions/newest';
+import { AddEntity, JavaEntityDataSerializer, SetEntityData } from '@jsprismarine/protocol/java/packet/play';
+import { ENTITY_DATA, ENTITY_TYPES, VILLAGER_PROFESSIONS } from '@jsprismarine/protocol/java/versions/newest';
 import SetActorDataPacket from '@jsprismarine/protocol/bedrock/packet/SetActorDataPacket';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -64,7 +59,7 @@ describe('villager-professions', { tags: ['real-data'] }, () => {
         const dressed = java.next(SetEntityData, ({ entries }) =>
             entries.some(
                 (entry) =>
-                    entry.index === JavaEntityDataIndex.VillagerData &&
+                    entry.index === ENTITY_DATA.fieldOf('minecraft:villager', 'Villager.DATA_VILLAGER_DATA')?.index &&
                     entry.serializer === JavaEntityDataSerializer.VillagerData &&
                     entry.value.profession === VILLAGER_PROFESSIONS.idOf('minecraft:librarian')
             )
@@ -107,6 +102,8 @@ describe('villager-professions', { tags: ['real-data'] }, () => {
         });
         expect((await loopback.command(`summon zombie_villager ${at.x + 0.5} ${at.y} ${at.z + 0.5}`)).ran).toBe(true);
         await loopback.untilJava(() => indices.length > 0, "the zombie villager's villager data never arrived");
-        expect(new Set(indices)).toEqual(new Set([JavaEntityDataIndex.ZombieVillagerData]));
+        expect(new Set(indices)).toEqual(
+            new Set([ENTITY_DATA.fieldOf('minecraft:zombie_villager', 'ZombieVillager.DATA_VILLAGER_DATA')?.index])
+        );
     });
 });

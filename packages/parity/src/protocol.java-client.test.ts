@@ -23,12 +23,12 @@ import * as handshakePackets from '@jsprismarine/protocol/java/packet/handshake'
 import type { JavaPacketDefinition, JavaPacketPath, JavaPayload } from '@jsprismarine/protocol/java/packet/JavaPacket';
 import * as loginPackets from '@jsprismarine/protocol/java/packet/login';
 import * as playPackets from '@jsprismarine/protocol/java/packet/play';
+import { ENTITY_DATA } from '@jsprismarine/protocol/java/versions/newest';
 import {
     CHANGE_GAME_MODE,
     WIN_GAME,
     ClientCommand,
     ContainerButtonClick,
-    JavaEntityDataIndex,
     JavaEntityDataSerializer,
     RenameItem,
     SelectTrade,
@@ -405,7 +405,7 @@ const showVillagerOf =
 
 /** Whether an entity data payload carries the plains librarian of level 2 at `index`. */
 const carriesVillagerData =
-    (index: JavaEntityDataIndex) =>
+    (index: number | undefined) =>
     (payload: unknown): boolean =>
         isRecord(payload) &&
         Array.isArray(payload['entries']) &&
@@ -1473,8 +1473,10 @@ const BEHAVIORS: readonly Behavior[] = [
             shown('play/clientbound/set_equipment', "an entity's equipment", (presenter) =>
                 presenter.showEquipment(9n, {})
             ),
-            shown('play/clientbound/set_entity_data', "an entity's flags and pose", (presenter) =>
-                presenter.showEntityState(9n, {
+            shown('play/clientbound/set_entity_data', "an entity's flags and pose", async (presenter) => {
+                // Shown first: an entity's type places its fields, so one never shown is sent none.
+                await showEntityOf('minecraft:pig')(presenter);
+                await presenter.showEntityState(9n, {
                     onFire: true,
                     sneaking: false,
                     sprinting: false,
@@ -1482,19 +1484,21 @@ const BEHAVIORS: readonly Behavior[] = [
                     gliding: false,
                     sleeping: false,
                     invisible: false
-                })
-            ),
+                });
+            }),
             shown(
                 'play/clientbound/set_entity_data',
                 "a villager's type, profession and level",
                 showVillagerOf('minecraft:villager_v2'),
-                carriesVillagerData(JavaEntityDataIndex.VillagerData)
+                carriesVillagerData(ENTITY_DATA.fieldOf('minecraft:villager', 'Villager.DATA_VILLAGER_DATA')?.index)
             ),
             shown(
                 'play/clientbound/set_entity_data',
                 "a zombie villager's type, profession and level, past its conversion flag",
                 showVillagerOf('minecraft:zombie_villager_v2'),
-                carriesVillagerData(JavaEntityDataIndex.ZombieVillagerData)
+                carriesVillagerData(
+                    ENTITY_DATA.fieldOf('minecraft:zombie_villager', 'ZombieVillager.DATA_VILLAGER_DATA')?.index
+                )
             ),
             shown('play/clientbound/player_info_update', 'a player listed as it comes into view', showAndHidePlayer),
             shown('play/clientbound/player_info_remove', 'a player unlisted as it leaves view', showAndHidePlayer)

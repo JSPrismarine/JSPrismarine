@@ -27,7 +27,6 @@ import {
     ChatMessage,
     ConfirmTeleportation,
     GameEvent,
-    JavaEntityDataIndex,
     MOVE_ON_GROUND,
     MovePlayerPos,
     MovePlayerRot,
@@ -63,7 +62,7 @@ import {
     START_WAITING_FOR_LEVEL_CHUNKS,
     SynchronizePlayerPosition
 } from '@jsprismarine/protocol/java/packet/play';
-import { CONFIGURATION } from '@jsprismarine/protocol/java/versions/newest';
+import { CONFIGURATION, ENTITY_DATA } from '@jsprismarine/protocol/java/versions/newest';
 import { ClientIntent, Intention } from '@jsprismarine/protocol/java/packet/handshake';
 import {
     EncryptionRequest,
@@ -83,7 +82,7 @@ import { Gametype } from '@jsprismarine/minecraft';
 import { Vector3 } from '@jsprismarine/math';
 import { EYE_HEIGHT } from '../../entity/playerEyes';
 import { stub } from '../../testing/stub.test.helper';
-import { JavaPresenter } from './JavaPresenter';
+import { JavaPresenter, SKIN_PARTS_FIELD } from './JavaPresenter';
 import type { JavaSend } from './JavaPresenter';
 import type { KeepAliveTimer } from '../../player/KeepAlive';
 import type PlayerSession from '../../player/PlayerSession';
@@ -487,7 +486,13 @@ describe('JavaConnections', () => {
         // The client's own cape and outer layers, as its settings show them.
         expect(skinParts).toEqual({
             entityId: 7,
-            entries: [{ index: JavaEntityDataIndex.PlayerModeCustomisation, serializer: 0, value: 0x7f }]
+            entries: [
+                {
+                    index: ENTITY_DATA.fieldOf('minecraft:player', SKIN_PARTS_FIELD)?.index,
+                    serializer: 0,
+                    value: 0x7f
+                }
+            ]
         });
 
         // The debug screen's ping, answered with the number it carried.
