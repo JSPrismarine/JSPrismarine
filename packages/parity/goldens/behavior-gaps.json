@@ -5430,59 +5430,79 @@
         }
     },
     "worldgen.structure-blocks": {
-        "block:minecraft:abandoned_camp_taiga@5,60:extra:minecraft:spruce_log": {
-            "kind": "defect",
-            "reason": "Biome trees and hay piles around the taiga and savanna villages land where Java grows none.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4076"
-        },
-        "block:minecraft:ruined_portal_ocean@8,20:extra:minecraft:mossy_cobblestone": {
+        "block:minecraft:abandoned_camp_taiga@5,60:extra:minecraft:spruce_log#e6ae7ce1": {
             "kind": "defect",
             "reason": "Java decorates a chunk after its neighbors have written into it, so a tree, a hay pile or an ocean ruin lands on what they left; this server decorates against its neighbors' bare terrain.",
             "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4076"
         },
-        "block:minecraft:ruined_portal_ocean@8,20:extra:minecraft:suspicious_gravel": {
+        "block:minecraft:ruined_portal_ocean@8,20:extra:minecraft:magma#1969d597": {
             "kind": "defect",
             "reason": "Java decorates a chunk after its neighbors have written into it, so a tree, a hay pile or an ocean ruin lands on what they left; this server decorates against its neighbors' bare terrain.",
             "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4076"
         },
-        "block:minecraft:ruined_portal_ocean@8,20:minecraft:chest": {
+        "block:minecraft:ruined_portal_ocean@8,20:extra:minecraft:mossy_cobblestone#08b03ac3": {
             "kind": "defect",
-            "reason": "Ocean ruins, the ocean ruined portal and the igloo hatch settle by approximated rules.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4075"
-        },
-        "block:minecraft:ruined_portal_ocean@8,20:minecraft:suspicious_gravel": {
-            "kind": "defect",
-            "reason": "Ocean ruins, the ocean ruined portal and the igloo hatch settle by approximated rules.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4075"
-        },
-        "block:minecraft:village_savanna@69,-23:extra:minecraft:hay_block": {
-            "kind": "defect",
-            "reason": "Biome trees and hay piles around the taiga and savanna villages land where Java grows none.",
+            "reason": "Java decorates a chunk after its neighbors have written into it, so a tree, a hay pile or an ocean ruin lands on what they left; this server decorates against its neighbors' bare terrain.",
             "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4076"
         },
-        "block:minecraft:village_savanna@69,-23:extra:minecraft:oak_log": {
+        "block:minecraft:ruined_portal_ocean@8,20:extra:minecraft:netherrack#b6b2d40f": {
             "kind": "defect",
-            "reason": "Biome trees and hay piles around the taiga and savanna villages land where Java grows none.",
+            "reason": "Java decorates a chunk after its neighbors have written into it, so a tree, a hay pile or an ocean ruin lands on what they left; this server decorates against its neighbors' bare terrain.",
             "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4076"
         },
-        "block:minecraft:village_savanna@69,-23:minecraft:hay_block": {
+        "block:minecraft:ruined_portal_ocean@8,20:extra:minecraft:suspicious_gravel#680ffe9e": {
             "kind": "defect",
-            "reason": "Biome trees and hay piles around the taiga and savanna villages land where Java grows none.",
+            "reason": "Java decorates a chunk after its neighbors have written into it, so a tree, a hay pile or an ocean ruin lands on what they left; this server decorates against its neighbors' bare terrain.",
             "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4076"
         },
-        "block:minecraft:village_taiga@-112,93:extra:minecraft:spruce_log": {
+        "block:minecraft:ruined_portal_ocean@8,20:minecraft:chest#21d3c92c": {
             "kind": "defect",
-            "reason": "Biome trees and hay piles around the taiga and savanna villages land where Java grows none.",
+            "reason": "Java decorates a chunk after its neighbors have written into it, so a tree, a hay pile or an ocean ruin lands on what they left; this server decorates against its neighbors' bare terrain.",
             "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4076"
         },
-        "block:minecraft:village_taiga@-112,93:minecraft:cobblestone_wall": {
+        "block:minecraft:ruined_portal_ocean@8,20:minecraft:magma_block#0a1a19b8": {
             "kind": "defect",
-            "reason": "Template blocks keep their saved shape: Java settles stairs, fences and walls against their neighbours as it places them.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4073"
+            "reason": "Java decorates a chunk after its neighbors have written into it, so a tree, a hay pile or an ocean ruin lands on what they left; this server decorates against its neighbors' bare terrain.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4076"
         },
-        "block:minecraft:village_taiga@-112,93:minecraft:spruce_log": {
+        "block:minecraft:ruined_portal_ocean@8,20:minecraft:netherrack#fc31e276": {
             "kind": "defect",
-            "reason": "Biome trees and hay piles around the taiga and savanna villages land where Java grows none.",
+            "reason": "Java decorates a chunk after its neighbors have written into it, so a tree, a hay pile or an ocean ruin lands on what they left; this server decorates against its neighbors' bare terrain.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4076"
+        },
+        "block:minecraft:ruined_portal_ocean@8,20:minecraft:suspicious_gravel#5a89951b": {
+            "kind": "defect",
+            "reason": "Java decorates a chunk after its neighbors have written into it, so a tree, a hay pile or an ocean ruin lands on what they left; this server decorates against its neighbors' bare terrain.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4076"
+        },
+        "block:minecraft:village_savanna@69,-23:extra:minecraft:hay_block#e6c72450": {
+            "kind": "defect",
+            "reason": "Java decorates a chunk after its neighbors have written into it, so a tree, a hay pile or an ocean ruin lands on what they left; this server decorates against its neighbors' bare terrain.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4076"
+        },
+        "block:minecraft:village_savanna@69,-23:extra:minecraft:oak_log#60ed443b": {
+            "kind": "defect",
+            "reason": "Java decorates a chunk after its neighbors have written into it, so a tree, a hay pile or an ocean ruin lands on what they left; this server decorates against its neighbors' bare terrain.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4076"
+        },
+        "block:minecraft:village_savanna@69,-23:minecraft:hay_block#a35c8226": {
+            "kind": "defect",
+            "reason": "Java decorates a chunk after its neighbors have written into it, so a tree, a hay pile or an ocean ruin lands on what they left; this server decorates against its neighbors' bare terrain.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4076"
+        },
+        "block:minecraft:village_taiga@-112,93:extra:minecraft:spruce_log#64691e86": {
+            "kind": "defect",
+            "reason": "Java decorates a chunk after its neighbors have written into it, so a tree, a hay pile or an ocean ruin lands on what they left; this server decorates against its neighbors' bare terrain.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4076"
+        },
+        "block:minecraft:village_taiga@-112,93:minecraft:cobblestone_wall#e6706646": {
+            "kind": "defect",
+            "reason": "Two village walls join the terrain beside them in Java, though their template saves them unjoined.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4086"
+        },
+        "block:minecraft:village_taiga@-112,93:minecraft:spruce_log#2ac95fde": {
+            "kind": "defect",
+            "reason": "Java decorates a chunk after its neighbors have written into it, so a tree, a hay pile or an ocean ruin lands on what they left; this server decorates against its neighbors' bare terrain.",
             "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4076"
         }
     },

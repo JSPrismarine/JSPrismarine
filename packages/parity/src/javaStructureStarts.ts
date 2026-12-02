@@ -37,6 +37,29 @@ export interface JavaStructureStarts {
  */
 export const JAVA_STRUCTURE_SCENARIOS = { starts: 'java-start', absent: 'java-no-start' } as const;
 
+/**
+ * The start a server lays out for a structure in a chunk, wherever its pieces reach.
+ *
+ * A server lists a start for the chunks its pieces touch, and a turned ruined portal can touch
+ * only the chunk beside its own, so the chunks around the start chunk are asked too.
+ *
+ * @param startsAt - The starts the server lists for a chunk.
+ */
+export const startLaidOutIn = <T extends StructureChunk>(
+    startsAt: (chunkX: number, chunkZ: number) => readonly T[],
+    { structure, chunkX, chunkZ }: StructureChunk
+): T | undefined => {
+    for (const dx of [0, -1, 1]) {
+        for (const dz of [0, -1, 1]) {
+            const found = startsAt(chunkX + dx, chunkZ + dz).find(
+                (start) => start.structure === structure && start.chunkX === chunkX && start.chunkZ === chunkZ
+            );
+            if (found !== undefined) return found;
+        }
+    }
+    return undefined;
+};
+
 /** Reads the committed capture. */
 export const loadJavaStructureStarts = (): JavaStructureStarts =>
     // Parsed JSON boundary; the capture script is the file's only writer.

@@ -78,7 +78,28 @@ export const CAPTURED_NETHER_FOSSILS = 3;
  * pyramid is built of, is still compared wherever the two sides disagree about the block being
  * one of these at all.
  */
-export const isNaturalJavaBlock = (name: string): boolean => NATURAL.has(name) || NATURAL_PATTERN.test(name);
+const isNaturalJavaBlock = (name: string): boolean => NATURAL.has(name) || NATURAL_PATTERN.test(name);
+
+/**
+ * The natural blocks an Overworld ruined portal spreads and drips around itself, which are its
+ * own blocks there rather than terrain.
+ */
+const PORTAL_SPREAD: ReadonlySet<string> = new Set(['minecraft:netherrack', 'minecraft:magma_block']);
+
+/**
+ * Whether a block is terrain for one captured structure: {@link isNaturalJavaBlock}, except for
+ * the netherrack and magma an Overworld ruined portal places, which are compared like any block
+ * a structure places. In the Nether they are the terrain itself.
+ */
+export const isTerrainFor =
+    (structure: string, dimension: string) =>
+    (name: string): boolean =>
+        isNaturalJavaBlock(name) &&
+        !(
+            dimension === 'minecraft:overworld' &&
+            structure.startsWith('minecraft:ruined_portal') &&
+            PORTAL_SPREAD.has(name)
+        );
 
 const NATURAL = new Set(
     [

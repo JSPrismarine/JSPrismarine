@@ -146,8 +146,17 @@ The `worldgen.structure-blocks` parity family compares the blocks each structure
 chunks Java's own dedicated server generated for seed 1234: five villages, a pillager outpost, two
 abandoned camps, the scattered temples, ruins, wrecks and three Nether fossils.
 `pnpm --filter @jsprismarine/parity run capture:java-structure-blocks` writes the capture,
-`goldens/java-structure-blocks.json`, and each kind of block a structure places is a row. The rows
-that still differ are recorded in `goldens/behavior-gaps.json` against the issues that track them.
+`goldens/java-structure-blocks.json`.
+
+The capture reads the saved block states inside this server's piece boxes, a few blocks above and
+below them and, for a desert pyramid, down through its trap chamber. It leaves out natural terrain:
+stone, dirt, sand, water, plants, ores and the like. An Overworld ruined portal's netherrack and
+magma are kept, since the portal places them. Each kind of non-terrain block is a row, compared
+position by position with its properties and, for a waterlogged block, its water; a block this
+server places where Java left terrain gets an `extra` row. A natural block a structure places,
+such as a desert pyramid's sand, is compared only where the other side holds a non-terrain block
+there. The rows that still differ are recorded in
+`goldens/behavior-gaps.json` against the issues that track them.
 
 `DataDrivenGenerator.structureStartsAt(chunkX, chunkZ, seed)` answers the starts that reach into
 a chunk without generating it. A start carries the structure identifier, the set that offered the
