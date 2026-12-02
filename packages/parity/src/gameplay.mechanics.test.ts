@@ -42,6 +42,7 @@ import { isDarkOutside } from '@jsprismarine/prismarine/entity/data/bedSleep';
 import { bedRuleAllows, bedRuleOf } from '@jsprismarine/prismarine/world/bedRule';
 import { PLAYER_REST_PREVENTERS, morningAfter, sleepersNeeded } from '@jsprismarine/prismarine/world/sleeping';
 import { VANILLA_DIMENSION_TYPES } from '@jsprismarine/prismarine/world/vanillaDimensionTypes';
+import { beaconPowers, validBeaconEffects } from '@jsprismarine/prismarine/world/beacon';
 import { expect, it } from 'vitest';
 
 import type { BehaviorScenario } from './behaviorScenarios.ts';
@@ -565,6 +566,57 @@ const effectScenarios: readonly BehaviorScenario<GameplaySubject>[] = [
     }
 ];
 
+/**
+ * Where the server's beacon differs from Java's: the effects each layer of the pyramid offers,
+ * read off `BeaconBlockEntity.BEACON_EFFECTS` in the jar, and the range and duration
+ * `applyEffects` gives each level.
+ * @returns The first difference, or undefined when there is none.
+ */
+const beaconMismatch = (): string | undefined => {
+    const methods = pinnedJavaClass('net/minecraft/world/level/block/entity/BeaconBlockEntity');
+    const init = methods.find((method) => method.name === '<clinit>');
+    const tiers: string[][] = [];
+    let tier: string[] = [];
+    for (const operation of init === undefined ? [] : javaOperations(init)) {
+        if (operation.kind === 'field' && operation.target.startsWith('MobEffects.')) {
+            tier.push(`minecraft:${operation.target.slice('MobEffects.'.length).toLowerCase()}`);
+        } else if (operation.kind === 'call' && operation.target === 'List.of') {
+            if (tier.length === 0) break;
+            tiers.push(tier);
+            tier = [];
+        }
+    }
+    if (tiers.length !== 4) return `Java's beacon offers ${tiers.length} layers of effects`;
+    for (const [index, effects] of tiers.entries()) {
+        const layer = index + 1;
+        for (const effect of effects) {
+            const primary = layer < 4;
+            if (validBeaconEffects({ primary: effect, secondary: null }, layer) !== primary)
+                return `${effect} as the primary on ${layer} layers is ${primary ? 'refused' : 'taken'}`;
+            if (validBeaconEffects({ primary: effect, secondary: null }, layer - 1))
+                return `${effect} is taken below layer ${layer}`;
+            // Beside another primary, only the top layer's effect is a secondary.
+            const other = tiers
+                .flat()
+                .find((candidate) => candidate !== effect && tiers.at(-1)?.includes(candidate) !== true);
+            if (validBeaconEffects({ primary: other ?? null, secondary: effect }, 4) !== !primary)
+                return `${effect} as the secondary beside ${other} is ${primary ? 'taken' : 'refused'}`;
+        }
+    }
+    // (levels * 10 + 10) blocks and (9 + levels * 2) * 20 ticks.
+    const [perLevel, base, , , , seconds, secondsPerLevel, ticks] = numericConstants(
+        methods.find((method) => method.name === 'applyEffects')
+    );
+    for (const levels of [1, 2, 3, 4]) {
+        const powers = beaconPowers(levels, { primary: tiers[0]![0]!, secondary: null });
+        const range = levels * perLevel! + base!;
+        const duration = (seconds! + levels * secondsPerLevel!) * ticks!;
+        if (powers?.range !== range || powers.durationTicks !== duration)
+            return `${levels} levels reach ${powers?.range} for ${powers?.durationTicks} ticks, Java ${range} for ${duration}`;
+    }
+    return undefined;
+};
+
 const missingStationScenarios: readonly BehaviorScenario<GameplaySubject>[] = [
     {
         name: 'beacon-and-conduit-powers',
@@ -575,10 +627,10 @@ const missingStationScenarios: readonly BehaviorScenario<GameplaySubject>[] = [
         aspects: () => ['behavior'],
         classify: () => ({
             kind: 'defect',
-            reason: 'The server takes no beacon payment and applies no beacon or conduit power.',
+            reason: 'The server applies no conduit power.',
             reference: 'https://github.com/JSPrismarine/JSPrismarine/issues/4017'
         }),
-        run: () => 'the server applies no beacon or conduit power'
+        run: (entry) => (entry.id === 'mechanic/beacon' ? beaconMismatch() : 'the server applies no conduit power')
     },
     {
         name: 'sleeping-skips-the-night',
