@@ -253,6 +253,12 @@ describe('benchmarksMarkdown', () => {
         }
     });
 
+    it('names the JSPrismarine build that ran rather than the last release alone', () => {
+        const source = page.results.servers['jsprismarine-nethernet']?.source ?? '';
+        const commit = /^commit ([0-9a-f]{7})/.exec(source)?.[1];
+        if (commit !== undefined) expect(markdown).toContain(commit);
+    });
+
     it('says whether the run was quiet and links its raw data', () => {
         expect(markdown).toContain(`so the run is ${page.summary.quiet ? 'quiet' : 'indicative'}`);
         expect(markdown).toContain(`(https://example.test/repo/blob/master/${page.file})`);

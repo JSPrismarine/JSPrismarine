@@ -15,7 +15,8 @@ import {
     trackerPrimaryProgressPercent,
     trackerProgressTotal
 } from '../../packages/parity/src/dashboard/trackerProgress.ts';
-import { METRICS } from '../server-benchmark/src/summary.mts';
+import { jspBuild } from '../server-benchmark/src/results.mts';
+import { BASELINE, METRICS } from '../server-benchmark/src/summary.mts';
 import {
     type ChangelogRelease,
     type ChangeKind,
@@ -234,7 +235,13 @@ export function benchmarksMarkdown(
         const cells = summary.cells.filter((cell) => cell.scenario === scenario.id);
         const servers = cells.map(({ server }) => {
             const described = results.servers[server];
-            return described ? `${described.name} ${described.version}` : server;
+            if (described === undefined) return server;
+            if (!Object.values(BASELINE).includes(server)) return `${described.name} ${described.version}`;
+            // A file from before builds were stamped records only the last release, so the commit names the code.
+            const build = jspBuild(described);
+            return build.releaseOnly && build.commit !== null
+                ? `${described.name} at commit ${build.commit.slice(0, 7)}, after ${build.version}`
+                : `${described.name} ${build.version}`;
         });
         const rows = METRICS.map(
             ({ id, kind, better }) =>

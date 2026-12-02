@@ -82,6 +82,26 @@ const x = (time: number) => {
     return end === start ? 50 : (100 * (time - start)) / (end - start);
 };
 
+/**
+ * The rules inside the domain, each with whether it carries its label: a rule close to the last labeled one draws its line only, since runner
+ * CPUs change often and labels a few pixels apart overlap. Every rule keeps its tooltip.
+ */
+const labeledRules = computed(() => {
+    let last = Number.NEGATIVE_INFINITY;
+    return (
+        [...props.rules]
+            .sort((left, right) => left.time - right.time)
+            .map((rule) => ({ ...rule, at: x(rule.time) }))
+            // A rule outside the domain belongs to runs this chart does not draw.
+            .filter((rule) => rule.at >= 0 && rule.at <= 100)
+            .map((rule) => {
+                const labeled = rule.at - last >= 10;
+                if (labeled) last = rule.at;
+                return { ...rule, labeled };
+            })
+    );
+});
+
 const tick = (value: number) =>
     props.scale === 'log' ? `${value < 1 ? `1/${1 / value}` : value}×` : props.format(value);
 const polyline = (segment: readonly ChartPoint[]) =>
@@ -110,12 +130,12 @@ const polyline = (segment: readonly ChartPoint[]) =>
             </div>
             <div class="hist-area">
                 <span
-                    v-for="rule in rules"
+                    v-for="rule in labeledRules"
                     :key="rule.time"
                     class="hist-rule"
-                    :style="{ left: `${x(rule.time)}%`, '--tip-x': x(rule.time) }"
+                    :style="{ left: `${rule.at}%`, '--tip-x': rule.at }"
                     :data-tip="rule.tip"
-                    ><b>{{ rule.label }}</b></span
+                    ><b v-if="rule.labeled">{{ rule.label }}</b></span
                 >
                 <span
                     v-if="reference"
@@ -193,7 +213,7 @@ const polyline = (segment: readonly ChartPoint[]) =>
 
 .hist-plot {
     position: relative;
-    height: 168px;
+    height: var(--hist-height, 168px);
     margin-left: var(--hist-gutter, 68px);
     background: var(--jsp-deep);
     border-radius: 4px;
