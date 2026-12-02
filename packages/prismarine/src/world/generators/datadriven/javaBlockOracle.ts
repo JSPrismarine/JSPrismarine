@@ -20,6 +20,36 @@ const REPLACEABLE_TAG = 'minecraft:replaceable';
 /** The cached flag for a block that fills its whole cell. */
 const FULL_CUBE = 1;
 
+const COUNTER_CLOCKWISE: Readonly<Record<string, Direction>> = {
+    north: 'west',
+    west: 'south',
+    south: 'east',
+    east: 'north'
+};
+
+const CLOCKWISE: Readonly<Record<string, Direction>> = { north: 'east', east: 'south', south: 'west', west: 'north' };
+
+/**
+ * Which faces of a stair are whole squares, as Java's `StairBlock` shapes have them: the back it
+ * faces, the bottom or top its half sits on, and the extra side an inner corner fills. A fence or
+ * a pane joins a stair's back as it would a wall.
+ *
+ * @returns Whether the face is sturdy, or undefined for a block that is no stair.
+ *
+ * @javaSee StairBlock.getShape
+ */
+const stairFaceSturdy = (state: BlockState, direction: Direction): boolean | undefined => {
+    if (!state.name.endsWith('_stairs')) return undefined;
+    const { facing, half, shape } = state.properties;
+    if (direction === 'down') return half === 'bottom';
+    if (direction === 'up') return half === 'top';
+    if (facing === undefined) return false;
+    if (direction === facing) return shape !== 'outer_left' && shape !== 'outer_right';
+    if (shape === 'inner_left') return direction === COUNTER_CLOCKWISE[facing];
+    if (shape === 'inner_right') return direction === CLOCKWISE[facing];
+    return false;
+};
+
 /** The cached flag for a block another block can stand on. */
 const STURDY_TOP = 2;
 
@@ -211,6 +241,7 @@ export const createJavaBlockOracle = (blockTags: JavaRegistry): BlockOracle => {
         isAir,
         isSolid,
         isSturdy: (state: BlockState, direction: Direction) =>
+            stairFaceSturdy(state, direction) ??
             (bedrockFacts(state) & (direction === 'up' ? STURDY_TOP : FULL_CUBE)) !== 0,
         isReplaceable: (state: BlockState) => isAir(state) || replaceable.has(state.name),
         fluid,

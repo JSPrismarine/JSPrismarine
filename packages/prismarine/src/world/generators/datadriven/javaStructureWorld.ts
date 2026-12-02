@@ -57,6 +57,22 @@ export interface StructureWriter {
     readonly level: StructureLevel;
     /** The world seed, which a `capped` processor forks its draws from. Absent in a test. */
     readonly seed?: bigint;
+    /**
+     * Java's `WorldGenRegion.getRandom`: the stream the chunk being decorated hands a piece
+     * that asks its level for one, which a desert pyramid's cellar draws from. Absent in a test,
+     * where a piece draws from its own random instead.
+     *
+     * @javaSee WorldGenRegion.getRandom
+     */
+    readonly regionRandom?: RandomSource;
+    /** The box of the chunk being written, Java's `postProcess` chunk box. Absent in a test. */
+    readonly chunkBox?: BoundingBox;
+    /**
+     * A writer whose writes reach a box as well as the chunk, Java's `chunkBB.encapsulate`,
+     * for a piece that places itself whole from one chunk as a ruined portal does. A box past
+     * the chunks around this one still drops what lands outside them.
+     */
+    widened?(box: BoundingBox): StructureWriter;
     /** The state already at a position. */
     blockAt(x: number, y: number, z: number): BlockState;
     /** Writes a Java state. Returns whether it landed. */
@@ -77,6 +93,11 @@ export interface StructureWriter {
     heightAt(heightmap: HeightmapType, x: number, z: number): number;
     /** Whether a block identifier is in a Java block tag. */
     hasTag(identifier: string, tag: string): boolean;
+    /**
+     * Whether a state has a sturdy face toward a side, Java's `isFaceSturdy`, which a fence, a
+     * pane or a wall reads to join it. Absent answers no face as sturdy.
+     */
+    isFaceSturdy?(state: BlockState, face: 'north' | 'east' | 'south' | 'west' | 'up' | 'down'): boolean;
     /**
      * Runs a placed feature from a position, the way a jigsaw feature element grows a village's
      * trees and hay bales. The feature writes where any feature may, which reaches past the
@@ -306,6 +327,18 @@ export const inflated = (box: BoundingBox, amount: number): BoundingBox => ({
     maxY: box.maxY,
     maxZ: box.maxZ + amount
 });
+
+/**
+ * Java's `BoundingBox.getCenter`: the block half way along each axis, rounded up from the middle
+ * of an even span.
+ *
+ * @javaSource BoundingBox.getCenter
+ */
+export const boxCenter = (box: BoundingBox): readonly [number, number, number] => [
+    box.minX + Math.trunc((box.maxX - box.minX + 1) / 2),
+    box.minY + Math.trunc((box.maxY - box.minY + 1) / 2),
+    box.minZ + Math.trunc((box.maxZ - box.minZ + 1) / 2)
+];
 
 /** A box from a corner and an extent. */
 export const boxFromSize = (

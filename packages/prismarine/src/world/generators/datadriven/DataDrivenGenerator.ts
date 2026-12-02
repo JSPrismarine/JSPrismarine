@@ -135,6 +135,7 @@ import { BEARD_RADIUS, createBeardifier } from './javaStructureBeard';
 import { createNoiseStructureLevel } from './javaStructureLevel';
 import { SampleContextPool } from './SampleContextPool';
 import { asStructureRandom } from './javaStructureRandom';
+import { settleShapes } from './javaShapeUpdates';
 import { chunkWriteBox, createRegionStructureWriter } from './javaStructureRegion';
 import { createTagExpander } from './javaStructurePlacement';
 import type {
@@ -3128,11 +3129,17 @@ export class DataDrivenGenerator implements Generator {
         );
         // A jigsaw feature element runs its feature from the structure's random, which is the
         // stream the structure's pieces are placed from, and with no biome to check it against.
+        const shapeChecks: Array<readonly [number, number, number]> = [];
         const writer =
             starts.length === 0
                 ? undefined
                 : createRegionStructureWriter(region, pipeline.level, clip, {
                       seed: pipeline.randomState.seed,
+                      shapeChecks,
+                      // Java's `WorldGenRegion` seeds its own random at the chunk's corner.
+                      regionRandom: asStructureRandom(
+                          pipeline.randomState.randomFactory('minecraft:worldgen_region_random').at(cx * 16, 0, cz * 16)
+                      ),
                       placeFeature: (feature, x, y, z) => {
                           const placed = pipeline.placedFeature(feature);
                           return placed !== undefined && placeFeature(placed, { world }, random, { x, y, z });
@@ -3156,7 +3163,11 @@ export class DataDrivenGenerator implements Generator {
                             // a mineshaft's 170 pieces from each running in all thirty chunks it
                             // covers. The skipped piece draws nothing, so the stream moves with it.
                             for (const piece of start.pieces) {
-                                if (boxesOverlap(piece.boundingBox, clip)) piece.place(writer, pieceRandom);
+                                if (!boxesOverlap(piece.boundingBox, clip)) continue;
+                                piece.place(writer, pieceRandom);
+                                // What Java's post-processing does with the fences and bars a
+                                // piece built in code marked, once the piece stands whole.
+                                settleShapes(writer, shapeChecks.splice(0));
                             }
                         }
                     });

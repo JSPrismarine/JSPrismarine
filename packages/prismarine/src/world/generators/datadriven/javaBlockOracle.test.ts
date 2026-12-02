@@ -50,6 +50,38 @@ describe('isSolid', () => {
     });
 });
 
+describe('isSturdy', () => {
+    const stairs = (properties: Record<string, string>) => ({ name: 'minecraft:spruce_stairs', properties });
+
+    it("gives a stair a whole face at its back and under its half, as Java's shapes do", () => {
+        const straight = stairs({ facing: 'south', half: 'bottom', shape: 'straight' });
+        expect(oracle.isSturdy(straight, 'south')).toBe(true);
+        expect(oracle.isSturdy(straight, 'down')).toBe(true);
+        expect(oracle.isSturdy(straight, 'up')).toBe(false);
+        for (const side of ['north', 'east', 'west'] as const) expect(oracle.isSturdy(straight, side)).toBe(false);
+
+        const top = stairs({ facing: 'west', half: 'top', shape: 'straight' });
+        expect(oracle.isSturdy(top, 'west')).toBe(true);
+        expect(oracle.isSturdy(top, 'up')).toBe(true);
+        expect(oracle.isSturdy(top, 'down')).toBe(false);
+    });
+
+    it('fills the extra side of an inner corner and no side of an outer one', () => {
+        const left = stairs({ facing: 'north', half: 'bottom', shape: 'inner_left' });
+        expect(oracle.isSturdy(left, 'north')).toBe(true);
+        expect(oracle.isSturdy(left, 'west')).toBe(true);
+        expect(oracle.isSturdy(left, 'east')).toBe(false);
+
+        const right = stairs({ facing: 'north', half: 'bottom', shape: 'inner_right' });
+        expect(oracle.isSturdy(right, 'east')).toBe(true);
+        expect(oracle.isSturdy(right, 'west')).toBe(false);
+
+        const outer = stairs({ facing: 'north', half: 'bottom', shape: 'outer_left' });
+        for (const side of ['north', 'east', 'south', 'west'] as const)
+            expect(oracle.isSturdy(outer, side)).toBe(false);
+    });
+});
+
 describe('canSurvive', () => {
     it.each([
         'minecraft:brown_mushroom_block',
