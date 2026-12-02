@@ -15,7 +15,7 @@ import {
     trackerPrimaryProgressPercent,
     trackerProgressTotal
 } from '../../packages/parity/src/dashboard/trackerProgress.ts';
-import { jspBuild } from '../server-benchmark/src/results.mts';
+import { jspBuild, jspBuildLabel } from '../server-benchmark/src/results.mts';
 import { BENCHMARK_FILES } from './site/.vitepress/theme/benchmarkCopy.ts';
 import type { IndexLink } from './llms.mts';
 import { BASELINE, METRICS } from '../server-benchmark/src/summary.mts';
@@ -253,11 +253,7 @@ export function benchmarksMarkdown(
             const described = results.servers[server];
             if (described === undefined) return server;
             if (!Object.values(BASELINE).includes(server)) return `${described.name} ${described.version}`;
-            // A file from before builds were stamped records only the last release, so the commit names the code.
-            const build = jspBuild(described);
-            return build.releaseOnly && build.commit !== null
-                ? `${described.name} at commit ${build.commit.slice(0, 7)}, after ${build.version}`
-                : `${described.name} ${build.version}`;
+            return `${described.name}, ${jspBuildLabel(jspBuild(described))}`;
         });
         const rows = METRICS.map(
             ({ id, kind, better }) =>
