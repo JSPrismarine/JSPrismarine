@@ -126,9 +126,20 @@ export interface AnsweredSlot {
     readonly item: Item | null;
 }
 
+/**
+ * Why a request was refused, where a client is told more than that it was:
+ *
+ * - `unpaid`: what the request chose was not paid for by any of its steps, such as a beacon's
+ *   effects with the payment left in its slot.
+ * - `notAllowed`: a step the screen does not take, such as consuming a beacon's payment.
+ */
+export type StackRefusal = 'unpaid' | 'notAllowed';
+
 /** How one request went: refused, or done, with every slot it changed in the order it first touched them. */
 export interface StackAnswer {
     readonly id: number;
     readonly accepted: boolean;
     readonly slots: readonly AnsweredSlot[];
+    /** Why it was refused, when there is more to say than that it was. */
+    readonly refusal?: StackRefusal;
 }

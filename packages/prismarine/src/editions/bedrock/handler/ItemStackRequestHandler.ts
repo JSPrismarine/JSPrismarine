@@ -40,12 +40,6 @@ const INVENTORY_SLOTS = 36;
 const MIN_AMOUNT = 1;
 const MAX_AMOUNT = 64;
 
-/**
- * The slot a Bedrock beacon screen numbers its payment by, which the answer names when the server
- * spends the payment itself. Unbacked by a capture: Dragonfly's beacon payment spends this slot.
- */
-const BEDROCK_BEACON_PAYMENT_SLOT = 27;
-
 /** One action of a request. */
 type RequestAction = ItemStackRequest['actions'][number];
 
@@ -223,11 +217,7 @@ export default class ItemStackRequestHandler implements InputLaneHandler<ItemSta
 
     /** How the client names the slots the server touches on its own, while `screen` is open. */
     private namesFor(screen: WindowTypes | undefined): StackSlotNames {
-        // A beacon's payment, when the server spends it, is named by the slot its screen numbers it by.
-        const station =
-            screen === WindowTypes.BEACON
-                ? [{ container: ContainerUiId.BEACON_PAYMENT_CONTAINER, slot: BEDROCK_BEACON_PAYMENT_SLOT }]
-                : workstationContainers(screen).map((container) => ({ container, slot: 0 }));
+        const station = workstationContainers(screen).map((container) => ({ container, slot: 0 }));
         return { station, grid: ContainerUiId.CRAFTING_INPUT };
     }
 

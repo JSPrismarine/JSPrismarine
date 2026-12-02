@@ -26,6 +26,7 @@ import type {
     PickedItem,
     ShownResult,
     StackAnswer,
+    StackRefusal,
     StackRequest,
     StackSlot,
     StackSlotNames
@@ -266,7 +267,7 @@ export default class MoveStacksHandler implements IntentHandler<'moveStacks'> {
          * this server does not keep, the slot was out of range, or the step was one nothing acts
          * on. Those want different fixes, and the log is the only place the difference shows.
          */
-        const deny = (reason: string): StackAnswer => {
+        const deny = (reason: string, refusal?: StackRefusal): StackAnswer => {
             log.debug(`Refused item stack request ${request.id}: ${reason}`);
 
             this.restore(before, inventory, craftingInput, open);
@@ -275,7 +276,7 @@ export default class MoveStacksHandler implements IntentHandler<'moveStacks'> {
             // puts the container back as it stands.
             store?.rollBack();
 
-            return { id: request.id, accepted: false, slots: [] };
+            return { id: request.id, accepted: false, slots: [], ...(refusal === undefined ? {} : { refusal }) };
         };
 
         /** The slot, once the store it names is one this request reaches, or null. */
@@ -375,10 +376,8 @@ export default class MoveStacksHandler implements IntentHandler<'moveStacks'> {
         // The same for a trader: its state moves only when the request that made the trade passed.
         const commits: Array<() => void> = [];
 
-        // The effects a beacon's screen chose, once its payment step passed, and what the
-        // request's consume steps spent of its payment.
+        // The effects a beacon's screen chose, once its payment step passed.
         let beaconChoice: BeaconEffects | null = null;
-        let beaconConsumed = 0;
 
         // A craft whose request names no slot to spend is spent by the server, from the grid it
         // matched. The retail Bedrock client at 1.26.52 names each one, but nothing says every
@@ -697,14 +696,11 @@ export default class MoveStacksHandler implements IntentHandler<'moveStacks'> {
                     }
 
                     case 'consume': {
-                        // A beacon's payment, spent by a step of the request that chose its
-                        // effects. What it spent is checked once every step has run.
+                        // A beacon's payment is spent by destroying it, and the pinned servers
+                        // refuse a request that consumes it as a craft's input instead.
+                        // @bdsSee beacon-payment
                         if (open?.screen === WindowTypes.BEACON) {
-                            const from = resolve(step.from);
-                            if (from === null || from.store !== 'station') return deny('not a beacon payment slot');
-                            if (!take(from, step.count)) return deny('the beacon payment slot holds too few');
-                            beaconConsumed += step.count;
-                            break;
+                            return deny('a beacon payment is destroyed, not consumed', 'notAllowed');
                         }
                         if (autoCraftPlan !== null) {
                             const from = resolve(step.from);
@@ -852,16 +848,16 @@ export default class MoveStacksHandler implements IntentHandler<'moveStacks'> {
         // A craft whose steps spent less than it costs would hand the result over for less.
         if (unpaid()) return deny('the craft was not paid for in full');
 
-        // A beacon's choice costs one payment item, whichever step spends it. A request whose
-        // steps spent none has it spent here. One that spent more, or consumed a payment for no
-        // choice, is refused.
-        if (beaconChoice === null && beaconConsumed > 0) return deny('a beacon payment was spent on no choice');
+        // A beacon's choice costs one payment item, which a step of the same request destroys:
+        // the pinned servers refuse a choice whose request spends nothing, and the server never
+        // spends the payment itself. One that spent more is refused too.
+        // @bdsSee beacon-payment
         if (beaconChoice !== null && open !== undefined) {
             const spent =
                 (before.inputs[BEACON_PAYMENT_SLOT]?.getAmount() ?? 0) -
                 (open.inputs[BEACON_PAYMENT_SLOT]?.getAmount() ?? 0);
+            if (spent < 1) return deny('the beacon payment was not spent', 'unpaid');
             if (spent > 1) return deny(`the beacon payment slot spent ${spent}`);
-            if (spent < 1 && !take(stationSlot(BEACON_PAYMENT_SLOT), 1)) return deny('the beacon payment was not paid');
             const choice = beaconChoice;
             const world = session.getWorld();
             const at = blockPositionOf(open);

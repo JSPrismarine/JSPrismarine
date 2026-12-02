@@ -1692,10 +1692,13 @@ describe('network', () => {
             } as const;
             const paymentSlot = slot(27, ContainerUiId.BEACON_PAYMENT_CONTAINER);
 
-            it("spends the payment and keeps the beacon's effects, as a Java client's choice does", async () => {
+            const destroyPayment = { type: ItemStackRequestActionType.DESTROY, count: 1, source: paymentSlot };
+
+            // @bdsSee beacon-payment
+            it("spends the payment the request destroys and keeps the beacon's effects", async () => {
                 const { open, stored, pay } = beacon(4);
 
-                const response = await pay([payment]);
+                const response = await pay([payment, destroyPayment]);
 
                 expect(response.responses[0]?.result).toBe(ItemStackResponseResult.OK);
                 expect(response.responses[0]?.containers).toEqual([
@@ -1708,38 +1711,44 @@ describe('network', () => {
                 expect(stored()).toEqual({ primary: 'minecraft:haste', secondary: 'minecraft:regeneration' });
             });
 
-            it('spends the payment once when a step of the request consumes it', async () => {
+            // @bdsSee beacon-payment
+            it('refuses a choice its request spends nothing on, and keeps the payment', async () => {
                 const { open, stored, pay } = beacon(4);
 
-                const response = await pay([
-                    payment,
-                    { type: ItemStackRequestActionType.CRAFTING_CONSUME_INPUT, count: 1, source: paymentSlot }
-                ]);
+                const response = await pay([payment]);
 
-                expect(response.responses[0]?.result).toBe(ItemStackResponseResult.OK);
-                expect(open.inputs[0]).toBeNull();
-                expect(stored().primary).toBe('minecraft:haste');
+                expect(response.responses[0]?.result).toBe(ItemStackResponseResult.ITEM_NOT_CONSUMED);
+                expect(open.inputs[0]?.getName()).toBe('minecraft:iron_ingot');
+                expect(stored()).toEqual({ primary: null, secondary: null });
+            });
+
+            // @bdsSee beacon-payment
+            it("refuses a payment consumed as a craft's input, with a choice or without", async () => {
+                for (const actions of [
+                    [
+                        payment,
+                        { type: ItemStackRequestActionType.CRAFTING_CONSUME_INPUT, count: 1, source: paymentSlot }
+                    ],
+                    [{ type: ItemStackRequestActionType.CRAFTING_CONSUME_INPUT, count: 1, source: paymentSlot }]
+                ]) {
+                    const { open, stored, pay } = beacon(4);
+
+                    const response = await pay(actions);
+
+                    expect(response.responses[0]?.result).toBe(ItemStackResponseResult.ACTION_REQUEST_NOT_ALLOWED);
+                    expect(open.inputs[0]?.getName()).toBe('minecraft:iron_ingot');
+                    expect(stored()).toEqual({ primary: null, secondary: null });
+                }
             });
 
             it('refuses a choice the pyramid does not offer, and keeps the payment', async () => {
                 const { open, stored, pay } = beacon(3);
 
-                const response = await pay([payment]);
+                const response = await pay([payment, destroyPayment]);
 
                 expect(response.responses[0]?.result).toBe(ItemStackResponseResult.ERROR);
                 expect(open.inputs[0]?.getName()).toBe('minecraft:iron_ingot');
                 expect(stored()).toEqual({ primary: null, secondary: null });
-            });
-
-            it('refuses a payment consumed for no choice', async () => {
-                const { open, pay } = beacon(4);
-
-                const response = await pay([
-                    { type: ItemStackRequestActionType.CRAFTING_CONSUME_INPUT, count: 1, source: paymentSlot }
-                ]);
-
-                expect(response.responses[0]?.result).toBe(ItemStackResponseResult.ERROR);
-                expect(open.inputs[0]?.getName()).toBe('minecraft:iron_ingot');
             });
         });
     });

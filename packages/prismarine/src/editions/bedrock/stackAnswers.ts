@@ -12,9 +12,18 @@ import ItemStackResponsePacket, {
 } from '@jsprismarine/protocol/bedrock/packet/ItemStackResponsePacket';
 
 import type HumanInventory from '../../inventory/HumanInventory';
-import type { StackAnswer } from '../../inventory/stackRequest';
+import type { StackAnswer, StackRefusal } from '../../inventory/stackRequest';
 import type { Item } from '../../item/Item';
 import type { StackAnswers } from '../../player/presenter/SessionPresenter';
+
+/**
+ * The result a refusal is answered with, as the pinned servers answer the same refusal.
+ * @bdsSee beacon-payment
+ */
+const REFUSALS: Readonly<Record<StackRefusal, ItemStackResponseResult>> = {
+    unpaid: ItemStackResponseResult.ITEM_NOT_CONSUMED,
+    notAllowed: ItemStackResponseResult.ACTION_REQUEST_NOT_ALLOWED
+};
 
 /** The player's inventory as an answer reads it: what hands out the stack network ids. */
 type StackIds = Pick<HumanInventory, 'assignStackNetworkId'>;
@@ -38,16 +47,20 @@ const slotInfoOf = (slot: number, item: Item | null, ids: StackIds): ItemStackRe
 });
 
 /**
- * One request's answer: `ERROR` for a refusal, which the client takes as "put back what you had",
- * or `OK` with each container the request touched, in the order it touched them, named and
- * numbered as the request named them, and each container's slots in the order they were touched.
+ * One request's answer. A refusal is `ERROR`, or the result the pinned servers give the same
+ * refusal, which the client takes as "put back what you had". A request done is `OK` with each
+ * container it touched, in the order it touched them, named and numbered as the request named
+ * them, and each container's slots in the order they were touched.
  *
  * An unpinned Bedrock Dedicated Server answers a move out of `HOTBAR` slot 2 about `HOTBAR` slot
  * 2, not about the combined inventory the slot also belongs to, which is why the answer repeats
  * the request's names rather than naming the store.
  */
 export const stackResponseOf = (answer: StackAnswer, ids: StackIds): ItemStackResponse => {
-    if (!answer.accepted) return { result: ItemStackResponseResult.ERROR, requestId: answer.id, containers: [] };
+    if (!answer.accepted) {
+        const result = answer.refusal === undefined ? ItemStackResponseResult.ERROR : REFUSALS[answer.refusal];
+        return { result, requestId: answer.id, containers: [] };
+    }
 
     const containers = new Map<number, ItemStackResponseContainerInfo>();
     for (const { label, item } of answer.slots) {
