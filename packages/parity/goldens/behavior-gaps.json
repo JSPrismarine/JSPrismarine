@@ -5029,7 +5029,7 @@
         },
         "tools:signs": {
             "kind": "deferred",
-            "reason": "In Java: A client is opened the sign editor and writes the sign. For a Java client here: play/clientbound/open_sign_editor is never sent; play/serverbound/sign_update is not read.",
+            "reason": "In Java: A client is opened the sign editor and writes the sign. For a Java client here: play/clientbound/open_sign_editor is never sent.",
             "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3775"
         },
         "tools:spectator": {

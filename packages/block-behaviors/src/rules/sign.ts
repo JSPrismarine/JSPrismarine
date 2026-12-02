@@ -165,17 +165,20 @@ const signText = (text: string): string =>
         .join('\n');
 
 /**
- * The sign after a player wrote both faces, keeping each face's color and glow. A waxed sign
- * takes no edit.
+ * The sign after a player wrote it, keeping each face's color and glow. A face left out keeps its
+ * text, since a Java client sends only the face it edited. A waxed sign takes no edit.
  *
+ * @param sign - The sign as it stands.
+ * @param front - The front face's new text, or undefined to keep it.
+ * @param back - The back face's new text, or undefined to keep it.
  * @returns The edited sign, or undefined for a waxed one.
  * @javaSee SignBlockEntity.updateSignText
  */
-export const editSignText = (sign: SignState, front: string, back: string): SignState | undefined =>
+export const editSignText = (sign: SignState, front?: string, back?: string): SignState | undefined =>
     sign.waxed
         ? undefined
         : {
               ...sign,
-              front: { ...sign.front, text: signText(front) },
-              back: { ...sign.back, text: signText(back) }
+              front: front === undefined ? sign.front : { ...sign.front, text: signText(front) },
+              back: back === undefined ? sign.back : { ...sign.back, text: signText(back) }
           };

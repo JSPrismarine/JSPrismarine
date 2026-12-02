@@ -319,6 +319,11 @@ Progress:
   pane, as vanilla's `setupResultSlot` and `MapItem.onCraftedPostProcess` do. Bedrock's request at a
   cartography table is still refused: its shape is not known from a capture of the pinned servers
   ([#3698](https://github.com/JSPrismarine/JSPrismarine/issues/3698)).
+- Sign edits: under review. Bedrock's `BlockActorData` is a decoder now, and Java's `Update Sign`
+  decodes into the same `editSign` intent. A Java client sends the one face it edited, so a face
+  the intent leaves out keeps its text, and its lines lose their formatting codes as vanilla's
+  `handleSignUpdate` strips them. A Java client is not yet opened the sign editor
+  ([#3775](https://github.com/JSPrismarine/JSPrismarine/issues/3775)).
 
 ## Problem
 

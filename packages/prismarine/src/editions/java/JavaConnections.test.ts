@@ -47,6 +47,8 @@ import {
     EditBook,
     SetCommandBlock,
     SetCommandMinecart,
+    SignUpdate,
+    JavaSignTextSlot,
     JavaCommandBlockMode,
     JavaCommandBlockFlag,
     RecipeBookChangeSettings,
@@ -563,6 +565,12 @@ describe('JavaConnections', () => {
             flags: JavaCommandBlockFlag.Conditional
         });
         java.send(SetCommandMinecart, { entityId: 9, command: 'say hi', trackOutput: true });
+        // A sign's front, its formatting codes stripped.
+        java.send(SignUpdate, {
+            position: { x: 3, y: 64, z: 3 },
+            lines: ['§chi', 'there', '', ''],
+            slot: JavaSignTextSlot.Front
+        });
         // A structure block saved: its settings, then the save.
         java.send(SetStructureBlock, {
             position: { x: 4, y: 64, z: 4 },
@@ -615,6 +623,7 @@ describe('JavaConnections', () => {
             'intent {"kind":"editBook","slot":2,"edit":{"kind":"setPages","pages":["hi"],"title":"Diary"}}',
             'intent {"kind":"editCommandBlock","position":{"x":1,"y":64,"z":2},"mode":"repeat","conditional":true,"needsRedstone":true,"command":"say hi","trackOutput":false}',
             'intent {"kind":"editCommandMinecart","target":"9n","command":"say hi","trackOutput":true}',
+            'intent {"kind":"editSign","position":{"x":3,"y":64,"z":3},"front":"hi\\nthere\\n\\n"}',
             'intent {"kind":"editStructureBlock","position":{"x":4,"y":64,"z":4},"structure":"house"}',
             'intent {"kind":"useStructureBlock","position":{"x":4,"y":64,"z":4},"structure":"house","operation":"save"}',
             'leave'
