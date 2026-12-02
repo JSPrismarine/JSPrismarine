@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { changesJavaClients, texturesDrawnBy } from './usage';
+import { changesJavaClients, drawsCustomContent, texturesDrawnBy } from './usage';
 
 const encoder = new TextEncoder();
 const files = (entries: Record<string, string>) =>
@@ -36,5 +36,18 @@ describe('changesJavaClients', () => {
         });
         expect(changesJavaClients(pack, new Set())).toBe(false);
         expect(changesJavaClients(pack, new Set(['bedrock:blocks/light']))).toBe(true);
+    });
+});
+
+describe('drawsCustomContent', () => {
+    it('takes a model, an item definition or block states as drawing, and translations as not', () => {
+        const translations = { 'pack.mcmeta': '{}', 'assets/bedrock/lang/en_us.json': '{}' };
+        expect(drawsCustomContent(files(translations))).toBe(false);
+        for (const drawn of [
+            'assets/lamps/models/block/lamp.json',
+            'assets/lamps/items/lamp.json',
+            'assets/minecraft/blockstates/note_block.json'
+        ])
+            expect(drawsCustomContent(files({ ...translations, [drawn]: '{}' }))).toBe(true);
     });
 });
