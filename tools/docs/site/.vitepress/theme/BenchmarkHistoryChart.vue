@@ -91,9 +91,10 @@ const labeledRules = computed(() => {
     return (
         [...props.rules]
             .sort((left, right) => left.time - right.time)
+            // A rule outside the domain belongs to runs this chart does not draw. It is judged by its
+            // time, since a domain of one run places every time in the middle of the plot.
+            .filter((rule) => rule.time >= props.domain[0] && rule.time <= props.domain[1])
             .map((rule) => ({ ...rule, at: x(rule.time) }))
-            // A rule outside the domain belongs to runs this chart does not draw.
-            .filter((rule) => rule.at >= 0 && rule.at <= 100)
             .map((rule) => {
                 const labeled = rule.at - last >= 10;
                 if (labeled) last = rule.at;

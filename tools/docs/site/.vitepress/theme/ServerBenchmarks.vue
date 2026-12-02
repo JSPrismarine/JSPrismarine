@@ -7,10 +7,11 @@ import { exportRows, toCsv } from '../../../../server-benchmark/src/export.mts';
 import type { HistoryChart, HistorySeries } from '../../../../server-benchmark/src/history.mts';
 import type { RunResult, ScenarioId, ServerId, Transport } from '../../../../server-benchmark/src/results.mts';
 import type { CellSummary, MetricId, MetricKind, MetricSummary } from '../../../../server-benchmark/src/summary.mts';
-import { SERVER_IDS, jspBuild } from '../../../../server-benchmark/src/results.mts';
+import { SERVER_IDS, jspBuild, jspBuildLabel } from '../../../../server-benchmark/src/results.mts';
 import { BASELINE, METRICS, baselinesOf } from '../../../../server-benchmark/src/summary.mts';
 import type { BenchmarkPageData } from '../../benchmarks.data.mts';
 import BenchmarkHistoryChart from './BenchmarkHistoryChart.vue';
+import { EVEN_WITHIN, compareMedians } from './benchmarkCompare.ts';
 import {
     BENCHMARK_FILES,
     FORMAT,
@@ -76,10 +77,20 @@ const kind = (id: MetricId) => METRICS.find((metric) => metric.id === id)?.kind 
 
 const serverName = (id: ServerId) => results.value?.servers[id]?.name ?? id;
 /** A server's name without the transport, for tight spots: the JSPrismarine runs are told apart by shape. */
-const shortName = (id: ServerId) =>
-    id.startsWith('jsprismarine-') ? 'JSPrismarine' : id === 'bds' ? 'BDS' : serverName(id);
 const servers = computed(() => SERVER_IDS.filter((id) => results.value?.servers[id] !== undefined));
 const isJsp = (id: ServerId) => Object.values(BASELINE).includes(id);
+/** Both JSPrismarine runs are in the file, so a short name has to say which transport it means. */
+const bothJsp = computed(() => servers.value.filter(isJsp).length > 1);
+/**
+ * A server's name for tight spots, the pills and the phone table: JSPrismarine without its transport
+ * unless the file has both runs, and Bedrock Dedicated Server as BDS.
+ */
+const shortName = (id: ServerId) => {
+    if (id === 'bds') return 'BDS';
+    const transport = results.value?.servers[id]?.transport;
+    if (!isJsp(id) || transport === undefined) return serverName(id);
+    return bothJsp.value ? `JSPrismarine ${TRANSPORT_NAME[transport]}` : 'JSPrismarine';
+};
 
 /** The JSPrismarine run a server is compared with, or none for JSPrismarine itself. */
 const baselineOf = (server: ServerId): ServerId | null => {
@@ -109,11 +120,7 @@ const buildNote = computed(() => {
 const versionLabel = (server: ServerId) => {
     const described = results.value?.servers[server];
     if (described === undefined) return '';
-    if (!isJsp(server)) return described.version;
-    const named = jspBuild(described);
-    return named.releaseOnly && named.commit !== null
-        ? `${shortSha(named.commit)}, since ${named.version}`
-        : named.version;
+    return isJsp(server) ? jspBuildLabel(jspBuild(described)) : described.version;
 };
 
 // The reader's choices. Defaults suit a first visit; `onMounted` reads a shared link's.
@@ -158,7 +165,10 @@ onMounted(() => {
     if (shownGroup !== undefined) group.value = shownGroup;
     if (query.get(QUERY.view) === 'table') view.value = 'table';
     const hide = query.get(QUERY.hide)?.split(',') ?? [];
-    hidden.value = servers.value.filter((server) => hide.includes(server));
+    const hiding = servers.value.filter((server) => hide.includes(server));
+    // A link that hides every server would leave nothing to show, so the first one stays, as the
+    // checkboxes never let the last one go.
+    hidden.value = hiding.length < servers.value.length ? hiding : hiding.slice(1);
     const vs = query.get(QUERY.vs);
     const named = rivals.value.find((server) => server === vs);
     if (named !== undefined) rival.value = named;
@@ -221,21 +231,13 @@ const scaleMax = (metric: MetricId) =>
 const share = (value: number, max: number) => `${max === 0 ? 0 : (100 * value) / max}%`;
 
 /** Another server's median over its baseline's, and which of the two the metric favors. */
+/** The even band as the copy states it, such as `5%`. */
+const evenBand = `${EVEN_WITHIN * 100}%`;
+
 const comparison = (metric: MetricId, server: ServerId, baseline: ServerId) => {
     const ours = cell(scenario.value, baseline)?.metrics[metric].median;
     const theirs = cell(scenario.value, server)?.metrics[metric].median;
-    if (ours == null || theirs == null || ours === 0) return null;
-    const ratio = theirs / ours;
-    const direction = better(metric);
-    const verdict: 'same' | 'ahead' | 'behind' | null =
-        Math.abs(ratio - 1) < 0.05
-            ? 'same'
-            : direction === 'neither'
-              ? null
-              : (direction === 'higher' ? ours > theirs : ours < theirs)
-                ? 'ahead'
-                : 'behind';
-    return { ratio, verdict, ours, theirs };
+    return ours == null || theirs == null ? null : compareMedians(ours, theirs, better(metric));
 };
 
 /** A ratio as a factor of at least 1, with one decimal under 10. */
@@ -251,9 +253,10 @@ const comparisonText = (metric: MetricId, server: ServerId): string | null => {
     const compared = comparison(metric, server, baseline);
     if (compared === null) return null;
     const against = shortName(baseline);
-    if (compared.verdict === 'same') return `Within 5% of ${against}`;
+    if (compared.verdict === 'same') return `Within ${evenBand} of ${against}`;
     // A server that measured zero has no factor to state.
-    if (compared.ratio === 0) return `0, against ${against}'s ${FORMAT[metric](compared.ours)}`;
+    if (compared.ratio === null)
+        return `${FORMAT[metric](compared.theirs)}, against ${against}'s ${FORMAT[metric](compared.ours)}`;
     return `${factor(compared.ratio)} ${compared.ratio > 1 ? 'more' : 'less'} than ${against}`;
 };
 
@@ -268,7 +271,7 @@ const leader = (metric: MetricId): ServerId | null => {
     const [first, second] = ranked;
     if (first === undefined || second === undefined) return null;
     const gap = Math.abs(first.value - second.value) / Math.max(Math.abs(second.value), Number.EPSILON);
-    return gap >= 0.05 ? first.server : null;
+    return gap >= EVEN_WITHIN ? first.server : null;
 };
 
 const laneLabel = (server: ServerId, metric: MetricId, values: MetricSummary) => {
@@ -298,11 +301,9 @@ const scorecard = computed(() => {
         const ours = FORMAT[metric](compared.ours);
         const theirs = FORMAT[metric](compared.theirs);
         const text =
-            compared.verdict === 'same'
+            compared.verdict === 'same' || compared.ratio === null
                 ? `${ours} against ${theirs}`
-                : compared.ratio === 0 || compared.ours === 0
-                  ? `${ours} against ${theirs}`
-                  : `${factor(compared.ratio)} ${compared.ours > compared.theirs ? 'higher' : 'lower'}: ${ours} against ${theirs}`;
+                : `${factor(compared.ratio)} ${compared.ours > compared.theirs ? 'higher' : 'lower'}: ${ours} against ${theirs}`;
         card[compared.verdict].push({ metric, text });
     }
     return { server, baseline, ...card };
@@ -685,7 +686,8 @@ const ratioCaption = (metric: MetricId) =>
             </header>
             <p class="bench-score-note">
                 {{ serverName(scorecard.baseline) }} against {{ serverName(scorecard.server) }} in the
-                {{ SCENARIO_TITLE[scenario].toLowerCase() }}, on the figures in view. Within 5% counts as even.
+                {{ SCENARIO_TITLE[scenario].toLowerCase() }}, on the figures in view. Within {{ evenBand }} counts as
+                even.
             </p>
             <div class="bench-score-grid">
                 <section
@@ -797,7 +799,7 @@ const ratioCaption = (metric: MetricId) =>
             </section>
             <p class="bench-key">
                 The bar is the median; each tick on it is one round. <b class="lane-best">Best</b> marks a server ahead
-                of the next by 5% or more.
+                of the next by {{ evenBand }} or more.
             </p>
         </template>
 
@@ -810,7 +812,7 @@ const ratioCaption = (metric: MetricId) =>
             </h2>
             <p class="bench-intro">
                 Medians, with the lowest and highest round under each. <b class="lane-best">Best</b> marks a server
-                ahead of the next by 5% or more.
+                ahead of the next by {{ evenBand }} or more.
             </p>
             <div class="bench-table-scroll">
                 <table class="bench-table">
@@ -819,7 +821,7 @@ const ratioCaption = (metric: MetricId) =>
                             <th scope="col">Figure</th>
                             <th v-for="server in shown" :key="server" scope="col" :class="`is-${server}`">
                                 <span class="lane-name">{{ shortName(server) }}</span>
-                                <small v-if="isJsp(server)">{{
+                                <small v-if="isJsp(server) && !bothJsp">{{
                                     TRANSPORT_NAME[results.servers[server]!.transport]
                                 }}</small>
                             </th>
