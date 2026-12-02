@@ -98,6 +98,7 @@ import type {
     ShownBossBar,
     ShownContainer,
     ShownEnchantOffer,
+    ShownInventory,
     ShownDeath,
     ShownMessage,
     ShownMove,
@@ -428,10 +429,21 @@ export class BedrockPresenter implements SessionPresenter {
      * names each slot list under the container the client uses for requests to that part of it.
      * Every screen is followed by the four windows the player always has, as the pinned servers
      * follow it: see {@link sendOwnWindows}. A chest's contents then go out twice more.
+     *
+     * A station's properties go out before the open, every one of them, and the nonzero ones
+     * again after it, as the pinned servers send a brewing stand's.
      * @bdsSee open-crafting-table
      * @bdsSee open-chest
+     * @bdsSee open-brewing-stand
      */
-    public async openContainer(window: OpenBlockContainer, contents: readonly (Item | null)[]): Promise<void> {
+    public async openContainer(
+        window: OpenBlockContainer,
+        contents: readonly (Item | null)[],
+        _inventory?: ShownInventory,
+        properties: ReadonlyMap<number, number> = new Map()
+    ): Promise<void> {
+        await this.showContainerData(window, properties);
+
         const open = new ContainerOpenPacket();
         open.windowId = window.windowId;
         open.containerType = window.screen;
@@ -439,6 +451,7 @@ export class BedrockPresenter implements SessionPresenter {
         // A block is not an actor, which is what -1 means here.
         open.containerEntityId = -1n;
         await this.connection.sendDataPacket(open);
+        await this.showContainerData(window, new Map([...properties].filter(([, value]) => value !== 0)));
 
         const sendContents = async (): Promise<void> => {
             for (const content of this.blockContentPackets(window, contents))

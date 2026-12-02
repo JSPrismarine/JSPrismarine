@@ -668,12 +668,15 @@ export interface SessionPresenter {
     /**
      * Opens the screen of a block, which the session has recorded as `window`, and shows what the
      * block holds, one entry per slot. `inventory` is the player's own, for an edition whose
-     * window shows it below the block's slots.
+     * window shows it below the block's slots. `properties` are a station's progress by property
+     * id, as {@link showContainerData} takes them, which each edition sends around the open as its
+     * servers do; none for a block without them.
      */
     openContainer(
         window: OpenBlockContainer,
         contents: readonly (Item | null)[],
-        inventory: ShownInventory
+        inventory: ShownInventory,
+        properties?: ReadonlyMap<number, number>
     ): Promise<void>;
 
     /**

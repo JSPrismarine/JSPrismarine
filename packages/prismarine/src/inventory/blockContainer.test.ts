@@ -758,17 +758,13 @@ describe('a block container a player can put things in', () => {
         blocks.setBlock(FURNACE, 'minecraft:furnace');
         blocks.setBlockData(FURNACE, { items: [undefined, undefined, undefined], capacity: 3 });
 
+        // The open primes the screen with the state the block entity holds, whatever that state is.
+        sentPackets.length = 0;
         await player.openBlockContainer(
             new Vector3(FURNACE.x, FURNACE.y, FURNACE.z),
             'minecraft:furnace',
             openContainerContents(player, FURNACE, 'minecraft:furnace')
         );
-
-        // The first tick after an open primes the screen with the state it has been told
-        // nothing about, whatever that state is.
-        sentPackets.length = 0;
-        level.setTicks(1);
-        await world.update(1);
         expect(containerDataSent().map(({ id, value }) => [id, value])).toEqual([
             [FURNACE_DATA_COOK_TICKS, 0],
             [FURNACE_DATA_BURN_REMAINING, 0],
@@ -777,7 +773,7 @@ describe('a block container a player can put things in', () => {
 
         // Nothing is cooking, so no counter moves and the screen is told nothing more.
         sentPackets.length = 0;
-        for (let tick = 2; tick <= 20; tick++) {
+        for (let tick = 1; tick <= 20; tick++) {
             level.setTicks(tick);
             await world.update(tick);
         }

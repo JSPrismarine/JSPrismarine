@@ -1279,13 +1279,16 @@ export class JavaPresenter implements SessionPresenter {
 
     /**
      * Sends `Open Screen` for a storage block's window, then the window's slots: the block's,
-     * then the player's main inventory and hotbar. Every workstation opens nothing yet ([#3769](https://github.com/JSPrismarine/JSPrismarine/issues/3769)),
-     * nor does a villager's trades.
+     * then the player's main inventory and hotbar, then a station's properties, as vanilla's
+     * menu sends its data slots after its contents. Every workstation opens nothing yet
+     * ([#3769](https://github.com/JSPrismarine/JSPrismarine/issues/3769)), nor does a villager's trades.
+     * @javaSee AbstractContainerMenu.sendAllDataToRemote
      */
     public async openContainer(
         window: OpenBlockContainer,
         contents: readonly (Item | null)[],
-        inventory: ShownInventory
+        inventory: ShownInventory,
+        properties: ReadonlyMap<number, number> = new Map()
     ): Promise<void> {
         const screen = javaScreenOf(window.identifier, window.screen, contents.length);
         if (screen === undefined) return;
@@ -1294,6 +1297,7 @@ export class JavaPresenter implements SessionPresenter {
         this.openScreen = { window: window.windowId, size: slots.length, screen: window.screen };
         this.send(OpenScreen, { window: window.windowId, menu: screen.menu, title: { translate: screen.title } });
         this.showScreen(window.windowId, slots.map(shownStackOf), inventory, null);
+        if (properties.size > 0) await this.showContainerData(window, properties);
     }
 
     /**

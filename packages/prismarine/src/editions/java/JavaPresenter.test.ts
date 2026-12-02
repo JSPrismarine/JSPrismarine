@@ -222,6 +222,34 @@ describe('JavaPresenter', () => {
             ]);
         });
 
+        it("sends a station's properties after the screen's slots when it opens", async () => {
+            const { sent, java } = presenter();
+            const stand = { ...chest, identifier: 'minecraft:brewing_stand', screen: WindowTypes.BREWING_STAND };
+
+            await java.openContainer(
+                stand,
+                [null, null, null, null, null],
+                inventory,
+                new Map([
+                    [0, 0],
+                    [1, 20],
+                    [2, 20]
+                ])
+            );
+
+            const content = sent.findIndex(({ name }) => name === 'Set Container Content');
+            const data = sent.flatMap(({ value }, index) =>
+                index > content && isRecord(value) && 'property' in value ? [[value.property, value.value]] : []
+            );
+            expect(content).toBeGreaterThan(-1);
+            expect(data).toEqual([
+                [0, 0],
+                [1, 20],
+                [3, 20],
+                [2, 400]
+            ]);
+        });
+
         it('opens nothing for a screen a Java client is not shown yet', async () => {
             const { sent, java } = presenter();
 
