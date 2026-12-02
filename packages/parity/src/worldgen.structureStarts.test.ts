@@ -73,15 +73,24 @@ describeFamily(
             }
         }, TIMEOUT);
 
+        /**
+         * Whether the server starts the structure in the chunk. A start is listed for the chunks
+         * its pieces reach, and a turned ruined portal can reach only the chunk beside its own, so
+         * the chunks around it are asked too.
+         */
         const startsHere = (chunk: StructureChunk): boolean =>
-            generator
-                .structureStartsAt(chunk.chunkX, chunk.chunkZ, seed)
-                .some(
-                    (start) =>
-                        start.structure === chunk.structure &&
-                        start.chunkX === chunk.chunkX &&
-                        start.chunkZ === chunk.chunkZ
-                );
+            [-1, 0, 1].some((dx) =>
+                [-1, 0, 1].some((dz) =>
+                    generator
+                        .structureStartsAt(chunk.chunkX + dx, chunk.chunkZ + dz, seed)
+                        .some(
+                            (start) =>
+                                start.structure === chunk.structure &&
+                                start.chunkX === chunk.chunkX &&
+                                start.chunkZ === chunk.chunkZ
+                        )
+                )
+            );
 
         /**
          * Whether a stronghold row differs only where the biome search moved the ring position: the
