@@ -249,6 +249,24 @@ describe('the damage pipeline', () => {
         expect(sensing.instance.hasComponent('minecraft:is_shaking')).toBe(true);
     });
 
+    describe('a hurt mob', () => {
+        it('counts as hurt for 10 ticks after any blow that took health, recorded or not', () => {
+            const world = new TestEntityWorld({ gameTime: 100 });
+            const { runtime } = entityFixture(world);
+            const cow = runtime.spawn('minecraft:cow', GROUND);
+            if (cow === undefined) throw new Error('the fixture declares no minecraft:cow');
+            expect(runtime.wasHurtRecently(cow)).toBe(false);
+
+            // A component's damage leaves no combat record, and still hurts.
+            runtime.damage(blow(cow.id, 1, { source: { route: 'component', remembered: false } }));
+            expect(runtime.wasHurtRecently(cow)).toBe(true);
+            world.advance(9);
+            expect(runtime.wasHurtRecently(cow)).toBe(true);
+            world.advance(1);
+            expect(runtime.wasHurtRecently(cow)).toBe(false);
+        });
+    });
+
     describe('a death', () => {
         it('runs in the commit, and removes the entity with one membership entry once its death is over', () => {
             const { runtime, removed } = entityFixture();

@@ -51,7 +51,7 @@ import {
     VillagerBabiesSensor,
     VillagerHostilesSensor
 } from '../sensing/sensors.js';
-import type { BlockPos, BrainContext, BrainEntity, BrainMob, BrainWorld, VillagerRaidEffect } from '../world.js';
+import type { BlockPos, BrainContext, BrainEntity, BrainMob, BrainWorld, Vec3, VillagerRaidEffect } from '../world.js';
 import {
     blockContaining,
     blockKey,
@@ -1148,7 +1148,7 @@ export function corePackage(profession: VillagerProfession, speedModifier: numbe
         [0, validateNearbyPoi(profession.acquirableJobSite, MemoryModuleTypes.POTENTIAL_JOB_SITE)],
         [1, moveToTargetSink()],
         [2, poiCompetitorScan()],
-        [3, timedState('LookAndFollowTradingPlayerSink', 1)],
+        [3, lookAndFollowTradingPlayerSink(speedModifier)],
         [5, goToWantedItem(speedModifier, false, 4)],
         [
             6,
@@ -1221,7 +1221,7 @@ export function workPackage(profession: VillagerProfession, speedModifier: numbe
                 [workAtPoi(), 7],
                 [strollAroundPoi(MemoryModuleTypes.JOB_SITE, VILLAGER.strollSpeedModifier, 4), 2],
                 [strollToPoi(MemoryModuleTypes.JOB_SITE, VILLAGER.strollSpeedModifier, 1, 10), 5],
-                [timedState('StrollToPoiList', 1), 5],
+                [strollToPoiList(speedModifier, 1, 6), 5],
                 [farmTask('HarvestFarmland', 'harvest_farmland', isFarmer), isFarmer ? 2 : 5],
                 [farmTask('UseBonemeal', 'use_bonemeal', isFarmer), isFarmer ? 4 : 7]
             ])
@@ -1341,31 +1341,67 @@ const isVillagePoi = (type: string): boolean =>
     type === 'minecraft:home' || type === 'minecraft:meeting' || JOB_SITE_POI_TYPES.includes(type);
 
 /**
- * The farthest a block can be from a block in a chunk section next to its own: three axes of 32
- * blocks, rounded up.
+ * Java's `PoiManager.MAX_VILLAGE_DISTANCE`: the farthest, in chunk sections, `sectionsToVillage`
+ * counts. A section farther from every village than this reads one more, 7.
+ * @javaSource PoiManager.MAX_VILLAGE_DISTANCE
  */
-const NEIGHBOR_SECTION_REACH = Math.ceil(Math.sqrt(3) * 32);
+const MAX_VILLAGE_DISTANCE = 6;
 
-/** The chunk section a block lies in, on one axis. */
-const sectionOf = (coordinate: number): number => coordinate >> 4;
+/** A chunk section, by its coordinates. */
+interface SectionPos {
+    readonly x: number;
+    readonly y: number;
+    readonly z: number;
+}
+
+/** The chunk section a block lies in. */
+const sectionOf = ({ x, y, z }: BlockPos): SectionPos => ({ x: x >> 4, y: y >> 4, z: z >> 4 });
+
+/**
+ * The block radius to search for points of interest so that every block in a chunk section up to
+ * `sections` away from a block's own falls inside it: `sections + 1` sections along each axis,
+ * since {@link BrainWorld.pointsOfInterest} bounds each axis by the radius.
+ */
+const reachOfSections = (sections: number): number => (sections + 1) * 16;
+
+/** The chunk sections holding a village point of interest within `radius` blocks of `center`. */
+function villageSections(world: BrainWorld, center: BlockPos, radius: number): readonly SectionPos[] {
+    const sections = new Map<string, SectionPos>();
+    for (const poi of world.pointsOfInterest(center, radius, isVillagePoi)) {
+        const section = sectionOf(poi.pos);
+        sections.set(blockKey(section), section);
+    }
+    return [...sections.values()];
+}
+
+/**
+ * Java's `PoiManager.sectionsToVillage` over the village sections found around: how many chunk
+ * sections lie between a block's section and the nearest one holding a village point of
+ * interest, counting each of the 26 neighbors as one step, and 7 for none within six.
+ *
+ * Java keeps the number in a section tracker that it updates as points of interest come and go;
+ * this measures it from the sections themselves, which is the level the tracker settles on.
+ * @javaSee PoiManager.sectionsToVillage
+ * @javaSee PoiManager$DistanceTracker.getLevelFromSource
+ */
+function sectionsAway(sections: readonly SectionPos[], pos: BlockPos): number {
+    const at = sectionOf(pos);
+    let nearest = MAX_VILLAGE_DISTANCE + 1;
+    for (const section of sections) {
+        const steps = Math.max(Math.abs(section.x - at.x), Math.abs(section.y - at.y), Math.abs(section.z - at.z));
+        if (steps < nearest) nearest = steps;
+    }
+    return nearest;
+}
 
 /**
  * Java's `ServerLevel.isVillage(BlockPos)`: whether a village point of interest lies in the
- * position's chunk section or one of the 26 around it. Java keeps each section's distance to the
- * nearest village in `PoiManager`'s section tracker and asks for one or less; this finds the same
- * sections from the points of interest themselves.
+ * position's chunk section or one of the 26 around it, which is `sectionsToVillage` of one or
+ * less.
  * @javaSee ServerLevel.isVillage(Lnet/minecraft/core/BlockPos;)Z
- * @javaSee PoiManager.sectionsToVillage
  */
 export function isVillage(world: BrainWorld, pos: BlockPos): boolean {
-    return world
-        .pointsOfInterest(pos, NEIGHBOR_SECTION_REACH, isVillagePoi)
-        .some(
-            (poi) =>
-                Math.abs(sectionOf(poi.pos.x) - sectionOf(pos.x)) <= 1 &&
-                Math.abs(sectionOf(poi.pos.y) - sectionOf(pos.y)) <= 1 &&
-                Math.abs(sectionOf(poi.pos.z) - sectionOf(pos.z)) <= 1
-        );
+    return sectionsAway(villageSections(world, pos, reachOfSections(1)), pos) <= 1;
 }
 
 /** The numbers `PlayTagWithOtherKids` works to. */
@@ -1491,6 +1527,162 @@ export function socializeAtBell(): OneShot {
         });
 }
 
+/** The numbers `LookAndFollowTradingPlayerSink` works to. */
+const FOLLOW_TRADING_PLAYER = {
+    /** The farthest, squared, the player may stand. */
+    maxDistSqr: 16,
+    /** How close the villager walks up to the player. */
+    closeEnough: 2
+} as const;
+
+/**
+ * Java's `LookAndFollowTradingPlayerSink`: while a player has its trade screen open, a villager
+ * looks at the player and walks up to within two blocks, until it is hurt, falls into water or the
+ * player steps more than four blocks off, and then forgets where it was walking and looking.
+ * @javaSource LookAndFollowTradingPlayerSink.checkExtraStartConditions
+ * @javaSource LookAndFollowTradingPlayerSink.start
+ * @javaSource LookAndFollowTradingPlayerSink.stop
+ */
+export function lookAndFollowTradingPlayerSink(speedModifier: number): BehaviorControl {
+    const tradingPlayer = ({ body }: BrainContext): BrainEntity | undefined => {
+        const player = body.tradingPlayer?.();
+        if (
+            player === undefined ||
+            !body.alive ||
+            body.conditions.has(EntityCondition.IN_WATER) ||
+            body.wasHurtRecently?.() === true ||
+            distanceSquared(player.position, body.position) > FOLLOW_TRADING_PLAYER.maxDistSqr
+        ) {
+            return undefined;
+        }
+        return player;
+    };
+    const follow = (context: BrainContext): void => {
+        const player = tradingPlayer(context);
+        if (player === undefined) return;
+        const brain = context.body.brain;
+        brain.setMemory(
+            MemoryModuleTypes.WALK_TARGET,
+            walkTarget(entityTracker(player), speedModifier, FOLLOW_TRADING_PLAYER.closeEnough)
+        );
+        brain.setMemory(MemoryModuleTypes.LOOK_TARGET, entityTracker(player));
+    };
+    return new Behavior(
+        'LookAndFollowTradingPlayerSink',
+        conditions([MemoryModuleTypes.WALK_TARGET, 'registered'], [MemoryModuleTypes.LOOK_TARGET, 'registered']),
+        {
+            checkExtraStartConditions: (context) => tradingPlayer(context) !== undefined,
+            canStillUse: (context) => tradingPlayer(context) !== undefined,
+            start: follow,
+            tick: follow,
+            stop: ({ body }) => {
+                body.brain.eraseMemory(MemoryModuleTypes.WALK_TARGET);
+                body.brain.eraseMemory(MemoryModuleTypes.LOOK_TARGET);
+            }
+        },
+        // Java's `Integer.MAX_VALUE`: it runs for as long as the trade lasts.
+        { minDuration: 2_147_483_647 }
+    );
+}
+
+/** The ticks `StrollToPoiList` waits between strolls. */
+const STROLL_TO_POI_LIST_INTERVAL = 100;
+
+/**
+ * Java's `StrollToPoiList`: while a villager works within `maxDistance` blocks of its job site, it
+ * walks to one of the blocks its job site needs nearby, such as a farmer's farmland, picked at
+ * random from what its {@link SecondaryPoiSensor} found, at most once every 100 ticks.
+ * @javaSource StrollToPoiList.create
+ */
+export function strollToPoiList(speedModifier: number, closeEnough: number, maxDistance: number): OneShot {
+    let nextOkStartTime = 0;
+    return behavior('StrollToPoiList')
+        .registered(MemoryModuleTypes.WALK_TARGET)
+        .present(MemoryModuleTypes.SECONDARY_JOB_SITE)
+        .present(MemoryModuleTypes.JOB_SITE)
+        .build((context, walk, list, jobSite) => {
+            const { world, body } = context;
+            const sites = list.get();
+            if (sites.length === 0) return false;
+            const target = sites[world.randomInt(sites.length)];
+            const site = jobSite.get();
+            if (
+                target === undefined ||
+                target.dimension !== world.dimension ||
+                !closerToCenterThan(site.pos, body.position, maxDistance)
+            ) {
+                return false;
+            }
+            const now = world.gameTime();
+            if (now > nextOkStartTime) {
+                walk.set(walkTarget(blockPosTracker(target.pos), speedModifier, closeEnough));
+                nextOkStartTime = now + STROLL_TO_POI_LIST_INTERVAL;
+            }
+            return true;
+        });
+}
+
+/** The numbers `GoToClosestVillage` works to. */
+const GO_TO_CLOSEST_VILLAGE = {
+    /** Spots drawn, at most, for one nearer the village. */
+    attempts: 5,
+    /** `LandRandomPos.getPos(mob, 15, 7, …)`. */
+    xzRange: 15,
+    yRange: 7,
+    /** The candidates `RandomPos.generateRandomPos` scores for each spot. */
+    candidates: 10
+} as const;
+
+/**
+ * Java's `GoToClosestVillage`: a villager resting outside every village walks toward the nearest
+ * one. Of five spots drawn up to 15 blocks off, each the best of ten by how few chunk sections it
+ * lies from a village, it walks to the first that lies nearer than it stands, or else to the last
+ * that lies as near.
+ *
+ * Java draws each spot's ten candidates inside `LandRandomPos` and scores them there; this draws
+ * the ten from {@link BrainWorld.randomPos} and scores them itself.
+ * @javaSource GoToClosestVillage.create
+ */
+export function goToClosestVillage(speedModifier: number, closeEnough: number): OneShot {
+    return behavior('GoToClosestVillage')
+        .absent(MemoryModuleTypes.WALK_TARGET)
+        .build((context, walk) => {
+            const { world, body } = context;
+            const at = blockContaining(body.position);
+            // One search covers every candidate: up to 15 blocks off, then six sections on.
+            const sections = villageSections(
+                world,
+                at,
+                GO_TO_CLOSEST_VILLAGE.xzRange + reachOfSections(MAX_VILLAGE_DISTANCE)
+            );
+            const away = (pos: Vec3): number => sectionsAway(sections, blockContaining(pos));
+            const here = away(body.position);
+            // Already in a village: `ServerLevel.isVillage`.
+            if (here <= 1) return false;
+            let chosen: Vec3 | undefined;
+            for (let attempt = 0; attempt < GO_TO_CLOSEST_VILLAGE.attempts; attempt++) {
+                let spot: Vec3 | undefined;
+                for (let candidate = 0; candidate < GO_TO_CLOSEST_VILLAGE.candidates; candidate++) {
+                    const drawn = world.randomPos(body, {
+                        xzRange: GO_TO_CLOSEST_VILLAGE.xzRange,
+                        yRange: GO_TO_CLOSEST_VILLAGE.yRange,
+                        medium: 'land'
+                    });
+                    if (drawn !== undefined && (spot === undefined || away(drawn) < away(spot))) spot = drawn;
+                }
+                if (spot === undefined) continue;
+                const there = away(spot);
+                if (there < here) {
+                    chosen = spot;
+                    break;
+                }
+                if (there === here) chosen = spot;
+            }
+            if (chosen !== undefined) walk.set(walkTarget(chosen, speedModifier, closeEnough));
+            return true;
+        });
+}
+
 /** Java's `getPlayPackage`, the baby villager's whole day. */
 export function playPackage(speedModifier: number): readonly PrioritizedBehavior[] {
     return [
@@ -1527,7 +1719,7 @@ export function restPackage(speedModifier: number): readonly PrioritizedBehavior
                 [
                     [setClosestHomeAsWalkTarget(speedModifier), 1],
                     [randomStroll(speedModifier), 4],
-                    [timedState('GoToClosestVillage', 1), 2],
+                    [goToClosestVillage(speedModifier, 4), 2],
                     [new DoNothing(20, 40), 2]
                 ],
                 new Map([[MemoryModuleTypes.HOME, 'value_absent']])

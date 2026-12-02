@@ -338,7 +338,10 @@ export class PointsOfInterest {
             ) {
                 for (const identifier of markers) {
                     for (const cell of this.markerCells(chunkX, chunkZ, origin.y, navigation).get(identifier) ?? []) {
-                        if (Math.max(Math.abs(cell.x - origin.x), Math.abs(cell.z - origin.z)) <= lastRing) {
+                        if (
+                            Math.abs(cell.y - origin.y) <= SEARCH_HEIGHT &&
+                            Math.max(Math.abs(cell.x - origin.x), Math.abs(cell.z - origin.z)) <= lastRing
+                        ) {
                             found.push({ ...cell });
                         }
                     }
@@ -449,6 +452,7 @@ export class PointsOfInterest {
             for (let chunkZ = minChunkZ; chunkZ <= maxChunkZ; chunkZ += 1) {
                 for (const identifier of markers) {
                     for (const cell of this.markerCells(chunkX, chunkZ, origin.y, navigation).get(identifier) ?? []) {
+                        if (Math.abs(cell.y - origin.y) > SEARCH_HEIGHT) continue;
                         const dx = cell.x - origin.x;
                         const dz = cell.z - origin.z;
                         const ring = Math.max(Math.abs(dx), Math.abs(dz));
@@ -471,25 +475,40 @@ export class PointsOfInterest {
         return best === undefined ? undefined : { x: best.cell.x + 0.5, y: best.cell.y + 1, z: best.cell.z + 0.5 };
     }
 
+    /**
+     * The markers in one chunk around a height: every marker in a band from {@link SEARCH_HEIGHT}
+     * below the height's chunk section to as far above it, which the caller narrows to
+     * {@link SEARCH_HEIGHT} of its own height.
+     *
+     * Bands are kept by section rather than by exact height, so searches from anywhere in one
+     * section share them: a wide search, such as a villager looking for the nearest village,
+     * reads a few hundred chunks, and bands kept by height let two searches at different heights
+     * push each other's out of the cache.
+     */
     private markerCells(
         chunkX: number,
         chunkZ: number,
         centerY: number,
         navigation: PoiNavigation
     ): ReadonlyMap<string, readonly EntityPosition[]> {
-        const key = `${chunkX},${chunkZ},${centerY}`;
+        const sectionY = centerY >> 4;
+        const key = `${chunkX},${chunkZ},${sectionY}`;
         const writes = this.writesIn(chunkX, chunkZ);
         const cached = this.markerChunkBands.get(key);
         if (cached !== undefined && cached.writes === writes) return cached.cells;
 
-        if (this.markerChunkBands.size >= MAX_CACHED_MARKER_BANDS) this.markerChunkBands.clear();
+        // The oldest band goes first, so one wide search does not empty the cache for the rest.
+        if (this.markerChunkBands.size >= MAX_CACHED_MARKER_BANDS) {
+            const [oldest] = this.markerChunkBands.keys();
+            if (oldest !== undefined) this.markerChunkBands.delete(oldest);
+        }
 
         const cells = new Map<string, EntityPosition[]>();
         const firstX = chunkX * 16;
         const firstZ = chunkZ * 16;
         for (let x = firstX; x < firstX + 16; x += 1) {
             for (let z = firstZ; z < firstZ + 16; z += 1) {
-                for (let y = centerY - SEARCH_HEIGHT; y <= centerY + SEARCH_HEIGHT; y += 1) {
+                for (let y = sectionY * 16 - SEARCH_HEIGHT; y < (sectionY + 1) * 16 + SEARCH_HEIGHT; y += 1) {
                     const position = { x, y, z };
                     const identifier = navigation.blockAt(position);
                     if (identifier === undefined || !POI_MARKER_BLOCKS.has(identifier)) continue;

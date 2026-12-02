@@ -197,6 +197,10 @@ export class TestMob extends TestEntity implements BrainMob {
     /** Every `playSound` call, in order. */
     public readonly sounds: string[] = [];
     public jumps = 0;
+    /** What `tradingPlayer` answers. */
+    public tradingWith: BrainEntity | undefined = undefined;
+    /** What `wasHurtRecently` answers. */
+    public hurtRecently = false;
 
     private attached: Brain | undefined;
     private readonly attributes: Record<string, number>;
@@ -245,6 +249,16 @@ export class TestMob extends TestEntity implements BrainMob {
     /** Records the call in `looks`. The double has no facing of its own. */
     public lookAt(position: Vec3): void {
         this.looks.push(position);
+    }
+
+    /** The player a test put in `tradingWith`. */
+    public tradingPlayer(): BrainEntity | undefined {
+        return this.tradingWith;
+    }
+
+    /** What a test put in `hurtRecently`. */
+    public wasHurtRecently(): boolean {
+        return this.hurtRecently;
     }
 
     /** Counts the call in `jumps`. */

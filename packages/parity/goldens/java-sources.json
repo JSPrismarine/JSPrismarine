@@ -529,6 +529,7 @@
         "Goal.reducedTickDelay": "net/minecraft/world/entity/ai/goal/Goal.reducedTickDelay(I)I",
         "GoatAi.initMemories": "net/minecraft/world/entity/animal/goat/GoatAi.initMemories(Lnet/minecraft/world/entity/animal/goat/Goat;Lnet/minecraft/util/RandomSource;)V",
         "GolemSensor.GOLEM_SCAN_RATE": "net/minecraft/world/entity/ai/sensing/GolemSensor.GOLEM_SCAN_RATE",
+        "GoToClosestVillage.create": "net/minecraft/world/entity/ai/behavior/GoToClosestVillage.create(FI)Lnet/minecraft/world/entity/ai/behavior/BehaviorControl;",
         "GoToPotentialJobSite.checkExtraStartConditions": "net/minecraft/world/entity/ai/behavior/GoToPotentialJobSite.checkExtraStartConditions(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/npc/villager/Villager;)Z",
         "GoToPotentialJobSite.stop": "net/minecraft/world/entity/ai/behavior/GoToPotentialJobSite.stop(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/npc/villager/Villager;J)V",
         "GoToPotentialJobSite.tick": "net/minecraft/world/entity/ai/behavior/GoToPotentialJobSite.tick(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/npc/villager/Villager;J)V",
@@ -674,6 +675,9 @@
         "Llama.handleEating": "net/minecraft/world/entity/animal/equine/Llama.handleEating(Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/item/ItemStack;)Z",
         "LlamaSpit.tick": "net/minecraft/world/entity/projectile/LlamaSpit.tick()V",
         "LocateCommand.MAX_STRUCTURE_SEARCH_RADIUS": "net/minecraft/server/commands/LocateCommand.MAX_STRUCTURE_SEARCH_RADIUS",
+        "LookAndFollowTradingPlayerSink.checkExtraStartConditions": "net/minecraft/world/entity/ai/behavior/LookAndFollowTradingPlayerSink.checkExtraStartConditions(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/npc/villager/Villager;)Z",
+        "LookAndFollowTradingPlayerSink.start": "net/minecraft/world/entity/ai/behavior/LookAndFollowTradingPlayerSink.start(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/npc/villager/Villager;J)V",
+        "LookAndFollowTradingPlayerSink.stop": "net/minecraft/world/entity/ai/behavior/LookAndFollowTradingPlayerSink.stop(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/npc/villager/Villager;J)V",
         "LookAtPlayerGoal.canContinueToUse": "net/minecraft/world/entity/ai/goal/LookAtPlayerGoal.canContinueToUse()Z",
         "LookAtPlayerGoal.DEFAULT_PROBABILITY": "net/minecraft/world/entity/ai/goal/LookAtPlayerGoal.DEFAULT_PROBABILITY",
         "LookAtPlayerGoal.start": "net/minecraft/world/entity/ai/goal/LookAtPlayerGoal.start()V",
@@ -848,6 +852,7 @@
         "PoiCompetitorScan.competesForSameJobsite": "net/minecraft/world/entity/ai/behavior/PoiCompetitorScan.competesForSameJobsite(Lnet/minecraft/core/GlobalPos;Lnet/minecraft/core/Holder;Lnet/minecraft/world/entity/npc/villager/Villager;)Z",
         "PoiCompetitorScan.create": "net/minecraft/world/entity/ai/behavior/PoiCompetitorScan.create()Lnet/minecraft/world/entity/ai/behavior/BehaviorControl;",
         "PoiCompetitorScan.selectWinner": "net/minecraft/world/entity/ai/behavior/PoiCompetitorScan.selectWinner(Lnet/minecraft/world/entity/npc/villager/Villager;Lnet/minecraft/world/entity/npc/villager/Villager;)Lnet/minecraft/world/entity/npc/villager/Villager;",
+        "PoiManager.MAX_VILLAGE_DISTANCE": "net/minecraft/world/entity/ai/village/poi/PoiManager.MAX_VILLAGE_DISTANCE",
         "PointedDripstoneBlock.blocksStalagmiteScan": "net/minecraft/world/level/block/PointedDripstoneBlock.blocksStalagmiteScan(Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;)Z",
         "PointedDripstoneBlock.canDripThrough": "net/minecraft/world/level/block/PointedDripstoneBlock.canDripThrough(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;)Z",
         "PointedDripstoneBlock.canGrow": "net/minecraft/world/level/block/PointedDripstoneBlock.canGrow(Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;)Z",
@@ -1092,6 +1097,7 @@
         "Strider$StriderGoToLavaGoal.shouldRecalculatePath": "net/minecraft/world/entity/monster/Strider$StriderGoToLavaGoal.shouldRecalculatePath()Z",
         "StringUtil.isAllowedChatCharacter": "net/minecraft/util/StringUtil.isAllowedChatCharacter(I)Z",
         "StrollAroundPoi.MIN_TIME_BETWEEN_STROLLS": "net/minecraft/world/entity/ai/behavior/StrollAroundPoi.MIN_TIME_BETWEEN_STROLLS",
+        "StrollToPoiList.create": "net/minecraft/world/entity/ai/behavior/StrollToPoiList.create(Lnet/minecraft/world/entity/ai/memory/MemoryModuleType;FIILnet/minecraft/world/entity/ai/memory/MemoryModuleType;)Lnet/minecraft/world/entity/ai/behavior/BehaviorControl;",
         "StrongholdPieces$FillerCorridor.findPieceBox": "net/minecraft/world/level/levelgen/structure/structures/StrongholdPieces$FillerCorridor.findPieceBox(Lnet/minecraft/world/level/levelgen/structure/pieces/StructurePiecesBuilder;Lnet/minecraft/util/RandomSource;IIILnet/minecraft/core/Direction;)Lnet/minecraft/world/level/levelgen/structure/BoundingBox;",
         "Structure.getLowestY(Lnet/minecraft/world/level/levelgen/structure/Structure$GenerationContext;IIII)I": "net/minecraft/world/level/levelgen/structure/Structure.getLowestY(Lnet/minecraft/world/level/levelgen/structure/Structure$GenerationContext;IIII)I",
         "Structure$GenerationStub.getPiecesBuilder": "net/minecraft/world/level/levelgen/structure/Structure$GenerationStub.getPiecesBuilder()Lnet/minecraft/world/level/levelgen/structure/pieces/StructurePiecesBuilder;",
@@ -2320,6 +2326,9 @@
             "26.3": "sha256:08409d11c24995556d26b07983d3e5671030d843fda618ec4d57a2f498700765",
             "26.4-pre-1": "sha256:08409d11c24995556d26b07983d3e5671030d843fda618ec4d57a2f498700765"
         },
+        "net/minecraft/world/entity/ai/behavior/GoToClosestVillage.create(FI)Lnet/minecraft/world/entity/ai/behavior/BehaviorControl;": {
+            "26.3": "sha256:414541c7c3c95598f8b7d03331eb74fcb471bee35a52fc4d2094c3084ab35165"
+        },
         "net/minecraft/world/entity/ai/behavior/GoToPotentialJobSite.checkExtraStartConditions(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/npc/villager/Villager;)Z": {
             "26.3": "sha256:90b64d837b2e15e9e14deaa8c3ed687f7248bf53e82514944d4d874cae176093"
         },
@@ -2343,6 +2352,15 @@
         },
         "net/minecraft/world/entity/ai/behavior/JumpOnBed.tick(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/Mob;J)V": {
             "26.3": "sha256:727abc0ecff41db3d9be79f13c29333d61d3c4b1f90f15c0142cb7fa4a6ef033"
+        },
+        "net/minecraft/world/entity/ai/behavior/LookAndFollowTradingPlayerSink.checkExtraStartConditions(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/npc/villager/Villager;)Z": {
+            "26.3": "sha256:0da6d3e5bfc2a13759d41a9878c9fd13187ed18a81c641f8adc382d12af28829"
+        },
+        "net/minecraft/world/entity/ai/behavior/LookAndFollowTradingPlayerSink.start(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/npc/villager/Villager;J)V": {
+            "26.3": "sha256:7fb5ba9825407b88b7754a85ca79fa376b8429de7cd8bdf178d1e2c099a2b7bb"
+        },
+        "net/minecraft/world/entity/ai/behavior/LookAndFollowTradingPlayerSink.stop(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/npc/villager/Villager;J)V": {
+            "26.3": "sha256:ed06c326224129ca0cfe7942598a5584eacae2a3014007c6b13af94d788b4e3f"
         },
         "net/minecraft/world/entity/ai/behavior/MoveToSkySeeingSpot.hasNoBlocksAbove(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/core/BlockPos;)Z": {
             "26.3": "sha256:ed5b284702b2efce89b0552913b98d117473f8d40893e2a93468ee72d1ba63f4"
@@ -2433,6 +2451,9 @@
         "net/minecraft/world/entity/ai/behavior/StrollAroundPoi.MIN_TIME_BETWEEN_STROLLS": {
             "26.3": "sha256:82e761cce8865830b376523cfcc80f5aaf09fdc3c1bca8239936a1a8b7cee917",
             "26.4-pre-1": "sha256:82e761cce8865830b376523cfcc80f5aaf09fdc3c1bca8239936a1a8b7cee917"
+        },
+        "net/minecraft/world/entity/ai/behavior/StrollToPoiList.create(Lnet/minecraft/world/entity/ai/memory/MemoryModuleType;FIILnet/minecraft/world/entity/ai/memory/MemoryModuleType;)Lnet/minecraft/world/entity/ai/behavior/BehaviorControl;": {
+            "26.3": "sha256:6560d77af99d8b44b557d13b1ce26ea8ddc5ab6cb1445690db96c7b35a3701d0"
         },
         "net/minecraft/world/entity/ai/behavior/TriggerGate.triggerGate(Ljava/util/List;Lnet/minecraft/world/entity/ai/behavior/GateBehavior$OrderPolicy;Lnet/minecraft/world/entity/ai/behavior/GateBehavior$RunningPolicy;)Lnet/minecraft/world/entity/ai/behavior/OneShot;": {
             "26.3": "sha256:d28796487697eb7f7dd6e7c13dce3a7f56ffd136bd5eb77239f33b15c32395f8",
@@ -2649,6 +2670,9 @@
         "net/minecraft/world/entity/ai/sensing/TemptingSensor.forAnimal()Lnet/minecraft/world/entity/ai/sensing/TemptingSensor;": {
             "26.3": "sha256:f1f93d1f49736ee94f679cf60e59c65bea1ad808645d5334616b33ce2433e6d8",
             "26.4-pre-1": "sha256:f1f93d1f49736ee94f679cf60e59c65bea1ad808645d5334616b33ce2433e6d8"
+        },
+        "net/minecraft/world/entity/ai/village/poi/PoiManager.MAX_VILLAGE_DISTANCE": {
+            "26.3": "sha256:f8160e6825c52d8bd50dc4d7829f0d696b2eeae6e86ad0008248a871fc2ae268"
         },
         "net/minecraft/world/entity/ai/village/poi/PoiTypes.HOME": {
             "26.3": "sha256:c8d9b13f585770ffb192276c617d478425a1c2c1c0743a3a4d01dd0d238a8ec7"

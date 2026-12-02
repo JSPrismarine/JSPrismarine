@@ -304,6 +304,16 @@ export interface BrainMob extends BrainEntity {
     startSleeping(bed: BlockPos): boolean;
     /** Java's `LivingEntity::stopSleeping`: frees the bed and stands the mob up beside it. */
     stopSleeping(): void;
+    /**
+     * Java's `AbstractVillager::getTradingPlayer`: the player with this mob's trade screen open. A
+     * host that has no trading leaves it out, and the mob trades with nobody.
+     */
+    tradingPlayer?(): BrainEntity | undefined;
+    /**
+     * Java's `LivingEntity::wasHurtRecently`: whether a blow landed on the mob in the last 10
+     * ticks, while its `hurtTime` counts down. A host that cannot tell leaves it out.
+     */
+    wasHurtRecently?(): boolean;
 }
 
 /**
@@ -409,7 +419,13 @@ export interface BrainWorld {
     isVillagerSleepingIn(pos: BlockPos): boolean;
     /** A reachable position matching the request, or `undefined` when the draw found none. */
     randomPos(body: BrainEntity, request: RandomPosRequest): Vec3 | undefined;
-    /** Java's `PoiManager::findAll`: points of interest of a type within `radius` of `center`. */
+    /**
+     * Java's `PoiManager::findAll`: points of interest of a type within `radius` of `center`.
+     *
+     * The radius bounds each axis on its own rather than the straight-line distance, so a point
+     * `radius` blocks off along two axes at once still counts. A caller that needs Java's sphere
+     * measures the distance itself.
+     */
     pointsOfInterest(center: BlockPos, radius: number, type: (type: string) => boolean): readonly PoiRecord[];
     /** Takes a ticket on a point of interest; false when it had no space left. */
     claimPoi(pos: BlockPos, claimant: BrainEntity): boolean;

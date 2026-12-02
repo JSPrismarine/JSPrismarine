@@ -2,12 +2,15 @@ import type { EntityPosition } from '@jsprismarine/entities';
 import { MemoryModuleTypes } from '@jsprismarine/entity-brains';
 import { visibleEntities } from '@jsprismarine/entity-brains/memory';
 import {
+    goToClosestVillage,
     jumpOnBed,
+    lookAndFollowTradingPlayerSink,
     meetPackage,
     playTagWithOtherKids,
     poiCompetitorScan,
     setClosestHomeAsWalkTarget,
-    socializeAtBell
+    socializeAtBell,
+    strollToPoiList
 } from '@jsprismarine/entity-brains/mobs/villager';
 import { isBedOccupied } from '@jsprismarine/prismarine/entity/data/bedSleep';
 import { brainMobOf } from '@jsprismarine/prismarine/entity/data/brainWorld';
@@ -18,6 +21,9 @@ import { javaBrainActivities } from './javaEntityCode.ts';
 import { SANDBOX_ORIGIN, inSandbox } from './sandbox.ts';
 import type { EntitySubject } from './subjects.ts';
 import { javaEntityIds, mappedEntity } from './subjects.ts';
+
+/** The id the trading row gives the player it puts in the world, clear of the server's own ids. */
+const TRADING_PLAYER = 990_201;
 
 /** The block a body stands in, from where it stands. */
 const blockOf = ({ x, y, z }: EntityPosition): EntityPosition => ({
@@ -398,6 +404,123 @@ export const brainScenarios: readonly BehaviorScenario<EntitySubject>[] = [
                 world.advance(81);
                 return strolls() ? undefined : 'the villager did not stroll again 181 ticks later';
             })
+    },
+    {
+        name: 'villager-follows-trading-player',
+        java: 'A villager trading with a player walks up to the player and looks at it, and stops once a blow lands on it.',
+        reference: 'Java LookAndFollowTradingPlayerSink, in VillagerGoalPackages.getCorePackage',
+        subjects: () => {
+            const villager = mappedEntity('minecraft:villager', 'core');
+            return villager === undefined ? [] : [villager];
+        },
+        idOf: (subject) => `${subject.javaId}/follows-trading-player`,
+        covers: (subject) => subject.javaId,
+        aspects: () => ['java-activity:core'],
+        run: (subject) =>
+            inSandbox(subject.bedrock, 'air', ({ stack, entity }) => {
+                const { runtime, world } = stack;
+                const brain = entity.brain;
+                if (brain === undefined) return 'the villager runs no brain';
+                runtime.setVillagerProfession(entity.body, 'minecraft:farmer');
+                const player = {
+                    id: TRADING_PLAYER,
+                    identifier: 'minecraft:player',
+                    position: { ...SANDBOX_ORIGIN, x: SANDBOX_ORIGIN.x + 3 }
+                };
+                world.players = [...world.players, player];
+                if (!runtime.beginTrade(entity.id, player.id)) return 'the villager would not trade';
+                const context = { world: runtime.brainWorld(), body: brainMobOf(entity, brain, runtime) };
+                const follow = lookAndFollowTradingPlayerSink(0.5);
+                const now = world.world.level.gameTime();
+                if (!follow.tryStart(context, now)) return 'the villager did not turn to its trading player';
+                if (brain.getMemory(MemoryModuleTypes.WALK_TARGET)?.target.entity?.id !== String(player.id))
+                    return 'the villager did not walk up to its trading player';
+                runtime.damage({
+                    target: entity.id,
+                    cause: 'entity_attack',
+                    amount: 1,
+                    source: { route: 'melee', graced: false, mitigated: false, bypassesGrace: true }
+                });
+                follow.tickOrStop(context, now + 1);
+                return follow.status === 'stopped' && !brain.hasMemoryValue(MemoryModuleTypes.LOOK_TARGET)
+                    ? undefined
+                    : 'the villager kept following its trading player after a blow';
+            })
+    },
+    {
+        name: 'villager-strolls-to-job-site-blocks',
+        java: 'A working farmer near its composter walks to farmland its job site needs.',
+        reference: 'Java StrollToPoiList, in VillagerGoalPackages.getWorkPackage',
+        subjects: () => {
+            const villager = mappedEntity('minecraft:villager', 'work');
+            return villager === undefined ? [] : [villager];
+        },
+        idOf: (subject) => `${subject.javaId}/strolls-to-job-site-blocks`,
+        covers: (subject) => subject.javaId,
+        aspects: () => ['java-activity:work'],
+        run: (subject) =>
+            inSandbox(subject.bedrock, 'air', ({ stack, entity }) => {
+                const { runtime, world } = stack;
+                const brain = entity.brain;
+                if (brain === undefined) return 'the villager runs no brain';
+                const origin = blockOf(SANDBOX_ORIGIN);
+                const dimension = world.world.level.dimension;
+                const farmland = { ...origin, x: origin.x + 3, y: origin.y - 1 };
+                brain.setMemory(MemoryModuleTypes.JOB_SITE, { dimension, pos: { ...origin, x: origin.x + 1 } });
+                brain.setMemory(MemoryModuleTypes.SECONDARY_JOB_SITE, [{ dimension, pos: farmland }]);
+                brain.eraseMemory(MemoryModuleTypes.WALK_TARGET);
+                const context = { world: runtime.brainWorld(), body: brainMobOf(entity, brain, runtime) };
+                strollToPoiList(0.5, 1, 6).trigger(context, world.world.level.gameTime());
+                const target = brain.getMemory(MemoryModuleTypes.WALK_TARGET)?.target.currentBlockPosition();
+                return target?.x === farmland.x && target.y === farmland.y && target.z === farmland.z
+                    ? undefined
+                    : 'the farmer did not walk to the farmland';
+            })
+    },
+    {
+        name: 'villager-goes-to-closest-village',
+        java: 'A homeless villager resting six chunk sections from a village walks toward it.',
+        reference: 'Java GoToClosestVillage, in VillagerGoalPackages.getRestPackage',
+        subjects: () => {
+            const villager = mappedEntity('minecraft:villager', 'rest');
+            return villager === undefined ? [] : [villager];
+        },
+        idOf: (subject) => `${subject.javaId}/goes-to-closest-village`,
+        covers: (subject) => subject.javaId,
+        aspects: () => ['java-activity:rest'],
+        run: (subject) =>
+            inSandbox(
+                subject.bedrock,
+                'air',
+                ({ stack, entity }) => {
+                    const { runtime, world } = stack;
+                    const brain = entity.brain;
+                    if (brain === undefined) return 'the villager runs no brain';
+                    const origin = blockOf(SANDBOX_ORIGIN);
+                    // A composter is a village point of interest; this one lies six sections east.
+                    const site = { ...origin, x: origin.x + 6 * 16 };
+                    world.setBlock(site, 'minecraft:composter');
+                    runtime.invalidateBlockCaches();
+                    try {
+                        const before = Math.abs(site.x - entity.position.x);
+                        const context = { world: runtime.brainWorld(), body: brainMobOf(entity, brain, runtime) };
+                        const go = goToClosestVillage(0.5, 4);
+                        // The spots drawn vary, so the row draws until one lies nearer, as the
+                        // villager would over the nights it spends outside.
+                        for (let attempt = 0; attempt < 20; attempt++) {
+                            brain.eraseMemory(MemoryModuleTypes.WALK_TARGET);
+                            go.trigger(context, world.world.level.gameTime());
+                            const to = brain.getMemory(MemoryModuleTypes.WALK_TARGET)?.target.currentPosition();
+                            if (to !== undefined && Math.abs(site.x - to.x) < before) return undefined;
+                        }
+                        return 'the villager never set off toward the village';
+                    } finally {
+                        world.setBlock(site, 'minecraft:air');
+                        runtime.invalidateBlockCaches();
+                    }
+                },
+                { stack: varyingRealStack() }
+            )
     },
     {
         name: 'villager-job-site-contest',
