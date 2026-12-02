@@ -427,7 +427,10 @@ export const blockPile = (stateProvider: BlockStateProvider): ConfiguredFeature 
         )) {
             const dx = origin.x - position.x;
             const dz = origin.z - position.z;
-            const withinBlob = dx * dx + dz * dz <= random.nextFloat() * 10 - random.nextFloat() * 6;
+            // Java works the threshold out in `float`. A sum that lands on the other side of it
+            // here skips or adds the 0.031 draw, and every block of the pile after it moves.
+            const threshold = Math.fround(Math.fround(random.nextFloat() * 10) - Math.fround(random.nextFloat() * 6));
+            const withinBlob = dx * dx + dz * dz <= threshold;
             if (withinBlob || random.nextFloat() < 0.031) {
                 if (!isEmptyBlock(world, position)) continue;
                 const under = below(position);
