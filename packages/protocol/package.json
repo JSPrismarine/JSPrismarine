@@ -551,6 +551,11 @@
                 "import": "./dist/bedrock/packet/ServerToClientHandshakePacket.js",
                 "module": "./dist/bedrock/packet/ServerToClientHandshakePacket.js"
             },
+            "./bedrock/packet/ServerboundCursorItemDragPacket": {
+                "types": "./dist/bedrock/packet/ServerboundCursorItemDragPacket.d.ts",
+                "import": "./dist/bedrock/packet/ServerboundCursorItemDragPacket.js",
+                "module": "./dist/bedrock/packet/ServerboundCursorItemDragPacket.js"
+            },
             "./bedrock/packet/ServerboundDiagnosticsPacket": {
                 "types": "./dist/bedrock/packet/ServerboundDiagnosticsPacket.d.ts",
                 "import": "./dist/bedrock/packet/ServerboundDiagnosticsPacket.js",
@@ -1583,6 +1588,10 @@
         "./bedrock/packet/ServerToClientHandshakePacket": {
             "jsprismarine:dist": "./dist/bedrock/packet/ServerToClientHandshakePacket.js",
             "default": "./src/bedrock/packet/ServerToClientHandshakePacket.ts"
+        },
+        "./bedrock/packet/ServerboundCursorItemDragPacket": {
+            "jsprismarine:dist": "./dist/bedrock/packet/ServerboundCursorItemDragPacket.js",
+            "default": "./src/bedrock/packet/ServerboundCursorItemDragPacket.ts"
         },
         "./bedrock/packet/ServerboundDiagnosticsPacket": {
             "jsprismarine:dist": "./dist/bedrock/packet/ServerboundDiagnosticsPacket.js",
