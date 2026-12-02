@@ -235,8 +235,12 @@ export const uuid: WireType<string> = custom<string>(
     (s) => hyphenatedUuid(s.read(16).toString('hex'))
 );
 
-/** Text a Java client shows: plain text, or a translation key with its arguments. */
-export type JavaText = string | { readonly translate: string; readonly with?: readonly JavaText[] };
+/**
+ * Text a Java client shows: plain text, or a translation key with its arguments and the text a
+ * client that lacks the key formats instead.
+ */
+export type JavaText =
+    string | { readonly translate: string; readonly with?: readonly JavaText[]; readonly fallback?: string };
 
 /** NBT's tag ids, for the text components a packet carries. */
 const NBT_END = 0;
@@ -261,6 +265,11 @@ const writeTextPayload = (s: BinaryStream, text: JavaText): void => {
     s.writeByte(NBT_STRING);
     writeNbtString(s, 'translate');
     writeNbtString(s, text.translate);
+    if (text.fallback !== undefined) {
+        s.writeByte(NBT_STRING);
+        writeNbtString(s, 'fallback');
+        writeNbtString(s, text.fallback);
+    }
     if (text.with !== undefined && text.with.length > 0) {
         s.writeByte(NBT_LIST);
         writeNbtString(s, 'with');
@@ -284,24 +293,31 @@ const readTextPayload = (s: BinaryStream, tag: number): JavaText => {
     if (tag !== NBT_COMPOUND) throw new ProtocolWireErrors.JavaTextComponentNotString({ tag });
     let text: string | undefined;
     let translate: string | undefined;
+    let fallback: string | undefined;
     const args: JavaText[] = [];
     for (let field = s.readByte(); field !== NBT_END; field = s.readByte()) {
         const name = readNbtString(s);
         if (field === NBT_STRING && name === 'text') text = readNbtString(s);
         else if (field === NBT_STRING && name === 'translate') translate = readNbtString(s);
+        else if (field === NBT_STRING && name === 'fallback') fallback = readNbtString(s);
         else if (field === NBT_LIST && name === 'with') {
             const element = s.readByte();
             const count = s.readInt();
             for (let i = 0; i < count; i++) args.push(readTextPayload(s, element));
         } else throw new ProtocolWireErrors.JavaTextComponentNotString({ tag: field });
     }
-    if (translate !== undefined) return args.length === 0 ? { translate } : { translate, with: args };
+    if (translate !== undefined)
+        return {
+            translate,
+            ...(args.length === 0 ? {} : { with: args }),
+            ...(fallback === undefined ? {} : { fallback })
+        };
     return text ?? '';
 };
 
 /**
  * `Text Component` as network NBT: a String tag with no name for plain text, or a compound with
- * `translate` and `with` for a translation. The configuration and play phases carry text this way;
+ * `translate`, `with` and `fallback` for a translation. The configuration and play phases carry text this way;
  * the login phase still carries JSON. Other component fields, such as styles, are not read.
  */
 export const textComponent: WireType<JavaText> = custom<JavaText>(
