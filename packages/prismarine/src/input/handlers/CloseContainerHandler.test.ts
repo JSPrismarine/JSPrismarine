@@ -45,6 +45,7 @@ const run = async ({
     const droppedItems: Item[] = [];
     const closed: number[] = [];
     const logged: string[] = [];
+    const putBack: (readonly number[])[] = [];
     const windows = new Set(openWindows);
 
     const world: World = stub<World>({
@@ -85,7 +86,7 @@ const run = async ({
             closed.push(windowId);
             return true;
         },
-        sendInventory: async () => {}
+        sendInventory: async (slots = []) => void putBack.push(slots)
     });
 
     const { context, settled } = inputContext(session, {
@@ -97,7 +98,7 @@ const run = async ({
     const emptiedInHandler = craftingInput.isEmpty();
     await settled();
 
-    return { sent, dropped, droppedItems, closed, logged, droppedInHandler, emptiedInHandler };
+    return { sent, dropped, droppedItems, closed, logged, putBack, droppedInHandler, emptiedInHandler };
 };
 
 describe('CloseContainerHandler', () => {
@@ -131,6 +132,20 @@ describe('CloseContainerHandler', () => {
         expect(craftingInput.isEmpty()).toBe(true);
         expect(inventory.container('inventory').get(0)?.getName()).toBe('minecraft:oak_planks');
         expect(dropped).toEqual([]);
+    });
+
+    it('names the slots the grid went back into when it shows the inventory', async () => {
+        const craftingInput = new CraftingInput();
+        craftingInput.set(0, planks(4));
+        craftingInput.set(1, new Item({ runtimeId: 7, name: 'minecraft:stick', count: 2 }));
+        const inventory = new HumanInventory();
+        inventory.container('inventory').set(0, planks(62));
+
+        const { putBack } = await run({ craftingInput, inventory });
+
+        // Four planks fill the hotbar's first stack and spill into the next empty slot, and the
+        // sticks go to the one after.
+        expect(putBack).toEqual([[0, 1, 2]]);
     });
 
     it('gives back what the closed window kept in its own slots', async () => {

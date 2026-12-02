@@ -235,7 +235,9 @@ Progress:
   slot as the screen's property of that slot, which a Java client is sent as `Set Container
   Property` and a Bedrock client is not. A click applies over `crafterWindow`, numbered as
   vanilla's crafter menu, and a slot that is off takes nothing, in a Java click and in Bedrock's
-  `ItemStackRequest` alike. A crafter does not craft yet, so its result slot stays empty.
+  `ItemStackRequest` alike. A crafter does not craft yet, so its result slot stays empty. A
+  screen that closes and puts its stacks back into the inventory names each slot they went into
+  through the presenter's `showPutBack`, which a Java client is sent as `Set Player Inventory Slot`.
 
 ## Problem
 

@@ -59,6 +59,8 @@ export default class CloseContainerHandler implements IntentHandler<'closeContai
      * Whatever the inventory has no room for falls at the player's feet, as vanilla also does.
      * Dropped rather than discarded: a full inventory is the ordinary case for a player who has
      * been mining, and silently eating the grid there is the same bug the grid itself was.
+     *
+     * The client is told each slot a stack went back into, as vanilla tells it.
      */
     private emptyCraftingGrid(session: PlayerSession, windowItems: readonly Item[], step: InputStep): void {
         const player = session.getPlayer();
@@ -66,6 +68,7 @@ export default class CloseContainerHandler implements IntentHandler<'closeContai
         if (craftingInput.isEmpty() && windowItems.length === 0) return;
 
         const inventory = player.getInventory().container('inventory');
+        const before = [...inventory.items()];
         const overflow: Item[] = [];
 
         for (const item of windowItems) {
@@ -88,6 +91,8 @@ export default class CloseContainerHandler implements IntentHandler<'closeContai
         // of this input's unit; the promise is handed over only so a failure is reported.
         if (overflow.length > 0) step.output(session.getWorld().dropContents(player.getPosition(), overflow));
 
-        step.output(session.sendInventory());
+        // Each slot a stack went back into holds a new stack, which the player is shown apart.
+        const putBack = inventory.items().flatMap((item, slot) => (item === before[slot] ? [] : [slot]));
+        step.output(session.sendInventory(putBack));
     }
 }

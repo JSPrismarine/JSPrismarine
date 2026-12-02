@@ -379,6 +379,12 @@ export interface ShownInventory {
     readonly crafting?: { readonly grid: readonly (ShownStack | null)[]; readonly result: ShownStack | null };
 }
 
+/** One slot of the player's inventory, 0 to 35, and what it holds. */
+export interface ShownOwnSlot {
+    readonly slot: number;
+    readonly stack: ShownStack | null;
+}
+
 /** A player's own health, food level and saturation. */
 export interface ShownVitals {
     readonly health: number;
@@ -668,6 +674,15 @@ export interface SessionPresenter {
      * @param inventory - What the player carries.
      */
     showInventory(inventory: ShownInventory): Promise<void>;
+
+    /**
+     * Shows the player its inventory after a screen that closed put the stacks it held back into
+     * it: the crafting grid's, a workstation's or a trade's inputs and the cursor's.
+     *
+     * @param putBack - Each inventory slot a stack went into, 0 to 35, and what it holds now.
+     * @param inventory - What the player carries.
+     */
+    showPutBack(putBack: readonly ShownOwnSlot[], inventory: ShownInventory): Promise<void>;
 
     /**
      * Shows the player what one of its own slots holds now, for a client the session's Bedrock

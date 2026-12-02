@@ -370,6 +370,14 @@ export class BedrockPresenter implements SessionPresenter {
         await this.sendOwnInventory(WindowIds.INVENTORY);
     }
 
+    /**
+     * Sends the player's own slots, as {@link showInventory} does: the stacks a closed screen put
+     * back go out with the rest of the inventory.
+     */
+    public async showPutBack(): Promise<void> {
+        await this.showInventory();
+    }
+
     /** Sends `PlayerHotbar`, which selects the slot rather than only reporting it. */
     public async showHeldSlot(slot: number): Promise<void> {
         await this.connection.sendDataPacket(
