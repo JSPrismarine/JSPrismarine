@@ -490,6 +490,23 @@ const STATES_FROM_JAVA: Readonly<Record<string, Readonly<Record<string, string>>
     'minecraft:unpowered_repeater': { locked: 'locked' }
 };
 
+/**
+ * Bedrock states the pinned servers write differently from the Geyser table, by Java block: each
+ * rule reads the Java state and returns the Bedrock states that replace Geyser's.
+ *
+ * A layered cauldron: Geyser writes Java's levels 1, 2 and 3 as `fill_level` 3, 4 and 6, and every
+ * pinned server writes 2, 4 and 6 for one, two and three water bottles. Powder snow fills the same
+ * six steps as water.
+ * @bdsSee fill-cauldron-from-bottles
+ */
+const BDS_STATES: Readonly<Record<string, (javaState: Record<string, string>) => Record<string, number>>> = {
+    'minecraft:water_cauldron': ({ level }) => ({ fill_level: 2 * Number(level) }),
+    'minecraft:powder_snow_cauldron': ({ level }) => ({ fill_level: 2 * Number(level) })
+};
+
+/** The blocks a {@link BDS_STATES} rule changed a state of, so a rule Geyser has caught up with fails. */
+const correctedBlocks = new Set<string>();
+
 /** A Java state value as Bedrock stores it: a boolean is a bit, anything else is unchanged. */
 const fromJava = (value: string): string | number => (value === 'true' ? 1 : value === 'false' ? 0 : value);
 
@@ -515,6 +532,11 @@ const targetOf = (javaName: string, entry: JavaNbtCompound, javaState: Record<st
         if (value === undefined) throw new Error(`${javaName} has no ${javaProperty} for ${bedrockName}'s ${key}`);
         if (key in states) throw new Error(`${javaName}: the Geyser table already carries ${key}; drop the rule`);
         states[key] = fromJava(value);
+    }
+    for (const [key, value] of Object.entries(BDS_STATES[javaName]?.(javaState) ?? {})) {
+        if (!(key in states)) throw new Error(`${javaName}: the Geyser table carries no ${key} to correct`);
+        if (states[key] !== value) correctedBlocks.add(javaName);
+        states[key] = value;
     }
 
     // Refuse to emit a state the pinned palette does not have.
@@ -548,6 +570,10 @@ for (const name of blockNames) {
     for (const state of block.states) {
         canonicalByStateId[state.id] = targetOf(name, geyserEntryOf(name, state.properties ?? {}), state.properties);
     }
+}
+{
+    const stale = Object.keys(BDS_STATES).filter((name) => !correctedBlocks.has(name));
+    if (stale.length > 0) throw new Error(`BDS_STATES rules that change nothing Geyser writes: ${stale}`);
 }
 if (javaVersion !== geyserJavaVersion) {
     const unused = Object.keys(BLOCKS_AFTER_GEYSER).filter((name) => !usedRules.has(name));
