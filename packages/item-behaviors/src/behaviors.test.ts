@@ -50,6 +50,16 @@ const world: WorldActions = {
     placeEndCrystal: (base) => current.placeEndCrystal?.(base) ?? false,
     tieLeashes: (source, fence) => current.tieLeashes?.(source, fence) ?? false,
     hangPainting: (position, face) => current.hangPainting?.(position, face) ?? false,
+    // Read through, so a double that leaves one out leaves it out of the world too.
+    get viewHit() {
+        return current.viewHit;
+    },
+    get eyesInEntity() {
+        return current.eyesInEntity;
+    },
+    get entityFits() {
+        return current.entityFits;
+    },
     perform: (action) => current.perform(action)
 };
 
@@ -919,6 +929,101 @@ describe('placement', () => {
             { identifier: 'minecraft:boat', position: { x: 0.25, y: 65, z: 0.75 } },
             { identifier: 'minecraft:armor_stand', position: { x: 0.5, y: 64, z: -0.5 } }
         ]);
+    });
+
+    it("puts a boat on the water its user looks at, facing the user's way, as Java's BoatItem.use does", () => {
+        const water = testBlock('minecraft:water', { x: 3, y: 62, z: -4 }, { liquid_depth: 0 });
+        const surface = { x: 3.4, y: 62 + 8 / 9, z: -3.7 };
+        const recording = withWorld({ viewHit: { block: water, face: 'up', location: surface }, state: { yaw: 135 } });
+        const result = use(stackOf('minecraft:spruce_boat', 2));
+
+        expect(recording.performed('spawn-entity')).toEqual([
+            {
+                kind: 'spawn-entity',
+                identifier: 'minecraft:boat',
+                position: surface,
+                yaw: 135,
+                data: { variant: 'spruce' }
+            }
+        ]);
+        expect(result?.stack?.count).toBe(1);
+    });
+
+    it('runs a click on a block through the view, so the water in front of it takes the boat', () => {
+        const water = testBlock('minecraft:water', { x: 0, y: 63, z: 0 }, { liquid_depth: 0 });
+        const surface = { x: 0.5, y: 63 + 8 / 9, z: 0.5 };
+        const recording = withWorld({ viewHit: { block: water, face: 'up', location: surface } });
+        useOn(stackOf('minecraft:bamboo_chest_raft'), testBlock('minecraft:sand', { x: 0, y: 60, z: 0 }));
+
+        expect(recording.performed('spawn-entity')[0]).toMatchObject({
+            identifier: 'minecraft:chest_boat',
+            position: surface,
+            data: { variant: 'bamboo' }
+        });
+    });
+
+    it('places no boat when the view meets nothing, the eyes are in an entity, or the boat would not fit, and takes a click for the view', () => {
+        const hit = { block: testBlock('minecraft:stone'), face: 'up' as const, location: { x: 0.5, y: 65, z: 0.5 } };
+
+        const nothing = withWorld({ viewHit: null });
+        expect(use(stackOf('minecraft:oak_boat'))).toBeUndefined();
+        expect(nothing.did('spawn-entity')).toBe(false);
+        // A click names a point of its own, which stands in for a view that meets nothing.
+        useOn(stackOf('minecraft:oak_boat'), testBlock('minecraft:water'), 'up', { x: 0.5, y: 1, z: 0.25 });
+        expect(nothing.performed('spawn-entity')[0]?.position).toEqual({ x: 0.5, y: 65, z: 0.25 });
+
+        const inside = withWorld({ viewHit: hit, eyesInEntity: true });
+        expect(use(stackOf('minecraft:oak_boat'))).toBeUndefined();
+        expect(inside.did('spawn-entity')).toBe(false);
+
+        const checked: string[] = [];
+        const blocked = withWorld({
+            viewHit: hit,
+            entityFits: (identifier) => {
+                checked.push(identifier);
+                return false;
+            }
+        });
+        expect(use(stackOf('minecraft:oak_chest_boat'))).toBeUndefined();
+        expect(blocked.did('spawn-entity')).toBe(false);
+        expect(checked).toEqual(['minecraft:chest_boat']);
+    });
+
+    it('keeps the boat in creative and names the boat and the cart after the stack', () => {
+        const hit = { block: testBlock('minecraft:stone'), face: 'up' as const, location: { x: 0.5, y: 65, z: 0.5 } };
+        const recording = withWorld({
+            viewHit: hit,
+            state: { creative: true },
+            tags: { 'minecraft:rails': ['minecraft:rail'] }
+        });
+        const boat = stackOf('minecraft:oak_boat');
+        boat.set('minecraft:custom_name', 'Dinghy');
+        expect(use(boat)?.stack?.count).toBe(1);
+
+        const cart = stackOf('minecraft:tnt_minecart');
+        cart.set('minecraft:custom_name', 'Boom');
+        useOn(cart, testBlock('minecraft:rail'));
+
+        expect(recording.performed('spawn-entity').map(({ identifier, name }) => [identifier, name])).toEqual([
+            ['minecraft:boat', 'Dinghy'],
+            ['minecraft:tnt_minecart', 'Boom']
+        ]);
+    });
+
+    it('places every boat and raft item as a boat or chest boat carrying the wood its name gives', () => {
+        const boats = registry.keys().filter((identifier) => /_(?:chest_)?(?:boat|raft)$/.test(identifier));
+        expect(boats.length).toBeGreaterThan(0);
+        for (const identifier of boats) {
+            const recording = withWorld({
+                viewHit: { block: testBlock('minecraft:stone'), face: 'up', location: { x: 0.5, y: 65, z: 0.5 } }
+            });
+            use(stackOf(identifier));
+            const spawned = recording.performed('spawn-entity')[0];
+            const chest = identifier.includes('_chest_');
+            const wood = typeof spawned?.data?.['variant'] === 'string' ? spawned.data['variant'] : '';
+            expect(spawned?.identifier, identifier).toBe(chest ? 'minecraft:chest_boat' : 'minecraft:boat');
+            expect(identifier.startsWith(`minecraft:${wood}_`), identifier).toBe(true);
+        }
     });
 
     it('lets the host validate end crystal placement before consuming the stack', () => {

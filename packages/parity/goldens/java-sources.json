@@ -161,6 +161,7 @@
         "Blocks.SNOW": "net/minecraft/world/level/block/Blocks.SNOW",
         "BlocksAttacks.resolveBlockedDamage": "net/minecraft/world/item/component/BlocksAttacks.resolveBlockedDamage(Lnet/minecraft/world/damagesource/DamageSource;FD)F",
         "BlockTags.DOORS": "net/minecraft/tags/BlockTags.DOORS",
+        "BoatItem.use": "net/minecraft/world/item/BoatItem.use(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/InteractionHand;)Lnet/minecraft/world/InteractionResult;",
         "BodyRotationControl.clientTick": "net/minecraft/world/entity/ai/control/BodyRotationControl.clientTick()V",
         "BoundingBox.fromCorners": "net/minecraft/world/level/levelgen/structure/BoundingBox.fromCorners(Lnet/minecraft/core/Vec3i;Lnet/minecraft/core/Vec3i;)Lnet/minecraft/world/level/levelgen/structure/BoundingBox;",
         "BoundingBox.getCenter": "net/minecraft/world/level/levelgen/structure/BoundingBox.getCenter()Lnet/minecraft/core/BlockPos;",
@@ -4708,6 +4709,9 @@
         },
         "net/minecraft/world/item/BlockItem.place(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/InteractionResult;": {
             "26.3": "sha256:5154f5d94f887c658509d29f4f055a9e1a2589a489c62cf2e870eb3851c1e1e3"
+        },
+        "net/minecraft/world/item/BoatItem.use(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/InteractionHand;)Lnet/minecraft/world/InteractionResult;": {
+            "26.3": "sha256:497dff038a77eeeae23f9d2f0987f4798f89954578bcb3a38b44ec23d2257ad2"
         },
         "net/minecraft/world/item/BundleItem.overrideOtherStackedOnMe(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/inventory/Slot;Lnet/minecraft/world/inventory/ClickAction;Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/entity/SlotAccess;)Z": {
             "26.3": "sha256:4e452e67e1a0a986bc0d1843792d47ca4ff1ae26811773d897cd0a3d62970da7",

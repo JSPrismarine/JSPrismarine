@@ -4,9 +4,9 @@
  * Everything in this package reaches the world through {@link WorldActions}
  * and nothing else, so the behavior families compile and test without the
  * server. The interface has nine required queries and one
- * {@link WorldActions.perform}; four optional queries let a host decline an
- * entity action before the item is consumed, answer a structure search, or
- * say which actions it performs at all. World changes remain variants of
+ * {@link WorldActions.perform}; optional queries let a host decline an
+ * entity action before the item is consumed, trace a view, answer a structure
+ * search, or say which actions it performs at all. World changes remain variants of
  * {@link ItemWorldAction} rather than new methods every adapter has to grow.
  */
 import type { BlockFace, BlockPosition, BlockReference, HolderSet, ItemSource, ItemStack } from '@jsprismarine/items';
@@ -68,6 +68,11 @@ export interface SourceState {
     readonly cooldownGroups: readonly string[];
     /** How full the source's hunger bar is, 0 to 20, which decides whether food is edible. */
     readonly foodLevel: number;
+    /**
+     * Which way the source faces, in degrees, Java's `getYRot`, which a placed boat takes. Left
+     * out where the host cannot say, and the boat then faces south.
+     */
+    readonly yaw?: number;
 }
 
 /** What a behavior needs to know about the world around the source. */
@@ -123,6 +128,10 @@ export interface SpawnEntityAction {
     readonly position: BlockPosition;
     /** The entity's own stored data, such as a bucketed fish's variant. */
     readonly data?: Readonly<Record<string, unknown>>;
+    /** Which way the entity faces, in degrees, as a placed boat takes its placer's yaw. */
+    readonly yaw?: number;
+    /** The name the entity carries, from the stack's `minecraft:custom_name`. */
+    readonly name?: string;
 }
 
 /**
@@ -374,6 +383,23 @@ export interface FishingAction {
     readonly cast: boolean;
 }
 
+/**
+ * Which fluids stop a view ray, Java's `ClipContext.Fluid`: none, only a source, or any fluid.
+ *
+ * @javaSee ClipContext$Fluid.ANY
+ */
+export type FluidClip = 'none' | 'source_only' | 'any';
+
+/** Where a source's view ray first met a block or a fluid, Java's `BlockHitResult`. */
+export interface ViewHit {
+    /** The block the ray met, which is the fluid's own block when it met a fluid's surface. */
+    readonly block: BlockReference;
+    /** The face of the block the ray came in through. */
+    readonly face: BlockFace;
+    /** The exact point the ray met the block's outline or the fluid's surface. */
+    readonly location: BlockPosition;
+}
+
 /** Everything a vanilla item behavior does to the world, as one tagged union. */
 export type ItemWorldAction =
     | ApplyEffectsAction
@@ -558,6 +584,34 @@ export interface WorldActions {
      * @returns Whether the painting hung. A false answer leaves the item stack alone.
      */
     hangPainting?(position: BlockPosition, face: BlockFace): boolean;
+    /**
+     * Where the source's view first meets a block, Java's `Item.getPlayerPOVHitResult`: a ray from
+     * its eyes along its look, out to its block interaction range, that stops at a block's outline
+     * and at the fluids `fluid` names.
+     *
+     * @returns The hit, or undefined when the ray meets nothing in range. Absent on a host that
+     *   cannot trace a view, where an item that needs one keeps to the block a click names.
+     * @javaSee Item.getPlayerPOVHitResult
+     */
+    viewHit?(source: ItemSource, fluid: FluidClip): ViewHit | undefined;
+    /**
+     * Whether the source's eyes are inside the box of an entity it could pick, grown by that
+     * entity's pick radius, which is what stops `BoatItem.use` from putting a boat down. Absent
+     * reads as false.
+     *
+     * @javaSee BoatItem.use
+     */
+    eyesInEntity?(source: ItemSource): boolean;
+    /**
+     * Whether a new entity of a type would stand at a position clear of every block's collision
+     * shape and every entity that others collide with, Java's `noCollision` for its box.
+     * Absent reads as true.
+     *
+     * @param identifier - The Bedrock entity type, which sets the box.
+     * @param position - Where its feet would be.
+     * @javaSee CollisionGetter.noCollision(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/phys/AABB;)Z
+     */
+    entityFits?(identifier: string, position: BlockPosition): boolean;
     /**
      * Whether the host performs an action of this kind, when it can say.
      *

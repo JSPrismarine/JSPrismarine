@@ -177,6 +177,16 @@ const world: WorldActions = {
     instrumentSound: (instrument) => instrumentSoundOf(serverContent().definitions, instrument),
     supports: (action) => current.supports?.(action) ?? true,
     placeEndCrystal: (base) => current.placeEndCrystal?.(base) ?? false,
+    // Read through, so a scenario whose double leaves one out leaves it out of the world too.
+    get viewHit() {
+        return current.viewHit;
+    },
+    get eyesInEntity() {
+        return current.eyesInEntity;
+    },
+    get entityFits() {
+        return current.entityFits;
+    },
     // A scenario that sets no ammo shoots from a quiver that never runs out.
     takeAmmo: (source, accepted, keeps, heldOnly) =>
         current.takeAmmo === undefined
@@ -575,7 +585,7 @@ const scenarios: readonly BehaviorScenario<ItemSubject>[] = [
             const placing = placingClassOf(subject.javaId);
             return placing === undefined ? [] : [PLACING_CLASSES[placing] ?? 'use'];
         },
-        java: 'A boat lands where the click hit, a minecart only on a rail at its bottom center raised a sixteenth (half a block more on a slope), an armor stand at the bottom center of the cell against the face, and a cushion only on top of a block.',
+        java: "A boat goes where its user's view, water included, first meets a block, facing the user's way, and not when the view meets nothing, the user's eyes are inside an entity or the boat would collide there, a click on a block taking the same view; a minecart only on a rail at its bottom center raised a sixteenth (half a block more on a slope); an armor stand at the bottom center of the cell against the face; and a cushion only on top of a block.",
         reference: 'Java BoatItem.use, MinecartItem.useOn, ArmorStandItem.useOn and CushionItem.useOn',
         subjects: () => javaItems().filter((item) => placingClassOf(item.javaId) !== undefined),
         idOf: (subject) => subject.javaId,
@@ -638,11 +648,47 @@ const scenarios: readonly BehaviorScenario<ItemSubject>[] = [
                 const cushion = place(stone, 'up', { x: 0.25, y: 1, z: 0.75 }).spawned;
                 return at(cushion, 0.5, 65, 0.5) ? undefined : `a cushion lands at ${where(cushion)}`;
             }
-            const boat = place(stone, 'up', { x: 0.25, y: 1, z: 0.75 });
-            if (!at(boat.spawned, 0.25, 65, 0.75)) return `a boat lands at ${where(boat.spawned)}, Java at the click`;
-            return boat.used?.stack?.count === 0 || boat.used?.stack === undefined
+            // `BoatItem.use`: the water surface the view meets, 8/9 up a source with air above it.
+            const surface = { x: 0.25, y: 64 + 8 / 9, z: 0.75 };
+            const water = testBlock('minecraft:water', { x: 0, y: 64, z: 0 }, { liquid_depth: 0 });
+            const view = { block: water, face: 'up' as const, location: surface };
+            const use = (options: Parameters<typeof createTestWorld>[0]) => {
+                current = createTestWorld({ state: { yaw: 135 }, ...options });
+                const stack = stackOf(subject.bedrock);
+                const used = stack.type.hooks.dispatchFirst('onUse', {
+                    itemStack: stack,
+                    source: player,
+                    useDuration: 0
+                });
+                return { used, spawned: current.performed('spawn-entity')[0] };
+            };
+            const boat = use({ viewHit: view });
+            if (!at(boat.spawned, surface.x, surface.y, surface.z))
+                return `a boat lands at ${where(boat.spawned)}, Java where the view meets the water`;
+            if (expected !== undefined && boat.spawned?.identifier !== expected)
+                return `it puts a ${boat.spawned?.identifier} down, Java a ${expected}`;
+            if (boat.spawned?.yaw !== 135) return `the boat faces ${boat.spawned?.yaw}, Java its user's yaw`;
+            if (boat.used?.stack !== undefined && boat.used.stack.count !== 0) return 'placing it keeps the boat';
+            if (use({ viewHit: null }).spawned !== undefined) return 'it places a boat with nothing in view';
+            if (use({ viewHit: view, eyesInEntity: true }).spawned !== undefined)
+                return "it places a boat while its user's eyes are inside an entity";
+            if (use({ viewHit: view, entityFits: () => false }).spawned !== undefined)
+                return 'it places a boat where the boat collides';
+            // A click on a block is a use: the view decides, not the click.
+            current = createTestWorld({ viewHit: view });
+            const clicked = stackOf(subject.bedrock);
+            clicked.type.hooks.dispatchFirst('onUseOn', {
+                itemStack: clicked,
+                source: player,
+                useDuration: 0,
+                block: testBlock('minecraft:sand', { x: 0, y: 61, z: 0 }),
+                blockFace: 'up',
+                faceLocation: { x: 0.5, y: 1, z: 0.5 }
+            });
+            const routed = current.performed('spawn-entity')[0];
+            return at(routed, surface.x, surface.y, surface.z)
                 ? undefined
-                : 'placing it keeps the boat';
+                : `a click on a block puts the boat at ${where(routed)}, Java where the view meets the water`;
         }
     },
     {
