@@ -1086,6 +1086,16 @@
                 "import": "./dist/java/versions/26.3/registries.js",
                 "module": "./dist/java/versions/26.3/registries.js"
             },
+            "./java/versions/javaEntityDataLayout": {
+                "types": "./dist/java/versions/javaEntityDataLayout.d.ts",
+                "import": "./dist/java/versions/javaEntityDataLayout.js",
+                "module": "./dist/java/versions/javaEntityDataLayout.js"
+            },
+            "./java/versions/26.3/entityData": {
+                "types": "./dist/java/versions/26.3/entityData.d.ts",
+                "import": "./dist/java/versions/26.3/entityData.js",
+                "module": "./dist/java/versions/26.3/entityData.js"
+            },
             "./java/versions/26.3/lang": {
                 "types": "./dist/java/versions/26.3/lang.d.ts",
                 "import": "./dist/java/versions/26.3/lang.js",
@@ -2056,6 +2066,14 @@
         "./java/versions/26.3/registries": {
             "jsprismarine:dist": "./dist/java/versions/26.3/registries.js",
             "default": "./src/java/versions/26.3/registries.ts"
+        },
+        "./java/versions/javaEntityDataLayout": {
+            "jsprismarine:dist": "./dist/java/versions/javaEntityDataLayout.js",
+            "default": "./src/java/versions/javaEntityDataLayout.ts"
+        },
+        "./java/versions/26.3/entityData": {
+            "jsprismarine:dist": "./dist/java/versions/26.3/entityData.js",
+            "default": "./src/java/versions/26.3/entityData.ts"
         },
         "./java/versions/26.3/lang": {
             "jsprismarine:dist": "./dist/java/versions/26.3/lang.js",

@@ -1,9 +1,9 @@
 /**
  * Writes `packages/protocol/src/java/versions/<release>/release.ts`, `packets.ts`,
- * `blockStates.json`, `registries.json` and `lang.json`: the Java Edition release's protocol
- * number, its packet ids by phase and direction, the rows every block state id follows from, the
- * static registries a play packet names entries of by number, and the English of the keys the
- * server sends or prints.
+ * `blockStates.json`, `registries.json`, `lang.json` and `entityData.json`: the Java Edition
+ * release's protocol number, its packet ids by phase and direction, the rows every block state id
+ * follows from, the static registries a play packet names entries of by number, the English of
+ * the keys the server sends or prints, and where each entity type keeps its synced fields.
  *
  * The protocol number is the server jar's `version.json`, and the ids are the data generator's
  * `reports/packets.json`, which `ensure:worldgen` leaves in the cache, as it leaves the jar's
@@ -19,7 +19,8 @@ import { pathToFileURL } from 'node:url';
 import { isRecord } from '../isRecord.ts';
 import { readJarVersion, resolveJavaRelease } from '../java/release.ts';
 import { extractJavaLang, javaLangPath } from '../java/extract-lang.ts';
-import { javaServerJarPath, packageDir, worldgenCachePaths } from '../java/worldgen-cache.ts';
+import { javaServerJarPath, worldgenCachePaths } from '../java/worldgen-cache.ts';
+import { releaseDir, writeEntityData } from './entityData.ts';
 import {
     blockStateRows,
     blockStatesModuleSource,
@@ -67,7 +68,7 @@ for (const [phase, directions] of Object.entries(report)) {
 const jar = await readJarVersion(javaServerJarPath(release));
 if (jar.id !== release.version) throw new Error(`the cached jar is ${jar.id}, not ${release.version}`);
 
-const outDir = resolve(packageDir, '../protocol/src/java/versions', release.version);
+const outDir = releaseDir(release.version);
 mkdirSync(outDir, { recursive: true });
 writeFileSync(
     join(outDir, 'release.ts'),
@@ -97,6 +98,9 @@ if (!existsSync(langPath)) await extractJavaLang(javaServerJarPath(release), lan
 // Extracted game data: parsed, never executed.
 const lang: unknown = JSON.parse(readFileSync(langPath, 'utf8'));
 writeFileSync(join(outDir, 'lang.json'), langSource(lang, LANG_PREFIXES));
+
+// Where each entity type keeps its synced fields, read from the jar's entity classes.
+writeEntityData(release.version, readFileSync(javaServerJarPath(release)));
 
 writeFileSync(join(outDir, 'blockStates.ts'), blockStatesModuleSource(release.version));
 writeFileSync(join(outDir, 'registries.ts'), registriesModuleSource(release.version));
@@ -135,7 +139,7 @@ spawnSync(
         '--write',
         join(versionsDir, 'javaReleases.ts'),
         join(versionsDir, 'newest.ts'),
-        ...['release', 'packets', 'blockStates', 'registries', 'lang', 'configuration'].map((name) =>
+        ...['release', 'packets', 'blockStates', 'registries', 'lang', 'configuration', 'entityData'].map((name) =>
             join(outDir, `${name}.ts`)
         )
     ],
