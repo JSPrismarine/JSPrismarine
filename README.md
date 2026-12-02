@@ -1,9 +1,17 @@
-# ![JSPrismarine](https://github.com/JSPrismarine/JSPrismarine/assets/108444335/3169ac83-0427-402d-a76d-6c1bc215c583)
+<p align="center">
+  <img src="docs/brand/assets/prism.svg" width="96" height="96" alt="">
+</p>
+
+<h1 align="center">JSPrismarine</h1>
+
+<p align="center">
 
 [![Join the Discord server](https://img.shields.io/discord/704967868885762108?color=%237289DA&label=Discord)](https://discord.gg/kZZCDyCBbW)
 [![npm](https://img.shields.io/npm/dt/@jsprismarine/prismarine)](https://www.npmjs.com/package/@jsprismarine/prismarine)
 [![Latest release](https://img.shields.io/github/v/release/JSPrismarine/JSPrismarine?filter=jsprismarine%40*&label=latest&color=5ca48a)](https://github.com/JSPrismarine/JSPrismarine/releases/latest)
 [![License: MIT OR MPL-2.0](https://img.shields.io/badge/license-MIT%20OR%20MPL--2.0-blue)](LICENSE)
+
+</p>
 
 **A Minecraft server for Bedrock and Java players, built from Mojang's own game data to play like vanilla.**
 
@@ -17,10 +25,16 @@ JSPrismarine builds its blocks, items, mobs, loot, recipes and world generation 
 
 Some vanilla behavior is still missing. A test suite compares the server with vanilla, and the [parity tracker](https://jsprismarine.dev/parity) shows what matches and what doesn't yet.
 
-| | |
-| --- | --- |
-| ![A player fighting a zombie with a diamond sword](https://raw.githubusercontent.com/JSPrismarine/JSPrismarine/readme-media/combat.gif) Combat | ![Buying from a villager](https://raw.githubusercontent.com/JSPrismarine/JSPrismarine/readme-media/trading.gif) Villagers trade |
-| ![A lever lighting a redstone lamp](https://raw.githubusercontent.com/JSPrismarine/JSPrismarine/readme-media/lever-lamp.gif) Redstone | ![A Java Edition player beside a Bedrock player](https://raw.githubusercontent.com/JSPrismarine/JSPrismarine/readme-media/cross-play.gif) A Java player in a Bedrock player's world |
+<table>
+  <tr>
+    <td width="50%" align="center"><img src="https://raw.githubusercontent.com/JSPrismarine/JSPrismarine/readme-media/combat.gif" width="100%" alt="A player fighting a zombie with a diamond sword"><br>Combat</td>
+    <td width="50%" align="center"><img src="https://raw.githubusercontent.com/JSPrismarine/JSPrismarine/readme-media/trading.gif" width="100%" alt="Buying from a villager"><br>Villagers trade</td>
+  </tr>
+  <tr>
+    <td width="50%" align="center"><img src="https://raw.githubusercontent.com/JSPrismarine/JSPrismarine/readme-media/lever-lamp.gif" width="100%" alt="A lever lighting a redstone lamp"><br>Redstone</td>
+    <td width="50%" align="center"><img src="https://raw.githubusercontent.com/JSPrismarine/JSPrismarine/readme-media/cross-play.gif" width="100%" alt="A Java Edition player beside a Bedrock player"><br>A Java player in a Bedrock player's world</td>
+  </tr>
+</table>
 
 - **Worlds.** The Overworld, Nether and End generate from Java's world generation data, with working portals.
 - **Mobs.** Mobs spawn by Bedrock's spawn rules and act on Bedrock's AI goals and Java's brains. Villages get raided.

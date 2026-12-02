@@ -11,7 +11,7 @@ import { suites } from './suites.mts';
 /** The gif file names the root README links to on the `readme-media` branch. */
 const readmeGifs = (): string[] => {
     const readme = fs.readFileSync(path.join(repoRoot, 'README.md'), 'utf8');
-    return [...readme.matchAll(/\/readme-media\/([\w.-]+\.gif)\)/g)].map((match) => match[1]!);
+    return [...readme.matchAll(/\/readme-media\/([\w.-]+\.gif)/g)].map((match) => match[1]!);
 };
 
 describe('the README showcase', () => {
