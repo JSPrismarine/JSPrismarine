@@ -109,7 +109,11 @@ says it draws the addons' custom content. It also holds every addon's translatio
 2026-11-28), since the server sends an addon's keys whatever pack they came from, so an addon's own
 pack is offered only when it changes what a Java client shows: a vanilla texture or the font
 replaced, or a texture the content pack's models draw. The rest stay converted in the cache and are
-left out of the offer, and so is the content pack when it holds nothing.
+left out of the offer, and so is the content pack when no custom item or block draws with it
+(2026-12-02): translations alone are not worth a download, such as the block names of an addon whose
+blocks all show as vanilla light. A script message that names a key only such an addon holds
+shows the key to Java players until the server fills in the text
+([#4102](https://github.com/JSPrismarine/JSPrismarine/issues/4102)).
 
 `java-resource-pack-merge` in `config.json` merges addons into one Java pack, for a server whose
 owner would rather show players one pack than twenty. It is a list of merges, each of which names

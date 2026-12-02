@@ -75,19 +75,16 @@ describe('JavaResourcePacks', () => {
         const packs = await first.current();
         expect(await first.current()).toBe(packs);
         expect(first.conversions).toBe(3);
-        // The stack is top first; the client puts the last push on top, and the content pack, with
-        // every addon's translations, goes last.
-        expect(packs.map(({ slot }) => slot)).toEqual(['addon:decor', 'addon:furniture', 'content']);
-        expect(packs.map(langOf)).toEqual([
-            { 'tile.vase.name': 'Vase' },
-            { 'tile.lamp.name': 'Lamp' },
-            { 'tile.lamp.name': 'Lamp', 'tile.vase.name': 'Vase' }
-        ]);
+        // The stack is top first, and the client puts the last push on top. The content pack, which
+        // only translations would fill, is not offered.
+        expect(packs.map(({ slot }) => slot)).toEqual(['addon:decor', 'addon:furniture']);
+        expect(packs.map(langOf)).toEqual([{ 'tile.vase.name': 'Vase' }, { 'tile.lamp.name': 'Lamp' }]);
         for (const pack of packs) {
             expect(pack.sha1).toBe(createHash('sha1').update(pack.bytes).digest('hex'));
             expect(first.find(pack.sha1)).toBe(pack);
         }
-        expect((await readdir(directory)).sort()).toEqual(packs.map(({ key }) => `${key}.zip`).sort());
+        // The content pack's conversion stays too, so a restart reads it.
+        expect(await readdir(directory)).toHaveLength(packs.length + 1);
 
         const restarted = store(directory, () => stack);
         const again = await restarted.current();
@@ -132,7 +129,7 @@ describe('JavaResourcePacks', () => {
         });
 
         const [decor, furniture, ...rest] = await packs.current();
-        expect(rest.map(({ slot }) => slot)).toEqual(['content']);
+        expect(rest).toEqual([]);
         expect(decor?.slot).toBe('addon:decor');
         expect(furniture?.slot).toBe('merge:0');
         const files = readZip(furniture!.bytes);
@@ -147,7 +144,7 @@ describe('JavaResourcePacks', () => {
     it('draws custom content in one more pack, pushed last, which builds again when the content changes', async () => {
         const directory = cache();
         const stack = [served('furniture', 'item.furniture:lamp.name=Lamp')];
-        let items = [{ model: 'furniture:lamp', icon: 'lamp' }];
+        let items = [{ model: 'furniture:lamp', block: 'furniture:block/lamp' }];
         const packs = new JavaResourcePacks({
             bedrock: async () => stack,
             items: () => items,
@@ -158,7 +155,7 @@ describe('JavaResourcePacks', () => {
 
         const first = await packs.current();
         expect(first.map(({ slot }) => slot)).toEqual(['addon:furniture', 'content']);
-        items = [...items, { model: 'furniture:chair', icon: 'chair' }];
+        items = [...items, { model: 'furniture:chair', block: 'furniture:block/chair' }];
         const second = await packs.current();
         expect(packs.conversions).toBe(3);
         expect(second[0]?.key).toBe(first[0]?.key);
@@ -195,15 +192,27 @@ describe('JavaResourcePacks', () => {
         });
 
         const offered = await packs.current();
-        expect(offered.map(({ slot }) => slot)).toEqual(['addon:decor', 'content']);
-        // Its translations still reach Java clients, in the content pack.
-        expect(langOf(offered[1]!)).toEqual({ 'tile.light.name': 'Light', 'tile.vase.name': 'Vase' });
+        expect(offered.map(({ slot }) => slot)).toEqual(['addon:decor']);
         expect(infos).toContain('Java clients get no pack for lights: it changes nothing they show');
 
         // Kept in the cache, so a restart converts nothing.
         const restarted = store(directory, () => stack);
-        expect((await restarted.current()).map(({ slot }) => slot)).toEqual(['addon:decor', 'content']);
+        expect((await restarted.current()).map(({ slot }) => slot)).toEqual(['addon:decor']);
         expect(restarted.conversions).toBe(0);
+    });
+
+    it('offers no pack at all when the addons change nothing and only hold translations', async () => {
+        const infos: string[] = [];
+        const packs = new JavaResourcePacks({
+            bedrock: async () => [served('lights', 'tile.light.name=Light', false)],
+            items: () => [],
+            blocks: () => [],
+            target,
+            cacheDirectory: cache(),
+            log: { info: (line) => void infos.push(line), debug: () => {} }
+        });
+        expect(await packs.current()).toEqual([]);
+        expect(infos).toContain('Java clients get no custom content pack: no custom item or block draws with it');
     });
 
     it("offers an addon's pack when the custom content draws one of its textures", async () => {
