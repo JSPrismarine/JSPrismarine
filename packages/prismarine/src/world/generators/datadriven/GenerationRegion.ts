@@ -1753,6 +1753,11 @@ export class GenerationRegion {
         return column === -1 ? -1 : column * this.height + (y - this.minY);
     }
 
+    /** Whether the region holds a column's terrain: the center chunk's, or a feature view's nine. */
+    public holdsColumn(x: number, z: number): boolean {
+        return this.columnIndex(x, z) !== -1;
+    }
+
     private columnIndex(x: number, z: number): number {
         const localX = x - this.originX;
         const localZ = z - this.originZ;

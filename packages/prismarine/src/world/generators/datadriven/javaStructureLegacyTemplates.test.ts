@@ -1,6 +1,7 @@
 import type { BlockEntityRequest, BlockState, HeightmapType } from '@jsprismarine/features';
 import { NBTTagCompound, Types } from '@jsprismarine/nbt';
 import type { JavaStructureTemplate, JavaTemplateBlock } from '@jsprismarine/structures';
+import type { BoundingBox } from '@jsprismarine/structures';
 import { createLegacyRandom } from '@jsprismarine/structures';
 import { describe, expect, it } from 'vitest';
 
@@ -357,11 +358,26 @@ describe('buildRuinedPortal', () => {
     });
 
     it('places itself whole from the chunk that holds its center and from no other', () => {
-        const layout = laidOut(buildRuinedPortal(contextOf(setup(), portal, 17)))!;
+        const centerOf = (box: BoundingBox): readonly [number, number] => [
+            box.minX + Math.trunc((box.maxX - box.minX + 1) / 2),
+            box.minZ + Math.trunc((box.maxZ - box.minZ + 1) / 2)
+        ];
+        /** Whether a portal reaches past the chunk that holds its center, which this needs. */
+        const crosses = (box: BoundingBox): boolean => {
+            const [x, z] = centerOf(box);
+            return (
+                box.minX >> 4 !== x >> 4 ||
+                box.maxX >> 4 !== x >> 4 ||
+                box.minZ >> 4 !== z >> 4 ||
+                box.maxZ >> 4 !== z >> 4
+            );
+        };
+        const layout = Array.from({ length: 64 }, (_, seed) =>
+            laidOut(buildRuinedPortal(contextOf(setup(), portal, seed)))!
+        ).find((candidate) => crosses(candidate.pieces[0]!.boundingBox))!;
         const box = layout.pieces[0]!.boundingBox;
-        const centerX = box.minX + Math.trunc((box.maxX - box.minX + 1) / 2);
-        const centerZ = box.minZ + Math.trunc((box.maxZ - box.minZ + 1) / 2);
-        const chunkAt = (chunkX: number, chunkZ: number) => ({
+        const [centerX, centerZ] = centerOf(box);
+        const chunkAt = (chunkX: number, chunkZ: number): BoundingBox => ({
             minX: chunkX * 16,
             minY: -64,
             minZ: chunkZ * 16,
@@ -369,16 +385,43 @@ describe('buildRuinedPortal', () => {
             maxY: 319,
             maxZ: chunkZ * 16 + 15
         });
-        const placeFrom = (chunk: ReturnType<typeof chunkAt>): Written => {
+        const inside = (clip: BoundingBox, x: number, y: number, z: number): boolean =>
+            x >= clip.minX && x <= clip.maxX && y >= clip.minY && y <= clip.maxY && z >= clip.minZ && z <= clip.maxZ;
+        /** A writer that drops what lands outside its box, as the region's does, until widened. */
+        const clipped = (written: Written, chunk: BoundingBox, clip: BoundingBox): StructureWriter => ({
+            ...written.writer,
+            chunkBox: chunk,
+            setBlock: (x, y, z, state) => inside(clip, x, y, z) && written.writer.setBlock(x, y, z, state),
+            setBedrockBlock: (x, y, z, state) =>
+                inside(clip, x, y, z) && written.writer.setBedrockBlock(x, y, z, state),
+            widened: (wider) =>
+                clipped(written, chunk, {
+                    minX: Math.min(clip.minX, wider.minX),
+                    minY: Math.min(clip.minY, wider.minY),
+                    minZ: Math.min(clip.minZ, wider.minZ),
+                    maxX: Math.max(clip.maxX, wider.maxX),
+                    maxY: Math.max(clip.maxY, wider.maxY),
+                    maxZ: Math.max(clip.maxZ, wider.maxZ)
+                })
+        });
+        const placeFrom = (chunk: BoundingBox): Written => {
             const written = writerOf(levelOf());
-            const writer: StructureWriter = { ...written.writer, chunkBox: chunk, widened: () => writer };
-            layout.pieces[0]!.place(writer, createLegacyRandom(7));
+            layout.pieces[0]!.place(clipped(written, chunk, chunk), createLegacyRandom(7));
             return written;
         };
+        const home = chunkAt(Math.floor(centerX / 16), Math.floor(centerZ / 16));
+        const frame = (written: Written): string[] =>
+            [...written.blocks.entries()].filter(([, name]) => name.endsWith('obsidian')).map(([at]) => at);
 
-        const home = placeFrom(chunkAt(Math.floor(centerX / 16), Math.floor(centerZ / 16)));
-        expect([...home.blocks.values()]).toContain('minecraft:obsidian');
-        expect([...home.blocks.values()]).toContain('minecraft:netherrack');
+        const fromHome = frame(placeFrom(home));
+        // The whole frame, as a writer that clips nothing places it.
+        expect(fromHome.sort()).toEqual(frame(placed(layout)).sort());
+        expect(
+            fromHome.some((at) => {
+                const [x, y, z] = at.split(',').map(Number);
+                return !inside(home, x!, y!, z!);
+            })
+        ).toBe(true);
         expect(placeFrom(chunkAt(Math.floor(centerX / 16) + 1, Math.floor(centerZ / 16))).blocks.size).toBe(0);
     });
 

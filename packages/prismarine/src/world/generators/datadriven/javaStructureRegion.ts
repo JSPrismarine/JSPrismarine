@@ -130,11 +130,10 @@ export const createRegionStructureWriter = (
             }
         },
         heightAt: (heightmap, x, z) =>
-            // The region holds terrain for the chunk being generated and nothing for its
-            // neighbors, so a column outside it answers from the noise instead of reading air.
-            x >= clip.minX && x <= clip.maxX && z >= clip.minZ && z <= clip.maxZ
-                ? world.getHeight(heightmap, x, z)
-                : level.baseHeight(x, z, heightmap),
+            // A feature view holds the terrain of the chunks around the one being generated, as
+            // Java's region does; a column past them answers from the noise instead of reading
+            // the bottom of the world.
+            region.holdsColumn(x, z) ? world.getHeight(heightmap, x, z) : level.baseHeight(x, z, heightmap),
         hasTag: (identifier, tag) => world.blocks.hasTag({ name: identifier, properties: {} }, tag),
         isFaceSturdy: (state, face) => world.blocks.isSturdy(state, face)
     });
