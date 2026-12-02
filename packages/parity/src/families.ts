@@ -79,13 +79,16 @@ export const FAMILIES = {
     /** Bedrock pack layers compose to the same active definitions as loading each layer in order. */
     packsComposition: 'packs.composition',
 
-    /** The default Java release's vanilla datapack through the loader, against its own reports. */
-    datapack26_3: 'datapack.26.3',
     /**
-     * The Java preview's vanilla datapack through the loader, against its own reports. The family
-     * follows the preview: a new preview replaces it, as the java-bringup skill says.
+     * The default Java release's vanilla datapack through the loader, against its own reports. The
+     * family is keyed by the role, not the release, so flipping the default renames nothing.
      */
-    datapack26_4Pre1: 'datapack.26.4-pre-1',
+    datapackDefault: 'datapack.default',
+    /**
+     * The Java preview's vanilla datapack through the loader, against its own reports. Keyed by
+     * the role, so re-pinning the preview renames nothing.
+     */
+    datapackPreview: 'datapack.preview',
 
     /** The multi-noise biome source against Java's biome parameter vectors (phase 4 exit). */
     worldgenBiomes: 'worldgen.biomes',

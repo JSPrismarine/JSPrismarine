@@ -52,6 +52,17 @@ export interface PairedSources {
     };
 }
 
+/** The `javaServer` section, read through the shape every pinned entry shares. */
+const pinnedJava: PairedSources['javaServer'] = sources.javaServer;
+
+/**
+ * The Java Edition snapshot, pre-release or release candidate `sources.json` pins as the preview,
+ * such as `26.4-pre-1`, or undefined when it pins none.
+ */
+export const javaPreviewRelease: string | undefined = Object.keys(pinnedJava.versions).find(
+    (release) => pinnedJava.versions[release]?.preview === true
+);
+
 /**
  * The (Java release, Bedrock protocol) pairs the manifest implies. Mojang ships one game drop to
  * both editions, so the default Java release pairs with `bds.defaultProtocolVersion` and a Java
