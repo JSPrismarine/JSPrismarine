@@ -234,8 +234,9 @@ Progress:
   send it in the `toggle-crafter-slot` exchange. Every player with the crafter open is shown the
   slot as the screen's property of that slot, which a Java client is sent as `Set Container
   Property` and a Bedrock client is not. A click applies over `crafterWindow`, numbered as
-  vanilla's crafter menu, and a slot that is off takes nothing, in a Java click and in Bedrock's
-  `ItemStackRequest` alike. A crafter does not craft yet, so its result slot stays empty
+  vanilla's crafter menu, and a slot that is off takes nothing from a Java click. A Bedrock
+  `ItemStackRequest` may put a stack in it, as the pinned servers take one in the
+  `crafter-disabled-slot` exchange. A crafter does not craft yet, so its result slot stays empty
   ([#4079](https://github.com/JSPrismarine/JSPrismarine/issues/4079)). A
   screen that closes and puts its stacks back into the inventory names each slot they went into
   through the presenter's `showPutBack`, which a Java client is sent as `Set Player Inventory Slot`.
@@ -285,10 +286,21 @@ Progress:
   showed that the pinned servers take a beacon's payment only when the same request destroys it,
   and refuse a choice that spends nothing with `ITEM_NOT_CONSUMED` and one that consumes it with
   `ACTION_REQUEST_NOT_ALLOWED`; the server had spent the payment itself, as Dragonfly does, and now
-  answers as the captures do. Still to share with `containerClicks`: which items a slot takes.
-  A Java window refuses a stack an armor slot, a fuel slot or a beacon's payment slot does not
-  take, and a Bedrock request is not held to that yet, which needs an exchange to show what the
-  pinned servers refuse. A Bedrock craft still matches the recipe its client names by net id,
+  answers as the captures do. Which items a slot takes is shared with `containerClicks`
+  ([#4082](https://github.com/JSPrismarine/JSPrismarine/issues/4082)): `MoveStacksHandler` asks
+  the windows a Java click is carried out in, through `slotCapacity` in
+  `inventory/screenWindows.ts`, and refuses a move that would put more in a slot than its window
+  lets a click put there with `CANNOT_PLACE_ITEM`, as the pinned servers answer in the slot
+  exchanges: a furnace's fuel slot, a beacon's payment slot, an enchanting table's two slots, a
+  brewing stand's bottle and fuel slots, an armor slot and a shulker box in a shulker box. A
+  request that names more than the slot holds, such as two iron ingots for a beacon's payment,
+  is refused whole, where a Java click puts in what fits. The pinned servers take some moves a
+  Java window refuses, and a Bedrock request is taken there too: a stack in a cooking station's
+  result slot, anything in a brewing stand's ingredient slot and a stack in a crafter's slot that
+  is off. They refuse a glass bottle in a brewing stand's bottle slot, which a Java click puts
+  there, and so does a Bedrock request. The same exchanges showed that a Bedrock client numbers a
+  brewing stand's ingredient 0 and its bottles 1 to 3, and names a crafter's slots under
+  `LEVEL_ENTITY_CONTAINER`, which `containerSlots` now follows. A Bedrock craft still matches the recipe its client names by net id,
   where a Java click matches the grid through `gridCraft`.
 - Slice 5.13, the workstations: in progress. A Java client opens a stonecutter under
   `minecraft:stonecutter` and `container.stonecutter`, and a smithing table under

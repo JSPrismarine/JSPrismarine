@@ -76,19 +76,6 @@ const SEGMENTS: Partial<Record<WindowTypes, readonly SlotSegment[]>> = {
     ]
 };
 
-/**
- * The slots a player may put something into but never take it out of, by the screen.
- *
- * A furnace's output is the only one in the game: vanilla refuses a stack dropped onto it
- * because what lands there is what the smelt produced. A brewing stand's three bottle slots look
- * like outputs and are not - a player fills them by hand - so they are absent here.
- */
-const TAKE_ONLY: Partial<Record<WindowTypes, ReadonlySet<number>>> = {
-    [WindowTypes.FURNACE]: new Set([2]),
-    [WindowTypes.BLAST_FURNACE]: new Set([2]),
-    [WindowTypes.SMOKER]: new Set([2])
-};
-
 /** Whether a screen draws slots the block itself stores. */
 export const screenStoresSlots = (screen: WindowTypes): boolean => SEGMENTS[screen] !== undefined;
 
@@ -148,6 +135,3 @@ export const clientSlotOrder = <T>(screen: WindowTypes, slots: readonly T[]): T[
     for (const [slot, held] of slots.entries()) ordered[blockSlotName(screen, slot).slotId] = held;
     return ordered;
 };
-
-/** Whether a slot of a screen refuses anything a player tries to put in it. */
-export const isTakeOnlySlot = (screen: WindowTypes, slot: number): boolean => TAKE_ONLY[screen]?.has(slot) === true;

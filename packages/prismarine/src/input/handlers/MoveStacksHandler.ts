@@ -12,11 +12,10 @@ import { smithingInputOf, stonecutterInputOf } from '../../crafting/stationCraft
 import { refreshEnchantOptions } from '../../enchantment/enchantingTable';
 import PlayerCraftEvent from '../../events/player/PlayerCraftEvent';
 import { BEACON_PAYMENT_SLOT } from '../../inventory/beaconWindow';
-import { isTakeOnlySlot } from '../../inventory/containerSlots';
 import { openContainerSlots } from '../../inventory/containerStore';
+import { slotCapacity } from '../../inventory/screenWindows';
 import type { OpenContainerSlots } from '../../inventory/containerStore';
 import { otherViewersOf, windowBlockOf } from '../../inventory/containerViewers';
-import { crafterDisabledSlotsAt } from '../../inventory/crafterSlots';
 import type HumanInventory from '../../inventory/HumanInventory';
 import type { ItemContainer } from '../../inventory/ItemContainer';
 import { takeMerchantOffer } from '../../inventory/merchantTrade';
@@ -52,6 +51,7 @@ import type PlayerSession from '../../player/PlayerSession';
 import type { OpenBlockContainer } from '../../player/PlayerSession';
 import { beaconChoiceRefusal, beaconLevelsIn, storeBeaconEffects } from '../../world/beacon';
 import type { BeaconEffects } from '../../world/beacon';
+import { BREWING_BOTTLE_SLOTS, BREWING_INGREDIENT_SLOT } from '../../world/brewing';
 import { FURNACE_RESULT_SLOT, isCookingStation } from '../../world/cooking';
 import { payCookingExperienceTo } from '../../inventory/furnaceResult';
 import type { Intent } from '../Intent';
@@ -86,6 +86,39 @@ interface AutoCraftPlan {
     readonly spent: ConsumedCraftingInput[];
     output?: Item;
 }
+
+/** The empty bottle a brewing stand's bottle slots take from a Java click and not from a Bedrock client. */
+const GLASS_BOTTLE = 'minecraft:glass_bottle';
+
+/**
+ * Whether a block's slot takes `item` from a Bedrock client where the pinned servers decide it
+ * otherwise than its window decides a Java click, or undefined where they agree. A cooking
+ * station's result slot, a brewing stand's ingredient slot and a crafter's slot its player
+ * turned off take anything, and a brewing stand's bottle slots take no glass bottle.
+ * @param screen - The open screen.
+ * @param slot - The block's slot.
+ * @param item - The stack going in.
+ * @bdsSee furnace-fuel-slot
+ * @bdsSee blast-furnace-result-slot
+ * @bdsSee smoker-result-slot
+ * @bdsSee brewing-stand-slots
+ * @bdsSee crafter-disabled-slot
+ */
+const bedrockBlockSlotTakes = (screen: WindowTypes, slot: number, item: Item): boolean | undefined => {
+    switch (screen) {
+        case WindowTypes.FURNACE:
+        case WindowTypes.BLAST_FURNACE:
+        case WindowTypes.SMOKER:
+            return slot === FURNACE_RESULT_SLOT ? true : undefined;
+        case WindowTypes.BREWING_STAND:
+            if (slot === BREWING_INGREDIENT_SLOT) return true;
+            return slot < BREWING_BOTTLE_SLOTS && item.getName() === GLASS_BOTTLE ? false : undefined;
+        case WindowTypes.CRAFTER:
+            return true;
+        default:
+            return undefined;
+    }
+};
 
 /** A window's block position as the content packages take one, which is whole numbers. */
 const blockPositionOf = windowBlockOf;
@@ -217,11 +250,6 @@ export default class MoveStacksHandler implements IntentHandler<'moveStacks'> {
                 open === undefined
                     ? null
                     : (openContainerSlots(session, blockPositionOf(open), open.identifier) ?? null));
-        // A crafter's slots its player turned off, read on first use like the slots themselves.
-        let disabled: ReadonlySet<number> | undefined;
-        const blockRefuses = (slot: number): boolean =>
-            open?.screen === WindowTypes.CRAFTER &&
-            (disabled ??= crafterDisabledSlotsAt(session, blockPositionOf(open))).has(slot);
 
         // Everything this request may change, as it stands before it runs.
         //
@@ -232,6 +260,11 @@ export default class MoveStacksHandler implements IntentHandler<'moveStacks'> {
         // crafting grid on the server and not on the screen made every later craft match
         // against a grid the player could not see and could not empty.
         const before = this.snapshot(inventory, craftingInput, open);
+        // What a cooking station's result held, which a request that takes from it pays out for.
+        const cookedBefore =
+            open !== undefined && isCookingStation(open.identifier)
+                ? (container()?.get(FURNACE_RESULT_SLOT) ?? null)
+                : null;
 
         // The slots the request touched, by how the client named them, in the order touched.
         const touched = new Map<string, StackSlot>();
@@ -302,15 +335,29 @@ export default class MoveStacksHandler implements IntentHandler<'moveStacks'> {
         const write = (at: StackSlot, item: Item | null): void => {
             this.writeAt(at, item, inventory, craftingInput, open, container);
         };
-        const slots: StackSlots<StackSlot> = {
-            read,
-            write,
-            // A block's slot that only gives items out, such as a furnace's result, takes
-            // nothing, and neither does a crafter's slot its player turned off.
-            takesNothing: (at) =>
-                open !== undefined &&
-                at.store === 'block' &&
-                (isTakeOnlySlot(open.screen, at.index) || blockRefuses(at.index))
+        const slots: StackSlots<StackSlot> = { read, write };
+
+        /**
+         * Whether a slot refuses `total` of `item`, the stack it would hold once the step put it
+         * there: more than the slot's window lets a Java click put in it (`slotCapacity`), where
+         * that is less than a full stack, such as anything but fuel in a furnace's fuel slot or a
+         * second iron ingot in a beacon's payment slot, unless the pinned servers take it from a
+         * Bedrock client ({@link bedrockBlockSlotTakes}). A slot that takes full stacks is left to
+         * the moves, which merge what fits.
+         */
+        const refuses = (at: StackSlot, item: Item, total: number): boolean => {
+            const takes =
+                open !== undefined && at.store === 'block'
+                    ? bedrockBlockSlotTakes(open.screen, at.index, item)
+                    : undefined;
+            if (takes !== undefined) return !takes;
+            const capacity = slotCapacity(session, at, item, at.store === 'block' ? container() : null);
+            return capacity < item.getMaxAmount() && total > capacity;
+        };
+        /** What a slot will hold once `count` of `item` lands on it: the count, on top of the same item. */
+        const landing = (at: StackSlot, item: Item, count: number): number => {
+            const held = read(at);
+            return count + (held !== null && sameItem(held, item) ? held.getAmount() : 0);
         };
         const named = (at: StackSlot): string => `${at.label.container}/${at.label.slot}`;
 
@@ -407,14 +454,13 @@ export default class MoveStacksHandler implements IntentHandler<'moveStacks'> {
                         const to = resolve(step.to);
                         if (!to) return deny(`what was made has nowhere to land: ${named(step.to)}`);
 
-                        if (open !== undefined && to.store === 'block' && isTakeOnlySlot(open.screen, to.index)) {
-                            return deny(`slot ${to.index} of a ${WindowTypes[open.screen]} only ever gives items out`);
-                        }
-
                         const amount = Math.min(step.count ?? created.getAmount(), created.getAmount());
                         const held = read(to);
 
                         if (held && !sameItem(held, created)) return deny(`${named(to)} holds something else`);
+                        if (refuses(to, created, landing(to, created, amount))) {
+                            return deny(`${named(to)} does not take ${created.getName()}`, 'cannotPlace');
+                        }
 
                         if (held) {
                             // Added to what is there, not written over it: crafting twice onto
@@ -438,6 +484,18 @@ export default class MoveStacksHandler implements IntentHandler<'moveStacks'> {
                     case 'move': {
                         const from = resolve(step.from);
                         const to = resolve(step.to);
+                        const moving = from === null ? null : read(from);
+                        if (from !== null && to !== null && moving !== null) {
+                            const amount = Math.min(step.count ?? moving.getAmount(), moving.getAmount());
+                            if (refuses(to, moving, landing(to, moving, amount))) {
+                                return deny(`${named(to)} does not take ${moving.getName()}`, 'cannotPlace');
+                            }
+                            // A whole stack moved onto a different one trades places with it.
+                            const held = read(to);
+                            if (held !== null && !sameItem(held, moving) && refuses(from, held, held.getAmount())) {
+                                return deny(`${named(from)} does not take ${held.getName()}`, 'cannotPlace');
+                            }
+                        }
                         if (!from || !to || !moveStack(slots, from, to, step.count)) {
                             return deny(`cannot move ${named(step.from)} -> ${named(step.to)}`);
                         }
@@ -454,10 +512,17 @@ export default class MoveStacksHandler implements IntentHandler<'moveStacks'> {
                         if (first === null || second === null) {
                             return deny(`cannot swap ${named(step.first)} <-> ${named(step.second)}`);
                         }
-
-                        if (!swapStacks(slots, first, second)) {
-                            return deny(`a ${WindowTypes[open!.screen]} output slot takes nothing`);
+                        for (const [into, from] of [
+                            [first, second],
+                            [second, first]
+                        ] as const) {
+                            const incoming = read(from);
+                            if (incoming !== null && refuses(into, incoming, incoming.getAmount())) {
+                                return deny(`${named(into)} does not take ${incoming.getName()}`, 'cannotPlace');
+                            }
                         }
+
+                        swapStacks(slots, first, second);
                         touch(first);
                         touch(second);
                         break;
@@ -865,14 +930,13 @@ export default class MoveStacksHandler implements IntentHandler<'moveStacks'> {
         }
 
         // Java's `FurnaceResultSlot.checkTakeAchievements`: taking any part of a furnace's
-        // result pays out everything it cooked since it last paid. The slot takes nothing put
-        // into it, so a request that touched it took from it.
-        if (
-            open !== undefined &&
-            isCookingStation(open.identifier) &&
-            [...touched.values()].some(({ store: kept, index }) => kept === 'block' && index === FURNACE_RESULT_SLOT)
-        ) {
-            payCookingExperienceTo(session, open);
+        // result pays out everything it cooked since it last paid. A Bedrock client may put a
+        // stack in the slot too, so only a request that left less of what it held took from it.
+        if (open !== undefined && cookedBefore !== null) {
+            const left = container()?.get(FURNACE_RESULT_SLOT) ?? null;
+            if (left === null || !sameItem(left, cookedBefore) || left.getAmount() < cookedBefore.getAmount()) {
+                payCookingExperienceTo(session, open);
+            }
         }
 
         // Only slots something changed in are named, and what the request made before it was

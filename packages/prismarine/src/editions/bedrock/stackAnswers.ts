@@ -19,10 +19,12 @@ import type { StackAnswers } from '../../player/presenter/SessionPresenter';
 /**
  * The result a refusal is answered with, as the pinned servers answer the same refusal.
  * @bdsSee beacon-payment
+ * @bdsSee furnace-fuel-slot
  */
 const REFUSALS: Readonly<Record<StackRefusal, ItemStackResponseResult>> = {
     unpaid: ItemStackResponseResult.ITEM_NOT_CONSUMED,
-    notAllowed: ItemStackResponseResult.ACTION_REQUEST_NOT_ALLOWED
+    notAllowed: ItemStackResponseResult.ACTION_REQUEST_NOT_ALLOWED,
+    cannotPlace: ItemStackResponseResult.CANNOT_PLACE_ITEM
 };
 
 /** The player's inventory as an answer reads it: what hands out the stack network ids. */

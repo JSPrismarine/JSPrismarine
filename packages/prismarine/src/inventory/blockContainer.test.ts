@@ -516,7 +516,8 @@ describe('a block container a player can put things in', () => {
         await scene.level.disable();
     });
 
-    it('refuses a stack dropped onto a furnace output and takes one out of it', async () => {
+    // @bdsSee furnace-fuel-slot
+    it('takes a stack out of a furnace output, and back in as the pinned servers do', async () => {
         const scene = await buildScene('furnace');
         const { server, world, level, blocks } = scene;
         const player = buildPlayer(world, server, 'Smelter');
@@ -527,27 +528,17 @@ describe('a block container a player can put things in', () => {
             capacity: 3
         });
 
+        // With the content, which is where the coal reads that it burns.
         player
             .getInventory()
             .container('inventory')
-            .set(HELD_SLOT, new Item({ name: 'minecraft:coal', count: 8 }));
+            .set(HELD_SLOT, new Item({ name: 'minecraft:coal', count: 8, content: server.getContent() }));
 
         await player.openBlockContainer(
             new Vector3(FURNACE.x, FURNACE.y, FURNACE.z),
             'minecraft:furnace',
             openContainerContents(player, FURNACE, 'minecraft:furnace')
         );
-
-        // The output slot is what the smelt produced, so vanilla refuses anything put on it.
-        await apply(server, player, [
-            move(
-                at(ContainerUiId.COMBINED_HOTBAR_AND_INVENTORY, HELD_SLOT),
-                at(ContainerUiId.FURNACE_RESULT_CONTAINER, 2),
-                8
-            )
-        ]);
-        expect(player.getInventory().container('inventory').get(HELD_SLOT)?.getAmount()).toBe(8);
-        expect(storedItems(blocks, FURNACE)[2]).toEqual({ identifier: 'minecraft:stone', count: 1 });
 
         // The fuel slot takes it, because that is what a player puts coal in.
         await apply(server, player, [
@@ -559,11 +550,18 @@ describe('a block container a player can put things in', () => {
         ]);
         expect(storedItems(blocks, FURNACE)[1]).toEqual({ identifier: 'minecraft:coal', count: 8 });
 
-        // And the output still comes out, which is the only way to empty a furnace.
+        // The output comes out, which is the only way to empty a furnace.
         await apply(server, player, [
             move(at(ContainerUiId.FURNACE_RESULT_CONTAINER, 2), at(ContainerUiId.COMBINED_HOTBAR_AND_INVENTORY, 3), 1)
         ]);
         expect(player.getInventory().container('inventory').get(3)?.getName()).toBe('minecraft:stone');
+        expect(storedItems(blocks, FURNACE)[2]).toBeFalsy();
+
+        // A Java click puts nothing in the output, but a Bedrock client may, as the pinned servers take it.
+        await apply(server, player, [
+            move(at(ContainerUiId.COMBINED_HOTBAR_AND_INVENTORY, 3), at(ContainerUiId.FURNACE_RESULT_CONTAINER, 2), 1)
+        ]);
+        expect(storedItems(blocks, FURNACE)[2]).toEqual({ identifier: 'minecraft:stone', count: 1 });
 
         await level.disable();
     }, 120_000);

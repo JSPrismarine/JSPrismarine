@@ -1,7 +1,7 @@
 import { ContainerUiId, WindowTypes } from '@jsprismarine/minecraft';
 import { describe, expect, it } from 'vitest';
 
-import { blockSlotName, blockSlotOf, clientSlotOrder, isTakeOnlySlot, screenStoresSlots } from './containerSlots';
+import { blockSlotName, blockSlotOf, clientSlotOrder, screenStoresSlots } from './containerSlots';
 
 describe('the slots a block screen owns', () => {
     it('numbers a chest from zero under one container', () => {
@@ -86,15 +86,6 @@ describe('the slots a block screen owns', () => {
             'fuel'
         ]);
         expect(clientSlotOrder(WindowTypes.CONTAINER, ['a', 'b', 'c'])).toEqual(['a', 'b', 'c']);
-    });
-
-    it("calls a furnace's output take-only and nothing else", () => {
-        expect(isTakeOnlySlot(WindowTypes.FURNACE, 2)).toBe(true);
-        expect(isTakeOnlySlot(WindowTypes.SMOKER, 2)).toBe(true);
-        expect(isTakeOnlySlot(WindowTypes.FURNACE, 0)).toBe(false);
-        // A player fills a brewing stand's bottle slots by hand, so they are not outputs.
-        expect(isTakeOnlySlot(WindowTypes.BREWING_STAND, 0)).toBe(false);
-        expect(isTakeOnlySlot(WindowTypes.CONTAINER, 0)).toBe(false);
     });
 
     it('says which screens store slots at all, so a workstation never builds a store', () => {
