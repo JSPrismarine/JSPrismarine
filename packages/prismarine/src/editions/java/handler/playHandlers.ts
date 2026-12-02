@@ -52,6 +52,8 @@ import {
     PlayerCommand,
     PlayerCommandAction,
     PlayerInput,
+    MoveVehicleServerbound,
+    PaddleBoat,
     PlayerAbilitiesServerbound,
     JavaAbilityFlag,
     PlayerInputFlag,
@@ -469,6 +471,16 @@ export const PLAY_HANDLERS: readonly JavaPacketHandler[] = [
         );
         connection.queue(world.players.intent(session, { kind: 'setSneaking', sneaking: sneak }));
     }),
+    // Where the client moved the vehicle its player steers; the handler checks that it steers it.
+    intentHandler(MoveVehicleServerbound, ({ x, y, z, yaw, pitch, onGround }) => ({
+        kind: 'moveVehicle',
+        position: { x, y, z },
+        yaw,
+        pitch,
+        onGround
+    })),
+    // The paddles the player rows its boat with.
+    intentHandler(PaddleBoat, ({ left, right }) => ({ kind: 'paddleBoat', left, right })),
     // A double tap of jump that starts or stops flying, which the handler allows only for a
     // player who may fly, as vanilla's `handlePlayerAbilities` does.
     intentHandler(PlayerAbilitiesServerbound, ({ flags }) => ({

@@ -224,6 +224,10 @@ export interface LoggedBodyState {
     inventorySize: number;
     /** The seat a rider sits in, as its last vehicle placed it, or undefined for one that never rode. */
     seat: RiderSeat | undefined;
+    /** Which paddles a boat's controller rows with, as `riding.ts`'s paddle bits. */
+    paddles: number;
+    /** The player steering this vehicle, whose client moves it, or undefined while none does. */
+    steeredBy: number | undefined;
 }
 
 /**
@@ -454,6 +458,24 @@ export class MobBody {
 
     public set seat(seat: RiderSeat | undefined) {
         this.write('seat', seat);
+    }
+
+    /** Which paddles a boat's controller rows with, as `riding.ts`'s paddle bits. */
+    public get paddles(): number {
+        return this.logged.paddles;
+    }
+
+    public set paddles(paddles: number) {
+        this.write('paddles', paddles);
+    }
+
+    /** The player steering this vehicle, whose client moves it, or undefined while none does. */
+    public get steeredBy(): number | undefined {
+        return this.logged.steeredBy;
+    }
+
+    public set steeredBy(steeredBy: number | undefined) {
+        this.write('steeredBy', steeredBy);
     }
 
     public get sleepingPos(): EntityPosition | undefined {
@@ -859,7 +881,9 @@ export class MobBody {
             projectileStuck: false,
             teleports: 0,
             inventorySize: 0,
-            seat: undefined
+            seat: undefined,
+            paddles: 0,
+            steeredBy: undefined
         };
         this.live = typeFacts;
         this.tags.observer = (before) => this.report('tags', before, [...this.tags]);

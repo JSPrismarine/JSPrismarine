@@ -1255,6 +1255,17 @@ export class NetworkWorldReplicator implements WorldChangeSink {
         for (const send of sends) void send.catch((error: unknown) => this.server.getLogger().error(error));
     }
 
+    /**
+     * Whether a client is sent a move: one of an entity it is shown, but not of its own player, nor
+     * of the vehicle its player steers, which its client moved itself.
+     */
+    private seesMove(session: PlayerSession, packet: MoveActorAbsolutePacket): boolean {
+        const runtimeId = packet.runtimeEntityId;
+        if (runtimeId === session.runtimeId || !session.tracks(runtimeId)) return false;
+        const steeredBy = this.entities.replica.field(runtimeId, 'steeredBy');
+        return typeof steeredBy !== 'number' || BigInt(steeredBy) !== session.runtimeId;
+    }
+
     /** @inheritdoc */
     public flushMovement(): void {
         if (this.pendingMoves.size === 0) return;
@@ -1266,10 +1277,7 @@ export class NetworkWorldReplicator implements WorldChangeSink {
             // A client of another edition is handed the moves it sees as plain data, and its
             // presenter encodes them; the shared batches below are Bedrock's.
             if (session.presenter.edition !== 'bedrock') {
-                const visible = pendingMoves.filter(
-                    ([, packet]) =>
-                        packet.runtimeEntityId !== session.runtimeId && session.tracks(packet.runtimeEntityId)
-                );
+                const visible = pendingMoves.filter(([, packet]) => this.seesMove(session, packet));
                 if (visible.length > 0)
                     this.released([session.presenter.moveEntities(visible.map(([, packet]) => shownMoveOf(packet)))]);
                 continue;
@@ -1292,10 +1300,7 @@ export class NetworkWorldReplicator implements WorldChangeSink {
             const visibleMovesBySession = new Map<PlayerSession, (typeof pendingMoves)[number][]>();
             const visibleRuntimeIds = new Set<number>();
             for (const session of sessions) {
-                const visibleMoves = pendingMoves.filter(
-                    ([, packet]) =>
-                        packet.runtimeEntityId !== session.runtimeId && session.tracks(packet.runtimeEntityId)
-                );
+                const visibleMoves = pendingMoves.filter(([, packet]) => this.seesMove(session, packet));
                 if (visibleMoves.length === 0) continue;
                 visibleMovesBySession.set(session, visibleMoves);
                 for (const [runtimeId] of visibleMoves) visibleRuntimeIds.add(runtimeId);

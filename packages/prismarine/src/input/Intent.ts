@@ -271,6 +271,18 @@ export interface IntentPayloads {
     /** The player asked to get off what it rides. */
     readonly stopRiding: Record<never, never>;
     /**
+     * The player's client moved the vehicle the player steers, which a client moves itself: where
+     * its feet went and which way it faces.
+     */
+    readonly moveVehicle: {
+        readonly position: { readonly x: number; readonly y: number; readonly z: number };
+        readonly yaw: number;
+        readonly pitch: number;
+        readonly onGround: boolean;
+    };
+    /** The player rows its boat with the left paddle, the right one, both or neither. */
+    readonly paddleBoat: { readonly left: boolean; readonly right: boolean };
+    /**
      * The player let go of the item it was using: `release` for a bow's arrow leaving or a meal
      * cut short, `consume` for a client saying the use ran its course.
      */
@@ -535,6 +547,10 @@ export const Intents = {
     interactEntity: { lane: 'input' },
     // Takes the player off its vehicle, which every player that sees the two is shown.
     stopRiding: { lane: 'input' },
+    // Moves the vehicle, which every other player that sees it is shown.
+    moveVehicle: { lane: 'input' },
+    // Writes the boat's paddles, which the players that see it watch turn.
+    paddleBoat: { lane: 'input' },
     // Ends a draw, which looses an arrow into the world.
     releaseItem: { lane: 'input' },
     // The screens' requests read the block they name; none of them is stored yet.

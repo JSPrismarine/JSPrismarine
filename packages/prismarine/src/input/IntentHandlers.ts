@@ -27,6 +27,8 @@ import OpenLoadingScreenHandler from './handlers/OpenLoadingScreenHandler';
 import HoldButtonsHandler from './handlers/HoldButtonsHandler';
 import InteractEntityHandler from './handlers/InteractEntityHandler';
 import StopRidingHandler from './handlers/StopRidingHandler';
+import MoveVehicleHandler from './handlers/MoveVehicleHandler';
+import PaddleBoatHandler from './handlers/PaddleBoatHandler';
 import JumpHandler from './handlers/JumpHandler';
 import LeaveBedHandler from './handlers/LeaveBedHandler';
 import MineBlockHandler from './handlers/MineBlockHandler';
@@ -105,6 +107,8 @@ export {
     HoldButtonsHandler,
     InteractEntityHandler,
     StopRidingHandler,
+    MoveVehicleHandler,
+    PaddleBoatHandler,
     JumpHandler,
     LeaveBedHandler,
     MineBlockHandler,
