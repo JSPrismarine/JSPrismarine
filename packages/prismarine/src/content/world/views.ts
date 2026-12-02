@@ -23,6 +23,7 @@ import {
     hasSturdyTopFace as engineHasSturdyTopFace,
     isFaceSturdy as engineIsFaceSturdy,
     isFullCube as engineIsFullCube,
+    isSignalSource as engineIsSignalSource,
     isSolid as engineIsSolid,
     TICK_PRIORITIES
 } from '@jsprismarine/engine-systems';
@@ -371,6 +372,7 @@ const blockActionsOf = (
             adapter.blocks.signal?.(position, directionToSource) ??
             adapter.blocks.power(position),
         redstoneConductor: (position) => adapter.blocks.isRedstoneConductor?.(position) ?? false,
+        isSignalSource: (block) => engineIsSignalSource({ name: block.identifier, states: block.states }),
         lightLevel: (position) => adapter.blocks.light(position),
         random: () => adapter.random.nextFloat()
     };
