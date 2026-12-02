@@ -66,33 +66,20 @@ const ISSUES = 'https://github.com/JSPrismarine/JSPrismarine/issues';
 /** Which issue a differing row waits on; a row none of these covers is a new defect. */
 const KNOWN_GAPS: readonly KnownGap[] = [
     {
-        reason: 'Template blocks keep their saved shape: Java settles stairs, fences and walls against their neighbors as it places them.',
-        reference: `${ISSUES}/4073`,
-        matches: (row) =>
-            ['minecraft:shipwreck', 'minecraft:swamp_hut', 'minecraft:ruined_portal'].includes(
-                row.structure.structure
-            ) || row.block === 'minecraft:cobblestone_wall'
+        reason: 'Two village walls join the terrain beside them in Java, though their template saves them unjoined.',
+        reference: `${ISSUES}/4086`,
+        matches: (row) => row.block === 'minecraft:cobblestone_wall'
     },
     {
-        reason: "The desert pyramid's and the jungle temple's interiors are not yet Java 26.3's pieces.",
-        reference: `${ISSUES}/4074`,
-        matches: (row) => ['minecraft:desert_pyramid', 'minecraft:jungle_pyramid'].includes(row.structure.structure)
-    },
-    {
-        reason: 'Ocean ruins, the ocean ruined portal and the igloo hatch settle by approximated rules.',
-        reference: `${ISSUES}/4075`,
-        matches: (row) =>
-            row.structure.structure.startsWith('minecraft:ocean_ruin') ||
-            row.structure.structure === 'minecraft:ruined_portal_ocean' ||
-            row.structure.structure === 'minecraft:igloo'
-    },
-    {
-        reason: 'Biome trees and hay piles around the taiga and savanna villages land where Java grows none.',
+        reason: "Java decorates a chunk after its neighbors have written into it, so a tree, a hay pile or an ocean ruin lands on what they left; this server decorates against its neighbors' bare terrain.",
         reference: `${ISSUES}/4076`,
         matches: (row) =>
-            ['minecraft:village_taiga', 'minecraft:village_savanna', 'minecraft:abandoned_camp_taiga'].includes(
-                row.structure.structure
-            )
+            [
+                'minecraft:village_taiga',
+                'minecraft:village_savanna',
+                'minecraft:abandoned_camp_taiga',
+                'minecraft:ruined_portal_ocean'
+            ].includes(row.structure.structure)
     }
 ];
 
@@ -218,8 +205,29 @@ describeFamily(
             }
         };
 
+        // Every captured structure answers here, so one whose block rows compare nothing is not
+        // silently left out of the family. The capture reads only inside this server's piece
+        // boxes, so an empty one says the two layouts do not overlap, not that Java built nothing.
+        const captured: BehaviorScenario<CapturedStructure> = {
+            name: 'captured',
+            java: "Java places this structure's blocks inside the piece boxes this server lays it out in.",
+            reference: `Java ${capture.provenance.version} saved chunks, ${capture.provenance.source}`,
+            subjects: () => capture.structures,
+            idOf,
+            covers: () => undefined,
+            run: (structure) =>
+                structure.blocks.length > 0
+                    ? undefined
+                    : "Java placed none of this structure's blocks inside this server's piece boxes, so its block rows compare nothing"
+        };
+
         it('places the blocks Java places for each captured structure', () => {
-            measureScenarios(FAMILIES.worldgenStructureBlocks, import.meta.filename, scenarioGroup([blocks]));
+            measureScenarios(
+                FAMILIES.worldgenStructureBlocks,
+                import.meta.filename,
+                scenarioGroup([captured]),
+                scenarioGroup([blocks])
+            );
         });
     },
     { tags: ['real-data'] }
