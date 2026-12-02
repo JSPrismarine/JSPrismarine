@@ -1,30 +1,35 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 
 import type { HistoryChart, HistorySeries } from '../../../../server-benchmark/src/history.mts';
-import type {
-    RunResult,
-    ScenarioDescription,
-    ScenarioId,
-    ServerId,
-    Transport
-} from '../../../../server-benchmark/src/results.mts';
+import type { RunResult, ScenarioId, ServerId, Transport } from '../../../../server-benchmark/src/results.mts';
 import type { CellSummary, MetricId, MetricKind, MetricSummary } from '../../../../server-benchmark/src/summary.mts';
-import { SERVER_IDS } from '../../../../server-benchmark/src/results.mts';
-import { METRICS, baselinesOf } from '../../../../server-benchmark/src/summary.mts';
+import { SERVER_IDS, jspBuild } from '../../../../server-benchmark/src/results.mts';
+import { BASELINE, METRICS, baselinesOf } from '../../../../server-benchmark/src/summary.mts';
 import type { BenchmarkPageData } from '../../benchmarks.data.mts';
 import BenchmarkHistoryChart from './BenchmarkHistoryChart.vue';
 import type { ChartLine, ChartRule } from './BenchmarkHistoryChart.vue';
 
 /**
  * The server benchmark page. Every figure comes from the results files through
- * `benchmarks.data.mts`; this component only words and draws them. Each metric of the newest run
- * is a strip of every round's value on a shared axis from zero, with the median marked, so the
- * spread is in view. The history below it draws one point per change since the first run.
+ * `benchmarks.data.mts`; this component only words, filters and draws them.
+ *
+ * The reader picks a world, a group of figures, the servers to show and a server to compare
+ * JSPrismarine with. The head-to-head card counts where JSPrismarine does better or worse than that
+ * server, and every figure below is a bar per server with each round marked on it, or a row of a
+ * table. The choices are kept in the address, so a link opens the same view.
  */
 const props = defineProps<{ data: BenchmarkPageData | null }>();
 
 const results = computed(() => props.data?.results ?? null);
+const summary = computed(() => props.data?.summary ?? null);
+
+const repository = 'https://github.com/JSPrismarine/JSPrismarine';
+/** One locale on the server and in every browser, so the hydrated numbers match the rendered ones. */
+const number = (digits: number) =>
+    new Intl.NumberFormat('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits });
+const capitalized = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
 /**
  * What makes a round quiet, as a clause in the past and the present tense: at most so many cores of
  * the machine busy, or in a file from before those were recorded, a one minute load at most so high.
@@ -38,95 +43,158 @@ const quietTest = computed(() => {
     const load = `at most ${number(2).format(results.value?.quietLoadLimit ?? 0)}`;
     return { past: `the one minute load was ${load}`, present: `the one minute load is ${load}` };
 });
-const capitalized = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 /** How long the bots played, from the first scenario, or 0 for a file from before the play phase. */
 const playMs = computed(() => results.value?.scenarios[0]?.playMs ?? 0);
-const summary = computed(() => props.data?.summary ?? null);
 
-const repository = 'https://github.com/JSPrismarine/JSPrismarine';
-/** One locale on the server and in every browser, so the hydrated numbers match the rendered ones. */
-const number = (digits: number) =>
-    new Intl.NumberFormat('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits });
+/** Who a group of figures answers for. */
+type GroupId = 'play' | 'host' | 'deep';
+
+interface GroupCopy {
+    readonly title: string;
+    readonly intro: string;
+}
+
+const GROUPS: Record<GroupId, GroupCopy> = {
+    play: {
+        title: 'Playing',
+        intro: 'What a player notices: how soon they can join, how quickly new terrain shows up, and how much data their connection carries.'
+    },
+    host: {
+        title: 'Hosting',
+        intro: 'What a server costs to run: processor time with players on it and with players standing still, memory, and the work it takes to start.'
+    },
+    deep: {
+        title: 'Under the hood',
+        intro: 'Synthetic figures from the terrain delivery test. They explain the figures above, and the chunk counts check that each server did the same work.'
+    }
+};
+const GROUP_ORDER: readonly GroupId[] = ['play', 'host', 'deep'];
 
 interface MetricCopy {
+    readonly group: GroupId;
     readonly label: string;
-    /** One or two sentences an operator can follow. */
+    /** The question the figure answers, in a reader's words. */
+    readonly question: string;
+    /** One or two sentences on what was measured. */
     readonly explain: string;
     readonly format: (value: number) => string;
 }
 
 const bytes = (value: number) =>
     value >= 1024 ? `${number(1).format(value / 1024)} KiB` : `${number(0).format(value)} B`;
+const percent = (value: number) => `${number(value < 10 ? 1 : 0).format(value)}%`;
+const mib = (value: number) =>
+    value >= 1024 ? `${number(2).format(value / 1024)} GiB` : `${number(0).format(value)} MiB`;
 
+/** Every figure in reading order within its group. */
 const METRIC_COPY: Record<MetricId, MetricCopy> = {
-    columnsPerCpuSecond: {
-        label: 'Chunks per CPU second',
+    startupSeconds: {
+        group: 'play',
+        label: 'Time to first join',
+        question: 'How soon after starting can the first player stand in the world?',
         explain:
-            'Chunk columns the bots received while traveling, divided by the CPU time the server used meanwhile. It is what one second of a core buys in terrain delivered.',
-        format: (value) => number(0).format(value)
+            'From starting the process to the first bot standing in the world, its login included. Wall clock, so it moves with the machine.',
+        format: (value) => `${number(1).format(value)} s`
     },
-    columns: {
-        label: 'Chunks delivered',
+    travelSeconds: {
+        group: 'play',
+        label: 'Time to load new terrain',
+        question: 'How long does terrain take to arrive when players travel?',
         explain:
-            'Distinct chunk columns the bots received while traveling. The other travel figures compare like with like only where these are close.',
-        format: (value) => number(0).format(value)
+            'How long the travel phase took, every bot teleported outward step after step. It includes the same quiet wait after every step on each server, so read it as a comparison, not as seconds a player waits.',
+        format: (value) => `${number(1).format(value)} s`
+    },
+    playKiBPerPlayerSecond: {
+        group: 'play',
+        label: 'Download per player',
+        question: 'How much data does each player receive while playing?',
+        explain:
+            'What the bots received while they walked, looked around and broke blocks, divided by the bots and the seconds they played. It counts every packet after the server’s own compression.',
+        format: (value) => `${number(1).format(value)} KiB/s`
+    },
+    playCpuPercentPerPlayer: {
+        group: 'host',
+        label: 'CPU per player',
+        question: 'How much of a core does each player cost?',
+        explain:
+            'CPU time while the bots played, as a share of one core, divided by the bots. A server also spends some of it with nobody on, so this is the cost of this many players shared out, not a rate to multiply.',
+        format: percent
+    },
+    playCpuPercent: {
+        group: 'host',
+        label: 'CPU while playing',
+        question: 'How busy is the server with everyone playing?',
+        explain:
+            'CPU time during the play phase as a share of one core, while every bot walks, looks around and breaks the block underfoot in an area of the world of its own. Over 100% means more than one core.',
+        format: percent
+    },
+    idleRssMiB: {
+        group: 'host',
+        label: 'Memory with players on',
+        question: 'How much memory does it hold with players connected?',
+        explain: "Resident memory of the server's processes at the end of the idle phase, every bot still connected.",
+        format: mib
+    },
+    peakRssMiB: {
+        group: 'host',
+        label: 'Peak memory',
+        question: 'How much memory does the host need to have free?',
+        explain: 'The largest resident memory of the server and every process it started, sampled throughout the run.',
+        format: mib
+    },
+    idleCpuPercent: {
+        group: 'host',
+        label: 'CPU while players stand still',
+        question: 'What does the server cost when nothing is happening?',
+        explain:
+            'CPU time during the idle phase as a share of one core, while every bot stands still and sends its input each tick.',
+        format: percent
+    },
+    startupCpuSeconds: {
+        group: 'host',
+        label: 'CPU to start',
+        question: 'How much work does starting the server take?',
+        explain: 'CPU time from starting the process until the first bot stood in the world.',
+        format: (value) => `${number(2).format(value)} s`
+    },
+    columnsPerCpuSecond: {
+        group: 'deep',
+        label: 'Chunks per CPU second',
+        question: 'How much terrain does one second of a core deliver?',
+        explain: 'Chunk columns the bots received while traveling, divided by the CPU time the server used meanwhile.',
+        format: (value) => number(value < 10 ? 1 : 0).format(value)
     },
     bytesPerColumn: {
+        group: 'deep',
         label: 'Bytes per chunk',
+        question: 'How large is a chunk on the wire?',
         explain:
             "What the bots received while traveling, divided by the chunk columns. It counts every packet in that time, after each server's own compression.",
         format: bytes
     },
-    playCpuPercent: {
-        label: 'CPU while playing',
+    columns: {
+        group: 'deep',
+        label: 'Chunks delivered while traveling',
+        question: 'Did every server send the same terrain?',
         explain:
-            'CPU time during the play phase as a share of one core, while every bot walks, looks around and breaks the block underfoot in an area of the world of its own.',
-        format: (value) => `${number(1).format(value)}%`
+            'Distinct chunk columns the bots received while traveling. The travel figures compare like with like only where these are close.',
+        format: (value) => number(0).format(value)
     },
     playColumns: {
+        group: 'deep',
         label: 'Chunks delivered while playing',
+        question: 'Did the bots see as much of the world on every server?',
         explain:
             'Distinct chunk columns the bots received while they walked. The play figures compare like with like only where these are close.',
         format: (value) => number(0).format(value)
-    },
-    idleCpuPercent: {
-        label: 'CPU while idle',
-        explain:
-            'CPU time during the idle phase as a share of one core, while every bot stands still and sends its input each tick.',
-        format: (value) => `${number(1).format(value)}%`
-    },
-    peakRssMiB: {
-        label: 'Peak memory',
-        explain: 'The largest resident memory of the server and every process it started, sampled throughout the run.',
-        format: (value) => `${number(0).format(value)} MiB`
-    },
-    idleRssMiB: {
-        label: 'Memory while idle',
-        explain: "Resident memory of the server's processes at the end of the idle phase.",
-        format: (value) => `${number(0).format(value)} MiB`
-    },
-    startupCpuSeconds: {
-        label: 'CPU to start',
-        explain: 'CPU time from starting the process until it printed that it was listening.',
-        format: (value) => `${number(2).format(value)} s`
-    },
-    startupSeconds: {
-        label: 'Time to first join',
-        explain: 'From starting the process to the first bot standing in the world.',
-        format: (value) => `${number(1).format(value)} s`
-    },
-    travelSeconds: {
-        label: 'Time to deliver the travel phase',
-        explain: 'How long the travel phase took, including the quiet wait the harness adds after every step.',
-        format: (value) => `${number(1).format(value)} s`
     }
 };
 
 const KIND_LABEL: Record<MetricKind, string> = {
     count: 'Counted',
     cpu: 'CPU time',
-    wall: 'Wall clock, indicative'
+    wall: 'Wall clock'
 };
 
 const BETTER_LABEL = {
@@ -135,34 +203,21 @@ const BETTER_LABEL = {
     neither: 'Should match'
 } as const;
 
-/**
- * Metrics in reading order: what playing costs first, then delivering terrain, idle, memory and
- * startup.
- */
-const METRIC_ORDER: readonly MetricId[] = [
-    'playCpuPercent',
-    'playColumns',
-    'columnsPerCpuSecond',
-    'columns',
-    'bytesPerColumn',
-    'idleCpuPercent',
-    'peakRssMiB',
-    'idleRssMiB',
-    'startupCpuSeconds',
-    'startupSeconds',
-    'travelSeconds'
-];
-
-const SCENARIO_TITLE: Record<ScenarioDescription['id'], string> = {
+/** Each scenario as a reader knows it, with how many players it had. */
+const SCENARIO_TITLE: Record<ScenarioId, string> = {
     flat: 'Flat world',
-    terrain: 'Default terrain'
+    terrain: 'Generated world'
 };
 
 const better = (id: MetricId) => METRICS.find((metric) => metric.id === id)?.better ?? 'lower';
 const kind = (id: MetricId) => METRICS.find((metric) => metric.id === id)?.kind ?? 'count';
 
 const serverName = (id: ServerId) => results.value?.servers[id]?.name ?? id;
+/** A server's name without the transport, for tight spots: the JSPrismarine runs are told apart by shape. */
+const shortName = (id: ServerId) =>
+    id.startsWith('jsprismarine-') ? 'JSPrismarine' : id === 'bds' ? 'BDS' : serverName(id);
 const servers = computed(() => SERVER_IDS.filter((id) => results.value?.servers[id] !== undefined));
+const isJsp = (id: ServerId) => Object.values(BASELINE).includes(id);
 
 /** The JSPrismarine run a server is compared with, or none for JSPrismarine itself. */
 const baselineOf = (server: ServerId): ServerId | null => {
@@ -171,62 +226,187 @@ const baselineOf = (server: ServerId): ServerId | null => {
 };
 const TRANSPORT_NAME = { nethernet: 'NetherNet', raknet: 'RakNet' } as const;
 
-const cell = (scenario: ScenarioDescription['id'], server: ServerId): CellSummary | undefined =>
-    summary.value?.cells.find((entry) => entry.scenario === scenario && entry.server === server);
+/** The JSPrismarine build this file measured, from whichever JSPrismarine run it has. */
+const build = computed(() => {
+    const all = results.value?.servers;
+    const described = all?.['jsprismarine-nethernet'] ?? all?.['jsprismarine-raknet'];
+    return described === undefined ? null : jspBuild(described);
+});
+const shortSha = (sha: string) => sha.slice(0, 7);
+/** What follows the commit link in the build card, punctuation included. */
+const buildNote = computed(() => {
+    const named = build.value;
+    if (named === null) return '';
+    const dirty = named.dirty ? ' with uncommitted changes' : '';
+    return named.releaseOnly
+        ? `${dirty}, after the ${named.version} release. Runs from before builds were stamped recorded only the release, so the commit names the code.`
+        : `${dirty}.`;
+});
 
-/** The largest value any server reached on a metric in a scenario, which the strips share as their scale. */
-const scaleMax = (scenario: ScenarioDescription['id'], id: MetricId) =>
-    Math.max(0, ...servers.value.flatMap((server) => cell(scenario, server)?.metrics[id].values ?? []));
-
-/** Where a value sits on a strip, inset by half a mark at each end so a mark at either end stays inside. */
-const position = (value: number, max: number) => `calc(6px + (100% - 12px) * ${max === 0 ? 0 : value / max})`;
-
-/** Another server's median over its baseline's, and which of the two the metric favors. */
-const comparison = (scenario: ScenarioDescription['id'], id: MetricId, server: ServerId, baseline: ServerId) => {
-    const ours = cell(scenario, baseline)?.metrics[id].median;
-    const theirs = cell(scenario, server)?.metrics[id].median;
-    if (ours == null || theirs == null || ours === 0) return null;
-    const ratio = theirs / ours;
-    const close = Math.abs(ratio - 1) < 0.05;
-    const direction = better(id);
-    const jspAhead = direction === 'higher' ? ours > theirs : ours < theirs;
-    const verdict = close
-        ? 'about the same'
-        : direction === 'neither'
-          ? null
-          : jspAhead
-            ? 'JSPrismarine ahead'
-            : 'JSPrismarine behind';
-    return { ratio, verdict, baseline: ours };
+/** How a server's version reads in the legend; JSPrismarine's names its commit when the version cannot. */
+const versionLabel = (server: ServerId) => {
+    const described = results.value?.servers[server];
+    if (described === undefined) return '';
+    if (!isJsp(server)) return described.version;
+    const named = jspBuild(described);
+    return named.releaseOnly && named.commit !== null
+        ? `${shortSha(named.commit)}, since ${named.version}`
+        : named.version;
 };
 
+// The reader's choices. Defaults suit a first visit; `onMounted` reads a shared link's.
+const scenario = ref<ScenarioId>('terrain');
+const group = ref<GroupId | 'all'>('all');
+const view = ref<'cards' | 'table'>('cards');
+const hidden = ref<ServerId[]>([]);
+const rival = ref<ServerId | null>(null);
+
+const scenarios = computed(() => results.value?.scenarios ?? []);
+const scenarioInfo = computed(() => scenarios.value.find((entry) => entry.id === scenario.value) ?? null);
+const shown = computed(() => servers.value.filter((server) => !hidden.value.includes(server)));
+const rivals = computed(() => servers.value.filter((server) => !isJsp(server) && baselineOf(server) !== null));
+/** The server the head-to-head card compares with: the reader's pick, or the last one listed. */
+const rivalId = computed(() => rivals.value.find((server) => server === rival.value) ?? rivals.value.at(-1) ?? null);
+/** The select's value, which reads the default until the reader picks another. */
+const rivalChoice = computed({
+    get: () => rivalId.value,
+    set: (server: ServerId | null) => {
+        rival.value = server;
+    }
+});
+
+const toggleServer = (server: ServerId) => {
+    hidden.value = hidden.value.includes(server)
+        ? hidden.value.filter((entry) => entry !== server)
+        : [...hidden.value, server];
+};
+
+const QUERY = { world: 'world', show: 'show', view: 'view', hide: 'hide', vs: 'vs' } as const;
+
+onMounted(() => {
+    const query = new URLSearchParams(window.location.search);
+    const world = scenarios.value.find((entry) => entry.id === query.get(QUERY.world))?.id;
+    if (world !== undefined) {
+        scenario.value = world;
+    } else if (!scenarios.value.some((entry) => entry.id === scenario.value)) {
+        scenario.value = scenarios.value[0]?.id ?? 'flat';
+    }
+    const show = query.get(QUERY.show);
+    const shownGroup = show === 'all' ? show : GROUP_ORDER.find((id) => id === show);
+    if (shownGroup !== undefined) group.value = shownGroup;
+    if (query.get(QUERY.view) === 'table') view.value = 'table';
+    const hide = query.get(QUERY.hide)?.split(',') ?? [];
+    hidden.value = servers.value.filter((server) => hide.includes(server));
+    const vs = query.get(QUERY.vs);
+    const named = rivals.value.find((server) => server === vs);
+    if (named !== undefined) rival.value = named;
+
+    // Each later choice rewrites the address in place, so Back still leaves the page.
+    watch([scenario, group, view, hidden, rival], () => {
+        const next = new URLSearchParams(window.location.search);
+        const set = (key: string, value: string, fallback: string) =>
+            value === fallback ? next.delete(key) : next.set(key, value);
+        set(QUERY.world, scenario.value, 'terrain');
+        set(QUERY.show, group.value, 'all');
+        set(QUERY.view, view.value, 'cards');
+        set(QUERY.hide, hidden.value.join(','), '');
+        set(QUERY.vs, rival.value ?? '', '');
+        const search = next.toString();
+        window.history.replaceState(
+            window.history.state,
+            '',
+            `${window.location.pathname}${search ? `?${search}` : ''}${window.location.hash}`
+        );
+    });
+});
+
+const cell = (id: ScenarioId, server: ServerId): CellSummary | undefined =>
+    summary.value?.cells.find((entry) => entry.scenario === id && entry.server === server);
+
 /** A server's figures for a metric, or null when no finished run gave one. */
-const measured = (scenario: ScenarioDescription['id'], server: ServerId, id: MetricId): MetricSummary | null => {
-    const values = cell(scenario, server)?.metrics[id];
+const measured = (id: ScenarioId, server: ServerId, metric: MetricId): MetricSummary | null => {
+    const values = cell(id, server)?.metrics[metric];
     return values?.median == null ? null : values;
 };
 
 /**
- * The metrics a scenario has a figure for on some server. A file written before a phase existed,
- * such as play, measured nothing for it, and listing every server as not measured says nothing.
+ * The metrics a scenario has a figure for on some server, in reading order. A file written before
+ * a phase existed, such as play, measured nothing for it, and listing every server as not measured
+ * says nothing.
  */
-const metricsFor = (scenario: ScenarioDescription['id']): MetricId[] =>
-    METRIC_ORDER.filter((metric) => servers.value.some((server) => measured(scenario, server, metric) !== null));
+const metricsIn = (id: ScenarioId, groups: readonly GroupId[]): MetricId[] =>
+    GROUP_ORDER.filter((entry) => groups.includes(entry)).flatMap((entry) =>
+        (Object.keys(METRIC_COPY) as MetricId[]).filter(
+            (metric) =>
+                METRIC_COPY[metric].group === entry &&
+                servers.value.some((server) => measured(id, server, metric) !== null)
+        )
+    );
 
-/** How a server's median compares with JSPrismarine's over the same transport, and which the metric favors. */
-const comparisonText = (scenario: ScenarioDescription['id'], id: MetricId, server: ServerId): string | null => {
+const activeGroups = computed((): GroupId[] => (group.value === 'all' ? [...GROUP_ORDER] : [group.value]));
+/** The groups to draw, each with its metrics, leaving out a group the scenario has no figure for. */
+const sections = computed(() =>
+    activeGroups.value
+        .map((id) => ({ id, metrics: metricsIn(scenario.value, [id]) }))
+        .filter((section) => section.metrics.length > 0)
+);
+
+/** The largest value any shown server reached on a metric, which the bars share as their scale. */
+const scaleMax = (metric: MetricId) =>
+    Math.max(0, ...shown.value.flatMap((server) => cell(scenario.value, server)?.metrics[metric].values ?? []));
+
+/** Where a value sits on a bar, as a share of the scale. */
+const share = (value: number, max: number) => `${max === 0 ? 0 : (100 * value) / max}%`;
+
+/** Another server's median over its baseline's, and which of the two the metric favors. */
+const comparison = (metric: MetricId, server: ServerId, baseline: ServerId) => {
+    const ours = cell(scenario.value, baseline)?.metrics[metric].median;
+    const theirs = cell(scenario.value, server)?.metrics[metric].median;
+    if (ours == null || theirs == null || ours === 0) return null;
+    const ratio = theirs / ours;
+    const direction = better(metric);
+    const verdict: 'same' | 'ahead' | 'behind' | null =
+        Math.abs(ratio - 1) < 0.05
+            ? 'same'
+            : direction === 'neither'
+              ? null
+              : (direction === 'higher' ? ours > theirs : ours < theirs)
+                ? 'ahead'
+                : 'behind';
+    return { ratio, verdict, ours, theirs };
+};
+
+/** A ratio as a factor of at least 1, with one decimal under 10. */
+const factor = (ratio: number) => {
+    const times = Math.max(ratio, 1 / ratio);
+    return `${(times < 10 ? number(1) : number(0)).format(times)}×`;
+};
+
+/** How a server's median compares with JSPrismarine's over the same transport. */
+const comparisonText = (metric: MetricId, server: ServerId): string | null => {
     const baseline = baselineOf(server);
     if (baseline === null) return null;
-    const compared = comparison(scenario, id, server, baseline);
+    const compared = comparison(metric, server, baseline);
     if (compared === null) return null;
-    const against = serverName(baseline);
-    if (compared.verdict === 'about the same') return `Within 5% of ${against}`;
+    const against = shortName(baseline);
+    if (compared.verdict === 'same') return `Within 5% of ${against}`;
     // A server that measured zero has no factor to state.
-    if (compared.ratio === 0) return `0, against ${against}'s ${METRIC_COPY[id].format(compared.baseline)}`;
-    const factor = Math.max(compared.ratio, 1 / compared.ratio);
-    const times = factor < 10 ? number(1).format(factor) : number(0).format(factor);
-    const relation = `${times}× ${compared.ratio > 1 ? 'more' : 'less'} than ${against}`;
-    return compared.verdict === null ? relation : `${relation}; ${compared.verdict}`;
+    if (compared.ratio === 0) return `0, against ${against}'s ${METRIC_COPY[metric].format(compared.ours)}`;
+    return `${factor(compared.ratio)} ${compared.ratio > 1 ? 'more' : 'less'} than ${against}`;
+};
+
+/** The server a metric favors among the shown ones, when it leads the next by 5% or more. */
+const leader = (metric: MetricId): ServerId | null => {
+    const direction = better(metric);
+    if (direction === 'neither') return null;
+    const ranked = shown.value
+        .map((server) => ({ server, value: measured(scenario.value, server, metric)?.median ?? null }))
+        .filter((entry): entry is { server: ServerId; value: number } => entry.value !== null)
+        .sort((left, right) => (direction === 'higher' ? right.value - left.value : left.value - right.value));
+    const [first, second] = ranked;
+    if (first === undefined || second === undefined) return null;
+    const gap = Math.abs(first.value - second.value) / Math.max(Math.abs(second.value), Number.EPSILON);
+    return gap >= 0.05 ? first.server : null;
 };
 
 const laneLabel = (server: ServerId, metric: MetricId, values: MetricSummary) => {
@@ -235,15 +415,47 @@ const laneLabel = (server: ServerId, metric: MetricId, values: MetricSummary) =>
     return `${serverName(server)}: median ${copy.format(values.median)}, rounds from ${copy.format(values.min ?? 0)} to ${copy.format(values.max ?? 0)}`;
 };
 
+interface ScoreEntry {
+    readonly metric: MetricId;
+    readonly text: string;
+}
+
+/**
+ * JSPrismarine against the chosen server on every figure in view that has a better direction:
+ * ahead, within 5% or behind, each with the factor in the metric's own terms.
+ */
+const scorecard = computed(() => {
+    const server = rivalId.value;
+    const baseline = server === null ? null : baselineOf(server);
+    const card = { ahead: [] as ScoreEntry[], same: [] as ScoreEntry[], behind: [] as ScoreEntry[] };
+    if (server === null || baseline === null) return { server, baseline, ...card };
+    for (const metric of metricsIn(scenario.value, activeGroups.value)) {
+        if (better(metric) === 'neither') continue;
+        const compared = comparison(metric, server, baseline);
+        if (compared?.verdict == null) continue;
+        const ours = METRIC_COPY[metric].format(compared.ours);
+        const theirs = METRIC_COPY[metric].format(compared.theirs);
+        const text =
+            compared.verdict === 'same'
+                ? `${ours} against ${theirs}`
+                : compared.ratio === 0 || compared.ours === 0
+                  ? `${ours} against ${theirs}`
+                  : `${factor(compared.ratio)} ${compared.ours > compared.theirs ? 'higher' : 'lower'}: ${ours} against ${theirs}`;
+        card[compared.verdict].push({ metric, text });
+    }
+    return { server, baseline, ...card };
+});
+
 const rounds = (count: number) => `${count} round${count === 1 ? '' : 's'}`;
+const players = (count: number) => `${count} player${count === 1 ? '' : 's'}`;
 const date = computed(() => results.value?.startedAt.slice(0, 10) ?? '');
 /**
  * Whether this file measured JSPrismarine's packaged executable, which the harness runs with
  * `--jsp-executable`, rather than its build on Node.js. The command line it recorded says which.
  */
 const jspExecutable = computed(() => {
-    const servers = results.value?.servers;
-    const command = servers?.['jsprismarine-nethernet']?.command ?? servers?.['jsprismarine-raknet']?.command ?? '';
+    const all = results.value?.servers;
+    const command = all?.['jsprismarine-nethernet']?.command ?? all?.['jsprismarine-raknet']?.command ?? '';
     return command !== '' && !/(^|\s)node\s/.test(command);
 });
 const fileUrl = computed(() => (props.data ? `${repository}/blob/master/${props.data.file}` : repository));
@@ -269,13 +481,10 @@ const runResult = (run: RunResult) => {
 };
 
 /** Which scenarios a setting applied to, when it was not all of them. */
-const scenariosNote = (scenarios: readonly ScenarioDescription['id'][] | undefined) => {
-    if (scenarios === undefined || scenarios.length === results.value?.scenarios.length) return null;
-    return scenarios.map((scenario) => SCENARIO_TITLE[scenario]).join(' and ');
+const scenariosNote = (ids: readonly ScenarioId[] | undefined) => {
+    if (ids === undefined || ids.length === results.value?.scenarios.length) return null;
+    return ids.map((id) => SCENARIO_TITLE[id]).join(' and ');
 };
-
-/** The play phase's CPU time in seconds, or a dash for a run that did not play. */
-const playCpu = (run: RunResult) => seconds(run.phases?.play?.cpuMs);
 
 /** The moves, turns and breaks the bots sent while playing. */
 const playActions = (run: RunResult): string => {
@@ -285,35 +494,50 @@ const playActions = (run: RunResult): string => {
     return `${count('move')} moves, ${count('look')} turns, ${count('break')} breaks`;
 };
 
-const runCpu = (run: RunResult) => seconds(run.phases?.travel.cpuMs);
-
 const history = computed(() => props.data?.history ?? null);
 /** The runs the history draws: the quiet ones. */
 const drawn = computed(() => history.value?.runs.filter((run) => run.quiet) ?? []);
-const historyScenario = ref<ScenarioId>('flat');
-const historyScenarios = computed(() =>
-    (results.value?.scenarios ?? [])
-        .map((scenario) => scenario.id)
-        .filter((id) => history.value?.charts.some((chart) => chart.scenario === id))
-);
 const historyCharts = computed(() =>
-    METRIC_ORDER.flatMap((metric) => {
+    metricsIn(scenario.value, activeGroups.value).flatMap((metric) => {
         const chart = history.value?.charts.find(
-            (entry) => entry.scenario === historyScenario.value && entry.metric === metric
+            (entry) => entry.scenario === scenario.value && entry.metric === metric
         );
         return chart === undefined ? [] : [chart];
     })
 );
 
+/** The figure the history draws, the reader's pick or the first one in view. */
+const historyMetric = ref<MetricId | null>(null);
+const historyChart = computed(
+    () => historyCharts.value.find((chart) => chart.metric === historyMetric.value) ?? historyCharts.value[0] ?? null
+);
+const historyChoice = computed({
+    get: () => historyChart.value?.metric ?? null,
+    set: (metric: MetricId | null) => {
+        historyMetric.value = metric;
+    }
+});
+
+/** The JSPrismarine build a history run measured, as the legend names one. */
+const historyBuild = (run: NonNullable<typeof history.value>['runs'][number]) => {
+    const version = run.versions['jsprismarine-nethernet'] ?? run.versions['jsprismarine-raknet'];
+    if (version === undefined) return '–';
+    return /^\d+\.\d+\.\d+$/.test(version) && run.commit !== null ? `since ${version}` : version;
+};
+
 const runTime = (run: number) => Date.parse(history.value?.runs[run]?.startedAt ?? '');
 /** A run's start in UTC to the minute, since two runs can share a day. */
 const startStamp = (startedAt: string) => `${startedAt.slice(0, 10)} ${startedAt.slice(11, 16)} UTC`;
 const runStamp = (run: number) => startStamp(history.value?.runs[run]?.startedAt ?? '');
-const shortSha = (sha: string) => sha.slice(0, 7);
-const historyDomain = computed((): [number, number] => {
-    const times = drawn.value.map((run) => Date.parse(run.startedAt));
+/**
+ * The time span a chart draws: from its first point to its last, so a figure the harness began
+ * recording later fills the plot instead of crowding its right edge.
+ */
+const chartDomain = (chart: HistoryChart): [number, number] => {
+    const times = chart.series.flatMap((series) => series.points.map((point) => runTime(point.run)));
     return [Math.min(...times), Math.max(...times)];
-});
+};
+const domainDate = (time: number) => new Date(time).toISOString().slice(0, 10);
 const cpuRules = computed((): ChartRule[] =>
     drawn.value
         .filter((run) => run.cpuChanged)
@@ -372,23 +596,26 @@ const panelLabel = (chart: HistoryChart, title: string, series: readonly History
 /**
  * A ratio chart has a panel per pinned server; a counted one a panel per transport, holding
  * JSPrismarine and the server it is compared with. Pumpkin and Bedrock Dedicated Server never share
- * a panel, as they are never compared with each other.
+ * a panel, as they are never compared with each other. Servers the reader hid are left out.
  */
 const panels = (chart: HistoryChart): HistoryPanel[] => {
+    const visible = (server: ServerId | null) => server === null || shown.value.includes(server);
     if (chart.view === 'ratio') {
-        return chart.series.map((series) => {
-            const reference = series.reference!;
-            return {
-                key: `${series.server}:${reference}`,
-                lines: [chartLine(chart, series)],
-                reference: { server: reference, label: `${serverName(reference)} = 1×` },
-                label: panelLabel(chart, `${serverName(series.server)} over ${serverName(reference)}`, [series])
-            };
-        });
+        return chart.series
+            .filter((series) => visible(series.server) && visible(series.reference))
+            .map((series) => {
+                const reference = series.reference!;
+                return {
+                    key: `${series.server}:${reference}`,
+                    lines: [chartLine(chart, series)],
+                    reference: { server: reference, label: `${serverName(reference)} = 1×` },
+                    label: panelLabel(chart, `${serverName(series.server)} over ${serverName(reference)}`, [series])
+                };
+            });
     }
     const transportOf = (server: ServerId): Transport => results.value?.servers[server]?.transport ?? 'raknet';
     return (['nethernet', 'raknet'] as const).flatMap((transport) => {
-        const series = chart.series.filter((line) => transportOf(line.server) === transport);
+        const series = chart.series.filter((line) => transportOf(line.server) === transport && visible(line.server));
         return series.length === 0
             ? []
             : [
@@ -411,32 +638,58 @@ const ratioCaption = (metric: MetricId) =>
     <div v-if="results && summary" class="bench">
         <header class="bench-hero">
             <p class="bench-eyebrow">
-                <i></i>Benchmark, run <time :datetime="results.startedAt">{{ date }}</time>
+                <i></i>Benchmark run <time :datetime="results.startedAt">{{ date }}</time>
                 <template v-if="results.environment.ci">
                     on <a :href="results.environment.ci.runUrl">GitHub Actions</a></template
                 >
             </p>
-            <h1>Three servers, one workload.</h1>
+            <h1>How JSPrismarine runs next to the others.</h1>
             <p class="bench-lede">
-                JSPrismarine, Pumpkin and Bedrock Dedicated Server, measured one after another on the same machine with
-                the same Bedrock bots, world settings and steps. Pumpkin accepts NetherNet only and Bedrock Dedicated
-                Server runs over RakNet here, so JSPrismarine runs over both, and each server is compared with
-                JSPrismarine over its own transport. Each figure is the median of {{ rounds(summary.rounds) }}, drawn
-                with every round beside it.
+                JSPrismarine, Pumpkin and Bedrock Dedicated Server take turns on the same machine, joined by the same
+                Bedrock bots that travel, stand still and play. Each figure is the median of
+                {{ rounds(summary.rounds) }}, with every round shown beside it.
             </p>
-            <div class="bench-state" :class="summary.quiet ? 'is-quiet' : 'is-indicative'">
-                <strong>{{ summary.quiet ? 'Quiet' : 'Indicative' }}</strong>
-                <span v-if="summary.quiet">
-                    {{ capitalized(quietTest.past) }} at both ends of all {{ rounds(summary.rounds) }}, a quarter of its
-                    {{ results.environment.logicalCpus }}
-                    logical CPUs. CPU times are still single-machine figures; read them as ratios, not as absolutes.
-                </span>
-                <span v-else>
-                    {{ summary.quietRounds }} of {{ summary.rounds }} rounds passed the quiet test at both ends:
-                    {{ quietTest.past }}. Other work on the machine may account for some of the differences below, so
-                    none of them is a verdict.
-                </span>
+
+            <div class="bench-build">
+                <section v-if="build" class="bench-build-card" aria-labelledby="bench-build-title">
+                    <h2 id="bench-build-title">Build measured</h2>
+                    <p class="bench-version">
+                        <template v-if="build.releaseOnly && build.commit">{{ shortSha(build.commit) }}</template>
+                        <template v-else>{{ build.version }}</template>
+                    </p>
+                    <p v-if="build.commit" class="bench-build-note">
+                        Built from commit
+                        <a :href="`${repository}/commit/${build.commit}`"
+                            ><code>{{ shortSha(build.commit) }}</code></a
+                        >{{ buildNote }}
+                    </p>
+                    <p class="bench-build-note">
+                        {{
+                            jspExecutable
+                                ? 'Measured as the executable users download, compiled with Bun.'
+                                : 'Measured on Node.js from the repository build.'
+                        }}
+                    </p>
+                </section>
+                <section
+                    class="bench-build-card bench-state"
+                    :class="summary.quiet ? 'is-quiet' : 'is-indicative'"
+                    aria-labelledby="bench-state-title"
+                >
+                    <h2 id="bench-state-title">
+                        <strong>{{ summary.quiet ? 'Quiet run' : 'Indicative run' }}</strong>
+                    </h2>
+                    <p v-if="summary.quiet">
+                        {{ capitalized(quietTest.past) }} at both ends of all {{ rounds(summary.rounds) }}. CPU times
+                        still belong to this one machine, so compare servers within the run, not with another run.
+                    </p>
+                    <p v-else>
+                        {{ summary.quietRounds }} of {{ summary.rounds }} rounds passed the quiet test, which asks that
+                        {{ quietTest.past }}. Other work on the machine may account for some differences.
+                    </p>
+                </section>
             </div>
+
             <dl class="bench-facts">
                 <div>
                     <dt>Machine</dt>
@@ -447,155 +700,334 @@ const ratioCaption = (metric: MetricId) =>
                 </div>
                 <div>
                     <dt>System</dt>
-                    <dd>
-                        {{ results.environment.os }}, {{ results.environment.arch }}, Node.js
-                        {{ results.environment.node }}
-                    </dd>
+                    <dd>{{ results.environment.os }}, {{ results.environment.arch }}</dd>
                 </div>
                 <div>
-                    <dt>Protocol</dt>
-                    <dd>Bedrock {{ results.protocol.minecraftVersion }} ({{ results.protocol.version }})</dd>
+                    <dt>Minecraft</dt>
+                    <dd>Bedrock {{ results.protocol.minecraftVersion }}, protocol {{ results.protocol.version }}</dd>
                 </div>
             </dl>
-            <ul class="bench-legend" aria-label="Servers">
+            <ul class="bench-legend" aria-label="Servers measured">
                 <li v-for="server in servers" :key="server" :class="`is-${server}`">
                     <i aria-hidden="true"></i>
                     <span>{{ serverName(server) }}</span>
-                    <code
-                        >{{ results.servers[server]?.version }},
-                        {{ TRANSPORT_NAME[results.servers[server]!.transport] }}</code
-                    >
+                    <code>{{ versionLabel(server) }}</code>
                 </li>
             </ul>
         </header>
 
-        <section v-for="scenario in results.scenarios" :key="scenario.id" class="bench-scenario">
-            <h2 class="bench-title">{{ SCENARIO_TITLE[scenario.id] }}</h2>
-            <p class="bench-intro">
-                {{ scenario.bots }} bots, view distance {{ scenario.viewDistance }}, simulation distance
-                {{ scenario.simulationDistance }}. Each bot is teleported {{ scenario.steps }} times,
-                {{ scenario.stepBlocks }} blocks a step, then stands still for {{ scenario.idleMs / 1000 }} seconds.
-                <template v-if="scenario.playMs">
-                    Then each bot plays for {{ scenario.playMs / 1000 }} seconds where its last step left it: it walks
-                    at a player's pace, turns its head and breaks the block underfoot every two seconds.
-                </template>
-                <template v-if="scenario.id === 'terrain'">
-                    Every server generates its own default terrain: Bedrock Dedicated Server makes Bedrock Edition
-                    terrain, and JSPrismarine and Pumpkin make Java Edition terrain, so these figures compare different
-                    generators doing different work.
-                </template>
+        <form class="bench-controls" aria-label="What to show" @submit.prevent>
+            <fieldset class="bench-control">
+                <legend>World</legend>
+                <label v-for="entry in scenarios" :key="entry.id" class="bench-pill">
+                    <input v-model="scenario" type="radio" name="bench-world" :value="entry.id" />
+                    <span
+                        >{{ SCENARIO_TITLE[entry.id] }} <small>{{ players(entry.bots) }}</small></span
+                    >
+                </label>
+            </fieldset>
+            <fieldset class="bench-control">
+                <legend>Figures</legend>
+                <label class="bench-pill">
+                    <input v-model="group" type="radio" name="bench-group" value="all" />
+                    <span>All</span>
+                </label>
+                <label v-for="id in GROUP_ORDER" :key="id" class="bench-pill">
+                    <input v-model="group" type="radio" name="bench-group" :value="id" />
+                    <span>{{ GROUPS[id].title }}</span>
+                </label>
+            </fieldset>
+            <fieldset class="bench-control">
+                <legend>Servers</legend>
+                <label v-for="server in servers" :key="server" class="bench-pill is-check" :class="`is-${server}`">
+                    <input
+                        type="checkbox"
+                        :checked="!hidden.includes(server)"
+                        :disabled="shown.length === 1 && !hidden.includes(server)"
+                        @change="toggleServer(server)"
+                    />
+                    <span><i aria-hidden="true"></i>{{ shortName(server) }}</span>
+                </label>
+            </fieldset>
+            <fieldset class="bench-control">
+                <legend>View</legend>
+                <label class="bench-pill">
+                    <input v-model="view" type="radio" name="bench-view" value="cards" />
+                    <span>Bars</span>
+                </label>
+                <label class="bench-pill">
+                    <input v-model="view" type="radio" name="bench-view" value="table" />
+                    <span>Table</span>
+                </label>
+            </fieldset>
+        </form>
+
+        <p v-if="scenarioInfo" class="bench-world">
+            <strong>{{ SCENARIO_TITLE[scenarioInfo.id] }}.</strong>
+            {{ players(scenarioInfo.bots) }} with view distance {{ scenarioInfo.viewDistance }}. Each is teleported
+            {{ scenarioInfo.steps }} times, {{ scenarioInfo.stepBlocks }} blocks a step, then stands still for
+            {{ scenarioInfo.idleMs / 1000 }} seconds<template v-if="scenarioInfo.playMs"
+                >, then plays for {{ scenarioInfo.playMs / 1000 }} seconds: it walks at a player's pace, looks around
+                and breaks the block underfoot every two seconds</template
+            >.
+            <template v-if="scenarioInfo.id === 'terrain'">
+                Each server generates its own default terrain: Bedrock Dedicated Server makes Bedrock Edition terrain,
+                and JSPrismarine and Pumpkin make Java Edition terrain, so the work differs as it does for real players.
+            </template>
+            <template v-else>
+                Flat ground leaves terrain generation out, so this world shows what players cost a server.
+            </template>
+        </p>
+
+        <section v-if="scorecard.server && scorecard.baseline" class="bench-score" aria-labelledby="bench-score-title">
+            <header class="bench-score-head">
+                <h2 id="bench-score-title" class="bench-score-title">Head to head</h2>
+                <label class="bench-select">
+                    <span>JSPrismarine against</span>
+                    <span class="bench-select-box">
+                        <select v-model="rivalChoice">
+                            <option v-for="server in rivals" :key="server" :value="server">
+                                {{ serverName(server) }}
+                            </option>
+                        </select>
+                    </span>
+                </label>
+            </header>
+            <p class="bench-score-note">
+                {{ serverName(scorecard.baseline) }} against {{ serverName(scorecard.server) }} in the
+                {{ SCENARIO_TITLE[scenario].toLowerCase() }}, on the figures in view. Within 5% counts as even.
             </p>
-            <div class="bench-grid">
-                <article v-for="metric in metricsFor(scenario.id)" :key="metric" class="bench-metric">
-                    <header>
-                        <h3>{{ METRIC_COPY[metric].label }}</h3>
-                        <p class="bench-tags">
-                            <span :class="`kind-${kind(metric)}`">{{ KIND_LABEL[kind(metric)] }}</span>
-                            <span>{{ BETTER_LABEL[better(metric)] }}</span>
-                        </p>
-                    </header>
-                    <ul class="bench-lanes">
-                        <li v-for="server in servers" :key="server" :class="`is-${server}`">
-                            <span class="lane-name">{{ serverName(server) }}</span>
-                            <template v-if="measured(scenario.id, server, metric)">
-                                <span class="lane-value">{{
-                                    METRIC_COPY[metric].format(measured(scenario.id, server, metric)!.median!)
-                                }}</span>
-                                <span
-                                    class="lane-track"
-                                    role="img"
-                                    :aria-label="laneLabel(server, metric, measured(scenario.id, server, metric)!)"
-                                >
-                                    <i
-                                        v-for="(value, index) in measured(scenario.id, server, metric)!.values"
-                                        :key="index"
-                                        class="lane-round"
-                                        :style="{ left: position(value, scaleMax(scenario.id, metric)) }"
-                                    ></i>
-                                    <b
-                                        class="lane-median"
-                                        :style="{
-                                            left: position(
-                                                measured(scenario.id, server, metric)!.median!,
-                                                scaleMax(scenario.id, metric)
-                                            )
-                                        }"
-                                    ></b>
-                                </span>
-                                <small v-if="comparisonText(scenario.id, metric, server)" class="lane-compare">{{
-                                    comparisonText(scenario.id, metric, server)
-                                }}</small>
-                            </template>
-                            <span v-else class="lane-empty">
-                                Not measured<template v-if="cell(scenario.id, server)?.failures.length"
-                                    >: {{ cell(scenario.id, server)!.failures[0] }}</template
-                                >
-                            </span>
+            <div class="bench-score-grid">
+                <section
+                    v-for="column in ['ahead', 'same', 'behind'] as const"
+                    :key="column"
+                    class="bench-score-col"
+                    :class="`is-${column}`"
+                >
+                    <h3>
+                        <span class="bench-score-count">{{ scorecard[column].length }}</span>
+                        {{
+                            column === 'ahead'
+                                ? 'JSPrismarine does better'
+                                : column === 'same'
+                                  ? 'About even'
+                                  : 'JSPrismarine does worse'
+                        }}
+                    </h3>
+                    <ul v-if="scorecard[column].length">
+                        <li v-for="entry in scorecard[column]" :key="entry.metric">
+                            <a :href="`#metric-${entry.metric}`">{{ METRIC_COPY[entry.metric].label }}</a>
+                            <span>{{ entry.text }}</span>
                         </li>
                     </ul>
-                    <p class="bench-explain">{{ METRIC_COPY[metric].explain }}</p>
-                </article>
+                    <p v-else class="bench-score-empty">None of the figures in view.</p>
+                </section>
             </div>
         </section>
 
-        <section v-if="history" class="bench-history">
-            <h2 class="bench-title">History</h2>
-            <p class="bench-intro">
-                One point for each change to the servers or the harness, from runs whose rounds were all quiet. A run of
-                unchanged code adds no point. Runs that were not quiet are listed below and left off the charts, since
-                other work on the runner can move their figures with no server changing.
-            </p>
-            <p class="bench-intro">
-                GitHub gives each run whatever runner is free, and its CPU differs from day to day, so a CPU time from
-                one run does not compare with another's. The history divides JSPrismarine's CPU figures by those of the
-                pinned server it ran beside on the same machine: Pumpkin over NetherNet and Bedrock Dedicated Server
-                over RakNet. The machine's speed cancels, and the line moves when JSPrismarine changes. A break in the
-                line is a new pinned version, and a yellow rule is a change of CPU. Memory and bytes are counted, the
-                same on any machine, so they are drawn as measured.
-            </p>
-            <template v-if="drawn.length >= 2">
-                <div class="hist-switch" role="group" aria-label="Scenario">
-                    <button
-                        v-for="scenario in historyScenarios"
-                        :key="scenario"
-                        type="button"
-                        :aria-pressed="historyScenario === scenario"
-                        @click="historyScenario = scenario"
-                    >
-                        {{ SCENARIO_TITLE[scenario] }}
-                    </button>
-                </div>
+        <template v-if="view === 'cards'">
+            <section
+                v-for="section in sections"
+                :key="section.id"
+                class="bench-group"
+                :aria-labelledby="`group-${section.id}`"
+            >
+                <h2 :id="`group-${section.id}`" class="bench-title">{{ GROUPS[section.id].title }}</h2>
+                <p class="bench-intro">{{ GROUPS[section.id].intro }}</p>
                 <div class="bench-grid">
-                    <article v-for="chart in historyCharts" :key="chart.metric" class="bench-metric">
+                    <article
+                        v-for="metric in section.metrics"
+                        :id="`metric-${metric}`"
+                        :key="metric"
+                        class="bench-metric"
+                    >
                         <header>
-                            <h3>{{ METRIC_COPY[chart.metric].label }}</h3>
+                            <h3>{{ METRIC_COPY[metric].label }}</h3>
+                            <p class="bench-question">{{ METRIC_COPY[metric].question }}</p>
                             <p class="bench-tags">
-                                <span>{{ chart.view === 'ratio' ? 'Against a pinned server' : 'Counted' }}</span>
-                                <span>{{ BETTER_LABEL[better(chart.metric)] }}</span>
+                                <span :class="`kind-${kind(metric)}`">{{ KIND_LABEL[kind(metric)] }}</span>
+                                <span>{{ BETTER_LABEL[better(metric)] }}</span>
                             </p>
                         </header>
-                        <BenchmarkHistoryChart
-                            v-for="panel in panels(chart)"
-                            :key="panel.key"
-                            :lines="panel.lines"
-                            :scale="chart.view === 'ratio' ? 'log' : 'linear'"
-                            :domain="historyDomain"
-                            :rules="cpuRules"
-                            :reference="panel.reference"
-                            :format="historyFormat(chart)"
-                            :label="panel.label"
-                        />
-                        <p class="hist-dates">
-                            <time :datetime="drawn[0]!.startedAt">{{ drawn[0]!.startedAt.slice(0, 10) }}</time>
-                            <time :datetime="drawn.at(-1)!.startedAt">{{ drawn.at(-1)!.startedAt.slice(0, 10) }}</time>
-                        </p>
-                        <p class="bench-explain">
-                            {{
-                                chart.view === 'ratio' ? ratioCaption(chart.metric) : METRIC_COPY[chart.metric].explain
-                            }}
-                        </p>
+                        <ul class="bench-lanes">
+                            <li
+                                v-for="server in shown"
+                                :key="server"
+                                :class="[`is-${server}`, { 'is-leader': leader(metric) === server }]"
+                            >
+                                <span class="lane-name">{{ serverName(server) }}</span>
+                                <template v-if="measured(scenario, server, metric)">
+                                    <span class="lane-value">
+                                        <b v-if="leader(metric) === server" class="lane-best">Best</b>
+                                        {{ METRIC_COPY[metric].format(measured(scenario, server, metric)!.median!) }}
+                                    </span>
+                                    <span
+                                        class="lane-track"
+                                        role="img"
+                                        :aria-label="laneLabel(server, metric, measured(scenario, server, metric)!)"
+                                    >
+                                        <span
+                                            class="lane-bar"
+                                            :style="{
+                                                width: share(
+                                                    measured(scenario, server, metric)!.median!,
+                                                    scaleMax(metric)
+                                                )
+                                            }"
+                                        ></span>
+                                        <i
+                                            v-for="(value, index) in measured(scenario, server, metric)!.values"
+                                            :key="index"
+                                            class="lane-round"
+                                            :style="{ left: share(value, scaleMax(metric)) }"
+                                        ></i>
+                                    </span>
+                                    <small v-if="comparisonText(metric, server)" class="lane-compare">{{
+                                        comparisonText(metric, server)
+                                    }}</small>
+                                </template>
+                                <span v-else class="lane-empty">
+                                    Not measured<template v-if="cell(scenario, server)?.failures.length"
+                                        >: {{ cell(scenario, server)!.failures[0] }}</template
+                                    >
+                                </span>
+                            </li>
+                        </ul>
+                        <p class="bench-explain">{{ METRIC_COPY[metric].explain }}</p>
                     </article>
                 </div>
+            </section>
+            <p class="bench-key">
+                The bar is the median; each tick on it is one round. <b class="lane-best">Best</b> marks a server ahead
+                of the next by 5% or more.
+            </p>
+        </template>
+
+        <section v-else class="bench-group" aria-labelledby="bench-table-title">
+            <h2 id="bench-table-title" class="bench-title">Every figure</h2>
+            <p class="bench-intro">
+                Medians, with the lowest and highest round under each. <b class="lane-best">Best</b> marks a server
+                ahead of the next by 5% or more.
+            </p>
+            <div class="bench-table-scroll">
+                <table class="bench-table">
+                    <thead>
+                        <tr>
+                            <th scope="col">Figure</th>
+                            <th v-for="server in shown" :key="server" scope="col" :class="`is-${server}`">
+                                <span class="lane-name">{{ shortName(server) }}</span>
+                                <small v-if="isJsp(server)">{{
+                                    TRANSPORT_NAME[results.servers[server]!.transport]
+                                }}</small>
+                            </th>
+                        </tr>
+                    </thead>
+                    <template v-for="section in sections" :key="section.id">
+                        <tbody>
+                            <tr class="bench-table-group">
+                                <th :colspan="shown.length + 1" scope="colgroup">{{ GROUPS[section.id].title }}</th>
+                            </tr>
+                            <tr v-for="metric in section.metrics" :id="`metric-${metric}`" :key="metric">
+                                <th scope="row">
+                                    {{ METRIC_COPY[metric].label }}
+                                    <small
+                                        >{{ KIND_LABEL[kind(metric)] }},
+                                        {{ BETTER_LABEL[better(metric)].toLowerCase() }}</small
+                                    >
+                                </th>
+                                <td
+                                    v-for="server in shown"
+                                    :key="server"
+                                    :data-label="shortName(server)"
+                                    :class="{ 'is-leader': leader(metric) === server }"
+                                >
+                                    <template v-if="measured(scenario, server, metric)">
+                                        <strong>{{
+                                            METRIC_COPY[metric].format(measured(scenario, server, metric)!.median!)
+                                        }}</strong>
+                                        <b v-if="leader(metric) === server" class="lane-best">Best</b>
+                                        <small
+                                            >{{ METRIC_COPY[metric].format(measured(scenario, server, metric)!.min!) }}
+                                            to
+                                            {{
+                                                METRIC_COPY[metric].format(measured(scenario, server, metric)!.max!)
+                                            }}</small
+                                        >
+                                    </template>
+                                    <template v-else>–</template>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </template>
+                </table>
+            </div>
+        </section>
+
+        <section v-if="history" class="bench-history" aria-labelledby="bench-history-title">
+            <h2 id="bench-history-title" class="bench-title">History</h2>
+            <p class="bench-intro">
+                One point for each change to the servers or the harness, from runs whose rounds were all quiet. Pick a
+                figure; the chart follows the world and servers chosen above. Point at a mark to see its run and commit.
+            </p>
+            <p class="bench-intro">
+                GitHub gives each run whatever runner is free, so a CPU time from one run does not compare with
+                another's. The history divides JSPrismarine's CPU figures by those of the pinned server it ran beside on
+                the same machine, which cancels the machine's speed. A break in a line is a new pinned version, and a
+                yellow rule is a change of CPU on a CPU chart. Memory and bytes are the same on any machine, so they are
+                drawn as measured, and wall clock times are left out.
+            </p>
+            <template v-if="drawn.length >= 2">
+                <article v-if="historyChart" class="bench-metric hist-card">
+                    <header class="hist-head">
+                        <label class="bench-select is-dark">
+                            <span>Figure</span>
+                            <span class="bench-select-box">
+                                <select v-model="historyChoice">
+                                    <option v-for="chart in historyCharts" :key="chart.metric" :value="chart.metric">
+                                        {{ METRIC_COPY[chart.metric].label }}
+                                    </option>
+                                </select>
+                            </span>
+                        </label>
+                        <p class="bench-tags">
+                            <span>{{ historyChart.view === 'ratio' ? 'Against a pinned server' : 'Counted' }}</span>
+                            <span>{{ BETTER_LABEL[better(historyChart.metric)] }}</span>
+                        </p>
+                    </header>
+                    <div v-if="panels(historyChart).length" class="hist-panels">
+                        <div v-for="panel in panels(historyChart)" :key="panel.key" class="hist-panel">
+                            <BenchmarkHistoryChart
+                                :lines="panel.lines"
+                                :scale="historyChart.view === 'ratio' ? 'log' : 'linear'"
+                                :domain="chartDomain(historyChart)"
+                                :rules="historyChart.view === 'ratio' ? cpuRules : []"
+                                :reference="panel.reference"
+                                :format="historyFormat(historyChart)"
+                                :label="panel.label"
+                            />
+                            <p class="hist-dates">
+                                <time
+                                    v-for="(time, index) in chartDomain(historyChart)"
+                                    :key="index"
+                                    :datetime="domainDate(time)"
+                                    >{{ domainDate(time) }}</time
+                                >
+                            </p>
+                        </div>
+                    </div>
+                    <p v-else class="lane-empty">Show JSPrismarine and a pinned server to draw this chart.</p>
+                    <p class="bench-explain">
+                        {{
+                            historyChart.view === 'ratio'
+                                ? ratioCaption(historyChart.metric)
+                                : METRIC_COPY[historyChart.metric].explain
+                        }}
+                    </p>
+                </article>
+                <p v-else class="hist-start">
+                    <strong>No history for these figures.</strong>
+                    Wall clock figures and the chunk counts have no trend to draw. Choose Hosting or All to see one.
+                </p>
             </template>
             <p v-else class="hist-start">
                 <strong>The history starts with this run.</strong>
@@ -612,6 +1044,7 @@ const ratioCaption = (metric: MetricId) =>
                         <thead>
                             <tr>
                                 <th scope="col">Started</th>
+                                <th scope="col">JSPrismarine</th>
                                 <th scope="col">Commit</th>
                                 <th scope="col">Runner CPU</th>
                                 <th scope="col">Pumpkin</th>
@@ -625,6 +1058,9 @@ const ratioCaption = (metric: MetricId) =>
                                 <td>
                                     <a v-if="run.runUrl" :href="run.runUrl">{{ startStamp(run.startedAt) }}</a>
                                     <template v-else>{{ startStamp(run.startedAt) }}</template>
+                                </td>
+                                <td>
+                                    <code>{{ historyBuild(run) }}</code>
                                 </td>
                                 <td>
                                     <a v-if="run.commit" :href="`${repository}/commit/${run.commit}`"
@@ -653,12 +1089,12 @@ const ratioCaption = (metric: MetricId) =>
             </details>
         </section>
 
-        <section class="bench-prose">
-            <h2 class="bench-title">How it was measured</h2>
+        <section class="bench-prose" aria-labelledby="bench-method-title">
+            <h2 id="bench-method-title" class="bench-title">How it was measured</h2>
             <p>
-                Each round runs every server once per scenario, one at a time. The order rotates from round to round, so
-                no server always runs first or last, and load on the machine falls on all three alike. Before each run
-                the harness waits up to {{ results.harness.cooldownMaxMs / 1000 }} seconds until {{ quietTest.present
+                Each round runs every server once per world, one at a time. The order rotates from round to round, so no
+                server always runs first or last, and load on the machine falls on all three alike. Before each run the
+                harness waits up to {{ results.harness.cooldownMaxMs / 1000 }} seconds until {{ quietTest.present
                 }}<template v-if="results.quietBusyLimit !== undefined"
                     >, reading what the CPUs did over {{ (results.harness.busyWindowMs ?? 0) / 1000 }} seconds rather
                     than the one minute load, which takes minutes to decay after a server stops</template
@@ -681,132 +1117,125 @@ const ratioCaption = (metric: MetricId) =>
             </p>
             <p>
                 The bots are JSPrismarine's own client, the same for all three servers. They speak Bedrock
-                {{ results.protocol.minecraftVersion }} over the transport each server's lane names, send one input
-                every tick as a retail client does, and ask for sub chunks when a server streams terrain on request.
-                They never turn on the client blob cache, so every server sends full terrain. The harness reads the CPU
-                time of the server's whole process tree, including JSPrismarine's world generation process, and counts
-                the chunks and bytes the bots receive.
+                {{ results.protocol.minecraftVersion }}, send one input every tick as a retail client does, and ask for
+                sub chunks when a server streams terrain on request. They never turn on the client blob cache, so every
+                server sends full terrain. The harness reads the CPU time of the server's whole process tree, including
+                JSPrismarine's world generation process, and counts the chunks and bytes the bots receive.
             </p>
             <p>
-                The terrain delivery figures come from the travel phase alone. The join phase also loads each server's
-                own spawn area, which is in a different place on each server, so its chunk counts differ by design. The
-                bots tick on a timer of their own, so a server is given the same input whatever it does with it; the raw
-                data lists how many moves, turns and breaks each run sent. Counts and memory are the same on any
-                machine. CPU time moves a little from run to run and more from machine to machine. Wall clock times are
-                marked indicative: they move with everything else running on the machine.
+                Counted figures and memory come out the same on any machine. CPU time moves a little from run to run and
+                more from machine to machine. Wall clock times move with everything else running on the machine, so read
+                them as a comparison within this run.
             </p>
 
-            <h3>What this comparison leaves out</h3>
-            <ul>
-                <li>
-                    Pumpkin is first a Java Edition server, and
-                    <a href="https://github.com/Pumpkin-MC/Pumpkin#features">its README</a> lists Bedrock support as a
-                    work in progress. This measures it serving Bedrock clients only, which is the one thing all three
-                    servers do.
-                </li>
-                <li>
-                    No one transport reaches all three servers. The Pumpkin release measured accepts Bedrock clients
-                    over NetherNet alone. Bedrock Dedicated Server takes NetherNet by default, but the bots' NetherNet
-                    connections to it fail within seconds (<a
-                        href="https://github.com/JSPrismarine/JSPrismarine/issues/3437"
-                        >#3437</a
-                    >), so it runs over RakNet. JSPrismarine listens on both, so it runs twice, and Pumpkin and Bedrock
-                    Dedicated Server are each compared with the JSPrismarine run over their own transport, never with
-                    each other.
-                </li>
-                <li>
-                    Tick times are missing. JSPrismarine reports each tick's duration and the other two do not, so the
-                    page shows no tick figure for any server rather than one for JSPrismarine alone.
-                </li>
-                <li>
-                    The bots are not game clients. They render nothing and have no physics: a walking bot keeps the
-                    height its last step left it at and walks through what is in its way, which a server may correct.
-                    They break blocks but never place them, play in creative mode, so nothing attacks them, and send no
-                    chat or commands. Mobs spawn as each server's defaults allow. A world with redstone, farms and
-                    players building costs every server more than this one.
-                </li>
-                <li v-if="jspExecutable">
-                    JSPrismarine runs as the Bun AOT executable the nightly ships, compiled from the measured commit, so
-                    it is what a user runs. Pumpkin runs as its published release build, and Bedrock Dedicated Server as
-                    Mojang ships it.
-                </li>
-                <li v-else>
-                    JSPrismarine runs from this repository's build on Node.js, as <code>pnpm start</code> runs it, not
-                    as the prebuilt executable. Pumpkin runs as its published release build, and Bedrock Dedicated
-                    Server as Mojang ships it.
-                </li>
-                <li>
-                    The machine is a shared cloud runner. Another day's runner may be a different CPU, so compare CPU
-                    and wall clock figures within one results file, not across files. The history draws CPU figures only
-                    as ratios to a server that ran on the same machine, and leaves wall clock out.
-                </li>
-            </ul>
-        </section>
+            <details class="bench-more">
+                <summary>What this comparison leaves out</summary>
+                <ul>
+                    <li>
+                        Pumpkin is first a Java Edition server, and
+                        <a href="https://github.com/Pumpkin-MC/Pumpkin#features">its README</a> lists Bedrock support as
+                        a work in progress. This measures it serving Bedrock clients only, which is the one thing all
+                        three servers do.
+                    </li>
+                    <li>
+                        No one transport reaches all three servers. The Pumpkin release measured accepts Bedrock clients
+                        over NetherNet alone. Bedrock Dedicated Server takes NetherNet by default, but the bots'
+                        NetherNet connections to it fail within seconds (<a
+                            href="https://github.com/JSPrismarine/JSPrismarine/issues/3437"
+                            >#3437</a
+                        >), so it runs over RakNet. One JSPrismarine process serves both transports, and each other
+                        server is compared with JSPrismarine over its own transport when that run exists.
+                    </li>
+                    <li>
+                        Tick times are missing. JSPrismarine reports each tick's duration and the other two do not, so
+                        the page shows no tick figure for any server rather than one for JSPrismarine alone.
+                    </li>
+                    <li>
+                        The bots are not game clients. They render nothing and have no physics: a walking bot keeps the
+                        height its last step left it at and walks through what is in its way, which a server may
+                        correct. They break blocks but never place them, play in creative mode, so nothing attacks them,
+                        and send no chat or commands. Mobs spawn as each server's defaults allow. A world with redstone,
+                        farms and players building costs every server more than this one.
+                    </li>
+                    <li v-if="jspExecutable">
+                        JSPrismarine runs as the Bun executable the nightly ships, compiled from the measured commit, so
+                        it is what a user runs. Pumpkin runs as its published release build, and Bedrock Dedicated
+                        Server as Mojang ships it.
+                    </li>
+                    <li v-else>
+                        JSPrismarine runs from this repository's build on Node.js, as <code>pnpm start</code> runs it,
+                        not as the prebuilt executable. Pumpkin runs as its published release build, and Bedrock
+                        Dedicated Server as Mojang ships it.
+                    </li>
+                    <li>
+                        The machine is a shared cloud runner. Another day's runner may be a different CPU, so compare
+                        CPU and wall clock figures within one results file, not across files.
+                    </li>
+                </ul>
+            </details>
 
-        <section class="bench-prose">
-            <h2 class="bench-title">Settings each server ran with</h2>
-            <p>
-                Every server ran with its shipped defaults apart from the settings below, each with the reason it was
-                changed.
-            </p>
-            <div v-for="server in servers" :key="server" class="bench-server">
-                <h3>{{ serverName(server) }} {{ results.servers[server]?.version }}</h3>
-                <p class="bench-source">{{ results.servers[server]?.source }}</p>
-                <pre class="bench-command"><code>{{ results.servers[server]?.command }}</code></pre>
-                <div class="bench-table-scroll">
-                    <table class="bench-settings">
-                        <thead>
-                            <tr>
-                                <th scope="col">Setting</th>
-                                <th scope="col">Value</th>
-                                <th scope="col">Default</th>
-                                <th scope="col">Why</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <tr
-                                v-for="setting in results.servers[server]?.settings ?? []"
-                                :key="`${setting.key}=${setting.value}`"
-                            >
-                                <td data-label="Setting">
-                                    <code>{{ setting.key }}</code>
-                                </td>
-                                <td data-label="Value">
-                                    <code>{{ setting.value }}</code>
-                                    <small v-if="scenariosNote(setting.scenarios)" class="bench-scope">{{
-                                        scenariosNote(setting.scenarios)
-                                    }}</small>
-                                </td>
-                                <td data-label="Default">
-                                    <code>{{ setting.default }}</code>
-                                </td>
-                                <td data-label="Why">{{ setting.reason }}</td>
-                            </tr>
-                        </tbody>
-                    </table>
+            <details class="bench-more">
+                <summary>Settings each server ran with</summary>
+                <p>
+                    Every server ran with its shipped defaults apart from the settings below, each with the reason it
+                    was changed.
+                </p>
+                <div v-for="server in servers" :key="server" class="bench-server">
+                    <h3>{{ serverName(server) }} {{ versionLabel(server) }}</h3>
+                    <p class="bench-source">{{ results.servers[server]?.source }}</p>
+                    <pre class="bench-command"><code>{{ results.servers[server]?.command }}</code></pre>
+                    <div class="bench-table-scroll">
+                        <table class="bench-settings">
+                            <thead>
+                                <tr>
+                                    <th scope="col">Setting</th>
+                                    <th scope="col">Value</th>
+                                    <th scope="col">Default</th>
+                                    <th scope="col">Why</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr
+                                    v-for="setting in results.servers[server]?.settings ?? []"
+                                    :key="`${setting.key}=${setting.value}`"
+                                >
+                                    <td data-label="Setting">
+                                        <code>{{ setting.key }}</code>
+                                    </td>
+                                    <td data-label="Value">
+                                        <code>{{ setting.value }}</code>
+                                        <small v-if="scenariosNote(setting.scenarios)" class="bench-scope">{{
+                                            scenariosNote(setting.scenarios)
+                                        }}</small>
+                                    </td>
+                                    <td data-label="Default">
+                                        <code>{{ setting.default }}</code>
+                                    </td>
+                                    <td data-label="Why">{{ setting.reason }}</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
                 </div>
-            </div>
-        </section>
+            </details>
 
-        <section class="bench-prose">
-            <h2 class="bench-title">Raw data</h2>
-            <p>
-                Every run's measurements, the load beside each, and the commands are in
-                <a :href="fileUrl"
-                    ><code>{{ props.data?.file }}</code></a
-                >. The harness is
-                <a :href="`${repository}/tree/master/tools/server-benchmark`"><code>tools/server-benchmark</code></a
-                >, and this file came from:
-            </p>
-            <pre class="bench-command"><code>{{ results.command }}</code></pre>
-            <details class="bench-runs">
-                <summary>Every run, with its load</summary>
+            <details class="bench-more">
+                <summary>Raw data and every run</summary>
+                <p>
+                    Every run's measurements, the load beside each, and the commands are in
+                    <a :href="fileUrl"
+                        ><code>{{ props.data?.file }}</code></a
+                    >. The harness is
+                    <a :href="`${repository}/tree/master/tools/server-benchmark`"><code>tools/server-benchmark</code></a
+                    >, and this file came from:
+                </p>
+                <pre class="bench-command"><code>{{ results.command }}</code></pre>
                 <div class="bench-table-scroll">
                     <table>
                         <thead>
                             <tr>
                                 <th scope="col">Round</th>
-                                <th scope="col">Scenario</th>
+                                <th scope="col">World</th>
                                 <th scope="col">Server</th>
                                 <th scope="col">Load before</th>
                                 <th scope="col">Load after</th>
@@ -826,10 +1255,10 @@ const ratioCaption = (metric: MetricId) =>
                                 <td>{{ serverName(run.server) }}</td>
                                 <td>{{ load(run.load.before) }}</td>
                                 <td>{{ load(run.load.after) }}</td>
-                                <td>{{ runCpu(run) }}</td>
+                                <td>{{ seconds(run.phases?.travel.cpuMs) }}</td>
                                 <td>{{ run.phases ? number(0).format(run.phases.travel.columns) : '–' }}</td>
                                 <template v-if="playMs">
-                                    <td>{{ playCpu(run) }}</td>
+                                    <td>{{ seconds(run.phases?.play?.cpuMs) }}</td>
                                     <td>{{ playActions(run) }}</td>
                                 </template>
                                 <td>{{ runResult(run) }}</td>
@@ -848,10 +1277,16 @@ const ratioCaption = (metric: MetricId) =>
     --bench-jsprismarine: var(--jsp-accent);
     --bench-pumpkin: var(--jsp-cream);
     --bench-bds: var(--jsp-mint);
+    /* The control bar is ink on the light page and deep on the dark one, so it never merges with it. */
+    --bench-bar: var(--jsp-ink);
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: var(--jsp-gap);
     color: var(--vp-c-text-1);
+}
+
+html.dark .bench {
+    --bench-bar: var(--jsp-deep);
 }
 
 .bench-message {
@@ -894,10 +1329,11 @@ const ratioCaption = (metric: MetricId) =>
 }
 
 .bench-hero h1 {
+    max-width: 16ch;
     margin: 0;
-    font-size: clamp(40px, 8vw, 88px);
+    font-size: clamp(40px, 7vw, 80px);
     font-weight: 800;
-    line-height: 0.9;
+    line-height: 0.92;
     letter-spacing: -0.055em;
     color: var(--jsp-cream);
 }
@@ -910,23 +1346,59 @@ const ratioCaption = (metric: MetricId) =>
     color: var(--jsp-mint);
 }
 
-/* The quiet or indicative label leads, since it says how far to trust everything under it. */
-.bench-state {
+.bench-build {
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    gap: 4px 14px;
-    align-items: start;
-    max-width: 80ch;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    gap: var(--jsp-gap);
+}
+
+.bench-build-card {
+    display: grid;
+    gap: 8px;
+    align-content: start;
+    padding: 16px 18px;
+    background: var(--jsp-deep);
+    border-radius: var(--jsp-radius-control);
+}
+
+.bench-build-card h2 {
+    padding: 0;
+    margin: 0;
+    font: 700 var(--jsp-label-size) var(--vp-font-family-mono);
+    color: var(--jsp-mint);
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    border: 0;
+}
+
+.bench-build-card p {
+    margin: 0;
     font-size: 14px;
     line-height: 1.5;
     color: var(--jsp-mint);
 }
 
+/* The version is the page's one display figure with dots in it, so its tracking opens. */
+.bench-build-card .bench-version {
+    font: 800 clamp(24px, 4vw, 36px) / 1.05 var(--vp-font-family-mono);
+    color: var(--jsp-accent);
+    letter-spacing: -0.03em;
+    overflow-wrap: anywhere;
+}
+
+.bench-build-card a {
+    color: var(--jsp-cream);
+}
+
+.bench-build-card code {
+    color: inherit;
+    background: none;
+}
+
+/* The quiet or indicative label leads, since it says how far to trust everything under it. */
 .bench-state strong {
+    display: inline-block;
     padding: 4px 12px;
-    font: 700 var(--jsp-label-size) var(--vp-font-family-mono);
-    text-transform: uppercase;
-    letter-spacing: 0.12em;
     border-radius: 99px;
 }
 
@@ -949,7 +1421,7 @@ const ratioCaption = (metric: MetricId) =>
 
 .bench-facts div {
     padding: 12px 14px;
-    background: var(--jsp-deep);
+    border: 1px solid var(--jsp-track);
     border-radius: var(--jsp-radius-control);
 }
 
@@ -977,7 +1449,8 @@ const ratioCaption = (metric: MetricId) =>
 
 .bench-legend li {
     display: inline-flex;
-    gap: 8px;
+    flex-wrap: wrap;
+    gap: 4px 8px;
     align-items: center;
     margin: 0;
     font-size: 15px;
@@ -993,9 +1466,11 @@ const ratioCaption = (metric: MetricId) =>
 
 /* Servers differ by shape as well as color: a circle, a square and a diamond. */
 .bench-legend i,
+.bench-pill i,
 .lane-round,
 .lane-name::before {
     display: inline-block;
+    flex: none;
     width: 10px;
     height: 10px;
     background: var(--bench-color);
@@ -1015,27 +1490,312 @@ const ratioCaption = (metric: MetricId) =>
     --bench-color: var(--bench-bds);
 }
 
-.is-jsprismarine-nethernet i,
-.is-jsprismarine-nethernet .lane-round,
+.is-jsprismarine-nethernet :is(i, .lane-round),
 .is-jsprismarine-nethernet .lane-name::before,
-.is-jsprismarine-raknet i,
-.is-jsprismarine-raknet .lane-round,
+.is-jsprismarine-raknet :is(i, .lane-round),
 .is-jsprismarine-raknet .lane-name::before {
     border-radius: 50%;
 }
 
 /* JSPrismarine over RakNet is a ring, so its two runs differ by shape as the servers do. */
-.is-jsprismarine-raknet i,
-.is-jsprismarine-raknet .lane-round,
+.is-jsprismarine-raknet :is(i, .lane-round),
 .is-jsprismarine-raknet .lane-name::before {
     background: transparent;
     box-shadow: inset 0 0 0 2.5px var(--bench-color);
 }
 
-.is-bds i,
-.is-bds .lane-round,
+.is-bds :is(i, .lane-round),
 .is-bds .lane-name::before {
     transform: rotate(45deg) scale(0.85);
+}
+
+/* Controls: one bar of filter pills, kept in view on wide screens while the figures scroll. */
+.bench-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px 28px;
+    align-items: flex-start;
+    padding: 14px 18px;
+    color: var(--jsp-cream);
+    background: var(--bench-bar);
+    border-radius: var(--jsp-radius-panel);
+}
+
+@media (min-width: 960px) {
+    .bench-controls {
+        position: sticky;
+        top: calc(var(--vp-nav-height) + 8px);
+        z-index: 5;
+    }
+}
+
+.bench-control {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    min-width: 0;
+    padding: 0;
+    margin: 0;
+    border: 0;
+}
+
+.bench-control legend {
+    float: left;
+    margin-right: 4px;
+    font: var(--jsp-label-size) / 36px var(--vp-font-family-mono);
+    color: var(--jsp-mint);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+}
+
+.bench-pill {
+    position: relative;
+    display: inline-flex;
+}
+
+/* The native input stays in place, unseen, so the arrow keys and the focus ring work as usual. */
+.bench-pill input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    cursor: pointer;
+    opacity: 0;
+}
+
+.bench-pill span {
+    display: inline-flex;
+    gap: 8px;
+    align-items: center;
+    min-height: 36px;
+    padding: 0 14px;
+    font: 600 14px / 1 var(--vp-font-family-base);
+    color: var(--jsp-cream);
+    white-space: nowrap;
+    border: 2px solid color-mix(in srgb, var(--jsp-mint) 55%, var(--jsp-deep));
+    border-radius: 999px;
+}
+
+.bench-pill small {
+    font: var(--jsp-label-size) / 1 var(--vp-font-family-mono);
+    color: inherit;
+}
+
+.bench-pill:hover span {
+    border-color: var(--jsp-mint);
+}
+
+.bench-pill input:checked + span {
+    color: var(--jsp-on-accent);
+    background: var(--jsp-accent);
+    border-color: var(--jsp-accent);
+}
+
+/* On the accent fill a server's mark turns deep, keeping its shape, so it reads on any server. */
+.bench-pill.is-check input:checked + span {
+    --bench-color: var(--jsp-deep);
+}
+
+.bench-pill input:disabled {
+    cursor: not-allowed;
+}
+
+.bench-pill input:focus-visible + span {
+    outline: 2px solid var(--jsp-signal);
+    outline-offset: 2px;
+    box-shadow: 0 0 0 2px var(--jsp-ink);
+}
+
+.bench-world {
+    max-width: 80ch;
+    margin: 6px 0 0;
+    font-size: 15px;
+    line-height: 1.6;
+    color: var(--vp-c-text-2);
+}
+
+.bench-world strong {
+    color: var(--vp-c-text-1);
+}
+
+/* Head to head: three tiles counting where JSPrismarine does better, even and worse. */
+.bench-score {
+    display: grid;
+    gap: 12px;
+    margin-top: 18px;
+}
+
+.bench-score-head {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 20px;
+    align-items: end;
+    justify-content: space-between;
+}
+
+.bench-score-title {
+    padding: 0;
+    margin: 0;
+    font-size: clamp(28px, 4vw, 40px);
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: -0.04em;
+    border: 0;
+}
+
+.bench-score-title::before {
+    display: block;
+    width: 48px;
+    height: 6px;
+    margin-bottom: 14px;
+    content: '';
+    background: var(--jsp-state);
+}
+
+.bench-select {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    font-size: 15px;
+    font-weight: 600;
+}
+
+.bench-select-box {
+    position: relative;
+    display: inline-flex;
+}
+
+/* A chevron drawn in the text color, so it follows the theme and the surface. */
+.bench-select-box::after {
+    position: absolute;
+    top: 50%;
+    right: 16px;
+    width: 8px;
+    height: 8px;
+    pointer-events: none;
+    content: '';
+    border-right: 2px solid currentColor;
+    border-bottom: 2px solid currentColor;
+    transform: translateY(-70%) rotate(45deg);
+}
+
+.bench-select select {
+    min-height: var(--jsp-target);
+    padding: 0 40px 0 14px;
+    font: 700 var(--jsp-input-size) var(--vp-font-family-base);
+    color: var(--vp-c-text-1);
+    cursor: pointer;
+    background: var(--vp-c-bg);
+    border: 2px solid var(--vp-c-text-1);
+    border-radius: var(--jsp-radius-control);
+    appearance: none;
+}
+
+.bench-select select:hover {
+    background: var(--vp-c-bg-soft);
+}
+
+.bench-select.is-dark {
+    color: var(--jsp-mint);
+}
+
+.bench-select.is-dark .bench-select-box {
+    color: var(--jsp-cream);
+}
+
+.bench-select.is-dark select {
+    color: var(--jsp-cream);
+    background: var(--jsp-deep);
+    border-color: var(--jsp-mint);
+}
+
+.bench-score-note {
+    max-width: 72ch;
+    margin: 0;
+    color: var(--vp-c-text-2);
+}
+
+.bench-score-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--jsp-gap);
+    align-items: start;
+}
+
+.bench-score-col {
+    display: grid;
+    gap: 12px;
+    align-content: start;
+    padding: 18px;
+    border-radius: var(--jsp-radius-panel);
+}
+
+.bench-score-col.is-ahead {
+    color: var(--jsp-on-accent);
+    background: var(--jsp-accent);
+}
+
+.bench-score-col.is-same {
+    color: var(--jsp-cream);
+    background: var(--jsp-forest);
+}
+
+/* The section's one solid signal block, for what JSPrismarine has left to do. */
+.bench-score-col.is-behind {
+    color: var(--jsp-ink);
+    background: var(--jsp-signal);
+}
+
+.bench-score-col h3 {
+    display: grid;
+    gap: 4px;
+    margin: 0;
+    font-size: 17px;
+    font-weight: 800;
+    line-height: 1.2;
+    color: inherit;
+}
+
+.bench-score-count {
+    font-size: clamp(48px, 7vw, 72px);
+    line-height: 0.9;
+    letter-spacing: -0.05em;
+}
+
+.bench-score-col ul {
+    display: grid;
+    gap: 10px;
+    padding: 0;
+    margin: 0;
+    list-style: none;
+}
+
+.bench-score-col li {
+    display: grid;
+    gap: 2px;
+    margin: 0;
+    font-size: 14px;
+    line-height: 1.35;
+}
+
+.bench-score-col li a {
+    font-weight: 700;
+    color: inherit;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
+.bench-score-col li span {
+    font: var(--jsp-label-size) / 1.4 var(--vp-font-family-mono);
+    font-variant-numeric: tabular-nums;
+}
+
+.bench-score-empty {
+    margin: 0;
+    font-size: 14px;
 }
 
 .bench-title {
@@ -1053,6 +1813,13 @@ const ratioCaption = (metric: MetricId) =>
     background: var(--jsp-state);
 }
 
+.bench-group,
+.bench-history {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--jsp-gap);
+}
+
 .bench-intro {
     max-width: 72ch;
     margin: 0 0 6px;
@@ -1061,7 +1828,7 @@ const ratioCaption = (metric: MetricId) =>
 
 .bench-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
     gap: var(--jsp-gap);
 }
 
@@ -1072,16 +1839,14 @@ const ratioCaption = (metric: MetricId) =>
     align-content: start;
     padding: 18px;
     color: var(--jsp-cream);
+    scroll-margin-top: calc(var(--vp-nav-height) + 120px);
     background: var(--jsp-forest);
     border-radius: var(--jsp-radius-panel);
 }
 
 .bench-metric header {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px 12px;
-    align-items: baseline;
-    justify-content: space-between;
+    display: grid;
+    gap: 6px;
 }
 
 .bench-metric h3 {
@@ -1093,11 +1858,18 @@ const ratioCaption = (metric: MetricId) =>
     color: var(--jsp-cream);
 }
 
+.bench-question {
+    margin: 0;
+    font-size: 15px;
+    line-height: 1.4;
+    color: var(--jsp-mint);
+}
+
 .bench-tags {
     display: flex;
     flex-wrap: wrap;
     gap: 6px;
-    margin: 0;
+    margin: 2px 0 0;
     font: var(--jsp-label-size) var(--vp-font-family-mono);
     color: var(--jsp-mint);
 }
@@ -1115,7 +1887,7 @@ const ratioCaption = (metric: MetricId) =>
 
 .bench-lanes {
     display: grid;
-    gap: 10px;
+    gap: 12px;
     padding: 0;
     margin: 0;
     list-style: none;
@@ -1139,39 +1911,52 @@ const ratioCaption = (metric: MetricId) =>
 }
 
 .lane-name::before {
-    flex: none;
     content: '';
 }
 
 .lane-value {
+    display: inline-flex;
+    gap: 8px;
+    align-items: baseline;
     font: 700 15px var(--vp-font-family-mono);
     font-variant-numeric: tabular-nums;
     text-align: right;
 }
 
+.lane-best {
+    padding: 1px 7px;
+    white-space: nowrap;
+    font: 700 var(--jsp-label-size) / 1.4 var(--vp-font-family-mono);
+    color: var(--jsp-on-accent);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    background: var(--jsp-accent);
+    border-radius: 99px;
+}
+
 .lane-track {
     position: relative;
     grid-column: 1 / -1;
-    height: 22px;
+    height: 18px;
     background: var(--jsp-deep);
     border-radius: 4px;
 }
 
-/* Every round is a mark on the strip; the median is the bar across it. */
-.lane-round {
+/* The median is the bar; every round is a mark on it, outlined so it reads over the bar's color. */
+.lane-bar {
     position: absolute;
-    top: 6px;
-    margin-left: -5px;
-    outline: 1.5px solid var(--jsp-deep);
+    inset: 0 auto 0 0;
+    min-width: 3px;
+    background: color-mix(in srgb, var(--bench-color) 45%, var(--jsp-deep));
+    border-right: 3px solid var(--bench-color);
+    border-radius: 4px 0 0 4px;
 }
 
-.lane-median {
+.lane-round {
     position: absolute;
-    top: 0;
-    bottom: 0;
-    width: 3px;
-    margin-left: -1.5px;
-    background: var(--bench-color);
+    top: 4px;
+    margin-left: -5px;
+    outline: 1.5px solid var(--jsp-deep);
 }
 
 .lane-compare,
@@ -1188,6 +1973,74 @@ const ratioCaption = (metric: MetricId) =>
     color: var(--jsp-mint);
 }
 
+.bench-key {
+    margin: 6px 0 0;
+    font-size: 14px;
+    color: var(--vp-c-text-2);
+}
+
+/* The table view: one row per figure, one column per server. */
+.bench-table {
+    display: table;
+    width: 100%;
+    margin: 0;
+    font-size: 14px;
+    font-variant-numeric: tabular-nums;
+    border-collapse: collapse;
+}
+
+.bench-table thead th {
+    font-size: 14px;
+    vertical-align: bottom;
+}
+
+.bench-table thead small {
+    display: block;
+    font: var(--jsp-label-size) var(--vp-font-family-mono);
+    font-weight: 400;
+    color: var(--vp-c-text-2);
+}
+
+.bench-table tbody th {
+    font: 700 15px / 1.3 var(--vp-font-family-base);
+    text-align: left;
+    text-transform: none;
+    letter-spacing: normal;
+}
+
+.bench-table tbody th small,
+.bench-table td small {
+    display: block;
+    margin-top: 2px;
+    font: 12px var(--vp-font-family-mono);
+    font-weight: 400;
+    color: var(--vp-c-text-2);
+    text-transform: none;
+    letter-spacing: normal;
+}
+
+.bench-table td strong {
+    font: 700 15px var(--vp-font-family-mono);
+}
+
+.bench-table td .lane-best {
+    margin-left: 6px;
+    vertical-align: 1px;
+}
+
+.bench-table .bench-table-group th {
+    padding-top: 18px;
+    font: 700 var(--jsp-label-size) var(--vp-font-family-mono);
+    color: var(--vp-c-text-2);
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    background: none;
+}
+
+.bench-table tr[id] {
+    scroll-margin-top: calc(var(--vp-nav-height) + 120px);
+}
+
 .bench-prose {
     max-width: 80ch;
 }
@@ -1195,6 +2048,52 @@ const ratioCaption = (metric: MetricId) =>
 .bench-prose p,
 .bench-prose li {
     line-height: 1.65;
+}
+
+.bench-more {
+    margin-top: 14px;
+    border-top: 1px solid var(--vp-c-divider);
+}
+
+.bench-more summary,
+.bench-runs summary {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    min-height: var(--jsp-target);
+    font-weight: 700;
+    cursor: pointer;
+    list-style: none;
+}
+
+.bench-more summary::-webkit-details-marker,
+.bench-runs summary::-webkit-details-marker {
+    display: none;
+}
+
+/* A chevron that turns down when the section opens. */
+.bench-more summary::before,
+.bench-runs summary::before {
+    flex: none;
+    width: 8px;
+    height: 8px;
+    content: '';
+    border-right: 2px solid currentColor;
+    border-bottom: 2px solid currentColor;
+    transform: rotate(-45deg);
+    transition: transform 0.15s ease;
+}
+
+.bench-more[open] > summary::before,
+.bench-runs[open] > summary::before {
+    transform: rotate(45deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .bench-more summary::before,
+    .bench-runs summary::before {
+        transition: none;
+    }
 }
 
 .bench-server {
@@ -1259,11 +2158,6 @@ const ratioCaption = (metric: MetricId) =>
     width: 14%;
 }
 
-.bench-runs summary {
-    font-weight: 700;
-    cursor: pointer;
-}
-
 .bench-table-scroll {
     overflow-x: auto;
 }
@@ -1272,41 +2166,30 @@ const ratioCaption = (metric: MetricId) =>
     font-variant-numeric: tabular-nums;
 }
 
-.hist-switch {
-    display: inline-flex;
-    gap: 4px;
-    justify-self: start;
-    padding: 4px;
-    background: var(--jsp-forest);
-    border-radius: 99px;
-}
-
-.hist-switch button {
-    padding: 6px 14px;
-    font-size: 14px;
-    font-weight: 700;
-    color: var(--jsp-mint);
-    border-radius: 99px;
-}
-
-.hist-switch button[aria-pressed='true'] {
-    color: var(--jsp-on-accent);
-    background: var(--jsp-accent);
-}
-
-.hist-switch button:focus-visible {
-    outline: 2px solid var(--jsp-signal);
-    outline-offset: 2px;
-}
-
 /* The room the charts leave for their axis labels, which the date row under them lines up with. */
 .bench-history {
     --hist-gutter: 68px;
+    --hist-height: 240px;
+}
+
+.bench-metric .hist-head {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 16px;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.hist-panels {
     display: grid;
-    /* Without a track of its own, the column grows to the runs table's width instead of letting
-       the table scroll inside .bench-table-scroll, and the whole page scrolls sideways. */
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--jsp-gap);
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr));
+    gap: 18px 24px;
+}
+
+.hist-panel {
+    display: grid;
+    gap: 8px;
+    min-width: 0;
 }
 
 .bench-history .bench-intro {
@@ -1334,6 +2217,107 @@ const ratioCaption = (metric: MetricId) =>
 .hist-start strong {
     display: block;
     color: var(--jsp-cream);
+}
+
+@media (max-width: 860px) {
+    .bench-build,
+    .bench-score-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+@media (max-width: 640px) {
+    .bench-controls {
+        gap: 12px;
+        padding: 14px;
+    }
+
+    .bench-control legend {
+        float: none;
+        width: 100%;
+        line-height: 1.4;
+    }
+
+    /* On phones the pills meet the touch target size. */
+    .bench-pill span {
+        min-height: var(--jsp-target);
+    }
+
+    .bench-score-col {
+        grid-template-columns: auto minmax(0, 1fr);
+        column-gap: 16px;
+    }
+
+    .bench-score-col h3 {
+        display: contents;
+    }
+
+    .bench-score-count {
+        grid-row: span 2;
+    }
+
+    .bench-score-col ul,
+    .bench-score-empty {
+        grid-column: 2;
+    }
+
+    /* The table stacks: each figure is a block, its servers two to a row under its name. */
+    .bench-table thead {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+    }
+
+    .bench-table,
+    .bench-table tbody {
+        display: block;
+    }
+
+    .bench-table tr {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
+        border-top: 1px solid var(--vp-c-divider);
+    }
+
+    .bench-table th,
+    .bench-table td {
+        border: 0;
+    }
+
+    .bench-table tbody th {
+        grid-column: 1 / -1;
+        background: none;
+    }
+
+    .bench-table tbody th {
+        padding: 12px 0 4px;
+    }
+
+    .bench-table td {
+        padding: 6px 8px 12px 0;
+    }
+
+    .bench-table td::before {
+        display: block;
+        font: 600 13px var(--vp-font-family-base);
+        color: var(--vp-c-text-2);
+        white-space: nowrap;
+        content: attr(data-label);
+    }
+
+    /* The chip goes under the value rather than beside it, so a narrow column never splits it. */
+    .bench-table td strong {
+        display: block;
+        font-size: 14px;
+        white-space: nowrap;
+    }
+
+    .bench-table td .lane-best {
+        display: inline-block;
+        margin: 4px 0 0;
+    }
 }
 
 @media (max-width: 560px) {
@@ -1371,11 +2355,6 @@ const ratioCaption = (metric: MetricId) =>
         font: var(--jsp-label-size) var(--vp-font-family-mono);
         color: var(--vp-c-text-2);
         content: attr(data-label);
-    }
-
-    .bench-state {
-        grid-template-columns: minmax(0, 1fr);
-        justify-items: start;
     }
 }
 </style>
