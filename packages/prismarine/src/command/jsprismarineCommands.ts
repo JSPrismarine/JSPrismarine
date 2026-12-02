@@ -28,6 +28,8 @@ import {
 import { CommandPermissionLevel, getGametypeId } from '@jsprismarine/minecraft';
 
 import type Server from '../Server';
+import type { GenerationControl } from '../world/Generator';
+import type { World } from '../world/World';
 import type { Config } from '../config/Config';
 import { TPS_AVERAGE_MINUTES } from '../modules/ticker';
 import { describeProtocolProviders } from '../protocolProviders';
@@ -170,6 +172,38 @@ const debugDump = (server: Server): string[] => {
     return lines;
 };
 
+/** The default world's generation pools, or undefined before the server names that world. */
+const entryGenerationControl = (server: Server): GenerationControl | undefined => {
+    let world: World;
+    try {
+        world = server.getWorldManager().getEntryWorld();
+    } catch {
+        // `getEntryWorld` throws until the world manager has named its entry world.
+        return undefined;
+    }
+    return world.getGenerator().generationControl?.();
+};
+
+/**
+ * The `/debug generation` line: the generation tasks the default world's pools ran since they
+ * started, by status, and how many of them ran without the native worldgen library. The server
+ * benchmark reads it at every phase boundary, so it stays one line of JSON after a fixed prefix.
+ * Every count is 0 while no pool has started, as on a flat world.
+ */
+const generationDebugLine = (server: Server): string => {
+    const stats = entryGenerationControl(server)?.stats();
+    const tasks: Record<string, number> = {};
+    let withoutNativeKernel = 0;
+    for (const entry of stats?.byTask ?? []) {
+        tasks[entry.status] = (tasks[entry.status] ?? 0) + entry.tasks;
+        withoutNativeKernel += entry.withoutNativeKernel;
+    }
+    return `${GENERATION_DEBUG_PREFIX}${JSON.stringify({ tasks, withoutNativeKernel })}`;
+};
+
+/** What starts the `/debug generation` line, before its JSON. */
+export const GENERATION_DEBUG_PREFIX = 'Generation stats: ';
+
 /** One `/debug <action> <value>` step. */
 const debugAction = async (server: Server, current: CommandSource, action: string, data: string): Promise<string> => {
     switch (action) {
@@ -274,6 +308,14 @@ export const registerJsprismarineCommands = (registry: CommandRegistry<CommandSo
                     for (const line of debugDump(server)) current.sendFeedback(line);
                     return RAN;
                 })
+            )
+            .then(
+                lit('generation').executes(
+                    command((context) => {
+                        source(context).sendFeedback(generationDebugLine(server));
+                        return RAN;
+                    })
+                )
             )
             .then(
                 arg('action', stringArgument()).then(

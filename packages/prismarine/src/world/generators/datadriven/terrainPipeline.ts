@@ -23,6 +23,7 @@ import type { TerrainTaskInput } from './DataDrivenGenerator';
 import { hasValidBlending } from './javaBlending';
 import { DataDrivenGenerator, isPersistentTerrainCacheRequest, isPipelineKey } from './DataDrivenGenerator';
 import { readRegistryBundle } from './registryBundle';
+import { nativeWorldgen } from '@jsprismarine/worldgen/noise/nativeNoise';
 import { PrismarineGenerationErrors } from '@jsprismarine/errors/prismarine/generation';
 
 /**
@@ -100,6 +101,9 @@ export const createGenerationPipeline = (setup: unknown): WorkerPipeline => {
     });
 
     return {
+        // Read once the generator is built, which is when the worker's noise first asked for the
+        // library; the server benchmark fails a run whose generation fell back to TypeScript.
+        nativeKernel: nativeWorldgen() !== undefined,
         async run(task: GenerationTask): Promise<GenerationResult> {
             if (task.status !== 'terrain') throw new UnsupportedWorkerStatusError(task.status);
             if (!isTerrainInput(task.input)) {
