@@ -610,9 +610,9 @@ shown with a default one, and so is a player whose skin the texture server does 
 time, to Bedrock players. Java players see the players and mobs around them,
 which come and go from their tab list and screen as Bedrock players' do, and move as
 the server moves them, with their equipment and whether they crouch, sprint, swim, glide, sleep or
-burn. A Java player's own sprinting, sneaking and jumps count as a Bedrock player's do: other
-players see them crouch and sprint, a jump tires them, and scripts hear their jump and sneak
-buttons. A Java player can break and place blocks, hit mobs and players, use the item in hand on
+burn. A Java player's own sprinting, sneaking, jumps and elytra glides count as a Bedrock
+player's do: other players see them crouch, sprint and glide, a jump tires them, a firework rocket
+they use in flight boosts the glide, and scripts hear their jump and sneak buttons. A Java player can break and place blocks, hit mobs and players, use the item in hand on
 nothing or on a mob, as a Bedrock player can, set their inventory in creative mode, and has a
 health bar the server keeps current, a death screen and a respawn. They go to the Nether and the
 End through portals and commands, and respawn in the dimension their spawn point is in. They cannot
