@@ -22,6 +22,7 @@ import { javaBlockStateToBedrock } from '@jsprismarine/mapping';
 
 import { numberAt, stringAt } from './nbtAccess';
 import type { RandomSource } from './random';
+import { shuffled } from './random';
 import type { Rotation } from './tableShape';
 import { pivotedCorner, transformPosition, transformedSize } from './transform';
 import type { BedrockBlockState, BedrockStructureTemplate, TemplatePosition } from './types';
@@ -512,20 +513,6 @@ const GROUND_LEVEL_DELTA = 1;
 
 /** The heightmap a terrain-matching element and the expansion hack both read. */
 const TERRAIN_HEIGHTMAP = 'WORLD_SURFACE_WG';
-
-/** Java's `Util.shuffle`: a Fisher-Yates pass drawing `nextInt(i)` downward. */
-const shuffled = <T>(values: readonly T[], random: RandomSource): T[] => {
-    const result = [...values];
-    for (let index = result.length; index > 1; index--) {
-        const swap = random.nextInt(index);
-        const last = result[index - 1];
-        const chosen = result[swap];
-        if (last === undefined || chosen === undefined) continue;
-        result[index - 1] = chosen;
-        result[swap] = last;
-    }
-    return result;
-};
 
 /** The pool's elements with each repeated by its weight, which is what Java draws from. */
 const expandedPoolCache = new WeakMap<TemplatePool, readonly PoolElement[]>();

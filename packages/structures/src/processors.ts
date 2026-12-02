@@ -14,7 +14,7 @@ import { javaBlockStateToBedrock } from '@jsprismarine/mapping';
 import { NBTTagCompound as NBTCompound, Types } from '@jsprismarine/nbt';
 
 import type { RandomSource } from './random';
-import { createLegacyRandom, positionalRandom, positionSeed } from './random';
+import { positionalRandom, shuffled, worldPositionalRandom } from './random';
 import type { Placement } from './transform';
 import { stateDomainsOf, transformBedrockState } from './transform';
 import type { BedrockBlockState, BedrockStructureTemplate, TemplatePosition } from './types';
@@ -453,9 +453,16 @@ const createBlockAgeProcessor = (mossiness: number): StructureProcessor => {
             ) {
                 if (random.nextFloat() >= 0.5) return block;
                 // Java builds both arrays before choosing, so the two stair
-                // draws happen whichever branch wins.
-                const nonMossy = [crackedStoneBricks, randomFacingStairs('minecraft:stone_brick_stairs', random)];
-                const mossy = [mossyStoneBricks, randomFacingStairs('minecraft:mossy_stone_brick_stairs', random)];
+                // draws happen whichever branch wins. The drawn facing is in the template's
+                // own frame: Java turns it with the template after its processors run.
+                const nonMossy = [
+                    crackedStoneBricks,
+                    introducedState(randomFacingStairs('minecraft:stone_brick_stairs', random), context)
+                ];
+                const mossy = [
+                    mossyStoneBricks,
+                    introducedState(randomFacingStairs('minecraft:mossy_stone_brick_stairs', random), context)
+                ];
                 replacement = pickByMossiness(random, nonMossy, mossy);
             } else if (name.endsWith('_stairs')) {
                 if (random.nextFloat() >= 0.5) return block;
@@ -559,8 +566,7 @@ const createCappedProcessor = (definition: Record<string, unknown>): StructurePr
             // position from it, so the cap and the shuffle are the same however the chunk is
             // reached. `RandomSource.createThreadLocalInstance` is the same generator.
             const [x, y, z] = context.templatePosition ?? context.origin;
-            const factorySeed = createLegacyRandom(context.seed ?? 0n).nextLong();
-            const random = createLegacyRandom(positionSeed(x, y, z) ^ factorySeed);
+            const random = worldPositionalRandom(context.seed ?? 0n, x, y, z);
 
             const cap = Math.min(sampleIntProvider(limit, random, 'capped limit'), result.length);
             if (cap < 1) return result;
@@ -585,20 +591,6 @@ const createCappedProcessor = (definition: Record<string, unknown>): StructurePr
             return result;
         }
     };
-};
-
-/** Java's `Util.shuffle`: a Fisher-Yates pass drawing `nextInt(i + 1)` downward. */
-const shuffled = <T>(values: T[], random: RandomSource): T[] => {
-    const result = [...values];
-    for (let index = result.length; index > 1; index--) {
-        const swap = random.nextInt(index);
-        const last = result[index - 1];
-        const chosen = result[swap];
-        if (last === undefined || chosen === undefined) continue;
-        result[index - 1] = chosen;
-        result[swap] = last;
-    }
-    return result;
 };
 
 /**

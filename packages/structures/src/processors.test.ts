@@ -16,6 +16,7 @@ import {
     parseBlockStateString
 } from './processors';
 import { createLegacyRandom, positionSeed } from './random';
+import { transformBedrockState } from './transform';
 import type { BedrockBlockState, BedrockStructureTemplate } from './types';
 import { NO_BLOCK } from './types';
 import { StructureFormatError } from '@jsprismarine/errors/structures';
@@ -563,6 +564,22 @@ describe('the block_age processor', () => {
 
         expect(names.has('minecraft:mossy_stone_bricks')).toBe(true);
         expect(names.has('minecraft:cracked_stone_bricks')).toBe(false);
+    });
+
+    it('turns the stairs it draws a facing for with the template, as Java turns them after its processors', () => {
+        const processor = createProcessor({ processor_type: 'minecraft:block_age', mossiness: 0.5 });
+        const turned = { rotation: 'clockwise_90', mirror: 'front_back' } as const;
+        const plain = context({ random: createLegacyRandom(7) });
+        const rotated = context({ random: createLegacyRandom(7), placement: turned });
+        let stairs = 0;
+        for (let draw = 0; draw < 50; draw++) {
+            const unturned = processor.process(block({ state: bedrockOf('minecraft:stone_bricks') }), plain)!;
+            const result = processor.process(block({ state: bedrockOf('minecraft:stone_bricks') }), rotated)!;
+            if (!unturned.state.name.endsWith('_stairs')) continue;
+            stairs++;
+            expect(result.state).toEqual(transformBedrockState(unturned.state, turned));
+        }
+        expect(stairs).toBeGreaterThan(0);
     });
 
     it('turns obsidian into crying obsidian about fifteen percent of the time', () => {
