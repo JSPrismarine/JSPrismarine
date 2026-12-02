@@ -131,7 +131,8 @@ const contextOf = (
     random: createLegacyRandom(seed),
     level,
     templates: createStructureTemplateStore(source),
-    pool: () => undefined
+    pool: () => undefined,
+    startRandom: () => createLegacyRandom(0)
 });
 
 /**

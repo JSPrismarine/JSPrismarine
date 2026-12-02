@@ -610,6 +610,11 @@ interface SeededPipeline {
     readonly possibleBiomes: ReadonlySet<string>;
     /** Every placed feature the dimension can run, indexed by decoration step then by index. */
     readonly featuresByStep: readonly StepFeatures[];
+    /**
+     * Any placed feature by identifier, including one no biome lists, which is what a jigsaw
+     * feature element names. Undefined for an identifier this server cannot build.
+     */
+    readonly placedFeature: (identifier: string) => PlacedFeature | undefined;
     /** What each biome contributes to a chunk it touches. */
     readonly biomeDecoration: ReadonlyMap<string, BiomeDecoration>;
     /** The structure starts this world has, or undefined when structures are turned off. */
@@ -3121,7 +3126,18 @@ export class DataDrivenGenerator implements Generator {
             pipeline.dimension.minY,
             pipeline.dimension.minY + pipeline.dimension.height - 1
         );
-        const writer = starts.length === 0 ? undefined : createRegionStructureWriter(region, pipeline.level, clip);
+        // A jigsaw feature element runs its feature from the structure's random, which is the
+        // stream the structure's pieces are placed from, and with no biome to check it against.
+        const writer =
+            starts.length === 0
+                ? undefined
+                : createRegionStructureWriter(region, pipeline.level, clip, {
+                      seed: pipeline.randomState.seed,
+                      placeFeature: (feature, x, y, z) => {
+                          const placed = pipeline.placedFeature(feature);
+                          return placed !== undefined && placeFeature(placed, { world }, random, { x, y, z });
+                      }
+                  });
         // A loop rather than `forEach`: scriptc 0.4.10 aborts its analysis on this callback over the
         // `as const` step list ("a narrowed value does not have the type its narrowing proved").
         for (const [stepIndex, step] of DECORATION_STEPS.entries()) {
@@ -3809,7 +3825,11 @@ export class DataDrivenGenerator implements Generator {
         // the dimension can run, which a terrain worker would pay for and never read.
         const decoration =
             this.options.decorate === false
-                ? { featuresByStep: [], biomeDecoration: new Map<string, BiomeDecoration>() }
+                ? {
+                      featuresByStep: [],
+                      biomeDecoration: new Map<string, BiomeDecoration>(),
+                      placedFeature: () => undefined
+                  }
                 : this.buildDecorationPlan(biomeSource);
         const holders = new ChunkHolderMap<GenerationChunk>((chunkX, chunkZ) => new GenerationChunk(chunkX, chunkZ));
         const pipeline: SeededPipeline = {
@@ -3826,6 +3846,7 @@ export class DataDrivenGenerator implements Generator {
             possibleBiomes,
             featuresByStep: decoration.featuresByStep,
             biomeDecoration: decoration.biomeDecoration,
+            placedFeature: decoration.placedFeature,
             level,
             ...(this.options.structures === false
                 ? {}
@@ -3940,6 +3961,7 @@ export class DataDrivenGenerator implements Generator {
     private buildDecorationPlan(biomeSource: BiomeSource): {
         readonly featuresByStep: readonly StepFeatures[];
         readonly biomeDecoration: ReadonlyMap<string, BiomeDecoration>;
+        readonly placedFeature: (identifier: string) => PlacedFeature | undefined;
     } {
         const registries = this.options.registries;
         const loader = new FeatureLoader(
@@ -3987,6 +4009,20 @@ export class DataDrivenGenerator implements Generator {
             biomeDecoration.set(biome, { lists, indicesByStep });
         }
 
-        return { featuresByStep, biomeDecoration };
+        const loaded = new Map<string, PlacedFeature | undefined>();
+        const placedFeature = (identifier: string): PlacedFeature | undefined => {
+            if (loaded.has(identifier)) return loaded.get(identifier);
+            let feature: PlacedFeature | undefined;
+            try {
+                feature = loader.placedFeatureById(identifier);
+            } catch {
+                // As for a biome's list: a feature this server cannot build places nothing.
+                feature = undefined;
+            }
+            loaded.set(identifier, feature);
+            return feature;
+        };
+
+        return { featuresByStep, biomeDecoration, placedFeature };
     }
 }

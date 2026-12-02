@@ -8,14 +8,27 @@
  * The five villages, the pillager outpost, the bastion, the ancient city, the trail ruins, the
  * trial chambers and the eighteen abandoned camps are all this one builder.
  */
-import type { PlacedPiece, PoolElement, Rotation } from '@jsprismarine/structures';
+import type {
+    BoundingBox,
+    JigsawJunction,
+    PlacedPiece,
+    PoolElement,
+    RandomSource,
+    Rotation
+} from '@jsprismarine/structures';
 import { createLegacyRandom, parsePoolAliases, startJigsaw } from '@jsprismarine/structures';
 
 import { sampleStructureHeight } from './javaStructureHeight';
 import type { StructureBuildContext, StructureBuilder, StructureLayout } from './javaStructureStarts';
-import type { ProcessorsReference } from './javaStructureTemplatePiece';
+import type { ProcessorsReference, TemplatePieceOptions } from './javaStructureTemplatePiece';
 import { TemplatePiece } from './javaStructureTemplatePiece';
-import type { StructurePiece } from './javaStructureWorld';
+import type { StructurePiece, StructurePiecePlan, StructureWriter } from './javaStructureWorld';
+import {
+    registerStructurePieceFieldsCodec,
+    registerStructurePieceTransferCodec,
+    structurePieceFromPlan,
+    structurePiecePlanOf
+} from './javaStructureWorld';
 import { isRecord } from '../../../utils/isRecord';
 
 /**
@@ -119,49 +132,178 @@ const dimensionPaddingOf = (value: unknown): { paddingBottom: number; paddingTop
 };
 
 /**
- * The writable pieces one placed pool element becomes.
+ * A jigsaw feature element: one block of the structure that runs a placed feature, which is how a
+ * village street gets its trees, flowers and hay bales.
  *
- * A single element is one template. A list element is every member stamped at the same position,
- * in list order, which is how Java's `ListPoolElement` places. An empty element writes nothing,
- * and a feature element is not placed here: it names a `placed_feature`, which the decoration
- * pass runs rather than the structure.
+ * Java places it through the structure, from the structure's own random, once the chunk holding
+ * its block is decorated. The feature then writes wherever a feature may.
+ *
+ * @javaSource FeaturePoolElement.place
+ */
+export class FeaturePiece implements StructurePiece {
+    public readonly boundingBox: BoundingBox;
+    public readonly groundLevelDelta: number;
+    public readonly ignoresTerrainAdaptation: boolean;
+    public readonly junctions: readonly JigsawJunction[] | undefined;
+
+    public constructor(
+        public readonly feature: string,
+        public readonly position: readonly [number, number, number],
+        options: {
+            readonly groundLevelDelta: number;
+            readonly ignoresTerrainAdaptation: boolean;
+            readonly junctions?: readonly JigsawJunction[];
+        }
+    ) {
+        const [x, y, z] = position;
+        this.boundingBox = { minX: x, minY: y, minZ: z, maxX: x, maxY: y, maxZ: z };
+        this.groundLevelDelta = options.groundLevelDelta;
+        this.ignoresTerrainAdaptation = options.ignoresTerrainAdaptation;
+        this.junctions = options.junctions;
+    }
+
+    /** @inheritDoc */
+    public place(writer: StructureWriter): void {
+        const [x, y, z] = this.position;
+        writer.placeFeature?.(this.feature, x, y, z);
+    }
+}
+
+registerStructurePieceFieldsCodec<FeaturePiece>('jigsaw-feature', FeaturePiece.prototype);
+
+/**
+ * A jigsaw list element: its members placed at one position, in list order, as one piece.
+ *
+ * Java keeps a list element as a single piece with a single box, so it is bearded once and
+ * counted once however many members it stacks.
+ *
+ * @javaSource ListPoolElement.place
+ */
+export class ListPiece implements StructurePiece {
+    public readonly groundLevelDelta: number;
+    public readonly ignoresTerrainAdaptation: boolean;
+    public readonly junctions: readonly JigsawJunction[] | undefined;
+
+    public constructor(
+        public readonly boundingBox: BoundingBox,
+        public readonly members: readonly StructurePiece[],
+        options: {
+            readonly groundLevelDelta: number;
+            readonly ignoresTerrainAdaptation: boolean;
+            readonly junctions?: readonly JigsawJunction[];
+        }
+    ) {
+        this.groundLevelDelta = options.groundLevelDelta;
+        this.ignoresTerrainAdaptation = options.ignoresTerrainAdaptation;
+        this.junctions = options.junctions;
+    }
+
+    /** @inheritDoc */
+    public place(writer: StructureWriter, random: RandomSource): void {
+        for (const member of this.members) member.place(writer, random);
+    }
+}
+
+registerStructurePieceTransferCodec<ListPiece>({
+    type: 'jigsaw-list',
+    prototype: ListPiece.prototype,
+    encode: (piece) => ({
+        boundingBox: piece.boundingBox,
+        members: piece.members.map(structurePiecePlanOf),
+        groundLevelDelta: piece.groundLevelDelta,
+        ignoresTerrainAdaptation: piece.ignoresTerrainAdaptation,
+        ...(piece.junctions === undefined ? {} : { junctions: piece.junctions })
+    }),
+    decode: (data, context) => {
+        // The plan `encode` wrote, structured-cloned across the worker boundary.
+        const plan = data as {
+            boundingBox: BoundingBox;
+            members: StructurePiecePlan[];
+            groundLevelDelta: number;
+            ignoresTerrainAdaptation: boolean;
+            junctions?: JigsawJunction[];
+        };
+        return new ListPiece(
+            plan.boundingBox,
+            plan.members.map((member) => structurePieceFromPlan(member, context)),
+            plan
+        );
+    }
+});
+
+/**
+ * The writable piece one placed pool element becomes, or none for an empty element or a missing
+ * template.
+ *
+ * A single element is one template, a feature element runs its placed feature from its block, and
+ * a list element places each of its members at the same position.
  */
 const piecesOf = (placed: PlacedPiece, context: StructureBuildContext): StructurePiece[] => {
-    let junctionsAttached = false;
-    return membersOf(placed.element).flatMap((element) => {
-        const location = element.location;
-        if (location === undefined) return [];
+    const element = placed.element;
+    const adaptation = {
+        // Java's `StructurePoolElement.getGroundLevelDelta` answers 1 for every element type the
+        // vanilla pools use, and only a rigid element is bearded.
+        groundLevelDelta: placed.groundLevelDelta ?? GROUND_LEVEL_DELTA,
+        ignoresTerrainAdaptation: element.projection !== 'rigid',
+        ...(placed.junctions === undefined ? {} : { junctions: placed.junctions })
+    };
 
-        const carriesJunctions = !junctionsAttached && placed.junctions !== undefined;
-        const piece = new TemplatePiece({
-            store: context.templates,
-            template: location,
-            position: placed.position,
-            placement: { rotation: placed.rotation },
-            // Java's `StructurePoolElement.getGroundLevelDelta` answers 1 for every element
-            // type the vanilla pools use, and only a rigid element is bearded.
-            groundLevelDelta: placed.groundLevelDelta ?? GROUND_LEVEL_DELTA,
-            ...(carriesJunctions ? { junctions: placed.junctions } : {}),
-            ignoresTerrainAdaptation: element.projection !== 'rigid',
-            terrainMatching: element.projection === 'terrain_matching',
-            // Java places a legacy element through `BlockIgnoreProcessor.STRUCTURE_AND_AIR`,
-            // so the air inside a village house leaves the ground under it alone instead of
-            // punching a hole in the hillside the house is bearded into.
-            overwrite: element.type !== 'minecraft:legacy_single_pool_element',
-            ...(element.processors === undefined
-                ? {}
-                : { processors: element.processors satisfies ProcessorsReference })
-        });
+    if (element.type === 'minecraft:list_pool_element') {
+        const members = (element.elements ?? []).flatMap((member) => memberPieceOf(member, placed, context));
+        return members.length === 0 ? [] : [new ListPiece(placed.boundingBox, members, adaptation)];
+    }
+    if (element.type === 'minecraft:feature_pool_element') {
+        return element.feature === undefined ? [] : [new FeaturePiece(element.feature, placed.position, adaptation)];
+    }
 
-        if (!piece.isPresent) return [];
-        junctionsAttached ||= carriesJunctions;
-        return [piece];
+    const location = element.location;
+    if (location === undefined) return [];
+    const piece = templatePieceOf(element, location, placed, context, {
+        ...adaptation,
+        boundingBox: placed.boundingBox
     });
+    return piece.isPresent ? [piece] : [];
 };
 
-/** A list element's members in order, or the element itself for every other type. */
-const membersOf = (element: PoolElement): readonly PoolElement[] =>
-    element.type === 'minecraft:list_pool_element' ? (element.elements ?? []) : [element];
+/** One member of a list element, placed where the list is and turned the way it is. */
+const memberPieceOf = (element: PoolElement, placed: PlacedPiece, context: StructureBuildContext): StructurePiece[] => {
+    if (element.type === 'minecraft:feature_pool_element') {
+        return element.feature === undefined
+            ? []
+            : [
+                  new FeaturePiece(element.feature, placed.position, {
+                      groundLevelDelta: GROUND_LEVEL_DELTA,
+                      ignoresTerrainAdaptation: true
+                  })
+              ];
+    }
+    const location = element.location;
+    if (location === undefined) return [];
+    const piece = templatePieceOf(element, location, placed, context, {});
+    return piece.isPresent ? [piece] : [];
+};
+
+/** The template piece a single element places. */
+const templatePieceOf = (
+    element: PoolElement,
+    location: string,
+    placed: PlacedPiece,
+    context: StructureBuildContext,
+    extra: Pick<TemplatePieceOptions, 'boundingBox' | 'groundLevelDelta' | 'ignoresTerrainAdaptation' | 'junctions'>
+): TemplatePiece =>
+    new TemplatePiece({
+        store: context.templates,
+        template: location,
+        position: placed.position,
+        placement: { rotation: placed.rotation },
+        ...extra,
+        terrainMatching: element.projection === 'terrain_matching',
+        // Java places a legacy element through `BlockIgnoreProcessor.STRUCTURE_AND_AIR`, so the
+        // air inside a village house leaves the ground under it alone instead of punching a hole
+        // in the hillside the house is bearded into.
+        overwrite: element.type !== 'minecraft:legacy_single_pool_element',
+        ...(element.processors === undefined ? {} : { processors: element.processors satisfies ProcessorsReference })
+    });
 
 /**
  * Java's `Heightmap.Types` names, which the assembler passes through as plain strings.

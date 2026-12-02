@@ -55,7 +55,8 @@ const contextAt = (seed: number, chunkX = 0, chunkZ = 0): StructureBuildContext 
     random: createLegacyRandom(largeFeatureSeed(BigInt(seed), chunkX, chunkZ)),
     level: flatNetherrack,
     templates: noTemplates,
-    pool: () => undefined
+    pool: () => undefined,
+    startRandom: () => createLegacyRandom(0)
 });
 
 /** One fortress laid out, with its deferred pieces assembled once. */

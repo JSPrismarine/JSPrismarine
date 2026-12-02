@@ -517,6 +517,8 @@
         "FarmlandBlock.shouldMaintainFarmland": "net/minecraft/world/level/block/FarmlandBlock.shouldMaintainFarmland(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;)Z",
         "FarmlandBlock.tick": "net/minecraft/world/level/block/FarmlandBlock.tick(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/util/RandomSource;)V",
         "FarmlandBlock.updateShape": "net/minecraft/world/level/block/FarmlandBlock.updateShape(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/world/level/ScheduledTickAccess;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/util/RandomSource;)Lnet/minecraft/world/level/block/state/BlockState;",
+        "FeaturePoolElement.getShuffledJigsawBlocks": "net/minecraft/world/level/levelgen/structure/pools/FeaturePoolElement.getShuffledJigsawBlocks(Lnet/minecraft/world/level/levelgen/structure/templatesystem/StructureTemplateManager;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/Rotation;Lnet/minecraft/util/RandomSource;)Ljava/util/List;",
+        "FeaturePoolElement.place": "net/minecraft/world/level/levelgen/structure/pools/FeaturePoolElement.place(Lnet/minecraft/world/level/levelgen/structure/templatesystem/StructureTemplateManager;Lnet/minecraft/world/level/WorldGenLevel;Lnet/minecraft/world/level/StructureManager;Lnet/minecraft/world/level/chunk/ChunkGenerator;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/Rotation;Lnet/minecraft/world/level/levelgen/structure/BoundingBox;Lnet/minecraft/util/RandomSource;Lnet/minecraft/world/level/levelgen/structure/templatesystem/LiquidSettings;Z)Z",
         "FenceBlock.useWithoutItem": "net/minecraft/world/level/block/FenceBlock.useWithoutItem(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/phys/BlockHitResult;)Lnet/minecraft/world/InteractionResult;",
         "FenceGateBlock.onExplosionHit": "net/minecraft/world/level/block/FenceGateBlock.onExplosionHit(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/Explosion;Ljava/util/function/BiConsumer;)V",
         "FenceGateBlock.useWithoutItem": "net/minecraft/world/level/block/FenceGateBlock.useWithoutItem(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/phys/BlockHitResult;)Lnet/minecraft/world/InteractionResult;",
@@ -621,6 +623,7 @@
         "HurtBySensor.doTick": "net/minecraft/world/entity/ai/sensing/HurtBySensor.doTick(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/LivingEntity;)V",
         "Identifier.bySeparator": "net/minecraft/resources/Identifier.bySeparator(Ljava/lang/String;C)Lnet/minecraft/resources/Identifier;",
         "Identifier.read(Ljava/lang/String;)Lcom/mojang/serialization/DataResult;": "net/minecraft/resources/Identifier.read(Ljava/lang/String;)Lcom/mojang/serialization/DataResult;",
+        "IglooPieces$IglooPiece.postProcess": "net/minecraft/world/level/levelgen/structure/structures/IglooPieces$IglooPiece.postProcess(Lnet/minecraft/world/level/WorldGenLevel;Lnet/minecraft/world/level/StructureManager;Lnet/minecraft/world/level/chunk/ChunkGenerator;Lnet/minecraft/util/RandomSource;Lnet/minecraft/world/level/levelgen/structure/BoundingBox;Lnet/minecraft/world/level/ChunkPos;Lnet/minecraft/core/BlockPos;)V",
         "InfestedBlock.spawnAfterBreak": "net/minecraft/world/level/block/InfestedBlock.spawnAfterBreak(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/item/ItemStack;Z)V",
         "InfestedBlock.spawnInfestation": "net/minecraft/world/level/block/InfestedBlock.spawnInfestation(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;)V",
         "Ingredient.display": "net/minecraft/world/item/crafting/Ingredient.display()Lnet/minecraft/world/item/crafting/display/SlotDisplay;",
@@ -644,6 +647,7 @@
         "ItemStack.OPTIONAL_UNTRUSTED_STREAM_CODEC": "net/minecraft/world/item/ItemStack.OPTIONAL_UNTRUSTED_STREAM_CODEC",
         "ItemStackTemplate.STREAM_CODEC": "net/minecraft/world/item/ItemStackTemplate.STREAM_CODEC",
         "ItemUseAnimation.STREAM_CODEC": "net/minecraft/world/item/ItemUseAnimation.STREAM_CODEC",
+        "JigsawBlock.canAttach": "net/minecraft/world/level/block/JigsawBlock.canAttach(Lnet/minecraft/world/level/levelgen/structure/templatesystem/StructureTemplate$JigsawBlockInfo;Lnet/minecraft/world/level/levelgen/structure/templatesystem/StructureTemplate$JigsawBlockInfo;)Z",
         "JigsawBlock.getStateForPlacement": "net/minecraft/world/level/block/JigsawBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;",
         "JumpOnBed.canStillUse": "net/minecraft/world/entity/ai/behavior/JumpOnBed.canStillUse(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/Mob;J)Z",
         "JumpOnBed.checkExtraStartConditions": "net/minecraft/world/entity/ai/behavior/JumpOnBed.checkExtraStartConditions(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/Mob;)Z",
@@ -694,6 +698,7 @@
         "LightningRodBlock.getStateForPlacement": "net/minecraft/world/level/block/LightningRodBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;",
         "LightningRodBlock.onLightningStrike": "net/minecraft/world/level/block/LightningRodBlock.onLightningStrike(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;)V",
         "LightningRodBlock.tick": "net/minecraft/world/level/block/LightningRodBlock.tick(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/util/RandomSource;)V",
+        "ListPoolElement.place": "net/minecraft/world/level/levelgen/structure/pools/ListPoolElement.place(Lnet/minecraft/world/level/levelgen/structure/templatesystem/StructureTemplateManager;Lnet/minecraft/world/level/WorldGenLevel;Lnet/minecraft/world/level/StructureManager;Lnet/minecraft/world/level/chunk/ChunkGenerator;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/Rotation;Lnet/minecraft/world/level/levelgen/structure/BoundingBox;Lnet/minecraft/util/RandomSource;Lnet/minecraft/world/level/levelgen/structure/templatesystem/LiquidSettings;Z)Z",
         "LivingEntity.aiStep": "net/minecraft/world/entity/LivingEntity.aiStep()V",
         "LivingEntity.applyItemBlocking": "net/minecraft/world/entity/LivingEntity.applyItemBlocking(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/damagesource/DamageSource;F)F",
         "LivingEntity.breakItem": "net/minecraft/world/entity/LivingEntity.breakItem(Lnet/minecraft/world/item/ItemStack;)V",
@@ -794,6 +799,7 @@
         "Mth.cos": "net/minecraft/util/Mth.cos(D)F",
         "Mth.fastInvSqrt": "net/minecraft/util/Mth.fastInvSqrt(D)D",
         "Mth.floor(D)I": "net/minecraft/util/Mth.floor(D)I",
+        "Mth.getSeed(III)J": "net/minecraft/util/Mth.getSeed(III)J",
         "Mth.nextDouble": "net/minecraft/util/Mth.nextDouble(Lnet/minecraft/util/RandomSource;DD)D",
         "Mth.nextInt": "net/minecraft/util/Mth.nextInt(Lnet/minecraft/util/RandomSource;II)I",
         "Mth.normal": "net/minecraft/util/Mth.normal(Lnet/minecraft/util/RandomSource;FF)F",
@@ -986,6 +992,7 @@
         "SaplingBlock.advanceTree": "net/minecraft/world/level/block/SaplingBlock.advanceTree(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/util/RandomSource;)V",
         "ScaffoldingBlock.getDistance": "net/minecraft/world/level/block/ScaffoldingBlock.getDistance(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;)I",
         "ScatteredFeaturePiece.updateAverageGroundHeight": "net/minecraft/world/level/levelgen/structure/ScatteredFeaturePiece.updateAverageGroundHeight(Lnet/minecraft/world/level/LevelAccessor;Lnet/minecraft/world/level/levelgen/structure/BoundingBox;I)Z",
+        "ScatteredFeaturePiece.updateHeightPositionToLowestGroundHeight": "net/minecraft/world/level/levelgen/structure/ScatteredFeaturePiece.updateHeightPositionToLowestGroundHeight(Lnet/minecraft/world/level/LevelAccessor;I)Z",
         "SculkCatalystBlock.spawnAfterBreak": "net/minecraft/world/level/block/SculkCatalystBlock.spawnAfterBreak(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/item/ItemStack;Z)V",
         "SculkSensorBlock.spawnAfterBreak": "net/minecraft/world/level/block/SculkSensorBlock.spawnAfterBreak(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/item/ItemStack;Z)V",
         "SculkShriekerBlock.spawnAfterBreak": "net/minecraft/world/level/block/SculkShriekerBlock.spawnAfterBreak(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/item/ItemStack;Z)V",
@@ -1210,8 +1217,10 @@
         "StructurePiecesBuilder.moveBelowSeaLevel": "net/minecraft/world/level/levelgen/structure/pieces/StructurePiecesBuilder.moveBelowSeaLevel(IILnet/minecraft/util/RandomSource;I)I",
         "StructurePiecesBuilder.moveInsideHeights": "net/minecraft/world/level/levelgen/structure/pieces/StructurePiecesBuilder.moveInsideHeights(Lnet/minecraft/util/RandomSource;II)V",
         "StructurePlacement.getLocatePos": "net/minecraft/world/level/levelgen/structure/placement/StructurePlacement.getLocatePos(Lnet/minecraft/world/level/ChunkPos;)Lnet/minecraft/core/BlockPos;",
+        "StructurePlaceSettings.getRandom": "net/minecraft/world/level/levelgen/structure/templatesystem/StructurePlaceSettings.getRandom(Lnet/minecraft/core/BlockPos;)Lnet/minecraft/util/RandomSource;",
         "StructureTemplate.getZeroPositionWithTransform(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/Mirror;Lnet/minecraft/world/level/block/Rotation;II)Lnet/minecraft/core/BlockPos;": "net/minecraft/world/level/levelgen/structure/templatesystem/StructureTemplate.getZeroPositionWithTransform(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/Mirror;Lnet/minecraft/world/level/block/Rotation;II)Lnet/minecraft/core/BlockPos;",
         "StructureTemplate.transform(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/Mirror;Lnet/minecraft/world/level/block/Rotation;Lnet/minecraft/core/BlockPos;)Lnet/minecraft/core/BlockPos;": "net/minecraft/world/level/levelgen/structure/templatesystem/StructureTemplate.transform(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/Mirror;Lnet/minecraft/world/level/block/Rotation;Lnet/minecraft/core/BlockPos;)Lnet/minecraft/core/BlockPos;",
+        "StructureTemplatePool.getMaxSize": "net/minecraft/world/level/levelgen/structure/pools/StructureTemplatePool.getMaxSize(Lnet/minecraft/world/level/levelgen/structure/templatesystem/StructureTemplateManager;)I",
         "StructureTemplatePool$Projection.TERRAIN_MATCHING": "net/minecraft/world/level/levelgen/structure/pools/StructureTemplatePool$Projection.TERRAIN_MATCHING",
         "SulfurCube.hurtServer": "net/minecraft/world/entity/monster/cubemob/SulfurCube.hurtServer(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/damagesource/DamageSource;F)Z",
         "SulfurCube.knockback": "net/minecraft/world/entity/monster/cubemob/SulfurCube.knockback(DDDLnet/minecraft/world/damagesource/DamageSource;FZ)V",
@@ -2292,6 +2301,9 @@
         "net/minecraft/util/Mth.floor(D)I": {
             "26.3": "sha256:f387c9194e976bb88ba259cd12637df372ef8940d3ae07513dfc92ba79001a69",
             "26.4-pre-1": "sha256:f387c9194e976bb88ba259cd12637df372ef8940d3ae07513dfc92ba79001a69"
+        },
+        "net/minecraft/util/Mth.getSeed(III)J": {
+            "26.3": "sha256:11f039b5764de1fc56d295371dcf907068644d7a38fa31ca781da722838016ab"
         },
         "net/minecraft/util/Mth.nextDouble(Lnet/minecraft/util/RandomSource;DD)D": {
             "26.3": "sha256:140617a4f1a0577e058450f83d1fa4a353488c7a66bb9aa31ad1480880216222",
@@ -5031,6 +5043,9 @@
         "net/minecraft/world/level/block/InfestedBlock.spawnInfestation(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;)V": {
             "26.3": "sha256:e393a01998c110826c54bbf4f27637ba83acfb311744f5c0d31a0f1425b5313d"
         },
+        "net/minecraft/world/level/block/JigsawBlock.canAttach(Lnet/minecraft/world/level/levelgen/structure/templatesystem/StructureTemplate$JigsawBlockInfo;Lnet/minecraft/world/level/levelgen/structure/templatesystem/StructureTemplate$JigsawBlockInfo;)Z": {
+            "26.3": "sha256:c425a78154194967d22e6a369663c09196b7842704f773a752defc8fd77ff441"
+        },
         "net/minecraft/world/level/block/JigsawBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;": {
             "26.3": "sha256:93b0fe30ff30f80fac8f29dc9da78a2afa5e64b3aef3db415eb667d050c7aa52"
         },
@@ -5773,6 +5788,18 @@
             "26.3": "sha256:bbd4551855fc28afb47e805de6d30d6a3e02ffe288843ac1dc7362695e7881f9",
             "26.4-pre-1": "sha256:bbd4551855fc28afb47e805de6d30d6a3e02ffe288843ac1dc7362695e7881f9"
         },
+        "net/minecraft/world/level/levelgen/structure/pools/FeaturePoolElement.getShuffledJigsawBlocks(Lnet/minecraft/world/level/levelgen/structure/templatesystem/StructureTemplateManager;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/Rotation;Lnet/minecraft/util/RandomSource;)Ljava/util/List;": {
+            "26.3": "sha256:ed63ea870f11309919ca43744d9331d794e90f36aeacafcf76b32c5361bfeb19"
+        },
+        "net/minecraft/world/level/levelgen/structure/pools/FeaturePoolElement.place(Lnet/minecraft/world/level/levelgen/structure/templatesystem/StructureTemplateManager;Lnet/minecraft/world/level/WorldGenLevel;Lnet/minecraft/world/level/StructureManager;Lnet/minecraft/world/level/chunk/ChunkGenerator;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/Rotation;Lnet/minecraft/world/level/levelgen/structure/BoundingBox;Lnet/minecraft/util/RandomSource;Lnet/minecraft/world/level/levelgen/structure/templatesystem/LiquidSettings;Z)Z": {
+            "26.3": "sha256:705c860fb66e03f00809b78e4ef90b034ccd5c67b68c7f705b796e027778b16f"
+        },
+        "net/minecraft/world/level/levelgen/structure/pools/ListPoolElement.place(Lnet/minecraft/world/level/levelgen/structure/templatesystem/StructureTemplateManager;Lnet/minecraft/world/level/WorldGenLevel;Lnet/minecraft/world/level/StructureManager;Lnet/minecraft/world/level/chunk/ChunkGenerator;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/Rotation;Lnet/minecraft/world/level/levelgen/structure/BoundingBox;Lnet/minecraft/util/RandomSource;Lnet/minecraft/world/level/levelgen/structure/templatesystem/LiquidSettings;Z)Z": {
+            "26.3": "sha256:7e90065521836ff167fe82bc4288b9d42929d2c64ebb0bb9655c5f8916d7eef8"
+        },
+        "net/minecraft/world/level/levelgen/structure/pools/StructureTemplatePool.getMaxSize(Lnet/minecraft/world/level/levelgen/structure/templatesystem/StructureTemplateManager;)I": {
+            "26.3": "sha256:c5877b269de6c73d2b143eb9c6ce6517b4bf93ef9fbcd47be89c7a517521163e"
+        },
         "net/minecraft/world/level/levelgen/structure/pools/StructureTemplatePool$Projection.TERRAIN_MATCHING": {
             "26.3": "sha256:d03e344741283c55dc613c9cbdb8341bd2dd3b7fe45e7c8978bb2dcb3565e19e",
             "26.4-pre-1": "sha256:d03e344741283c55dc613c9cbdb8341bd2dd3b7fe45e7c8978bb2dcb3565e19e"
@@ -5780,6 +5807,9 @@
         "net/minecraft/world/level/levelgen/structure/ScatteredFeaturePiece.updateAverageGroundHeight(Lnet/minecraft/world/level/LevelAccessor;Lnet/minecraft/world/level/levelgen/structure/BoundingBox;I)Z": {
             "26.3": "sha256:d153bbe2505e20b777be3908d1874be6f831ad5166ad915ba64d9252b560c3b2",
             "26.4-pre-1": "sha256:d153bbe2505e20b777be3908d1874be6f831ad5166ad915ba64d9252b560c3b2"
+        },
+        "net/minecraft/world/level/levelgen/structure/ScatteredFeaturePiece.updateHeightPositionToLowestGroundHeight(Lnet/minecraft/world/level/LevelAccessor;I)Z": {
+            "26.3": "sha256:1ee7582c7f7a41ca6886e709720178ec8096bc0c4f0686d446dc1aedf17aed70"
         },
         "net/minecraft/world/level/levelgen/structure/SinglePieceStructure.findGenerationPoint(Lnet/minecraft/world/level/levelgen/structure/Structure$GenerationContext;)Ljava/util/Optional;": {
             "26.3": "sha256:6f114832e628ebb5d7273a45119b4d2630b4bddcd5c92270fb94795c3308e135",
@@ -5868,6 +5898,9 @@
             "26.3": "sha256:d192326350eeb48e09870cc60ab1c0dfd34f42a9f2aeadb9a5f590496acd3d06",
             "26.4-pre-1": "sha256:d192326350eeb48e09870cc60ab1c0dfd34f42a9f2aeadb9a5f590496acd3d06"
         },
+        "net/minecraft/world/level/levelgen/structure/structures/IglooPieces$IglooPiece.postProcess(Lnet/minecraft/world/level/WorldGenLevel;Lnet/minecraft/world/level/StructureManager;Lnet/minecraft/world/level/chunk/ChunkGenerator;Lnet/minecraft/util/RandomSource;Lnet/minecraft/world/level/levelgen/structure/BoundingBox;Lnet/minecraft/world/level/ChunkPos;Lnet/minecraft/core/BlockPos;)V": {
+            "26.3": "sha256:902c08773562cb4a67ca0f24b2c9a2c08dc42896e2a3bee739c90318a62f483e"
+        },
         "net/minecraft/world/level/levelgen/structure/structures/JungleTemplePiece$MossStoneSelector.next(Lnet/minecraft/util/RandomSource;IIIZ)V": {
             "26.3": "sha256:2f5b3312cfc2423f50f3bc8c04cfc15020c2bd3c743b21e7e46166effc1199ff",
             "26.4-pre-1": "sha256:2f5b3312cfc2423f50f3bc8c04cfc15020c2bd3c743b21e7e46166effc1199ff"
@@ -5905,6 +5938,9 @@
         "net/minecraft/world/level/levelgen/structure/structures/StrongholdPieces$FillerCorridor.findPieceBox(Lnet/minecraft/world/level/levelgen/structure/pieces/StructurePiecesBuilder;Lnet/minecraft/util/RandomSource;IIILnet/minecraft/core/Direction;)Lnet/minecraft/world/level/levelgen/structure/BoundingBox;": {
             "26.3": "sha256:5d15f6fc8916ea7e9313ee0091869dacc4dc012e6da1f499df44ecb4b34c2a60",
             "26.4-pre-1": "sha256:5d15f6fc8916ea7e9313ee0091869dacc4dc012e6da1f499df44ecb4b34c2a60"
+        },
+        "net/minecraft/world/level/levelgen/structure/templatesystem/StructurePlaceSettings.getRandom(Lnet/minecraft/core/BlockPos;)Lnet/minecraft/util/RandomSource;": {
+            "26.3": "sha256:b38b837ce01f198426bc69debb2e96b45e910d6b01601af2563143483bf82acd"
         },
         "net/minecraft/world/level/levelgen/structure/templatesystem/StructureTemplate.getZeroPositionWithTransform(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/Mirror;Lnet/minecraft/world/level/block/Rotation;II)Lnet/minecraft/core/BlockPos;": {
             "26.3": "sha256:e9498f11a89fbf361416955e22113de7c868e1c0707dcd5376000316db44121a",

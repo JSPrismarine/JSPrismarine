@@ -147,22 +147,44 @@ const scatteredBox = (
 /**
  * Java's `ScatteredFeaturePiece.updateAverageGroundHeight`, taken against the bare terrain.
  *
- * @returns The mean terrain height under the box's footprint, truncated the way Java's integer
- *   division truncates.
+ * Java averages the surface over the part of the footprint inside the first chunk that places
+ * the piece, and keeps that height for every chunk after. The start chunk stands in for that
+ * first chunk here; it always holds the footprint's corner.
+ *
+ * @returns The mean `MOTION_BLOCKING_NO_LEAVES` surface under that part of the footprint,
+ *   truncated the way Java's integer division truncates.
  *
  * @javaSource ScatteredFeaturePiece.updateAverageGroundHeight
  */
-const averageGroundHeight = (level: StructureLevel, box: BoundingBox): number => {
+const averageGroundHeight = (context: StructureBuildContext, box: BoundingBox): number => {
+    const chunkMinX = context.chunkX * 16;
+    const chunkMinZ = context.chunkZ * 16;
     let total = 0;
     let count = 0;
-    for (let z = box.minZ; z <= box.maxZ; z++) {
-        for (let x = box.minX; x <= box.maxX; x++) {
-            total += level.baseHeight(x, z, 'WORLD_SURFACE_WG');
+    for (let z = Math.max(box.minZ, chunkMinZ); z <= Math.min(box.maxZ, chunkMinZ + 15); z++) {
+        for (let x = Math.max(box.minX, chunkMinX); x <= Math.min(box.maxX, chunkMinX + 15); x++) {
+            total += context.level.baseHeight(x, z, 'MOTION_BLOCKING_NO_LEAVES');
             count++;
         }
     }
 
-    return count === 0 ? level.seaLevel : Math.trunc(total / count);
+    return count === 0 ? context.level.seaLevel : Math.trunc(total / count);
+};
+
+/**
+ * Java's `ScatteredFeaturePiece.updateHeightPositionToLowestGroundHeight`, taken against the bare
+ * terrain: the lowest `MOTION_BLOCKING_NO_LEAVES` surface under the whole footprint.
+ *
+ * @javaSource ScatteredFeaturePiece.updateHeightPositionToLowestGroundHeight
+ */
+const lowestGroundHeight = (level: StructureLevel, box: BoundingBox): number => {
+    let lowest = level.minY + level.height;
+    for (let z = box.minZ; z <= box.maxZ; z++) {
+        for (let x = box.minX; x <= box.maxX; x++) {
+            lowest = Math.min(lowest, level.baseHeight(x, z, 'MOTION_BLOCKING_NO_LEAVES'));
+        }
+    }
+    return lowest;
 };
 
 /** The box a scattered piece ends up in, already settled onto the terrain. */
@@ -174,7 +196,7 @@ const settledScatteredBox = (
     depth: number
 ): BoundingBox => {
     const footprint = scatteredBox(context.chunkX * 16, 0, context.chunkZ * 16, facing, width, height, depth);
-    const ground = averageGroundHeight(context.level, footprint);
+    const ground = averageGroundHeight(context, footprint);
     return { ...footprint, minY: ground, maxY: ground + height - 1 };
 };
 
@@ -482,7 +504,10 @@ class DesertPyramidPiece extends ScatteredPiece {
         super(boundingBox, facing);
     }
 
-    public place(writer: StructureWriter): void {
+    public place(writer: StructureWriter, random: RandomSource): void {
+        // Java draws the sink in every chunk it places the pyramid in, though only the first
+        // chunk's draw moves it; the rest of the chunk's stream comes after this draw.
+        random.nextInt(3);
         const width = DESERT_PYRAMID.width;
         const depth = DESERT_PYRAMID.depth;
 
@@ -565,9 +590,15 @@ class DesertPyramidPiece extends ScatteredPiece {
 
 /** Lays out a desert pyramid: one piece, turned, settled onto the sand. */
 export const buildDesertPyramid: StructureBuilder = (context): StructureLayout | undefined =>
-    singlePieceLayout(context, DESERT_PYRAMID, () =>
-        settledScatteredPiece(context, DESERT_PYRAMID, (box, facing) => new DesertPyramidPiece(box, facing))
-    );
+    singlePieceLayout(context, DESERT_PYRAMID, () => {
+        const facing = randomHorizontal(context.random);
+        const { width, height, depth } = DESERT_PYRAMID;
+        const footprint = scatteredBox(context.chunkX * 16, 0, context.chunkZ * 16, facing, width, height, depth);
+        // Java sinks the pyramid zero to two blocks below the lowest sand under it, so its
+        // suspicious sand is buried, by the first draw of the first chunk that places it.
+        const ground = lowestGroundHeight(context.level, footprint) - context.startRandom().nextInt(3);
+        return [new DesertPyramidPiece({ ...footprint, minY: ground, maxY: ground + height - 1 }, facing)];
+    });
 
 // ---------------------------------------------------------------------------
 // Jungle temple

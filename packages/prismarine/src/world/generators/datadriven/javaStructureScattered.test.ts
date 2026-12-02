@@ -134,7 +134,8 @@ const contextFor = (seed: number, options: BuildOptions = {}): StructureBuildCon
     random: createLegacyRandom(seed),
     level: options.level ?? flatLevel(),
     templates: emptyTemplates(),
-    pool: () => undefined
+    pool: () => undefined,
+    startRandom: () => createLegacyRandom(0)
 });
 
 /** Lays a structure out and writes it, which is what every case below starts from. */

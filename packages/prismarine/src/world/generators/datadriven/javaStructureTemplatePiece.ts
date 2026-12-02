@@ -9,9 +9,9 @@
  *
  * Two caches make it affordable. A template is read, translated to Bedrock states and stripped
  * of its data markers once per world, and transformed once per rotation and mirror. The
- * processors are not cached, because Java runs them per chunk from that chunk's own random, and
- * a piece spanning a chunk border draws two streams; caching the result would quietly remove a
- * difference the game has.
+ * processors are not cached: Java runs them again in every chunk a piece reaches, against the
+ * blocks that chunk already holds and the surface it has at that moment, which is what a rule's
+ * location test and a street's gravity read.
  */
 import type { BlockEntityRequest } from '@jsprismarine/features';
 import { javaBlockStateToBedrock } from '@jsprismarine/mapping';
@@ -29,6 +29,8 @@ import {
     applyProcessors,
     createProcessor,
     createProcessorList,
+    positionalRandom,
+    transformPosition,
     transformTemplate,
     transformedSize,
     translateJavaTemplate
@@ -48,56 +50,28 @@ const STRUCTURE_BLOCK = 'minecraft:structure_block';
 const JIGSAW = 'minecraft:jigsaw';
 
 /**
+ * The block entities that are Java's `RandomizableContainer`, by the type a template block's
+ * entity resolves to. A trapped chest, a dropper and the copper chests are the same classes.
+ *
+ * @javaSee StructureTemplate.placeInWorld
+ */
+const RANDOMIZABLE_CONTAINERS: ReadonlySet<string> = new Set([
+    'minecraft:chest',
+    'minecraft:trapped_chest',
+    'minecraft:barrel',
+    'minecraft:dispenser',
+    'minecraft:dropper',
+    'minecraft:hopper',
+    'minecraft:shulker_box',
+    'minecraft:crafter',
+    'minecraft:decorated_pot'
+]);
+
+/**
  * Java's `JigsawReplacementProcessor`, which every pool element is placed through unless the
  * caller asks to keep its jigsaws. It runs before the element's own processors, as Java adds it.
  */
 const JIGSAW_REPLACEMENT = createProcessor({ processor_type: 'minecraft:jigsaw_replacement' });
-
-/**
- * What a street dropped onto the ground may replace: the ground itself, plants growing on it, air
- * and water. Named rather than looked up by tag, because the writer answers in either edition's
- * spelling and the tag tables do not know the generator's blocks yet.
- */
-const GROUND_NAMES: ReadonlySet<string> = new Set(
-    [
-        'air',
-        'water',
-        'flowing_water',
-        'grass_block',
-        'grass',
-        'short_grass',
-        'tall_grass',
-        'fern',
-        'dirt',
-        'coarse_dirt',
-        'podzol',
-        'mycelium',
-        'rooted_dirt',
-        'mud',
-        'clay',
-        'sand',
-        'red_sand',
-        'gravel',
-        'stone',
-        'deepslate',
-        'andesite',
-        'diorite',
-        'granite',
-        'tuff',
-        'sandstone',
-        'red_sandstone',
-        'snow',
-        'snow_layer',
-        'snow_block',
-        'powder_snow',
-        'ice',
-        'packed_ice',
-        'farmland',
-        'dirt_path',
-        'grass_path',
-        'hardened_clay'
-    ].map((name) => `minecraft:${name}`)
-);
 
 /**
  * What Java's `StructureTemplatePool.Projection.TERRAIN_MATCHING` adds to an element's processors:
@@ -114,17 +88,6 @@ const TERRAIN_MATCHING = createProcessor({
 
 /** A processor chain named by identifier, or written inline as Java 26.3 lets a field be. */
 export type ProcessorsReference = string | { readonly processors: readonly unknown[] } | undefined;
-
-/** Whether the block at a position is ground, air or water: what a street may be laid over. */
-const isGround = (writer: StructureWriter, x: number, y: number, z: number): boolean => {
-    const existing = writer.blockAt(x, y, z).name;
-    return (
-        GROUND_NAMES.has(existing) ||
-        existing.endsWith('_leaves') ||
-        existing.endsWith('_log') ||
-        existing.endsWith('terracotta')
-    );
-};
 
 /** A `structure_block` in DATA mode: how a legacy structure marks a spot it fills in from code. */
 export interface DataMarker {
@@ -198,8 +161,17 @@ export interface PreparedTemplate {
 export interface StructureTemplateStore {
     /** The Bedrock-shaped template for an identifier, translated once and kept. */
     template(identifier: string): BedrockStructureTemplate | undefined;
-    /** The same template under a rotation and a mirror, prepared once and kept. */
-    prepared(identifier: string, placement: Placement): PreparedTemplate | undefined;
+    /**
+     * The same template under a rotation and a mirror, prepared once and kept.
+     *
+     * @param variant - Which of the file's `palettes` to read, the first when absent.
+     */
+    prepared(identifier: string, placement: Placement, variant?: number): PreparedTemplate | undefined;
+    /**
+     * How many block palettes the file carries, which is more than one only for a template that
+     * draws its look, as a shipwreck draws its wood. Absent from a store that has only one.
+     */
+    paletteCount?(identifier: string): number;
     /** The size a template occupies under a rotation, which a layout needs before it places. */
     size(identifier: string, placement: Placement): TemplatePosition | undefined;
     /** The processor chain a reference names, parsed once and kept. */
@@ -226,14 +198,17 @@ const placementKey = (placement: Placement): string => `${placement.rotation ?? 
  */
 export const createStructureTemplateStore = (source: TemplateSource): StructureTemplateStore => {
     const translated = new Map<string, BedrockStructureTemplate | undefined>();
+    const variantCounts = new Map<string, number>();
     const prepares = new Map<string, PreparedTemplate | undefined>();
     const chains = new Map<string, readonly StructureProcessor[]>();
     const javaBlocks = new Map<string, Map<NBTTagCompound, string>>();
 
-    const template = (identifier: string): BedrockStructureTemplate | undefined => {
-        if (translated.has(identifier)) return translated.get(identifier);
+    const template = (identifier: string, variant = 0): BedrockStructureTemplate | undefined => {
+        const key = variant === 0 ? identifier : `${identifier}#${variant}`;
+        if (translated.has(key)) return translated.get(key);
 
         const raw = source.template(identifier);
+        variantCounts.set(identifier, raw?.paletteVariants?.length ?? 1);
         if (raw !== undefined) {
             // Indexed before the translation drops the Java palette. `translateJavaTemplate`
             // reads the same `palette` this does, so the names line up with the blocks it keeps.
@@ -245,22 +220,26 @@ export const createStructureTemplateStore = (source: TemplateSource): StructureT
             javaBlocks.set(identifier, blocks);
         }
 
-        const result = raw === undefined ? undefined : translateJavaTemplate(raw).template;
-        translated.set(identifier, result);
+        const result = raw === undefined ? undefined : translateJavaTemplate(raw, { paletteVariant: variant }).template;
+        translated.set(key, result);
         return result;
     };
 
     return {
-        template,
+        template: (identifier) => template(identifier),
+        paletteCount: (identifier) => {
+            if (!variantCounts.has(identifier)) template(identifier);
+            return variantCounts.get(identifier) ?? 1;
+        },
         javaBlockOf: (identifier, nbt) => {
             template(identifier);
             return javaBlocks.get(identifier)?.get(nbt);
         },
-        prepared: (identifier, placement) => {
-            const key = `${identifier}|${placementKey(placement)}`;
+        prepared: (identifier, placement, variant = 0) => {
+            const key = `${identifier}|${placementKey(placement)}|${variant}`;
             if (prepares.has(key)) return prepares.get(key);
 
-            const base = template(identifier);
+            const base = template(identifier, variant);
             const result = base === undefined ? undefined : prepare(transformTemplate(base, placement).template);
             prepares.set(key, result);
             return result;
@@ -335,6 +314,11 @@ export interface TemplatePieceOptions {
     readonly template: string;
     /** Where the transformed template's origin corner lands in the world. */
     readonly position: TemplatePosition;
+    /**
+     * Where Java's own template position is, when the piece is turned about a pivot that moves
+     * it off {@link position}. Java seeds the choice of a palette variant from it.
+     */
+    readonly javaPosition?: TemplatePosition;
     readonly placement: Placement;
     readonly processors?: ProcessorsReference;
     /** Whether the template's air overwrites what the world already has. Java's default is yes. */
@@ -349,6 +333,12 @@ export interface TemplatePieceOptions {
     readonly terrainMatching?: boolean;
     /** Jigsaw junctions Java stores on this pool element piece. */
     readonly junctions?: StructurePiece['junctions'];
+    /**
+     * The piece's box, when it is not the template's own. A jigsaw piece keeps the box the
+     * assembler gave it, which the expansion hack can make taller than the template, and Java
+     * reads that box for the terrain adaptation and for whether a block is inside the structure.
+     */
+    readonly boundingBox?: BoundingBox;
     /** A registered marker action in place of a callback closure that cannot cross worker threads. */
     readonly markerAction?: TemplatePieceAction;
     /** A registered after-placement action in place of a callback closure that cannot be cloned. */
@@ -385,14 +375,9 @@ export class TemplatePiece implements StructurePiece {
         this.ignoresTerrainAdaptation = options.ignoresTerrainAdaptation ?? false;
         this.junctions = options.junctions;
         const size = options.store.size(options.template, options.placement) ?? [0, 0, 0];
-        this.boundingBox = boxFromSize(
-            options.position[0],
-            options.position[1],
-            options.position[2],
-            size[0],
-            size[1],
-            size[2]
-        );
+        this.boundingBox =
+            options.boundingBox ??
+            boxFromSize(options.position[0], options.position[1], options.position[2], size[0], size[1], size[2]);
     }
 
     /** Whether the template this piece names was found at all. */
@@ -402,7 +387,11 @@ export class TemplatePiece implements StructurePiece {
 
     /** @inheritDoc */
     public place(writer: StructureWriter, random: RandomSource): void {
-        const prepared = this.options.store.prepared(this.options.template, this.options.placement);
+        const prepared = this.options.store.prepared(
+            this.options.template,
+            this.options.placement,
+            this.paletteVariant()
+        );
         if (prepared === undefined) return;
 
         const [originX, originY, originZ] = this.options.position;
@@ -417,7 +406,10 @@ export class TemplatePiece implements StructurePiece {
                 ? prepared.template
                 : applyProcessors(prepared.template, chain, {
                       origin: this.options.position,
-                      random,
+                      // A structure piece sets no random on its placement settings, so each
+                      // processor seeds its own from positions, and `capped` from the world seed.
+                      ...(writer.seed === undefined ? {} : { seed: writer.seed }),
+                      templatePosition: this.javaPosition(),
                       // The template is already turned; a state a processor names has to be.
                       placement: this.options.placement,
                       blockAt: ([x, y, z]) => bedrockViewOf(writer.blockAt(x, y, z)),
@@ -438,9 +430,6 @@ export class TemplatePiece implements StructurePiece {
             const x = originX + block.pos[0];
             const y = originY + block.pos[1];
             const z = originZ + block.pos[2];
-            // A street dropped onto the ground can land on the footprint of a building that
-            // another piece already put there, and it must not paint over the well and its bell.
-            if (this.options.terrainMatching === true && !isGround(writer, x, y, z)) continue;
             if (!writer.setBedrockBlock(x, y, z, state)) continue;
 
             const request =
@@ -451,7 +440,12 @@ export class TemplatePiece implements StructurePiece {
                           state.name,
                           this.options.store.javaBlockOf(this.options.template, block.nbt)
                       );
-            if (request !== undefined) writer.setBlockEntity(x, y, z, request);
+            if (request === undefined) continue;
+            writer.setBlockEntity(x, y, z, request);
+            // Java's `placeInWorld` seeds a container's loot from the piece's random as it places
+            // it. The seed is not what this server rolls the loot from, but the draw is taken all
+            // the same: a village's hay pile and its trees draw from the same stream after it.
+            if (RANDOMIZABLE_CONTAINERS.has(request.id)) random.nextLong();
         }
 
         this.placeEntities(writer);
@@ -490,6 +484,31 @@ export class TemplatePiece implements StructurePiece {
             }
             action(this, writer, random, postPlacementAction.data);
         }
+    }
+
+    /**
+     * Java's `StructurePlaceSettings.getRandomPalette`: one of a file's palettes, drawn from a
+     * stream seeded at the template's position, as the placement settings set no random.
+     *
+     * @javaSee StructurePlaceSettings.getRandomPalette
+     */
+    private paletteVariant(): number {
+        const count = this.options.store.paletteCount?.(this.options.template) ?? 1;
+        if (count <= 1) return 0;
+        const [x, y, z] = this.javaPosition();
+        return positionalRandom(x, y, z).nextInt(count);
+    }
+
+    /**
+     * Java's position for the template: where its block zero lands once turned about block zero,
+     * or the position the piece was given when it turns about another pivot.
+     */
+    private javaPosition(): TemplatePosition {
+        if (this.options.javaPosition !== undefined) return this.options.javaPosition;
+        const size = this.options.store.size(this.options.template, {}) ?? [0, 0, 0];
+        const zero = transformPosition(size, [0, 0, 0], this.options.placement);
+        const [x, y, z] = this.options.position;
+        return [x + zero[0], y + zero[1], z + zero[2]];
     }
 
     /**

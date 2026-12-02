@@ -185,8 +185,29 @@ describe.skipIf(!enabled)('the structures the data-driven overworld generates', 
         expect(start!.chunkX).toBe(chunkX);
         expect(start!.chunkZ).toBe(chunkZ);
 
-        const names = identifiersAbove(await chunkAt(chunkX, chunkZ), from);
-        for (const block of blocks) expect(names, `${structure} is missing ${block}`).toContain(block);
+        // A template turned about its corner reaches into the chunks beside the one it starts
+        // in, as Java's does, so every chunk under the structure counts.
+        const names = new Set<string>();
+        for (const chunk of await chunksUnder(start!.boundingBox)) {
+            for (const name of identifiersAbove(chunk, from)) names.add(name);
+        }
+        for (const block of blocks) expect([...names], `${structure} is missing ${block}`).toContain(block);
+    };
+
+    /** Every chunk a structure's box covers. */
+    const chunksUnder = async (box: {
+        readonly minX: number;
+        readonly maxX: number;
+        readonly minZ: number;
+        readonly maxZ: number;
+    }): Promise<Chunk[]> => {
+        const chunks: Chunk[] = [];
+        for (let chunkX = box.minX >> 4; chunkX <= box.maxX >> 4; chunkX++) {
+            for (let chunkZ = box.minZ >> 4; chunkZ <= box.maxZ >> 4; chunkZ++) {
+                chunks.push(await chunkAt(chunkX, chunkZ));
+            }
+        }
+        return chunks;
     };
 
     describe('a jigsaw structure', () => {
@@ -240,16 +261,19 @@ describe.skipIf(!enabled)('the structures the data-driven overworld generates', 
     it(
         'sinks a shipwreck onto the sea floor where the placement puts it',
         async () => {
-            // The hull this seed draws is a mixed oak and spruce one; the planks and the stairs
-            // are the parts no feature places in an ocean.
-            await landsIn(
-                8,
-                -30,
-                'minecraft:shipwreck',
-                'minecraft:shipwrecks',
-                ['minecraft:oak_planks', 'minecraft:oak_stairs', 'minecraft:spruce_planks'],
-                25
-            );
+            const start = generator
+                .structureStartsAt(8, -30, SEED)
+                .find((candidate) => candidate.structure === 'minecraft:shipwreck');
+            expect(start?.set).toBe('minecraft:shipwrecks');
+
+            // A wreck draws its wood from where it sits, so the test asks for planks and stairs of
+            // any wood: the parts no feature places in an ocean.
+            const names = new Set<string>();
+            for (const chunk of await chunksUnder(start!.boundingBox)) {
+                for (const name of identifiersAbove(chunk, 25)) names.add(name);
+            }
+            expect([...names].some((name) => name.endsWith('_planks'))).toBe(true);
+            expect([...names].some((name) => name.endsWith('_stairs'))).toBe(true);
         },
         CHUNK_TIMEOUT
     );
@@ -432,12 +456,17 @@ describe.skipIf(!enabled)('the structures the data-driven overworld generates', 
         it(
             'gives a generated chest a container carrying its loot table',
             async () => {
-                const chunk = await chunkAt(-12, 0);
+                const ruin = generator
+                    .structureStartsAt(-12, 0, SEED)
+                    .find((start) => start.structure === 'minecraft:ocean_ruin_cold');
+                const chunks = await chunksUnder(ruin!.boundingBox);
 
-                expect(blockEntityIds(chunk)).toContain('Chest');
+                expect(chunks.flatMap((chunk) => blockEntityIds(chunk))).toContain('Chest');
                 // Bedrock's own spelling of the table, which is what `fillContainerLoot` reads
                 // back through `javaLootIdOf` the first time a player opens the chest.
-                expect(lootTables(chunk)).toContain('loot_tables/chests/underwater_ruin_big.json');
+                expect(chunks.flatMap((chunk) => lootTables(chunk))).toContain(
+                    'loot_tables/chests/underwater_ruin_big.json'
+                );
             },
             CHUNK_TIMEOUT
         );
@@ -457,7 +486,8 @@ describe.skipIf(!enabled)('the structures the data-driven overworld generates', 
         it(
             'gives a trial chamber its vaults, with the reward and the key each wants',
             async () => {
-                const chunk = await chunkAt(3, -14);
+                // A chunk of the trial chambers that start in chunk 3, -14 holding an ominous vault.
+                const chunk = await chunkAt(2, -14);
                 const vaults = [...chunk.getBlockEntities()].filter((entry) => entry.getId() === 'Vault');
                 const configs = vaults.map((vault) => vault.toNBT().getCompound('config', false));
 

@@ -54,12 +54,16 @@ export const chunkWriteBox = (chunkX: number, chunkZ: number, minY: number, maxY
 export const createRegionStructureWriter = (
     region: GenerationRegion,
     level: StructureLevel,
-    clip: BoundingBox
+    clip: BoundingBox,
+    options: { readonly seed?: bigint; readonly placeFeature?: StructureWriter['placeFeature'] } = {}
 ): StructureWriter => {
     const world = region.featureWorld();
+    const { seed, placeFeature } = options;
 
     return {
         level,
+        ...(seed === undefined ? {} : { seed }),
+        ...(placeFeature === undefined ? {} : { placeFeature }),
         blockAt: (x, y, z) => region.stateAt(x, y, z),
         setBlock: (x, y, z, state) => {
             if (!boxContains(clip, x, y, z) || !region.write(x, y, z, state)) return false;

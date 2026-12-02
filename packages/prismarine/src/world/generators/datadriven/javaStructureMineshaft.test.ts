@@ -50,7 +50,8 @@ const contextFor = (seed: bigint, variant: 'normal' | 'mesa'): StructureBuildCon
     random: createLegacyRandom(seed),
     level: flatLevel,
     templates: noTemplates,
-    pool: () => undefined
+    pool: () => undefined,
+    startRandom: () => createLegacyRandom(0)
 });
 
 interface Recording {
