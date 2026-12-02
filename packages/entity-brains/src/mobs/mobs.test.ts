@@ -35,13 +35,16 @@ import { SNIFFER } from './sniffer.js';
 import { TADPOLE } from './tadpole.js';
 import {
     farmTask,
+    goToClosestVillage,
     showTradesToPlayer,
     giveGiftToHero,
     jumpOnBed,
+    lookAndFollowTradingPlayerSink,
     meetPackage,
     playTagWithOtherKids,
     poiCompetitorScan,
     socializeAtBell,
+    strollToPoiList,
     tradeWithVillager,
     VILLAGER,
     VILLAGER_SCHEDULE,
@@ -1603,6 +1606,104 @@ describe('the villager', () => {
             other.first.brain.setMemory(MemoryModuleTypes.POTENTIAL_JOB_SITE, site(other.world));
             yieldJobSite(villagerProfession(undefined), 0.5).tryStart(other.first.body.context, 0);
             expect(other.first.brain.hasMemoryValue(MemoryModuleTypes.POTENTIAL_JOB_SITE)).toBe(true);
+        });
+    });
+
+    describe('trading', () => {
+        it('looks at and follows the player it trades with until it is hurt', () => {
+            const world = new TestWorld({ gameTime: 1000 });
+            const { body, brain } = spawn(VILLAGER_BRAIN, { world });
+            const player = world.place('minecraft:player', { x: 3, y: 64, z: 0 });
+            const follow = lookAndFollowTradingPlayerSink(0.5);
+
+            expect(follow.tryStart(body.context, 1000)).toBe(false);
+            body.tradingWith = player;
+            expect(follow.tryStart(body.context, 1000)).toBe(true);
+            const walk = brain.getMemory(MemoryModuleTypes.WALK_TARGET);
+            expect(walk?.target.entity).toBe(player);
+            expect(walk?.closeEnoughDist).toBe(2);
+            expect(brain.getMemory(MemoryModuleTypes.LOOK_TARGET)?.entity).toBe(player);
+
+            follow.tickOrStop(body.context, 1001);
+            expect(follow.status).toBe('running');
+            body.hurtRecently = true;
+            follow.tickOrStop(body.context, 1002);
+            expect(follow.status).toBe('stopped');
+            expect(brain.hasMemoryValue(MemoryModuleTypes.WALK_TARGET)).toBe(false);
+            expect(brain.hasMemoryValue(MemoryModuleTypes.LOOK_TARGET)).toBe(false);
+        });
+
+        it('lets a trading player more than four blocks off go', () => {
+            const world = new TestWorld({ gameTime: 1000 });
+            const { body } = spawn(VILLAGER_BRAIN, { world });
+            body.tradingWith = world.place('minecraft:player', { x: 4.5, y: 64, z: 0 });
+            expect(lookAndFollowTradingPlayerSink(0.5).tryStart(body.context, 1000)).toBe(false);
+        });
+    });
+
+    describe('at work', () => {
+        const SITE = { x: 0, y: 64, z: 0 };
+        const atWork = () => {
+            const world = new TestWorld({ gameTime: 1000 });
+            const villager = spawn(VILLAGER_BRAIN, { world, position: { x: 0.5, y: 64, z: 0.5 } });
+            villager.brain.setMemory(MemoryModuleTypes.JOB_SITE, { dimension: world.dimension, pos: SITE });
+            villager.brain.setMemory(MemoryModuleTypes.SECONDARY_JOB_SITE, [
+                { dimension: world.dimension, pos: { x: 3, y: 63, z: 0 } }
+            ]);
+            return villager;
+        };
+
+        it('walks to a block its job site needs at most once every 100 ticks', () => {
+            const { world, body, brain } = atWork();
+            const stroll = strollToPoiList(0.5, 1, 6);
+            const strollsAt = (time: number): boolean => {
+                world.time = time;
+                brain.eraseMemory(MemoryModuleTypes.WALK_TARGET);
+                expect(stroll.trigger(body.context, time)).toBe(true);
+                return brain.hasMemoryValue(MemoryModuleTypes.WALK_TARGET);
+            };
+            expect(strollsAt(1000)).toBe(true);
+            expect(brain.getMemory(MemoryModuleTypes.WALK_TARGET)?.target.currentBlockPosition()).toEqual({
+                x: 3,
+                y: 63,
+                z: 0
+            });
+            expect(strollsAt(1100)).toBe(false);
+            expect(strollsAt(1101)).toBe(true);
+        });
+
+        it('strolls to none of them more than six blocks from its job site', () => {
+            const { world, body } = atWork();
+            body.position = { x: 7.5, y: 64, z: 0.5 };
+            expect(strollToPoiList(0.5, 1, 6).trigger(body.context, world.gameTime())).toBe(false);
+        });
+    });
+
+    describe('away from a village', () => {
+        it('walks toward the nearest village, and not once it stands in one', () => {
+            const world = new TestWorld({ gameTime: 1000 });
+            const { body, brain } = spawn(VILLAGER_BRAIN, { world });
+            // A bed twelve sections east: from here no village counts, so the spot six sections
+            // east is nearer.
+            world.addPoi({ x: 200, y: 64, z: 0 }, 'minecraft:home');
+            world.nextRandomPos = { x: 100.5, y: 64, z: 0.5 };
+            expect(goToClosestVillage(0.5, 4).trigger(body.context, 1000)).toBe(true);
+            const walk = brain.getMemory(MemoryModuleTypes.WALK_TARGET);
+            expect(walk?.target.currentPosition()).toEqual({ x: 100.5, y: 64, z: 0.5 });
+            expect(walk?.closeEnoughDist).toBe(4);
+
+            brain.eraseMemory(MemoryModuleTypes.WALK_TARGET);
+            body.position = { x: 185.5, y: 64, z: 0.5 };
+            expect(goToClosestVillage(0.5, 4).trigger(body.context, 1000)).toBe(false);
+        });
+
+        it('stays put when every spot it draws is farther from a village than it stands', () => {
+            const world = new TestWorld({ gameTime: 1000 });
+            const { body, brain } = spawn(VILLAGER_BRAIN, { world, position: { x: 100.5, y: 64, z: 0.5 } });
+            world.addPoi({ x: 200, y: 64, z: 0 }, 'minecraft:home');
+            world.nextRandomPos = { x: 85.5, y: 64, z: 0.5 };
+            expect(goToClosestVillage(0.5, 4).trigger(body.context, 1000)).toBe(true);
+            expect(brain.hasMemoryValue(MemoryModuleTypes.WALK_TARGET)).toBe(false);
         });
     });
 

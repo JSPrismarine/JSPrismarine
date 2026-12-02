@@ -349,6 +349,11 @@ export const brainMobOf = (entity: DataEntity, brain: Brain, scene: EntityScene)
         },
         brain,
         navigation: brainNavigationOf(entity, scene),
+        tradingPlayer: () => {
+            const player = entity.body.tradingPlayer;
+            return player === undefined ? undefined : brainEntityById(player, scene);
+        },
+        wasHurtRecently: () => scene.wasHurtRecently(entity),
         setCondition: (condition, value) => {
             if (value) entity.conditions.add(condition);
             else entity.conditions.delete(condition);

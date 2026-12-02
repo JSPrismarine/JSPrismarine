@@ -97,6 +97,11 @@ export interface EntityScene {
     mobById(id: number): GoalMob | undefined;
     /** The blows an entity or a player remembers dealing and taking, which its goal mob answers. */
     combatOf(id: number): Pick<GoalMob, 'lastHurt' | 'lastHurtBy'>;
+    /**
+     * Java's `LivingEntity::wasHurtRecently`: whether a blow took health from the entity in the
+     * last 10 ticks, while Java's `hurtTime` counts down from `hurtDuration`.
+     */
+    wasHurtRecently(entity: DataEntity): boolean;
     /** Item stacks lying within a radius, nearest first. */
     items(center: EntityPosition, radius: number): readonly GoalItem[];
     /** Blocks matching a query around a position, nearest first and up to its optional limit. */

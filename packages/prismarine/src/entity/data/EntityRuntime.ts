@@ -555,6 +555,13 @@ const PLAYER_WIDTH = PLAYER_BOX.width;
 const PLAYER_HEIGHT = PLAYER_BOX.height;
 const TICKS_PER_SECOND = 20;
 
+/**
+ * Java's `LivingEntity.hurtDuration`, the ticks `hurtTime` counts down from after a blow, which
+ * `handleDamageEvent` sets to 10.
+ * @javaSee LivingEntity.handleDamageEvent
+ */
+const HURT_DURATION_TICKS = 10;
+
 /** Bedrock's player collision box, which the server uses for entity interactions. */
 const PLAYER_ENTITY_BOX = PLAYER_BOX;
 /** Includes exact edge contacts in broad-phase boxes; damage still uses Java's exact distance test. */
@@ -1141,6 +1148,12 @@ export class EntityRuntime implements EntityScene {
     private readonly pendingBarters = new WeakSet<DataEntity>();
     /** The last damage tick used by admiration and barter cooldowns. */
     private readonly lastDamagedAt = new WeakMap<DataEntity, number>();
+    /**
+     * When a blow last took health from each entity, whatever the blow's source, which
+     * `wasHurtRecently` reads. Unlike {@link lastDamagedAt}, it counts the component damage a
+     * combat record leaves out.
+     */
+    private readonly lastHurtAt = new WeakMap<DataEntity, number>();
     /** The last walk of each body's blocks; see {@link EntityRuntime.contentsOf}. */
     private readonly contentsByEntity = new WeakMap<DataEntity, BodyContents>();
     /** Last area-attack hit time per attacker and target. */
@@ -4101,6 +4114,8 @@ export class EntityRuntime implements EntityScene {
             this.playerSystems.exhaust(entity, foodExhaustionOf(this.content(), intent.cause, source.damageType));
         // Before either brain write below, on any route the blow took.
         if (result.amount > 0) this.keepBrainMemories(entity);
+        // Java's `hurtTime` belongs to `LivingEntity`, and a dropped item is none.
+        if (result.amount > 0 && source.route !== 'item') this.setLastHurtAt(entity, this.world.level.gameTime());
         if (result.amount > 0 && source.remembered !== false) {
             this.keepDamageRecord(entity);
             entity.body.damage.record(intent.attacker, intent.cause, result.amount);
@@ -4599,6 +4614,15 @@ export class EntityRuntime implements EntityScene {
         return mob === undefined ? undefined : { mob, tick: mark.tick };
     }
 
+    /**
+     * Whether a blow took health from the entity in the last 10 ticks, Java's
+     * `LivingEntity::wasHurtRecently`.
+     */
+    public wasHurtRecently(entity: DataEntity): boolean {
+        const lastHurt = this.lastHurtAt.get(entity);
+        return lastHurt !== undefined && this.world.level.gameTime() - lastHurt < HURT_DURATION_TICKS;
+    }
+
     /** The blows an entity or a player remembers, as its goal mob answers them. */
     public combatOf(id: number): Pick<GoalMob, 'lastHurt' | 'lastHurtBy'> {
         return {
@@ -4640,6 +4664,19 @@ export class EntityRuntime implements EntityScene {
      * Registers how to put an entity's damage record back as it is now, so `hurt_by_target` and
      * the others that read it do not answer a blow that was undone.
      */
+    /**
+     * Records when a blow last took health from an entity, with an undo, so a unit that took the
+     * blow back does not leave the entity counting as hurt.
+     */
+    private setLastHurtAt(entity: DataEntity, at: number): void {
+        const before = this.lastHurtAt.get(entity);
+        this.lastHurtAt.set(entity, at);
+        this.store.undoWith(() => {
+            if (before === undefined) this.lastHurtAt.delete(entity);
+            else this.lastHurtAt.set(entity, before);
+        });
+    }
+
     /**
      * Records when an entity was last hurt, which a piglin's barter and admiration cooldowns read,
      * with an undo: a unit that took the blow back would otherwise leave the piglin refusing gold

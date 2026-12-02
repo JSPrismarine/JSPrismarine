@@ -23,6 +23,9 @@ const bellWorld = () => {
 
 const AT = { x: 3.5, y: 64, z: 3.5 };
 
+/** The blocks one chunk band reads: 16 by 16 columns, a 16-block section plus four above and below. */
+const BAND_READS = 16 * 16 * (16 + 2 * 4);
+
 describe('PointsOfInterest', () => {
     it('reads again only the chunk that changed', () => {
         const { interest, reads } = bellWorld();
@@ -33,9 +36,21 @@ describe('PointsOfInterest', () => {
         interest.invalidateBlockCache(2, 2);
         expect(interest.nearest('meeting', { ...AT, x: 4.5 }, 48)).toEqual({ x: 0.5, y: 65, z: 0.5 });
 
-        // One band of 16 by 16 columns, nine blocks high.
-        expect(reads() - firstSearch).toBe(16 * 16 * 9);
-        expect(firstSearch).toBe(49 * 16 * 16 * 9);
+        expect(reads() - firstSearch).toBe(BAND_READS);
+        expect(firstSearch).toBe(49 * BAND_READS);
+    });
+
+    it('shares its bands between searches from heights in one chunk section', () => {
+        const { interest, reads } = bellWorld();
+        interest.nearest('meeting', AT, 48);
+        const firstSearch = reads();
+
+        // 64 and 71 lie in one section, so the second search reads nothing new.
+        expect(interest.nearest('meeting', { ...AT, y: 71 }, 48)).toBeUndefined();
+        expect(reads()).toBe(firstSearch);
+        // 80 lies in the next section up, which has bands of its own.
+        interest.nearest('meeting', { ...AT, y: 80 }, 48);
+        expect(reads() - firstSearch).toBe(49 * BAND_READS);
     });
 
     it('finds a marker placed in the chunk that changed', () => {
