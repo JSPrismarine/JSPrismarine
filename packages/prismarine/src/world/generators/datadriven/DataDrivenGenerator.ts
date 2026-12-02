@@ -214,6 +214,12 @@ export interface DataDrivenGeneratorOptions {
     /** Observes each terrain tile build for cross-shard duplication measurements. */
     readonly onTerrainTileBuild?: (dimension: string, seed: bigint, chunkX: number, chunkZ: number) => void;
     /**
+     * How many chunk holders a pipeline retains at first, and the most it grows to; see
+     * {@link RETAINED_HOLDERS} and {@link MAX_RETAINED_HOLDERS}, the defaults. A test sets small
+     * values to make views evict one another, and equal ones to keep the limit fixed.
+     */
+    readonly retainedHolders?: { readonly initial: number; readonly max: number };
+    /**
      * Where the structure templates `template` and `fossil` stamp come from.
      *
      * Absent by default: the templates are `.nbt` inside Mojang's server jar rather than in the
@@ -644,6 +650,13 @@ interface SeededPipeline {
      */
     readonly retained: Map<string, readonly [number, number]>;
     /**
+     * How many holders {@link retained} may hold, from {@link RETAINED_HOLDERS} up to
+     * {@link MAX_RETAINED_HOLDERS}, and the holders it let go most recently. Growing only when an
+     * evicted holder is asked for again sizes it to the frontiers the players' views actually
+     * keep open, so one player pays for one view and three players apart pay for three.
+     */
+    readonly retention: HolderRetention;
+    /**
      * The chunks this pipeline has finished, oldest first, so a retained holder can be let go once
      * every chunk that could read it is among them. Bounded: forgetting one only keeps a holder
      * until {@link RETAINED_HOLDERS} evicts it.
@@ -774,6 +787,27 @@ const GENERATION_CACHE_SIZE = 128;
  */
 const RETAINED_HOLDERS = 512;
 
+/**
+ * The most holders a pipeline grows its retention to.
+ *
+ * Each player whose view is generating keeps a frontier of holders open, and a frontier at view
+ * distance 10 alone fills {@link RETAINED_HOLDERS}. Three players in separate areas, the server
+ * benchmark's terrain scenario, asked for about a quarter of their terrain tiles again with 512,
+ * because each view's frontier evicted the others'. Four times as many covers several views at the
+ * default view distance; at about 230 KiB a holder, the ceiling is about 460 MiB more than one
+ * view costs, which only a server whose players keep that many frontiers open reaches.
+ */
+const MAX_RETAINED_HOLDERS = 4 * RETAINED_HOLDERS;
+
+/** How many holders a pipeline retains, and which it let go recently; see {@link SeededPipeline.retention}. */
+interface HolderRetention {
+    limit: number;
+    /** The most {@link limit} grows to. */
+    readonly max: number;
+    /** The holders evicted most recently, oldest first, at most {@link limit} of them. */
+    readonly evicted: Map<string, true>;
+}
+
 /** How far from a chunk a requested chunk can be and still read that chunk's terrain tile. */
 const TERRAIN_READ_RADIUS = 2;
 
@@ -810,9 +844,10 @@ const RETENTION_RADIUS = 2;
 
 /**
  * How many finished chunks a pipeline remembers for {@link DataDrivenGenerator.releaseSettled}.
- * Four times the holders, which covers the finished interior of any view the holders can hold.
+ * Four times the most holders a pipeline retains, which covers the finished interior of any view
+ * the holders can hold. A key apiece, so the bound costs little.
  */
-const FINISHED_CHUNKS = 4 * RETAINED_HOLDERS;
+const FINISHED_CHUNKS = 4 * MAX_RETAINED_HOLDERS;
 
 /**
  * The nine chunks a feature view reads through, in the order they are supplied to it.
@@ -2729,8 +2764,9 @@ export class DataDrivenGenerator implements Generator {
      *
      * A run releases its whole neighborhood when it finishes, which is what makes the reference
      * count correct and would also make every chunk rebuild its twenty-five terrain tiles. The
-     * oldest holders go when the count passes {@link RETAINED_HOLDERS}. Dropping one costs a
-     * rebuild and nothing else, because every status is a pure function of the seed and the
+     * oldest holders go when the count passes the pipeline's retention limit, which starts at
+     * {@link RETAINED_HOLDERS} and grows by one each time a holder it evicted is asked for again,
+     * up to {@link MAX_RETAINED_HOLDERS}. Dropping one costs a rebuild and nothing else, because every status is a pure function of the seed and the
      * position now; the LRU this replaces dropped cross-chunk writes instead.
      */
     private retain(pipeline: SeededPipeline, cx: number, cz: number): void {
@@ -2743,17 +2779,27 @@ export class DataDrivenGenerator implements Generator {
                     continue;
                 }
 
+                const retention = pipeline.retention;
+                // Asked for again after the limit evicted it: the limit was one holder short of
+                // what the views being generated keep open, and this holder's statuses run again.
+                if (retention.evicted.delete(key) && retention.limit < retention.max) retention.limit++;
                 pipeline.holders.acquire(position[0], position[1]);
                 pipeline.retained.set(key, position);
             }
         }
 
-        while (pipeline.retained.size > RETAINED_HOLDERS) {
+        const retention = pipeline.retention;
+        while (pipeline.retained.size > retention.limit) {
             const oldest = pipeline.retained.entries().next().value;
             if (oldest === undefined) return;
 
             pipeline.retained.delete(oldest[0]);
             pipeline.holders.release(oldest[1][0], oldest[1][1]);
+            retention.evicted.set(oldest[0], true);
+            if (retention.evicted.size > retention.limit) {
+                const forgotten = retention.evicted.keys().next().value;
+                if (forgotten !== undefined) retention.evicted.delete(forgotten);
+            }
         }
     }
 
@@ -3896,6 +3942,11 @@ export class DataDrivenGenerator implements Generator {
                 }
             }),
             retained: new Map(),
+            retention: {
+                limit: this.options.retainedHolders?.initial ?? RETAINED_HOLDERS,
+                max: this.options.retainedHolders?.max ?? MAX_RETAINED_HOLDERS,
+                evicted: new Map()
+            },
             finished: new Map(),
             chunkBiomes: new Map(),
             completions: new Map(),
