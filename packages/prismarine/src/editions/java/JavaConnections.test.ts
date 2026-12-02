@@ -62,6 +62,7 @@ import {
     START_WAITING_FOR_LEVEL_CHUNKS,
     SynchronizePlayerPosition
 } from '@jsprismarine/protocol/java/packet/play';
+import { encodeJavaPacket } from '@jsprismarine/protocol/java/packet/JavaPacket';
 import { CONFIGURATION, ENTITY_DATA } from '@jsprismarine/protocol/java/versions/newest';
 import { ClientIntent, Intention } from '@jsprismarine/protocol/java/packet/handshake';
 import {
@@ -926,6 +927,50 @@ describe('JavaConnections', () => {
         expect(joins).toEqual([]);
     });
 
+    it('reports a login the server fails to handle before it sent the client anything', async () => {
+        transport = new TcpTransport(new ConnectionIds(), quiet);
+        const warnings: string[] = [];
+        new JavaConnections(transport, {
+            status,
+            brand: 'JSPrismarine',
+            onlineMode: () => false,
+            compressionThreshold: () => 256,
+            keepAliveIntervalMs: () => 15_000,
+            enforcesSecureChat: () => false,
+            secureChat: () => false,
+            log: { ...quiet, warn: (message: string) => void warnings.push(message) },
+            world: {
+                players: {
+                    refusalOf: async () => {
+                        throw new TypeError('the ban list could not be read');
+                    },
+                    join: async () => undefined,
+                    showWorld: async () => {},
+                    announce: async () => {},
+                    showSkinParts: async () => {},
+                    intent: async () => {},
+                    shareChatSession: () => {},
+                    borrowsAt: () => false,
+                    leave: async () => {}
+                },
+                viewDistance: () => 0,
+                maxPlayers: () => 20,
+                joinSettings: () => JOIN_SETTINGS
+            }
+        });
+        await transport.listen('127.0.0.1', 0);
+        const port = transport.port()!;
+        const java = await javaClient(port);
+
+        java.send(Intention, handshake(ClientIntent.Login, port));
+        java.send(LoginStart, { name: 'Steve', profileId: offlineUuid('Steve') });
+
+        await java.closed;
+        expect(warnings).toEqual([
+            expect.stringContaining('The server could not handle what the client sent in its login phase.')
+        ]);
+    });
+
     it('refuses a player Mojang has no record of joining', async () => {
         const port = await listen({ onlineMode: true });
         const java = await javaClient(port);
@@ -986,6 +1031,22 @@ describe('JavaConnections', () => {
         const java = await javaClient(port);
 
         java.send(PingRequest, { timestamp: 1n });
+
+        await java.closed;
+        expect(warned).toEqual([]);
+    });
+
+    it('drops a client whose Login Start does not fit its release without reporting a server error', async () => {
+        const port = await listen();
+        const java = await javaClient(port);
+        java.send(Intention, handshake(ClientIntent.Login, port));
+
+        // 1.19.3 to 1.20.1 put a boolean before the UUID, as server scanners still send it.
+        const loginStart = encodeJavaPacket(NEWEST_JAVA_RELEASE, LoginStart, {
+            name: 'Steve',
+            profileId: offlineUuid('Steve')
+        });
+        java.sendPacket(Buffer.concat([loginStart, Buffer.of(1)]));
 
         await java.closed;
         expect(warned).toEqual([]);

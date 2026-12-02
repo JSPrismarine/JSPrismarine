@@ -181,6 +181,8 @@ export class JavaConnections {
     private async receive(frame: Buffer, id: ConnectionId): Promise<void> {
         const connection = this.connections.get(id);
         if (connection === undefined) return;
+        /** Whether the packet was read, so a failure is the handler's rather than the client's bytes. */
+        let read = false;
         try {
             const packet =
                 connection.compression === undefined ? frame : decompressFrame(frame, connection.compression);
@@ -188,6 +190,7 @@ export class JavaConnections {
             const found = JAVA_HANDLERS.lookup(connection.protocol, connection.phase, packetId);
             if (found.kind === 'handled') {
                 const payload = decodeJavaPacket(connection.protocol, found.handler.packet, body);
+                read = true;
                 return await found.handler.handle(payload, { connection, services: this.services });
             }
             if (found.kind === 'unread' && READ_PAST.has(connection.phase)) return;
@@ -196,10 +199,15 @@ export class JavaConnections {
             this.options.log.debug(
                 `Java connection ${id} sent what its ${connection.phase} phase cannot read: ${errorMessage(error)}`
             );
-            connection.reportJoinFailure(
-                `The server could not handle what the client sent in its ${connection.phase} phase.`,
-                error
-            );
+            // Nothing the server sent can have led to a packet it cannot read that came before the
+            // server sent anything, such as a `Login Start` in another release's layout from a
+            // server scanner, so that is not the server's fault. Vanilla drops such a client the
+            // same way. A handler that fails is still reported, whenever it fails.
+            if (read || connection.joinDiagnostics.sent.list().length > 0)
+                connection.reportJoinFailure(
+                    `The server could not handle what the client sent in its ${connection.phase} phase.`,
+                    error
+                );
             await connection.close();
         }
     }
