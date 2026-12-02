@@ -297,6 +297,20 @@ import capture from './configuration.json' with { type: 'json' };
 export const CONFIGURATION: JavaConfiguration = capture;
 `;
 
+/**
+ * The source of `entityData.ts`, which reads the layout `entityData.json` holds.
+ * @param release - The release id.
+ * @returns The module text.
+ */
+export const entityDataModuleSource = (release: string): string =>
+    `${header(release)}
+import { JavaEntityDataLayout } from '../javaEntityDataLayout';
+import capture from './entityData.json' with { type: 'json' };
+
+/** Where each ${release} entity type keeps its synced fields, from its server jar's entity classes. */
+export const ENTITY_DATA = new JavaEntityDataLayout(capture);
+`;
+
 /** One release `dump:java-protocol` has written, as its `release.ts` records it. */
 export interface DumpedRelease {
     readonly version: string;
@@ -377,6 +391,7 @@ export const newestSource = (releases: readonly DumpedRelease[]): string => {
  */
 import { BLOCK_STATES as RELEASE_BLOCK_STATES } from './${version}/blockStates';
 import { CONFIGURATION as RELEASE_CONFIGURATION } from './${version}/configuration';
+import { ENTITY_DATA as RELEASE_ENTITY_DATA } from './${version}/entityData';
 import { ENGLISH as RELEASE_ENGLISH } from './${version}/lang';
 import type { PACKETS } from './${version}/packets';
 import { ${constants.map((constant) => `${constant} as RELEASE_${constant}`).join(', ')} } from './${version}/registries';
@@ -389,6 +404,9 @@ export const CONFIGURATION = RELEASE_CONFIGURATION;
 
 /** The English of the keys the server sends or prints itself. */
 export const ENGLISH = RELEASE_ENGLISH;
+
+/** Where each entity type keeps its synced fields, which \`Set Entity Metadata\` names by index. */
+export const ENTITY_DATA = RELEASE_ENTITY_DATA;
 ${STATIC_REGISTRIES.map((name) => {
     const { constant, doc } = STATIC_REGISTRY_CONSTANTS[name];
     return `\n/** ${doc} */\nexport const ${constant} = RELEASE_${constant};\n`;

@@ -53,3 +53,4 @@ packages/prismarine/src/world/__fixtures__/player-record.json
 packages/protocol/src/java/versions/*/configuration.json
 packages/protocol/src/java/versions/*/blockStates.json
 packages/protocol/src/java/versions/*/registries.json
+packages/protocol/src/java/versions/*/entityData.json

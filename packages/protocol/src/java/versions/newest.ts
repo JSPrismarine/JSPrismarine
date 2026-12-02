@@ -6,6 +6,7 @@
  */
 import { BLOCK_STATES as RELEASE_BLOCK_STATES } from './26.3/blockStates';
 import { CONFIGURATION as RELEASE_CONFIGURATION } from './26.3/configuration';
+import { ENTITY_DATA as RELEASE_ENTITY_DATA } from './26.3/entityData';
 import { ENGLISH as RELEASE_ENGLISH } from './26.3/lang';
 import type { PACKETS } from './26.3/packets';
 import {
@@ -33,6 +34,9 @@ export const CONFIGURATION = RELEASE_CONFIGURATION;
 
 /** The English of the keys the server sends or prints itself. */
 export const ENGLISH = RELEASE_ENGLISH;
+
+/** Where each entity type keeps its synced fields, which `Set Entity Metadata` names by index. */
+export const ENTITY_DATA = RELEASE_ENTITY_DATA;
 
 /** Entity types, which `Spawn Entity` names by id. */
 export const ENTITY_TYPES = RELEASE_ENTITY_TYPES;
