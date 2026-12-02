@@ -591,6 +591,8 @@
         "Identifier.read(Ljava/lang/String;)Lcom/mojang/serialization/DataResult;": "net/minecraft/resources/Identifier.read(Ljava/lang/String;)Lcom/mojang/serialization/DataResult;",
         "InfestedBlock.spawnAfterBreak": "net/minecraft/world/level/block/InfestedBlock.spawnAfterBreak(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/item/ItemStack;Z)V",
         "InfestedBlock.spawnInfestation": "net/minecraft/world/level/block/InfestedBlock.spawnInfestation(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;)V",
+        "Ingredient.display": "net/minecraft/world/item/crafting/Ingredient.display()Lnet/minecraft/world/item/crafting/display/SlotDisplay;",
+        "Ingredient.optionalIngredientToDisplay": "net/minecraft/world/item/crafting/Ingredient.optionalIngredientToDisplay(Ljava/util/Optional;)Lnet/minecraft/world/item/crafting/display/SlotDisplay;",
         "InkSacItem.tryApplyToSign": "net/minecraft/world/item/InkSacItem.tryApplyToSign(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/level/block/entity/SignBlockEntity;Lnet/minecraft/world/level/block/entity/SignTextSlot;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/entity/player/Player;)Z",
         "Inventory.getSuitableHotbarSlot": "net/minecraft/world/entity/player/Inventory.getSuitableHotbarSlot()I",
         "InventoryMenu.quickMoveStack": "net/minecraft/world/inventory/InventoryMenu.quickMoveStack(Lnet/minecraft/world/entity/player/Player;I)Lnet/minecraft/world/item/ItemStack;",
@@ -857,6 +859,8 @@
         "PistonHeadBlock.updateShape": "net/minecraft/world/level/block/piston/PistonHeadBlock.updateShape(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/world/level/ScheduledTickAccess;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/util/RandomSource;)Lnet/minecraft/world/level/block/state/BlockState;",
         "PistonMovingBlockEntity.moveCollidedEntities": "net/minecraft/world/level/block/piston/PistonMovingBlockEntity.moveCollidedEntities(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;FLnet/minecraft/world/level/block/piston/PistonMovingBlockEntity;)V",
         "PitcherCropBlock.entityInside": "net/minecraft/world/level/block/PitcherCropBlock.entityInside(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/entity/InsideBlockEffectApplier;Z)V",
+        "PlacementInfo.create(Ljava/util/List;)Lnet/minecraft/world/item/crafting/PlacementInfo;": "net/minecraft/world/item/crafting/PlacementInfo.create(Ljava/util/List;)Lnet/minecraft/world/item/crafting/PlacementInfo;",
+        "PlacementInfo.createFromOptionals": "net/minecraft/world/item/crafting/PlacementInfo.createFromOptionals(Ljava/util/List;)Lnet/minecraft/world/item/crafting/PlacementInfo;",
         "Player.aiStep": "net/minecraft/world/entity/player/Player.aiStep()V",
         "Player.canCriticalAttack": "net/minecraft/world/entity/player/Player.canCriticalAttack(Lnet/minecraft/world/entity/Entity;)Z",
         "Player.getBaseExperienceReward": "net/minecraft/world/entity/player/Player.getBaseExperienceReward(Lnet/minecraft/server/level/ServerLevel;)I",
@@ -4118,6 +4122,18 @@
         },
         "net/minecraft/world/item/crafting/display/SlotDisplay.STREAM_CODEC": {
             "26.3": "sha256:d61dc612ab670a6350033902ad184c6c4f7f23db53c18ced5f091a836688d855"
+        },
+        "net/minecraft/world/item/crafting/Ingredient.display()Lnet/minecraft/world/item/crafting/display/SlotDisplay;": {
+            "26.3": "sha256:6d50e1770a27d6bbd4a1ba50c0d738555d32adc7e57e74fdad0a03f250ae4cbd"
+        },
+        "net/minecraft/world/item/crafting/Ingredient.optionalIngredientToDisplay(Ljava/util/Optional;)Lnet/minecraft/world/item/crafting/display/SlotDisplay;": {
+            "26.3": "sha256:387be8b4a14939fc431cff6e8c51e348ba44583ec262abdba4e564db1b547252"
+        },
+        "net/minecraft/world/item/crafting/PlacementInfo.create(Ljava/util/List;)Lnet/minecraft/world/item/crafting/PlacementInfo;": {
+            "26.3": "sha256:3a3aa311917437c98eeb58a80f07e9ddec03aee46ca80bd1d22a690d667cf885"
+        },
+        "net/minecraft/world/item/crafting/PlacementInfo.createFromOptionals(Ljava/util/List;)Lnet/minecraft/world/item/crafting/PlacementInfo;": {
+            "26.3": "sha256:460ebb1c14cf6e503c570236e4c37772dd64702975cc72ca46fcd8ab67724f7c"
         },
         "net/minecraft/world/item/crafting/PotionIngredient.isPotionInput(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/item/crafting/RecipeAccess;)Z": {
             "26.3": "sha256:b686e76937ebb2c81c3b79b3d38ef6645712d4d10255c09ca9fc5e44e48d7f7a"

@@ -20,6 +20,12 @@ import type {
 } from '@jsprismarine/protocol/java/packet/play';
 import { LevelChunkWithLight } from '@jsprismarine/protocol/java/chunk/levelChunk';
 import {
+    RECIPE_BOOK_HIGHLIGHT,
+    RECIPE_BOOK_NOTIFICATION,
+    RecipeBookAdd,
+    RecipeBookRemove,
+    RecipeBookSettings,
+    UpdateRecipes,
     Animate,
     AddEntity,
     AwardStats,
@@ -118,6 +124,8 @@ import type { JavaText } from '@jsprismarine/protocol/java/wire/javaTypes';
 import { hyphenatedUuid } from '@jsprismarine/protocol/java/wire/javaTypes';
 
 import { totalExperiencePoints } from '../../entity/Experience';
+import { DEFAULT_RECIPE_BOOK_SETTINGS } from '../../crafting/recipeBook';
+import { javaRecipeDisplaysOf } from './javaRecipeBook';
 import type { HangingFacing } from '../../entity/data/hangingEntities';
 import { PAINTING } from '../../entity/data/paintings';
 import { EYE_HEIGHT } from '../../entity/playerEyes';
@@ -152,6 +160,7 @@ import type {
     ShownSound,
     ShownStack,
     ShownTicking,
+    RecipeBookChange,
     ShownTime,
     ShownTitle,
     ShownVitals,
@@ -1953,10 +1962,56 @@ export class JavaPresenter implements SessionPresenter {
     }
 
     /**
-     * Not shown: this server sends a Java client no recipes, so there is no book to change.
-     * @see https://github.com/JSPrismarine/JSPrismarine/issues/3769
+     * Sends the book as vanilla does. The whole book goes out at join as `Update Recipes`, then
+     * `Recipe Book Settings`, then `Recipe Book Add` replacing the client's book, each entry
+     * highlighted when the player has not looked at it. An unlock adds the recipes highlighted,
+     * with a toast for each that shows one, and a lock sends `Recipe Book Remove`. A change that
+     * names no display, or carries no registry to number them against, sends nothing but the
+     * initial book.
+     * @javaSee ServerRecipeBook.sendInitialRecipeBook
+     * @javaSee ServerRecipeBook.addRecipes
+     * @javaSee ServerRecipeBook.removeRecipes
      */
-    public async showRecipeBook(): Promise<void> {}
+    public async showRecipeBook({ kind, recipes, registry, settings, highlighted }: RecipeBookChange): Promise<void> {
+        if (registry === undefined) return;
+        const displays = javaRecipeDisplaysOf(registry);
+        switch (kind) {
+            case 'initial': {
+                const marked = new Set(highlighted);
+                this.send(UpdateRecipes, displays.updateRecipes);
+                this.send(RecipeBookSettings, settings ?? DEFAULT_RECIPE_BOOK_SETTINGS);
+                this.send(RecipeBookAdd, {
+                    entries: recipes.flatMap((recipe) =>
+                        displays.entriesOf(recipe).map((contents) => ({
+                            contents,
+                            flags: marked.has(recipe) ? RECIPE_BOOK_HIGHLIGHT : 0
+                        }))
+                    ),
+                    replace: true
+                });
+                return;
+            }
+            case 'unlocked': {
+                const entries = recipes.flatMap((id) => {
+                    const recipe = registry.get(id);
+                    // Every recipe pops a toast but the shaped ones whose file turns it off.
+                    // @javaSee Recipe.showNotification
+                    const notifies = recipe?.type !== 'minecraft:crafting_shaped' || recipe.showNotification;
+                    return displays.entriesOf(id).map((contents) => ({
+                        contents,
+                        flags: (notifies ? RECIPE_BOOK_NOTIFICATION : 0) | RECIPE_BOOK_HIGHLIGHT
+                    }));
+                });
+                if (entries.length > 0) this.send(RecipeBookAdd, { entries, replace: false });
+                return;
+            }
+            case 'locked': {
+                const removed = recipes.flatMap((recipe) => displays.entriesOf(recipe).map(({ id }) => id));
+                if (removed.length > 0) this.send(RecipeBookRemove, { recipes: removed });
+                return;
+            }
+        }
+    }
 
     /** Sends `Transfer (play)`. */
     public async transfer(host: string, port: number): Promise<void> {
