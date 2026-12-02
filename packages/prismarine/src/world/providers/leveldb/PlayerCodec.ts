@@ -29,6 +29,8 @@ import { nbtBase64Of, nbtOfBase64 } from '../../../nbtBytes';
 import type { StoredInventory, StoredItemStack } from '../../../inventory/persistence';
 import type { StoredPlayerAttribute, WorldPlayerData } from '../../World';
 import type { StoredSpawnPoint } from '../../RespawnPoint';
+import { storedRecipeBookSettings } from '../../../crafting/recipeBook';
+import type { RecipeBookSettings } from '../../../player/presenter/SessionPresenter';
 import { dimensionByBedrockId, dimensionByName } from '../../DimensionType';
 import type { DimensionType } from '../../DimensionType';
 
@@ -377,6 +379,10 @@ export const playerDataToNbt = (data: WorldPlayerData, known: KnownDimensions = 
     // JSON too, for the same reason, and so an empty book is written and reads back as one.
     if (data.recipeBook !== undefined)
         saved.addValue('recipeBook', new Types.StringVal(JSON.stringify(data.recipeBook)));
+    if (data.recipeBookSettings !== undefined)
+        saved.addValue('recipeBookSettings', new Types.StringVal(JSON.stringify(data.recipeBookSettings)));
+    if (data.recipeBookHighlight !== undefined)
+        saved.addValue('recipeBookHighlight', new Types.StringVal(JSON.stringify(data.recipeBookHighlight)));
 
     const position = new NBTTagCompound('position');
     position.addValue('x', new Types.DoubleVal(data.position.x));
@@ -410,6 +416,12 @@ export const playerDataFromNbt = (nbt: NBTTagCompound, known: KnownDimensions = 
     const inventory = inventoryFromNbt(nbt);
     const advancements = saved?.getString('advancements', '') ?? '';
     const recipeBook = saved?.has('recipeBook') ? parseRecipeBook(saved.getString('recipeBook', '')) : undefined;
+    const recipeBookSettings = saved?.has('recipeBookSettings')
+        ? parseRecipeBookSettings(saved.getString('recipeBookSettings', ''))
+        : undefined;
+    const recipeBookHighlight = saved?.has('recipeBookHighlight')
+        ? parseRecipeBook(saved.getString('recipeBookHighlight', ''))
+        : undefined;
     const spawn = spawnFromNbt(nbt, saved, types);
     const dimension = dimensionFromNbt(
         saved?.getString('dimension', ''),
@@ -439,6 +451,8 @@ export const playerDataFromNbt = (nbt: NBTTagCompound, known: KnownDimensions = 
             : {}),
         ...(advancements === '' ? {} : { advancements: parseAdvancements(advancements) }),
         ...(recipeBook === undefined ? {} : { recipeBook }),
+        ...(recipeBookSettings === undefined ? {} : { recipeBookSettings }),
+        ...(recipeBookHighlight === undefined ? {} : { recipeBookHighlight }),
         ...(spawn === undefined ? {} : { spawn }),
         ...(nbt.has('PortalCooldown') ? { portalCooldown: nbt.getNumber('PortalCooldown', 0) } : {}),
         ...(seenCredits === undefined ? {} : { seenCredits }),
@@ -459,6 +473,15 @@ export const playerDataFromNbt = (nbt: NBTTagCompound, known: KnownDimensions = 
  * The recipe book out of its JSON tag: the strings of the array, or undefined when the tag holds
  * no array, which reads as a record without a book.
  */
+/** The recipe book settings out of their JSON tag, each book a tag left out closed and unfiltered. */
+const parseRecipeBookSettings = (encoded: string): RecipeBookSettings | undefined => {
+    try {
+        return storedRecipeBookSettings(JSON.parse(encoded));
+    } catch {
+        return undefined;
+    }
+};
+
 const parseRecipeBook = (encoded: string): readonly string[] | undefined => {
     try {
         const parsed: unknown = JSON.parse(encoded);

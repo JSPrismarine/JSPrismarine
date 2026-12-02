@@ -50,6 +50,7 @@ describe('input/Intent', () => {
             'respawn',
             'runCommand',
             'scriptMessage',
+            'seeRecipe',
             'selectAdvancementsTab',
             'selectHotbarSlot',
             'selectTrade',

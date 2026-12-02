@@ -61,6 +61,7 @@ import UseItemHandler from './handlers/UseItemHandler';
 import UseItemOnBlockHandler from './handlers/UseItemOnBlockHandler';
 import UseLabTableHandler from './handlers/UseLabTableHandler';
 import UseStructureBlockHandler from './handlers/UseStructureBlockHandler';
+import SeeRecipeHandler from './handlers/SeeRecipeHandler';
 
 /**
  * The built-in handler of every intent kind, which `IntentHandlerRegistry.enable` registers. A
@@ -129,5 +130,6 @@ export {
     UseItemHandler,
     UseItemOnBlockHandler,
     UseLabTableHandler,
-    UseStructureBlockHandler
+    UseStructureBlockHandler,
+    SeeRecipeHandler
 };

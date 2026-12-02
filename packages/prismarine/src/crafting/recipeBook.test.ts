@@ -15,13 +15,20 @@ import { sessionOnPrototype } from '../testing/storePlayer.test.helper';
 import { stub } from '../testing/stub.test.helper';
 import type { World } from '../world/World';
 import {
+    DEFAULT_RECIPE_BOOK_SETTINGS,
     forgetRecipeBook,
+    hasRecipe,
     isLearnableRecipe,
     loadRecipeBook,
     lockRecipes,
+    recipeBookHighlightOf,
     recipeBookOf,
+    recipeBookSettingsOf,
     rewardedRecipesOf,
+    seeRecipe,
+    setRecipeBookSetting,
     showRecipeBook,
+    storedRecipeBookSettings,
     unlockRecipes
 } from './recipeBook';
 
@@ -123,13 +130,13 @@ const torchDone = (player: PlayerSession, built: ServerContent): boolean => {
 
 describe('the recipe book', () => {
     it('unlocks a recipe when its advancement rewards it, as its ingredient reaching a slot does', () => {
-        const { player, inventory, shown } = joined();
+        const { player, inventory, shown, built } = joined();
 
         const stone = new Item({ name: 'minecraft:stone' });
         inventory.container('inventory').set(0, stone);
 
         expect(recipeBookOf(player.keyed())).toEqual(['minecraft:torch']);
-        expect(shown).toEqual([{ kind: 'unlocked', recipes: ['minecraft:torch'] }]);
+        expect(shown).toEqual([{ kind: 'unlocked', recipes: ['minecraft:torch'], registry: built.recipes }]);
         forgetRecipeBook(player.keyed());
     });
 
@@ -140,26 +147,34 @@ describe('the recipe book', () => {
 
         expect(torchDone(player, built)).toBe(true);
         // The reward found the recipe already unlocked, so the client was told once.
-        expect(shown).toEqual([{ kind: 'unlocked', recipes: ['minecraft:torch'] }]);
+        expect(shown).toEqual([{ kind: 'unlocked', recipes: ['minecraft:torch'], registry: built.recipes }]);
         forgetRecipeBook(player.keyed());
     });
 
     it('locks only what the book holds, and tells the client', () => {
-        const { player, shown } = joined(['minecraft:torch']);
+        const { player, shown, built } = joined(['minecraft:torch']);
 
         expect(lockRecipes(player.keyed(), ['minecraft:torch', 'minecraft:torch'])).toEqual(['minecraft:torch']);
         expect(lockRecipes(player.keyed(), ['minecraft:torch'])).toEqual([]);
 
-        expect(shown).toEqual([{ kind: 'locked', recipes: ['minecraft:torch'] }]);
+        expect(shown).toEqual([{ kind: 'locked', recipes: ['minecraft:torch'], registry: built.recipes }]);
         forgetRecipeBook(player.keyed());
     });
 
     it('sends the stored book whole at join', async () => {
-        const { player, shown } = joined(['minecraft:torch']);
+        const { player, shown, built } = joined(['minecraft:torch']);
 
         await showRecipeBook(player.keyed());
 
-        expect(shown).toEqual([{ kind: 'initial', recipes: ['minecraft:torch'] }]);
+        expect(shown).toEqual([
+            {
+                kind: 'initial',
+                recipes: ['minecraft:torch'],
+                settings: DEFAULT_RECIPE_BOOK_SETTINGS,
+                highlighted: [],
+                registry: built.recipes
+            }
+        ]);
         forgetRecipeBook(player.keyed());
     });
 
@@ -183,5 +198,47 @@ describe('the recipe book', () => {
         const { built } = joined();
 
         expect(built.recipes.recipes.filter(isLearnableRecipe).map((recipe) => recipe.id)).toEqual(['minecraft:torch']);
+    });
+    it('highlights what it unlocks until the player looks, and keeps both across a rejoin', async () => {
+        const { player, shown, built } = joined();
+        const key = player.keyed();
+        unlockRecipes(player, ['minecraft:torch']);
+        expect(recipeBookHighlightOf(key)).toEqual(['minecraft:torch']);
+        setRecipeBookSetting(key, 'furnace', true, true);
+
+        // Saved and read back, as a rejoin reads the record.
+        loadRecipeBook(
+            key,
+            recipeBookOf(key),
+            { showRecipeBook: async (change) => void shown.push(change) },
+            () => [],
+            {
+                settings: JSON.parse(JSON.stringify(recipeBookSettingsOf(key))),
+                highlighted: recipeBookHighlightOf(key)
+            }
+        );
+        await showRecipeBook(key);
+        expect(shown.at(-1)).toEqual({
+            kind: 'initial',
+            recipes: ['minecraft:torch'],
+            settings: { ...DEFAULT_RECIPE_BOOK_SETTINGS, furnace: { open: true, filtering: true } },
+            highlighted: ['minecraft:torch'],
+            registry: built.recipes
+        });
+
+        expect(seeRecipe(key, 'minecraft:torch')).toBe(true);
+        expect(recipeBookHighlightOf(key)).toEqual([]);
+        expect(hasRecipe(key, 'minecraft:torch')).toBe(true);
+        lockRecipes(key, ['minecraft:torch']);
+        expect(hasRecipe(key, 'minecraft:torch')).toBe(false);
+        forgetRecipeBook(key);
+    });
+
+    it('reads settings a hand edit left in any shape as closed and unfiltered', () => {
+        expect(storedRecipeBookSettings('open')).toEqual(DEFAULT_RECIPE_BOOK_SETTINGS);
+        expect(storedRecipeBookSettings({ smoker: { open: 1, filtering: true } })).toEqual({
+            ...DEFAULT_RECIPE_BOOK_SETTINGS,
+            smoker: { open: false, filtering: true }
+        });
     });
 });

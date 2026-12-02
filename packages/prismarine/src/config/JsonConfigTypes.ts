@@ -634,6 +634,22 @@ export interface WorldPlayerData {
      */
     recipeBook?: readonly string[];
     /**
+     * Each screen's recipe book as the player last left it: open beside the screen or not, and
+     * listing only what the player can make or not. Left out while every book is closed and
+     * unfiltered.
+     */
+    recipeBookSettings?: Readonly<
+        Record<
+            'crafting' | 'furnace' | 'blastFurnace' | 'smoker',
+            { readonly open: boolean; readonly filtering: boolean }
+        >
+    >;
+    /**
+     * The unlocked recipes the player has not looked at yet, which a Java client's book
+     * highlights, by Java id. Left out while there are none.
+     */
+    recipeBookHighlight?: readonly string[];
+    /**
      * The player's enchantment seed.
      *
      * Java drives all three rows of an enchanting table from one generator

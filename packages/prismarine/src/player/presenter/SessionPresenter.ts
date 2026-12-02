@@ -36,6 +36,8 @@ import type { CommandSuggestions } from '../../command/CommandManager';
 import type { ShownGameRule } from '../../content/world/gameRules';
 import type { ShownStatistic } from '../statistics';
 import type { ShownAdvancements } from '../../advancement/shown';
+import type { RecipeBook as RecipeRegistry } from '@jsprismarine/recipes';
+import type { RecipeBook } from '../../input/Intent';
 
 /**
  * How a message is shown.
@@ -501,6 +503,15 @@ export interface ShownTicking {
     readonly frozen: boolean;
 }
 
+/** One screen's recipe book: open beside the screen or not, and listing only what the player can make or not. */
+export interface RecipeBookSetting {
+    readonly open: boolean;
+    readonly filtering: boolean;
+}
+
+/** Each screen's recipe book, as the player last left it. */
+export type RecipeBookSettings = Readonly<Record<RecipeBook, RecipeBookSetting>>;
+
 /**
  * A change to a player's recipe book, naming recipes by their Java recipe ids. `initial` is the
  * whole book, sent once at join, and `unlocked` and `locked` are deltas.
@@ -508,6 +519,16 @@ export interface ShownTicking {
 export interface RecipeBookChange {
     readonly kind: 'initial' | 'unlocked' | 'locked';
     readonly recipes: readonly string[];
+    /**
+     * The server's recipes. A Java client numbers its book's entries against all of them and is
+     * sent what its furnace and stonecutter screens take from them, so a change without them shows
+     * a Java client nothing.
+     */
+    readonly registry?: RecipeRegistry;
+    /** Each screen's book as the player last left it; the initial change only. */
+    readonly settings?: RecipeBookSettings;
+    /** The recipes the player has not looked at since they were unlocked; the initial change only. */
+    readonly highlighted?: readonly string[];
 }
 
 /** The outbound contract of one session. */

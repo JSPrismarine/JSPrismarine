@@ -120,6 +120,23 @@ describe('world', () => {
             expect(playerDataFromNbt(playerDataToNbt(record()))).not.toHaveProperty('recipeBook');
         });
 
+        it("round-trips the recipe book's settings and highlights, and leaves out ones the record lacks", () => {
+            const kept = record({
+                recipeBook: ['minecraft:torch'],
+                recipeBookSettings: {
+                    crafting: { open: true, filtering: false },
+                    furnace: { open: false, filtering: true },
+                    blastFurnace: { open: false, filtering: false },
+                    smoker: { open: true, filtering: true }
+                },
+                recipeBookHighlight: ['minecraft:torch']
+            });
+
+            expect(playerDataFromNbt(playerDataToNbt(kept))).toEqual(kept);
+            expect(playerDataFromNbt(playerDataToNbt(record()))).not.toHaveProperty('recipeBookSettings');
+            expect(playerDataFromNbt(playerDataToNbt(record()))).not.toHaveProperty('recipeBookHighlight');
+        });
+
         it("round-trips the ticks since rest under Bedrock's TimeSinceRest tag", () => {
             const data = record({ timeSinceRest: 80_000 });
             const nbt = playerDataToNbt(data);

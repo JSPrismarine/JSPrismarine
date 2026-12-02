@@ -60,6 +60,7 @@ import LevelDB from './providers/leveldb/LevelDB';
 import { encodePlayerServerKey } from './providers/leveldb/LevelDBKeys';
 import type { World } from './World';
 import { applyPlayerRecord, playerRecordFrom, recordedPosition } from './playerRecord';
+import { DEFAULT_RECIPE_BOOK_SETTINGS } from '../crafting/recipeBook';
 import type { PlayerServiceState } from './playerRecord';
 import type WorldManager from './WorldManager';
 import { ChatManager } from '../chat/ChatManager';
@@ -544,5 +545,27 @@ describe('a store player record', () => {
 
         expect(player.getHealth()).toBe(4);
         expect(player.attributes.getValue(AttributeIds.PlayerLevel)).toBe(27);
+    });
+});
+
+describe("a record's recipe book", () => {
+    it('keeps the settings and highlights, and leaves out closed books and an empty highlight', () => {
+        const player = buildStorePlayer();
+        const closed = playerRecordFrom(
+            player,
+            { ...fixtureServices(), recipeBookSettings: DEFAULT_RECIPE_BOOK_SETTINGS, recipeBookHighlight: [] },
+            Dimensions.Overworld
+        );
+        expect(closed).not.toHaveProperty('recipeBookSettings');
+        expect(closed).not.toHaveProperty('recipeBookHighlight');
+
+        const settings = { ...DEFAULT_RECIPE_BOOK_SETTINGS, smoker: { open: true, filtering: false } };
+        const kept = playerRecordFrom(
+            player,
+            { ...fixtureServices(), recipeBookSettings: settings, recipeBookHighlight: ['minecraft:torch'] },
+            Dimensions.Overworld
+        );
+        expect(kept.recipeBookSettings).toEqual(settings);
+        expect(kept.recipeBookHighlight).toEqual(['minecraft:torch']);
     });
 });
