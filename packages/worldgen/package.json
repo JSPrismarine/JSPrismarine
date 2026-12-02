@@ -41,6 +41,11 @@
                 "import": "./dist/chunk/Aquifer.js",
                 "module": "./dist/chunk/Aquifer.js"
             },
+            "./noise/nativeNoise": {
+                "types": "./dist/noise/nativeNoise.d.ts",
+                "import": "./dist/noise/nativeNoise.js",
+                "module": "./dist/noise/nativeNoise.js"
+            },
             "./random/LegacyRandomSource": {
                 "types": "./dist/random/LegacyRandomSource.d.ts",
                 "import": "./dist/random/LegacyRandomSource.js",
@@ -90,6 +95,10 @@
         "./chunk/Aquifer": {
             "jsprismarine:dist": "./dist/chunk/Aquifer.js",
             "default": "./src/chunk/Aquifer.ts"
+        },
+        "./noise/nativeNoise": {
+            "jsprismarine:dist": "./dist/noise/nativeNoise.js",
+            "default": "./src/noise/nativeNoise.ts"
         },
         "./random/LegacyRandomSource": {
             "jsprismarine:dist": "./dist/random/LegacyRandomSource.js",

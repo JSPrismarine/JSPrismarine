@@ -18,7 +18,11 @@ import type { ServerEvents } from '../events/ServerEvents';
 import { UNCHECKED_UPDATES } from '../modules/updates.test-utils';
 import { updatesToken, userCacheToken } from '../modules/tokens';
 import { UserCache } from '../identity/UserCache';
-import { registerJsprismarineCommands } from './jsprismarineCommands';
+import { GENERATION_DEBUG_PREFIX, registerJsprismarineCommands } from './jsprismarineCommands';
+import type { ChunkStatus, GenerationPriority, GenerationStatsSnapshot } from '@jsprismarine/chunkgen';
+import type WorldManager from '../world/WorldManager';
+import type { World } from '../world/World';
+import type { GenerationControl, Generator } from '../world/Generator';
 import type { ProtocolProvider } from '../protocolProviders';
 import { bedrockProtocolProvider, describeProtocolProviders } from '../protocolProviders';
 
@@ -58,6 +62,7 @@ describe("this server's own commands", () => {
     let kick: ReturnType<typeof vi.fn<PlayerSession['kick']>>;
     let feedback: string[];
     let tpsAverages: number[];
+    let generationStats: GenerationStatsSnapshot | undefined;
 
     beforeEach(() => {
         setBanned = vi.fn<BanManager['setBanned']>(async () => true);
@@ -65,6 +70,7 @@ describe("this server's own commands", () => {
         kick = vi.fn<PlayerSession['kick']>(async () => {});
         feedback = [];
         tpsAverages = [20, 20, 20];
+        generationStats = undefined;
 
         const target = stub<PlayerSession>({
             identity: identityNamed('testPlayer'),
@@ -76,7 +82,19 @@ describe("this server's own commands", () => {
             getBanManager: () => stub<BanManager>({ setBanned, setUnbanned }),
             getSessionManager: () => stub<SessionManager>({ getSessions: () => [target] }),
             getTPSAverages: () => tpsAverages,
-            getProtocolProviders: () => [bedrockProtocolProvider, LEGACY]
+            getProtocolProviders: () => [bedrockProtocolProvider, LEGACY],
+            getWorldManager: () =>
+                stub<WorldManager>({
+                    getEntryWorld: () => {
+                        if (generationStats === undefined) throw new Error('no entry world yet');
+                        return stub<World>({
+                            getGenerator: () =>
+                                stub<Generator>({
+                                    generationControl: () => stub<GenerationControl>({ stats: () => generationStats! })
+                                })
+                        });
+                    }
+                })
         });
         registry = new CommandRegistry<CommandSource>();
         registerJsprismarineCommands(registry, server);
@@ -164,6 +182,47 @@ describe("this server's own commands", () => {
         for (const edition of describeProtocolProviders([bedrockProtocolProvider, LEGACY], true)) {
             expect(feedback[0]).toContain(edition);
         }
+    });
+
+    it('counts generation tasks by status and those that ran without the native library', async () => {
+        const entry = (status: ChunkStatus, priority: GenerationPriority, tasks: number, without: number) => {
+            const none = { count: 0, totalMs: 0, maxMs: 0, buckets: [] };
+            return {
+                status,
+                priority,
+                tasks,
+                failed: 0,
+                backlogWait: none,
+                turnaround: none,
+                workerWall: none,
+                workerCpu: none,
+                withoutNativeKernel: without
+            };
+        };
+        generationStats = {
+            byTask: [
+                entry('terrain', 'immediate', 5, 0),
+                entry('terrain', 'idle', 2, 1),
+                entry('features', 'idle', 3, 0)
+            ]
+        };
+        await run('debug generation');
+
+        expect(feedback).toHaveLength(1);
+        expect(feedback[0]!.startsWith(GENERATION_DEBUG_PREFIX)).toBe(true);
+        expect(JSON.parse(feedback[0]!.slice(GENERATION_DEBUG_PREFIX.length))).toEqual({
+            tasks: { terrain: 7, features: 3 },
+            withoutNativeKernel: 1
+        });
+    });
+
+    it('reports no generation tasks before any world generates', async () => {
+        await run('debug generation');
+
+        expect(JSON.parse(feedback[0]!.slice(GENERATION_DEBUG_PREFIX.length))).toEqual({
+            tasks: {},
+            withoutNativeKernel: 0
+        });
     });
 
     it('answers /about as /version', () => {

@@ -34,6 +34,7 @@ import type { StructureStartCandidate, StructureStartPlanEntry } from './javaStr
 import { findJavaTemplateSource } from './javaStructureTemplates';
 import { cacheRoot } from './javaWorldgenSources';
 import { readRegistryBundle } from './registryBundle';
+import { nativeWorldgen } from '@jsprismarine/worldgen/noise/nativeNoise';
 import { isOptionalFluidTickList } from './GenerationRegion';
 import type { GenerationRegionPayload } from './GenerationRegion';
 import { SharedTerrainTileStore } from './SharedTerrainTileStore';
@@ -319,6 +320,9 @@ export const createGenerationPipeline = (setup: unknown): WorkerPipeline => {
     });
 
     return {
+        // Read once the generator is built, which is when the worker's noise first asked for the
+        // library; the server benchmark fails a run whose generation fell back to TypeScript.
+        nativeKernel: nativeWorldgen() !== undefined,
         async run(task: GenerationTask): Promise<GenerationResult> {
             if (task.status === 'structure_starts') {
                 if (!isStructureStartTaskInput(task.input)) {
