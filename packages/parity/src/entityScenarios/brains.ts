@@ -110,6 +110,52 @@ export const brainScenarios: readonly BehaviorScenario<EntitySubject>[] = [
         }
     },
     {
+        name: 'villager-panics-when-hit',
+        java: 'A villager hit in its bed at night gets up and panics at what hit it, even from beyond the eight blocks it sees a zombie at, and does not lie down again while it panics.',
+        reference: 'Java LivingEntity.hurtServer, HurtBySensor.doTick and VillagerPanicTrigger',
+        subjects: () => {
+            const villager = mappedEntity('minecraft:villager', 'panic');
+            return villager === undefined ? [] : [villager];
+        },
+        idOf: (subject) => `${subject.javaId}/panic-when-hit`,
+        covers: (subject) => subject.javaId,
+        aspects: () => ['java-activity:panic'],
+        run: (subject) => {
+            const result = inSandbox(subject.bedrock, 'air', ({ stack, entity, tick }) => {
+                const { world } = stack;
+                const origin = blockOf(SANDBOX_ORIGIN);
+                const head = { ...origin, x: origin.x + 1 };
+                world.setBlock(head, 'minecraft:bed', { direction: 1, head_piece_bit: true, occupied_bit: false });
+                world.setBlock({ ...head, x: head.x + 1 }, 'minecraft:bed', {
+                    direction: 1,
+                    head_piece_bit: false,
+                    occupied_bit: false
+                });
+                stack.runtime.invalidateBlockCaches();
+                world.advance((13_000 - (world.world.level.dayTime() % 24_000) + 24_000) % 24_000);
+                tick(40);
+                if (entity.body.sleepingPos === undefined) return 'it never lay down in the bed beside it at night';
+
+                const attacker = stack.runtime.spawn(subject.bedrock, { ...SANDBOX_ORIGIN, x: SANDBOX_ORIGIN.x - 12 });
+                if (attacker === undefined) return 'the server spawns no second villager to hit it';
+                try {
+                    stack.runtime.hurt(entity, attacker.id, 'entity_attack', 1);
+                    if (entity.body.sleepingPos !== undefined) return 'it stays in bed when it is hit';
+                    // The hurt-by sensor scans once a second.
+                    tick(21);
+                    if (entity.brain?.getMemory(MemoryModuleTypes.HURT_BY_ENTITY)?.id !== String(attacker.id))
+                        return 'it never remembers what hit it';
+                    if (entity.brain.getActiveNonCoreActivity()?.name !== 'panic')
+                        return 'it does not panic at the blow';
+                    return entity.body.sleepingPos === undefined ? undefined : 'it lies down again while it panics';
+                } finally {
+                    stack.runtime.remove(attacker.id, 'parity scenario cleanup');
+                }
+            });
+            return result;
+        }
+    },
+    {
         name: 'villager-walks-to-bed',
         java: 'A villager resting at night walks to the bed it claimed a few blocks away and lies down in it.',
         reference: 'Java SetWalkTargetFromBlockMemory.create, as VillagerGoalPackages.getRestPackage builds it',

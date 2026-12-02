@@ -3502,6 +3502,24 @@ describe('EntityRuntime', () => {
             expect(villager.position.y).toBeLessThan(head.y + 0.4);
         });
 
+        it('gets up and panics when something hits it in bed, and runs from what hit it', () => {
+            const { runtime, villager, run } = bedroom(13_000);
+            run(40);
+            expect(villager.body.sleepingPos).toEqual(head);
+            // Farther than the eight blocks the hostile sensor sees, so only the blow can scare it.
+            const attacker = runtime.spawn('minecraft:villager_v2', { ...GROUND, x: GROUND.x + 12 });
+            if (attacker === undefined) throw new Error('the fixture declares no minecraft:villager_v2');
+
+            runtime.hurt(villager, attacker.id, 'entity_attack', 1);
+            expect(villager.body.sleepingPos).toBeUndefined();
+            // The hurt-by sensor scans once a second.
+            run(21);
+
+            expect(villager.brain?.getMemory(MemoryModuleTypes.HURT_BY_ENTITY)?.id).toBe(String(attacker.id));
+            expect(villager.brain?.getActiveNonCoreActivity()).toBe(Activities.PANIC);
+            expect(villager.body.sleepingPos).toBeUndefined();
+        });
+
         it('gets up when its bed is broken under it', () => {
             const { world, runtime, villager, run } = bedroom(13_000);
             run(40);

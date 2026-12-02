@@ -15,6 +15,7 @@
  */
 
 import type { Brain } from './brain.js';
+import type { BrainDamageSource } from './memory.js';
 import type {
     BlockPos,
     BrainContext,
@@ -201,6 +202,8 @@ export class TestMob extends TestEntity implements BrainMob {
     public tradingWith: BrainEntity | undefined = undefined;
     /** What `wasHurtRecently` answers. */
     public hurtRecently = false;
+    /** What `lastDamageSource` answers: the last blow a test landed, until a test clears it. */
+    public lastDamage: BrainDamageSource | undefined = undefined;
 
     private attached: Brain | undefined;
     private readonly attributes: Record<string, number>;
@@ -259,6 +262,11 @@ export class TestMob extends TestEntity implements BrainMob {
     /** What a test put in `hurtRecently`. */
     public wasHurtRecently(): boolean {
         return this.hurtRecently;
+    }
+
+    /** What a test put in `lastDamage`. */
+    public lastDamageSource(): BrainDamageSource | undefined {
+        return this.lastDamage;
     }
 
     /** Counts the call in `jumps`. */

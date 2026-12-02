@@ -207,20 +207,30 @@ describe('NearestItemSensor', () => {
 });
 
 describe('HurtBySensor', () => {
-    it('copies the attacker out of the damage source and forgets it when it dies', () => {
+    it('remembers the last blow and its attacker, and forgets the attacker when it dies', () => {
         const sensor = new HurtBySensor();
-        const { world, context } = scene(sensor);
+        const { world, body, context } = scene(sensor);
         const attacker = world.place('minecraft:player', { x: 1, y: 64, z: 0 });
-        context.body.brain.setMemory(MemoryModuleTypes.HURT_BY, {
-            type: 'minecraft:player_attack',
-            tags: new Set(['minecraft:panic_causes']),
-            entity: attacker
-        });
+        const blow = { type: 'minecraft:player_attack', tags: new Set(['minecraft:panic_causes']), entity: attacker };
+        body.lastDamage = blow;
         scan(sensor, context);
+        expect(context.body.brain.getMemory(MemoryModuleTypes.HURT_BY)).toBe(blow);
         expect(context.body.brain.getMemory(MemoryModuleTypes.HURT_BY_ENTITY)).toBe(attacker);
         attacker.alive = false;
         scan(sensor, context);
         expect(context.body.brain.hasMemoryValue(MemoryModuleTypes.HURT_BY_ENTITY)).toBe(false);
+    });
+
+    it('forgets the blow once the body no longer reports it, and keeps the attacker while it lives', () => {
+        const sensor = new HurtBySensor();
+        const { world, body, context } = scene(sensor);
+        const attacker = world.place('minecraft:zombie', { x: 1, y: 64, z: 0 });
+        body.lastDamage = { type: 'minecraft:mob_attack', tags: new Set(), entity: attacker };
+        scan(sensor, context);
+        body.lastDamage = undefined;
+        scan(sensor, context);
+        expect(context.body.brain.hasMemoryValue(MemoryModuleTypes.HURT_BY)).toBe(false);
+        expect(context.body.brain.getMemory(MemoryModuleTypes.HURT_BY_ENTITY)).toBe(attacker);
     });
 });
 

@@ -63,6 +63,16 @@ export interface SpawnOptions {
     readonly parents?: readonly DataEntity[];
 }
 
+/** The last blow that landed on an entity, as {@link EntityScene.lastDamage} reports it. */
+export interface LastDamage {
+    /** The damage cause, such as `entity_attack`. */
+    readonly cause: string;
+    /** The Java damage type the blow named, when it named one. */
+    readonly damageType?: string;
+    /** The runtime id of the entity that caused the blow, when one did. */
+    readonly attacker?: number;
+}
+
 /** The runtime as the AI projections read it. */
 export interface EntityScene {
     readonly world: EntityWorldFacts;
@@ -102,6 +112,11 @@ export interface EntityScene {
      * last 10 ticks, while Java's `hurtTime` counts down from `hurtDuration`.
      */
     wasHurtRecently(entity: DataEntity): boolean;
+    /**
+     * Java's `LivingEntity::getLastDamageSource`: the last blow that landed on the entity, for 40
+     * ticks after it landed.
+     */
+    lastDamage(entity: DataEntity): LastDamage | undefined;
     /** Item stacks lying within a radius, nearest first. */
     items(center: EntityPosition, radius: number): readonly GoalItem[];
     /** Blocks matching a query around a position, nearest first and up to its optional limit. */
