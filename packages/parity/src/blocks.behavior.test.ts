@@ -10,6 +10,7 @@ import { createVoxelWorld } from '@jsprismarine/block-behaviors';
 import { wireShapeOf } from '@jsprismarine/engine-systems';
 import type { WorldAccess } from '@jsprismarine/engine-systems';
 import { analogOutputOf } from '@jsprismarine/block-behaviors/rules/analog';
+import { comparatorInput } from '@jsprismarine/block-behaviors/rules/diode';
 import { ROD_POWER_TICKS, strikeLightning } from '@jsprismarine/block-behaviors/rules/lightning';
 import {
     cauldronTakesDrip,
@@ -142,6 +143,29 @@ const weatheringCopper = (): readonly CopperChain[] =>
     });
 
 const BELOW = { x: 0, y: 4, z: 0 } as const;
+
+/** The most a comparator reads, Java's `Redstone.SIGNAL_MAX`. */
+const MAX_SIGNAL = 15;
+
+/**
+ * What a comparator reads from a powered detector rail behind it with a minecart on the rail. The
+ * rail puts out full power to the comparator, as a powered detector rail does.
+ */
+const detectorRailReading = (rail: BlockSubject, minecart: string): number => {
+    const world = createVoxelWorld().overworld;
+    const behind = { ...ORIGIN, x: ORIGIN.x + 1 };
+    const comparator = javaBlockStateToBedrock('minecraft:comparator', {
+        facing: 'east',
+        mode: 'compare',
+        powered: 'false'
+    });
+    if (comparator.kind !== 'mapped') throw new Error('the comparator has no Bedrock state');
+    world.set(ORIGIN, comparator.bedrock.name, comparator.bedrock.states);
+    world.set(behind, rail.bedrock, { ...rail.states, rail_data_bit: true });
+    world.setPower(behind, MAX_SIGNAL);
+    world.addEntity(minecart, behind);
+    return comparatorInput(world, world.block(ORIGIN));
+};
 
 /** What using each of these blocks does in Java, from the state it is used in. */
 const SINGLE_BLOCK_USES: Readonly<
@@ -860,6 +884,38 @@ const blockScenarios: readonly BehaviorScenario<BlockSubject>[] = [
                 return 'it stayed powered once the minecart had gone';
             return undefined;
         }
+    },
+    {
+        name: 'detector-rail-comparator',
+        java: "A comparator behind a powered detector rail reads what the minecart on it holds, not the rail's power, so a plain minecart gives it 0.",
+        reference: 'Java DetectorRailBlock getAnalogOutputSignal and ComparatorBlock getInputSignal',
+        subjects: () => [subjectOf('minecraft:detector_rail')].flatMap((subject) => subject ?? []),
+        idOf: (subject) => subject.javaId,
+        run: (subject) => {
+            const reading = detectorRailReading(subject, 'minecraft:minecart');
+            return reading === 0 ? undefined : `a comparator reads ${reading}, Java 0`;
+        }
+    },
+    {
+        name: 'detector-rail-comparator-contents',
+        java: 'A comparator behind a powered detector rail under a chest minecart reads how full the chest minecart is, 15 for one with a stack in every slot.',
+        reference:
+            'Java DetectorRailBlock getAnalogOutputSignal and AbstractContainerMenu getRedstoneSignalFromContainer',
+        subjects: () => [subjectOf('minecraft:detector_rail')].flatMap((subject) => subject ?? []),
+        idOf: (subject) => subject.javaId,
+        run: (subject) => {
+            // The block world reports a minecart by its identifier alone, so the chest minecart
+            // here holds what the world can say it holds: nothing a comparator could count.
+            const reading = detectorRailReading(subject, 'minecraft:chest_minecart');
+            return reading === MAX_SIGNAL
+                ? undefined
+                : `the block world carries no minecart's contents, so a full chest minecart reads ${reading}, Java ${MAX_SIGNAL}`;
+        },
+        classify: () => ({
+            kind: 'deferred',
+            reason: "The block behaviors see a minecart by its identifier and position only, so a detector rail cannot read a container or command block minecart's contents for a comparator.",
+            reference: 'https://github.com/JSPrismarine/JSPrismarine/issues/4113'
+        })
     },
     {
         name: 'plant-needs-ground',
@@ -3105,6 +3161,8 @@ const SCENARIO_ASPECTS: Readonly<Record<string, readonly string[]>> = {
     'pressure-plate-sensitivity': ['entity-contact'],
     'pressure-plate-needs-ground': ['support'],
     'detector-rail-trigger': ['entity-contact', 'scheduled-tick'],
+    'detector-rail-comparator': ['entity-contact'],
+    'detector-rail-comparator-contents': ['entity-contact'],
     'plant-needs-ground': ['support'],
     'mushroom-needs-dark-or-mycelium': ['support'],
     'door-needs-ground': ['support'],
