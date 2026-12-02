@@ -264,6 +264,31 @@ Progress:
   Bedrock ids. Every 80 ticks an active beacon gives its effects to the players in its reach.
   The beacon plays no activation or deactivation sound and raises no `construct_beacon`
   advancement yet.
+- Slice 5.12, stack requests: in progress. Bedrock's `ItemStackRequest` decodes into the
+  `moveStacks` intent, one per packet, which carries each request's moves in order
+  (`inventory/stackRequest.ts`): take, place, swap, drop, destroy, a creative pick, a craft and the
+  slots it consumes, an enchanting row, a trade, an anvil's, a grindstone's or a loom's result and
+  a beacon's choice. Each move names its slots in the server's stores (the player's containers, the crafting
+  grid, a workstation's inputs or the block's slots) with the container and slot the client used,
+  which the answer repeats. `MoveStacksHandler` applies each request all or nothing over
+  `stackMoves`, the workstation takes and `takeMerchantOffer`, and the presenter's
+  `answerStackRequests` answers with one `ItemStackResponse`. The Bedrock handler keeps what is
+  Bedrock's: the request ids a client makes up, the container names, the creative and recipe net
+  ids it was sent, a trade's and an enchanting row's net id and the beacon's effect ids; Bedrock's
+  presenter keeps the stack ids. An action it cannot read becomes a refusal at the point it
+  stands, so the moves before it are rolled back as they were. The workstation takes moved to
+  `inventory/workstationTakes.ts` and Bedrock's names for those slots to
+  `editions/bedrock/workstationContainers.ts`; `tradeScreen` is gone. Other players at the same
+  block are shown what a request changed through their own presenter, as a Java click's viewers
+  are, so a Java player sees a Bedrock player's moves in a chest. The `beacon-payment` exchange
+  showed that the pinned servers take a beacon's payment only when the same request destroys it,
+  and refuse a choice that spends nothing with `ITEM_NOT_CONSUMED` and one that consumes it with
+  `ACTION_REQUEST_NOT_ALLOWED`; the server had spent the payment itself, as Dragonfly does, and now
+  answers as the captures do. Still to share with `containerClicks`: which items a slot takes.
+  A Java window refuses a stack an armor slot, a fuel slot or a beacon's payment slot does not
+  take, and a Bedrock request is not held to that yet, which needs an exchange to show what the
+  pinned servers refuse. A Bedrock craft still matches the recipe its client names by net id,
+  where a Java click matches the grid through `gridCraft`.
 
 ## Problem
 
