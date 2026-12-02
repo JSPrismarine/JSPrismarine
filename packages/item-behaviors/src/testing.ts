@@ -23,6 +23,7 @@ import type {
     ItemWorldActionKind,
     ItemWorldActionOf,
     SourceState,
+    ViewHit,
     WorldActions
 } from './world';
 
@@ -70,6 +71,15 @@ export interface TestWorldOptions {
      * creative source draws a plain arrow when it carries none. Absent leaves `takeAmmo` out.
      */
     readonly ammo?: readonly (string | AmmoStack)[];
+    /**
+     * Where the source's view meets a block, which makes `viewHit` answer, whatever the fluid
+     * setting: `null` for a view that meets nothing in reach. Absent leaves `viewHit` out.
+     */
+    readonly viewHit?: ViewHit | null;
+    /** Whether the source's eyes are inside an entity, which makes `eyesInEntity` answer. */
+    readonly eyesInEntity?: boolean;
+    /** Whether an entity fits at a position, which makes `entityFits` answer. */
+    readonly entityFits?: (identifier: string, position: BlockPosition) => boolean;
 }
 
 /** The double, which is a {@link WorldActions} plus the log and a few setters. */
@@ -171,6 +181,9 @@ export const createTestWorld = (options: TestWorldOptions = {}): TestWorld => {
               }),
         ...(options.tieLeashes === undefined ? {} : { tieLeashes: options.tieLeashes }),
         ...(options.hangPainting === undefined ? {} : { hangPainting: options.hangPainting }),
+        ...(options.viewHit === undefined ? {} : { viewHit: () => options.viewHit ?? undefined }),
+        ...(options.eyesInEntity === undefined ? {} : { eyesInEntity: () => options.eyesInEntity === true }),
+        ...(options.entityFits === undefined ? {} : { entityFits: options.entityFits }),
         supports: (action) => !unsupported.has(action),
         perform: (action) => {
             actions.push(action);

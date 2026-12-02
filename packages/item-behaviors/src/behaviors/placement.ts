@@ -7,14 +7,14 @@
  * off the identifier, which is the rule Bedrock's own `entity_placer`
  * component encodes.
  */
-import type { ItemHooks } from '@jsprismarine/items';
+import type { ItemHooks, ItemSource, ItemStack, ItemUseResult } from '@jsprismarine/items';
 import { entityData } from '@jsprismarine/items';
 
 import type { ItemBehaviorSpec } from '../behavior';
 import { consumeOne } from '../behavior';
 import { stringField } from '../raw';
 import { isSource } from './fluids';
-import type { BlockFace, BlockPosition, BlockReference } from '../world';
+import type { BlockFace, BlockPosition, BlockReference, WorldActions } from '../world';
 
 /** The face offsets a placement uses, which is the one direction table this package needs. */
 export const FACE_OFFSETS: Readonly<Record<BlockFace, readonly [number, number, number]>> = {
@@ -136,6 +136,62 @@ export const spawnEggBehavior: ItemBehaviorSpec = {
 /** How far above its rail's cell a placed minecart starts. */
 const MINECART_RAIL_LIFT = 0.0625;
 
+/** What a placed entity takes from its stack: the name `minecraft:custom_name` gives it. */
+const stackName = (itemStack: ItemStack): { readonly name?: string } => {
+    const name = itemStack.get('minecraft:custom_name');
+    return typeof name === 'string' ? { name } : {};
+};
+
+/** The entity a boat item spawns, and the wood it carries. */
+type PlacedEntity = ReturnType<typeof placedEntityOf>;
+
+/** Spawns a boat at a position facing its user's way, and spends one item outside creative. */
+const spawnBoat = (
+    world: WorldActions,
+    placed: PlacedEntity,
+    itemStack: ItemStack,
+    source: ItemSource,
+    position: BlockPosition
+): ItemUseResult | undefined => {
+    if (world.entityFits?.(placed.entity, position) === false) return undefined;
+    const state = world.stateOf(source);
+    world.perform({
+        kind: 'spawn-entity',
+        identifier: placed.entity,
+        position,
+        ...(state.yaw === undefined ? {} : { yaw: state.yaw }),
+        ...(placed.variant === undefined ? {} : { data: { variant: placed.variant } }),
+        ...stackName(itemStack)
+    });
+    return { stack: consumeOne(itemStack, state.creative) };
+};
+
+/**
+ * Puts a boat or raft down where its user looks, as Java's `BoatItem.use` does.
+ *
+ * The view ray stops at water as at a block, so a boat goes onto the water's surface. Nothing is
+ * placed when the ray meets nothing in reach and no click names a point, when the user's eyes are inside an entity, or when
+ * the boat would overlap a block or another boat there. The boat faces the way its user does
+ * and carries the stack's custom name. A click on a block names the point it hit, which stands in
+ * for a view that meets nothing, as a Bedrock Dedicated Server places the boat where a click on
+ * water hit it.
+ *
+ * @javaSource BoatItem.use
+ * @bdsSee place-boat-on-water
+ */
+const placeBoatAlongView = (
+    world: WorldActions,
+    placed: PlacedEntity,
+    itemStack: ItemStack,
+    source: ItemSource,
+    clicked?: BlockPosition
+): ItemUseResult | undefined => {
+    const location = world.viewHit?.(source, 'any')?.location ?? clicked;
+    if (location === undefined) return undefined;
+    if (world.eyesInEntity?.(source) === true) return undefined;
+    return spawnBoat(world, placed, itemStack, source, location);
+};
+
 /**
  * Boats, rafts, minecarts, cushions, end crystals, armor stands and paintings.
  *
@@ -146,7 +202,7 @@ const MINECART_RAIL_LIFT = 0.0625;
  */
 export const entityPlacementBehavior: ItemBehaviorSpec = {
     name: 'vanilla:entity_placement',
-    hooks: ['onUseOn'],
+    hooks: ['onUse', 'onUseOn'],
     create: (context) => {
         const placed = placedEntityOf(context.identifier);
 
@@ -174,7 +230,8 @@ export const entityPlacementBehavior: ItemBehaviorSpec = {
 
         if (context.identifier.endsWith('minecart')) {
             // Java's `MinecartItem.useOn` puts a cart only on a rail, at the bottom center of the
-            // rail's cell, raised a sixteenth, and half a block more on a slope.
+            // rail's cell, raised a sixteenth, and half a block more on a slope. It sets no yaw:
+            // the cart turns to its rail as it moves.
             const onUseOn: ItemHooks['onUseOn'] = ({ itemStack, source, block }) => {
                 if (!context.world.includes({ kind: 'tag', tag: 'minecraft:rails' }, block.identifier))
                     return undefined;
@@ -187,7 +244,8 @@ export const entityPlacementBehavior: ItemBehaviorSpec = {
                         x: block.position.x + 0.5,
                         y: block.position.y + MINECART_RAIL_LIFT + slope,
                         z: block.position.z + 0.5
-                    }
+                    },
+                    ...stackName(itemStack)
                 });
                 return { stack: consumeOne(itemStack, context.world.stateOf(source).creative) };
             };
@@ -195,23 +253,36 @@ export const entityPlacementBehavior: ItemBehaviorSpec = {
             return { onUseOn };
         }
 
+        if (placed.entity === 'minecraft:boat' || placed.entity === 'minecraft:chest_boat') {
+            // Java's boat has no `useOn`: a click on a block is a use, and its view ray decides
+            // where the boat goes, the water in front of the block included. A Bedrock client
+            // reports a click at water as a click on the water block, and a Java client follows a
+            // click on a block with a use, so both routes run the same placement. Whichever comes
+            // second finds the first boat in the way and places nothing.
+            const onUse: ItemHooks['onUse'] = ({ itemStack, source }) =>
+                placeBoatAlongView(context.world, placed, itemStack, source);
+            // Where the click hit stands in for the view when the view the server holds meets
+            // nothing, as when the look the client clicked with is a tick ahead of the server's,
+            // or the host cannot trace a view.
+            const onUseOn: ItemHooks['onUseOn'] = ({ itemStack, source, block, faceLocation }) =>
+                placeBoatAlongView(context.world, placed, itemStack, source, {
+                    x: block.position.x + faceLocation.x,
+                    y: block.position.y + faceLocation.y,
+                    z: block.position.z + faceLocation.z
+                });
+
+            return { onUse, onUseOn };
+        }
+
         // An armor stand stands at the bottom center of the cell against the face; a cushion
-        // goes only on top of a block, centered, at the height the click hit; a boat lands
-        // where the click hit the block.
+        // goes only on top of a block, centered, at the height the click hit.
         const onUseOn: ItemHooks['onUseOn'] = ({ itemStack, source, block, blockFace, faceLocation }) => {
             const cushion = placed.entity === 'minecraft:cushion';
             if (cushion && blockFace !== 'up') return undefined;
             const cell = againstFace(block, blockFace);
-            const position =
-                placed.entity === 'minecraft:armor_stand'
-                    ? { x: cell.x + 0.5, y: cell.y, z: cell.z + 0.5 }
-                    : cushion
-                      ? { x: block.position.x + 0.5, y: block.position.y + faceLocation.y, z: block.position.z + 0.5 }
-                      : {
-                            x: block.position.x + faceLocation.x,
-                            y: block.position.y + faceLocation.y,
-                            z: block.position.z + faceLocation.z
-                        };
+            const position = cushion
+                ? { x: block.position.x + 0.5, y: block.position.y + faceLocation.y, z: block.position.z + 0.5 }
+                : { x: cell.x + 0.5, y: cell.y, z: cell.z + 0.5 };
             context.world.perform({
                 kind: 'spawn-entity',
                 identifier: placed.entity,
