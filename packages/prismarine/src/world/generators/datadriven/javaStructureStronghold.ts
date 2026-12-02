@@ -657,12 +657,20 @@ abstract class StrongholdPiece implements StructurePiece {
  * With no solid neighbor, or with more than one, it keeps its default north and then turns away
  * from whatever it would be facing into.
  *
+ * @param isSolid - Java's `isSolidRender`. The default knows the blocks a stronghold writes.
+ *
  * @javaSource StructurePiece.reorient
  */
-export const chestFacing = (writer: StructureWriter, x: number, y: number, z: number): Facing => {
+export const chestFacing = (
+    writer: StructureWriter,
+    x: number,
+    y: number,
+    z: number,
+    isSolid: (state: BlockState) => boolean = isFullBlock
+): Facing => {
     const solidAt = (facing: Facing): boolean => {
         const [dx, dy, dz] = DIRECTION_STEPS[facing];
-        return isFullBlock(writer.blockAt(x + dx, y + dy, z + dz));
+        return isSolid(writer.blockAt(x + dx, y + dy, z + dz));
     };
 
     let only: Facing | undefined;

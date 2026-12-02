@@ -13,10 +13,11 @@
  * blocks that chunk already holds and the surface it has at that moment, which is what a rule's
  * location test and a street's gravity read.
  */
-import type { BlockEntityRequest } from '@jsprismarine/features';
-import { javaBlockStateToBedrock } from '@jsprismarine/mapping';
+import type { BlockEntityRequest, BlockState } from '@jsprismarine/features';
+import { bedrockBlockStateToJava, javaBlockStateToBedrock } from '@jsprismarine/mapping';
 import { NBTTagCompound, Types } from '@jsprismarine/nbt';
 import type {
+    BedrockBlockState,
     BedrockStructureTemplate,
     BoundingBox,
     Placement,
@@ -37,9 +38,10 @@ import {
 } from '@jsprismarine/structures';
 
 import { javaBlockEntityTypeForBedrockBlock } from '../../../blockentity/bedrockBlockEntityIds';
+import { settleShapes, shapeReaderOf } from './javaShapeUpdates';
 import type { StructurePiece, StructurePieceTransferContext, StructureWriter } from './javaStructureWorld';
 import { registerStructurePieceTransferCodec } from './javaStructureWorld';
-import { boxFromSize } from './javaStructureWorld';
+import { boxCenter, boxContains, boxFromSize, inflated } from './javaStructureWorld';
 import type { TemplateSource } from './javaTemplatePlacement';
 import { isRecord } from '../../../utils/isRecord';
 import { PrismarineGenerationErrors } from '@jsprismarine/errors/prismarine/generation';
@@ -183,9 +185,10 @@ export interface StructureTemplateStore {
      * nowhere else. The saved compounds travel by reference through the translation, the
      * transforms and the processors, so they index this directly.
      *
+     * @param variant - The palette the piece drew, the first when absent.
      * @returns The Java block name, or undefined for a compound this template never saved.
      */
-    javaBlockOf(identifier: string, nbt: NBTTagCompound): string | undefined;
+    javaBlockOf(identifier: string, nbt: NBTTagCompound, variant?: number): string | undefined;
 }
 
 const placementKey = (placement: Placement): string => `${placement.rotation ?? 'none'}|${placement.mirror ?? 'none'}`;
@@ -211,13 +214,15 @@ export const createStructureTemplateStore = (source: TemplateSource): StructureT
         variantCounts.set(identifier, raw?.paletteVariants?.length ?? 1);
         if (raw !== undefined) {
             // Indexed before the translation drops the Java palette. `translateJavaTemplate`
-            // reads the same `palette` this does, so the names line up with the blocks it keeps.
+            // reads the same variant this does, so the names line up with the blocks it keeps,
+            // and a banner keeps the color of the palette the wreck drew.
+            const palette = variant === 0 ? raw.palette : (raw.paletteVariants?.[variant] ?? raw.palette);
             const blocks = new Map<NBTTagCompound, string>();
             for (const block of raw.blocks) {
-                const name = raw.palette[block.state]?.name;
+                const name = palette[block.state]?.name;
                 if (block.nbt !== undefined && name !== undefined) blocks.set(block.nbt, name);
             }
-            javaBlocks.set(identifier, blocks);
+            javaBlocks.set(key, blocks);
         }
 
         const result = raw === undefined ? undefined : translateJavaTemplate(raw, { paletteVariant: variant }).template;
@@ -231,9 +236,9 @@ export const createStructureTemplateStore = (source: TemplateSource): StructureT
             if (!variantCounts.has(identifier)) template(identifier);
             return variantCounts.get(identifier) ?? 1;
         },
-        javaBlockOf: (identifier, nbt) => {
-            template(identifier);
-            return javaBlocks.get(identifier)?.get(nbt);
+        javaBlockOf: (identifier, nbt, variant = 0) => {
+            template(identifier, variant);
+            return javaBlocks.get(variant === 0 ? identifier : `${identifier}#${variant}`)?.get(nbt);
         },
         prepared: (identifier, placement, variant = 0) => {
             const key = `${identifier}|${placementKey(placement)}|${variant}`;
@@ -307,6 +312,9 @@ const readChain = (document: unknown): readonly StructureProcessor[] => {
     }
 };
 
+/** How far past its box a piece placed whole from one chunk may write: the chunks around it. */
+const WHOLE_PIECE_REACH = 16;
+
 /** How a {@link TemplatePiece} is built. */
 export interface TemplatePieceOptions {
     readonly store: StructureTemplateStore;
@@ -321,6 +329,12 @@ export interface TemplatePieceOptions {
     readonly javaPosition?: TemplatePosition;
     readonly placement: Placement;
     readonly processors?: ProcessorsReference;
+    /**
+     * Whether the piece places itself whole, and its post-placement step with it, from the one
+     * chunk that holds its box's center, as Java's `RuinedPortalPiece` widens that chunk's box
+     * to its own and leaves every other chunk alone.
+     */
+    readonly wholeFromCenterChunk?: boolean;
     /** Whether the template's air overwrites what the world already has. Java's default is yes. */
     readonly overwrite?: boolean;
     /** Whether a jigsaw block stays rather than being replaced by its `final_state`. */
@@ -329,6 +343,13 @@ export interface TemplatePieceOptions {
     readonly groundLevelDelta?: number;
     /** Whether the terrain adaptation leaves this piece alone, as it does a terrain-matching one. */
     readonly ignoresTerrainAdaptation?: boolean;
+    /**
+     * Java's `StructurePlaceSettings.setKnownShape`: the template's saved shapes stand, rather than
+     * each placed block settling against its neighbors. A jigsaw element sets it.
+     *
+     * @javaSee StructurePlaceSettings.setKnownShape
+     */
+    readonly knownShape?: boolean;
     /** Whether the element is `terrain_matching`, which hugs the ground through a gravity processor. */
     readonly terrainMatching?: boolean;
     /** Jigsaw junctions Java stores on this pool element piece. */
@@ -386,12 +407,17 @@ export class TemplatePiece implements StructurePiece {
     }
 
     /** @inheritDoc */
-    public place(writer: StructureWriter, random: RandomSource): void {
-        const prepared = this.options.store.prepared(
-            this.options.template,
-            this.options.placement,
-            this.paletteVariant()
-        );
+    public place(chunkWriter: StructureWriter, random: RandomSource): void {
+        let writer = chunkWriter;
+        if (this.options.wholeFromCenterChunk === true) {
+            const [centerX, centerY, centerZ] = boxCenter(this.boundingBox);
+            const chunk = chunkWriter.chunkBox;
+            if (chunk !== undefined && !boxContains(chunk, centerX, centerY, centerZ)) return;
+            // The post-placement step writes past the template, as far as Java's region reaches.
+            writer = chunkWriter.widened?.(inflated(this.boundingBox, WHOLE_PIECE_REACH)) ?? chunkWriter;
+        }
+        const variant = this.paletteVariant();
+        const prepared = this.options.store.prepared(this.options.template, this.options.placement, variant);
         if (prepared === undefined) return;
 
         const [originX, originY, originZ] = this.options.position;
@@ -420,6 +446,7 @@ export class TemplatePiece implements StructurePiece {
 
         const overwrite = this.options.overwrite ?? true;
 
+        const placed: Array<readonly [number, number, number]> = [];
         for (const block of processed.blocks) {
             if (block.state === NO_BLOCK) continue;
 
@@ -431,6 +458,7 @@ export class TemplatePiece implements StructurePiece {
             const y = originY + block.pos[1];
             const z = originZ + block.pos[2];
             if (!writer.setBedrockBlock(x, y, z, state)) continue;
+            placed.push([x, y, z]);
 
             const request =
                 block.nbt === undefined
@@ -438,7 +466,7 @@ export class TemplatePiece implements StructurePiece {
                     : blockEntityOf(
                           block.nbt,
                           state.name,
-                          this.options.store.javaBlockOf(this.options.template, block.nbt)
+                          this.options.store.javaBlockOf(this.options.template, block.nbt, variant)
                       );
             if (request === undefined) continue;
             writer.setBlockEntity(x, y, z, request);
@@ -446,6 +474,40 @@ export class TemplatePiece implements StructurePiece {
             // it. The seed is not what this server rolls the loot from, but the draw is taken all
             // the same: a village's hay pile and its trees draw from the same stream after it.
             if (RANDOMIZABLE_CONTAINERS.has(request.id)) random.nextLong();
+        }
+
+        // Java settles every block it placed against its neighbors, unless the placement says
+        // their shapes are already known, as a jigsaw element's does.
+        if (this.options.knownShape !== true) {
+            // A block of this piece beyond the chunk being written is not in the world yet, but it
+            // will be once the next chunk places it, and Java settles both sides of the border
+            // then. Reading the piece's own block there gives the shape the two settle to.
+            const own = new Map<string, BedrockBlockState>();
+            for (const block of processed.blocks) {
+                const state = block.state === NO_BLOCK ? undefined : processed.palette[block.state];
+                if (state === undefined || state.name === STRUCTURE_VOID || (!overwrite && state.name === AIR))
+                    continue;
+                own.set(`${originX + block.pos[0]},${originY + block.pos[1]},${originZ + block.pos[2]}`, state);
+            }
+            const inChunk = new Set(placed.map((at) => at.join(',')));
+            const original = this.options.store.template(this.options.template);
+            const rank = original === undefined ? undefined : javaListRanks(original, this.options.placement, writer);
+            const rankOf = (at: readonly [number, number, number]): number =>
+                rank?.get(`${at[0] - originX},${at[1] - originY},${at[2] - originZ}`) ?? Number.MAX_SAFE_INTEGER;
+            settleShapes(
+                writer,
+                // A stable sort, so a block the template does not list keeps its place at the end.
+                [...placed].sort((a, b) => rankOf(a) - rankOf(b)),
+                shapeReaderOf(writer, (x, y, z) => {
+                    const key = `${x},${y},${z}`;
+                    const state = inChunk.has(key) ? undefined : own.get(key);
+                    return state === undefined ? undefined : javaViewOf(state);
+                }),
+                (x, y, z, state) => {
+                    const bedrock = bedrockViewOf(state);
+                    if (bedrock !== undefined) writer.setBedrockBlock(x, y, z, bedrock);
+                }
+            );
         }
 
         this.placeEntities(writer);
@@ -605,6 +667,51 @@ const turnedYaw = (yaw: number, placement: Placement): number => {
 const bedrockViewOf = (state: { name: string; properties: Readonly<Record<string, string>> }) => {
     const mapped = javaBlockStateToBedrock(state.name, state.properties);
     return mapped.kind === 'unknown' ? undefined : mapped.bedrock;
+};
+
+/**
+ * Where each of a template's blocks comes in the list Java places and settles it from, by its
+ * position in the turned template.
+ *
+ * Java's `StructureTemplate.loadPalette` sorts a palette into the blocks whose collision shape
+ * is a whole cube, then the other blocks, then the blocks with block entity data, each by y, then
+ * x, then z in the template's own frame. The order is what a block settled early reads of a
+ * neighbor settled later: a fence beside a stair sees the stair's corner only once the stair has
+ * taken it.
+ *
+ * @javaSource StructureTemplate.buildInfoList
+ * @javaSource StructureTemplate.addToLists
+ */
+const javaListRanks = (
+    template: BedrockStructureTemplate,
+    placement: Placement,
+    writer: StructureWriter
+): Map<string, number> => {
+    const FACES = ['north', 'east', 'south', 'west', 'up', 'down'] as const;
+    const categoryOf = (block: BedrockStructureTemplate['blocks'][number]): number => {
+        if (block.nbt !== undefined) return 2;
+        const bedrock = template.palette[block.state];
+        const java = bedrock === undefined ? undefined : javaViewOf(bedrock);
+        const full =
+            java !== undefined &&
+            java.name !== AIR &&
+            FACES.every((face) => writer.isFaceSturdy?.(java, face) ?? false);
+        return full ? 0 : 1;
+    };
+
+    const listed = template.blocks
+        .filter((block) => block.state !== NO_BLOCK)
+        .map((block) => ({ pos: block.pos, category: categoryOf(block) }))
+        .sort((a, b) => a.category - b.category || a.pos[1] - b.pos[1] || a.pos[0] - b.pos[0] || a.pos[2] - b.pos[2]);
+    const ranks = new Map<string, number>();
+    listed.forEach(({ pos }, index) => ranks.set(transformPosition(template.size, pos, placement).join(','), index));
+    return ranks;
+};
+
+/** The Java state a template's Bedrock block stands for, for rules that read Java states. */
+const javaViewOf = (state: BedrockBlockState): BlockState | undefined => {
+    const mapped = bedrockBlockStateToJava(state.name, state.states);
+    return mapped.kind === 'mapped' ? { name: mapped.java.name, properties: { ...mapped.java.properties } } : undefined;
 };
 
 /**

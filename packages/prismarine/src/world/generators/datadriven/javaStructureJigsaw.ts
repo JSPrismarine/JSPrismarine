@@ -267,6 +267,11 @@ const piecesOf = (placed: PlacedPiece, context: StructureBuildContext): Structur
 
 /** One member of a list element, placed where the list is and turned the way it is. */
 const memberPieceOf = (element: PoolElement, placed: PlacedPiece, context: StructureBuildContext): StructurePiece[] => {
+    // A list may hold lists. Java's `ListPoolElement.place` places each member in turn, so an
+    // inner list's members go in where the inner list stands, in its order.
+    if (element.type === 'minecraft:list_pool_element') {
+        return (element.elements ?? []).flatMap((member) => memberPieceOf(member, placed, context));
+    }
     if (element.type === 'minecraft:feature_pool_element') {
         return element.feature === undefined
             ? []
@@ -298,6 +303,8 @@ const templatePieceOf = (
         placement: { rotation: placed.rotation },
         ...extra,
         terrainMatching: element.projection === 'terrain_matching',
+        // Java's `SinglePoolElement.getSettings` keeps a pool element's saved shapes.
+        knownShape: true,
         // Java places a legacy element through `BlockIgnoreProcessor.STRUCTURE_AND_AIR`, so the
         // air inside a village house leaves the ground under it alone instead of punching a hole
         // in the hillside the house is bearded into.
