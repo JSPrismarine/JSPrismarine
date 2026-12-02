@@ -383,6 +383,42 @@ const showEntityOf =
             stub<PlayerSession>({})
         );
 
+/**
+ * A villager-like entity of a Bedrock type coming into view, then dressed as a plains librarian of
+ * level 2. Java keeps the villager data at an index that depends on the type.
+ */
+const showVillagerOf =
+    (type: string): PresenterCall =>
+    async (presenter) => {
+        await showEntityOf(type)(presenter);
+        await presenter.showEntityState(9n, {
+            onFire: false,
+            sneaking: false,
+            sprinting: false,
+            swimming: false,
+            gliding: false,
+            sleeping: false,
+            invisible: false,
+            villager: { type: 'minecraft:plains', profession: 'minecraft:librarian', level: 2 }
+        });
+    };
+
+/** Whether an entity data payload carries the plains librarian of level 2 at `index`. */
+const carriesVillagerData =
+    (index: JavaEntityDataIndex) =>
+    (payload: unknown): boolean =>
+        isRecord(payload) &&
+        Array.isArray(payload['entries']) &&
+        payload['entries'].some(
+            (entry) =>
+                isRecord(entry) &&
+                entry['index'] === index &&
+                entry['serializer'] === JavaEntityDataSerializer.VillagerData &&
+                // Plains and librarian, by their places in 26.3's villager_type and
+                // villager_profession registries.
+                JSON.stringify(entry['value']) === JSON.stringify({ type: 2, profession: 9, level: 2 })
+        );
+
 /** Another player coming into view and leaving it, which lists them in the tab list and takes them off. */
 const showAndHidePlayer: PresenterCall = async (presenter) => {
     await presenter.showEntity(
@@ -1449,29 +1485,14 @@ const BEHAVIORS: readonly Behavior[] = [
             shown(
                 'play/clientbound/set_entity_data',
                 "a villager's type, profession and level",
-                (presenter) =>
-                    presenter.showEntityState(9n, {
-                        onFire: false,
-                        sneaking: false,
-                        sprinting: false,
-                        swimming: false,
-                        gliding: false,
-                        sleeping: false,
-                        invisible: false,
-                        villager: { type: 'minecraft:plains', profession: 'minecraft:librarian', level: 2 }
-                    }),
-                (payload) =>
-                    isRecord(payload) &&
-                    Array.isArray(payload['entries']) &&
-                    payload['entries'].some(
-                        (entry) =>
-                            isRecord(entry) &&
-                            entry['index'] === JavaEntityDataIndex.VillagerData &&
-                            entry['serializer'] === JavaEntityDataSerializer.VillagerData &&
-                            // Plains and librarian, by their places in 26.3's villager_type and
-                            // villager_profession registries.
-                            JSON.stringify(entry['value']) === JSON.stringify({ type: 2, profession: 9, level: 2 })
-                    )
+                showVillagerOf('minecraft:villager_v2'),
+                carriesVillagerData(JavaEntityDataIndex.VillagerData)
+            ),
+            shown(
+                'play/clientbound/set_entity_data',
+                "a zombie villager's type, profession and level, past its conversion flag",
+                showVillagerOf('minecraft:zombie_villager_v2'),
+                carriesVillagerData(JavaEntityDataIndex.ZombieVillagerData)
             ),
             shown('play/clientbound/player_info_update', 'a player listed as it comes into view', showAndHidePlayer),
             shown('play/clientbound/player_info_remove', 'a player unlisted as it leaves view', showAndHidePlayer)

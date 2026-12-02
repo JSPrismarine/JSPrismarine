@@ -1,7 +1,14 @@
 import { Vector3 } from '@jsprismarine/math';
 import { Difficulty, Gametype, LevelSoundEvent, WindowTypes } from '@jsprismarine/minecraft';
 import type { JavaPacketDefinition, JavaPayload } from '@jsprismarine/protocol/java/packet/JavaPacket';
-import { BLOCK_STATES, CONFIGURATION, ENTITY_TYPES, ITEMS } from '@jsprismarine/protocol/java/versions/newest';
+import {
+    BLOCK_STATES,
+    CONFIGURATION,
+    ENTITY_TYPES,
+    ITEMS,
+    VILLAGER_PROFESSIONS,
+    VILLAGER_TYPES
+} from '@jsprismarine/protocol/java/versions/newest';
 import { describe, expect, it } from 'vitest';
 
 import { BlockRuntimeIds } from '../../block/state/BlockRuntimeIds';
@@ -33,6 +40,26 @@ import {
     javaTextOf
 } from './JavaPresenter';
 import { JavaChat } from './javaSecureChat';
+
+/** An entity of a Bedrock type, standing at the origin, as the session shows one. */
+const shownAs = (runtimeId: bigint, type: string): ShownEntity => ({
+    getRuntimeId: () => runtimeId,
+    getPosition: () => ({ getX: () => 0, getY: () => 64, getZ: () => 0 }),
+    getTrackingRange: () => 8,
+    spawnTo: async () => {},
+    describe: () => ({ type, feet: { x: 0, y: 64, z: 0 }, yaw: 0, pitch: 0, headYaw: 0 })
+});
+
+/** An entity's state with no flags set, standing. */
+const standingState = {
+    onFire: false,
+    sneaking: false,
+    sprinting: false,
+    swimming: false,
+    invisible: false,
+    gliding: false,
+    sleeping: false
+};
 
 /** A view centered on chunk `x`, `z`, as the session centers one. */
 const viewAt = (x: number, z: number) => ({ x, z, block: { x: x * 16, y: 64, z: z * 16 }, distance: 8 });
@@ -858,6 +885,8 @@ describe('JavaPresenter', () => {
         };
         const villager = { type: 'minecraft:desert', profession: 'minecraft:none', level: 1 };
 
+        await java.showEntity(shownAs(9n, 'minecraft:villager_v2'));
+        sent.length = 0;
         await java.showEntityState(9n, { ...standing, villager });
         await java.showEntityState(9n, { ...standing, villager });
         await java.showEntityState(9n, { ...standing, villager: { ...villager, profession: 'minecraft:librarian' } });
@@ -879,6 +908,35 @@ describe('JavaPresenter', () => {
                 serializer: 18,
                 // The librarian, tenth in 26.3's villager_profession registry.
                 value: { type: 0, profession: 9, level: 1 }
+            }
+        ]);
+    });
+
+    it("sends a zombie villager's villager data at its own index, past the conversion flag a villager lacks", async () => {
+        const { sent, java } = presenter();
+        const villager = { type: 'minecraft:plains', profession: 'minecraft:butcher', level: 1 };
+
+        await java.showEntity(shownAs(10n, 'minecraft:zombie_villager_v2'));
+        await java.showEntityState(10n, { ...standingState, villager });
+        // A type Java keeps no villager data on gets none, whatever its state carries.
+        await java.showEntity(shownAs(11n, 'minecraft:zombie'));
+        await java.showEntityState(11n, { ...standingState, villager });
+
+        const entries = sent.flatMap(({ value }) =>
+            isRecord(value) && Array.isArray(value['entries']) && typeof value['entityId'] === 'number'
+                ? value['entries'].map((entry) => ({ entityId: value['entityId'], ...entry }))
+                : []
+        );
+        expect(entries.filter(({ serializer }) => serializer === JavaEntityDataSerializer.VillagerData)).toEqual([
+            {
+                entityId: 10,
+                index: JavaEntityDataIndex.ZombieVillagerData,
+                serializer: JavaEntityDataSerializer.VillagerData,
+                value: {
+                    type: VILLAGER_TYPES.idOf('minecraft:plains'),
+                    profession: VILLAGER_PROFESSIONS.idOf('minecraft:butcher'),
+                    level: 1
+                }
             }
         ]);
     });

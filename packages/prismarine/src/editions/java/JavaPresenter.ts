@@ -428,11 +428,26 @@ const JAVA_EQUIPMENT_SLOTS: readonly (readonly [keyof ShownEquipment, JavaEquipm
 ];
 
 /**
+ * Where each Java entity type that carries villager data keeps it. The index follows the fields
+ * of the type's superclasses, so a zombie villager's is not a villager's; sending one at the
+ * other's index puts it on a field of another serializer, and a Java client drops the connection.
+ * @javaSee Villager.DATA_VILLAGER_DATA
+ * @javaSee ZombieVillager.DATA_VILLAGER_DATA
+ */
+const VILLAGER_DATA_INDEX: ReadonlyMap<string, JavaEntityDataIndex> = new Map([
+    ['minecraft:villager', JavaEntityDataIndex.VillagerData],
+    ['minecraft:zombie_villager', JavaEntityDataIndex.ZombieVillagerData]
+]);
+
+/**
  * An entity's state as Java's shared flags byte and pose.
  * @param state - The state.
+ * @param javaType - The Java entity type the client was shown, such as `minecraft:villager`,
+ * which says where its villager data goes. Without one, or for a type with no villager data,
+ * none is sent.
  * @returns The two entity data entries.
  */
-export const javaEntityDataOf = (state: ShownEntityState): JavaEntityDataEntry[] => {
+export const javaEntityDataOf = (state: ShownEntityState, javaType?: string): JavaEntityDataEntry[] => {
     const flags =
         (state.onFire ? JavaEntityFlag.OnFire : 0) |
         (state.sneaking ? JavaEntityFlag.Crouching : 0) |
@@ -450,13 +465,15 @@ export const javaEntityDataOf = (state: ShownEntityState): JavaEntityDataEntry[]
             : state.sneaking
               ? JavaPose.Crouching
               : JavaPose.Standing;
-    const villager = state.villager === undefined ? undefined : javaVillagerDataOf(state.villager);
+    const villagerIndex = javaType === undefined ? undefined : VILLAGER_DATA_INDEX.get(javaType);
+    const villager =
+        state.villager === undefined || villagerIndex === undefined ? undefined : javaVillagerDataOf(state.villager);
     const villagerData: JavaEntityDataEntry[] =
-        villager === undefined
+        villager === undefined || villagerIndex === undefined
             ? []
             : [
                   {
-                      index: JavaEntityDataIndex.VillagerData,
+                      index: villagerIndex,
                       serializer: JavaEntityDataSerializer.VillagerData,
                       value: villager
                   }
@@ -721,6 +738,8 @@ export class JavaPresenter implements SessionPresenter {
     private readonly vanished = new Set<bigint>();
     /** The shown entities whose yaw a Java client reads turned around; see {@link TAIL_FACING_TYPES}. */
     private readonly tailFacing = new Set<bigint>();
+    /** The Java type each entity was shown as, by name, which says where its entity data goes. */
+    private readonly javaTypes = new Map<bigint, string>();
     /** The client's own player's UUID, once its tab list entry was sent. */
     private ownUuid: string | undefined;
     /** The objectives the client was told of, with the display name it was last sent. */
@@ -978,6 +997,9 @@ export class JavaPresenter implements SessionPresenter {
             this.shownPlayers.set(runtimeId, facts.player.uuid);
         }
         this.vanished.delete(runtimeId);
+        const javaType = ENTITY_TYPES.nameOf(type);
+        if (javaType === undefined) this.javaTypes.delete(runtimeId);
+        else this.javaTypes.set(runtimeId, javaType);
         const turned = TAIL_FACING_TYPES.has(facts.type);
         if (turned) this.tailFacing.add(runtimeId);
         else this.tailFacing.delete(runtimeId);
@@ -1029,7 +1051,7 @@ export class JavaPresenter implements SessionPresenter {
      * metadata changes for much a Java client does not show, such as the air a player has left.
      */
     public async showEntityState(runtimeId: bigint, state: ShownEntityState): Promise<void> {
-        const entries = javaEntityDataOf(state);
+        const entries = javaEntityDataOf(state, this.javaTypes.get(runtimeId));
         const shown = JSON.stringify(entries.map(({ value }) => value));
         if ((this.entityData.get(runtimeId) ?? NEW_ENTITY_DATA) === shown) return;
         this.entityData.set(runtimeId, shown);
@@ -1087,6 +1109,7 @@ export class JavaPresenter implements SessionPresenter {
         this.entityData.delete(runtimeId);
         this.itemStacks.delete(runtimeId);
         this.tailFacing.delete(runtimeId);
+        this.javaTypes.delete(runtimeId);
         if (!this.vanished.delete(runtimeId)) this.send(RemoveEntities, { entityIds: [Number(runtimeId)] });
         const uuid = this.shownPlayers.get(runtimeId);
         if (uuid === undefined) return;
