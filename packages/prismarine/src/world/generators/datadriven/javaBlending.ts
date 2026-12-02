@@ -165,10 +165,25 @@ export const blendedBiomeCells = (
 const RECORD_CACHE_SIZE = 1024;
 
 /**
- * How many positions' oldness one dimension remembers. A radius scan asks about at most 361
- * positions, so this holds the answers for well over a hundred scans' worth of explored area.
+ * Oldness is remembered in square tiles of chunks, a byte a chunk, so a scan reads bytes rather
+ * than building a key for every position: a chunk's generation asks about some 875 positions.
  */
-const OLDNESS_CACHE_SIZE = 65_536;
+const OLDNESS_TILE_SHIFT = 5;
+const OLDNESS_TILE_MASK = (1 << OLDNESS_TILE_SHIFT) - 1;
+/**
+ * How many tiles one dimension remembers: 64 tiles of 32 by 32 chunks, 65,536 positions in 64
+ * KiB. A radius scan asks about at most 361 positions, which span at most four tiles.
+ */
+const OLDNESS_TILES = 64;
+/** A tile's byte for a position not asked about yet, one that is not old, and one that is. */
+const UNKNOWN = 0;
+const NEW = 1;
+const OLD = 2;
+/**
+ * Offsets a tile coordinate so it is never negative. Chunk coordinates stay within 2^21 of the
+ * origin, so a tile coordinate stays within 2^16 and one key holds both exactly.
+ */
+const TILE_OFFSET = 1 << 17;
 
 /** Adds an entry to a map used as a cache, first dropping the oldest entry once it holds `limit`. */
 const remember = <K, V>(cache: Map<K, V>, key: K, value: V, limit: number): void => {
@@ -189,7 +204,10 @@ const remember = <K, V>(cache: Map<K, V>, key: K, value: V, limit: number): void
  * chunk.
  */
 export class OldChunks {
-    private readonly oldness = new Map<string, boolean>();
+    /** Each tile's bytes by its key; see {@link OLDNESS_TILES}. */
+    private readonly oldness = new Map<number, Uint8Array>();
+    private lastTileKey = -1;
+    private lastTile: Uint8Array | undefined;
     private readonly records = new Map<string, BlendingDataSnapshot>();
 
     public constructor(
@@ -200,14 +218,33 @@ export class OldChunks {
 
     /** Whether the stored chunk at a position is old generation. */
     public isOld(chunkX: number, chunkZ: number): boolean {
-        const key = `${chunkX},${chunkZ}`;
-        let old = this.oldness.get(key);
-        if (old === undefined) {
+        const tile = this.tileOf(chunkX >> OLDNESS_TILE_SHIFT, chunkZ >> OLDNESS_TILE_SHIFT);
+        const index = ((chunkX & OLDNESS_TILE_MASK) << OLDNESS_TILE_SHIFT) | (chunkZ & OLDNESS_TILE_MASK);
+        let known = tile[index]!;
+        if (known === UNKNOWN) {
             const generation = this.stored.generationAt(chunkX, chunkZ);
-            old = generation !== undefined && isOldGeneration(generation);
-            remember(this.oldness, key, old, OLDNESS_CACHE_SIZE);
+            known = generation !== undefined && isOldGeneration(generation) ? OLD : NEW;
+            tile[index] = known;
         }
-        return old;
+        return known === OLD;
+    }
+
+    /**
+     * The bytes of one tile, made empty when it is not remembered. The last tile is kept aside,
+     * since a scan asks about runs of positions in one tile; it may already have left the map, and
+     * its answers are still right, as every answer stays right.
+     */
+    private tileOf(tileX: number, tileZ: number): Uint8Array {
+        const key = (tileX + TILE_OFFSET) * (TILE_OFFSET * 2) + (tileZ + TILE_OFFSET);
+        if (key === this.lastTileKey && this.lastTile !== undefined) return this.lastTile;
+        let tile = this.oldness.get(key);
+        if (tile === undefined) {
+            tile = new Uint8Array(1 << (OLDNESS_TILE_SHIFT * 2));
+            remember(this.oldness, key, tile, OLDNESS_TILES);
+        }
+        this.lastTileKey = key;
+        this.lastTile = tile;
+        return tile;
     }
 
     /** Whether any old chunk lies within a square radius of a chunk. */

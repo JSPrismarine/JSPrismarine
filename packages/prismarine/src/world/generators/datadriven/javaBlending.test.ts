@@ -100,6 +100,33 @@ describe('the old chunks of a save', () => {
         expect(reads.terrain).toBe(0);
     });
 
+    it('reads each position once, and finds old chunks on either side of a tile edge', () => {
+        // Tiles are 32 chunks wide, so these sit in four tiles, at negative coordinates too.
+        const { reader, reads } = storedWith([
+            [-33, -1],
+            [31, 32],
+            [-1, 0]
+        ]);
+        const old = new OldChunks(reader, oracle, fallback);
+        expect(old.anyWithin(-40, -40, 3)).toBe(false);
+        expect(reads.generation).toBe(49);
+
+        expect(old.isOld(-33, -1)).toBe(true);
+        expect(old.isOld(-32, -1)).toBe(false);
+        expect(old.isOld(31, 32)).toBe(true);
+        expect(old.isOld(31, 31)).toBe(false);
+        expect(old.isOld(-1, 0)).toBe(true);
+        expect(old.isOld(0, 0)).toBe(false);
+        expect(reads.generation).toBe(55);
+
+        // Asked again across every tile the window touches, nothing is read twice.
+        expect(old.anyWithin(-1, 0, 33)).toBe(true);
+        const afterWindow = reads.generation;
+        expect(old.anyWithin(-1, 0, 33)).toBe(true);
+        expect(old.isOld(-33, -1)).toBe(true);
+        expect(reads.generation).toBe(afterWindow);
+    });
+
     it('calculates each old chunk once against its own neighbors', () => {
         const { reader, reads } = storedWith([
             [-1, 0],
