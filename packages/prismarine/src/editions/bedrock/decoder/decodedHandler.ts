@@ -37,8 +37,8 @@ export const decodedHandler = <P, K extends IntentKind>(
     const lane = laneOfIntents(decoder.intents);
     const { phases } = decoder;
 
-    const decode = (packet: P, { session, log }: SessionContext) => {
-        const produced = decoder.decode(packet, viewOf(session, log));
+    const decode = (packet: P, context: SessionContext) => {
+        const produced = decoder.decode(packet, viewOf(context));
         for (const intent of produced) {
             if (!declared.has(intent.kind)) {
                 throw new PrismarineInputErrors.UndeclaredIntent({ packetName, kind: intent.kind });

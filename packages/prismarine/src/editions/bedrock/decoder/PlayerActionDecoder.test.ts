@@ -9,21 +9,38 @@ import { inputContext } from '../../../testing/handlerContext.test.helper';
 import type { MiningScene } from '../../../testing/miningScene.test-utils';
 import { miningScene, PICKAXE, SELF } from '../../../testing/miningScene.test-utils';
 import { stub } from '../../../testing/stub.test.helper';
-import PlayerActionHandler from './PlayerActionHandler';
+import type { InputContext } from '../../../player/context/HandlerContext';
+import type { Intent } from '../../../input/Intent';
+import { viewOf } from './DecodeView';
+import PlayerActionDecoder, { playerActionIntentsOf } from './PlayerActionDecoder';
 
 type Scene = MiningScene;
 
-/** Applies one action as the input step does: the handler, then what it sent. */
+/** Hands each intent to its built-in handler, as the dispatcher does. */
+const run = (intents: readonly Intent[], context: InputContext): void => {
+    for (const intent of intents) {
+        const result = context.services.intents.handle(intent, context);
+        if (result instanceof Promise) context.step.output(result);
+    }
+};
+
+/** Decodes one action and handles what it means, as the input step does an input's block action. */
+const actNow = (context: InputContext, action: number, position: BlockPosition, face: number): void => {
+    const at = { x: position.getX(), y: position.getY(), z: position.getZ() };
+    run(playerActionIntentsOf(action, at, face, viewOf(context)), context);
+};
+
+/** Applies one action as the input step does: the decoder, the intent handlers, then what they sent. */
 const act = async ({ session, log, config, clock }: Scene, action: number, position: BlockPosition, face: number) => {
     const { context, settled } = inputContext(session, { log, config, tick: clock.tick });
-    new PlayerActionHandler().handleAction(action, position, face, context);
+    actNow(context, action, position, face);
     await settled();
 };
 
 /** Applies one standalone packet as the input step does. */
 const handle = async ({ session, log, config }: Scene, received: PlayerActionPacket) => {
     const { context, settled } = inputContext(session, { log, config });
-    new PlayerActionHandler().handle(received, context);
+    run(new PlayerActionDecoder().decode(received, viewOf(context)), context);
     await settled();
 };
 
@@ -40,8 +57,8 @@ const packet = (runtimeEntityId: bigint, action: PlayerActionType, blockPosition
         blockFace: 0
     });
 
-describe('PlayerActionHandler', () => {
-    describe('handleAction', () => {
+describe('PlayerActionDecoder', () => {
+    describe('playerActionIntentsOf', () => {
         it('breaks the block for a creative player within reach', async () => {
             const scene = miningScene(Gametype.CREATIVE);
             const { broken } = scene;
@@ -91,23 +108,17 @@ describe('PlayerActionHandler', () => {
             const scene = miningScene(Gametype.CREATIVE);
             const { context } = inputContext(scene.session, scene);
 
-            new PlayerActionHandler().handleAction(
-                PlayerActionType.CreativeDestroyBlock,
-                new BlockPosition(1, 2, 0),
-                0,
-                context
-            );
+            actNow(context, PlayerActionType.CreativeDestroyBlock, new BlockPosition(1, 2, 0), 0);
             expect(scene.broken).toEqual([new BlockPosition(1, 2, 0)]);
         });
 
         it('takes a jump, a sneak and a sprint in the handler', () => {
             const scene = miningScene(Gametype.SURVIVAL);
             const { context } = inputContext(scene.session, scene);
-            const handler = new PlayerActionHandler();
 
-            handler.handleAction(PlayerActionType.StartJump, NOWHERE, 0, context);
-            handler.handleAction(PlayerActionType.StartSneaking, NOWHERE, 0, context);
-            handler.handleAction(PlayerActionType.StartSprinting, NOWHERE, 0, context);
+            actNow(context, PlayerActionType.StartJump, NOWHERE, 0);
+            actNow(context, PlayerActionType.StartSneaking, NOWHERE, 0);
+            actNow(context, PlayerActionType.StartSprinting, NOWHERE, 0);
 
             expect(scene.jumps).toEqual([1]);
             expect(scene.components.get('movement.sneaking')).toBe(true);
@@ -175,7 +186,7 @@ describe('PlayerActionHandler', () => {
         });
     });
 
-    describe('handle', () => {
+    describe('decode', () => {
         it('acts on a packet that names the sender', async () => {
             const scene = miningScene(Gametype.CREATIVE);
             const { flying, logged } = scene;
@@ -408,12 +419,14 @@ describe('PlayerActionHandler', () => {
             expect(hit).toEqual([]);
         });
 
-        it('starts no cracks in creative, where a block breaks at once', async () => {
+        it('breaks the block on a creative start, and starts no cracks', async () => {
+            // The pinned server of protocol 2225 breaks the block for a start in the input (#4038).
             const scene = serverTimed(Gametype.CREATIVE);
-            const { cracking, state } = scene;
+            const { broken, cracking, state } = scene;
 
             await act(scene, PlayerActionType.StartDestroyBlock, near(2), 1);
 
+            expect(broken).toEqual([near(2)]);
             expect(cracking).toEqual([]);
             expect(state.mining).toBeNull();
         });
@@ -465,6 +478,17 @@ describe('PlayerActionHandler', () => {
             expect(strikers).toEqual([player]);
             expect(cracking).toEqual(['event 2,1,0']);
             expect(state.mining).toBeNull();
+        });
+
+        it('breaks the block on a creative start', async () => {
+            const scene = miningScene(Gametype.CREATIVE);
+            const { broken, hit, cracking } = scene;
+
+            await act(scene, PlayerActionType.StartDestroyBlock, near(2), 1);
+
+            expect(broken).toEqual([near(2)]);
+            expect(hit).toEqual([]);
+            expect(cracking).toEqual([]);
         });
 
         it('breaks nothing on a predicted break, which only a server-timed client sends', async () => {

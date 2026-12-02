@@ -63,9 +63,11 @@ Progress:
   - Requests a Java client makes some other way or not at all, which wait for the feature behind
     them: map data and locked copies (Java is sent a map's data unasked), riding links, the
     lodestone database and a difficulty change from the settings menu.
-  - The handlers that wrap Bedrock's protocol around an intent: `PlayerAuthInput`, `PlayerAction`,
+  - The handlers that wrap Bedrock's protocol around an intent: `PlayerAuthInput`,
     `InventoryTransaction` and `ModalFormResponse`, and `ItemStackRequest`, which
     waits for its own slice beside Java's `Container Click`.
+  - `PlayerAction` became a decoder later, and `PlayerAuthInput` decodes its block actions
+    through the same function.
 - Slice 4.1, the player's own state: merged in [#3871](https://github.com/JSPrismarine/JSPrismarine/pull/3871). `showAttributes`, `showMotion`,
   `showActorData`, `showRespawned` and `showGameRules` are presenter calls, and `showDeath`
   carries where the player comes back, so Bedrock's presenter sends the death screen's `Respawn`

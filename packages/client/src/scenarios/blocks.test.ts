@@ -12,7 +12,7 @@
  */
 import { LevelSoundEventName } from '@jsprismarine/minecraft';
 import BlockRuntimeIds from '@jsprismarine/prismarine/block/state/BlockRuntimeIds';
-import { PlayerActionType, PlayerAuthInputData, UpdateBlockPacket } from '@jsprismarine/protocol';
+import { PlayerActionPacket, PlayerActionType, PlayerAuthInputData, UpdateBlockPacket } from '@jsprismarine/protocol';
 import LevelSoundEventPacket from '@jsprismarine/protocol/bedrock/packet/LevelSoundEventPacket';
 import SetActorDataPacket from '@jsprismarine/protocol/bedrock/packet/SetActorDataPacket';
 import { ActorFlags } from '@jsprismarine/minecraft/ActorFlags';
@@ -429,7 +429,30 @@ describe('creative-break-container', { tags: ['real-data'] }, () => {
         await jsp.command(`replaceitem block ${chest.x} ${chest.y} ${chest.z} slot.container 0 minecraft:stick 3`);
         const before = player.world.actorsOfType('minecraft:item').length;
 
-        await blockActions(player, chest)(PlayerActionType.CreativeDestroyBlock);
+        // The pinned server of protocol 2225 disconnects a client that puts the creative break in
+        // the input's block actions (#4038). JSPrismarine drops the input, and the chest stands.
+        const act = blockActions(player, chest);
+        await act(PlayerActionType.CreativeDestroyBlock);
+        await jsp.tick(2);
+        expect(serverBlockName(chest)).toBe('minecraft:chest');
+
+        // What a creative client sends: the start in the input, which breaks the block, and the
+        // creative break in a standalone packet on the next tick, which finds it gone.
+        await act(PlayerActionType.StartDestroyBlock);
+        await jsp.until(
+            () => serverBlockName(chest) === 'minecraft:air',
+            'the start in the input never broke the chest'
+        );
+        const position = new BlockPos(chest.x, chest.y, chest.z);
+        await player.client.getSession().send(
+            new PlayerActionPacket({
+                runtimeEntityId: player.client.getStartGame()?.runtimeEntityId ?? 0n,
+                action: PlayerActionType.CreativeDestroyBlock,
+                blockPosition: position,
+                resultPosition: position,
+                blockFace: 1
+            })
+        );
         await jsp.until(
             () => player.world.actorsOfType('minecraft:item').length > before,
             'breaking the chest in creative never showed what it held'

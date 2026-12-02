@@ -14,7 +14,7 @@ import StructureBlockUpdateDecoder from './StructureBlockUpdateDecoder';
 
 /** A packet decoded and its intents run, as the dispatcher wraps a decoder. */
 const run = (packet: StructureBlockUpdatePacket, context: SessionContext): void => {
-    for (const intent of new StructureBlockUpdateDecoder().decode(packet, viewOf(context.session, context.log)))
+    for (const intent of new StructureBlockUpdateDecoder().decode(packet, viewOf(context)))
         new EditStructureBlockHandler().handle(intent, context);
 };
 

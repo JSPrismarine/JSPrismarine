@@ -19,7 +19,8 @@ import ItemStackRequestHandler from './ItemStackRequestHandler';
 import PlayerInputModeChangeEvent from '../../../events/player/PlayerInputModeChangeEvent';
 import type PlayerSession from '../../../player/PlayerSession';
 import type { InputContext } from '../../../player/context/HandlerContext';
-import PlayerActionHandler, { MOVEMENT_INTENTS_OF } from './PlayerActionHandler';
+import { MOVEMENT_INTENTS_OF, playerActionIntentsOf } from '../decoder/PlayerActionDecoder';
+import { viewOf } from '../decoder/DecodeView';
 import type { Intent } from '../../../input/Intent';
 import type { InputLaneHandler } from '../../../player/context/SessionHandler';
 import { recordPlayerInput } from '../../../scripting/entities/playerInputs';
@@ -41,8 +42,10 @@ const FLAG_ACTIONS: ReadonlyArray<readonly [PlayerAuthInputData, PlayerActionTyp
 /**
  * The actions `Player Block Actions` may carry.
  *
- * Block actions the server handles from `PlayerAuthInput`. The client can send a creative
- * break here as well as in its standalone `PlayerActionPacket`.
+ * A creative break is not one of them. A creative client's `StartDestroyBlock` here is the break,
+ * and its `CreativeDestroyBlock` comes in a standalone `PlayerActionPacket`. The pinned server of
+ * protocol 2225 disconnects a client that puts `CreativeDestroyBlock` in the input (#4038), and
+ * this drops the input.
  */
 const BLOCK_ACTIONS: ReadonlySet<number> = new Set([
     PlayerActionType.StartDestroyBlock,
@@ -50,8 +53,7 @@ const BLOCK_ACTIONS: ReadonlySet<number> = new Set([
     PlayerActionType.StopDestroyBlock,
     PlayerActionType.CrackBlock,
     PlayerActionType.PredictDestroyBlock,
-    PlayerActionType.ContinueDestroyBlock,
-    PlayerActionType.CreativeDestroyBlock
+    PlayerActionType.ContinueDestroyBlock
 ]);
 
 /** The input mode each player's last input reported: touch, mouse or gamepad, which only Bedrock has. */
@@ -117,7 +119,7 @@ export const rejectionReason = (input: ReturnType<typeof playerAuthInputFromProt
  * server's whole knowledge of where a player is. It carries three more things when the tick
  * had them (block actions, an item use, an inventory request), and each of those has a
  * handler of its own already, written for the packet the same thing arrives in on its own.
- * Nothing is handled twice: the actions go to `PlayerActionHandler`, the transaction to
+ * Nothing is handled twice: the actions decode as `PlayerActionDecoder` decodes them, the transaction to
  * `InventoryTransactionHandler` and the request to `ItemStackRequestHandler`, each wrapped
  * in the packet that handler expects.
  *
@@ -138,7 +140,6 @@ export default class PlayerAuthInputHandler implements InputLaneHandler<PlayerAu
     public readonly phases = ['play'] as const;
     public readonly lane = 'input';
 
-    private readonly actions = new PlayerActionHandler();
     private readonly transactions = new InventoryTransactionHandler();
     private readonly requests = new ItemStackRequestHandler();
 
@@ -201,8 +202,10 @@ export default class PlayerAuthInputHandler implements InputLaneHandler<PlayerAu
             input.blockActions !== null &&
             this.flagged(input, PlayerAuthInputData.PERFORM_BLOCK_ACTIONS, 'Player Block Actions', context)
         ) {
+            const view = viewOf(context);
             for (const { action, position, face } of input.blockActions) {
-                this.actions.handleAction(action, position, face, context);
+                const at = { x: position.getX(), y: position.getY(), z: position.getZ() };
+                for (const intent of playerActionIntentsOf(action, at, face, view)) run(intent);
             }
         }
 

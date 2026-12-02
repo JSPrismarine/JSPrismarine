@@ -9,6 +9,8 @@ export interface ViewParts {
     readonly runtimeId?: bigint;
     readonly name?: string;
     readonly gamemode?: Gametype;
+    /** Whether the server times block breaks; it does not unless a test says so. */
+    readonly serverTimedBreaking?: boolean;
     /** The runtime ids the sender has been shown, beside its own. */
     readonly tracked?: readonly bigint[];
 }
@@ -32,6 +34,7 @@ export const decodeView = (parts: ViewParts = {}) => {
         runtimeId,
         name: parts.name ?? 'tester',
         gamemode: parts.gamemode ?? Gametype.SURVIVAL,
+        serverTimedBreaking: parts.serverTimedBreaking ?? false,
         tracks: (id) => tracked.has(id)
     };
     return { view, logged };

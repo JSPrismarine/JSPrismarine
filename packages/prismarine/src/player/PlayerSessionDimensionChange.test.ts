@@ -369,7 +369,7 @@ describe('PlayerSession.changeWorld', () => {
         { session, server }: Pick<ReturnType<typeof fakePlayer>, 'session' | 'server'>
     ) => {
         const { context, settled } = inputContext(session, { log: server.getLogger() });
-        for (const intent of new ServerboundLoadingScreenDecoder().decode(packet, viewOf(session, context.log))) {
+        for (const intent of new ServerboundLoadingScreenDecoder().decode(packet, viewOf(context))) {
             if (intent.kind === 'openLoadingScreen') new OpenLoadingScreenHandler().handle(intent, context);
             else new CloseLoadingScreenHandler().handle(intent, context);
         }

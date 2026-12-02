@@ -286,7 +286,7 @@ export class PlayerSystems {
 
     /**
      * Sets the block a store player is mining, whose cracks the systems animate every tick until
-     * it breaks or the player stops. The start of the cracks is the caller's: `PlayerActionHandler`
+     * it breaks or the player stops. The start of the cracks is the caller's: `MineBlockHandler`
      * sends it through `World.startBlockCracking`.
      *
      * @param entity - The player.
