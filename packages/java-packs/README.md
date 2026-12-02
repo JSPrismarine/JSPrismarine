@@ -75,7 +75,8 @@ addon, with every addon's translations, in one more pack with
 `@jsprismarine/java-packs/usage` says whether an addon's converted pack changes what a Java client
 shows: it replaces a vanilla texture or the font, or holds a texture in `drawn`, which
 `texturesDrawnBy(files)` reads from the content pack's models. A pack that does none of these can be
-left out. That pack's models name
+left out, and so can a content pack for which `drawsCustomContent(files)` is false: one that holds
+translations and no model, item definition or block states. That pack's models name
 the textures the addons' packs hold, which Java resolves across every pack it has loaded, and
 `javaTexturesOf(stack)` names those textures from the packs' file names alone, as the conversion
 names them.
