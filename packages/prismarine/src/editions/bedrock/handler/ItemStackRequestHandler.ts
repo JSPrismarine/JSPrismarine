@@ -55,13 +55,12 @@ import {
 } from '../../../enchantment/grindstone';
 import {
     takeAnvilResult,
-    takeEnchantOption,
+    takeEnchantRow,
     WORKSTATION_ITEM,
-    WORKSTATION_MATERIAL,
-    workstationContainerId,
-    workstationSlotOf
-} from './workstation';
-import type { WorkstationPlayer } from './workstation';
+    WORKSTATION_MATERIAL
+} from '../../../inventory/workstationTakes';
+import type { WorkstationPlayer } from '../../../inventory/workstationTakes';
+import { workstationContainerId, workstationSlotOf } from '../workstationContainers';
 import PlayerCraftEvent from '../../../events/player/PlayerCraftEvent';
 
 /**
@@ -760,10 +759,12 @@ export default class ItemStackRequestHandler implements InputLaneHandler<ItemSta
                         // recipe with net id 1 exists and an enchant option with net id 1 is
                         // not it.
                         if (open?.screen === WindowTypes.ENCHANTMENT) {
-                            const enchanted = takeEnchantOption(
+                            // One-based, counting within the rows the player was offered:
+                            // the `enchantNetId` `enchantOptionsOf` gave each.
+                            const enchanted = takeEnchantRow(
                                 player,
                                 open,
-                                action.recipeNetId ?? 0,
+                                (action.recipeNetId ?? 0) - 1,
                                 services.content.enchantments,
                                 context.session.getPlayer().gamemode === Gametype.CREATIVE
                             );

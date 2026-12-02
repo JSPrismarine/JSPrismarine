@@ -1,8 +1,8 @@
 /**
  * Which slot of a block's own inventory each `Container Name` on an `ItemStackRequest` points at.
  *
- * `network/handler/workstation.ts` answers the same question for the enchanting table and the
- * anvil, whose two slots belong to the player rather than to the block. This module answers it
+ * `editions/bedrock/workstationContainers.ts` answers the same question for the enchanting table
+ * and the anvil, whose two slots belong to the player rather than to the block. This module answers it
  * for the blocks that store something: a chest's 27 slots, a furnace's input, fuel and output,
  * a brewing stand's three bottles and its ingredient and fuel.
  *
