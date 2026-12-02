@@ -12,6 +12,7 @@ const schemaFiles = [
     ['PermissionsFile', 'permissions.schema.json'],
     ['OpsFile', 'ops.schema.json'],
     ['BannedPlayersFile', 'banned-players.schema.json'],
+    ['UserCacheFile', 'usercache.schema.json'],
     ['WorldPlayerData', 'player-data.schema.json']
 ];
 
@@ -26,7 +27,7 @@ const SCHEMA_PROPERTY = {
  *
  * One generator serves every schema. Building it compiles the TypeScript program behind
  * `JsonConfigTypes`, which reaches most of this package, and a generator per schema compiled it
- * once for each of the five.
+ * once for each of them.
  */
 function generateSchemas() {
     mkdirSync(schemaDirectory, { recursive: true });

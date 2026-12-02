@@ -49,6 +49,7 @@ import { allowListModule } from './modules/allowList';
 import { bansModule } from './modules/bans';
 import { managementModule } from './modules/management';
 import { accountLinksModule } from './modules/accountLinks';
+import { userCacheModule } from './modules/userCache';
 import { commandsModule, loadFunctionsModule } from './modules/commands';
 import { contentModule } from './modules/content';
 import { packetHandlersModule } from './modules/packetHandlers';
@@ -541,6 +542,7 @@ export default class Server {
         kernel.register(bansModule(this));
         kernel.register(allowListModule(this));
         kernel.register(accountLinksModule(this));
+        kernel.register(userCacheModule(this));
         kernel.register(socialModule(this));
         kernel.register(tickerModule(this.ticker));
         kernel.register(networkModule(this.networking));

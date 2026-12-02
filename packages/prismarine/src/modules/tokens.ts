@@ -13,6 +13,7 @@ import type WorldManager from '../world/WorldManager';
 import type { Networking } from './network';
 import type { Ticker } from './ticker';
 import type { AccountLinks } from '../identity/AccountLinks';
+import type { UserCache } from '../identity/UserCache';
 
 /** Where the current content build is read from; the build itself is replaced on every start. */
 export interface ContentSource {
@@ -31,6 +32,11 @@ export const bansToken = createToken<BanManager>('prismarine:bans');
 
 /** The server's account links. */
 export const accountLinksToken = createToken<AccountLinks>('prismarine:account-links');
+/**
+ * The accounts that have joined, by the name each last joined with, provided by the
+ * `prismarine:user-cache` module.
+ */
+export const userCacheToken = createToken<UserCache>('prismarine:user-cache');
 /** Operator status and permission grants, provided by the `prismarine:permissions` module. */
 export const permissionsToken = createToken<PermissionManager>('prismarine:permissions');
 /** The chat forwarder, provided by the `prismarine:social` module. */

@@ -4,26 +4,30 @@ import { KernelEventBus } from '@jsprismarine/kernel';
 
 import type { ServerEvents } from '../events/ServerEvents';
 import { AccountLinks } from '../identity/AccountLinks';
-import { accountLinksToken } from '../modules/tokens';
+import { UserCache } from '../identity/UserCache';
+import { accountLinksToken, userCacheToken } from '../modules/tokens';
 import { stub } from './stub.test.helper';
 
 /**
- * A kernel double whose only parts are its event bus and the account links, for a server double
- * whose code raises the server's events.
+ * A kernel double whose only parts are its event bus, the account links and the user cache, for a
+ * server double whose code raises the server's events.
  * @param events - The bus, a fresh one by default. Pass one to listen on it.
  * @param links - The account links, by default none with linking off, so a login plays as the
  *   account it logged in with.
+ * @param users - The user cache, by default an empty one that keeps nothing between tests.
  * @returns The kernel double.
  */
 export const testKernel = (
     events = new KernelEventBus<ServerEvents>(),
-    links = new AccountLinks({ load: async () => [], save: async () => {} }, () => false)
+    links = new AccountLinks({ load: async () => [], save: async () => {} }, () => false),
+    users = new UserCache({ load: async () => [], save: async () => {} })
 ): Kernel<ServerEvents> => {
     return stub<Kernel<ServerEvents>>({
         events,
         get: <T>(token: ServiceToken<T>): T => {
-            // The token's type parameter is erased at run time; the identity check is what ties it to `links`.
+            // The token's type parameter is erased at run time; the identity check is what ties it to `links` and `users`.
             if (token === accountLinksToken) return links as T;
+            if (token === userCacheToken) return users as T;
             throw new KernelErrors.ServiceNotProvidedYet({ id: token.id });
         }
     });
