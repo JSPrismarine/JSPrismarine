@@ -13,9 +13,10 @@
  * range is open ended - every storage screen - declares no count and takes the block's own slot
  * count instead.
  *
- * The block slot numbering is Bedrock's own, because that is what the `Items` list in the block
- * entity is written in and what a vanilla tool reads back: a furnace is input, fuel, output, and
- * a brewing stand is three bottles, then the ingredient, then the fuel.
+ * The block slot numbering is the block's own, which `OpenContainerSlots` reads and writes: a
+ * furnace is input, fuel, output, and a brewing stand is three bottles, then the ingredient, then
+ * the fuel. The client numbers a brewing stand's slots another way, the ingredient first and the
+ * bottles after it, so a run can start at a client slot other than its block slot.
  */
 import { ContainerUiId, WindowTypes } from '@jsprismarine/minecraft';
 
@@ -33,6 +34,8 @@ interface SlotSegment {
     readonly first: number;
     /** How many slots are in the run, or undefined for "the rest of the block's slots". */
     readonly count?: number;
+    /** The slot the client numbers the run's first slot by, when it is not {@link first}. */
+    readonly wire?: number;
 }
 
 /** The container names a plain storage screen answers to, in the order a response prefers. */
@@ -59,13 +62,16 @@ const SEGMENTS: Partial<Record<WindowTypes, readonly SlotSegment[]>> = {
     [WindowTypes.DROPPER]: STORAGE,
     [WindowTypes.HOPPER]: STORAGE,
     [WindowTypes.DECORATED_POT]: STORAGE,
-    [WindowTypes.CRAFTER]: [{ containers: [ContainerUiId.CRAFTER_LEVEL_ENTITY_CONTAINER], first: 0 }],
+    // A crafter's screen names its grid as a storage block's, not under a crafter's own name.
+    // @bdsSee crafter-disabled-slot
+    [WindowTypes.CRAFTER]: [{ containers: [ContainerUiId.LEVEL_ENTITY_CONTAINER], first: 0 }],
     [WindowTypes.FURNACE]: furnace(ContainerUiId.FURNACE_INGREDIENT_CONTAINER),
     [WindowTypes.BLAST_FURNACE]: furnace(ContainerUiId.BLAST_FURNACE_INGREDIENT_CONTAINER),
     [WindowTypes.SMOKER]: furnace(ContainerUiId.SMOKER_INGREDIENT_CONTAINER),
+    // The client numbers the ingredient 0 and the bottles 1 to 3. @bdsSee brewing-stand-slots
     [WindowTypes.BREWING_STAND]: [
-        { containers: [ContainerUiId.BREWING_STAND_RESULT_CONTAINER], first: 0, count: 3 },
-        { containers: [ContainerUiId.BREWING_STAND_INPUT_CONTAINER], first: 3, count: 1 },
+        { containers: [ContainerUiId.BREWING_STAND_RESULT_CONTAINER], first: 0, count: 3, wire: 1 },
+        { containers: [ContainerUiId.BREWING_STAND_INPUT_CONTAINER], first: 3, count: 1, wire: 0 },
         { containers: [ContainerUiId.BREWING_STAND_FUEL_CONTAINER], first: 4, count: 1 }
     ]
 };
@@ -91,7 +97,7 @@ export const screenStoresSlots = (screen: WindowTypes): boolean => SEGMENTS[scre
  *
  * @param screen - The `Container Type` the client has open.
  * @param containerId - The `Container Name` off the request.
- * @param slotId - The slot index in the block inventory, as the client numbers it.
+ * @param slotId - The slot, as the client numbers it.
  * @param size - How many slots the block has, which bounds an open-ended segment.
  */
 export const blockSlotOf = (screen: WindowTypes, containerId: number, slotId: number, size: number): number | null => {
@@ -102,9 +108,10 @@ export const blockSlotOf = (screen: WindowTypes, containerId: number, slotId: nu
     for (const segment of segments) {
         if (!segment.containers.includes(containerId)) continue;
 
-        const slot = slotId;
+        const wire = segment.wire ?? segment.first;
+        const slot = segment.first + slotId - wire;
         const end = segment.count === undefined ? size : Math.min(size, segment.first + segment.count);
-        return slot >= segment.first && slot < end && slot < size ? slot : null;
+        return slotId >= wire && slot < end ? slot : null;
     }
 
     return null;
@@ -120,14 +127,26 @@ export const blockSlotName = (screen: WindowTypes, slot: number): { containerId:
 
         // The first name of the run: a response has to pick one, and `LEVEL_ENTITY_CONTAINER`
         // is the one every storage screen answers to. Slot indices stay absolute within the
-        // block inventory, even when a screen gives each run its own container name.
+        // screen, even when it gives each run its own container name.
         return {
             containerId: segment.containers[0] ?? ContainerUiId.LEVEL_ENTITY_CONTAINER,
-            slotId: slot
+            slotId: (segment.wire ?? segment.first) + slot - segment.first
         };
     }
 
     return { containerId: ContainerUiId.LEVEL_ENTITY_CONTAINER, slotId: slot };
+};
+
+/**
+ * A block's slots in the order the client numbers them, for showing them all at once: the block's
+ * own order, but for a brewing stand's, whose ingredient comes first.
+ * @param screen - The screen the block's slots are shown in.
+ * @param slots - The block's slots, in its own order.
+ */
+export const clientSlotOrder = <T>(screen: WindowTypes, slots: readonly T[]): T[] => {
+    const ordered = [...slots];
+    for (const [slot, held] of slots.entries()) ordered[blockSlotName(screen, slot).slotId] = held;
+    return ordered;
 };
 
 /** Whether a slot of a screen refuses anything a player tries to put in it. */
