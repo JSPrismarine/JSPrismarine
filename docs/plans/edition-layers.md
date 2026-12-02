@@ -244,9 +244,15 @@ Progress:
   contents off its `minecraft:bundle_contents` component and names the stack a right click takes
   out: the picked one, or the newest. The pick lasts on a stack in the player's own slots and in a
   screen's inputs; a block's slots are read from its record each time, so a pick there is lost.
-  Bedrock has no packet for a pick. Putting stacks into a bundle and taking them out on a click,
-  and a Java slot carrying a bundle's contents, are still missing
-  ([#3769](https://github.com/JSPrismarine/JSPrismarine/issues/3769)).
+  Bedrock has no packet for a pick.
+- Bundles, clicks and contents: under review. A left or right click with a bundle on a stack, or
+  with a stack on a bundle, moves stacks in or out of the bundle as vanilla's `BundleItem`
+  overrides do (`inventory/bundleClicks.ts`), by the weights `BundleEdit` keeps, and plays the
+  bundle's sounds. A Java slot carries a bundle's stacks as `minecraft:bundle_contents`, both ways.
+  Still missing ([#3769](https://github.com/JSPrismarine/JSPrismarine/issues/3769)): holding use
+  with a bundle in the air to drop what it holds, which needs an item use that ticks; and a Bedrock
+  client's bundle, which keeps its stacks in a dynamic container named by the bundle's id. The
+  server sends no such container, and `ItemStackRequestHandler` refuses a move that names one.
 
 ## Problem
 

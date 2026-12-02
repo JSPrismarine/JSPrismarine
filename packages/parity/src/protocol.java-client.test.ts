@@ -1445,13 +1445,32 @@ const BEHAVIORS: readonly Behavior[] = [
     {
         id: 'bundles',
         area: 'containers',
-        java: 'A client chooses the stack a bundle gives out.',
+        java: 'A client is shown what a bundle holds and chooses the stack it gives out.',
         needs: [
             decoded(
                 SelectBundleItem,
                 'pick a stack in a bundle',
                 { slot: 36, index: 2 },
                 { kind: 'selectBundleItem', slot: 36, index: 2 }
+            ),
+            shown(
+                'play/clientbound/container_set_slot',
+                'a bundle and what it holds',
+                (presenter) =>
+                    presenter.showOwnSlot('inventory', 0, {
+                        name: 'minecraft:bundle',
+                        count: 1,
+                        bundle: [
+                            { name: 'minecraft:diamond', count: 5 },
+                            { name: 'minecraft:stick', count: 2 }
+                        ]
+                    }),
+                (payload) => {
+                    const item = isRecord(payload) ? payload.item : undefined;
+                    const components = isRecord(item) ? item.components : undefined;
+                    const held = isRecord(components) ? components['minecraft:bundle_contents'] : undefined;
+                    return Array.isArray(held) && held.length === 2;
+                }
             )
         ]
     },
