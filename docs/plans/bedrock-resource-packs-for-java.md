@@ -111,9 +111,11 @@ pack is offered only when it changes what a Java client shows: a vanilla texture
 replaced, or a texture the content pack's models draw. The rest stay converted in the cache and are
 left out of the offer, and so is the content pack when no custom item or block draws with it
 (2026-12-02): translations alone are not worth a download, such as the block names of an addon whose
-blocks all show as vanilla light. A script message that names a key only such an addon holds
-shows the key to Java players until the server fills in the text
-([#4102](https://github.com/JSPrismarine/JSPrismarine/issues/4102)).
+blocks all show as vanilla light. A chat line, title or boss bar that names an addon's key carries
+the addon's English text as the text component's `fallback`, which a client without the key shows
+([#4102](https://github.com/JSPrismarine/JSPrismarine/issues/4102)). Text in each player's own
+language, and the other surfaces and Bedrock's own keys, are
+[#4109](https://github.com/JSPrismarine/JSPrismarine/issues/4109).
 
 `java-resource-pack-merge` in `config.json` merges addons into one Java pack, for a server whose
 owner would rather show players one pack than twenty. It is a list of merges, each of which names

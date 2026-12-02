@@ -310,7 +310,8 @@ export const javaPlayersOf = (
                             columns,
                             server.getJavaCustomItems(),
                             chat,
-                            (uuid) => chatSessions.get(uuid)
+                            (uuid) => chatSessions.get(uuid),
+                            (key) => server.getJavaResourcePacks().addonTextOf(key)
                         ))
                 });
                 if (session === null) return undefined;

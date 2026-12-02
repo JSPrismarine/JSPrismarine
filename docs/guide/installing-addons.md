@@ -344,7 +344,11 @@ pack's retextured vanilla blocks and items applied to Java's own, their animatio
 ship as Ogg Vorbis and the glyph fonts. An addon whose pack changes nothing a Java client shows,
 one that retextures nothing of Java's, draws no font and holds no texture a custom item or block
 draws, gets no pack of its own, and the console says so; its translations still arrive in the
-content pack when that pack is offered. [`@jsprismarine/java-packs`](../../packages/java-packs/README.md) lists what converts and
+content pack when that pack is offered. A chat line, title or boss bar that names one of an
+addon's translation keys carries the addon's English text too, which a Java player without the key
+sees instead; text in each player's own language is
+[#4109](https://github.com/JSPrismarine/JSPrismarine/issues/4109).
+[`@jsprismarine/java-packs`](../../packages/java-packs/README.md) lists what converts and
 what it leaves out, and the console names what each pack lost.
 
 An addon's custom items reach Java players too. Each one is sent as paper, or as a bow or a
