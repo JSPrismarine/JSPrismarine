@@ -116,6 +116,8 @@ export interface MergedChunkTaskInput extends ChunkTaskInput {
     readonly own?: PackedRegionChunkPatch;
     /** The patches its neighbors' passes wrote into it, in `FEATURE_PATCH_ORDER`. */
     readonly inbound: readonly PackedRegionChunkPatch[];
+    /** How many of {@link inbound} go in before {@link own}; see `MergeInputs.inboundBeforeOwn`. */
+    readonly inboundBeforeOwn: number;
     readonly translation: PaletteTranslation;
 }
 
@@ -265,6 +267,8 @@ const isMergedChunkInput = (value: unknown): value is MergedChunkTaskInput =>
     'inbound' in value &&
     Array.isArray(value.inbound) &&
     value.inbound.every(isPackedPatch) &&
+    'inboundBeforeOwn' in value &&
+    typeof value.inboundBeforeOwn === 'number' &&
     'translation' in value &&
     isPaletteTranslation(value.translation);
 

@@ -49,9 +49,14 @@ threads in a transfer list for 18 microseconds rather than being cloned.
 **A feature patch, merged in a fixed order.** A chunk's feature pass reads its own live proto
 chunk and the `terrain`-status snapshot of its eight neighbors, and every write that lands
 outside its own chunk is recorded as a patch rather than applied to the neighbor. A chunk's
-final blocks are its terrain, then its own feature writes, then the eight inbound patches applied
-in a fixed neighbor order. A chunk may only reach `full` once it and all eight neighbors have
-passed `features`, which is Java's rule and is what makes a tree whole across a border.
+final blocks are its terrain with the nine passes' writes laid over it as if the world decorated
+its chunks in one order, north to south and west to east along a row: the neighbors before the
+chunk, its own writes, then the neighbors after it. Every chunk of a border agrees on that order,
+so the tree that grew second wins on both sides. Each pass decorated against bare terrain, so a
+later write yields to a block an earlier pass placed unless a tree could grow through it, Java's
+`TreeFeature.validTreePos`: a neighbor's leaves go around a trunk, never through it. A chunk may
+only reach `full` once it and all eight neighbors have passed `features`, which is Java's rule and
+is what makes a tree whole across a border.
 
 One exception to the inbound order: a block a structure piece wrote is kept against an inbound
 patch. A neighbor decorated against this chunk's bare terrain and never saw the pieces, so its ore
@@ -311,8 +316,8 @@ under the generation packages, and ordered data uses `Map` rather than a plain o
 its own chunk. `features` writes radius 1, and its writes outside its own chunk are recorded as a
 patch rather than applied, so two feature passes that overlap never race. Each produces an
 independent patch, and the owning holder merges them. The merge order is fixed by position, the
-chunk's own writes first and then the eight inbound patches in a fixed neighbor order, so the
-merged result is a function of position alone.
+nine passes in north-to-south, west-to-east order with the chunk's own among them, so the merged
+result is a function of position alone.
 
 **5. Float arithmetic is identical across isolates.** Measured: transcendentals, `a*b+c` without
 FMA contraction, object, `Map` and `Set` iteration order and `Array.prototype.sort` were

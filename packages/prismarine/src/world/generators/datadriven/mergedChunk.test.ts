@@ -2,8 +2,16 @@ import { serialize, deserialize } from 'node:v8';
 
 import { describe, expect, it } from 'vitest';
 
-import type { RegionBlock } from './GenerationRegion';
-import { isMergedChunkParts, isPaletteTranslation, translatePalette, translateSlots } from './mergedChunk';
+import type { RegionBlock, RegionChunkPatch } from './GenerationRegion';
+import { GenerationRegion } from './GenerationRegion';
+import { createJavaBlockOracle } from './javaBlockOracle';
+import {
+    isMergedChunkParts,
+    isPaletteTranslation,
+    mergeFeatureWrites,
+    translatePalette,
+    translateSlots
+} from './mergedChunk';
 
 const AIR: RegionBlock = { java: { name: 'minecraft:air', properties: {} } };
 const STONE: RegionBlock = { java: { name: 'minecraft:stone', properties: {} } };
@@ -62,5 +70,63 @@ describe('the palette translation a merge task carries', () => {
 
         expect(isMergedChunkParts(deserialize(serialize(parts)))).toBe(true);
         expect(isMergedChunkParts({ ...parts, fluidTicks: undefined })).toBe(false);
+    });
+});
+
+describe('the order a merge lays feature writes in', () => {
+    const OAK_LEAVES = { name: 'minecraft:oak_leaves', properties: {} };
+    const BIRCH_LEAVES = { name: 'minecraft:birch_leaves', properties: {} };
+    const OAK_LOG = { name: 'minecraft:oak_log', properties: { axis: 'y' } };
+    const blocks = createJavaBlockOracle(
+        new Map([
+            ['minecraft:leaves', { values: ['minecraft:oak_leaves', 'minecraft:birch_leaves'] }],
+            ['minecraft:replaceable_by_trees', { values: ['#minecraft:leaves'] }]
+        ])
+    );
+    const options = (chunkX: number, radius: number) => ({
+        chunkX,
+        chunkZ: 0,
+        minY: -64,
+        height: 384,
+        radius,
+        seaLevel: 63,
+        seed: 1n,
+        blocks,
+        biomeAt: () => 'minecraft:plains'
+    });
+
+    /** One chunk's feature pass over its three by three view, split into the patches it hands out. */
+    const pass = (chunkX: number, write: (region: GenerationRegion) => void): Map<number, RegionChunkPatch> => {
+        const region = new GenerationRegion(options(chunkX, 1));
+        region.beginWriteTracking();
+        write(region);
+        return new Map(region.takeTrackedPatches().map((patch) => [patch.chunkX, patch]));
+    };
+
+    // An oak in chunk 0 and a birch in chunk 1 whose canopies cross the border at x = 15 and 16.
+    const oak = pass(0, (region) => {
+        region.write(14, 70, 4, OAK_LOG);
+        for (const x of [15, 16]) region.write(x, 70, 4, OAK_LEAVES);
+    });
+    const birch = pass(1, (region) => {
+        region.write(17, 70, 4, OAK_LOG);
+        for (const x of [14, 15, 16]) region.write(x, 70, 4, BIRCH_LEAVES);
+    });
+
+    const merged = (chunkX: number, inputs: Parameters<typeof mergeFeatureWrites>[1]): GenerationRegion => {
+        const final = new GenerationRegion(options(chunkX, 0));
+        mergeFeatureWrites(final, inputs);
+        return final;
+    };
+
+    it('lets the tree that decorated second win on both sides of the border', () => {
+        // Chunk 1 is east of chunk 0, so it decorates after it in the merge's one order.
+        const west = merged(0, { own: oak.get(0), inbound: [birch.get(0)!], inboundBeforeOwn: 0 });
+        const east = merged(1, { own: birch.get(1), inbound: [oak.get(1)!], inboundBeforeOwn: 1 });
+
+        expect(west.stateAt(15, 70, 4)).toEqual(BIRCH_LEAVES);
+        expect(east.stateAt(16, 70, 4)).toEqual(BIRCH_LEAVES);
+        // Neither canopy cuts the other tree's trunk.
+        expect(west.stateAt(14, 70, 4)).toEqual(OAK_LOG);
     });
 });

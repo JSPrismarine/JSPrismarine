@@ -138,8 +138,9 @@ shuffled, one at a time or all sixteen at once.
 running at once could land on the same block. Nothing writes through. A feature's writes into its
 own chunk apply as they happen, so features inside a chunk still see each other the way Java's do;
 a write that lands in a neighbor is recorded and handed to that neighbor's `InboundFeaturePatches`.
-The neighbor applies its own post-`features` state first and the patches after it, in
-`FEATURE_PATCH_ORDER`.
+`FEATURE_PATCH_ORDER` lists the eight neighbors north to south and west to east, so a chunk's own
+writes belong between `(-1, 0)` and `(1, 0)`; `inMergeOrder` returns the patches in that order and
+the caller places its own writes among them.
 
 ```ts
 inbound.receive(-1, 0, patchFromTheWest);

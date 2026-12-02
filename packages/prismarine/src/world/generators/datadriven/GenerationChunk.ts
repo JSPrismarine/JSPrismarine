@@ -20,10 +20,15 @@ import { PrismarineGenerationErrors } from '@jsprismarine/errors/prismarine/gene
  * the tile, or on the thread that asked when there is none.
  */
 export interface MergeInputs {
-    /** The chunk's own feature writes, applied first; undefined when its pass wrote nothing into itself. */
+    /** The chunk's own feature writes; undefined when its pass wrote nothing into itself. */
     readonly own: RegionChunkPatch | undefined;
     /** The patches the eight neighbors' passes wrote into the chunk, in merge order. */
     readonly inbound: readonly RegionChunkPatch[];
+    /**
+     * How many of {@link inbound} come from neighbors that decorate before this chunk, north of
+     * it or west of it on its row. Its own writes go in after them.
+     */
+    readonly inboundBeforeOwn: number;
 }
 
 /** Raised when a status body reads a part of the chunk the status below it never wrote. */

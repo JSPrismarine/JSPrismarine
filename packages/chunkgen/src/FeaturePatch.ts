@@ -65,9 +65,9 @@ export class DuplicateFeaturePatchError extends ChunkgenErrors.DuplicateFeatureP
  *
  * This is the half of the patch merge that decides the answer, and the only thing it decides is
  * order. A feature pass that reaches across a border records what it wrote rather than writing it,
- * and the patch waits here until the target chunk is promoted. The target then applies its own
- * post-`features` state first and these eight after it, in {@link FEATURE_PATCH_ORDER}, which is
- * what makes a tree rooted in one chunk come out whole in the next.
+ * and the patch waits here until the target chunk is promoted. The target then lays these eight
+ * and its own writes over its terrain in {@link FEATURE_PATCH_ORDER}, its own between `(-1, 0)`
+ * and `(1, 0)`, which is what makes a tree rooted in one chunk come out whole in the next.
  *
  * Storing by source offset rather than appending to a list is the mechanism, not an implementation
  * detail. A list would record arrival order, and arrival order is what the scheduler chooses.

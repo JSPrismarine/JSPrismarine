@@ -23,7 +23,7 @@ describe('GenerationChunk', () => {
         const staged = new GenerationChunk(2, -1);
         const terrain = region();
         staged.recordTerrain(terrain);
-        staged.recordMergeInputs({ own: undefined, inbound: [] });
+        staged.recordMergeInputs({ own: undefined, inbound: [], inboundBeforeOwn: 0 });
 
         const chunk = new Chunk(2, -1);
         staged.recordChunk(chunk);
