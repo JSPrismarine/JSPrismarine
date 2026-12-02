@@ -197,6 +197,9 @@
         "CamelAi$RandomSitting.checkExtraStartConditions": "net/minecraft/world/entity/animal/camel/CamelAi$RandomSitting.checkExtraStartConditions(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/animal/camel/Camel;)Z",
         "CamelAi$RandomSitting.start": "net/minecraft/world/entity/animal/camel/CamelAi$RandomSitting.start(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/animal/camel/Camel;J)V",
         "CampfireBlock.onProjectileHit": "net/minecraft/world/level/block/CampfireBlock.onProjectileHit(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/phys/BlockHitResult;Lnet/minecraft/world/entity/projectile/Projectile;)V",
+        "CartographyTableMenu.setupResultSlot": "net/minecraft/world/inventory/CartographyTableMenu.setupResultSlot(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/item/ItemStack;)V",
+        "CartographyTableMenu$3.mayPlace": "net/minecraft/world/inventory/CartographyTableMenu$3.mayPlace(Lnet/minecraft/world/item/ItemStack;)Z",
+        "CartographyTableMenu$4.mayPlace": "net/minecraft/world/inventory/CartographyTableMenu$4.mayPlace(Lnet/minecraft/world/item/ItemStack;)Z",
         "CarvedPumpkinBlock.getStateForPlacement": "net/minecraft/world/level/block/CarvedPumpkinBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;",
         "CauldronBlock.canReceiveStalactiteDrip": "net/minecraft/world/level/block/CauldronBlock.canReceiveStalactiteDrip(Lnet/minecraft/world/level/material/Fluid;)Z",
         "CauldronBlock.handlePrecipitation": "net/minecraft/world/level/block/CauldronBlock.handlePrecipitation(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/biome/Biome$Precipitation;)V",
@@ -749,6 +752,7 @@
         "MapItem.onCraftedPostProcess": "net/minecraft/world/item/MapItem.onCraftedPostProcess(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/level/Level;)V",
         "MapItem.renderBiomePreviewMap": "net/minecraft/world/item/MapItem.renderBiomePreviewMap(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/item/ItemStack;)V",
         "MapItemSavedData.createFresh": "net/minecraft/world/level/saveddata/maps/MapItemSavedData.createFresh(DDBZZLnet/minecraft/resources/ResourceKey;)Lnet/minecraft/world/level/saveddata/maps/MapItemSavedData;",
+        "MapItemSavedData.locked()Lnet/minecraft/world/level/saveddata/maps/MapItemSavedData;": "net/minecraft/world/level/saveddata/maps/MapItemSavedData.locked()Lnet/minecraft/world/level/saveddata/maps/MapItemSavedData;",
         "MapItemSavedData.MAX_SCALE": "net/minecraft/world/level/saveddata/maps/MapItemSavedData.MAX_SCALE",
         "MapItemSavedData.scaled": "net/minecraft/world/level/saveddata/maps/MapItemSavedData.scaled()Lnet/minecraft/world/level/saveddata/maps/MapItemSavedData;",
         "MeleeAttackGoal.canUse": "net/minecraft/world/entity/ai/goal/MeleeAttackGoal.canUse()Z",
@@ -4134,6 +4138,15 @@
         "net/minecraft/world/inventory/BeaconMenu.encodeEffect(Lnet/minecraft/core/Holder;)I": {
             "26.3": "sha256:bcd1519bfd41e216b5923dd6d5d25d49c70db06c72bd5fe36a14e53437d5222f"
         },
+        "net/minecraft/world/inventory/CartographyTableMenu.setupResultSlot(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/item/ItemStack;)V": {
+            "26.3": "sha256:3c023de8bdb7a807861b82081188cb5dce90597fdb1e24233a9acc76777e684c"
+        },
+        "net/minecraft/world/inventory/CartographyTableMenu$3.mayPlace(Lnet/minecraft/world/item/ItemStack;)Z": {
+            "26.3": "sha256:d58d4b0b6032a5acbbf5ce2717cbc61381abffd70bc6fcd8a3d71718585faa05"
+        },
+        "net/minecraft/world/inventory/CartographyTableMenu$4.mayPlace(Lnet/minecraft/world/item/ItemStack;)Z": {
+            "26.3": "sha256:85ab430935a6969d6d86c1a351735fa016bc045a04998cafc4493fbf1f26207d"
+        },
         "net/minecraft/world/inventory/ChestMenu.quickMoveStack(Lnet/minecraft/world/entity/player/Player;I)Lnet/minecraft/world/item/ItemStack;": {
             "26.3": "sha256:0e78f2b8d721cc8aca8a203111503d23e999fa21321c0b084eb928c6ba6387cb"
         },
@@ -5982,6 +5995,9 @@
         },
         "net/minecraft/world/level/saveddata/maps/MapItemSavedData.createFresh(DDBZZLnet/minecraft/resources/ResourceKey;)Lnet/minecraft/world/level/saveddata/maps/MapItemSavedData;": {
             "26.3": "sha256:02b9ad785bd183a016e47ba01419ac4c8977d09fced09fa009b9740e92c7683b"
+        },
+        "net/minecraft/world/level/saveddata/maps/MapItemSavedData.locked()Lnet/minecraft/world/level/saveddata/maps/MapItemSavedData;": {
+            "26.3": "sha256:369929d8a166a042d8b83cee550c48070673d58ace547a91530fc6b9160f09ad"
         },
         "net/minecraft/world/level/saveddata/maps/MapItemSavedData.MAX_SCALE": {
             "26.3": "sha256:67dd921fb59bd4419e72840fbd3409a8e5c82865a68210a90309c1cfdcf14eed",

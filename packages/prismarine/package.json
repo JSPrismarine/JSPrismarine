@@ -700,6 +700,11 @@
                 "import": "./dist/inventory/workstationWindow.js",
                 "module": "./dist/inventory/workstationWindow.js"
             },
+            "./inventory/workstationTakes": {
+                "types": "./dist/inventory/workstationTakes.d.ts",
+                "import": "./dist/inventory/workstationTakes.js",
+                "module": "./dist/inventory/workstationTakes.js"
+            },
             "./command/CommandExecutor": {
                 "types": "./dist/command/CommandExecutor.d.ts",
                 "import": "./dist/command/CommandExecutor.js",
@@ -2643,6 +2648,10 @@
         "./inventory/workstationWindow": {
             "jsprismarine:dist": "./dist/inventory/workstationWindow.js",
             "default": "./src/inventory/workstationWindow.ts"
+        },
+        "./inventory/workstationTakes": {
+            "jsprismarine:dist": "./dist/inventory/workstationTakes.js",
+            "default": "./src/inventory/workstationTakes.ts"
         },
         "./command/CommandExecutor": {
             "jsprismarine:dist": "./dist/command/CommandExecutor.js",

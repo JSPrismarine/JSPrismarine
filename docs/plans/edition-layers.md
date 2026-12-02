@@ -300,7 +300,12 @@ Progress:
   two stations' slots as one recipe input (`crafting/stationCrafts.ts`), so a Bedrock client's
   `ItemStackRequest` crafts from the same input. `Click Container Button` at a stonecutter picks a
   recipe by its place in the input's list, which is the order `Update Recipes` sends the
-  stonecutter recipes in, and the pick goes out as the menu's data slot.
+  stonecutter recipes in, and the pick goes out as the menu's data slot. A cartography table opens
+  under `minecraft:cartography_table` and `container.cartography_table` over `cartographyWindow`,
+  and its take clones a map onto an empty map, zooms one out with paper or locks one with a glass
+  pane, as vanilla's `setupResultSlot` and `MapItem.onCraftedPostProcess` do. Bedrock's request at a
+  cartography table is still refused: its shape is not known from a capture of the pinned servers
+  ([#3698](https://github.com/JSPrismarine/JSPrismarine/issues/3698)).
 
 ## Problem
 

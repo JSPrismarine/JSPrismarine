@@ -308,7 +308,7 @@ describe('JavaPresenter', () => {
             const { sent, java } = presenter();
 
             await java.openContainer(
-                { ...chest, identifier: 'minecraft:cartography_table', screen: WindowTypes.CARTOGRAPHY },
+                { ...chest, identifier: 'minecraft:lectern', screen: WindowTypes.LECTERN },
                 [],
                 inventory
             );

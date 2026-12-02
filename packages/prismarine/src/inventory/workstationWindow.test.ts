@@ -5,6 +5,7 @@ import { clickWindow } from './containerClicks';
 import type { ClickWindow, ContainerClick } from './containerClicks';
 import HumanInventory from './HumanInventory';
 import type { InventorySlot, WindowGrid } from './inventoryWindow';
+import { cartographyWindow } from './cartographyWindow';
 import { smithingWindow } from './smithingWindow';
 import { stonecutterWindow } from './stonecutterWindow';
 
@@ -82,5 +83,20 @@ describe('smithingWindow', () => {
         click(31, 0);
         click(0, 0);
         expect(held(inputs[0])).toEqual(['minecraft:netherite_upgrade_smithing_template', 1]);
+    });
+});
+
+describe('cartographyWindow', () => {
+    it('shift-clicks a map into the map slot and paper into the second, and nothing a slot does not take', () => {
+        const { inventory, inputs, click, give, own } = scene((inventory, grid) => cartographyWindow(inventory, grid));
+        inventory.container('inventory').set(9, new Item({ name: 'minecraft:filled_map', count: 1 }).withMapId(4));
+        give(10, 'minecraft:paper', 5);
+        give(11, 'minecraft:stone', 1);
+
+        // Window slot 3 is the main inventory's first slot.
+        for (const slot of [3, 4, 5]) click(slot, 0, 'quickMove');
+
+        expect([inputs[0]?.getMapId(), held(inputs[1])]).toEqual([4, ['minecraft:paper', 5]]);
+        expect([own(11), own(0)]).toEqual([null, ['minecraft:stone', 1]]);
     });
 });

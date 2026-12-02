@@ -372,7 +372,7 @@ server, so it lists the built-in editions alone.
 
 ### Entry points
 
-The package publishes <!-- fact:prismarine.entryPoints.count -->330<!-- /fact --> entry points, and
+The package publishes <!-- fact:prismarine.entryPoints.count -->333<!-- /fact --> entry points, and
 each one is the module that defines what it exports. The root exports `Server` and nothing else.
 Import every other symbol from its own module, such as `Config` from
 `@jsprismarine/prismarine/config/Config`. Each event class and `PlayerSession` is the default
@@ -519,6 +519,7 @@ export of its module. A path that is not in this list does not resolve:
 @jsprismarine/prismarine/world/sleeping
 @jsprismarine/prismarine/world/beacon
 @jsprismarine/prismarine/inventory/workstationWindow
+@jsprismarine/prismarine/inventory/workstationTakes
 @jsprismarine/prismarine/command/CommandExecutor
 @jsprismarine/prismarine/content/ServerContent
 @jsprismarine/prismarine/content/world/fluidReplacement
