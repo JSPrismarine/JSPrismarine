@@ -1400,7 +1400,8 @@
             "26.4-pre-1": "sha256:a2876ce73e7659cd2261eab165a5cfb5ee0f14599ffe95d7389c0ae052b37453"
         },
         "net/minecraft/advancements/TreeNodePosition.<init>(Lnet/minecraft/advancements/AdvancementNode;Lnet/minecraft/advancements/TreeNodePosition;Lnet/minecraft/advancements/TreeNodePosition;II)V": {
-            "26.3": "sha256:00dd824caa1174e22895493c18efdd8bdc6aff8c1b3abb9df08f557e9fea5151"
+            "26.3": "sha256:00dd824caa1174e22895493c18efdd8bdc6aff8c1b3abb9df08f557e9fea5151",
+            "26.4-pre-1": "sha256:439586349594ce86171268e28c0c8b21ef95e4405d7e8a501db54314be738cf1"
         },
         "net/minecraft/advancements/TreeNodePosition.addChild(Lnet/minecraft/advancements/AdvancementNode;Lnet/minecraft/advancements/TreeNodePosition;)Lnet/minecraft/advancements/TreeNodePosition;": {
             "26.3": "sha256:9d7a4f0a71e2e7bdfcda31967f7f0574adc725f873b6d3e7759e526e5753586f",
@@ -1466,7 +1467,8 @@
             "26.4-pre-1": "sha256:8c0eab7a4b93b9df20288bad0a5069a8f1083f3688f1c333e7a2ef89570c3b7d"
         },
         "net/minecraft/core/BlockPos.rotate(Lnet/minecraft/world/level/block/Rotation;)Lnet/minecraft/core/BlockPos;": {
-            "26.3": "sha256:4f02123893541d5e0719ea8283701780efb93b35403295f960df60fffc5c1437"
+            "26.3": "sha256:4f02123893541d5e0719ea8283701780efb93b35403295f960df60fffc5c1437",
+            "26.4-pre-1": "sha256:d3a9fcb11d99d684bb33e366eea0477f1356d3ef9ff5742b38cb7c41ff3f0bd2"
         },
         "net/minecraft/core/BlockPos.spiralAround(Lnet/minecraft/core/BlockPos;ILnet/minecraft/core/Direction;Lnet/minecraft/core/Direction;)Ljava/lang/Iterable;": {
             "26.3": "sha256:10ba1474a253e3c3738fe70aaf76ca02c5a21610d7ab429fdfe55f5c688f69de",
@@ -1633,7 +1635,8 @@
             "26.4-pre-1": "sha256:a6e21c56f919add32c4764bf17f7fea2a4c02f3fb3d60133f1ba85d9737e6b88"
         },
         "net/minecraft/network/codec/ByteBufCodecs.holderSet(Lnet/minecraft/resources/ResourceKey;)Lnet/minecraft/network/codec/StreamCodec;": {
-            "26.3": "sha256:46168191c6f942d4ef697154341e3ab0d8ae293833dc82c01d75c0e9a7f98104"
+            "26.3": "sha256:46168191c6f942d4ef697154341e3ab0d8ae293833dc82c01d75c0e9a7f98104",
+            "26.4-pre-1": "sha256:7727ae3f7e1466f65129f791f32f7b2d0f6d219f513e67126b14f85e10545a02"
         },
         "net/minecraft/network/HashedStack.STREAM_CODEC": {
             "26.3": "sha256:2f5b8ddf1d171f6b5c2cefe627029b7d0efbcc43d92e8a00697f3fa2908d49bd",
@@ -1648,7 +1651,8 @@
             "26.4-pre-1": "sha256:ab638a290039c9e770659b3fc79b14113a6ef3a9b67c0803bc458045403bc41f"
         },
         "net/minecraft/network/protocol/common/ClientboundCustomPayloadPacket.CONFIG_STREAM_CODEC": {
-            "26.3": "sha256:4b12c3d0509bba290ebbb6108d99e0b84e8bce164a57d2224b01801c15e654f4"
+            "26.3": "sha256:4b12c3d0509bba290ebbb6108d99e0b84e8bce164a57d2224b01801c15e654f4",
+            "26.4-pre-1": "sha256:341c6ce347d7b047cb8a37d6f5efdbc3e80614c325f2e13dde076fd5e436c6b2"
         },
         "net/minecraft/network/protocol/common/ClientboundDisconnectPacket.STREAM_CODEC": {
             "26.3": "sha256:7b1ee127e1e32497c90f8d398b454a921a38b580277e3adca389406e2f2b91d7",
@@ -1733,14 +1737,16 @@
             "26.4-pre-1": "sha256:b51636d19614b036115024bbcdb944118ad15c9144748b2ea02a636510594f70"
         },
         "net/minecraft/network/protocol/game/ClientboundBlockUpdatePacket.STREAM_CODEC": {
-            "26.3": "sha256:b07663aca09dc065103037cf744ee508b13ad8de963e539750bed5e0a9073777"
+            "26.3": "sha256:b07663aca09dc065103037cf744ee508b13ad8de963e539750bed5e0a9073777",
+            "26.4-pre-1": "sha256:12dea3cad712160c7728125ebed9c672987eba66c92efe181ed6d08048df221d"
         },
         "net/minecraft/network/protocol/game/ClientboundBossEventPacket.STREAM_CODEC": {
             "26.3": "sha256:8c4bd24aca273e77c81a8a7c61e01e219e923ee0a02b3d29dec9d03d3f76f8e9",
             "26.4-pre-1": "sha256:8c4bd24aca273e77c81a8a7c61e01e219e923ee0a02b3d29dec9d03d3f76f8e9"
         },
         "net/minecraft/network/protocol/game/ClientboundChangeDifficultyPacket.STREAM_CODEC": {
-            "26.3": "sha256:ec3b770361a7b7102aaa530e49831ef50baaf91b1fa79525783331a88210495b"
+            "26.3": "sha256:ec3b770361a7b7102aaa530e49831ef50baaf91b1fa79525783331a88210495b",
+            "26.4-pre-1": "sha256:724f88bdf856837ebff3fb5f84d3bb8832b908db4d70919c632af7a5eb67c0fd"
         },
         "net/minecraft/network/protocol/game/ClientboundChunkBatchFinishedPacket.STREAM_CODEC": {
             "26.3": "sha256:56aec6a83f0acc8c91425ae29f15a42bcb34dc28510333a6ad0235149354dd3c",
@@ -1817,7 +1823,8 @@
             "26.4-pre-1": "sha256:487627b2573b846e321d8c2eb7f278a836fe1a61d617d27f6e6e79026e5e0e8b"
         },
         "net/minecraft/network/protocol/game/ClientboundLoginPacket.STREAM_CODEC": {
-            "26.3": "sha256:644d083767089263141240c4728f5336000544af4fa72422fe45b51e7a7c4425"
+            "26.3": "sha256:644d083767089263141240c4728f5336000544af4fa72422fe45b51e7a7c4425",
+            "26.4-pre-1": "sha256:79e847f858d2546fe2035f1f7bc1657be471da0cd2090f4061c8f79f45e4a3ca"
         },
         "net/minecraft/network/protocol/game/ClientboundMerchantOffersPacket.write(Lnet/minecraft/network/RegistryFriendlyByteBuf;)V": {
             "26.3": "sha256:e4411ec8f8dab3f732f817df25503ebf74f6b0143e7b023d910b00369b71f84a",
@@ -1927,7 +1934,8 @@
             "26.4-pre-1": "sha256:5a68f3a73b59f24f4a9b091e956abf775f319dccb61da0b9f0302888e7f8648b"
         },
         "net/minecraft/network/protocol/game/ClientboundSetEquipmentPacket.STREAM_CODEC": {
-            "26.3": "sha256:d5ab3585280a0b9933476479da21cf1131d1d4ecfbc66327165517a9ea470edc"
+            "26.3": "sha256:d5ab3585280a0b9933476479da21cf1131d1d4ecfbc66327165517a9ea470edc",
+            "26.4-pre-1": "sha256:f28d302faa1e521c99dc34b15256b0d70cf82062066182ded9cae266015b0651"
         },
         "net/minecraft/network/protocol/game/ClientboundSetExperiencePacket.STREAM_CODEC": {
             "26.3": "sha256:1cb6fe2d977549df6bde1c23e117426c06571d511fe4792869237fec0a16dd47",
@@ -1990,7 +1998,8 @@
             "26.4-pre-1": "sha256:0268c4f14c175907475aa3cdb73653ccc19ce0d981cbcee16367950fbe11c4ef"
         },
         "net/minecraft/network/protocol/game/ClientboundTakeItemEntityPacket.STREAM_CODEC": {
-            "26.3": "sha256:8dc1c45cd66e94bac422bf53fba266fee2a5373953690338834467a83b06e349"
+            "26.3": "sha256:8dc1c45cd66e94bac422bf53fba266fee2a5373953690338834467a83b06e349",
+            "26.4-pre-1": "sha256:d988e83b8a67755a1ff2395c1005de0afde64ebf8a2c1d64bed369ff13b37c7d"
         },
         "net/minecraft/network/protocol/game/ClientboundTeleportEntityPacket.STREAM_CODEC": {
             "26.3": "sha256:e953ab2830b316758aacc8dd62d45461533612e58daf680e13ee44506301edbe",
@@ -2005,7 +2014,8 @@
             "26.4-pre-1": "sha256:f73fa3f5a13cb5409f96a9c2eeaaf472a9778d5335e60215bfc36e60005e7937"
         },
         "net/minecraft/network/protocol/game/ClientboundUpdateAdvancementsPacket.STREAM_CODEC": {
-            "26.3": "sha256:a725b0e85be292d0685c407feba3775aadb8d14e7838c2134d41bb3f5538bca1"
+            "26.3": "sha256:a725b0e85be292d0685c407feba3775aadb8d14e7838c2134d41bb3f5538bca1",
+            "26.4-pre-1": "sha256:adfea2f3c569c5caeaa600080016388995cdb519278c3d34ee97a7ff30d96393"
         },
         "net/minecraft/network/protocol/game/ClientboundUpdateAttributesPacket.STREAM_CODEC": {
             "26.3": "sha256:e1aee494d4b6a523fd2060998ac6d49b7fca29133558e67d14af65cdfcace312",
@@ -2266,14 +2276,16 @@
             "26.4-pre-1": "sha256:3b48ae5fcd36ca28924ac0c2bd64b490b06785cd37082d9209eda7d9eba50c4c"
         },
         "net/minecraft/recipebook/ServerPlaceRecipe.placeRecipe(Lnet/minecraft/recipebook/ServerPlaceRecipe$CraftingMenuAccess;IILjava/util/List;Ljava/util/List;Lnet/minecraft/world/entity/player/Inventory;Lnet/minecraft/world/item/crafting/RecipeHolder;ZZ)Lnet/minecraft/world/inventory/RecipeBookMenu$PostPlaceAction;": {
-            "26.3": "sha256:3976c6b0d276d3c191ea949397be37107b09d44e81f1595dd04d85e03675bbe4"
+            "26.3": "sha256:3976c6b0d276d3c191ea949397be37107b09d44e81f1595dd04d85e03675bbe4",
+            "26.4-pre-1": "sha256:34726762b7f04a5d7a88144b6a8536484ca26d912b8b66681c0ece886e0c8e70"
         },
         "net/minecraft/recipebook/ServerPlaceRecipe.placeRecipe(Lnet/minecraft/world/item/crafting/RecipeHolder;Lnet/minecraft/world/entity/player/StackedItemContents;)V": {
             "26.3": "sha256:b4b70d3cfb67915dc57ada5ce249e8f74a3f023842168f18bc39abfd6e290af1",
             "26.4-pre-1": "sha256:b4b70d3cfb67915dc57ada5ce249e8f74a3f023842168f18bc39abfd6e290af1"
         },
         "net/minecraft/recipebook/ServerPlaceRecipe.testClearGrid()Z": {
-            "26.3": "sha256:2b9de96414e38ce862415d126a5153c11828006719d0894a92c1cbd911b686d9"
+            "26.3": "sha256:2b9de96414e38ce862415d126a5153c11828006719d0894a92c1cbd911b686d9",
+            "26.4-pre-1": "sha256:76ee5d10337b701f912ea2aa82cadf69c500924fa2092e4229e49af361b14716"
         },
         "net/minecraft/recipebook/ServerPlaceRecipe.tryPlaceRecipe(Lnet/minecraft/world/item/crafting/RecipeHolder;Lnet/minecraft/world/entity/player/StackedItemContents;)Lnet/minecraft/world/inventory/RecipeBookMenu$PostPlaceAction;": {
             "26.3": "sha256:53ac0e3cffa82329904f08c7be53e3473eb15a6d09304bca64cf81f5eaf80d24",
@@ -2306,6 +2318,12 @@
         "net/minecraft/server/commands/ExecuteCommand.countItems(Lnet/minecraft/commands/CommandSourceStack;Lnet/minecraft/server/commands/item/ItemAccessor;Lnet/minecraft/commands/arguments/SlotSourceArgument$Result;Ljava/util/function/Predicate;)I": {
             "26.3": "sha256:5a519e8bc8eb533d18545a17f5c8e8febcb5cba99b3e1a8a17e95fc796a986cb"
         },
+        "net/minecraft/server/commands/ExecuteCommand.countItems(Lnet/minecraft/commands/CommandSourceStack;Lnet/minecraft/server/commands/item/ItemAccessor;Lnet/minecraft/commands/arguments/SlotSourceArgument$SlotResult;Ljava/util/function/Predicate;)I": {
+            "26.4-pre-1": "sha256:2b1b559c0d91632683665af4c88caad0779bcdfb1b2cbbfe701f5af500bab40d"
+        },
+        "net/minecraft/server/commands/item/ItemCommands.applyModifier(Lnet/minecraft/commands/CommandSourceStack;Lnet/minecraft/commands/arguments/ValidationWrapper;)Ljava/util/function/UnaryOperator;": {
+            "26.4-pre-1": "sha256:277299cf9367f1de423668074604332aefeb80389333c84c53f29d576a5bf422"
+        },
         "net/minecraft/server/commands/item/ItemCommands.applyModifier(Lnet/minecraft/commands/CommandSourceStack;Lnet/minecraft/world/level/storage/loot/functions/LootItemFunction;)Ljava/util/function/UnaryOperator;": {
             "26.3": "sha256:ff9ad3a4afa6579be75025e84f4464c2db485d08ed13d7a8caa0dc6c6f8b9fef"
         },
@@ -2322,10 +2340,12 @@
             "26.4-pre-1": "sha256:a9a7674b33ddc57b53b79b56c2b9538bd73a51db681be5dd69978193ddaeccb3"
         },
         "net/minecraft/server/level/ChunkMap.getPlayerViewDistance(Lnet/minecraft/server/level/ServerPlayer;)I": {
-            "26.3": "sha256:a8047b495a87f3451d672bd94aa21cf42c6f367293fd7e69844f0f52e52865f9"
+            "26.3": "sha256:a8047b495a87f3451d672bd94aa21cf42c6f367293fd7e69844f0f52e52865f9",
+            "26.4-pre-1": "sha256:5f845a73d83444b750fa54786179adf5f44554209dfbe1f13c164fbfa3e72bec"
         },
         "net/minecraft/server/level/ServerChunkCache.tickChunks()V": {
-            "26.3": "sha256:84e883cf2d7378a7d395f6288f26f36c33068a974d35f20246968539b43cafb7"
+            "26.3": "sha256:84e883cf2d7378a7d395f6288f26f36c33068a974d35f20246968539b43cafb7",
+            "26.4-pre-1": "sha256:38048871b5f7cb03b65a0349e333a58279ea5790eef32898732c884901714900"
         },
         "net/minecraft/server/level/ServerLevel.canSleepThroughNights()Z": {
             "26.3": "sha256:354f9996e05893f4337f4f59571467a9fec2ac3836bddc6f59a5e6a75feccc88",
@@ -2336,7 +2356,8 @@
             "26.4-pre-1": "sha256:405f03c7f64c167e57234de4b862fc785cf104cdf2a566f4fe35b71d885e1ba1"
         },
         "net/minecraft/server/level/ServerLevel.findLightningTargetAround(Lnet/minecraft/core/BlockPos;)Lnet/minecraft/core/BlockPos;": {
-            "26.3": "sha256:2c3fbfc5c6333c23da796d34b16a13953b26b29051c56cfc5516f9b9341a5389"
+            "26.3": "sha256:2c3fbfc5c6333c23da796d34b16a13953b26b29051c56cfc5516f9b9341a5389",
+            "26.4-pre-1": "sha256:4dde4133c49af19e47954a8c99321f8f7fab7d9af1d1130b00a3335d52894c4a"
         },
         "net/minecraft/server/level/ServerLevel.getFreeMapId()Lnet/minecraft/world/level/saveddata/maps/MapId;": {
             "26.3": "sha256:d9bd784d2e5a5b3e4c7c078ac43f72fd182152d0e76924e39dd0c638cd7b0a7a",
@@ -2375,7 +2396,8 @@
             "26.4-pre-1": "sha256:3000b08ded510dd1c686d67da2007dd14683d42c57fe23a326e592a7d3265e89"
         },
         "net/minecraft/server/level/ServerPlayer.setExperiencePoints(I)V": {
-            "26.3": "sha256:13991d8ff78e5894578807f5afdbca499e8486c0e65f11427ba2ea678705301c"
+            "26.3": "sha256:13991d8ff78e5894578807f5afdbca499e8486c0e65f11427ba2ea678705301c",
+            "26.4-pre-1": "sha256:3620aa1500c98e2216ac4aa8f338f019f1508ed7370b03a53713c8d4e6af9529"
         },
         "net/minecraft/server/level/ServerPlayer.setRespawnPosition(Lnet/minecraft/server/level/ServerPlayer$RespawnConfig;Z)V": {
             "26.3": "sha256:204bf04c51b1cfefa79a84f73c6ec71d25deeffb5de303c583d093e4bbc63453",
@@ -2426,7 +2448,8 @@
             "26.4-pre-1": "sha256:f2371b29e687eaea60c1e8cd2dfaab1124fafd69b3aea2bc424fb3611f4ced64"
         },
         "net/minecraft/server/players/PlayerList.respawn(Lnet/minecraft/server/level/ServerPlayer;ZLnet/minecraft/world/entity/Entity$RemovalReason;)Lnet/minecraft/server/level/ServerPlayer;": {
-            "26.3": "sha256:133ebfeac17e96b5b6b2143e9f2bf47eea6d7d8c350602b4e156a03c0d9327b8"
+            "26.3": "sha256:133ebfeac17e96b5b6b2143e9f2bf47eea6d7d8c350602b4e156a03c0d9327b8",
+            "26.4-pre-1": "sha256:f79301977fa279016bee783267e0e195a136598230a03bc1d864d43899ff35a3"
         },
         "net/minecraft/server/players/SleepStatus.areEnoughDeepSleeping(ILjava/util/List;)Z": {
             "26.3": "sha256:5e09ae28f9f6fa9f646c5a3551ebbe65aeea983bd805090db14a10fb808c814b",
@@ -2465,10 +2488,12 @@
             "26.4-pre-1": "sha256:dd8e37efeac92e3271712dcc1e09e80a8374eb7f70f6d83a5ed39dda3fc32a58"
         },
         "net/minecraft/tags/BiomeTags.WATER_ON_MAP_OUTLINES": {
-            "26.3": "sha256:4a79900297fd82725165c2399bbc4d1714b725984aa8e2b44141c85d1ccc5f14"
+            "26.3": "sha256:4a79900297fd82725165c2399bbc4d1714b725984aa8e2b44141c85d1ccc5f14",
+            "26.4-pre-1": "sha256:7d62e5895f1d70d4359116d6ba3d9411912ec5b3224085ceadd95fbd025396b6"
         },
         "net/minecraft/tags/BlockTags.DOORS": {
-            "26.3": "sha256:419a2cbd9b49f154324b293c965dd9ae53fe5b58f3f116647309c3a785ffc919"
+            "26.3": "sha256:419a2cbd9b49f154324b293c965dd9ae53fe5b58f3f116647309c3a785ffc919",
+            "26.4-pre-1": "sha256:b61e21018d06108d997bd8c5a1c6fd986e1428e334875a885cd5f1dbd8da4549"
         },
         "net/minecraft/tags/PaintingVariantTags.PLACEABLE": {
             "26.3": "sha256:e26a094c5b7332e840d2eef2bf3c2a892c48c6947e464ec1004be79fe1a294e1",
@@ -2507,7 +2532,8 @@
             "26.4-pre-1": "sha256:15e4c71c6f99731ca9bd36020924f86000d3cd0292d05e3f7c696959213cb52e"
         },
         "net/minecraft/util/Mth.outFromOrigin(IIII)Ljava/util/stream/IntStream;": {
-            "26.3": "sha256:ec1fa47f8c08a1f2a07992df8b40a3eaeb694a45f05ceefbb7142444fd075a75"
+            "26.3": "sha256:ec1fa47f8c08a1f2a07992df8b40a3eaeb694a45f05ceefbb7142444fd075a75",
+            "26.4-pre-1": "sha256:e3f1a3fbd9deef78110b045a93d610dcca9a156b3b4afba2423f7c3d65d88dd1"
         },
         "net/minecraft/util/Mth.randomBetween(Lnet/minecraft/util/RandomSource;FF)F": {
             "26.3": "sha256:861e6345e5e586a018b04b89924f3cb9b9e7b03f82b05a30d32a22fe0c20dea6",
@@ -2566,7 +2592,8 @@
             "26.4-pre-1": "sha256:4943fad8e46fc75f68c361857696eb1f8cf36fbb954bd61984371133dc6dabbf"
         },
         "net/minecraft/world/damagesource/CombatRules.getDamageAfterMagicAbsorb(FF)F": {
-            "26.3": "sha256:c56f4cf8cdf49b7dab168153520dd03c1af7182235166d54a9e22730ab7bb3d7"
+            "26.3": "sha256:c56f4cf8cdf49b7dab168153520dd03c1af7182235166d54a9e22730ab7bb3d7",
+            "26.4-pre-1": "sha256:16e1135fcf8ecb031f993e6c9ecd78dd6e1c8c588ec79a89f1aa0c249bc45828"
         },
         "net/minecraft/world/damagesource/DamageSource.getSourcePosition()Lnet/minecraft/world/phys/Vec3;": {
             "26.3": "sha256:56397b38e7b58964c480787b4bbd6ca58d789883c186e197106d35f2fba9b49b",
@@ -2677,7 +2704,8 @@
             "26.4-pre-1": "sha256:8cefc9560885b1620dd4a79a66524c9d77978b9ce1345213f52712559abd84c0"
         },
         "net/minecraft/world/entity/ai/behavior/CelebrateVillagersSurvivedRaid.tick(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/npc/villager/Villager;J)V": {
-            "26.3": "sha256:253b659085a666b28e3655eaad7961785f01d3a3dd43d56f29f30fb6ded74269"
+            "26.3": "sha256:253b659085a666b28e3655eaad7961785f01d3a3dd43d56f29f30fb6ded74269",
+            "26.4-pre-1": "sha256:e451e3a7e3d2ffc4dd35fecd889f49dad364338270fd502271770ce8a9afbc3a"
         },
         "net/minecraft/world/entity/ai/behavior/declarative/BehaviorBuilder.sequence(Lnet/minecraft/world/entity/ai/behavior/declarative/Trigger;Lnet/minecraft/world/entity/ai/behavior/OneShot;)Lnet/minecraft/world/entity/ai/behavior/OneShot;": {
             "26.3": "sha256:43860f8d51a8c2a48dceb764f24516e0101dde78bd6d46965b88a34156e1f4e0",
@@ -2768,7 +2796,8 @@
             "26.4-pre-1": "sha256:ab1e4abc39792cff268e15053f8962a1ccf52c14eef9f370a60e5de677cb3936"
         },
         "net/minecraft/world/entity/ai/behavior/PlayTagWithOtherKids.create()Lnet/minecraft/world/entity/ai/behavior/BehaviorControl;": {
-            "26.3": "sha256:da3fd359ad3f62d814a1b06a04846211370fd6d14ab188b476e2f1da7d71eb78"
+            "26.3": "sha256:da3fd359ad3f62d814a1b06a04846211370fd6d14ab188b476e2f1da7d71eb78",
+            "26.4-pre-1": "sha256:809b345d34aafebecb8d3d112246a1a7a738a6d112ba847d194b9ff960b993c7"
         },
         "net/minecraft/world/entity/ai/behavior/PoiCompetitorScan.competesForSameJobsite(Lnet/minecraft/core/GlobalPos;Lnet/minecraft/core/Holder;Lnet/minecraft/world/entity/npc/villager/Villager;)Z": {
             "26.3": "sha256:6de6522bf42e6c592c867322c69b4300459803f244f3422190e549525b383136",
@@ -2811,7 +2840,8 @@
             "26.4-pre-1": "sha256:1edae92d925714c28f3dc1fe636e92d4377ba94fd33ddec18e3158e6df6f367d"
         },
         "net/minecraft/world/entity/ai/behavior/SetClosestHomeAsWalkTarget.create(F)Lnet/minecraft/world/entity/ai/behavior/BehaviorControl;": {
-            "26.3": "sha256:ebab35588c633da166d7f579dbb50399f0ceea13e5d50aa3498ac48355e09095"
+            "26.3": "sha256:ebab35588c633da166d7f579dbb50399f0ceea13e5d50aa3498ac48355e09095",
+            "26.4-pre-1": "sha256:76c7df3dc7f2c71c33d24fe7609877577a29d558f07454e7967bdece1a5f2793"
         },
         "net/minecraft/world/entity/ai/behavior/SetHiddenState.create(II)Lnet/minecraft/world/entity/ai/behavior/BehaviorControl;": {
             "26.3": "sha256:8ad84e19bbccc6d94d04437702f59b9a61b82d741c0f2ba5ae90a3a77b406377",
@@ -2834,7 +2864,8 @@
             "26.4-pre-1": "sha256:17bf293b228b8fc4f6996b7d5d99601decd4ffb6c3f7b37360fdf4372583bd9f"
         },
         "net/minecraft/world/entity/ai/behavior/SleepInBed.checkExtraStartConditions(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/LivingEntity;)Z": {
-            "26.3": "sha256:8271487be80f6609749358e1f5ae2676cf1f07beb82b619d67cfc03f1cd50ec4"
+            "26.3": "sha256:8271487be80f6609749358e1f5ae2676cf1f07beb82b619d67cfc03f1cd50ec4",
+            "26.4-pre-1": "sha256:1d442859b0ced2629697cf12191e5e58a69e2c632280f4a13eac650ec95cf3f4"
         },
         "net/minecraft/world/entity/ai/behavior/SleepInBed.start(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/LivingEntity;J)V": {
             "26.3": "sha256:af37b3fddc17662f3ac23407fdd444baad0f53139c9cd1516669dcdeb1c2128d",
@@ -2873,14 +2904,16 @@
             "26.4-pre-1": "sha256:059aeb26bbd46363230952c3cfe97e9f119e8f43205905e4456ab4b2e330e255"
         },
         "net/minecraft/world/entity/ai/behavior/ValidateNearbyPoi.bedIsOccupied(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/entity/LivingEntity;)Z": {
-            "26.3": "sha256:dd2b33c76076caa5c2d2945a882b7a7bf0a173fc641a4e2fa92e90fa8a60ca87"
+            "26.3": "sha256:dd2b33c76076caa5c2d2945a882b7a7bf0a173fc641a4e2fa92e90fa8a60ca87",
+            "26.4-pre-1": "sha256:56d95f776ac2841e1fdd985f0986b7707b9662cc36a37ae9f45e88d18a3b6a5c"
         },
         "net/minecraft/world/entity/ai/behavior/ValidateNearbyPoi.bedIsOccupiedByVillager(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;)Z": {
             "26.3": "sha256:2c36893c6ac452cb5714cb5499d9102da4ca67d7b5e392ed75562a926881efd4",
             "26.4-pre-1": "sha256:2c36893c6ac452cb5714cb5499d9102da4ca67d7b5e392ed75562a926881efd4"
         },
         "net/minecraft/world/entity/ai/behavior/ValidateNearbyPoi.create(Ljava/util/function/Predicate;Lnet/minecraft/world/entity/ai/memory/MemoryModuleType;)Lnet/minecraft/world/entity/ai/behavior/BehaviorControl;": {
-            "26.3": "sha256:a6e2e80b1be5ad6446360f36a4869fe2ddc16737c54ef381996aa6eebeb45f5c"
+            "26.3": "sha256:a6e2e80b1be5ad6446360f36a4869fe2ddc16737c54ef381996aa6eebeb45f5c",
+            "26.4-pre-1": "sha256:eb0d574a55bc80815742f946953685e5d3b74b8899cc111c89f832ab5b211f1f"
         },
         "net/minecraft/world/entity/ai/behavior/VillagerGoalPackages.getFullLookBehavior()Lcom/mojang/datafixers/util/Pair;": {
             "26.3": "sha256:acf316b706b2bb6eb0a19a9a3fa36ff18d2ce9c1f4a97c9a32d121bd5a801e63",
@@ -2891,7 +2924,8 @@
             "26.4-pre-1": "sha256:7e35e4b84734caac2654e3c54b748a1b2624ce218e757c938f46b5191fd75f52"
         },
         "net/minecraft/world/entity/ai/behavior/VillagerGoalPackages.validateBedPoi(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;)Z": {
-            "26.3": "sha256:82726862291701238a1d2b4aecc47e3baafe0826e0b56ce9a4ce90f35d286cb5"
+            "26.3": "sha256:82726862291701238a1d2b4aecc47e3baafe0826e0b56ce9a4ce90f35d286cb5",
+            "26.4-pre-1": "sha256:9abcc8f3a551a5a88c22d3c5f25b3caa9a25f176ad32d60f6926a627af4008e9"
         },
         "net/minecraft/world/entity/ai/behavior/WakeUp.create()Lnet/minecraft/world/entity/ai/behavior/BehaviorControl;": {
             "26.3": "sha256:a0091f9b3486f90f20c8c80afd4242bd24d9f84929ce9cf7efbcbd558f1a8c25",
@@ -3094,7 +3128,8 @@
             "26.4-pre-1": "sha256:f8160e6825c52d8bd50dc4d7829f0d696b2eeae6e86ad0008248a871fc2ae268"
         },
         "net/minecraft/world/entity/ai/village/poi/PoiTypes.HOME": {
-            "26.3": "sha256:c8d9b13f585770ffb192276c617d478425a1c2c1c0743a3a4d01dd0d238a8ec7"
+            "26.3": "sha256:c8d9b13f585770ffb192276c617d478425a1c2c1c0743a3a4d01dd0d238a8ec7",
+            "26.4-pre-1": "sha256:146f54bae34d59276175b89c5138b51f1832f6ea5852e2e932e875893861fc37"
         },
         "net/minecraft/world/entity/animal/allay/AllayAi.getItemDepositPosition(Lnet/minecraft/world/entity/LivingEntity;)Ljava/util/Optional;": {
             "26.3": "sha256:ebd969217d93ea29d208a1c6de623cb50ef1449ae77c258dee316120ec8091cb",
@@ -3165,7 +3200,8 @@
             "26.4-pre-1": "sha256:a6801e08470ac403eaa4ced9f74898768002e1a07196c4b7ce515b7191df65e1"
         },
         "net/minecraft/world/entity/animal/equine/AbstractHorse.handleEating(Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/item/ItemStack;)Z": {
-            "26.3": "sha256:f2af57df014c950fcfcc772d78b9039c72ff9c915d6b653d45f392b5df98bdb2"
+            "26.3": "sha256:f2af57df014c950fcfcc772d78b9039c72ff9c915d6b653d45f392b5df98bdb2",
+            "26.4-pre-1": "sha256:ad99e22c0239a78b32d2210698a3773be656cca2e977e34897d5c8cffe786fd4"
         },
         "net/minecraft/world/entity/animal/equine/AbstractHorse.tameWithName(Lnet/minecraft/world/entity/player/Player;)Z": {
             "26.3": "sha256:12a9f13524941be6ca8d37239d5a8f3945d49fdc33de4e9a08c8df82d5327054",
@@ -3176,14 +3212,16 @@
             "26.4-pre-1": "sha256:04ad80c3ea398b7b5f68942b62726697d98375eca20c4f9ccb0df8c3c50dee3f"
         },
         "net/minecraft/world/entity/animal/equine/Llama.handleEating(Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/item/ItemStack;)Z": {
-            "26.3": "sha256:18f74efd60d3ffbd6165afaac4790102a0ef7239a288bcb760181f0b51cde120"
+            "26.3": "sha256:18f74efd60d3ffbd6165afaac4790102a0ef7239a288bcb760181f0b51cde120",
+            "26.4-pre-1": "sha256:60222569c3e499a55efb8ad36cc44df658cf0c0a084d950233267c3eb83eaed4"
         },
         "net/minecraft/world/entity/animal/equine/SkeletonHorse.aiStep()V": {
             "26.3": "sha256:d088c2f2c73faa26129921e6f5fd030f762b05ee3f5c2b833a54da78fb676255",
             "26.4-pre-1": "sha256:d088c2f2c73faa26129921e6f5fd030f762b05ee3f5c2b833a54da78fb676255"
         },
         "net/minecraft/world/entity/animal/equine/SkeletonTrapGoal.tick()V": {
-            "26.3": "sha256:1d0056bf031d8d0d1e382462d7c17533a075dd715c9648f0d8e06a412e70d0c2"
+            "26.3": "sha256:1d0056bf031d8d0d1e382462d7c17533a075dd715c9648f0d8e06a412e70d0c2",
+            "26.4-pre-1": "sha256:a656f1abeab0e551e466074c67240dc70adda8097488e2a1ef30a6dda6b61d84"
         },
         "net/minecraft/world/entity/animal/fish/AbstractSchoolingFish.canRandomSwim()Z": {
             "26.3": "sha256:6bfdd336ba5fa63bd0f2b6303cd4d00fae3eb51474157064d9f2b432f7cb87a1",
@@ -3198,7 +3236,8 @@
             "26.4-pre-1": "sha256:f6c4304991a6e99691c70202966253a9111815731103106427dcfc1ca4e59e9e"
         },
         "net/minecraft/world/entity/animal/fox/Fox$DefendTrustedTargetGoal.start()V": {
-            "26.3": "sha256:4880bcb58efcd18e9feb646dbad92b4392b4cfac8ce2412deaafef523886cbe2"
+            "26.3": "sha256:4880bcb58efcd18e9feb646dbad92b4392b4cfac8ce2412deaafef523886cbe2",
+            "26.4-pre-1": "sha256:8cb3d6ef8a78e0990ce038242fdb7fb9dcefa3a72129f606464aac5030a1aca8"
         },
         "net/minecraft/world/entity/animal/fox/Fox$FoxEatBerriesGoal.acceptedDistance()D": {
             "26.3": "sha256:e89a2defb798d526c9405929fe27788ab79eb259bc23ccf8245a05f0fbea84f6",
@@ -3213,7 +3252,8 @@
             "26.4-pre-1": "sha256:39a41dd2ecf205eb5c11c47aeafa2fa648df9583b804b1590a3ed8a8b0118866"
         },
         "net/minecraft/world/entity/animal/fox/Fox$FoxEatBerriesGoal.onReachedTarget()V": {
-            "26.3": "sha256:d4cde42fda0e8d43026af7940ab4d7fea3050af8385be528f55b023d61a82a49"
+            "26.3": "sha256:d4cde42fda0e8d43026af7940ab4d7fea3050af8385be528f55b023d61a82a49",
+            "26.4-pre-1": "sha256:4f62977ab9b4ee4149656e34416aa90cc079ba4fdafc8a60069d92041e148685"
         },
         "net/minecraft/world/entity/animal/fox/Fox$FoxEatBerriesGoal.shouldRecalculatePath()Z": {
             "26.3": "sha256:1731f00a572d40510dd7ef0d3ed93a04dd9e91a59383c3a0b34517f94cce0efd",
@@ -3224,10 +3264,12 @@
             "26.4-pre-1": "sha256:d9cb61cc8d16e411a31017b24c79050ebae4057295f72fe11f80c3562d9fe899"
         },
         "net/minecraft/world/entity/animal/fox/Fox$FoxEatBerriesGoal.tick()V": {
-            "26.3": "sha256:0cf5883bb63c1de89b2e3dcb25f00e9777640ef9baa280ed638730e9c72a8906"
+            "26.3": "sha256:0cf5883bb63c1de89b2e3dcb25f00e9777640ef9baa280ed638730e9c72a8906",
+            "26.4-pre-1": "sha256:d5a22d14c20436e3176be11293f22ef778cbe6e7cae2d631af45c83db2e358f9"
         },
         "net/minecraft/world/entity/animal/fox/Fox$FoxPounceGoal.tick()V": {
-            "26.3": "sha256:66b9041f758fba773848fd359e6ada006e104179b1734ee0cb1df2493172273a"
+            "26.3": "sha256:66b9041f758fba773848fd359e6ada006e104179b1734ee0cb1df2493172273a",
+            "26.4-pre-1": "sha256:d318732c8cadac72a466fa6e52029b4c65714deeebe360a35baf961f796cf04b"
         },
         "net/minecraft/world/entity/animal/frog/FrogAi.initMemories(Lnet/minecraft/world/entity/animal/frog/Frog;Lnet/minecraft/util/RandomSource;)V": {
             "26.3": "sha256:4854bacae618a889ad7bc04254573b7e0944c05bc749b8e0df7c0a6f666c457c",
@@ -3238,7 +3280,8 @@
             "26.4-pre-1": "sha256:2d130b675253746c00ef8228c07fd9a32100b01b2f5416106a869380a2de3939"
         },
         "net/minecraft/world/entity/animal/golem/IronGolem.doHurtTarget(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/Entity;)Z": {
-            "26.3": "sha256:9d9464837cb950044c3f3c134655c8124b80c1965c81252e165c3295a838d938"
+            "26.3": "sha256:9d9464837cb950044c3f3c134655c8124b80c1965c81252e165c3295a838d938",
+            "26.4-pre-1": "sha256:dc1bb5ac742ffe4bd9447e82232f8986781f1ac80a55393977f426c80897f530"
         },
         "net/minecraft/world/entity/animal/happyghast/HappyGhast.customServerAiStep(Lnet/minecraft/server/level/ServerLevel;)V": {
             "26.3": "sha256:f7f1f3244d0649bddc08f2a539a7899c95f71999e6a95581c380db7812924839",
@@ -3429,7 +3472,8 @@
             "26.4-pre-1": "sha256:c2af841822d476fd1a8f2823ab025704a7b09f41ad65e9650d3c7d4a5b55bc5e"
         },
         "net/minecraft/world/entity/boss/enderdragon/EnderDragon.aiStep()V": {
-            "26.3": "sha256:6a64306cedfa70a3cc79bf50b521304527d6c5d3d0bfdcfda18627ed457feba5"
+            "26.3": "sha256:6a64306cedfa70a3cc79bf50b521304527d6c5d3d0bfdcfda18627ed457feba5",
+            "26.4-pre-1": "sha256:d70abf81d8b8af8ee4c7d62a282506d8c3a81ebdb4fbeafe6702ea99a2009dc3"
         },
         "net/minecraft/world/entity/boss/enderdragon/EnderDragon.checkWalls(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/phys/AABB;)Z": {
             "26.3": "sha256:322f7882121760f64c2d82509e13fc6816481ca46a38a50c16eb87e1afa613c3",
@@ -3444,7 +3488,8 @@
             "26.4-pre-1": "sha256:8d8b8ab31823887ac20aac3eac364ad38236e04508e89a8c8ed77036a286405f"
         },
         "net/minecraft/world/entity/boss/enderdragon/EnderDragon.findPath(IILnet/minecraft/world/level/pathfinder/Node;)Lnet/minecraft/world/level/pathfinder/Path;": {
-            "26.3": "sha256:f4decd6672e284e6e8d5804365938d43a94bc63a1c3b87366708f7b6e62e7316"
+            "26.3": "sha256:f4decd6672e284e6e8d5804365938d43a94bc63a1c3b87366708f7b6e62e7316",
+            "26.4-pre-1": "sha256:02ac2917ac448039a578dd83857e1594308ff9796e6c77da63301039b67d3979"
         },
         "net/minecraft/world/entity/boss/enderdragon/EnderDragon.getFightOrigin()Lnet/minecraft/core/BlockPos;": {
             "26.3": "sha256:3810b60985cc54550953ed12951a94fba5044a5593b960568cb4b46384cb484d",
@@ -3507,7 +3552,8 @@
             "26.4-pre-1": "sha256:5378c6300d3ffd36b685a1bfd60beab27f898379ba2f60bacfc3c954ae66f2b6"
         },
         "net/minecraft/world/entity/boss/enderdragon/phases/DragonSittingScanningPhase.doServerTick(Lnet/minecraft/server/level/ServerLevel;)V": {
-            "26.3": "sha256:0529966591ef18e5ffb11b7d1d8d022c56fa36a46c6631c77d8a5c9930c13e3a"
+            "26.3": "sha256:0529966591ef18e5ffb11b7d1d8d022c56fa36a46c6631c77d8a5c9930c13e3a",
+            "26.4-pre-1": "sha256:d64fa1afd7b574b3f54bdd62c7d8e89a2c5ffe2cccdd4a6560ef794b5ad79446"
         },
         "net/minecraft/world/entity/boss/enderdragon/phases/DragonSittingScanningPhase.SITTING_SCANNING_IDLE_TICKS": {
             "26.3": "sha256:b48d583d215fd7dfdeb38c5b858fc248b8a7f1b8848fd2906adeb7d6af12f3d4",
@@ -3542,7 +3588,8 @@
             "26.4-pre-1": "sha256:1c924319a051d8539815399a1e44f1fa010b7d0ee50d50ebefadd13ddb30c330"
         },
         "net/minecraft/world/entity/decoration/painting/Painting.create(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;)Ljava/util/Optional;": {
-            "26.3": "sha256:c105dd00c2fdb1e520f9c2b398cb8df232f158a7172cb5ea9ca8e558f4714cf1"
+            "26.3": "sha256:c105dd00c2fdb1e520f9c2b398cb8df232f158a7172cb5ea9ca8e558f4714cf1",
+            "26.4-pre-1": "sha256:6358ab666284fea5ff57909b61c9ddfaed36a135d22b9cbca23a55f96d6302b3"
         },
         "net/minecraft/world/entity/decoration/painting/Painting.variantArea(Lnet/minecraft/core/Holder;)I": {
             "26.3": "sha256:4ca06ec9a968fd4c2e5e95bd41df95ad42496a64d0911c4524992bcb183fb3f4",
@@ -3555,8 +3602,12 @@
         "net/minecraft/world/entity/Entity.checkFallDamage(DZLnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/core/BlockPos;)V": {
             "26.3": "sha256:5174b859de442f2b119ae4bd0ed682c605e304684c1ad2767d06bd0bed7383f5"
         },
+        "net/minecraft/world/entity/Entity.checkFallDamage(ZLnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/core/BlockPos;)V": {
+            "26.4-pre-1": "sha256:6168f9bd19230a86c859d92bebcb6928421d0e4e6960be5cd1ef89fd209c8f81"
+        },
         "net/minecraft/world/entity/Entity.checkInsideBlocks(Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/entity/InsideBlockEffectApplier$StepBasedCollector;Lit/unimi/dsi/fastutil/longs/LongSet;I)I": {
-            "26.3": "sha256:6d222abbc527c9629ce1abbf4da5fe4f6020ae51854327640ea8c6ec84a5170f"
+            "26.3": "sha256:6d222abbc527c9629ce1abbf4da5fe4f6020ae51854327640ea8c6ec84a5170f",
+            "26.4-pre-1": "sha256:cf19252af70ddab59af735fe516dd89e28922e9f723b1f0a274844660a286567"
         },
         "net/minecraft/world/entity/Entity.collide(Lnet/minecraft/world/phys/Vec3;)Lnet/minecraft/world/phys/Vec3;": {
             "26.3": "sha256:03ef2953f5c0489638b472c171d1a963cdea65a6be420078c6927f49b231a719",
@@ -3615,7 +3666,8 @@
             "26.4-pre-1": "sha256:1a13e608d3d979995f8f6bbeb591077c3b9bc2f7b57d736cd2e5d20500ba7b0e"
         },
         "net/minecraft/world/entity/Entity.move(Lnet/minecraft/world/entity/MoverType;Lnet/minecraft/world/phys/Vec3;)V": {
-            "26.3": "sha256:c65af632459d3da0c37d5b96b5ba38bcfc4ba0ba6b10cefeb445dda88ffb1ab9"
+            "26.3": "sha256:c65af632459d3da0c37d5b96b5ba38bcfc4ba0ba6b10cefeb445dda88ffb1ab9",
+            "26.4-pre-1": "sha256:66a25d3982e1697efe54db5a5b84bb8a0164b06286f536c1be8a3aabe9b198fd"
         },
         "net/minecraft/world/entity/Entity.moveTowardsClosestSpace(DDD)V": {
             "26.3": "sha256:f6c78d4f04aac364f2eead1fa4d99c8bf5c37499014ae0babf52b56efbc8c6b5",
@@ -3657,10 +3709,12 @@
             "26.4-pre-1": "sha256:1d491c0702aa7fcb3739834319d1d64e3b84cc7697bbc1b11ce58672668ff375"
         },
         "net/minecraft/world/entity/EquipmentSlot.SADDLE": {
-            "26.3": "sha256:eed604bda2c94dcba20de1dc0e48c43e8adc07c5f176824d07e2be2734c16ef3"
+            "26.3": "sha256:eed604bda2c94dcba20de1dc0e48c43e8adc07c5f176824d07e2be2734c16ef3",
+            "26.4-pre-1": "sha256:c7873003bbb65625197d3f0f07b91970e9fa3922675fe4fdd2d4f9f863797efc"
         },
         "net/minecraft/world/entity/EquipmentSlot.STREAM_CODEC": {
-            "26.3": "sha256:dd3d220ddc02aa0780b56fdda566788ff426df61d3d28d2ec60fd75ac0e33d00"
+            "26.3": "sha256:dd3d220ddc02aa0780b56fdda566788ff426df61d3d28d2ec60fd75ac0e33d00",
+            "26.4-pre-1": "sha256:de909dd7bb9fbe6e0d14bdbc655d2faa6d73d2d577e94fcf7ecce74abefa5fb2"
         },
         "net/minecraft/world/entity/ExperienceOrb.award(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/phys/Vec3;I)V": {
             "26.3": "sha256:e7a1761657f5625708e8c00236e9f6c8789a90527e544390262c94acc4902df9",
@@ -3675,14 +3729,16 @@
             "26.4-pre-1": "sha256:cc69a658f6837fed0ca6127408e38ca234f10cabef0a4e7e399bdb37671cc9d7"
         },
         "net/minecraft/world/entity/item/FallingBlockEntity.tick()V": {
-            "26.3": "sha256:38b0a05a7b82699ac6bfbbc62e2db5f53879e183c8d050d77714ee545a79c5b0"
+            "26.3": "sha256:38b0a05a7b82699ac6bfbbc62e2db5f53879e183c8d050d77714ee545a79c5b0",
+            "26.4-pre-1": "sha256:b1c046cd2b28d40c4aee9e49fbb903e99464e48393329ebd2f8d4688741fb144"
         },
         "net/minecraft/world/entity/Leashable.canHaveALeashAttachedTo(Lnet/minecraft/world/entity/Entity;)Z": {
             "26.3": "sha256:28d0320255b630c82b11fb4dec1ee97789b99000b1eb3b65e17c4c101a7a7836",
             "26.4-pre-1": "sha256:28d0320255b630c82b11fb4dec1ee97789b99000b1eb3b65e17c4c101a7a7836"
         },
         "net/minecraft/world/entity/Leashable.tickLeash(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/Entity;)V": {
-            "26.3": "sha256:d555301ea073826c8db35ae31f754ede03f5303aae9e42745ff3f9f4c81288e9"
+            "26.3": "sha256:d555301ea073826c8db35ae31f754ede03f5303aae9e42745ff3f9f4c81288e9",
+            "26.4-pre-1": "sha256:7902a323100bae89fb73dd3b4b8cfe9f389e6de2f711bcf34e8855caef419a82"
         },
         "net/minecraft/world/entity/LightningBolt.clearCopperOnLightningStrike(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;)V": {
             "26.3": "sha256:94e0a5e19b0320fee7dfffacf06e9d8514f0df153986df0eb0674cc2ed86a5e5",
@@ -3705,10 +3761,14 @@
             "26.4-pre-1": "sha256:d4aba315aec26d0539b5863e535f9629afd9dd77a1482fa3b842862d5b3e9b9a"
         },
         "net/minecraft/world/entity/LivingEntity.aiStep()V": {
-            "26.3": "sha256:f4d6963bf29ddd8039047119835123d11ce32df9bbb407106958f2dbb48d2fb2"
+            "26.3": "sha256:f4d6963bf29ddd8039047119835123d11ce32df9bbb407106958f2dbb48d2fb2",
+            "26.4-pre-1": "sha256:fce248f1a8e360055b98d9220175bf02d3a667e7eecb9c047bfd172694e68f7a"
         },
         "net/minecraft/world/entity/LivingEntity.applyItemBlocking(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/damagesource/DamageSource;F)F": {
             "26.3": "sha256:ac8d0b3bd44c3ea430a0446d179d7585f32e151819fd68061e2a1475ee56449f"
+        },
+        "net/minecraft/world/entity/LivingEntity.applyItemBlocking(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/damagesource/DamageSource;F)Ljava/util/Optional;": {
+            "26.4-pre-1": "sha256:7bb98b1dae50bad97f8c9d7ddf2cc59f86d275cd456ba48786eca77d190f85ba"
         },
         "net/minecraft/world/entity/LivingEntity.breakItem(Lnet/minecraft/world/item/ItemStack;)V": {
             "26.3": "sha256:62833819a1fe99e9c66649d59516c2f067aed59c6bcd6e60adf93d7f58fc4507",
@@ -3719,10 +3779,12 @@
             "26.4-pre-1": "sha256:87e5d2753e0b9f142c44ea425b3f388ccece0db56188716362fce9a8d957a769"
         },
         "net/minecraft/world/entity/LivingEntity.canBeAffected(Lnet/minecraft/world/effect/MobEffectInstance;)Z": {
-            "26.3": "sha256:f78f6130d1694a0b8a701b04b491aa15f791c86f7043ab4fb6002b83b0cbf6d8"
+            "26.3": "sha256:f78f6130d1694a0b8a701b04b491aa15f791c86f7043ab4fb6002b83b0cbf6d8",
+            "26.4-pre-1": "sha256:e6c0e700aaad0980c65cd70aca2a131f5ffee2dc02341d2082c9397648494f18"
         },
         "net/minecraft/world/entity/LivingEntity.canFreeze()Z": {
-            "26.3": "sha256:52a491c7b7aa4cff48f0337d722bc2b6d2d03b0081aba958342fd3641139f9bb"
+            "26.3": "sha256:52a491c7b7aa4cff48f0337d722bc2b6d2d03b0081aba958342fd3641139f9bb",
+            "26.4-pre-1": "sha256:162a89bc3bce00dd0278cde5984958218eb43a7f50a4087db98cfe569ce087ac"
         },
         "net/minecraft/world/entity/LivingEntity.canGlide()Z": {
             "26.3": "sha256:d9bb7e7f20b2361fd40b53125f7f910e88e0044f978566e4a0269911b09b7be8",
@@ -3741,7 +3803,8 @@
             "26.4-pre-1": "sha256:cfc85be1ff6f1ff48e1084575cb282d6203e6388608794ff3e33bcf804dc5fb4"
         },
         "net/minecraft/world/entity/LivingEntity.computeModifiedFriction(FF)F": {
-            "26.3": "sha256:7d609158d1f45ba31ae8803ec046219bda6e2208188d1a23cf366e319c4a3249"
+            "26.3": "sha256:7d609158d1f45ba31ae8803ec046219bda6e2208188d1a23cf366e319c4a3249",
+            "26.4-pre-1": "sha256:87e7cde145a621f36a941eda9f625abe101b253208889dea012b087f2683b737"
         },
         "net/minecraft/world/entity/LivingEntity.dealDefaultKnockback(Lnet/minecraft/world/damagesource/DamageSource;FZ)V": {
             "26.3": "sha256:938baf62562a145476bf012a21eb744857dcfff6f573b44341db5ccf7d05e046",
@@ -3768,21 +3831,27 @@
             "26.4-pre-1": "sha256:407961706750d548520a05f360278f6a4c12e3ff380ee17746344dd155265c0b"
         },
         "net/minecraft/world/entity/LivingEntity.getVisibilityPercent(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/Entity;)D": {
-            "26.3": "sha256:73d8dd2bbb45e8da3da9fff5372f35ecece83a24baa57c2e485c2c461c8c66f2"
+            "26.3": "sha256:73d8dd2bbb45e8da3da9fff5372f35ecece83a24baa57c2e485c2c461c8c66f2",
+            "26.4-pre-1": "sha256:3a76adfc2d5f874ffd630887d72eb8d9677a7e2281117b678a9966943c2ff4a0"
         },
         "net/minecraft/world/entity/LivingEntity.handleOnClimbable(Lnet/minecraft/world/phys/Vec3;)Lnet/minecraft/world/phys/Vec3;": {
-            "26.3": "sha256:c180b71e5dffb23d79e74455253eb36e785c1efabd97767e85ee05dd91bf907c"
+            "26.3": "sha256:c180b71e5dffb23d79e74455253eb36e785c1efabd97767e85ee05dd91bf907c",
+            "26.4-pre-1": "sha256:5f171cbcce13013d4a23fb3092521e0625ac952e18d3484afdc662d18f95ea82"
         },
         "net/minecraft/world/entity/LivingEntity.hasLineOfSight(Lnet/minecraft/world/entity/Entity;)Z": {
             "26.3": "sha256:5d9d001761f737ed3717a951f6c708a2a8efa76c4deb04b2df78cd0f7d9301e0",
             "26.4-pre-1": "sha256:5d9d001761f737ed3717a951f6c708a2a8efa76c4deb04b2df78cd0f7d9301e0"
         },
         "net/minecraft/world/entity/LivingEntity.hurtServer(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/damagesource/DamageSource;F)Z": {
-            "26.3": "sha256:9377084b4aee5e77d2dc7d1ab88207ecce1729ba31066fa9f1d894ca124373f1"
+            "26.3": "sha256:9377084b4aee5e77d2dc7d1ab88207ecce1729ba31066fa9f1d894ca124373f1",
+            "26.4-pre-1": "sha256:00fe33b6d33d0d6cf436caeacd3f85a1a5f14b59c624afdbf8de4e7aa4f01bcb"
         },
         "net/minecraft/world/entity/LivingEntity.isLookingAtMe(Lnet/minecraft/world/entity/LivingEntity;DZZ[D)Z": {
             "26.3": "sha256:ce889cc97fa9554102ebe98596b4d84a37b1cabeac24cbed5565367abc663428",
             "26.4-pre-1": "sha256:ce889cc97fa9554102ebe98596b4d84a37b1cabeac24cbed5565367abc663428"
+        },
+        "net/minecraft/world/entity/LivingEntity.jumpInLiquid(Ljava/util/List;)V": {
+            "26.4-pre-1": "sha256:8ab291ba1e5b1fca7f49cef81828f26c9c3de5786d73deed26f4f9de303844f6"
         },
         "net/minecraft/world/entity/LivingEntity.jumpInLiquid(Lnet/minecraft/tags/TagKey;)V": {
             "26.3": "sha256:716213fe154521440448b4aa8829c86b78eadede817abf61f8897f9ccce5860d"
@@ -3811,14 +3880,16 @@
             "26.4-pre-1": "sha256:40db92863e4122fba39a40be9703a5de4bfd92524125f47266396fca9c07f8ca"
         },
         "net/minecraft/world/entity/LivingEntity.tick()V": {
-            "26.3": "sha256:1af6edd592a97050e42d614e531ad8a9ec74e2b1086041d2a62082d7f4a40033"
+            "26.3": "sha256:1af6edd592a97050e42d614e531ad8a9ec74e2b1086041d2a62082d7f4a40033",
+            "26.4-pre-1": "sha256:f04b5d9eab24244e51c00b0e080a92829598339cd19b462eb7dfcfa2988aea20"
         },
         "net/minecraft/world/entity/LivingEntity.tickDeath()V": {
             "26.3": "sha256:41a27a52568995592189372188473f5d34cee8be9c128857ab55e05172a88084",
             "26.4-pre-1": "sha256:41a27a52568995592189372188473f5d34cee8be9c128857ab55e05172a88084"
         },
         "net/minecraft/world/entity/LivingEntity.travel(Lnet/minecraft/world/phys/Vec3;)V": {
-            "26.3": "sha256:ed919895c811ffcf8d4f1442aef55301b2c1fd4c90593501c36b00d39620d500"
+            "26.3": "sha256:ed919895c811ffcf8d4f1442aef55301b2c1fd4c90593501c36b00d39620d500",
+            "26.4-pre-1": "sha256:6fcf85b6e008b19a761adcda67730ffb56559ac771853660195770e8a23c1234"
         },
         "net/minecraft/world/entity/Mob.aiStep()V": {
             "26.3": "sha256:70f04a46c79a6639910fdcfbf8dcd4c528745023022845c06312390294dc6b61",
@@ -3869,10 +3940,12 @@
             "26.4-pre-1": "sha256:f846f18193921d462b113ba0f8fadb863a54cc9fe83d86f896c8e3ffa801da1e"
         },
         "net/minecraft/world/entity/monster/cubemob/SulfurCube.knockback(DDDLnet/minecraft/world/damagesource/DamageSource;FZ)V": {
-            "26.3": "sha256:994e497c3299d0f6b84ac46e15898950662cafb3583d0df724e7c2ee2acbfb0c"
+            "26.3": "sha256:994e497c3299d0f6b84ac46e15898950662cafb3583d0df724e7c2ee2acbfb0c",
+            "26.4-pre-1": "sha256:e1d82b9251bb0bb90245883c1fe1fa928ba207e46dd3aba3a185a809e38ac88f"
         },
         "net/minecraft/world/entity/monster/Enderman.teleport(DDD)Z": {
-            "26.3": "sha256:2b85e356b80c02d7f661bce7f2df558ce86274d01c349bf941b96e6267e5034b"
+            "26.3": "sha256:2b85e356b80c02d7f661bce7f2df558ce86274d01c349bf941b96e6267e5034b",
+            "26.4-pre-1": "sha256:a1f007a2d75eb7386acb87b216e17d3b5fb9b27b21c3c1ce9e989d38ff66813f"
         },
         "net/minecraft/world/entity/monster/hoglin/HoglinAi.createIdleMovementBehaviors()Lnet/minecraft/world/entity/ai/behavior/RunOne;": {
             "26.3": "sha256:e6419c0a81dd824bf79ff5ed1022d7e95bdf46154dc326d010d96ff902feac5d",
@@ -4151,7 +4224,8 @@
             "26.4-pre-1": "sha256:581253230d8ccb8e13d45ee9cc994b4e093f961a917dcf56649948341be87f00"
         },
         "net/minecraft/world/entity/monster/warden/Warden$VibrationUser.onReceiveVibration(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Holder;Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/entity/Entity;F)V": {
-            "26.3": "sha256:7eb333aceb9d3f866c52d86656747e0b890965bcda0c18fb84c098c07335d5ca"
+            "26.3": "sha256:7eb333aceb9d3f866c52d86656747e0b890965bcda0c18fb84c098c07335d5ca",
+            "26.4-pre-1": "sha256:4bfe120a4760848067ffd9f4a80a35d44be1d56d68ecaf7379c61c1059ebb404"
         },
         "net/minecraft/world/entity/monster/warden/WardenAi.setDigCooldown(Lnet/minecraft/world/entity/LivingEntity;)V": {
             "26.3": "sha256:b915f61c6b2fbd425978f25b20417ffbb10b66c101112d242615d521f582c502",
@@ -4186,7 +4260,8 @@
             "26.4-pre-1": "sha256:86db9571d0dc26a14c24192c780f5945ec1b2ef934a793a9e29f4f6591a642ae"
         },
         "net/minecraft/world/entity/monster/zombie/Zombie.DOOR_BREAKING_PREDICATE": {
-            "26.3": "sha256:71658143c591ca738733421bd65a8fcaa0a990510725335f6ee1f5e0c0dc246f"
+            "26.3": "sha256:71658143c591ca738733421bd65a8fcaa0a990510725335f6ee1f5e0c0dc246f",
+            "26.4-pre-1": "sha256:65556c6e44510c528ecea7a5d60a159691bc68d8c5b54ebde25ed316f94c7b33"
         },
         "net/minecraft/world/entity/monster/zombie/Zombie.finalizeSpawn(Lnet/minecraft/world/level/ServerLevelAccessor;Lnet/minecraft/world/DifficultyInstance;Lnet/minecraft/world/entity/EntitySpawnReason;Lnet/minecraft/world/entity/SpawnGroupData;)Lnet/minecraft/world/entity/SpawnGroupData;": {
             "26.3": "sha256:5db1e1c5c349e5201bc812fde14c9c98b3c47636f5f765fb481ece5ad6fca8a7",
@@ -4232,7 +4307,8 @@
             "26.4-pre-1": "sha256:c490b80d3eb0213c7ecf9e468277ed243e3fa6cdc9fcbfb7a0a06ce0955fb49d"
         },
         "net/minecraft/world/entity/player/Player.aiStep()V": {
-            "26.3": "sha256:fa19c95007cbc7f9487094ca0aafb10e3b63cafda595bd22171940a92230759f"
+            "26.3": "sha256:fa19c95007cbc7f9487094ca0aafb10e3b63cafda595bd22171940a92230759f",
+            "26.4-pre-1": "sha256:5ec96e0158f3faec1f732433e998bfcb29c42fb34678fad1ad1bcaa69e149fbb"
         },
         "net/minecraft/world/entity/player/Player.canCriticalAttack(Lnet/minecraft/world/entity/Entity;)Z": {
             "26.3": "sha256:60cb548e7b698a2af082cf941e2a76a5748334ab745f057b6b19f9731fd1c353",
@@ -4251,7 +4327,8 @@
             "26.4-pre-1": "sha256:9aba7adf9c63420a56cb6bb5a74b1d13c167c8fa0e107b5daacccc45122a37b0"
         },
         "net/minecraft/world/entity/player/Player.hurtServer(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/damagesource/DamageSource;F)Z": {
-            "26.3": "sha256:d246c96b9ef9b9ca5e76a6204780c761b76dad537864ea9eb706b72057c20680"
+            "26.3": "sha256:d246c96b9ef9b9ca5e76a6204780c761b76dad537864ea9eb706b72057c20680",
+            "26.4-pre-1": "sha256:8b889702f56dc2ac58a84bec45df2707e9992bdc6cda89944820eea67157c291"
         },
         "net/minecraft/world/entity/player/Player.isMobilityRestricted()Z": {
             "26.3": "sha256:9a8ffc194c9aada5c2311de4755d16a0cd5e1c185942ee25021051aca1e3155b",
@@ -4286,10 +4363,12 @@
             "26.4-pre-1": "sha256:15ef4880fbd0947635cd676596602121070541408bb733966dfd931064eedae9"
         },
         "net/minecraft/world/entity/projectile/arrow/AbstractArrow.tick()V": {
-            "26.3": "sha256:297c57a4d7491905ef3889fbcf2dae8c65b0aea214b72e64b36d5ba279b31373"
+            "26.3": "sha256:297c57a4d7491905ef3889fbcf2dae8c65b0aea214b72e64b36d5ba279b31373",
+            "26.4-pre-1": "sha256:d5c04c738a3e10e30eb0020d0bc276c9efb54bf1cd4424bc9c3a338f8f5c433d"
         },
         "net/minecraft/world/entity/projectile/EyeOfEnder.tick()V": {
-            "26.3": "sha256:97700d6bf69ba3dff598d54220b54f82990e86ab76277df15035098799486dec"
+            "26.3": "sha256:97700d6bf69ba3dff598d54220b54f82990e86ab76277df15035098799486dec",
+            "26.4-pre-1": "sha256:702e825d20b2e75ed07b3bd4ac07f578201171f36ce7334bd27399e1a031bc88"
         },
         "net/minecraft/world/entity/projectile/EyeOfEnder.updateDeltaMovement(Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/phys/Vec3;)Lnet/minecraft/world/phys/Vec3;": {
             "26.3": "sha256:f875ccb4d7aa57c662379f8190a5435b1a9a4aec59e53906f8547c56459b3792",
@@ -4308,10 +4387,12 @@
             "26.4-pre-1": "sha256:c788ed833fa87079f0d7c3d7803c9eef48007a4bdb4c0c861c4d9705272ae3a4"
         },
         "net/minecraft/world/entity/projectile/FireworkRocketEntity.tick()V": {
-            "26.3": "sha256:32a0c124d56311d6c362b20ff0c95299b46487b8dcbae330cfbdb550ac4f4d9a"
+            "26.3": "sha256:32a0c124d56311d6c362b20ff0c95299b46487b8dcbae330cfbdb550ac4f4d9a",
+            "26.4-pre-1": "sha256:176f4f84142f41d7d68b5a15bc34d05ef535a4b1d420948cdc10da5a04358b57"
         },
         "net/minecraft/world/entity/projectile/hurtingprojectile/AbstractHurtingProjectile.tick()V": {
-            "26.3": "sha256:1506fc7a6bc016501b470399e8bbf1cbc359bec249d0becef9518f695e13b51a"
+            "26.3": "sha256:1506fc7a6bc016501b470399e8bbf1cbc359bec249d0becef9518f695e13b51a",
+            "26.4-pre-1": "sha256:8b30cad571aff507a7a9af8ddc35b46ec054bfa3f794e28ce6772e772e8cc28f"
         },
         "net/minecraft/world/entity/projectile/hurtingprojectile/SmallFireball.onHitEntity(Lnet/minecraft/world/phys/EntityHitResult;)V": {
             "26.3": "sha256:7a824b22f14a3545fb7ea024a2f7c1287a66d4d8315fcea054250735b3a64c48",
@@ -4322,7 +4403,8 @@
             "26.4-pre-1": "sha256:f6d9890add94bd38d5c50df479c792619de75abfe7781387c48fbb992fcf5df1"
         },
         "net/minecraft/world/entity/projectile/ShulkerBullet.tick()V": {
-            "26.3": "sha256:ca64b3f6ab499478f99b6618d2b4a92cb829ca685cc31b4452331f741b214e96"
+            "26.3": "sha256:ca64b3f6ab499478f99b6618d2b4a92cb829ca685cc31b4452331f741b214e96",
+            "26.4-pre-1": "sha256:51355fe6ead74a1f5c0f7d4a97008a8a324441216adf5bad4c90adcb6f55790a"
         },
         "net/minecraft/world/entity/projectile/throwableitemprojectile/AbstractThrownPotion.onHit(Lnet/minecraft/world/phys/HitResult;)V": {
             "26.3": "sha256:e0f3fb6f8b8a5a67fed3f27f06e6f2897d469e4b23592162f8f3260020bcf633",
@@ -4341,7 +4423,8 @@
             "26.4-pre-1": "sha256:69f96c1e0e5dce606badd0a5b5708dfdb729051522d799f1a1afd73f14ef8ede"
         },
         "net/minecraft/world/entity/projectile/ThrowableProjectile.tick()V": {
-            "26.3": "sha256:df3997bd9737a108e5fb8534bc6c1b22e085ce8f63de7108c8daa05a848b479d"
+            "26.3": "sha256:df3997bd9737a108e5fb8534bc6c1b22e085ce8f63de7108c8daa05a848b479d",
+            "26.4-pre-1": "sha256:91eb06dcc1e5a730c0a182eb012c57693b7d4937c74950d30e2ae81bd01f9970"
         },
         "net/minecraft/world/entity/raid/Raid.DEFAULT_MAX_RAID_OMEN_LEVEL": {
             "26.3": "sha256:c32e9b2e52f1031a5d162d8737e076252d017dacd51a732372300ee9c4158934",
@@ -4404,7 +4487,8 @@
             "26.4-pre-1": "sha256:2677b4548bfc57fcb8579533d23e597e4b1a5ccc28f09a4b8fc8884922f00e7e"
         },
         "net/minecraft/world/food/FoodData.tick(Lnet/minecraft/server/level/ServerPlayer;)V": {
-            "26.3": "sha256:1dccfa6b37e3485b5b586d5787eacb54073b1e26bc7790f5036221dac2b2345d"
+            "26.3": "sha256:1dccfa6b37e3485b5b586d5787eacb54073b1e26bc7790f5036221dac2b2345d",
+            "26.4-pre-1": "sha256:4fb5fd03fe169abcd5d48bc3f71656588b85ebe3ac9fc54c64958f4f7d252c25"
         },
         "net/minecraft/world/food/FoodProperties.DIRECT_STREAM_CODEC": {
             "26.3": "sha256:e83d1c412800651a609c8e167a41b2684dcd9a202f70c752d57b71520d682584",
@@ -4449,6 +4533,9 @@
         "net/minecraft/world/inventory/CrafterMenu.quickMoveStack(Lnet/minecraft/world/entity/player/Player;I)Lnet/minecraft/world/item/ItemStack;": {
             "26.3": "sha256:249c1944b3808b12f63682aaa5fa07e58389987c99a9eb1e6070a731c06ecd32",
             "26.4-pre-1": "sha256:249c1944b3808b12f63682aaa5fa07e58389987c99a9eb1e6070a731c06ecd32"
+        },
+        "net/minecraft/world/inventory/EnchantmentMenu.getEnchantmentList(Lnet/minecraft/core/HolderGetter$Provider;Lnet/minecraft/world/item/ItemStack;II)Ljava/util/List;": {
+            "26.4-pre-1": "sha256:85f8f29d6700c24e0acc0ad385d9fb626e3f7c5fe048e4c6566482f9414316ca"
         },
         "net/minecraft/world/inventory/EnchantmentMenu.getEnchantmentList(Lnet/minecraft/core/RegistryAccess;Lnet/minecraft/world/item/ItemStack;II)Ljava/util/List;": {
             "26.3": "sha256:a44bcd12d2435f3c93e28f947904ee930d787d0b7870a66afe1981940ba2ef49"
@@ -4518,19 +4605,23 @@
             "26.4-pre-1": "sha256:83370a706235692f65578b7f7fd83fb1664b5b513f6034812612a47240635263"
         },
         "net/minecraft/world/item/alchemy/Potions.SWIFTNESS": {
-            "26.3": "sha256:917b66727f6dcb436961047a3b8b8b494bf9c83ddaa64ea36eb099e81ab1a7cc"
+            "26.3": "sha256:917b66727f6dcb436961047a3b8b8b494bf9c83ddaa64ea36eb099e81ab1a7cc",
+            "26.4-pre-1": "sha256:e3a2e572f233ccedade5de02a48084c23dda019f689ee388aa60563b4e7916ad"
         },
         "net/minecraft/world/item/BlockItem.place(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/InteractionResult;": {
             "26.3": "sha256:5154f5d94f887c658509d29f4f055a9e1a2589a489c62cf2e870eb3851c1e1e3"
         },
         "net/minecraft/world/item/BundleItem.overrideOtherStackedOnMe(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/inventory/Slot;Lnet/minecraft/world/inventory/ClickAction;Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/entity/SlotAccess;)Z": {
-            "26.3": "sha256:4e452e67e1a0a986bc0d1843792d47ca4ff1ae26811773d897cd0a3d62970da7"
+            "26.3": "sha256:4e452e67e1a0a986bc0d1843792d47ca4ff1ae26811773d897cd0a3d62970da7",
+            "26.4-pre-1": "sha256:ab33d6e92c4732082891f144eeebf9b706c242f741b773e8f5ba64f81b12cc6b"
         },
         "net/minecraft/world/item/BundleItem.overrideStackedOnOther(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/inventory/Slot;Lnet/minecraft/world/inventory/ClickAction;Lnet/minecraft/world/entity/player/Player;)Z": {
-            "26.3": "sha256:2b62f7d075f53b26ec43608963d7cda2bb1cb63298a983caf4e2ccaa6a8ce90b"
+            "26.3": "sha256:2b62f7d075f53b26ec43608963d7cda2bb1cb63298a983caf4e2ccaa6a8ce90b",
+            "26.4-pre-1": "sha256:c2387f85c93b6bef5926939a6e773507d509a88e99a5cb34ec00edd865c5c0f5"
         },
         "net/minecraft/world/item/BundleItem.playInsertFailSound(Lnet/minecraft/world/entity/Entity;)V": {
-            "26.3": "sha256:91c42ee431cd411aca026fcff504687b941ea0581f6747251292dffc6d794295"
+            "26.3": "sha256:91c42ee431cd411aca026fcff504687b941ea0581f6747251292dffc6d794295",
+            "26.4-pre-1": "sha256:19d50340db909278a3074926eb9e289eb0457bde41b41ce56b91fb6cc0b197b9"
         },
         "net/minecraft/world/item/BundleItem.playInsertSound(Lnet/minecraft/world/entity/Entity;)V": {
             "26.3": "sha256:aa3941a3707707ced038dadc329ccda7a3dd724f3d8ce621d34e674857166491",
@@ -4546,6 +4637,9 @@
         },
         "net/minecraft/world/item/component/BlocksAttacks.resolveBlockedDamage(Lnet/minecraft/world/damagesource/DamageSource;FD)F": {
             "26.3": "sha256:9c9941d03bb7e66dffafc1f899ed6028403c34ed90d7f88b03baa6b2f3d39c2a"
+        },
+        "net/minecraft/world/item/component/BlocksAttacks.resolveBlockedDamage(Lnet/minecraft/world/damagesource/DamageSource;FD)Ljava/util/Optional;": {
+            "26.4-pre-1": "sha256:24fdb09d2ae8ff4907b98552356f0c6322cc67feee52969c06cd1f381896d950"
         },
         "net/minecraft/world/item/component/BundleContents.asMutable()Lnet/minecraft/world/item/component/BundleContents$Mutable;": {
             "26.3": "sha256:74ffbef3d91efeb18e07a80b5d2bdda117cb9e07f33841915ba844072029de87",
@@ -4603,7 +4697,8 @@
             "26.4-pre-1": "sha256:a47f40a0a77a383862a483389a791ab08001c493d78b86fc88b56f2b7e860b16"
         },
         "net/minecraft/world/item/component/FireworkExplosion$Shape.$VALUES": {
-            "26.3": "sha256:47a8323a4f0a86f212c38d33e436cdcc92f0e8e8c096f1b1192f9ebc36d273df"
+            "26.3": "sha256:47a8323a4f0a86f212c38d33e436cdcc92f0e8e8c096f1b1192f9ebc36d273df",
+            "26.4-pre-1": "sha256:9aa1f6589d4cd7bffebc5fdaef3370b1a0f0022cf4091cd3905ed2c0f310f29c"
         },
         "net/minecraft/world/item/component/ItemContainerContents.STREAM_CODEC": {
             "26.3": "sha256:62a31f5c33e5a5ce8de386cbbd3f2dc97d539b576635c1c5c740b2e800b4214d",
@@ -4674,16 +4769,20 @@
             "26.4-pre-1": "sha256:292945e624342c005855dd08cdda682da6ba187deaa7ca8dd32afec8d51fa46c"
         },
         "net/minecraft/world/item/DyeColor.$VALUES": {
-            "26.3": "sha256:b490537c82167ed75c252b0d371ca08d5a64a0b1b2d7c1fdb9805567ae2a8c91"
+            "26.3": "sha256:b490537c82167ed75c252b0d371ca08d5a64a0b1b2d7c1fdb9805567ae2a8c91",
+            "26.4-pre-1": "sha256:0683b285bb324f810fffe7fa575a84edd7c49a2fa7ac50fb6e91454108025ecb"
         },
         "net/minecraft/world/item/DyeColor.BLACK": {
-            "26.3": "sha256:cf0c51515b2a734059718e5e9d09ec59e18f70920e0dec7dfb6ae31ff74183c3"
+            "26.3": "sha256:cf0c51515b2a734059718e5e9d09ec59e18f70920e0dec7dfb6ae31ff74183c3",
+            "26.4-pre-1": "sha256:8badb393e890471897b4a02ec6675cf42347734c9dbb88c78a13cdb54a4a96d9"
         },
         "net/minecraft/world/item/DyeItem.tryApplyToSign(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/level/block/entity/SignBlockEntity;Lnet/minecraft/world/level/block/entity/SignTextSlot;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/entity/player/Player;)Z": {
-            "26.3": "sha256:0d3a4ad183baf53dcc51cc0c50ebcd20c4c5d4849ceb2aee966512874b34126b"
+            "26.3": "sha256:0d3a4ad183baf53dcc51cc0c50ebcd20c4c5d4849ceb2aee966512874b34126b",
+            "26.4-pre-1": "sha256:3dcab1ed49ef1f7eac438aaa4bb5545ad6bb2b78d8293a474385f65936a2bac5"
         },
         "net/minecraft/world/item/EmptyMapItem.use(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/InteractionHand;)Lnet/minecraft/world/InteractionResult;": {
-            "26.3": "sha256:ac32715efe707271607b432252bf1e6e56176c43f9e53ee9a9726074d5c2351b"
+            "26.3": "sha256:ac32715efe707271607b432252bf1e6e56176c43f9e53ee9a9726074d5c2351b",
+            "26.4-pre-1": "sha256:d9082be53d1719094916e299b398ea6dec3e2d9ecf0b9355bbfae6ccb7f5708b"
         },
         "net/minecraft/world/item/enchantment/ItemEnchantments.STREAM_CODEC": {
             "26.3": "sha256:fb74ed9318e1c5d324686b30217f7570e53010e19ba67fda90801933e32426a6",
@@ -4709,13 +4808,16 @@
             "26.4-pre-1": "sha256:9c125dab5516ed50135bc854acd08465825f1cf073e5da8fe0036cefd1bebc5c"
         },
         "net/minecraft/world/item/GlowInkSacItem.tryApplyToSign(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/level/block/entity/SignBlockEntity;Lnet/minecraft/world/level/block/entity/SignTextSlot;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/entity/player/Player;)Z": {
-            "26.3": "sha256:3ca125ca1ba9c0e05a3fdeb0cd0e9e06528b5f2d32748e198a324b76afd912f3"
+            "26.3": "sha256:3ca125ca1ba9c0e05a3fdeb0cd0e9e06528b5f2d32748e198a324b76afd912f3",
+            "26.4-pre-1": "sha256:13018696a5268c95317175cd9505089e0798b083767f4049d57bc7453d119e2e"
         },
         "net/minecraft/world/item/HoneycombItem.tryApplyToSign(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/level/block/entity/SignBlockEntity;Lnet/minecraft/world/level/block/entity/SignTextSlot;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/entity/player/Player;)Z": {
-            "26.3": "sha256:951f0bc0d4152c83ada1d2587b09125948f090f02e2044422bbd085001b9611b"
+            "26.3": "sha256:951f0bc0d4152c83ada1d2587b09125948f090f02e2044422bbd085001b9611b",
+            "26.4-pre-1": "sha256:eea9cd1fa33d541ae4d56336cd65ec58594a8f633594404158f965befbbadd64"
         },
         "net/minecraft/world/item/InkSacItem.tryApplyToSign(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/level/block/entity/SignBlockEntity;Lnet/minecraft/world/level/block/entity/SignTextSlot;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/entity/player/Player;)Z": {
-            "26.3": "sha256:165c231032507a3cf101a585365798935c39f4c6f12d9ffc1857fb5f090002aa"
+            "26.3": "sha256:165c231032507a3cf101a585365798935c39f4c6f12d9ffc1857fb5f090002aa",
+            "26.4-pre-1": "sha256:a4d5ada641f7239ae8cad87e793be62149c00708d7951b1584673dbe1c268986"
         },
         "net/minecraft/world/item/Item.DEFAULT_MAX_STACK_SIZE": {
             "26.3": "sha256:971a095fa3a1b71c45d7a75d9e45457416f93fc6bb03c21343400bc77335f666",
@@ -4750,7 +4852,8 @@
             "26.4-pre-1": "sha256:b226ad70071c878cf57d65817bb977a61fc3c4d7dcfa19aa78517b5b2e4a939f"
         },
         "net/minecraft/world/item/ItemUseAnimation.STREAM_CODEC": {
-            "26.3": "sha256:da260f4861688e3aafdfe7a0980f375a5c3bc0836b1d9ce25617474806f913eb"
+            "26.3": "sha256:da260f4861688e3aafdfe7a0980f375a5c3bc0836b1d9ce25617474806f913eb",
+            "26.4-pre-1": "sha256:0f5fb9e3c53b95553d29e2f310d3a7bfe174c0081733c9bfd61b5b58ae267e12"
         },
         "net/minecraft/world/item/LeadItem.bindPlayerMobs(Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/InteractionResult;": {
             "26.3": "sha256:6011c587ce4aff6ed6a0d9b5cef2bd893645e333085f87a6e8fd3ae7317c5205",
@@ -4785,10 +4888,12 @@
             "26.4-pre-1": "sha256:19899049f3dbad9f68c9d4dcd5bee45533584c9f8fb289792fbea6547c630937"
         },
         "net/minecraft/world/item/trading/MerchantOffer.getModifiedCostCount(Lnet/minecraft/world/item/trading/ItemCost;)I": {
-            "26.3": "sha256:4f2c07a994db1c68b418d9add783b867ef9e70a769ea867381b35eacdcfe6bb1"
+            "26.3": "sha256:4f2c07a994db1c68b418d9add783b867ef9e70a769ea867381b35eacdcfe6bb1",
+            "26.4-pre-1": "sha256:b83f068a295cdad69bf1d9271311d49c7b2be6968461f0572e5b47d41664ba56"
         },
         "net/minecraft/world/item/trading/MerchantOffer.satisfiedBy(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/item/ItemStack;)Z": {
-            "26.3": "sha256:5cf1c0a335d17561d8083903ce936e786b6d64b7aca1885bd2e5b98a9be28e0f"
+            "26.3": "sha256:5cf1c0a335d17561d8083903ce936e786b6d64b7aca1885bd2e5b98a9be28e0f",
+            "26.4-pre-1": "sha256:b8b541264a7ba04e7f486dee3bdb9a21cad3d87545b554609c5228995c8f3def"
         },
         "net/minecraft/world/item/trading/MerchantOffer.writeToStream(Lnet/minecraft/network/RegistryFriendlyByteBuf;Lnet/minecraft/world/item/trading/MerchantOffer;)V": {
             "26.3": "sha256:87554765067a133353335684f682a1e84658f8179e0c2e4ea65b90f8c3a2d779",
@@ -4815,11 +4920,15 @@
             "26.4-pre-1": "sha256:434fa5ffc2465ac85211d9b7e266dbd90627e25db0ff58dfb713f6dbc9fe9b65"
         },
         "net/minecraft/world/level/biome/Biome.shouldFreeze(Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;Z)Z": {
-            "26.3": "sha256:d832e6c5788d766522d1934d7377f948eb6f13d6325a6d4dcce58cb5f7d420ff"
+            "26.3": "sha256:d832e6c5788d766522d1934d7377f948eb6f13d6325a6d4dcce58cb5f7d420ff",
+            "26.4-pre-1": "sha256:255544e7a161f430384e307c0156b3f72741edce2d5517fe1c13897e82af25ea"
         },
         "net/minecraft/world/level/biome/Biome.shouldSnow(Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;)Z": {
             "26.3": "sha256:dc461fd643c09bcf96c367556b8d44d6b3d13b6bf99a8bc181b702cfc54b4dbf",
             "26.4-pre-1": "sha256:dc461fd643c09bcf96c367556b8d44d6b3d13b6bf99a8bc181b702cfc54b4dbf"
+        },
+        "net/minecraft/world/level/biome/BiomeManager.getBiome(III)Lnet/minecraft/core/Holder;": {
+            "26.4-pre-1": "sha256:2e4d06defaa36b3da0670bcbef9a2dc7759bda70adbab23e57cc1b5c98dd3bc0"
         },
         "net/minecraft/world/level/biome/BiomeManager.getBiome(Lnet/minecraft/core/BlockPos;)Lnet/minecraft/core/Holder;": {
             "26.3": "sha256:880c562b305731c577665b4d0285280d5706597e49c0fac58323264d8d9771dc"
@@ -4828,7 +4937,11 @@
             "26.3": "sha256:4f15e403aeaec93f7fa788cddfc66a1bff26ff773b2bc2907779ce311a240bdb"
         },
         "net/minecraft/world/level/biome/BiomeSource.findBiomeHorizontal(IIIIILjava/util/function/Predicate;Lnet/minecraft/util/RandomSource;ZLnet/minecraft/world/level/levelgen/RandomState;)Lcom/mojang/datafixers/util/Pair;": {
-            "26.3": "sha256:3df5a0e29e758668311118ac89693aecbb1a8a43fe6f7b654e3240c27a0d7f10"
+            "26.3": "sha256:3df5a0e29e758668311118ac89693aecbb1a8a43fe6f7b654e3240c27a0d7f10",
+            "26.4-pre-1": "sha256:c9fb7ab4057522bd374923dbc73d813e6ff0e9d410cef148107962cbd97a8e2c"
+        },
+        "net/minecraft/world/level/biome/NoiseBiomeResolver.getBiomesWithin(IIII)Ljava/util/Set;": {
+            "26.4-pre-1": "sha256:22e45af91f8a219b269b487ab8b0d28f7f4cde9e899b1947088837aa2ee70e98"
         },
         "net/minecraft/world/level/block/AbstractBedBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;": {
             "26.3": "sha256:ce6224c6c8e863d3c0d82666fcbf2c2ef76bdac9d85da406acc9dc8da729e2c2",
@@ -4858,12 +4971,16 @@
             "26.3": "sha256:d3936df627ab9c5251bac2c3d492bfe5feb3e6e42cad4e1057307ce2a0e348e4",
             "26.4-pre-1": "sha256:d3936df627ab9c5251bac2c3d492bfe5feb3e6e42cad4e1057307ce2a0e348e4"
         },
+        "net/minecraft/world/level/block/AbstractCrystalClusterBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;": {
+            "26.4-pre-1": "sha256:c5960585f73895a1d827e7795dca47065d79491667b077e44068ad85ca307373"
+        },
         "net/minecraft/world/level/block/AbstractSkullBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;": {
             "26.3": "sha256:5618ff0c82f43509cba805ecbab5795f5a29708852651bce8591ab3e6d569cef",
             "26.4-pre-1": "sha256:5618ff0c82f43509cba805ecbab5795f5a29708852651bce8591ab3e6d569cef"
         },
         "net/minecraft/world/level/block/AmethystBlock.onProjectileHit(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/phys/BlockHitResult;Lnet/minecraft/world/entity/projectile/Projectile;)V": {
-            "26.3": "sha256:b4cdaeeb27791225dcaf376809762fd382fff7323fba1af784ad434e99399543"
+            "26.3": "sha256:b4cdaeeb27791225dcaf376809762fd382fff7323fba1af784ad434e99399543",
+            "26.4-pre-1": "sha256:ab07dbb5f6cc67d0f0f7f58ed98263ffc596d5220b506a1af535e3c26f60a733"
         },
         "net/minecraft/world/level/block/AmethystClusterBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;": {
             "26.3": "sha256:385549b78818752025e0da36a5f43b2aabb9ef2b6f1ecf3694ca5376a8c5d8ee"
@@ -4893,7 +5010,8 @@
             "26.4-pre-1": "sha256:1960d90dda30898ac5df37eb5898fd10f564ffbc42bf0a7994a1879e8746cedc"
         },
         "net/minecraft/world/level/block/BaseCoralPlantTypeBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;": {
-            "26.3": "sha256:98dd068fc8951ec82449b0b393bbde965583977ea88c0f2dc7e999335663c71b"
+            "26.3": "sha256:98dd068fc8951ec82449b0b393bbde965583977ea88c0f2dc7e999335663c71b",
+            "26.4-pre-1": "sha256:7f2348a12769662719eed24300f7a0bf707076d0b23bd67c5ca4204f6c7bf86d"
         },
         "net/minecraft/world/level/block/BaseCoralPlantTypeBlock.scanForWater(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;)Z": {
             "26.3": "sha256:875bb5bd7f1060ee47863cc8b8c7933a811aecfe80be10c0b5814a7027a1709c",
@@ -4916,7 +5034,8 @@
             "26.4-pre-1": "sha256:3f1a9096527636db38d12bdaa007eb29d4deabe4921b0b8ac878e87b4e9d1467"
         },
         "net/minecraft/world/level/block/BaseRailBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;": {
-            "26.3": "sha256:8ebdd63c9c739ebfb6122a727b9a005ee0799dc040853353c66d1ab052576d5c"
+            "26.3": "sha256:8ebdd63c9c739ebfb6122a727b9a005ee0799dc040853353c66d1ab052576d5c",
+            "26.4-pre-1": "sha256:73170817c0d29c79cf8ac825e8b081507d63975757c450c01348ef959c9d888e"
         },
         "net/minecraft/world/level/block/BaseRailBlock.shouldBeRemoved(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/Level;Lnet/minecraft/world/level/block/state/properties/RailShape;)Z": {
             "26.3": "sha256:8f3385e42a57dd21e538d1c0fa4cddc617297a40d84a049659285844417f526c",
@@ -4947,7 +5066,8 @@
             "26.4-pre-1": "sha256:4b919122f32d2905097dd58093db252c3d5ea1129f3e134ca42fa74f16020672"
         },
         "net/minecraft/world/level/block/BigDripleafBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;": {
-            "26.3": "sha256:22fe0de256ee22cc864ff8e4eb381968955db7bce6373d540bee125b1e75feb7"
+            "26.3": "sha256:22fe0de256ee22cc864ff8e4eb381968955db7bce6373d540bee125b1e75feb7",
+            "26.4-pre-1": "sha256:734583655915e31cbdfa4ecea919792b6652e54b9c844c26428f23d2c94ae848"
         },
         "net/minecraft/world/level/block/BigDripleafBlock.onProjectileHit(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/phys/BlockHitResult;Lnet/minecraft/world/entity/projectile/Projectile;)V": {
             "26.3": "sha256:21e072270368f3846106d3ce13296bb5f7b87badc2584f33c4bc732cf48ec63a",
@@ -4974,13 +5094,16 @@
             "26.4-pre-1": "sha256:c4f6a3062fdf15a53ed8d190016691b80e5fd2dccf73f5d2e7642c74eca398a4"
         },
         "net/minecraft/world/level/block/Blocks.SNOW": {
-            "26.3": "sha256:536f3faebb18a76f39e23d7f61d0790897c34bb8cec7a8a57797914a506a4246"
+            "26.3": "sha256:536f3faebb18a76f39e23d7f61d0790897c34bb8cec7a8a57797914a506a4246",
+            "26.4-pre-1": "sha256:3b64a2ae289f74e406aec5fac8fc2238224742a8c92ba2c967338d84ff1ad119"
         },
         "net/minecraft/world/level/block/BubbleColumnBlock.getFluidState(Lnet/minecraft/world/level/block/state/BlockState;)Lnet/minecraft/world/level/material/FluidState;": {
-            "26.3": "sha256:60243038651688f0c4d73fb7a27eef147acdfd7587e080bfbd077e20b622db19"
+            "26.3": "sha256:60243038651688f0c4d73fb7a27eef147acdfd7587e080bfbd077e20b622db19",
+            "26.4-pre-1": "sha256:aac76b3391d37eba10fa19ef36c42040fbaa5dab8069e28114dbd9a0464bd16a"
         },
         "net/minecraft/world/level/block/BubbleColumnBlock.updateColumn(Lnet/minecraft/world/level/block/Block;Lnet/minecraft/world/level/LevelAccessor;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/block/state/BlockState;)V": {
-            "26.3": "sha256:c024a11c85ca993c4bb6279a08bfdb534e4eafed79e6839c50edd7831d852c71"
+            "26.3": "sha256:c024a11c85ca993c4bb6279a08bfdb534e4eafed79e6839c50edd7831d852c71",
+            "26.4-pre-1": "sha256:0e15dc73abba85d2355894e3f5da5f6c72ba54a58348658efe971cab47449c0d"
         },
         "net/minecraft/world/level/block/ButtonBlock.checkPressed(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;)V": {
             "26.3": "sha256:7f46a52177537ff5d259b9d9fe256b17e7c101164ff6fbe07f941d7f6bce119a",
@@ -5051,10 +5174,12 @@
             "26.4-pre-1": "sha256:b081d002ebf354e7f31cf4f3d116ae36ed35b122a4024820feb11e890816e957"
         },
         "net/minecraft/world/level/block/CeilingHangingSignBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;": {
-            "26.3": "sha256:a77a301e5ce80ed20c28b2a752bb61241fb8d8dc5851ce14b78b3e7de141276a"
+            "26.3": "sha256:a77a301e5ce80ed20c28b2a752bb61241fb8d8dc5851ce14b78b3e7de141276a",
+            "26.4-pre-1": "sha256:ec66a3e05b219e5037af8e7c6a24a3370ee0ef006672e16928c693eb3ba2f71d"
         },
         "net/minecraft/world/level/block/ChestBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;": {
-            "26.3": "sha256:8c68cec34f224d6f304d3e9c9dddb49488cf7f8ea1da6c7f02820beb53092f20"
+            "26.3": "sha256:8c68cec34f224d6f304d3e9c9dddb49488cf7f8ea1da6c7f02820beb53092f20",
+            "26.4-pre-1": "sha256:ba7e0056195e6d5600c04613be4d3e6edaba1ccbfef6f7303465131137114b57"
         },
         "net/minecraft/world/level/block/ChestBlock.isBlockedChestByBlock(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;)Z": {
             "26.3": "sha256:8271b864759e1c778ad9fc525326a595f104bc7effc31420df7be64b70cb0186",
@@ -5149,7 +5274,8 @@
             "26.4-pre-1": "sha256:d2e180037cad602fd84513b3562a00fc680d41c99573b3fe34419509d2a6f4fd"
         },
         "net/minecraft/world/level/block/CopperGolemStatueBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;": {
-            "26.3": "sha256:12b8854e09ce5a0001aea0ce981e4f46999e2736c1e0d9c9dfb2f5b6a030f891"
+            "26.3": "sha256:12b8854e09ce5a0001aea0ce981e4f46999e2736c1e0d9c9dfb2f5b6a030f891",
+            "26.4-pre-1": "sha256:bb6e3a39ee41f41094a3c7f939c858b1f8e1ee7c2765cb89f1fdcb0f76cf9d65"
         },
         "net/minecraft/world/level/block/CoralBlock.scanForWater(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;)Z": {
             "26.3": "sha256:775e65109abcc3cac6cb3abc387673043e2a0bdc23232438209e2e0e525658a7",
@@ -5248,17 +5374,23 @@
             "26.4-pre-1": "sha256:ee71917795215dcfc9917ff561b415f9fb8ae6ed5fbb9e26c700a707d24e8cfa"
         },
         "net/minecraft/world/level/block/DoublePlantBlock.preventDropFromBottomPart(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/entity/player/Player;)V": {
-            "26.3": "sha256:241292d43816b151dec862525195428312cfc7993d54ac753a18b1184e3ed32a"
+            "26.3": "sha256:241292d43816b151dec862525195428312cfc7993d54ac753a18b1184e3ed32a",
+            "26.4-pre-1": "sha256:8660cf81fa976c66147c57f1deb2f063365e21999781969e22304fde7c757827"
         },
         "net/minecraft/world/level/block/DragonEggBlock.teleport(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;)V": {
             "26.3": "sha256:ad23cd5c2d424203b8df358e8bb437d036e739897cc21dac83c718cdbb494416",
             "26.4-pre-1": "sha256:ad23cd5c2d424203b8df358e8bb437d036e739897cc21dac83c718cdbb494416"
         },
         "net/minecraft/world/level/block/DriedGhastBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;": {
-            "26.3": "sha256:773a39576ce648bdac9f73540db80c35af972bc2540e237200bca283386fabb5"
+            "26.3": "sha256:773a39576ce648bdac9f73540db80c35af972bc2540e237200bca283386fabb5",
+            "26.4-pre-1": "sha256:9800061af98593eaa9206c2195efc40a3e6093e1dc69f4498a05357a185af486"
+        },
+        "net/minecraft/world/level/block/DropExperienceEntityBlock.spawnAfterBreak(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/item/ItemStack;ZLnet/minecraft/world/entity/Entity;)V": {
+            "26.4-pre-1": "sha256:a00de238cafc97b7423724803b002f39adbf47fe81589e55f030a7085db8085d"
         },
         "net/minecraft/world/level/block/EnderChestBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;": {
-            "26.3": "sha256:cb4ebe908b657341b9cd4d7061d081ec6f104520841d08545c1bb62a66d0cd10"
+            "26.3": "sha256:cb4ebe908b657341b9cd4d7061d081ec6f104520841d08545c1bb62a66d0cd10",
+            "26.4-pre-1": "sha256:6e45cee7d45e0894c6045ef77e3d9d10ed4a91417e505c521327792615171378"
         },
         "net/minecraft/world/level/block/EndPortalFrameBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;": {
             "26.3": "sha256:dba2c2001f7c3885de6a2244ae5dd5f9aa556705ec1d7d99efb22f902965db27",
@@ -5277,7 +5409,8 @@
             "26.4-pre-1": "sha256:4c66550019a1f4caaed76d350ce6b8d3e9002b7d56807fd8314b901bbcab7c2e"
         },
         "net/minecraft/world/level/block/entity/AbstractFurnaceBlockEntity.getRecipesToAwardAndPopExperience(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/phys/Vec3;)Ljava/util/List;": {
-            "26.3": "sha256:b0fd89ac30b6a8e4745cd345d90bed61c9f2493eed47ea7a1f94c943391f4f27"
+            "26.3": "sha256:b0fd89ac30b6a8e4745cd345d90bed61c9f2493eed47ea7a1f94c943391f4f27",
+            "26.4-pre-1": "sha256:715c5455d0738862658046bb7bfe36478523444353186ef2d2f86037624aaa1b"
         },
         "net/minecraft/world/level/block/entity/BeaconBlockEntity.applyEffects(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;ILnet/minecraft/core/Holder;Lnet/minecraft/core/Holder;)V": {
             "26.3": "sha256:8d227e9367b87e80e503c095369dd87c67e7951c65023eb5d97c33ab286950b0",
@@ -5432,17 +5565,20 @@
             "26.4-pre-1": "sha256:e2fc46a8396352fa38c5f8ea8c7e2ab8d329c761726c18c52f829412cee9b4ce"
         },
         "net/minecraft/world/level/block/FrogspawnBlock.getRandomTadpolePositionOffset(Lnet/minecraft/util/RandomSource;)D": {
-            "26.3": "sha256:7a7161a5d735e61e78a5888a63a7fccf396621c943164b7b19044621ea9b2f9b"
+            "26.3": "sha256:7a7161a5d735e61e78a5888a63a7fccf396621c943164b7b19044621ea9b2f9b",
+            "26.4-pre-1": "sha256:3ace4a5cd1a63f5433cdfa5379b482ae3411bb411c82249232fd51b65fb858a3"
         },
         "net/minecraft/world/level/block/FrogspawnBlock.onPlace(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Z)V": {
             "26.3": "sha256:2368688ae1dcc6d9c0d624934f0a3cbd289d967ae1de838026be981dfc4650c4",
             "26.4-pre-1": "sha256:2368688ae1dcc6d9c0d624934f0a3cbd289d967ae1de838026be981dfc4650c4"
         },
         "net/minecraft/world/level/block/FrogspawnBlock.spawnTadpoles(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/util/RandomSource;)V": {
-            "26.3": "sha256:df709039aee83be23abf27b7cc53f14af2b49f737615821cd5b7e356da9c8838"
+            "26.3": "sha256:df709039aee83be23abf27b7cc53f14af2b49f737615821cd5b7e356da9c8838",
+            "26.4-pre-1": "sha256:ae6bdd695035985c0ebe9bde9af634b1e2fadeda2863358e1e3116f72f9aa9d2"
         },
         "net/minecraft/world/level/block/FrogspawnBlock.tick(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/util/RandomSource;)V": {
-            "26.3": "sha256:3b8a9a68ddf0e50e450962c02ee843b49841bf8ba0a9c88eb69a0731c35af748"
+            "26.3": "sha256:3b8a9a68ddf0e50e450962c02ee843b49841bf8ba0a9c88eb69a0731c35af748",
+            "26.4-pre-1": "sha256:a78ac5c2ede6ba8fb7f27f6e383f553d99c2ffc0bf4c4b5ff6ea9f60a55f1a0f"
         },
         "net/minecraft/world/level/block/GlazedTerracottaBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;": {
             "26.3": "sha256:e808acf83236c66efb444609a9b54c471ec51f2cba0c97827674df8965489f07",
@@ -5503,6 +5639,9 @@
         "net/minecraft/world/level/block/InfestedBlock.spawnAfterBreak(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/item/ItemStack;Z)V": {
             "26.3": "sha256:b836160da0b0f98d860e243ca9b4bfd552e74b07efe378e6ff18c8b4eac77116"
         },
+        "net/minecraft/world/level/block/InfestedBlock.spawnAfterBreak(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/item/ItemStack;ZLnet/minecraft/world/entity/Entity;)V": {
+            "26.4-pre-1": "sha256:a8bb1a277cde9ff90e6eb5fbfce625e677bb747e5934c567c602df296ddff09b"
+        },
         "net/minecraft/world/level/block/InfestedBlock.spawnInfestation(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;)V": {
             "26.3": "sha256:e393a01998c110826c54bbf4f27637ba83acfb311744f5c0d31a0f1425b5313d",
             "26.4-pre-1": "sha256:e393a01998c110826c54bbf4f27637ba83acfb311744f5c0d31a0f1425b5313d"
@@ -5528,14 +5667,16 @@
             "26.4-pre-1": "sha256:28b4cb1bd3cc03905ae3bbbb72bef8a8215370cb4bfdd027fdbc070fbac8d750"
         },
         "net/minecraft/world/level/block/LadderBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;": {
-            "26.3": "sha256:24ad51fd79fc62fd52112c153c634c857926bfe635ba151128cb754d22509946"
+            "26.3": "sha256:24ad51fd79fc62fd52112c153c634c857926bfe635ba151128cb754d22509946",
+            "26.4-pre-1": "sha256:560718da1ff3f25c5507fb3657ce4371a32dec2b2dd15b922611bfaa1dbebe39"
         },
         "net/minecraft/world/level/block/LanternBlock.canSurvive(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;)Z": {
             "26.3": "sha256:d4c8afc771fe823e5922e637178decc61cff2b3f828aec79037a0f7b9a8b76ae",
             "26.4-pre-1": "sha256:d4c8afc771fe823e5922e637178decc61cff2b3f828aec79037a0f7b9a8b76ae"
         },
         "net/minecraft/world/level/block/LanternBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;": {
-            "26.3": "sha256:93e5888810249951eb0e4738f26776a8515c4aa5cd4147d03a1f32eb077ae9a9"
+            "26.3": "sha256:93e5888810249951eb0e4738f26776a8515c4aa5cd4147d03a1f32eb077ae9a9",
+            "26.4-pre-1": "sha256:5895125374733446ab88d2e485e112f88a61d34fde12d42c279ca28d85e90ce6"
         },
         "net/minecraft/world/level/block/LayeredCauldronBlock.canReceiveStalactiteDrip(Lnet/minecraft/world/level/material/Fluid;)Z": {
             "26.3": "sha256:56abc8e9335b0a33fdb62ae97184b35232dc7c702b16abcfd33f0d1dae2960b7",
@@ -5558,10 +5699,12 @@
             "26.4-pre-1": "sha256:dfd0ea0d41f20bf8e9bd22a3e58d6b7aab4cbc8b0fb97c779b8047888c0c117a"
         },
         "net/minecraft/world/level/block/LeavesBlock.getOptionalDistanceAt(Lnet/minecraft/world/level/block/state/BlockState;)Ljava/util/OptionalInt;": {
-            "26.3": "sha256:6d1982fed732e5ffeffa9424c7fe32ff7c143cc3b91127a0fc8e6b6b0feac51b"
+            "26.3": "sha256:6d1982fed732e5ffeffa9424c7fe32ff7c143cc3b91127a0fc8e6b6b0feac51b",
+            "26.4-pre-1": "sha256:188c5ebbe4b8ee1a935f889369c84a5414c5b79056bc5862507b6a668e54b007"
         },
         "net/minecraft/world/level/block/LeavesBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;": {
-            "26.3": "sha256:69e6e3d23c49c74f32c9c5ce83e4b838af33d2441be1e35276fbaeb7c658d6d4"
+            "26.3": "sha256:69e6e3d23c49c74f32c9c5ce83e4b838af33d2441be1e35276fbaeb7c658d6d4",
+            "26.4-pre-1": "sha256:f82e47a98ce64518605363285acb68c7c485aadf5a890191c8d86449c1535cd0"
         },
         "net/minecraft/world/level/block/LeavesBlock.randomTick(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/util/RandomSource;)V": {
             "26.3": "sha256:81a050b5b98d692a3953f1a0ef7190fe06c1b84ce25d4968e8e8d8a1fe2d1cd8",
@@ -5580,7 +5723,8 @@
             "26.4-pre-1": "sha256:3e510751ca005ec56da505dc0965dfed22c6efe6fcf21d3b2e676385461ab632"
         },
         "net/minecraft/world/level/block/LightningRodBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;": {
-            "26.3": "sha256:b52b2e13518074a56131e71c0a7474672a80f806777626f20a4becefbb3c22e5"
+            "26.3": "sha256:b52b2e13518074a56131e71c0a7474672a80f806777626f20a4becefbb3c22e5",
+            "26.4-pre-1": "sha256:6236fe493a083c86c312b3ac4b88b6b20b292e64384c5d2364aa47d7214c7d62"
         },
         "net/minecraft/world/level/block/LightningRodBlock.onLightningStrike(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;)V": {
             "26.3": "sha256:91d9498e75c286d49dcfb8cdab15b742a87ac2f7e0bef48ce3c57f62a4135004",
@@ -5595,7 +5739,8 @@
             "26.4-pre-1": "sha256:0420fe498c35b0127c282051b61539a50b065c88a3e4be5afd4d20ed275da524"
         },
         "net/minecraft/world/level/block/MangrovePropaguleBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;": {
-            "26.3": "sha256:e313ff9958bb90ff4657a6998b02c0387ad4a3456b4c07cdcd9071ce630e84dc"
+            "26.3": "sha256:e313ff9958bb90ff4657a6998b02c0387ad4a3456b4c07cdcd9071ce630e84dc",
+            "26.4-pre-1": "sha256:638a2d3a9ff2e525ea729011de87b0acf218634e121cd4010409c0cf0dc74b2a"
         },
         "net/minecraft/world/level/block/MangrovePropaguleBlock.MAX_AGE": {
             "26.3": "sha256:8be9353f42857bae984c25de966750db873ff4c03340d993e5649ba267a8ae50",
@@ -5634,7 +5779,8 @@
             "26.4-pre-1": "sha256:905870f7e9d053fa76347daf4bed544e55c8d70fc8f9bd3d14ce18303b08fb69"
         },
         "net/minecraft/world/level/block/MushroomBlock.canSurvive(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;)Z": {
-            "26.3": "sha256:9c12fee920f6e3a46d17d4d129ce0573b07420d16a988a1e5e495d57860047c4"
+            "26.3": "sha256:9c12fee920f6e3a46d17d4d129ce0573b07420d16a988a1e5e495d57860047c4",
+            "26.4-pre-1": "sha256:be984515262b68c63039dd2503927b82d513a66dabb32a9cac276e440042b736"
         },
         "net/minecraft/world/level/block/NetherPortalBlock.createDimensionTransition(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/util/BlockUtil$FoundRectangle;Lnet/minecraft/core/Direction$Axis;Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/level/portal/TeleportTransition$PostTeleportTransition;)Lnet/minecraft/world/level/portal/TeleportTransition;": {
             "26.3": "sha256:953c62035b1b60ff9965dd2c959a242f5adc1a11e4b08e6a229c6fc02b261dfa",
@@ -5705,7 +5851,8 @@
             "26.4-pre-1": "sha256:68c6aeb339528be24770b16c7dbb5eadaf2331c4112c0d504eb3da8d615e85fc"
         },
         "net/minecraft/world/level/block/PointedDripstoneBlock.canGrow(Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;)Z": {
-            "26.3": "sha256:ac4bd7842add596679dfff52a590ae0af9217fca08efdfeff26eaf5cbeaa51a8"
+            "26.3": "sha256:ac4bd7842add596679dfff52a590ae0af9217fca08efdfeff26eaf5cbeaa51a8",
+            "26.4-pre-1": "sha256:52788b454ef28f9b9a41737de4c1a304a76cd1405216416ced22ed52e3e5cc32"
         },
         "net/minecraft/world/level/block/PointedDripstoneBlock.findFillableCauldronBelowStalactiteTip(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/material/Fluid;)Lnet/minecraft/core/BlockPos;": {
             "26.3": "sha256:68aa49eaf5562be1f7c5ba8a562987094f7a7242dc411050adb0f677fbe56b53",
@@ -5720,13 +5867,16 @@
             "26.4-pre-1": "sha256:a0996ac48b6f5d767659c7ba383adbbd0632d393cea9a6f9cf12381c70e8884e"
         },
         "net/minecraft/world/level/block/PointedDripstoneBlock.getCauldronFillFluidType(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/level/material/Fluid;": {
-            "26.3": "sha256:0a3ca0953b5969d817fe3b78c65d9a62640b1780be657417330851cfd642afcf"
+            "26.3": "sha256:0a3ca0953b5969d817fe3b78c65d9a62640b1780be657417330851cfd642afcf",
+            "26.4-pre-1": "sha256:f0237569b7e7debc55ca3419fd5e5241aeb89e51af3be60c5e468eba9e2553fe"
         },
         "net/minecraft/world/level/block/PointedDripstoneBlock.getFluidAboveStalactite(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;)Ljava/util/Optional;": {
-            "26.3": "sha256:e717875e3b780611385d0ad750e96868b614e4755a8f489514553c0dfb65619e"
+            "26.3": "sha256:e717875e3b780611385d0ad750e96868b614e4755a8f489514553c0dfb65619e",
+            "26.4-pre-1": "sha256:15d0fb9872850a2bf30d7214ef430296831c75f7b3508482952fa604f0de565e"
         },
         "net/minecraft/world/level/block/PointedDripstoneBlock.maybeTransferFluid(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;F)V": {
-            "26.3": "sha256:5a0b822a5a3a1003615d7866a50ee51e9ffb206ef056a4c3c0c02f365f64ceab"
+            "26.3": "sha256:5a0b822a5a3a1003615d7866a50ee51e9ffb206ef056a4c3c0c02f365f64ceab",
+            "26.4-pre-1": "sha256:01abe84fa4a6c6079df27f8883b801f20441f16dfa4af33ced6f74a100663723"
         },
         "net/minecraft/world/level/block/PoweredRailBlock.findPoweredRailSignal(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;ZI)Z": {
             "26.3": "sha256:6b0e76cb3c4a3ce253774afdaf369c1bf5f909482ffc9d3c3403ad8585593eaf",
@@ -5814,10 +5964,12 @@
             "26.3": "sha256:5a5fa0146e93205bc865b013ae803bfab00b1380132b1a6165d2ba07e260972f"
         },
         "net/minecraft/world/level/block/SegmentableBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;Lnet/minecraft/world/level/block/Block;Lnet/minecraft/world/level/block/state/properties/IntegerProperty;Lnet/minecraft/world/level/block/state/properties/EnumProperty;)Lnet/minecraft/world/level/block/state/BlockState;": {
-            "26.3": "sha256:be73ebbce79f03007b1b9c24137b3f32afa475fdfedbdf0e46c61a944004692a"
+            "26.3": "sha256:be73ebbce79f03007b1b9c24137b3f32afa475fdfedbdf0e46c61a944004692a",
+            "26.4-pre-1": "sha256:3eabc76d37253646eeef8d9336afd148f1d40c3f0f1da11f5f8f814e4cf249e7"
         },
         "net/minecraft/world/level/block/ShelfBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;": {
-            "26.3": "sha256:ba188b2f3705ad581876934891c37af4ecda6a4b4f513cf36603d7c2e2de7d33"
+            "26.3": "sha256:ba188b2f3705ad581876934891c37af4ecda6a4b4f513cf36603d7c2e2de7d33",
+            "26.4-pre-1": "sha256:f1ac19fbf0b1a220df994957819aa174e6e9ee958128175a0bf10ec8e501d9b0"
         },
         "net/minecraft/world/level/block/ShelfMushroomBlock.canSurvive(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;)Z": {
             "26.3": "sha256:ac0ab8e169890b99a815cd8ab1ff0983c84b3e804d8e50125c64616f923e69e2",
@@ -5832,7 +5984,8 @@
             "26.4-pre-1": "sha256:895b56ff24fc9b3a1e1ee2cdcde4f90f6ee25a31a1320cfe0879f4f9f9c45db9"
         },
         "net/minecraft/world/level/block/SignBlock.useWithoutItem(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/phys/BlockHitResult;)Lnet/minecraft/world/InteractionResult;": {
-            "26.3": "sha256:94e35319d27a89e0151af1039cb769dbc6c0a3d84f6f9a3583a0fb7e88db65e0"
+            "26.3": "sha256:94e35319d27a89e0151af1039cb769dbc6c0a3d84f6f9a3583a0fb7e88db65e0",
+            "26.4-pre-1": "sha256:7b3cb9c7b9997bd6896671f7bcc3a6606e5113f3fbbc52677b0ec71271ec2067"
         },
         "net/minecraft/world/level/block/SkullBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;": {
             "26.3": "sha256:4817dfd735d02bfdb7c04f985369b5c76f20e57486b2b40f1bb7ccc98917b8a2",
@@ -5875,36 +6028,44 @@
             "26.4-pre-1": "sha256:e2148f6a8654e7691fb0662330d3b67c0e4f1305612f8b191a56ffb34680e4a2"
         },
         "net/minecraft/world/level/block/SpeleothemBlock.canTipGrow(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;)Z": {
-            "26.3": "sha256:2504472a6c0295f17b740cbc74aecd5da302b761a1b96dc2849f5470bcf18ea3"
+            "26.3": "sha256:2504472a6c0295f17b740cbc74aecd5da302b761a1b96dc2849f5470bcf18ea3",
+            "26.4-pre-1": "sha256:0e0ff443bd6d4a45c3385a317d2f5ca2457438c4f0c76b3e923041b664d2583b"
         },
         "net/minecraft/world/level/block/SpeleothemBlock.createMergedTips(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelAccessor;Lnet/minecraft/core/BlockPos;)V": {
-            "26.3": "sha256:7e400c2eff26859867e1cfd57cf8b39304fd9e6c2975e457054d489397fed561"
+            "26.3": "sha256:7e400c2eff26859867e1cfd57cf8b39304fd9e6c2975e457054d489397fed561",
+            "26.4-pre-1": "sha256:fb5a9a07a9d57f5981396ecef883083357e5017aacc9e893f179bf1717f4d0b6"
         },
         "net/minecraft/world/level/block/SpeleothemBlock.createSpeleothem(Lnet/minecraft/world/level/LevelAccessor;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;Lnet/minecraft/world/level/block/state/properties/SpeleothemThickness;)V": {
-            "26.3": "sha256:4d203dc805e5a3e121bb23bb9d5856d3b165edff86d35d7b3ae9aad614946a84"
+            "26.3": "sha256:4d203dc805e5a3e121bb23bb9d5856d3b165edff86d35d7b3ae9aad614946a84",
+            "26.4-pre-1": "sha256:d6ff865a6ccbc15aa75f1b98674abbbfbf8f626bc2cc423aec820f58171c5d98"
         },
         "net/minecraft/world/level/block/SpeleothemBlock.findBlockVertical(Lnet/minecraft/world/level/LevelAccessor;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction$AxisDirection;Ljava/util/function/BiPredicate;Ljava/util/function/Predicate;I)Ljava/util/Optional;": {
             "26.3": "sha256:fdf35d888cfd2893bf5b915665952880036179cf0a886332de8d627743ca48ca",
             "26.4-pre-1": "sha256:fdf35d888cfd2893bf5b915665952880036179cf0a886332de8d627743ca48ca"
         },
         "net/minecraft/world/level/block/SpeleothemBlock.findTip(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelAccessor;Lnet/minecraft/core/BlockPos;IZ)Lnet/minecraft/core/BlockPos;": {
-            "26.3": "sha256:e92289c122d1ad4d09325821dcd1ab82e2cacfc9a689da81addcd2b148ede41e"
+            "26.3": "sha256:e92289c122d1ad4d09325821dcd1ab82e2cacfc9a689da81addcd2b148ede41e",
+            "26.4-pre-1": "sha256:d2cf3ac9e08840d7e0c789f5c10f2c3cb0f8ec3c809bb265effa648d4551a605"
         },
         "net/minecraft/world/level/block/SpeleothemBlock.getMaxGrowthLength()I": {
             "26.3": "sha256:7b075e87044dc22926792d073002da294001d4e660fbc64ff2496a1bc07f0828",
             "26.4-pre-1": "sha256:7b075e87044dc22926792d073002da294001d4e660fbc64ff2496a1bc07f0828"
         },
         "net/minecraft/world/level/block/SpeleothemBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;": {
-            "26.3": "sha256:37b1661c23d419cd215b1a407119c36a8b447c4bdc1339cdcaf26e7d6802881a"
+            "26.3": "sha256:37b1661c23d419cd215b1a407119c36a8b447c4bdc1339cdcaf26e7d6802881a",
+            "26.4-pre-1": "sha256:1cda929d0d399a26909bf3fafa73403ba7b7356b27dfd6d7a593553ac7636b54"
         },
         "net/minecraft/world/level/block/SpeleothemBlock.grow(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;)V": {
-            "26.3": "sha256:eb03dab21203f746ca106099bbd4fd4ed7ddfb11f2324e3e7899e4d5f249cfbd"
+            "26.3": "sha256:eb03dab21203f746ca106099bbd4fd4ed7ddfb11f2324e3e7899e4d5f249cfbd",
+            "26.4-pre-1": "sha256:fe32a26e85d7b88759ae2034f3033895acdd795d188eba967aa8666eda86445c"
         },
         "net/minecraft/world/level/block/SpeleothemBlock.growStalactiteOrStalagmiteIfPossible(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/util/RandomSource;)V": {
-            "26.3": "sha256:6e3df01bfaa79dcd616aa11f76f45aefa5cdf3fb260ea316821495e54cc6c4f8"
+            "26.3": "sha256:6e3df01bfaa79dcd616aa11f76f45aefa5cdf3fb260ea316821495e54cc6c4f8",
+            "26.4-pre-1": "sha256:15d36c714a1d6b326ef97255c055c01ea4c96af8c9ced6c0ab6aea039a06fd7c"
         },
         "net/minecraft/world/level/block/SpeleothemBlock.growStalagmiteBelow(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;)V": {
-            "26.3": "sha256:42fa3d78e9872096e0b62102c2c11fec9710f85ba15e984502c153b84e9d967e"
+            "26.3": "sha256:42fa3d78e9872096e0b62102c2c11fec9710f85ba15e984502c153b84e9d967e",
+            "26.4-pre-1": "sha256:5e453cdf5e26e99face3204f719168e371e6299f698b6a14569dd5ec21dafc69"
         },
         "net/minecraft/world/level/block/SpeleothemBlock.isFreeHangingStalactite(Lnet/minecraft/world/level/block/state/BlockState;)Z": {
             "26.3": "sha256:363f575fb91a84d356ce224ad7ed2fc42e5386abc9d282bddc1261556a2317e0",
@@ -5919,7 +6080,8 @@
             "26.4-pre-1": "sha256:bb30f32b40e51e8a754a5525b3a4ab11035ac0dfc096f1bf6de7ccc313126278"
         },
         "net/minecraft/world/level/block/SpeleothemBlock.isUnmergedTipWithDirection(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/core/Direction;)Z": {
-            "26.3": "sha256:1ecf956705ee22841e2ea8dcc71d3cdb54d36b836c38ecd288a35efa35b29451"
+            "26.3": "sha256:1ecf956705ee22841e2ea8dcc71d3cdb54d36b836c38ecd288a35efa35b29451",
+            "26.4-pre-1": "sha256:65d1f76e3d82ff243758c5918354e2dc8c3a9162acfc94574fcba3feadd0671e"
         },
         "net/minecraft/world/level/block/SpeleothemBlock.isValidSpeleothemPlacement(Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;)Z": {
             "26.3": "sha256:36083ea5d48584f1a134d01b2f331094780780637f862126963af4100e1c04b8",
@@ -5934,7 +6096,8 @@
             "26.4-pre-1": "sha256:c7a057968089ecfd88ff9f2cedf62e3fb84177c77465d9be20a07c83c686740c"
         },
         "net/minecraft/world/level/block/SpeleothemBlock.spawnFallingStalactite(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;)V": {
-            "26.3": "sha256:3def02fb8db462b543f23747ac2e7185b0342b615026d94b0170423724cb9913"
+            "26.3": "sha256:3def02fb8db462b543f23747ac2e7185b0342b615026d94b0170423724cb9913",
+            "26.4-pre-1": "sha256:e5fbc9c99c29d6371bc0361b508210c3a51fe70362b9c0b07ce91192248aea50"
         },
         "net/minecraft/world/level/block/SpeleothemBlock.updateShape(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/world/level/ScheduledTickAccess;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/util/RandomSource;)Lnet/minecraft/world/level/block/state/BlockState;": {
             "26.3": "sha256:79cbe9fd1c7ce33098844bd896f239e065bf921ebf0f13b62094d9888816141e",
@@ -5961,7 +6124,8 @@
             "26.4-pre-1": "sha256:0ab3f5f713f96d38b7d5dad4ebdcc077d0d944afe065700d07988698fd21a15f"
         },
         "net/minecraft/world/level/block/StandingSignBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;": {
-            "26.3": "sha256:f3a3843b224f7ac9b1871ad1b17c332647db4f8a6f30e2696e68fa0af55f2c35"
+            "26.3": "sha256:f3a3843b224f7ac9b1871ad1b17c332647db4f8a6f30e2696e68fa0af55f2c35",
+            "26.4-pre-1": "sha256:69e3898e1cf28feb01e30a39e93455f4023eeff85f3729bf30d405e800c5ff5d"
         },
         "net/minecraft/world/level/block/state/BlockBehaviour.getAnalogOutputSignal(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;)I": {
             "26.3": "sha256:6fa38308a0097b82d973fad0c4ea9229728c6b50ec457642282ccd1910a11c77",
@@ -5992,14 +6156,16 @@
             "26.4-pre-1": "sha256:7e51cf1bb8fdeb566a5d6f470d8e0fe7ad9ef58f91d43179f57959c8f215a305"
         },
         "net/minecraft/world/level/block/TntBlock.prime(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/world/item/ItemStack;)Z": {
-            "26.3": "sha256:72c7d95cb5f470c7443e4b6571c20af874fc75c80f87e62ce203fbb11505bbe2"
+            "26.3": "sha256:72c7d95cb5f470c7443e4b6571c20af874fc75c80f87e62ce203fbb11505bbe2",
+            "26.4-pre-1": "sha256:f9694d91f22b5abd4cef9070ddfbf3ee11500d84c3253b2b99e1ad3646f12a20"
         },
         "net/minecraft/world/level/block/TntBlock.wasExploded(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/Explosion;)V": {
             "26.3": "sha256:30d7e8178ec0abca4e7a4ce167a6641922f50fb8c413fd10839550dd352f93c8",
             "26.4-pre-1": "sha256:30d7e8178ec0abca4e7a4ce167a6641922f50fb8c413fd10839550dd352f93c8"
         },
         "net/minecraft/world/level/block/TrapDoorBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;": {
-            "26.3": "sha256:55d17f5bb814eaef377afc33b6142b844b23acc9d254a3530e4b558256fd94ac"
+            "26.3": "sha256:55d17f5bb814eaef377afc33b6142b844b23acc9d254a3530e4b558256fd94ac",
+            "26.4-pre-1": "sha256:90ed4b313ca13c2c9727bc93580e2592d9fe85bd602fac4c626f9bb43cd50113"
         },
         "net/minecraft/world/level/block/TrapDoorBlock.onExplosionHit(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/Explosion;Ljava/util/function/BiConsumer;)V": {
             "26.3": "sha256:2dc3123a4a0b7fdaeb647ad3af6f6eb251d31d76e3d882e7a21a6971e7f9574a",
@@ -6082,7 +6248,8 @@
             "26.4-pre-1": "sha256:3cca45f8370021a37158f9cb1bf404c792f15d91ea155e5d81ab31e23e7705f7"
         },
         "net/minecraft/world/level/block/VineBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;": {
-            "26.3": "sha256:b93b6728f12cad9545523eecdf0b20974aa1bc6659a611a3690a17b9acd85e51"
+            "26.3": "sha256:b93b6728f12cad9545523eecdf0b20974aa1bc6659a611a3690a17b9acd85e51",
+            "26.4-pre-1": "sha256:df0c8a1eb78503a4e8c8ef9a5dfb94102bc2c47eb3c0280ff624c25c6f243a6d"
         },
         "net/minecraft/world/level/block/VineBlock.isAcceptableNeighbour(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;)Z": {
             "26.3": "sha256:b270601be41ca5e7128130d1b93699e711ba38fd12faa435e0edae335a79f0f7",
@@ -6113,14 +6280,16 @@
             "26.4-pre-1": "sha256:86e3079f7411ba97f7278e8d480079cd01be6b8dbffbef3b3b92eb3bf4c0a8bc"
         },
         "net/minecraft/world/level/block/WallHangingSignBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;": {
-            "26.3": "sha256:42db295e91ed93cbdff8daf04ded224dee941d38edb531092840a861d4c5cc93"
+            "26.3": "sha256:42db295e91ed93cbdff8daf04ded224dee941d38edb531092840a861d4c5cc93",
+            "26.4-pre-1": "sha256:bf60b4996507ccd027f4a34208ab7bfc7a6d122cae3fb495fc2208ca2f780549"
         },
         "net/minecraft/world/level/block/WallSignBlock.canSurvive(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;)Z": {
             "26.3": "sha256:5887896d60de0238c581d66874c6b97b56ecd1debdd8b088ca39e01d86290691",
             "26.4-pre-1": "sha256:5887896d60de0238c581d66874c6b97b56ecd1debdd8b088ca39e01d86290691"
         },
         "net/minecraft/world/level/block/WallSignBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;": {
-            "26.3": "sha256:c2ce0175ddd12bd4a9c52702ec9810bc065705a0d72e7a632e7ace8b48a10c59"
+            "26.3": "sha256:c2ce0175ddd12bd4a9c52702ec9810bc065705a0d72e7a632e7ace8b48a10c59",
+            "26.4-pre-1": "sha256:8d8cc84d9c9bdd9a67e6c602490121d044635e18a2c83c145d0a8597be7c45bd"
         },
         "net/minecraft/world/level/block/WallSkullBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;": {
             "26.3": "sha256:4b8ab116950d903368f4ec0e44752710e9959f6f778b3a71df5467086f9ab9f7",
@@ -6151,13 +6320,16 @@
             "26.4-pre-1": "sha256:fa74b96f5f5b811cfe50ab65336df5319b94d464831af44b3e2459e0bdc5043a"
         },
         "net/minecraft/world/level/chunk/ChunkGenerator.findNearestMapStructure(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/HolderSet;Lnet/minecraft/core/BlockPos;IZ)Lcom/mojang/datafixers/util/Pair;": {
-            "26.3": "sha256:54d0522c4ce527dc3c1219c16f50362548e1c1450df0e6d7abff692912c597b7"
+            "26.3": "sha256:54d0522c4ce527dc3c1219c16f50362548e1c1450df0e6d7abff692912c597b7",
+            "26.4-pre-1": "sha256:b9fbfcff008585306e6bc7b00c4de09843c9afa1540801d8c9ecf94133eae0f0"
         },
         "net/minecraft/world/level/chunk/ChunkGenerator.getFirstOccupiedHeight(IILnet/minecraft/world/level/levelgen/Heightmap$Types;Lnet/minecraft/world/level/LevelHeightAccessor;Lnet/minecraft/world/level/levelgen/RandomState;)I": {
-            "26.3": "sha256:e5e92df83995e4a553556d4fa3e9aa4e5d52c8f474ed793afd37ab9ff3faac7d"
+            "26.3": "sha256:e5e92df83995e4a553556d4fa3e9aa4e5d52c8f474ed793afd37ab9ff3faac7d",
+            "26.4-pre-1": "sha256:9b15abf39de023a9eaebd61d6fec6535c288787886d179192e49c3c124d59f77"
         },
         "net/minecraft/world/level/chunk/ChunkGenerator.getNearestGeneratedStructure(Ljava/util/Set;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/world/level/StructureManager;IIIZJLnet/minecraft/world/level/levelgen/structure/placement/RandomSpreadStructurePlacement;)Lcom/mojang/datafixers/util/Pair;": {
-            "26.3": "sha256:5668205f9acee8792767fd7cc92dd5644229aca7d3372e88f462127d80db3616"
+            "26.3": "sha256:5668205f9acee8792767fd7cc92dd5644229aca7d3372e88f462127d80db3616",
+            "26.4-pre-1": "sha256:ee350ffd208167f925c965c3b1fdc505bd5073ff24210f9b9bddd635d425f1ff"
         },
         "net/minecraft/world/level/chunk/ChunkGenerator.lambda$createStructures$0(Lnet/minecraft/world/level/StructureManager;Lnet/minecraft/world/level/chunk/ChunkAccess;Lnet/minecraft/world/level/chunk/ChunkGeneratorStructureState;Lnet/minecraft/world/level/ChunkPos;Lnet/minecraft/core/RegistryAccess;Lnet/minecraft/world/level/levelgen/RandomState;Lnet/minecraft/world/level/levelgen/structure/templatesystem/StructureTemplateManager;Lnet/minecraft/resources/ResourceKey;Lnet/minecraft/world/level/biome/Climate$Sampler;Lnet/minecraft/core/Holder;)V": {
             "26.3": "sha256:5c20f4a8c9577927c60f4c079eb8db9506d0c87c4cadd53d2b4e5313e4d2351d"
@@ -6483,7 +6655,8 @@
             "26.4-pre-1": "sha256:eae8f56a06bac86d00cd59137f8ce05f3d554eb4a3c9d957126847c94f5fae7c"
         },
         "net/minecraft/world/level/levelgen/structure/structures/DesertPyramidStructure.afterPlace(Lnet/minecraft/world/level/WorldGenLevel;Lnet/minecraft/world/level/StructureManager;Lnet/minecraft/world/level/chunk/ChunkGenerator;Lnet/minecraft/util/RandomSource;Lnet/minecraft/world/level/levelgen/structure/BoundingBox;Lnet/minecraft/world/level/ChunkPos;Lnet/minecraft/world/level/levelgen/structure/pieces/PiecesContainer;)V": {
-            "26.3": "sha256:3c3d7af214927837708a164cbf6246c1662b7c9d4c1b9d2df7aace78fd93421d"
+            "26.3": "sha256:3c3d7af214927837708a164cbf6246c1662b7c9d4c1b9d2df7aace78fd93421d",
+            "26.4-pre-1": "sha256:5b7387c7cf7e6b116633a9aa8e05360a3819c269c88c43c71ac4751ba8386b4c"
         },
         "net/minecraft/world/level/levelgen/structure/structures/EndCityPieces.addPiece(Lnet/minecraft/world/level/levelgen/structure/templatesystem/StructureTemplateManager;Lnet/minecraft/world/level/levelgen/structure/structures/EndCityPieces$EndCityPiece;Lnet/minecraft/core/BlockPos;Ljava/lang/String;Lnet/minecraft/world/level/block/Rotation;Z)Lnet/minecraft/world/level/levelgen/structure/structures/EndCityPieces$EndCityPiece;": {
             "26.3": "sha256:00287d475c13b029f0dca63b453c5fb2c6b79bf7bb89df71ab21c5d97b2e6854",
@@ -6534,27 +6707,32 @@
             "26.4-pre-1": "sha256:e7d0e349e2ef97424990f405b03ec723d8d323378265ecddd1f6b0ae6b36ec6c"
         },
         "net/minecraft/world/level/levelgen/structure/structures/NetherFossilStructure.findGenerationPoint(Lnet/minecraft/world/level/levelgen/structure/Structure$GenerationContext;)Ljava/util/Optional;": {
-            "26.3": "sha256:e787fa8bf6fb5ca6b5e69f42a979f8393c64bc83b0e58b2a14e44ad077c7be3d"
+            "26.3": "sha256:e787fa8bf6fb5ca6b5e69f42a979f8393c64bc83b0e58b2a14e44ad077c7be3d",
+            "26.4-pre-1": "sha256:780869a081246d122ecb1b7ae260a3dce9a70c12c03106612e88a7b52d983959"
         },
         "net/minecraft/world/level/levelgen/structure/structures/OceanMonumentPieces$OceanMonumentPiece.makeBoundingBox(Lnet/minecraft/core/Direction;Lnet/minecraft/world/level/levelgen/structure/structures/OceanMonumentPieces$RoomDefinition;III)Lnet/minecraft/world/level/levelgen/structure/BoundingBox;": {
             "26.3": "sha256:8b4da4344efc4935daa6e08e51c483f0a541dcc330933af9e557b11b4e4ff2ae",
             "26.4-pre-1": "sha256:8b4da4344efc4935daa6e08e51c483f0a541dcc330933af9e557b11b4e4ff2ae"
         },
         "net/minecraft/world/level/levelgen/structure/structures/OceanMonumentStructure.findGenerationPoint(Lnet/minecraft/world/level/levelgen/structure/Structure$GenerationContext;)Ljava/util/Optional;": {
-            "26.3": "sha256:fed2c714a53c950a85780acef8fa032b3bad0cb8f96f1ea54803a280bf90e8f0"
+            "26.3": "sha256:fed2c714a53c950a85780acef8fa032b3bad0cb8f96f1ea54803a280bf90e8f0",
+            "26.4-pre-1": "sha256:6ba2c779b6d314fef52406861e5e00aa42b01c2490c123bb60b8dd4b11591048"
         },
         "net/minecraft/world/level/levelgen/structure/structures/OceanRuinPieces.addClusterRuins(Lnet/minecraft/world/level/levelgen/structure/templatesystem/StructureTemplateManager;Lnet/minecraft/util/RandomSource;Lnet/minecraft/world/level/block/Rotation;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/levelgen/structure/structures/OceanRuinStructure;Lnet/minecraft/world/level/levelgen/structure/pieces/StructurePiecesBuilder;)V": {
-            "26.3": "sha256:e9e444efb90e1fb75196efbd8723daf907b288b2f1885eefbd472b67a3fd8bf9"
+            "26.3": "sha256:e9e444efb90e1fb75196efbd8723daf907b288b2f1885eefbd472b67a3fd8bf9",
+            "26.4-pre-1": "sha256:3277f86d556a80d4fbf74b6f267260a32566b73897f56c5db0555282fc8da197"
         },
         "net/minecraft/world/level/levelgen/structure/structures/OceanRuinPieces.addPiece(Lnet/minecraft/world/level/levelgen/structure/templatesystem/StructureTemplateManager;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/Rotation;Lnet/minecraft/world/level/levelgen/structure/pieces/StructurePiecesBuilder;Lnet/minecraft/util/RandomSource;Lnet/minecraft/world/level/levelgen/structure/structures/OceanRuinStructure;ZF)V": {
             "26.3": "sha256:3060def523f2a40d45bc8637c7cbac1b2367d973366276ded30d66f563969f82",
             "26.4-pre-1": "sha256:3060def523f2a40d45bc8637c7cbac1b2367d973366276ded30d66f563969f82"
         },
         "net/minecraft/world/level/levelgen/structure/structures/OceanRuinPieces.addPieces(Lnet/minecraft/world/level/levelgen/structure/templatesystem/StructureTemplateManager;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/Rotation;Lnet/minecraft/world/level/levelgen/structure/pieces/StructurePiecesBuilder;Lnet/minecraft/util/RandomSource;Lnet/minecraft/world/level/levelgen/structure/structures/OceanRuinStructure;)V": {
-            "26.3": "sha256:3de480ccc0765b3caa21c709950751bbea2315f75d838049d04b527949ad2548"
+            "26.3": "sha256:3de480ccc0765b3caa21c709950751bbea2315f75d838049d04b527949ad2548",
+            "26.4-pre-1": "sha256:5aa5e2655d5f2ff66869349f2077a7943235214b2dfdc3be0d6cc4d368d5a30e"
         },
         "net/minecraft/world/level/levelgen/structure/structures/OceanRuinPieces.allPositions(Lnet/minecraft/util/RandomSource;Lnet/minecraft/core/BlockPos;)Ljava/util/List;": {
-            "26.3": "sha256:14d7894f226d565f0b29ae4a7cba00ff8dee9f69724ef3ba5097f12c6d09929a"
+            "26.3": "sha256:14d7894f226d565f0b29ae4a7cba00ff8dee9f69724ef3ba5097f12c6d09929a",
+            "26.4-pre-1": "sha256:294e5052445ffd681a073ec2c8ac77875fe65cddbb114c9429f2a49a39abed49"
         },
         "net/minecraft/world/level/levelgen/structure/structures/OceanRuinPieces$OceanRuinPiece.getHeight(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;)I": {
             "26.3": "sha256:1d4f785b40e66ca13f794223d018cf1bc9afd4f553f551df19e890c4884ec001",
@@ -6596,6 +6774,9 @@
             "26.3": "sha256:5d15f6fc8916ea7e9313ee0091869dacc4dc012e6da1f499df44ecb4b34c2a60",
             "26.4-pre-1": "sha256:5d15f6fc8916ea7e9313ee0091869dacc4dc012e6da1f499df44ecb4b34c2a60"
         },
+        "net/minecraft/world/level/levelgen/structure/StructureSet.tryGenerateStartInChunk(Lnet/minecraft/world/level/chunk/ChunkGenerator;Lnet/minecraft/core/HolderGetter$Provider;Lnet/minecraft/world/level/chunk/ChunkGeneratorStructureState;Lnet/minecraft/world/level/ChunkPos;Lnet/minecraft/world/level/LevelHeightAccessor;Lnet/minecraft/world/level/levelgen/structure/templatesystem/StructureTemplateManager;Lnet/minecraft/resources/ResourceKey;Lnet/minecraft/world/level/biome/Climate$Sampler;)Lnet/minecraft/world/level/levelgen/structure/StructureStart;": {
+            "26.4-pre-1": "sha256:a32ab0089c16f040a9542b683ed15fc982fd6d1586534dfabe93d7d67a900fc0"
+        },
         "net/minecraft/world/level/levelgen/structure/templatesystem/StructurePlaceSettings.getRandom(Lnet/minecraft/core/BlockPos;)Lnet/minecraft/util/RandomSource;": {
             "26.3": "sha256:b38b837ce01f198426bc69debb2e96b45e910d6b01601af2563143483bf82acd",
             "26.4-pre-1": "sha256:b38b837ce01f198426bc69debb2e96b45e910d6b01601af2563143483bf82acd"
@@ -6605,7 +6786,8 @@
             "26.4-pre-1": "sha256:a0bca710de1f22fdef823e0bf6ad5523383f19cec371d21307917e569d9a82f7"
         },
         "net/minecraft/world/level/levelgen/structure/templatesystem/StructureTemplate.buildInfoList(Ljava/util/List;Ljava/util/List;Ljava/util/List;)Ljava/util/List;": {
-            "26.3": "sha256:cdccabcd55ee909610127073b718639329ba7127d60db5d9967805349c541e7c"
+            "26.3": "sha256:cdccabcd55ee909610127073b718639329ba7127d60db5d9967805349c541e7c",
+            "26.4-pre-1": "sha256:24d2eaae65291009ce88f5e3e87244525b652a5e7c9d36d8d7a17207cdbe8ccf"
         },
         "net/minecraft/world/level/levelgen/structure/templatesystem/StructureTemplate.getZeroPositionWithTransform(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/Mirror;Lnet/minecraft/world/level/block/Rotation;II)Lnet/minecraft/core/BlockPos;": {
             "26.3": "sha256:e9498f11a89fbf361416955e22113de7c868e1c0707dcd5376000316db44121a",
@@ -6632,7 +6814,8 @@
             "26.4-pre-1": "sha256:b294462277994550d93ca14647f02ace2d3e3fe1211351a83b156195df5996dd"
         },
         "net/minecraft/world/level/material/FlowingFluid.getSpread(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;)Ljava/util/Map;": {
-            "26.3": "sha256:89f67a682df41522a9ce813d1c58d7484eed0a0ad8666d9fa8a49b0796d68f11"
+            "26.3": "sha256:89f67a682df41522a9ce813d1c58d7484eed0a0ad8666d9fa8a49b0796d68f11",
+            "26.4-pre-1": "sha256:5087b5a21d71c4aa42d234f2c05d89c03ebd795ee7b36d710a13e70b8c5174bd"
         },
         "net/minecraft/world/level/pathfinder/BinaryHeap.changeCost(Lnet/minecraft/world/level/pathfinder/Node;F)V": {
             "26.3": "sha256:8da868eae4a5649a34860d891aac86baa7da2d8a43ee5033fcbaad1f6fc3906a",
@@ -6663,17 +6846,20 @@
             "26.4-pre-1": "sha256:36e92ac76ecdd31c483db01097e2cf94bd9b36a7802335bdbb2ef0599238ebf2"
         },
         "net/minecraft/world/level/portal/PortalForcer.createPortal(Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction$Axis;)Ljava/util/Optional;": {
-            "26.3": "sha256:8a630e85b7aa78317ad546f0ad87bcdcbf75820bc8a84f39266dd4c2286bfa58"
+            "26.3": "sha256:8a630e85b7aa78317ad546f0ad87bcdcbf75820bc8a84f39266dd4c2286bfa58",
+            "26.4-pre-1": "sha256:0515209c582c8ad54df4a00318f40a3205dc5fd02deb1efcbb16301a4b0e695e"
         },
         "net/minecraft/world/level/portal/PortalForcer.findClosestPortalPosition(Lnet/minecraft/core/BlockPos;ZLnet/minecraft/world/level/border/WorldBorder;)Ljava/util/Optional;": {
-            "26.3": "sha256:197b1bd68bc181f5c13db1b6ad7879709b3d059eb3b1a94e1b1076d656519495"
+            "26.3": "sha256:197b1bd68bc181f5c13db1b6ad7879709b3d059eb3b1a94e1b1076d656519495",
+            "26.4-pre-1": "sha256:db6359add1d382fd0c1a3732b3f75ac6f2cc01a672807199cc67c667a68654a3"
         },
         "net/minecraft/world/level/portal/PortalShape.findEmptyPortalShape(Lnet/minecraft/world/level/LevelAccessor;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction$Axis;)Ljava/util/Optional;": {
             "26.3": "sha256:9db12a2eb9c8caa40dfdabeeace20044943ef67fd21918981e3535bae548a2f7",
             "26.4-pre-1": "sha256:9db12a2eb9c8caa40dfdabeeace20044943ef67fd21918981e3535bae548a2f7"
         },
         "net/minecraft/world/level/portal/PortalShape.getRelativePosition(Lnet/minecraft/util/BlockUtil$FoundRectangle;Lnet/minecraft/core/Direction$Axis;Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/entity/EntityDimensions;)Lnet/minecraft/world/phys/Vec3;": {
-            "26.3": "sha256:bce6c0b512ee8a5a2c049116291f2e5a88199fecf9f01c49a7214e48523fd4ac"
+            "26.3": "sha256:bce6c0b512ee8a5a2c049116291f2e5a88199fecf9f01c49a7214e48523fd4ac",
+            "26.4-pre-1": "sha256:cabb8fef66cccc43afb79f7f555e01487520c24a79edc40a66ef01318055a431"
         },
         "net/minecraft/world/level/portal/PortalShape.isEmpty(Lnet/minecraft/world/level/block/state/BlockState;)Z": {
             "26.3": "sha256:538331769ed8801489fa877ad0ffaf5d4029828bd4eec6bff0711f354370d179",
@@ -6700,34 +6886,40 @@
             "26.4-pre-1": "sha256:e195a806e000091f620420e2cacf310a0e4eca45935a7a5ea69ad4d8ed0d2f71"
         },
         "net/minecraft/world/level/redstone/DefaultRedstoneWireEvaluator.updatePowerStrength(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/redstone/Orientation;Z)V": {
-            "26.3": "sha256:8a895dbba2b154f43087a846aa2dd0a6b2a11fa9b1dde3a8663c5f8ec08a3d9f"
+            "26.3": "sha256:8a895dbba2b154f43087a846aa2dd0a6b2a11fa9b1dde3a8663c5f8ec08a3d9f",
+            "26.4-pre-1": "sha256:ea341f3a3bab1af6ba35c050f1ee4c06fa44ae89852a6e80b6ef00ea1b8c800e"
         },
         "net/minecraft/world/level/redstone/RedstoneWireEvaluator.getIncomingWireSignal(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;)I": {
             "26.3": "sha256:6ba87403fca2bd878c35ca402b3f460af30a10427a507403c5972389c856a57c",
             "26.4-pre-1": "sha256:6ba87403fca2bd878c35ca402b3f460af30a10427a507403c5972389c856a57c"
         },
         "net/minecraft/world/level/saveddata/maps/MapItemSavedData.createFresh(DDBZZLnet/minecraft/resources/ResourceKey;)Lnet/minecraft/world/level/saveddata/maps/MapItemSavedData;": {
-            "26.3": "sha256:02b9ad785bd183a016e47ba01419ac4c8977d09fced09fa009b9740e92c7683b"
+            "26.3": "sha256:02b9ad785bd183a016e47ba01419ac4c8977d09fced09fa009b9740e92c7683b",
+            "26.4-pre-1": "sha256:165efda19450f8c70286f4d7089bb1551c42abc4e5ea80a94238a9aff7bb08ae"
         },
         "net/minecraft/world/level/saveddata/maps/MapItemSavedData.locked()Lnet/minecraft/world/level/saveddata/maps/MapItemSavedData;": {
-            "26.3": "sha256:369929d8a166a042d8b83cee550c48070673d58ace547a91530fc6b9160f09ad"
+            "26.3": "sha256:369929d8a166a042d8b83cee550c48070673d58ace547a91530fc6b9160f09ad",
+            "26.4-pre-1": "sha256:7bf91647eaae9ae682906f56b3216d2bd49c2f61d51d978e04b596d915a3296e"
         },
         "net/minecraft/world/level/saveddata/maps/MapItemSavedData.MAX_SCALE": {
             "26.3": "sha256:67dd921fb59bd4419e72840fbd3409a8e5c82865a68210a90309c1cfdcf14eed",
             "26.4-pre-1": "sha256:67dd921fb59bd4419e72840fbd3409a8e5c82865a68210a90309c1cfdcf14eed"
         },
         "net/minecraft/world/level/saveddata/maps/MapItemSavedData.scaled()Lnet/minecraft/world/level/saveddata/maps/MapItemSavedData;": {
-            "26.3": "sha256:268585db609ad8479fd389fdf7598da5299988e3d664a51af5cfb1e3fd655f8e"
+            "26.3": "sha256:268585db609ad8479fd389fdf7598da5299988e3d664a51af5cfb1e3fd655f8e",
+            "26.4-pre-1": "sha256:42b1de185e8118986dbb934988ef16774ca33cf85e8e4544d3264ed2651641ac"
         },
         "net/minecraft/world/level/SignalGetter.getControlInputSignal(Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;Z)I": {
             "26.3": "sha256:b2de53a5eae82d8075be65d91b660eceb29727372a1342e39ee9ffded46d8ec2",
             "26.4-pre-1": "sha256:b2de53a5eae82d8075be65d91b660eceb29727372a1342e39ee9ffded46d8ec2"
         },
         "net/minecraft/world/level/storage/loot/LootTable.shuffleAndSplitItems(Lit/unimi/dsi/fastutil/objects/ObjectArrayList;ILnet/minecraft/util/RandomSource;)V": {
-            "26.3": "sha256:58da11e282290c443056280ea5418a70d98151185cda80c91dbf8158920e300a"
+            "26.3": "sha256:58da11e282290c443056280ea5418a70d98151185cda80c91dbf8158920e300a",
+            "26.4-pre-1": "sha256:c3868cf44403244bb9541dc23b57ff07e72f8073365e1a677b84bea233d3caa5"
         },
         "net/minecraft/world/level/StructureManager.getStructureAt(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/levelgen/structure/Structure;)Lnet/minecraft/world/level/levelgen/structure/StructureStart;": {
-            "26.3": "sha256:789a59932c41c2c4a3b92d6dd90da85870f669e28c01c8a040080d7f17921a91"
+            "26.3": "sha256:789a59932c41c2c4a3b92d6dd90da85870f669e28c01c8a040080d7f17921a91",
+            "26.4-pre-1": "sha256:b0c7a23cb2a109fb0acd52da07b224a595392a40b46892b30c8047422791259f"
         },
         "net/minecraft/world/phys/AABB.distanceToSqr(Lnet/minecraft/world/phys/AABB;)D": {
             "26.3": "sha256:4ecb0ff98e35318423f03d182ef2918509073760c58a7c4cdc8717c239689eea",
@@ -6752,6 +6944,25 @@
         "net/minecraft/world/ticks/LevelTicks.removeContainer(Lnet/minecraft/world/level/ChunkPos;)V": {
             "26.3": "sha256:c2ff39b1b939d5c7620c631601651235a0bd4a62ea66df88eceec058f1f6cefd",
             "26.4-pre-1": "sha256:c2ff39b1b939d5c7620c631601651235a0bd4a62ea66df88eceec058f1f6cefd"
+        }
+    },
+    "moves": {
+        "26.4-pre-1": {
+            "AmethystClusterBlock.getStateForPlacement": "net/minecraft/world/level/block/AbstractCrystalClusterBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;",
+            "BiomeManager.getBiome(Lnet/minecraft/core/BlockPos;)Lnet/minecraft/core/Holder;": "net/minecraft/world/level/biome/BiomeManager.getBiome(III)Lnet/minecraft/core/Holder;",
+            "BiomeResolver.getBiomesWithin": "net/minecraft/world/level/biome/NoiseBiomeResolver.getBiomesWithin(IIII)Ljava/util/Set;",
+            "BlocksAttacks.resolveBlockedDamage": "net/minecraft/world/item/component/BlocksAttacks.resolveBlockedDamage(Lnet/minecraft/world/damagesource/DamageSource;FD)Ljava/util/Optional;",
+            "ChunkGenerator.lambda$createStructures$0": "net/minecraft/world/level/levelgen/structure/StructureSet.tryGenerateStartInChunk(Lnet/minecraft/world/level/chunk/ChunkGenerator;Lnet/minecraft/core/HolderGetter$Provider;Lnet/minecraft/world/level/chunk/ChunkGeneratorStructureState;Lnet/minecraft/world/level/ChunkPos;Lnet/minecraft/world/level/LevelHeightAccessor;Lnet/minecraft/world/level/levelgen/structure/templatesystem/StructureTemplateManager;Lnet/minecraft/resources/ResourceKey;Lnet/minecraft/world/level/biome/Climate$Sampler;)Lnet/minecraft/world/level/levelgen/structure/StructureStart;",
+            "EnchantmentMenu.getEnchantmentList": "net/minecraft/world/inventory/EnchantmentMenu.getEnchantmentList(Lnet/minecraft/core/HolderGetter$Provider;Lnet/minecraft/world/item/ItemStack;II)Ljava/util/List;",
+            "Entity.checkFallDamage": "net/minecraft/world/entity/Entity.checkFallDamage(ZLnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/core/BlockPos;)V",
+            "InfestedBlock.spawnAfterBreak": "net/minecraft/world/level/block/InfestedBlock.spawnAfterBreak(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/item/ItemStack;ZLnet/minecraft/world/entity/Entity;)V",
+            "ItemCommands.applyModifier": "net/minecraft/server/commands/item/ItemCommands.applyModifier(Lnet/minecraft/commands/CommandSourceStack;Lnet/minecraft/commands/arguments/ValidationWrapper;)Ljava/util/function/UnaryOperator;",
+            "LivingEntity.applyItemBlocking": "net/minecraft/world/entity/LivingEntity.applyItemBlocking(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/damagesource/DamageSource;F)Ljava/util/Optional;",
+            "LivingEntity.jumpInLiquid": "net/minecraft/world/entity/LivingEntity.jumpInLiquid(Ljava/util/List;)V",
+            "net/minecraft/server/commands/ExecuteCommand.countItems": "net/minecraft/server/commands/ExecuteCommand.countItems(Lnet/minecraft/commands/CommandSourceStack;Lnet/minecraft/server/commands/item/ItemAccessor;Lnet/minecraft/commands/arguments/SlotSourceArgument$SlotResult;Ljava/util/function/Predicate;)I",
+            "SculkCatalystBlock.spawnAfterBreak": "net/minecraft/world/level/block/DropExperienceEntityBlock.spawnAfterBreak(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/item/ItemStack;ZLnet/minecraft/world/entity/Entity;)V",
+            "SculkSensorBlock.spawnAfterBreak": "net/minecraft/world/level/block/DropExperienceEntityBlock.spawnAfterBreak(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/item/ItemStack;ZLnet/minecraft/world/entity/Entity;)V",
+            "SculkShriekerBlock.spawnAfterBreak": "net/minecraft/world/level/block/DropExperienceEntityBlock.spawnAfterBreak(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/item/ItemStack;ZLnet/minecraft/world/entity/Entity;)V"
         }
     }
 }
