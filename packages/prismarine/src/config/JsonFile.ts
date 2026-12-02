@@ -9,7 +9,8 @@ const SCHEMA_FILE_BY_CONFIG = new Map([
     ['config.json', 'config.schema.json'],
     ['permissions.json', 'permissions.schema.json'],
     ['ops.json', 'ops.schema.json'],
-    ['banned-players.json', 'banned-players.schema.json']
+    ['banned-players.json', 'banned-players.schema.json'],
+    ['usercache.json', 'usercache.schema.json']
 ]);
 const ARRAY_SCHEMA_COMMENT = /^[\t ]*\/\/ JSPrismarine schema:.*(?:\r?\n|$)/gm;
 

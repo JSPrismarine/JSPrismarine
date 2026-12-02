@@ -164,6 +164,9 @@
         "ButtonBlock.tick": "net/minecraft/world/level/block/ButtonBlock.tick(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/util/RandomSource;)V",
         "ButtonBlock.updateNeighbours": "net/minecraft/world/level/block/ButtonBlock.updateNeighbours(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;)V",
         "ByteBufCodecs.holderSet": "net/minecraft/network/codec/ByteBufCodecs.holderSet(Lnet/minecraft/resources/ResourceKey;)Lnet/minecraft/network/codec/StreamCodec;",
+        "CachedUserNameToIdResolver.GAMEPROFILES_EXPIRATION_MONTHS": "net/minecraft/server/players/CachedUserNameToIdResolver.GAMEPROFILES_EXPIRATION_MONTHS",
+        "CachedUserNameToIdResolver.GAMEPROFILES_MRU_LIMIT": "net/minecraft/server/players/CachedUserNameToIdResolver.GAMEPROFILES_MRU_LIMIT",
+        "CachedUserNameToIdResolver.getTopMRUProfiles": "net/minecraft/server/players/CachedUserNameToIdResolver.getTopMRUProfiles(I)Ljava/util/stream/Stream;",
         "CakeBlock.FULL_CAKE_SIGNAL": "net/minecraft/world/level/block/CakeBlock.FULL_CAKE_SIGNAL",
         "CakeBlock.getAnalogOutputSignal": "net/minecraft/world/level/block/CakeBlock.getAnalogOutputSignal(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;)I",
         "CalibratedSculkSensorBlock.getStateForPlacement": "net/minecraft/world/level/block/CalibratedSculkSensorBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;",
@@ -2090,6 +2093,15 @@
         },
         "net/minecraft/server/PlayerAdvancements.setSelectedTab(Lnet/minecraft/advancements/AdvancementHolder;)V": {
             "26.3": "sha256:fdb1286bd4c26a6d6b87bdc6e26ab617250ac84e35d31c3d457076ab24c0280c"
+        },
+        "net/minecraft/server/players/CachedUserNameToIdResolver.GAMEPROFILES_EXPIRATION_MONTHS": {
+            "26.3": "sha256:ed6c9afed95a7f415aae6afe00cccc0f92caaf04684c940ecbf3a0315b0b308e"
+        },
+        "net/minecraft/server/players/CachedUserNameToIdResolver.GAMEPROFILES_MRU_LIMIT": {
+            "26.3": "sha256:e4591185ac736d8a6d76ddb72fa73e7e719ff6e8906f171252cf48e833c929c3"
+        },
+        "net/minecraft/server/players/CachedUserNameToIdResolver.getTopMRUProfiles(I)Ljava/util/stream/Stream;": {
+            "26.3": "sha256:f2371b29e687eaea60c1e8cd2dfaab1124fafd69b3aea2bc424fb3611f4ced64"
         },
         "net/minecraft/server/players/PlayerList.respawn(Lnet/minecraft/server/level/ServerPlayer;ZLnet/minecraft/world/entity/Entity$RemovalReason;)Lnet/minecraft/server/level/ServerPlayer;": {
             "26.3": "sha256:133ebfeac17e96b5b6b2143e9f2bf47eea6d7d8c350602b4e156a03c0d9327b8"

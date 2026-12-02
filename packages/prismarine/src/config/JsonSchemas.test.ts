@@ -11,6 +11,7 @@ const schemaFiles = [
     'permissions.schema.json',
     'ops.schema.json',
     'banned-players.schema.json',
+    'usercache.schema.json',
     'player-data.schema.json'
 ];
 
@@ -141,6 +142,19 @@ describe('JSON schemas', () => {
                 { name: 'bob', reason: 'griefing' }
             ],
             invalid: [{ reason: 'griefing' }]
+        },
+        {
+            file: 'usercache.schema.json',
+            valid: [
+                {
+                    name: 'alice',
+                    kind: 'xbox',
+                    id: '2535400000000001',
+                    uuid: 'fbf8646c-652c-38c4-96ff-a29d86cb5943',
+                    expiresOn: '2027-01-02 12:00:00 +0000'
+                }
+            ],
+            invalid: [{ name: 'bob', kind: 'offline', id: 'bob' }]
         },
         {
             file: 'player-data.schema.json',

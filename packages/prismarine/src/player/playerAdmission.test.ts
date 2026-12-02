@@ -15,8 +15,10 @@ const steve: PlayerIdentity = {
 /** The lists and sessions of a server, with what each answers for Steve. */
 const login = ({ banned = false as string | boolean, allowed = true, players = 0, ignoresLimit = false } = {}) => {
     const claimed: string[] = [];
+    const remembered: Pick<PlayerIdentity, 'name' | 'uuid' | 'subject'>[] = [];
     return {
         claimed,
+        remembered,
         services: {
             sessions: {
                 getSessions: () => Array.from({ length: players }, () => stub<PlayerSession>({})),
@@ -37,6 +39,10 @@ const login = ({ banned = false as string | boolean, allowed = true, players = 0
                     claimed.push('operator');
                     return false;
                 }
+            },
+            users: {
+                remember: ({ name, uuid, subject }: Pick<PlayerIdentity, 'name' | 'uuid' | 'subject'>) =>
+                    void remembered.push({ name, uuid, subject })
             }
         }
     };
@@ -48,6 +54,23 @@ describe('loginRefusalOf', () => {
 
         expect(await loginRefusalOf(services, steve, 20)).toBeUndefined();
         expect(claimed).toEqual(['operator', 'ban']);
+    });
+
+    it('records an account in the user cache only once it is let in', async () => {
+        const admitted = login();
+        await loginRefusalOf(admitted.services, steve, 20);
+        expect(admitted.remembered).toEqual([
+            {
+                name: 'Steve',
+                uuid: '00000000-0000-0000-0000-000000000001',
+                subject: { kind: 'java', uuid: '00000000-0000-0000-0000-000000000001' }
+            }
+        ]);
+
+        for (const refused of [login({ banned: true }), login({ allowed: false }), login({ players: 1 })]) {
+            await loginRefusalOf(refused.services, steve, 1);
+            expect(refused.remembered).toEqual([]);
+        }
     });
 
     it('refuses a banned account with the ban reason, or none', async () => {

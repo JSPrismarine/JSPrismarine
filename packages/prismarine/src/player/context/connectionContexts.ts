@@ -19,7 +19,7 @@ import type ClientConnection from '../../network/ClientConnection';
 import { createConnectedPlayer } from '../createConnectedPlayer';
 import type { ConnectionContext, JoinOptions, JoinPreparation, LoginServices } from './ConnectionContext';
 import { InputQueue } from '../../input/InputQueue';
-import { accountLinksToken } from '../../modules/tokens';
+import { accountLinksToken, userCacheToken } from '../../modules/tokens';
 
 /**
  * The world a joining player is built in: the Overworld of the attached level they last left
@@ -156,6 +156,9 @@ export class ConnectionContexts {
             },
             get links() {
                 return server.getKernel().get(accountLinksToken);
+            },
+            get users() {
+                return server.getKernel().get(userCacheToken);
             },
             players: this.players,
             get resourcePacks() {

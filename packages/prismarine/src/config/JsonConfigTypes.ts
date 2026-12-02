@@ -535,6 +535,26 @@ export interface BannedPlayerEntry extends Partial<SubjectEntry> {
 export type BannedPlayersFile = BannedPlayerEntry[];
 
 /**
+ * One account in `usercache.json`: the name it last joined with, the account's `kind` and `id`,
+ * and when the entry lapses.
+ */
+export interface UserCacheEntry extends SubjectEntry {
+    /** The name the account last joined with. */
+    name: string;
+    /** The login UUID the account last joined with. */
+    uuid: string;
+    /** When the entry lapses, as `yyyy-MM-dd HH:mm:ss Z`, a month after the account last joined. */
+    expiresOn: string;
+}
+
+/**
+ * The accounts that have joined the server, most recently used first. The server writes this
+ * file; a command that names a player who is offline looks the name up here.
+ * @title JSPrismarine user cache
+ */
+export type UserCacheFile = UserCacheEntry[];
+
+/**
  * Legacy shape imported once from older worlds' `level.json` files.
  * @title JSPrismarine world level data
  * @deprecated World state is stored by the world provider.
