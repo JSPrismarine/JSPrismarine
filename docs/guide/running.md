@@ -965,8 +965,28 @@ its `kind` and `id`; the server logs each waiting entry at startup. A ban matche
 `name`, and by its `kind` and `id` as well once it has them, so a ban written before this keeps
 matching the name it was written for; the first login it turns away adds the account's `kind` and
 `id` to the entry, and the name match stays. `/ban` on a player who is online writes their name
-and account; on a name nobody online holds, it writes the name alone. `/pardon` lifts every ban on
-a name.
+and account. On a name nobody online holds, it writes the account that joined under the name when
+[the user cache](#the-user-cache) holds exactly one, and the name alone when it holds none or
+several, such as an Xbox `Steve` and a Java `Steve`. `/pardon` lifts
+every ban on a name.
+
+`/op` and `/deop` take a selector or a name. A name that matches nobody online is looked up in the
+user cache, so a player can be made an operator, or stop being one, while they are away. A name
+more than one account joined under, such as an Xbox `Steve` and a Java `Steve`, is refused; name one
+in the qualified form `/perms` takes, such as `/op xbox:2535428842768200`. An account linked to
+another plays as that account, so a name or key of the linked account changes the operator status
+and permissions of the account it is linked to.
+
+### The user cache
+
+`usercache.json` holds the accounts that have joined, as Java's does, so a
+command that names a player who is offline can find their account. Each entry has the `name` the
+account last joined with, its `kind` and `id`, the login `uuid`, and `expiresOn`, written as
+`yyyy-MM-dd HH:mm:ss Z`. A login that is let in writes its entry with an expiry <!-- fact:userCache.expiry -->a month<!-- /fact --> away, and a
+lookup that finds a lapsed entry drops it. A name is matched without regard to case. One account of
+each kind keeps a name: when another Xbox account joins as `Steve`, the earlier one's entry goes.
+The file keeps the <!-- fact:userCache.limit -->1000<!-- /fact --> entries used most recently, most recent first. The server owns the file and
+rewrites it whole, so an edit made while it runs is lost.
 
 ### The allow list
 
@@ -999,7 +1019,7 @@ Schemas under `schemas/`. Each reference uses the exact package version that
 wrote the file, served from UNPKG, so a standalone server or binary does not
 need a separate npm install to make the schema available. Object files such as
 `config.json`, `permissions.json`, and fallback player data contain
-a `$schema` property. The root of `ops.json` and `banned-players.json` is an array, so those
+a `$schema` property. The root of `ops.json`, `banned-players.json` and `usercache.json` is an array, so those
 files instead start with a `JSPrismarine schema` comment holding the versioned
 URL. To validate those arrays in VS Code, map the file names in
 `settings.json` and replace the URL placeholders with each file's exact URL:
@@ -1011,7 +1031,8 @@ URL. To validate those arrays in VS Code, map the file names in
         {
             "fileMatch": ["banned-players.json"],
             "url": "<copy the JSPrismarine schema URL from banned-players.json>"
-        }
+        },
+        { "fileMatch": ["usercache.json"], "url": "<copy the JSPrismarine schema URL from usercache.json>" }
     ]
 }
 ```

@@ -12,6 +12,9 @@ import type Server from '../Server';
 import type SessionManager from '../SessionManager';
 import { parseConfigDocument } from '../config/ConfigDocument';
 import type { Subject } from '../identity/Subject';
+import { UserCache } from '../identity/UserCache';
+import type { AccountLink } from '../identity/AccountLinks';
+import { AccountLinks } from '../identity/AccountLinks';
 import type PlayerSession from '../player/PlayerSession';
 import { PermissionManager } from '../permission/PermissionManager';
 import { identityNamed } from '../testing/sessionIdentity.test.helper';
@@ -30,6 +33,10 @@ describe('/perms', () => {
     let directory: string;
     let registry: CommandRegistry<CommandSource>;
     let permissions: PermissionManager;
+    let users: UserCache;
+    /** The links `links` reads on its next load. */
+    let linked: AccountLink[];
+    let links: AccountLinks;
     let feedback: string[];
     let errors: string[];
     /** Steve is online as an offline-mode player with entity id 7, Alex with entity id 8. */
@@ -55,6 +62,10 @@ describe('/perms', () => {
         const logger = new Logger('error');
         feedback = [];
         errors = [];
+        users = new UserCache({ load: async () => [], save: async () => {} });
+        linked = [];
+        links = new AccountLinks({ load: async () => linked, save: async () => {} }, () => true);
+        const kernel = testKernel(undefined, links, users);
         const online = (identity: typeof steve, runtimeId: bigint) =>
             stub<PlayerSession>({
                 identity,
@@ -77,7 +88,7 @@ describe('/perms', () => {
         const server = stub<Server>({
             getLogger: () => logger,
             getSessionManager: () => sessionManager,
-            getKernel: () => testKernel(),
+            getKernel: () => kernel,
             getPermissionManager: () => permissions,
             getWorldManager: () =>
                 stub<WorldManager>({
@@ -283,8 +294,38 @@ describe('/perms', () => {
 
             expect(feedback[0]).toBe('§eCasey§r (offline Casey)');
             expect(errors).toEqual([
-                expect.stringContaining('No player named Nobody is online or in permissions.json')
+                expect.stringContaining('No player named Nobody is online, in permissions.json or in usercache.json')
             ]);
+        });
+
+        it('takes a name the user cache knows, in any case, by the account that joined under it', async () => {
+            users.remember({ name: 'Casey', uuid: '00000000-0000-0000-0000-00000000000c', subject: xboxSteve });
+
+            await run('perms user casey permission set a.b');
+
+            expect(errors).toEqual([]);
+            expect(permissions.userOf(xboxSteve)?.name).toBe('Casey');
+            expect(permissions.has({ subject: xboxSteve }, 'a.b')).toBe(true);
+        });
+
+        it('changes the record of the account a cached linked account plays as', async () => {
+            const javaAccount: Subject = { kind: 'java', uuid: '0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0' };
+            linked.push({
+                account: javaAccount,
+                primary: xboxSteve,
+                primaryName: 'Steve',
+                primaryXuid: '2535400000000001'
+            });
+            await links.load();
+            users.remember({ name: 'SteveJava', uuid: '0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0', subject: javaAccount });
+
+            await run('perms user SteveJava permission set a.b');
+            await run('perms user java:0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0 permission set c.d');
+
+            expect(errors).toEqual([]);
+            expect(permissions.has({ subject: xboxSteve }, 'a.b')).toBe(true);
+            expect(permissions.has({ subject: xboxSteve }, 'c.d')).toBe(true);
+            expect(permissions.userOf(javaAccount)).toBeUndefined();
         });
 
         it('refuses a name on more than one platform, and takes the qualified form', async () => {
@@ -299,7 +340,9 @@ describe('/perms', () => {
                 expect.stringContaining(
                     'Steve names more than one player; name one of offline:Steve, xbox:2535400000000001'
                 ),
-                expect.stringContaining('No java player named Steve is online or in permissions.json')
+                expect.stringContaining(
+                    'No java player named Steve is online, in permissions.json or in usercache.json'
+                )
             ]);
             expect(feedback.filter((line) => line.startsWith('§e'))).toEqual([
                 '§eSteve§r (xbox 2535400000000001)',

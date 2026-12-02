@@ -6,6 +6,7 @@
  * edition is shown them.
  */
 import type { EntityRef, ServerCommandHost } from '@jsprismarine/commands';
+import type { OfflineOperatorChange } from '@jsprismarine/commands/host';
 
 import type Server from '../../Server';
 import AnimateEntityPacket from '@jsprismarine/protocol/bedrock/packet/AnimateEntityPacket';
@@ -18,6 +19,10 @@ import { messageOf } from '../../addons/addonPack';
 import type { MessageKind } from '../../player/presenter/SessionPresenter';
 import { changeRecipes } from './recipes';
 import { carryOut, entityRefOf, playerSessionOf, resolveEntity, sessionsOf } from './support';
+import { parseSubject, sameSubject } from '../../identity/Subject';
+import { accountLinksToken, userCacheToken } from '../../modules/tokens';
+import { playingAs } from '../../identity/playingAs';
+import { qualifiedSubject, splitQualified } from '../qualifiedSubject';
 import { PrismarineCommandErrors } from '@jsprismarine/errors/prismarine/command';
 
 /**
@@ -96,6 +101,40 @@ export const serverSideCommandHost = (
         return carryOut(server.getPermissionManager().setOp(identity.name, op), true);
     };
 
+    /**
+     * Ops or deops the account that last joined under a name, or under the key a qualified form
+     * such as `xbox:2535428842768200` gives. A linked account is opped as the account it plays as.
+     * The player may be online under another case of the name, or as the account a link makes
+     * them, which a selector would not have matched; they are then told at once.
+     */
+    const offlineOperator = (name: string, op: boolean): OfflineOperatorChange => {
+        const users = server.getKernel().get(userCacheToken);
+        const split = splitQualified(name);
+        const keyed = split === undefined ? undefined : parseSubject(split.kind, split.name);
+        const byKey = keyed === undefined ? undefined : users.of(keyed);
+        const accounts = byKey === undefined ? users.named(split?.name ?? name) : [byKey];
+        const matching = playingAs(
+            server.getKernel().get(accountLinksToken),
+            accounts.filter(({ subject }) => split === undefined || subject.kind === split.kind)
+        );
+        const [account] = matching;
+        if (account === undefined) return { kind: 'unknown' };
+        if (matching.length > 1)
+            return { kind: 'ambiguous', accounts: matching.map(({ subject }) => qualifiedSubject(subject)) };
+
+        const permissions = server.getPermissionManager();
+        if (permissions.isOp(account.subject) === op) return { kind: 'unchanged' };
+        const session = server
+            .getSessionManager()
+            .getSessions()
+            .find(({ identity }) => sameSubject(identity.subject, account.subject));
+        const work =
+            session === undefined
+                ? permissions.setOfflineOp(account, op)
+                : permissions.setOp(session.identity.name, op);
+        return carryOut(work, { kind: 'changed' });
+    };
+
     return {
         allowList: {
             add: (name) => server.getAllowList().add({ name, ignoresPlayerLimit: false }),
@@ -112,6 +151,7 @@ export const serverSideCommandHost = (
         },
         addOperator: (player) => operator(player, true),
         removeOperator: (player) => operator(player, false),
+        setOfflineOperator: offlineOperator,
 
         kick: (ref, reason) => {
             const session = playerSessionOf(server, ref);

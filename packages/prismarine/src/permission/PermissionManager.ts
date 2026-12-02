@@ -1015,12 +1015,17 @@ export class PermissionManager implements Service {
         this.server.getKernel().events.post('playerToggleOperator', event);
         if (event.isCanceled()) return false;
 
-        const id = subjectId(target.identity.subject);
+        this.changeOp(target.identity, op);
+        return true;
+    }
+
+    /** Changes the operator list in memory and tells the listeners. */
+    private changeOp(player: NamedSubject, op: boolean): void {
+        const id = subjectId(player.subject);
         if (op) this.ops.add(id);
         else this.ops.delete(id);
         this.sinceQueued?.ops.set(id, op);
-        this.notify({ subject: target.identity.subject, name: target.identity.name });
-        return true;
+        this.notify({ subject: player.subject, name: player.name });
     }
 
     /**
@@ -1092,6 +1097,30 @@ export class PermissionManager implements Service {
         } catch {
             return false;
         }
+    }
+
+    /**
+     * Makes a player who is offline an operator, or stops them being one, by their account, as
+     * `/op` and `/deop` do for a name the user cache knows. `ops.json` is written behind any write
+     * queued before it.
+     *
+     * The `playerToggleOperator` event does not run: it carries the player's session, and an
+     * offline player has none.
+     *
+     * @param player - The account and the name to write beside it.
+     * @param op - Whether the player should be an operator.
+     * @returns Whether the list changed and the file was written. A player who already is what
+     *   `op` asks changes nothing. A write that fails is logged and the change is undone in
+     *   memory, so memory and the file agree and the same command tries the write again; an
+     *   online player keeps a change whose write failed, since their client was already told.
+     */
+    public async setOfflineOp(player: NamedSubject, op: boolean): Promise<boolean> {
+        if (this.isOp(player.subject) === op) return false;
+        this.changeOp(player, op);
+        if (await this.persistOp(player.subject, player.name, op)) return true;
+        // Unless something else has changed the status since, in which case that change stands.
+        if (this.isOp(player.subject) === op) this.changeOp(player, !op);
+        return false;
     }
 
     /**

@@ -68,6 +68,7 @@ import { USAGE as ADDON_TOOLS_USAGE } from '../../packages/addon-tools/src/comma
 import { deprecationWarning } from '../../packages/prismarine/src/addons/AddonManager.ts';
 import type { AddonsFile, AddonsLockFile } from '../../packages/prismarine/src/addons/addonFiles.ts';
 import { SUBJECT_KINDS } from '../../packages/prismarine/src/identity/Subject.ts';
+import { USER_CACHE_EXPIRATION_MONTHS, USER_CACHE_LIMIT } from '../../packages/prismarine/src/identity/UserCache.ts';
 import {
     BUILT_IN_GROUPS,
     DEFAULT_GROUP,
@@ -479,6 +480,8 @@ function permissionFacts() {
         'permissions.operatorWeight': String(builtInGroup(OPERATOR_GROUP).weight),
         'permissions.example': permissionsExample(),
         'permissions.kinds': list(SUBJECT_KINDS.map((kind) => inlineCode(kind))),
+        'userCache.limit': String(USER_CACHE_LIMIT),
+        'userCache.expiry': USER_CACHE_EXPIRATION_MONTHS === 1 ? 'a month' : `${USER_CACHE_EXPIRATION_MONTHS} months`,
         'permissions.builtInGroups': list(BUILT_IN_GROUPS.map((group) => inlineCode(group))),
         'permissions.operatorGroup': inlineCode(OPERATOR_GROUP),
         'permissions.operatorNode': inlineCode(EVERY_NODE),

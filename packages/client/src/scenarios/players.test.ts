@@ -4,14 +4,14 @@
  * What joined players see of the server's handling of logins, a frozen world, a script's player
  * record and permissions: the client e2e scenarios `duplicate-login`, `frozen-world`,
  * `player-properties` and `permissions-reload`, played over a loopback pipe against a server
- * stepped by hand.
+ * stepped by hand, and `offline-operator`, which has no cinnabar counterpart.
  *
  * The server loads the cinnabar suite's visit counter, the one handler of its script pack these
  * scenarios use. A machine without the script host library runs no scripts, so
  * `player-properties` skips there unless `JSP_SCRIPT_HOST_REQUIRE=1` asks for a failure instead,
  * as CI does on Linux x64.
  */
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -288,5 +288,48 @@ describe('permissions-reload', () => {
         await answers(whisper, REFUSED);
         player.leave();
         await jsp.tick();
+    });
+});
+
+describe('offline-operator', () => {
+    /** A command only an operator may run: `/say` needs the game directors' level. */
+    const OPERATOR_COMMAND = 'say offline-operator marker';
+    /** What `/say` broadcasts for the command. */
+    const SAID = '[Returnee] offline-operator marker';
+    /** What the server answers a player who may not run the command. */
+    const REFUSED = 'do not have permission';
+
+    /**
+     * Joins as Returnee, runs the operator command, waits for `expected` and leaves.
+     * @param expected - The line the player is shown: the broadcast, or the refusal.
+     */
+    const joinAndTry = async (expected: string): Promise<void> => {
+        const player = await jsp.join('Returnee');
+        const from = shownCount(player);
+        await player.runCommand(OPERATOR_COMMAND);
+        await jsp.until(() => wasShown(player, expected, from), `"${OPERATOR_COMMAND}" never showed "${expected}"`);
+        await leaveAndWait(jsp, player);
+    };
+
+    it('ops a player who has left by the name they joined with, in any case, from the user cache', async () => {
+        await joinAndTry(REFUSED);
+
+        // The file is written off the tick, so it is read until the entry is there.
+        const cached = (): boolean => {
+            const file = path.join(jsp.stateRoot, 'usercache.json');
+            if (!existsSync(file)) return false;
+            // The server writes its schema reference as a comment above the list.
+            const entries: unknown = JSON.parse(readFileSync(file, 'utf8').replace(/^\/\/.*\n/, ''));
+            return Array.isArray(entries) && entries.some((entry) => isRecord(entry) && entry.name === 'Returnee');
+        };
+        await jsp.until(cached, 'usercache.json never listed the player who joined');
+
+        await commandAnswering('op returnee', /Opped 1 players/);
+        await joinAndTry(SAID);
+
+        await commandAnswering('deop Returnee', /Deopped 1 players/);
+        await joinAndTry(REFUSED);
+
+        expect((await jsp.command('op Stranger')).ran).toBe(false);
     });
 });
