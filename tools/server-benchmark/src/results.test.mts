@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import { failedJspRuns, mergeSettings } from './results.mts';
+import { failedJspRuns, jspBuild, jspBuildLabel, mergeSettings } from './results.mts';
 
-import type { RunResult } from './results.mts';
+import type { RunResult, ServerDescription } from './results.mts';
 
 const change = (key: string, value: string) => ({ key, value, default: '20', reason: 'Room for every bot.' });
 
@@ -50,5 +50,51 @@ describe('failedJspRuns', () => {
 
     it("leaves another server's failed run to its record", () => {
         expect(failedJspRuns([run('jsprismarine-nethernet', true), run('pumpkin', false, 'no join')])).toEqual([]);
+    });
+});
+
+describe('jspBuild', () => {
+    const server = (version: string, source: string): ServerDescription => ({
+        name: 'JSPrismarine over NetherNet',
+        transport: 'nethernet',
+        version,
+        source,
+        command: 'prismarine --no-tui',
+        settings: []
+    });
+
+    it('keeps a stamped version and the commit it was built from', () => {
+        expect(jspBuild(server('0.27.1-benchmark+8faa488', 'commit 8faa4889a438189f7ca1b5c79231cadf9d03ca34'))).toEqual(
+            {
+                version: '0.27.1-benchmark+8faa488',
+                commit: '8faa4889a438189f7ca1b5c79231cadf9d03ca34',
+                dirty: false,
+                releaseOnly: false
+            }
+        );
+    });
+
+    it('marks a bare release number beside a commit as naming only the last release', () => {
+        expect(jspBuild(server('0.27.0', 'commit 8faa4889a438189f7ca1b5c79231cadf9d03ca34')).releaseOnly).toBe(true);
+    });
+});
+
+describe('jspBuildLabel', () => {
+    const build = { version: '0.27.0', commit: '8faa4889a438189f7ca1b5c79231cadf9d03ca34', dirty: false };
+
+    it('names a stamped build by its version and an older file by its commit and release', () => {
+        expect(jspBuildLabel({ ...build, version: '0.27.1-benchmark+8faa488', releaseOnly: false })).toBe(
+            '0.27.1-benchmark+8faa488'
+        );
+        expect(jspBuildLabel({ ...build, releaseOnly: true })).toBe('commit 8faa488, after 0.27.0');
+    });
+
+    it('says when the build had uncommitted changes, whichever way it is named', () => {
+        expect(jspBuildLabel({ ...build, releaseOnly: true, dirty: true })).toBe(
+            'commit 8faa488, after 0.27.0, with uncommitted changes'
+        );
+        expect(jspBuildLabel({ ...build, version: '0.28.0-benchmark+8faa488', releaseOnly: false, dirty: true })).toBe(
+            '0.28.0-benchmark+8faa488, with uncommitted changes'
+        );
     });
 });

@@ -114,6 +114,30 @@ const JSP_READY = /JSPrismarine is now listening on port/;
  */
 let jspExecutable: string | undefined;
 
+/**
+ * The server package's version. A build from the checkout reports it, and it names the last
+ * release, so a results file also records the commit beside it.
+ */
+const packageVersion = (): string => {
+    const manifest: unknown = JSON.parse(readFileSync(path.join(REPO, 'packages', 'server', 'package.json'), 'utf8'));
+    return isRecord(manifest) && typeof manifest.version === 'string' ? manifest.version : 'unknown';
+};
+
+/**
+ * The version a packaged executable reports, the first line `--version` prints. CI stamps the
+ * executable it measures with the next release's prerelease and the commit, such as
+ * `0.27.1-benchmark+8faa488`, which the package version, the last release, cannot say.
+ */
+const executableVersion = (executable: string): string => {
+    const printed = execFileSync(executable, ['--version'], { encoding: 'utf8', timeout: 60_000 });
+    return (
+        printed
+            .split('\n')
+            .find((line) => line.trim() !== '')
+            ?.trim() ?? 'unknown'
+    );
+};
+
 /** Benchmarks this executable for both JSPrismarine variants. */
 export const useJspExecutable = (file: string): void => {
     jspExecutable = path.resolve(file);
@@ -170,10 +194,7 @@ const jsprismarine = (transport: Transport): ServerDefinition => ({
         return existsSync(JSP_ENTRY) ? null : `${path.relative(REPO, JSP_ENTRY)} is missing; run pnpm run build first`;
     },
     describe: async () => {
-        const manifest: unknown = JSON.parse(
-            readFileSync(path.join(REPO, 'packages', 'server', 'package.json'), 'utf8')
-        );
-        const version = isRecord(manifest) && typeof manifest.version === 'string' ? manifest.version : 'unknown';
+        const version = jspExecutable === undefined ? packageVersion() : executableVersion(jspExecutable);
         const sha = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: REPO, encoding: 'utf8' }).trim();
         const dirty = execFileSync('git', ['status', '--porcelain', '--', 'packages'], { cwd: REPO, encoding: 'utf8' });
         return { version, source: commitSource(sha, dirty.trim() !== '') };

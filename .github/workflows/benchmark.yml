@@ -65,6 +65,7 @@ jobs:
         runs-on: ubuntu-26.04
         outputs:
             measure: ${{ steps.inputs.outputs.measure == 'true' }}
+            version: ${{ steps.version.outputs.BUILD_VERSION }}
         steps:
             # A push or scheduled run that benchmarked uploads the `server-benchmark` artifact, and a
             # dispatch uploads `server-benchmark-dispatch`, so the `server-benchmark` artifacts made in
@@ -125,6 +126,25 @@ jobs:
                       echo "::notice::Skipped: nothing that can move a figure changed since the newest results file."
                   fi
 
+            # The executable reports the version the next nightly would lead up to, with the commit
+            # it measures, so the benchmark page names the code it ran rather than the last release.
+            - name: 📦 Install
+              if: steps.inputs.outputs.measure == 'true'
+              uses: ./.github/common/install
+              with:
+                  root-only: 'true'
+
+            - name: 🏷️ Set the benchmark version
+              id: version
+              if: steps.inputs.outputs.measure == 'true'
+              env:
+                  BUILD_TYPE: nightly
+                  BUILD_CHANNEL: benchmark
+              run: |
+                  git rev-parse --verify -q refs/heads/master > /dev/null || git branch master HEAD
+                  pnpm exec changeset status --output "$RUNNER_TEMP/release-plan.json"
+                  RELEASE_PLAN="$RUNNER_TEMP/release-plan.json" node .github/scripts/set-build-metadata.mjs
+
     # Users run the executable, so the benchmark measures the Linux x64 executable the nightly
     # ships, built from this commit by the workflow that builds the nightly's.
     executable:
@@ -137,7 +157,7 @@ jobs:
         secrets: inherit
         with:
             build-type: nightly
-            version: 0.0.0-benchmark.${{ github.sha }}
+            version: ${{ needs.gate.outputs.version }}
             targets: '["bun-linux-x64"]'
 
     benchmark:

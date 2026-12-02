@@ -265,3 +265,46 @@ export const parseCommitSource = (source: string): { readonly sha: string; reado
     const match = /^commit ([0-9a-f]{7,40})( with uncommitted changes)?$/.exec(source);
     return match === null ? null : { sha: match[1]!, dirty: match[2] !== undefined };
 };
+
+/** A JSPrismarine build as the benchmark page names it. */
+export interface JspBuild {
+    /** The version the build reported. */
+    readonly version: string;
+    /** The commit it was built from, or null when its source names none. */
+    readonly commit: string | null;
+    readonly dirty: boolean;
+    /**
+     * The version is a bare release number from a file written before CI stamped the executable it
+     * measures. It names the last release before {@link commit}, not the code that ran, so the page
+     * leads with the commit instead.
+     */
+    readonly releaseOnly: boolean;
+}
+
+/**
+ * Names the JSPrismarine build a server description measured: the version it reported and the
+ * commit it came from. A stamped build reports a prerelease such as `0.27.1-benchmark+8faa488`;
+ * an older file recorded the package version, which is the last release.
+ */
+export const jspBuild = (server: ServerDescription): JspBuild => {
+    const commit = parseCommitSource(server.source);
+    return {
+        version: server.version,
+        commit: commit?.sha ?? null,
+        dirty: commit?.dirty ?? false,
+        releaseOnly: commit !== null && /^\d+\.\d+\.\d+$/.test(server.version)
+    };
+};
+
+/**
+ * A build as one short label: its stamped version, or for a file that holds only the release number,
+ * the commit and the release it came after. A build with uncommitted changes says so, since its
+ * figures are not the commit's.
+ */
+export const jspBuildLabel = (build: JspBuild): string => {
+    const name =
+        build.releaseOnly && build.commit !== null
+            ? `commit ${build.commit.slice(0, 7)}, after ${build.version}`
+            : build.version;
+    return build.dirty ? `${name}, with uncommitted changes` : name;
+};
