@@ -3939,9 +3939,19 @@
         }
     },
     "java.transcriptions": {
+        "preview:AbstractBoat.getDismountLocationForPassenger": {
+            "kind": "deferred",
+            "reason": "AbstractBoat.getDismountLocationForPassenger changed its bytecode in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/prismarine/src/entity/data/dismount.ts then.",
+            "reference": "Java 26.4-pre-1"
+        },
         "preview:BlockItem.place": {
             "kind": "deferred",
             "reason": "BlockItem.place changed its bytecode in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/prismarine/src/editions/java/javaSounds.ts then.",
+            "reference": "Java 26.4-pre-1"
+        },
+        "preview:BoatItem.use": {
+            "kind": "deferred",
+            "reason": "BoatItem.use changed its bytecode in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/item-behaviors/src/behaviors/placement.ts then.",
             "reference": "Java 26.4-pre-1"
         },
         "preview:ClientboundCommandsPacket.readNode": {
@@ -3992,6 +4002,11 @@
         "preview:Equippable.STREAM_CODEC": {
             "kind": "deferred",
             "reason": "Equippable.STREAM_CODEC changed its bytecode in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/protocol/src/java/packet/itemBehavior.ts then.",
+            "reference": "Java 26.4-pre-1"
+        },
+        "preview:FlowingFluid.getHeight": {
+            "kind": "deferred",
+            "reason": "FlowingFluid.getHeight changed its bytecode in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/prismarine/src/item/viewHit.ts then.",
             "reference": "Java 26.4-pre-1"
         },
         "preview:LivingEntity.playBlockFallSound": {
