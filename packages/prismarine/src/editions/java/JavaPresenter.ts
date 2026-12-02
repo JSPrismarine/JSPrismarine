@@ -120,6 +120,7 @@ import {
     ENTITY_DATA,
     ENTITY_TYPES,
     ITEMS,
+    MOB_EFFECTS,
     VILLAGER_PROFESSIONS,
     VILLAGER_TYPES
 } from '@jsprismarine/protocol/java/versions/newest';
@@ -192,6 +193,7 @@ import {
 import { FURNACE_DATA_BURN_DURATION, FURNACE_DATA_BURN_REMAINING, FURNACE_DATA_COOK_TICKS } from '../../world/cooking';
 import { CRAFTER_SLOTS } from '../../inventory/crafterSlots';
 import { SLEEP_STATUS_MESSAGES, SPAWN_SET_MESSAGE } from '../../world/sleeping';
+import { BEACON_DATA_LEVELS, BEACON_DATA_PRIMARY, BEACON_DATA_SECONDARY, beaconEffectOfId } from '../../world/beacon';
 import { shownEntityStateOf } from '../../player/presenter/shownEntityState';
 import type { Metadata } from '@jsprismarine/protocol/bedrock/wire/structures/Metadata';
 import type { EditionTranslation } from './editionTranslation';
@@ -379,7 +381,33 @@ interface JavaMenuData {
     readonly properties: ReadonlyMap<number, number>;
     /** The menu's property for the total, and the total, for a menu with a progress arrow. */
     readonly total?: { readonly property: number; readonly value: number };
+    /** The value the menu takes for a property, by the id the block reports it under, where the two differ. */
+    readonly shownValue?: (id: number, value: number) => number;
 }
+
+/**
+ * A beacon's effect as the beacon menu's data slots carry it: its id in the release's
+ * `minecraft:mob_effect` registry plus one, or 0 for none. The block reports the Bedrock effect id.
+ * @javaSource BeaconMenu.encodeEffect
+ */
+const javaBeaconEffectOf = (bedrockId: number): number => {
+    const effect = beaconEffectOfId(bedrockId);
+    const id = effect === null || effect === undefined ? undefined : MOB_EFFECTS.idOf(effect);
+    return id === undefined ? 0 : id + 1;
+};
+
+/**
+ * The beacon menu's data slots: the pyramid's levels, then the two effects.
+ * @javaSee BeaconBlockEntity$1.get
+ */
+const JAVA_BEACON_DATA: JavaMenuData = {
+    properties: new Map([
+        [BEACON_DATA_LEVELS, 0],
+        [BEACON_DATA_PRIMARY, 1],
+        [BEACON_DATA_SECONDARY, 2]
+    ]),
+    shownValue: (id, value) => (id === BEACON_DATA_LEVELS ? value : javaBeaconEffectOf(value))
+};
 
 /**
  * The anvil menu's result slot, and its one property: the levels the result costs.
@@ -408,7 +436,8 @@ const JAVA_MENU_DATA: ReadonlyMap<WindowTypes, JavaMenuData> = new Map([
         WindowTypes.BREWING_STAND,
         { properties: JAVA_BREWING_PROPERTIES, total: { property: JAVA_BREW_TOTAL, value: BREW_TICKS } }
     ],
-    [WindowTypes.CRAFTER, { properties: JAVA_CRAFTER_PROPERTIES }]
+    [WindowTypes.CRAFTER, { properties: JAVA_CRAFTER_PROPERTIES }],
+    [WindowTypes.BEACON, JAVA_BEACON_DATA]
 ]);
 
 /** The player's own inventory window, which the client always has. */
@@ -1543,8 +1572,8 @@ export class JavaPresenter implements SessionPresenter {
 
     /**
      * Sends `Set Container Property` for each property of the open cooking station, brewing stand
-     * or crafter under the Java menu's id, and the total a station's arrow is a fraction of the
-     * first time.
+     * or crafter or beacon under the Java menu's id and as the menu numbers its value, and the
+     * total a station's arrow is a fraction of the first time.
      */
     public async showContainerData(window: OpenBlockContainer, properties: ReadonlyMap<number, number>): Promise<void> {
         const open = this.openScreen;
@@ -1552,7 +1581,12 @@ export class JavaPresenter implements SessionPresenter {
         if (open?.window !== window.windowId || menu === undefined) return;
         for (const [id, value] of properties) {
             const property = menu.properties.get(id);
-            if (property !== undefined) this.send(ContainerSetData, { window: open.window, property, value });
+            if (property === undefined) continue;
+            this.send(ContainerSetData, {
+                window: open.window,
+                property,
+                value: menu.shownValue?.(id, value) ?? value
+            });
         }
         if (menu.total !== undefined && open.totalShown !== true) {
             open.totalShown = true;

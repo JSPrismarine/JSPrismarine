@@ -517,6 +517,7 @@ export of its module. A path that is not in this list does not resolve:
 @jsprismarine/prismarine/entity/data/bedSleep
 @jsprismarine/prismarine/world/bedRule
 @jsprismarine/prismarine/world/sleeping
+@jsprismarine/prismarine/world/beacon
 @jsprismarine/prismarine/command/CommandExecutor
 @jsprismarine/prismarine/content/ServerContent
 @jsprismarine/prismarine/content/world/fluidReplacement

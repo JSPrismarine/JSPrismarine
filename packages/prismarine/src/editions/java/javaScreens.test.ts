@@ -76,6 +76,14 @@ describe('javaScreenOf', () => {
         });
     });
 
+    it('opens a beacon under the beacon menu, with its payment slot above the player slots', () => {
+        expect(javaScreenOf('minecraft:beacon', WindowTypes.BEACON, 0)).toEqual({
+            menu: 'minecraft:beacon',
+            title: 'container.beacon',
+            slots: 1
+        });
+    });
+
     it('opens nothing for a screen with slots and properties of its own', () => {
         expect(javaScreenOf('minecraft:stonecutter_block', WindowTypes.STONECUTTER, 0)).toBeUndefined();
     });

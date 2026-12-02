@@ -56,6 +56,7 @@ describe('input/Intent', () => {
             'selectBundleItem',
             'selectHotbarSlot',
             'selectTrade',
+            'setBeaconEffects',
             'setCreativeSlot',
             'setDefaultGameMode',
             'setFlying',

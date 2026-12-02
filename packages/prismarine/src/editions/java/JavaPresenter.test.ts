@@ -230,6 +230,30 @@ describe('JavaPresenter', () => {
             ]);
         });
 
+        it("shows a beacon's levels, and each effect as its mob effect id plus one, with no total", async () => {
+            const { sent, java } = presenter();
+            const beacon = { ...chest, identifier: 'minecraft:beacon', screen: WindowTypes.BEACON };
+            await java.openContainer(beacon, [], inventory);
+            sent.length = 0;
+
+            // The beacon's own data: the levels, then each effect by its Bedrock id. Levitation is
+            // Bedrock's 24 and Java's 24th entry from 0, which the menu numbers from 1.
+            await java.showContainerData(
+                beacon,
+                new Map([
+                    [0, 4],
+                    [1, 24],
+                    [2, 0]
+                ])
+            );
+
+            expect(sent.map(({ value }) => (isRecord(value) ? [value.property, value.value] : undefined))).toEqual([
+                [0, 4],
+                [1, 25],
+                [2, 0]
+            ]);
+        });
+
         it("sends a station's properties after the screen's slots when it opens", async () => {
             const { sent, java } = presenter();
             const stand = { ...chest, identifier: 'minecraft:brewing_stand', screen: WindowTypes.BREWING_STAND };

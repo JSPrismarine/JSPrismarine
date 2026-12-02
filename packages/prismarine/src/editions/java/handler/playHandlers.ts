@@ -26,6 +26,7 @@ import {
     RenameItem,
     SelectBundleItem,
     SelectTrade,
+    SetBeacon,
     ContainerClick,
     ContainerCloseServerbound,
     ClientCommandAction,
@@ -387,6 +388,8 @@ export const PLAY_HANDLERS: readonly JavaPacketHandler[] = [
     intentHandler(SelectTrade, ({ item }) => ({ kind: 'selectTrade', index: item })),
     // The name typed into an open anvil's field.
     intentHandler(RenameItem, ({ name }) => ({ kind: 'renameItem', name })),
+    // The effects chosen on an open beacon's screen.
+    intentHandler(SetBeacon, ({ primary, secondary }) => ({ kind: 'setBeaconEffects', primary, secondary })),
     // A press of one of a window's buttons, such as an enchanting table's rows.
     intentHandler(ContainerButtonClick, ({ window, button }) => ({ kind: 'pressContainerButton', window, button })),
     // The stack picked in a bundle's tooltip. Vanilla refuses an index below -1 as it reads the

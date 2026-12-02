@@ -582,11 +582,13 @@ export class BedrockPresenter implements SessionPresenter {
     /**
      * Sends one `ContainerSetData` per property, which is how a progress bar moves. A crafter's
      * slots that are off go out as no property: a Bedrock client draws them from the crafter's
-     * block entity, whose change the pinned servers send instead.
+     * block entity, whose change the pinned servers send instead. A beacon's levels and effects go
+     * nowhere either: they are the Java beacon menu's data slots, and a Bedrock client is sent the
+     * effects in the beacon's block entity.
      * @bdsSee toggle-crafter-slot
      */
     public async showContainerData(window: OpenBlockContainer, properties: ReadonlyMap<number, number>): Promise<void> {
-        if (window.screen === WindowTypes.CRAFTER) return;
+        if (window.screen === WindowTypes.CRAFTER || window.screen === WindowTypes.BEACON) return;
         await Promise.all(
             [...properties].map(([id, value]) => {
                 const packet = new ContainerSetDataPacket();

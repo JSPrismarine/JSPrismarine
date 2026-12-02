@@ -35,7 +35,7 @@ import type { StoreActor } from '../entity/data/storeActors';
 import { enterStore, leaveStore, StorePlayerActor } from '../entity/data/storePlayers';
 import { storedItemActorOf } from '../entity/EntitySerializer';
 import type { StoredActor } from '../entity/EntitySerializer';
-import type { StatusEffect, StatusEffectChange } from '../entity/StatusEffect';
+import type { StatusEffect, StatusEffectChange, StatusEffectInput } from '../entity/StatusEffect';
 import { PLAYER_IDENTIFIER } from '../entity/playerOverlay';
 import { itemOfDrop, storedInventory, storedItem } from '../inventory/persistence';
 import type PlayerSession from '../player/PlayerSession';
@@ -110,6 +110,16 @@ import { BrewingStand, Furnace } from '../blockentity/BlockEntities';
 import { blockEntityRecord } from '../blockentity/contentRecord';
 import { crafterScreenData, disabledSlotsOf } from '../inventory/crafterSlots';
 import { bottlesDiffer, brewingBottlesOf, brewingScreenData, tickBrewingStand } from './brewing';
+import {
+    BEACON,
+    BEACON_BLOCK_ENTITY,
+    BEACON_INTERVAL,
+    beaconBlocksIn,
+    beaconLevelsIn,
+    beaconScreenDataAt,
+    pulseBeacon
+} from './beacon';
+import type { BeaconBlocks, BeaconPlayer } from './beacon';
 import { furnaceScreenData, takeFurnaceExperience, tickFurnace } from './cooking';
 import { tickInhabitedTime } from './inhabitedTime';
 import type { InhabitingPlayer } from './inhabitedTime';
@@ -1169,9 +1179,44 @@ export class World implements Service {
     }
 
     /**
-     * What the screen of the furnace, brewing stand or crafter at a position shows, by property
-     * id, read from its block entity in a loaded chunk. Undefined for any other block, or one whose
-     * chunk is not loaded. A crafter with no block entity yet has every slot on.
+     * Pulses each beacon in a chunk that is currently simulated on every 80th tick, which gives
+     * the players in an active beacon's reach its effects, and shows whoever has one open its
+     * levels.
+     * @javaSee BeaconBlockEntity.tick
+     */
+    private tickBeacons(playerChunkRefCounts: PlayerChunkRefCounts): void {
+        const content = this.server.getContent?.();
+        if (content === undefined || this.getTicks() % BEACON_INTERVAL !== 0) return;
+        // Resolved on the first beacon met: most worlds have none, and this pass should cost them nothing.
+        let blocks: BeaconBlocks | undefined;
+        let players: BeaconPlayer[] | undefined;
+
+        for (const chunk of this.simulationChunks(playerChunkRefCounts)) {
+            for (const blockEntity of chunk.getBlockEntities()) {
+                if (blockEntity.getId() !== BEACON_BLOCK_ENTITY) continue;
+                blocks ??= beaconBlocksIn(this);
+                players ??= this.getViewers().map((session) => {
+                    const eyes = session.getPosition();
+                    return {
+                        feet: { x: eyes.getX(), y: session.getFeetY(), z: eyes.getZ() },
+                        addStatusEffect: (effect: StatusEffectInput) => session.getActor()?.addStatusEffect(effect)
+                    };
+                });
+                const position = blockEntity.getPosition();
+                const at = { x: position.getX(), y: position.getY(), z: position.getZ() };
+                const levels = beaconLevelsIn(content.world.blockWorld, this, at);
+                const pulse = pulseBeacon(blocks, levels, at, blockEntity.toNBT(), this.dimension.height, players);
+                this.sendCookingProgress(at, pulse.screen);
+                if (pulse.active) this.playNamedSound(at.x, at.y, at.z, 'beacon.ambient');
+            }
+        }
+    }
+
+    /**
+     * What the screen of the furnace, brewing stand, crafter or beacon at a position shows, by
+     * property id, read from its block entity in a loaded chunk, and a beacon's levels from its
+     * pyramid. Undefined for any other block, or one whose chunk is not loaded. A crafter with no
+     * block entity yet has every slot on.
      *
      * @param at - The block.
      */
@@ -1185,6 +1230,10 @@ export class World implements Service {
         if (blockEntity instanceof BrewingStand) return brewingScreenData(blockEntity);
         if (chunk?.getBlock(x, y, z).name === 'minecraft:crafter') {
             return crafterScreenData(disabledSlotsOf(blockEntity ? blockEntityRecord(blockEntity.toNBT()) : undefined));
+        }
+        const content = this.server.getContent?.();
+        if (content !== undefined && this.loadedBlockAt(x, y, z)?.name === BEACON) {
+            return beaconScreenDataAt(this, beaconLevelsIn(content.world.blockWorld, this, { x, y, z }), { x, y, z });
         }
         return undefined;
     }
@@ -1541,6 +1590,7 @@ export class World implements Service {
         playerChunkRefCounts.synchronize(this.players);
         this.tickCookingStations(playerChunkRefCounts);
         this.tickBrewingStands(playerChunkRefCounts);
+        this.tickBeacons(playerChunkRefCounts);
         this.tickSpawners(playerChunkRefCounts);
         tickInhabitedTime(this.simulationChunks(playerChunkRefCounts), this.inhabitingPlayers());
         // Java ticks an entity only in a chunk whose light is done. A mob that burns in daylight
