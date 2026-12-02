@@ -806,7 +806,6 @@ jobs:
             # `since` reaches.
             - name: 🧪 Test
               env:
-                  FILES: ${{ needs.plan.outputs.unit_files }}
                   # The parity side files the dashboard job reads; see packages/parity/src/dashboard/inputs.ts.
                   PARITY_PROGRESS_FILE: ${{ runner.temp }}/parity-inputs/progress.jsonl
                   PARITY_CASES_DIRECTORY: ${{ runner.temp }}/parity-inputs/cases
@@ -816,6 +815,12 @@ jobs:
                   VITEST_SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
               # The jar check is folded away, so the step opens on what Vitest reports.
               run: |
+                  # The file list is written into the script rather than passed in `env`: Linux caps
+                  # one environment string at 128 KiB, and a full run's list comes close to it.
+                  FILES=$(cat <<'FILES_JSON'
+                  ${{ needs.plan.outputs.unit_files }}
+                  FILES_JSON
+                  )
                   mkdir -p "$RUNNER_TEMP/parity-inputs"
                   echo "::group::Java server jar"
                   pnpm --filter @jsprismarine/bedrock-data run ensure:java-server
@@ -970,7 +975,6 @@ jobs:
             # so the files that name it are every file that can have one.
             - name: 🧪 Test
               env:
-                  FILES: ${{ needs.plan.outputs.real_data_files }}
                   # The parity side files the dashboard job reads; see packages/parity/src/dashboard/inputs.ts.
                   PARITY_PROGRESS_FILE: ${{ runner.temp }}/parity-inputs/progress.jsonl
                   PARITY_CASES_DIRECTORY: ${{ runner.temp }}/parity-inputs/cases
@@ -979,6 +983,11 @@ jobs:
                   # Labels the progress lines; see `.test/progressReporter.ts`.
                   VITEST_SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
               run: |
+                  # Written into the script rather than passed in `env`, as in the unit shards.
+                  FILES=$(cat <<'FILES_JSON'
+                  ${{ needs.plan.outputs.real_data_files }}
+                  FILES_JSON
+                  )
                   mkdir -p "$RUNNER_TEMP/parity-inputs"
                   if [ -n "$FILES" ]; then
                       mapfile -t files < <(jq -r --argjson shard "$SHARD" '.[$shard - 1][]' <<< "$FILES")
@@ -1608,9 +1617,15 @@ jobs:
         runs-on: ubuntu-latest
         steps:
             - name: Check the results
-              env:
-                  NEEDS: ${{ toJSON(needs) }}
+              # `needs` holds every job's outputs, the plan's test file lists among them, and passed
+              # in `env` it outgrew the 128 KiB Linux allows one environment string, so bash never
+              # started. Written into the script, it has no such limit. The heredoc is quoted, and
+              # `toJSON` escapes every newline inside a value, so no line of it ends the heredoc.
               run: |
+                  NEEDS=$(cat <<'NEEDS_JSON'
+                  ${{ toJSON(needs) }}
+                  NEEDS_JSON
+                  )
                   jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$NEEDS"
                   if [ "$(jq -r '.plan.result' <<< "$NEEDS")" != 'success' ]; then
                       echo 'The plan job did not finish, so nothing below it can be trusted.' >&2
