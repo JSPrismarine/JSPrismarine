@@ -89,13 +89,15 @@ port.on('message', (message: TaskMessage) => {
             pipeline ??= loadPipeline();
             const startedWall = performance.now();
             const startedCpu = process.threadCpuUsage();
-            const ran = await (await pipeline).run(message.task);
+            const loaded = await pipeline;
+            const ran = await loaded.run(message.task);
             const taskCpu = process.threadCpuUsage(startedCpu);
             const result: GenerationResult = {
                 ...ran,
                 workerStats: {
                     wallUs: Math.round((performance.now() - startedWall) * 1000),
-                    cpuUs: taskCpu.user + taskCpu.system
+                    cpuUs: taskCpu.user + taskCpu.system,
+                    ...(loaded.nativeKernel === undefined ? {} : { nativeKernel: loaded.nativeKernel })
                 }
             };
             if (firstTask && startupStats !== undefined && startupSlot !== undefined && firstTaskCpu !== undefined) {

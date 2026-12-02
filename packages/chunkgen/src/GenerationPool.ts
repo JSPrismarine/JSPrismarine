@@ -27,7 +27,7 @@ import Piscina from 'piscina';
 
 import type { ChunkStatus } from './ChunkStatus';
 import type { GenerationStatsSnapshot, WorkerTaskStats } from './GenerationStats';
-import { GenerationStatsRecorder } from './GenerationStats';
+import { GenerationStatsRecorder, workerSampleFields } from './GenerationStats';
 import type { KeepResult } from './reusableInput';
 import { unwrapReusable } from './reusableInput';
 import { ChunkgenErrors } from '@jsprismarine/errors/chunkgen';
@@ -172,6 +172,12 @@ export interface WorkerPipeline {
      * than leaving the caller waiting, which is the failure mode a pool has to get right.
      */
     run(task: GenerationTask): Promise<GenerationResult> | GenerationResult;
+    /**
+     * Whether the native library the pipeline runs its hot loops in loaded in this worker. A
+     * pipeline with such a library sets it, so the pool can count tasks that fell back to the
+     * slower path; one without a native kernel leaves it out.
+     */
+    readonly nativeKernel?: boolean;
 }
 
 /**
@@ -880,12 +886,7 @@ export class GenerationPool {
                 failed,
                 backlogWaitMs,
                 turnaroundMs: this.now() - dispatchedAt,
-                ...(reported?.workerStats === undefined
-                    ? {}
-                    : {
-                          workerWallMs: reported.workerStats.wallUs / 1000,
-                          workerCpuMs: reported.workerStats.cpuUs / 1000
-                      })
+                ...workerSampleFields(reported?.workerStats)
             });
             this.observeWorkerExits();
             if (priority === 'immediate') this.runningImmediate--;
