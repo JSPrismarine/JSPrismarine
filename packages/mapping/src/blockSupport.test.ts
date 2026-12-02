@@ -35,6 +35,17 @@ describe('bedrockBlockSupportOf', () => {
         expect(supportOf('minecraft:short_grass').solid).toBe(false);
     });
 
+    it("answers Java's full collision cube, which soul sand and a slab fall short of", () => {
+        for (const full of ['minecraft:stone', 'minecraft:glass', 'minecraft:oak_leaves', 'minecraft:beehive']) {
+            expect(supportOf(full).collisionFull, full).toBe(true);
+        }
+        for (const partial of ['minecraft:soul_sand', 'minecraft:mud', 'minecraft:honey_block', 'minecraft:air']) {
+            expect(supportOf(partial).collisionFull, partial).toBe(false);
+        }
+        expect(supportOf('minecraft:stone_slab', { type: 'bottom' }).collisionFull).toBe(false);
+        expect(supportOf('minecraft:stone_slab', { type: 'double' }).collisionFull).toBe(true);
+    });
+
     it('tells a slab half by the face it fills', () => {
         const bottom = supportOf('minecraft:stone_slab', { type: 'bottom' });
         const top = supportOf('minecraft:stone_slab', { type: 'top' });

@@ -225,8 +225,9 @@ public final class DumpJavaData {
     /**
      * The legacy solid flag and face sturdiness of every block state, one packed integer per state
      * in {@code getPossibleStates()} order: the solid flag in bit 0, then one bit per face for each
-     * support type, faces in {@code Direction} order within a type. The faces and the support types
-     * are written beside the states, so a reader takes the bit layout from the file.
+     * support type, faces in {@code Direction} order within a type, then whether the collision shape
+     * is the full cube. The faces and the support types are written beside the states, so a reader
+     * takes the bit layout from the file.
      */
     private static String dumpBlockSupport() {
         Json blocks = new Json();
@@ -248,9 +249,9 @@ public final class DumpJavaData {
     }
 
     /**
-     * One state's {@code isSolid()} and {@code isFaceSturdy} answers, packed as
-     * {@link #dumpBlockSupport} describes. Sturdiness reads the state's support shape in an empty
-     * world, which is the cached answer every state without a dynamic shape gives anywhere.
+     * One state's {@code isSolid()}, {@code isFaceSturdy} and {@code isCollisionShapeFullBlock}
+     * answers, packed as {@link #dumpBlockSupport} describes. Each reads the state's shapes in an
+     * empty world, which is the cached answer every state without a dynamic shape gives anywhere.
      */
     private static int supportBits(BlockState state) {
         int bits = state.isSolid() ? 1 : 0;
@@ -261,6 +262,8 @@ public final class DumpJavaData {
                 if (state.isFaceSturdy(EmptyBlockGetter.INSTANCE, BlockPos.ZERO, direction, type)) bits |= bit;
             }
         }
+        bit <<= 1;
+        if (state.isCollisionShapeFullBlock(EmptyBlockGetter.INSTANCE, BlockPos.ZERO)) bits |= bit;
         return bits;
     }
 
