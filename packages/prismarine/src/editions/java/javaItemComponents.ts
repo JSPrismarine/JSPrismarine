@@ -175,18 +175,26 @@ const bagOf = (components: JavaItemComponents): Record<string, unknown> => {
  * What a Java stack changes from its item's defaults, as a stack's plain data: the inverse of
  * {@link javaItemComponentsOf}, for a stack a Java client sends. A name or lore line that is a
  * translation rather than plain text, and a component the server keeps no field or bag entry for,
- * are left out.
+ * are left out. A container item's slots are read the same way.
  * @param name - The stack's Bedrock identifier.
  * @param stack - The stack as the client sent it.
+ * @param nameOf - The Bedrock identifier of a Java item network id, for the stacks a container item holds.
  * @returns The stack.
  */
-export const shownStackOfJava = (name: string, { count, components = {} }: JavaItemStack): ShownStack => {
+export const shownStackOfJava = (
+    name: string,
+    { count, components = {} }: JavaItemStack,
+    nameOf: (item: number) => string
+): ShownStack => {
     const customName = plainTextOf(components['minecraft:custom_name']);
     const lore = (components['minecraft:lore'] ?? []).map(plainTextOf).filter((line) => line !== undefined);
     const damage = components['minecraft:damage'];
     const levels = components['minecraft:stored_enchantments'] ?? components['minecraft:enchantments'] ?? {};
     const enchantments = new Map(Object.entries(levels).filter(([, level]) => level > 0));
     const bag = bagOf(components);
+    const contents = (components['minecraft:container'] ?? []).map((slot) =>
+        slot === null ? null : shownStackOfJava(nameOf(slot.item), slot, nameOf)
+    );
     return {
         name,
         count,
@@ -194,6 +202,7 @@ export const shownStackOfJava = (name: string, { count, components = {} }: JavaI
         ...(lore.length === 0 ? {} : { lore }),
         ...(damage === undefined || damage <= 0 ? {} : { damage }),
         ...(enchantments.size === 0 ? {} : { enchantments }),
-        ...(Object.keys(bag).length === 0 ? {} : { components: bag })
+        ...(Object.keys(bag).length === 0 ? {} : { components: bag }),
+        ...(contents.some((slot) => slot !== null) ? { contents } : {})
     };
 };

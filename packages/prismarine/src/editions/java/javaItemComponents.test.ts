@@ -87,20 +87,48 @@ describe('shownStackOfJava', () => {
         ];
         for (const stack of stacks)
             expect(
-                shownStackOfJava(stack.name, { item: 1, count: stack.count, components: javaItemComponentsOf(stack) })
+                shownStackOfJava(
+                    stack.name,
+                    { item: 1, count: stack.count, components: javaItemComponentsOf(stack) },
+                    () => 'minecraft:stone'
+                )
             ).toEqual(stack);
     });
 
     it('leaves out a name that is a translation, since a stack names itself in plain text', () => {
         expect(
-            shownStackOfJava('minecraft:stone', {
-                item: 1,
-                count: 1,
-                components: {
-                    'minecraft:custom_name': { translate: 'block.minecraft.stone' },
-                    'minecraft:lore': [{ translate: 'x' }, 'y']
-                }
-            })
+            shownStackOfJava(
+                'minecraft:stone',
+                {
+                    item: 1,
+                    count: 1,
+                    components: {
+                        'minecraft:custom_name': { translate: 'block.minecraft.stone' },
+                        'minecraft:lore': [{ translate: 'x' }, 'y']
+                    }
+                },
+                () => 'minecraft:stone'
+            )
         ).toEqual({ name: 'minecraft:stone', count: 1, lore: ['y'] });
+    });
+
+    it("reads a container item's slots, naming each stack by its Bedrock identifier", () => {
+        expect(
+            shownStackOfJava(
+                'minecraft:chest',
+                {
+                    item: 9,
+                    count: 1,
+                    components: {
+                        'minecraft:container': [null, { item: 4, count: 5, components: { 'minecraft:damage': 2 } }]
+                    }
+                },
+                (item) => (item === 4 ? 'minecraft:diamond_sword' : 'minecraft:air')
+            )
+        ).toEqual({
+            name: 'minecraft:chest',
+            count: 1,
+            contents: [null, { name: 'minecraft:diamond_sword', count: 5, damage: 2 }]
+        });
     });
 });

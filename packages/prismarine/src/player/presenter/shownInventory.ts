@@ -17,6 +17,7 @@ export const shownStackOf = (item: Item | null): ShownStack | null => {
     const damage = item.getMaxDurability() > 0 ? item.getMaxDurability() - item.getDurability() : 0;
     const enchantments = item.getEnchantments();
     const components = item.getComponents();
+    const contents = item.getContents();
     return {
         name: item.getName(),
         count: item.getAmount(),
@@ -24,7 +25,8 @@ export const shownStackOf = (item: Item | null): ShownStack | null => {
         ...(lore.length === 0 ? {} : { lore }),
         ...(damage > 0 ? { damage } : {}),
         ...(enchantments.size === 0 ? {} : { enchantments }),
-        ...(hasStackComponents(components) ? { components } : {})
+        ...(hasStackComponents(components) ? { components } : {}),
+        ...(contents.some((slot) => slot !== null) ? { contents: contents.map(shownStackOf) } : {})
     };
 };
 

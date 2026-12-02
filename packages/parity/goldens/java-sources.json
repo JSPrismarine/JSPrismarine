@@ -577,6 +577,7 @@
         "Item.getDestroySpeed": "net/minecraft/world/item/Item.getDestroySpeed(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/level/block/state/BlockState;)F",
         "Item.mineBlock": "net/minecraft/world/item/Item.mineBlock(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/level/Level;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/entity/LivingEntity;)Z",
         "ItemCommands.applyModifier": "net/minecraft/server/commands/item/ItemCommands.applyModifier(Lnet/minecraft/commands/CommandSourceStack;Lnet/minecraft/world/level/storage/loot/functions/LootItemFunction;)Ljava/util/function/UnaryOperator;",
+        "ItemContainerContents.STREAM_CODEC": "net/minecraft/world/item/component/ItemContainerContents.STREAM_CODEC",
         "ItemCost.STREAM_CODEC": "net/minecraft/world/item/trading/ItemCost.STREAM_CODEC",
         "ItemEnchantments.STREAM_CODEC": "net/minecraft/world/item/enchantment/ItemEnchantments.STREAM_CODEC",
         "ItemStack.isSameItemSameComponents": "net/minecraft/world/item/ItemStack.isSameItemSameComponents(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/item/ItemStack;)Z",
@@ -3929,6 +3930,9 @@
         },
         "net/minecraft/world/item/component/FireworkExplosion$Shape.$VALUES": {
             "26.3": "sha256:47a8323a4f0a86f212c38d33e436cdcc92f0e8e8c096f1b1192f9ebc36d273df"
+        },
+        "net/minecraft/world/item/component/ItemContainerContents.STREAM_CODEC": {
+            "26.3": "sha256:62a31f5c33e5a5ce8de386cbbd3f2dc97d539b576635c1c5c740b2e800b4214d"
         },
         "net/minecraft/world/item/component/Tool.STREAM_CODEC": {
             "26.3": "sha256:e81f60fb54630075bb22a17f3b06cbef555e8e4f505146b96dbf8de9138447b0"

@@ -57,6 +57,27 @@ describe('SetCreativeSlotHandler', () => {
         expect(creative.resent).toEqual(['offhand 0']);
     });
 
+    it('keeps what a container item holds, and empties a slot of an item the server does not know', async () => {
+        const { inventory, set } = scene(Gametype.CREATIVE);
+
+        await set({
+            container: 'inventory',
+            slot: 0,
+            item: {
+                name: 'minecraft:chest',
+                count: 1,
+                contents: [null, { name: 'minecraft:diamond', count: 99 }, { name: 'minecraft:not_an_item', count: 1 }]
+            }
+        });
+
+        const contents = inventory.container('inventory').get(0)?.getContents() ?? [];
+        expect(contents.map((slot) => (slot === null ? null : `${slot.getName()} x${slot.getAmount()}`))).toEqual([
+            null,
+            'minecraft:diamond x64',
+            null
+        ]);
+    });
+
     it("keeps what the client's stack changes: its name, lore, enchantments, spent durability and components", async () => {
         const { inventory, set } = scene(Gametype.CREATIVE);
 

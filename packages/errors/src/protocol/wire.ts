@@ -2747,6 +2747,44 @@ class JavaItemComponentUnread extends JSPrismarineError {
 }
 
 /**
+ * A Java Edition item stack's `minecraft:container` component lists more slots than the 256
+ * vanilla allows, so the stack is malformed. The connection is dropped; a modified client is
+ * the usual cause.
+ */
+class JavaContainerTooManySlots extends JSPrismarineError {
+    public static get code(): 'PROTOCOL_JAVA_CONTAINER_TOO_MANY_SLOTS' {
+        return 'PROTOCOL_JAVA_CONTAINER_TOO_MANY_SLOTS';
+    }
+    public static get domain(): 'protocol' {
+        return 'protocol';
+    }
+    public static get module(): 'wire' {
+        return 'wire';
+    }
+    public static get template(): 'A container item lists {count} slots; the limit is {max}' {
+        return 'A container item lists {count} slots; the limit is {max}';
+    }
+    public static get docs(): 'https://jsprismarine.dev/errors/protocol/wire#protocol-java-container-too-many-slots' {
+        return 'https://jsprismarine.dev/errors/protocol/wire#protocol-java-container-too-many-slots';
+    }
+
+    public override readonly code = 'PROTOCOL_JAVA_CONTAINER_TOO_MANY_SLOTS';
+    public override readonly docs =
+        'https://jsprismarine.dev/errors/protocol/wire#protocol-java-container-too-many-slots';
+    readonly #params: { readonly count: unknown; readonly max: unknown } & Readonly<Record<string, unknown>>;
+
+    public constructor(params: { readonly count: unknown; readonly max: unknown }, options?: ErrorOptions) {
+        super(`A container item lists ${String(params?.count)} slots; the limit is ${String(params?.max)}`, options);
+        this.#params = params ?? { count: undefined, max: undefined };
+    }
+
+    /** The placeholder values the message was built from. */
+    public override get params() {
+        return this.#params;
+    }
+}
+
+/**
  * A Java Edition packet names a registry entry the release's data lacks: an item component or
  * an enchantment the server was asked to send that 26.3's registries do not have, or an id
  * past the end of the registry in a packet another server sent. Check the name against the
@@ -3085,6 +3123,7 @@ export const ProtocolWireErrors = Object.freeze({
     JavaChunkHasBlockEntities,
     JavaVelocityNotAtRest,
     JavaItemComponentUnread,
+    JavaContainerTooManySlots,
     JavaRegistryEntryUnknown,
     JavaByteArrayTooLong,
     JavaChatTypeInline,

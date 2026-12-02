@@ -76,6 +76,11 @@ export interface JavaItemComponents {
     readonly 'minecraft:consumable'?: JavaConsumable;
     readonly 'minecraft:tool'?: JavaTool;
     readonly 'minecraft:equippable'?: JavaEquippable;
+    /**
+     * What a container item holds, such as a shulker box broken while full: one entry per slot up
+     * to the last one that holds something, null for an empty one.
+     */
+    readonly 'minecraft:container'?: readonly (JavaItemStack | null)[];
 }
 
 /** A component type this module reads and writes. */
@@ -183,6 +188,33 @@ const food = custom<JavaFood>(
     (s) => ({ nutrition: varInt.read(s), saturation: float.read(s), canAlwaysEat: bool.read(s) })
 );
 
+/** The most slots a container item lists. */
+const MAX_CONTAINER_SLOTS = 256;
+
+/**
+ * `ItemContainerContents`: a VarInt count of at most 256 slots, then each slot as a presence flag
+ * and, when present, the stack as an `Item Stack Template`.
+ * @javaSource ItemContainerContents.STREAM_CODEC
+ */
+const containerContents = custom<readonly (JavaItemStack | null)[]>(
+    'Item Container Contents',
+    (s, slots) => {
+        if (slots.length > MAX_CONTAINER_SLOTS)
+            throw new ProtocolWireErrors.JavaContainerTooManySlots({ count: slots.length, max: MAX_CONTAINER_SLOTS });
+        varInt.write(s, slots.length);
+        for (const slot of slots) {
+            bool.write(s, slot !== null);
+            if (slot !== null) itemStackTemplate.write(s, slot);
+        }
+    },
+    (s) => {
+        const count = varInt.read(s);
+        if (count > MAX_CONTAINER_SLOTS)
+            throw new ProtocolWireErrors.JavaContainerTooManySlots({ count, max: MAX_CONTAINER_SLOTS });
+        return Array.from({ length: count }, () => (bool.read(s) ? itemStackTemplate.read(s) : null));
+    }
+);
+
 /** `Unit`: a component that is there or not, and writes nothing. */
 const unit = custom<true>(
     'Unit',
@@ -218,7 +250,8 @@ const CODECS: { readonly [K in JavaItemComponentType]: WireType<ComponentValues[
     'minecraft:food': food,
     'minecraft:consumable': consumable,
     'minecraft:tool': tool,
-    'minecraft:equippable': equippable
+    'minecraft:equippable': equippable,
+    'minecraft:container': containerContents
 };
 
 const isComponentType = (name: string): name is JavaItemComponentType => Object.hasOwn(CODECS, name);
