@@ -2,6 +2,10 @@
  * Bedrock `.lang` files, which become Java language JSON. Keys stay Bedrock's, so a server names a
  * converted string with the same key on both editions.
  */
+import { isRecord } from './isRecord';
+import { BEDROCK_NAMESPACE } from './resourceLocation';
+
+const decoder = new TextDecoder();
 
 /**
  * Reads a `.lang` file: one `key=value` a line. A line starting `##` is a comment, and so is
@@ -30,4 +34,25 @@ export const parseLang = (text: string): Map<string, string> => {
 export const javaLocaleOf = (path: string): string | undefined => {
     const match = /^texts\/([A-Za-z]{2,3}_[A-Za-z]{2,4})\.lang$/.exec(path);
     return match === null ? undefined : match[1]!.toLowerCase();
+};
+
+/**
+ * The Bedrock keys and their text in one locale of a converted Java pack, as
+ * `assets/bedrock/lang/<locale>.json` holds them. Empty when the pack has no such file or it does
+ * not read.
+ * @param files - The converted pack's files, by path.
+ * @param locale - The Java locale, such as `en_us`.
+ */
+export const javaLanguageOf = (files: ReadonlyMap<string, Uint8Array>, locale: string): Map<string, string> => {
+    const bytes = files.get(`assets/${BEDROCK_NAMESPACE}/lang/${locale}.json`);
+    let parsed: unknown;
+    try {
+        parsed = bytes === undefined ? undefined : JSON.parse(decoder.decode(bytes));
+    } catch {
+        parsed = undefined;
+    }
+    const keys = new Map<string, string>();
+    if (isRecord(parsed))
+        for (const [key, text] of Object.entries(parsed)) if (typeof text === 'string') keys.set(key, text);
+    return keys;
 };
