@@ -285,10 +285,10 @@ describe('network', () => {
                 expect(packet.platformChatId).toBe('');
             });
 
-            it('falls back to an unknown platform without a device', async () => {
+            it('names a platform for a player with no Bedrock device, so its nametag shows like any other', async () => {
                 const packet = await spawn(shownPlayer());
 
-                expect(packet.buildPlatform).toBe(BuildPlatform.UNKNOWN);
+                expect(packet.buildPlatform).not.toBe(BuildPlatform.UNKNOWN);
                 expect(packet.deviceId).toBe('');
             });
 

@@ -58,7 +58,9 @@ import InventorySlotPacket from '@jsprismarine/protocol/bedrock/packet/Inventory
 import LevelSoundEventPacket from '@jsprismarine/protocol/bedrock/packet/LevelSoundEventPacket';
 import SetActorDataPacket from '@jsprismarine/protocol/bedrock/packet/SetActorDataPacket';
 import { ActorFlags } from '@jsprismarine/minecraft/ActorFlags';
-import { LevelSoundEvent } from '@jsprismarine/minecraft';
+import { BuildPlatform, LevelSoundEvent } from '@jsprismarine/minecraft';
+import AddPlayerPacket from '@jsprismarine/protocol/bedrock/packet/AddPlayerPacket';
+import PlayerListPacket from '@jsprismarine/protocol/bedrock/packet/PlayerListPacket';
 import { FACINGS, hangingState } from '@jsprismarine/prismarine/entity/data/hangingEntities';
 import { paintingState } from '@jsprismarine/prismarine/entity/data/paintings';
 import { SKIN_PARTS_FIELD } from '@jsprismarine/prismarine/editions/java/JavaPresenter';
@@ -1026,6 +1028,37 @@ describe('a Java Edition client', () => {
         sam.send(ClientCommand, { action: ClientCommandAction.PerformRespawn });
         expect(await untilShown([respawned], "Sam's skin parts never showed after the respawn")).toEqual([samId]);
         sam.disconnect();
+    });
+
+    it('is listed and shown to a Bedrock player with the platform a Bedrock player is', async () => {
+        const steve = await joinSteve();
+        const registry = steve.client.getRegistry();
+        if (!registry.has(new PlayerListPacket().getId())) registry.register(PlayerListPacket);
+        const platforms = new Map<string, number | null>();
+        const listener = ({ packet }: { packet: unknown }) => {
+            if (packet instanceof PlayerListPacket)
+                for (const entry of packet.entries) platforms.set(`list ${entry.getName()}`, entry.getBuildPlatform());
+            if (packet instanceof AddPlayerPacket) {
+                const data = packet.getPacketData();
+                if (data !== null) platforms.set(`spawn ${data.name}`, data.buildPlatform);
+            }
+        };
+        steve.client.on('packet', listener);
+        try {
+            const sam = await loopback.joinJava('Sam');
+            const bob = await loopback.join('Bob');
+            await loopback.untilJava(
+                () => ['list Sam', 'spawn Sam', 'list Bob', 'spawn Bob'].every((key) => platforms.has(key)),
+                'Steve was never shown both Sam and Bob',
+                200
+            );
+            expect(platforms.get('list Sam')).not.toBe(BuildPlatform.UNKNOWN);
+            expect(platforms.get('spawn Sam')).not.toBe(BuildPlatform.UNKNOWN);
+            sam.disconnect();
+            bob.leave();
+        } finally {
+            steve.client.off('packet', listener);
+        }
     });
 
     it('plays beside a Bedrock player of the same name, neither replacing the other', async () => {
