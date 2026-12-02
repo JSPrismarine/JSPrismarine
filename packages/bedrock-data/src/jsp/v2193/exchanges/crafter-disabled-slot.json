@@ -1,0 +1,51 @@
+{
+    "scenario": "crafter-disabled-slot",
+    "protocolVersion": 2193,
+    "server": "1.26.51.1",
+    "packets": [
+        {
+            "name": "ContainerOpenPacket",
+            "fields": {
+                "containerType": 36
+            }
+        },
+        {
+            "name": "BlockActorDataPacket",
+            "fields": {
+                "actorDataTags.children.disabled_slots": {
+                    "value": 16
+                }
+            }
+        },
+        {
+            "name": "ItemStackResponsePacket",
+            "fields": {
+                "responses.length": 1,
+                "responses.0.result": 0,
+                "responses.0.requestId": -1,
+                "responses.0.containers.length": 2,
+                "responses.0.containers.0.container.containerId": 28,
+                "responses.0.containers.0.slots.0.slot": 0,
+                "responses.0.containers.0.slots.0.count": 0,
+                "responses.0.containers.1.container.containerId": 7,
+                "responses.0.containers.1.slots.0.slot": 4,
+                "responses.0.containers.1.slots.0.count": 1
+            }
+        },
+        {
+            "name": "ItemStackResponsePacket",
+            "fields": {
+                "responses.length": 1,
+                "responses.0.result": 0,
+                "responses.0.requestId": -3,
+                "responses.0.containers.length": 2,
+                "responses.0.containers.0.container.containerId": 28,
+                "responses.0.containers.0.slots.0.slot": 1,
+                "responses.0.containers.0.slots.0.count": 0,
+                "responses.0.containers.1.container.containerId": 7,
+                "responses.0.containers.1.slots.0.slot": 0,
+                "responses.0.containers.1.slots.0.count": 1
+            }
+        }
+    ]
+}

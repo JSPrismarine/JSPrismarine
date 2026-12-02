@@ -1,0 +1,40 @@
+{
+    "scenario": "armor-slots",
+    "protocolVersion": 2259,
+    "server": "1.26.70.24",
+    "packets": [
+        {
+            "name": "ItemStackResponsePacket",
+            "fields": {
+                "responses.length": 1,
+                "responses.0.result": 55,
+                "responses.0.requestId": -1,
+                "responses.0.containers.length": 0
+            }
+        },
+        {
+            "name": "ItemStackResponsePacket",
+            "fields": {
+                "responses.length": 1,
+                "responses.0.result": 55,
+                "responses.0.requestId": -3,
+                "responses.0.containers.length": 0
+            }
+        },
+        {
+            "name": "ItemStackResponsePacket",
+            "fields": {
+                "responses.length": 1,
+                "responses.0.result": 0,
+                "responses.0.requestId": -5,
+                "responses.0.containers.length": 2,
+                "responses.0.containers.0.container.containerId": 28,
+                "responses.0.containers.0.slots.0.slot": 2,
+                "responses.0.containers.0.slots.0.count": 0,
+                "responses.0.containers.1.container.containerId": 6,
+                "responses.0.containers.1.slots.0.slot": 0,
+                "responses.0.containers.1.slots.0.count": 1
+            }
+        }
+    ]
+}
