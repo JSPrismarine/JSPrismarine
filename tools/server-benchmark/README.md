@@ -68,6 +68,12 @@ executable. CI passes the Bun AOT build of the measured commit, which
 executable once on a flat world of its own before the first measured run, so the data it carries is
 unpacked and every measured start finds the directory warm.
 
+Each results file records the version JSPrismarine reported. For an executable, that is the first
+line its `--version` prints. The workflow stamps the executable it measures with the version the
+next release will have and the commit it was built from, such as `0.27.1-benchmark+8faa488`, so the
+benchmark page names the code that ran. A build from the checkout reports the server package's
+version, which is the last release, and the file's `source` gives the commit beside it.
+
 `pnpm run bench:servers --help` lists the options: the rounds, servers and scenarios to run, the
 bot counts, the view distance, the steps and the idle and play times. The harness downloads the pinned Pumpkin
 release into `node_modules/.cache/jsprismarine/pumpkin/` and checks its SHA-256 before every run.

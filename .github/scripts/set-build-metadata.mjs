@@ -33,7 +33,11 @@ const nextServerVersion = () => {
 
 let buildVersion = process.env.RELEASE_VERSION;
 if (buildType === 'release' && !buildVersion) throw new Error('Release builds require RELEASE_VERSION');
-if (buildType === 'nightly') {
+if (buildType === 'nightly' && process.env.BUILD_CHANNEL === 'benchmark') {
+    // The server benchmark's build: a prerelease of the same next version, named by the commit it
+    // measures rather than a nightly's date and run, so a results file says which code it ran.
+    buildVersion = `${nextServerVersion()}-benchmark+${buildGitHash.slice(0, 7)}`;
+} else if (buildType === 'nightly') {
     const runNumber = process.env.GITHUB_RUN_NUMBER;
     if (!runNumber || !/^\d+$/.test(runNumber)) {
         throw new Error('Nightly builds require GITHUB_RUN_NUMBER');
