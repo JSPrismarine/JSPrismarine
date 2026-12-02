@@ -247,11 +247,12 @@ constructor. Java's `LevelTicks` holds the scheduled ticks and Java's `Collectin
 runs the neighbor updates. `Level.setBlock`, the block hooks `LevelChunk.setBlockState` runs, and
 the order `ServerLevel.tick` runs scheduled ticks, block events and block entities in are
 transcribed from the jar. The vanilla data pack's tags and item components are bound, as a server
-binds them on start. The only entities are the dropped stacks a circuit puts down, which lie still
-and never tick, so no circuit holds a pressure plate or a detector rail.
+binds them on start. Rails find each other through `minecraft:rails`. The only entities are the
+dropped stacks a circuit puts down, which lie still and never tick, so no circuit holds a pressure
+plate or a minecart on a detector rail.
 
-The repeaters, comparators, powered rails and tripwire follow Java's classes in
-`src/rules/diode.ts`, `src/rules/poweredRail.ts` and `src/rules/tripwire.ts`, reading and writing
+The repeaters, comparators, rails and tripwire follow Java's classes in `src/rules/diode.ts`,
+`src/rules/poweredRail.ts`, `src/rules/railState.ts` and `src/rules/tripwire.ts`, reading and writing
 Java states through the mapping. A diode's Java `facing` names its input side, and Bedrock's
 `minecraft:cardinal_direction` keeps the same word. The parity suite's `circuit-vectors` row
 replays every circuit on the server's block stack and compares each block after each step, its
@@ -394,7 +395,7 @@ basalt, deepslate, bone blocks, chains and froglights turn like logs whatever fa
 | `chemistry` | <!-- fact:blockBehaviors.blocks.chemistry -->5<!-- /fact --> | <!-- fact:blockBehaviors.hooks.chemistry -->none<!-- /fact --> | No hooks. The chemistry workbenches open Education Edition screens a vanilla server does not implement. |
 | `ice` | <!-- fact:blockBehaviors.blocks.ice -->5<!-- /fact --> | <!-- fact:blockBehaviors.hooks.ice -->onBreak, onRandomTick<!-- /fact --> | Melts to water on a random tick above light 12, frosted ice ages through its four stages first, and a silk touch tool takes the block itself instead of leaving water. |
 | `liquid` | <!-- fact:blockBehaviors.blocks.liquid -->5<!-- /fact --> | <!-- fact:blockBehaviors.hooks.liquid -->onPlace, onNeighborChanged, onTick, onStepOn, survivesPlacement<!-- /fact --> | Spreads on a scheduled tick at the rate its dimension sets, turns to rock where water meets lava, and shows the flame of what stands in lava. A bucket or a bottle that fills from a source is the item's behavior in `@jsprismarine/item-behaviors`. A bubble column drags down over magma, pushes up over soul sand, and turns back into water over anything else. |
-| `rail` | <!-- fact:blockBehaviors.blocks.rail -->4<!-- /fact --> | <!-- fact:blockBehaviors.hooks.rail -->onPlace, onBreak, onNeighborChanged, onTick, onStepOn, onRedstoneUpdate, survivesPlacement<!-- /fact --> | Pops without a block below, sets rail_data_bit on the powered rails from the signal reaching them, and on a detector rail while a minecart is on it. |
+| `rail` | <!-- fact:blockBehaviors.blocks.rail -->4<!-- /fact --> | <!-- fact:blockBehaviors.hooks.rail -->onPlace, onBreak, onNeighborChanged, onTick, onStepOn, onRedstoneUpdate, onRemove, survivesPlacement<!-- /fact --> | Joins and curves into the rails around it, rises onto a rail one block higher, pops without a block below, sets rail_data_bit on the powered rails from the signal reaching them, and on a detector rail while a minecart is on it. |
 | `sculk` | <!-- fact:blockBehaviors.blocks.sculk -->4<!-- /fact --> | <!-- fact:blockBehaviors.hooks.sculk -->onBreak, onNeighborChanged, onTick, onStepOn, survivesPlacement<!-- /fact --> | Pops a sculk vein once no face it covers is held, runs the shrieker warning, cycles the sensor through its three phases, and gives experience for breaking sculk. The catalyst needs a mob death, which no block hook reports. |
 | `command_block` | <!-- fact:blockBehaviors.blocks.command_block -->3<!-- /fact --> | <!-- fact:blockBehaviors.hooks.command_block -->onPlace, onTick, onRedstoneUpdate, survivesPlacement<!-- /fact --> | Runs an impulse block on the rising edge of power, a repeating block every tick while powered or always active, and the chain blocks in front of a block that ran, after Java's `CommandBlock`, with Bedrock's tick delay. A conditional block runs only when the block behind it succeeded. The command runs through the host's `runCommand`. |
 | `torch` | <!-- fact:blockBehaviors.blocks.torch -->3<!-- /fact --> | <!-- fact:blockBehaviors.hooks.torch -->onBreak, onNeighborChanged, survivesPlacement<!-- /fact --> | Reads torch_facing_direction to find the face it stands on and pops when that face stops holding it. |

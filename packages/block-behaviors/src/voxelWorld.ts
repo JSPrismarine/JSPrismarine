@@ -455,6 +455,12 @@ export class VoxelDimension implements WorldActions {
         );
     }
 
+    /**
+     * Whether a block is a redstone signal source, installed by a test that needs one and absent
+     * otherwise, which reads every block as none.
+     */
+    public isSignalSource?: (block: HookBlock) => boolean;
+
     /** Whether a test marked a position as conducting redstone. */
     public redstoneConductor(position: BlockPosition): boolean {
         return this.redstoneConductors.has(keyOf(position));

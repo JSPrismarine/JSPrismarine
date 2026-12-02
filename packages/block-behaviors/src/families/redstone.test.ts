@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import type { BlockStateValue, HookBlock } from '@jsprismarine/blocks';
 import { bedrockBlockStates, javaBlockStateToBedrock } from '@jsprismarine/mapping';
 
 import { facingDirectionOf } from '../geometry';
@@ -8,9 +9,20 @@ import { AIR } from '../identifiers';
 import { MAX_STACK_SIZE } from '../rules/container';
 import { comparatorInput } from '../rules/diode';
 import { BUTTON_PRESS_TICKS, OBSERVER_PULSE_TICKS } from '../rules/redstone';
+import { javaStateOf } from '../state';
 import { buttonFamily, pressurePlateFamily, railFamily, redstoneFamily, TNT_FUSE_TICKS } from './redstone';
 
 const origin = { x: 0, y: 0, z: 0 };
+const below = (at: { x: number; y: number; z: number }) => ({ ...at, y: at.y - 1 });
+
+/** A Java rail with a shape, as the identifier and states Bedrock's palette spells it. */
+const bedrockRail = (name: string, shape: string): [string, Record<string, BlockStateValue>] => {
+    const mapped = javaBlockStateToBedrock(name, { shape, waterlogged: 'false' });
+    if (mapped.kind !== 'mapped') throw new Error(`${name} has no Bedrock state`);
+    return [mapped.bedrock.name, { ...mapped.bedrock.states }];
+};
+
+const javaShapeAt = (block: HookBlock): string | undefined => javaStateOf(block)?.properties['shape'];
 const pistonFacingDirection = (identifier: string) => {
     const facingDirection = bedrockBlockStates(identifier, { facing_direction: 'east' }).facing_direction;
     if (facingDirection === undefined) throw new Error(`No east facing direction for ${identifier}`);
@@ -713,6 +725,7 @@ describe('railFamily', () => {
     });
     it('powers a detector rail while a minecart is on it, as DetectorRailBlock does', () => {
         const harness = bindFamily(railFamily, 'minecraft:detector_rail');
+        harness.dimension.set(below(origin), 'minecraft:stone');
         harness.dimension.set(origin, 'minecraft:detector_rail', { rail_data_bit: false, rail_direction: 0 });
         const cart = harness.dimension.addEntity('minecraft:minecart', origin);
 
@@ -730,6 +743,53 @@ describe('railFamily', () => {
         harness.dimension.removeEntity(cart);
         harness.tick(origin);
         expect(harness.dimension.stateAt(origin, 'rail_data_bit')).toBe(false);
+    });
+
+    it('ignores a minecart on a detector rail with nothing to hold it, as checkPressed asks canSurvive', () => {
+        const harness = bindFamily(railFamily, 'minecraft:detector_rail');
+        harness.dimension.set(origin, 'minecraft:detector_rail', { rail_data_bit: false, rail_direction: 0 });
+        harness.dimension.addEntity('minecraft:minecart', origin);
+
+        harness.stepOn(origin, { identifier: 'minecraft:minecart', position: origin });
+
+        expect(harness.dimension.stateAt(origin, 'rail_data_bit')).toBe(false);
+    });
+
+    it('joins the rails beside a rail placed among them', () => {
+        const harness = bindFamily(railFamily, 'minecraft:rail');
+        const east = { x: 1, y: 0, z: 0 };
+        const south = { x: 0, y: 0, z: 1 };
+        for (const at of [origin, east, south]) harness.dimension.set(below(at), 'minecraft:stone');
+        harness.dimension.set(east, ...bedrockRail('minecraft:rail', 'north_south'));
+        harness.dimension.set(south, ...bedrockRail('minecraft:rail', 'north_south'));
+        harness.dimension.set(origin, ...bedrockRail('minecraft:rail', 'north_south'));
+
+        harness.place(origin);
+
+        expect(javaShapeAt(harness.dimension.block(origin))).toBe('south_east');
+        expect(javaShapeAt(harness.dimension.block(east))).toBe('east_west');
+        expect(javaShapeAt(harness.dimension.block(south))).toBe('north_south');
+    });
+
+    it('turns a plain rail where three rails meet when a redstone component beside it changes', () => {
+        const harness = bindFamily(railFamily, 'minecraft:rail');
+        harness.dimension.isSignalSource = (block) => block.identifier === 'minecraft:lever';
+        const west = { x: -1, y: 0, z: 0 };
+        const east = { x: 1, y: 0, z: 0 };
+        const south = { x: 0, y: 0, z: 1 };
+        const north = { x: 0, y: 0, z: -1 };
+        for (const at of [origin, west, east, south]) harness.dimension.set(below(at), 'minecraft:stone');
+        for (const at of [origin, west, east]) harness.dimension.set(at, ...bedrockRail('minecraft:rail', 'east_west'));
+        harness.dimension.set(south, ...bedrockRail('minecraft:rail', 'north_south'));
+        harness.dimension.set(north, 'minecraft:lever');
+        harness.dimension.setPower(origin, 15);
+
+        // Stone changing beside it is no redstone component, so the junction stays.
+        harness.neighborChanged(origin, 'north', harness.dimension.block(below(origin)));
+        expect(javaShapeAt(harness.dimension.block(origin))).toBe('east_west');
+
+        harness.neighborChanged(origin, 'north', harness.dimension.block(north));
+        expect(javaShapeAt(harness.dimension.block(origin))).toBe('south_west');
     });
 
     it('leaves a detector rail off for anything but a minecart, and for the power reaching it', () => {

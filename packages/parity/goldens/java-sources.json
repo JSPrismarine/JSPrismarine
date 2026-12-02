@@ -92,8 +92,14 @@
         "BaseCoralWallFanBlock.canSurvive": "net/minecraft/world/level/block/BaseCoralWallFanBlock.canSurvive(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;)Z",
         "BaseCoralWallFanBlock.getStateForPlacement": "net/minecraft/world/level/block/BaseCoralWallFanBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;",
         "BasePressurePlateBlock.canSurvive": "net/minecraft/world/level/block/BasePressurePlateBlock.canSurvive(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;)Z",
+        "BaseRailBlock.canSurvive": "net/minecraft/world/level/block/BaseRailBlock.canSurvive(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;)Z",
         "BaseRailBlock.getStateForPlacement": "net/minecraft/world/level/block/BaseRailBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;",
+        "BaseRailBlock.isRail(Lnet/minecraft/world/level/block/state/BlockState;)Z": "net/minecraft/world/level/block/BaseRailBlock.isRail(Lnet/minecraft/world/level/block/state/BlockState;)Z",
+        "BaseRailBlock.isRail(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;)Z": "net/minecraft/world/level/block/BaseRailBlock.isRail(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;)Z",
+        "BaseRailBlock.neighborChanged": "net/minecraft/world/level/block/BaseRailBlock.neighborChanged(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/Block;Lnet/minecraft/world/level/redstone/Orientation;Z)V",
         "BaseRailBlock.shouldBeRemoved": "net/minecraft/world/level/block/BaseRailBlock.shouldBeRemoved(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/Level;Lnet/minecraft/world/level/block/state/properties/RailShape;)Z",
+        "BaseRailBlock.updateDir": "net/minecraft/world/level/block/BaseRailBlock.updateDir(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Z)Lnet/minecraft/world/level/block/state/BlockState;",
+        "BaseRailBlock.updateState(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Z)Lnet/minecraft/world/level/block/state/BlockState;": "net/minecraft/world/level/block/BaseRailBlock.updateState(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Z)Lnet/minecraft/world/level/block/state/BlockState;",
         "BaseTorchBlock.canSurvive": "net/minecraft/world/level/block/BaseTorchBlock.canSurvive(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;)Z",
         "BeaconBlockEntity.applyEffects": "net/minecraft/world/level/block/entity/BeaconBlockEntity.applyEffects(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;ILnet/minecraft/core/Holder;Lnet/minecraft/core/Holder;)V",
         "BeaconBlockEntity.BEACON_EFFECTS": "net/minecraft/world/level/block/entity/BeaconBlockEntity.BEACON_EFFECTS",
@@ -390,6 +396,7 @@
         "DesertPyramidPiece.postProcess": "net/minecraft/world/level/levelgen/structure/structures/DesertPyramidPiece.postProcess(Lnet/minecraft/world/level/WorldGenLevel;Lnet/minecraft/world/level/StructureManager;Lnet/minecraft/world/level/chunk/ChunkGenerator;Lnet/minecraft/util/RandomSource;Lnet/minecraft/world/level/levelgen/structure/BoundingBox;Lnet/minecraft/world/level/ChunkPos;Lnet/minecraft/core/BlockPos;)V",
         "DesertPyramidStructure.afterPlace": "net/minecraft/world/level/levelgen/structure/structures/DesertPyramidStructure.afterPlace(Lnet/minecraft/world/level/WorldGenLevel;Lnet/minecraft/world/level/StructureManager;Lnet/minecraft/world/level/chunk/ChunkGenerator;Lnet/minecraft/util/RandomSource;Lnet/minecraft/world/level/levelgen/structure/BoundingBox;Lnet/minecraft/world/level/ChunkPos;Lnet/minecraft/world/level/levelgen/structure/pieces/PiecesContainer;)V",
         "DetectorRailBlock.checkPressed": "net/minecraft/world/level/block/DetectorRailBlock.checkPressed(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;)V",
+        "DetectorRailBlock.updatePowerToConnected": "net/minecraft/world/level/block/DetectorRailBlock.updatePowerToConnected(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Z)V",
         "DimensionType.getTeleportationScale": "net/minecraft/world/level/dimension/DimensionType.getTeleportationScale(Lnet/minecraft/world/level/dimension/DimensionType;Lnet/minecraft/world/level/dimension/DimensionType;)D",
         "DiodeBlock.checkTickOnNeighbor": "net/minecraft/world/level/block/DiodeBlock.checkTickOnNeighbor(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;)V",
         "DiodeBlock.getAlternateSignal": "net/minecraft/world/level/block/DiodeBlock.getAlternateSignal(Lnet/minecraft/world/level/SignalGetter;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;)I",
@@ -1007,6 +1014,19 @@
         "Raid.spawnGroup": "net/minecraft/world/entity/raid/Raid.spawnGroup(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;)V",
         "RaidOmenMobEffect.applyEffectTick": "net/minecraft/world/effect/RaidOmenMobEffect.applyEffectTick(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/LivingEntity;I)Z",
         "Raids.createOrExtendRaid": "net/minecraft/world/entity/raid/Raids.createOrExtendRaid(Lnet/minecraft/server/level/ServerPlayer;Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/entity/raid/Raid;",
+        "RailBlock.updateState": "net/minecraft/world/level/block/RailBlock.updateState(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/Block;)V",
+        "RailState.canConnectTo": "net/minecraft/world/level/block/RailState.canConnectTo(Lnet/minecraft/world/level/block/RailState;)Z",
+        "RailState.connectsTo": "net/minecraft/world/level/block/RailState.connectsTo(Lnet/minecraft/world/level/block/RailState;)Z",
+        "RailState.connectTo": "net/minecraft/world/level/block/RailState.connectTo(Lnet/minecraft/world/level/block/RailState;)V",
+        "RailState.countPotentialConnections": "net/minecraft/world/level/block/RailState.countPotentialConnections()I",
+        "RailState.getConnections": "net/minecraft/world/level/block/RailState.getConnections()Ljava/util/List;",
+        "RailState.getRail": "net/minecraft/world/level/block/RailState.getRail(Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/level/block/RailState;",
+        "RailState.hasConnection": "net/minecraft/world/level/block/RailState.hasConnection(Lnet/minecraft/core/BlockPos;)Z",
+        "RailState.hasNeighborRail": "net/minecraft/world/level/block/RailState.hasNeighborRail(Lnet/minecraft/core/BlockPos;)Z",
+        "RailState.hasRail": "net/minecraft/world/level/block/RailState.hasRail(Lnet/minecraft/core/BlockPos;)Z",
+        "RailState.place": "net/minecraft/world/level/block/RailState.place(ZZLnet/minecraft/world/level/block/state/properties/RailShape;)Lnet/minecraft/world/level/block/RailState;",
+        "RailState.removeSoftConnections": "net/minecraft/world/level/block/RailState.removeSoftConnections()V",
+        "RailState.updateConnections": "net/minecraft/world/level/block/RailState.updateConnections(Lnet/minecraft/world/level/block/state/properties/RailShape;)V",
         "RandomLookAroundGoal.start": "net/minecraft/world/entity/ai/goal/RandomLookAroundGoal.start()V",
         "RandomStroll.fly": "net/minecraft/world/entity/ai/behavior/RandomStroll.fly(F)Lnet/minecraft/world/entity/ai/behavior/BehaviorControl;",
         "RandomStroll.MAX_XZ_DIST": "net/minecraft/world/entity/ai/behavior/RandomStroll.MAX_XZ_DIST",
@@ -5095,13 +5115,31 @@
             "26.3": "sha256:3f1a9096527636db38d12bdaa007eb29d4deabe4921b0b8ac878e87b4e9d1467",
             "26.4-pre-1": "sha256:3f1a9096527636db38d12bdaa007eb29d4deabe4921b0b8ac878e87b4e9d1467"
         },
+        "net/minecraft/world/level/block/BaseRailBlock.canSurvive(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;)Z": {
+            "26.3": "sha256:1e47a0d554cd531810d023f0e7cb9f869eae4aedc87c2d45be6f65a9a434dd83"
+        },
         "net/minecraft/world/level/block/BaseRailBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;": {
             "26.3": "sha256:8ebdd63c9c739ebfb6122a727b9a005ee0799dc040853353c66d1ab052576d5c",
             "26.4-pre-1": "sha256:73170817c0d29c79cf8ac825e8b081507d63975757c450c01348ef959c9d888e"
         },
+        "net/minecraft/world/level/block/BaseRailBlock.isRail(Lnet/minecraft/world/level/block/state/BlockState;)Z": {
+            "26.3": "sha256:39b69518675179ee5bcff018c3d0749a98aa6253819cb87d4c62bb95de5b9291"
+        },
+        "net/minecraft/world/level/block/BaseRailBlock.isRail(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;)Z": {
+            "26.3": "sha256:2b96daf431e2bb28228490be951c04d39b486d85c0809647eff0bb3b163ecfd1"
+        },
+        "net/minecraft/world/level/block/BaseRailBlock.neighborChanged(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/Block;Lnet/minecraft/world/level/redstone/Orientation;Z)V": {
+            "26.3": "sha256:e92481d3f95da55732b14167e5b221a146b5969858ab261ba8511e44e0981a8b"
+        },
         "net/minecraft/world/level/block/BaseRailBlock.shouldBeRemoved(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/Level;Lnet/minecraft/world/level/block/state/properties/RailShape;)Z": {
             "26.3": "sha256:8f3385e42a57dd21e538d1c0fa4cddc617297a40d84a049659285844417f526c",
             "26.4-pre-1": "sha256:8f3385e42a57dd21e538d1c0fa4cddc617297a40d84a049659285844417f526c"
+        },
+        "net/minecraft/world/level/block/BaseRailBlock.updateDir(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Z)Lnet/minecraft/world/level/block/state/BlockState;": {
+            "26.3": "sha256:6ac9687257170a1cd9e89876d6a245e3eff1ba757e949d1e108f5e73a99cc018"
+        },
+        "net/minecraft/world/level/block/BaseRailBlock.updateState(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Z)Lnet/minecraft/world/level/block/state/BlockState;": {
+            "26.3": "sha256:287b69c960c62b56c6749254a5dce56a336a24fada08bbcf93e4889256db75a9"
         },
         "net/minecraft/world/level/block/BaseTorchBlock.canSurvive(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;)Z": {
             "26.3": "sha256:713521d67787a5da7d707cacc7184b05b7f67c6a23479dc600ad4bceca55f040",
@@ -5370,6 +5408,9 @@
         "net/minecraft/world/level/block/DetectorRailBlock.checkPressed(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;)V": {
             "26.3": "sha256:b678b0bfb2b5963e56c8a141d701b6d10b44cc55ad9ca76849bae962d0e4d747",
             "26.4-pre-1": "sha256:b678b0bfb2b5963e56c8a141d701b6d10b44cc55ad9ca76849bae962d0e4d747"
+        },
+        "net/minecraft/world/level/block/DetectorRailBlock.updatePowerToConnected(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Z)V": {
+            "26.3": "sha256:723dfd0070acc2adc07578a191ad06318b9b87beb1d0792a48e59078a9c03f4e"
         },
         "net/minecraft/world/level/block/DiodeBlock.checkTickOnNeighbor(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;)V": {
             "26.3": "sha256:8260847e3707fcfcf4c003d2442ad2d93029fbfc43bdb63550a249f4503a3081",
@@ -6005,6 +6046,45 @@
         "net/minecraft/world/level/block/PoweredRailBlock.updateState(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/Block;)V": {
             "26.3": "sha256:d1c7274aae5494f5d4c1cdb118dabe356da732dfe21a3b94e4b825b3433bdb90",
             "26.4-pre-1": "sha256:d1c7274aae5494f5d4c1cdb118dabe356da732dfe21a3b94e4b825b3433bdb90"
+        },
+        "net/minecraft/world/level/block/RailBlock.updateState(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/Block;)V": {
+            "26.3": "sha256:ac65c67a7ff4f436a088bfc2902e1bcebf8003ebcee43d6c7bcec599054b6d1b"
+        },
+        "net/minecraft/world/level/block/RailState.canConnectTo(Lnet/minecraft/world/level/block/RailState;)Z": {
+            "26.3": "sha256:b1df8276a675903044b88317e1b36d873b2ea088056060efeadd255a022c6c3b"
+        },
+        "net/minecraft/world/level/block/RailState.connectsTo(Lnet/minecraft/world/level/block/RailState;)Z": {
+            "26.3": "sha256:c3c63aff80e0a1eac1c1f16fbc6d22a405e91406fee3c9edb6eb1047a94e6692"
+        },
+        "net/minecraft/world/level/block/RailState.connectTo(Lnet/minecraft/world/level/block/RailState;)V": {
+            "26.3": "sha256:9019e12b10b981931da9f2ed9d2753850fa3a19d2fa59b0f1070398958b6d431"
+        },
+        "net/minecraft/world/level/block/RailState.countPotentialConnections()I": {
+            "26.3": "sha256:9e977dfd8122434c30e7d53bf8f140c31e3059cff1b7fb2e8da68f6ffe251470"
+        },
+        "net/minecraft/world/level/block/RailState.getConnections()Ljava/util/List;": {
+            "26.3": "sha256:12b09864704dab6b53a2af3b7bdc2b7caed164b80e1e820c4df6ea8f82dda048"
+        },
+        "net/minecraft/world/level/block/RailState.getRail(Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/level/block/RailState;": {
+            "26.3": "sha256:f7e5b2c96e0a2eab9fe1019e1c3a44f247c81b89832017f156a5d7e009a67d1a"
+        },
+        "net/minecraft/world/level/block/RailState.hasConnection(Lnet/minecraft/core/BlockPos;)Z": {
+            "26.3": "sha256:0df9c7103a52b4625738efff04745d5e2a7f6c9b3c0806fbd0b7e14361baf010"
+        },
+        "net/minecraft/world/level/block/RailState.hasNeighborRail(Lnet/minecraft/core/BlockPos;)Z": {
+            "26.3": "sha256:ae1b6c50ed9f41fa9c386c2d637d32f43889ea1c5f459aef32c00ab5c37aebd3"
+        },
+        "net/minecraft/world/level/block/RailState.hasRail(Lnet/minecraft/core/BlockPos;)Z": {
+            "26.3": "sha256:f50d12995b0c989ae14bef0d280a10883b76c0985ffbbecc1352371345bdbbba"
+        },
+        "net/minecraft/world/level/block/RailState.place(ZZLnet/minecraft/world/level/block/state/properties/RailShape;)Lnet/minecraft/world/level/block/RailState;": {
+            "26.3": "sha256:b8383ca9a481874422d44964c829b1d4a5dcc1afbe4b750d53b9a2cb1b021a77"
+        },
+        "net/minecraft/world/level/block/RailState.removeSoftConnections()V": {
+            "26.3": "sha256:0a721ba687c1a93d2292a5f6808e9f503e51c809d330b6fe3e964235eb4633d4"
+        },
+        "net/minecraft/world/level/block/RailState.updateConnections(Lnet/minecraft/world/level/block/state/properties/RailShape;)V": {
+            "26.3": "sha256:356ecdc3815703c2e3e28f588f8c187baa47b31ea216fa86eb138f98b80d228b"
         },
         "net/minecraft/world/level/block/RedStoneOreBlock.interact(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;)V": {
             "26.3": "sha256:e134afcc098c49f885f610f7c2628f8ea9c3ddf6d08e61d7d5c6d9bd65a6d537",
