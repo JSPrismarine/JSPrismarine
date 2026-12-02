@@ -16,6 +16,7 @@ import { strictestLane } from '@jsprismarine/protocol/handler/Lane';
 import type { ChatSignature } from '../chat/Chat';
 import type { ShownGameRule } from '../content/world/gameRules';
 import type { ContainerClick } from '../inventory/containerClicks';
+import type { StackRequest, StackSlotNames } from '../inventory/stackRequest';
 import type { CommandRequest, ShownStack } from '../player/presenter/SessionPresenter';
 
 /**
@@ -199,6 +200,12 @@ export interface IntentPayloads {
      * moves stacks, which the server works out the moves of as vanilla's container menu does.
      */
     readonly clickContainer: ContainerClick & { readonly window: number };
+    /**
+     * The player named moves of stacks between slots, as requests each applied all or nothing
+     * (`inventory/stackRequest.ts`). `names` says how the client knows the slots the server
+     * touches on its own, which the answers name them by.
+     */
+    readonly moveStacks: { readonly requests: readonly StackRequest[]; readonly names: StackSlotNames };
     /** The player picked an offer on an open trade screen, by its place in the offers. */
     readonly selectTrade: { readonly index: number };
     /** The player typed a name into an open anvil's field: the whole field as it stands. */
@@ -489,6 +496,8 @@ export const Intents = {
     closeContainer: { lane: 'input' },
     // Moves stacks between the player's slots and a block's, and may throw some into the world.
     clickContainer: { lane: 'input' },
+    // Moves stacks, crafts, trades and pays a beacon, and may throw some stacks into the world.
+    moveStacks: { lane: 'input' },
     // Enchants the stack in a table, spending the player's levels and lapis.
     pressContainerButton: { lane: 'input' },
     // Keeps the name on the open anvil, which the result it shows is worked out from.

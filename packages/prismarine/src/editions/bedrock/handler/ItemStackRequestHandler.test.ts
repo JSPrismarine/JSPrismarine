@@ -35,6 +35,8 @@ import ItemStackResponsePacket, {
 import type { ItemStackRequest, ItemStackRequestSlotInfo } from '@jsprismarine/protocol';
 import { ContainerUiId, ItemStackRequestActionType, newestRelease } from '@jsprismarine/protocol';
 import ItemStackRequestHandler from './ItemStackRequestHandler';
+import { bedrockStackAnswers } from '../stackAnswers';
+import type { SessionPresenter } from '../../../player/presenter/SessionPresenter';
 import { testContent } from '../../../testing/entityServer';
 import { testKernel } from '../../../testing/kernel.test.helper';
 import { BEACON_AT, beaconContent, beaconWorld } from '../../../testing/beaconContent.test-utils';
@@ -148,7 +150,10 @@ const run = async (
         // server whether any content is loaded. These doubles load none.
         getServer: () => server,
         getWorld: () => options.world ?? stub<World>(),
-        send: async (packet) => void sent.push(packet)
+        send: async (packet) => void sent.push(packet),
+        presenter: stub<SessionPresenter>({
+            answerStackRequests: () => bedrockStackAnswers(inventory, async (packet) => void sent.push(packet))
+        })
     });
 
     const { context, settled } = serverInputContext(server, session);

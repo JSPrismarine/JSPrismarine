@@ -171,7 +171,8 @@ import type {
     ShownVitals,
     ShownWorldChange,
     ShownWorldSpawn,
-    WorldChangeShown
+    WorldChangeShown,
+    StackAnswers
 } from '../../player/presenter/SessionPresenter';
 import type { ShownEntity, ShownProfile } from '../../world/ShownActor';
 import type { ChunkWire } from '../../player/ChunkView';
@@ -1555,6 +1556,14 @@ export class JavaPresenter implements SessionPresenter {
         for (const property of javaEnchantPropertiesOf(offers, seed)) {
             this.send(ContainerSetData, { window: open.window, ...property });
         }
+    }
+
+    /**
+     * Shows nothing: a Java client names no stack moves and waits on no answer. Its clicks are
+     * shown back as the window the server holds.
+     */
+    public answerStackRequests(): StackAnswers {
+        return { add: () => {}, show: async () => {} };
     }
 
     /** Sends the anvil's result slot and its cost, the menu's one property, while the anvil is the open screen. */

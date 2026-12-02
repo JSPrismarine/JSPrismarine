@@ -18,6 +18,8 @@ import ItemStackRequestPacket from '@jsprismarine/protocol/bedrock/packet/ItemSt
 import ItemStackResponsePacket from '@jsprismarine/protocol/bedrock/packet/ItemStackResponsePacket';
 import type { ItemStackResponse } from '@jsprismarine/protocol/bedrock/packet/ItemStackResponsePacket';
 import ItemStackRequestHandler from './ItemStackRequestHandler';
+import { bedrockStackAnswers } from '../stackAnswers';
+import type { SessionPresenter } from '../../../player/presenter/SessionPresenter';
 import { testKernel } from '../../../testing/kernel.test.helper';
 
 /**
@@ -177,7 +179,10 @@ const replay = async () => {
         getPlayer: () => stubPlayerPort({ getInventory: () => inventory, getCraftingInput: () => craftingInput }),
         getServer: () => server,
         getWorld: () => world,
-        send: async (packet) => void sent.push(packet)
+        send: async (packet) => void sent.push(packet),
+        presenter: stub<SessionPresenter>({
+            answerStackRequests: () => bedrockStackAnswers(inventory, async (packet) => void sent.push(packet))
+        })
     });
 
     for (const line of lines) {

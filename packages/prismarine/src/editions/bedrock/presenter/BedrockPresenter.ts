@@ -1,4 +1,5 @@
 import type { Weather } from '@jsprismarine/engine-systems';
+import { bedrockStackAnswers } from '../stackAnswers';
 import SyncWorldClocksPacket from '@jsprismarine/protocol/bedrock/packet/SyncWorldClocksPacket';
 import { worldClockSyncOf } from '../worldClock';
 import ContainerSetDataPacket from '@jsprismarine/protocol/bedrock/packet/ContainerSetDataPacket';
@@ -112,7 +113,8 @@ import type {
     ShownTitle,
     ShownWorldChange,
     ShownWorldSpawn,
-    WorldChangeShown
+    WorldChangeShown,
+    StackAnswers
 } from '../../../player/presenter/SessionPresenter';
 
 /**
@@ -571,6 +573,13 @@ export class BedrockPresenter implements SessionPresenter {
     /** Sends `PlayerEnchantOptions`, whose empty list clears the table. */
     public async showEnchantOffers(_window: OpenBlockContainer, offers: readonly ShownEnchantOffer[]): Promise<void> {
         await this.connection.sendDataPacket(new PlayerEnchantOptionsPacket({ options: enchantOptionsOf(offers) }));
+    }
+
+    /** Answers a packet's item stack requests with one `ItemStackResponse`. */
+    public answerStackRequests(): StackAnswers {
+        return bedrockStackAnswers(this.inventoryState().inventory(), (packet) =>
+            this.connection.sendDataPacket(packet)
+        );
     }
 
     /**

@@ -29,10 +29,10 @@ import type { World } from '../../../world/World';
 import type { StoreActor } from '../../../entity/data/storeActors';
 import type { Logger } from '@jsprismarine/logger';
 import type { OpenBlockContainer, OpenTrade, TradeSource } from '../../../player/PlayerSession';
-import { storedTradeStack, tradeNetIdOf } from '../tradeOffers';
+import { storedTradeStack } from '../tradeOffers';
 import { itemStackToNbt } from '../../../inventory/itemNbt';
-import { selectTrade } from './tradeScreen';
-import type { Trader } from './tradeScreen';
+import { takeMerchantOffer } from '../../../inventory/merchantTrade';
+import type { Trader } from '../../../inventory/merchantTrade';
 import type PlayerSession from '../../../player/PlayerSession';
 import type NetworkPacket from '@jsprismarine/protocol/NetworkPacket';
 import ItemStackRequestPacket from '@jsprismarine/protocol/bedrock/packet/ItemStackRequestPacket';
@@ -42,6 +42,8 @@ import ItemStackResponsePacket, {
 import type { ItemStackRequest, ItemStackRequestSlotInfo } from '@jsprismarine/protocol';
 import { ItemStackRequestActionType } from '@jsprismarine/protocol';
 import ItemStackRequestHandler from './ItemStackRequestHandler';
+import { bedrockStackAnswers } from '../stackAnswers';
+import type { SessionPresenter } from '../../../player/presenter/SessionPresenter';
 
 const FARMER = parseTradeTable(
     {
@@ -148,7 +150,10 @@ const scene = () => {
         getWorld: () => stub<World>({ getViewers: () => [] }),
         getOpenBlockContainer: () => open,
         send: async (packet: NetworkPacket) => void sent.push(packet),
-        sendTradeOffers: async () => void redraws.push(merchant.offers()[0]?.uses ?? -1)
+        sendTradeOffers: async () => void redraws.push(merchant.offers()[0]?.uses ?? -1),
+        presenter: stub<SessionPresenter>({
+            answerStackRequests: () => bedrockStackAnswers(inventory, async (packet) => void sent.push(packet))
+        })
     });
 
     const run = async (request: ItemStackRequest): Promise<ItemStackResponsePacket> => {
@@ -331,10 +336,10 @@ describe('an explorer map trade', () => {
             })
         });
 
-        const selected = selectTrade(
+        const selected = takeMerchantOffer(
             stub<Trader>(),
             open,
-            tradeNetIdOf(0),
+            0,
             buildServerContent({
                 load: () => ({ definitions: definitionsOf({}), diagnostics: [] }),
                 blockPalette: fixtureBlockPalette(),
@@ -381,10 +386,10 @@ describe('a dyed armor trade', () => {
             })
         });
 
-        const selected = selectTrade(
+        const selected = takeMerchantOffer(
             stub<Trader>(),
             open,
-            tradeNetIdOf(0),
+            0,
             buildServerContent({
                 load: () => ({ definitions: definitionsOf({}), diagnostics: [] }),
                 blockPalette: fixtureBlockPalette(),

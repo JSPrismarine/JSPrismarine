@@ -39,6 +39,7 @@ import ItemStackResponsePacket, {
 import type { ItemStackRequest, ItemStackRequestSlotInfo } from '@jsprismarine/protocol';
 import { ItemStackRequestActionType } from '@jsprismarine/protocol';
 import ItemStackRequestHandler from './ItemStackRequestHandler';
+import { bedrockStackAnswers } from '../stackAnswers';
 import { refreshEnchantOptions } from '../../../enchantment/enchantingTable';
 import type { SessionPresenter, ShownEnchantOffer } from '../../../player/presenter/SessionPresenter';
 
@@ -171,7 +172,10 @@ const scene = (open: OpenBlockContainer) => {
         getPlayer: () => stubPlayerPort({ getInventory: () => inventory, getCraftingInput: () => new CraftingInput() }),
         getOpenBlockContainer: () => open,
         send: async (packet: NetworkPacket) => void sent.push(packet),
-        presenter: stub<SessionPresenter>({ showEnchantOffers: async (_window, offers) => void shown.push(offers) })
+        presenter: stub<SessionPresenter>({
+            showEnchantOffers: async (_window, offers) => void shown.push(offers),
+            answerStackRequests: () => bedrockStackAnswers(inventory, async (packet) => void sent.push(packet))
+        })
     });
     const session = player;
 

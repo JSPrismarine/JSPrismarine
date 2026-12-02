@@ -283,7 +283,7 @@ describe('editions/bedrock/handler/Lane', () => {
 
     it('flags the world access it guards against', () => {
         expect(worldAccess(`${here}InventoryTransactionHandler.ts`)).toContain('calls session.getWorld');
-        expect(worldAccess(`${here}ItemStackRequestHandler.ts`).some((use) => use.includes('getWorld'))).toBe(true);
+        expect(worldAccess(`${here}MapInfoRequestHandler.ts`).some((use) => use.includes('getWorld'))).toBe(true);
     });
 
     it('follows a connection the handler keeps in a variable', () => {

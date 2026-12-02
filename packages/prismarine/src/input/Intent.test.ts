@@ -32,6 +32,7 @@ describe('input/Intent', () => {
             'leaveBed',
             'mineBlock',
             'move',
+            'moveStacks',
             'openInventory',
             'openLoadingScreen',
             'openNpc',
