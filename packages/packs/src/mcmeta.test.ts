@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import { DATA_PACK_FORMAT, comparePackFormats, coversFormat, formatToString, parseMcmeta } from './mcmeta';
+import type { PackFormat } from './mcmeta';
+import { comparePackFormats, coversFormat, formatToString, parseMcmeta } from './mcmeta';
+
+/** 26.3's data pack format, which the fixtures below declare. */
+const FORMAT_121: PackFormat = [121, 0];
 
 describe('parseMcmeta', () => {
     it('parses the 26.3 integer min_format/max_format form', () => {
@@ -10,7 +14,7 @@ describe('parseMcmeta', () => {
         );
         expect(diagnostics).toEqual([]);
         expect(mcmeta?.formats).toBeDefined();
-        expect(coversFormat(mcmeta!.formats!, DATA_PACK_FORMAT)).toBe(true);
+        expect(coversFormat(mcmeta!.formats!, FORMAT_121)).toBe(true);
         expect(coversFormat(mcmeta!.formats!, [121, 7])).toBe(true);
         expect(coversFormat(mcmeta!.formats!, [122, 0])).toBe(false);
     });
@@ -26,7 +30,7 @@ describe('parseMcmeta', () => {
         const { mcmeta, diagnostics } = parseMcmeta({ pack: { pack_format: 61, description: 'old' } }, 'p');
         expect(diagnostics).toEqual([]);
         expect(coversFormat(mcmeta!.formats!, [61, 3])).toBe(true);
-        expect(coversFormat(mcmeta!.formats!, DATA_PACK_FORMAT)).toBe(false);
+        expect(coversFormat(mcmeta!.formats!, FORMAT_121)).toBe(false);
     });
 
     it('reports a pack that declares no format and leaves formats undefined', () => {
@@ -58,7 +62,7 @@ describe('parseMcmeta', () => {
         );
         expect(diagnostics).toEqual([]);
         expect(mcmeta?.overlays.map((overlay) => overlay.directory)).toEqual(['newer', 'legacy_pair', 'legacy_object']);
-        expect(coversFormat(mcmeta!.overlays[0]!.formats, DATA_PACK_FORMAT)).toBe(true);
+        expect(coversFormat(mcmeta!.overlays[0]!.formats, FORMAT_121)).toBe(true);
         expect(coversFormat(mcmeta!.overlays[1]!.formats, [61, 5])).toBe(true);
         expect(coversFormat(mcmeta!.overlays[2]!.formats, [61, 0])).toBe(true);
         expect(coversFormat(mcmeta!.overlays[2]!.formats, [62, 0])).toBe(false);

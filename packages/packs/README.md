@@ -81,9 +81,10 @@ version. Without one, a load targets `DEFAULT_JAVA_DATA_TARGET`, Java <!-- fact:
 strict load rejects it while a normal load keeps going. The target is part of the composed prefix
 cache key, so a cache built for one release is not reused for another.
 
-`DATA_PACK_FORMAT` and `DATA_PACK_RELEASE` are deprecated: they name the default target's format
-and release, and a caller that runs another release reads both from its target. `createMcdocValidator`
-takes the same target as `target` and gates on its release unless `release` is given.
+`DEFAULT_JAVA_DATA_TARGET` is generated from the default release's `version.json` by
+`@jsprismarine/bedrock-data`'s `dump:java-target`, so it moves when the default does.
+`createMcdocValidator` takes the same target as `target` and gates on its release unless `release`
+is given.
 
 A declared overlay directory is never content on its own: it leaves the base view whether or not
 its range applies. The overlays whose range covers the target's format then apply in declaration order, each

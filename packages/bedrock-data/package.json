@@ -87,6 +87,7 @@
         "dump:java-entity-data": "node utils/java-protocol/entityData.ts",
         "dump:java-blockstates": "node utils/java-blockstates/run.ts",
         "dump:java-textures": "node utils/java-textures/run.ts",
+        "dump:java-target": "node utils/java/dump-target.ts",
         "dump:java-goals": "node utils/java-goals/run.ts",
         "java:sources": "node utils/java-sources/run.ts",
         "java:transcriptions": "node utils/java-sources/transcriptions.ts",

@@ -119,10 +119,12 @@ pnpm --filter @jsprismarine/bedrock-data run java:regenerate --java <R>
 
 `java:regenerate` runs each generator below in order with `--java <R>` and stops at the first
 failure; `packages/bedrock-data/utils/java/regenerate.ts` holds the list. It skips
-`dump:java-management` unless R is the default, and `dump:java-textures` when R pins no client
-jar. The generators: `dump:java`, `dump:java-goals`, `generate:tables`,
+`dump:java-management` and `dump:java-target` unless R is the default, and `dump:java-textures`
+when R pins no client jar. The generators: `dump:java`, `dump:java-goals`, `generate:tables`,
 `generate:block-properties`, `generate:block-support`, `generate:block-states`,
-`generate:item-types`, `dump:java-protocol`, `dump:java-textures` and `dump:java-management`.
+`generate:item-types`, `dump:java-protocol`, `dump:java-textures`, `dump:java-management` and `dump:java-target`, which
+writes the default's data pack format and data version into `@jsprismarine/packs` as the loader's
+default target.
 
 `dump:java-management` copies R's `reports/json-rpc-api-schema.json`, the Server Management
 Protocol's method catalog, into `packages/management-protocol/src/mojangApi.json` and regenerates
