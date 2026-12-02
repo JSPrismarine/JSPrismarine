@@ -311,6 +311,8 @@ export interface ShownStack {
     readonly enchantments?: ReadonlyMap<string, number>;
     /** Its other Java data components, in Java's JSON form. */
     readonly components?: StackComponents;
+    /** What a container item holds, one entry per slot and null for an empty one. */
+    readonly contents?: readonly (ShownStack | null)[];
 }
 
 /** What an entity holds and wears, by slot; a slot left out is empty. */

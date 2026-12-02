@@ -130,6 +130,16 @@ Thrown as `ProtocolWireErrors.JavaChunkHasBlockEntities`, which extends `Error`.
 A Java Edition chunk carries block entities, which this server's chunk reader does not read
 yet. Seen when reading another server's chunk.
 
+## `PROTOCOL_JAVA_CONTAINER_TOO_MANY_SLOTS`
+
+`A container item lists {count} slots; the limit is {max}`
+
+Thrown as `ProtocolWireErrors.JavaContainerTooManySlots`, which extends `Error`.
+
+A Java Edition item stack's `minecraft:container` component lists more slots than the 256
+vanilla allows, so the stack is malformed. The connection is dropped; a modified client is
+the usual cause.
+
 ## `PROTOCOL_JAVA_ENTITY_DATA_SERIALIZER_UNREAD`
 
 `An entity data entry uses serializer {serializer}, which this server does not read`

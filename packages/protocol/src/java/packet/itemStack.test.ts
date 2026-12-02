@@ -93,7 +93,8 @@ const EVERY_COMPONENT: JavaItemStack = {
             equipOnInteract: false,
             canBeSheared: false,
             shearingSound: { id: 'minecraft:item.shears.snip' }
-        }
+        },
+        'minecraft:container': [null, { item: 3, count: 5, components: { 'minecraft:damage': 2 } }]
     },
     removed: ['minecraft:tool']
 };
@@ -125,6 +126,33 @@ describe('Java item stacks', () => {
             5,
             idOf('minecraft:food')
         ]);
+    });
+
+    it("writes a container item's slots as presence flags and stack templates", () => {
+        const chest: JavaItemStack = {
+            item: 9,
+            count: 1,
+            components: { 'minecraft:container': [null, { item: 4, count: 5 }] }
+        };
+        // The slot list: two slots, the first empty, the second item 4, five of it, an empty patch.
+        expect([...bytesOf(itemStack, chest)]).toEqual([1, 9, 1, 0, idOf('minecraft:container'), 2, 0, 1, 4, 5, 0, 0]);
+    });
+
+    it('writes a container item of 256 slots, and refuses to write one of 257', () => {
+        const chest = (slots: number): JavaItemStack => ({
+            item: 9,
+            count: 1,
+            components: { 'minecraft:container': Array.from({ length: slots }, () => null) }
+        });
+        expect(read(itemStack, bytesOf(itemStack, chest(256)))).toEqual(chest(256));
+        expect(() => bytesOf(itemStack, chest(257))).toThrow(ProtocolWireErrors.JavaContainerTooManySlots);
+    });
+
+    it('refuses a container item that lists more than 256 slots', () => {
+        const slots = [0x81, 0x02, ...Array.from({ length: 257 }, () => 0)];
+        expect(() => read(itemStack, [1, 9, 1, 0, idOf('minecraft:container'), ...slots])).toThrow(
+            ProtocolWireErrors.JavaContainerTooManySlots
+        );
     });
 
     it('writes a plain stack with an empty patch, and an empty slot as a zero count', () => {

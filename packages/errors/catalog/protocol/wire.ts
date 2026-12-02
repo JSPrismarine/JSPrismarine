@@ -449,6 +449,12 @@ export const ProtocolWireErrors = defineErrors('protocol/wire', {
      */
     JavaItemComponentUnread: 'An item stack carries the data component {component}, which this server does not read',
     /**
+     * A Java Edition item stack's `minecraft:container` component lists more slots than the 256
+     * vanilla allows, so the stack is malformed. The connection is dropped; a modified client is
+     * the usual cause.
+     */
+    JavaContainerTooManySlots: 'A container item lists {count} slots; the limit is {max}',
+    /**
      * A Java Edition packet names a registry entry the release's data lacks: an item component or
      * an enchantment the server was asked to send that 26.3's registries do not have, or an id
      * past the end of the registry in a packet another server sent. Check the name against the

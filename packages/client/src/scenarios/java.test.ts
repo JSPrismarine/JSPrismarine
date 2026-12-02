@@ -607,12 +607,17 @@ describe('a Java Edition client', () => {
         expect((await loopback.command(`item replace block ${at} container.1 with diamond 5`)).ran).toBe(true);
         expect((await loopback.command('gamemode creative Alex')).ran).toBe(true);
         const held = java.next(SetHeldSlot);
+        const shown = java.next(ContainerSetSlot, ({ item }) => item?.item === ITEMS.idOf('minecraft:chest'));
 
         java.send(PickItemFromBlock, { position: block, includeData: true });
 
         const { slot } = await untilReceived(held, 'Alex was never told the slot the chest went to');
-        // Read from the server's stack: a Java slot has no `minecraft:container` codec yet, so the
-        // client is shown a plain chest (#4043).
+        // The client is shown the chest with what it holds, as vanilla sends it (#4043).
+        const { item } = await untilReceived(shown, 'Alex was never shown the picked chest');
+        expect(item?.components?.['minecraft:container']).toEqual([
+            null,
+            { item: ITEMS.idOf('minecraft:diamond'), count: 5 }
+        ]);
         const chest = alex.getPlayer().getInventory().container('inventory').get(slot);
         expect(chest?.getName()).toBe('minecraft:chest');
         const filled = chest

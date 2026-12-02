@@ -840,14 +840,25 @@ export class JavaPresenter implements SessionPresenter {
         | { readonly window: number; readonly size: number; readonly screen: WindowTypes; totalShown?: boolean }
         | undefined;
 
-    /** A stack in Java's terms; an item Java has nothing for shows as an empty slot. */
+    /**
+     * A stack in Java's terms; an item Java has nothing for shows as an empty slot. A container
+     * item's slots go in its `minecraft:container`, up to the last one Java shows anything in, as
+     * vanilla lists them.
+     * @javaSee ItemContainerContents.fromItems
+     */
     private javaStackOf(stack: ShownStack | null): JavaItemStack | null {
         if (stack === null) return null;
         // A custom item is its base item naming its own model, under what the stack itself sets.
         const custom = this.items.toJava(stack.name) === undefined ? this.customItems?.stackOf(stack.name) : undefined;
         const item = custom === undefined ? this.items.toJava(stack.name) : ITEMS.idOf(custom.base);
         if (item === undefined) return null;
-        const components = { ...custom?.components, ...javaItemComponentsOf(stack) };
+        const slots = (stack.contents ?? []).map((slot) => this.javaStackOf(slot));
+        const last = slots.findLastIndex((slot) => slot !== null);
+        const components = {
+            ...custom?.components,
+            ...javaItemComponentsOf(stack),
+            ...(last < 0 ? {} : { 'minecraft:container': slots.slice(0, last + 1) })
+        };
         return Object.keys(components).length === 0
             ? { item, count: stack.count }
             : { item, count: stack.count, components };

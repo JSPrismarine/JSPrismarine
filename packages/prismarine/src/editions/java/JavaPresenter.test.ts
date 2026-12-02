@@ -503,6 +503,34 @@ describe('JavaPresenter', () => {
         ]);
     });
 
+    it("sends a container item's slots as minecraft:container, up to the last that holds something", async () => {
+        const { sent, java } = presenter();
+
+        await java.showOwnSlot('inventory', 0, {
+            name: 'minecraft:chest',
+            count: 1,
+            contents: [null, { name: 'minecraft:diamond', count: 5 }, null]
+        });
+
+        expect(sent).toEqual([
+            {
+                name: 'Set Container Slot',
+                value: {
+                    window: 0,
+                    stateId: 1,
+                    slot: 36,
+                    item: {
+                        item: ITEMS.idOf('minecraft:chest'),
+                        count: 1,
+                        components: {
+                            'minecraft:container': [null, { item: ITEMS.idOf('minecraft:diamond'), count: 5 }]
+                        }
+                    }
+                }
+            }
+        ]);
+    });
+
     it('sends a custom item as its base item naming its model, under what the stack itself sets', async () => {
         const sent: { name: string; value: unknown }[] = [];
         const custom = {

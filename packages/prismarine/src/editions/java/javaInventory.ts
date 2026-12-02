@@ -60,9 +60,15 @@ const creativeStackOf = (
     const model = item.components?.['minecraft:item_model'];
     const identifier = model === undefined ? undefined : customItems?.identifierOf(model);
     const custom = identifier === undefined ? undefined : customItems?.stackOf(identifier);
-    if (identifier === undefined || custom === undefined) return shownStackOfJava(items.toBedrock(item.item), item);
-    const stack = shownStackOfJava(identifier, item);
-    const own = shownStackOfJava(identifier, { item: item.item, count: item.count, components: custom.components });
+    const nameOf = (id: number): string => items.toBedrock(id);
+    if (identifier === undefined || custom === undefined)
+        return shownStackOfJava(items.toBedrock(item.item), item, nameOf);
+    const stack = shownStackOfJava(identifier, item, nameOf);
+    const own = shownStackOfJava(
+        identifier,
+        { item: item.item, count: item.count, components: custom.components },
+        nameOf
+    );
     const components = Object.fromEntries(
         Object.entries(stack.components ?? {}).filter(
             ([key, value]) => JSON.stringify(value) !== JSON.stringify(own.components?.[key])
