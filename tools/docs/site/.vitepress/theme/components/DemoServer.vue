@@ -2,6 +2,7 @@
 import { computed, useTemplateRef } from 'vue';
 
 import type { DemoServer } from '../../../project.data.mts';
+import { copyText } from '../clipboard.ts';
 import BoardingPass from './BoardingPass.vue';
 import BrandButton from './BrandButton.vue';
 import PrismMark from './PrismMark.vue';
@@ -41,11 +42,8 @@ const bars = computed(() =>
 
 /** Copies the address and stamps the pass, the way a gate would. */
 async function copy() {
-    try {
-        await navigator.clipboard.writeText(props.demo.address);
-    } catch {
-        return;
-    }
+    // The stamp confirms on the pass itself; a copy that fails still shows the toast.
+    if (!(await copyText(props.demo.address, { message: 'Address copied', toast: false }))) return;
     pass.value?.stamp('Copied');
 }
 </script>

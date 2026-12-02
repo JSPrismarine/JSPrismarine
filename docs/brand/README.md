@@ -157,6 +157,20 @@ into the favicon, the touch icons and the web app manifest, which are not checke
   takes focus. The page sets `touch-action: manipulation`, so two quick taps on a control do not
   zoom either; pinching still does. A placeholder fits its field at that size on a 390px screen.
 - Every command a page shows can be copied, each with its own copy button.
+- An action whose result the reader cannot see, such as a copy, confirms with the site's toast
+  (`SiteToast`): one slip that rises from the foot of the window on the spring, ink on the light
+  page and forest with a hairline on the dark one, with an accent square when the action worked and a signal square
+  when it did not. It says what happened in a few words, with what was copied or what to do
+  instead under it, and leaves after a few seconds unless the reader is pointing at it or has
+  focused it. The layout holds the only one. Show it with `showToast` from `toast.ts`, and build no
+  other popup for the job.
+- Every copy goes through `copyText` in `clipboard.ts`, which writes the text and shows the toast.
+  A control that confirms in place, such as a Copy label that turns to Copied or the boarding
+  pass's stamp, passes `toast: false`, and a copy that fails still shows the toast with what to do
+  instead. `clipboard.test.ts` in `tools/docs` fails on any other use of `navigator.clipboard`.
+- The `#` beside a heading moves the address to that heading and copies its link, confirmed by
+  the toast. A component that draws its own headings gives each an id and a `header-anchor` link
+  after its text, so its headings behave the same.
 - Motion is short and mechanical. Honor `prefers-reduced-motion` by stopping tickers and cursors.
   Anything that moves on its own also stops on hover and has a Pause button, for readers who have not
   set reduced motion. With a mouse, the button shows on hover, on keyboard focus and while paused;
@@ -331,28 +345,29 @@ The table below is generated from `tools/docs/site/.vitepress/theme/brandCatalog
 component, give it a line there, register it in `theme/index.ts`, and run `pnpm run docs:facts`.
 
 <!-- fact:brand.components -->
-| Component          | Purpose                                                                                                                                                              |
-| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `PrismMark`        | The mark as inline SVG, at any size.                                                                                                                                 |
-| `BrandButton`      | Primary, outline (on dark) and secondary (on the page) buttons.                                                                                                      |
-| `TerminalWindow`   | A server console frame. Each `t-line` span in the slot is a line.                                                                                                    |
-| `AudienceTabs`     | Keyboard-navigable tab cards with a pitch, a snippet and links each. `anchor` gives each panel a linkable id.                                                        |
-| `BentoGrid`        | A grid of solid color tiles, six columns wide.                                                                                                                       |
-| `BentoTile`        | One solid color tile, for a short claim or a figure.                                                                                                                 |
-| `ParityBars`       | The gameplay systems count and the behavior bars, counted as the tracker counts.                                                                                     |
-| `CopyButton`       | Copies a command to the clipboard.                                                                                                                                   |
-| `DemoServer`       | The demo server's full-width band: a `WindowBlind` with the pitch and a `BoardingPass` to join with.                                                                 |
-| `WindowBlind`      | A cabin window with a blind to pull. The blind carries a heading; the land passes while it is up.                                                                    |
-| `BoardingPass`     | An upright pass that prints from a slot, leans toward the pointer, and has a stub that tears off.                                                                    |
-| `PassingLand`      | Land made of the mark's triangle, in two ranges, for a window or a backdrop.                                                                                         |
-| `RouteLine`        | Stops on a transit line with a rider, for steps in order: a guide, a release history, a roadmap. With `selectable`, the rider goes to the stop the reader points at. |
-| `ReleaseLine`      | The release history on a `RouteLine`, with the selected release's first changes under it.                                                                            |
-| `LatestRelease`    | The newest release's version, date and first changes.                                                                                                                |
-| `ReleaseNotes`     | Release notes from the changelog, with long groups collapsed.                                                                                                        |
-| `PackageDirectory` | A filterable grid of the published packages.                                                                                                                         |
-| `AddonMarket`      | The addon marketplace: a console line that filters the cards as you type, publisher and tag filters, and a card per addon.                                           |
-| `AddonPage`        | One addon's page: its install command with Copy, deprecation and review notices, screenshots, README and versions.                                                   |
-| `Ticker`           | A looping banner of short phrases, with a Pause button.                                                                                                              |
+| Component          | Purpose                                                                                                                                                                                               |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `PrismMark`        | The mark as inline SVG, at any size.                                                                                                                                                                  |
+| `BrandButton`      | Primary, outline (on dark) and secondary (on the page) buttons.                                                                                                                                       |
+| `TerminalWindow`   | A server console frame. Each `t-line` span in the slot is a line.                                                                                                                                     |
+| `AudienceTabs`     | Keyboard-navigable tab cards with a pitch, a snippet and links each. `anchor` gives each panel a linkable id.                                                                                         |
+| `BentoGrid`        | A grid of solid color tiles, six columns wide.                                                                                                                                                        |
+| `BentoTile`        | One solid color tile, for a short claim or a figure.                                                                                                                                                  |
+| `ParityBars`       | The gameplay systems count and the behavior bars, counted as the tracker counts.                                                                                                                      |
+| `CopyButton`       | Copies a command to the clipboard.                                                                                                                                                                    |
+| `SiteToast`        | The one popup: a slip at the foot of the window that confirms an action the reader cannot see, such as a copy. The layout holds it; show it with `showToast` or `copyText`, never by placing another. |
+| `DemoServer`       | The demo server's full-width band: a `WindowBlind` with the pitch and a `BoardingPass` to join with.                                                                                                  |
+| `WindowBlind`      | A cabin window with a blind to pull. The blind carries a heading; the land passes while it is up.                                                                                                     |
+| `BoardingPass`     | An upright pass that prints from a slot, leans toward the pointer, and has a stub that tears off.                                                                                                     |
+| `PassingLand`      | Land made of the mark's triangle, in two ranges, for a window or a backdrop.                                                                                                                          |
+| `RouteLine`        | Stops on a transit line with a rider, for steps in order: a guide, a release history, a roadmap. With `selectable`, the rider goes to the stop the reader points at.                                  |
+| `ReleaseLine`      | The release history on a `RouteLine`, with the selected release's first changes under it.                                                                                                             |
+| `LatestRelease`    | The newest release's version, date and first changes.                                                                                                                                                 |
+| `ReleaseNotes`     | Release notes from the changelog, with long groups collapsed.                                                                                                                                         |
+| `PackageDirectory` | A filterable grid of the published packages.                                                                                                                                                          |
+| `AddonMarket`      | The addon marketplace: a console line that filters the cards as you type, publisher and tag filters, and a card per addon.                                                                            |
+| `AddonPage`        | One addon's page: its install command with Copy, deprecation and review notices, screenshots, README and versions.                                                                                    |
+| `Ticker`           | A looping banner of short phrases, with a Pause button.                                                                                                                                               |
 <!-- /fact -->
 
 On doc pages, a hex color written as code, such as `#5ca48a`, renders with a chip of that color in

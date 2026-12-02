@@ -22,6 +22,7 @@ import ReleaseLine from './components/ReleaseLine.vue';
 import ReleaseNotes from './components/ReleaseNotes.vue';
 import RouteLine from './components/RouteLine.vue';
 import PrismMark from './components/PrismMark.vue';
+import SiteToast from './components/SiteToast.vue';
 import TerminalWindow from './components/TerminalWindow.vue';
 import Ticker from './components/Ticker.vue';
 import WindowBlind from './components/WindowBlind.vue';
@@ -53,6 +54,7 @@ const brandComponents = {
     ReleaseLine,
     ReleaseNotes,
     RouteLine,
+    SiteToast,
     TerminalWindow,
     Ticker,
     WindowBlind

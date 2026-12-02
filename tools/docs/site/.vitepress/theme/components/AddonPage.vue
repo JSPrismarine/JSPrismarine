@@ -3,6 +3,7 @@ import { withBase } from 'vitepress';
 import { computed, ref } from 'vue';
 
 import AddonIcon from '../AddonIcon.vue';
+import { copyText } from '../clipboard.ts';
 import type { MarketAddonPage } from '../addonMarket';
 import { installCommand, releaseLabel, tagLabel } from '../addonMarket';
 import BrandButton from './BrandButton.vue';
@@ -30,11 +31,8 @@ const deprecatedBy = computed(() => {
 });
 
 async function copy() {
-    try {
-        await navigator.clipboard.writeText(command.value);
-    } catch {
-        return;
-    }
+    // The button's label confirms in place; a copy that fails still shows the toast.
+    if (!(await copyText(command.value, { message: 'Command copied', toast: false }))) return;
     copied.value = true;
     clearTimeout(copiedTimer);
     copiedTimer = setTimeout(() => {

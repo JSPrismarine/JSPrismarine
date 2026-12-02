@@ -13,6 +13,8 @@ export const brandPurposes = {
     BentoTile: 'One solid color tile, for a short claim or a figure.',
     ParityBars: 'The gameplay systems count and the behavior bars, counted as the tracker counts.',
     CopyButton: 'Copies a command to the clipboard.',
+    SiteToast:
+        'The one popup: a slip at the foot of the window that confirms an action the reader cannot see, such as a copy. The layout holds it; show it with `showToast` or `copyText`, never by placing another.',
     DemoServer: "The demo server's full-width band: a `WindowBlind` with the pitch and a `BoardingPass` to join with.",
     WindowBlind: 'A cabin window with a blind to pull. The blind carries a heading; the land passes while it is up.',
     BoardingPass: 'An upright pass that prints from a slot, leans toward the pointer, and has a stub that tears off.',

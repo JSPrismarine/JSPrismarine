@@ -1,17 +1,16 @@
 <script setup lang="ts">
 import { ref } from 'vue';
 
+import { copyText } from '../clipboard.ts';
+
 /** Copies `text` to the clipboard and says so for two seconds. */
 const props = defineProps<{ text: string }>();
 const copied = ref(false);
 let timer: ReturnType<typeof setTimeout> | undefined;
 
 async function copy() {
-    try {
-        await navigator.clipboard.writeText(props.text);
-    } catch {
-        return;
-    }
+    // The label confirms in place; a copy that fails still shows the toast.
+    if (!(await copyText(props.text, { message: 'Command copied', toast: false }))) return;
     copied.value = true;
     clearTimeout(timer);
     timer = setTimeout(() => {

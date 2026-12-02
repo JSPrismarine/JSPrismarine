@@ -42,6 +42,11 @@ Each surface has its own source of truth. Read the files for the surface you are
   docs fact from `tools/docs/facts.mts`. Add a missing fact there, so the page cannot drift.
 - Check each command, log line and file name you show against the source that produces it.
 - Write interface copy in the brand voice, and apply the `unslop` skill to it.
+- Confirm an action the reader cannot see, such as a copy, with the site's toast: call `copyText`
+  from `clipboard.ts` or `showToast` from `toast.ts`. Never touch `navigator.clipboard` or build
+  another popup; `clipboard.test.ts` fails on a direct clipboard call.
+- Give a heading a component draws an id and a `header-anchor` link, so its `#` copies its link
+  as Markdown headings do.
 - Build with keyboard users in mind: visible focus rings, WAI-ARIA patterns for composite widgets,
   `prefers-reduced-motion` honored.
 

@@ -7,6 +7,7 @@ outline: deep
 <script setup>
 import { minecraftRange } from './.vitepress/theme/landing.ts';
 import { palette } from './.vitepress/theme/tokens.ts';
+import { showToast } from './.vitepress/theme/toast.ts';
 import { data as project } from './project.data.mts';
 import { data as latestRelease } from './latestRelease.data.mts';
 import { data as releaseLine } from './releaseLine.data.mts';
@@ -156,6 +157,30 @@ shows it.
 
 ```vue
 <CopyButton text="pnpm run dev" />
+```
+
+### SiteToast
+
+The layout holds the one toast, so a page shows it rather than placing another. `copyText` from
+`clipboard.ts` copies and shows it in one call; `showToast` from `toast.ts` shows it for anything
+else. Clicking the `#` beside any heading on this page copies its link the same way.
+
+<div class="kit-row--buttons kit-row--toast">
+<BrandButton variant="secondary" @click="showToast({ message: 'Link copied', detail: 'jsprismarine.dev/brand-kit#sitetoast' })">Show a toast</BrandButton>
+<BrandButton variant="secondary" @click="showToast({ message: 'Could not copy', detail: 'Select the text and copy it yourself.', tone: 'failed' })">Show a failed copy</BrandButton>
+</div>
+
+```ts
+import { copyText } from './clipboard.ts';
+import { showToast } from './toast.ts';
+
+// Copies, then confirms with the toast, or says the copy failed and what to do instead.
+await copyText(url, { message: 'Link copied' });
+
+// A control that confirms in place keeps the toast for failures only.
+await copyText(command, { message: 'Command copied', toast: false });
+
+showToast({ message: 'Saved', detail: 'Your filters are in the address.' });
 ```
 
 ### DemoServer
@@ -331,6 +356,12 @@ hidden.
 
 .kit-row--buttons {
     margin: 16px 0;
+}
+
+.kit-row--toast {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--jsp-gap);
 }
 
 .kit-tile {
