@@ -11,6 +11,7 @@ import { exportRows, toCsv } from '../server-benchmark/src/export.mts';
 import { SERVER_IDS, jspBuild } from '../server-benchmark/src/results.mts';
 import { BASELINE, METRICS } from '../server-benchmark/src/summary.mts';
 import type { BenchmarkPageData } from './site/benchmarks.data.mts';
+import type { JsonObject } from './structuredData.mts';
 import { BENCHMARK_FILES, GROUPS, METRIC_TEXT, SCENARIO_TITLE } from './site/.vitepress/theme/benchmarkCopy.ts';
 
 /** Bumped when a field of `/benchmarks.json` changes meaning, so a reader can tell. */
@@ -66,6 +67,40 @@ export function benchmarkJson(
         }),
         rows: exportRows(results, summary),
         history: page.history
+    };
+}
+
+/**
+ * The page's figures as a schema.org `Dataset`, which the page's structured data adds beside its own
+ * node, so dataset search finds the CSV and the JSON. Its dates come from the results files: the
+ * newest run is the last change, and the history spans every run since the first.
+ */
+export function benchmarkDataset(page: BenchmarkPageData, { siteUrl }: { siteUrl: string }): JsonObject {
+    const url = new URL('benchmarks', siteUrl).href;
+    const file = (path: string) => new URL(path.slice(1), siteUrl).href;
+    const first = page.history.runs[0]?.startedAt ?? page.results.startedAt;
+    return {
+        '@type': 'Dataset',
+        '@id': '#dataset',
+        name: 'JSPrismarine server benchmarks',
+        description:
+            'JSPrismarine, Pumpkin and Bedrock Dedicated Server measured one after another on the same machine with the same Bedrock bots: CPU, memory, chunks and bytes for each server in each world, from every benchmark run.',
+        url,
+        creator: { '@id': '/#organization' },
+        dateModified: page.results.startedAt,
+        temporalCoverage: `${first.slice(0, 10)}/${page.results.startedAt.slice(0, 10)}`,
+        measurementTechnique:
+            'Bot clients join each server in turn, travel, stand still and play while the harness reads CPU time and memory and counts what the bots receive.',
+        variableMeasured: METRICS.map(({ id, unit }) => ({
+            '@type': 'PropertyValue',
+            name: METRIC_TEXT[id].label,
+            description: METRIC_TEXT[id].explain,
+            unitText: unit
+        })),
+        distribution: [
+            { '@type': 'DataDownload', encodingFormat: 'text/csv', contentUrl: file(BENCHMARK_FILES.csv) },
+            { '@type': 'DataDownload', encodingFormat: 'application/json', contentUrl: file(BENCHMARK_FILES.json) }
+        ]
     };
 }
 

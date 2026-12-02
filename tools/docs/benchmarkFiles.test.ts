@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
 import { METRICS } from '../server-benchmark/src/summary.mts';
-import { benchmarkJson } from './benchmarkFiles.mts';
+import { benchmarkDataset, benchmarkJson } from './benchmarkFiles.mts';
+import { pageUrl } from './sections.mts';
+import { pageGraph, structuredSite } from './structuredData.mts';
 import { readBenchmarkPage } from './site/benchmarks.data.mts';
 
 describe('benchmarkJson', () => {
@@ -28,5 +30,48 @@ describe('benchmarkJson', () => {
         expect(json.jsprismarine?.commit).toMatch(/^[0-9a-f]{40}$/);
         expect(json.source.url).toBe(`https://example.test/repo/blob/master/${page.file}`);
         expect(json.csv).toBe('https://example.test/benchmarks.csv');
+    });
+});
+
+describe('benchmarkDataset', () => {
+    const page = readBenchmarkPage();
+    if (page === null) throw new Error('The repository holds no benchmark results to build the dataset from.');
+    const siteUrl = 'https://example.test/';
+    const dataset = benchmarkDataset(page, { siteUrl });
+
+    it('offers the CSV and the JSON, and names every figure with its unit', () => {
+        expect(dataset.distribution).toEqual([
+            { '@type': 'DataDownload', encodingFormat: 'text/csv', contentUrl: 'https://example.test/benchmarks.csv' },
+            {
+                '@type': 'DataDownload',
+                encodingFormat: 'application/json',
+                contentUrl: 'https://example.test/benchmarks.json'
+            }
+        ]);
+        expect(dataset.variableMeasured).toHaveLength(METRICS.length);
+        expect(dataset.dateModified).toBe(page.results.startedAt);
+    });
+
+    it("joins the page's graph, which the page's node says it is about", () => {
+        const site = structuredSite({
+            siteUrl,
+            site: { title: 'JSPrismarine', description: 'A server', lang: 'en-US', head: [], themeConfig: {} }
+        });
+        const url = pageUrl('benchmarks.md', siteUrl);
+        const graph = pageGraph(
+            {
+                relativePath: 'benchmarks.md',
+                url,
+                title: 'Benchmarks',
+                description: 'Figures',
+                jsonLd: { main: { about: { '@id': '#dataset' } }, graph: [dataset] }
+            },
+            site
+        );
+        const node = graph?.find((entry) => entry['@type'] === 'Dataset');
+
+        expect(node?.['@id']).toBe(`${url}#dataset`);
+        expect(node?.creator).toEqual({ '@id': `${siteUrl}#organization` });
+        expect(graph?.find((entry) => entry['@id'] === url)?.about).toEqual({ '@id': `${url}#dataset` });
     });
 });
