@@ -96,7 +96,7 @@ export interface VillagerRaidState {
 }
 
 /** A world effect requested by a villager raid behavior. */
-export type VillagerRaidEffect = 'ring_bell' | 'move_to_sky_seeing_spot' | 'celebrate_victory' | 'reset_status';
+export type VillagerRaidEffect = 'ring_bell' | 'move_to_sky_seeing_spot' | 'celebrate_victory';
 
 /**
  * A piece of villager work whose effect belongs to the world: the brain decides when, the host

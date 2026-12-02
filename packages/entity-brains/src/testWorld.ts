@@ -390,7 +390,8 @@ export class TestWorld implements BrainWorld {
     private readonly lineOfSight: (body: BrainEntity, target: BrainEntity) => boolean;
     private readonly attackable: (body: BrainEntity, target: BrainEntity) => boolean;
     private readonly meleeRange: number;
-    private readonly raidState: VillagerRaidState | undefined;
+    /** What `villagerRaidState` answers; a test clears it to end the raid. */
+    public raidState: VillagerRaidState | undefined;
 
     public constructor(options: TestWorldOptions = {}) {
         this.dimension = options.dimension ?? 'minecraft:overworld';

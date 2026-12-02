@@ -909,6 +909,7 @@
         "RepeaterBlock.updateShape": "net/minecraft/world/level/block/RepeaterBlock.updateShape(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/world/level/ScheduledTickAccess;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/util/RandomSource;)Lnet/minecraft/world/level/block/state/BlockState;",
         "RepeaterBlock.useWithoutItem": "net/minecraft/world/level/block/RepeaterBlock.useWithoutItem(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/phys/BlockHitResult;)Lnet/minecraft/world/InteractionResult;",
         "ResetProfession.create": "net/minecraft/world/entity/ai/behavior/ResetProfession.create()Lnet/minecraft/world/entity/ai/behavior/BehaviorControl;",
+        "ResetRaidStatus.create": "net/minecraft/world/entity/ai/behavior/ResetRaidStatus.create()Lnet/minecraft/world/entity/ai/behavior/BehaviorControl;",
         "ResultSlot.onTake": "net/minecraft/world/inventory/ResultSlot.onTake(Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/item/ItemStack;)V",
         "Rotation.getRotated": "net/minecraft/world/level/block/Rotation.getRotated(Lnet/minecraft/world/level/block/Rotation;)Lnet/minecraft/world/level/block/Rotation;",
         "Rotation.rotate(Lnet/minecraft/core/Direction;)Lnet/minecraft/core/Direction;": "net/minecraft/world/level/block/Rotation.rotate(Lnet/minecraft/core/Direction;)Lnet/minecraft/core/Direction;",
@@ -2407,6 +2408,9 @@
         },
         "net/minecraft/world/entity/ai/behavior/ResetProfession.create()Lnet/minecraft/world/entity/ai/behavior/BehaviorControl;": {
             "26.3": "sha256:b57ea82b6e2f6a7faa78e24eeb75beeb8eb3f998a6cb70106dce27377418776d"
+        },
+        "net/minecraft/world/entity/ai/behavior/ResetRaidStatus.create()Lnet/minecraft/world/entity/ai/behavior/BehaviorControl;": {
+            "26.3": "sha256:1edae92d925714c28f3dc1fe636e92d4377ba94fd33ddec18e3158e6df6f367d"
         },
         "net/minecraft/world/entity/ai/behavior/SetClosestHomeAsWalkTarget.create(F)Lnet/minecraft/world/entity/ai/behavior/BehaviorControl;": {
             "26.3": "sha256:ebab35588c633da166d7f579dbb50399f0ceea13e5d50aa3498ac48355e09095"

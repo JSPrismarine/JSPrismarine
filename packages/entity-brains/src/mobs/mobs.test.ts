@@ -1199,9 +1199,10 @@ describe('the villager', () => {
         run(body, VILLAGER_BRAIN, 40);
         expect(brain.getMemory(MemoryModuleTypes.JOB_SITE)?.pos).toEqual({ x: 1, y: 64, z: 0 });
 
+        // The brain reads the schedule itself, from the package it is in, once a second.
         world.dayTimeTicks = 2000;
         world.time += 100;
-        VILLAGER_BRAIN.updateActivity(body.context);
+        body.tickBrain();
         expect(brain.getActiveNonCoreActivity()).toBe(Activities.WORK);
     });
 
@@ -1424,12 +1425,12 @@ describe('the villager', () => {
         expect(brain.hasMemoryValue(MemoryModuleTypes.MEETING_POINT)).toBe(true);
         world.dayTimeTicks = 9000;
         world.time += 100;
-        VILLAGER_BRAIN.updateActivity(body.context);
+        body.tickBrain();
         expect(brain.getActiveNonCoreActivity()).toBe(Activities.MEET);
 
         world.dayTimeTicks = 12000;
         world.time += 100;
-        VILLAGER_BRAIN.updateActivity(body.context);
+        body.tickBrain();
         expect(brain.getActiveNonCoreActivity()).toBe(Activities.REST);
     });
 
@@ -1453,6 +1454,22 @@ describe('the villager', () => {
         expect(world.villagerRaidEffects).toContainEqual({ body: body.id, effect: 'ring_bell' });
     });
 
+    it('goes back to its schedule once the raid it was in is over', () => {
+        const world = new TestWorld({
+            dayTime: 13_000,
+            randomValues: [0],
+            villagerRaidState: { hasStarted: true, betweenWaves: false, victory: false }
+        });
+        const { body, brain } = spawn(VILLAGER_BRAIN, { world });
+        run(body, VILLAGER_BRAIN, 4);
+        expect(brain.getActiveNonCoreActivity()).toBe(Activities.RAID);
+
+        // The brain reads its schedule at most once a second, so the first try may come too soon.
+        world.raidState = undefined;
+        run(body, VILLAGER_BRAIN, 21);
+        expect(brain.getActiveNonCoreActivity()).toBe(Activities.REST);
+    });
+
     it('switches into raid activity and asks the host for the raid world effects', () => {
         const world = new TestWorld({
             randomValues: [0],
@@ -1474,6 +1491,22 @@ describe('the villager', () => {
         run(body, VILLAGER_BRAIN, 25);
         expect(brain.hasMemoryValue(MemoryModuleTypes.NEAREST_HOSTILE)).toBe(true);
         expect(brain.getActiveNonCoreActivity()).toBe(Activities.PANIC);
+    });
+
+    it('keeps running from a zombie at night rather than starting over each time the schedule is read', () => {
+        const world = new TestWorld({ dayTime: 13_000 });
+        const { body, brain } = spawn(VILLAGER_BRAIN, { world });
+        world.place('minecraft:zombie', { x: 5, y: 64, z: 0 });
+        world.nextRandomPos = { x: -6.5, y: 64, z: 0.5 };
+        run(body, VILLAGER_BRAIN, 25);
+        expect(brain.getActiveNonCoreActivity()).toBe(Activities.PANIC);
+        const fleeing = brain.getMemory(MemoryModuleTypes.WALK_TARGET);
+        expect(fleeing?.target.currentPosition()).toEqual({ x: -6.5, y: 64, z: 0.5 });
+
+        // Past the next schedule read, 20 ticks on: the night's rest must not interrupt the panic.
+        run(body, VILLAGER_BRAIN, 25);
+        expect(brain.getActiveNonCoreActivity()).toBe(Activities.PANIC);
+        expect(brain.getMemory(MemoryModuleTypes.WALK_TARGET)).toBe(fleeing);
     });
 
     it('only claims a bed once, so two villagers cannot share it', () => {
