@@ -50,10 +50,11 @@ describe('createBeardifier', () => {
         const x = 5;
         const y = 64;
         const z = 5;
-        const piecesThenJunctions =
-            densityAt(pieces, x, y, z) +
-            densityAt([], x, y, z, [junctions[0]!]) +
-            densityAt([], x, y, z, [junctions[1]!]);
+        // Java sums in `float`, one term at a time.
+        const piecesThenJunctions = Math.fround(
+            Math.fround(densityAt(pieces, x, y, z) + densityAt([], x, y, z, [junctions[0]!])) +
+                densityAt([], x, y, z, [junctions[1]!])
+        );
 
         expect(densityAt(pieces, x, y, z, junctions)).toBe(piecesThenJunctions);
     });
@@ -92,13 +93,39 @@ describe('createBeardifier', () => {
         expect(densityAt(pieces, 5, 65, 12)).toBeLessThan(1);
     });
 
-    it('boxes a piece so the hollow follows its whole extent', () => {
-        const thin = densityAt([pieceAt('beard_thin')], 5, 70, 5);
-        const box = densityAt([pieceAt('beard_box')], 5, 70, 5);
+    it('buries twice as far up and down as it does sideways', () => {
+        const pieces = [pieceAt('bury')];
 
-        // A box measures from the piece's own top rather than from its ground layer, so the
-        // same position two blocks above the roof is pushed differently.
-        expect(box).not.toBe(thin);
+        // Java halves the height above the ground before measuring, so eight blocks over the
+        // ground of a trail ruin is still four units in, and twelve is the edge.
+        expect(densityAt(pieces, 5, 65 + 8, 5)).toBeCloseTo(1 - 4 / 6, 6);
+        expect(densityAt(pieces, 5, 65 - 8, 5)).toBeCloseTo(1 - 4 / 6, 6);
+        expect(densityAt(pieces, 5, 65 + 12, 5)).toBe(0);
+    });
+
+    it('fills under a boxed piece and clears the whole height of it', () => {
+        const pieces = [pieceAt('beard_box')];
+
+        // An ancient city's ground is one above the floor of its box. Below the ground the
+        // kernel fills, and inside the box it clears at full weight up to the roof.
+        expect(densityAt(pieces, 5, 63, 5)).toBeGreaterThan(0);
+        expect(densityAt(pieces, 5, 64, 5)).toBeGreaterThan(0);
+        expect(densityAt(pieces, 5, 66, 5)).toBeLessThan(0);
+        expect(densityAt(pieces, 5, 68, 5)).toBeLessThan(0);
+        expect(Math.abs(densityAt(pieces, 5, 68, 5))).toBeGreaterThan(
+            Math.abs(densityAt([pieceAt('beard_thin')], 5, 68, 5))
+        );
+    });
+
+    it('encapsulates the whole box, its floor and roof included', () => {
+        const pieces = [pieceAt('encapsulate')];
+        const full = Math.fround(0.8);
+
+        expect(densityAt(pieces, 5, 64, 5)).toBe(full);
+        expect(densityAt(pieces, 5, 66, 5)).toBe(full);
+        expect(densityAt(pieces, 5, 68, 5)).toBe(full);
+        expect(densityAt(pieces, 5, 69, 5)).toBeLessThan(full);
+        expect(densityAt(pieces, 5, 69, 5)).toBeGreaterThan(0);
     });
 
     it('adds the pieces of a village together', () => {
@@ -133,7 +160,7 @@ describe('createBeardifier', () => {
 
         const scan = (x: number, y: number, z: number): number => {
             let density = 0;
-            for (const piece of pieces) density += createBeardifier([piece])!(context, x, y, z);
+            for (const piece of pieces) density = Math.fround(density + createBeardifier([piece])!(context, x, y, z));
             return density;
         };
 
