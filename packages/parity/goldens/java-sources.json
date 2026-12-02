@@ -94,6 +94,8 @@
         "BeaconBlockEntity.updateBase": "net/minecraft/world/level/block/entity/BeaconBlockEntity.updateBase(Lnet/minecraft/world/level/Level;III)I",
         "BeaconBlockEntity.validateEffects": "net/minecraft/world/level/block/entity/BeaconBlockEntity.validateEffects(Lnet/minecraft/core/Holder;Lnet/minecraft/core/Holder;I)Z",
         "BeaconMenu.encodeEffect": "net/minecraft/world/inventory/BeaconMenu.encodeEffect(Lnet/minecraft/core/Holder;)I",
+        "Beardifier.getBeardContribution": "net/minecraft/world/level/levelgen/Beardifier.getBeardContribution(IIII)F",
+        "Beardifier.getBuryContribution": "net/minecraft/world/level/levelgen/Beardifier.getBuryContribution(FFF)F",
         "BedRule$Rule.test": "net/minecraft/world/attribute/BedRule$Rule.test(Lnet/minecraft/world/level/Level;)Z",
         "Bee$BeeWanderGoal.findPos": "net/minecraft/world/entity/animal/bee/Bee$BeeWanderGoal.findPos()Lnet/minecraft/world/phys/Vec3;",
         "BeehiveBlock.getStateForPlacement": "net/minecraft/world/level/block/BeehiveBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;",
@@ -5628,6 +5630,12 @@
         },
         "net/minecraft/world/level/Level.updateNeighbourForOutputSignal(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/Block;)V": {
             "26.3": "sha256:dabaa76b05839e75dfcfc3b84407efddfdebff4cbba057fad5463a969816f21e"
+        },
+        "net/minecraft/world/level/levelgen/Beardifier.getBeardContribution(IIII)F": {
+            "26.3": "sha256:d43041a6a4b7268643755c502cc5168f704ba1eeff22bd13b309eae9a0281d7e"
+        },
+        "net/minecraft/world/level/levelgen/Beardifier.getBuryContribution(FFF)F": {
+            "26.3": "sha256:8029d59c146df58cba2f5c293900666d9b3624687e9b54915752a090c9f18b6a"
         },
         "net/minecraft/world/level/levelgen/Column.scan(Lnet/minecraft/world/level/LevelSimulatedReader;Lnet/minecraft/core/BlockPos;ILjava/util/function/Predicate;Ljava/util/function/Predicate;)Ljava/util/Optional;": {
             "26.3": "sha256:66bb001dd1a0b7dcab2c5963ddc26e975bc0245ba6316444f4a3f0085cf6a17d",

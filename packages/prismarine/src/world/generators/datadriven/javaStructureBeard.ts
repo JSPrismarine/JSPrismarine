@@ -34,15 +34,6 @@ export const BEARD_RADIUS = 12;
 
 const KERNEL_SIZE = BEARD_RADIUS * 2;
 
-/** Java's `computeBeardContribution`. */
-function beardAt(x: number, y: number, z: number): number {
-    const horizontal = x * x + z * z;
-    const above = y + 0.5;
-    const vertical = above * above;
-    const falloff = Math.exp(-(vertical / 16 + horizontal / 16));
-    return ((-above * fastInverseSqrt(vertical / 2 + horizontal / 2)) / 2) * falloff;
-}
-
 /** The two words of a double, for {@link fastInverseSqrt}. */
 const bitsView = new DataView(new ArrayBuffer(8));
 
@@ -62,22 +53,26 @@ const fastInverseSqrt = (value: number): number => {
     return estimate * (1.5 - 0.5 * value * estimate * estimate);
 };
 
+const f = Math.fround;
+
 /**
- * Java's `BEARD_KERNEL`, a 24 cubed field of contributions built once.
+ * Java's `BEARD_KERNEL`, a 24 cubed field of bell-curve weights built once and stored as floats.
  *
- * The value at an offset is a bell curve in the horizontal distance times a term that is
- * positive below the piece and negative above it, which is what makes the ground rise to the
- * piece's floor and the air above it stay open.
+ * The weight at an offset falls off with its distance from half a block above the piece's ground,
+ * which is Java's `computeBeardContribution(III)D`.
+ *
+ * @javaSee Beardifier.computeBeardContribution(IDI)D
  */
 const BEARD_KERNEL = (() => {
-    const kernel = new Float64Array(KERNEL_SIZE * KERNEL_SIZE * KERNEL_SIZE);
+    const kernel = new Float32Array(KERNEL_SIZE * KERNEL_SIZE * KERNEL_SIZE);
     for (let y = 0; y < KERNEL_SIZE; y++) {
         for (let z = 0; z < KERNEL_SIZE; z++) {
             for (let x = 0; x < KERNEL_SIZE; x++) {
-                kernel[y * KERNEL_SIZE * KERNEL_SIZE + z * KERNEL_SIZE + x] = beardAt(
-                    x - BEARD_RADIUS,
-                    y - BEARD_RADIUS,
-                    z - BEARD_RADIUS
+                const dx = x - BEARD_RADIUS;
+                const dy = y - BEARD_RADIUS + 0.5;
+                const dz = z - BEARD_RADIUS;
+                kernel[y * KERNEL_SIZE * KERNEL_SIZE + z * KERNEL_SIZE + x] = Math.exp(
+                    -(dx * dx + dy * dy + dz * dz) / 16
                 );
             }
         }
@@ -85,20 +80,81 @@ const BEARD_KERNEL = (() => {
     return kernel;
 })();
 
-/** The kernel value at an offset, zero outside its radius. */
-const beardContribution = (x: number, y: number, z: number): number => {
-    const i = x + BEARD_RADIUS;
-    const j = y + BEARD_RADIUS;
-    const k = z + BEARD_RADIUS;
+/**
+ * Java's `getBeardContribution`: the kernel weight at an offset, signed by the height above the
+ * ground.
+ *
+ * The kernel is looked up at `dy`, but the sign and size come from `yToGround`. The two are the
+ * same for `beard_thin` and a junction. A `beard_box` piece passes its distance from the box as
+ * `dy`, so the full weight reaches the whole height of the box, while the height above its
+ * ground still decides whether that weight fills or clears.
+ *
+ * Java works in `float` here, and so does this, because the sum sits on the zero line that
+ * decides which blocks are solid.
+ *
+ * @javaSource Beardifier.getBeardContribution
+ */
+const beardContribution = (dx: number, dy: number, dz: number, yToGround: number): number => {
+    const i = dx + BEARD_RADIUS;
+    const j = dy + BEARD_RADIUS;
+    const k = dz + BEARD_RADIUS;
     if (i < 0 || i >= KERNEL_SIZE || j < 0 || j >= KERNEL_SIZE || k < 0 || k >= KERNEL_SIZE) return 0;
 
-    return BEARD_KERNEL[j * KERNEL_SIZE * KERNEL_SIZE + k * KERNEL_SIZE + i] ?? 0;
+    const above = f(yToGround + 0.5);
+    const distanceSquared = f(f(f(dx * dx) + f(above * above)) + f(dz * dz));
+    const value = f(f(-above * f(fastInverseSqrt(f(distanceSquared / 2)))) / 2);
+    return f(value * (BEARD_KERNEL[j * KERNEL_SIZE * KERNEL_SIZE + k * KERNEL_SIZE + i] ?? 0));
 };
 
-/** Java's `getBuryContribution`: full inside six blocks of the piece, nothing past it. */
+/**
+ * Java's `getBuryContribution`: full inside the piece, falling to nothing six units out.
+ *
+ * @javaSource Beardifier.getBuryContribution
+ */
 const buryContribution = (x: number, y: number, z: number): number => {
-    const distance = Math.sqrt(x * x + y * y + z * z);
-    return distance >= 6 ? 0 : 1 - distance / 6;
+    const distanceSquared = f(f(f(x * x) + f(y * y)) + f(z * z));
+    return distanceSquared >= 36 ? 0 : f(1 - f(f(Math.sqrt(distanceSquared)) / 6));
+};
+
+/** Java's `0.8F`, the weight of every adaptation but `bury`. */
+const PIECE_WEIGHT = f(0.8);
+
+/** Java's `0.4F`, the weight of a jigsaw junction. */
+const JUNCTION_WEIGHT = f(0.4);
+
+/**
+ * One piece's contribution at a block, Java's `sampleValueUnchecked` for one `Rigid`.
+ *
+ * Each adaptation measures its vertical distance from a different place: `bury` and
+ * `beard_thin` from the piece's ground, `beard_box` from the span between its ground and its
+ * top, and `encapsulate` from the span of its whole box.
+ *
+ * @javaSee Beardifier.sampleValueUnchecked
+ */
+const pieceContribution = (piece: BeardPiece, x: number, y: number, z: number): number => {
+    const box = piece.box;
+    const dx = Math.max(0, Math.max(box.minX - x, x - box.maxX));
+    const dz = Math.max(0, Math.max(box.minZ - z, z - box.maxZ));
+    const groundY = box.minY + piece.groundLevelDelta;
+    const yToGround = y - groundY;
+
+    switch (piece.adaptation) {
+        case 'none':
+            return 0;
+        case 'bury':
+            return buryContribution(dx, f(yToGround / 2), dz);
+        case 'beard_thin':
+            return f(beardContribution(dx, yToGround, dz, yToGround) * PIECE_WEIGHT);
+        case 'beard_box':
+            return f(
+                beardContribution(dx, Math.max(0, Math.max(groundY - y, y - box.maxY)), dz, yToGround) * PIECE_WEIGHT
+            );
+        case 'encapsulate':
+            return f(
+                buryContribution(f(dx / 2), f(Math.max(0, Math.max(box.minY - y, y - box.maxY)) / 2), f(dz / 2)) *
+                    PIECE_WEIGHT
+            );
+    }
 };
 
 /**
@@ -159,33 +215,7 @@ export const createBeardifier = (
                     const piece = pieces[pieceIndex.members[slot] ?? 0];
                     if (piece === undefined) continue;
 
-                    const box = piece.box;
-                    const dx = Math.max(0, Math.max(box.minX - x, x - box.maxX));
-                    const dz = Math.max(0, Math.max(box.minZ - z, z - box.maxZ));
-                    const aboveGround = y - (box.minY + piece.groundLevelDelta);
-
-                    switch (piece.adaptation) {
-                        case 'none':
-                            break;
-                        case 'bury':
-                            density += buryContribution(dx, aboveGround, dz);
-                            break;
-                        case 'beard_thin':
-                            density += beardContribution(dx, aboveGround, dz) * 0.8;
-                            break;
-                        case 'beard_box':
-                            density +=
-                                beardContribution(dx, Math.max(0, Math.max(box.minY - y, y - box.maxY)), dz) * 0.8;
-                            break;
-                        case 'encapsulate':
-                            density +=
-                                buryContribution(
-                                    dx / 2,
-                                    Math.max(0, Math.max(box.minY + 1 - y, y - box.maxY + 1)) / 2,
-                                    dz / 2
-                                ) * 0.8;
-                            break;
-                    }
+                    density = f(density + pieceContribution(piece, x, y, z));
                 }
             }
         }
@@ -198,8 +228,11 @@ export const createBeardifier = (
                     const junction = junctions[junctionIndex.members[slot] ?? 0];
                     if (junction === undefined) continue;
 
-                    density +=
-                        beardContribution(x - junction.sourceX, y - junction.sourceGroundY, z - junction.sourceZ) * 0.4;
+                    const dy = y - junction.sourceGroundY;
+                    density = f(
+                        density +
+                            f(beardContribution(x - junction.sourceX, dy, z - junction.sourceZ, dy) * JUNCTION_WEIGHT)
+                    );
                 }
             }
         }
