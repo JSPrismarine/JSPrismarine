@@ -519,23 +519,35 @@ const fluidSpreadDirections = (
     const { view: world, keyOf } = searchView(host, at);
     const rates = ratesFor(kind, dimension);
     const result = new Map<Extract<BlockFace, 'north' | 'south' | 'east' | 'west'>, LiquidState>();
-    const search: SlopeSearch = { keyOf, holes: new Map(), branches: new Map() };
-    let lowest = 1000;
-
+    const candidates: {
+        readonly direction: HorizontalFace;
+        readonly testAt: BlockPosition;
+        readonly next: LiquidState;
+        readonly replaceable: boolean;
+    }[] = [];
     for (const direction of HORIZONTAL_FACES) {
         const testAt = offset(at, direction);
         if (!canMaybePassThrough(world, at, testAt, kind)) continue;
         const next = newLiquidAt(world, testAt, kind, dimension);
         if (next === undefined || !canHoldSpecificFluid(world, world.getBlock(testAt), next)) continue;
+        const replaceable = canBeReplacedWith(world, testAt, fluidAt(world, testAt), kind, direction);
+        candidates.push({ direction, testAt, next, replaceable });
+    }
+    // Only a side the fluid may replace joins the result, and whether it may reads the world
+    // alone, which the searches do not write. With no such side the result is empty whatever the
+    // distances come to, so they are not searched for. That is most fluid ticks: a new chunk's
+    // settled water, whose sides already hold water of its own kind.
+    if (!candidates.some((candidate) => candidate.replaceable)) return result;
 
+    const search: SlopeSearch = { keyOf, holes: new Map(), branches: new Map() };
+    let lowest = 1000;
+    for (const { direction, testAt, next, replaceable } of candidates) {
         const distance = isHoleIn(search, world, testAt, kind)
             ? 0
             : slopeDistance(world, testAt, 1, opposite(direction), kind, rates.slopeFindDistance, search);
         if (distance < lowest) result.clear();
         if (distance <= lowest) {
-            if (canBeReplacedWith(world, testAt, fluidAt(world, testAt), kind, direction)) {
-                result.set(direction, next);
-            }
+            if (replaceable) result.set(direction, next);
             lowest = distance;
         }
     }
