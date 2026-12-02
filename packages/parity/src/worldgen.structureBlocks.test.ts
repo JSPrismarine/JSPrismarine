@@ -1,10 +1,14 @@
 import { createHash } from 'node:crypto';
 
 import { javaServerCacheFolder } from '@jsprismarine/bedrock-data/sources';
-import { bedrockBlockToJava } from '@jsprismarine/mapping';
+import type { BlockState } from '@jsprismarine/features';
+import { bedrockBlockStateToJava, bedrockBlockToJava } from '@jsprismarine/mapping';
 import type Chunk from '@jsprismarine/prismarine/world/chunk/Chunk';
 import { dimensionByName } from '@jsprismarine/prismarine/world/DimensionType';
 import { DataDrivenGenerator } from '@jsprismarine/prismarine/world/generators/datadriven/DataDrivenGenerator';
+import { createJavaBlockOracle } from '@jsprismarine/prismarine/world/generators/datadriven/javaBlockOracle';
+import type { ShapeReader } from '@jsprismarine/prismarine/world/generators/datadriven/javaShapeUpdates';
+import { settled } from '@jsprismarine/prismarine/world/generators/datadriven/javaShapeUpdates';
 import { JavaStateTranslator } from '@jsprismarine/prismarine/world/generators/datadriven/javaTranslation';
 import type { Generator } from '@jsprismarine/prismarine/world/Generator';
 import { parseWorldPreset } from '@jsprismarine/worldgen';
@@ -138,6 +142,7 @@ describeFamily(
             };
 
             const translator = new JavaStateTranslator();
+            const oracle = createJavaBlockOracle(environment.registries.blockTags);
 
             try {
                 for (const structure of capture.structures) {
@@ -171,10 +176,59 @@ describeFamily(
                         if (difference !== undefined) row.differences.push(difference);
                     };
 
-                    for (const [x, y, z] of positionsOf(structure.pieces)) {
-                        const chunk = await chunkAt(x, z);
-                        const here = chunk.getBlock(x & 15, y, z & 15);
+                    const positions = positionsOf(structure.pieces);
+                    for (const [x, , z] of positions) await chunkAt(x, z);
+
+                    // Java's saved chunks have been through `LevelChunk.postProcessGeneration`,
+                    // which settles each position generation marked against its neighbors. This
+                    // server runs it as a chunk enters the world, so the comparison runs it here.
+                    const inside = new Set(positions.map((position) => position.join(',')));
+                    const marked = [...chunks.values()]
+                        .flatMap((chunk) => chunk.getPendingShapeUpdates())
+                        .filter((at) => inside.has(`${at.x},${at.y},${at.z}`));
+                    for (const { x, z } of marked) {
+                        for (const [dx, dz] of [
+                            [-1, 0],
+                            [1, 0],
+                            [0, -1],
+                            [0, 1]
+                        ] as const) {
+                            await chunkAt(x + dx, z + dz);
+                        }
+                    }
+                    const settledHere = new Map<string, BlockState>();
+                    const javaAt = (x: number, y: number, z: number): BlockState => {
+                        const settledState = settledHere.get(`${x},${y},${z}`);
+                        if (settledState !== undefined) return settledState;
+                        const chunk = chunks.get(`${x >> 4},${z >> 4}`);
+                        if (chunk === undefined) return { name: 'minecraft:air', properties: {} };
+                        const block = chunk.getBlock(x & 15, y, z & 15);
+                        const mapped = bedrockBlockStateToJava(block.name, block.properties ?? {});
+                        if (mapped.kind !== 'mapped') return { name: block.name, properties: {} };
+                        const properties = { ...mapped.java.properties };
+                        if ('waterlogged' in properties) {
+                            properties.waterlogged = chunk.getBlock(x & 15, y, z & 15, 1).name.endsWith('water')
+                                ? 'true'
+                                : 'false';
+                        }
+                        return { name: mapped.java.name, properties };
+                    };
+                    const reader: ShapeReader = {
+                        blockAt: javaAt,
+                        isFaceSturdy: (state, face) => oracle.isSturdy(state, face),
+                        hasTag: (identifier, tag) => oracle.hasTag({ name: identifier, properties: {} }, tag)
+                    };
+                    for (const { x, y, z } of marked) {
+                        const state = javaAt(x, y, z);
+                        if (oracle.fluid(state) !== 'empty' && !('waterlogged' in state.properties)) continue;
+                        settledHere.set(`${x},${y},${z}`, settled(reader, state, [x, y, z]));
+                    }
+
+                    for (const [x, y, z] of positions) {
+                        const chunk = chunks.get(`${x >> 4},${z >> 4}`)!;
                         const position = `${x},${y},${z}`;
+                        const after = settledHere.get(position);
+                        const here = chunk.getBlock(x & 15, y, z & 15);
                         const javaState = java.get(position);
                         if (javaState === undefined) {
                             if (!naturalHere(here.name)) note(`extra:${here.name}`, `${position} here ${here.name}`);
@@ -183,7 +237,10 @@ describeFamily(
 
                         const { name, properties } = parseJavaStateKey(javaState);
                         const expected = translator.runtimeIdOf(name, properties);
-                        const actual = chunk.getBlockRuntimeId(x & 15, y, z & 15);
+                        const actual =
+                            after === undefined
+                                ? chunk.getBlockRuntimeId(x & 15, y, z & 15)
+                                : translator.runtimeIdOf(after.name, after.properties);
                         // Bedrock keeps a waterlogged block's water on the second layer, so the
                         // block's own id says nothing about it.
                         const wetHere = chunk.getBlock(x & 15, y, z & 15, 1).name.endsWith('water');
@@ -193,7 +250,11 @@ describeFamily(
                             name,
                             expected === actual && wetAgrees
                                 ? undefined
-                                : `${position} Java ${javaState} here ${here.name}${stateText(here.properties)}${wetHere ? ' in water' : ''}`
+                                : `${position} Java ${javaState} here ${
+                                      after === undefined
+                                          ? `${here.name}${stateText(here.properties)}`
+                                          : `${after.name}${stateText(after.properties)} after post-processing`
+                                  }${wetHere ? ' in water' : ''}`
                         );
                     }
 

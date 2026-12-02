@@ -524,6 +524,7 @@
         "FarmlandBlock.shouldMaintainFarmland": "net/minecraft/world/level/block/FarmlandBlock.shouldMaintainFarmland(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;)Z",
         "FarmlandBlock.tick": "net/minecraft/world/level/block/FarmlandBlock.tick(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/util/RandomSource;)V",
         "FarmlandBlock.updateShape": "net/minecraft/world/level/block/FarmlandBlock.updateShape(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/world/level/ScheduledTickAccess;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/util/RandomSource;)Lnet/minecraft/world/level/block/state/BlockState;",
+        "Feature.markAboveForPostProcessing": "net/minecraft/world/level/levelgen/feature/Feature.markAboveForPostProcessing(Lnet/minecraft/world/level/WorldGenLevel;Lnet/minecraft/core/BlockPos;)V",
         "FeaturePoolElement.getShuffledJigsawBlocks": "net/minecraft/world/level/levelgen/structure/pools/FeaturePoolElement.getShuffledJigsawBlocks(Lnet/minecraft/world/level/levelgen/structure/templatesystem/StructureTemplateManager;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/Rotation;Lnet/minecraft/util/RandomSource;)Ljava/util/List;",
         "FeaturePoolElement.place": "net/minecraft/world/level/levelgen/structure/pools/FeaturePoolElement.place(Lnet/minecraft/world/level/levelgen/structure/templatesystem/StructureTemplateManager;Lnet/minecraft/world/level/WorldGenLevel;Lnet/minecraft/world/level/StructureManager;Lnet/minecraft/world/level/chunk/ChunkGenerator;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/Rotation;Lnet/minecraft/world/level/levelgen/structure/BoundingBox;Lnet/minecraft/util/RandomSource;Lnet/minecraft/world/level/levelgen/structure/templatesystem/LiquidSettings;Z)Z",
         "FenceBlock.connectsTo": "net/minecraft/world/level/block/FenceBlock.connectsTo(Lnet/minecraft/world/level/block/state/BlockState;ZLnet/minecraft/core/Direction;)Z",
@@ -5722,6 +5723,9 @@
         "net/minecraft/world/level/levelgen/feature/EndSpikeFeature.getSpikesForLevel(Lnet/minecraft/world/level/WorldGenLevel;)Ljava/util/List;": {
             "26.3": "sha256:8a8f210f80f24ea259bacb05f5c4bd07c590686c8eb50e0f604ad57c856f2530",
             "26.4-pre-1": "sha256:8a8f210f80f24ea259bacb05f5c4bd07c590686c8eb50e0f604ad57c856f2530"
+        },
+        "net/minecraft/world/level/levelgen/feature/Feature.markAboveForPostProcessing(Lnet/minecraft/world/level/WorldGenLevel;Lnet/minecraft/core/BlockPos;)V": {
+            "26.3": "sha256:3085241c601a03d945ca6feafa33b7f08a43b91118df830af60e17a3c7234dc0"
         },
         "net/minecraft/world/level/levelgen/feature/foliageplacers/FoliagePlacer$FoliageAttachment.doubleTrunk()Z": {
             "26.3": "sha256:bec3f5d03f74f45d59f5819932aef4f8bd0217e3e6a64678a9a9239c2bab63a4",

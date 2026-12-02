@@ -2233,6 +2233,14 @@
             "jsprismarine:dist": "./dist/world/generators/datadriven/DataDrivenGenerator.js",
             "default": "./src/world/generators/datadriven/DataDrivenGenerator.ts"
         },
+        "./world/generators/datadriven/javaBlockOracle": {
+            "jsprismarine:dist": "./dist/world/generators/datadriven/javaBlockOracle.js",
+            "default": "./src/world/generators/datadriven/javaBlockOracle.ts"
+        },
+        "./world/generators/datadriven/javaShapeUpdates": {
+            "jsprismarine:dist": "./dist/world/generators/datadriven/javaShapeUpdates.js",
+            "default": "./src/world/generators/datadriven/javaShapeUpdates.ts"
+        },
         "./world/generators/datadriven/javaStructureRegion": {
             "jsprismarine:dist": "./dist/world/generators/datadriven/javaStructureRegion.js",
             "default": "./src/world/generators/datadriven/javaStructureRegion.ts"

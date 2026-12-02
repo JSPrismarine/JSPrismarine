@@ -5465,7 +5465,7 @@
             "reason": "Java decorates a chunk after its neighbors have written into it, so a tree, a hay pile or an ocean ruin lands on what they left; this server decorates against its neighbors' bare terrain.",
             "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4076"
         },
-        "block:minecraft:ruined_portal_ocean@8,20:minecraft:netherrack#fc31e276": {
+        "block:minecraft:ruined_portal_ocean@8,20:minecraft:netherrack#28519f51": {
             "kind": "defect",
             "reason": "Java decorates a chunk after its neighbors have written into it, so a tree, a hay pile or an ocean ruin lands on what they left; this server decorates against its neighbors' bare terrain.",
             "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4076"
