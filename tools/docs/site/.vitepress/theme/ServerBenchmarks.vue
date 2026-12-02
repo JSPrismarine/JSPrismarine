@@ -7,7 +7,7 @@ import { exportRows, toCsv } from '../../../../server-benchmark/src/export.mts';
 import type { HistoryChart, HistorySeries } from '../../../../server-benchmark/src/history.mts';
 import type { RunResult, ScenarioId, ServerId, Transport } from '../../../../server-benchmark/src/results.mts';
 import type { CellSummary, MetricId, MetricKind, MetricSummary } from '../../../../server-benchmark/src/summary.mts';
-import { SERVER_IDS, jspBuild, jspBuildLabel } from '../../../../server-benchmark/src/results.mts';
+import { SERVER_IDS, jspBuild, jspBuildLabel, namedBuild } from '../../../../server-benchmark/src/results.mts';
 import { BASELINE, METRICS, baselinesOf } from '../../../../server-benchmark/src/summary.mts';
 import type { BenchmarkPageData } from '../../benchmarks.data.mts';
 import BenchmarkHistoryChart from './BenchmarkHistoryChart.vue';
@@ -23,6 +23,7 @@ import {
     number
 } from './benchmarkCopy.ts';
 import BrandButton from './components/BrandButton.vue';
+import HeadingAnchor from './components/HeadingAnchor.vue';
 import type { GroupId } from './benchmarkCopy.ts';
 import type { ChartLine, ChartRule } from './BenchmarkHistoryChart.vue';
 
@@ -150,7 +151,7 @@ const toggleServer = (server: ServerId) => {
         : [...hidden.value, server];
 };
 
-const QUERY = { world: 'world', show: 'show', view: 'view', hide: 'hide', vs: 'vs' } as const;
+const QUERY = { world: 'world', show: 'show', view: 'view', hide: 'hide', vs: 'vs', from: 'from', to: 'to' } as const;
 
 onMounted(() => {
     const query = new URLSearchParams(window.location.search);
@@ -172,9 +173,11 @@ onMounted(() => {
     const vs = query.get(QUERY.vs);
     const named = rivals.value.find((server) => server === vs);
     if (named !== undefined) rival.value = named;
+    compareFrom.value = runByStamp(query.get(QUERY.from));
+    compareTo.value = runByStamp(query.get(QUERY.to));
 
     // Each later choice rewrites the address in place, so Back still leaves the page.
-    watch([scenario, group, view, hidden, rival], () => {
+    watch([scenario, group, view, hidden, rival, compareFrom, compareTo], () => {
         const next = new URLSearchParams(window.location.search);
         const set = (key: string, value: string, fallback: string) =>
             value === fallback ? next.delete(key) : next.set(key, value);
@@ -183,6 +186,8 @@ onMounted(() => {
         set(QUERY.view, view.value, 'cards');
         set(QUERY.hide, hidden.value.join(','), '');
         set(QUERY.vs, rival.value ?? '', '');
+        set(QUERY.from, runStampOf(compareFrom.value), '');
+        set(QUERY.to, runStampOf(compareTo.value), '');
         const search = next.toString();
         window.history.replaceState(
             window.history.state,
@@ -408,7 +413,7 @@ const historyChoice = computed({
 const historyBuild = (run: NonNullable<typeof history.value>['runs'][number]) => {
     const version = run.versions['jsprismarine-nethernet'] ?? run.versions['jsprismarine-raknet'];
     if (version === undefined) return '–';
-    return /^\d+\.\d+\.\d+$/.test(version) && run.commit !== null ? `since ${version}` : version;
+    return jspBuildLabel(namedBuild(version, run.commit === null ? null : { sha: run.commit, dirty: run.dirty }));
 };
 
 const runTime = (run: number) => Date.parse(history.value?.runs[run]?.startedAt ?? '');
@@ -435,6 +440,118 @@ const cpuRules = computed((): ChartRule[] =>
 );
 
 const ratio = (value: number) => `${number(2).format(value)}×`;
+
+// Comparing two runs. Runs are named in the address by their start, to the minute, which stays put
+// as later runs are added; an index into the history would not.
+const runStampOf = (run: number | null) =>
+    run === null ? '' : (history.value?.runs[run]?.startedAt.slice(0, 16).replace(':', '') ?? '');
+const runByStamp = (stamp: string | null) => {
+    const index = history.value?.runs.findIndex((run, at) => run.quiet && runStampOf(at) === stamp) ?? -1;
+    return index === -1 ? null : index;
+};
+
+/** The quiet runs, the ones the history draws, by their index in it, newest first. */
+const comparableRuns = computed(() =>
+    (history.value?.runs ?? []).flatMap((run, index) => (run.quiet ? [index] : [])).reverse()
+);
+const compareFrom = ref<number | null>(null);
+const compareTo = ref<number | null>(null);
+/** The newer run of the two: the reader's pick, or the newest quiet run. */
+const toRun = computed(() => compareTo.value ?? comparableRuns.value[0] ?? null);
+/** The older run: the reader's pick, or the quiet run before the newer one. */
+const fromRun = computed(
+    () => compareFrom.value ?? comparableRuns.value.find((run) => toRun.value !== null && run < toRun.value) ?? null
+);
+const fromChoice = computed({
+    get: () => fromRun.value,
+    set: (run: number | null) => {
+        compareFrom.value = run;
+    }
+});
+const toChoice = computed({
+    get: () => toRun.value,
+    set: (run: number | null) => {
+        compareTo.value = run;
+    }
+});
+/**
+ * A run as a picker names it, short enough for a phone: its start to the minute, its commit and the
+ * release number its version leads with.
+ */
+const runOption = (run: number) => {
+    const entry = history.value!.runs[run]!;
+    const version = entry.versions['jsprismarine-nethernet'] ?? entry.versions['jsprismarine-raknet'];
+    const release = version?.split(/[-+]/)[0];
+    const commit = entry.commit === null ? null : shortSha(entry.commit);
+    const build = [commit, release && `(${release})`].filter(Boolean).join(' ');
+    return `${entry.startedAt.slice(0, 10)} ${entry.startedAt.slice(11, 16)}${build ? `, ${build}` : ''}`;
+};
+
+interface RunChange {
+    readonly key: string;
+    readonly metric: MetricId;
+    readonly label: string;
+    readonly from: string | null;
+    readonly to: string | null;
+    /** How far the figure moved, such as `−8%`, or null when a run lacks it. */
+    readonly change: string | null;
+    /** Whether the newer run did better on the figure, as its metric judges. */
+    readonly verdict: 'better' | 'same' | 'worse' | null;
+}
+
+/**
+ * JSPrismarine's figures in the two runs, for the charts in view: counted figures as measured, and
+ * CPU figures as JSPrismarine's over a pinned server in the same run, since a CPU time from one runner
+ * does not compare with another's.
+ */
+const runChanges = computed((): RunChange[] => {
+    const from = fromRun.value;
+    const to = toRun.value;
+    if (from === null || to === null) return [];
+    return historyCharts.value.flatMap((chart) =>
+        chart.series
+            .filter(
+                (series) =>
+                    isJsp(series.server) &&
+                    shown.value.includes(series.server) &&
+                    (series.reference === null || shown.value.includes(series.reference))
+            )
+            .map((series): RunChange => {
+                const at = (run: number) => series.points.find((point) => point.run === run)?.value ?? null;
+                const [then, now] = [at(from), at(to)];
+                const format = historyFormat(chart);
+                const compared = then === null || now === null ? null : compareMedians(now, then, better(chart.metric));
+                const label = METRIC_TEXT[chart.metric].label;
+                return {
+                    key: `${chart.metric}:${series.server}:${series.reference}`,
+                    metric: chart.metric,
+                    label:
+                        series.reference === null
+                            ? `${label}${bothJsp.value ? `, ${shortName(series.server)}` : ''}`
+                            : `${label}, against ${shortName(series.reference)}`,
+                    from: then === null ? null : format(then),
+                    to: now === null ? null : format(now),
+                    change:
+                        then === null || now === null || then === 0
+                            ? null
+                            : `${now >= then ? '+' : '−'}${number(0).format(Math.abs((100 * (now - then)) / then))}%`,
+                    verdict:
+                        compared?.verdict === 'ahead'
+                            ? 'better'
+                            : compared?.verdict === 'behind'
+                              ? 'worse'
+                              : compared?.verdict === 'same'
+                                ? 'same'
+                                : null
+                };
+            })
+    );
+});
+/** The figures both runs measured, which the table lists. */
+const comparedChanges = computed(() => runChanges.value.filter((row) => row.from !== null && row.to !== null));
+/** Figures in view that one of the runs did not measure, such as one the harness added later. */
+const unmeasuredChanges = computed(() => runChanges.value.length - comparedChanges.value.length);
+const VERDICT_LABEL = { better: 'Better', same: 'Even', worse: 'Worse' } as const;
 const historyFormat = (chart: HistoryChart) => (chart.view === 'ratio' ? ratio : FORMAT[chart.metric]);
 
 /** A series as chart segments, broken where the reference server changed version. */
@@ -538,6 +655,7 @@ const ratioCaption = (metric: MetricId) =>
 
             <div class="bench-build">
                 <section v-if="build" class="bench-build-card" aria-labelledby="bench-build-title">
+                    <!-- no-anchor: a card's label in the page's hero -->
                     <h2 id="bench-build-title">Build measured</h2>
                     <p class="bench-version">
                         <template v-if="build.releaseOnly && build.commit">{{ shortSha(build.commit) }}</template>
@@ -562,6 +680,7 @@ const ratioCaption = (metric: MetricId) =>
                     :class="summary.quiet ? 'is-quiet' : 'is-indicative'"
                     aria-labelledby="bench-state-title"
                 >
+                    <!-- no-anchor: a card's label in the page's hero -->
                     <h2 id="bench-state-title">
                         <strong>{{ summary.quiet ? 'Quiet run' : 'Indicative run' }}</strong>
                     </h2>
@@ -669,9 +788,7 @@ const ratioCaption = (metric: MetricId) =>
             <header class="bench-score-head">
                 <h2 id="head-to-head" class="bench-score-title">
                     Head to head
-                    <a class="header-anchor" href="#head-to-head" aria-label="Permalink to “Head to head”"
-                        >&ZeroWidthSpace;</a
-                    >
+                    <HeadingAnchor id="head-to-head" title="Head to head" />
                 </h2>
                 <label class="bench-select">
                     <span>JSPrismarine against</span>
@@ -726,12 +843,7 @@ const ratioCaption = (metric: MetricId) =>
             >
                 <h2 :id="slug(GROUPS[section.id].title)" class="bench-title">
                     {{ GROUPS[section.id].title }}
-                    <a
-                        class="header-anchor"
-                        :href="`#${slug(GROUPS[section.id].title)}`"
-                        :aria-label="`Permalink to “${GROUPS[section.id].title}”`"
-                        >&ZeroWidthSpace;</a
-                    >
+                    <HeadingAnchor :id="slug(GROUPS[section.id].title)" :title="GROUPS[section.id].title" />
                 </h2>
                 <p class="bench-intro">{{ GROUPS[section.id].intro }}</p>
                 <div class="bench-grid">
@@ -806,9 +918,7 @@ const ratioCaption = (metric: MetricId) =>
         <section v-else class="bench-group" aria-labelledby="every-figure">
             <h2 id="every-figure" class="bench-title">
                 Every figure
-                <a class="header-anchor" href="#every-figure" aria-label="Permalink to “Every figure”"
-                    >&ZeroWidthSpace;</a
-                >
+                <HeadingAnchor id="every-figure" title="Every figure" />
             </h2>
             <p class="bench-intro">
                 Medians, with the lowest and highest round under each. <b class="lane-best">Best</b> marks a server
@@ -880,7 +990,7 @@ const ratioCaption = (metric: MetricId) =>
         <section v-if="history" class="bench-history" aria-labelledby="history">
             <h2 id="history" class="bench-title">
                 History
-                <a class="header-anchor" href="#history" aria-label="Permalink to “History”">&ZeroWidthSpace;</a>
+                <HeadingAnchor id="history" title="History" />
             </h2>
             <p class="bench-intro">
                 One point for each change to the servers or the harness, from runs whose rounds were all quiet. Pick a
@@ -954,6 +1064,81 @@ const ratioCaption = (metric: MetricId) =>
                         : 'No run has been quiet yet. The charts appear once two quiet runs have measured different code.'
                 }}
             </p>
+            <section v-if="comparableRuns.length >= 2" class="hist-compare" aria-labelledby="compare-runs">
+                <header class="hist-compare-head">
+                    <h3 id="compare-runs">Compare two runs</h3>
+                    <div class="hist-compare-pick">
+                        <label class="bench-select">
+                            <span>From</span>
+                            <span class="bench-select-box">
+                                <select v-model="fromChoice">
+                                    <option v-for="run in comparableRuns" :key="run" :value="run">
+                                        {{ runOption(run) }}
+                                    </option>
+                                </select>
+                            </span>
+                        </label>
+                        <label class="bench-select">
+                            <span>To</span>
+                            <span class="bench-select-box">
+                                <select v-model="toChoice">
+                                    <option v-for="run in comparableRuns" :key="run" :value="run">
+                                        {{ runOption(run) }}
+                                    </option>
+                                </select>
+                            </span>
+                        </label>
+                    </div>
+                </header>
+                <p class="bench-intro">
+                    JSPrismarine in the {{ SCENARIO_TITLE[scenario].toLowerCase() }}, on the figures chosen above.
+                    Memory and bytes are counted, so they compare between runs as measured. CPU compares as
+                    JSPrismarine's figure over the pinned server's that ran beside it on the same machine.
+                </p>
+                <p v-if="fromRun === toRun" class="bench-intro">Pick two different runs to see what changed.</p>
+                <div v-else-if="comparedChanges.length" class="bench-table-scroll">
+                    <table class="bench-table hist-compare-table">
+                        <thead>
+                            <tr>
+                                <th scope="col">Figure</th>
+                                <th scope="col">From</th>
+                                <th scope="col">To</th>
+                                <th scope="col">Change</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr v-for="row in comparedChanges" :key="row.key">
+                                <th scope="row">
+                                    {{ row.label }}
+                                    <small>{{ BETTER_LABEL[better(row.metric)] }}</small>
+                                </th>
+                                <td data-label="From">
+                                    <strong>{{ row.from ?? '–' }}</strong>
+                                </td>
+                                <td data-label="To">
+                                    <strong>{{ row.to ?? '–' }}</strong>
+                                </td>
+                                <td data-label="Change">
+                                    <strong>{{ row.change ?? '–' }}</strong>
+                                    <b v-if="row.verdict" class="change-chip" :class="`is-${row.verdict}`">{{
+                                        VERDICT_LABEL[row.verdict]
+                                    }}</b>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <p v-if="fromRun !== toRun && unmeasuredChanges > 0" class="bench-intro">
+                    {{ unmeasuredChanges }} figure{{ unmeasuredChanges === 1 ? '' : 's' }} in view
+                    {{ unmeasuredChanges === 1 ? 'was' : 'were' }} not measured in both runs, so
+                    {{ unmeasuredChanges === 1 ? 'it is' : 'they are' }} left out.
+                </p>
+                <p v-if="fromRun !== toRun && comparedChanges.length === 0" class="bench-intro">
+                    The two runs share no counted or CPU figure for these choices. Show JSPrismarine, or choose Hosting
+                    or All.
+                </p>
+            </section>
+
             <details class="bench-runs" :open="drawn.length < 2">
                 <summary>Every change measured</summary>
                 <div class="bench-table-scroll">
@@ -1009,9 +1194,7 @@ const ratioCaption = (metric: MetricId) =>
         <section class="bench-prose" aria-labelledby="how-it-was-measured">
             <h2 id="how-it-was-measured" class="bench-title">
                 How it was measured
-                <a class="header-anchor" href="#how-it-was-measured" aria-label="Permalink to “How it was measured”"
-                    >&ZeroWidthSpace;</a
-                >
+                <HeadingAnchor id="how-it-was-measured" title="How it was measured" />
             </h2>
             <p>
                 Each round runs every server once per world, one at a time. The order rotates from round to round, so no
@@ -1904,6 +2087,81 @@ html.dark .bench {
     color: var(--vp-c-text-2);
 }
 
+/* Compare two runs: two pickers over a table on the page surface, like the table view. */
+.hist-compare {
+    display: grid;
+    gap: 10px;
+    margin-top: 14px;
+}
+
+.hist-compare-head {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 20px;
+    align-items: end;
+    justify-content: space-between;
+}
+
+.hist-compare-head h3 {
+    margin: 0;
+    font-size: 22px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+}
+
+.hist-compare-pick {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 16px;
+}
+
+/* Each picker's label sits over its select, so the two line up at any width. */
+.hist-compare-pick .bench-select {
+    flex-direction: column;
+    gap: 4px;
+    align-items: flex-start;
+}
+
+/* On a phone each picker takes the column's width, so a run's whole label fits. */
+@media (max-width: 640px) {
+    .hist-compare-pick,
+    .hist-compare-pick .bench-select,
+    .hist-compare-pick .bench-select-box,
+    .hist-compare-pick select {
+        width: 100%;
+    }
+}
+
+.hist-compare-table td .change-chip {
+    margin-left: 6px;
+    vertical-align: 1px;
+}
+
+/* Better is the accent chip that Best uses; worse is the small signal mark the brand keeps for what
+   needs fixing; even has an edge alone. */
+.change-chip {
+    padding: 1px 7px;
+    font: 700 var(--jsp-label-size) / 1.4 var(--vp-font-family-mono);
+    white-space: nowrap;
+    border: 1.5px solid transparent;
+    border-radius: 99px;
+}
+
+.change-chip.is-better {
+    color: var(--jsp-on-accent);
+    background: var(--jsp-accent);
+}
+
+.change-chip.is-worse {
+    color: var(--jsp-ink);
+    background: var(--jsp-signal);
+}
+
+.change-chip.is-same {
+    color: var(--vp-c-text-2);
+    border-color: var(--vp-c-divider);
+}
+
 /* The export strip: a control to save what is in view, beside the links to every figure. */
 .bench-export {
     display: flex;
@@ -2260,7 +2518,7 @@ html.dark .bench {
         white-space: nowrap;
     }
 
-    .bench-table td .lane-best {
+    .bench-table td :is(.lane-best, .change-chip) {
         display: inline-block;
         margin: 4px 0 0;
     }
