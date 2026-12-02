@@ -21,16 +21,11 @@ import { advancementsOf } from './progress';
 import { isRecord } from '../utils/isRecord';
 import type { KeyedPlayerHolder } from '../keyedPlayer';
 import type { JavaEnglish } from './javaEnglish';
-import type { MessageKind } from '../player/presenter/SessionPresenter';
+import type { SessionPresenter } from '../player/presenter/SessionPresenter';
 
-/** A player who hears an announcement: its session. */
+/** A player who hears an announcement: its session, whose presenter words it for its edition. */
 export interface AnnouncementRecipient {
-    sendMessage(delivery: {
-        message: string;
-        kind: MessageKind;
-        parameters: string[];
-        needsTranslation: boolean;
-    }): Promise<void>;
+    readonly presenter: Pick<SessionPresenter, 'showAdvancementMade'>;
 }
 
 /** The world an announcement goes out to. */
@@ -72,34 +67,23 @@ export type AdvancementRaiser = typeof raiseAdvancement;
 /**
  * Tells the world that somebody earned something.
  *
- * `chat.type.achievement` is the nearest Bedrock key - "%s has just earned the
- * achievement %s" - and it is sent translated so a client in another language
- * reads its own. The name is a different matter: a Java advancement's title is
- * a chat component naming a key like `advancements.story.mine_stone.title`,
- * and a Bedrock client has no such string, so a `%` in front of it would show
- * the key all the same. The server names it in English from Java's own strings,
- * and falls back to the key, or to the advancement id when the title carries
- * neither a key nor text.
+ * Each recipient's presenter words the line for its edition: a Java client gets vanilla's
+ * `chat.type.advancement.<frame>` and looks the title's key up itself, and a Bedrock client, which
+ * has no string for a Java title's key, gets `chat.type.achievement` with the title in English. The
+ * server names it in English from Java's own strings, and falls back to the key, or to the
+ * advancement id when the title carries neither a key nor text.
  */
 const announce = async (player: RaisingPlayer, server: Server, id: string): Promise<void> => {
     const advancement = server.getContent().advancements.get(id);
     const display = advancement?.display;
     if (display?.announceToChat === false || display === undefined) return;
 
-    const name = titleOf(display.title, server.getJavaEnglish()) ?? id;
-
+    const made = { player: player.getName(), display, name: titleOf(display.title, server.getJavaEnglish()) ?? id };
     await Promise.all(
         player
             .getWorld()
             .getViewers()
-            .map((recipient) =>
-                recipient.sendMessage({
-                    message: 'chat.type.achievement',
-                    kind: 'translation',
-                    parameters: [player.getName(), name],
-                    needsTranslation: true
-                })
-            )
+            .map((recipient) => recipient.presenter.showAdvancementMade(made))
     );
 };
 

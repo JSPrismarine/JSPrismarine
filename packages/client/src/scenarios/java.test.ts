@@ -170,6 +170,26 @@ describe('a Java Edition client', () => {
         );
     });
 
+    // `story/mine_stone` comes from the Java vanilla datapack.
+    it(
+        "hears a Bedrock player's advancement in Java's words, while the Bedrock player reads Bedrock's",
+        { tags: ['real-data'] },
+        async () => {
+            const heard =
+                /^chat\.type\.advancement\.task Steve chat\.square_brackets advancements\.story\.mine_stone\.title$/;
+
+            expect((await loopback.command('give Steve cobblestone')).ran).toBe(true);
+            await loopback.untilJava(
+                () => chat.some((line) => heard.test(line)),
+                "Alex never heard Steve's advancement"
+            );
+            await loopback.untilJava(
+                () => shownText(steveClient).some((line) => line.startsWith('chat.type.achievement Steve ')),
+                'Steve never read his own advancement'
+            );
+        }
+    );
+
     it('is sent the chunks ahead of its player as it walks, after answering each batch', async () => {
         const pose = java.getPose()!;
         const ahead = { x: Math.floor(pose.x / 16) + 4, z: Math.floor(pose.z / 16) };

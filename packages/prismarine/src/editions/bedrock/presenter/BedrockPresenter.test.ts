@@ -239,6 +239,33 @@ describe('BedrockPresenter', () => {
         });
     });
 
+    it('announces an advancement under the achievement key, named by its English title', async () => {
+        const { sent, presenter: bedrock } = presenter();
+
+        await bedrock.showAdvancementMade({
+            player: 'Steve',
+            display: {
+                icon: { id: 'minecraft:stone_pickaxe', count: 1 },
+                title: { translate: 'advancements.story.mine_stone.title' },
+                description: { translate: 'advancements.story.mine_stone.description' },
+                frame: 'task',
+                showToast: true,
+                announceToChat: true,
+                hidden: false
+            },
+            name: 'Stone Age'
+        });
+
+        const [packet] = sent;
+        if (!(packet instanceof TextPacket)) throw new Error('expected TextPacket');
+        expect(packet.getPacketData()).toMatchObject({
+            type: TextPacketType.Translate,
+            message: 'chat.type.achievement',
+            parameters: ['Steve', 'Stone Age'],
+            needsTranslation: true
+        });
+    });
+
     it("sends another player's game mode with the tick it was given", async () => {
         const { sent, presenter: bedrock } = presenter();
 

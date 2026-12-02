@@ -97,6 +97,7 @@ import type {
     ReportedKill,
     SessionPresenter,
     ShownActorData,
+    ShownAdvancementMade,
     ShownBossBar,
     ShownContainer,
     ShownEnchantOffer,
@@ -1119,6 +1120,22 @@ export class BedrockPresenter implements SessionPresenter {
     /** Sends the bed's line; see {@link bedNoticePacket}. */
     public async showBedNotice(key: string): Promise<void> {
         await this.connection.sendDataPacket(bedNoticePacket(key));
+    }
+
+    /**
+     * Sends `Text` with `chat.type.achievement`, Bedrock's nearest key: "%s has just earned the
+     * achievement %s". A Bedrock client has no string for a Java title's key, so the advancement
+     * is named by its English title.
+     */
+    public async showAdvancementMade({ player, name }: ShownAdvancementMade): Promise<void> {
+        await this.sendMessage({
+            message: 'chat.type.achievement',
+            kind: 'translation',
+            parameters: [player, name],
+            needsTranslation: true,
+            sourceName: '',
+            xuid: ''
+        });
     }
 
     /** Sends the bed's line that the spawn moved; see {@link bedNoticePacket}. */
