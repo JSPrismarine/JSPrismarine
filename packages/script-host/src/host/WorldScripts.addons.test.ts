@@ -73,13 +73,15 @@ describe.skipIf(!scriptHostAvailable())('the TPS bar addon', () => {
         return { scripts, errors, tick };
     };
 
-    /** A player runs `/tpsbar`. */
-    const tpsbar = (world: MemoryWorld, player: string): ScriptCommandOutcome | undefined =>
+    /** A player runs one of the addon's commands. */
+    const run = (world: MemoryWorld, command: string, player: string): ScriptCommandOutcome | undefined =>
         world.commandSet?.run(
-            'jsp:tpsbar',
+            `jsp:${command}`,
             { sourceType: 'Entity', sourceEntity: { id: player, typeId: 'minecraft:player' } },
             []
         );
+    /** A player runs `/tpsbar`. */
+    const tpsbar = (world: MemoryWorld, player: string) => run(world, 'tpsbar', player);
 
     /** A world with Steve in it and his bar on, on a server at full speed. */
     const withBar = () => {
@@ -98,7 +100,9 @@ describe.skipIf(!scriptHostAvailable())('the TPS bar addon', () => {
 
         expect(world.commandSet?.commands.map(({ name, permissionLevel }) => ({ name, permissionLevel }))).toEqual([
             // CommandPermissionLevel.GameDirectors, which an operator has.
-            { name: 'jsp:tpsbar', permissionLevel: 1 }
+            { name: 'jsp:tpsbar', permissionLevel: 1 },
+            { name: 'jsp:rambar', permissionLevel: 1 },
+            { name: 'jsp:compass', permissionLevel: 1 }
         ]);
     });
 
@@ -196,6 +200,20 @@ describe.skipIf(!scriptHostAvailable())('the TPS bar addon', () => {
         expect(server.screens.get(steve)?.text).toBe('§7TPS: §a20.00 §7MSPT: §a0.00 §7Ping: §a42§7ms');
     });
 
+    it.each([
+        { ping: 99.4, text: '§a99' },
+        { ping: 100, text: '§6100' },
+        { ping: 199, text: '§6199' },
+        { ping: 200, text: '§c200' }
+    ])('colors a ping of $ping ms by its own thresholds, leaving the bar green', ({ ping, text }) => {
+        const { server, steve, tick } = withBar();
+        server.pings.set(steve, ping);
+        tick(20);
+
+        expect(server.screens.get(steve)?.text).toBe(`§7TPS: §a20.00 §7MSPT: §a0.00 §7Ping: ${text}§7ms`);
+        expect(server.screens.get(steve)?.color).toBe('green');
+    });
+
     it('redraws the bar once every 20 ticks', () => {
         const { server, steve, tick } = withBar();
         server.calls.length = 0;
@@ -278,6 +296,106 @@ describe.skipIf(!scriptHostAvailable())('the TPS bar addon', () => {
         onOlder.tick(20);
         expect([...bds.properties.keys(), ...older.properties.keys()]).toEqual([]);
         expect([...onBds.errors, ...onOlder.errors]).toEqual([]);
+    });
+
+    const GIB = 1024 ** 3;
+
+    it.each([
+        {
+            load: 'a light heap',
+            used: 512 * 1024 ** 2,
+            text: '§7RAM: §a512M§7/§a4.0G §7(12%)',
+            progress: 0.125,
+            color: 'green'
+        },
+        {
+            load: 'a heap at the gold text threshold',
+            used: 0.6 * 4 * GIB,
+            text: '§7RAM: §62.4G§7/§64.0G §7(60%)',
+            progress: 0.6,
+            color: 'yellow'
+        },
+        {
+            load: 'a heap near its limit',
+            used: 0.9 * 4 * GIB,
+            text: '§7RAM: §c3.6G§7/§c4.0G §7(90%)',
+            progress: 0.9,
+            color: 'red'
+        }
+    ])('shows $load on /rambar, filled with the share of the limit in use', ({ used, text, progress, color }) => {
+        const world = new MemoryWorld();
+        const server = new ManualServer();
+        const steve = world.join('Steve');
+        const { tick } = start(world, server);
+        server.current = { ...server.current, heapUsedBytes: used, heapAllocatedBytes: used, heapLimitBytes: 4 * GIB };
+
+        expect(run(world, 'rambar', steve)).toEqual({ status: 'success', message: 'RAM bar on.' });
+        tick(1);
+
+        const shown = server.screens.get(steve);
+        expect(shown?.text).toBe(text);
+        expect(shown?.progress).toBeCloseTo(progress, 10);
+        expect(shown?.color).toBe(color);
+        expect(run(world, 'rambar', steve)).toEqual({ status: 'success', message: 'RAM bar off.' });
+        tick(1);
+        expect(server.screens.has(steve)).toBe(false);
+    });
+
+    it.each([
+        { facing: 'south', yaw: 0, letter: 'S' },
+        { facing: 'west', yaw: 90, letter: 'W' },
+        { facing: 'north', yaw: 180, letter: 'N' },
+        { facing: 'north, turned the other way', yaw: -180, letter: 'N' },
+        { facing: 'east', yaw: -90, letter: 'E' },
+        { facing: 'east, after a full turn', yaw: 270, letter: 'E' }
+    ])('centers the compass on $facing', ({ yaw, letter }) => {
+        const world = new MemoryWorld();
+        const server = new ManualServer();
+        const steve = world.join('Steve');
+        const { tick } = start(world, server);
+        world.rotate(steve, { x: 0, y: yaw });
+
+        expect(run(world, 'compass', steve)).toEqual({ status: 'success', message: 'Compass on.' });
+        tick(1);
+
+        const shown = server.screens.get(steve);
+        expect(shown?.text).toHaveLength(50);
+        expect(shown?.text[25]).toBe(letter);
+        expect(shown?.progress).toBe(1);
+        expect(shown?.color).toBe('blue');
+    });
+
+    it('turns the compass with the player, four times a second', () => {
+        const world = new MemoryWorld();
+        const server = new ManualServer();
+        const steve = world.join('Steve');
+        const { tick } = start(world, server);
+        run(world, 'compass', steve);
+        tick(1);
+        server.calls.length = 0;
+
+        world.rotate(steve, { x: 0, y: 90 });
+        tick(20);
+
+        expect(server.calls).toEqual([`update ${steve}`, `update ${steve}`, `update ${steve}`, `update ${steve}`]);
+        expect(server.screens.get(steve)?.text[25]).toBe('W');
+    });
+
+    it('tells the player /rambar and /compass need JSPrismarine on Bedrock Dedicated Server', () => {
+        const bds = new MemoryWorld();
+        start(bds, undefined, addonOnBds(TPS_BAR));
+        const steve = bds.join('Steve');
+
+        expect([run(bds, 'rambar', steve), run(bds, 'compass', steve)]).toEqual([
+            {
+                status: 'failure',
+                message: "The RAM bar needs a JSPrismarine that reports its heap's memory, and this server is not one."
+            },
+            {
+                status: 'failure',
+                message: 'The compass needs JSPrismarine 0.23.0 or newer, and this server is not one.'
+            }
+        ]);
     });
 
     it('refuses /tpsbar from the console, which has no screen', () => {

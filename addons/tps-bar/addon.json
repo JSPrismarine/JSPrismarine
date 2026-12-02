@@ -1,5 +1,5 @@
 {
-    "description": "Shows TPS, MSPT and ping on a boss bar.",
+    "description": "Shows TPS, MSPT and ping, memory, or a compass on a boss bar.",
     "minServer": "0.23.0",
     "license": "(MIT OR MPL-2.0)",
     "title": "TPS Bar",

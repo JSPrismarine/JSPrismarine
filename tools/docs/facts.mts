@@ -34,7 +34,8 @@ import {
     DEFAULT_FRAME_INTERVAL as MOTD_FRAME_INTERVAL,
     DEFAULT_INTERVAL as MOTD_INTERVAL
 } from '../../addons/motd/src/motd.ts';
-import { MSPT_LEVELS, TICK_BUDGET_MS, TPS_LEVELS } from '../../addons/tps-bar/src/bar.ts';
+import { MSPT_LEVELS, PING_LEVELS, TICK_BUDGET_MS, TPS_LEVELS } from '../../addons/tps-bar/src/bar.ts';
+import { RAM_BAR_LEVELS, RAM_TEXT_LEVELS } from '../../addons/tps-bar/src/ram.ts';
 import {
     ADDON_INDEX_FILE,
     ADDON_INDEX_SCHEMA_VERSION,
@@ -1570,16 +1571,38 @@ function blockBehaviorFacts() {
     };
 }
 
-/** The TPS bar's color thresholds and full bar, read from the module that draws the bar. */
+/** The TPS and RAM bars' color thresholds and the TPS bar's full bar, read from the modules that draw the bars. */
 function tpsBarFacts() {
     const [tpsGreen, tpsGold] = TPS_LEVELS;
     const [msptGreen, msptGold] = MSPT_LEVELS;
+    const [pingGreen, pingGold] = PING_LEVELS;
+    const percent = (share: number | undefined) => `${Math.round((share ?? 0) * 100)}%`;
+    const [ramBarGreen, ramBarYellow] = RAM_BAR_LEVELS;
+    const [ramTextGreen, ramTextGold] = RAM_TEXT_LEVELS;
     return {
+        'addons.tps-bar.ramLevels': `\n${table(
+            ['Share of the limit in use', 'Green', 'Gold or yellow', 'Red'],
+            [
+                [
+                    'The numbers',
+                    `below ${percent(ramTextGreen)}`,
+                    `below ${percent(ramTextGold)}`,
+                    `${percent(ramTextGold)} or more`
+                ],
+                [
+                    'The bar',
+                    `below ${percent(ramBarGreen)}`,
+                    `below ${percent(ramBarYellow)}`,
+                    `${percent(ramBarYellow)} or more`
+                ]
+            ]
+        )}\n`,
         'addons.tps-bar.levels': `\n${table(
             ['Number', 'Green', 'Gold', 'Red'],
             [
                 ['TPS', `${tpsGreen} or more`, `${tpsGold} or more`, `below ${tpsGold}`],
-                ['MSPT', `below ${msptGreen}`, `below ${msptGold}`, `${msptGold} or more`]
+                ['MSPT', `below ${msptGreen}`, `below ${msptGold}`, `${msptGold} or more`],
+                ['Ping (ms)', `below ${pingGreen}`, `below ${pingGold}`, `${pingGold} or more`]
             ]
         )}\n`,
         'addons.tps-bar.tickBudget': String(TICK_BUDGET_MS)
