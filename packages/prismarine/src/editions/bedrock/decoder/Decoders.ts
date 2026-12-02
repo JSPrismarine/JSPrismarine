@@ -14,6 +14,7 @@ import LabTableDecoder from './LabTableDecoder';
 import LecternUpdateDecoder from './LecternUpdateDecoder';
 import LevelSoundEventDecoder from './LevelSoundEventDecoder';
 import MobEquipmentDecoder from './MobEquipmentDecoder';
+import PlayerActionDecoder from './PlayerActionDecoder';
 import PlayerToggleCrafterSlotRequestDecoder from './PlayerToggleCrafterSlotRequestDecoder';
 import RequestAbilityDecoder from './RequestAbilityDecoder';
 import RequestChunkRadiusDecoder from './RequestChunkRadiusDecoder';
@@ -54,6 +55,7 @@ export {
     LecternUpdateDecoder,
     LevelSoundEventDecoder,
     MobEquipmentDecoder,
+    PlayerActionDecoder,
     PlayerToggleCrafterSlotRequestDecoder,
     RequestAbilityDecoder,
     RequestChunkRadiusDecoder,

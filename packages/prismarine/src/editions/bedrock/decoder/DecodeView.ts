@@ -8,8 +8,7 @@
  * called into the session. Reading the world is the intent handler's, in its lane.
  */
 import type { Gametype } from '@jsprismarine/minecraft';
-import type { HandlerLog } from '../../../player/context/HandlerContext';
-import type PlayerSession from '../../../player/PlayerSession';
+import type { HandlerLog, SessionContext } from '../../../player/context/HandlerContext';
 
 /** The session state a decoder reads. */
 export interface SessionView {
@@ -19,6 +18,11 @@ export interface SessionView {
     readonly name: string;
     /** The sender's game mode. */
     readonly gamemode: Gametype;
+    /**
+     * Whether the server times the sender's block breaks, as `server-authoritative-block-breaking`
+     * sets it, rather than taking the client's word that a block broke.
+     */
+    readonly serverTimedBreaking: boolean;
     /**
      * Whether the sender has been shown the actor with `runtimeId`, so a packet may name it.
      *
@@ -37,10 +41,10 @@ export interface DecodeView extends SessionView {
  * The view of a live session. Each member reads the session when the decoder asks, so a session
  * whose player is still being built fails only a decoder that reads the player.
  *
- * @param session - The session the packet arrived on.
- * @param log - Where the decoder logs.
+ * @param context - The session the packet arrived on, where the decoder logs, and the settings
+ *   the view reads.
  */
-export const viewOf = (session: PlayerSession, log: HandlerLog): DecodeView => ({
+export const viewOf = ({ session, log, config }: SessionContext): DecodeView => ({
     log,
     get runtimeId() {
         return session.runtimeId;
@@ -50,6 +54,9 @@ export const viewOf = (session: PlayerSession, log: HandlerLog): DecodeView => (
     },
     get gamemode() {
         return session.getPlayer().gamemode;
+    },
+    get serverTimedBreaking() {
+        return config.getServerAuthoritativeBlockBreaking();
     },
     tracks: (runtimeId) => session.tracks(runtimeId)
 });

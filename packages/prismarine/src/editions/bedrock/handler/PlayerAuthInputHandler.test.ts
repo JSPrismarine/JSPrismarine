@@ -621,6 +621,15 @@ describe('PlayerAuthInputHandler', () => {
                 ];
             }, `block action ${PlayerActionType.Respawn} is not one the input may carry`);
         });
+
+        it('carries a creative break, which BDS disconnects a client for', async () => {
+            await dropped((packet) => {
+                packet.inputData.add(PlayerAuthInputData.PERFORM_BLOCK_ACTIONS);
+                packet.blockActions = [
+                    { action: PlayerActionType.CreativeDestroyBlock, position: new BlockPosition(0, 0, 0), face: 0 }
+                ];
+            }, `block action ${PlayerActionType.CreativeDestroyBlock} is not one the input may carry`);
+        });
     });
 
     it('finds nothing wrong with the six block actions the docs list', () => {

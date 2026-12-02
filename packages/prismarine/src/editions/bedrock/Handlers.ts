@@ -19,7 +19,6 @@ import NpcRequestHandler from './handler/NpcRequestHandler';
 import PacketViolationWarningHandler from './handler/PacketViolationWarningHandler';
 import PartyChangedHandler from './handler/PartyChangedHandler';
 import PhotoTransferHandler from './handler/PhotoTransferHandler';
-import PlayerActionHandler from './handler/PlayerActionHandler';
 import PlayerAuthInputHandler from './handler/PlayerAuthInputHandler';
 import PlayerLocationHandler from './handler/PlayerLocationHandler';
 import PlayerSkinHandler from './handler/PlayerSkinHandler';
@@ -64,7 +63,6 @@ export {
     PacketViolationWarningHandler,
     PartyChangedHandler,
     PhotoTransferHandler,
-    PlayerActionHandler,
     PlayerAuthInputHandler,
     PlayerLocationHandler,
     PlayerSkinHandler,

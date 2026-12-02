@@ -13,7 +13,7 @@ import { viewOf } from './DecodeView';
 
 /** A packet decoded and its intents run, as the dispatcher wraps a decoder. */
 const run = (packet: BookEditPacket, context: SessionContext): void => {
-    for (const intent of new BookEditDecoder().decode(packet, viewOf(context.session, context.log)))
+    for (const intent of new BookEditDecoder().decode(packet, viewOf(context)))
         new EditBookHandler().handle(intent, context);
 };
 

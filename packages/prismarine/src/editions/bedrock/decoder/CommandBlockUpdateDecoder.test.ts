@@ -30,7 +30,7 @@ import { viewOf } from './DecodeView';
 
 /** A packet decoded and its intents run, as the dispatcher wraps a decoder. */
 const run = (packet: CommandBlockUpdatePacket, context: InputContext): void => {
-    for (const intent of new CommandBlockUpdateDecoder().decode(packet, viewOf(context.session, context.log)))
+    for (const intent of new CommandBlockUpdateDecoder().decode(packet, viewOf(context)))
         context.services.intents.handle(intent, context);
 };
 

@@ -229,7 +229,7 @@ const sameBreakTicks = (server: number, java: number): boolean => {
 };
 
 /**
- * The server's break time in ticks, as `PlayerActionHandler` and `World` turn
+ * The server's break time in ticks, as `MineBlockHandler` and `World` turn
  * `Block.getBreakTime` into the cracking rate and the break check.
  */
 const serverBreakTicks = (subject: BlockStateSubject, tool: JavaTool | undefined): number => {

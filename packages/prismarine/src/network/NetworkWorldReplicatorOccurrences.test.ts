@@ -517,7 +517,7 @@ describe('network', () => {
                 const { context } = inputContext(session, { log: stub<Logger>({ verbose: () => {} }) });
 
                 // Through the decoder and the intent handler, as the dispatcher runs them.
-                for (const intent of new LevelSoundEventDecoder().decode(incoming, viewOf(session, context.log))) {
+                for (const intent of new LevelSoundEventDecoder().decode(incoming, viewOf(context))) {
                     new PlaySoundHandler().handle(intent, context);
                 }
                 await replicator.flushOccurrences();

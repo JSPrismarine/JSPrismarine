@@ -13,7 +13,7 @@ import StructureTemplateDataRequestDecoder from './StructureTemplateDataRequestD
 
 /** A packet decoded and its intents run, as the dispatcher wraps a decoder. */
 const run = (packet: StructureTemplateDataRequestPacket, context: SessionContext): void => {
-    for (const intent of new StructureTemplateDataRequestDecoder().decode(packet, viewOf(context.session, context.log)))
+    for (const intent of new StructureTemplateDataRequestDecoder().decode(packet, viewOf(context)))
         new UseStructureBlockHandler().handle(intent, context);
 };
 
