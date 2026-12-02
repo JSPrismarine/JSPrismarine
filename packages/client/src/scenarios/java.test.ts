@@ -823,6 +823,61 @@ describe('a Java Edition client', () => {
         expect(sessionNamed('Alex').isGliding()).toBe(false);
     });
 
+    it("is shown a firework rocket's stack and flight, and its burst when it explodes", async () => {
+        const pose = java.getPose()!;
+        const rocketType = ENTITY_TYPES.idOf('minecraft:firework_rocket');
+        let rocketId: number | undefined;
+        void java
+            .next(AddEntity, ({ type }) => type === rocketType)
+            .then(({ entityId }) => {
+                rocketId = entityId;
+            });
+        let data: JavaPayload<typeof SetEntityData> | undefined;
+        void java
+            .next(SetEntityData, ({ entries }) =>
+                entries.some((entry) => entry.index === JavaEntityDataIndex.FireworksShotAtAngle)
+            )
+            .then(
+                (shown) => {
+                    data = shown;
+                },
+                () => {}
+            );
+        let burst: JavaPayload<typeof EntityEvent> | undefined;
+        void java
+            .next(EntityEvent, ({ event }) => event === JavaEntityEvent.FireworksExplode)
+            .then(
+                (shown) => {
+                    burst = shown;
+                },
+                () => {}
+            );
+
+        const explosions = [{ shape: 'star', colors: [0xb3312c] }];
+        const rocket = loopback.server
+            .getWorldManager()
+            .getEntryWorld()
+            .dataEntities()
+            .runtime.fireworkRockets.launch(
+                // West of the player and above its head, clear of the blocks the earlier tests set.
+                { x: pose.x - 3, y: pose.y + 3, z: pose.z },
+                { fireworks: { flight_duration: 1, explosions } }
+            );
+        expect(rocket).toBeDefined();
+        await loopback.untilJava(() => rocketId !== undefined && data !== undefined, 'Alex was never shown the rocket');
+
+        const entry = (index: JavaEntityDataIndex) => data?.entries.find((each) => each.index === index);
+        const item = entry(JavaEntityDataIndex.FireworksItem);
+        expect(item?.serializer === JavaEntityDataSerializer.ItemStack ? item.value?.item : undefined).toBe(
+            ITEMS.idOf('minecraft:firework_rocket')
+        );
+        expect(entry(JavaEntityDataIndex.FireworksAttachedTo)?.value).toBeNull();
+        expect(entry(JavaEntityDataIndex.FireworksShotAtAngle)?.value).toBe(false);
+
+        await loopback.untilJava(() => burst !== undefined, 'Alex never saw the rocket burst');
+        expect(burst?.entityId).toBe(rocketId);
+    });
+
     it(
         'sees a killed pig fall over, vanish in a puff and go, as vanilla shows a death',
         { tags: ['real-data'] },

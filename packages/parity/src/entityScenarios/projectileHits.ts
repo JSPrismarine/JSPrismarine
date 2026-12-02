@@ -1,6 +1,7 @@
 import type { EntityPosition } from '@jsprismarine/entities';
 import { EntityRuntime } from '@jsprismarine/prismarine/entity/data/EntityRuntime';
 import { orbViewOf } from '@jsprismarine/prismarine/entity/data/experienceOrbs';
+import { rocketState } from '@jsprismarine/prismarine/entity/data/fireworkRockets';
 import { FLOOR_Y, TestEntityWorld } from '@jsprismarine/prismarine/entity/data/testing';
 import { inSandbox } from './sandbox.ts';
 
@@ -757,6 +758,28 @@ const javaHurtingFlight = (javaId: string): { readonly inertia: number; readonly
     return { inertia, acceleration };
 };
 
+/** Every number a Java class's constructors push, which a firework rocket draws its lifetime with. */
+const constructorNumbersOf = (javaId: string): readonly number[] =>
+    (javaClassChain(javaEntityClassName(javaId))[0]?.methods ?? [])
+        .filter((method) => method.name === '<init>')
+        .flatMap((method) =>
+            javaOperations(method).flatMap((operation) => (operation.kind === 'number' ? [operation.value] : []))
+        );
+
+/** The numbers the firework rocket's Java code holds that its overlay definition copies. */
+const javaRocketNumbers = (): string | undefined => {
+    const id = 'minecraft:firework_rocket';
+    const tick = pushedNumbersOf(id, 'tick');
+    const built = constructorNumbersOf(id);
+    const blast = pushedNumbersOf(id, 'dealExplosionDamage');
+    const missing = [
+        ...[1.15, 0.04].filter((value) => !tick.includes(value)).map((value) => `tick's ${value}`),
+        ...[0.002297, 0.05, 10, 6, 7].filter((value) => !built.includes(value)).map((value) => `<init>'s ${value}`),
+        ...[5, 2, 25].filter((value) => !blast.includes(value)).map((value) => `dealExplosionDamage's ${value}`)
+    ];
+    return missing.length === 0 ? undefined : `Java's FireworkRocketEntity no longer pushes ${missing.join(', ')}`;
+};
+
 /** The scenarios for what a projectile does when it hits. */
 export const projectileHitScenarios: readonly BehaviorScenario<EntitySubject>[] = [
     {
@@ -852,6 +875,61 @@ export const projectileHitScenarios: readonly BehaviorScenario<EntitySubject>[] 
                     ? []
                     : [`with every draw ${draw} it hatches ${chickens}, where Java hatches ${java}`];
             });
+            return differences.length === 0 ? undefined : differences.join('; ');
+        }
+    },
+    {
+        name: 'firework-rocket',
+        java: 'A firework rocket flies 10 ticks a stage of flight and one more, plus nextInt(6) + nextInt(7), climbs 0.04 a tick faster and speeds up 1.15 times sideways, and explodes for 5 + 2 an explosion, scaled by sqrt((5 - distance) / 5) at what it can see within 5 blocks.',
+        reference: 'Java FireworkRocketEntity.<init>, tick and dealExplosionDamage, read from the pinned jar',
+        subjects: () => ['minecraft:firework_rocket'].flatMap((javaId) => mappedEntity(javaId) ?? []),
+        idOf: (subject) => subject.javaId,
+        aspects: () => ['jsprismarine:fireworks_rocket'],
+        run: (subject) => {
+            const java = javaRocketNumbers();
+            if (java !== undefined) return java;
+            const { runtime } = hitStage();
+            const differences: string[] = [];
+
+            // Every draw one half: no drift, and three extra ticks from each of Java's two draws.
+            drawAlways(0.5);
+            const origin = nextOrigin();
+            clearAround(origin);
+            const climbing = runtime.fireworkRockets.launch(
+                { ...origin, y: origin.y + 4 },
+                { fireworks: { flight_duration: 1 } }
+            );
+            if (climbing === undefined) return `the server does not launch ${subject.bedrock}`;
+            const lifetime = climbing.instance.componentState.get(rocketState)?.lifetime;
+            if (lifetime !== 10 * 2 + 3 + 3) differences.push(`a one-stage rocket flies ${lifetime} ticks, Java 26`);
+            tickStage();
+            const climb = climbing.body.velocity.y;
+            if (Math.abs(climb - (0.05 + 0.04)) > 1e-9)
+                differences.push(`after a tick it climbs ${climb.toFixed(4)} a tick, Java 0.0900`);
+            runtime.remove(climbing.id, 'probe');
+
+            // A still rocket with one explosion, two blocks from a cow, that explodes on its first tick.
+            const target = runtime.spawn('minecraft:cow', origin);
+            if (target === undefined) return 'the server does not spawn a cow';
+            const health = target.instance.attributes.get('health')?.current ?? 0;
+            const bursting = runtime.fireworkRockets.launch(
+                { x: origin.x + 2, y: origin.y, z: origin.z },
+                {
+                    fireworks: { flight_duration: 1, explosions: [{ shape: 'small_ball', colors: [0xffffff] }] },
+                    shotAtAngle: true,
+                    velocity: { x: 0, y: 0, z: 0 }
+                }
+            );
+            if (bursting === undefined) return `the server does not launch ${subject.bedrock}`;
+            bursting.instance.componentState.set(rocketState, { life: 0, lifetime: 0, shotAtAngle: true });
+            tickStage();
+            const taken = health - (target.instance.attributes.get('health')?.current ?? 0);
+            const expected = Math.fround(7 * Math.fround(Math.sqrt((5 - 2) / 5)));
+            if (Math.abs(taken - expected) > 1e-5)
+                differences.push(
+                    `its blast takes ${taken.toFixed(3)} from a cow two blocks off, Java ${expected.toFixed(3)}`
+                );
+            runtime.remove(target.id, 'probe');
             return differences.length === 0 ? undefined : differences.join('; ');
         }
     }

@@ -18,6 +18,7 @@ import {
 } from '@jsprismarine/prismarine/crafting/recipeBook';
 import HumanInventory from '@jsprismarine/prismarine/inventory/HumanInventory';
 import { Item } from '@jsprismarine/prismarine/item/Item';
+import { canGlide, canStartGliding } from '@jsprismarine/prismarine/entity/gliding';
 import { DamageCause } from '@jsprismarine/prismarine/entity/DamageCause';
 import type PlayerSession from '@jsprismarine/prismarine/player/PlayerSession';
 import type { Server } from '@jsprismarine/prismarine';
@@ -279,6 +280,56 @@ const fallDamageScenario: BehaviorScenario<GameplaySubject> = {
                 return `a ${blocks}-block fall${boost === undefined ? '' : ` with Jump Boost ${boost.amplifier + 1}`} costs ${paid}, Java ${java}`;
         }
         return undefined;
+    }
+};
+
+const elytraFlightScenario: BehaviorScenario<GameplaySubject> = {
+    name: 'elytra-glide',
+    java: 'A player starts gliding only off the ground, out of water and lava, riding nothing, without Levitation and wearing a glider in the slot it equips to that one more use would not break, and stops once it lands, rides, levitates or loses its glider; water and lava stop only the start.',
+    reference:
+        'Java Player.tryToStartFallFlying, LivingEntity.canGlide, LivingEntity.canGlideUsing and LivingEntity.updateFallFlying',
+    subjects: () => [subject('mechanic', 'elytra-flight')],
+    idOf: (entry) => entry.id,
+    aspects: () => ['behavior'],
+    run: () => {
+        // What Java's checks read, so a release that adds a check fails here.
+        const living = pinnedJavaClass('net/minecraft/world/entity/LivingEntity');
+        const player = pinnedJavaClass('net/minecraft/world/entity/player/Player');
+        const callsOf = (methods: typeof living, name: string): readonly string[] =>
+            methods.find((method) => method.name === name)?.calls ?? [];
+        const reads = [
+            ...callsOf(player, 'tryToStartFallFlying'),
+            ...callsOf(living, 'canGlide'),
+            ...callsOf(living, 'canGlideUsing')
+        ];
+        const known = ['.isInLiquid', '.onGround', '.isPassenger', '.hasEffect', '.nextDamageWillBreak'];
+        const missing = known.filter((call) => !reads.some((read) => read.endsWith(call)));
+        if (missing.length > 0) return `Java's glide checks no longer call ${missing.join(', ')}`;
+
+        const content = serverContent();
+        const elytra = new Item({ name: 'minecraft:elytra', content });
+        const worn = (stack: Item | null, slot: 'chest' | 'head' = 'chest') => ({
+            onGround: false,
+            riding: false,
+            levitating: false,
+            inLiquid: false,
+            equipment: (at: string) => (at === slot ? stack : null)
+        });
+        if (!canStartGliding(worn(elytra))) return 'a player in the air with an elytra on cannot glide';
+        const refused: readonly (readonly [string, Parameters<typeof canStartGliding>[0]])[] = [
+            ['on the ground', { ...worn(elytra), onGround: true }],
+            ['in water', { ...worn(elytra), inLiquid: true }],
+            ['riding', { ...worn(elytra), riding: true }],
+            ['under Levitation', { ...worn(elytra), levitating: true }],
+            ['with the elytra on its head', worn(elytra, 'head')],
+            ['with an elytra one use from breaking', worn(elytra.withDurability(1))],
+            ['with nothing on', worn(null)]
+        ];
+        const glides = refused.filter(([, body]) => canStartGliding(body)).map(([how]) => how);
+        if (glides.length > 0) return `a player glides ${glides.join(', ')}, where Java's falls`;
+        return canGlide({ ...worn(elytra), onGround: true })
+            ? 'a gliding player keeps gliding once it lands'
+            : undefined;
     }
 };
 
@@ -2538,6 +2589,7 @@ describeFamily(
                 scenarioGroup([explorationMapScenario]),
                 scenarioGroup([mapScenario]),
                 scenarioGroup([fallDamageScenario]),
+                scenarioGroup([elytraFlightScenario]),
                 scenarioGroup([drowningScenario]),
                 scenarioGroup([burningScenario]),
                 scenarioGroup(effectScenarios),

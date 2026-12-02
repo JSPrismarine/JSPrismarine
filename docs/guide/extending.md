@@ -372,7 +372,7 @@ server, so it lists the built-in editions alone.
 
 ### Entry points
 
-The package publishes <!-- fact:prismarine.entryPoints.count -->326<!-- /fact --> entry points, and
+The package publishes <!-- fact:prismarine.entryPoints.count -->328<!-- /fact --> entry points, and
 each one is the module that defines what it exports. The root exports `Server` and nothing else.
 Import every other symbol from its own module, such as `Config` from
 `@jsprismarine/prismarine/config/Config`. Each event class and `PlayerSession` is the default
@@ -613,6 +613,7 @@ export of its module. A path that is not in this list does not resolve:
 @jsprismarine/prismarine/entity/data/droppedItems
 @jsprismarine/prismarine/entity/data/evokerFangs
 @jsprismarine/prismarine/entity/data/experienceOrbs
+@jsprismarine/prismarine/entity/data/fireworkRockets
 @jsprismarine/prismarine/entity/data/eyeOfEnderSignals
 @jsprismarine/prismarine/entity/data/hangingEntities
 @jsprismarine/prismarine/entity/data/ominousItemSpawner
@@ -685,6 +686,7 @@ export of its module. A path that is not in this list does not resolve:
 @jsprismarine/prismarine/command/host/support
 @jsprismarine/prismarine/editions/bedrock/LoginIdentity
 @jsprismarine/prismarine/entity/equipment
+@jsprismarine/prismarine/entity/gliding
 @jsprismarine/prismarine/entity/data/observedCollections
 @jsprismarine/prismarine/entity/data/damageLog
 @jsprismarine/prismarine/player/context/HandlerContext
