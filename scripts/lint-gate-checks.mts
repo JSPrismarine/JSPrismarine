@@ -94,6 +94,9 @@ export const CHECK_INPUTS: Readonly<Record<string, (change: ChangedPath) => bool
         under('.vscode/launch.json', 'scripts/script-debug-server.mts')(path),
     'lint:workflow-env': ({ path }) =>
         /^\.github\/(?:workflows|common)\/.*\.ya?ml$/.test(path) || path === 'scripts/check-workflow-env.mts',
+    'lint:addon-versions': ({ path }) =>
+        path.startsWith('addons/') ||
+        under('scripts/check-addon-versions.mts', 'packages/addon-tools/src/compile.ts')(path),
     // Root scripts import package source, so any code change can break their typecheck.
     'typecheck:scripts': ({ path }) => CODE.test(path) || path === 'tsconfig.scripts.json',
     // Typechecks the packages the uncommitted changes touch, tests included, through turbo's

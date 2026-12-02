@@ -24,7 +24,9 @@ addon on a pull request that changes one, and on `master` attaches each new vers
 
 To release a change to an addon, raise the version in its `manifest.json` header and in each of its
 modules. A published version never changes, so the build fails for a changed addon whose version
-is already on the release.
+is already on the release. `pnpm run lint:addon-versions` catches it before a push: it fails when a
+change reaches an addon's pack or listing, its README and sources included, and the header version
+is the same as at the merge base with `master`.
 
 Build them locally from the repository root:
 

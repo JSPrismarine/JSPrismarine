@@ -76,7 +76,7 @@ const git = (root: string, args: readonly string[]): string | undefined => {
 const nul = (output: string): string[] => output.split('\0').filter((entry) => entry !== '');
 
 /** The commit this branch left the default branch at, or `undefined` when none is found. */
-const mergeBase = (root: string): string | undefined => {
+export const mergeBase = (root: string): string | undefined => {
     const remoteHead = git(root, ['symbolic-ref', '--quiet', '--short', 'refs/remotes/origin/HEAD'])?.trim();
     for (const ref of [remoteHead, 'origin/master', 'master']) {
         if (!ref) continue;
