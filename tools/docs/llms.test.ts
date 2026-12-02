@@ -314,6 +314,18 @@ describe('llmsIndex', () => {
         ]);
     });
 
+    it("lists a page's data files right after the page, and nowhere else", () => {
+        const data = { title: 'Figures as CSV', link: '/figures.csv', note: 'Every figure.' };
+        const index = llmsIndex({ ...source(), dataFiles: (page) => (page === 'guide/running.md' ? [data] : []) });
+        const links = index.sections.flatMap((section) => section.links);
+        const running = links.findIndex(({ page }) => page === 'guide/running.md');
+        expect(links[running + 1]).toEqual(data);
+        expect(links.filter(({ link }) => link === data.link)).toHaveLength(1);
+        expect(llmsText(index, { siteUrl: 'https://example.test/', markdownPages: new Set() })).toContain(
+            '- [Figures as CSV](https://example.test/figures.csv): Every figure.'
+        );
+    });
+
     it("links the API reference's own index, titled and described by the reference's page", () => {
         const optional = llmsIndex(source()).sections.at(-1);
         expect(optional?.links[0]).toEqual({

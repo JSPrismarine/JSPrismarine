@@ -1,5 +1,8 @@
 <script setup lang="ts">
+import { withBase } from 'vitepress';
 import { computed, onMounted, ref, watch } from 'vue';
+
+import { exportRows, toCsv } from '../../../../server-benchmark/src/export.mts';
 
 import type { HistoryChart, HistorySeries } from '../../../../server-benchmark/src/history.mts';
 import type { RunResult, ScenarioId, ServerId, Transport } from '../../../../server-benchmark/src/results.mts';
@@ -8,6 +11,9 @@ import { SERVER_IDS, jspBuild } from '../../../../server-benchmark/src/results.m
 import { BASELINE, METRICS, baselinesOf } from '../../../../server-benchmark/src/summary.mts';
 import type { BenchmarkPageData } from '../../benchmarks.data.mts';
 import BenchmarkHistoryChart from './BenchmarkHistoryChart.vue';
+import { BENCHMARK_FILES, GROUPS, GROUP_ORDER, METRIC_ORDER, METRIC_TEXT, SCENARIO_TITLE } from './benchmarkCopy.ts';
+import BrandButton from './components/BrandButton.vue';
+import type { GroupId } from './benchmarkCopy.ts';
 import type { ChartLine, ChartRule } from './BenchmarkHistoryChart.vue';
 
 /**
@@ -47,148 +53,27 @@ const quietTest = computed(() => {
 /** How long the bots played, from the first scenario, or 0 for a file from before the play phase. */
 const playMs = computed(() => results.value?.scenarios[0]?.playMs ?? 0);
 
-/** Who a group of figures answers for. */
-type GroupId = 'play' | 'host' | 'deep';
-
-interface GroupCopy {
-    readonly title: string;
-    readonly intro: string;
-}
-
-const GROUPS: Record<GroupId, GroupCopy> = {
-    play: {
-        title: 'Playing',
-        intro: 'What a player notices: how soon they can join, how quickly new terrain shows up, and how much data their connection carries.'
-    },
-    host: {
-        title: 'Hosting',
-        intro: 'What a server costs to run: processor time with players on it and with players standing still, memory, and the work it takes to start.'
-    },
-    deep: {
-        title: 'Under the hood',
-        intro: 'Synthetic figures from the terrain delivery test. They explain the figures above, and the chunk counts check that each server did the same work.'
-    }
-};
-const GROUP_ORDER: readonly GroupId[] = ['play', 'host', 'deep'];
-
-interface MetricCopy {
-    readonly group: GroupId;
-    readonly label: string;
-    /** The question the figure answers, in a reader's words. */
-    readonly question: string;
-    /** One or two sentences on what was measured. */
-    readonly explain: string;
-    readonly format: (value: number) => string;
-}
-
 const bytes = (value: number) =>
     value >= 1024 ? `${number(1).format(value / 1024)} KiB` : `${number(0).format(value)} B`;
 const percent = (value: number) => `${number(value < 10 ? 1 : 0).format(value)}%`;
 const mib = (value: number) =>
     value >= 1024 ? `${number(2).format(value / 1024)} GiB` : `${number(0).format(value)} MiB`;
 
-/** Every figure in reading order within its group. */
-const METRIC_COPY: Record<MetricId, MetricCopy> = {
-    startupSeconds: {
-        group: 'play',
-        label: 'Time to first join',
-        question: 'How soon after starting can the first player stand in the world?',
-        explain:
-            'From starting the process to the first bot standing in the world, its login included. Wall clock, so it moves with the machine.',
-        format: (value) => `${number(1).format(value)} s`
-    },
-    travelSeconds: {
-        group: 'play',
-        label: 'Time to load new terrain',
-        question: 'How long does terrain take to arrive when players travel?',
-        explain:
-            'How long the travel phase took, every bot teleported outward step after step. It includes the same quiet wait after every step on each server, so read it as a comparison, not as seconds a player waits.',
-        format: (value) => `${number(1).format(value)} s`
-    },
-    playKiBPerPlayerSecond: {
-        group: 'play',
-        label: 'Download per player',
-        question: 'How much data does each player receive while playing?',
-        explain:
-            'What the bots received while they walked, looked around and broke blocks, divided by the bots and the seconds they played. It counts every packet after the server’s own compression.',
-        format: (value) => `${number(1).format(value)} KiB/s`
-    },
-    playCpuPercentPerPlayer: {
-        group: 'host',
-        label: 'CPU per player',
-        question: 'How much of a core does each player cost?',
-        explain:
-            'CPU time while the bots played, as a share of one core, divided by the bots. A server also spends some of it with nobody on, so this is the cost of this many players shared out, not a rate to multiply.',
-        format: percent
-    },
-    playCpuPercent: {
-        group: 'host',
-        label: 'CPU while playing',
-        question: 'How busy is the server with everyone playing?',
-        explain:
-            'CPU time during the play phase as a share of one core, while every bot walks, looks around and breaks the block underfoot in an area of the world of its own. Over 100% means more than one core.',
-        format: percent
-    },
-    idleRssMiB: {
-        group: 'host',
-        label: 'Memory with players on',
-        question: 'How much memory does it hold with players connected?',
-        explain: "Resident memory of the server's processes at the end of the idle phase, every bot still connected.",
-        format: mib
-    },
-    peakRssMiB: {
-        group: 'host',
-        label: 'Peak memory',
-        question: 'How much memory does the host need to have free?',
-        explain: 'The largest resident memory of the server and every process it started, sampled throughout the run.',
-        format: mib
-    },
-    idleCpuPercent: {
-        group: 'host',
-        label: 'CPU while players stand still',
-        question: 'What does the server cost when nothing is happening?',
-        explain:
-            'CPU time during the idle phase as a share of one core, while every bot stands still and sends its input each tick.',
-        format: percent
-    },
-    startupCpuSeconds: {
-        group: 'host',
-        label: 'CPU to start',
-        question: 'How much work does starting the server take?',
-        explain: 'CPU time from starting the process until the first bot stood in the world.',
-        format: (value) => `${number(2).format(value)} s`
-    },
-    columnsPerCpuSecond: {
-        group: 'deep',
-        label: 'Chunks per CPU second',
-        question: 'How much terrain does one second of a core deliver?',
-        explain: 'Chunk columns the bots received while traveling, divided by the CPU time the server used meanwhile.',
-        format: (value) => number(value < 10 ? 1 : 0).format(value)
-    },
-    bytesPerColumn: {
-        group: 'deep',
-        label: 'Bytes per chunk',
-        question: 'How large is a chunk on the wire?',
-        explain:
-            "What the bots received while traveling, divided by the chunk columns. It counts every packet in that time, after each server's own compression.",
-        format: bytes
-    },
-    columns: {
-        group: 'deep',
-        label: 'Chunks delivered while traveling',
-        question: 'Did every server send the same terrain?',
-        explain:
-            'Distinct chunk columns the bots received while traveling. The travel figures compare like with like only where these are close.',
-        format: (value) => number(0).format(value)
-    },
-    playColumns: {
-        group: 'deep',
-        label: 'Chunks delivered while playing',
-        question: 'Did the bots see as much of the world on every server?',
-        explain:
-            'Distinct chunk columns the bots received while they walked. The play figures compare like with like only where these are close.',
-        format: (value) => number(0).format(value)
-    }
+/** How the page prints each figure. */
+const FORMAT: Record<MetricId, (value: number) => string> = {
+    startupSeconds: (value) => `${number(1).format(value)} s`,
+    travelSeconds: (value) => `${number(1).format(value)} s`,
+    playKiBPerPlayerSecond: (value) => `${number(1).format(value)} KiB/s`,
+    playCpuPercentPerPlayer: percent,
+    playCpuPercent: percent,
+    idleRssMiB: mib,
+    peakRssMiB: mib,
+    idleCpuPercent: percent,
+    startupCpuSeconds: (value) => `${number(2).format(value)} s`,
+    columnsPerCpuSecond: (value) => number(value < 10 ? 1 : 0).format(value),
+    bytesPerColumn: bytes,
+    columns: (value) => number(0).format(value),
+    playColumns: (value) => number(0).format(value)
 };
 
 const KIND_LABEL: Record<MetricKind, string> = {
@@ -202,12 +87,6 @@ const BETTER_LABEL = {
     lower: 'Lower is better',
     neither: 'Should match'
 } as const;
-
-/** Each scenario as a reader knows it, with how many players it had. */
-const SCENARIO_TITLE: Record<ScenarioId, string> = {
-    flat: 'Flat world',
-    terrain: 'Generated world'
-};
 
 const better = (id: MetricId) => METRICS.find((metric) => metric.id === id)?.better ?? 'lower';
 const kind = (id: MetricId) => METRICS.find((metric) => metric.id === id)?.kind ?? 'count';
@@ -336,9 +215,9 @@ const measured = (id: ScenarioId, server: ServerId, metric: MetricId): MetricSum
  */
 const metricsIn = (id: ScenarioId, groups: readonly GroupId[]): MetricId[] =>
     GROUP_ORDER.filter((entry) => groups.includes(entry)).flatMap((entry) =>
-        (Object.keys(METRIC_COPY) as MetricId[]).filter(
+        METRIC_ORDER.filter(
             (metric) =>
-                METRIC_COPY[metric].group === entry &&
+                METRIC_TEXT[metric].group === entry &&
                 servers.value.some((server) => measured(id, server, metric) !== null)
         )
     );
@@ -391,7 +270,7 @@ const comparisonText = (metric: MetricId, server: ServerId): string | null => {
     const against = shortName(baseline);
     if (compared.verdict === 'same') return `Within 5% of ${against}`;
     // A server that measured zero has no factor to state.
-    if (compared.ratio === 0) return `0, against ${against}'s ${METRIC_COPY[metric].format(compared.ours)}`;
+    if (compared.ratio === 0) return `0, against ${against}'s ${FORMAT[metric](compared.ours)}`;
     return `${factor(compared.ratio)} ${compared.ratio > 1 ? 'more' : 'less'} than ${against}`;
 };
 
@@ -410,9 +289,9 @@ const leader = (metric: MetricId): ServerId | null => {
 };
 
 const laneLabel = (server: ServerId, metric: MetricId, values: MetricSummary) => {
-    const copy = METRIC_COPY[metric];
+    const format = FORMAT[metric];
     if (values.median === null) return `${serverName(server)}: not measured`;
-    return `${serverName(server)}: median ${copy.format(values.median)}, rounds from ${copy.format(values.min ?? 0)} to ${copy.format(values.max ?? 0)}`;
+    return `${serverName(server)}: median ${format(values.median)}, rounds from ${format(values.min ?? 0)} to ${format(values.max ?? 0)}`;
 };
 
 interface ScoreEntry {
@@ -433,8 +312,8 @@ const scorecard = computed(() => {
         if (better(metric) === 'neither') continue;
         const compared = comparison(metric, server, baseline);
         if (compared?.verdict == null) continue;
-        const ours = METRIC_COPY[metric].format(compared.ours);
-        const theirs = METRIC_COPY[metric].format(compared.theirs);
+        const ours = FORMAT[metric](compared.ours);
+        const theirs = FORMAT[metric](compared.theirs);
         const text =
             compared.verdict === 'same'
                 ? `${ours} against ${theirs}`
@@ -445,6 +324,26 @@ const scorecard = computed(() => {
     }
     return { server, baseline, ...card };
 });
+
+/** The rows the reader has in view: the chosen world, servers and figures. */
+const viewRows = computed(() => {
+    if (results.value === null || summary.value === null) return [];
+    const metrics = new Set(metricsIn(scenario.value, activeGroups.value));
+    return exportRows(results.value, summary.value).filter(
+        (row) => row.scenario === scenario.value && shown.value.includes(row.server) && metrics.has(row.metric)
+    );
+});
+
+/** Saves the figures in view as a CSV file, named by the run's date, the world and the figures chosen. */
+const downloadView = () => {
+    const blob = new Blob([toCsv(viewRows.value)], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `jsprismarine-benchmark-${date.value}-${scenario.value}-${group.value}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+};
 
 const rounds = (count: number) => `${count} round${count === 1 ? '' : 's'}`;
 const players = (count: number) => `${count} player${count === 1 ? '' : 's'}`;
@@ -549,7 +448,7 @@ const cpuRules = computed((): ChartRule[] =>
 );
 
 const ratio = (value: number) => `${number(2).format(value)}×`;
-const historyFormat = (chart: HistoryChart) => (chart.view === 'ratio' ? ratio : METRIC_COPY[chart.metric].format);
+const historyFormat = (chart: HistoryChart) => (chart.view === 'ratio' ? ratio : FORMAT[chart.metric]);
 
 /** A series as chart segments, broken where the reference server changed version. */
 const chartLine = (chart: HistoryChart, series: HistorySeries): ChartLine => {
@@ -590,7 +489,7 @@ const panelLabel = (chart: HistoryChart, title: string, series: readonly History
         const last = line.points.at(-1)!;
         return `${serverName(line.server)} from ${format(first.value)} on ${runStamp(first.run)} to ${format(last.value)} on ${runStamp(last.run)}`;
     });
-    return `${METRIC_COPY[chart.metric].label}, ${title}: ${lines.join('; ')}`;
+    return `${METRIC_TEXT[chart.metric].label}, ${title}: ${lines.join('; ')}`;
 };
 
 /**
@@ -816,7 +715,7 @@ const ratioCaption = (metric: MetricId) =>
                     </h3>
                     <ul v-if="scorecard[column].length">
                         <li v-for="entry in scorecard[column]" :key="entry.metric">
-                            <a :href="`#metric-${entry.metric}`">{{ METRIC_COPY[entry.metric].label }}</a>
+                            <a :href="`#metric-${entry.metric}`">{{ METRIC_TEXT[entry.metric].label }}</a>
                             <span>{{ entry.text }}</span>
                         </li>
                     </ul>
@@ -842,8 +741,8 @@ const ratioCaption = (metric: MetricId) =>
                         class="bench-metric"
                     >
                         <header>
-                            <h3>{{ METRIC_COPY[metric].label }}</h3>
-                            <p class="bench-question">{{ METRIC_COPY[metric].question }}</p>
+                            <h3>{{ METRIC_TEXT[metric].label }}</h3>
+                            <p class="bench-question">{{ METRIC_TEXT[metric].question }}</p>
                             <p class="bench-tags">
                                 <span :class="`kind-${kind(metric)}`">{{ KIND_LABEL[kind(metric)] }}</span>
                                 <span>{{ BETTER_LABEL[better(metric)] }}</span>
@@ -859,7 +758,7 @@ const ratioCaption = (metric: MetricId) =>
                                 <template v-if="measured(scenario, server, metric)">
                                     <span class="lane-value">
                                         <b v-if="leader(metric) === server" class="lane-best">Best</b>
-                                        {{ METRIC_COPY[metric].format(measured(scenario, server, metric)!.median!) }}
+                                        {{ FORMAT[metric](measured(scenario, server, metric)!.median!) }}
                                     </span>
                                     <span
                                         class="lane-track"
@@ -893,7 +792,7 @@ const ratioCaption = (metric: MetricId) =>
                                 </span>
                             </li>
                         </ul>
-                        <p class="bench-explain">{{ METRIC_COPY[metric].explain }}</p>
+                        <p class="bench-explain">{{ METRIC_TEXT[metric].explain }}</p>
                     </article>
                 </div>
             </section>
@@ -929,7 +828,7 @@ const ratioCaption = (metric: MetricId) =>
                             </tr>
                             <tr v-for="metric in section.metrics" :id="`metric-${metric}`" :key="metric">
                                 <th scope="row">
-                                    {{ METRIC_COPY[metric].label }}
+                                    {{ METRIC_TEXT[metric].label }}
                                     <small
                                         >{{ KIND_LABEL[kind(metric)] }},
                                         {{ BETTER_LABEL[better(metric)].toLowerCase() }}</small
@@ -943,15 +842,13 @@ const ratioCaption = (metric: MetricId) =>
                                 >
                                     <template v-if="measured(scenario, server, metric)">
                                         <strong>{{
-                                            METRIC_COPY[metric].format(measured(scenario, server, metric)!.median!)
+                                            FORMAT[metric](measured(scenario, server, metric)!.median!)
                                         }}</strong>
                                         <b v-if="leader(metric) === server" class="lane-best">Best</b>
                                         <small
-                                            >{{ METRIC_COPY[metric].format(measured(scenario, server, metric)!.min!) }}
+                                            >{{ FORMAT[metric](measured(scenario, server, metric)!.min!) }}
                                             to
-                                            {{
-                                                METRIC_COPY[metric].format(measured(scenario, server, metric)!.max!)
-                                            }}</small
+                                            {{ FORMAT[metric](measured(scenario, server, metric)!.max!) }}</small
                                         >
                                     </template>
                                     <template v-else>–</template>
@@ -962,6 +859,17 @@ const ratioCaption = (metric: MetricId) =>
                 </table>
             </div>
         </section>
+
+        <aside class="bench-export" aria-label="Download the figures">
+            <BrandButton variant="secondary" @click="downloadView">Download this view as CSV</BrandButton>
+            <p>
+                {{ viewRows.length }} rows: the {{ SCENARIO_TITLE[scenario].toLowerCase() }} with the servers and
+                figures chosen above. Every figure is in
+                <a :href="withBase(BENCHMARK_FILES.csv)" download><code>benchmarks.csv</code></a
+                >, and <a :href="withBase(BENCHMARK_FILES.json)"><code>benchmarks.json</code></a> adds what each figure
+                measures, its unit and the history.
+            </p>
+        </aside>
 
         <section v-if="history" class="bench-history" aria-labelledby="bench-history-title">
             <h2 id="bench-history-title" class="bench-title">History</h2>
@@ -984,7 +892,7 @@ const ratioCaption = (metric: MetricId) =>
                             <span class="bench-select-box">
                                 <select v-model="historyChoice">
                                     <option v-for="chart in historyCharts" :key="chart.metric" :value="chart.metric">
-                                        {{ METRIC_COPY[chart.metric].label }}
+                                        {{ METRIC_TEXT[chart.metric].label }}
                                     </option>
                                 </select>
                             </span>
@@ -1020,7 +928,7 @@ const ratioCaption = (metric: MetricId) =>
                         {{
                             historyChart.view === 'ratio'
                                 ? ratioCaption(historyChart.metric)
-                                : METRIC_COPY[historyChart.metric].explain
+                                : METRIC_TEXT[historyChart.metric].explain
                         }}
                     </p>
                 </article>
@@ -1227,7 +1135,10 @@ const ratioCaption = (metric: MetricId) =>
                         ><code>{{ props.data?.file }}</code></a
                     >. The harness is
                     <a :href="`${repository}/tree/master/tools/server-benchmark`"><code>tools/server-benchmark</code></a
-                    >, and this file came from:
+                    >. The figures, ready for a spreadsheet or a script, are
+                    <a :href="withBase(BENCHMARK_FILES.csv)" download><code>benchmarks.csv</code></a> and
+                    <a :href="withBase(BENCHMARK_FILES.json)"><code>benchmarks.json</code></a
+                    >. This file came from:
                 </p>
                 <pre class="bench-command"><code>{{ results.command }}</code></pre>
                 <div class="bench-table-scroll">
@@ -1976,6 +1887,27 @@ html.dark .bench {
 .bench-key {
     margin: 6px 0 0;
     font-size: 14px;
+    color: var(--vp-c-text-2);
+}
+
+/* The export strip: a control to save what is in view, beside the links to every figure. */
+.bench-export {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px 20px;
+    align-items: center;
+    padding: 16px 18px;
+    margin-top: 8px;
+    border: 2px solid var(--vp-c-divider);
+    border-radius: var(--jsp-radius-panel);
+}
+
+.bench-export p {
+    flex: 1 1 320px;
+    max-width: 72ch;
+    margin: 0;
+    font-size: 14px;
+    line-height: 1.5;
     color: var(--vp-c-text-2);
 }
 
