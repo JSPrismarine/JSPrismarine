@@ -12,6 +12,7 @@
  */
 import type { BlockEntityRequest, BlockState, HeightmapType } from '@jsprismarine/features';
 import type { BedrockBlockState, BoundingBox, JigsawJunction, RandomSource } from '@jsprismarine/structures';
+import type { PlacedFeatureReference } from '@jsprismarine/structures/jigsaw';
 
 import type { StructureTemplateStore } from './javaStructureTemplatePiece';
 import { PrismarineGenerationErrors } from '@jsprismarine/errors/prismarine/generation';
@@ -112,7 +113,7 @@ export interface StructureWriter {
      *
      * @returns Whether the feature placed anything.
      */
-    placeFeature?(feature: string, x: number, y: number, z: number): boolean;
+    placeFeature?(feature: PlacedFeatureReference, x: number, y: number, z: number): boolean;
 }
 
 /** One part of a structure: a box and the blocks it writes inside it. */

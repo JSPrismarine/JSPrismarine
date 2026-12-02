@@ -21,6 +21,11 @@
                 "import": "./dist/javaTemplate.js",
                 "module": "./dist/javaTemplate.js"
             },
+            "./jigsaw": {
+                "types": "./dist/jigsaw.d.ts",
+                "import": "./dist/jigsaw.js",
+                "module": "./dist/jigsaw.js"
+            },
             "./package.json": "./package.json"
         }
     },
@@ -44,6 +49,10 @@
         "./javaTemplate": {
             "jsprismarine:dist": "./dist/javaTemplate.js",
             "default": "./src/javaTemplate.ts"
+        },
+        "./jigsaw": {
+            "jsprismarine:dist": "./dist/jigsaw.js",
+            "default": "./src/jigsaw.ts"
         },
         "./package.json": "./package.json"
     },

@@ -138,6 +138,7 @@ import { asStructureRandom } from './javaStructureRandom';
 import { settleShapes } from './javaShapeUpdates';
 import { chunkWriteBox, createRegionStructureWriter } from './javaStructureRegion';
 import { createTagExpander } from './javaStructurePlacement';
+import type { PlacedFeatureReference } from '@jsprismarine/structures/jigsaw';
 import type {
     StructureBuilder,
     StructureStart,
@@ -615,7 +616,7 @@ interface SeededPipeline {
      * Any placed feature by identifier, including one no biome lists, which is what a jigsaw
      * feature element names. Undefined for an identifier this server cannot build.
      */
-    readonly placedFeature: (identifier: string) => PlacedFeature | undefined;
+    readonly placedFeature: (reference: PlacedFeatureReference) => PlacedFeature | undefined;
     /** What each biome contributes to a chunk it touches. */
     readonly biomeDecoration: ReadonlyMap<string, BiomeDecoration>;
     /** The structure starts this world has, or undefined when structures are turned off. */
@@ -3972,7 +3973,7 @@ export class DataDrivenGenerator implements Generator {
     private buildDecorationPlan(biomeSource: BiomeSource): {
         readonly featuresByStep: readonly StepFeatures[];
         readonly biomeDecoration: ReadonlyMap<string, BiomeDecoration>;
-        readonly placedFeature: (identifier: string) => PlacedFeature | undefined;
+        readonly placedFeature: (reference: PlacedFeatureReference) => PlacedFeature | undefined;
     } {
         const registries = this.options.registries;
         const loader = new FeatureLoader(
@@ -4020,18 +4021,24 @@ export class DataDrivenGenerator implements Generator {
             biomeDecoration.set(biome, { lists, indicesByStep });
         }
 
-        const loaded = new Map<string, PlacedFeature | undefined>();
-        const placedFeature = (identifier: string): PlacedFeature | undefined => {
-            if (loaded.has(identifier)) return loaded.get(identifier);
-            let feature: PlacedFeature | undefined;
+        /** Reads a placed feature; one this server cannot build places nothing, as in a biome's list. */
+        const load = (reference: PlacedFeatureReference): PlacedFeature | undefined => {
             try {
-                feature = loader.placedFeatureById(identifier);
+                return loader.placedFeature(reference, 'template_pool feature');
             } catch {
-                // As for a biome's list: a feature this server cannot build places nothing.
-                feature = undefined;
+                return undefined;
             }
-            loaded.set(identifier, feature);
-            return feature;
+        };
+        const loaded = new Map<string, PlacedFeature | undefined>();
+        const inline = new WeakMap<object, PlacedFeature | undefined>();
+        /** A placed feature named by identifier, or written inline in a template pool. */
+        const placedFeature = (reference: PlacedFeatureReference): PlacedFeature | undefined => {
+            if (typeof reference === 'string') {
+                if (!loaded.has(reference)) loaded.set(reference, load(reference));
+                return loaded.get(reference);
+            }
+            if (!inline.has(reference)) inline.set(reference, load(reference));
+            return inline.get(reference);
         };
 
         return { featuresByStep, biomeDecoration, placedFeature };

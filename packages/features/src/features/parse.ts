@@ -119,6 +119,14 @@ export class FeatureLoader {
         return parsed;
     }
 
+    /**
+     * Reads a placed feature named by identifier or written inline, Java's
+     * `Holder<PlacedFeature>`.
+     */
+    public placedFeature(source: unknown, path = 'placed_feature'): PlacedFeature {
+        return this.readPlacedFeature(source, path);
+    }
+
     /** Reads an inline or referenced configured feature document. */
     public readFeature(source: unknown, path: string): ConfiguredFeature {
         if (typeof source === 'string') return this.feature(source);

@@ -22,8 +22,9 @@ const writerPlacing = (placing: (feature: string) => boolean, asked: string[]): 
     heightAt: () => 64,
     hasTag: () => false,
     placeFeature: (feature) => {
-        asked.push(feature);
-        return placing(feature);
+        const name = typeof feature === 'string' ? feature : JSON.stringify(feature);
+        asked.push(name);
+        return placing(name);
     }
 });
 

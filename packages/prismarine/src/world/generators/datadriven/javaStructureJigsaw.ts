@@ -17,7 +17,9 @@ import type {
     Rotation,
     TemplatePosition
 } from '@jsprismarine/structures';
-import { createLegacyRandom, parsePoolAliases, poolElementCorner, startJigsaw } from '@jsprismarine/structures';
+import { createLegacyRandom, parsePoolAliases, startJigsaw } from '@jsprismarine/structures';
+import type { PlacedFeatureReference } from '@jsprismarine/structures/jigsaw';
+import { elementWaterlogs, poolElementCorner } from '@jsprismarine/structures/jigsaw';
 
 import { sampleStructureHeight } from './javaStructureHeight';
 import type { StructureBuildContext, StructureBuilder, StructureLayout } from './javaStructureStarts';
@@ -148,7 +150,7 @@ export class FeaturePiece implements StructurePiece {
     public readonly junctions: readonly JigsawJunction[] | undefined;
 
     public constructor(
-        public readonly feature: string,
+        public readonly feature: PlacedFeatureReference,
         public readonly position: readonly [number, number, number],
         options: {
             readonly groundLevelDelta: number;
@@ -351,9 +353,9 @@ const templatePieceOf = (
         // air inside a village house leaves the ground under it alone instead of punching a hole
         // in the hillside the house is bearded into.
         overwrite: element.type !== 'minecraft:legacy_single_pool_element',
-        // Java's `JigsawStructure.liquidSettings`, which the trial chambers set to keep their
-        // blocks dry; every other jigsaw structure takes in the water it is built into.
-        waterlogging: context.definition.liquid_settings !== 'ignore_waterlogging',
+        // The element's own override, else `JigsawStructure.liquidSettings`, which the trial
+        // chambers set to keep their blocks dry.
+        waterlogging: elementWaterlogs(element, context.definition.liquid_settings),
         ...(element.processors === undefined ? {} : { processors: element.processors satisfies ProcessorsReference })
     });
 
