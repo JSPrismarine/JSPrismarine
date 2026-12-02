@@ -11,6 +11,12 @@
  * the same index a zombie rides a chicken through.
  */
 
+/** The bit of a boat's logged `paddles` field its left paddle rows on. */
+export const PADDLE_LEFT = 1;
+
+/** The bit of a boat's logged `paddles` field its right paddle rows on. */
+export const PADDLE_RIGHT = 2;
+
 /** Every rider and vehicle of one dimension. */
 export class RideIndex {
     /** The vehicle each rider is on. */

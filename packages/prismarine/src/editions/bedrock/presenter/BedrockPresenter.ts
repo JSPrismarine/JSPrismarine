@@ -64,6 +64,7 @@ import SetSpawnPositionPacket, {
     SpawnPositionType
 } from '@jsprismarine/protocol/bedrock/packet/SetSpawnPositionPacket';
 import MovePlayerPacket from '@jsprismarine/protocol/bedrock/packet/MovePlayerPacket';
+import MoveActorAbsolutePacket from '@jsprismarine/protocol/bedrock/packet/MoveActorAbsolutePacket';
 import RemoveActorPacket from '@jsprismarine/protocol/bedrock/packet/RemoveActorPacket';
 import SetActorLinkPacket from '@jsprismarine/protocol/bedrock/packet/SetActorLinkPacket';
 import SetDefaultGameTypePacket from '@jsprismarine/protocol/bedrock/packet/SetDefaultGameTypePacket';
@@ -120,7 +121,8 @@ import type {
     ShownWorldChange,
     ShownWorldSpawn,
     WorldChangeShown,
-    StackAnswers
+    StackAnswers,
+    ShownVehiclePose
 } from '../../../player/presenter/SessionPresenter';
 
 /**
@@ -817,6 +819,21 @@ export class BedrockPresenter implements SessionPresenter {
                 return this.connection.sendDataPacket(packet);
             })
         );
+    }
+
+    /**
+     * Sends `MoveActorAbsolute` for the vehicle, flagged to snap the actor the client moves itself
+     * to where the server holds it.
+     */
+    public async showVehiclePosition(vehicle: bigint, { position, yaw, pitch }: ShownVehiclePose): Promise<void> {
+        const packet = new MoveActorAbsolutePacket();
+        packet.runtimeEntityId = vehicle;
+        packet.flags = MoveActorAbsolutePacket.FLAG_TELEPORT | MoveActorAbsolutePacket.FLAG_FORCE_MOVE_LOCAL_ENTITY;
+        packet.position = new Vector3(position.x, position.y, position.z);
+        packet.pitch = pitch;
+        packet.yaw = yaw;
+        packet.headYaw = yaw;
+        await this.connection.sendDataPacket(packet);
     }
 
     /** Sends nothing: a Bedrock client's moves go in the replicator's shared batches. */

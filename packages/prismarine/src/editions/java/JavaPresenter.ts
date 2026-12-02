@@ -83,6 +83,7 @@ import {
     ResetScore,
     RemoveEntities,
     SetPassengers,
+    MoveVehicleClientbound,
     RotateHead,
     EntityEvent,
     JavaEntityEvent,
@@ -186,7 +187,8 @@ import type {
     ShownWorldChange,
     ShownWorldSpawn,
     WorldChangeShown,
-    StackAnswers
+    StackAnswers,
+    ShownVehiclePose
 } from '../../player/presenter/SessionPresenter';
 import type { ShownEntity, ShownProfile } from '../../world/ShownActor';
 import type { ChunkWire } from '../../player/ChunkView';
@@ -1461,6 +1463,11 @@ export class JavaPresenter implements SessionPresenter {
      */
     public async showRiders(vehicle: bigint, riders: readonly bigint[]): Promise<void> {
         this.send(SetPassengers, { vehicle: Number(vehicle), passengers: riders.map(Number) });
+    }
+
+    /** Sends `Move Vehicle`, which puts the client's vehicle where the server holds it. */
+    public async showVehiclePosition(_vehicle: bigint, { position, yaw, pitch }: ShownVehiclePose): Promise<void> {
+        this.send(MoveVehicleClientbound, { ...position, yaw, pitch });
     }
 
     /** Sends each move as `Teleport Entity` and the head's facing; a player's eyes become its feet. */

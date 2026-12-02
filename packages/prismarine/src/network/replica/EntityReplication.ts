@@ -80,7 +80,9 @@ const UNSHOWN_FIELDS: ReadonlySet<string> = new Set([
     ...POSE_FIELDS,
     'velocity',
     'statusEffectClock',
-    'condition:on_ground'
+    'condition:on_ground',
+    'steeredBy',
+    'paddles'
 ]);
 
 /** What a dropped stack's metadata projects to: nothing beyond its box. */

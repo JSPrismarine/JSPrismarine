@@ -87,7 +87,9 @@ const BODY_FIELDS: { readonly [K in keyof LoggedBodyState]: (value: PlainData) =
     projectileStuck: booleanField('projectileStuck'),
     teleports: numberField('teleports'),
     inventorySize: numberField('inventorySize'),
-    seat: (value) => (value === null ? undefined : riderSeatIn(value))
+    seat: (value) => (value === null ? undefined : riderSeatIn(value)),
+    paddles: numberField('paddles'),
+    steeredBy: optionalNumberField('steeredBy')
 };
 
 /** Whether a logged field name is one of the body's {@link LoggedBodyState} fields. */

@@ -114,6 +114,9 @@ export const rejectionReason = (input: ReturnType<typeof playerAuthInputFromProt
     return null;
 };
 
+/** The paddles each player last held down, as bits: 1 the left, 2 the right. */
+const rowing = new WeakMap<object, number>();
+
 /**
  * Where the player is and what they pressed, every tick.
  *
@@ -194,6 +197,15 @@ export default class PlayerAuthInputHandler implements InputLaneHandler<PlayerAu
             jump: input.inputData.has(PlayerAuthInputData.JUMP_DOWN),
             sneak: input.inputData.has(PlayerAuthInputData.SNEAK_DOWN)
         });
+
+        // The paddles a rower holds down, each time they change.
+        const left = input.inputData.has(PlayerAuthInputData.PADDLING_LEFT);
+        const right = input.inputData.has(PlayerAuthInputData.PADDLING_RIGHT);
+        const paddles = (left ? 1 : 0) | (right ? 2 : 0);
+        if ((rowing.get(session) ?? 0) !== paddles) {
+            rowing.set(session, paddles);
+            run({ kind: 'paddleBoat', left, right });
+        }
 
         for (const [flag, action] of FLAG_ACTIONS) {
             const intent = MOVEMENT_INTENTS_OF.get(action);

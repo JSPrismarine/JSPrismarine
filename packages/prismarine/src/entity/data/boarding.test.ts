@@ -25,7 +25,8 @@ const fixtureOf = (): EntityFixture =>
         new TestEntityWorld({
             players: [
                 { id: PLAYER, identifier: 'minecraft:player', position: { ...GROUND, x: GROUND.x + 1 } },
-                { id: OTHER_PLAYER, identifier: 'minecraft:player', position: { ...GROUND, x: GROUND.x - 1 } }
+                { id: OTHER_PLAYER, identifier: 'minecraft:player', position: { ...GROUND, x: GROUND.x - 1 } },
+                { id: 9003, identifier: 'minecraft:player', position: { ...GROUND, z: GROUND.z + 1 } }
             ]
         }),
         {},
@@ -246,5 +247,55 @@ describe('escapeVector', () => {
         const diagonal = escapeVector(2, 1, 45);
         expect(Math.abs(diagonal.x)).toBeCloseTo(1.500005);
         expect(Math.abs(diagonal.z)).toBeCloseTo(1.500005);
+    });
+});
+
+describe('a vehicle a player steers', () => {
+    it('is steered by a player in the front seat of a boat, and by nobody in a minecart', () => {
+        const fixture = fixtureOf();
+        const boat = spawned(fixture, 'minecraft:boat');
+        const cart = spawned(fixture, 'minecraft:minecart');
+        fixture.runtime.boardByClick(boat.id, PLAYER, false);
+        fixture.runtime.boardByClick(boat.id, OTHER_PLAYER, false);
+        fixture.runtime.boardByClick(cart.id, 9003, false);
+
+        expect(fixture.runtime.controllingPlayerOf(boat)).toBe(PLAYER);
+        expect(fixture.runtime.controllingPlayerOf(cart)).toBeUndefined();
+    });
+
+    it('goes where its client moves it, logs who steers it, and is put back after a jump of over ten blocks', () => {
+        const fixture = fixtureOf();
+        const boat = spawned(fixture, 'minecraft:boat');
+        fixture.runtime.boardByClick(boat.id, PLAYER, false);
+        fixture.runtime.tick(0);
+        expect(boat.body.steeredBy).toBe(PLAYER);
+
+        const ahead = { x: GROUND.x + 3, y: GROUND.y, z: GROUND.z };
+        expect(
+            fixture.runtime.moveControlledVehicle(PLAYER, { position: ahead, yaw: 45, pitch: 0, onGround: true })
+        ).toBe('moved');
+        expect(boat.position).toEqual(ahead);
+        expect(boat.body.yaw).toBe(45);
+
+        const far = { x: GROUND.x + 30, y: GROUND.y, z: GROUND.z };
+        expect(fixture.runtime.moveControlledVehicle(PLAYER, { position: far, yaw: 0, pitch: 0, onGround: true })).toBe(
+            'refused'
+        );
+        expect(boat.position).toEqual(ahead);
+        expect(
+            fixture.runtime.moveControlledVehicle(OTHER_PLAYER, { position: ahead, yaw: 0, pitch: 0, onGround: true })
+        ).toBe('none');
+    });
+
+    it('rows with the paddles its steering player holds', () => {
+        const fixture = fixtureOf();
+        const boat = spawned(fixture, 'minecraft:boat');
+        fixture.runtime.boardByClick(boat.id, PLAYER, false);
+        fixture.runtime.boardByClick(boat.id, OTHER_PLAYER, false);
+
+        expect(fixture.runtime.paddle(PLAYER, true, false)).toBe(true);
+        expect(boat.body.paddles).toBe(1);
+        expect(fixture.runtime.paddle(OTHER_PLAYER, false, true)).toBe(false);
+        expect(boat.body.paddles).toBe(1);
     });
 });

@@ -313,7 +313,7 @@ import type { EntityItemInteraction } from './itemInteraction';
 import { JAVA_POI_TYPES, PointsOfInterest } from './poi';
 import { ItemSteering } from './itemSteering';
 import { changeVillagerProfession, villagerProfessionOf } from './villagerProfession';
-import { RideIndex } from './riding';
+import { PADDLE_LEFT, PADDLE_RIGHT, RideIndex } from './riding';
 import { clickRefusal, rideableOf, riderSeatOf, sameSeat, seatRefusal } from './boarding';
 import { dismountLocation } from './dismount';
 import type { EntityScene, LastDamage, SpawnOptions } from './scene';
@@ -2826,14 +2826,19 @@ export class EntityRuntime implements EntityScene {
         const fromY = from.y;
         this.horizontalCollisions.delete(entity.id);
         this.floorBounces.delete(entity.id);
+        // A vehicle a player steers is moved by that player's client, which reports where it went,
+        // as Java leaves it to whichever side `isLocalInstanceAuthoritative`.
+        const steeredBy = this.controllingPlayerOf(entity);
+        if (entity.body.steeredBy !== steeredBy) entity.body.steeredBy = steeredBy;
+        const driven = steeredBy !== undefined;
         // Java's ender dragon is `noPhysics`: its phases fly it, and nothing pulls it down.
-        if (!JAVA_NO_PHYSICS.has(entity.identifier)) this.coast(entity);
+        if (!driven && !JAVA_NO_PHYSICS.has(entity.identifier)) this.coast(entity);
         if (entity.removed !== undefined) return;
         if (this.componentFactsOf(entity).families.includes('boat')) tickBoatBubbles(entity, this.boatBubbleHost);
-        this.step(entity);
+        if (!driven) this.step(entity);
         entity.body.settleHead();
         this.updateMedium(entity);
-        this.updateGrounded(entity);
+        if (!driven) this.updateGrounded(entity);
         updateFlapping(entity, from, this.flappingHost);
         if (entity.instance.hasComponent(BREAK_BLOCKS_COMPONENT) && this.collidedHorizontally(entity))
             breakLeaves(entity, this.mobBlockHost);
@@ -5734,6 +5739,87 @@ export class EntityRuntime implements EntityScene {
     /** Stable identity of a leash holder, ready to save with the entity's record. */
     public leashHolderIdentityOf(id: number): string | undefined {
         return this.leashHolders.get(id);
+    }
+
+    /**
+     * The player steering a vehicle: its first rider, when that rider is a player and the vehicle
+     * is one a rider steers. A boat is steered by whoever sits in front, a mount whose definition
+     * takes ground, air or camera input by its first rider, and a pig or a strider by a rider
+     * holding the item it follows. A minecart and a llama go their own way.
+     *
+     * @returns The player's runtime id, or undefined when no player steers it.
+     * @javaSee AbstractBoat.getControllingPassenger
+     * @javaSee AbstractHorse.getControllingPassenger
+     */
+    public controllingPlayerOf(vehicle: DataEntity): number | undefined {
+        const [first] = this.rides.ridersOf(vehicle.id);
+        if (first === undefined) return undefined;
+        const rider = this.store.get(first);
+        const player =
+            rider === undefined
+                ? this.host.players().some((candidate) => candidate.id === first)
+                : clientOwnsMovement(rider.identifier);
+        if (!player) return undefined;
+        const { instance } = vehicle;
+        if (
+            this.componentFactsOf(vehicle).families.includes('boat') ||
+            instance.hasComponent('minecraft:input_ground_controlled') ||
+            instance.hasComponent('minecraft:input_air_controlled') ||
+            instance.hasComponent('minecraft:free_camera_controlled')
+        )
+            return first;
+        return this.itemControllingRider(vehicle) === first ? first : undefined;
+    }
+
+    /**
+     * Moves the vehicle a player steers to where its client says it went, as Java's
+     * `handleMoveVehicle` takes it, unless the move is more than ten blocks.
+     *
+     * @param playerId - The player who steers.
+     * @param pose - Where the vehicle went and which way it faces.
+     * @returns `moved`, `refused` for a vehicle the client is to be put back on, or `none` when
+     *   the player steers nothing.
+     * @javaSee ServerGamePacketListenerImpl.handleMoveVehicle
+     */
+    public moveControlledVehicle(
+        playerId: number,
+        pose: {
+            readonly position: EntityPosition;
+            readonly yaw: number;
+            readonly pitch: number;
+            readonly onGround: boolean;
+        }
+    ): 'moved' | 'refused' | 'none' {
+        const vehicleId = this.rides.vehicleOf(playerId);
+        const vehicle = vehicleId === undefined ? undefined : this.store.get(vehicleId);
+        if (vehicle === undefined || this.controllingPlayerOf(vehicle) !== playerId) return 'none';
+        const { x, y, z } = vehicle.position;
+        const moved = (pose.position.x - x) ** 2 + (pose.position.y - y) ** 2 + (pose.position.z - z) ** 2;
+        if (!Number.isFinite(moved) || moved > MAX_VEHICLE_MOVE_SQUARED) return 'refused';
+        vehicle.position = { ...pose.position };
+        vehicle.body.yaw = pose.yaw;
+        vehicle.body.pitch = pose.pitch;
+        if (pose.onGround) vehicle.body.conditions.add('on_ground');
+        else vehicle.body.conditions.delete('on_ground');
+        vehicle.body.stopMoving();
+        return 'moved';
+    }
+
+    /**
+     * Sets which of its boat's paddles a player rows with, which every player watching the boat
+     * sees turn, as Java's `AbstractBoat.setPaddleState` does for the boat's controller.
+     *
+     * @returns Whether the player steers a boat.
+     * @javaSee AbstractBoat.setPaddleState
+     */
+    public paddle(playerId: number, left: boolean, right: boolean): boolean {
+        const vehicleId = this.rides.vehicleOf(playerId);
+        const vehicle = vehicleId === undefined ? undefined : this.store.get(vehicleId);
+        if (vehicle === undefined || !this.componentFactsOf(vehicle).families.includes('boat')) return false;
+        if (this.controllingPlayerOf(vehicle) !== playerId) return false;
+        const paddles = (left ? PADDLE_LEFT : 0) | (right ? PADDLE_RIGHT : 0);
+        if (vehicle.body.paddles !== paddles) vehicle.body.paddles = paddles;
+        return true;
     }
 
     /**
@@ -10344,6 +10430,13 @@ const AIR = 'minecraft:air';
 /** Java's loot table id for one block, which is where its drops are declared. */
 const javaBlockLootIdOf = (identifier: string): string =>
     `minecraft:blocks/${identifier.startsWith('minecraft:') ? identifier.slice('minecraft:'.length) : identifier}`;
+
+/**
+ * The most a client may move the vehicle it steers in one report, squared: Java's
+ * `handleMoveVehicle` turns down a move of more than ten blocks.
+ * @javaSee ServerGamePacketListenerImpl.handleMoveVehicle
+ */
+const MAX_VEHICLE_MOVE_SQUARED = 100;
 
 /** How many riders an entity's `minecraft:rideable` seats, or none when it carries none. */
 const seatCountOf = (vehicle: DataEntity): number => {

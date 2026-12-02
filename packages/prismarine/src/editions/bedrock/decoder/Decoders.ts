@@ -11,6 +11,7 @@ import CommandRequestDecoder from './CommandRequestDecoder';
 import ContainerCloseDecoder from './ContainerCloseDecoder';
 import EmoteDecoder from './EmoteDecoder';
 import InteractDecoder from './InteractDecoder';
+import MoveActorAbsoluteDecoder from './MoveActorAbsoluteDecoder';
 import LabTableDecoder from './LabTableDecoder';
 import LecternUpdateDecoder from './LecternUpdateDecoder';
 import LevelSoundEventDecoder from './LevelSoundEventDecoder';
@@ -54,6 +55,7 @@ export {
     ContainerCloseDecoder,
     EmoteDecoder,
     InteractDecoder,
+    MoveActorAbsoluteDecoder,
     LabTableDecoder,
     LecternUpdateDecoder,
     LevelSoundEventDecoder,

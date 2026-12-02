@@ -574,6 +574,13 @@ export interface ShownMovement {
     readonly sprinting: boolean;
 }
 
+/** Where a vehicle's feet are and which way it faces. */
+export interface ShownVehiclePose {
+    readonly position: { readonly x: number; readonly y: number; readonly z: number };
+    readonly yaw: number;
+    readonly pitch: number;
+}
+
 /** The outbound contract of one session. */
 export interface SessionPresenter {
     /**
@@ -685,6 +692,15 @@ export interface SessionPresenter {
      * @param riders - Who rides it, empty once nobody does.
      */
     showRiders(vehicle: bigint, riders: readonly bigint[]): Promise<void>;
+
+    /**
+     * Puts the vehicle this client's player steers back where the server holds it, after the
+     * server turned down the client's move of it.
+     *
+     * @param vehicle - The vehicle.
+     * @param pose - Where its feet are and which way it faces.
+     */
+    showVehiclePosition(vehicle: bigint, pose: ShownVehiclePose): Promise<void>;
 
     /**
      * Moves entities the client sees, for a client the shared Bedrock batches do not reach.
