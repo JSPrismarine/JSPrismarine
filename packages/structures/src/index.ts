@@ -37,7 +37,14 @@ export {
     type TranslateOptions,
     type TranslatedTemplate
 } from './translate';
-export { createLegacyRandom, largeFeatureSeed, largeFeatureWithSaltSeed, type RandomSource } from './random';
+export {
+    createLegacyRandom,
+    largeFeatureSeed,
+    largeFeatureWithSaltSeed,
+    positionalRandom,
+    positionSeed,
+    type RandomSource
+} from './random';
 export {
     BLOCK_ENTITY_MODIFIER_TYPES,
     POS_RULE_TEST_TYPES,

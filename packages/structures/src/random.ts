@@ -89,6 +89,27 @@ export const createLegacyRandom = (seed: bigint | number): RandomSource =>
     new LegacyRandomSource(BigInt.asIntN(64, BigInt(seed)));
 
 /**
+ * Java's `Mth.getSeed`: a 64-bit hash of a block position, which seeds the random a structure
+ * processor draws from at that block.
+ *
+ * @javaSource Mth.getSeed(III)J
+ */
+export const positionSeed = (x: number, y: number, z: number): bigint => {
+    let seed = BigInt.asIntN(64, BigInt(Math.imul(x, 3129871)) ^ (BigInt(z) * 116129781n) ^ BigInt(y));
+    seed = BigInt.asIntN(64, seed * seed * 42317861n + seed * 11n);
+    return seed >> 16n;
+};
+
+/**
+ * Java's `RandomSource.create(Mth.getSeed(pos))`: the stream a processor draws from at one block,
+ * the same whatever was placed before it.
+ *
+ * @javaSee RandomSource.create(J)Lnet/minecraft/util/RandomSource;
+ */
+export const positionalRandom = (x: number, y: number, z: number): RandomSource =>
+    createLegacyRandom(positionSeed(x, y, z));
+
+/**
  * The seed Java's `WorldgenRandom.setLargeFeatureWithSalt` derives for a
  * structure region, which is what decides whether a region holds a structure
  * and where in it.
