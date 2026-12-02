@@ -86,7 +86,7 @@ interface Recording {
 const keyOf = (x: number, y: number, z: number): string => `${x},${y},${z}`;
 
 /** A writer that keeps everything and drops nothing, so a whole piece lands in one place. */
-const recordingWriter = (level: StructureLevel): Recording => {
+const recordingWriter = (level: StructureLevel, seed?: bigint): Recording => {
     const blocks = new Map<string, BlockState>();
     const blockEntities = new Map<string, BlockEntityRequest>();
     const entities: { type: string; x: number; y: number; z: number }[] = [];
@@ -100,6 +100,7 @@ const recordingWriter = (level: StructureLevel): Recording => {
         entities,
         writer: {
             level,
+            ...(seed === undefined ? {} : { seed }),
             blockAt,
             setBlock: (x, y, z, state) => {
                 blocks.set(keyOf(x, y, z), state);
@@ -123,6 +124,8 @@ interface BuildOptions {
     readonly chunkX?: number;
     readonly chunkZ?: number;
     readonly level?: StructureLevel;
+    /** The world seed the writer carries, which a piece forks its seeded picks from. */
+    readonly worldSeed?: bigint;
 }
 
 const contextFor = (seed: number, options: BuildOptions = {}): StructureBuildContext => ({
@@ -158,7 +161,7 @@ const placed = (
 ): Recording & { pieces: readonly StructurePiece[] } => {
     const layout = laidOut(builder, seed, options);
 
-    const recording = recordingWriter(options.level ?? flatLevel());
+    const recording = recordingWriter(options.level ?? flatLevel(), options.worldSeed);
     for (const piece of layout.pieces) piece.place(recording.writer, createLegacyRandom(seed));
 
     return { ...recording, pieces: layout.pieces };
@@ -230,22 +233,28 @@ describe('the desert pyramid', () => {
     });
 
     it("buries six to eight suspicious sand in the cellar, as Java's afterPlace does", () => {
-        const recording = placed(buildDesertPyramid, 42);
-        const suspicious = [...recording.blocks.entries()].filter(
-            ([, state]) => state.name === 'minecraft:suspicious_sand'
-        );
+        const suspiciousAt = (worldSeed: bigint) => {
+            const recording = placed(buildDesertPyramid, 42, { worldSeed });
+            const suspicious = [...recording.blocks.entries()].filter(
+                ([, state]) => state.name === 'minecraft:suspicious_sand'
+            );
+            for (const [at] of suspicious) {
+                expect(recording.blockEntities.get(at)).toMatchObject({
+                    id: 'minecraft:brushable_block',
+                    lootTable: 'minecraft:archaeology/desert_pyramid'
+                });
+            }
+            return suspicious.map(([at]) => at).sort();
+        };
+        const first = suspiciousAt(1234n);
 
         // The roof's picked block, and five to seven of the cellar's sand.
-        expect(suspicious.length).toBeGreaterThanOrEqual(6);
-        expect(suspicious.length).toBeLessThanOrEqual(8);
-        for (const [at] of suspicious) {
-            expect(recording.blockEntities.get(at)).toMatchObject({
-                id: 'minecraft:brushable_block',
-                lootTable: 'minecraft:archaeology/desert_pyramid'
-            });
-        }
-        // The pick comes from the world seed, so the same pyramid buries it in the same places.
-        expect(fingerprint(placed(buildDesertPyramid, 42))).toEqual(fingerprint(recording));
+        expect(first.length).toBeGreaterThanOrEqual(6);
+        expect(first.length).toBeLessThanOrEqual(8);
+        // The picks fork from the world seed, so the same world buries the same sand and another
+        // world, with the very same pyramid, buries other sand.
+        expect(suspiciousAt(1234n)).toEqual(first);
+        expect(suspiciousAt(5678n)).not.toEqual(first);
     });
 });
 

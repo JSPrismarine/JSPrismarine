@@ -444,9 +444,6 @@ describe.skipIf(!enabled)('the structures the data-driven overworld generates', 
     );
 
     describe('what a structure leaves in a chunk besides blocks', () => {
-        /** The block entities a chunk holds, by the id Bedrock files them under. */
-        const blockEntityIds = (chunk: Chunk): string[] => [...chunk.getBlockEntities()].map((entry) => entry.getId());
-
         /** The `LootTable` tags the chunk's block entities carry, which is what the fill reads. */
         const lootTables = (chunk: Chunk): string[] =>
             [...chunk.getBlockEntities()]
@@ -461,13 +458,17 @@ describe.skipIf(!enabled)('the structures the data-driven overworld generates', 
                     .find((start) => start.structure === 'minecraft:ocean_ruin_cold');
                 const chunks = await chunksUnder(ruin!.boundingBox);
 
-                expect(chunks.flatMap((chunk) => blockEntityIds(chunk))).toContain('Chest');
-                // Bedrock's own spelling of the table, which is what `fillContainerLoot` reads
-                // back through `javaLootIdOf` the first time a player opens the chest.
-                const tables = chunks.flatMap((chunk) => lootTables(chunk));
-                expect(tables).toContain('loot_tables/chests/underwater_ruin_small.json');
+                // Each table on the block entity that owns it, in Bedrock's own spelling, which is
+                // what `fillContainerLoot` reads back through `javaLootIdOf` the first time a
+                // player opens the chest.
+                const owned = chunks.flatMap((chunk) =>
+                    [...chunk.getBlockEntities()].map(
+                        (entry) => `${entry.getId()} ${entry.toNBT().getString('LootTable', '')}`
+                    )
+                );
+                expect(owned).toContain('Chest loot_tables/chests/underwater_ruin_small.json');
                 // The suspicious gravel the ruin's `capped` processor buries carries its own table.
-                expect(tables).toContain('loot_tables/archaeology/ocean_ruin_cold.json');
+                expect(owned).toContain('BrushableBlock loot_tables/archaeology/ocean_ruin_cold.json');
             },
             CHUNK_TIMEOUT
         );
