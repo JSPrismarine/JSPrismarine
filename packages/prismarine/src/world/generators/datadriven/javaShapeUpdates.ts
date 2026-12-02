@@ -242,16 +242,16 @@ const wallState = (writer: ShapeReader, state: BlockState, at: readonly [number,
 const isDoor = (state: BlockState): boolean => state.name.endsWith('_door');
 
 /**
- * Java's `DoorBlock.updateShape` from the door's other half: each half takes the other's facing,
- * hinge, power and whether it is open, so a door the template saved split stands as one door.
+ * Java's `DoorBlock.updateShape` from the door's other half: a half takes the state of the door
+ * above or below it, keeping only which half it is, and a half with no door there becomes air.
  *
  * @javaSource DoorBlock.updateShape
  */
 const doorState = (writer: ShapeReader, state: BlockState, at: readonly [number, number, number]): BlockState => {
-    const lower = state.properties.half === 'lower';
-    const other = writer.blockAt(at[0], at[1] + (lower ? 1 : -1), at[2]);
-    if (other.name !== state.name || other.properties.half === state.properties.half) return state;
-    return { name: state.name, properties: { ...other.properties, half: state.properties.half ?? 'lower' } };
+    const half = state.properties.half ?? 'lower';
+    const other = writer.blockAt(at[0], at[1] + (half === 'lower' ? 1 : -1), at[2]);
+    if (!isDoor(other) || other.properties.half === half) return { name: 'minecraft:air', properties: {} };
+    return { name: other.name, properties: { ...other.properties, half } };
 };
 
 /** The state a block settles to against its neighbors, or the same state for one that does not. */

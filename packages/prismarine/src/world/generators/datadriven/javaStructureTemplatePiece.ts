@@ -161,8 +161,12 @@ export interface PreparedTemplate {
 
 /** Where a template piece reads its template, its transforms and its processors. */
 export interface StructureTemplateStore {
-    /** The Bedrock-shaped template for an identifier, translated once and kept. */
-    template(identifier: string): BedrockStructureTemplate | undefined;
+    /**
+     * The Bedrock-shaped template for an identifier, translated once and kept.
+     *
+     * @param variant - Which of the file's `palettes` to read, the first when absent.
+     */
+    template(identifier: string, variant?: number): BedrockStructureTemplate | undefined;
     /**
      * The same template under a rotation and a mirror, prepared once and kept.
      *
@@ -231,7 +235,7 @@ export const createStructureTemplateStore = (source: TemplateSource): StructureT
     };
 
     return {
-        template: (identifier) => template(identifier),
+        template: (identifier, variant) => template(identifier, variant),
         paletteCount: (identifier) => {
             if (!variantCounts.has(identifier)) template(identifier);
             return variantCounts.get(identifier) ?? 1;
@@ -516,7 +520,8 @@ export class TemplatePiece implements StructurePiece {
                 own.set(`${originX + block.pos[0]},${originY + block.pos[1]},${originZ + block.pos[2]}`, state);
             }
             const inChunk = new Set(placed.map((at) => at.join(',')));
-            const original = this.options.store.template(this.options.template);
+            // Java sorts the palette it drew, so a block is ranked as the variant this piece placed.
+            const original = this.options.store.template(this.options.template, variant);
             const rank = original === undefined ? undefined : javaListRanks(original, this.options.placement, writer);
             const rankOf = (at: readonly [number, number, number]): number =>
                 rank?.get(`${at[0] - originX},${at[1] - originY},${at[2] - originZ}`) ?? Number.MAX_SAFE_INTEGER;
