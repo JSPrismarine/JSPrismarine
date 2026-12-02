@@ -67,6 +67,14 @@ const COOKERS: Readonly<Record<string, Cooker>> = {
 export const isCookingStation = (identifier: string): boolean => COOKERS[identifier] !== undefined;
 
 /**
+ * The recipes a furnace, blast furnace or smoker cooks, by its block, lit or not.
+ *
+ * @param identifier - The block's identifier.
+ * @returns The station, or undefined for a block that is no furnace.
+ */
+export const cookingStationOf = (identifier: string): Cooker['station'] | undefined => COOKERS[identifier]?.station;
+
+/**
  * Whether a station has a recipe that cooks an item: what a shift-click puts in its input slot.
  *
  * @param content - The server's content, whose recipes are read.

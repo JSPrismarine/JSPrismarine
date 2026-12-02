@@ -4,7 +4,7 @@ import { Gametype, WindowTypes } from '@jsprismarine/minecraft';
 import { brewingWindow } from '../../inventory/brewingWindow';
 import { advancementItemCrafted } from '../../advancement/triggers';
 import CraftingInput from '../../crafting/CraftingInput';
-import { gridCraftOf, spendGridCraft, takenOutputOf } from '../../crafting/gridCraft';
+import { gridCraftOf, spendGridCraft, takenOutputOf, workbenchSlotsOf } from '../../crafting/gridCraft';
 import type { GridCraft } from '../../crafting/gridCraft';
 import PlayerCraftEvent from '../../events/player/PlayerCraftEvent';
 import { clickWindow, endDrag, newDragState, placeInRange, roomInRange } from '../../inventory/containerClicks';
@@ -31,12 +31,7 @@ import { otherViewersOf, windowBlockOf } from '../../inventory/containerViewers'
 import { INVENTORY_RESULT_SLOT, inventoryWindow } from '../../inventory/inventoryWindow';
 import type { InventorySlot, WindowGrid } from '../../inventory/inventoryWindow';
 import { isStorageScreen, storageWindow } from '../../inventory/storageWindow';
-import {
-    WORKBENCH_GRID_SLOTS,
-    WORKBENCH_OWN_SLOTS_FROM_END,
-    WORKBENCH_RESULT_SLOT,
-    workbenchWindow
-} from '../../inventory/workbenchWindow';
+import { WORKBENCH_OWN_SLOTS_FROM_END, WORKBENCH_RESULT_SLOT, workbenchWindow } from '../../inventory/workbenchWindow';
 import type { StorageSlot } from '../../inventory/storageWindow';
 import { isBrewingFuelItem, isBrewingReagent, isBrewingStand, isPotionInput } from '../../world/brewing';
 import { FURNACE_RESULT_SLOT, isCookingStation, stationCooks } from '../../world/cooking';
@@ -583,13 +578,7 @@ export default class ClickContainerHandler implements IntentHandler<'clickContai
      * 0 the result, then the grid from 1.
      */
     private workbenchSlots(session: PlayerSession, services: InputContext['services']) {
-        const input = session.getPlayer().getCraftingInput();
-        const grid = Array.from({ length: WORKBENCH_GRID_SLOTS }, (_, slot) => input.get(slot));
-        const made = gridCraftOf(services.content, grid, CraftingInput.LARGE);
-        return [
-            { slot: WORKBENCH_RESULT_SLOT, item: made?.output ?? null },
-            ...grid.map((item, slot) => ({ slot: WORKBENCH_RESULT_SLOT + 1 + slot, item }))
-        ];
+        return workbenchSlotsOf(services.content, session.getPlayer().getCraftingInput());
     }
 
     /**

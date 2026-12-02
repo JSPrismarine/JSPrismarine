@@ -236,10 +236,23 @@ stonecutter lists every recipe whatever the book holds.
 
 The book is saved in the player record as `recipeBook`, a list of Java recipe ids. A record saved
 before the book existed has no such field, and its book is filled from the rewards of the
-advancements the player had completed.
+advancements the player had completed. Beside it the record keeps `recipeBookSettings`, each
+screen's book open or closed and filtered or not, and `recipeBookHighlight`, the recipes unlocked
+since the player last looked at them. Both are left out while they hold nothing.
 
-A Java Edition client is sent no recipes at all yet, so its book stays empty
-([#3769](https://github.com/JSPrismarine/JSPrismarine/issues/3769)).
+A Java Edition client is sent its book as vanilla sends it. At join it gets `Update Recipes`, the
+items each furnace, smithing and brewing slot takes and every stonecutter recipe, then the books'
+settings, then the whole book, the recipes it has not looked at highlighted. Each unlock and lock
+after that is a delta. The client names a recipe by a display id, which the server numbers from
+the recipe registry in id order, so the same recipes give the same ids on every start
+(`editions/java/javaRecipeBook.ts`). A click on a recipe in the book of the inventory, a crafting
+table or a furnace fills the grid from the inventory, a shift-click as many crafts as the
+inventory holds, and when the inventory holds too little for one craft the client is shown the
+recipe as a ghost in the grid (`crafting/placeRecipe.ts`). A result's data components, such as a
+suspicious stew's effects, are left out of what the book shows.
+
+A Bedrock client keeps its book's layout itself and fills its grid through `ItemStackRequest`, so
+of the settings it only reports each book's filter, which the record keeps for both editions.
 
 ## Advancements
 

@@ -61,6 +61,7 @@ import UseItemHandler from './handlers/UseItemHandler';
 import UseItemOnBlockHandler from './handlers/UseItemOnBlockHandler';
 import UseLabTableHandler from './handlers/UseLabTableHandler';
 import UseStructureBlockHandler from './handlers/UseStructureBlockHandler';
+import PlaceRecipeHandler from './handlers/PlaceRecipeHandler';
 import SeeRecipeHandler from './handlers/SeeRecipeHandler';
 
 /**
@@ -131,5 +132,6 @@ export {
     UseItemOnBlockHandler,
     UseLabTableHandler,
     UseStructureBlockHandler,
+    PlaceRecipeHandler,
     SeeRecipeHandler
 };

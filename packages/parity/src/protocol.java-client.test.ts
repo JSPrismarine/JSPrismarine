@@ -55,6 +55,8 @@ import {
     JavaCommandBlockMode,
     RecipeBookChangeSettings,
     JavaRecipeBookType,
+    PlaceRecipe,
+    RecipeBookSeenRecipe,
     PickItemFromEntity,
     RAIN_LEVEL_CHANGE,
     START_RAINING,
@@ -63,6 +65,7 @@ import {
 } from '@jsprismarine/protocol/java/packet/play';
 import * as statusPackets from '@jsprismarine/protocol/java/packet/status';
 import { NEWEST_JAVA_RELEASE } from '@jsprismarine/protocol/java/versions/javaReleases';
+import { loadRecipes } from '@jsprismarine/recipes';
 import { expect, it } from 'vitest';
 
 import type { BehaviorScenario } from './behaviorScenarios.ts';
@@ -242,7 +245,12 @@ const handledOf = async <D extends JavaPacketDefinition>(
         pendingCreditsArrival: () => (rollingCredits ? stub<Arrival>({}) : undefined),
         getOpenBlockContainer: () => undefined,
         sendInventory: async () => {},
-        released: (sent) => void sent
+        released: (sent) => void sent,
+        getServer: () =>
+            stub<ReturnType<PlayerSession['getServer']>>({
+                getContent: () =>
+                    stub<ReturnType<ReturnType<PlayerSession['getServer']>['getContent']>>({ recipes: RECIPES })
+            })
     });
     const context: Context = {
         connection: stub<Context['connection']>({
@@ -344,6 +352,42 @@ const blockSound = (event: LevelSoundEvent, block: string, madeBy: bigint): Show
     z: 0.5,
     madeBy
 });
+
+/** The server's recipes in the recipe book rows: a torch, whose one display is number 0. */
+const RECIPES = loadRecipes([
+    [
+        'minecraft:torch',
+        {
+            type: 'minecraft:crafting_shaped',
+            key: { '#': 'minecraft:stick', X: 'minecraft:coal' },
+            pattern: ['X', '#'],
+            result: { count: 4, id: 'minecraft:torch' }
+        }
+    ]
+]).book;
+
+/** A player's book shown whole at join, the torch highlighted. */
+const showInitialBook: PresenterCall = (presenter) =>
+    presenter.showRecipeBook({
+        kind: 'initial',
+        recipes: ['minecraft:torch'],
+        highlighted: ['minecraft:torch'],
+        registry: RECIPES
+    });
+
+/** The torch unlocked. */
+const unlockTorch: PresenterCall = (presenter) =>
+    presenter.showRecipeBook({ kind: 'unlocked', recipes: ['minecraft:torch'], registry: RECIPES });
+
+/** The torch locked. */
+const lockTorch: PresenterCall = (presenter) =>
+    presenter.showRecipeBook({ kind: 'locked', recipes: ['minecraft:torch'], registry: RECIPES });
+
+/** The torch shown as a ghost in the inventory's grid. */
+const showTorchGhost: PresenterCall = async (presenter) => {
+    const torch = RECIPES.get('minecraft:torch');
+    if (torch !== undefined) await presenter.showGhostRecipe(0, torch);
+};
 
 /** A chunk batch of one empty chunk, sent to a session whose world is lit by the sky alone. */
 const sendChunkBatch: PresenterCall = async (presenter) => {
@@ -1361,19 +1405,40 @@ const BEHAVIORS: readonly Behavior[] = [
         area: 'containers',
         java: 'A client is sent the recipes it knows, fills the crafting grid from its recipe book and keeps its settings.',
         needs: [
-            sent('play/clientbound/update_recipes'),
-            sent('play/clientbound/recipe_book_add'),
-            sent('play/clientbound/recipe_book_remove'),
-            sent('play/clientbound/recipe_book_settings'),
-            read('play/serverbound/place_recipe'),
-            sent('play/clientbound/place_ghost_recipe'),
+            shown('play/clientbound/update_recipes', 'the recipes the screens take, at join', showInitialBook),
+            shown(
+                'play/clientbound/recipe_book_add',
+                'the whole book, at join',
+                showInitialBook,
+                (payload) => isRecord(payload) && payload['replace'] === true
+            ),
+            shown(
+                'play/clientbound/recipe_book_add',
+                'a recipe unlocked',
+                unlockTorch,
+                (payload) => isRecord(payload) && payload['replace'] === false
+            ),
+            shown('play/clientbound/recipe_book_remove', 'a recipe locked', lockTorch),
+            shown('play/clientbound/recipe_book_settings', "the books' settings, at join", showInitialBook),
+            decoded(
+                PlaceRecipe,
+                'fill the grid from the book',
+                { window: 0, recipe: 0, useMaxItems: true },
+                { kind: 'placeRecipe', recipe: 'minecraft:torch', useMaxItems: true }
+            ),
+            shown('play/clientbound/place_ghost_recipe', 'a recipe the inventory cannot fill', showTorchGhost),
             decoded(
                 RecipeBookChangeSettings,
                 'filter a recipe book',
                 { bookType: JavaRecipeBookType.Furnace, isOpen: true, isFiltering: true },
                 { kind: 'setRecipeBook', book: 'furnace' }
             ),
-            read('play/serverbound/recipe_book_seen_recipe')
+            decoded(
+                RecipeBookSeenRecipe,
+                'look at a highlighted recipe',
+                { recipe: 0 },
+                { kind: 'seeRecipe', recipe: 'minecraft:torch' }
+            )
         ]
     },
     {

@@ -594,7 +594,9 @@
         "Ingredient.display": "net/minecraft/world/item/crafting/Ingredient.display()Lnet/minecraft/world/item/crafting/display/SlotDisplay;",
         "Ingredient.optionalIngredientToDisplay": "net/minecraft/world/item/crafting/Ingredient.optionalIngredientToDisplay(Ljava/util/Optional;)Lnet/minecraft/world/item/crafting/display/SlotDisplay;",
         "InkSacItem.tryApplyToSign": "net/minecraft/world/item/InkSacItem.tryApplyToSign(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/level/block/entity/SignBlockEntity;Lnet/minecraft/world/level/block/entity/SignTextSlot;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/entity/player/Player;)Z",
+        "Inventory.findSlotMatchingCraftingIngredient": "net/minecraft/world/entity/player/Inventory.findSlotMatchingCraftingIngredient(Lnet/minecraft/core/Holder;Lnet/minecraft/world/item/ItemStack;)I",
         "Inventory.getSuitableHotbarSlot": "net/minecraft/world/entity/player/Inventory.getSuitableHotbarSlot()I",
+        "Inventory.isUsableForCrafting": "net/minecraft/world/entity/player/Inventory.isUsableForCrafting(Lnet/minecraft/world/item/ItemStack;)Z",
         "InventoryMenu.quickMoveStack": "net/minecraft/world/inventory/InventoryMenu.quickMoveStack(Lnet/minecraft/world/entity/player/Player;I)Lnet/minecraft/world/item/ItemStack;",
         "IronGolem.doHurtTarget": "net/minecraft/world/entity/animal/golem/IronGolem.doHurtTarget(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/Entity;)Z",
         "Item.DEFAULT_MAX_STACK_SIZE": "net/minecraft/world/item/Item.DEFAULT_MAX_STACK_SIZE",
@@ -861,6 +863,7 @@
         "PitcherCropBlock.entityInside": "net/minecraft/world/level/block/PitcherCropBlock.entityInside(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/entity/InsideBlockEffectApplier;Z)V",
         "PlacementInfo.create(Ljava/util/List;)Lnet/minecraft/world/item/crafting/PlacementInfo;": "net/minecraft/world/item/crafting/PlacementInfo.create(Ljava/util/List;)Lnet/minecraft/world/item/crafting/PlacementInfo;",
         "PlacementInfo.createFromOptionals": "net/minecraft/world/item/crafting/PlacementInfo.createFromOptionals(Ljava/util/List;)Lnet/minecraft/world/item/crafting/PlacementInfo;",
+        "PlaceRecipeHelper.placeRecipe(IIIILjava/lang/Iterable;Lnet/minecraft/recipebook/PlaceRecipeHelper$Output;)V": "net/minecraft/recipebook/PlaceRecipeHelper.placeRecipe(IIIILjava/lang/Iterable;Lnet/minecraft/recipebook/PlaceRecipeHelper$Output;)V",
         "Player.aiStep": "net/minecraft/world/entity/player/Player.aiStep()V",
         "Player.canCriticalAttack": "net/minecraft/world/entity/player/Player.canCriticalAttack(Lnet/minecraft/world/entity/Entity;)Z",
         "Player.getBaseExperienceReward": "net/minecraft/world/entity/player/Player.getBaseExperienceReward(Lnet/minecraft/server/level/ServerLevel;)I",
@@ -1017,6 +1020,13 @@
         "ServerLevel.tickThunder": "net/minecraft/server/level/ServerLevel.tickThunder(Lnet/minecraft/world/level/chunk/LevelChunk;)V",
         "ServerLevel.updateSleepingPlayerList": "net/minecraft/server/level/ServerLevel.updateSleepingPlayerList()V",
         "ServerLevel.wakeUpAllPlayers": "net/minecraft/server/level/ServerLevel.wakeUpAllPlayers()V",
+        "ServerPlaceRecipe.calculateAmountToCraft": "net/minecraft/recipebook/ServerPlaceRecipe.calculateAmountToCraft(IZ)I",
+        "ServerPlaceRecipe.clearGrid": "net/minecraft/recipebook/ServerPlaceRecipe.clearGrid()V",
+        "ServerPlaceRecipe.moveItemToGrid": "net/minecraft/recipebook/ServerPlaceRecipe.moveItemToGrid(Lnet/minecraft/world/inventory/Slot;Lnet/minecraft/core/Holder;I)I",
+        "ServerPlaceRecipe.placeRecipe(Lnet/minecraft/recipebook/ServerPlaceRecipe$CraftingMenuAccess;IILjava/util/List;Ljava/util/List;Lnet/minecraft/world/entity/player/Inventory;Lnet/minecraft/world/item/crafting/RecipeHolder;ZZ)Lnet/minecraft/world/inventory/RecipeBookMenu$PostPlaceAction;": "net/minecraft/recipebook/ServerPlaceRecipe.placeRecipe(Lnet/minecraft/recipebook/ServerPlaceRecipe$CraftingMenuAccess;IILjava/util/List;Ljava/util/List;Lnet/minecraft/world/entity/player/Inventory;Lnet/minecraft/world/item/crafting/RecipeHolder;ZZ)Lnet/minecraft/world/inventory/RecipeBookMenu$PostPlaceAction;",
+        "ServerPlaceRecipe.placeRecipe(Lnet/minecraft/world/item/crafting/RecipeHolder;Lnet/minecraft/world/entity/player/StackedItemContents;)V": "net/minecraft/recipebook/ServerPlaceRecipe.placeRecipe(Lnet/minecraft/world/item/crafting/RecipeHolder;Lnet/minecraft/world/entity/player/StackedItemContents;)V",
+        "ServerPlaceRecipe.testClearGrid": "net/minecraft/recipebook/ServerPlaceRecipe.testClearGrid()Z",
+        "ServerPlaceRecipe.tryPlaceRecipe": "net/minecraft/recipebook/ServerPlaceRecipe.tryPlaceRecipe(Lnet/minecraft/world/item/crafting/RecipeHolder;Lnet/minecraft/world/entity/player/StackedItemContents;)Lnet/minecraft/world/inventory/RecipeBookMenu$PostPlaceAction;",
         "ServerPlayer.doTick": "net/minecraft/server/level/ServerPlayer.doTick()V",
         "ServerPlayer.isReachableBedBlock": "net/minecraft/server/level/ServerPlayer.isReachableBedBlock(Lnet/minecraft/core/BlockPos;)Z",
         "ServerPlayer.restoreFrom": "net/minecraft/server/level/ServerPlayer.restoreFrom(Lnet/minecraft/server/level/ServerPlayer;Z)V",
@@ -1117,6 +1127,10 @@
         "SpreadingSnowyBlock.canStayAlive": "net/minecraft/world/level/block/SpreadingSnowyBlock.canStayAlive(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;)Z",
         "Squid$SquidFleeGoal.canUse": "net/minecraft/world/entity/animal/squid/Squid$SquidFleeGoal.canUse()Z",
         "Squid$SquidFleeGoal.tick": "net/minecraft/world/entity/animal/squid/Squid$SquidFleeGoal.tick()V",
+        "StackedContents.getResultUpperBound": "net/minecraft/world/entity/player/StackedContents.getResultUpperBound(Ljava/util/List;)I",
+        "StackedContents$RecipePicker.findNewItemAssignmentPath": "net/minecraft/world/entity/player/StackedContents$RecipePicker.findNewItemAssignmentPath(I)Lit/unimi/dsi/fastutil/ints/IntList;",
+        "StackedContents$RecipePicker.tryPick": "net/minecraft/world/entity/player/StackedContents$RecipePicker.tryPick(ILnet/minecraft/world/entity/player/StackedContents$Output;)Z",
+        "StackedContents$RecipePicker.tryPickAll": "net/minecraft/world/entity/player/StackedContents$RecipePicker.tryPickAll(ILnet/minecraft/world/entity/player/StackedContents$Output;)I",
         "StandingAndWallBlockItem.getPlacementState": "net/minecraft/world/item/StandingAndWallBlockItem.getPlacementState(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;",
         "StandingSignBlock.canSurvive": "net/minecraft/world/level/block/StandingSignBlock.canSurvive(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;)Z",
         "StandingSignBlock.getStateForPlacement": "net/minecraft/world/level/block/StandingSignBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;",
@@ -2020,6 +2034,30 @@
         "net/minecraft/network/protocol/status/ServerboundStatusRequestPacket.STREAM_CODEC": {
             "26.3": "sha256:4065a8acdad9115cd1111a959bd3bb43443734e3594ec80d51e1b09e5bf9dbbd",
             "26.4-pre-1": "sha256:4065a8acdad9115cd1111a959bd3bb43443734e3594ec80d51e1b09e5bf9dbbd"
+        },
+        "net/minecraft/recipebook/PlaceRecipeHelper.placeRecipe(IIIILjava/lang/Iterable;Lnet/minecraft/recipebook/PlaceRecipeHelper$Output;)V": {
+            "26.3": "sha256:24c5efd700148d7333d403b7ced33c94cd8c2766ba956f839d5781b0345dd84a"
+        },
+        "net/minecraft/recipebook/ServerPlaceRecipe.calculateAmountToCraft(IZ)I": {
+            "26.3": "sha256:b8fab593aae5e6705f7bca77a1eaf52044eec0c25e4554589e291c13f91330db"
+        },
+        "net/minecraft/recipebook/ServerPlaceRecipe.clearGrid()V": {
+            "26.3": "sha256:3b3385f668ab381f5415518aad42fc8e80f3aa090eb0e1bcb5df9b10b2e09110"
+        },
+        "net/minecraft/recipebook/ServerPlaceRecipe.moveItemToGrid(Lnet/minecraft/world/inventory/Slot;Lnet/minecraft/core/Holder;I)I": {
+            "26.3": "sha256:3b48ae5fcd36ca28924ac0c2bd64b490b06785cd37082d9209eda7d9eba50c4c"
+        },
+        "net/minecraft/recipebook/ServerPlaceRecipe.placeRecipe(Lnet/minecraft/recipebook/ServerPlaceRecipe$CraftingMenuAccess;IILjava/util/List;Ljava/util/List;Lnet/minecraft/world/entity/player/Inventory;Lnet/minecraft/world/item/crafting/RecipeHolder;ZZ)Lnet/minecraft/world/inventory/RecipeBookMenu$PostPlaceAction;": {
+            "26.3": "sha256:3976c6b0d276d3c191ea949397be37107b09d44e81f1595dd04d85e03675bbe4"
+        },
+        "net/minecraft/recipebook/ServerPlaceRecipe.placeRecipe(Lnet/minecraft/world/item/crafting/RecipeHolder;Lnet/minecraft/world/entity/player/StackedItemContents;)V": {
+            "26.3": "sha256:b4b70d3cfb67915dc57ada5ce249e8f74a3f023842168f18bc39abfd6e290af1"
+        },
+        "net/minecraft/recipebook/ServerPlaceRecipe.testClearGrid()Z": {
+            "26.3": "sha256:2b9de96414e38ce862415d126a5153c11828006719d0894a92c1cbd911b686d9"
+        },
+        "net/minecraft/recipebook/ServerPlaceRecipe.tryPlaceRecipe(Lnet/minecraft/world/item/crafting/RecipeHolder;Lnet/minecraft/world/entity/player/StackedItemContents;)Lnet/minecraft/world/inventory/RecipeBookMenu$PostPlaceAction;": {
+            "26.3": "sha256:53ac0e3cffa82329904f08c7be53e3473eb15a6d09304bca64cf81f5eaf80d24"
         },
         "net/minecraft/resources/Identifier.bySeparator(Ljava/lang/String;C)Lnet/minecraft/resources/Identifier;": {
             "26.3": "sha256:d59709133df46aeeae5a7d2e34a9132c9e22d9b19a4053c5756a898430b59fcd"
@@ -3857,8 +3895,14 @@
             "26.3": "sha256:47617cc5c36ff54b9a993ef87719f480a8d6c4dbedf13873b37b2166ac1462df",
             "26.4-pre-1": "sha256:47617cc5c36ff54b9a993ef87719f480a8d6c4dbedf13873b37b2166ac1462df"
         },
+        "net/minecraft/world/entity/player/Inventory.findSlotMatchingCraftingIngredient(Lnet/minecraft/core/Holder;Lnet/minecraft/world/item/ItemStack;)I": {
+            "26.3": "sha256:c1deba030cd653b6430f26bf4802839482002e968d04d2e7ceb2e3466b0d19a7"
+        },
         "net/minecraft/world/entity/player/Inventory.getSuitableHotbarSlot()I": {
             "26.3": "sha256:0cf165806bb0e7ff0b1795cd8cb49deb2adf4f0c5a8508e7ac45e66978585c12"
+        },
+        "net/minecraft/world/entity/player/Inventory.isUsableForCrafting(Lnet/minecraft/world/item/ItemStack;)Z": {
+            "26.3": "sha256:c490b80d3eb0213c7ecf9e468277ed243e3fa6cdc9fcbfb7a0a06ce0955fb49d"
         },
         "net/minecraft/world/entity/player/Player.aiStep()V": {
             "26.3": "sha256:fa19c95007cbc7f9487094ca0aafb10e3b63cafda595bd22171940a92230759f"
@@ -3888,6 +3932,18 @@
         },
         "net/minecraft/world/entity/player/Player.tryToStartFallFlying()Z": {
             "26.3": "sha256:659f07c3669fed6b610383e40b36274a0e0e3636e458f8e034c3ac8440ea55fa"
+        },
+        "net/minecraft/world/entity/player/StackedContents.getResultUpperBound(Ljava/util/List;)I": {
+            "26.3": "sha256:7ca41103d9b6943c14828f862dae9515cf963773f5ddc1a18e82e25e9b59eb1f"
+        },
+        "net/minecraft/world/entity/player/StackedContents$RecipePicker.findNewItemAssignmentPath(I)Lit/unimi/dsi/fastutil/ints/IntList;": {
+            "26.3": "sha256:d07175325a986353139f15064173c9bf49ed80a3bb84adee18fc4fa1e1e44d4b"
+        },
+        "net/minecraft/world/entity/player/StackedContents$RecipePicker.tryPick(ILnet/minecraft/world/entity/player/StackedContents$Output;)Z": {
+            "26.3": "sha256:d8391950b55c050bee27b75f3e52dd691d5bf814fd36c3b23dbc8db9194c830e"
+        },
+        "net/minecraft/world/entity/player/StackedContents$RecipePicker.tryPickAll(ILnet/minecraft/world/entity/player/StackedContents$Output;)I": {
+            "26.3": "sha256:d66862c0df55556ecd23c8c70e4f7a6157e741e8bcdd42b8d0cb420baaa42745"
         },
         "net/minecraft/world/entity/projectile/arrow/AbstractArrow.doKnockback(Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/world/damagesource/DamageSource;)V": {
             "26.3": "sha256:15ef4880fbd0947635cd676596602121070541408bb733966dfd931064eedae9",

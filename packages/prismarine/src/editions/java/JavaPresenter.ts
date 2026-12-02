@@ -12,6 +12,7 @@ import { Gametype, LevelSoundEvent, WindowTypes } from '@jsprismarine/minecraft'
 import type { JavaPacketDefinition, JavaPayload } from '@jsprismarine/protocol/java/packet/JavaPacket';
 import type { JavaItemStack } from '@jsprismarine/protocol/java/packet/itemStack';
 import type { TradeStack } from '@jsprismarine/trading';
+import type { Recipe } from '@jsprismarine/recipes';
 import type {
     JavaChatSession,
     JavaEntityDataEntry,
@@ -20,6 +21,7 @@ import type {
 } from '@jsprismarine/protocol/java/packet/play';
 import { LevelChunkWithLight } from '@jsprismarine/protocol/java/chunk/levelChunk';
 import {
+    PlaceGhostRecipe,
     RECIPE_BOOK_HIGHLIGHT,
     RECIPE_BOOK_NOTIFICATION,
     RecipeBookAdd,
@@ -125,7 +127,7 @@ import { hyphenatedUuid } from '@jsprismarine/protocol/java/wire/javaTypes';
 
 import { totalExperiencePoints } from '../../entity/Experience';
 import { DEFAULT_RECIPE_BOOK_SETTINGS } from '../../crafting/recipeBook';
-import { javaRecipeDisplaysOf } from './javaRecipeBook';
+import { javaDisplaysOf, javaRecipeDisplaysOf } from './javaRecipeBook';
 import type { HangingFacing } from '../../entity/data/hangingEntities';
 import { PAINTING } from '../../entity/data/paintings';
 import { EYE_HEIGHT } from '../../entity/playerEyes';
@@ -2011,6 +2013,15 @@ export class JavaPresenter implements SessionPresenter {
                 return;
             }
         }
+    }
+
+    /**
+     * Sends `Place Ghost Recipe` with the recipe's first display, or nothing for a recipe the book
+     * shows no display of.
+     */
+    public async showGhostRecipe(window: number, recipe: Recipe): Promise<void> {
+        const [display] = javaDisplaysOf(recipe);
+        if (display !== undefined) this.send(PlaceGhostRecipe, { window, recipe: display });
     }
 
     /** Sends `Transfer (play)`. */

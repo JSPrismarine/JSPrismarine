@@ -403,6 +403,12 @@ export interface IntentPayloads {
         readonly page: number;
         readonly totalPages: number;
     };
+    /**
+     * The player clicked a recipe in the book of an open window, by its Java recipe id: fill the
+     * window's grid with one craft's ingredients from the inventory, or with `useMaxItems` as many
+     * crafts as the inventory holds.
+     */
+    readonly placeRecipe: { readonly window: number; readonly recipe: string; readonly useMaxItems: boolean };
     /** The player looked at a recipe its book highlighted, by its Java recipe id. */
     readonly seeRecipe: { readonly recipe: string };
 }
@@ -528,6 +534,8 @@ export const Intents = {
     pickEntity: { lane: 'read' },
     // Reads the block at the lectern's position; the page is not stored.
     turnLecternPage: { lane: 'read' },
+    // Moves stacks between the inventory and the open window's grid, and may drop some.
+    placeRecipe: { lane: 'input' },
     // Writes the player's recipe book, which the record saves.
     seeRecipe: { lane: 'input' }
 } as const satisfies { readonly [K in keyof IntentPayloads]: IntentDefinition };
