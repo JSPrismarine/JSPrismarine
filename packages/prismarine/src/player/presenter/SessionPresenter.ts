@@ -677,6 +677,16 @@ export interface SessionPresenter {
     showEntityGone(runtimeId: bigint): Promise<void>;
 
     /**
+     * Shows who rides an entity now, in the order they got on, the first of them steering it. The
+     * list holds only riders this client is shown, its own player among them; a rider that was on
+     * the vehicle and is missing from it got off.
+     *
+     * @param vehicle - The entity ridden.
+     * @param riders - Who rides it, empty once nobody does.
+     */
+    showRiders(vehicle: bigint, riders: readonly bigint[]): Promise<void>;
+
+    /**
      * Moves entities the client sees, for a client the shared Bedrock batches do not reach.
      *
      * @param moves - This tick's moves of entities the client tracks.

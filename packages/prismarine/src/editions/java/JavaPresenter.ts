@@ -82,6 +82,7 @@ import {
     PlayerInfoUpdateGameMode,
     ResetScore,
     RemoveEntities,
+    SetPassengers,
     RotateHead,
     EntityEvent,
     JavaEntityEvent,
@@ -1451,6 +1452,15 @@ export class JavaPresenter implements SessionPresenter {
         this.send(EntityEvent, { entityId, event: JavaEntityEvent.Poof });
         this.send(RemoveEntities, { entityIds: [entityId] });
         this.vanished.add(runtimeId);
+    }
+
+    /**
+     * Sends `Set Passengers` with every rider, as vanilla's `ServerEntity` does whenever the
+     * passengers change: the client seats the ones it knows and lets off the rest.
+     * @javaSee ServerEntity.sendChanges
+     */
+    public async showRiders(vehicle: bigint, riders: readonly bigint[]): Promise<void> {
+        this.send(SetPassengers, { vehicle: Number(vehicle), passengers: riders.map(Number) });
     }
 
     /** Sends each move as `Teleport Entity` and the head's facing; a player's eyes become its feet. */

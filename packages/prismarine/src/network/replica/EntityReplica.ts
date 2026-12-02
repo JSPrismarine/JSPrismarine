@@ -56,6 +56,10 @@ import { syncedPropertiesOf } from '../../editions/bedrock/actorProperties';
 const attachedEntityIn = (value: PlainData): number | undefined =>
     rocketAttachment.is(value) ? value.entity : undefined;
 
+/** The vehicle a logged `vehicle` field names, or undefined for none. */
+const vehicleIn = (value: PlainData): EntityId | undefined =>
+    typeof value === 'number' ? BigInt(value) : typeof value === 'bigint' ? value : undefined;
+
 /** The prefix a leash holder's identity carries when the holder is a player. */
 const PLAYER_HOLDER_PREFIX = 'player:';
 
@@ -146,6 +150,8 @@ export class EntityReplica {
     /** One component view per type and group list, so the facts read off it are cached with it. */
     private readonly componentViews = new Map<string, ComponentView>();
     private viewsGeneration: number | undefined;
+    /** Who rides each vehicle, in the order they got on. */
+    private readonly riders = new Map<EntityId, readonly EntityId[]>();
     /** The entities whose leash names a holder, whose metadata a holder entering or leaving changes. */
     private readonly leashedEntities = new Set<EntityId>();
     private entered = 0;
@@ -196,6 +202,7 @@ export class EntityReplica {
                 const { entity, field } = entry.address;
                 const held = this.entities.get(entity);
                 if (held === undefined) continue;
+                if (field === 'vehicle') this.noteVehicle(entity, held.fields.get('vehicle') ?? null, entry.after);
                 held.fields.set(field, entry.after);
                 if (field === 'leash') this.noteLeash(entity, entry.after);
                 addTo(fields, entity, field);
@@ -221,6 +228,16 @@ export class EntityReplica {
     /** Every entity the replica holds by its id, in the order it took them in. */
     public entries(): IterableIterator<[EntityId, HeldEntity]> {
         return this.entities.entries();
+    }
+
+    /** What an entity rides, by its id, or undefined when it rides nothing. */
+    public vehicleOf(entity: EntityRef): EntityId | undefined {
+        return vehicleIn(this.resolve(entity)?.fields.get('vehicle') ?? null);
+    }
+
+    /** Who rides an entity, in the order the change log seated them, the first of them steering. */
+    public ridersOf(vehicle: EntityId): readonly EntityId[] {
+        return this.riders.get(vehicle) ?? [];
     }
 
     /** The entities whose leash names a holder. */
@@ -401,6 +418,7 @@ export class EntityReplica {
             slots: loggedSlotsOfSavedForm(saved)
         };
         this.entities.set(entity, held);
+        this.noteVehicle(entity, null, held.fields.get('vehicle') ?? null);
         if (typeof identity === 'string') this.byIdentity.set(identity, entity);
         this.noteLeash(entity, held.fields.get('leash') ?? null);
         return held;
@@ -411,8 +429,22 @@ export class EntityReplica {
         if (held === undefined) return;
         this.entities.delete(entity);
         this.leashedEntities.delete(entity);
+        this.noteVehicle(entity, held.fields.get('vehicle') ?? null, null);
         if (held.persistentIdentity !== undefined && this.byIdentity.get(held.persistentIdentity) === entity)
             this.byIdentity.delete(held.persistentIdentity);
+    }
+
+    /** Moves a rider from the riders of the vehicle it rode to the end of the riders of the one it rides now. */
+    private noteVehicle(entity: EntityId, before: PlainData, after: PlainData): void {
+        const from = vehicleIn(before);
+        const to = vehicleIn(after);
+        if (from === to) return;
+        if (from !== undefined) {
+            const remaining = this.ridersOf(from).filter((rider) => rider !== entity);
+            if (remaining.length === 0) this.riders.delete(from);
+            else this.riders.set(from, remaining);
+        }
+        if (to !== undefined) this.riders.set(to, [...this.ridersOf(to), entity]);
     }
 
     private noteLeash(entity: EntityId, leash: PlainData): void {

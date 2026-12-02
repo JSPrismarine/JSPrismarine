@@ -54,6 +54,7 @@ import { sameSyncedProperties } from '../../editions/bedrock/actorProperties';
 import { encodePacketBatchBySize } from '../encodePacketBatch';
 import type { EncodedPacketBatch } from '../encodePacketBatch';
 import type PlayerSession from '../../player/PlayerSession';
+import { ridersShownTo } from '../../world/ShownActor';
 import type { EntityRef, HeldEntity, MembershipChange, PlayerIdOf, ShownKind } from './EntityReplica';
 import type { EntityReplica } from './EntityReplica';
 import { equipmentPackets, firstSightPackets } from './firstSight';
@@ -114,6 +115,8 @@ type Shown = {
     breath: ShownBreath | undefined;
     /** A villager's outfit and badge as its viewers were last shown them. */
     villager: ShownVillager | undefined;
+    /** What it rode when its viewers were last shown its vehicle's riders. */
+    vehicle: EntityId | undefined;
 };
 
 /** The state a presenter of another edition shows, from the shown metadata and the villager data. */
@@ -375,6 +378,7 @@ export class EntityReplication {
         }
 
         if (some(fields, (field) => POSE_FIELDS.has(field))) this.showPose(entity, known, view, player, fields);
+        if (fields.has('vehicle')) this.showRiding(entity, known, sends);
 
         if (held.identifier === PLAYER_IDENTIFIER || known.kind === 'item' || !fields.has('attribute:health')) return;
         const health = view.health;
@@ -391,6 +395,32 @@ export class EntityReplication {
                 packet.tick = 0n;
                 return [packet];
             });
+    }
+
+    /**
+     * Shows the riders of the vehicle an entity got off and of the one it got on, each to every
+     * client that is shown that vehicle.
+     */
+    private showRiding(entity: EntityId, known: Shown, sends: Promise<void>[]): void {
+        const before = known.vehicle;
+        const now = this.replica.vehicleOf(entity);
+        if (before === now) return;
+        known.vehicle = now;
+        for (const vehicle of [before, now]) if (vehicle !== undefined) sends.push(this.presentRiders(vehicle));
+    }
+
+    /** Shows one vehicle's riders to every client shown it, each the riders it is shown itself. */
+    private presentRiders(vehicle: EntityId): Promise<void> {
+        const riders = this.replica.ridersOf(vehicle);
+        return allSent(
+            this.ports
+                .viewers()
+                .flatMap((session) =>
+                    session.tracks(vehicle)
+                        ? [session.presenter.showRiders(vehicle, ridersShownTo(session, riders))]
+                        : []
+                )
+        );
     }
 
     /** Writes a changed projection and a player's own state into the shown metadata. @returns Whether to send it. */
@@ -564,7 +594,8 @@ export class EntityReplication {
             health: view.health,
             equipment: kind === 'item' ? {} : this.equipmentOf(held, player),
             breath: undefined,
-            villager: view.villager
+            villager: view.villager,
+            vehicle: this.replica.vehicleOf(held)
         };
         applyActorMetadataProjection(shown, projection);
         if (player !== undefined) this.showMetadata(shown, view, player);
@@ -603,6 +634,13 @@ export class EntityReplication {
             getRuntimeId: () => entity,
             getPosition: () => position,
             getTrackingRange: () => range,
+            riding: () => {
+                const vehicle = this.replica.vehicleOf(held);
+                return {
+                    ...(vehicle === undefined ? {} : { vehicle, vehicleRiders: this.replica.ridersOf(vehicle) }),
+                    riders: this.replica.ridersOf(entity)
+                };
+            },
             describe: () => {
                 if (view === undefined) return undefined;
                 const identity = kind === 'player' ? this.ports.identityOf(entity) : undefined;

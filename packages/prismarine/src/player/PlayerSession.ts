@@ -53,6 +53,7 @@ import { commandPermissionOf } from '../command/CommandManager';
 import { consoleFirstNodeOf, namesNode } from '../command/updateCommands';
 import type { Attribute, Attributes } from '@jsprismarine/protocol/bedrock/wire/structures/Attribute';
 import type { ShownActor, ShownEntity } from '../world/ShownActor';
+import { ridersShownTo } from '../world/ShownActor';
 import type { ShownPlayer } from '../world/ShownPlayer';
 import type { LiveOffer, TradeContext, TradeResult } from '@jsprismarine/trading';
 import type { StatusEffect, StatusEffectChange } from '../entity/StatusEffect';
@@ -982,7 +983,7 @@ export default class PlayerSession {
 
             for (const entity of change.spawn) {
                 const sent = this.presenter.showEntity(entity, this);
-                sends.push(this.trackedOnceSent(entity.getRuntimeId(), sent));
+                sends.push(this.trackedOnceSent(entity.getRuntimeId(), sent), this.showRidingOf(entity));
             }
 
             for (const runtimeId of change.despawn) {
@@ -1007,7 +1008,26 @@ export default class PlayerSession {
         if (entity.getRuntimeId() === this.runtimeId) return allSent([]);
         if (!this.entityTracker.shouldSpawn(entity, this.own().getPosition(), this.viewDistance)) return allSent([]);
 
-        return this.trackedOnceSent(entity.getRuntimeId(), this.presenter.showEntity(entity, this));
+        return allSent([
+            this.trackedOnceSent(entity.getRuntimeId(), this.presenter.showEntity(entity, this)),
+            this.showRidingOf(entity)
+        ]);
+    }
+
+    /**
+     * Shows this client the riders around an entity it has just been shown: those of the vehicle
+     * the entity rides, when the client is shown that vehicle, and the entity's own.
+     */
+    private showRidingOf(entity: ShownEntity): Promise<void> {
+        const riding = entity.riding?.();
+        if (riding === undefined) return allSent([]);
+        const sends: Promise<void>[] = [];
+        const { vehicle, vehicleRiders } = riding;
+        if (vehicle !== undefined && vehicleRiders !== undefined && this.tracks(vehicle))
+            sends.push(this.presenter.showRiders(vehicle, ridersShownTo(this, vehicleRiders)));
+        if (riding.riders.length > 0)
+            sends.push(this.presenter.showRiders(entity.getRuntimeId(), ridersShownTo(this, riding.riders)));
+        return allSent(sends);
     }
 
     /**

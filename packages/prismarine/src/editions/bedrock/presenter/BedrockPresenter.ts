@@ -65,6 +65,7 @@ import SetSpawnPositionPacket, {
 } from '@jsprismarine/protocol/bedrock/packet/SetSpawnPositionPacket';
 import MovePlayerPacket from '@jsprismarine/protocol/bedrock/packet/MovePlayerPacket';
 import RemoveActorPacket from '@jsprismarine/protocol/bedrock/packet/RemoveActorPacket';
+import SetActorLinkPacket from '@jsprismarine/protocol/bedrock/packet/SetActorLinkPacket';
 import SetDefaultGameTypePacket from '@jsprismarine/protocol/bedrock/packet/SetDefaultGameTypePacket';
 import SetPlayerGameTypePacket from '@jsprismarine/protocol/bedrock/packet/SetPlayerGameTypePacket';
 import AnimatePacket, { AnimateAction } from '@jsprismarine/protocol/bedrock/packet/AnimatePacket';
@@ -84,6 +85,7 @@ import type { AbilityTarget } from '../../../network/replica/firstSight';
 import { abilitiesPacket, statusEffectPacket } from '../../../network/replica/firstSight';
 import { shownWithEffects } from '../../../entity/movementEffects';
 import type { StatusEffect, StatusEffectChange } from '../../../entity/StatusEffect';
+import { riderLinkChanges } from './riderLinks';
 import { bossEventOf } from './bedrockBossBar';
 import { displaySlotPacketsOf, removeObjectivePacketOf, scorePacketOf } from './bedrockScoreboard';
 import { titlePacketOf } from './bedrockTitle';
@@ -290,6 +292,8 @@ export class BedrockPresenter implements SessionPresenter {
     private readonly connection: PresenterConnection;
     private readonly bookEntries: RecipeBookEntries;
     private readonly state: BedrockSessionState;
+    /** The riders this client was last shown on each vehicle, in seat order. */
+    private readonly shownRiders = new Map<bigint, readonly bigint[]>();
 
     /**
      * @param connection - The connection the session's client is on.
@@ -774,6 +778,14 @@ export class BedrockPresenter implements SessionPresenter {
 
     /** Sends `RemoveActor`; the server gives an entity one id for its runtime and unique ids. */
     public async hideEntity(runtimeId: bigint): Promise<void> {
+        // A client drops the links of an actor it removes, so it is shown them again from nothing.
+        this.shownRiders.delete(runtimeId);
+        for (const [vehicle, riders] of this.shownRiders)
+            if (riders.includes(runtimeId))
+                this.shownRiders.set(
+                    vehicle,
+                    riders.filter((rider) => rider !== runtimeId)
+                );
         const packet = new RemoveActorPacket();
         packet.uniqueEntityId = runtimeId;
         await this.connection.sendDataPacket(packet);
@@ -789,6 +801,23 @@ export class BedrockPresenter implements SessionPresenter {
      * of a mob's removal or the new `AddPlayer` of a player's revival follows.
      */
     public async showEntityGone(): Promise<void> {}
+
+    /**
+     * Sends a `SetActorLink` for each rider that got on or off, or moved between the steering seat
+     * and a passenger's, since this client was last shown the vehicle's riders.
+     */
+    public async showRiders(vehicle: bigint, riders: readonly bigint[]): Promise<void> {
+        const links = riderLinkChanges(vehicle, this.shownRiders.get(vehicle) ?? [], riders);
+        if (riders.length === 0) this.shownRiders.delete(vehicle);
+        else this.shownRiders.set(vehicle, [...riders]);
+        await Promise.all(
+            links.map((link) => {
+                const packet = new SetActorLinkPacket();
+                packet.link = link;
+                return this.connection.sendDataPacket(packet);
+            })
+        );
+    }
 
     /** Sends nothing: a Bedrock client's moves go in the replicator's shared batches. */
     public async moveEntities(): Promise<void> {}
