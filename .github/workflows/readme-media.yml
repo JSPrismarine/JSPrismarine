@@ -1,0 +1,182 @@
+name: README media
+
+# Records the README's gameplay gifs with the cinnabar client and pushes them to the
+# `readme-media` branch, which the README links to. It runs once for each stable server release,
+# never on a pull request, and a maintainer can run it from the Actions tab to record them again.
+# tools/client-e2e/src/showcase.mts lists the gifs and the scenarios that record them.
+on:
+    release:
+        types: [published]
+    workflow_dispatch:
+        inputs:
+            publish:
+                description: 'Push the gifs to the readme-media branch. Off, the run only uploads them as an artifact.'
+                type: boolean
+                default: true
+
+# Two releases close together record one after the other, and the later one's gifs win.
+concurrency:
+    group: ${{ github.workflow }}
+    cancel-in-progress: false
+
+permissions:
+    contents: write
+
+env:
+    HUSKY: 0
+
+jobs:
+    record:
+        name: 🎬 Record the README gifs
+        # Only the server's own stable releases: each package has releases too, and the nightlies are prereleases.
+        if: >-
+            ${{ github.event_name == 'workflow_dispatch'
+            || (startsWith(github.event.release.tag_name, 'jsprismarine@') && !github.event.release.prerelease) }}
+        runs-on: ubuntu-latest
+        timeout-minutes: 90
+        steps:
+            # A release run checks out the release's tag, so the gifs show what that release does.
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+            # As in the Client E2E job: the client's libraries, software Vulkan and a virtual X
+            # display, plus ffmpeg, which records the clips and encodes the gifs.
+            - name: Install the client's runtime dependencies
+              run: |
+                  sudo apt-get update
+                  sudo apt-get install --yes libwayland-dev libxkbcommon-dev libxkbcommon-x11-0 libasound2-dev libudev-dev \
+                      libx11-xcb1 libxcursor1 libxi6 libxrandr2 libvulkan1 mesa-vulkan-drivers vulkan-tools xvfb ffmpeg
+
+            - name: 📦 Install
+              uses: ./.github/common/install
+
+            - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+              with:
+                  go-version: 'stable'
+                  cache: false
+
+            - name: Cache the fetched sources
+              uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+              with:
+                  path: node_modules/.cache/jsprismarine
+                  key: ${{ runner.os }}-jsp-sources-${{ hashFiles('packages/bedrock-data/sources.json', 'packages/bedrock-data/pack-hashes.json') }}
+                  restore-keys: |
+                      ${{ runner.os }}-jsp-sources-
+
+            # The village gif plays on the noise-generated Overworld, and the Java player in the
+            # cross-play gif runs on this JDK too.
+            - name: ☕ Setup JDK
+              uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+              with:
+                  distribution: temurin
+                  java-version: '25'
+
+            - name: Cache generated Java data
+              uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+              with:
+                  path: |
+                      node_modules/.cache/jsprismarine/java
+                      node_modules/.cache/jsprismarine/java-reports
+                      node_modules/.cache/jsprismarine/java-structures
+                      node_modules/.cache/jsprismarine/vanilla-datapack
+                  key: ${{ runner.os }}-jsp-java-data-${{ hashFiles('packages/bedrock-data/sources.json', 'packages/bedrock-data/utils/java/**', 'packages/bedrock-data/utils/java-dump/**') }}
+
+            - name: 🏭 Prepare the Java data
+              run: pnpm --filter @jsprismarine/bedrock-data run ensure:worldgen
+
+            # The newest protocol's RakNet build, which ci.yml's cinnabar-build job caches on master.
+            - name: Choose the client build
+              id: pin
+              run: |
+                  pin="$(node tools/client-e2e/src/pin-matrix.mts --latest-only | jq -c 'map(select(.transport == "raknet"))[0]')"
+                  echo "protocol=$(jq -r .protocol <<< "$pin")" >> "$GITHUB_OUTPUT"
+                  echo "build=$(jq -r .build <<< "$pin")" >> "$GITHUB_OUTPUT"
+                  echo "cache-key=$(jq -r .cacheKey <<< "$pin")" >> "$GITHUB_OUTPUT"
+
+            - name: Restore the cinnabar build
+              id: cinnabar-cache
+              uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+              with:
+                  path: ${{ runner.temp }}/jsprismarine/cinnabar/${{ steps.pin.outputs.build }}
+                  key: ${{ runner.os }}-${{ steps.pin.outputs.cache-key }}
+
+            # Only when master's entry is gone. ci.yml's cinnabar-build job explains each step.
+            - name: 🔨 Build the cinnabar client
+              if: ${{ steps.cinnabar-cache.outputs.cache-hit != 'true' }}
+              run: |
+                  sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
+                  sudo apt-get install --yes mold
+                  pnpm --filter @jsprismarine/client-e2e run ensure -- --protocol "$PROTOCOL" --transport raknet
+              env:
+                  JSP_CINNABAR_CACHE_DIR: ${{ runner.temp }}/jsprismarine/cinnabar
+                  PROTOCOL: ${{ steps.pin.outputs.protocol }}
+                  CARGO_INCREMENTAL: '0'
+                  CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUSTFLAGS: -C link-arg=-fuse-ld=mold
+
+            # The showcase plays on a noise-generated world, and generating it is most of the run.
+            # The first run for a server version saves the world, and the reruns for that version
+            # start from it. The e2e suites never use it: run.mts takes --world-cache only with
+            # --showcase.
+            - name: Read the server version
+              id: version
+              run: echo "version=$(node -p "require('./packages/prismarine/package.json').version")" >> "$GITHUB_OUTPUT"
+
+            - name: Restore the showcase world
+              id: world
+              uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+              with:
+                  path: .showcase-world
+                  key: ${{ runner.os }}-showcase-world-${{ steps.version.outputs.version }}
+
+            # One suite at a time: the clips record on the wall clock, and a client that shares
+            # the CPU with another renders fewer frames.
+            - name: 🎬 Record the clips
+              env:
+                  JSP_CINNABAR_CACHE_DIR: ${{ runner.temp }}/jsprismarine/cinnabar
+                  PROTOCOL: ${{ steps.pin.outputs.protocol }}
+                  NODE_OPTIONS: --max-old-space-size=4096
+                  RUST_BACKTRACE: '1'
+              run: |
+                  xvfb-run --auto-servernum --server-args='-screen 0 1280x720x24' \
+                      pnpm --filter @jsprismarine/client-e2e run e2e -- --showcase --retry --concurrency 1 \
+                      --protocol "$PROTOCOL" --transport raknet --artifacts "$RUNNER_TEMP/showcase" \
+                      --world-cache .showcase-world
+
+            # Only a world this run generated; a restored one is already saved under its key.
+            - name: Save the showcase world
+              if: ${{ !cancelled() && steps.world.outputs.cache-hit != 'true' && hashFiles('.showcase-world/**') != '' }}
+              uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+              with:
+                  path: .showcase-world
+                  key: ${{ runner.os }}-showcase-world-${{ steps.version.outputs.version }}
+
+            - name: Encode the gifs
+              run: node tools/client-e2e/src/showcase-gifs.mts "$RUNNER_TEMP/showcase" "$RUNNER_TEMP/readme-media"
+
+            - name: Upload the clips and gifs
+              if: ${{ always() }}
+              uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+              with:
+                  name: readme-media
+                  path: |
+                      ${{ runner.temp }}/showcase
+                      ${{ runner.temp }}/readme-media
+                  if-no-files-found: ignore
+
+            # The branch keeps one commit, so old gifs leave no history behind. The checkout's own
+            # credentials push it; nothing after this step reads the working tree.
+            - name: Push the gifs to readme-media
+              if: ${{ github.event_name == 'release' || inputs.publish }}
+              env:
+                  SOURCE: ${{ github.event.release.tag_name || github.sha }}
+              run: |
+                  git checkout --orphan readme-media
+                  git rm -rf --quiet --cached .
+                  cp "$RUNNER_TEMP"/readme-media/*.gif .
+                  printf '%s\n' \
+                      '# README media' '' \
+                      "The gifs the root README shows, recorded from $SOURCE by the README media workflow." \
+                      'The workflow replaces this branch on every release, so do not commit to it.' > README.md
+                  git add -- *.gif README.md
+                  git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+                      commit --quiet -m "chore: record the README gifs from $SOURCE"
+                  git push --force origin readme-media
