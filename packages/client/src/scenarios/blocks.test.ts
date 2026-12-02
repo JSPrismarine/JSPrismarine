@@ -10,19 +10,9 @@
  * what the rendering client did. These ask the server the same questions through its console,
  * read its world directly, and check the block packets the client was sent against it.
  */
-import { Vector3 } from '@jsprismarine/math';
 import { LevelSoundEventName } from '@jsprismarine/minecraft';
 import BlockRuntimeIds from '@jsprismarine/prismarine/block/state/BlockRuntimeIds';
-import {
-    emptyItemStackDescriptor,
-    HandSlot,
-    ItemUseActionType,
-    PlayerActionType,
-    PlayerAuthInputData,
-    TransactionType,
-    UpdateBlockPacket
-} from '@jsprismarine/protocol';
-import InventoryTransactionPacket from '@jsprismarine/protocol/bedrock/packet/InventoryTransactionPacket';
+import { PlayerActionType, PlayerAuthInputData, UpdateBlockPacket } from '@jsprismarine/protocol';
 import LevelSoundEventPacket from '@jsprismarine/protocol/bedrock/packet/LevelSoundEventPacket';
 import SetActorDataPacket from '@jsprismarine/protocol/bedrock/packet/SetActorDataPacket';
 import { ActorFlags } from '@jsprismarine/minecraft/ActorFlags';
@@ -32,7 +22,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { playerAuthInput } from '../playerAuthInput';
 import { startLoopbackServer } from '../testing/loopbackServer.test-utils';
-import { EYE_HEIGHT } from './scenarioSupport.test-utils';
+import { EYE_HEIGHT, useItemOn } from './scenarioSupport.test-utils';
 
 import type { DecodedPacket } from '../net/ClientPacketRegistry';
 import type { LoopbackPlayer, LoopbackServer } from '../testing/loopbackServer.test-utils';
@@ -217,40 +207,9 @@ const blockActions = (player: LoopbackPlayer, at: BlockAt): ((action?: PlayerAct
     };
 };
 
-/**
- * Right-clicks the top face of a block with the item in hotbar slot 0, as the client's item use
- * transaction does. The server reads the item from its own copy of the hand, so the packet's
- * item is empty.
- * @param player - Who clicks.
- * @param at - The block clicked.
- */
-const useItemOn = async (player: LoopbackPlayer, at: BlockAt): Promise<void> => {
-    const position = player.world.getPosition();
-    if (position === undefined) throw new Error(`${player.name} has no position to click from`);
-    const packet = new InventoryTransactionPacket({
-        legacyRequest: { legacyRequestId: 0, legacySlotChanges: [] },
-        transactionType: TransactionType.USE_ITEM,
-        inventoryActions: [],
-        hand: HandSlot.MAINHAND,
-        transactionData: {
-            kind: 'useItem',
-            actionType: ItemUseActionType.PLACE,
-            triggerType: 1,
-            blockPosition: new Vector3(at.x, at.y, at.z),
-            blockFace: 1,
-            hotbarSlot: 0,
-            hand: HandSlot.MAINHAND,
-            itemInHand: emptyItemStackDescriptor(),
-            playerPosition: new Vector3(position.x, position.y, position.z),
-            clickPosition: new Vector3(0.5, 1, 0.5),
-            blockRuntimeId: serverRuntimeId(at) ?? 0,
-            clientInteractPrediction: 1,
-            clientCooldownState: 0
-        }
-    });
-    await player.client.getSession().send(packet);
-    await jsp.tick();
-};
+/** Right-clicks the top face of an Overworld block with the item in hotbar slot 0. */
+const clickOn = (player: LoopbackPlayer, at: BlockAt): Promise<void> =>
+    useItemOn(jsp, player, at, serverRuntimeId(at) ?? 0);
 
 /**
  * Mines a block as a survival client with server-timed breaking does: a start in the input's
@@ -640,7 +599,7 @@ describe('pressure-plate-rules', { tags: ['real-data'] }, () => {
             `${player.name} was never handed the plate`
         );
 
-        await useItemOn(player, PLATE);
+        await clickOn(player, PLATE);
         await jsp.tick(5);
 
         expect(serverBlockName({ ...PLATE, y: PLATE.y + 1 }), 'nothing stands on the plate').toBe('minecraft:air');
@@ -671,9 +630,9 @@ describe('block-toggle-sounds', { tags: ['real-data'] }, () => {
             await place({ ...AT, y: AT.y + 1 }, `${block} ["upper_block_bit"=true]`);
         }
 
-        await useItemOn(player, AT);
+        await clickOn(player, AT);
         await jsp.until(() => heard.length === 1, `opening the ${block} played nothing`);
-        await useItemOn(player, AT);
+        await clickOn(player, AT);
         await jsp.until(() => heard.length === 2, `closing the ${block} played nothing`);
         expect(heard).toEqual([`${open} ${block}`, `${close} ${block}`]);
 
@@ -688,7 +647,7 @@ describe('block-toggle-sounds', { tags: ['real-data'] }, () => {
         await standAt(player, STAND);
         await place(AT, 'minecraft:stone_button ["facing_direction"=1]');
 
-        await useItemOn(player, AT);
+        await clickOn(player, AT);
         await jsp.until(() => heard.length === 2, 'the button never clicked on and off');
         expect(heard).toEqual(['button.click_on minecraft:stone_button', 'button.click_off minecraft:stone_button']);
 
@@ -773,26 +732,26 @@ describe('bucket-pickup-place', { tags: ['real-data'] }, () => {
         await place(water, 'minecraft:water');
         const items = player.world.actorsOfType('minecraft:item').length;
 
-        await useItemOn(player, water);
+        await clickOn(player, water);
         await jsp.until(() => held() === 'minecraft:water_bucket', 'the bucket never filled');
         expect(serverBlockName(water)).toBe('minecraft:air');
 
         // Poured on the floor beside it, which puts the water back on top of that block.
         const floor = { x: 162, y: -61, z: 162 };
-        await useItemOn(player, floor);
+        await clickOn(player, floor);
         await jsp.until(() => held() === 'minecraft:bucket', 'the water bucket never emptied');
         expect(serverBlockName({ x: 162, y: -60, z: 162 })).toBe('minecraft:water');
 
         // Picked up again, then poured into a cauldron and drawn back out of it.
-        await useItemOn(player, { x: 162, y: -60, z: 162 });
+        await clickOn(player, { x: 162, y: -60, z: 162 });
         await jsp.until(() => held() === 'minecraft:water_bucket', 'the bucket never filled again');
         const cauldron = { x: 164, y: -60, z: 160 };
         await place(cauldron, 'minecraft:cauldron');
-        await useItemOn(player, cauldron);
+        await clickOn(player, cauldron);
         await jsp.until(() => held() === 'minecraft:bucket', 'the cauldron never took the water');
         const level = () => overworld().loadedBlockAt(cauldron.x, cauldron.y, cauldron.z)?.states['fill_level'];
         expect(level()).toBe(6);
-        await useItemOn(player, cauldron);
+        await clickOn(player, cauldron);
         await jsp.until(() => held() === 'minecraft:water_bucket', 'the cauldron never gave the water back');
         expect(level()).toBe(0);
 
