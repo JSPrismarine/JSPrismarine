@@ -19,6 +19,9 @@ import {
 import HumanInventory from '@jsprismarine/prismarine/inventory/HumanInventory';
 import { Item } from '@jsprismarine/prismarine/item/Item';
 import { loomResult, pickLoomPattern, refreshLoom, takeLoomResult } from '@jsprismarine/prismarine/crafting/loom';
+import { biomeWeatherOf, PRECIPITATION_ODDS, tickPrecipitation } from '@jsprismarine/prismarine/world/precipitation';
+import type { BiomeWeather, PrecipitationWorld } from '@jsprismarine/prismarine/world/precipitation';
+import type { ContentBlock, ContentPosition } from '@jsprismarine/prismarine/content/world/adapter';
 import type { LoomWindow } from '@jsprismarine/prismarine/crafting/loom';
 import { canGlide, canStartGliding } from '@jsprismarine/prismarine/entity/gliding';
 import { DamageCause } from '@jsprismarine/prismarine/entity/DamageCause';
@@ -700,12 +703,62 @@ const missingStationScenarios: readonly BehaviorScenario<GameplaySubject>[] = [
         ],
         idOf: (entry) => entry.id,
         aspects: (entry) => (entry.id.startsWith('mechanic/') ? ['behavior'] : ['effect']),
-        classify: () => ({
-            kind: 'defect',
-            reason: 'The server runs no precipitation tick, so weather freezes no water and piles up no snow.',
-            reference: 'https://github.com/JSPrismarine/JSPrismarine/issues/4022'
-        }),
-        run: () => 'the server runs no precipitation tick'
+        run: (entry) => {
+            const tickChunk = pinnedJavaClass('net/minecraft/server/level/ServerLevel').find(
+                (method) => method.name === 'tickChunk'
+            );
+            const odds =
+                tickChunk === undefined
+                    ? []
+                    : javaOperations(tickChunk).flatMap((operation) =>
+                          operation.kind === 'number' ? [operation.value] : []
+                      );
+            if (!odds.includes(PRECIPITATION_ODDS)) return `Java's tickChunk no longer rolls ${PRECIPITATION_ODDS}`;
+
+            const worldgen = serverContent().definitions.worldgen;
+            const snowy = biomeWeatherOf(worldgen, 'minecraft:ice_plains');
+            const plains = biomeWeatherOf(worldgen, 'minecraft:plains');
+            if (snowy === undefined || plains === undefined) return 'the server reads no weather for its biomes';
+            const blocks = new Map<string, ContentBlock>();
+            const key = ({ x, y, z }: ContentPosition) => `${x},${y},${z}`;
+            const column = (weather: BiomeWeather, maxSnow: number): PrecipitationWorld => ({
+                random: { nextFloat: () => 0, nextInt: () => 0 },
+                raining: () => true,
+                seaLevel: 63,
+                minY: -64,
+                maxY: 320,
+                motionBlockingY: () => 64,
+                weatherAt: () => weather,
+                blockAt: (at) => blocks.get(key(at)) ?? { identifier: 'minecraft:air', states: {} },
+                liquidAt: () => undefined,
+                blockLight: () => 0,
+                snowSurvives: () => true,
+                maxSnowAccumulation: () => maxSnow,
+                setBlock: (at, block) => void blocks.set(key(at), block)
+            });
+            if (entry.id.startsWith('game_rule/')) {
+                for (let tick = 0; tick < 5; tick++) tickPrecipitation(column(snowy, 3), 0, 0);
+                const height = blocks.get('0,64,0')?.states['height'];
+                return height === 2
+                    ? undefined
+                    : `snow piles to height ${String(height)} under a rule of 3, Java 3 layers`;
+            }
+            blocks.set('0,63,0', { identifier: 'minecraft:water', states: { liquid_depth: 0 } });
+            tickPrecipitation(column(snowy, 1), 0, 0);
+            if (blocks.get('0,63,0')?.identifier !== 'minecraft:ice')
+                return 'still water in a snowy biome does not freeze';
+            if (blocks.get('0,64,0')?.identifier !== 'minecraft:snow_layer') return 'no snow settles in a snowy biome';
+            blocks.clear();
+            blocks.set('0,63,0', {
+                identifier: 'minecraft:cauldron',
+                states: { fill_level: 0, cauldron_liquid: 'water' }
+            });
+            tickPrecipitation(column(plains, 1), 0, 0);
+            const filled = blocks.get('0,63,0')?.states;
+            return filled?.['cauldron_liquid'] === 'water' && filled['fill_level'] === 2
+                ? undefined
+                : `a cauldron in the rain holds ${JSON.stringify(filled)}, Java one level of water`;
+        }
     },
     {
         name: 'loom-applies-patterns',

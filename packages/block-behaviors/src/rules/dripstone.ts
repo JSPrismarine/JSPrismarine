@@ -278,9 +278,13 @@ const tipOf = (world: WorldActions, stalactite: HookBlock): BlockPosition | unde
  * `powder_snow_cauldron` with the level it holds. Bedrock keeps one block with a fill level and
  * a liquid, and the mapping knows which levels stand for which of Java's.
  */
-export const javaCauldronOf = (block: HookBlock): JavaBlockState | undefined => {
+export const javaCauldronOf = (block: Pick<HookBlock, 'identifier' | 'states'>): JavaBlockState | undefined => {
     if (bareName(block.identifier) !== 'cauldron') return undefined;
-    const java = bedrockBlockStateToJava(block.identifier, block.states);
+    // Each of Java's three levels is two of Bedrock's, so an odd level, which an older world or
+    // another server may have saved, reads as the Java level it is part of rather than as empty.
+    const fill = Number(block.states['fill_level'] ?? 0);
+    const states = fill % 2 === 1 ? { ...block.states, fill_level: fill + 1 } : block.states;
+    const java = bedrockBlockStateToJava(block.identifier, states);
     return java.kind === 'mapped' ? java.java : undefined;
 };
 

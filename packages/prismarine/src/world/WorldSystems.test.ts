@@ -933,6 +933,45 @@ describe('world', () => {
                 expect(seen[4]).toEqual({ x: 0, y: 64, z: 0 });
             });
 
+            it("rolls each chunk's precipitation ahead of its block ticks, from the counter they share, a chunk with no ticking section too", () => {
+                const { view, world } = worldOf([
+                    { x: 0, z: 0 },
+                    { x: 1, z: 0 }
+                ]);
+                const order: string[] = [];
+                const systems = new WorldSystems({
+                    view: {
+                        ...view,
+                        randomTickChunks: () => [
+                            { x: 0, z: 0, sections: [4] },
+                            { x: 1, z: 0, sections: [] }
+                        ],
+                        tickPrecipitation: (chunkX, chunkZ, speed, nextPosition) => {
+                            order.push(`precipitation ${chunkX},${chunkZ} x${speed}`);
+                            const at = nextPosition(chunkX * 16, 0, chunkZ * 16);
+                            order.push(`column ${at.x >> 4},${at.z >> 4}`);
+                        }
+                    },
+                    world: {
+                        ...world,
+                        sectionRuntimeIds: (origin) => {
+                            order.push(`section ${origin.x >> 4},${origin.y >> 4}`);
+                            return undefined;
+                        }
+                    }
+                });
+
+                systems.tick(1);
+
+                expect(order).toEqual([
+                    'precipitation 0,0 x3',
+                    'column 0,0',
+                    'section 0,4',
+                    'precipitation 1,0 x3',
+                    'column 1,0'
+                ]);
+            });
+
             it('draws nothing at all when the world names no chunks, which is an empty server', () => {
                 const { blocks, view, world } = worldOf();
                 for (let y = -64; y < 320; y++) {

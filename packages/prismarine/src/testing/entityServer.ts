@@ -20,7 +20,9 @@ import type { Config } from '../config/Config';
 import type { ServerContent } from '../content/ServerContent';
 import { buildServerContent } from '../content/ServerContent';
 import { fixtureContentOptions } from '../content/testing';
+import type { ContentBlockAccess, ContentLevelFacts } from '../content/world/adapter';
 import type { EntityRuntime } from '../entity/data/EntityRuntime';
+import type { EntityWorldFacts } from '../entity/data/host';
 import { EntityIndex } from '../entity/data/entityIndex';
 import { EntityStore } from '../entity/data/EntityStore';
 import type { LiveEntityRuntime } from '../entity/data/live';
@@ -68,6 +70,19 @@ export const inertEntityRuntime = (): LiveEntityRuntime =>
         // a real store, because a world always has one: its change log opens and seals each tick.
         runtime: stub<EntityRuntime>({
             content: () => testContent(),
+            // A world with no weather and no biome anywhere, whose rolls never come up, so a world
+            // double's chunk precipitation draws and leaves every block alone.
+            world: stub<EntityWorldFacts>({
+                level: stub<ContentLevelFacts>({
+                    weather: () => 'clear',
+                    seaLevel: 63,
+                    minY: -64,
+                    maxY: 320,
+                    gameRule: () => undefined
+                }),
+                blocks: stub<ContentBlockAccess>({ get: () => undefined, biome: () => undefined }),
+                random: { nextInt: (bound) => bound - 1, nextFloat: () => 0.999 }
+            }),
             blockBroken: () => {},
             index: new EntityIndex(),
             store: new EntityStore(),

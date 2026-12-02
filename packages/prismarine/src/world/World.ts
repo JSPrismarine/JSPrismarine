@@ -80,6 +80,10 @@ import type { TickKind, Weather } from '@jsprismarine/engine-systems';
 import { showContainerLid } from '../inventory/containerLid';
 import type { ContentPosition } from '../content/world/adapter';
 import { contentBlockLight } from '../content/world/views';
+import { MAX_SNOW_ACCUMULATION_HEIGHT } from '../content/world/gameRules';
+import { snowLayerSurvives } from '@jsprismarine/block-behaviors/rules/precipitation';
+import { biomeWeatherOf, DEFAULT_SNOW_ACCUMULATION_HEIGHT, tickChunkPrecipitation } from './precipitation';
+import type { PrecipitationWorld } from './precipitation';
 import { profileSpanStarter } from '../profiling/ServerProfiler';
 import Chunk from './chunk/Chunk';
 import type { EntitySpawn } from './EntitySpawn';
@@ -887,7 +891,11 @@ export class World implements Service {
                     const [value] = this.getGameRuleManager().getGameRule(GameRules.RandomTickSpeed) ?? [];
                     return typeof value === 'number' ? value : DEFAULT_RANDOM_TICK_SPEED;
                 },
-                randomTickChunks: () => this.randomTickChunks()
+                randomTickChunks: () => this.randomTickChunks(),
+                tickPrecipitation: (chunkX, chunkZ, speed, nextPosition) => {
+                    const world = this.precipitationWorld();
+                    if (world !== undefined) tickChunkPrecipitation(world, chunkX, chunkZ, speed, nextPosition);
+                }
             },
             world: createEngineWorld(this),
             packBlockLight: (block) => {
@@ -3906,7 +3914,7 @@ export class World implements Service {
      * Public for the same reason {@link World.loadedBlockAt} is: {@link WorldSystems} is handed
      * the world's reads rather than the world itself.
      * @returns {RandomTickChunk[]} One entry per simulated chunk, with its randomly ticking
-     * sections.
+     * sections, which may be none.
      *
      * @javaSource ServerChunkCache.tickChunks()V
      * @javaSource LevelChunkSection.isRandomlyTicking
@@ -3923,11 +3931,53 @@ export class World implements Service {
             // Java ticks a chunk only once its light is done; a random tick on a chunk whose
             // light is not would also make its light reads finish that light inside the tick.
             if (!this.systems.isLightReady(x, z)) continue;
-            const sections = chunk.getRandomTickSections();
-            if (sections.length > 0) visited.push({ x, z, sections, chunk });
+            // A chunk with no section that ticks still rolls for its precipitation.
+            visited.push({ x, z, sections: chunk.getRandomTickSections(), chunk });
         }
 
         return visited;
+    }
+
+    /**
+     * The reads and writes the weather's work at a column needs, through the content world the
+     * entity runtime holds, which draws from the level's random. Undefined before the server has
+     * content, when there is no biome to read.
+     */
+    private precipitationWorld(): PrecipitationWorld | undefined {
+        const content = this.server.getContent?.();
+        if (content === undefined) return undefined;
+        const { level, blocks, random } = this.dataEntities().runtime.world;
+        const dimension = this.getDimension().name;
+        const levelName = this.getLevel().name;
+        const actions = content.world.blockWorld.at(dimension, levelName);
+        return {
+            random,
+            raining: () => level.weather() !== 'clear',
+            seaLevel: level.seaLevel,
+            minY: level.minY,
+            maxY: level.maxY,
+            motionBlockingY: (x, z) => blocks.motionBlockingY?.(x, z) ?? level.minY,
+            weatherAt: (at) => {
+                const biome = blocks.biome(at);
+                return biome === undefined ? undefined : biomeWeatherOf(content.definitions.worldgen, biome);
+            },
+            blockAt: (at) => blocks.get(at),
+            liquidAt: (at) => blocks.liquid?.(at),
+            blockLight: (at) => blocks.blockLight?.(at) ?? 0,
+            snowSurvives: (at) =>
+                snowLayerSurvives(actions, {
+                    identifier: 'minecraft:snow_layer',
+                    states: {},
+                    position: at,
+                    dimension,
+                    ...(levelName === undefined ? {} : { level: levelName })
+                }),
+            maxSnowAccumulation: () => {
+                const value = level.gameRule(MAX_SNOW_ACCUMULATION_HEIGHT);
+                return typeof value === 'number' ? value : DEFAULT_SNOW_ACCUMULATION_HEIGHT;
+            },
+            setBlock: (at, block) => blocks.set(at, block, true)
+        };
     }
 
     /**

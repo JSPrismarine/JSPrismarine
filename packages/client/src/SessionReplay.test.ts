@@ -51,6 +51,8 @@ interface CapturedSession {
     /** The tick in which the server applied each movement packet. */
     readonly moveTicks: readonly number[];
     readonly replayRandomTickState: number;
+    /** The server's random streams at the same boundary, which startup draws from as well. */
+    readonly replayRandomState: unknown;
     readonly initialStateManifest: Buffer;
     readonly inboundPayloadBytes: number;
     readonly inboundSerializedBytes: number;
@@ -519,8 +521,10 @@ const captureSession = async (
         serializableRandom: true
     });
     const randomTickStateByTick = new Map<number, number>();
+    const randomStateByTick = new Map<number, unknown>();
     const recordRandomTickState = (event: { getTick(): number }): void => {
         randomTickStateByTick.set(event.getTick(), live.world.getSystems().getRandomTickState());
+        randomStateByTick.set(event.getTick(), live.server.getReplayRandomState());
     };
     const moveTicks: number[] = [];
     const recordMoveTick = (): void => void moveTicks.push(live.server.getTick());
@@ -562,7 +566,8 @@ const captureSession = async (
         const firstMovement = movement[0];
         if (firstMovement === undefined) throw new Error('The captured movement segment is empty');
         const replayRandomTickState = randomTickStateByTick.get(firstMovement.tick - SAMPLE_LEAD_TICKS);
-        if (replayRandomTickState === undefined) {
+        const replayRandomState = randomStateByTick.get(firstMovement.tick - SAMPLE_LEAD_TICKS);
+        if (replayRandomTickState === undefined || replayRandomState === undefined) {
             throw new Error(`No random tick state was recorded at tick ${firstMovement.tick - SAMPLE_LEAD_TICKS}`);
         }
 
@@ -571,6 +576,7 @@ const captureSession = async (
             movement,
             moveTicks,
             replayRandomTickState,
+            replayRandomState,
             initialStateManifest,
             inboundPayloadBytes: live.inbound.getPayloadBytes(),
             inboundSerializedBytes: live.inbound.serialize().byteLength,
@@ -758,8 +764,11 @@ const replayOn = async (
                 // Login and chunk startup are outside the recorded play-phase trace. Restore the
                 // captured counter at the segment boundary so their draw counts cannot shift every
                 // later Java random-tick position. An unrecorded baseline needs it as much as an
-                // instrumented run, or the two would not compare the same simulation.
+                // instrumented run, or the two would not compare the same simulation. The server's
+                // random streams go back too: each chunk's precipitation rolls on the level's
+                // random once its light is ready, and a slow host readies the startup chunks later.
                 live.world.getSystems().restoreRandomTickState(captured.replayRandomTickState);
+                live.server.restoreReplayRandomState(captured.replayRandomState);
             }
             if (tick >= sampleStart && tick <= sampleEnd && instrumented) {
                 if (measureCosts) {

@@ -3115,16 +3115,6 @@
             "reason": "Bedrock has no counterpart for this Java rule, so the client has no setting to show for it.",
             "reference": "Java 26.3 minecraft:game_rule registry and packages/commands/src/gamerules.ts"
         },
-        "precipitation-freezes-and-snows:game_rule/minecraft:max_snow_accumulation_height": {
-            "kind": "defect",
-            "reason": "The server runs no precipitation tick, so weather freezes no water and piles up no snow.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4022"
-        },
-        "precipitation-freezes-and-snows:mechanic/snow-and-ice": {
-            "kind": "defect",
-            "reason": "The server runs no precipitation tick, so weather freezes no water and piles up no snow.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4022"
-        },
         "recipe-crafts:recipe/minecraft:leather_boots_dyed": {
             "kind": "defect",
             "reason": "The server advertises no recipe of this kind to the client, so no player can make it.",
@@ -3987,6 +3977,11 @@
         "preview:BigDripleafBlock.getStateForPlacement": {
             "kind": "deferred",
             "reason": "BigDripleafBlock.getStateForPlacement changed its bytecode in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/block-behaviors/src/rules/javaPlacement.ts then.",
+            "reference": "Java 26.4-pre-1"
+        },
+        "preview:Biome.shouldFreeze(Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;Z)Z": {
+            "kind": "deferred",
+            "reason": "Biome.shouldFreeze(Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;Z)Z changed its bytecode in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/prismarine/src/world/precipitation.ts then.",
             "reference": "Java 26.4-pre-1"
         },
         "preview:BiomeManager.getBiome(Lnet/minecraft/core/BlockPos;)Lnet/minecraft/core/Holder;": {

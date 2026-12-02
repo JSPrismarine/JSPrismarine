@@ -25,14 +25,8 @@ import { hasSilkTouch } from '../rules/heldItem';
 import { fluidAt } from '../rules/fluid';
 import { dampensLightMoreThan } from '../rules/light';
 import { placementLookingVertical } from '../rules/placement';
-import {
-    breakBlock,
-    isFaceSturdyAt,
-    isSolidSupport,
-    multifaceAttachesTo,
-    popBlock,
-    popWithoutAttachment
-} from '../rules/support';
+import { snowLayerSurvives } from '../rules/precipitation';
+import { breakBlock, isSolidSupport, multifaceAttachesTo, popBlock, popWithoutAttachment } from '../rules/support';
 import { bareName, hasState, setStates, sibling, stateNumber, stateString } from '../state';
 import type { WorldActions } from '../world';
 import { dropSelf } from './shared';
@@ -368,25 +362,6 @@ export const iceFamily = defineFamily(
         }
     }
 );
-
-/** The most layers a snow layer holds, `SnowLayerBlock.MAX_HEIGHT`, which Bedrock counts from 0. */
-const FULL_SNOW_HEIGHT = 7;
-
-/**
- * Whether a snow layer can stay, Java's `SnowLayerBlock.canSurvive`: never on a block in
- * `#minecraft:snow_layer_cannot_survive_on`, always on one in `#minecraft:snow_layer_can_survive_on`,
- * and otherwise on a full top face or on a full stack of snow.
- *
- * @javaSource SnowLayerBlock.canSurvive
- */
-const snowLayerSurvives = (world: WorldActions, block: HookBlock): boolean => {
-    const below = world.getBlock(offset(block.position, 'down'));
-    if (below === undefined) return false;
-    if (world.hasBlockTag?.(below, 'minecraft:snow_layer_cannot_survive_on') === true) return false;
-    if (world.hasBlockTag?.(below, 'minecraft:snow_layer_can_survive_on') === true) return true;
-    if (below.identifier === block.identifier && stateNumber(below, 'height') === FULL_SNOW_HEIGHT) return true;
-    return isFaceSturdyAt(world, below.position, 'up', 'full');
-};
 
 /** Snow layers and the snow block. */
 export const snowFamily = defineFamily(

@@ -173,6 +173,17 @@ export interface WorldSystemsView {
      * for, which is what this did before the world could answer.
      */
     randomTickChunks?(): Iterable<RandomTickChunk>;
+    /**
+     * One chunk's ice and snow for this tick, which Java runs ahead of the chunk's random block
+     * ticks: `speed` rolls, each drawing its column with `nextPosition` from the counter the block
+     * ticks draw from next. Left out, nothing freezes or settles.
+     */
+    tickPrecipitation?(
+        chunkX: number,
+        chunkZ: number,
+        speed: number,
+        nextPosition: (originX: number, originY: number, originZ: number) => BlockPosition
+    ): void;
 }
 
 /**
@@ -682,7 +693,11 @@ export class WorldSystems {
         if (speed <= 0) return 0;
 
         let ticked = 0;
+        const nextPosition = (x: number, y: number, z: number) => this.randomPositions.next(x, y, z);
         for (const chunk of this.randomTickChunks()) {
+            // Ahead of the chunk's block ticks, because its rolls that come up step the counter
+            // the block ticks draw their positions from.
+            this.view.tickPrecipitation?.(chunk.x, chunk.z, speed, nextPosition);
             const sections = this.sectionOriginsOf(chunk);
             if (sections.length === 0) continue;
 

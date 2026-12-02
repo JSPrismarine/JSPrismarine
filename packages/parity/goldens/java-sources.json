@@ -113,7 +113,10 @@
         "BinaryHeap.pop": "net/minecraft/world/level/pathfinder/BinaryHeap.pop()Lnet/minecraft/world/level/pathfinder/Node;",
         "BinaryHeap.upHeap": "net/minecraft/world/level/pathfinder/BinaryHeap.upHeap(I)V",
         "Biome.coldEnoughToSnow": "net/minecraft/world/level/biome/Biome.coldEnoughToSnow(Lnet/minecraft/core/BlockPos;I)Z",
+        "Biome.getPrecipitationAt": "net/minecraft/world/level/biome/Biome.getPrecipitationAt(Lnet/minecraft/core/BlockPos;I)Lnet/minecraft/world/level/biome/Biome$Precipitation;",
         "Biome.getTemperature": "net/minecraft/world/level/biome/Biome.getTemperature(Lnet/minecraft/core/BlockPos;I)F",
+        "Biome.shouldFreeze(Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;Z)Z": "net/minecraft/world/level/biome/Biome.shouldFreeze(Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;Z)Z",
+        "Biome.shouldSnow": "net/minecraft/world/level/biome/Biome.shouldSnow(Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;)Z",
         "BiomeManager.getBiome(Lnet/minecraft/core/BlockPos;)Lnet/minecraft/core/Holder;": "net/minecraft/world/level/biome/BiomeManager.getBiome(Lnet/minecraft/core/BlockPos;)Lnet/minecraft/core/Holder;",
         "BiomeResolver.getBiomesWithin": "net/minecraft/world/level/biome/BiomeResolver.getBiomesWithin(IIII)Ljava/util/Set;",
         "BiomeSource.findBiomeHorizontal(IIIIILjava/util/function/Predicate;Lnet/minecraft/util/RandomSource;ZLnet/minecraft/world/level/levelgen/RandomState;)Lcom/mojang/datafixers/util/Pair;": "net/minecraft/world/level/biome/BiomeSource.findBiomeHorizontal(IIIIILjava/util/function/Predicate;Lnet/minecraft/util/RandomSource;ZLnet/minecraft/world/level/levelgen/RandomState;)Lcom/mojang/datafixers/util/Pair;",
@@ -169,7 +172,9 @@
         "CampfireBlock.onProjectileHit": "net/minecraft/world/level/block/CampfireBlock.onProjectileHit(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/phys/BlockHitResult;Lnet/minecraft/world/entity/projectile/Projectile;)V",
         "CarvedPumpkinBlock.getStateForPlacement": "net/minecraft/world/level/block/CarvedPumpkinBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;",
         "CauldronBlock.canReceiveStalactiteDrip": "net/minecraft/world/level/block/CauldronBlock.canReceiveStalactiteDrip(Lnet/minecraft/world/level/material/Fluid;)Z",
+        "CauldronBlock.handlePrecipitation": "net/minecraft/world/level/block/CauldronBlock.handlePrecipitation(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/biome/Biome$Precipitation;)V",
         "CauldronBlock.receiveStalactiteDrip": "net/minecraft/world/level/block/CauldronBlock.receiveStalactiteDrip(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/material/Fluid;)V",
+        "CauldronBlock.shouldHandlePrecipitation": "net/minecraft/world/level/block/CauldronBlock.shouldHandlePrecipitation(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/level/biome/Biome$Precipitation;)Z",
         "CaveVines.use": "net/minecraft/world/level/block/CaveVines.use(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/InteractionResult;",
         "CeilingHangingSignBlock.canSurvive": "net/minecraft/world/level/block/CeilingHangingSignBlock.canSurvive(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;)Z",
         "CeilingHangingSignBlock.getStateForPlacement": "net/minecraft/world/level/block/CeilingHangingSignBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;",
@@ -610,6 +615,7 @@
         "LastSeenMessagesValidator.applyOffset": "net/minecraft/network/chat/LastSeenMessagesValidator.applyOffset(I)V",
         "LastSeenMessagesValidator.applyUpdate": "net/minecraft/network/chat/LastSeenMessagesValidator.applyUpdate(Lnet/minecraft/network/chat/LastSeenMessages$Update;)Lnet/minecraft/network/chat/LastSeenMessages;",
         "LayeredCauldronBlock.canReceiveStalactiteDrip": "net/minecraft/world/level/block/LayeredCauldronBlock.canReceiveStalactiteDrip(Lnet/minecraft/world/level/material/Fluid;)Z",
+        "LayeredCauldronBlock.handlePrecipitation": "net/minecraft/world/level/block/LayeredCauldronBlock.handlePrecipitation(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/biome/Biome$Precipitation;)V",
         "LayeredCauldronBlock.receiveStalactiteDrip": "net/minecraft/world/level/block/LayeredCauldronBlock.receiveStalactiteDrip(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/material/Fluid;)V",
         "LeadItem.bindPlayerMobs": "net/minecraft/world/item/LeadItem.bindPlayerMobs(Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/InteractionResult;",
         "LeafLitterBlock.getStateForPlacement": "net/minecraft/world/level/block/LeafLitterBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;",
@@ -988,6 +994,7 @@
         "ServerLevel.findLightningTargetAround": "net/minecraft/server/level/ServerLevel.findLightningTargetAround(Lnet/minecraft/core/BlockPos;)Lnet/minecraft/core/BlockPos;",
         "ServerLevel.getFreeMapId": "net/minecraft/server/level/ServerLevel.getFreeMapId()Lnet/minecraft/world/level/saveddata/maps/MapId;",
         "ServerLevel.setMapData": "net/minecraft/server/level/ServerLevel.setMapData(Lnet/minecraft/world/level/saveddata/maps/MapId;Lnet/minecraft/world/level/saveddata/maps/MapItemSavedData;)V",
+        "ServerLevel.tickPrecipitation": "net/minecraft/server/level/ServerLevel.tickPrecipitation(Lnet/minecraft/core/BlockPos;)V",
         "ServerLevel.tickThunder": "net/minecraft/server/level/ServerLevel.tickThunder(Lnet/minecraft/world/level/chunk/LevelChunk;)V",
         "ServerLevel.updateSleepingPlayerList": "net/minecraft/server/level/ServerLevel.updateSleepingPlayerList()V",
         "ServerLevel.wakeUpAllPlayers": "net/minecraft/server/level/ServerLevel.wakeUpAllPlayers()V",
@@ -1055,6 +1062,7 @@
         "SnifferEggBlock.onPlace": "net/minecraft/world/level/block/SnifferEggBlock.onPlace(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Z)V",
         "SnifferEggBlock.tick": "net/minecraft/world/level/block/SnifferEggBlock.tick(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/util/RandomSource;)V",
         "SnowLayerBlock.canSurvive": "net/minecraft/world/level/block/SnowLayerBlock.canSurvive(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;)Z",
+        "SnowLayerBlock.MAX_HEIGHT": "net/minecraft/world/level/block/SnowLayerBlock.MAX_HEIGHT",
         "SocializeAtBell.create": "net/minecraft/world/entity/ai/behavior/SocializeAtBell.create()Lnet/minecraft/world/entity/ai/behavior/OneShot;",
         "SonicBoom.setCooldown": "net/minecraft/world/entity/ai/behavior/warden/SonicBoom.setCooldown(Lnet/minecraft/world/entity/LivingEntity;I)V",
         "SoundEvent.STREAM_CODEC": "net/minecraft/sounds/SoundEvent.STREAM_CODEC",
@@ -2028,6 +2036,9 @@
         "net/minecraft/server/level/ServerLevel.setMapData(Lnet/minecraft/world/level/saveddata/maps/MapId;Lnet/minecraft/world/level/saveddata/maps/MapItemSavedData;)V": {
             "26.3": "sha256:8ed3070ee0bd7604886e87a085f5909e86ea9f708477f84f103b264d4dede5b7",
             "26.4-pre-1": "sha256:8ed3070ee0bd7604886e87a085f5909e86ea9f708477f84f103b264d4dede5b7"
+        },
+        "net/minecraft/server/level/ServerLevel.tickPrecipitation(Lnet/minecraft/core/BlockPos;)V": {
+            "26.3": "sha256:0d4820019f5c7885a1f1eb3f56a41f06034538e529e6788b9e9fe433dd9cb2b1"
         },
         "net/minecraft/server/level/ServerLevel.tickThunder(Lnet/minecraft/world/level/chunk/LevelChunk;)V": {
             "26.3": "sha256:53abb7ae9ba4afae0d06a4caa3ed4502aa1bdd53138c00d93db4f8fa165898ba"
@@ -4166,9 +4177,18 @@
             "26.3": "sha256:8f275f191cde6bddb49f4addd08a894d223543c157f4640c9de213b558d6862c",
             "26.4-pre-1": "sha256:8f275f191cde6bddb49f4addd08a894d223543c157f4640c9de213b558d6862c"
         },
+        "net/minecraft/world/level/biome/Biome.getPrecipitationAt(Lnet/minecraft/core/BlockPos;I)Lnet/minecraft/world/level/biome/Biome$Precipitation;": {
+            "26.3": "sha256:7a17a6f68cff303115e75a045b128fde29427471ed3972f9c945f4ef4991be10"
+        },
         "net/minecraft/world/level/biome/Biome.getTemperature(Lnet/minecraft/core/BlockPos;I)F": {
             "26.3": "sha256:434fa5ffc2465ac85211d9b7e266dbd90627e25db0ff58dfb713f6dbc9fe9b65",
             "26.4-pre-1": "sha256:434fa5ffc2465ac85211d9b7e266dbd90627e25db0ff58dfb713f6dbc9fe9b65"
+        },
+        "net/minecraft/world/level/biome/Biome.shouldFreeze(Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;Z)Z": {
+            "26.3": "sha256:d832e6c5788d766522d1934d7377f948eb6f13d6325a6d4dcce58cb5f7d420ff"
+        },
+        "net/minecraft/world/level/biome/Biome.shouldSnow(Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;)Z": {
+            "26.3": "sha256:dc461fd643c09bcf96c367556b8d44d6b3d13b6bf99a8bc181b702cfc54b4dbf"
         },
         "net/minecraft/world/level/biome/BiomeManager.getBiome(Lnet/minecraft/core/BlockPos;)Lnet/minecraft/core/Holder;": {
             "26.3": "sha256:880c562b305731c577665b4d0285280d5706597e49c0fac58323264d8d9771dc"
@@ -4348,8 +4368,14 @@
         "net/minecraft/world/level/block/CauldronBlock.canReceiveStalactiteDrip(Lnet/minecraft/world/level/material/Fluid;)Z": {
             "26.3": "sha256:8eb9ca973e3f29a7ca70c3dcfee4f52093a97e41857505c25ee5ac1254e7d7a1"
         },
+        "net/minecraft/world/level/block/CauldronBlock.handlePrecipitation(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/biome/Biome$Precipitation;)V": {
+            "26.3": "sha256:5bf290f782cf547758f35cebb0b86e35f749ad717a2f08db55986e4fb4913bf1"
+        },
         "net/minecraft/world/level/block/CauldronBlock.receiveStalactiteDrip(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/material/Fluid;)V": {
             "26.3": "sha256:46aa00a36ab161978fe922b36a636da8988fbca25f66b74466d7e045baa663f3"
+        },
+        "net/minecraft/world/level/block/CauldronBlock.shouldHandlePrecipitation(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/level/biome/Biome$Precipitation;)Z": {
+            "26.3": "sha256:2cafbcb8c325cf0b618495d57af3b407da3d72f9143aad6682238d239e90058b"
         },
         "net/minecraft/world/level/block/CaveVines.use(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/InteractionResult;": {
             "26.3": "sha256:df6ae3d3f56009077d8eccba87627ed9dd1b6f1c7b1ed2b56423c9aaeea13726",
@@ -4732,6 +4758,9 @@
         "net/minecraft/world/level/block/LayeredCauldronBlock.canReceiveStalactiteDrip(Lnet/minecraft/world/level/material/Fluid;)Z": {
             "26.3": "sha256:56abc8e9335b0a33fdb62ae97184b35232dc7c702b16abcfd33f0d1dae2960b7"
         },
+        "net/minecraft/world/level/block/LayeredCauldronBlock.handlePrecipitation(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/biome/Biome$Precipitation;)V": {
+            "26.3": "sha256:5e9658ac83bf9d8c6f756b4189d28c717b602b773492fa03baa1142a84d13be0"
+        },
         "net/minecraft/world/level/block/LayeredCauldronBlock.receiveStalactiteDrip(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/material/Fluid;)V": {
             "26.3": "sha256:b940ba69d243c8830d40f63018fc048a9c5cc19089105c09424084b26ab3868c"
         },
@@ -4997,6 +5026,9 @@
         },
         "net/minecraft/world/level/block/SnowLayerBlock.canSurvive(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;)Z": {
             "26.3": "sha256:513ea284fa2468b2848cd1f029088c34b27fe608c526ad7e6a19f01e23cb3312"
+        },
+        "net/minecraft/world/level/block/SnowLayerBlock.MAX_HEIGHT": {
+            "26.3": "sha256:7e8389353f1b0592756cd5af6991c218e3c0f98940135031f2b8c6047d98dc7a"
         },
         "net/minecraft/world/level/block/SpeleothemBlock.calculateSpeleothemThickness(Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;Z)Lnet/minecraft/world/level/block/state/properties/SpeleothemThickness;": {
             "26.3": "sha256:5a30960280a860e9a77f784a7c0a7fb01780c5d7f469daa179d604bc5d7bafd1",

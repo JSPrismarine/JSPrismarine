@@ -36,6 +36,11 @@
                 "import": "./dist/rules/dripstone.js",
                 "module": "./dist/rules/dripstone.js"
             },
+            "./rules/precipitation": {
+                "types": "./dist/rules/precipitation.d.ts",
+                "import": "./dist/rules/precipitation.js",
+                "module": "./dist/rules/precipitation.js"
+            },
             "./rules/fluid": {
                 "types": "./dist/rules/fluid.d.ts",
                 "import": "./dist/rules/fluid.js",
@@ -101,6 +106,10 @@
         "./rules/dripstone": {
             "jsprismarine:dist": "./dist/rules/dripstone.js",
             "default": "./src/rules/dripstone.ts"
+        },
+        "./rules/precipitation": {
+            "jsprismarine:dist": "./dist/rules/precipitation.js",
+            "default": "./src/rules/precipitation.ts"
         },
         "./rules/fluid": {
             "jsprismarine:dist": "./dist/rules/fluid.js",
