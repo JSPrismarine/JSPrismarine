@@ -213,6 +213,9 @@ describe('JavaResourcePacks', () => {
         });
         expect(await packs.current()).toEqual([]);
         expect(infos).toContain('Java clients get no custom content pack: no custom item or block draws with it');
+        // The text is still known, for the server to send in place of a key no client was given.
+        expect(packs.addonTextOf('tile.light.name')).toBe('Light');
+        expect(packs.addonTextOf('tile.stone.name')).toBeUndefined();
     });
 
     it("offers an addon's pack when the custom content draws one of its textures", async () => {

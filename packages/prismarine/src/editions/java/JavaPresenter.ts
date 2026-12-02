@@ -125,6 +125,7 @@ import {
     VILLAGER_TYPES
 } from '@jsprismarine/protocol/java/versions/newest';
 import type { JavaText } from '@jsprismarine/protocol/java/wire/javaTypes';
+import { withAddonFallbacks } from './javaTextFallbacks';
 import { hyphenatedUuid } from '@jsprismarine/protocol/java/wire/javaTypes';
 
 import { totalExperiencePoints } from '../../entity/Experience';
@@ -305,9 +306,14 @@ export const javaBossBarTitleOf = (title: string): JavaText =>
  * the sky, plays boss music nor makes fog.
  * @param change - What changed.
  * @param bar - The bar after the change.
+ * @param fill - Fills in the title's fallbacks; see {@link withAddonFallbacks}.
  * @returns The packet's fields.
  */
-export const javaBossEventOf = (change: BossBarChange, bar: ShownBossBar): JavaPayload<typeof BossEvent> => {
+export const javaBossEventOf = (
+    change: BossBarChange,
+    bar: ShownBossBar,
+    fill: (text: JavaText) => JavaText = (text) => text
+): JavaPayload<typeof BossEvent> => {
     const uuid = bossBarUuidOf(bar.id);
     switch (change) {
         case 'add':
@@ -315,7 +321,7 @@ export const javaBossEventOf = (change: BossBarChange, bar: ShownBossBar): JavaP
                 uuid,
                 operation: {
                     type: JavaBossEventOperation.Add,
-                    title: javaBossBarTitleOf(bar.title),
+                    title: fill(javaBossBarTitleOf(bar.title)),
                     progress: bar.progress,
                     color: JAVA_BOSS_BAR_COLOR[bar.color],
                     overlay: JAVA_BOSS_BAR_OVERLAY[bar.style],
@@ -329,7 +335,7 @@ export const javaBossEventOf = (change: BossBarChange, bar: ShownBossBar): JavaP
         case 'name':
             return {
                 uuid,
-                operation: { type: JavaBossEventOperation.UpdateName, title: javaBossBarTitleOf(bar.title) }
+                operation: { type: JavaBossEventOperation.UpdateName, title: fill(javaBossBarTitleOf(bar.title)) }
             };
     }
 };
@@ -755,7 +761,11 @@ const joinedTextOf = (parts: readonly JavaText[]): JavaText => {
  * @param send - Sends the packet.
  * @param title - The instruction.
  */
-export const sendJavaTitle = (send: JavaSend, title: ShownTitle): void => {
+export const sendJavaTitle = (
+    send: JavaSend,
+    title: ShownTitle,
+    fill: (text: JavaText) => JavaText = (text) => text
+): void => {
     switch (title.kind) {
         case 'clear':
             send(ClearTitles, { resetTimes: false });
@@ -767,7 +777,7 @@ export const sendJavaTitle = (send: JavaSend, title: ShownTitle): void => {
             send(SetTitlesAnimation, { fadeIn: title.fadeIn, stay: title.stay, fadeOut: title.fadeOut });
             return;
     }
-    const text = title.raw === true ? javaRawTextOf(title.text) : title.text;
+    const text = fill(title.raw === true ? javaRawTextOf(title.text) : title.text);
     if (title.kind === 'title') send(SetTitleText, { text });
     else if (title.kind === 'subtitle') send(SetSubtitleText, { text });
     else send(SetActionBarText, { text });
@@ -860,7 +870,8 @@ export class JavaPresenter implements SessionPresenter {
         private readonly columns: JavaChunkTranslator = new JavaChunkTranslator(blocks),
         private readonly customItems?: Pick<JavaCustomItems, 'stackOf'>,
         private readonly chat?: JavaChat,
-        private readonly chatSessionOf: (uuid: string) => JavaChatSession | undefined = () => undefined
+        private readonly chatSessionOf: (uuid: string) => JavaChatSession | undefined = () => undefined,
+        private readonly addonTextOf: (key: string) => string | undefined = () => undefined
     ) {
         // The client's own player is never shown through `showEntity`, but its state and its skin
         // parts are sent all the same.
@@ -1877,7 +1888,7 @@ export class JavaPresenter implements SessionPresenter {
     public async sendMessage(message: ShownMessage): Promise<void> {
         const { sender } = message;
         if (this.chat?.enabled !== true || message.kind !== 'chat' || sender === undefined) {
-            this.send(SystemChat, { content: javaTextOf(message), overlay: false });
+            this.send(SystemChat, { content: this.withFallbacks(javaTextOf(message)), overlay: false });
             return;
         }
         const chatType = { type: CHAT_TYPE, name: message.sourceName, target: null };
@@ -1917,14 +1928,20 @@ export class JavaPresenter implements SessionPresenter {
         chat.lastSeen.addPending(signature.signature);
     }
 
+    /**
+     * Text with the fallback an addon gives each of its keys, which a client offered no pack
+     * holding the key shows.
+     */
+    private readonly withFallbacks = (text: JavaText): JavaText => withAddonFallbacks(text, this.addonTextOf);
+
     /** Sends `Boss Event`; see {@link javaBossEventOf}. */
     public async showBossBar(change: BossBarChange, bar: ShownBossBar): Promise<void> {
-        this.send(BossEvent, javaBossEventOf(change, bar));
+        this.send(BossEvent, javaBossEventOf(change, bar, this.withFallbacks));
     }
 
     /** Sends the title packet the instruction names; see {@link sendJavaTitle}. */
     public async showTitle(title: ShownTitle): Promise<void> {
-        sendJavaTitle(this.send, title);
+        sendJavaTitle(this.send, title, this.withFallbacks);
     }
 
     /** Tells the client of an objective, or of its new display name, before a slot shows it. */

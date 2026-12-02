@@ -26,6 +26,7 @@ import {
     JAVA_PACK_CONVERTER_VERSION
 } from '@jsprismarine/java-packs/convert';
 import { isPng } from '@jsprismarine/java-packs/image';
+import { javaLanguageOf } from '@jsprismarine/java-packs/lang';
 import { changesJavaClients, drawsCustomContent, texturesDrawnBy } from '@jsprismarine/java-packs/usage';
 import { readZip, writeZip } from '@jsprismarine/packs/zip';
 
@@ -171,6 +172,8 @@ export class JavaResourcePacks {
     private conversionCount = 0;
     /** The cache files of the packs builds gave that change nothing, which no client is offered. */
     private readonly unused = new Set<string>();
+    /** Every addon's English text by its translation key, from the last build's content pack. */
+    private english: ReadonlyMap<string, string> = new Map();
     private readonly builds = new SerialQueue();
 
     public constructor(options: JavaResourcePacksOptions) {
@@ -203,6 +206,16 @@ export class JavaResourcePacks {
             });
         }
         return this.built.packs;
+    }
+
+    /**
+     * The English text an addon gives a translation key, from the packs the last build converted,
+     * or undefined for a key no addon has. A Java client that was offered no pack holding the key
+     * shows this text instead, so it reaches a player whether or not the key's pack is offered.
+     * @param key - The Bedrock translation key.
+     */
+    public addonTextOf(key: string): string | undefined {
+        return this.english.get(key);
     }
 
     /** A pack a build gave, by its SHA-1. */
@@ -312,6 +325,7 @@ export class JavaResourcePacks {
         const filesOf = built.map(({ bytes }) => readZip(bytes));
         const contentAt = built.findIndex(({ plan }) => plan.slot === 'content');
         const drawn = contentAt === -1 ? new Set<string>() : texturesDrawnBy(filesOf[contentAt]!);
+        this.english = contentAt === -1 ? new Map() : javaLanguageOf(filesOf[contentAt]!, 'en_us');
         const packs: JavaResourcePack[] = [];
         for (const [index, { plan, bytes }] of built.entries()) {
             const files = filesOf[index]!;
