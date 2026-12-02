@@ -286,7 +286,7 @@ describe.skipIf(!enabled)('the structures the data-driven overworld generates', 
                 0,
                 'minecraft:ocean_ruin_cold',
                 'minecraft:ocean_ruins',
-                ['minecraft:stone_bricks', 'minecraft:chiseled_stone_bricks', 'minecraft:sea_lantern'],
+                ['minecraft:stone_bricks', 'minecraft:cracked_stone_bricks', 'minecraft:mossy_stone_bricks'],
                 30
             );
         },
@@ -464,9 +464,10 @@ describe.skipIf(!enabled)('the structures the data-driven overworld generates', 
                 expect(chunks.flatMap((chunk) => blockEntityIds(chunk))).toContain('Chest');
                 // Bedrock's own spelling of the table, which is what `fillContainerLoot` reads
                 // back through `javaLootIdOf` the first time a player opens the chest.
-                expect(chunks.flatMap((chunk) => lootTables(chunk))).toContain(
-                    'loot_tables/chests/underwater_ruin_big.json'
-                );
+                const tables = chunks.flatMap((chunk) => lootTables(chunk));
+                expect(tables).toContain('loot_tables/chests/underwater_ruin_small.json');
+                // The suspicious gravel the ruin's `capped` processor buries carries its own table.
+                expect(tables).toContain('loot_tables/archaeology/ocean_ruin_cold.json');
             },
             CHUNK_TIMEOUT
         );

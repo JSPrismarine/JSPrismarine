@@ -13,18 +13,21 @@
  * it. The one part that is code is the netherrack Java spreads around the portal's foot, which
  * needs the world.
  *
- * Java's drip columns, vines and overgrowth are left out. They decorate the netherrack and the
- * frame, and each needs a per-chunk walk over the whole bounding box; a portal without them is a
- * whole portal.
+ * Java places a portal whole from the one chunk that holds its center, and then spreads
+ * netherrack around its foot, hangs netherrack drips under it and, for the jungle's, grows vines
+ * and leaves on it, all from that chunk's random.
  */
+import type { BlockState } from '@jsprismarine/features';
+import { DIRECTION_STEPS, oppositeDirection } from '@jsprismarine/features';
 import type { BoundingBox, Placement, RandomSource, TemplatePosition } from '@jsprismarine/structures';
 import { pivotedCorner } from '@jsprismarine/structures';
 
 import { rotationOf } from './javaStructureJigsaw';
 import type { StructureBuildContext, StructureBuilder, StructureLayout } from './javaStructureStarts';
-import { TemplatePiece } from './javaStructureTemplatePiece';
+import type { TemplatePieceOptions } from './javaStructureTemplatePiece';
+import { registerTemplatePiecePostPlacementHandler, TemplatePiece } from './javaStructureTemplatePiece';
 import type { StructurePiece, StructureWriter } from './javaStructureWorld';
-import { firstOccupiedHeight, registerStructurePieceFieldsCodec } from './javaStructureWorld';
+import { boxCenter, firstOccupiedHeight } from './javaStructureWorld';
 
 /** Java's six `VerticalPlacement` values, which decide the heightmap and the y search. */
 type VerticalPlacement =
@@ -57,8 +60,12 @@ const GIANT_PROBABILITY = 0.05;
 /** How far above the dimension floor the y search stops. */
 const MIN_Y_INDEX = 15;
 
-/** How far the netherrack spreads from the portal, and how likely it is at each distance. */
-const SPREAD_CHANCES = [1, 1, 1, 0.9, 0.9, 0.8, 0.7, 0.6, 0.4, 0.2] as const;
+/**
+ * How likely netherrack is at each distance from the portal's center, and so how far it spreads.
+ *
+ * @javaSee RuinedPortalPiece.spreadNetherrack
+ */
+const SPREAD_CHANCES = [1, 1, 1, 1, 1, 1, 1, 0.9, 0.9, 0.8, 0.7, 0.6, 0.4, 0.2] as const;
 
 /** Lays out one ruined portal. */
 export const buildRuinedPortal: StructureBuilder = (context): StructureLayout | undefined => {
@@ -90,38 +97,40 @@ export const buildRuinedPortal: StructureBuilder = (context): StructureLayout | 
     };
 
     const heightmap = setup.placement === 'on_ocean_floor' ? 'OCEAN_FLOOR_WG' : 'WORLD_SURFACE_WG';
-    const centerX = Math.trunc((box.minX + box.maxX) / 2);
-    const centerZ = Math.trunc((box.minZ + box.maxZ) / 2);
+    const [centerX, , centerZ] = boxCenter(box);
     const surface = firstOccupiedHeight(context.level, centerX, centerZ, heightmap);
     const y = suitableY(context, setup, airPocket, surface, size[1], box, heightmap);
+    const originX = context.chunkX * 16;
+    const originZ = context.chunkZ * 16;
 
     // Everything above settles the portal's y, which is the generation point's own y, so it is
     // Java's `findGenerationPoint`. Only the pieces themselves wait for the biome check.
     return {
-        origin: { x: context.chunkX * 16, y, z: context.chunkZ * 16 },
+        origin: { x: originX, y, z: originZ },
         pieces: (): readonly StructurePiece[] => {
-            const cold = setup.canBeCold && (context.level.coldEnoughToSnow?.(centerX, y, centerZ) ?? false);
-            const portal = new TemplatePiece({
+            // Java asks the biome at the generation point, not at the portal's middle.
+            const cold = setup.canBeCold && (context.level.coldEnoughToSnow?.(originX, y, originZ) ?? false);
+            const decoration: PortalDecoration = {
+                placement: setup.placement,
+                cold,
+                overgrown: setup.overgrown,
+                vines: setup.vines
+            };
+            const options: TemplatePieceOptions = {
                 store: context.templates,
                 template,
                 position: [corner[0], y, corner[2]],
+                javaPosition: [originX, y, originZ],
                 placement,
                 processors: portalProcessors(setup, cold),
                 // Java swaps `BlockIgnoreProcessor.STRUCTURE_AND_AIR` in when the portal has no
                 // air pocket, which is what lets the terrain fill the gaps in a buried frame.
-                overwrite: airPocket
-            });
-            if (!portal.isPresent) return [];
-
-            return [
-                portal,
-                new NetherrackSpread({
-                    box: { ...box, minY: y, maxY: y + size[1] - 1 },
-                    placement: setup.placement,
-                    heightmap,
-                    cold
-                })
-            ];
+                overwrite: airPocket,
+                wholeFromCenterChunk: true,
+                postPlacementAction: { type: 'ruined-portal', data: decoration }
+            };
+            const portal = new TemplatePiece(options);
+            return portal.isPresent ? [portal] : [];
         }
     };
 };
@@ -301,73 +310,130 @@ const portalProcessors = (setup: PortalSetup, cold: boolean): { processors: read
     };
 };
 
-/** How a {@link NetherrackSpread} is built. */
-interface NetherrackSpreadOptions {
-    readonly box: BoundingBox;
+/**
+ * What a portal does once its template stands.
+ *
+ * @javaSee RuinedPortalPiece.postProcess
+ */
+interface PortalDecoration {
     readonly placement: VerticalPlacement;
-    readonly heightmap: 'WORLD_SURFACE_WG' | 'OCEAN_FLOOR_WG';
     readonly cold: boolean;
+    readonly overgrown: boolean;
+    readonly vines: boolean;
 }
 
+const isPortalDecoration = (data: unknown): data is PortalDecoration =>
+    typeof data === 'object' && data !== null && 'placement' in data && 'cold' in data;
+
+const AIR_BLOCKS: ReadonlySet<string> = new Set(['minecraft:air', 'minecraft:cave_air', 'minecraft:void_air']);
+
+const NETHERRACK: BlockState = { name: 'minecraft:netherrack', properties: {} };
+const MAGMA_BLOCK: BlockState = { name: 'minecraft:magma_block', properties: {} };
+
+/** `Direction.Plane.HORIZONTAL`, in its order. */
+const HORIZONTAL = ['north', 'east', 'south', 'west'] as const;
+
 /**
- * The netherrack Java spreads around a portal's foot, Java's `spreadNetherrack`.
+ * Java's `RuinedPortalPiece.postProcess` after the template: the netherrack around the portal's
+ * foot, the drips under it, and the vines and leaves of a jungle portal.
  *
- * It is a piece of its own because it reads the world rather than a template: for each column in
- * a diamond around the portal it finds the surface, checks that it is within three blocks of the
- * portal's own floor, and replaces what is there.
+ * @javaSource RuinedPortalPiece.postProcess
  */
-class NetherrackSpread implements StructurePiece {
-    /** @inheritDoc */
-    public readonly boundingBox: BoundingBox;
-
-    public constructor(private readonly options: NetherrackSpreadOptions) {
-        const reach = SPREAD_CHANCES.length;
-        this.boundingBox = {
-            minX: options.box.minX - reach,
-            minY: options.box.minY - 4,
-            minZ: options.box.minZ - reach,
-            maxX: options.box.maxX + reach,
-            maxY: options.box.maxY + 4,
-            maxZ: options.box.maxZ + reach
-        };
-    }
-
-    /** @inheritDoc */
-    public place(writer: StructureWriter, random: RandomSource): void {
-        const box = this.options.box;
-        const onSurface = this.options.placement === 'on_land_surface' || this.options.placement === 'on_ocean_floor';
-        const centerX = Math.trunc((box.minX + box.maxX) / 2);
-        const centerZ = Math.trunc((box.minZ + box.maxZ) / 2);
-        const reach = SPREAD_CHANCES.length;
-        const span = Math.trunc((box.maxX - box.minX + 1 + (box.maxZ - box.minZ + 1)) / 2);
-        const shrink = random.nextInt(Math.max(1, 8 - Math.trunc(span / 2)));
-
-        for (let x = centerX - reach; x <= centerX + reach; x++) {
-            for (let z = centerZ - reach; z <= centerZ + reach; z++) {
-                const distance = Math.max(0, Math.abs(x - centerX) + Math.abs(z - centerZ) + shrink);
-                const chance = SPREAD_CHANCES[distance];
-                if (chance === undefined || random.nextDouble() >= chance) continue;
-
-                const surface = writer.heightAt(this.options.heightmap, x, z) - 1;
-                const y = onSurface ? surface : Math.min(box.minY, surface);
-                if (Math.abs(y - box.minY) > 3) continue;
-                if (!this.canReplace(writer, x, y, z)) continue;
-
-                const name =
-                    !this.options.cold && random.nextFloat() < 0.07 ? 'minecraft:magma_block' : 'minecraft:netherrack';
-                writer.setBlock(x, y, z, { name, properties: {} });
-            }
-        }
-    }
-
-    /** Java's `canBlockBeReplacedByNetherrackOrMagma`. */
-    private canReplace(writer: StructureWriter, x: number, y: number, z: number): boolean {
+const decoratePortal = (
+    box: BoundingBox,
+    writer: StructureWriter,
+    random: RandomSource,
+    data: PortalDecoration
+): void => {
+    /**
+     * Java's `canBlockBeReplacedByNetherrackOrMagma`.
+     *
+     * @javaSource RuinedPortalPiece.canBlockBeReplacedByNetherrackOrMagma(Lnet/minecraft/world/level/block/state/BlockState;)Z
+     */
+    const canReplace = (x: number, y: number, z: number): boolean => {
         const existing = writer.blockAt(x, y, z);
         if (existing.name === 'minecraft:air' || existing.name === 'minecraft:obsidian') return false;
         if (writer.hasTag(existing.name, 'minecraft:features_cannot_replace')) return false;
+        return data.placement === 'in_nether' || existing.name !== 'minecraft:lava';
+    };
 
-        return this.options.placement === 'in_nether' || existing.name !== 'minecraft:lava';
+    /** @javaSource RuinedPortalPiece.placeNetherrackOrMagma */
+    const placeNetherrackOrMagma = (x: number, y: number, z: number): void => {
+        if (!canReplace(x, y, z)) return;
+        writer.setBlock(x, y, z, !data.cold && random.nextFloat() < 0.07 ? MAGMA_BLOCK : NETHERRACK);
+    };
+
+    /** @javaSource RuinedPortalPiece.addNetherrackDripColumn */
+    const dripColumn = (x: number, top: number, z: number): void => {
+        let y = top;
+        placeNetherrackOrMagma(x, y, z);
+        for (let left = 8; left > 0 && random.nextFloat() < 0.5; left--) placeNetherrackOrMagma(x, --y, z);
+    };
+
+    /** @javaSource RuinedPortalPiece.maybeAddLeavesAbove */
+    const maybeAddLeavesAbove = (x: number, y: number, z: number): void => {
+        if (random.nextFloat() >= 0.5) return;
+        if (writer.blockAt(x, y, z).name !== NETHERRACK.name) return;
+        if (!AIR_BLOCKS.has(writer.blockAt(x, y + 1, z).name)) return;
+        writer.setBlock(x, y + 1, z, { name: 'minecraft:jungle_leaves', properties: { persistent: 'true' } });
+    };
+
+    /** @javaSource RuinedPortalPiece.maybeAddVines */
+    const maybeAddVines = (x: number, y: number, z: number): void => {
+        const state = writer.blockAt(x, y, z);
+        if (AIR_BLOCKS.has(state.name) || state.name === 'minecraft:vine') return;
+        const side = HORIZONTAL[random.nextInt(HORIZONTAL.length)]!;
+        const [dx, , dz] = DIRECTION_STEPS[side];
+        if (!AIR_BLOCKS.has(writer.blockAt(x + dx, y, z + dz).name)) return;
+        // Java asks whether the block's collision shape fills that face, which a sturdy face does.
+        if (!(writer.isFaceSturdy?.(state, side) ?? false)) return;
+        writer.setBlock(x + dx, y, z + dz, {
+            name: 'minecraft:vine',
+            properties: { [oppositeDirection(side)]: 'true' }
+        });
+    };
+
+    // `spreadNetherrack`: a diamond around the center, thinning out with distance.
+    const onSurface = data.placement === 'on_land_surface' || data.placement === 'on_ocean_floor';
+    const heightmap = data.placement === 'on_ocean_floor' ? 'OCEAN_FLOOR_WG' : 'WORLD_SURFACE_WG';
+    const [centerX, , centerZ] = boxCenter(box);
+    const reach = SPREAD_CHANCES.length;
+    const span = Math.trunc((box.maxX - box.minX + 1 + (box.maxZ - box.minZ + 1)) / 2);
+    const shrink = random.nextInt(Math.max(1, 8 - Math.trunc(span / 2)));
+    for (let x = centerX - reach; x <= centerX + reach; x++) {
+        for (let z = centerZ - reach; z <= centerZ + reach; z++) {
+            const distance = Math.max(0, Math.abs(x - centerX) + Math.abs(z - centerZ) + shrink);
+            if (distance >= reach) continue;
+            if (random.nextDouble() >= SPREAD_CHANCES[distance]!) continue;
+
+            const surface = writer.heightAt(heightmap, x, z) - 1;
+            const y = onSurface ? surface : Math.min(box.minY, surface);
+            if (Math.abs(y - box.minY) > 3 || !canReplace(x, y, z)) continue;
+            placeNetherrackOrMagma(x, y, z);
+            if (data.overgrown) maybeAddLeavesAbove(x, y, z);
+            dripColumn(x, y - 1, z);
+        }
     }
-}
 
-registerStructurePieceFieldsCodec('ruined-portal.netherrack-spread', NetherrackSpread.prototype);
+    // `addNetherrackDripColumnsBelowPortal`: under the netherrack inside the portal's floor.
+    for (let x = box.minX + 1; x < box.maxX; x++) {
+        for (let z = box.minZ + 1; z < box.maxZ; z++) {
+            if (writer.blockAt(x, box.minY, z).name === NETHERRACK.name) dripColumn(x, box.minY - 1, z);
+        }
+    }
+
+    // Every block of the box, x fastest and then y, as `BlockPos.betweenClosedStream` walks it.
+    if (!data.vines && !data.overgrown) return;
+    for (let z = box.minZ; z <= box.maxZ; z++) {
+        for (let y = box.minY; y <= box.maxY; y++) {
+            for (let x = box.minX; x <= box.maxX; x++) {
+                if (data.vines) maybeAddVines(x, y, z);
+                if (data.overgrown) maybeAddLeavesAbove(x, y, z);
+            }
+        }
+    }
+};
+
+registerTemplatePiecePostPlacementHandler('ruined-portal', (piece, writer, random, data) => {
+    if (isPortalDecoration(data)) decoratePortal(piece.boundingBox, writer, random, data);
+});
