@@ -51,6 +51,18 @@ import { estimatePlainBytes } from '../../world/changelog/changeLogCost';
 import type { PlainData, PlainRecord } from '../../world/changelog/PlainData';
 import { isPlainRecord } from '../../world/changelog/PlainData';
 import { syncedPropertiesOf } from '../../editions/bedrock/actorProperties';
+import { bedrockBoatVariantOf } from './bedrockBoats';
+
+/**
+ * A boat's component facts with its wood as the variant, which no component declares: Bedrock's
+ * engine sets a boat's variant from the item that placed it.
+ *
+ * @bdsSee place-boat-on-water
+ */
+const boatFacts = <F extends { readonly variant: unknown }>(held: HeldEntity, facts: F): F => {
+    const variant = facts.variant ?? bedrockBoatVariantOf(held.identifier, held.spawnVariant);
+    return variant === facts.variant ? facts : { ...facts, variant };
+};
 
 /** The entity a logged firework rocket attachment names, or undefined for none. */
 const attachedEntityIn = (value: PlainData): number | undefined =>
@@ -79,6 +91,8 @@ export type HeldEntity = {
     readonly spawnBlock: unknown;
     /** The `states` the spawn data gives that block. */
     readonly spawnBlockStates?: unknown;
+    /** The wood a boat's placing item named, from its spawn data. */
+    readonly spawnVariant?: unknown;
     /** The points its spawn data gives each orb, which an experience orb shows and nothing writes. */
     readonly orbValue: number;
     /** The `minecraft:fireworks` its spawn data gives it, which a firework rocket shows and nothing writes. */
@@ -312,7 +326,7 @@ export class EntityReplica {
         const beam = bodyFieldValue('beamTarget', value('beamTarget'));
         const sleepingPos = bodyFieldValue('sleepingPos', value('sleepingPos'));
         const metadata = projectActorMetadata(
-            componentMetadataFacts(this.componentView(held.identifier, type, groups)),
+            boatFacts(held, componentMetadataFacts(this.componentView(held.identifier, type, groups))),
             {
                 onFire: bodyFieldValue('fireTicks', value('fireTicks')) > 0,
                 inWater: booleanField('condition')(value(conditionField('in_water'))),
@@ -413,6 +427,7 @@ export class EntityReplica {
             persistentIdentity: typeof identity === 'string' ? identity : undefined,
             spawnBlock: spawnData !== undefined && isPlainRecord(spawnData) ? spawnData['block'] : undefined,
             spawnBlockStates: spawnData !== undefined && isPlainRecord(spawnData) ? spawnData['states'] : undefined,
+            spawnVariant: spawnData !== undefined && isPlainRecord(spawnData) ? spawnData['variant'] : undefined,
             orbValue: orbValueOf(spawnData !== undefined && isPlainRecord(spawnData) ? spawnData : undefined),
             fireworks: rocketFireworksOf(spawnData !== undefined && isPlainRecord(spawnData) ? spawnData : undefined),
             fields: loggedFieldsOfSavedForm(saved),

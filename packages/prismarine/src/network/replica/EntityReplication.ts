@@ -63,6 +63,7 @@ import { shownEntityStateOf } from '../../player/presenter/shownEntityState';
 import { shownEquipmentOf } from '../../player/presenter/shownInventory';
 import type { FirstSight, SightIdentity } from './firstSight';
 import { allSent } from '../allSent';
+import { bedrockYawOf } from './bedrockBoats';
 
 /** The item a firework rocket in flight was, as Bedrock names it. */
 const ROCKET_ITEM = 'minecraft:firework_rocket';
@@ -519,7 +520,7 @@ export class EntityReplication {
                 ? new Vector3(pose.x, pose.y, pose.z)
                 : new Vector3(pose.x, pose.y + EYE_HEIGHT, pose.z);
         packet.pitch = pose.pitch;
-        packet.yaw = pose.yaw;
+        packet.yaw = bedrockYawOf(view.identifier, pose.yaw);
         packet.headYaw = player?.headYaw ?? pose.headYaw;
         // A dropped stack is never said to be on the ground: the client draws its landing itself.
         packet.flags =

@@ -4020,23 +4020,6 @@
             "reference": "Java 26.4-pre-1"
         }
     },
-    "protocol.bedrock-exchanges": {
-        "v2193:place-boat-on-water": {
-            "kind": "defect",
-            "reason": "The pinned Bedrock Dedicated Server of the protocol answers the scenario with the captured packets. Observed: AddActorPacket's yaw is 0 where BDS sends 90; AddActorPacket's bodyYaw is 0 where BDS sends 90; AddActorPacket's metadata.2 is undefined where BDS sends 0.",
-            "reference": "packages/bedrock-data/src/jsp/v<protocol>/exchanges"
-        },
-        "v2225:place-boat-on-water": {
-            "kind": "defect",
-            "reason": "The pinned Bedrock Dedicated Server of the protocol answers the scenario with the captured packets. Observed: AddActorPacket's yaw is 0 where BDS sends 90; AddActorPacket's bodyYaw is 0 where BDS sends 90; AddActorPacket's metadata.2 is undefined where BDS sends 0.",
-            "reference": "packages/bedrock-data/src/jsp/v<protocol>/exchanges"
-        },
-        "v2259:place-boat-on-water": {
-            "kind": "defect",
-            "reason": "The pinned Bedrock Dedicated Server of the protocol answers the scenario with the captured packets. Observed: AddActorPacket's yaw is 0 where BDS sends 90; AddActorPacket's bodyYaw is 0 where BDS sends 90; AddActorPacket's metadata.2 is undefined where BDS sends 0.",
-            "reference": "packages/bedrock-data/src/jsp/v<protocol>/exchanges"
-        }
-    },
     "protocol.java-client": {
         "combat:combat-tracking": {
             "kind": "deferred",

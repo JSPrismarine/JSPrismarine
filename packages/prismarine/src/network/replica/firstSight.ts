@@ -42,6 +42,7 @@ import { Item } from '../../item/Item';
 import { isMissingVanillaActor } from '../codec/actorTypes';
 import type Device from '../../utils/Device';
 import type { ShownProfile } from '../../world/ShownActor';
+import { bedrockYawOf } from './bedrockBoats';
 
 /** Who a player is, as the session that speaks for it holds it, which no log entry carries. */
 export interface SightIdentity {
@@ -143,7 +144,7 @@ const actorSight = (sight: Extract<FirstSight, { kind: 'actor' }>, context: Prot
     // which for something crossing three blocks a tick is a visible stutter at the muzzle.
     packet.motion = Vector3.fromObject(view.velocity);
     packet.pitch = view.pose.pitch;
-    packet.yaw = view.pose.yaw;
+    packet.yaw = bedrockYawOf(sight.identifier, view.pose.yaw);
     // A store entity's head turns with its body.
     packet.headYaw = view.pose.headYaw;
     packet.metadata = sight.metadata;
