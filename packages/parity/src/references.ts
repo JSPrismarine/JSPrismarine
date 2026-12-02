@@ -60,6 +60,9 @@ export const GENERATION_CORPUS_PATH = 'packages/parity/goldens/worldgen-corpus.j
 /** Where Java's structure starts for one seed are committed, as its own `/locate` reported them. */
 export const JAVA_STRUCTURE_STARTS_PATH = 'packages/parity/goldens/java-structure-starts.json';
 
+/** Where the blocks Java placed for a set of structure starts are committed, read from its saved chunks. */
+export const JAVA_STRUCTURE_BLOCKS_PATH = 'packages/parity/goldens/java-structure-blocks.json';
+
 /**
  * The Java Edition version the pinned datapack and data generator reports come from.
  *
@@ -323,6 +326,13 @@ export const REFERENCES = {
         'java-structure-starts',
         JAVA_STRUCTURE_STARTS_PATH,
         "the chunks the pinned Java dedicated server's `/locate structure` reports a start in, and the placement chunks it reports none in"
+    ),
+
+    /** The blocks Java placed for a set of structure starts, from the chunks its server saved. */
+    javaStructureBlocks: committed(
+        'java-structure-blocks',
+        JAVA_STRUCTURE_BLOCKS_PATH,
+        "the non-terrain blocks inside each captured structure's pieces, read from the region files the pinned Java dedicated server saved"
     ),
 
     generationCorpus: committed(

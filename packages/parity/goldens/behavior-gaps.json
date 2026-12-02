@@ -5404,6 +5404,308 @@
             "reference": "packages/prismarine/src/world/GameRuleManager.ts, packages/engine-systems/src/randomTick.ts and packages/prismarine/src/world/Level.ts"
         }
     },
+    "worldgen.structure-blocks": {
+        "block:minecraft:abandoned_camp_taiga@5,60:extra:minecraft:spruce_log": {
+            "kind": "defect",
+            "reason": "Biome trees and hay piles around the taiga and savanna villages land where Java grows none.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4076"
+        },
+        "block:minecraft:desert_pyramid@-154,402:minecraft:chiseled_sandstone": {
+            "kind": "defect",
+            "reason": "The desert pyramid's and the jungle temple's interiors are not yet Java 26.3's pieces.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4074"
+        },
+        "block:minecraft:desert_pyramid@-154,402:minecraft:cut_sandstone": {
+            "kind": "defect",
+            "reason": "The desert pyramid's and the jungle temple's interiors are not yet Java 26.3's pieces.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4074"
+        },
+        "block:minecraft:desert_pyramid@-154,402:minecraft:sandstone_slab": {
+            "kind": "defect",
+            "reason": "The desert pyramid's and the jungle temple's interiors are not yet Java 26.3's pieces.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4074"
+        },
+        "block:minecraft:desert_pyramid@-154,402:minecraft:sandstone_stairs": {
+            "kind": "defect",
+            "reason": "The desert pyramid's and the jungle temple's interiors are not yet Java 26.3's pieces.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4074"
+        },
+        "block:minecraft:desert_pyramid@-154,402:minecraft:suspicious_sand": {
+            "kind": "defect",
+            "reason": "The desert pyramid's and the jungle temple's interiors are not yet Java 26.3's pieces.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4074"
+        },
+        "block:minecraft:igloo@-79,35:extra:minecraft:trapdoor": {
+            "kind": "defect",
+            "reason": "Ocean ruins, the ocean ruined portal and the igloo hatch settle by approximated rules.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4075"
+        },
+        "block:minecraft:jungle_pyramid@131,-54:extra:minecraft:chest": {
+            "kind": "defect",
+            "reason": "The desert pyramid's and the jungle temple's interiors are not yet Java 26.3's pieces.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4074"
+        },
+        "block:minecraft:jungle_pyramid@131,-54:extra:minecraft:cobblestone": {
+            "kind": "defect",
+            "reason": "The desert pyramid's and the jungle temple's interiors are not yet Java 26.3's pieces.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4074"
+        },
+        "block:minecraft:jungle_pyramid@131,-54:extra:minecraft:mossy_cobblestone": {
+            "kind": "defect",
+            "reason": "The desert pyramid's and the jungle temple's interiors are not yet Java 26.3's pieces.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4074"
+        },
+        "block:minecraft:jungle_pyramid@131,-54:minecraft:chest": {
+            "kind": "defect",
+            "reason": "The desert pyramid's and the jungle temple's interiors are not yet Java 26.3's pieces.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4074"
+        },
+        "block:minecraft:jungle_pyramid@131,-54:minecraft:chiseled_stone_bricks": {
+            "kind": "defect",
+            "reason": "The desert pyramid's and the jungle temple's interiors are not yet Java 26.3's pieces.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4074"
+        },
+        "block:minecraft:jungle_pyramid@131,-54:minecraft:cobblestone": {
+            "kind": "defect",
+            "reason": "The desert pyramid's and the jungle temple's interiors are not yet Java 26.3's pieces.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4074"
+        },
+        "block:minecraft:jungle_pyramid@131,-54:minecraft:cobblestone_stairs": {
+            "kind": "defect",
+            "reason": "The desert pyramid's and the jungle temple's interiors are not yet Java 26.3's pieces.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4074"
+        },
+        "block:minecraft:jungle_pyramid@131,-54:minecraft:dispenser": {
+            "kind": "defect",
+            "reason": "The desert pyramid's and the jungle temple's interiors are not yet Java 26.3's pieces.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4074"
+        },
+        "block:minecraft:jungle_pyramid@131,-54:minecraft:lever": {
+            "kind": "defect",
+            "reason": "The desert pyramid's and the jungle temple's interiors are not yet Java 26.3's pieces.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4074"
+        },
+        "block:minecraft:jungle_pyramid@131,-54:minecraft:mossy_cobblestone": {
+            "kind": "defect",
+            "reason": "The desert pyramid's and the jungle temple's interiors are not yet Java 26.3's pieces.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4074"
+        },
+        "block:minecraft:jungle_pyramid@131,-54:minecraft:redstone_wire": {
+            "kind": "defect",
+            "reason": "The desert pyramid's and the jungle temple's interiors are not yet Java 26.3's pieces.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4074"
+        },
+        "block:minecraft:jungle_pyramid@131,-54:minecraft:repeater": {
+            "kind": "defect",
+            "reason": "The desert pyramid's and the jungle temple's interiors are not yet Java 26.3's pieces.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4074"
+        },
+        "block:minecraft:jungle_pyramid@131,-54:minecraft:sticky_piston": {
+            "kind": "defect",
+            "reason": "The desert pyramid's and the jungle temple's interiors are not yet Java 26.3's pieces.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4074"
+        },
+        "block:minecraft:jungle_pyramid@131,-54:minecraft:tripwire_hook": {
+            "kind": "defect",
+            "reason": "The desert pyramid's and the jungle temple's interiors are not yet Java 26.3's pieces.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4074"
+        },
+        "block:minecraft:ocean_ruin_cold@11,2:extra:minecraft:chiseled_stone_bricks": {
+            "kind": "defect",
+            "reason": "Ocean ruins, the ocean ruined portal and the igloo hatch settle by approximated rules.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4075"
+        },
+        "block:minecraft:ocean_ruin_cold@11,2:extra:minecraft:cracked_stone_bricks": {
+            "kind": "defect",
+            "reason": "Ocean ruins, the ocean ruined portal and the igloo hatch settle by approximated rules.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4075"
+        },
+        "block:minecraft:ocean_ruin_cold@11,2:extra:minecraft:polished_granite": {
+            "kind": "defect",
+            "reason": "Ocean ruins, the ocean ruined portal and the igloo hatch settle by approximated rules.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4075"
+        },
+        "block:minecraft:ocean_ruin_warm@3,-59:extra:minecraft:chiseled_sandstone": {
+            "kind": "defect",
+            "reason": "Ocean ruins, the ocean ruined portal and the igloo hatch settle by approximated rules.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4075"
+        },
+        "block:minecraft:ocean_ruin_warm@3,-59:extra:minecraft:cut_sandstone": {
+            "kind": "defect",
+            "reason": "Ocean ruins, the ocean ruined portal and the igloo hatch settle by approximated rules.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4075"
+        },
+        "block:minecraft:ocean_ruin_warm@3,-59:extra:minecraft:sandstone_stairs": {
+            "kind": "defect",
+            "reason": "Ocean ruins, the ocean ruined portal and the igloo hatch settle by approximated rules.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4075"
+        },
+        "block:minecraft:ocean_ruin_warm@3,-59:minecraft:cut_sandstone": {
+            "kind": "defect",
+            "reason": "Ocean ruins, the ocean ruined portal and the igloo hatch settle by approximated rules.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4075"
+        },
+        "block:minecraft:ocean_ruin_warm@3,-59:minecraft:suspicious_sand": {
+            "kind": "defect",
+            "reason": "Ocean ruins, the ocean ruined portal and the igloo hatch settle by approximated rules.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4075"
+        },
+        "block:minecraft:ruined_portal_ocean@8,20:extra:minecraft:chiseled_stone_bricks": {
+            "kind": "defect",
+            "reason": "Ocean ruins, the ocean ruined portal and the igloo hatch settle by approximated rules.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4075"
+        },
+        "block:minecraft:ruined_portal_ocean@8,20:extra:minecraft:cobblestone": {
+            "kind": "defect",
+            "reason": "Ocean ruins, the ocean ruined portal and the igloo hatch settle by approximated rules.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4075"
+        },
+        "block:minecraft:ruined_portal_ocean@8,20:extra:minecraft:cracked_stone_bricks": {
+            "kind": "defect",
+            "reason": "Ocean ruins, the ocean ruined portal and the igloo hatch settle by approximated rules.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4075"
+        },
+        "block:minecraft:ruined_portal_ocean@8,20:extra:minecraft:mossy_stone_brick_slab": {
+            "kind": "defect",
+            "reason": "Ocean ruins, the ocean ruined portal and the igloo hatch settle by approximated rules.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4075"
+        },
+        "block:minecraft:ruined_portal_ocean@8,20:extra:minecraft:obsidian": {
+            "kind": "defect",
+            "reason": "Ocean ruins, the ocean ruined portal and the igloo hatch settle by approximated rules.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4075"
+        },
+        "block:minecraft:ruined_portal_ocean@8,20:extra:minecraft:stone_brick_stairs": {
+            "kind": "defect",
+            "reason": "Ocean ruins, the ocean ruined portal and the igloo hatch settle by approximated rules.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4075"
+        },
+        "block:minecraft:ruined_portal_ocean@8,20:extra:minecraft:stone_bricks": {
+            "kind": "defect",
+            "reason": "Ocean ruins, the ocean ruined portal and the igloo hatch settle by approximated rules.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4075"
+        },
+        "block:minecraft:ruined_portal_ocean@8,20:minecraft:chest": {
+            "kind": "defect",
+            "reason": "Ocean ruins, the ocean ruined portal and the igloo hatch settle by approximated rules.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4075"
+        },
+        "block:minecraft:ruined_portal_ocean@8,20:minecraft:chiseled_stone_bricks": {
+            "kind": "defect",
+            "reason": "Ocean ruins, the ocean ruined portal and the igloo hatch settle by approximated rules.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4075"
+        },
+        "block:minecraft:ruined_portal_ocean@8,20:minecraft:cracked_stone_bricks": {
+            "kind": "defect",
+            "reason": "Ocean ruins, the ocean ruined portal and the igloo hatch settle by approximated rules.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4075"
+        },
+        "block:minecraft:ruined_portal_ocean@8,20:minecraft:mossy_cobblestone": {
+            "kind": "defect",
+            "reason": "Ocean ruins, the ocean ruined portal and the igloo hatch settle by approximated rules.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4075"
+        },
+        "block:minecraft:ruined_portal_ocean@8,20:minecraft:mossy_stone_brick_stairs": {
+            "kind": "defect",
+            "reason": "Ocean ruins, the ocean ruined portal and the igloo hatch settle by approximated rules.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4075"
+        },
+        "block:minecraft:ruined_portal_ocean@8,20:minecraft:mossy_stone_bricks": {
+            "kind": "defect",
+            "reason": "Ocean ruins, the ocean ruined portal and the igloo hatch settle by approximated rules.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4075"
+        },
+        "block:minecraft:ruined_portal_ocean@8,20:minecraft:polished_granite": {
+            "kind": "defect",
+            "reason": "Ocean ruins, the ocean ruined portal and the igloo hatch settle by approximated rules.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4075"
+        },
+        "block:minecraft:ruined_portal_ocean@8,20:minecraft:stone_brick_stairs": {
+            "kind": "defect",
+            "reason": "Ocean ruins, the ocean ruined portal and the igloo hatch settle by approximated rules.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4075"
+        },
+        "block:minecraft:ruined_portal_ocean@8,20:minecraft:stone_bricks": {
+            "kind": "defect",
+            "reason": "Ocean ruins, the ocean ruined portal and the igloo hatch settle by approximated rules.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4075"
+        },
+        "block:minecraft:ruined_portal_ocean@8,20:minecraft:suspicious_gravel": {
+            "kind": "defect",
+            "reason": "Ocean ruins, the ocean ruined portal and the igloo hatch settle by approximated rules.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4075"
+        },
+        "block:minecraft:ruined_portal@20,45:minecraft:mossy_stone_brick_stairs": {
+            "kind": "defect",
+            "reason": "Template blocks keep their saved shape: Java settles stairs, fences and walls against their neighbours as it places them.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4073"
+        },
+        "block:minecraft:ruined_portal@20,45:minecraft:stone_brick_stairs": {
+            "kind": "defect",
+            "reason": "Template blocks keep their saved shape: Java settles stairs, fences and walls against their neighbours as it places them.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4073"
+        },
+        "block:minecraft:shipwreck@4,12:minecraft:oak_fence": {
+            "kind": "defect",
+            "reason": "Template blocks keep their saved shape: Java settles stairs, fences and walls against their neighbours as it places them.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4073"
+        },
+        "block:minecraft:shipwreck@4,12:minecraft:oak_stairs": {
+            "kind": "defect",
+            "reason": "Template blocks keep their saved shape: Java settles stairs, fences and walls against their neighbours as it places them.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4073"
+        },
+        "block:minecraft:shipwreck@4,12:minecraft:spruce_door": {
+            "kind": "defect",
+            "reason": "Template blocks keep their saved shape: Java settles stairs, fences and walls against their neighbours as it places them.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4073"
+        },
+        "block:minecraft:shipwreck@4,12:minecraft:spruce_fence": {
+            "kind": "defect",
+            "reason": "Template blocks keep their saved shape: Java settles stairs, fences and walls against their neighbours as it places them.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4073"
+        },
+        "block:minecraft:shipwreck@4,12:minecraft:spruce_stairs": {
+            "kind": "defect",
+            "reason": "Template blocks keep their saved shape: Java settles stairs, fences and walls against their neighbours as it places them.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4073"
+        },
+        "block:minecraft:swamp_hut@-31,119:minecraft:oak_fence": {
+            "kind": "defect",
+            "reason": "Template blocks keep their saved shape: Java settles stairs, fences and walls against their neighbours as it places them.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4073"
+        },
+        "block:minecraft:village_savanna@69,-23:extra:minecraft:hay_block": {
+            "kind": "defect",
+            "reason": "Biome trees and hay piles around the taiga and savanna villages land where Java grows none.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4076"
+        },
+        "block:minecraft:village_savanna@69,-23:extra:minecraft:oak_log": {
+            "kind": "defect",
+            "reason": "Biome trees and hay piles around the taiga and savanna villages land where Java grows none.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4076"
+        },
+        "block:minecraft:village_savanna@69,-23:minecraft:hay_block": {
+            "kind": "defect",
+            "reason": "Biome trees and hay piles around the taiga and savanna villages land where Java grows none.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4076"
+        },
+        "block:minecraft:village_taiga@-112,93:extra:minecraft:spruce_log": {
+            "kind": "defect",
+            "reason": "Biome trees and hay piles around the taiga and savanna villages land where Java grows none.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4076"
+        },
+        "block:minecraft:village_taiga@-112,93:minecraft:cobblestone_wall": {
+            "kind": "defect",
+            "reason": "Template blocks keep their saved shape: Java settles stairs, fences and walls against their neighbours as it places them.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4073"
+        },
+        "block:minecraft:village_taiga@-112,93:minecraft:spruce_log": {
+            "kind": "defect",
+            "reason": "Biome trees and hay piles around the taiga and savanna villages land where Java grows none.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4076"
+        }
+    },
     "worldgen.structures": {
         "java-start:minecraft:stronghold@-100,-125": {
             "kind": "intentional",

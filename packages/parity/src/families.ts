@@ -99,6 +99,8 @@ export const FAMILIES = {
     worldgenCorpus: 'worldgen.corpus',
     /** Structure placements and their boxes against the golden the corpus scan captured. */
     worldgenStructures: 'worldgen.structures',
+    /** The blocks each structure piece places, against the chunks Java's own server generated. */
+    worldgenStructureBlocks: 'worldgen.structure-blocks',
     /** The same chunk, generated twice and in different orders, is the same chunk. */
     worldgenDeterminism: 'worldgen.determinism',
     /** Java's dimension types, presets and stems through the parsers, and one chunk per vanilla dimension. */

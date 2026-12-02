@@ -1,0 +1,232 @@
+import { bedrockBlockToJava } from '@jsprismarine/mapping';
+import type Chunk from '@jsprismarine/prismarine/world/chunk/Chunk';
+import { dimensionByName } from '@jsprismarine/prismarine/world/DimensionType';
+import { DataDrivenGenerator } from '@jsprismarine/prismarine/world/generators/datadriven/DataDrivenGenerator';
+import { JavaStateTranslator } from '@jsprismarine/prismarine/world/generators/datadriven/javaTranslation';
+import type { Generator } from '@jsprismarine/prismarine/world/Generator';
+import { parseWorldPreset } from '@jsprismarine/worldgen';
+import { beforeAll, it } from 'vitest';
+
+import type { BehaviorScenario } from './behaviorScenarios.ts';
+import { measureScenarios, scenarioGroup } from './behaviorScenarios.ts';
+import { FAMILIES } from './families.ts';
+import { openGeneration } from './generation/capture.ts';
+import type { CapturedStructure } from './javaStructureBlocks.ts';
+import {
+    capturedBlocksOf,
+    isNaturalJavaBlock,
+    loadJavaStructureBlocks,
+    parseJavaStateKey,
+    positionsOf
+} from './javaStructureBlocks.ts';
+import { describeFamily } from './measure.ts';
+import { REFERENCES } from './references.ts';
+
+/**
+ * The blocks each structure places, against the chunks Java's own server generated.
+ *
+ * The reference is `goldens/java-structure-blocks.json`: for a handful of structure starts at
+ * seed 1234, every block inside the structure's pieces that is not natural terrain, read out of
+ * the region files the pinned Java dedicated server saved after generating those chunks to the
+ * end. This server generates the same chunks and the rows compare the two, one row for each
+ * kind of block a structure places, so a village's paths, its farm logs and its crops each get
+ * a row of their own.
+ *
+ * A row for a Java block passes when every position Java put it at holds the same state here. A
+ * row named `extra:<block>` lists positions where this server put a structure block that Java
+ * left as terrain.
+ */
+
+/** Generating a few hundred decorated chunks takes minutes. */
+const TIMEOUT = 1_800_000;
+
+/** How many differing positions a row's difference spells out. */
+const EXAMPLES = 6;
+
+/** One kind of block a captured structure places, or one this server places where Java did not. */
+interface BlockRow {
+    readonly structure: CapturedStructure;
+    /** The Java block id, or `extra:<Bedrock id>` for a block only this server placed. */
+    readonly block: string;
+    /** How many positions the row covers. */
+    readonly positions: number;
+    /** Each differing position, as `x,y,z Java <state> here <state>`. */
+    readonly differences: readonly string[];
+}
+
+/** An open issue a group of rows waits on, with what it is. */
+interface KnownGap {
+    readonly reason: string;
+    readonly reference: string;
+    readonly matches: (row: BlockRow) => boolean;
+}
+
+const ISSUES = 'https://github.com/JSPrismarine/JSPrismarine/issues';
+
+/** Which issue a differing row waits on; a row none of these covers is a new defect. */
+const KNOWN_GAPS: readonly KnownGap[] = [
+    {
+        reason: 'Template blocks keep their saved shape: Java settles stairs, fences and walls against their neighbors as it places them.',
+        reference: `${ISSUES}/4073`,
+        matches: (row) =>
+            ['minecraft:shipwreck', 'minecraft:swamp_hut', 'minecraft:ruined_portal'].includes(
+                row.structure.structure
+            ) || row.block === 'minecraft:cobblestone_wall'
+    },
+    {
+        reason: "The desert pyramid's and the jungle temple's interiors are not yet Java 26.3's pieces.",
+        reference: `${ISSUES}/4074`,
+        matches: (row) => ['minecraft:desert_pyramid', 'minecraft:jungle_pyramid'].includes(row.structure.structure)
+    },
+    {
+        reason: 'Ocean ruins, the ocean ruined portal and the igloo hatch settle by approximated rules.',
+        reference: `${ISSUES}/4075`,
+        matches: (row) =>
+            row.structure.structure.startsWith('minecraft:ocean_ruin') ||
+            row.structure.structure === 'minecraft:ruined_portal_ocean' ||
+            row.structure.structure === 'minecraft:igloo'
+    },
+    {
+        reason: 'Biome trees and hay piles around the taiga and savanna villages land where Java grows none.',
+        reference: `${ISSUES}/4076`,
+        matches: (row) =>
+            ['minecraft:village_taiga', 'minecraft:village_savanna', 'minecraft:abandoned_camp_taiga'].includes(
+                row.structure.structure
+            )
+    }
+];
+
+const idOf = (structure: CapturedStructure): string => `${structure.structure}@${structure.chunkX},${structure.chunkZ}`;
+
+describeFamily(
+    FAMILIES.worldgenStructureBlocks,
+    [REFERENCES.javaStructureBlocks, REFERENCES.javaWorldgenData, REFERENCES.javaServerJar],
+    () => {
+        const capture = loadJavaStructureBlocks();
+        const seed = BigInt(capture.provenance.seed);
+        const rows: BlockRow[] = [];
+
+        beforeAll(async () => {
+            const environment = openGeneration();
+            if (environment === undefined) throw new Error('No Java world generation data in this checkout');
+            const generator = new DataDrivenGenerator({
+                registries: environment.registries,
+                templates: environment.templates
+            });
+            const preset = parseWorldPreset(environment.registries.worldPresets.get('minecraft:normal'));
+            const stems = new Map<string, Generator>();
+            const stemOf = (dimension: string): Generator => {
+                if (dimension === 'minecraft:overworld') return generator;
+                const cached = stems.get(dimension);
+                if (cached !== undefined) return cached;
+                const stem = preset.dimensions.get(dimension);
+                const type = stem === undefined ? undefined : dimensionByName(stem.type);
+                if (
+                    stem === undefined ||
+                    type === undefined ||
+                    !('biomeSource' in stem.generator) ||
+                    typeof stem.generator.settings !== 'string'
+                ) {
+                    throw new Error(`The normal preset has no noise stem ${dimension}`);
+                }
+                const made = generator.forStem({
+                    noiseSettings: stem.generator.settings,
+                    biomeSource: stem.generator.biomeSource,
+                    dimension: type
+                });
+                stems.set(dimension, made);
+                return made;
+            };
+
+            const translator = new JavaStateTranslator();
+            /** Whether a Bedrock block is one of the natural Java blocks under another name. */
+            const naturalHere = (bedrock: string): boolean => {
+                const java = bedrockBlockToJava(bedrock);
+                return java.length === 0 ? bedrock === 'minecraft:air' : java.some(isNaturalJavaBlock);
+            };
+
+            try {
+                for (const structure of capture.structures) {
+                    const stem = stemOf(structure.dimension);
+                    const chunks = new Map<string, Chunk>();
+                    const chunkAt = async (x: number, z: number): Promise<Chunk> => {
+                        const key = `${x >> 4},${z >> 4}`;
+                        let chunk = chunks.get(key);
+                        if (chunk === undefined) {
+                            chunk = await stem.generateChunk(x >> 4, z >> 4, seed);
+                            chunks.set(key, chunk);
+                        }
+                        return chunk;
+                    };
+
+                    const java = capturedBlocksOf(structure);
+                    const byBlock = new Map<string, { positions: number; differences: string[] }>();
+                    const note = (block: string, difference: string | undefined): void => {
+                        let row = byBlock.get(block);
+                        if (row === undefined) {
+                            row = { positions: 0, differences: [] };
+                            byBlock.set(block, row);
+                        }
+                        row.positions++;
+                        if (difference !== undefined) row.differences.push(difference);
+                    };
+
+                    for (const [x, y, z] of positionsOf(structure.pieces)) {
+                        const chunk = await chunkAt(x, z);
+                        const here = chunk.getBlock(x & 15, y, z & 15);
+                        const position = `${x},${y},${z}`;
+                        const javaState = java.get(position);
+                        if (javaState === undefined) {
+                            if (!naturalHere(here.name)) note(`extra:${here.name}`, `${position} here ${here.name}`);
+                            continue;
+                        }
+
+                        const { name, properties } = parseJavaStateKey(javaState);
+                        const expected = translator.runtimeIdOf(name, properties);
+                        const actual = chunk.getBlockRuntimeId(x & 15, y, z & 15);
+                        note(
+                            name,
+                            expected === actual
+                                ? undefined
+                                : `${position} Java ${javaState} here ${here.name}${stateText(here.properties)}`
+                        );
+                    }
+
+                    for (const [block, row] of byBlock) rows.push({ structure, block, ...row });
+                }
+            } finally {
+                generator.stopGenerating();
+            }
+        }, TIMEOUT);
+
+        const blocks: BehaviorScenario<BlockRow> = {
+            name: 'block',
+            java: 'Java places this block at each of these positions when it generates the structure.',
+            reference: `Java ${capture.provenance.version} saved chunks, ${capture.provenance.source}`,
+            subjects: () => rows,
+            idOf: (row) => `${idOf(row.structure)}:${row.block}`,
+            covers: () => undefined,
+            run: (row) =>
+                row.differences.length === 0
+                    ? undefined
+                    : `${row.differences.length} of ${row.positions} differ: ${row.differences.slice(0, EXAMPLES).join('; ')}`,
+            classify: (row) => {
+                const known = KNOWN_GAPS.find((gap) => gap.matches(row));
+                return known === undefined
+                    ? undefined
+                    : { kind: 'defect', reason: known.reason, reference: known.reference };
+            }
+        };
+
+        it('places the blocks Java places for each captured structure', () => {
+            measureScenarios(FAMILIES.worldgenStructureBlocks, import.meta.filename, scenarioGroup([blocks]));
+        });
+    },
+    { tags: ['real-data'] }
+);
+
+/** A Bedrock state's values in brackets, or nothing for a state with none. */
+const stateText = (states: Readonly<Record<string, unknown>> | undefined): string => {
+    const keys = Object.keys(states ?? {}).sort();
+    return keys.length === 0 ? '' : `[${keys.map((key) => `${key}=${String(states![key])}`).join(',')}]`;
+};
