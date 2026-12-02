@@ -97,6 +97,33 @@ describe('spreadLiquid', () => {
         expect(questions).toBeLessThan(cells.size * 1.2);
     });
 
+    it('searches no slope when every side already holds its own water', () => {
+        const world = createVoxelWorld().overworld;
+        world.fill({ x: -6, y: 0, z: -6 }, { x: 6, y: 0, z: 6 }, 'minecraft:stone');
+        // A hole three blocks out, which a slope search from any side would walk toward.
+        world.set({ x: 3, y: 0, z: 0 }, 'minecraft:air');
+        world.set(source, 'minecraft:water');
+        for (const [x, z] of [
+            [1, 0],
+            [-1, 0],
+            [0, 1],
+            [0, -1]
+        ] as const) {
+            world.set({ x, y: 1, z }, 'minecraft:flowing_water', { liquid_depth: 1 });
+        }
+        let farthest = 0;
+        const counting: typeof world = Object.create(world);
+        counting.getBlock = (at) => {
+            farthest = Math.max(farthest, Math.abs(at.x - source.x) + Math.abs(at.z - source.z));
+            return world.getBlock(at);
+        };
+
+        expect(spreadLiquid(counting, world.block(source))).toEqual({ down: false, sides: [] });
+        // Water cannot replace water sideways, so Java's search would find nothing to fill. It
+        // reads the sides and their neighbors and stops there; the search reached five blocks.
+        expect(farthest).toBeLessThanOrEqual(2);
+    });
+
     it('stops once the depth would pass the maximum', () => {
         const world = createVoxelWorld().overworld;
         floorUnder(world);
