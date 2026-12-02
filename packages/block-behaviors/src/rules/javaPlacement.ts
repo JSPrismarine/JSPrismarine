@@ -23,7 +23,7 @@ import { blocksTable } from '@jsprismarine/mapping/tables';
 import type { HorizontalFace } from '../geometry';
 import { offset, opposite } from '../geometry';
 import { isReplaceable } from '../identifiers';
-import { mthCos, mthSin } from '../mth';
+import { mthTrig } from '@jsprismarine/math/javaMth';
 import type { WorldActions } from '../world';
 import { isLogName } from './growth';
 import { placedHalf } from './placement';
@@ -94,16 +94,21 @@ const RADIANS_PER_DEGREE = Math.fround(Math.PI / 180);
  *
  * @javaSource Direction.orderedByNearest
  * @javaVerified vectors
+ * @param yaw - The placer's yaw in degrees.
+ * @param pitch - The placer's pitch in degrees.
+ * @param dataVersion - The data version of the Java release the world runs, which picks its
+ *   `Mth.sin` and `Mth.cos`; undefined runs the oldest release's.
  */
-export const orderedByNearest = (yaw: number, pitch: number): readonly BlockFace[] => {
+export const orderedByNearest = (yaw: number, pitch: number, dataVersion?: number): readonly BlockFace[] => {
     // Java works in single precision and reads its sine table, which is what settles a look
-    // exactly between two directions.
+    // exactly between two directions. The table's lookup is the release's.
+    const trig = mthTrig(dataVersion);
     const xRot = Math.fround(Math.fround(pitch) * RADIANS_PER_DEGREE);
     const yRot = Math.fround(-Math.fround(yaw) * RADIANS_PER_DEGREE);
-    const pitchSin = mthSin(xRot);
-    const pitchCos = mthCos(xRot);
-    const yawSin = mthSin(yRot);
-    const yawCos = mthCos(yRot);
+    const pitchSin = trig.sin(xRot);
+    const pitchCos = trig.cos(xRot);
+    const yawSin = trig.sin(yRot);
+    const yawCos = trig.cos(yRot);
     const xPos = yawSin > 0;
     const yPos = pitchSin < 0;
     const zPos = yawCos > 0;
@@ -139,7 +144,7 @@ export const orderedByNearest = (yaw: number, pitch: number): readonly BlockFace
  * @javaVerified vectors
  */
 export const nearestLookingDirections = (input: PlacementInput): readonly BlockFace[] => {
-    const ordered = orderedByNearest(input.yaw, input.pitch);
+    const ordered = orderedByNearest(input.yaw, input.pitch, input.world.javaDataVersion?.());
     if (input.replacingClicked) return ordered;
     const into = opposite(input.face);
     return [into, ...ordered.filter((face) => face !== into)];
@@ -200,7 +205,9 @@ const rail: PlacementRule = (input, java) => {
 const nearestFacing =
     (turn: (face: BlockFace) => BlockFace): PlacementRule =>
     (input, java) =>
-        withProperties(java, { facing: turn(orderedByNearest(input.yaw, input.pitch)[0] ?? 'north') });
+        withProperties(java, {
+            facing: turn(orderedByNearest(input.yaw, input.pitch, input.world.javaDataVersion?.())[0] ?? 'north')
+        });
 
 /**
  * The first horizontal direction, nearest the look, whose `facing` the block can survive with,
@@ -353,7 +360,7 @@ const endRod: PlacementRule = (input, java) => {
  * @javaVerified vectors
  */
 const crafter: PlacementRule = (input, java) => {
-    const front = opposite(orderedByNearest(input.yaw, input.pitch)[0] ?? 'north');
+    const front = opposite(orderedByNearest(input.yaw, input.pitch, input.world.javaDataVersion?.())[0] ?? 'north');
     const horizontal = horizontalDirection(input.yaw);
     const top = front === 'down' ? opposite(horizontal) : front === 'up' ? horizontal : 'up';
     return withProperties(java, { orientation: `${front}_${top}`, triggered: String(powered(input)) });

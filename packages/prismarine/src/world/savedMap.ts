@@ -11,6 +11,7 @@
  * `addDecoration`, `clampMapCoordinate` and `calculateRotation`, `MapItem.renderBiomePreviewMap`
  * and `Mth.sin`.
  */
+import { mthTrig } from '@jsprismarine/math/javaMth';
 import type { MapDecorationEntry } from '@jsprismarine/predicates';
 
 import { Brightness, MapColors, packedMapColor } from './mapColors';
@@ -230,17 +231,16 @@ export const blankSavedMap = (request: BlankSavedMap): SavedMap => {
  * The pixels of a map, drawing an explorer map's biome preview first when it has none yet.
  *
  * @param isWater - Whether the biome at a block, sampled at sea level, is outlined as water.
+ * @param dataVersion - The data version of the Java release the level runs, whose `Mth.sin` draws
+ *   the water's stripes; undefined draws the oldest release's.
  */
-export const drawnColors = (map: SavedMap, isWater: (x: number, z: number) => boolean): Uint8Array => {
-    map.colors ??= biomePreviewColors(map, isWater);
+export const drawnColors = (
+    map: SavedMap,
+    isWater: (x: number, z: number) => boolean,
+    dataVersion?: number
+): Uint8Array => {
+    map.colors ??= biomePreviewColors(map, isWater, dataVersion);
     return map.colors;
-};
-
-/** `Mth.sin`: a 65536-entry table over one turn, indexed by the angle's low 16 bits. */
-const SIN_STEPS_PER_RADIAN = 10430.378350470453;
-const javaSin = (radians: number): number => {
-    const index = ((Math.trunc(radians * SIN_STEPS_PER_RADIAN) % 65536) + 65536) % 65536;
-    return Math.fround(Math.sin(index / SIN_STEPS_PER_RADIAN));
 };
 
 /**
@@ -256,12 +256,16 @@ const javaSin = (radians: number): number => {
  * @javaSource MapItem.renderBiomePreviewMap
  * @param map - The map's center and scale.
  * @param isWater - Whether the biome at a block, sampled at sea level, is outlined as water.
+ * @param dataVersion - The data version of the Java release the level runs, whose `Mth.sin` draws
+ *   the water's stripes; undefined draws the oldest release's.
  * @returns Java's packed color ids, `x + z * 128`, with 0 for an undrawn pixel.
  */
 export const biomePreviewColors = (
     map: Pick<SavedMap, 'centerX' | 'centerZ' | 'scale'>,
-    isWater: (x: number, z: number) => boolean
+    isWater: (x: number, z: number) => boolean,
+    dataVersion?: number
 ): Uint8Array => {
+    const { sin } = mthTrig(dataVersion);
     const step = 1 << map.scale;
     // Java's integer division, which rounds toward zero for a center west or north of the origin.
     const left = Math.trunc(map.centerX / step) - 64;
@@ -291,7 +295,7 @@ export const biomePreviewColors = (
                 color = MapColors.color_orange;
                 if (wetNeighbors > 7 && z % 2 === 0) {
                     // Java's int arithmetic: `(int) (sin * 7f)` truncates, and so do `/` and `%`.
-                    const band = Math.trunc((x + Math.trunc(Math.fround(javaSin(z) * 7))) / 8) % 5;
+                    const band = Math.trunc((x + Math.trunc(Math.fround(sin(z) * 7))) / 8) % 5;
                     if (band === 0 || band === 4) brightness = Brightness.LOW;
                     else if (band === 1 || band === 3) brightness = Brightness.NORMAL;
                     else if (band === 2) brightness = Brightness.HIGH;

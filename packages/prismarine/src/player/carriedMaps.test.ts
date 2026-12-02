@@ -1,3 +1,4 @@
+import { DEFAULT_JAVA_DATA_TARGET } from '@jsprismarine/packs/javaDataTarget';
 import { describe, expect, it } from 'vitest';
 
 import { Vector3 } from '@jsprismarine/math';
@@ -46,6 +47,7 @@ const playerWith = (map: SavedMap, slot: 'mainhand' | 'backpack' = 'mainhand', n
     let world: World;
     const level = stub<Level>({
         getMap: (id: number) => (id === MAP_ID ? map : undefined),
+        getJavaTarget: () => DEFAULT_JAVA_DATA_TARGET,
         loadedWorld: (dimension: string) => (dimension === 'minecraft:overworld' ? world : undefined),
         getTicks: () => 0
     });

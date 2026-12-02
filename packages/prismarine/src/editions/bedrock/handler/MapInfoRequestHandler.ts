@@ -38,7 +38,7 @@ export default class MapInfoRequestHandler implements ReadLaneHandler<MapInfoReq
             log.debug(`${session.identity.name} requested map ${id} of ${map.dimension}, which is not loaded`);
             return;
         }
-        const colors = drawnColors(map, (x, z) => world.isMapWaterAt(x, z));
+        const colors = drawnColors(map, (x, z) => world.isMapWaterAt(x, z), level.getJavaTarget().dataVersion);
         const data = mapItemDataOf(
             id,
             map,

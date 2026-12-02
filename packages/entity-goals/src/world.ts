@@ -201,6 +201,11 @@ export interface GoalWorld {
     navigation?(): NavigationView | undefined;
     /** One game rule's value, by Java's name such as `mobGriefing`, or undefined when unknown. */
     gameRule?(name: string): boolean | number | undefined;
+    /**
+     * The data version of the Java release the world runs, which picks the release's copies of
+     * Java code that changed, such as `Mth.sin`. Undefined runs the oldest release's.
+     */
+    javaDataVersion?(): number | undefined;
     /** Whether Java's level considers it bright outside. */
     isBrightOutside?(): boolean;
     /**

@@ -264,6 +264,11 @@ export interface WorldActions {
     /** The block at a position, or undefined when the position is not loaded. */
     getBlock(position: BlockPosition): HookBlock | undefined;
     /**
+     * The data version of the Java release the world runs, which picks the release's copies of
+     * Java code that changed, such as `Mth.sin`. A host without it runs the oldest release's.
+     */
+    javaDataVersion?(): number | undefined;
+    /**
      * The liquid a position holds besides its block, which is how Bedrock keeps a waterlogged
      * block's water: in the position's second storage layer. Undefined when there is none, or when
      * the host keeps one layer only.

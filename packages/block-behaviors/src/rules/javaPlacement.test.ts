@@ -1,5 +1,6 @@
 import type { BlockFace, BlockPosition, HookBlock } from '@jsprismarine/blocks';
 import { javaBlockStateToBedrock } from '@jsprismarine/mapping';
+import { SINCE_ROUNDED_MTH_TRIG } from '@jsprismarine/math/javaMth';
 import { describe, expect, it } from 'vitest';
 
 import { createVoxelWorld } from '../voxelWorld';
@@ -65,6 +66,13 @@ describe('the directions a placement tries', () => {
         expect(orderedByNearest(0, 80)[0]).toBe('down');
         expect(orderedByNearest(0, -80)[0]).toBe('up');
         expect(orderedByNearest(30, 10)).toHaveLength(6);
+    });
+
+    it("settles a look exactly between two directions with the world's release's sine table", () => {
+        // A look at 45 degrees, halfway between south and west. 26.3's truncating `Mth.sin` puts
+        // west nearer; 26.4's rounding one puts south nearer.
+        expect(orderedByNearest(45, 0, SINCE_ROUNDED_MTH_TRIG - 1)[0]).toBe('west');
+        expect(orderedByNearest(45, 0, SINCE_ROUNDED_MTH_TRIG)[0]).toBe('south');
     });
 
     it('tries the clicked block first', () => {

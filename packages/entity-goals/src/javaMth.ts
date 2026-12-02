@@ -1,42 +1,12 @@
 /**
- * Java's `Mth` helpers whose results differ from the `Math` functions they stand for: the sine
- * table, the fast `atan2` and the `float` angle wrap. A copy of Java code that calls them has to
+ * Java's `Mth` helpers whose results differ from the `Math` functions they stand for: the fast
+ * `atan2` and the `float` angle wrap. The sine table, which differs by release, is
+ * `@jsprismarine/math/javaMth`'s `mthTrig`. A copy of Java code that calls them has to
  * call these too, or its numbers drift from Java's in the last bits and, over a few hundred ticks,
  * further.
  */
 
 const f = Math.fround;
-
-/** Java's sine table: 65536 `float` samples of one turn. */
-const SIN = Float32Array.from({ length: 65536 }, (_, index) => Math.sin(index / 10430.378350470453));
-
-/**
- * Java's `(int) ((long) value & 65535L)`: the value truncated toward zero, saturating as a `long`
- * does, then its low 16 bits. A `NaN` truncates to 0.
- */
-const tableIndex = (value: number): number => {
-    if (Number.isNaN(value)) return 0;
-    const whole = Math.trunc(value);
-    if (Number.isSafeInteger(whole)) return ((whole % 65536) + 65536) % 65536;
-    const long = whole >= 2 ** 63 ? 2n ** 63n - 1n : whole <= -(2 ** 63) ? -(2n ** 63n) : BigInt(whole);
-    return Number(BigInt.asUintN(16, long));
-};
-
-/**
- * Java's `Mth.sin`, a table lookup rather than `Math.sin`.
- *
- * @javaSource Mth.sin
- * @javaVerified vectors
- */
-export const javaSin = (radians: number): number => SIN[tableIndex(radians * 10430.378350470453)] ?? 0;
-
-/**
- * Java's `Mth.cos`, the same table a quarter turn on.
- *
- * @javaSource Mth.cos
- * @javaVerified vectors
- */
-export const javaCos = (radians: number): number => SIN[tableIndex(radians * 10430.378350470453 + 16384)] ?? 0;
 
 /** Java's `float` constant `(float) (Math.PI / 180.0)`. */
 export const DEGREES_TO_RADIANS = f(Math.PI / 180);

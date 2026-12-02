@@ -1,4 +1,5 @@
 import type { EntityPosition } from '@jsprismarine/entities';
+import { TRUNCATING_MTH_TRIG } from '@jsprismarine/math/javaMth';
 import { describe, expect, it } from 'vitest';
 
 import fightVectors from '../../vectors/26.3/dragon-fights.json' with { type: 'json' };
@@ -23,7 +24,7 @@ import { checkDragonWalls, DRAGON_PHASES, dragonPhasesOf, dragonPhaseState } fro
 const surface = (x: number, z: number): number => 56 + ((((x * 7 + z * 13) % 23) + 23) % 23);
 
 describe("the ender dragon's path nodes against Java's", () => {
-    const nodes = dragonPathNodes(surface);
+    const nodes = dragonPathNodes(surface, TRUNCATING_MTH_TRIG);
 
     it('stand where Java puts them', () => {
         expect(nodes.map((node) => [node.x, node.y, node.z])).toEqual(nodeVectors.nodes);
