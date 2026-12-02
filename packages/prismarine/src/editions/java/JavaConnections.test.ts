@@ -86,6 +86,7 @@ import { stub } from '../../testing/stub.test.helper';
 import { JavaPresenter, SKIN_PARTS_FIELD } from './JavaPresenter';
 import type { JavaSend } from './JavaPresenter';
 import type { KeepAliveTimer } from '../../player/KeepAlive';
+import type { KeyedPlayer } from '../../keyedPlayer';
 import type PlayerSession from '../../player/PlayerSession';
 import type { ShownDimension } from '../../player/presenter/SessionPresenter';
 import type { SessionPlayer } from '../../player/sessionPlayers';
@@ -137,6 +138,8 @@ const seated =
         stub<PlayerSession>({
             runtimeId: 7n,
             sendAvailableCommands: async () => {},
+            // A book no record loaded, which shows no client anything.
+            keyed: () => stub<KeyedPlayer>({ key: 'seated' }),
             presenter: new JavaPresenter(send, 7n),
             getPlayer: () => stub<SessionPlayer>(player)
         });

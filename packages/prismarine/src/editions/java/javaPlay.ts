@@ -15,6 +15,7 @@ import {
 } from '@jsprismarine/protocol/java/packet/play';
 
 import type { TranslationKey } from '../../chat/ConsoleText';
+import { showRecipeBook } from '../../crafting/recipeBook';
 import { KeepAlive } from '../../player/KeepAlive';
 import { javaLocaleOf, javaViewDistanceOf } from './javaClientInformation';
 import type { JavaWorldHost } from './JavaConnections';
@@ -77,6 +78,9 @@ export const beginPlay = async ({ connection, services }: JavaContext, world: Ja
     // The commands the player may run, which vanilla sends as it places a new player.
     // @javaSee PlayerList.placeNewPlayer
     connection.queue(session.sendAvailableCommands());
+    // The recipes the screens take from, the book's settings and the book itself, as vanilla's
+    // placing of a new player sends them.
+    connection.queue(showRecipeBook(session.keyed()));
     connection.send(SynchronizePlayerPosition, {
         teleportId: 1,
         x: feet.x,

@@ -54,6 +54,7 @@ import {
     PlayPongResponse,
     PlayServerboundPluginMessage,
     RecipeBookChangeSettings,
+    RecipeBookSeenRecipe,
     ServerboundKeepAlive,
     SetCarriedItem,
     SetCommandBlock,
@@ -85,6 +86,7 @@ import {
 } from '../javaMining';
 import { javaGameRuleOf } from '../javaGameRules';
 import { javaUseItemOnIntentOf } from '../javaUseItemOn';
+import { javaRecipeDisplaysOf } from '../javaRecipeBook';
 import { outOfTurn } from './loginHandlers';
 import type { JavaContext, JavaPacketHandler } from './JavaPacketHandler';
 import { javaHandler } from './JavaPacketHandler';
@@ -138,6 +140,13 @@ const inWorld = (
     if (session === undefined || world === undefined) throw outOfTurn(connection, definition);
     return { session, world };
 };
+
+/**
+ * The Java recipe id a recipe book display id names, among the server's recipes as the client's
+ * book numbers them.
+ */
+const recipeOfDisplay = (context: JavaContext, packet: JavaPacketDefinition, display: number): string | undefined =>
+    javaRecipeDisplaysOf(inWorld(context, packet).session.getServer().getContent().recipes).recipeOf(display);
 
 /**
  * A handler that runs the intent a packet decodes into, if it decodes into one.
@@ -446,6 +455,12 @@ export const PLAY_HANDLERS: readonly JavaPacketHandler[] = [
     intentHandler(RecipeBookChangeSettings, ({ bookType, isOpen, isFiltering }) => {
         const book = RECIPE_BOOK_OF.get(bookType);
         return book === undefined ? undefined : { kind: 'setRecipeBook', book, open: isOpen, filtering: isFiltering };
+    }),
+    // A look at a highlighted recipe, naming it by its display's id. An id past the server's
+    // displays names no recipe.
+    intentHandler(RecipeBookSeenRecipe, ({ recipe }, context) => {
+        const id = recipeOfDisplay(context, RecipeBookSeenRecipe, recipe);
+        return id === undefined ? undefined : { kind: 'seeRecipe', recipe: id };
     }),
     // The whole book, signed when it carries a title. An off-hand book, slot 40, is not one the
     // server's inventory holds, and more pages than vanilla's codec takes is no client's.
