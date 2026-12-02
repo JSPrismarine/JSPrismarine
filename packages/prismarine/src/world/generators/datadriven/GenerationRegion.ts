@@ -436,7 +436,23 @@ export interface ApplyPatchOptions {
      * neighbor's; see {@link RegionChunkPatch.structureBlocks}.
      */
     readonly keep?: readonly RegionBlockPosition[];
+    /**
+     * Whether a write yields to a block an earlier patch placed. Set for a neighbor's patch: it
+     * was decorated against this chunk's bare terrain, so where this chunk's own pass, or a
+     * neighbor merged before it, already placed a block, the write was decided without seeing it.
+     * A structure piece's write never yields.
+     * It then lands only over air or a block a tree may grow through, Java's
+     * `TreeFeature.validTreePos`. That is the outcome Java reaches when the neighbor decorates
+     * second: its leaves fill around this chunk's trunk instead of cutting through it, and its
+     * ore or grass leaves this chunk's logs alone.
+     *
+     * @javaSee TreeFeature.validTreePos
+     */
+    readonly yieldToEarlierWrites?: boolean;
 }
+
+/** The blocks a tree grows through, which an inbound write may replace; see {@link ApplyPatchOptions.yieldToEarlierWrites}. */
+const REPLACEABLE_BY_TREES = 'minecraft:replaceable_by_trees';
 
 /**
  * A Java state's place in the palette's key space: the identifier, and its properties sorted.
@@ -540,6 +556,8 @@ export class GenerationRegion {
     private frozenSurface: Int32Array<ArrayBuffer> | null = null;
     /** Whether the fresh-terrain writer may still skip generic per-write bookkeeping. */
     private directTerrainWriting = false;
+    /** The positions a patch has written, which a later neighbor's patch yields to; see {@link ApplyPatchOptions.yieldToEarlierWrites}. */
+    private readonly patchWritten = new Set<number>();
 
     public constructor(private readonly options: GenerationRegionOptions) {
         this.chunkX = options.chunkX;
@@ -1133,10 +1151,37 @@ export class GenerationRegion {
             if (index !== -1) kept.add(index);
         }
         const isKept = (x: number, y: number, z: number): boolean => kept.size > 0 && kept.has(this.indexOf(x, y, z));
+        // Positions where an earlier patch's block stood its ground, so this patch's block entity
+        // and any removal there go too: they belonged to the block that was not placed.
+        const yielded = new Set<number>();
+        const softness = new Map<BlockState, boolean>();
+        // A structure piece places its blocks whatever stands there, in Java as here.
+        const structure = new Set<number>();
+        if (options.yieldToEarlierWrites === true) {
+            for (const position of patch.structureBlocks)
+                structure.add(this.indexOf(position.x, position.y, position.z));
+        }
+        const yieldsAt = (index: number, x: number, y: number, z: number): boolean => {
+            if (options.yieldToEarlierWrites !== true || !this.patchWritten.has(index)) return false;
+            if (structure.has(index)) return false;
+            const existing = this.stateAt(x, y, z);
+            let soft = softness.get(existing);
+            if (soft === undefined) {
+                soft =
+                    this.options.blocks.isAir(existing) || this.options.blocks.hasTag(existing, REPLACEABLE_BY_TREES);
+                softness.set(existing, soft);
+            }
+            return !soft;
+        };
+
+        forEachBlockWrite(patch.blocks, (x, y, z) => {
+            const index = this.indexOf(x, y, z);
+            if (index !== -1 && yieldsAt(index, x, y, z)) yielded.add(index);
+        });
 
         for (const removal of patch.blockEntityRemovals) {
             const index = this.indexOf(removal.x, removal.y, removal.z);
-            if (index !== -1 && !kept.has(index)) this.blockEntities.delete(index);
+            if (index !== -1 && !kept.has(index) && !yielded.has(index)) this.blockEntities.delete(index);
         }
         // A patch writes a few distinct blocks thousands of times, so each is resolved to its
         // palette slot, and checked for ground cover, once per patch rather than once per write.
@@ -1144,7 +1189,7 @@ export class GenerationRegion {
         forEachBlockWrite(patch.blocks, (x, y, z, block) => {
             if (isKept(x, y, z)) return;
             const index = this.indexOf(x, y, z);
-            if (index === -1) return;
+            if (index === -1 || yielded.has(index)) return;
             let facts = resolved.get(block);
             if (facts === undefined) {
                 facts =
@@ -1158,9 +1203,11 @@ export class GenerationRegion {
             // ground cover only goes where the block is replaceable; it must not erase a trunk.
             if (facts.groundCover && !this.isOpenSpace(this.stateAt(x, y, z))) return;
             this.writeResolvedSlot(index, x, y, z, facts.slot);
+            this.patchWritten.add(index);
         });
         for (const blockEntity of patch.blockEntities) {
             if (isKept(blockEntity.x, blockEntity.y, blockEntity.z)) continue;
+            if (yielded.has(this.indexOf(blockEntity.x, blockEntity.y, blockEntity.z))) continue;
             this.attachBlockEntity({ x: blockEntity.x, y: blockEntity.y, z: blockEntity.z }, blockEntity.request);
         }
         this.entitySpawns.push(...patch.entitySpawns);

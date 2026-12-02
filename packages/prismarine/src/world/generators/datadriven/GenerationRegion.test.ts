@@ -851,6 +851,117 @@ describe('structure writes', () => {
     });
 });
 
+describe('trees across a chunk border', () => {
+    const OAK_LOG = { name: 'minecraft:oak_log', properties: { axis: 'y' } };
+    const OAK_LEAVES = { name: 'minecraft:oak_leaves', properties: {} };
+    const BIRCH_LOG = { name: 'minecraft:birch_log', properties: { axis: 'y' } };
+    const BIRCH_LEAVES = { name: 'minecraft:birch_leaves', properties: {} };
+    const BEE_NEST = { name: 'minecraft:bee_nest', properties: {} };
+
+    /** The chunk being merged, with the two tags a tree reads. */
+    const mergeTarget = (): GenerationRegion =>
+        new GenerationRegion({
+            chunkX: 0,
+            chunkZ: 0,
+            minY: -64,
+            height: 384,
+            radius: 0,
+            seaLevel: 63,
+            seed: SEED,
+            blocks: createJavaBlockOracle(
+                new Map([
+                    ['minecraft:leaves', { values: ['minecraft:oak_leaves', 'minecraft:birch_leaves'] }],
+                    ['minecraft:replaceable_by_trees', { values: ['#minecraft:leaves', 'minecraft:short_grass'] }]
+                ])
+            ),
+            biomeAt: () => 'minecraft:plains'
+        });
+
+    /** What one pass wrote into chunk 0, tracked the way the generator tracks it. */
+    const patchOf = (pass: GenerationRegion, write: (pass: GenerationRegion) => void) => {
+        pass.beginWriteTracking();
+        write(pass);
+        const patch = pass.takeTrackedPatches().find((entry) => entry.chunkX === 0 && entry.chunkZ === 0);
+        if (patch === undefined) throw new Error('The pass wrote nothing into chunk 0');
+        return patch;
+    };
+
+    it('keeps this chunk\u2019s trunk where a neighbor\u2019s leaves were decided against bare terrain', () => {
+        const own = patchOf(region(), (pass) => {
+            pass.write(15, 70, 4, OAK_LOG);
+            pass.write(15, 71, 4, OAK_LEAVES);
+        });
+        // The birch next door grew its canopy over what it saw as air.
+        const inbound = patchOf(featureView(1, 0), (pass) => {
+            pass.write(15, 70, 4, BIRCH_LEAVES);
+            pass.write(15, 71, 4, BIRCH_LEAVES);
+            pass.write(14, 70, 4, BIRCH_LEAVES);
+        });
+
+        const final = mergeTarget();
+        final.applyPatch(own);
+        final.applyPatch(inbound, { yieldToEarlierWrites: true });
+
+        expect(final.stateAt(15, 70, 4)).toEqual(OAK_LOG);
+        // Leaves replace leaves, as Java's later tree does, and fill the air beside the trunk.
+        expect(final.stateAt(15, 71, 4)).toEqual(BIRCH_LEAVES);
+        expect(final.stateAt(14, 70, 4)).toEqual(BIRCH_LEAVES);
+    });
+
+    it('lets a neighbor\u2019s trunk through this chunk\u2019s leaves but not through its trunk', () => {
+        const own = patchOf(region(), (pass) => {
+            pass.write(15, 70, 4, OAK_LOG);
+            pass.write(15, 72, 4, OAK_LEAVES);
+        });
+        const inbound = patchOf(featureView(1, 0), (pass) => {
+            pass.write(15, 70, 4, BIRCH_LOG);
+            pass.write(15, 72, 4, BIRCH_LOG);
+        });
+
+        const final = mergeTarget();
+        final.applyPatch(own);
+        final.applyPatch(inbound, { yieldToEarlierWrites: true });
+
+        expect(final.stateAt(15, 70, 4)).toEqual(OAK_LOG);
+        expect(final.stateAt(15, 72, 4)).toEqual(BIRCH_LOG);
+    });
+
+    it('yields to an earlier neighbor as it yields to this chunk', () => {
+        const east = patchOf(featureView(1, 0), (pass) => pass.write(15, 70, 4, BIRCH_LOG));
+        const south = patchOf(featureView(0, 1), (pass) => pass.write(15, 70, 4, OAK_LEAVES));
+
+        const final = mergeTarget();
+        final.applyPatch(east, { yieldToEarlierWrites: true });
+        final.applyPatch(south, { yieldToEarlierWrites: true });
+
+        expect(final.stateAt(15, 70, 4)).toEqual(BIRCH_LOG);
+    });
+
+    it('drops the block entity of a block that yielded', () => {
+        const own = patchOf(region(), (pass) => pass.write(15, 70, 4, OAK_LOG));
+        const inbound = patchOf(featureView(1, 0), (pass) => {
+            pass.write(15, 70, 4, BEE_NEST);
+            pass.featureWorld().setBlockEntity?.({ x: 15, y: 70, z: 4 }, { id: 'minecraft:beehive' });
+        });
+
+        const final = mergeTarget();
+        final.applyPatch(own);
+        final.applyPatch(inbound, { yieldToEarlierWrites: true });
+
+        expect(final.stateAt(15, 70, 4)).toEqual(OAK_LOG);
+        expect(final.centerBlockEntities()).toHaveLength(0);
+    });
+
+    it('writes over terrain no patch touched, as before', () => {
+        const inbound = patchOf(featureView(1, 0), (pass) => pass.write(15, 70, 4, BIRCH_LEAVES));
+        const final = mergeTarget();
+        final.writeName(15, 70, 4, STONE.name);
+        final.applyPatch(inbound, { yieldToEarlierWrites: true });
+
+        expect(final.stateAt(15, 70, 4)).toEqual(BIRCH_LEAVES);
+    });
+});
+
 describe('centerBlockSlots', () => {
     it('treats cave air as air when tracking a column ceiling', () => {
         const built = terrainTile(0, 0);

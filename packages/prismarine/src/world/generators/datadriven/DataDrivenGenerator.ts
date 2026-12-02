@@ -127,7 +127,7 @@ import type {
     RegionFluidTick
 } from './GenerationRegion';
 import type { MergedChunkParts } from './mergedChunk';
-import { isMergedChunkParts, translatePalette, translateSlots } from './mergedChunk';
+import { isMergedChunkParts, mergeFeatureWrites, translatePalette, translateSlots } from './mergedChunk';
 import { createJavaBlockOracle } from './javaBlockOracle';
 import { createBlockEntity, createEntitySpawn } from './javaGeneratedContent';
 import type { BeardJunction, BeardPiece } from './javaStructureBeard';
@@ -530,6 +530,13 @@ export interface StemKey extends Omit<PipelineKey, 'dimension'> {
 }
 
 /** The task-borne key of a stem key. */
+/**
+ * Whether the neighbor at a chunk offset decorates before the chunk in the merge's one order: a
+ * row north of it, or west of it on its row. {@link FEATURE_PATCH_ORDER} lists the eight in
+ * that order, so the chunk's own writes fall between `(-1, 0)` and `(1, 0)`.
+ */
+const decoratesBefore = (dx: number, dz: number): boolean => dz < 0 || (dz === 0 && dx < 0);
+
 const pipelineKeyOf = (stem: StemKey): PipelineKey => ({
     noiseSettings: stem.noiseSettings,
     ...(stem.inlineNoiseSettings === undefined ? {} : { inlineNoiseSettings: stem.inlineNoiseSettings }),
@@ -2619,8 +2626,8 @@ export class DataDrivenGenerator implements Generator {
     }
 
     /**
-     * The `full` body: terrain, then this chunk's own feature writes, then the eight inbound
-     * patches in {@link FEATURE_PATCH_ORDER}.
+     * The `full` body: gathers this chunk's own feature writes and the eight inbound patches in
+     * {@link FEATURE_PATCH_ORDER}, for {@link mergeFull} to lay over the terrain.
      *
      * The order is positional and nothing else, which is what makes the border a function of the
      * seed and the position. Java merges nothing because it wrote through, so where two features
@@ -2638,12 +2645,21 @@ export class DataDrivenGenerator implements Generator {
 
         // The merge waits for whoever finishes the chunk: a generation worker that holds the
         // terrain tile merges and translates in one task, and only the patches cross to it.
-        chunk.recordMergeInputs({ own: chunk.ownFeatureWrites, inbound: [...inbound.inMergeOrder()] });
+        let inboundBeforeOwn = 0;
+        for (const [dx, dz] of FEATURE_PATCH_ORDER) {
+            if (decoratesBefore(dx, dz) && inbound.has(dx, dz)) inboundBeforeOwn++;
+        }
+        chunk.recordMergeInputs({
+            own: chunk.ownFeatureWrites,
+            inbound: [...inbound.inMergeOrder()],
+            inboundBeforeOwn
+        });
         return chunk;
     }
 
     /**
-     * Lays a chunk's own feature writes and its inbound patches over a copy of its terrain tile.
+     * Lays a chunk's own feature writes and its inbound patches over a copy of its terrain tile,
+     * in the order {@link mergeFeatureWrites} gives them.
      *
      * The same body wherever it runs, a generation worker or the thread that asked, so a chunk's
      * blocks do not depend on which one merged it.
@@ -2657,13 +2673,7 @@ export class DataDrivenGenerator implements Generator {
     ): GenerationRegion {
         const final = this.createRegion(cx, cz, 0, pipeline);
         final.copyCenterFrom(terrain);
-        if (inputs.own !== undefined) final.applyPatch(inputs.own);
-
-        // A neighbor decorated against this chunk's bare terrain, so an ore vein or a grass
-        // patch of its own chose its blocks without seeing the pieces this chunk placed. The
-        // structure's blocks are kept, which is the outcome Java reaches in either order.
-        const keep = inputs.own?.structureBlocks ?? [];
-        for (const patch of inputs.inbound) final.applyPatch(patch, { keep });
+        mergeFeatureWrites(final, inputs);
         return final;
     }
 
@@ -3421,6 +3431,7 @@ export class DataDrivenGenerator implements Generator {
             terrain: reusableInput(this.tileKeyOf(terrain), tile),
             ...(inputs.own === undefined ? {} : { own: packFeaturePatches([inputs.own]).payload[0]! }),
             inbound: packFeaturePatches(inputs.inbound).payload,
+            inboundBeforeOwn: inputs.inboundBeforeOwn,
             translation: translatePalette(
                 [tile.palette, ...patches.map((patch) => paletteOfWrites(patch.blocks))].flat(),
                 (block) => this.bedrockOf(block, pipeline, air),
@@ -3461,7 +3472,13 @@ export class DataDrivenGenerator implements Generator {
         const pipeline = this.pipelineFor(input, BigInt(input.seed));
         const terrain = this.adoptRegion(input.terrain, pipeline);
         const [own] = input.own === undefined ? [] : unpackFeaturePatches([input.own]);
-        const final = this.mergeFull(cx, cz, terrain, { own, inbound: unpackFeaturePatches(input.inbound) }, pipeline);
+        const final = this.mergeFull(
+            cx,
+            cz,
+            terrain,
+            { own, inbound: unpackFeaturePatches(input.inbound), inboundBeforeOwn: input.inboundBeforeOwn },
+            pipeline
+        );
 
         const { palette, slots, columnTops } = final.centerBlockSlots();
         const { runtimeIds, waterSlots } = translateSlots(palette, input.translation);

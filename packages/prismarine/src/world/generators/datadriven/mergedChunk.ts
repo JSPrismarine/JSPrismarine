@@ -14,7 +14,14 @@
 import { isRecord } from '../../../utils/isRecord';
 import type { BedrockSection } from './bedrockSections';
 import { isBedrockSections } from './bedrockSections';
-import type { RegionBlock, RegionBlockEntity, RegionEntitySpawn, RegionFluidTick } from './GenerationRegion';
+import type { MergeInputs } from './GenerationChunk';
+import type {
+    GenerationRegion,
+    RegionBlock,
+    RegionBlockEntity,
+    RegionEntitySpawn,
+    RegionFluidTick
+} from './GenerationRegion';
 import { isOptionalFluidTickList, paletteKeyOf } from './GenerationRegion';
 import { PrismarineGenerationErrors } from '@jsprismarine/errors/prismarine/generation';
 
@@ -109,3 +116,34 @@ export const isMergedChunkParts = (value: unknown): value is MergedChunkParts =>
     Array.isArray(value.entitySpawns) &&
     isOptionalFluidTickList(value.fluidTicks) &&
     Array.isArray(value.fluidTicks);
+
+/**
+ * Lays a chunk's own feature writes and its neighbors' patches over its terrain.
+ *
+ * The patches go in as if the world decorated its chunks in one order, row by row from north to
+ * south and west to east along a row, which `FEATURE_PATCH_ORDER` already follows: the
+ * neighbors before the chunk, then its own writes, then the neighbors after it. Every chunk of a
+ * border agrees on which of two overlapping trees grew second, so that tree's leaves win on both
+ * sides, as one Java run leaves them. Merging every chunk's own writes first let each side's
+ * neighbor win instead, and two canopies swapped halves across the border.
+ *
+ * Each pass decorated against its neighbors' bare terrain, so a later write yields to a block an
+ * earlier one placed unless a tree could grow through it; see
+ * `ApplyPatchOptions.yieldToEarlierWrites`. A neighbor's ore vein or grass patch also chose its
+ * blocks without seeing the structure pieces this chunk placed, so those pieces are kept, which
+ * is the outcome Java reaches in either order.
+ *
+ * @param final - The chunk's terrain, which the writes land in.
+ * @param inputs - What the `full` body gathered.
+ */
+export const mergeFeatureWrites = (final: GenerationRegion, inputs: MergeInputs): void => {
+    const keep = inputs.own?.structureBlocks ?? [];
+    const applyOwn = (): void => {
+        if (inputs.own !== undefined) final.applyPatch(inputs.own, { yieldToEarlierWrites: true });
+    };
+    for (const [index, patch] of inputs.inbound.entries()) {
+        if (index === inputs.inboundBeforeOwn) applyOwn();
+        final.applyPatch(patch, { keep, yieldToEarlierWrites: true });
+    }
+    if (inputs.inboundBeforeOwn >= inputs.inbound.length) applyOwn();
+};
