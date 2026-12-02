@@ -106,6 +106,13 @@ results file and the server logs written so far, and the workflow commits no res
 next run measures again. A failed run of Bedrock Dedicated Server or Pumpkin is recorded and the
 benchmark goes on.
 
+The docs build also publishes the newest file's figures as data, from `src/export.mts`:
+[`/benchmarks.csv`](https://jsprismarine.dev/benchmarks.csv) has one row per world, server and figure,
+with the median, the lowest and highest round, the unit and every round's value, and
+[`/benchmarks.json`](https://jsprismarine.dev/benchmarks.json) holds the same rows with what each
+figure measures, the builds and the machine that ran, and the history. The page's Download button
+saves the rows in view in the same CSV form, and `/llms.txt` lists both files under the page.
+
 The harness turns JSPrismarine's `keep-alive-interval` off. The benchmark does not measure the
 keep-alive, and a ping a loaded host answers late would otherwise disconnect a bot.
 

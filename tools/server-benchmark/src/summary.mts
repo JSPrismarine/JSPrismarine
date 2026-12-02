@@ -42,6 +42,8 @@ export interface MetricDefinition {
     readonly kind: MetricKind;
     /** Which way is better; `neither` for a count that only checks the servers did the same work. */
     readonly better: 'lower' | 'higher' | 'neither';
+    /** What one value counts, as the exports state it, such as `MiB` or `% of one core`. */
+    readonly unit: string;
     /** The value for one run, or null when that run cannot give one. */
     readonly measure: (run: RunResult) => number | null;
 }
@@ -70,6 +72,7 @@ export const METRICS = [
         id: 'columnsPerCpuSecond',
         kind: 'cpu',
         better: 'higher',
+        unit: 'chunk columns per CPU second',
         measure: (run) => {
             const phase = travel(run);
             return phase === null || phase.cpuMs === 0 ? null : phase.columns / (phase.cpuMs / 1000);
@@ -79,6 +82,7 @@ export const METRICS = [
         id: 'idleCpuPercent',
         kind: 'cpu',
         better: 'lower',
+        unit: '% of one core',
         measure: (run) =>
             run.phases === null || run.phases.idle.wallMs === 0
                 ? null
@@ -88,6 +92,7 @@ export const METRICS = [
         id: 'playCpuPercent',
         kind: 'cpu',
         better: 'lower',
+        unit: '% of one core',
         measure: (run) => {
             const phase = run.phases?.play;
             return phase === undefined || phase.wallMs === 0 ? null : (100 * phase.cpuMs) / phase.wallMs;
@@ -97,6 +102,7 @@ export const METRICS = [
         id: 'playCpuPercentPerPlayer',
         kind: 'cpu',
         better: 'lower',
+        unit: '% of one core per player',
         measure: (run) => {
             const phase = run.phases?.play;
             return phase === undefined || phase.wallMs === 0 || run.bots.joined === 0
@@ -110,6 +116,7 @@ export const METRICS = [
         id: 'playKiBPerPlayerSecond',
         kind: 'count',
         better: 'lower',
+        unit: 'KiB per player per second',
         measure: (run) => {
             const phase = run.phases?.play;
             return phase === undefined || phase.wallMs === 0 || run.bots.joined === 0
@@ -117,45 +124,63 @@ export const METRICS = [
                 : phase.bytesReceived / 1024 / run.bots.joined / (phase.wallMs / 1000);
         }
     },
-    { id: 'playColumns', kind: 'count', better: 'neither', measure: (run) => run.phases?.play?.columns ?? null },
+    {
+        id: 'playColumns',
+        kind: 'count',
+        better: 'neither',
+        unit: 'chunk columns',
+        measure: (run) => run.phases?.play?.columns ?? null
+    },
     {
         id: 'peakRssMiB',
         kind: 'count',
         better: 'lower',
+        unit: 'MiB',
         measure: (run) => (run.peakRssBytes > 0 ? run.peakRssBytes / MIB : null)
     },
     {
         id: 'idleRssMiB',
         kind: 'count',
         better: 'lower',
+        unit: 'MiB',
         measure: (run) => (run.idleRssBytes > 0 ? run.idleRssBytes / MIB : null)
     },
     {
         id: 'bytesPerColumn',
         kind: 'count',
         better: 'lower',
+        unit: 'bytes per chunk column',
         measure: (run) => {
             const phase = travel(run);
             return phase === null || phase.columns === 0 ? null : phase.bytesReceived / phase.columns;
         }
     },
-    { id: 'columns', kind: 'count', better: 'neither', measure: (run) => travel(run)?.columns ?? null },
+    {
+        id: 'columns',
+        kind: 'count',
+        better: 'neither',
+        unit: 'chunk columns',
+        measure: (run) => travel(run)?.columns ?? null
+    },
     {
         id: 'startupCpuSeconds',
         kind: 'cpu',
         better: 'lower',
+        unit: 'CPU seconds',
         measure: (run) => (run.startupCpuMs === null ? null : run.startupCpuMs / 1000)
     },
     {
         id: 'startupSeconds',
         kind: 'wall',
         better: 'lower',
+        unit: 'seconds',
         measure: (run) => (run.startupMs === null ? null : run.startupMs / 1000)
     },
     {
         id: 'travelSeconds',
         kind: 'wall',
         better: 'lower',
+        unit: 'seconds',
         measure: (run) => {
             const phase = travel(run);
             return phase === null ? null : phase.wallMs / 1000;
