@@ -35,6 +35,7 @@ import {
     DEFAULT_INTERVAL as MOTD_INTERVAL
 } from '../../addons/motd/src/motd.ts';
 import { MSPT_LEVELS, PING_LEVELS, TICK_BUDGET_MS, TPS_LEVELS } from '../../addons/tps-bar/src/bar.ts';
+import { DEFAULT_SHOW_TPS_BAR } from '../../addons/tps-bar/src/config.ts';
 import { RAM_BAR_LEVELS, RAM_TEXT_LEVELS } from '../../addons/tps-bar/src/ram.ts';
 import {
     ADDON_INDEX_FILE,
@@ -1605,7 +1606,8 @@ function tpsBarFacts() {
                 ['Ping (ms)', `below ${pingGreen}`, `below ${pingGold}`, `${pingGold} or more`]
             ]
         )}\n`,
-        'addons.tps-bar.tickBudget': String(TICK_BUDGET_MS)
+        'addons.tps-bar.tickBudget': String(TICK_BUDGET_MS),
+        'addons.tps-bar.showTpsBarByDefault': `\`${DEFAULT_SHOW_TPS_BAR}\``
     };
 }
 
