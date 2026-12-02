@@ -149,6 +149,13 @@ export class SampleContext {
     public blendOffset: DensitySampler | undefined;
     /** Replaces `beardifier`, which is 0 where no structure pushes terrain around. */
     public beardifier: DensitySampler | undefined;
+    /**
+     * Whether {@link SampleContext.beardifier} can be anything but 0 in a range of columns, the
+     * bounds inclusive. Where it says no, the terrain walk treats those columns as having no
+     * beardifier, which keeps them on the native fill and the proven-cell skip. Undefined means it
+     * may reach every column.
+     */
+    public beardifierReaches: ((minX: number, maxX: number, minZ: number, maxZ: number) => boolean) | undefined;
     /** Post-processes `blend_density`, which is the identity outside a blending region. */
     public blendDensity: ((x: number, y: number, z: number, density: number) => number) | undefined;
 

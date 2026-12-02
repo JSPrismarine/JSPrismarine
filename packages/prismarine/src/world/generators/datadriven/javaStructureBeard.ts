@@ -34,8 +34,12 @@ export const BEARD_RADIUS = 12;
 
 const KERNEL_SIZE = BEARD_RADIUS * 2;
 
-/** The two words of a double, for {@link fastInverseSqrt}. */
+/** The two words of a double, for {@link fastInverseSqrt}: the high word at 0, the low at 4. */
 const bitsView = new DataView(new ArrayBuffer(8));
+
+/** The high and low words of Java's `0x5FE6EB50C7B537AAL`, the trick's magic number. */
+const MAGIC_HIGH = 0x5fe6eb50;
+const MAGIC_LOW = 0xc7b537aa;
 
 /**
  * Java's `Mth.fastInvSqrt`: the Quake trick with one Newton step.
@@ -46,9 +50,19 @@ const bitsView = new DataView(new ArrayBuffer(8));
  *
  * @javaSource Mth.fastInvSqrt
  */
-const fastInverseSqrt = (value: number): number => {
+export const fastInverseSqrt = (value: number): number => {
     bitsView.setFloat64(0, value);
-    bitsView.setBigInt64(0, 6910469410427058090n - (bitsView.getBigInt64(0) >> 1n));
+    // Java's `0x5FE6EB50C7B537AAL - (Double.doubleToRawLongBits(x) >> 1)` on two 32-bit words,
+    // because a BigInt per call allocated on every density sample near a structure. The value is
+    // a non-negative distance, so its sign bit is clear and the shift brings in a zero; the magic
+    // number is larger than any shifted finite double, so the difference never wraps.
+    const high = bitsView.getUint32(0);
+    const low = bitsView.getUint32(4);
+    const shiftedHigh = high >>> 1;
+    const shiftedLow = ((low >>> 1) | (high << 31)) >>> 0;
+    const borrow = shiftedLow > MAGIC_LOW ? 1 : 0;
+    bitsView.setUint32(0, (MAGIC_HIGH - shiftedHigh - borrow) >>> 0);
+    bitsView.setUint32(4, (MAGIC_LOW - shiftedLow) >>> 0);
     const estimate = bitsView.getFloat64(0);
     return estimate * (1.5 - 0.5 * value * estimate * estimate);
 };
@@ -182,13 +196,13 @@ const BUCKET_SIZE = 1 << BUCKET_SHIFT;
  *   further away contribute nothing, so filtering before building this is what keeps the per
  *   block cost proportional to what is actually nearby.
  * @param junctions - Junction source positions in Java's structure-piece and connection order.
- * @returns The sampler to install as `SampleContext.beardifier`, or undefined when no structure
- *   reaches the chunk, which is the common case and the one worth not paying for.
+ * @returns The sampler and its reach, or undefined when no structure reaches the chunk, which is
+ *   the common case and the one worth not paying for.
  */
 export const createBeardifier = (
     pieces: readonly BeardPiece[],
     junctions: readonly BeardJunction[] = []
-): DensitySampler | undefined => {
+): Beardifier | undefined => {
     if (pieces.length === 0 && junctions.length === 0) return undefined;
 
     const pieceIndex = pieces.length === 0 ? undefined : indexByColumn(pieces.map((piece) => piece.box));
@@ -204,7 +218,7 @@ export const createBeardifier = (
                   }))
               );
 
-    return (_context, x, y, z) => {
+    const sampler: DensitySampler = (_context, x, y, z) => {
         let density = 0;
 
         if (pieceIndex !== undefined) {
@@ -239,6 +253,40 @@ export const createBeardifier = (
 
         return density;
     };
+
+    return {
+        sampler,
+        reaches: (minX, maxX, minZ, maxZ) =>
+            (pieceIndex !== undefined && indexReaches(pieceIndex, minX, maxX, minZ, maxZ)) ||
+            (junctionIndex !== undefined && indexReaches(junctionIndex, minX, maxX, minZ, maxZ))
+    };
+};
+
+/** What {@link createBeardifier} builds for one chunk. */
+export interface Beardifier {
+    /** The density contribution, to install as `SampleContext.beardifier`. */
+    readonly sampler: DensitySampler;
+    /**
+     * Whether any piece or junction reaches a block in these columns. Where none does,
+     * {@link Beardifier.sampler} is exactly 0 at every height, so the terrain there is the
+     * terrain of a chunk no structure reaches. Install as `SampleContext.beardifierReaches`.
+     */
+    readonly reaches: (minX: number, maxX: number, minZ: number, maxZ: number) => boolean;
+}
+
+/** Whether any bucket over a column range holds a member. */
+const indexReaches = (index: BeardColumnIndex, minX: number, maxX: number, minZ: number, maxZ: number): boolean => {
+    const firstX = Math.max(0, (minX - index.minX) >> BUCKET_SHIFT);
+    const lastX = Math.min(index.bucketsX - 1, (maxX - index.minX) >> BUCKET_SHIFT);
+    const firstZ = Math.max(0, (minZ - index.minZ) >> BUCKET_SHIFT);
+    const lastZ = Math.min(index.bucketsZ - 1, (maxZ - index.minZ) >> BUCKET_SHIFT);
+    for (let bucketX = firstX; bucketX <= lastX; bucketX++) {
+        for (let bucketZ = firstZ; bucketZ <= lastZ; bucketZ++) {
+            const bucket = bucketX * index.bucketsZ + bucketZ;
+            if ((index.starts[bucket + 1] ?? 0) > (index.starts[bucket] ?? 0)) return true;
+        }
+    }
+    return false;
 };
 
 /** The column index {@link createBeardifier} reads, in compressed sparse row form. */

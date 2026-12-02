@@ -2845,7 +2845,9 @@ export class DataDrivenGenerator implements Generator {
         // Java reads the structure starts before it samples the terrain, so a village flattens
         // the hillside it is about to stand on. The starts are laid out against the bare noise,
         // which has no beard of its own, so there is no circle here.
-        sampler.context.beardifier = createBeardifier(beard, junctions);
+        const beardifier = createBeardifier(beard, junctions);
+        sampler.context.beardifier = beardifier?.sampler;
+        sampler.context.beardifierReaches = beardifier?.reaches;
         // Near an old chunk, Java's `NoiseChunk` gets the blender's alpha, offset and density.
         blender.install(sampler.context);
         // And the chunk's biomes come from `Blender.getBiomeResolver`, which the surface pass

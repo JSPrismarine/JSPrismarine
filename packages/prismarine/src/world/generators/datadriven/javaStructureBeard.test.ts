@@ -2,7 +2,7 @@ import { SampleContext } from '@jsprismarine/worldgen';
 import { describe, expect, it } from 'vitest';
 
 import type { BeardJunction, BeardPiece, TerrainAdaptation } from './javaStructureBeard';
-import { BEARD_RADIUS, createBeardifier, terrainAdaptationOf } from './javaStructureBeard';
+import { BEARD_RADIUS, createBeardifier, fastInverseSqrt, terrainAdaptationOf } from './javaStructureBeard';
 
 /** A ten by five by ten piece whose floor is at y 64, which is the shape a village house is. */
 const pieceAt = (adaptation: TerrainAdaptation, groundLevelDelta = 1): BeardPiece => ({
@@ -19,7 +19,7 @@ const densityAt = (
     y: number,
     z: number,
     junctions: readonly BeardJunction[] = []
-): number => createBeardifier(pieces, junctions)?.(context, x, y, z) ?? 0;
+): number => createBeardifier(pieces, junctions)?.sampler(context, x, y, z) ?? 0;
 
 describe('createBeardifier', () => {
     it('answers nothing when no structure reaches the chunk', () => {
@@ -160,7 +160,8 @@ describe('createBeardifier', () => {
 
         const scan = (x: number, y: number, z: number): number => {
             let density = 0;
-            for (const piece of pieces) density = Math.fround(density + createBeardifier([piece])!(context, x, y, z));
+            for (const piece of pieces)
+                density = Math.fround(density + createBeardifier([piece])!.sampler(context, x, y, z));
             return density;
         };
 
@@ -168,10 +169,72 @@ describe('createBeardifier', () => {
         for (let x = -48; x <= 48; x += 3) {
             for (let z = -40; z <= 40; z += 5) {
                 for (let y = 40; y <= 90; y += 7) {
-                    expect(indexed(context, x, y, z)).toBe(scan(x, y, z));
+                    expect(indexed.sampler(context, x, y, z)).toBe(scan(x, y, z));
                 }
             }
         }
+    });
+});
+
+describe('Beardifier.reaches', () => {
+    it('says no only for columns where the sampler is 0 at every height', () => {
+        const adaptations: TerrainAdaptation[] = ['beard_thin', 'beard_box', 'bury', 'encapsulate'];
+        for (const adaptation of adaptations) {
+            const beardifier = createBeardifier(
+                [pieceAt(adaptation)],
+                [{ sourceX: 30, sourceGroundY: 64, sourceZ: -20 }]
+            )!;
+            let reachedSomewhere = false;
+            // One interpolation cell's columns at a time, as the terrain walk asks.
+            for (let cellX = -40; cellX <= 60; cellX += 4) {
+                for (let cellZ = -48; cellZ <= 40; cellZ += 4) {
+                    if (beardifier.reaches(cellX, cellX + 3, cellZ, cellZ + 3)) {
+                        reachedSomewhere = true;
+                        continue;
+                    }
+                    for (let x = cellX; x <= cellX + 3; x++) {
+                        for (let z = cellZ; z <= cellZ + 3; z++) {
+                            for (let y = 40; y <= 90; y++) {
+                                expect(beardifier.sampler(context, x, y, z)).toBe(0);
+                            }
+                        }
+                    }
+                }
+            }
+            expect(reachedSomewhere).toBe(true);
+        }
+    });
+
+    it('reaches the columns next to a piece and not those beyond the radius', () => {
+        const beardifier = createBeardifier([pieceAt('beard_thin')])!;
+        expect(beardifier.reaches(0, 3, 0, 3)).toBe(true);
+        expect(beardifier.reaches(9 + BEARD_RADIUS, 9 + BEARD_RADIUS, 0, 3)).toBe(true);
+        expect(beardifier.reaches(40, 43, 40, 43)).toBe(false);
+        expect(beardifier.reaches(-40, -37, 0, 3)).toBe(false);
+    });
+});
+
+describe('fastInverseSqrt', () => {
+    /** Java's `Mth.fastInvSqrt` written with 64-bit integers, the form the words replace. */
+    const reference = (value: number): number => {
+        const view = new DataView(new ArrayBuffer(8));
+        view.setFloat64(0, value);
+        view.setBigInt64(0, 6910469410427058090n - (view.getBigInt64(0) >> 1n));
+        const estimate = view.getFloat64(0);
+        return estimate * (1.5 - 0.5 * value * estimate * estimate);
+    };
+
+    it('gives the same bits as the 64-bit form for every value the beard asks about', () => {
+        const values = [0, Number.MIN_VALUE, 1e-300, 0.25, 0.5, 1, 2, 3.5, 288, 1e6, 1e300, Number.MAX_VALUE];
+        // Every squared distance the kernel can ask for, halved, as `beardContribution` does.
+        for (let dx = 0; dx <= BEARD_RADIUS; dx++) {
+            for (let dz = 0; dz <= BEARD_RADIUS; dz++) {
+                for (let above = -BEARD_RADIUS - 0.5; above <= BEARD_RADIUS + 0.5; above += 1) {
+                    values.push(Math.fround(Math.fround(dx * dx + above * above) + dz * dz) / 2);
+                }
+            }
+        }
+        for (const value of values) expect(Object.is(fastInverseSqrt(value), reference(value))).toBe(true);
     });
 });
 

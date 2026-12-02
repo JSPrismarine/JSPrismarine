@@ -21,6 +21,7 @@ export class SampleContextPool {
         context.blendOffset = undefined;
         context.blendDensity = undefined;
         context.beardifier = undefined;
+        context.beardifierReaches = undefined;
 
         if (this.available.length < MAX_RETAINED_CONTEXTS) this.available.push(context);
     }

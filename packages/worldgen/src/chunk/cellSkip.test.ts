@@ -169,4 +169,38 @@ describe('proven interpolation cell skips', () => {
 
         expect(sampler.cellSkipStats.cellsSkipped).toBe(0);
     });
+
+    it('walks the cells a beardifier cannot reach as if it were absent, and builds the same blocks', () => {
+        const settings = data.settings('minecraft:overworld');
+        // Chunk (3, -5) spans x 48 to 63 and z -80 to -65. The beardifier pushes only the
+        // columns x 48 to 55, z -80 to -73, as a structure piece's reach would.
+        const reachMaxX = 55;
+        const reachMaxZ = -73;
+        const beardifier = (_context: SampleContext, x: number, y: number, z: number): number =>
+            x <= reachMaxX && z <= reachMaxZ ? Math.fround(Math.fround(80 - y) / 64) : 0;
+        const walk = (withReach: boolean) => {
+            const context = new SampleContext();
+            context.beardifier = beardifier;
+            if (withReach) context.beardifierReaches = (minX, _maxX, minZ) => minX <= reachMaxX && minZ <= reachMaxZ;
+            const sampler = new ChunkSampler(new RandomState(data, 1234n, settings), {
+                chunkX: 3,
+                chunkZ: -5,
+                context
+            });
+            return { digest: digestCellWalk(sampler), sampler, context };
+        };
+
+        const everyCell = walk(false);
+        const reachOnly = walk(true);
+
+        expect(reachOnly.digest).toBe(everyCell.digest);
+        expect(everyCell.sampler.beardlessCellCount).toBe(0);
+        expect(everyCell.sampler.cellSkipStats.cellsSkipped).toBe(0);
+        // Three quarters of the chunk's columns are out of reach, and the cells above the
+        // terrain among them are skipped again.
+        expect(reachOnly.sampler.beardlessCellCount).toBe((reachOnly.sampler.cellCount * 3) / 4);
+        expect(reachOnly.sampler.cellSkipStats.cellsSkipped).toBeGreaterThan(0);
+        // The walk puts the beardifier back after each cell it walked without it.
+        expect(reachOnly.context.beardifier).toBe(beardifier);
+    });
 });
