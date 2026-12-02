@@ -4594,6 +4594,11 @@
             "reason": "PlayerList.respawn changed its bytecode in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/prismarine/src/player/PlayerSession.ts then.",
             "reference": "Java 26.4-pre-1"
         },
+        "preview:PlayTagWithOtherKids.create": {
+            "kind": "deferred",
+            "reason": "PlayTagWithOtherKids.create changed its bytecode in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/entity-brains/src/mobs/villager.ts then.",
+            "reference": "Java 26.4-pre-1"
+        },
         "preview:PointedDripstoneBlock.canGrow": {
             "kind": "deferred",
             "reason": "PointedDripstoneBlock.canGrow changed its bytecode in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/block-behaviors/src/rules/dripstone.ts then.",
