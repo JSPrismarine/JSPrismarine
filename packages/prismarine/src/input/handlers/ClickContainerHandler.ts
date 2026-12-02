@@ -1,7 +1,6 @@
 import { Vector3 } from '@jsprismarine/math';
 import { Gametype, WindowTypes } from '@jsprismarine/minecraft';
 
-import { brewingWindow } from '../../inventory/brewingWindow';
 import { advancementItemCrafted } from '../../advancement/triggers';
 import CraftingInput from '../../crafting/CraftingInput';
 import { gridCraftOf, spendGridCraft, takenOutputOf, workbenchSlotsOf } from '../../crafting/gridCraft';
@@ -18,8 +17,7 @@ import type {
 } from '../../inventory/containerClicks';
 import { sameItem } from '../../inventory/stackMoves';
 import { openContainerContents, openContainerSlots } from '../../inventory/containerStore';
-import type { OpenContainerSlots } from '../../inventory/containerStore';
-import { furnaceWindow } from '../../inventory/furnaceWindow';
+import { blockWindowOf, inputsOf } from '../../inventory/screenWindows';
 import { payCookingExperienceTo } from '../../inventory/furnaceResult';
 import { MERCHANT_OWN_SLOTS_FROM_END, MERCHANT_RESULT_SLOT, merchantWindow } from '../../inventory/merchantWindow';
 import { merchantOfferFor, merchantSlotsOf, takeMerchantOffer } from '../../inventory/merchantTrade';
@@ -57,13 +55,8 @@ import type { StationCraft } from '../../inventory/workstationTakes';
 import { otherViewersOf, windowBlockOf } from '../../inventory/containerViewers';
 import { INVENTORY_RESULT_SLOT, inventoryWindow } from '../../inventory/inventoryWindow';
 import type { InventorySlot, WindowGrid } from '../../inventory/inventoryWindow';
-import { isStorageScreen, storageWindow } from '../../inventory/storageWindow';
-import { crafterDisabledSlotsAt } from '../../inventory/crafterSlots';
-import { crafterWindow } from '../../inventory/crafterWindow';
 import { WORKBENCH_OWN_SLOTS_FROM_END, WORKBENCH_RESULT_SLOT, workbenchWindow } from '../../inventory/workbenchWindow';
-import type { StorageSlot } from '../../inventory/storageWindow';
-import { isBrewingFuelItem, isBrewingReagent, isBrewingStand, isPotionInput } from '../../world/brewing';
-import { FURNACE_RESULT_SLOT, isCookingStation, stationCooks } from '../../world/cooking';
+import { FURNACE_RESULT_SLOT, isCookingStation } from '../../world/cooking';
 import type { Item } from '../../item/Item';
 import type { InputContext } from '../../player/context/HandlerContext';
 import type PlayerSession from '../../player/PlayerSession';
@@ -141,14 +134,6 @@ const CARTOGRAPHY_TAKE_SOUND = 'ui.cartography_table.take_result';
 
 /** The most crafts one shift-click or Ctrl+Q makes, which a stack's worth of ingredients bounds. */
 const MAX_CRAFTS_AT_ONCE = 64;
-
-/** The input slots an open workstation keeps, as a window reads and writes them. */
-const inputsOf = (open: OpenBlockContainer): WindowGrid => ({
-    get: (at) => open.inputs[at] ?? null,
-    set: (at, item) => {
-        open.inputs[at] = item;
-    }
-});
 
 /**
  * Takes a workstation's result as vanilla's result slot gives it: onto an empty cursor with a
@@ -442,13 +427,7 @@ export default class ClickContainerHandler implements IntentHandler<'clickContai
         services: InputContext['services']
     ): readonly Item[] {
         const before = open.inputs[ENCHANTING_ITEM_SLOT] ?? null;
-        const table: WindowGrid = {
-            get: (slot) => open.inputs[slot] ?? null,
-            set: (slot, item) => {
-                open.inputs[slot] = item;
-            }
-        };
-        const window = enchantingWindow(session.getPlayer().getInventory(), table);
+        const window = enchantingWindow(session.getPlayer().getInventory(), inputsOf(open));
         const outcome = this.carryOut(session, window, click, creative, dragFor(session, open.windowId));
         if ((open.inputs[ENCHANTING_ITEM_SLOT] ?? null) !== before) {
             step.output(refreshEnchantOptions(session, open, services.content.enchantments, session.getWorld()));
@@ -466,13 +445,7 @@ export default class ClickContainerHandler implements IntentHandler<'clickContai
         click: ContainerClick,
         creative: boolean
     ): readonly Item[] {
-        const payment: WindowGrid = {
-            get: (slot) => open.inputs[slot] ?? null,
-            set: (slot, item) => {
-                open.inputs[slot] = item;
-            }
-        };
-        const window = beaconWindow(session.getPlayer().getInventory(), payment);
+        const window = beaconWindow(session.getPlayer().getInventory(), inputsOf(open));
         return clickWindow(window, click, creative, dragFor(session, open.windowId)).thrown;
     }
 
@@ -919,38 +892,6 @@ export default class ClickContainerHandler implements IntentHandler<'clickContai
     }
 
     /**
-     * The window a block's screen is laid out as, for a storage block, a crafter, a cooking station
-     * or a brewing stand, or undefined for a screen whose clicks are not applied yet.
-     */
-    private blockWindowOf(
-        session: PlayerSession,
-        open: OpenBlockContainer,
-        block: OpenContainerSlots
-    ): ClickWindow<StorageSlot> | undefined {
-        const inventory = session.getPlayer().getInventory();
-        if (isStorageScreen(open.screen)) return storageWindow(open.identifier, block, inventory);
-        if (open.screen === WindowTypes.CRAFTER) {
-            return crafterWindow(block, inventory, crafterDisabledSlotsAt(session, windowBlockOf(open)));
-        }
-        const content = session.getServer().getContent();
-        if (isBrewingStand(open.identifier)) {
-            const stack = (item: Item) => ({ identifier: item.getName(), meta: item.meta });
-            return brewingWindow(block, inventory, {
-                potionInput: (item) => content !== undefined && isPotionInput(content, stack(item)),
-                reagent: (item) => content !== undefined && isBrewingReagent(content, stack(item)),
-                fuel: (item) => content !== undefined && isBrewingFuelItem(content, item.getName())
-            });
-        }
-        if (!isCookingStation(open.identifier)) return undefined;
-        return furnaceWindow(block, inventory, {
-            cooks: (item) =>
-                content !== undefined &&
-                stationCooks(content, open.identifier, { identifier: item.getName(), meta: item.meta }),
-            burns: (item) => item.getBurnTime() > 0
-        });
-    }
-
-    /**
      * Carries a click out in a block's screen, keeps what it moved in the block and shows every
      * other player at the block the slots that changed. Taking from a cooking station's result
      * pays out the experience of everything it cooked since it last paid, as vanilla's result
@@ -966,7 +907,7 @@ export default class ClickContainerHandler implements IntentHandler<'clickContai
         step: InputContext['step']
     ): readonly Item[] {
         const block = openContainerSlots(session, windowBlockOf(open), open.identifier);
-        const window = block === undefined ? undefined : this.blockWindowOf(session, open, block);
+        const window = block === undefined ? undefined : blockWindowOf(session, open, block);
         if (block === undefined || window === undefined) return [];
         const before = Array.from({ length: block.size }, (_, at) => block.get(at));
         const outcome = this.carryOut(session, window, click, creative, dragFor(session, open.windowId));
