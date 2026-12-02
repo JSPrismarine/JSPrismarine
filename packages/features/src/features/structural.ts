@@ -31,7 +31,8 @@ import {
     inBlockSet,
     isEmptyBlock,
     relative,
-    shuffledCopy
+    shuffledCopy,
+    markAboveForPostProcessing
 } from './support';
 import type { TreeDecorator } from './tree';
 import { treeInternals, validTreePos } from './tree';
@@ -291,6 +292,7 @@ export const lake = (
                     const position = offset(origin, x, y, z);
                     if (!canReplaceWithAirOrFluid(world, position)) continue;
                     world.setBlock(position, y >= 4 ? CAVE_AIR : fluidState);
+                    if (y >= 4) markAboveForPostProcessing(world, position);
                 }
             }
         }
@@ -306,6 +308,7 @@ export const lake = (
                         if (!world.blocks.isSolid(world.getBlock(position))) continue;
                         if (!canReplaceWithBarrier(world, position)) continue;
                         world.setBlock(position, barrierState);
+                        markAboveForPostProcessing(world, position);
                     }
                 }
             }
@@ -1365,6 +1368,7 @@ export const fallenTree = (
                 position,
                 axis !== undefined && 'axis' in state.properties ? withProperty(state, 'axis', axis) : state
             );
+            markAboveForPostProcessing(world, position);
             return position;
         };
         const decorate = (logs: readonly BlockPos[], decorators: readonly TreeDecorator[]) => {

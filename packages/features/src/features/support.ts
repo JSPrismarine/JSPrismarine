@@ -56,6 +56,21 @@ export const shuffledCopy = <T>(items: readonly T[], random: RandomSource): T[] 
     return copy;
 };
 
+/**
+ * Java's `Feature.markAboveForPostProcessing`: marks the one or two blocks stacked on a block a
+ * feature just replaced, stopping at the first air, so the chunk's post-processing settles them
+ * against it. A wall a disk of gravel slid under joins the gravel beside it that way.
+ *
+ * @javaSource Feature.markAboveForPostProcessing
+ */
+export const markAboveForPostProcessing = (world: FeatureWorld, position: BlockPos): void => {
+    for (let step = 1; step <= 2; step++) {
+        const at = above(position, step);
+        if (world.blocks.isAir(world.getBlock(at))) return;
+        world.markForPostProcessing?.(at);
+    }
+};
+
 /** Answers whether a y is outside the generated range. */
 export const outsideBuildHeight = (world: FeatureWorld, y: number): boolean =>
     y < world.minY || y >= world.minY + world.height;
