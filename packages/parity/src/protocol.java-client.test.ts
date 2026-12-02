@@ -1435,8 +1435,10 @@ const BEHAVIORS: readonly Behavior[] = [
         java: "A client picks the entity it looks at into its hand, as the entity's spawn egg.",
         needs: [
             decoded(PickItemFromEntity, 'pick an entity', { entityId: 1, includeData: false }, { kind: 'pickEntity' }),
-            // `PickEntityHandler` checks the client was shown the actor and logs: no egg reaches the hand yet.
-            shown('play/clientbound/set_held_slot', 'the picked spawn egg in hand', undefined)
+            // Vanilla's `tryPickItem` answers with the slot the picked egg went to.
+            shown('play/clientbound/set_held_slot', 'the picked spawn egg in hand', (presenter) =>
+                presenter.showHeldSlot(4)
+            )
         ]
     },
     {

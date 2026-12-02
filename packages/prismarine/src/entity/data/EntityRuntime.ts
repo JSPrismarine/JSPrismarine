@@ -334,7 +334,7 @@ import {
     useBonemeal,
     workAtComposter
 } from './villagerWork';
-import { bedrockEntityIdentifierOf } from '../identifierMapping';
+import { runtimeEntityIdentifierOf } from '../identifierMapping';
 import { DEFAULT_FUSE_TICKS, randomShortFuse } from '../fuse';
 import { isDay } from '../../world/DayCycle';
 import { overworldSkyDarken } from '../../world/skyDarken';
@@ -635,10 +635,6 @@ interface CraftIntoCandidate {
     readonly consumedPerCraft: number;
     readonly resultCount: number;
 }
-
-/** Resolves an entity name through the shared Java-to-Bedrock table and the active content registry. */
-const runtimeEntityIdentifierOf = (identifier: string, content: ServerContent): string | undefined =>
-    bedrockEntityIdentifierOf(identifier, (candidate) => content.entities.registry.has(candidate));
 
 /**
  * The effects Java's `LivingEntity.canBeAffected` refuses a type in each entity type tag: the

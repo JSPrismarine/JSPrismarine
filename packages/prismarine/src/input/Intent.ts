@@ -394,7 +394,7 @@ export interface IntentPayloads {
     };
     /**
      * The player middle-clicked an actor, by runtime id, to take its spawn egg into the hand, and
-     * with `withData` asked for the actor's data on the egg too.
+     * with `withData` asked for the actor's data too.
      */
     readonly pickEntity: { readonly target: bigint; readonly withData: boolean };
     /** The player turned the book on a lectern to `page`, of the book's `totalPages`. */
@@ -530,9 +530,8 @@ export const Intents = {
     holdButtons: { lane: 'input' },
     // Writes the inventory and the hand slot.
     pickBlock: { lane: 'input' },
-    // Reads the actor picked. Picking an actor is not implemented, so the handler checks the
-    // player was shown the actor and logs.
-    pickEntity: { lane: 'read' },
+    // Writes the inventory and the hand slot.
+    pickEntity: { lane: 'input' },
     // Reads the block at the lectern's position; the page is not stored.
     turnLecternPage: { lane: 'read' },
     // Moves stacks between the inventory and the open window's grid, and may drop some.
