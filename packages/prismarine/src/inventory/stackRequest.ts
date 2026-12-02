@@ -132,8 +132,9 @@ export interface AnsweredSlot {
  * - `unpaid`: what the request chose was not paid for by any of its steps, such as a beacon's
  *   effects with the payment left in its slot.
  * - `notAllowed`: a step the screen does not take, such as consuming a beacon's payment.
+ * - `cannotPlace`: a slot that does not take the stack, such as a stone in a furnace's fuel slot.
  */
-export type StackRefusal = 'unpaid' | 'notAllowed';
+export type StackRefusal = 'unpaid' | 'notAllowed' | 'cannotPlace';
 
 /** How one request went: refused, or done, with every slot it changed in the order it first touched them. */
 export interface StackAnswer {
