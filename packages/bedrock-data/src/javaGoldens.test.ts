@@ -170,7 +170,8 @@ describe('block_support.json', () => {
 
     it('covers every block of the property golden with one value per state', () => {
         expect(Object.keys(support.blocks).sort()).toEqual(Object.keys(blocks).sort());
-        const width = 1 + support.faces.length * support.supportTypes.length;
+        // The solid flag, a bit per face and support type, and the full collision cube.
+        const width = 1 + support.faces.length * support.supportTypes.length + 1;
         for (const [id, entry] of blockEntries) {
             const values = expand(support.blocks[id]!, entry.stateCount);
             expect(values, id).toHaveLength(entry.stateCount);
