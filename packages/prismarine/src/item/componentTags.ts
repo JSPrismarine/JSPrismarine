@@ -94,7 +94,7 @@ const starTint = (colors: readonly number[]): number | undefined => {
 };
 
 /** `minecraft:banner_patterns` as a list of `{ pattern, color }` layers, skipping a bad entry. */
-const bannerLayersOf = (value: unknown): BannerLayer[] => {
+export const bannerLayersOf = (value: unknown): BannerLayer[] => {
     if (!Array.isArray(value)) return [];
     const layers: BannerLayer[] = [];
     for (const entry of value) {

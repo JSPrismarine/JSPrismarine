@@ -3115,11 +3115,6 @@
             "reason": "Bedrock has no counterpart for this Java rule, so the client has no setting to show for it.",
             "reference": "Java 26.3 minecraft:game_rule registry and packages/commands/src/gamerules.ts"
         },
-        "loom-applies-patterns:mechanic/loom": {
-            "kind": "defect",
-            "reason": "The server refuses the loom's craft action, so no banner gets a pattern.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4018"
-        },
         "precipitation-freezes-and-snows:game_rule/minecraft:max_snow_accumulation_height": {
             "kind": "defect",
             "reason": "The server runs no precipitation tick, so weather freezes no water and piles up no snow.",
@@ -3911,56 +3906,6 @@
             "kind": "defect",
             "reason": "The server keeps no banners on a map, so using one on a banner marks nothing.",
             "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4014"
-        },
-        "pattern-item-in-loom:minecraft:bordure_indented_banner_pattern": {
-            "kind": "defect",
-            "reason": "The server refuses the loom's craft action, so no pattern item puts a pattern on a banner.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4018"
-        },
-        "pattern-item-in-loom:minecraft:creeper_banner_pattern": {
-            "kind": "defect",
-            "reason": "The server refuses the loom's craft action, so no pattern item puts a pattern on a banner.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4018"
-        },
-        "pattern-item-in-loom:minecraft:field_masoned_banner_pattern": {
-            "kind": "defect",
-            "reason": "The server refuses the loom's craft action, so no pattern item puts a pattern on a banner.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4018"
-        },
-        "pattern-item-in-loom:minecraft:flow_banner_pattern": {
-            "kind": "defect",
-            "reason": "The server refuses the loom's craft action, so no pattern item puts a pattern on a banner.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4018"
-        },
-        "pattern-item-in-loom:minecraft:flower_banner_pattern": {
-            "kind": "defect",
-            "reason": "The server refuses the loom's craft action, so no pattern item puts a pattern on a banner.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4018"
-        },
-        "pattern-item-in-loom:minecraft:globe_banner_pattern": {
-            "kind": "defect",
-            "reason": "The server refuses the loom's craft action, so no pattern item puts a pattern on a banner.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4018"
-        },
-        "pattern-item-in-loom:minecraft:guster_banner_pattern": {
-            "kind": "defect",
-            "reason": "The server refuses the loom's craft action, so no pattern item puts a pattern on a banner.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4018"
-        },
-        "pattern-item-in-loom:minecraft:mojang_banner_pattern": {
-            "kind": "defect",
-            "reason": "The server refuses the loom's craft action, so no pattern item puts a pattern on a banner.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4018"
-        },
-        "pattern-item-in-loom:minecraft:piglin_banner_pattern": {
-            "kind": "defect",
-            "reason": "The server refuses the loom's craft action, so no pattern item puts a pattern on a banner.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4018"
-        },
-        "pattern-item-in-loom:minecraft:skull_banner_pattern": {
-            "kind": "defect",
-            "reason": "The server refuses the loom's craft action, so no pattern item puts a pattern on a banner.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4018"
         },
         "spear-reaches-jabs-and-charges:minecraft:copper_spear": {
             "kind": "defect",

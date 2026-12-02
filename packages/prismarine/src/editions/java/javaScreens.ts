@@ -3,8 +3,8 @@
  * gives it.
  *
  * The storage screens, the cooking stations, the brewing stand, the crafting table, the
- * enchanting table and the anvil are here, whose window is the block's or the player's slots above the
- * player's own inventory. Every other workstation lays out slots and properties of its own, and
+ * enchanting table, the anvil, the grindstone and the loom are here, whose window is the block's or
+ * the player's slots above the player's own inventory. Every other workstation lays out slots and properties of its own, and
  * opens nothing for a Java client yet
  * ([#3769](https://github.com/JSPrismarine/JSPrismarine/issues/3769)).
  */
@@ -53,6 +53,8 @@ const STORAGE_TITLES: Readonly<Record<string, string>> = {
  * @javaSee BrewingStandBlockEntity.getDefaultName
  * @javaSee EnchantingTableBlockEntity.DEFAULT_NAME
  * @javaSee AnvilBlock.CONTAINER_TITLE
+ * @javaSee GrindstoneBlock.CONTAINER_TITLE
+ * @javaSee LoomBlock.CONTAINER_TITLE
  * @param identifier - The block the window is open on.
  * @param screen - The screen the server opened it as.
  * @param slots - How many slots the block shows: 54 for a double chest.
@@ -81,6 +83,10 @@ export const javaScreenOf = (identifier: string, screen: WindowTypes, slots: num
             return { menu: 'minecraft:brewing_stand', title: 'container.brewing' };
         case WindowTypes.ANVIL:
             return { menu: 'minecraft:anvil', title: 'container.repair', slots: 3 };
+        case WindowTypes.GRINDSTONE:
+            return { menu: 'minecraft:grindstone', title: 'container.grindstone_title', slots: 3 };
+        case WindowTypes.LOOM:
+            return { menu: 'minecraft:loom', title: 'container.loom', slots: 4 };
         case WindowTypes.ENCHANTMENT:
             return { menu: 'minecraft:enchantment', title: 'container.enchant', slots: 2 };
         case WindowTypes.HOPPER:

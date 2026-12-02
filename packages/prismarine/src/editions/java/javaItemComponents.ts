@@ -3,10 +3,12 @@
  * fields `Item` keeps of its own, such as its name and its damage, and the components in its bag
  * that a Java slot can carry, read from their JSON form.
  */
+import { javaDyeColorAt, javaDyeColorIndexOf } from '@jsprismarine/mapping';
 import type { JavaItemComponents, JavaItemStack } from '@jsprismarine/protocol/java/packet/itemStack';
 import { CONFIGURATION } from '@jsprismarine/protocol/java/versions/newest';
 import type { JavaText } from '@jsprismarine/protocol/java/wire/javaTypes';
 
+import { bannerLayersOf } from '../../item/componentTags';
 import type { StackComponents } from '../../item/stackComponents';
 import type { ShownStack } from '../../player/presenter/SessionPresenter';
 import { isRecord } from '../../utils/isRecord';
@@ -15,6 +17,24 @@ import { isRecord } from '../../utils/isRecord';
 const KNOWN_ENCHANTMENTS: ReadonlySet<string> = new Set(
     CONFIGURATION.registries.find(({ registry }) => registry === 'minecraft:enchantment')?.entries ?? []
 );
+
+/** The banner patterns a Java client knows, which the server sends it in configuration. */
+const KNOWN_BANNER_PATTERNS: ReadonlySet<string> = new Set(
+    CONFIGURATION.registries.find(({ registry }) => registry === 'minecraft:banner_pattern')?.entries ?? []
+);
+
+/**
+ * `minecraft:banner_patterns` from its JSON, each layer's dye by its Java id. A layer whose pattern
+ * the client does not know, such as a datapack's own, is left out.
+ * @javaSee BannerPatternLayers.CODEC
+ */
+const bannerPatternsOf = (value: unknown): JavaItemComponents['minecraft:banner_patterns'] => {
+    const layers = bannerLayersOf(value).flatMap(({ pattern, color }) => {
+        const id = javaDyeColorIndexOf(color);
+        return id !== undefined && KNOWN_BANNER_PATTERNS.has(pattern) ? [{ pattern, color: id }] : [];
+    });
+    return layers.length === 0 ? undefined : layers;
+};
 
 /** The item that keeps its enchantments to apply, rather than having them. */
 const ENCHANTED_BOOK = 'minecraft:enchanted_book';
@@ -89,6 +109,7 @@ const bagComponentsOf = (bag: StackComponents): JavaItemComponents => {
     const customModelData = customModelDataOf(bag['minecraft:custom_model_data']);
     const useCooldown = useCooldownOf(bag['minecraft:use_cooldown']);
     const food = foodOf(bag['minecraft:food']);
+    const bannerPatterns = bannerPatternsOf(bag['minecraft:banner_patterns']);
     return {
         ...(isNumber(maxStackSize) ? { 'minecraft:max_stack_size': maxStackSize } : {}),
         ...(bag['minecraft:unbreakable'] === undefined ? {} : { 'minecraft:unbreakable': true }),
@@ -97,7 +118,8 @@ const bagComponentsOf = (bag: StackComponents): JavaItemComponents => {
         ...(customModelData === undefined ? {} : { 'minecraft:custom_model_data': customModelData }),
         ...(typeof glint === 'boolean' ? { 'minecraft:enchantment_glint_override': glint } : {}),
         ...(useCooldown === undefined ? {} : { 'minecraft:use_cooldown': useCooldown }),
-        ...(food === undefined ? {} : { 'minecraft:food': food })
+        ...(food === undefined ? {} : { 'minecraft:food': food }),
+        ...(bannerPatterns === undefined ? {} : { 'minecraft:banner_patterns': bannerPatterns })
     };
 };
 
@@ -136,6 +158,10 @@ const bagOf = (components: JavaItemComponents): Record<string, unknown> => {
     const customModelData = components['minecraft:custom_model_data'];
     const cooldown = components['minecraft:use_cooldown'];
     const food = components['minecraft:food'];
+    const layers = (components['minecraft:banner_patterns'] ?? []).flatMap(({ pattern, color }) => {
+        const word = javaDyeColorAt(color);
+        return word === undefined ? [] : [{ pattern, color: word }];
+    });
     return {
         ...(components['minecraft:max_stack_size'] === undefined
             ? {}
@@ -167,7 +193,8 @@ const bagOf = (components: JavaItemComponents): Record<string, unknown> => {
                       saturation: food.saturation,
                       can_always_eat: food.canAlwaysEat
                   }
-              })
+              }),
+        ...(layers.length === 0 ? {} : { 'minecraft:banner_patterns': layers })
     };
 };
 

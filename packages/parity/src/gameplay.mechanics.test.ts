@@ -18,6 +18,8 @@ import {
 } from '@jsprismarine/prismarine/crafting/recipeBook';
 import HumanInventory from '@jsprismarine/prismarine/inventory/HumanInventory';
 import { Item } from '@jsprismarine/prismarine/item/Item';
+import { loomResult, pickLoomPattern, refreshLoom, takeLoomResult } from '@jsprismarine/prismarine/crafting/loom';
+import type { LoomWindow } from '@jsprismarine/prismarine/crafting/loom';
 import { canGlide, canStartGliding } from '@jsprismarine/prismarine/entity/gliding';
 import { DamageCause } from '@jsprismarine/prismarine/entity/DamageCause';
 import type PlayerSession from '@jsprismarine/prismarine/player/PlayerSession';
@@ -712,12 +714,34 @@ const missingStationScenarios: readonly BehaviorScenario<GameplaySubject>[] = [
         subjects: () => [subject('mechanic', 'loom')],
         idOf: (entry) => entry.id,
         aspects: () => ['behavior'],
-        classify: () => ({
-            kind: 'defect',
-            reason: "The server refuses the loom's craft action, so no banner gets a pattern.",
-            reference: 'https://github.com/JSPrismarine/JSPrismarine/issues/4018'
-        }),
-        run: () => "the server refuses the loom's craft action"
+        run: () => {
+            const content = serverContent();
+            const loom: LoomWindow = {
+                inputs: [
+                    new Item({ name: 'minecraft:banner', count: 2, content }),
+                    new Item({ name: 'minecraft:red_dye', count: 2, content }),
+                    null
+                ]
+            };
+            refreshLoom(loom, content);
+            const stripe = loom.loomSelection?.patterns.indexOf('minecraft:stripe_top') ?? -1;
+            if (!pickLoomPattern(loom, stripe)) return 'the loom offers no stripe_top without a pattern item';
+            const made = takeLoomResult(loom, content);
+            const layers = made?.getComponents()['minecraft:banner_patterns'];
+            if (JSON.stringify(layers) !== JSON.stringify([{ pattern: 'minecraft:stripe_top', color: 'red' }]))
+                return `the banner comes out with ${JSON.stringify(layers)}, Java one red stripe_top`;
+            if (loom.inputs.some((item, slot) => slot < 2 && item?.getAmount() !== 1))
+                return 'the loom does not spend one banner and one dye';
+            const full = new Item({ name: 'minecraft:banner', content }).withComponents({
+                'minecraft:banner_patterns': Array.from({ length: 6 }, () => ({
+                    pattern: 'minecraft:cross',
+                    color: 'blue'
+                }))
+            });
+            return loomResult([full, loom.inputs[1] ?? null, null], 'minecraft:stripe_top') === undefined
+                ? undefined
+                : 'the loom puts a seventh layer on a banner';
+        }
     }
 ];
 

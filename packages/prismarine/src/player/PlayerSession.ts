@@ -241,6 +241,11 @@ export interface OpenBlockContainer {
      * a Java client picks one. A pick past the first is the only offer its payment pays for.
      */
     pickedOffer?: number;
+    /**
+     * A loom's patterns the player may pick from, and the one picked, by its place among them, or
+     * -1 for none. Undefined until the loom's slots first change.
+     */
+    loomSelection?: { readonly patterns: readonly string[]; selected: number };
 }
 
 /** What a trade screen needs from the trader it is open on. */

@@ -63,7 +63,20 @@ describe('javaScreenOf', () => {
         });
     });
 
+    it('opens a grindstone and a loom under their menus, with their inputs and result above the player slots', () => {
+        expect(javaScreenOf('minecraft:grindstone', WindowTypes.GRINDSTONE, 0)).toEqual({
+            menu: 'minecraft:grindstone',
+            title: 'container.grindstone_title',
+            slots: 3
+        });
+        expect(javaScreenOf('minecraft:loom', WindowTypes.LOOM, 0)).toEqual({
+            menu: 'minecraft:loom',
+            title: 'container.loom',
+            slots: 4
+        });
+    });
+
     it('opens nothing for a screen with slots and properties of its own', () => {
-        expect(javaScreenOf('minecraft:grindstone', WindowTypes.GRINDSTONE, 0)).toBeUndefined();
+        expect(javaScreenOf('minecraft:stonecutter_block', WindowTypes.STONECUTTER, 0)).toBeUndefined();
     });
 });

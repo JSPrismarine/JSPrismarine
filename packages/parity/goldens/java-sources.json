@@ -538,6 +538,7 @@
         "GrindstoneMenu.mergeEnchantsFrom": "net/minecraft/world/inventory/GrindstoneMenu.mergeEnchantsFrom(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/item/ItemStack;)V",
         "GrindstoneMenu.mergeItems": "net/minecraft/world/inventory/GrindstoneMenu.mergeItems(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/item/ItemStack;)Lnet/minecraft/world/item/ItemStack;",
         "GrindstoneMenu.removeNonCursesFrom": "net/minecraft/world/inventory/GrindstoneMenu.removeNonCursesFrom(Lnet/minecraft/world/item/ItemStack;)Lnet/minecraft/world/item/ItemStack;",
+        "GrindstoneMenu$2.mayPlace": "net/minecraft/world/inventory/GrindstoneMenu$2.mayPlace(Lnet/minecraft/world/item/ItemStack;)Z",
         "GrindstoneMenu$4.getExperienceAmount": "net/minecraft/world/inventory/GrindstoneMenu$4.getExperienceAmount(Lnet/minecraft/world/level/Level;)I",
         "GrindstoneMenu$4.getExperienceFromItem": "net/minecraft/world/inventory/GrindstoneMenu$4.getExperienceFromItem(Lnet/minecraft/world/item/ItemStack;)I",
         "GrowingPlantBlock.canSurvive": "net/minecraft/world/level/block/GrowingPlantBlock.canSurvive(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;)Z",
@@ -683,6 +684,10 @@
         "LookAtPlayerGoal.DEFAULT_PROBABILITY": "net/minecraft/world/entity/ai/goal/LookAtPlayerGoal.DEFAULT_PROBABILITY",
         "LookAtPlayerGoal.start": "net/minecraft/world/entity/ai/goal/LookAtPlayerGoal.start()V",
         "LoomBlock.getStateForPlacement": "net/minecraft/world/level/block/LoomBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;",
+        "LoomMenu.clickMenuButton": "net/minecraft/world/inventory/LoomMenu.clickMenuButton(Lnet/minecraft/world/entity/player/Player;I)Z",
+        "LoomMenu.isDyeItem": "net/minecraft/world/inventory/LoomMenu.isDyeItem(Lnet/minecraft/world/item/ItemStack;)Z",
+        "LoomMenu.isPatternItem": "net/minecraft/world/inventory/LoomMenu.isPatternItem(Lnet/minecraft/world/item/ItemStack;)Z",
+        "LoomMenu.slotsChanged": "net/minecraft/world/inventory/LoomMenu.slotsChanged(Lnet/minecraft/world/Container;)V",
         "LootCommand.distributeToContainer": "net/minecraft/server/commands/LootCommand.distributeToContainer(Lnet/minecraft/world/Container;Lnet/minecraft/world/item/ItemStack;)Z",
         "LootCommand.entityReplace": "net/minecraft/server/commands/LootCommand.entityReplace(Ljava/util/Collection;IILjava/util/List;Lnet/minecraft/server/commands/CommandResponseTracker;)V",
         "LootTable.shuffleAndSplitItems": "net/minecraft/world/level/storage/loot/LootTable.shuffleAndSplitItems(Lit/unimi/dsi/fastutil/objects/ObjectArrayList;ILnet/minecraft/util/RandomSource;)V",
@@ -3967,6 +3972,9 @@
         "net/minecraft/world/inventory/GrindstoneMenu.removeNonCursesFrom(Lnet/minecraft/world/item/ItemStack;)Lnet/minecraft/world/item/ItemStack;": {
             "26.3": "sha256:33df51e3a8d781b6c0591aa85e8acce170a6f164c9ed75ab7938ebfd6e372938"
         },
+        "net/minecraft/world/inventory/GrindstoneMenu$2.mayPlace(Lnet/minecraft/world/item/ItemStack;)Z": {
+            "26.3": "sha256:b3d8f032d183e23414c434f214d0e2edae8ff4b297bc54384bd100e733968cc1"
+        },
         "net/minecraft/world/inventory/GrindstoneMenu$4.getExperienceAmount(Lnet/minecraft/world/level/Level;)I": {
             "26.3": "sha256:fb3fece03e68b12a565e08065fe96739f97d53798080f1728b0f38269a3e5e37"
         },
@@ -3975,6 +3983,18 @@
         },
         "net/minecraft/world/inventory/InventoryMenu.quickMoveStack(Lnet/minecraft/world/entity/player/Player;I)Lnet/minecraft/world/item/ItemStack;": {
             "26.3": "sha256:946e08ac92e480b222b0a6529985301e261b2ca78f1e64cb0c47d50ae5f0a867"
+        },
+        "net/minecraft/world/inventory/LoomMenu.clickMenuButton(Lnet/minecraft/world/entity/player/Player;I)Z": {
+            "26.3": "sha256:9da802db68b5d4300c588ac66d69554a4e6323c0e735fa982d564eb0d8f81112"
+        },
+        "net/minecraft/world/inventory/LoomMenu.isDyeItem(Lnet/minecraft/world/item/ItemStack;)Z": {
+            "26.3": "sha256:ce8be142ee70012c0c22e07e5bc75c9a42301cdb0b59a1c2f658d552064d5561"
+        },
+        "net/minecraft/world/inventory/LoomMenu.isPatternItem(Lnet/minecraft/world/item/ItemStack;)Z": {
+            "26.3": "sha256:0b940351ffbe402de08321d20b8d5fe05bdc21054221c02b99fc1dde9c76f685"
+        },
+        "net/minecraft/world/inventory/LoomMenu.slotsChanged(Lnet/minecraft/world/Container;)V": {
+            "26.3": "sha256:478a7c9c6b8d60b0d4ff360ee17c9ce91cceff0045a60b51b393ea5f91d683d2"
         },
         "net/minecraft/world/inventory/MerchantMenu.tryMoveItems(I)V": {
             "26.3": "sha256:52dfbabbb6411e86bfaeb1a19fe016de622094da3128b9510ee5f51cb5e94be7"

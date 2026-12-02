@@ -7,7 +7,10 @@ import {
     takeEnchantingRow
 } from '../../enchantment/enchantingTable';
 import { ENCHANTING_ITEM_SLOT, ENCHANTING_LAPIS_SLOT, LAPIS, tableSlotsOf } from '../../inventory/enchantingWindow';
+import { pickLoomPattern } from '../../crafting/loom';
+import { loomSlotsOf } from '../../inventory/loomWindow';
 import type { InputContext } from '../../player/context/HandlerContext';
+import type { OpenBlockContainer } from '../../player/PlayerSession';
 import type { Intent } from '../Intent';
 import type { IntentHandler } from '../IntentHandler';
 
@@ -21,16 +24,27 @@ import type { IntentHandler } from '../IntentHandler';
  * the enchanting rerolled, and the table's slots shown back. A press on any other screen, or on a
  * window that is not the open one, does nothing. Known gap: the table's sound does not play for a
  * Java client ([#3972](https://github.com/JSPrismarine/JSPrismarine/issues/3972)).
+ *
+ * A loom's buttons are the patterns it offers, by their place among them. Pressing one picks it,
+ * and the loom's result is shown with it.
  * @javaSee EnchantmentMenu.clickMenuButton
+ * @javaSee LoomMenu.clickMenuButton
  */
 export default class PressContainerButtonHandler implements IntentHandler<'pressContainerButton'> {
     public static readonly Kind = 'pressContainerButton';
 
-    /** Takes the enchanting table's row, then shows the table's slots and its new rows. */
+    /** Presses the button of the open screen, then shows the screen's slots back. */
     public handle({ window, button }: Intent<'pressContainerButton'>, context: InputContext): undefined {
-        const { session, step, services, log } = context;
-        const open = session.getOpenBlockContainer();
-        if (open?.windowId !== window || open.screen !== WindowTypes.ENCHANTMENT) return;
+        const open = context.session.getOpenBlockContainer();
+        if (open?.windowId !== window) return;
+        if (open.screen === WindowTypes.ENCHANTMENT) this.enchant(open, button, context);
+        else if (open.screen === WindowTypes.LOOM && pickLoomPattern(open, button)) {
+            context.step.output(context.session.presenter.showContainerSlots(open, loomSlotsOf(open)));
+        }
+    }
+
+    /** Takes the enchanting table's row, then shows the table's slots and its new rows. */
+    private enchant(open: OpenBlockContainer, button: number, { session, step, services, log }: InputContext): void {
         if (!Number.isInteger(button) || button < 0 || button >= ENCHANTING_SLOTS) {
             log.verbose(`Dropped a press of button ${button} of an enchanting table from ${session.identity.name}`);
             return;
