@@ -567,6 +567,7 @@
         "FlatLevelSource.getSeaLevel": "net/minecraft/world/level/levelgen/FlatLevelSource.getSeaLevel()I",
         "FlowerBedBlock.getStateForPlacement": "net/minecraft/world/level/block/FlowerBedBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;",
         "FlowingFluid.canPassThroughWall": "net/minecraft/world/level/material/FlowingFluid.canPassThroughWall(Lnet/minecraft/core/Direction;Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;)Z",
+        "FlowingFluid.getHeight": "net/minecraft/world/level/material/FlowingFluid.getHeight(Lnet/minecraft/world/level/material/FluidState;Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;)F",
         "FlowingFluid.getSpread": "net/minecraft/world/level/material/FlowingFluid.getSpread(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;)Ljava/util/Map;",
         "FoliagePlacer$FoliageAttachment.doubleTrunk": "net/minecraft/world/level/levelgen/feature/foliageplacers/FoliagePlacer$FoliageAttachment.doubleTrunk()Z",
         "FoliagePlacer$FoliageAttachment.equals": "net/minecraft/world/level/levelgen/feature/foliageplacers/FoliagePlacer$FoliageAttachment.equals(Ljava/lang/Object;)Z",
@@ -685,6 +686,7 @@
         "IronGolem.doHurtTarget": "net/minecraft/world/entity/animal/golem/IronGolem.doHurtTarget(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/Entity;)Z",
         "Item.DEFAULT_MAX_STACK_SIZE": "net/minecraft/world/item/Item.DEFAULT_MAX_STACK_SIZE",
         "Item.getDestroySpeed": "net/minecraft/world/item/Item.getDestroySpeed(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/level/block/state/BlockState;)F",
+        "Item.getPlayerPOVHitResult": "net/minecraft/world/item/Item.getPlayerPOVHitResult(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/level/ClipContext$Fluid;)Lnet/minecraft/world/phys/BlockHitResult;",
         "Item.mineBlock": "net/minecraft/world/item/Item.mineBlock(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/level/Level;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/entity/LivingEntity;)Z",
         "ItemCommands.applyModifier": "net/minecraft/server/commands/item/ItemCommands.applyModifier(Lnet/minecraft/commands/CommandSourceStack;Lnet/minecraft/world/level/storage/loot/functions/LootItemFunction;)Ljava/util/function/UnaryOperator;",
         "ItemContainerContents.STREAM_CODEC": "net/minecraft/world/item/component/ItemContainerContents.STREAM_CODEC",
@@ -4929,6 +4931,9 @@
             "26.3": "sha256:ffa182cb6d4e7f8e5c39d8708ab4c41e79eef2803fe63b892e0ecdf66863de06",
             "26.4-pre-1": "sha256:ffa182cb6d4e7f8e5c39d8708ab4c41e79eef2803fe63b892e0ecdf66863de06"
         },
+        "net/minecraft/world/item/Item.getPlayerPOVHitResult(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/level/ClipContext$Fluid;)Lnet/minecraft/world/phys/BlockHitResult;": {
+            "26.3": "sha256:e6837889c4a1230b5f4c007ebabd1bf6f53d6058989484064904c5b9fddc71bd"
+        },
         "net/minecraft/world/item/Item.mineBlock(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/level/Level;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/entity/LivingEntity;)Z": {
             "26.3": "sha256:a540ea9183ba49a8932e4f4c8b8da140f785ca58fd473899ad7838727bcbf32d",
             "26.4-pre-1": "sha256:a540ea9183ba49a8932e4f4c8b8da140f785ca58fd473899ad7838727bcbf32d"
@@ -7028,6 +7033,9 @@
         "net/minecraft/world/level/material/FlowingFluid.canPassThroughWall(Lnet/minecraft/core/Direction;Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;)Z": {
             "26.3": "sha256:b294462277994550d93ca14647f02ace2d3e3fe1211351a83b156195df5996dd",
             "26.4-pre-1": "sha256:b294462277994550d93ca14647f02ace2d3e3fe1211351a83b156195df5996dd"
+        },
+        "net/minecraft/world/level/material/FlowingFluid.getHeight(Lnet/minecraft/world/level/material/FluidState;Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;)F": {
+            "26.3": "sha256:d0cb8eae2bb00370818e8f3204cf2d6766413baed6e80244fabebd21c9c5e756"
         },
         "net/minecraft/world/level/material/FlowingFluid.getSpread(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;)Ljava/util/Map;": {
             "26.3": "sha256:89f67a682df41522a9ce813d1c58d7484eed0a0ad8666d9fa8a49b0796d68f11",

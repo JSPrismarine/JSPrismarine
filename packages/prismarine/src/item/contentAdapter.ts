@@ -26,11 +26,13 @@ import type {
     BlockReference,
     EffectApplication,
     EnvironmentState,
+    FluidClip,
     ItemSource,
     ItemWorldAction,
     ItemWorldActionKind,
     ItemWorldActionOf,
-    SourceState
+    SourceState,
+    ViewHit
 } from '@jsprismarine/item-behaviors';
 
 import { holderSetIncludes } from './holderSets';
@@ -109,6 +111,12 @@ export interface ItemActorPort {
     canDyeEntity?(target: ItemSource, color: string): boolean;
     /** The nearest structure in a structure tag, when the host has a structure search. */
     locate?(destination: string, origin: BlockPosition): BlockPosition | undefined;
+    /** Where the source's view first meets a block, stopping at the fluids named; see `WorldActions.viewHit`. */
+    viewHit?(source: ItemSource, fluid: FluidClip): ViewHit | undefined;
+    /** Whether the source's eyes are inside an entity it could pick; see `WorldActions.eyesInEntity`. */
+    eyesInEntity?(source: ItemSource): boolean;
+    /** Whether a new entity of a type would stand clear at a position; see `WorldActions.entityFits`. */
+    entityFits?(identifier: string, position: BlockPosition): boolean;
     /** Whether the port performs an action of this kind, when it can say. */
     supports?(action: ItemWorldActionKind): boolean;
     /** Does one thing to an entity, an inventory or a screen. */
@@ -241,7 +249,11 @@ export const createContentItemGroup = (options: ContentItemGroupOptions): Conten
                 const identifier = bedrockEntityIdentifierOf(action.identifier, (candidate) =>
                     built.entities.registry.has(candidate)
                 );
-                if (identifier !== undefined) entities.spawn(identifier, action.position, action.data);
+                if (identifier !== undefined)
+                    entities.spawn(identifier, action.position, action.data, {
+                        ...(action.yaw === undefined ? {} : { yaw: action.yaw }),
+                        ...(action.name === undefined ? {} : { name: action.name })
+                    });
                 return;
             }
             default:
@@ -266,6 +278,9 @@ export const createContentItemGroup = (options: ContentItemGroupOptions): Conten
         canDyeEntity: (target, color) => actors.canDyeEntity?.(target, color) ?? true,
         canNameEntity: (target) => actors.canNameEntity?.(target) ?? true,
         locate: (destination, origin) => actors.locate?.(destination, origin),
+        viewHit: (source, fluid) => actors.viewHit?.(source, fluid),
+        eyesInEntity: (source) => actors.eyesInEntity?.(source) ?? false,
+        entityFits: (identifier, position) => actors.entityFits?.(identifier, position) ?? true,
         instrumentSound: (instrument) => instrumentSoundOf(content().definitions, instrument),
         // The six world kinds are performed here, so the only kinds in question are the
         // port's; a port that cannot say is taken to perform them all.

@@ -33,6 +33,7 @@ import { Item } from './Item';
 import { isRecord } from '../utils/isRecord';
 import { blankSavedMap } from '../world/savedMap';
 import { itemFromContent } from './itemFromContent';
+import { entityFitsIn, eyesInEntityOf, viewHitOf } from './viewQueries';
 import type HumanInventory from '../inventory/HumanInventory';
 import type { ActorItemAction, ItemActorPort } from './contentAdapter';
 import type { ContentEntityAccess, ContentItemDrop, ContentLevelFacts } from '../content/world/adapter';
@@ -839,6 +840,7 @@ export const createItemActorPort = (options: ItemActorPortOptions): ServerItemAc
             const loaded = world();
             const position = entity?.getPosition();
             const player = playerOf(source);
+            const session = loaded?.viewerOf(BigInt(source.runtimeId));
             const now = level.gameTime();
 
             const waiting: string[] = [];
@@ -867,7 +869,8 @@ export const createItemActorPort = (options: ItemActorPortOptions): ServerItemAc
                 fallDistance: player?.getFallDistance() ?? 0,
                 effects: entity?.getStatusEffects().map(({ id, amplifier }) => ({ id, amplifier })) ?? [],
                 cooldownGroups: waiting,
-                foodLevel: player?.getFood() ?? 20
+                foodLevel: player?.getFood() ?? 20,
+                ...(session === undefined ? {} : { yaw: session.getPlayer().yaw })
             };
         },
         targetOf: (source) => targets.get(source.runtimeId),
@@ -891,6 +894,18 @@ export const createItemActorPort = (options: ItemActorPortOptions): ServerItemAc
                 EYE_OF_ENDER_SEARCH_RADIUS_CHUNKS
             );
             return found === undefined ? undefined : { x: found.x, y: found.y, z: found.z };
+        },
+        viewHit: (source, fluid) => {
+            const loaded = world();
+            return loaded === undefined ? undefined : viewHitOf(loaded, source, fluid);
+        },
+        eyesInEntity: (source) => {
+            const loaded = world();
+            return loaded !== undefined && eyesInEntityOf(loaded, source);
+        },
+        entityFits: (identifier, position) => {
+            const loaded = world();
+            return loaded === undefined || entityFitsIn(loaded, identifier, position);
         },
         supports,
         perform,
