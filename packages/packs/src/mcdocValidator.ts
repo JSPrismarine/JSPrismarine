@@ -15,6 +15,7 @@ import { TextDocument } from 'vscode-languageserver-textdocument';
 
 import type { DiagnosticSeverity } from './diagnostics';
 import type { JavaDataTarget } from './javaDataTarget';
+import { DEFAULT_JAVA_DATA_TARGET } from './javaDataTarget';
 import type { DefinitionValidator, ValidationFinding } from './validation';
 import { PacksErrors } from '@jsprismarine/errors/packs';
 
@@ -35,21 +36,13 @@ import { PacksErrors } from '@jsprismarine/errors/packs';
  * use for.
  */
 
-/**
- * The Java release of the default target, which is what data pack format 121.0 corresponds to.
- *
- * @deprecated Pass `target` to {@link createMcdocValidator}, or read the `release` of a
- *   {@link JavaDataTarget}; this is the release of `DEFAULT_JAVA_DATA_TARGET` and will be removed.
- */
-export const DATA_PACK_RELEASE = '26.3' satisfies ReleaseVersion;
-
 /** Options for {@link createMcdocValidator}. */
 export interface McdocValidatorOptions {
     /** A `vanilla-mcdoc` checkout; every `.mcdoc` file under it is read. */
     root: string;
     /**
      * The Java release to gate `#[since]` and `#[until]` on. Defaults to the `release` of
-     * {@link McdocValidatorOptions.target}, then to {@link DATA_PACK_RELEASE}.
+     * {@link McdocValidatorOptions.target}, then to the release of `DEFAULT_JAVA_DATA_TARGET`.
      */
     release?: ReleaseVersion;
     /** The Java data target the datapacks are loaded for; its `release` is the default `release`. */
@@ -152,9 +145,7 @@ const comparableRelease = (release: string): ReleaseVersion => {
  * @returns A validator reporting one finding per schema violation.
  */
 export const createMcdocValidator = async (options: McdocValidatorOptions): Promise<DefinitionValidator> => {
-    const release =
-        options.release ??
-        (options.target === undefined ? DATA_PACK_RELEASE : comparableRelease(options.target.release));
+    const release = options.release ?? comparableRelease((options.target ?? DEFAULT_JAVA_DATA_TARGET).release);
     const worst = options.severity ?? 'warning';
     const limit = options.limit ?? 10;
 

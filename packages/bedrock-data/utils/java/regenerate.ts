@@ -8,8 +8,8 @@
  * ```
  *
  * The release's jar has to be fetched and its datapack generated first (`fetch:sources` and
- * `datagen:java`). The Server Management Protocol catalog is copied only for the default release,
- * the one the server speaks. A failed generator stops the run with its exit status.
+ * `datagen:java`). The Server Management Protocol catalog and the loader's default target are
+ * written only for the default release, the one the server speaks. A failed generator stops the run with its exit status.
  */
 import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
@@ -28,7 +28,8 @@ const GENERATORS: readonly (readonly [filter: string, script: string, defaultOnl
     ['@jsprismarine/items', 'generate:item-types'],
     ['@jsprismarine/bedrock-data', 'dump:java-protocol'],
     ['@jsprismarine/bedrock-data', 'dump:java-textures'],
-    ['@jsprismarine/bedrock-data', 'dump:java-management', true]
+    ['@jsprismarine/bedrock-data', 'dump:java-management', true],
+    ['@jsprismarine/bedrock-data', 'dump:java-target', true]
 ];
 
 const pinned = await loadJavaServerData(join(packageDir, 'sources.json'));

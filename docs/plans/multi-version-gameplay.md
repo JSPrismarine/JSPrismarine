@@ -29,7 +29,7 @@ Branch `docs/multi-version-gameplay-plan`, 2026-12-02.
 | 3. The 26.4 changes behind gates | Open. |
 | 4. Parity on the preview | Open. |
 | 5. The preview's Java client protocol | Open. |
-| 6. A flip with nothing typed by hand | Open. |
+| 6. A flip with nothing typed by hand | Done in this branch ([#4093](https://github.com/JSPrismarine/JSPrismarine/issues/4093)). |
 | 7. Retiring the previous default | Open. |
 | 8. Snapshots by format | Open. |
 | 9. The Bedrock pair at the flip | Open. |
@@ -58,8 +58,8 @@ the pack loader, and stops there.
 
 Three things are also typed by hand and change at every flip:
 
-- `DEFAULT_JAVA_DATA_TARGET` in `@jsprismarine/packs` restates the default's release id, format
-  and data version, which `sources.json` and the jar's `version.json` own.
+- `DEFAULT_JAVA_DATA_TARGET` in `@jsprismarine/packs` restated the default's release id, format
+  and data version, which `sources.json` and the jar's `version.json` own. Slice 6 generates it.
 - Until this branch, the parity families `datapack.26.3` and `datapack.26.4-pre-1` and their test
   files named the release, so every re-pin renamed them. Slice 1 keys them by role.
 - The pair of a promoted release with a Bedrock protocol follows `bds.defaultProtocolVersion`,
@@ -222,9 +222,11 @@ Each slice merges on its own with CI green.
 5. **The preview's Java client protocol.** `dump:java-protocol` writes a snapshot's directory and
    leaves it out of `javaReleases.ts`, so a Java client on 26.4 cannot join a server running the
    preview. Accept the preview's protocol when `content-java-version` names it.
-6. **A flip with nothing typed by hand.** Derive `DEFAULT_JAVA_DATA_TARGET` from `sources.json` and
-   the default's `version.json`, and move the remaining hand-written mentions of the default's id
-   to docs facts or to the manifest, so a promotion is the tracker's diff and generated files.
+6. **A flip with nothing typed by hand.** `dump:java-target` writes `DEFAULT_JAVA_DATA_TARGET` from
+   the default's `version.json`, `java:regenerate` runs it for the default, and a test fails when
+   it names another release than `sources.json`. The deprecated `DATA_PACK_FORMAT` and
+   `DATA_PACK_RELEASE` restated the same numbers and are removed. `JAVA_RELEASE` in
+   `@jsprismarine/management-protocol` was already generated. Done in this branch.
 7. **Retiring the previous default.** A `java:retire <release>` command that removes a release's
    entry, directories, fingerprints and gap rows, and lists the gates whose constant is at or below
    the oldest pinned release's data version or format, so their old branch can go. The promotion's
@@ -245,7 +247,7 @@ Each slice merges on its own with CI green.
 | 3 | [#4090](https://github.com/JSPrismarine/JSPrismarine/issues/4090) |
 | 4 | [#4091](https://github.com/JSPrismarine/JSPrismarine/issues/4091) |
 | 5 | [#4092](https://github.com/JSPrismarine/JSPrismarine/issues/4092) |
-| 6 | [#4093](https://github.com/JSPrismarine/JSPrismarine/issues/4093) |
+| 6 (done) | [#4093](https://github.com/JSPrismarine/JSPrismarine/issues/4093) |
 | 7 | [#4094](https://github.com/JSPrismarine/JSPrismarine/issues/4094) |
 | 8 | [#4095](https://github.com/JSPrismarine/JSPrismarine/issues/4095) |
 | 9 | [#4096](https://github.com/JSPrismarine/JSPrismarine/issues/4096) |

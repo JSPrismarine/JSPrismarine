@@ -1,3 +1,4 @@
+import { GENERATED_DEFAULT_JAVA_DATA_TARGET } from './defaultJavaDataTarget';
 import type { PackFormat } from './mcmeta';
 
 /**
@@ -21,13 +22,10 @@ export interface JavaDataTarget {
 }
 
 /**
- * The target a load uses when it is given none: 26.3, data pack format 121.0, data version 5023.
+ * The target a load uses when it is given none: the release `sources.json` in
+ * `@jsprismarine/bedrock-data` names as the default, with the format and data version its jar
+ * declares. `dump:java-target` generates it, so promoting a release moves it too.
  *
- * A caller that knows which release it runs passes that release's target instead; this default
- * keeps the loader's behavior for callers written before the target existed.
+ * A caller that knows which release it runs passes that release's target instead.
  */
-export const DEFAULT_JAVA_DATA_TARGET: JavaDataTarget = {
-    release: '26.3',
-    format: [121, 0],
-    dataVersion: 5023
-};
+export const DEFAULT_JAVA_DATA_TARGET: JavaDataTarget = GENERATED_DEFAULT_JAVA_DATA_TARGET;
