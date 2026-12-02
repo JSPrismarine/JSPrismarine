@@ -52,7 +52,7 @@ async function copy() {
     <section id="demo" class="demo" aria-label="The demo server">
         <div class="demo__inner">
             <WindowBlind class="demo__window">
-                <!-- No id: the section carries it, so a doc page's outline does not pick this heading up. -->
+                <!-- no-anchor: the section carries the id, so a doc page's outline does not pick this heading up -->
                 <h2>Visit the demo.</h2>
                 <p>A JSPrismarine server anyone can join. Walk around, break things, and see what works.</p>
                 <template #sky>Open to anyone.</template>

@@ -137,6 +137,7 @@ const socials = () => theme.value.socialLinks ?? [];
                                     <span>{{ entry.featured.description }}</span>
                                 </a>
                                 <template v-for="group in entry.sections" :key="group.text">
+                                    <!-- no-anchor: a menu group's label -->
                                     <h2 class="site-panel__heading">{{ group.text }}</h2>
                                     <a
                                         v-for="item in group.items"

@@ -133,6 +133,7 @@ const startCommand = `chmod +x ${executable}\n./${executable}`;
                 class="landing__anchor"
                 aria-hidden="true"
             ></span>
+            <!-- no-anchor: the landing page has no doc styles to draw the mark; its hero links here -->
             <h2 id="paths">Start where you are.</h2>
             <AudienceTabs :audiences="audiences" anchor="start" />
         </section>
@@ -195,6 +196,7 @@ const startCommand = `chmod +x ${executable}\n./${executable}`;
 
         <section class="landing__close" aria-labelledby="close">
             <div>
+                <!-- no-anchor: the landing page's closing call to action, not a section to share -->
                 <h2 id="close">Run it in a minute.</h2>
                 <p>
                     Download the build for your system, make it executable and start it. Players connect on port

@@ -3,6 +3,7 @@ import { ref } from 'vue';
 
 import type { Release, ReleaseChange } from '../../../releases.data.mts';
 import { releaseAnchor } from '../releases';
+import HeadingAnchor from './HeadingAnchor.vue';
 
 /** Notes listed per group before its "show all" button; some releases carry hundreds. */
 const SHOWN = 6;
@@ -41,7 +42,8 @@ function toggle(key: string) {
             <header class="release__header">
                 <!-- The id sits on the heading, so the page outline lists each release. -->
                 <h2 :id="releaseAnchor(release.version)">
-                    <a :href="`#${releaseAnchor(release.version)}`">v{{ release.version }}</a>
+                    v{{ release.version }}
+                    <HeadingAnchor :id="releaseAnchor(release.version)" :title="`v${release.version}`" />
                 </h2>
                 <span class="release__kind" :class="`is-${release.kind}`">{{ release.kind }}</span>
                 <time v-if="release.date" :datetime="release.date">{{ release.date }}</time>
@@ -109,11 +111,6 @@ function toggle(key: string) {
     /* A version has dots, which tighter tracking would close up. */
     letter-spacing: -0.03em;
     border: 0;
-}
-
-.release__header h2 a {
-    color: inherit;
-    text-decoration: none;
 }
 
 .release__kind {

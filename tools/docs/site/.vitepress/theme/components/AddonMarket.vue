@@ -8,6 +8,7 @@ import type { Market, MarketAddon } from '../addonMarket';
 import { tagLabel } from '../addonMarket';
 import { plural } from '../plural';
 import BrandButton from './BrandButton.vue';
+import HeadingAnchor from './HeadingAnchor.vue';
 import PrismMark from './PrismMark.vue';
 
 /**
@@ -250,7 +251,9 @@ const idParts = (id: string) => id.split('/');
 
             <section class="addon-market__list-yours" aria-labelledby="list-your-addon">
                 <div class="addon-market__section-head">
-                    <h2 id="list-your-addon">List your addon here</h2>
+                    <h2 id="list-your-addon">
+                        List your addon here <HeadingAnchor id="list-your-addon" title="List your addon here" />
+                    </h2>
                 </div>
                 <div class="addon-market__list-grid">
                     <div>

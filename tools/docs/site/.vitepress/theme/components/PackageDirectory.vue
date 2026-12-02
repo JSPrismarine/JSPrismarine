@@ -4,6 +4,7 @@ import { computed, ref } from 'vue';
 
 import type { PublishedPackage } from '../../../project.data.mts';
 import { groupPackages } from '../packageAreas';
+import HeadingAnchor from './HeadingAnchor.vue';
 
 const props = defineProps<{ packages: PublishedPackage[]; repositoryUrl: string }>();
 const query = ref('');
@@ -58,6 +59,7 @@ const shownAreas = computed(() => {
         <section v-for="area in shownAreas" :key="area.id" class="package-area">
             <h2 :id="area.id">
                 {{ area.title }} <span class="package-area__count">{{ area.packages.length }}</span>
+                <HeadingAnchor :id="area.id" :title="area.title" />
             </h2>
             <p class="package-area__description">{{ area.description }}</p>
             <ul class="package-directory__grid">

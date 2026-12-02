@@ -291,6 +291,20 @@
     }
 }
 
+/* A heading's # shows on hover, which a touch screen cannot do. There it stays in view after the
+   heading's text, in the muted color, and the padding gives a finger a target the size of a control
+   while the negative margins keep the heading's lines where they were. */
+@media (hover: none) {
+    .vp-doc .header-anchor {
+        position: static;
+        display: inline-block;
+        padding: 10px 10px;
+        margin: -10px -10px -10px -4px;
+        color: var(--vp-c-text-3);
+        opacity: 1;
+    }
+}
+
 /* Dark surfaces sit close together, so code blocks and tables get a hairline edge instead of a lighter fill. */
 .dark .vp-doc div[class*='language-'],
 .dark .vp-doc table {
