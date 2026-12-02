@@ -28,6 +28,7 @@ import BlockActorDataPacket from '@jsprismarine/protocol/bedrock/packet/BlockAct
 import LevelEventPacket from '@jsprismarine/protocol/bedrock/packet/LevelEventPacket';
 import LevelSoundEventPacket from '@jsprismarine/protocol/bedrock/packet/LevelSoundEventPacket';
 import PlaySoundPacket from '@jsprismarine/protocol/bedrock/packet/PlaySoundPacket';
+import SetActorLinkPacket from '@jsprismarine/protocol/bedrock/packet/SetActorLinkPacket';
 import SetTimePacket from '@jsprismarine/protocol/bedrock/packet/SetTimePacket';
 import SyncWorldClocksPacket from '@jsprismarine/protocol/bedrock/packet/SyncWorldClocksPacket';
 import * as v2259 from '@jsprismarine/protocol/bedrock/wire/versions/v2259';
@@ -198,6 +199,8 @@ export default class Client extends EventEmitter {
             SyncWorldClocksPacket,
             AnimatePacket,
             ActorEventPacket,
+            // Who rides what: a mount or a dismount, which a listener may read.
+            SetActorLinkPacket,
             // The server's answer to each item stack request, which a listener may read.
             ItemStackResponsePacket,
             // A behavior pack's data-driven `@minecraft/server-ui` screens.

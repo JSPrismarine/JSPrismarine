@@ -1,0 +1,34 @@
+{
+    "scenario": "ride-minecart",
+    "protocolVersion": 2225,
+    "server": "1.26.60.6",
+    "packets": [
+        {
+            "name": "SetActorDataPacket",
+            "fields": {
+                "metadata.57": 0,
+                "metadata.58": 181,
+                "metadata.59": 0,
+                "metadata.60": 0
+            }
+        },
+        {
+            "name": "SetActorLinkPacket",
+            "fields": {
+                "link.type": 1,
+                "link.immediate": false,
+                "link.passengerInitiated": true,
+                "link.vehicleAngularVelocity": 0
+            }
+        },
+        {
+            "name": "SetActorLinkPacket",
+            "fields": {
+                "link.type": 0,
+                "link.immediate": false,
+                "link.passengerInitiated": true,
+                "link.vehicleAngularVelocity": 0
+            }
+        }
+    ]
+}

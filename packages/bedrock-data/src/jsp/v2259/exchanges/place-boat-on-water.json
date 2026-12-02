@@ -1,0 +1,18 @@
+{
+    "scenario": "place-boat-on-water",
+    "protocolVersion": 2259,
+    "server": "1.26.70.24",
+    "packets": [
+        {
+            "name": "AddActorPacket",
+            "fields": {
+                "type": "minecraft:boat",
+                "yaw": 90,
+                "headYaw": 0,
+                "bodyYaw": 90,
+                "pitch": 0,
+                "metadata.2": 0
+            }
+        }
+    ]
+}
