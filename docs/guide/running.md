@@ -549,6 +549,11 @@ start, and its error names the transport, the port and the cause. Turn the trans
 program on a machine can hold it, and when another server or a game already holds it, the server
 starts anyway and logs that it is not visible on the local network.
 
+The LAN port answers only addresses on your own network, such as `192.168.x.x` and `10.x.x.x`,
+and ignores the rest of the internet even when the port is open to it. In online mode a player
+joining by address proves the Xbox key their login names, but a player joining a LAN game has no
+way to, so the server checks their login's Xbox signature and lets them in without that proof.
+
 `server-udp-ports` moves NetherNet's UDP elsewhere, as Bedrock Dedicated Server's setting does: one
 port every player shares, or a range players are spread over. Behind NAT or port forwarding, a
 `public:local` mapping and `server-public-ip` tell players the address and ports to reach, and the

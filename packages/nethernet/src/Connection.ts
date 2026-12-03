@@ -145,6 +145,11 @@ export class Connection extends EventEmitter {
     private closedReason: string | undefined;
     /** What the peer's description offered as proof of its key, when it carried an identity. */
     public identityProof: IdentityProof | undefined;
+    /**
+     * Whether the offer came through LAN discovery. A client joining a LAN game signs nothing
+     * there with its login's key, so the connection cannot say which key the client holds.
+     */
+    public discoveredOnLan = false;
     private readonly reassembler: Reassembler;
     private readonly maxBufferedBytes: number;
     private readonly queue: Uint8Array[] = [];
@@ -171,9 +176,11 @@ export class Connection extends EventEmitter {
      * Whether the peer proved it holds a key: its description's identity signed the fingerprint
      * of the certificate this connection's DTLS handshake checked, with that key.
      * @param publicKey - The key, as base64 DER.
-     * @returns False when it did not, or sent no identity.
+     * @returns False when it did not, or sent no identity. Undefined when the offer came through
+     *   LAN discovery, where a client proves no key.
      */
-    public async provesKey(publicKey: string): Promise<boolean> {
+    public async provesKey(publicKey: string): Promise<boolean | undefined> {
+        if (this.discoveredOnLan) return undefined;
         return this.identityProof !== undefined && (await provesKey(this.identityProof, publicKey));
     }
 

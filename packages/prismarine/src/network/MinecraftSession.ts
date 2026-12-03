@@ -414,11 +414,17 @@ export default class MinecraftSession {
      * on, its handshake proves it, since only the key's holder can derive the session key. On a
      * transport that encrypts by itself there is no such handshake, and the transport must say
      * the client proved the key while connecting.
+     *
+     * A client that joined through NetherNet's LAN discovery has no way to prove it: its offer
+     * carries no signature by the login's key. The login is taken as it is, or no player could
+     * join a LAN game in online mode. The NetherNet server answers discovery only from local
+     * addresses, so whoever could replay a login this way is on the server's own network.
      * @param identityPublicKey - The key the login names, as base64 DER.
      */
     public async provesIdentityKey(identityPublicKey: string): Promise<boolean> {
         if (!this.connection.capabilities.encrypted) return true;
-        return (await this.connection.provesKey?.(identityPublicKey)) ?? false;
+        if (this.connection.provesKey === undefined) return false;
+        return (await this.connection.provesKey(identityPublicKey)) ?? true;
     }
 
     /** Whether frames are encrypted in both directions. */
