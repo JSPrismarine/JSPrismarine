@@ -86,7 +86,7 @@ Shows TPS, MSPT and ping, memory, or a compass on a boss bar.
 
 | Version | Runs on | License |
 | ------- | ------- | ------- |
-| `1.1.0` | JSPrismarine `0.23.0` or newer | (MIT OR MPL-2.0) |
+| `1.2.0` | JSPrismarine `0.23.0` or newer | (MIT OR MPL-2.0) |
 
 ```text
 addon install tps-bar
