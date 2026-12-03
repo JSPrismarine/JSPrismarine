@@ -648,7 +648,9 @@ describe('network', () => {
                 // Sub chunk requests come from a request-mode client, 2225 or newer.
                 stub<ClientConnection>({
                     codec: Codec2225,
-                    sendDataPacket: async (packet) => void sentPackets.push(packet)
+                    sendDataPacket: async (packet) => void sentPackets.push(packet),
+                    // Sub chunk answers deflate off the main thread through this one.
+                    sendPacketsAsync: async (packets) => void sentPackets.push(...packets)
                 }),
                 playerWithWorld,
                 { world, joined: true }
@@ -717,6 +719,8 @@ describe('network', () => {
             const connection = stub<ClientConnection>({
                 codec: Codec2225,
                 sendDataPacket: async (packet) => void sent.push(packet),
+                // Sub chunk answers deflate off the main thread through this one.
+                sendPacketsAsync: async (packets) => void sent.push(...packets),
                 sendSharedCompressedBatchAsync: async () => {}
             });
             const announced = sessionFor(server, connection, playerWithWorld, { world, joined: true });
@@ -757,7 +761,9 @@ describe('network', () => {
                 // Sub chunk requests come from a request-mode client, 2225 or newer.
                 stub<ClientConnection>({
                     codec: Codec2225,
-                    sendDataPacket: async (packet) => void sentPackets.push(packet)
+                    sendDataPacket: async (packet) => void sentPackets.push(packet),
+                    // Sub chunk answers deflate off the main thread through this one.
+                    sendPacketsAsync: async (packets) => void sentPackets.push(...packets)
                 }),
                 playerWithWorld,
                 { world, joined: true }
