@@ -169,7 +169,7 @@ import {
     regionalDifficulty
 } from '../regionalDifficulty';
 import type { RegionalDifficultyInputs } from '../regionalDifficulty';
-import { VEHICLE_DAMAGE_DECAY_PER_TICK, boatItemOf, isBreakableVehicle, vehicleBlow } from './vehicleDamage';
+import { VEHICLE_DAMAGE_DECAY_PER_TICK, isBreakableVehicle, vehicleBlow, vehicleItemOf } from './vehicleDamage';
 import { ITEM_HOPPER, ITEM_HOPPER_QUERY_RADIUS, inHopperReach, insertStack } from './itemHopper';
 import type { CushionHost } from './cushionFire';
 import type { BoatBubbleHost } from './boatBubbleColumn';
@@ -4000,18 +4000,22 @@ export class EntityRuntime implements EntityScene {
     public damage(intent: DamageIntent): DamageOutcome {
         this.damageSensing.clear();
         const target = this.store.get(intent.target);
-        if (target !== undefined && isBreakableVehicle(target.identifier)) return this.hurtVehicle(target, intent);
+        if (target !== undefined && isBreakableVehicle(this.componentFactsOf(target).families))
+            return this.hurtVehicle(target, intent);
         return this.damagePipeline.run(intent);
     }
 
     /**
-     * One blow to a boat or raft, which has no health: Java's `VehicleEntity.hurtServer` adds it
+     * One blow to a boat, raft or minecart, which has no health: Java's `VehicleEntity.hurtServer` adds it
      * to the vehicle's damage and destroys the vehicle past 40, and a creative player's blow
      * removes it at once without its item.
      *
      * @javaSource VehicleEntity.hurtServer
      */
     private hurtVehicle(entity: DataEntity, intent: DamageIntent): DamageOutcome {
+        // The record's invulnerable flag turns every blow aside, as the pipeline's `invulnerable`
+        // guard does for anything with health.
+        if (entity.body.invulnerable) return { committed: false, intent, rejectedBy: 'invulnerable', stage: 'pack' };
         const computation: DamageComputation = { guarded: intent.amount, modifiers: [], amount: intent.amount };
         if (entity.removed !== undefined || intent.amount <= 0)
             return { committed: true, intent, computation, taken: 0, died: false };
@@ -4026,13 +4030,15 @@ export class EntityRuntime implements EntityScene {
     }
 
     /**
-     * Removes a broken boat or raft. With entity drops on it drops what it holds, as
-     * `AbstractChestBoat.chestVehicleDestroyed` does, and unless a creative player broke it, the
-     * boat item `AbstractBoat.getDropItem` names.
+     * Removes a broken boat, raft or minecart. With entity drops on it drops what it holds, as
+     * `AbstractChestBoat.chestVehicleDestroyed` and `AbstractMinecartContainer.destroy` do, and
+     * unless a creative player broke it, its own item.
      */
     private destroyVehicle(entity: DataEntity, dropsItself: boolean): void {
         const at = blockPositionOf(entity.position);
-        const item = dropsItself ? boatItemOf(entity.identifier, entity.spawnData?.['variant']) : undefined;
+        const item = dropsItself
+            ? vehicleItemOf(entity.identifier, this.componentFactsOf(entity).families, entity.spawnData?.['variant'])
+            : undefined;
         const contents = entity.body.inventory.container('inventory').stacks();
         this.setVehicleDamage(entity.id, 0);
         this.remove(entity.id, 'destroyed');

@@ -25,7 +25,7 @@ import {
 import type { SandboxHit, SandboxMedium } from './sandbox.ts';
 import { SANDBOX_ORIGIN, inSandbox } from './sandbox.ts';
 import type { EntitySubject } from './subjects.ts';
-import { componentValues, entitiesDeclaring, field, mappedEntity } from './subjects.ts';
+import { componentValues, entitiesDeclaring, field, javaEntityIds, mappedEntity } from './subjects.ts';
 import { playerRuleScenarios } from './playerRules.ts';
 import { projectileHitScenarios } from './projectileHits.ts';
 import { javaEntityTypeToBedrock } from '@jsprismarine/mapping';
@@ -682,6 +682,68 @@ const JAVA_DAMAGE_OVER_TIME: Readonly<
     }
 };
 
+/** The wood a Java boat or raft is made of, by its entity id: `minecraft:spruce_chest_boat` is spruce. */
+const woodOf = (javaId: string): string | undefined => /^minecraft:(.+?)_(?:chest_)?(?:boat|raft)$/.exec(javaId)?.[1];
+
+/** The Java vehicles a player breaks with blows: Java's `VehicleEntity` boats, rafts and minecarts. */
+const vehicleSubjects = (): readonly EntitySubject[] =>
+    javaEntityIds()
+        .filter((javaId) => woodOf(javaId) !== undefined || javaId.endsWith('minecart'))
+        .flatMap((javaId) => {
+            const subject = mappedEntity(javaId);
+            return subject === undefined ? [] : [subject];
+        });
+
+/** The punches of one point a vehicle stands before Java's `VehicleEntity.hurtServer` breaks it. */
+const PUNCHES_TO_BREAK = 5;
+
+/** The scenarios for the vehicles a player breaks. */
+const vehicleScenarios: readonly BehaviorScenario<EntitySubject>[] = [
+    {
+        name: 'vehicle-breaks',
+        java: 'A boat, raft or minecart has no health: each blow adds ten times its damage, past 40 the vehicle breaks and drops its own item, so the fifth quick punch breaks it.',
+        reference:
+            'Java VehicleEntity.hurtServer, VehicleEntity.destroy, AbstractBoat.getDropItem and the getDropItem of each minecart, read from the pinned jar',
+        subjects: vehicleSubjects,
+        idOf: (subject) => subject.javaId,
+        run: (subject) => {
+            const wood = woodOf(subject.javaId);
+            const server = inSandbox(subject.bedrock, 'air', ({ stack, entity }) => {
+                // The sandbox spawns no wood, so a boat of the subject's wood is spawned beside it.
+                const vehicle =
+                    wood === undefined
+                        ? entity
+                        : stack.runtime.spawn(subject.bedrock, entity.position, { data: { variant: wood } });
+                if (vehicle === undefined) return `the server does not spawn a ${wood ?? ''} ${subject.bedrock}`;
+                const before = stack.world.drops.length;
+                let standing = 0;
+                for (let punch = 1; punch <= PUNCHES_TO_BREAK; punch += 1) {
+                    stack.runtime.damage({
+                        target: vehicle.id,
+                        cause: 'entity_attack',
+                        amount: 1,
+                        source: { route: 'melee', graced: false, mitigated: false, bypassesGrace: true }
+                    });
+                    if (stack.runtime.byId(vehicle.id) !== undefined) standing = punch;
+                }
+                return {
+                    standing,
+                    drops: stack.world.drops.slice(before).map((drop) => drop.item.identifier)
+                };
+            });
+            if (typeof server === 'string') return server;
+            const differences: string[] = [];
+            if (server.standing !== PUNCHES_TO_BREAK - 1)
+                differences.push(`it stands ${server.standing} punches, where Java's stands ${PUNCHES_TO_BREAK - 1}`);
+            if (server.drops.join(', ') !== subject.javaId)
+                differences.push(
+                    `it drops ${server.drops.join(', ') || 'nothing'}, where Java's drops ${subject.javaId}`
+                );
+            return differences.length === 0 ? undefined : differences.join('; ');
+        }
+    }
+];
+
 /** The scenarios for the hurts an entity's own state deals it over time, and its sunlight. */
 const conditionScenarios: readonly BehaviorScenario<EntitySubject>[] = [
     {
@@ -1017,6 +1079,7 @@ export const damageScenarios: readonly BehaviorScenario<EntitySubject>[] = [
     ...strikeScenarios,
     ...explosionScenarios,
     ...conditionScenarios,
+    ...vehicleScenarios,
     ...projectileHitScenarios,
     ...playerRuleScenarios
 ];

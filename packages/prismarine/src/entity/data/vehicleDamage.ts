@@ -1,12 +1,13 @@
 /**
- * How a boat or raft takes blows and breaks, transcribed from Java's `VehicleEntity`.
+ * How a boat, raft or minecart takes blows and breaks, transcribed from Java's `VehicleEntity`.
  *
- * Bedrock's `boat.json` and `chest_boat.json` declare no `minecraft:health` and their loot table
- * is empty: both editions break a boat in engine code. Java's `VehicleEntity.hurtServer` adds ten
- * times each blow to the vehicle's damage, and past 40 `destroy` removes it and drops its item,
- * which `AbstractBoat.getDropItem` names after the boat's own wood. `AbstractBoat.tick` takes a
- * point off the damage every tick, so a boat breaks under blows that come fast enough: five
- * punches in a row, or one sword swing.
+ * Bedrock's boats and minecarts declare no `minecraft:health` and their loot tables are empty:
+ * both editions break them in engine code. Java's `VehicleEntity.hurtServer` adds ten times each
+ * blow to the vehicle's damage, and past 40 `destroy` removes it and drops its item:
+ * `AbstractBoat.getDropItem` names the boat after its own wood, and each minecart drops the item
+ * that places it. `AbstractBoat.tick` and `AbstractMinecart.tick` take a point off the damage
+ * every tick, so a vehicle breaks under blows that come fast enough: five punches in a row, or
+ * one sword swing.
  *
  * @javaSee VehicleEntity.hurtServer
  */
@@ -32,8 +33,27 @@ const DEFAULT_WOOD = 'oak';
 /** Bamboo builds rafts rather than boats. */
 const RAFT_WOOD = 'bamboo';
 
-/** Whether this rule breaks the entity, which is a boat, chest boat, raft or chest raft. */
-export const isBreakableVehicle = (identifier: string): boolean => BOAT_ITEMS[identifier] !== undefined;
+/** Whether an entity is a boat, chest boat, raft or chest raft, by its Bedrock identifier. */
+export const isBoat = (identifier: string): boolean => BOAT_ITEMS[identifier] !== undefined;
+
+/** The type families of the vehicles this rule breaks: Java's `VehicleEntity` subclasses. */
+const VEHICLE_FAMILIES: readonly string[] = ['boat', 'minecart'];
+
+/** Whether this rule breaks an entity of these type families, which is a boat or a minecart. */
+export const isBreakableVehicle = (families: readonly string[]): boolean =>
+    families.some((family) => VEHICLE_FAMILIES.includes(family));
+
+/**
+ * The item a destroyed vehicle drops: a boat's of its own wood, and the item a minecart is placed
+ * with, which Bedrock names as the minecart entity, as each minecart's `getDropItem` returns its
+ * own item.
+ * @param identifier - The Bedrock entity.
+ * @param families - Its type families.
+ * @param variant - The wood a boat's placing item named, kept in its spawn data.
+ * @javaSee MinecartChest.getDropItem
+ */
+export const vehicleItemOf = (identifier: string, families: readonly string[], variant: unknown): string | undefined =>
+    boatItemOf(identifier, variant) ?? (families.includes('minecart') ? identifier : undefined);
 
 /**
  * The item a destroyed boat drops: `AbstractBoat.getDropItem`, the boat item of its own wood.

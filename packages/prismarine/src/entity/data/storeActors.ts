@@ -38,6 +38,7 @@ import { portalRuleOf } from '../../world/portal/rules';
 import type { PortalRule } from '../../world/portal/rules';
 import type { ShownActor } from '../../world/ShownActor';
 import type { World } from '../../world/World';
+import { isBreakableVehicle } from './vehicleDamage';
 import { DamageCause } from '../DamageCause';
 import { DamageSource } from '../DamageSource';
 import { KNOCKBACK_LIFT } from '../knockback';
@@ -256,6 +257,16 @@ export class StoreActor implements ShownActor {
     /** Whether the entity is still in the store and has health left. */
     public isAlive(): boolean {
         return this.entity.removed === undefined && this.getHealth() > 0;
+    }
+
+    /**
+     * Whether a blow can land on the entity: one with health left, or a boat or minecart, which
+     * has none and breaks from the damage blows add up to, as Java's `VehicleEntity` does.
+     */
+    public isAttackable(): boolean {
+        return (
+            this.isAlive() || (this.entity.removed === undefined && isBreakableVehicle(this.entity.instance.families()))
+        );
     }
 
     /** Whether a save writes the entity, which Bedrock's `minecraft:transient` turns off. */
