@@ -10,7 +10,7 @@
  */
 import { legacy_item_aux_aliases } from '@jsprismarine/bedrock-data';
 
-import { boatItemOf, isBreakableVehicle } from './vehicleDamage';
+import { boatItemOf, isBoat } from './vehicleDamage';
 
 /** What a Bedrock client's boat yaw adds to Java's. */
 const BEDROCK_BOAT_YAW_OFFSET = 90;
@@ -20,7 +20,7 @@ const BEDROCK_BOAT_YAW_OFFSET = 90;
  * chest boat, and Java's unchanged for anything else.
  */
 export const bedrockYawOf = (identifier: string, yaw: number): number =>
-    isBreakableVehicle(identifier) ? yaw + BEDROCK_BOAT_YAW_OFFSET : yaw;
+    isBoat(identifier) ? yaw + BEDROCK_BOAT_YAW_OFFSET : yaw;
 
 /**
  * The variant number a Bedrock boat of each wood carries, by its item, read off Bedrock's legacy

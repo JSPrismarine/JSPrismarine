@@ -18,7 +18,12 @@ const DEFINITIONS = {
             'minecraft:hurt_on_condition': LAVA_HURT
         }
     },
-    'minecraft:boat': { components: { 'minecraft:hurt_on_condition': LAVA_HURT } }
+    'minecraft:boat': {
+        components: {
+            'minecraft:type_family': { family: ['boat', 'inanimate'] },
+            'minecraft:hurt_on_condition': LAVA_HURT
+        }
+    }
 };
 
 /** Runs one entity standing in `block` and answers the tick it left the world on, and the drops. */

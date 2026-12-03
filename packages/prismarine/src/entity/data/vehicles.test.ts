@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import type { DataEntity } from './DataEntity';
 import type { EntityFixture } from './testing';
 import { entityFixture, FLOOR_Y, TestEntityWorld } from './testing';
-import { VEHICLE_BREAK_DAMAGE, VEHICLE_DAMAGE_PER_POINT, boatItemOf } from './vehicleDamage';
+import { VEHICLE_DAMAGE_PER_POINT, boatItemOf, vehicleItemOf } from './vehicleDamage';
 import { containerOf, setContainerSlot } from '../../testing/mobSlots.test-utils';
 
 const GROUND = { x: 0.5, y: FLOOR_Y + 1, z: 0.5 };
@@ -31,6 +31,13 @@ const fixtureOf = (creative = false): { readonly fixture: EntityFixture; readonl
                 components: {
                     'minecraft:type_family': { family: ['boat'] },
                     'minecraft:inventory': { container_type: 'chest_boat', inventory_size: 27 }
+                }
+            },
+            'minecraft:minecart': { components: { 'minecraft:type_family': { family: ['minecart'] } } },
+            'minecraft:chest_minecart': {
+                components: {
+                    'minecraft:type_family': { family: ['minecart'] },
+                    'minecraft:inventory': { container_type: 'minecart_chest', inventory_size: 27 }
                 }
             },
             'jsprismarine:camel_like': {
@@ -76,15 +83,19 @@ const punch = (fixture: EntityFixture, entity: DataEntity, amount = 1): void => 
     });
 };
 
-/** Punches Java's `VehicleEntity` takes before its damage passes the break line. */
-const BLOWS_TO_BREAK = Math.floor(VEHICLE_BREAK_DAMAGE / VEHICLE_DAMAGE_PER_POINT) + 1;
+/**
+ * The fist punches that break a vehicle: Java's `VehicleEntity.hurtServer` adds ten a punch and
+ * breaks past 40, so the fifth does it. Written out rather than worked from the rule's constants,
+ * so a change to them fails here.
+ */
+const PUNCHES_TO_BREAK = 5;
 
 describe('a boat under blows', () => {
     it('holds until its damage passes 40, then breaks and drops the boat of its own wood', () => {
         const { fixture, world } = fixtureOf();
         const boat = spawned(fixture, 'minecraft:boat', { variant: 'acacia' });
 
-        for (let blow = 1; blow < BLOWS_TO_BREAK; blow += 1) punch(fixture, boat);
+        for (let blow = 1; blow < PUNCHES_TO_BREAK; blow += 1) punch(fixture, boat);
         expect(boat.removed).toBeUndefined();
 
         punch(fixture, boat);
@@ -96,7 +107,7 @@ describe('a boat under blows', () => {
         const { fixture } = fixtureOf();
         const boat = spawned(fixture, 'minecraft:boat');
 
-        for (let blow = 0; blow < BLOWS_TO_BREAK * 3; blow += 1) {
+        for (let blow = 0; blow < PUNCHES_TO_BREAK * 3; blow += 1) {
             punch(fixture, boat);
             for (let tick = 0; tick < VEHICLE_DAMAGE_PER_POINT; tick += 1) fixture.runtime.tick(tick);
         }
@@ -115,6 +126,16 @@ describe('a boat under blows', () => {
         ]);
     });
 
+    it('turns every blow aside while its record is invulnerable', () => {
+        const { fixture, world } = fixtureOf();
+        const boat = spawned(fixture, 'minecraft:boat');
+        boat.body.invulnerable = true;
+
+        for (let blow = 0; blow < PUNCHES_TO_BREAK; blow += 1) punch(fixture, boat, 10);
+        expect(boat.removed).toBeUndefined();
+        expect(world.drops).toEqual([]);
+    });
+
     it('is removed without its item by a creative player', () => {
         const { fixture, world } = fixtureOf(true);
         const boat = spawned(fixture, 'minecraft:boat');
@@ -129,6 +150,38 @@ describe('a boat under blows', () => {
         expect(boatItemOf('minecraft:boat', 'bamboo')).toBe('minecraft:bamboo_raft');
         expect(boatItemOf('minecraft:chest_boat', 'cherry')).toBe('minecraft:cherry_chest_boat');
         expect(boatItemOf('minecraft:zombie', 'oak')).toBeUndefined();
+    });
+});
+
+describe('a minecart under blows', () => {
+    it('breaks as a boat does and drops its own item', () => {
+        const { fixture, world } = fixtureOf();
+        const cart = spawned(fixture, 'minecraft:minecart');
+
+        for (let blow = 1; blow < PUNCHES_TO_BREAK; blow += 1) punch(fixture, cart);
+        expect(cart.removed).toBeUndefined();
+
+        punch(fixture, cart);
+        expect(cart.removed).toBeDefined();
+        expect(world.drops.map((drop) => drop.item)).toEqual([{ identifier: 'minecraft:minecart', count: 1 }]);
+    });
+
+    it('drops a chest minecart and what its chest held', () => {
+        const { fixture, world } = fixtureOf();
+        const cart = spawned(fixture, 'minecraft:chest_minecart');
+        setContainerSlot(cart.body, 0, { identifier: 'minecraft:rail', count: 16 }, fixture.runtime.content());
+
+        punch(fixture, cart, 10);
+        expect(world.drops.map((drop) => drop.item)).toEqual([
+            { identifier: 'minecraft:chest_minecart', count: 1 },
+            { identifier: 'minecraft:rail', count: 16 }
+        ]);
+    });
+
+    it('names the item a minecart and a boat drop, and nothing for any other entity', () => {
+        expect(vehicleItemOf('minecraft:hopper_minecart', ['minecart'], undefined)).toBe('minecraft:hopper_minecart');
+        expect(vehicleItemOf('minecraft:boat', ['boat'], 'spruce')).toBe('minecraft:spruce_boat');
+        expect(vehicleItemOf('minecraft:pig', ['pig', 'mob'], undefined)).toBeUndefined();
     });
 });
 

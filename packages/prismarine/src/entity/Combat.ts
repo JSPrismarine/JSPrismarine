@@ -100,13 +100,14 @@ export const distanceToBody = (
  *
  * A dead target is refused here rather than left to the damage pipeline, because a mob keeps its
  * place in the world for a second while its death animation plays and would otherwise be a
- * punchbag for that second.
+ * punchbag for that second. A boat or minecart has no health and is hit all the same, as Java's
+ * `VehicleEntity` is attackable.
  * @param {StoreActor} attacker - Who is swinging.
  * @param {StoreActor} target - Who at.
  * @returns {boolean} `true` if the blow is permitted.
  */
 export const canHarm = (attacker: StoreActor, target: StoreActor): boolean => {
-    if (attacker === target || !target.isAlive()) return false;
+    if (attacker === target || !target.isAttackable()) return false;
 
     // A fight cannot cross worlds, and the runtime id a client names is only unique within one.
     if (attacker.getWorld() !== target.getWorld()) return false;
