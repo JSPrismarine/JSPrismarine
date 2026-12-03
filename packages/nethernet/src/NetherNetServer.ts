@@ -4,6 +4,7 @@ import { EventEmitter } from 'node:events';
 import { Connection } from './Connection';
 import type { ConnectionOptions } from './Connection';
 import type { PortAllocator } from './PortAllocator';
+import { isPublicAddress } from './addresses';
 import { NETHERNET_LAN_PORT } from './NetherNetDefaults';
 import { identityProofOf } from './NetherNetIdentity';
 import type { IdentityProof } from './NetherNetIdentity';
@@ -90,8 +91,15 @@ export class NetherNetServer extends EventEmitter {
      * @param respond - Sends a signal back to that client.
      * @param proof - What the offer's `a=identity` proves, when the caller took it out of the
      *   offer already; read from the offer when absent.
+     * @param via - The channel the offer came through. An offer from LAN discovery is held to no
+     *   key: see {@link Connection.discoveredOnLan}.
      */
-    public async handleOffer(signal: SignalStructure, respond: SignalResponder, proof?: IdentityProof): Promise<void> {
+    public async handleOffer(
+        signal: SignalStructure,
+        respond: SignalResponder,
+        proof?: IdentityProof,
+        via: 'signaling' | 'lan' = 'signaling'
+    ): Promise<void> {
         if (this.closed || this.connections.has(signal.connectionId)) return;
         const fail = (code: number, reason: string, connection?: Connection): void => {
             try {
@@ -156,6 +164,7 @@ export class NetherNetServer extends EventEmitter {
         });
 
         connection.identityProof = proof ?? identityProofOf(signal.data);
+        connection.discoveredOnLan = via === 'lan';
         connection.useRemoteDescription(signal.data);
         try {
             // The identity is NetherNet's attribute; WebRTC does not know it.
@@ -244,6 +253,9 @@ export class NetherNetServer extends EventEmitter {
     }
 
     private handleDiscovery(datagram: Buffer, from: dgram.RemoteInfo): void {
+        // LAN discovery is for the local network. A host on the internet has no business here,
+        // and a LAN offer proves no key, so one from outside could replay a recorded login.
+        if (isPublicAddress(from.address)) return;
         let packet: DiscoveryPacket;
         try {
             packet = decodeDiscoveryPacket(datagram);
@@ -276,7 +288,7 @@ export class NetherNetServer extends EventEmitter {
             });
         switch (signal.type) {
             case SignalType.ConnectRequest:
-                void this.handleOffer(signal, respond);
+                void this.handleOffer(signal, respond, undefined, 'lan');
                 break;
             case SignalType.CandidateAdd:
                 this.handleCandidate(signal, respond);

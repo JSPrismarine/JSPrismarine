@@ -223,10 +223,13 @@ describe.skipIf(!nativeAvailable())('NetherNet over the native driver', async ()
                 signal: (signal) => discovery.sendSignal(signal)
             });
             discovery.on('signal', (signal: SignalStructure) => client.handleSignal(signal));
-            const opened = once(server, 'openConnection');
+            const opened = once(server, 'openConnection') as Promise<[Connection]>;
             const connected = once(client, 'connected');
             await client.connect();
-            await Promise.all([connected, opened]);
+            const [, [connection]] = await Promise.all([connected, opened]);
+
+            // A LAN offer is signed by no key, so the connection cannot say which one the client holds.
+            expect(await connection.provesKey('any key')).toBeUndefined();
 
             client.close();
         } finally {

@@ -118,9 +118,10 @@ export class NetherNetTransportConnection implements TransportConnection {
 
     /**
      * Whether the client's offer was signed with this key: its `a=identity` covers the DTLS
-     * fingerprint the connection was made under.
+     * fingerprint the connection was made under. Undefined for a client that joined through LAN
+     * discovery, which signs nothing with its key.
      */
-    public provesKey(identityPublicKey: string): Promise<boolean> {
+    public provesKey(identityPublicKey: string): Promise<boolean | undefined> {
         return this.peer.provesKey(identityPublicKey);
     }
 }

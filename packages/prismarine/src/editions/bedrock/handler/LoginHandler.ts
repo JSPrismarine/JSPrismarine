@@ -96,7 +96,8 @@ export default class LoginHandler implements ConnectionHandler<LoginPacket> {
                 // handshake, nothing else shows this client holds the chain's key and is not
                 // sending a login it recorded from somebody else. Protocol 2225's pinned Bedrock
                 // Dedicated Server refuses such a login the same way (NotAuthenticated), so this is
-                // not an extra check a retail client could fail.
+                // not an extra check a retail client could fail. A LAN join proves no key and
+                // passes; `provesIdentityKey` says why.
                 if (!(await connection.provesIdentityKey(verified.identityPublicKey))) {
                     throw new AuthErrors.XboxLoginRequired({ cause: new AuthErrors.IdentityDoesNotProveLoginKey() });
                 }

@@ -67,9 +67,10 @@ export interface TransportConnection {
      * with it the handshake that proves a login's identity key, so the transport's own handshake
      * has to prove it, or a login somebody recorded could be sent again by anybody.
      * @param identityPublicKey - The key a login names, as base64 DER.
-     * @returns False when the client proved another key or none.
+     * @returns False when the client proved another key or none. Undefined when the way this
+     *   client connected gives it no means to prove a key, as NetherNet's LAN discovery does not.
      */
-    provesKey?(identityPublicKey: string): Promise<boolean>;
+    provesKey?(identityPublicKey: string): Promise<boolean | undefined>;
     /**
      * The round trip time to the client in milliseconds, as the transport measures it, or
      * undefined before its first sample. A transport that measures none leaves it out.
