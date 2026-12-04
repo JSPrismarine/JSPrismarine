@@ -79,6 +79,7 @@ import { WorldSystems } from './WorldSystems';
 import { DEFAULT_RANDOM_TICK_SPEED } from '@jsprismarine/engine-systems';
 import type { TickKind, Weather } from '@jsprismarine/engine-systems';
 import { showContainerLid } from '../inventory/containerLid';
+import type { ServerContent } from '../content/ServerContent';
 import type { ContentPosition } from '../content/world/adapter';
 import { contentBlockLight } from '../content/world/views';
 import { MAX_SNOW_ACCUMULATION_HEIGHT } from '../content/world/gameRules';
@@ -708,6 +709,14 @@ export class World implements Service {
     /** What {@link World.onBlockWritten} registered, told of every block write after it lands. */
     private blockWriteListeners: Set<BlockWriteListener> | undefined;
     private playerChunkRefCounts: PlayerChunkRefCounts | undefined;
+    /** What {@link World.precipitationWorldThisTick} built, with the tick and content it was built for. */
+    private precipitation:
+        | {
+              readonly tick: number;
+              readonly content: ServerContent | undefined;
+              readonly world: PrecipitationWorld | undefined;
+          }
+        | undefined;
     private loadedChunksRevision = 0;
     /** The section {@link World.loadedBlockStorageAt} read last, and what it was read under. */
     private readSectionX = 0;
@@ -916,7 +925,7 @@ export class World implements Service {
                 },
                 randomTickChunks: () => this.randomTickChunks(),
                 tickPrecipitation: (chunkX, chunkZ, speed, nextPosition) => {
-                    const world = this.precipitationWorld();
+                    const world = this.precipitationWorldThisTick();
                     if (world !== undefined) tickChunkPrecipitation(world, chunkX, chunkZ, speed, nextPosition);
                 }
             },
@@ -4064,6 +4073,25 @@ export class World implements Service {
         }
 
         return visited;
+    }
+
+    /**
+     * {@link World.precipitationWorld}, built once a tick rather than once for each chunk the
+     * random tick pass visits.
+     *
+     * Every simulated chunk rolls for its precipitation each tick, and building the world asks the
+     * server for this world's entity runtime and content block world, a thousand times a tick for
+     * ten players who are apart. The view it builds reads the weather, the blocks and the game
+     * rule when a roll comes up, not when it is built, so one view serves the whole tick. A
+     * content reload between two passes in one tick still gets a new one.
+     */
+    private precipitationWorldThisTick(): PrecipitationWorld | undefined {
+        const tick = this.getTicks();
+        const content = this.server.getContent?.();
+        if (this.precipitation?.tick !== tick || this.precipitation.content !== content) {
+            this.precipitation = { tick, content, world: this.precipitationWorld() };
+        }
+        return this.precipitation.world;
     }
 
     /**
