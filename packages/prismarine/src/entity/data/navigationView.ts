@@ -60,6 +60,18 @@ const TICK_SCOPED_CHUNK = {};
 
 type CachedBlock = ContentBlock | number | typeof NO_BLOCK;
 
+/**
+ * The chunk one query last asked the world for, by its coordinates, with the identity and
+ * revision the world answered. `identity` is undefined for a chunk that is not loaded.
+ */
+interface QueryChunk {
+    resolved: boolean;
+    x: number;
+    z: number;
+    identity: object | undefined;
+    revision: number | undefined;
+}
+
 interface CachedChunkBlocks {
     readonly x: number;
     readonly z: number;
@@ -75,6 +87,13 @@ export interface EntityBlockView extends NavigationView {
      * outside the loaded world. A box may reach past the cell, as a fence's does.
      */
     collisionAt(position: EntityPosition): readonly BedrockCollisionBox[] | undefined;
+    /**
+     * A {@link EntityBlockView.collisionAt} for one collision query, which asks the world for
+     * each chunk the query reaches once rather than once per cell. A query reads and never
+     * writes, so the chunk it found for its first cell still holds the cells after it. Drop it
+     * when the query ends: a block may change before the next one.
+     */
+    collisionQuery?(): (position: EntityPosition) => readonly BedrockCollisionBox[] | undefined;
 }
 
 /** The path finder's block view and the cache control the owning runtime needs. */
@@ -207,8 +226,12 @@ export const navigationViewOf = (
         return blocks.get(position) ?? NO_BLOCK;
     };
 
-    /** Reads a block once per cell until its owning chunk changes. */
-    const blockAt = (position: EntityPosition): CachedBlock => {
+    /**
+     * Reads a block once per cell until its owning chunk changes.
+     * @param query - The chunk the current query found last, which a read in the same chunk takes
+     *   instead of asking the world again; left out, every read asks.
+     */
+    const blockAt = (position: EntityPosition, query?: QueryChunk): CachedBlock => {
         if (!Number.isInteger(position.x) || !Number.isInteger(position.y) || !Number.isInteger(position.z))
             return blocks.get(position) ?? NO_BLOCK;
 
@@ -219,14 +242,26 @@ export const navigationViewOf = (
         const cell = position.y * 256 + localZ * 16 + localX;
         let identity: object | undefined = TICK_SCOPED_CHUNK;
         let revision: number | undefined = 0;
-        if (blocks.blockChunkAt !== undefined) {
-            // One lookup for both, which a read pays on every call, hit or miss.
-            const loaded = blocks.blockChunkAt(position);
-            identity = loaded;
-            revision = loaded?.getBlockRevision();
-        } else if (persistsAcrossTicks) {
-            identity = blocks.blockChunkIdentityAt!(position);
-            revision = blocks.blockChunkRevisionAt!(position);
+        if (query?.resolved === true && query.x === chunkX && query.z === chunkZ) {
+            identity = query.identity;
+            revision = query.revision;
+        } else {
+            if (blocks.blockChunkAt !== undefined) {
+                // One lookup for both, which a read outside a query pays on every call, hit or miss.
+                const loaded = blocks.blockChunkAt(position);
+                identity = loaded;
+                revision = loaded?.getBlockRevision();
+            } else if (persistsAcrossTicks) {
+                identity = blocks.blockChunkIdentityAt!(position);
+                revision = blocks.blockChunkRevisionAt!(position);
+            }
+            if (query !== undefined) {
+                query.resolved = true;
+                query.x = chunkX;
+                query.z = chunkZ;
+                query.identity = identity;
+                query.revision = revision;
+            }
         }
         if (identity === undefined || revision === undefined) return readCell(position);
 
@@ -360,8 +395,8 @@ export const navigationViewOf = (
     };
 
     /** The collision boxes of the block at a position, or undefined outside the loaded world. */
-    const collisionAt = (position: EntityPosition): readonly BedrockCollisionBox[] | undefined => {
-        const block = blockAt(position);
+    const collisionAt = (position: EntityPosition, query?: QueryChunk): readonly BedrockCollisionBox[] | undefined => {
+        const block = blockAt(position, query);
         if (block === NO_BLOCK) return undefined;
         if (typeof block === 'number') return factsForRuntimeId(block).shape;
 
@@ -424,7 +459,11 @@ export const navigationViewOf = (
         view: {
             blockAt: identifierAt,
             doorAt,
-            collisionAt,
+            collisionAt: (position) => collisionAt(position),
+            collisionQuery: () => {
+                const query: QueryChunk = { resolved: false, x: 0, z: 0, identity: undefined, revision: undefined };
+                return (position) => collisionAt(position, query);
+            },
             isSolid: (position) => solidAt(position) === true,
             // A liquid is not solid, so this is the same question asked the other way round; an
             // unloaded block is impassable, which stops a path from being planned off the edge of
