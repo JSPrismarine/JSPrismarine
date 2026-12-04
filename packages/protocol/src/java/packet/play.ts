@@ -543,6 +543,36 @@ export const RotateHead = defineJavaPacket('Set Head Rotation', 'play/clientboun
 });
 
 /**
+ * `Link Entities`: who holds a mob's leash, which a client draws the lead to. A holder of 0 cuts
+ * the lead. A client keeps a holder it does not know yet and ties the lead once it is shown it.
+ * @javaSource ClientboundSetEntityLinkPacket.write
+ */
+export const SetEntityLink = defineJavaPacket('Link Entities', 'play/clientbound/set_entity_link', {
+    sourceId: int,
+    destId: int
+});
+
+/** The point of an entity a look starts from or aims at, by `EntityAnchorArgument.Anchor`'s order. */
+export enum JavaEntityAnchor {
+    Feet = 0,
+    Eyes = 1
+}
+
+/**
+ * `Look At`: turns the client's own player to face a point, from its feet or its eyes. With an
+ * entity, a client that knows the entity aims at its feet or eyes as it sees them, and at the
+ * point otherwise.
+ * @javaSource ClientboundPlayerLookAtPacket.write
+ */
+export const PlayerLookAt = defineJavaPacket('Look At', 'play/clientbound/player_look_at', {
+    fromAnchor: varInt,
+    x: double,
+    y: double,
+    z: double,
+    entity: optional(record({ entityId: varInt, toAnchor: varInt }))
+});
+
+/**
  * What an `Animate` packet plays on an entity, by `ClientboundAnimatePacket`'s constants. An arm
  * swing has a packet of its own.
  */

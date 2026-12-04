@@ -157,6 +157,9 @@ import {
     ResetScore,
     Respawn,
     RotateHead,
+    SetEntityLink,
+    PlayerLookAt,
+    JavaEntityAnchor,
     EntityEvent,
     JavaEntityEvent,
     START_WAITING_FOR_LEVEL_CHUNKS,
@@ -454,6 +457,18 @@ const SAMPLES: readonly Sample[] = [
         onGround: true
     }),
     sample(RotateHead, { entityId: 8, headYaw: 270 }),
+    sample(SetEntityLink, { sourceId: 8, destId: 9 }, { sourceId: 8, destId: 0 }),
+    sample(
+        PlayerLookAt,
+        { fromAnchor: JavaEntityAnchor.Eyes, x: 1.5, y: 64, z: -2.25, entity: null },
+        {
+            fromAnchor: JavaEntityAnchor.Feet,
+            x: 1.5,
+            y: 65.62,
+            z: -2.25,
+            entity: { entityId: 8, toAnchor: JavaEntityAnchor.Eyes }
+        }
+    ),
     sample(EntityEvent, { entityId: 8, event: JavaEntityEvent.Poof }),
     sample(PlayerInfoAdd, {
         actions: PlayerInfoAction.AddPlayer | PlayerInfoAction.UpdateListed,
