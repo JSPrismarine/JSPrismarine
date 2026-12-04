@@ -540,6 +540,67 @@ describe('the entity commands', () => {
             run('teleport @e', { entities: { select: () => [pig, testEntity()] } }, { entity: testEntity() })
         ).toThrow(/Only one entity is allowed/);
     });
+
+    it('/teleport ... facing turns each target toward the point and hands the host the look', () => {
+        const moves: unknown[] = [];
+        const steve = testEntity();
+        const { results } = run('teleport @s 0 64 0 facing -10 74 0', {
+            entities: {
+                select: () => [steve],
+                teleport: (entity, position, rotation, dimension, facing) => {
+                    moves.push({ entity: entity.id, position, rotation, dimension, facing });
+                    return true;
+                }
+            }
+        });
+
+        expect(results).toEqual([1]);
+        expect(moves).toEqual([
+            {
+                entity: 'entity-1',
+                position: { x: 0, y: 64, z: 0 },
+                rotation: { yaw: 90, pitch: -45 },
+                dimension: 'minecraft:overworld',
+                facing: { position: { x: -10, y: 74, z: 0 }, from: 'feet' }
+            }
+        ]);
+    });
+
+    it("/teleport ... facing entity aims at the entity's feet, or the anchor it names", () => {
+        const facings: unknown[] = [];
+        const steve = testEntity();
+        const alex = testEntity({ id: 'entity-2', name: 'Alex', position: { x: 10, y: 64, z: 0 } });
+        const host: TestCommandHostOverrides = {
+            entities: {
+                select: (selector) => (JSON.stringify(selector).includes('Alex') ? [alex] : [steve]),
+                teleport: (_entity, _position, rotation, _dimension, facing) => {
+                    facings.push({ rotation, facing });
+                    return true;
+                }
+            }
+        };
+        run('teleport Steve 0 64 0 facing entity Alex', host);
+        run('teleport Steve 0 64 0 facing entity Alex eyes', host);
+
+        expect(facings).toEqual([
+            {
+                rotation: { yaw: -90, pitch: -0 },
+                facing: {
+                    position: { x: 10, y: 64, z: 0 },
+                    from: 'feet',
+                    entity: { ref: alex, anchor: 'feet' }
+                }
+            },
+            {
+                rotation: { yaw: -90, pitch: expect.closeTo(-9.2, 1) },
+                facing: {
+                    position: { x: 10, y: 65.62, z: 0 },
+                    from: 'feet',
+                    entity: { ref: alex, anchor: 'eyes' }
+                }
+            }
+        ]);
+    });
 });
 
 describe('the world commands', () => {
