@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { readBenchmarkPage } from '../../benchmarks.data.mts';
 import { FORMAT } from '../theme/benchmarkCopy.ts';
-import { benchmarkHeadline } from './cardContext.ts';
+import { benchmarkHeadline } from './benchmarkHeadline.ts';
 
 describe('benchmarkHeadline', () => {
     it("is JSPrismarine's memory with every player on in the flat world, as the page prints it", () => {
