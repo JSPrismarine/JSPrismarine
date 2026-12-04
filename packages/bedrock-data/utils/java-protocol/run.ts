@@ -16,6 +16,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
+import { javaPreviewRelease } from '../../src/sources.ts';
 import { isRecord } from '../isRecord.ts';
 import { readJarVersion, resolveJavaRelease } from '../java/release.ts';
 import { extractJavaLang, javaLangPath } from '../java/extract-lang.ts';
@@ -35,7 +36,8 @@ import {
     registriesModuleSource,
     releaseSource,
     STATIC_REGISTRIES,
-    staticRegistriesSource
+    staticRegistriesSource,
+    tablesModuleSource
 } from './source.ts';
 import type { DumpedRelease, PacketTable, ReportBlock } from './source.ts';
 
@@ -106,12 +108,19 @@ writeFileSync(join(outDir, 'blockStates.ts'), blockStatesModuleSource(release.ve
 writeFileSync(join(outDir, 'registries.ts'), registriesModuleSource(release.version));
 writeFileSync(join(outDir, 'lang.ts'), langModuleSource(release.version));
 writeFileSync(join(outDir, 'configuration.ts'), configurationModuleSource(release.version));
+writeFileSync(join(outDir, 'tables.ts'), tablesModuleSource(release.version));
 console.log(
     `Wrote ${release.version}'s release, packet ids and ${rows.length} blocks' states (protocol ${jar.protocol_version}) to ${outDir}`
 );
 
 // What the release's configuration phase sends, which only running its server shows. The capture
-// logs in with the packet ids written above.
+// logs in with the packet ids written above. A release `javaReleases.ts` already lists loads its
+// `tables.ts`, and so its capture, whenever the protocol package is imported, the capture's own
+// run included, so a release with no capture yet gets an empty one for the run to replace.
+const configurationPath = join(outDir, 'configuration.json');
+if (!existsSync(configurationPath)) {
+    writeFileSync(configurationPath, `${JSON.stringify({ features: [], knownPacks: [], registries: [], tags: [] })}\n`);
+}
 const captured = spawnSync(
     'pnpm',
     ['--filter', '@jsprismarine/protocol', 'run', 'capture:java-configuration', '--java', release.version],
@@ -119,7 +128,7 @@ const captured = spawnSync(
 );
 if (captured.status !== 0) throw new Error(`capture:java-configuration --java ${release.version} failed`);
 
-// Every release written so far, which the server speaks unless it is a snapshot.
+// Every release written so far, which the server speaks unless it is a snapshot, and the preview.
 const versionsDir = resolve(outDir, '..');
 const dumped: DumpedRelease[] = [];
 for (const entry of readdirSync(versionsDir, { withFileTypes: true })) {
@@ -129,7 +138,7 @@ for (const entry of readdirSync(versionsDir, { withFileTypes: true })) {
     const { RELEASE } = await import(pathToFileURL(releaseModule).href);
     dumped.push({ version: RELEASE.minecraftVersion, protocolVersion: RELEASE.protocolVersion });
 }
-writeFileSync(join(versionsDir, 'javaReleases.ts'), javaReleasesSource(dumped));
+writeFileSync(join(versionsDir, 'javaReleases.ts'), javaReleasesSource(dumped, javaPreviewRelease));
 writeFileSync(join(versionsDir, 'newest.ts'), newestSource(dumped));
 spawnSync(
     'pnpm',
@@ -139,8 +148,8 @@ spawnSync(
         '--write',
         join(versionsDir, 'javaReleases.ts'),
         join(versionsDir, 'newest.ts'),
-        ...['release', 'packets', 'blockStates', 'registries', 'lang', 'configuration', 'entityData'].map((name) =>
-            join(outDir, `${name}.ts`)
+        ...['release', 'packets', 'blockStates', 'registries', 'lang', 'configuration', 'entityData', 'tables'].map(
+            (name) => join(outDir, `${name}.ts`)
         )
     ],
     { stdio: 'inherit' }

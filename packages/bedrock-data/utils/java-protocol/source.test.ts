@@ -8,7 +8,8 @@ import {
     newestSource,
     packetTableSource,
     registriesModuleSource,
-    releaseSource
+    releaseSource,
+    tablesModuleSource
 } from './source.ts';
 
 describe('dump:java-protocol sources', () => {
@@ -78,12 +79,41 @@ describe('dump:java-protocol sources', () => {
 
         expect(source).toContain("import { PACKETS as PACKETS_26_4 } from './26.4/packets';");
         expect(source).toContain(
-            'export const NEWEST_JAVA_RELEASE: JavaProtocol = { ...RELEASE_26_4, packets: PACKETS_26_4 };'
+            'export const NEWEST_JAVA_RELEASE: JavaProtocol = { ...RELEASE_26_4, packets: PACKETS_26_4, tables: TABLES_26_4 };'
         );
         expect(source).toContain(
             'export const JAVA_RELEASES: readonly JavaProtocol[] = [NEWEST_JAVA_RELEASE, JAVA_26_3];'
         );
+        expect(source).toContain('export const JAVA_PREVIEW_RELEASE: JavaProtocol | undefined = undefined;');
         expect(source).not.toContain('26.4-pre-1');
+    });
+
+    it('registers the pinned preview apart from the releases', () => {
+        const source = javaReleasesSource(
+            [
+                { version: '26.3', protocolVersion: 777 },
+                { version: '26.4-pre-1', protocolVersion: 0x4000_0000 | 300 }
+            ],
+            '26.4-pre-1'
+        );
+
+        expect(source).toContain('export const JAVA_RELEASES: readonly JavaProtocol[] = [NEWEST_JAVA_RELEASE];');
+        expect(source).toContain(
+            'export const JAVA_PREVIEW_RELEASE: JavaProtocol | undefined = { ...RELEASE_26_4_PRE_1, packets: PACKETS_26_4_PRE_1, tables: TABLES_26_4_PRE_1 };'
+        );
+        expect(source).toContain('export type JavaPacketTables = typeof PACKETS_26_3 | typeof PACKETS_26_4_PRE_1;');
+    });
+
+    it('names a preview that is already a release by its constant', () => {
+        const source = javaReleasesSource(
+            [
+                { version: '26.3', protocolVersion: 777 },
+                { version: '26.4', protocolVersion: 780 }
+            ],
+            '26.4'
+        );
+
+        expect(source).toContain('export const JAVA_PREVIEW_RELEASE: JavaProtocol | undefined = NEWEST_JAVA_RELEASE;');
     });
 
     it('refuses to register when every release is a snapshot', () => {
@@ -103,7 +133,6 @@ describe('dump:java-protocol sources', () => {
         expect(source).toContain("import { BLOCK_STATES as RELEASE_BLOCK_STATES } from './26.4/blockStates';");
         expect(source).toContain('export const BLOCK_STATES = RELEASE_BLOCK_STATES;');
         expect(source).toContain('export const ENTITY_TYPES = RELEASE_ENTITY_TYPES;');
-        expect(source).toContain("import type { PACKETS } from './26.4/packets';");
         expect(source).not.toContain("'./26.3/");
     });
 
@@ -113,5 +142,13 @@ describe('dump:java-protocol sources', () => {
         );
         expect(registriesModuleSource('26.4')).toContain('export const ITEMS = new JavaRegistry(registries.item);');
         expect(configurationModuleSource('26.4')).toContain('export const CONFIGURATION: JavaConfiguration = capture;');
+    });
+
+    it("gathers a release's tables under the names newest.ts gives them", () => {
+        const source = tablesModuleSource('26.4');
+
+        expect(source).toContain("import { BLOCK_STATES } from './blockStates';");
+        expect(source).toContain('export const TABLES: JavaTables = {');
+        expect(source).toContain('    ENTITY_TYPES,');
     });
 });
