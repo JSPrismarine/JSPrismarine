@@ -1,3 +1,5 @@
+import type { JavaTables } from './javaTables';
+
 /** One Java Edition release the server speaks. */
 export interface JavaRelease {
     /** The release id, as the jar and the launcher name it. */
@@ -23,7 +25,8 @@ export type JavaPacketIds = Readonly<
     >
 >;
 
-/** A release and its packet ids: what a connection that speaks it encodes and decodes with. */
+/** A release, its packet ids and its tables: what a connection that speaks it encodes and decodes with. */
 export interface JavaProtocol extends JavaRelease {
     readonly packets: JavaPacketIds;
+    readonly tables: JavaTables;
 }

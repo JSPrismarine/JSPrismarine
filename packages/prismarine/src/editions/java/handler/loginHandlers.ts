@@ -96,7 +96,8 @@ const finishLogin = async (
         uuid: profile.id,
         username: profile.name,
         properties: [...profile.properties],
-        sessionId: services.sessionId
+        sessionId: services.sessionId,
+        options: 0
     });
 };
 

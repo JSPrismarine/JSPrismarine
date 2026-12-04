@@ -7,7 +7,7 @@ import type { JavaProtocol } from '../versions/javaRelease';
 import * as configuration from './configuration';
 import * as handshake from './handshake';
 import type { JavaPacketDefinition, JavaPhase } from './JavaPacket';
-import { javaPacketId } from './JavaPacket';
+import { javaPacketIdIn } from './JavaPacket';
 import type { PacketBound } from '../../wire/define';
 import * as login from './login';
 import * as play from './play';
@@ -34,7 +34,8 @@ export const JAVA_PACKETS: readonly JavaPacketDefinition[] = [handshake, status,
 /**
  * The definitions one side reads in a phase, by their id in a release. Most ids have one
  * definition; an id two definitions share, such as `Player Info Update` with its action sets, lists
- * both, and the reader tells them apart by what the packet carries.
+ * both, and the reader tells them apart by what the packet carries. A definition the release lacks,
+ * such as a packet a later release added, is left out.
  * @param protocol - The release the connection speaks.
  * @param phase - The phase.
  * @param bound - The direction the packets travel.
@@ -48,7 +49,8 @@ export const javaPacketsById = (
     const byId = new Map<number, JavaPacketDefinition[]>();
     for (const definition of JAVA_PACKETS) {
         if (definition.phase !== phase || definition.bound !== bound) continue;
-        const id = javaPacketId(protocol, definition);
+        const id = javaPacketIdIn(protocol, definition);
+        if (id === undefined) continue;
         byId.set(id, [...(byId.get(id) ?? []), definition]);
     }
     return byId;

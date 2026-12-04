@@ -35,6 +35,7 @@ import { javaPacketsById } from '@jsprismarine/protocol/java/packet/javaPackets'
 import {
     EncryptionRequest,
     EncryptionResponse,
+    rsaEncryptionResponse,
     LoginAcknowledged,
     LoginDisconnect,
     LoginStart,
@@ -566,7 +567,7 @@ export class JavaClient extends EventEmitter<JavaClientEvents> {
             }
             const key = createPublicKey({ key: publicKey, format: 'der', type: 'spki' });
             const encrypt = (data: Buffer) => publicEncrypt({ key, padding: constants.RSA_PKCS1_PADDING }, data);
-            socket.send(EncryptionResponse, { sharedSecret: encrypt(secret), verifyToken: encrypt(verifyToken) });
+            socket.send(EncryptionResponse, rsaEncryptionResponse(encrypt(secret), encrypt(verifyToken)));
             socket.encrypt(secret);
         } else if (isJavaPacket(received, SetCompression)) {
             socket.compress(received.payload.threshold);

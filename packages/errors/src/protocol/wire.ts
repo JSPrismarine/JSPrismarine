@@ -2367,6 +2367,88 @@ class JavaStringTooLong extends JSPrismarineError {
 }
 
 /**
+ * A Java Edition peer sent a byte array of another length than its field allows, so the packet
+ * is malformed. The connection is dropped; a modified client, or one that writes the protocol
+ * differently than this server reads it, is the usual cause.
+ */
+class JavaByteArrayLength extends JSPrismarineError {
+    public static get code(): 'PROTOCOL_JAVA_BYTE_ARRAY_LENGTH' {
+        return 'PROTOCOL_JAVA_BYTE_ARRAY_LENGTH';
+    }
+    public static get domain(): 'protocol' {
+        return 'protocol';
+    }
+    public static get module(): 'wire' {
+        return 'wire';
+    }
+    public static get template(): 'A byte array of {length} bytes does not fit {field}, which allows {max}' {
+        return 'A byte array of {length} bytes does not fit {field}, which allows {max}';
+    }
+    public static get docs(): 'https://jsprismarine.dev/errors/protocol/wire#protocol-java-byte-array-length' {
+        return 'https://jsprismarine.dev/errors/protocol/wire#protocol-java-byte-array-length';
+    }
+
+    public override readonly code = 'PROTOCOL_JAVA_BYTE_ARRAY_LENGTH';
+    public override readonly docs = 'https://jsprismarine.dev/errors/protocol/wire#protocol-java-byte-array-length';
+    readonly #params: { readonly length: unknown; readonly field: unknown; readonly max: unknown } & Readonly<
+        Record<string, unknown>
+    >;
+
+    public constructor(
+        params: { readonly length: unknown; readonly field: unknown; readonly max: unknown },
+        options?: ErrorOptions
+    ) {
+        super(
+            `A byte array of ${String(params?.length)} bytes does not fit ${String(params?.field)}, which allows ${String(params?.max)}`,
+            options
+        );
+        this.#params = params ?? { length: undefined, field: undefined, max: undefined };
+    }
+
+    /** The placeholder values the message was built from. */
+    public override get params() {
+        return this.#params;
+    }
+}
+
+/**
+ * A Java Edition peer's login key is not an X25519 key, which every 26.4 login exchanges. The
+ * connection is dropped; a modified client is the usual cause.
+ */
+class JavaSessionKeyNotX25519 extends JSPrismarineError {
+    public static get code(): 'PROTOCOL_JAVA_SESSION_KEY_NOT_X25519' {
+        return 'PROTOCOL_JAVA_SESSION_KEY_NOT_X25519';
+    }
+    public static get domain(): 'protocol' {
+        return 'protocol';
+    }
+    public static get module(): 'wire' {
+        return 'wire';
+    }
+    public static get template(): 'The login key is a {type} key, not an X25519 one' {
+        return 'The login key is a {type} key, not an X25519 one';
+    }
+    public static get docs(): 'https://jsprismarine.dev/errors/protocol/wire#protocol-java-session-key-not-x25519' {
+        return 'https://jsprismarine.dev/errors/protocol/wire#protocol-java-session-key-not-x25519';
+    }
+
+    public override readonly code = 'PROTOCOL_JAVA_SESSION_KEY_NOT_X25519';
+    public override readonly docs =
+        'https://jsprismarine.dev/errors/protocol/wire#protocol-java-session-key-not-x25519';
+    readonly #params: { readonly type: unknown } & Readonly<Record<string, unknown>>;
+
+    public constructor(params: { readonly type: unknown }, options?: ErrorOptions) {
+        super(`The login key is a ${String(params?.type)} key, not an X25519 one`, options);
+        this.#params = params ?? { type: undefined };
+    }
+
+    /** The placeholder values the message was built from. */
+    public override get params() {
+        return this.#params;
+    }
+}
+
+/**
  * A Java Edition packet has bytes after the fields this server reads, so the client wrote a
  * layout this server does not read. The connection is dropped; a client of another release,
  * or a modified one, is the usual cause.
@@ -2433,6 +2515,47 @@ class JavaPacketNotInRelease extends JSPrismarineError {
     public constructor(params: { readonly release: unknown; readonly name: unknown }, options?: ErrorOptions) {
         super(`Java Edition ${String(params?.release)} has no ${String(params?.name)} packet`, options);
         this.#params = params ?? { release: undefined, name: undefined };
+    }
+
+    /** The placeholder values the message was built from. */
+    public override get params() {
+        return this.#params;
+    }
+}
+
+/**
+ * A Java Edition packet was written or read at a release whose layout of it this server does
+ * not implement yet. This is a bug in the server's Java handling, which should not send the
+ * packet on such a connection; report it with the stack trace.
+ */
+class JavaLayoutNotImplemented extends JSPrismarineError {
+    public static get code(): 'PROTOCOL_JAVA_LAYOUT_NOT_IMPLEMENTED' {
+        return 'PROTOCOL_JAVA_LAYOUT_NOT_IMPLEMENTED';
+    }
+    public static get domain(): 'protocol' {
+        return 'protocol';
+    }
+    public static get module(): 'wire' {
+        return 'wire';
+    }
+    public static get template(): 'This server does not read or write the {name} layout of Java Edition {release}' {
+        return 'This server does not read or write the {name} layout of Java Edition {release}';
+    }
+    public static get docs(): 'https://jsprismarine.dev/errors/protocol/wire#protocol-java-layout-not-implemented' {
+        return 'https://jsprismarine.dev/errors/protocol/wire#protocol-java-layout-not-implemented';
+    }
+
+    public override readonly code = 'PROTOCOL_JAVA_LAYOUT_NOT_IMPLEMENTED';
+    public override readonly docs =
+        'https://jsprismarine.dev/errors/protocol/wire#protocol-java-layout-not-implemented';
+    readonly #params: { readonly name: unknown; readonly release: unknown } & Readonly<Record<string, unknown>>;
+
+    public constructor(params: { readonly name: unknown; readonly release: unknown }, options?: ErrorOptions) {
+        super(
+            `This server does not read or write the ${String(params?.name)} layout of Java Edition ${String(params?.release)}`,
+            options
+        );
+        this.#params = params ?? { name: undefined, release: undefined };
     }
 
     /** The placeholder values the message was built from. */
@@ -3113,8 +3236,11 @@ export const ProtocolWireErrors = Object.freeze({
     MissingUuid,
     InvalidUuidLength,
     JavaStringTooLong,
+    JavaByteArrayLength,
+    JavaSessionKeyNotX25519,
     JavaPacketHasTrailingBytes,
     JavaPacketNotInRelease,
+    JavaLayoutNotImplemented,
     JavaTextComponentNotString,
     JavaRegistryEntryHasData,
     JavaFrameLengthOutOfRange,

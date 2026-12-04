@@ -75,6 +75,7 @@ import { ClientIntent, Intention } from '@jsprismarine/protocol/java/packet/hand
 import {
     EncryptionRequest,
     EncryptionResponse,
+    rsaEncryptionResponse,
     LoginAcknowledged,
     LoginDisconnect,
     LoginStart,
@@ -893,10 +894,10 @@ describe('JavaConnections', () => {
             type: 'spki' as const,
             padding: constants.RSA_PKCS1_PADDING
         };
-        java.send(EncryptionResponse, {
-            sharedSecret: publicEncrypt(key, secret),
-            verifyToken: publicEncrypt(key, request.verifyToken)
-        });
+        java.send(
+            EncryptionResponse,
+            rsaEncryptionResponse(publicEncrypt(key, secret), publicEncrypt(key, request.verifyToken))
+        );
         java.encrypt(secret);
         java.compress((await java.receive(SetCompression)).threshold);
 
@@ -1015,10 +1016,10 @@ describe('JavaConnections', () => {
             type: 'spki' as const,
             padding: constants.RSA_PKCS1_PADDING
         };
-        java.send(EncryptionResponse, {
-            sharedSecret: publicEncrypt(key, secret),
-            verifyToken: publicEncrypt(key, request.verifyToken)
-        });
+        java.send(
+            EncryptionResponse,
+            rsaEncryptionResponse(publicEncrypt(key, secret), publicEncrypt(key, request.verifyToken))
+        );
         java.encrypt(secret);
 
         expect(JSON.parse((await java.receive(LoginDisconnect)).reason)).toEqual({

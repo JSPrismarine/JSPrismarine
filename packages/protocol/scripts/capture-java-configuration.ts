@@ -34,9 +34,23 @@ import {
 } from '../src/java/packet/configuration.ts';
 import { ClientIntent, Intention } from '../src/java/packet/handshake.ts';
 import type { JavaPacketDefinition, JavaPayload } from '../src/java/packet/JavaPacket.ts';
-import { decodeJavaPacket, encodeJavaPacket, readJavaPacketId, javaPacketId } from '../src/java/packet/JavaPacket.ts';
+import {
+    decodeJavaPacket,
+    encodeJavaPacket,
+    readJavaPacketId,
+    javaPacketId,
+    javaPacketIdIn
+} from '../src/java/packet/JavaPacket.ts';
 import type { JavaProtocol } from '../src/java/versions/javaRelease.ts';
-import { LoginAcknowledged, LoginStart, LoginSuccess, SetCompression } from '../src/java/packet/login.ts';
+import { NEWEST_JAVA_RELEASE } from '../src/java/versions/javaReleases.ts';
+import {
+    JavaConnectionOption,
+    LoginAcknowledged,
+    LoginStart,
+    LoginSuccess,
+    SetCompression,
+    SetupCompression
+} from '../src/java/packet/login.ts';
 import type { JavaConfiguration } from '../src/java/versions/javaConfiguration.ts';
 import { compressFrame, decompressFrame } from '../src/java/wire/compression.ts';
 import { framed, JavaFrameReader } from '../src/java/wire/frames.ts';
@@ -64,7 +78,9 @@ if (!existsSync(join(versionDir, 'packets.ts'))) {
 // Modules this repository generates, loaded by path because the release is chosen at run time.
 const { PACKETS } = await import(pathToFileURL(join(versionDir, 'packets.ts')).href);
 const { RELEASE } = await import(pathToFileURL(join(versionDir, 'release.ts')).href);
-const RELEASE_PROTOCOL: JavaProtocol = { ...RELEASE, packets: PACKETS };
+// The release's own tables need the capture this writes, and the configuration phase's packets name
+// no static registry entry, so the newest release's tables stand in.
+const RELEASE_PROTOCOL: JavaProtocol = { ...RELEASE, packets: PACKETS, tables: NEWEST_JAVA_RELEASE.tables };
 const java = jdkBinaryPath(findJdkHome({ minimumMajor: jdk }), 'java');
 
 /** A port nothing listens on, for the vanilla server to take. */
@@ -153,9 +169,19 @@ async function captureConfiguration(port: number): Promise<JavaConfiguration> {
         intent: ClientIntent.Login
     });
     send(LoginStart, { name: 'Capture', profileId: '00000000-0000-0000-0000-000000000000' });
-    compression = (await expect(SetCompression)).threshold;
-    await expect(LoginSuccess);
-    send(LoginAcknowledged, {});
+    if (javaPacketIdIn(RELEASE_PROTOCOL, SetupCompression) === undefined) {
+        // Until 26.4, `Set Compression` turns compression on at once.
+        compression = (await expect(SetCompression)).threshold;
+        await expect(LoginSuccess);
+        send(LoginAcknowledged, {});
+    } else {
+        // From 26.4, `Setup Compression` only names the threshold, and the flag in `Login Success`
+        // turns it on both ways after the client's uncompressed `Login Acknowledged`.
+        const { threshold } = await expect(SetupCompression);
+        const { options } = await expect(LoginSuccess);
+        send(LoginAcknowledged, {});
+        if ((options & JavaConnectionOption.Compression) !== 0) compression = threshold;
+    }
 
     const capture: JavaConfiguration = { features: [], knownPacks: [], registries: [], tags: [] };
     for (;;) {

@@ -12,7 +12,9 @@ import { ProtocolWireErrors } from '@jsprismarine/errors/protocol/wire';
 
 import type { WireType } from '../../wire/fieldTypes';
 import { bool, custom, list, optional } from '../../wire/fieldTypes';
-import { CONFIGURATION, DATA_COMPONENT_TYPES } from '../versions/newest';
+import { JavaRegistry } from '../versions/javaRegistry';
+import type { JavaTables } from '../versions/javaTables';
+import { javaTables } from '../versions/javaTables';
 import type { JavaText } from '../wire/javaTypes';
 import { float, int, javaString, textComponent, varInt } from '../wire/javaTypes';
 import type { JavaConsumable, JavaEquippable, JavaTool } from './itemBehavior';
@@ -113,12 +115,26 @@ export interface JavaItemStack {
 /** `Identifier`: a namespaced id as a string. */
 const identifier = javaString(32_767);
 
-/** A registry the server sent in configuration, whose entries a holder names by index. */
-export const configuredRegistry = (name: string): readonly string[] =>
-    CONFIGURATION.registries.find(({ registry: id }) => id === name)?.entries ?? [];
+/** Each release's configured registries, read once per release. */
+const configured = new WeakMap<JavaTables, Map<string, JavaRegistry>>();
 
-const ENCHANTMENTS = configuredRegistry('minecraft:enchantment');
-const ENCHANTMENT_IDS = new Map(ENCHANTMENTS.map((name, id) => [name, id]));
+/**
+ * A registry the server sent in configuration, whose entries a holder names by index, as the
+ * release being encoded or decoded has it.
+ * @param name - The registry, such as `minecraft:enchantment`.
+ * @returns Its entries by index; none for a registry the configuration lacks.
+ */
+export const configuredRegistry = (name: string): JavaRegistry => {
+    const tables = javaTables();
+    let registries = configured.get(tables);
+    if (registries === undefined) configured.set(tables, (registries = new Map()));
+    let registry = registries.get(name);
+    if (registry === undefined) {
+        const entries = tables.CONFIGURATION.registries.find(({ registry: id }) => id === name)?.entries ?? [];
+        registries.set(name, (registry = new JavaRegistry(entries)));
+    }
+    return registry;
+};
 
 /**
  * `ItemEnchantments`: a VarInt count, then each enchantment's registry index and its level.
@@ -130,7 +146,7 @@ const enchantments = custom<Readonly<Record<string, number>>>(
         const entries = Object.entries(levels);
         varInt.write(s, entries.length);
         for (const [name, level] of entries) {
-            const id = ENCHANTMENT_IDS.get(name);
+            const id = configuredRegistry('minecraft:enchantment').idOf(name);
             if (id === undefined)
                 throw new ProtocolWireErrors.JavaRegistryEntryUnknown({
                     registry: 'minecraft:enchantment',
@@ -144,7 +160,7 @@ const enchantments = custom<Readonly<Record<string, number>>>(
         const levels: Record<string, number> = {};
         for (let count = varInt.read(s); count > 0; count--) {
             const id = varInt.read(s);
-            const name = ENCHANTMENTS[id];
+            const name = configuredRegistry('minecraft:enchantment').nameOf(id);
             if (name === undefined)
                 throw new ProtocolWireErrors.JavaRegistryEntryUnknown({
                     registry: 'minecraft:enchantment',
@@ -202,9 +218,6 @@ const food = custom<JavaFood>(
     (s) => ({ nutrition: varInt.read(s), saturation: float.read(s), canAlwaysEat: bool.read(s) })
 );
 
-const BANNER_PATTERNS = configuredRegistry('minecraft:banner_pattern');
-const BANNER_PATTERN_IDS = new Map(BANNER_PATTERNS.map((name, id) => [name, id]));
-
 /**
  * `BannerPatternLayers`: a VarInt count, then each layer's pattern as a registry holder, its
  * registry index plus one, and its dye by `DyeColor` id. An inline pattern, holder 0, which only a
@@ -217,7 +230,7 @@ const bannerPatterns = custom<readonly JavaBannerLayer[]>(
     (s, layers) => {
         varInt.write(s, layers.length);
         for (const { pattern, color } of layers) {
-            const id = BANNER_PATTERN_IDS.get(pattern);
+            const id = configuredRegistry('minecraft:banner_pattern').idOf(pattern);
             if (id === undefined)
                 throw new ProtocolWireErrors.JavaRegistryEntryUnknown({
                     registry: 'minecraft:banner_pattern',
@@ -230,7 +243,7 @@ const bannerPatterns = custom<readonly JavaBannerLayer[]>(
     (s) =>
         Array.from({ length: varInt.read(s) }, () => {
             const holder = varInt.read(s);
-            const pattern = BANNER_PATTERNS[holder - 1];
+            const pattern = configuredRegistry('minecraft:banner_pattern').nameOf(holder - 1);
             if (pattern === undefined)
                 throw new ProtocolWireErrors.JavaRegistryEntryUnknown({
                     registry: 'minecraft:banner_pattern',
@@ -331,7 +344,7 @@ const isComponentType = (name: string): name is JavaItemComponentType => Object.
 
 /** A component type's network id. */
 const componentId = (name: string): number => {
-    const id = DATA_COMPONENT_TYPES.idOf(name);
+    const id = javaTables().DATA_COMPONENT_TYPES.idOf(name);
     if (id === undefined)
         throw new ProtocolWireErrors.JavaRegistryEntryUnknown({
             registry: 'minecraft:data_component_type',
@@ -342,7 +355,7 @@ const componentId = (name: string): number => {
 
 /** The component type a network id names, when this module reads it. */
 const componentType = (id: number): JavaItemComponentType => {
-    const name = DATA_COMPONENT_TYPES.nameOf(id) ?? `#${id}`;
+    const name = javaTables().DATA_COMPONENT_TYPES.nameOf(id) ?? `#${id}`;
     if (!isComponentType(name)) throw new ProtocolWireErrors.JavaItemComponentUnread({ component: name });
     return name;
 };
@@ -440,7 +453,7 @@ const readPatch = (
     const removed: string[] = [];
     for (let i = 0; i < removedCount; i++) {
         const id = varInt.read(s);
-        removed.push(DATA_COMPONENT_TYPES.nameOf(id) ?? `#${id}`);
+        removed.push(javaTables().DATA_COMPONENT_TYPES.nameOf(id) ?? `#${id}`);
     }
     // Each value was read through its own type's codec, so the record holds each type's value.
     return stackOf(item, count, components as JavaItemComponents, removed);
@@ -502,7 +515,7 @@ export const untrustedItemStack: WireType<JavaItemStack | null> = custom<JavaIte
     (s) =>
         readStack(s, (input, id, components) => {
             const bytes = input.read(varInt.read(input));
-            const name = DATA_COMPONENT_TYPES.nameOf(id);
+            const name = javaTables().DATA_COMPONENT_TYPES.nameOf(id);
             if (name === undefined || !isComponentType(name)) return;
             try {
                 components[name] = CODECS[name].read(new BinaryStream(bytes));

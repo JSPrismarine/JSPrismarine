@@ -6,8 +6,15 @@ import { varInt } from '../wire/javaTypes';
 import { ClientIntent, Intention } from './handshake';
 import { RegistryData } from './configuration';
 import type { JavaPacketDefinition } from './JavaPacket';
-import { defineJavaPacket, decodeJavaPacket, encodeJavaPacket, readJavaPacketId, javaPacketId } from './JavaPacket';
-import { NEWEST_JAVA_RELEASE } from '../versions/javaReleases';
+import {
+    defineJavaPacket,
+    decodeJavaPacket,
+    encodeJavaPacket,
+    readJavaPacketId,
+    javaPacketId,
+    javaPacketIdIn
+} from './JavaPacket';
+import { JAVA_PREVIEW_RELEASE, NEWEST_JAVA_RELEASE } from '../versions/javaReleases';
 import {
     EncryptionRequest,
     EncryptionResponse,
@@ -64,7 +71,12 @@ describe('Java packets', () => {
         [
             EncryptionResponse.name,
             EncryptionResponse,
-            { sharedSecret: Buffer.alloc(128, 1), verifyToken: Buffer.alloc(128, 2) }
+            {
+                sharedSecret: Buffer.alloc(128, 1),
+                verifyToken: Buffer.alloc(128, 2),
+                publicKey: Buffer.alloc(0),
+                signature: Buffer.alloc(32)
+            }
         ],
         [SetCompression.name, SetCompression, { threshold: 256 }],
         [
@@ -74,7 +86,8 @@ describe('Java packets', () => {
                 uuid: '0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0',
                 username: 'Steve',
                 properties: [{ name: 'textures', value: 'e30=', signature: null }],
-                sessionId: '83b77f6c-6c4b-4976-b32e-1c63c8d95583'
+                sessionId: '83b77f6c-6c4b-4976-b32e-1c63c8d95583',
+                options: 0
             }
         ],
         [LoginAcknowledged.name, LoginAcknowledged, {}]
@@ -122,8 +135,9 @@ describe('packet ids', () => {
                 (value): value is JavaPacketDefinition => typeof value === 'object' && value !== null && 'key' in value
             )
         )
-    )('name a packet of the newest release: $name', (definition) => {
-        expect(() => javaPacketId(NEWEST_JAVA_RELEASE, definition)).not.toThrow();
+    )('name a packet of the newest release or the preview: $name', (definition) => {
+        const releases = [NEWEST_JAVA_RELEASE, JAVA_PREVIEW_RELEASE].filter((release) => release !== undefined);
+        expect(releases.some((release) => javaPacketIdIn(release, definition) !== undefined)).toBe(true);
     });
 });
 

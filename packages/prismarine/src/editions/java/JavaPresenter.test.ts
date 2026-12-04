@@ -1929,7 +1929,9 @@ describe('the world state', () => {
 
         await java.transfer('play.example.org', 25_565);
 
-        expect(sent).toEqual([{ name: 'Transfer (play)', value: { host: 'play.example.org', port: 25_565 } }]);
+        expect(sent).toEqual([
+            { name: 'Transfer (play)', value: { host: 'play.example.org', port: 25_565, properties: [] } }
+        ]);
     });
 });
 

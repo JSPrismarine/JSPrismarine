@@ -695,14 +695,18 @@ describe('the services packets', () => {
     });
 
     it('writes a transfer as the host, then the port as a VarInt', () => {
-        expect(bodyOf(PlayTransfer, { host: 'a.b', port: 25_565 })).toEqual([
+        expect(bodyOf(PlayTransfer, { host: 'a.b', port: 25_565, properties: [] })).toEqual([
             3,
             ...Buffer.from('a.b'),
             0xdd,
             0xc7,
             0x01
         ]);
-        expect(roundTrip(PlayTransfer, { host: 'a.b', port: 25_565 })).toEqual({ host: 'a.b', port: 25_565 });
+        expect(roundTrip(PlayTransfer, { host: 'a.b', port: 25_565, properties: [] })).toEqual({
+            host: 'a.b',
+            port: 25_565,
+            properties: []
+        });
     });
 
     it('writes the server data as the description, then whether an icon follows', () => {

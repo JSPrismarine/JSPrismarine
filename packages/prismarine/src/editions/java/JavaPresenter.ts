@@ -2786,6 +2786,6 @@ export class JavaPresenter implements SessionPresenter {
 
     /** Sends `Transfer (play)`. */
     public async transfer(host: string, port: number): Promise<void> {
-        this.send(PlayTransfer, { host, port });
+        this.send(PlayTransfer, { host, port, properties: [] });
     }
 }
