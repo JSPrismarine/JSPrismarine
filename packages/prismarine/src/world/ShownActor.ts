@@ -20,14 +20,13 @@ import type { ShownEntityState, ShownEquipment, ShownStack } from '../player/pre
 import type { ViewableEquipment } from '../entity/predicateView';
 import type { StatusEffect } from '../entity/StatusEffect';
 
-/** How far clients follow a store entity, in chunks, which is the legacy entities' default. */
-export const ACTOR_TRACKING_RANGE_CHUNKS = 8;
-
 /**
- * How far clients follow a dropped stack, in chunks: less far than anything else, as in vanilla,
- * because stacks are the most numerous entity in any world and the least worth seeing at a distance.
+ * How far clients follow an entity of a type Java does not have, such as one of Bedrock's own, in
+ * chunks. A type Java has is followed as far as Java's `EntityType.clientTrackingRange` says.
+ *
+ * @javaSee EntityType.clientTrackingRange()I
  */
-export const ITEM_TRACKING_RANGE_CHUNKS = 6;
+export const ACTOR_TRACKING_RANGE_CHUNKS = 8;
 
 /** One actor as the network layer shows it. */
 export interface ShownActor {

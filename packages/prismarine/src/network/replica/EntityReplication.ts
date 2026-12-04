@@ -49,9 +49,8 @@ import { restoredItem } from '../../inventory/persistence';
 import { itemOfSlotValue } from '../../inventory/slotLog';
 import type { EntityId } from '../../world/changelog/ChangeEntry';
 import type { SealedTick } from '../../world/changelog/ChangeLog';
-import { ACTOR_TRACKING_RANGE_CHUNKS, ITEM_TRACKING_RANGE_CHUNKS } from '../../world/ShownActor';
+import { ACTOR_TRACKING_RANGE_CHUNKS } from '../../world/ShownActor';
 import type { ShownEntity, ShownFirework } from '../../world/ShownActor';
-import { PLAYER_TRACKING_RANGE_CHUNKS } from '../../world/ShownPlayer';
 import { sameSyncedProperties } from '../../editions/bedrock/actorProperties';
 import { encodePacketBatchBySize } from '../encodePacketBatch';
 import type { EncodedPacketBatch } from '../encodePacketBatch';
@@ -72,8 +71,8 @@ import { optionalNumberField } from '../../entity/data/entityFields';
 /** The item a firework rocket in flight was, as Bedrock names it. */
 const ROCKET_ITEM = 'minecraft:firework_rocket';
 /**
- * How far a player has to move before the movement is worth putting on the wire, in blocks, along
- * any one axis. Other entities use Java's {@link SYNC_DISTANCE_SQUARED}.
+ * How far an entity of a type Java does not have has to move before the movement is worth putting
+ * on the wire, in blocks, along any one axis. Java's types use {@link SYNC_DISTANCE_SQUARED}.
  */
 const MOVEMENT_EPSILON = 1e-4;
 
@@ -89,7 +88,15 @@ const SYNC_DISTANCE_SQUARED = 7.62939453125e-6;
  * The fields that move an entity, which a move is sent for and nothing else reads. A player's head
  * turns apart from its body, so a tick that writes only the head yaw still sends a move.
  */
-const POSE_FIELDS: ReadonlySet<string> = new Set(['position', 'yaw', 'headYaw', 'pitch', 'teleports', HEAD_YAW_FIELD]);
+const POSE_FIELDS: ReadonlySet<string> = new Set([
+    'position',
+    'yaw',
+    'headYaw',
+    'pitch',
+    'teleports',
+    'condition:on_ground',
+    HEAD_YAW_FIELD
+]);
 
 /** The fields no metadata, property or health of an entity reads, so a tick writing only these is not projected. */
 const UNSHOWN_FIELDS: ReadonlySet<string> = new Set([
@@ -125,6 +132,8 @@ type Shown = {
     projection: ActorMetadataProjection;
     properties: SyncedProperties;
     pose: ShownPose;
+    /** Whether its viewers were last told it stands on something, which a move carries. */
+    onGround: boolean;
     /** A player's head yaw as its viewers were last sent it; undefined for any other entity. */
     headYaw: number | undefined;
     health: ShownHealth | undefined;
@@ -154,17 +163,22 @@ type SyncInterval = number | null | undefined;
 
 /**
  * How often an entity's viewers are sent its movement: Java's `EntityType.updateInterval` for its
- * type, so a mob that walks or looks about every tick is synced every third.
- *
- * A player is synced every tick. Java syncs players every second tick, but a player's own client
- * moves it and the server relays what it reports, which still waits on #4150. A type Java does not
- * have, such as one of Bedrock's own, is synced every tick too.
+ * type, so a mob that walks or looks about every tick is synced every third, and a player every
+ * second. A type Java does not have, such as one of Bedrock's own, is synced every tick.
  *
  * @javaSee ChunkMap.addEntity
  * @javaSee EntityType.updateInterval()I
  */
-const syncIntervalOf = (kind: ShownKind, identifier: string): SyncInterval =>
-    kind === 'player' ? undefined : java_entity_tracking[identifier]?.updateInterval;
+const syncIntervalOf = (identifier: string): SyncInterval => java_entity_tracking[identifier]?.updateInterval;
+
+/**
+ * How far, in chunks, clients follow an entity of a type: Java's `EntityType.clientTrackingRange`,
+ * or {@link ACTOR_TRACKING_RANGE_CHUNKS} for a type Java does not have.
+ *
+ * @javaSee EntityType.clientTrackingRange()I
+ */
+const trackingRangeOf = (identifier: string): number =>
+    java_entity_tracking[identifier]?.clientTrackingRange ?? ACTOR_TRACKING_RANGE_CHUNKS;
 
 /** The state a presenter of another edition shows, from the shown metadata, the villager data and the paddles. */
 const shownStateOf = (shown: Pick<Shown, 'metadata' | 'villager' | 'paddles'>): ShownEntityState => ({
@@ -231,6 +245,8 @@ export class EntityReplication {
     private readonly needingSync = new Set<EntityId>();
     /** The entities that moved since their viewers were last sent a move, waiting for their next sync. */
     private readonly unsentPoses = new Set<EntityId>();
+    /** The entities {@link EntityReplication.requestPose} named since the last flush. */
+    private readonly requestedPoses = new Set<EntityId>();
 
     public constructor(
         public readonly replica: EntityReplica,
@@ -292,6 +308,10 @@ export class EntityReplication {
         }
         this.sights.clear();
 
+        // A requested pose waits on its sync like any other move, whether or not the tick wrote it.
+        for (const entity of this.requestedPoses) this.unsentPoses.add(entity);
+        this.requestedPoses.clear();
+
         const written = new Set([...fields.keys(), ...slots.keys()]);
         // A holder that came or went changes the leash every entity it holds shows.
         if (memberships.length > 0) for (const entity of this.replica.leashed()) written.add(entity);
@@ -320,6 +340,21 @@ export class EntityReplication {
         this.flushedTick = this.tick;
         this.needingSync.clear();
         return allSent(sends);
+    }
+
+    /**
+     * Has an entity's movement go out at its next sync, from where the replica then holds it,
+     * rather than at once. For a caller that announces a move of an entity this replicates, such
+     * as a player's client reporting where it walked.
+     *
+     * @param entity - The entity that moved.
+     * @returns Whether this replicates the entity and took the move; when false, the caller sends
+     *   the move itself.
+     */
+    public requestPose(entity: EntityId): boolean {
+        if (!this.shown.has(entity)) return false;
+        this.requestedPoses.add(entity);
+        return true;
     }
 
     /**
@@ -644,12 +679,14 @@ export class EntityReplication {
             (before !== undefined && after !== undefined && rotationByteOf(before) === rotationByteOf(after));
         const still =
             stayed &&
+            shown.onGround === view.onGround &&
             sameAngle(bedrockYawOf(view.identifier, last.yaw), bedrockYawOf(view.identifier, pose.yaw)) &&
             sameAngle(last.headYaw, pose.headYaw) &&
             sameAngle(last.pitch, pose.pitch) &&
             sameAngle(shown.headYaw, player?.headYaw);
         if (still) return;
         shown.pose = pose;
+        shown.onGround = view.onGround;
         shown.headYaw = player?.headYaw;
 
         const packet = new MoveActorAbsolutePacket();
@@ -715,6 +752,23 @@ export class EntityReplication {
         };
     }
 
+    /**
+     * How far clients follow an entity: the range of its type, or of anything riding it, directly
+     * or not, whichever is furthest, as Java's `TrackedEntity.getEffectiveRange` reads it. A boat
+     * a player sits in is followed as far as the player is.
+     *
+     * @javaSee ChunkMap$TrackedEntity.getEffectiveRange
+     */
+    private trackingRange(entity: EntityId, identifier: string, seen = new Set<EntityId>()): number {
+        seen.add(entity);
+        let range = trackingRangeOf(identifier);
+        for (const rider of this.replica.ridersOf(entity)) {
+            const held = seen.has(rider) ? undefined : this.replica.held(rider);
+            if (held !== undefined) range = Math.max(range, this.trackingRange(rider, held.identifier, seen));
+        }
+        return range;
+    }
+
     /** What an entity's viewers are sent when they first see it, built from the replica. */
     private firstShown(held: HeldEntity): Shown | undefined {
         const kind = this.replica.kindOf(held);
@@ -732,6 +786,7 @@ export class EntityReplication {
             projection,
             properties: view.properties,
             pose: view.pose,
+            onGround: view.onGround,
             headYaw: player?.headYaw,
             health: view.health,
             equipment: kind === 'item' ? {} : this.equipmentOf(held, player),
@@ -740,7 +795,7 @@ export class EntityReplication {
             vehicle: this.replica.vehicleOf(held),
             paddles: this.paddlesOf(held),
             shownSince: this.tick,
-            syncInterval: syncIntervalOf(kind, held.identifier)
+            syncInterval: syncIntervalOf(held.identifier)
         };
         applyActorMetadataProjection(shown, projection);
         if (player !== undefined) this.showMetadata(shown, view, player);
@@ -769,12 +824,7 @@ export class EntityReplication {
         const pose = view?.pose ?? { x: 0, y: 0, z: 0 };
         const position: Point3 =
             kind === 'player' ? new Vector3(pose.x, pose.y + EYE_HEIGHT, pose.z) : new Vector3(pose.x, pose.y, pose.z);
-        const range =
-            kind === 'player'
-                ? PLAYER_TRACKING_RANGE_CHUNKS
-                : kind === 'item'
-                  ? ITEM_TRACKING_RANGE_CHUNKS
-                  : ACTOR_TRACKING_RANGE_CHUNKS;
+        const range = this.trackingRange(entity, held.identifier);
         return {
             getRuntimeId: () => entity,
             getPosition: () => position,

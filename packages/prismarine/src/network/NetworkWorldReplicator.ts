@@ -1371,8 +1371,14 @@ export class NetworkWorldReplicator implements WorldChangeSink {
         );
     }
 
-    /** @inheritdoc */
+    /**
+     * {@inheritDoc WorldChangeSink.entityMoved}
+     *
+     * A move of an entity the entity replication shows goes out at the entity's next sync, as its
+     * own writes do, and a teleport at once.
+     */
     public entityMoved(entity: ShownActor, teleport = false): void {
+        if (!teleport && this.entities.requestPose(entity.getRuntimeId())) return;
         this.queueMove(movePacketFor(entity, teleport));
     }
 
