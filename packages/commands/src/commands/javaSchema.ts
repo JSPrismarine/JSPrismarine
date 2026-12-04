@@ -46,7 +46,7 @@ import {
     timeArgument
 } from '../argumentTypes';
 import type { BedrockParameterShape } from '../parameterTypes';
-import type { CommandSource, Rotation, Vector3 } from '../host';
+import type { CommandSource, EntityAnchor, EntityRef, LookTarget, Rotation, Vector3 } from '../host';
 import { gameRule } from '../gamerules';
 import { describeJavaParser } from '../javaParsers';
 import {
@@ -652,6 +652,41 @@ const faceRotation = (origin: Vector3, destination: Vector3): Rotation => {
     return { yaw: (Math.atan2(-x, z) * 180) / Math.PI, pitch: (-Math.atan2(y, horizontal) * 180) / Math.PI };
 };
 
+/** How far a standing player's eyes are above its feet, the one eye height a command knows here. */
+const PLAYER_EYE_HEIGHT = 1.62;
+
+/**
+ * A point of an entity: its feet, or its eyes, which only a player's are known for here.
+ * @javaSee EntityAnchorArgument$Anchor.apply(Lnet/minecraft/world/entity/Entity;)Lnet/minecraft/world/phys/Vec3;
+ */
+const anchoredAt = (feet: Vector3, entity: EntityRef, anchor: EntityAnchor): Vector3 => ({
+    ...feet,
+    y: feet.y + (anchor === 'eyes' && entity.isPlayer ? PLAYER_EYE_HEIGHT : 0)
+});
+
+/**
+ * Teleports each target to `position`, turned from the command's anchor to face `facing`, and
+ * hands the host the look so a client can be turned to face it.
+ * @javaSee TeleportCommand.performTeleport
+ */
+const teleportFacing = (
+    current: CommandSource,
+    targets: readonly EntityRef[],
+    position: Vector3,
+    facing: LookTarget
+): number => {
+    const moved = targets.filter((entity) =>
+        current.host.entities.teleport(
+            entity,
+            position,
+            faceRotation(anchoredAt(position, entity, facing.from), facing.position),
+            current.dimension,
+            facing
+        )
+    ).length;
+    return report(current, moved, `Teleported ${moved} entities`);
+};
+
 const teleportExecutor = (path: readonly JavaPathPart[]): CommandExecutor | undefined => {
     const route = path.map((part) => `${part.kind}:${part.name}`);
 
@@ -719,30 +754,27 @@ const teleportExecutor = (path: readonly JavaPathPart[]): CommandExecutor | unde
             const current = source(context);
             const position = resolvePosition(value<CoordinateTriple>(context, 'location'), current);
             const facing = resolvePosition(value<CoordinateTriple>(context, 'facingLocation'), current);
-            const rotation = faceRotation(position, facing);
-            const moved = select(current, value(context, 'targets')).filter((entity) =>
-                current.host.entities.teleport(entity, position, rotation, current.dimension)
-            ).length;
-            return report(current, moved, `Teleported ${moved} entities`);
+            return teleportFacing(current, select(current, value(context, 'targets')), position, {
+                position: facing,
+                from: current.anchor
+            });
         });
     }
 
-    if (
-        route.join(' ') ===
-        'argument:targets argument:location literal:facing literal:entity argument:facingEntity argument:facingAnchor'
-    ) {
+    // Java's `facing entity <facingEntity>` aims at the feet; `<facingAnchor>` names the point.
+    const facingEntityRoute = 'argument:targets argument:location literal:facing literal:entity argument:facingEntity';
+    if (route.join(' ') === facingEntityRoute || route.join(' ') === `${facingEntityRoute} argument:facingAnchor`) {
+        const anchored = route.at(-1) === 'argument:facingAnchor';
         return command((context) => {
             const current = source(context);
             const position = resolvePosition(value<CoordinateTriple>(context, 'location'), current);
             const target = selectOne(current, value(context, 'facingEntity'));
-            const anchor = value<'eyes' | 'feet'>(context, 'facingAnchor');
-            const eyeOffset = anchor === 'eyes' && target.isPlayer ? 1.62 : 0;
-            const facing = { ...target.position, y: target.position.y + eyeOffset };
-            const rotation = faceRotation(position, facing);
-            const moved = select(current, value(context, 'targets')).filter((entity) =>
-                current.host.entities.teleport(entity, position, rotation, current.dimension)
-            ).length;
-            return report(current, moved, `Teleported ${moved} entities`);
+            const anchor = anchored ? value<EntityAnchor>(context, 'facingAnchor') : 'feet';
+            return teleportFacing(current, select(current, value(context, 'targets')), position, {
+                position: anchoredAt(target.position, target, anchor),
+                from: current.anchor,
+                entity: { ref: target, anchor }
+            });
         });
     }
 

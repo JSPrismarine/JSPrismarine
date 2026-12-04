@@ -31,6 +31,19 @@ export interface Rotation {
 /** Which point of an entity a command measures from. */
 export type EntityAnchor = 'eyes' | 'feet';
 
+/**
+ * What `/teleport ... facing` turns a teleported entity toward, as Java's `LookAt` carries it:
+ * the point, the anchor the entity looks from, and the entity faced, when it faces one.
+ */
+export interface LookTarget {
+    /** The point it faces. */
+    readonly position: Vector3;
+    /** The point of the teleported entity it looks from, which is the command's anchor. */
+    readonly from: EntityAnchor;
+    /** The entity it faces and the point of it aimed at; left out when it faces a position. */
+    readonly entity?: { readonly ref: EntityRef; readonly anchor: EntityAnchor };
+}
+
 /** What a command needs to know about an entity it has selected. */
 export interface EntityRef {
     /** A stable id the host can resolve back to its own entity object. */
@@ -172,7 +185,13 @@ export interface EntityCommandHost {
      * what Java does for a bare `/damage`, whoever ran the command.
      */
     damage(entity: EntityRef, amount: number, damageType: string, origin?: DamageOrigin): boolean;
-    teleport(entity: EntityRef, position: Vector3, rotation: Rotation, dimension: string): boolean;
+    /**
+     * Moves an entity, turned to `rotation`.
+     * @param facing - What `/teleport ... facing` turned it toward, for a host that tells a
+     *   player's client to face it too.
+     * @javaSee LookAt$LookAtEntity.perform
+     */
+    teleport(entity: EntityRef, position: Vector3, rotation: Rotation, dimension: string, facing?: LookTarget): boolean;
     /** Mounts `rider` on `vehicle`, or dismounts it when `vehicle` is undefined. */
     ride(rider: EntityRef, vehicle: EntityRef | undefined): boolean;
     setGameMode(player: EntityRef, gameMode: string): boolean;
