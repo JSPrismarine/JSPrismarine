@@ -21,6 +21,7 @@ import { exchangeDifferences, runExchange } from '@jsprismarine/client/exchanges
 import { EXCHANGE_SCENARIOS, EXCHANGE_SETUP } from '@jsprismarine/client/exchanges/scenarios';
 import { startLoopbackServer } from '@jsprismarine/client/testing/loopbackServer';
 import { resolveProtocolPolicy } from '@jsprismarine/prismarine/network/codec/ProtocolPolicy';
+import type { PlayerAuthInputData } from '@jsprismarine/protocol/bedrock/wire/structures/PlayerAuthInput';
 import { beforeAll, it } from 'vitest';
 
 import type { BehaviorScenario } from './behaviorScenarios.ts';
@@ -79,9 +80,10 @@ const replayAt = async (protocol: number): Promise<Replayed[]> => {
     try {
         for (const line of EXCHANGE_SETUP) await jsp.command(line);
         const player = await jsp.join('ExchangeCapture', protocol);
+        let held: readonly PlayerAuthInputData[] = [];
         const wait = async (ticks: number): Promise<void> => {
             for (let tick = 0; tick < ticks; tick++) {
-                await player.input();
+                await player.input({ held });
                 await jsp.tick();
             }
         };
@@ -91,6 +93,9 @@ const replayAt = async (protocol: number): Promise<Replayed[]> => {
             name: player.name,
             command: async (line) => void (await jsp.command(line)),
             wait,
+            hold: (inputs) => {
+                held = inputs;
+            },
             until: async (condition, what) => {
                 for (let tick = 0; !condition(); tick++) {
                     if (tick > UNTIL_TICKS)

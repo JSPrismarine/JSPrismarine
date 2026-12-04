@@ -25,10 +25,12 @@ import {
     TransactionType
 } from '@jsprismarine/protocol';
 import { Metadata } from '@jsprismarine/protocol/bedrock/wire/structures/Metadata';
+import { PlayerAuthInputData } from '@jsprismarine/protocol/bedrock/wire/structures/PlayerAuthInput';
 import ContainerClosePacket from '@jsprismarine/protocol/bedrock/packet/ContainerClosePacket';
 import InteractPacket, { InteractAction } from '@jsprismarine/protocol/bedrock/packet/InteractPacket';
 import InventoryTransactionPacket from '@jsprismarine/protocol/bedrock/packet/InventoryTransactionPacket';
 import LevelSoundEventPacket from '@jsprismarine/protocol/bedrock/packet/LevelSoundEventPacket';
+import SetActorLinkPacket from '@jsprismarine/protocol/bedrock/packet/SetActorLinkPacket';
 import PlayerToggleCrafterSlotRequestPacket from '@jsprismarine/protocol/bedrock/packet/PlayerToggleCrafterSlotRequestPacket';
 import ItemStackRequestPacket from '@jsprismarine/protocol/bedrock/packet/ItemStackRequestPacket';
 import ItemStackResponsePacket from '@jsprismarine/protocol/bedrock/packet/ItemStackResponsePacket';
@@ -1672,6 +1674,82 @@ const rideBoat: ExchangeScenario = {
     }
 };
 
+/** The actor data a boat's paddles turn by, one for each side. */
+const ROW_FIELDS = [`metadata.${ActorDataID.ROW_TIME_LEFT}`, `metadata.${ActorDataID.ROW_TIME_RIGHT}`] as const;
+
+/** What the boat and its rider last said of the paddles, by runtime id and field. */
+let rowState = new Map<bigint, Readonly<Record<string, unknown>>>();
+
+/**
+ * Keeps a `SetActorData` of the boat or its rider that changes what it says of a paddle, and an
+ * `Animate` of either.
+ */
+const keepsRow = (exchanged: ExchangedPacket, payload: unknown): boolean => {
+    if (!concernsRide(payload)) return false;
+    if (exchanged.name !== 'SetActorDataPacket') return true;
+    const runtimeId = BigInt(Reflect.get(Object(payload), 'runtimeEntityId'));
+    const before = rowState.get(runtimeId) ?? {};
+    const changed = Object.entries(exchanged.fields).filter(
+        ([field, value]) => value !== undefined && JSON.stringify(value) !== JSON.stringify(before[field])
+    );
+    if (changed.length === 0) return false;
+    rowState.set(runtimeId, { ...before, ...Object.fromEntries(changed) });
+    return true;
+};
+
+/** How long a rowing scenario holds each paddle, in ticks. */
+const ROW_TICKS = 10;
+
+/**
+ * A player gets into an oak boat on the ground, rows with the left paddle, then with both, lets
+ * go and gets out. The recording starts once it sits, so it holds what the paddles change.
+ * Bedrock Dedicated Server sends the rower nothing for it: no paddle times on the boat or the
+ * rider, and no row animation, since the rower's own client turns its paddles. What a player
+ * watching the boat is sent needs a second client, which an exchange does not have.
+ * @bdsSee row-boat
+ */
+const rowBoat: ExchangeScenario = {
+    id: 'row-boat',
+    description: 'A player in an oak boat rows with the left paddle, then both, then lets go.',
+    subjects: { SetActorDataPacket: ROW_FIELDS, AnimatePacket: ['action', 'data'] },
+    keeps: keepsRow,
+    settleTicks: 10,
+    run: async (driver) => {
+        const at = inFront(driver);
+        await support(driver, at);
+        const boat = await summonVehicle(driver, 'minecraft:boat', at);
+        const rider = driver.client.getStartGame()?.runtimeEntityId ?? 0n;
+        ridden = { vehicle: boat, rider };
+        rowState = new Map();
+        // Watched apart from the recording, which starts only once the player sits.
+        let seated = false;
+        const watchLinks = ({ packet }: DecodedPacket): void => {
+            if (packet instanceof SetActorLinkPacket) seated = packet.link.type !== UNLINKED;
+        };
+        driver.client.on('packet', watchLinks);
+        try {
+            await driver.wait(10);
+            await clickActor(driver, boat);
+            await driver.until(() => seated, 'the player never sat down');
+            await driver.wait(10);
+            driver.record();
+            driver.hold([PlayerAuthInputData.PADDLING_LEFT]);
+            await driver.wait(ROW_TICKS);
+            driver.hold([PlayerAuthInputData.PADDLING_LEFT, PlayerAuthInputData.PADDLING_RIGHT]);
+            await driver.wait(ROW_TICKS);
+            driver.hold([]);
+            await driver.wait(ROW_TICKS);
+            await leaveVehicle(driver, boat);
+            await driver.until(() => !seated, 'the player never got off');
+        } finally {
+            driver.hold([]);
+            driver.client.off('packet', watchLinks);
+        }
+        await driver.command('kill @e[type=boat]');
+        await driver.command('kill @e[type=item]');
+    }
+};
+
 /** A player gets into a minecart on a rail in front of it, sits a second and gets out. */
 const rideMinecart: ExchangeScenario = {
     id: 'ride-minecart',
@@ -1806,6 +1884,7 @@ export const EXCHANGE_SCENARIOS: readonly ExchangeScenario[] = [
     speedAndSlowness,
     launchFirework,
     rideBoat,
+    rowBoat,
     rideMinecart,
     ridePig,
     placeBoatOnWater,

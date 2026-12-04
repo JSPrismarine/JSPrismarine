@@ -9,6 +9,7 @@ import { CommandRequestPacket, TextPacket, TextPacketType } from '@jsprismarine/
 import CommandOriginData from '@jsprismarine/protocol/bedrock/wire/structures/CommandOriginData';
 import CommandOriginType from '@jsprismarine/protocol/bedrock/wire/structures/CommandOriginType';
 import UUID from '@jsprismarine/protocol/bedrock/wire/structures/UUID';
+import type { PlayerAuthInputData } from '@jsprismarine/protocol/bedrock/wire/structures/PlayerAuthInput';
 import { createHash } from 'node:crypto';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -82,6 +83,8 @@ export interface PlayerInput {
     readonly position?: WorldPosition;
     readonly yaw?: number;
     readonly pitch?: number;
+    /** The inputs the player holds down, such as a boat's paddles. */
+    readonly held?: readonly PlayerAuthInputData[];
 }
 
 /** One client joined to a {@link LoopbackServer}, and the server's session for it. */
@@ -273,7 +276,7 @@ export const startLoopbackServer = async (options: LoopbackServerOptions): Promi
             world,
             name: displayName,
             session,
-            input: async ({ position, yaw = 0, pitch = 0 }: PlayerInput = {}) => {
+            input: async ({ position, yaw = 0, pitch = 0, held = [] }: PlayerInput = {}) => {
                 const at = position ?? world.getPosition();
                 if (at === undefined) throw new Error(`${displayName} has no position to report`);
                 world.setPosition(at);
@@ -285,7 +288,7 @@ export const startLoopbackServer = async (options: LoopbackServerOptions): Promi
                     .send(
                         playerAuthInput(
                             { position: at, pitch, yaw, headYaw: yaw },
-                            { tick: inputTick, handledTeleport }
+                            { tick: inputTick, handledTeleport, held }
                         )
                     );
             },

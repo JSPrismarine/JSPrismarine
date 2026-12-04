@@ -12,6 +12,7 @@ import { ClientErrors } from '@jsprismarine/errors/client';
 import type NetworkPacket from '@jsprismarine/protocol/NetworkPacket';
 import { ActorDataID } from '@jsprismarine/minecraft/ActorDataID';
 import { Metadata } from '@jsprismarine/protocol/bedrock/wire/structures/Metadata';
+import type { PlayerAuthInputData } from '@jsprismarine/protocol/bedrock/wire/structures/PlayerAuthInput';
 
 import type Client from '../Client';
 import type ClientWorld from '../ClientWorld';
@@ -29,6 +30,11 @@ export interface ExchangeDriver {
     command(line: string): Promise<void>;
     /** Lets `ticks` server ticks pass, reporting the client's input each one, as a client does. */
     wait(ticks: number): Promise<void>;
+    /**
+     * Holds `inputs` down in every input from now until the next call, as a player holds a boat's
+     * paddles; an empty list lets go of them all.
+     */
+    hold(inputs: readonly PlayerAuthInputData[]): void;
     /**
      * Waits a tick at a time until `condition` holds.
      * @throws Error naming `what` when it never does.
@@ -176,6 +182,7 @@ export const runExchange = async (scenario: ExchangeScenario, driver: ExchangeDr
             name: driver.name,
             command: (line) => driver.command(line),
             wait: (ticks) => driver.wait(ticks),
+            hold: (inputs) => driver.hold(inputs),
             until: (condition, what) => driver.until(condition, what),
             record: () => {
                 recording = true;
