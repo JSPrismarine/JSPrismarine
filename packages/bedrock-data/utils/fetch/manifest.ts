@@ -76,7 +76,9 @@ export interface JavaVersion extends PinnedArchive {
     /**
      * The Bedrock protocol the release's mapping and item tables map onto. Required on an entry
      * that is neither `defaultVersion` nor the preview, whose pair cannot be derived, and refused
-     * on those two, whose pair is.
+     * on the preview, which pairs with the Bedrock preview. On the default it overrides
+     * `bds.defaultProtocolVersion`: a promoted release keeps its own game drop's Bedrock protocol
+     * until the Bedrock default reaches it.
      */
     bedrockProtocol?: number;
 }
@@ -143,8 +145,9 @@ export const compareJavaReleases = (a: string, b: string): number => {
 
 /**
  * Checks the rules `sources.json` places on the `javaServer` section: the default is pinned, at
- * most one entry is a preview, a preview is newer than the default, and every other entry names a
- * pinned Bedrock protocol in `bedrockProtocol`, which the default and the preview leave out.
+ * most one entry is a preview, a preview is newer than the default, every entry but the default
+ * and the preview names a pinned Bedrock protocol in `bedrockProtocol`, the preview names none, and
+ * the default may name one in place of `bds.defaultProtocolVersion`.
  *
  * @param data - The `javaServer` section.
  * @param bds - The `bds` section, whose pinned protocols `bedrockProtocol` must name.
@@ -167,10 +170,10 @@ export const validateJavaServerData = (data: JavaServerData, bds: BdsData): void
     }
     for (const [release, version] of Object.entries(data.versions)) {
         const derived = release === data.defaultVersion || version.preview === true;
-        if (derived && version.bedrockProtocol !== undefined) {
+        if (version.preview === true && version.bedrockProtocol !== undefined) {
             throw new Error(
-                `sources.json Java ${release} sets bedrockProtocol, but the default and the preview pair ` +
-                    'with a Bedrock protocol derived from the bds section; remove it'
+                `sources.json Java ${release} sets bedrockProtocol, but the preview pairs with the ` +
+                    'Bedrock preview, or the default protocol when none is pinned; remove it'
             );
         }
         if (!derived && version.bedrockProtocol === undefined) {

@@ -139,3 +139,58 @@ export const decideJavaTracking = (manifest: PistonManifest, pinned: JavaServerD
         }))
     };
 };
+
+/** Rebuilds an object with one key renamed in place, keeping every other key's position. */
+export const renameKey = (
+    record: Record<string, unknown>,
+    from: string,
+    to: string,
+    value: unknown
+): Record<string, unknown> =>
+    Object.fromEntries(Object.entries(record).map(([key, entry]) => (key === from ? [to, value] : [key, entry])));
+
+/**
+ * The `javaServer` section after a decision, with `entry` as the pin for `decision.to`.
+ *
+ * A promotion keeps the old default pinned beside the new one until a maintainer retires it, so
+ * the old default takes the Bedrock protocol it pairs with now. The new default takes the
+ * protocol the preview it replaces paired with, the Bedrock drop Mojang shipped it in, whenever
+ * that differs from `bds.defaultProtocolVersion`: promoting a release before the Bedrock default
+ * reaches its drop would otherwise map its new identifiers onto the older palette.
+ *
+ * @param data - The `javaServer` section before the change.
+ * @param decision - What {@link decideJavaTracking} decided.
+ * @param entry - The measured pin for `decision.to`.
+ * @param pairedProtocol - The Bedrock protocol each pinned release pairs with before the change.
+ * @param bedrockDefault - `bds.defaultProtocolVersion`, which a default with no protocol of its own
+ *   pairs with.
+ */
+export const nextJavaServer = (
+    data: JavaServerData & Record<string, unknown>,
+    decision: Exclude<TrackingDecision, { action: 'none' }>,
+    entry: Record<string, unknown>,
+    pairedProtocol: (release: string) => number | undefined,
+    bedrockDefault: number
+): Record<string, unknown> => {
+    const versions: Record<string, unknown> = { ...data.versions };
+    switch (decision.action) {
+        case 'repin':
+            return { ...data, versions: renameKey(versions, decision.from, decision.to, entry) };
+        case 'start-preview':
+            return { ...data, versions: { ...versions, [decision.to]: entry } };
+        case 'promote': {
+            const kept = {
+                ...data.versions[decision.from],
+                bedrockProtocol: pairedProtocol(decision.from) ?? bedrockDefault
+            };
+            const drop = decision.preview === undefined ? undefined : pairedProtocol(decision.preview);
+            const promoted =
+                drop === undefined || drop === bedrockDefault ? entry : { ...entry, bedrockProtocol: drop };
+            const withRelease =
+                decision.preview === undefined
+                    ? { ...versions, [decision.to]: promoted }
+                    : renameKey(versions, decision.preview, decision.to, promoted);
+            return { ...data, defaultVersion: decision.to, versions: { ...withRelease, [decision.from]: kept } };
+        }
+    }
+};

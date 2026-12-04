@@ -50,8 +50,16 @@ describe('validateJavaServerData', () => {
         expect(() => validateJavaServerData(data, bds)).toThrow(/protocol 1, which the bds section does not pin/);
     });
 
-    it('refuses a Bedrock protocol on the default, whose pair is derived', () => {
-        const data: JavaServerData = { defaultVersion: '26.3', versions: { '26.3': jar({ bedrockProtocol: 2225 }) } };
+    it('refuses a Bedrock protocol on the preview, whose pair is derived', () => {
+        const data: JavaServerData = {
+            defaultVersion: '26.3',
+            versions: { '26.3': jar(), '26.4-rc-1': jar({ preview: true, bedrockProtocol: 2225 }) }
+        };
         expect(() => validateJavaServerData(data, bds)).toThrow(/sets bedrockProtocol/);
+    });
+
+    it('accepts a Bedrock protocol on the default, which keeps a promoted release on its own drop', () => {
+        const data: JavaServerData = { defaultVersion: '26.3', versions: { '26.3': jar({ bedrockProtocol: 2225 }) } };
+        expect(() => validateJavaServerData(data, bds)).not.toThrow();
     });
 });

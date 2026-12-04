@@ -65,8 +65,11 @@ export const javaPreviewRelease: string | undefined = Object.keys(pinnedJava.ver
 
 /**
  * The (Java release, Bedrock protocol) pairs the manifest implies. Mojang ships one game drop to
- * both editions, so the default Java release pairs with `bds.defaultProtocolVersion` and a Java
- * preview pairs with the Bedrock preview. A Java preview pinned before its Bedrock counterpart
+ * both editions, so the default Java release pairs with `bds.defaultProtocolVersion`, or with the
+ * `bedrockProtocol` its entry names, and a Java preview pairs with the Bedrock preview. A default
+ * names one after a promotion that beat the Bedrock default to the new drop: the release keeps the
+ * protocol it was paired with as the preview, so its new identifiers are not mapped onto an older
+ * palette. A Java preview pinned before its Bedrock counterpart
  * pairs with the default protocol, and its new identifiers show up as mapping losses until the
  * Bedrock preview is pinned. A Bedrock preview with no Java preview pairs with nothing.
  *
@@ -81,7 +84,12 @@ export const javaPreviewRelease: string | undefined = Object.keys(pinnedJava.ver
  */
 export const javaBedrockPairs = (manifest: PairedSources): JavaBedrockPair[] => {
     const { bds, javaServer } = manifest;
-    const pairs: JavaBedrockPair[] = [{ java: javaServer.defaultVersion, protocol: bds.defaultProtocolVersion }];
+    const pairs: JavaBedrockPair[] = [
+        {
+            java: javaServer.defaultVersion,
+            protocol: javaServer.versions[javaServer.defaultVersion]?.bedrockProtocol ?? bds.defaultProtocolVersion
+        }
+    ];
     const javaPreview = Object.keys(javaServer.versions).find((release) => javaServer.versions[release]?.preview);
     if (javaPreview !== undefined) {
         const bedrockPreview = Object.keys(bds.versions).find((protocol) => bds.versions[protocol]?.preview);
@@ -101,7 +109,8 @@ export const javaBedrockPairs = (manifest: PairedSources): JavaBedrockPair[] => 
  * The (Java release, Bedrock protocol) pair the mapping and item tables of one Java release are
  * generated for, as {@link javaBedrockPairs} derives it from `sources.json`: the default release with
  * the default protocol, a Java preview with the Bedrock preview or, lacking one, the default
- * protocol, and any other release with the `bedrockProtocol` its entry declares.
+ * protocol, and any other release with the `bedrockProtocol` its entry declares. The default
+ * takes its own `bedrockProtocol` too when it declares one.
  *
  * @param release - A Java release id, such as the value of `--java`. Defaults to
  * {@link javaServerCacheFolder}.

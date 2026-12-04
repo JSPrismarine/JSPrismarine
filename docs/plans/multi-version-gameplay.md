@@ -32,7 +32,7 @@ Branch `docs/multi-version-gameplay-plan`, 2026-12-02.
 | 6. A flip with nothing typed by hand | Done in this branch ([#4093](https://github.com/JSPrismarine/JSPrismarine/issues/4093)). |
 | 7. Retiring the previous default | Open. |
 | 8. Snapshots by format | Open. |
-| 9. The Bedrock pair at the flip | Open. |
+| 9. The Bedrock pair at the flip | Done ([#4096](https://github.com/JSPrismarine/JSPrismarine/issues/4096)): a promotion carries the preview's Bedrock pair. |
 
 Slices 2 to 9 are issues [#4089](https://github.com/JSPrismarine/JSPrismarine/issues/4089) to [#4096](https://github.com/JSPrismarine/JSPrismarine/issues/4096), listed in section 6.
 
@@ -175,8 +175,11 @@ deferred rows and pack hash, relinks the guide's delta note, and writes a Change
 it decided `repin: 26.4-pre-1 -> 26.4-pre-3`, and `--apply` in a scratch worktree produced a
 manifest that `loadJavaServerData` accepts.
 
-A promotion keeps the previous default pinned with `bedrockProtocol` set to the Bedrock default,
-since retiring it means removing data, tests and gates (slice 7).
+A promotion keeps the previous default pinned with `bedrockProtocol` set to the protocol it paired
+with, since retiring it means removing data, tests and gates (slice 7). The new default keeps the
+protocol the retiring preview paired with, the Bedrock drop Mojang shipped it in, as its own
+`bedrockProtocol` whenever that is not yet `bds.defaultProtocolVersion`. A default's
+`bedrockProtocol` overrides the derived pair, and can be removed once the Bedrock default reaches it.
 
 ### The workflow
 
@@ -249,8 +252,9 @@ Each slice merges on its own with CI green.
    and re-pins when the major moved; otherwise it comments the minor change on the tracking issue.
 9. **The Bedrock pair at the flip.** Mojang ships a game drop to both editions. A promotion should
    pair the new default with the Bedrock protocol of the same drop, which may still be the
-   Bedrock preview. The tracker reads the pair of the retiring preview and either carries it over
-   as `bedrockProtocol` or waits for `capture.yml` to flip the Bedrock default.
+   Bedrock preview. The tracker reads the pair of the retiring preview and carries it over as
+   `bedrockProtocol`, so the switch does not wait on the Bedrock flip, which is a bring-up of its
+   own.
 
 ## 6. Issues
 

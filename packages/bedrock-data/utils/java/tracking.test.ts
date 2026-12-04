@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
 import type { JavaServerData, JavaVersion } from '../fetch/manifest.ts';
-import { decideJavaTracking, javaReleaseCycle, javaVersionKind, type PistonManifest } from './tracking.ts';
+import {
+    decideJavaTracking,
+    javaReleaseCycle,
+    javaVersionKind,
+    nextJavaServer,
+    type PistonManifest
+} from './tracking.ts';
 
 const jar: JavaVersion = { url: 'https://example.invalid/server.jar', sha1: 'a', sha256: 'b', sizeInBytes: 1 };
 
@@ -104,5 +110,50 @@ describe('decideJavaTracking', () => {
             action: 'none',
             skipped: []
         });
+    });
+});
+
+describe('nextJavaServer', () => {
+    const entry = { ...jar, $comment: ['new'] };
+    const pairs: Record<string, number> = { '26.3': 2225, '26.4-pre-3': 2259 };
+    const pairedProtocol = (release: string): number | undefined => pairs[release];
+
+    it('renames the preview in place on a re-pin', () => {
+        const next = nextJavaServer(
+            pins('26.3', '26.4-pre-1'),
+            { action: 'repin', from: '26.4-pre-1', to: '26.4-pre-3' },
+            entry,
+            pairedProtocol,
+            2225
+        );
+
+        expect(next.versions).toEqual({ '26.3': jar, '26.4-pre-3': entry });
+    });
+
+    it("keeps a promoted release on the preview's Bedrock drop while the Bedrock default lags", () => {
+        const next = nextJavaServer(
+            pins('26.3', '26.4-pre-3'),
+            { action: 'promote', from: '26.3', to: '26.4', preview: '26.4-pre-3' },
+            entry,
+            pairedProtocol,
+            2225
+        );
+
+        expect(next).toMatchObject({
+            defaultVersion: '26.4',
+            versions: { '26.4': { bedrockProtocol: 2259 }, '26.3': { bedrockProtocol: 2225 } }
+        });
+    });
+
+    it('lets a promoted release derive its pair once the Bedrock default has reached its drop', () => {
+        const next = nextJavaServer(
+            pins('26.3', '26.4-pre-3'),
+            { action: 'promote', from: '26.3', to: '26.4', preview: '26.4-pre-3' },
+            entry,
+            pairedProtocol,
+            2259
+        );
+
+        expect(next.versions).toHaveProperty(['26.4'], entry);
     });
 });

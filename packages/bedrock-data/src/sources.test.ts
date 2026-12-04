@@ -70,6 +70,17 @@ describe('javaBedrockPairs', () => {
         ]);
     });
 
+    it('pairs a default that declares a protocol with that protocol, not the Bedrock default', () => {
+        const promoted: PairedSources['javaServer'] = {
+            defaultVersion: '26.4',
+            versions: { '26.3': { ...pin(), bedrockProtocol: 2225 }, '26.4': { ...pin(), bedrockProtocol: 2259 } }
+        };
+        expect(javaBedrockPairs({ bds: withBedrockPreview, javaServer: promoted })).toEqual([
+            { java: '26.4', protocol: 2259 },
+            { java: '26.3', protocol: 2225 }
+        ]);
+    });
+
     it('pairs the two previews', () => {
         expect(javaBedrockPairs({ bds: withBedrockPreview, javaServer: withJavaPreview })).toEqual([
             { java: '26.3', protocol: 2225 },
