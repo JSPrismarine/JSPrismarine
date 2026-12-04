@@ -1009,6 +1009,8 @@
         "Player.tryToStartFallFlying": "net/minecraft/world/entity/player/Player.tryToStartFallFlying()Z",
         "PlayerAdvancements.flushDirty": "net/minecraft/server/PlayerAdvancements.flushDirty(Lnet/minecraft/server/level/ServerPlayer;Z)V",
         "PlayerAdvancements.setSelectedTab": "net/minecraft/server/PlayerAdvancements.setSelectedTab(Lnet/minecraft/advancements/AdvancementHolder;)V",
+        "PlayerChunkSender.onChunkBatchReceivedByClient": "net/minecraft/server/network/PlayerChunkSender.onChunkBatchReceivedByClient(F)V",
+        "PlayerChunkSender.sendNextChunks": "net/minecraft/server/network/PlayerChunkSender.sendNextChunks(Lnet/minecraft/server/level/ServerPlayer;)V",
         "PlayerList.respawn": "net/minecraft/server/players/PlayerList.respawn(Lnet/minecraft/server/level/ServerPlayer;ZLnet/minecraft/world/entity/Entity$RemovalReason;)Lnet/minecraft/server/level/ServerPlayer;",
         "PlayTagWithOtherKids.create": "net/minecraft/world/entity/ai/behavior/PlayTagWithOtherKids.create()Lnet/minecraft/world/entity/ai/behavior/BehaviorControl;",
         "PoiCompetitorScan.competesForSameJobsite": "net/minecraft/world/entity/ai/behavior/PoiCompetitorScan.competesForSameJobsite(Lnet/minecraft/core/GlobalPos;Lnet/minecraft/core/Holder;Lnet/minecraft/world/entity/npc/villager/Villager;)Z",
@@ -2619,6 +2621,12 @@
         "net/minecraft/server/level/ServerPlayerGameMode.incrementDestroyProgress(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/core/BlockPos;I)F": {
             "26.3": "sha256:e647fc64c751ba0f201f7607120a71bc9df91b9d5310ed76517a0ebf31b96f51",
             "26.4-pre-1": "sha256:e647fc64c751ba0f201f7607120a71bc9df91b9d5310ed76517a0ebf31b96f51"
+        },
+        "net/minecraft/server/network/PlayerChunkSender.onChunkBatchReceivedByClient(F)V": {
+            "26.3": "sha256:10d3d9012b1903d42ca19b3fc86cad352afe79f5818902966a28cbcdd38d120a"
+        },
+        "net/minecraft/server/network/PlayerChunkSender.sendNextChunks(Lnet/minecraft/server/level/ServerPlayer;)V": {
+            "26.3": "sha256:2229fa48107c470201726d6b568cd8360554766628a780f6b2e0ab57b6ae96de"
         },
         "net/minecraft/server/network/ServerGamePacketListenerImpl.handleSetCommandBlock(Lnet/minecraft/network/protocol/game/ServerboundSetCommandBlockPacket;)V": {
             "26.3": "sha256:2c34830cea879af1209e5a084d33a16eb66a1c131efbd12ba441e1aec2b8b4d6",

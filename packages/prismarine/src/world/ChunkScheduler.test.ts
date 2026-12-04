@@ -41,6 +41,33 @@ describe('world', () => {
             expect(delivered.length).toBe(3);
         });
 
+        it('passes over a recipient whose own pace takes no more, and serves the rest', async () => {
+            const scheduler = new ChunkScheduler(1000, () => {}, 3);
+            const paced = fakeRecipient([
+                [0, 0],
+                [1, 0]
+            ]);
+            let allowance = 1;
+            paced.recipient.admits = () => allowance > 0;
+            const deliver = paced.recipient.deliver;
+            paced.recipient.deliver = async (x, z) => {
+                allowance -= 1;
+                await deliver(x, z);
+            };
+            const other = fakeRecipient([
+                [5, 5],
+                [6, 5]
+            ]);
+            scheduler.add(paced.recipient);
+            scheduler.add(other.recipient);
+
+            await scheduler.tick();
+
+            expect(paced.delivered).toEqual([[0, 0]]);
+            expect(other.delivered).toHaveLength(2);
+            expect(paced.sender.size).toBe(1);
+        });
+
         it('counts a delivery whose chunk waits for the next input step as idle', async () => {
             const scheduler = new ChunkScheduler(1000, () => {}, 2);
             const admitted: Array<() => void> = [];

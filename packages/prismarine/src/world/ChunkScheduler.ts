@@ -35,6 +35,15 @@ export interface ChunkRecipient {
 
     /** Dropped from the rotation when this goes false. */
     isConnected(): boolean;
+
+    /**
+     * Whether the recipient takes another chunk this tick, for a client that paces its own; a
+     * recipient that answers false is passed over as though its queue were empty.
+     */
+    admits?(): boolean;
+
+    /** Moves the recipient's own pace on by a tick, once each scheduler tick, joined or not. */
+    paceTick?(): void;
 }
 
 /** How long a tick may spend starting chunk deliveries, out of the 50 ms a tick has. */
@@ -217,6 +226,7 @@ export class ChunkScheduler {
         const active = [...this.recipients].filter((recipient) => recipient.isConnected());
 
         if (active.length === 0) return Promise.resolve(0);
+        for (const recipient of active) recipient.paceTick?.();
         if (this.cursor >= active.length) this.cursor = 0;
         for (const recipient of active) {
             if (this.readyToFlush.has(recipient)) this.flushRecipient(recipient);
@@ -271,6 +281,10 @@ export class ChunkScheduler {
             const recipient = active[this.cursor]!;
             this.cursor = (this.cursor + 1) % active.length;
 
+            if (recipient.admits?.() === false) {
+                emptyInARow++;
+                continue;
+            }
             const deferred = this.deferred.get(recipient);
             const next = deferred?.shift() ?? recipient.sender.next();
             if (!next) {

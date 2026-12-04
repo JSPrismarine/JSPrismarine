@@ -4176,11 +4176,6 @@
             "reason": "In Java: A client is sent the biomes `/fillbiome` changed in chunks it holds. For a Java client here: play/clientbound/chunks_biomes is never sent.",
             "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3813"
         },
-        "world:chunk-rate": {
-            "kind": "deferred",
-            "reason": "In Java: A server sends chunks at the rate each client's batch acknowledgments ask for. For a Java client here: play/serverbound/chunk_batch_received is not read.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3813"
-        },
         "world:difficulty": {
             "kind": "deferred",
             "reason": "In Java: A client is shown the difficulty, and an operator changes or locks it from the options screen. For a Java client here: play/serverbound/lock_difficulty is not read.",

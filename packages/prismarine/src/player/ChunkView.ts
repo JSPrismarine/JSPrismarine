@@ -57,6 +57,21 @@ export interface ChunkWire {
     forget(chunks: readonly ChunkCoord[]): Promise<void>;
     /** Tells the client how many chunks around it to keep, as the view's radius changed. */
     radius(distance: number): Promise<void>;
+    /**
+     * How fast the client takes chunks, for an edition whose client says so. Without one, the
+     * scheduler's budget alone paces the client.
+     */
+    readonly pace?: ChunkPace;
+}
+
+/** A client's own pace for its chunks, which the session consults as it queues them. */
+export interface ChunkPace {
+    /** Moves the pace on by a tick. */
+    tick(): void;
+    /** Whether one more chunk may be queued now. */
+    admits(): boolean;
+    /** Spends the pace on a chunk queued. */
+    claim(): void;
 }
 
 /**
