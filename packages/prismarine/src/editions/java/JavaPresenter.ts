@@ -128,6 +128,8 @@ import {
     UpdateMobEffect,
     BlockEntityData,
     BlockEvent,
+    SoundEntity,
+    StopSound,
     DamageEvent,
     Explode,
     HurtAnimation,
@@ -1690,6 +1692,17 @@ export class JavaPresenter implements SessionPresenter {
         if (sound.kind === 'named' && sound.madeBy === this.ownRuntimeId) return;
         const played = javaSoundOf(sound, this.soundTranslations);
         if (played === undefined) return;
+        if (sound.kind === 'named' && sound.entity !== undefined) {
+            this.send(SoundEntity, {
+                sound: { id: played.id },
+                source: played.source,
+                entityId: Number(sound.entity),
+                volume: played.volume,
+                pitch: played.pitch,
+                seed: this.soundSeed++
+            });
+            return;
+        }
         this.send(Sound, {
             sound: { id: played.id },
             source: played.source,
@@ -1700,6 +1713,24 @@ export class JavaPresenter implements SessionPresenter {
             pitch: played.pitch,
             seed: this.soundSeed++
         });
+    }
+
+    /**
+     * Sends `Stop Sound` for every category, naming the sound by its Java event when one is given:
+     * a Bedrock definition goes as the Java event it plays as, and one Java has none for stops
+     * nothing.
+     * @javaSee StopSoundCommand.stopSound
+     */
+    public async stopSound(sound: string | undefined): Promise<void> {
+        if (sound === undefined) {
+            this.send(StopSound, { stop: {} });
+            return;
+        }
+        const named = javaSoundOf(
+            { kind: 'named', name: sound, volume: 1, pitch: 1, x: 0, y: 0, z: 0 },
+            this.soundTranslations
+        );
+        if (named !== undefined) this.send(StopSound, { stop: { sound: named.id } });
     }
 
     /**

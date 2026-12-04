@@ -248,6 +248,8 @@ export interface OccurrenceKinds {
         readonly madeBy: EntityId | null;
         /** How far away, in blocks, players are sent it, when not the usual sound radius. */
         readonly radius?: number;
+        /** The entity it comes from and follows as it moves, which a Java client tracking it is told. */
+        readonly follows?: EntityId;
     }>;
     /** A particle effect by its identifier, such as `minecraft:crop_growth_emitter`, at a point. */
     'named-particle': OccurrenceShape<{

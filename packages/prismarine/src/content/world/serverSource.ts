@@ -119,7 +119,8 @@ const worldEffectSink = (world: () => World | undefined, dimension: string): Con
             live().playNamedSoundAt(new Vector3(at.x + 0.5, at.y + 0.5, at.z + 0.5), sound, {
                 ...(options?.volume === undefined ? {} : { volume: options.volume }),
                 ...(options?.pitch === undefined ? {} : { pitch: options.pitch }),
-                ...(options?.source === undefined ? {} : { madeBy: BigInt(options.source) })
+                ...(options?.source === undefined ? {} : { madeBy: BigInt(options.source) }),
+                ...(options?.follows === undefined ? {} : { follows: BigInt(options.follows) })
             }),
         playBlockSound: (at, sound, source) =>
             live().playBlockSound(

@@ -310,6 +310,15 @@ export interface ContentEntityAccess {
 /** A sound of a block's own material, which an item or a block family asks for by its event. */
 export type ContentBlockSound = ItemBlockSound | FamilyBlockSound;
 
+/** How a content sound plays: a block family's options, and the entity it follows. */
+export interface ContentSoundOptions extends SoundOptions {
+    /**
+     * The runtime id of the entity the sound comes from and follows, as a decimal string, which a
+     * Java client tracking the entity is told it by.
+     */
+    readonly follows?: string;
+}
+
 /** Plays the things a content package emits but never reads back. */
 export interface ContentEffectSink {
     /**
@@ -317,7 +326,7 @@ export interface ContentEffectSink {
      * volume and pitch given, and names the player whose click made it, whose Java client plays it
      * itself.
      */
-    playSound(at: ContentPosition, sound: string, options?: SoundOptions): void;
+    playSound(at: ContentPosition, sound: string, options?: ContentSoundOptions): void;
     /**
      * Plays the sound of the block standing at a position, which its material decides.
      * @param source - The runtime id of the player whose click made it, as a decimal string, whose

@@ -18,7 +18,6 @@ import type { ScriptItem, ScriptVector3 } from '@jsprismarine/script-host/host/w
 import { legacy_item_aliases, legacy_item_aux_aliases } from '@jsprismarine/bedrock-data';
 import { bedrockBiomeToJava } from '@jsprismarine/mapping';
 import PlayerFogPacket from '@jsprismarine/protocol/bedrock/packet/PlayerFogPacket';
-import StopSoundPacket from '@jsprismarine/protocol/bedrock/packet/StopSoundPacket';
 import { Vector3 } from '@jsprismarine/math';
 
 import { blockFromContent } from '../../block/Block';
@@ -423,10 +422,7 @@ export const levelWorldSystem = (server: Server, level: Level): ScriptWorldSyste
         stopSound: (dimension, sound) => {
             for (const session of sessions()) {
                 if (session.getWorld().getDimension().bedrockName !== dimension) continue;
-                const packet = new StopSoundPacket();
-                packet.soundName = sound ?? '';
-                packet.stopAllSounds = sound === undefined;
-                session.released(session.send(packet));
+                session.released(session.presenter.stopSound(sound));
             }
         }
     };

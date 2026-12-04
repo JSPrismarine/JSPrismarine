@@ -175,6 +175,14 @@ export interface PlaySoundAction {
     readonly kind: 'play-sound';
     readonly sound: string;
     readonly position: BlockPosition;
+    /**
+     * The entity the sound comes from and follows as it moves, as Java plays a sound from an
+     * entity, or undefined for a sound that stays where it started.
+     * @javaSee Level.playSound(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/entity/Entity;Lnet/minecraft/sounds/SoundEvent;Lnet/minecraft/sounds/SoundSource;FF)V
+     */
+    readonly follows?: ItemSource;
+    /** The player whose own client plays the sound itself, which is left out of the audience. */
+    readonly madeBy?: ItemSource;
 }
 
 /**

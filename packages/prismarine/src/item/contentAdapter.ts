@@ -239,7 +239,10 @@ export const createContentItemGroup = (options: ContentItemGroupOptions): Conten
                 return;
             }
             case 'play-sound':
-                effects.playSound(action.position, action.sound);
+                effects.playSound(action.position, action.sound, {
+                    ...(action.follows === undefined ? {} : { follows: String(action.follows.runtimeId) }),
+                    ...(action.madeBy === undefined ? {} : { source: String(action.madeBy.runtimeId) })
+                });
                 return;
             case 'play-block-sound':
                 effects.playBlockSound?.(action.position, action.sound);

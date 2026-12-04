@@ -1,6 +1,7 @@
 import type { Weather } from '@jsprismarine/engine-systems';
 import { bedrockStackAnswers } from '../stackAnswers';
 import SyncWorldClocksPacket from '@jsprismarine/protocol/bedrock/packet/SyncWorldClocksPacket';
+import StopSoundPacket from '@jsprismarine/protocol/bedrock/packet/StopSoundPacket';
 import { worldClockSyncOf } from '../worldClock';
 import ContainerSetDataPacket from '@jsprismarine/protocol/bedrock/packet/ContainerSetDataPacket';
 import PlayerStartItemCooldownPacket from '@jsprismarine/protocol/bedrock/packet/PlayerStartItemCooldownPacket';
@@ -847,6 +848,14 @@ export class BedrockPresenter implements SessionPresenter {
 
     /** Sends nothing: a Bedrock client's sounds go in the replicator's shared batches. */
     public async playSound(): Promise<void> {}
+
+    /** Sends `StopSound`, every sound when none is named. */
+    public async stopSound(sound: string | undefined): Promise<void> {
+        const packet = new StopSoundPacket();
+        packet.soundName = sound ?? '';
+        packet.stopAllSounds = sound === undefined;
+        await this.connection.sendDataPacket(packet);
+    }
 
     /** Sends nothing: a Bedrock client is sent the hurt animation's actor event by the replicator. */
     public async showHurt(): Promise<void> {}

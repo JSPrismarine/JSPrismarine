@@ -137,6 +137,42 @@ describe('JavaPresenter combat', () => {
     });
 });
 
+describe('JavaPresenter sounds', () => {
+    it('plays a sound from an entity it holds as one that follows the entity', async () => {
+        const { sent, java } = record();
+
+        await java.playSound({
+            kind: 'named',
+            name: 'minecraft:item.goat_horn.sound.0',
+            volume: 16,
+            pitch: 1,
+            x: 1,
+            y: 64,
+            z: 1,
+            entity: 9n
+        });
+
+        expect(sent).toHaveLength(1);
+        expect(sent[0]).toMatchObject({
+            name: 'Entity Sound Effect',
+            value: { sound: { id: 'minecraft:item.goat_horn.sound.0' }, entityId: 9, volume: 16 }
+        });
+    });
+
+    it('stops every sound, or one by its Java event, naming a Bedrock definition by the Java event it plays as', async () => {
+        const { sent, java } = record();
+
+        await java.stopSound(undefined);
+        await java.stopSound('minecraft:music_disc.cat');
+        await java.stopSound('example.sound_java_lacks');
+
+        expect(sent).toEqual([
+            { name: 'Stop Sound', value: { stop: {} } },
+            { name: 'Stop Sound', value: { stop: { sound: 'minecraft:music_disc.cat' } } }
+        ]);
+    });
+});
+
 describe('JavaPresenter world events', () => {
     it("names a block event's block by its block, not its state", async () => {
         const { sent, java } = record();

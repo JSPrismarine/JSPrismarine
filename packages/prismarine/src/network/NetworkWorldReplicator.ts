@@ -971,7 +971,8 @@ export class NetworkWorldReplicator implements WorldChangeSink {
         volume,
         pitch,
         madeBy,
-        radius = SOUND_RADIUS
+        radius = SOUND_RADIUS,
+        follows
     }: OccurrenceKinds['named-sound']): Promise<void> {
         const position = new Vector3(x, y, z);
         const packet = new PlaySoundPacket();
@@ -981,10 +982,26 @@ export class NetworkWorldReplicator implements WorldChangeSink {
         packet.pitch = pitch;
 
         this.sendAround(position, packet, { radius });
-        return this.playSoundAround(
-            position,
-            { radius },
-            { kind: 'named', name, volume, pitch, x, y, z, ...(madeBy === null ? {} : { madeBy }) }
+        const sound: ShownSound = {
+            kind: 'named',
+            name,
+            volume,
+            pitch,
+            x,
+            y,
+            z,
+            ...(madeBy === null ? {} : { madeBy })
+        };
+        // A sound from an entity follows it on a client that holds the entity, and stays put on one
+        // that does not, as Java's `playSeededSound` falls back to the entity's position.
+        return allSent(
+            this.getViewers(position, { radius })
+                .filter((session) => session.presenter.edition !== 'bedrock')
+                .map((session) =>
+                    session.presenter.playSound(
+                        follows !== undefined && session.tracks(follows) ? { ...sound, entity: follows } : sound
+                    )
+                )
         );
     }
 

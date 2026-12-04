@@ -769,6 +769,45 @@ export const SoundEntity = defineJavaPacket('Entity Sound Effect', 'play/clientb
     seed: long
 });
 
+/** Which sounds a `Stop Sound` stops: those of a category, those by an id, both, or with neither, every sound. */
+export interface JavaStopSound {
+    readonly source?: JavaSoundSource;
+    readonly sound?: string;
+}
+
+/** The `Stop Sound` flag that says a category follows. */
+const STOP_SOURCE = 1;
+/** The `Stop Sound` flag that says a sound id follows. */
+const STOP_SOUND = 2;
+
+/**
+ * The filter of a `Stop Sound`: a byte of flags, then the category and the sound id each names.
+ * @javaSource ClientboundStopSoundPacket.write
+ */
+const stopSoundFilter = custom<JavaStopSound>(
+    'Stop Sound Filter',
+    (s, { source, sound }) => {
+        s.writeByte((source === undefined ? 0 : STOP_SOURCE) | (sound === undefined ? 0 : STOP_SOUND));
+        if (source !== undefined) soundSource.write(s, source);
+        if (sound !== undefined) identifier.write(s, sound);
+    },
+    (s) => {
+        const flags = s.readByte();
+        const source = (flags & STOP_SOURCE) === 0 ? undefined : soundSource.read(s);
+        const sound = (flags & STOP_SOUND) === 0 ? undefined : identifier.read(s);
+        return { ...(source === undefined ? {} : { source }), ...(sound === undefined ? {} : { sound }) };
+    }
+);
+
+/**
+ * `Stop Sound` (clientbound): stops the sounds playing on the client that the filter names, as
+ * `/stopsound` does.
+ * @javaSource ClientboundStopSoundPacket.write
+ */
+export const StopSound = defineJavaPacket('Stop Sound', 'play/clientbound/stop_sound', {
+    stop: stopSoundFilter
+});
+
 /** One block of a section's update: its state id, and its place within the section. */
 export interface SectionBlock {
     readonly state: number;

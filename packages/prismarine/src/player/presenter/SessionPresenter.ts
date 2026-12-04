@@ -299,6 +299,8 @@ export type ShownSound =
            * hand. Java's block class plays it with that player as the source.
            */
           readonly madeBy?: bigint;
+          /** The entity it comes from and follows as it moves, which the client tracks. */
+          readonly entity?: bigint;
       });
 
 /** The dimension a world is, as plain data. */
@@ -851,6 +853,14 @@ export interface SessionPresenter {
      * @param hurt - The blow, to the player itself or to an entity it tracks.
      */
     showHurt(hurt: ShownHurt): Promise<void>;
+
+    /**
+     * Stops the sounds playing on the client, as `/stopsound` does.
+     *
+     * @param sound - The one sound to stop, by its Java event or its Bedrock definition, or
+     * undefined for every sound.
+     */
+    stopSound(sound: string | undefined): Promise<void>;
 
     /**
      * Shows an entity's animation, such as an arm swing or a critical hit, for a client the

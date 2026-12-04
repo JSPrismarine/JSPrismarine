@@ -33,7 +33,6 @@ import CameraShakePacket, {
 import ClientboundControlSchemeSetPacket from '@jsprismarine/protocol/bedrock/packet/ClientboundControlSchemeSetPacket';
 import ScriptMessagePacket from '@jsprismarine/protocol/bedrock/packet/ScriptMessagePacket';
 import SetHudPacket from '@jsprismarine/protocol/bedrock/packet/SetHudPacket';
-import StopSoundPacket from '@jsprismarine/protocol/bedrock/packet/StopSoundPacket';
 import UpdateClientInputLocksPacket from '@jsprismarine/protocol/bedrock/packet/UpdateClientInputLocksPacket';
 import type NetworkPacket from '@jsprismarine/protocol/NetworkPacket';
 import type {
@@ -397,12 +396,8 @@ export const levelEntitySystems = (server: Server, level: Level): ScriptEntitySy
                         controlScheme: CONTROL_SCHEMES[message.scheme] ?? ControlScheme.LOCKED_PLAYER_RELATIVE_STRAFE
                     })
                 );
-            case 'stopSound': {
-                const packet = new StopSoundPacket();
-                packet.soundName = message.sound ?? '';
-                packet.stopAllSounds = message.sound === undefined;
-                return send(session, packet);
-            }
+            case 'stopSound':
+                return session.released(session.presenter.stopSound(message.sound));
             case 'aimAssist':
                 return send(
                     session,

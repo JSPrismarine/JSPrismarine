@@ -109,10 +109,13 @@ export const goatHornBehavior: ItemBehaviorSpec = {
             // An instrument nobody defines plays nothing, and the horn still goes on cooldown, as
             // Java's `InstrumentItem.use` does with an empty holder.
             if (sound !== undefined) {
+                // Java's `InstrumentItem.play`: from the player, who hears its own horn as it blows it.
                 context.world.perform({
                     kind: 'play-sound',
                     sound,
-                    position: context.world.stateOf(source).position
+                    position: context.world.stateOf(source).position,
+                    follows: source,
+                    madeBy: source
                 });
             }
             context.world.perform({
