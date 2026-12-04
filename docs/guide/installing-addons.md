@@ -44,7 +44,7 @@ A name with an owner and a repository installs from that repository's
 <!-- fact:addons.releaseTag -->`addons`<!-- /fact --> release, which any GitHub repository can publish;
 [Publishing addons](publishing-addons.md) explains how. The [marketplace](../addons/README.md) on
 jsprismarine.dev lists JSPrismarine's addons and those of other repositories, with the command that
-installs each. JSPrismarine checks that a listed addon is what it says it is, but nobody reviews
+installs each and the commands each adds. JSPrismarine checks that a listed addon is what it says it is, but nobody reviews
 other people's scripts, so install from repositories you trust.
 
 ### Version ranges
@@ -459,6 +459,22 @@ addon the server installs as it starts, such as a file dropped into `addons/` wh
 stopped, loads them in that start's build. A removal leaves them loaded until the restart.
 When the scripts fail to load again, the command reports why, and the next `addon sync` reloads
 them.
+
+## Who runs an addon's commands
+
+An addon's commands join the server's own, under their full names, such as `/jsp:tpsbar`, and
+under the name without the namespace, `/tpsbar`, unless another command already has it. Each one's
+full name is its permission node in `permissions.json`. With no entry for the node, the level the
+addon asked for decides, so a command above level 0 needs an operator or a `level` meta. Granting the node to the `default` group lets
+every player run the command:
+
+```text
+perms group default permission set jsp:tpsbar
+```
+
+A node with a leading `-` takes a command away, even from an operator. Each addon's page in the
+[marketplace](../addons/README.md) lists its commands with their nodes and levels, and the
+[command reference](commands.md#who-can-run-a-command) explains how nodes and levels combine.
 
 ## Only the console runs it
 

@@ -12,6 +12,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { codeAnchor } from '../../packages/errors/src/JSPrismarineError.ts';
+import { readAddonCommands } from '../../packages/addon-tools/src/scriptCommands.ts';
 import { addonJsonLd, buildMarket, cachedDownloader, MARKET_MEDIA_DIRECTORY } from './addonMarket.mts';
 import { addonReadme, loadAddons } from './addons.mts';
 import { committedInputs, isKnownCommit, runStep } from './build-cache.mts';
@@ -220,6 +221,7 @@ for (const section of sections) {
 // The Addons section's overview is the marketplace, with a page per addon, JSPrismarine's from
 // addons/ and other people's from the snapshot in addons/listings.lock.json.
 const project = loadProject();
+const warnBuild = (message: string) => console.warn(process.env.GITHUB_ACTIONS ? `::warning::${message}` : message);
 const marketBuild = await buildMarket({
     firstParty: addons,
     lock: loadListingsLock(),
@@ -235,8 +237,14 @@ const marketBuild = await buildMarket({
     },
     download: cachedDownloader(
         path.join(repoRoot, 'node_modules', '.cache', 'jsprismarine', 'addon-listings'),
-        (message) => console.warn(process.env.GITHUB_ACTIONS ? `::warning::${message}` : message)
-    )
+        warnBuild
+    ),
+    firstPartyCommands: async (addon) => {
+        const read = await readAddonCommands(addon);
+        if ('commands' in read) return read.commands;
+        warnBuild(`${addon.name}: its page goes without its commands, as ${read.problem}`);
+        return undefined;
+    }
 });
 const marketMedia = path.join(publicDir, MARKET_MEDIA_DIRECTORY);
 rmSync(marketMedia, { recursive: true, force: true });

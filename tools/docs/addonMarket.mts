@@ -1,7 +1,8 @@
 /**
  * The addon marketplace the docs build stages: a card for each of JSPrismarine's own addons, read
  * from `addons/`, and for each addon `addons/listings.lock.json` holds, read from the files the
- * snapshot pinned; and a page for each, with its icon, screenshots and README.
+ * snapshot pinned; and a page for each, with its icon, screenshots, README and the commands its
+ * scripts register.
  */
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -9,7 +10,7 @@ import path from 'node:path';
 
 import type { Addon } from '../../packages/addon-tools/src/addon.ts';
 import { ADDON_ICON_FILE, ADDON_TAGS, packAddon } from '../../packages/addon-tools/src/addon.ts';
-import type { AddonListingFile } from '../../packages/addon-tools/src/addonIndex.ts';
+import type { AddonCommand, AddonListingFile } from '../../packages/addon-tools/src/addonIndex.ts';
 import { compareAddonVersions } from '../../packages/addon-tools/src/addonIndex.ts';
 import { addonReadmeMarkdown, renderAddonReadme } from './addonReadme.mts';
 import type { ListingsLock, LockedListingAddon } from './listings.mts';
@@ -41,6 +42,11 @@ export interface MarketInput {
     readonly firstPartyLink: (addon: Addon, href: string) => string;
     /** A pinned listing file, checked against its SHA-256, or undefined when it is gone or changed. */
     readonly download: (file: AddonListingFile) => Promise<Uint8Array | undefined>;
+    /**
+     * The commands a first-party addon's scripts register, or undefined when they could not be
+     * read. Another repository's addon brings its own in its listing.
+     */
+    readonly firstPartyCommands: (addon: Addon) => Promise<readonly AddonCommand[] | undefined>;
 }
 
 /** What the docs build stages for the marketplace. */
@@ -69,7 +75,9 @@ interface Draft {
     /** Reads the page's screenshots and README, adding its media to the build's. */
     readonly content: (
         media: Map<string, Uint8Array>
-    ) => Promise<Pick<MarketAddonPage, 'screenshots' | 'readmeHtml'> & { readonly readmeMarkdown?: string }>;
+    ) => Promise<
+        Pick<MarketAddonPage, 'screenshots' | 'readmeHtml' | 'commands'> & { readonly readmeMarkdown?: string }
+    >;
 }
 
 /** Fills in a deprecation's replacement when the marketplace lists it. */
@@ -147,10 +155,12 @@ function firstPartyDraft(addon: Addon, input: MarketInput, locked: LockedListing
             const text = input.firstPartyReadme(addon);
             const resolveLink = (href: string) => input.firstPartyLink(addon, href);
             const readme = renderAddonReadme(text, { community: false, screenshots: sources, resolveLink });
+            const commands = await input.firstPartyCommands(addon);
             return {
                 screenshots: shots.filter(({ file }) => !readme.shown.has(file)).map(({ src, alt }) => ({ src, alt })),
                 readmeHtml: readme.html,
-                readmeMarkdown: addonReadmeMarkdown(text, resolveLink)
+                readmeMarkdown: addonReadmeMarkdown(text, resolveLink),
+                ...(commands === undefined ? {} : { commands })
             };
         }
     };
@@ -216,9 +226,10 @@ function communityDraft(locked: LockedListingAddon, input: MarketInput): Draft {
                 if (shot.file !== undefined) sources.set(shot.file, src);
                 shots.push({ ...(shot.file === undefined ? {} : { file: shot.file }), src, alt: shot.alt });
             }
+            const commands = listing?.commands === undefined ? {} : { commands: listing.commands };
             const bytes = listing?.readme === undefined ? undefined : await input.download(listing.readme);
             if (bytes === undefined)
-                return { screenshots: shots.map(({ src, alt }) => ({ src, alt })), readmeHtml: '' };
+                return { screenshots: shots.map(({ src, alt }) => ({ src, alt })), readmeHtml: '', ...commands };
             const text = new TextDecoder().decode(bytes);
             // Relative links resolve from the addon's folder, which the release workflow reads from addons/.
             const resolveLink = (href: string) =>
@@ -229,7 +240,8 @@ function communityDraft(locked: LockedListingAddon, input: MarketInput): Draft {
                     .filter(({ file }) => file === undefined || !readme.shown.has(file))
                     .map(({ src, alt }) => ({ src, alt })),
                 readmeHtml: readme.html,
-                readmeMarkdown: addonReadmeMarkdown(text, resolveLink)
+                readmeMarkdown: addonReadmeMarkdown(text, resolveLink),
+                ...commands
             };
         }
     };

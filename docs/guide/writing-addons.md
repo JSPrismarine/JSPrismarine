@@ -129,9 +129,12 @@ icon. [Listing an addon](listing-addons.md) covers each key and the review a lis
 
 ## The README
 
-`README.md` goes into the pack beside the scripts. Say what the addon does, the commands it adds,
-who may run them, and anything an owner should set up. For JSPrismarine's own addons, the README
-is also the addon's page on this site, and its first heading is the page's title.
+`README.md` goes into the pack beside the scripts. Say what the addon does, how to use its
+commands, and anything an owner should set up. The README is the body of the addon's page in the
+marketplace, and its first heading is the page's title. Below it the page lists each command your
+scripts register in `system.beforeEvents.startup`, with its description, permission node and
+level, so the README need not repeat them. Write each command's `description` for an owner
+deciding who may run it.
 
 ## Write it in TypeScript
 
