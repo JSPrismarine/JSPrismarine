@@ -1235,6 +1235,9 @@ export class BedrockPresenter implements SessionPresenter {
      */
     public async showStoodUp(): Promise<void> {}
 
+    /** Sends nothing: the teleport before it carries the rotation that faces the point. */
+    public async showLookAt(): Promise<void> {}
+
     /** Sends `BossEvent`; see {@link bossEventOf}. */
     public async showBossBar(change: BossBarChange, bar: ShownBossBar): Promise<void> {
         await this.connection.sendDataPacket(bossEventOf(change, bar));

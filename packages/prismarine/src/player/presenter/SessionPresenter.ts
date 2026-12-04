@@ -377,6 +377,11 @@ export interface ShownEntityState {
      * for anything that is not an end crystal.
      */
     readonly beam?: { readonly x: number; readonly y: number; readonly z: number } | null;
+    /**
+     * The runtime id of the entity or player holding its leash, for an edition that sends the
+     * lead apart from the rest of the state. Left out for an entity nothing leads.
+     */
+    readonly leashHolder?: bigint;
 }
 
 /** A villager as a client draws it: the biome it dresses for, its profession and its level. */
@@ -572,6 +577,19 @@ export interface ShownMovement {
     readonly effects: readonly Pick<StatusEffect, 'id' | 'amplifier'>[];
     /** Whether the player sprints, which a Java client adds to its movement itself. */
     readonly sprinting: boolean;
+}
+
+/**
+ * What the client's own player turns to face, as `/teleport ... facing` turns it: a point, seen
+ * from its feet or its eyes, and the entity there when it faces one.
+ */
+export interface ShownLookAt {
+    /** The point of the player it looks from. */
+    readonly from: 'eyes' | 'feet';
+    /** The point it faces. */
+    readonly at: { readonly x: number; readonly y: number; readonly z: number };
+    /** The entity it faces and the point of it, which a client that knows it aims at itself. */
+    readonly entity?: { readonly runtimeId: bigint; readonly anchor: 'eyes' | 'feet' };
 }
 
 /** Where a vehicle's feet are and which way it faces. */
@@ -1129,6 +1147,14 @@ export interface SessionPresenter {
      * @param move - Where it stands and which way it faces.
      */
     showStoodUp(move: ShownMove): Promise<void>;
+
+    /**
+     * Turns the client's own player to face a point or an entity, after the teleport that turned
+     * it on the server, for a client that turns itself.
+     *
+     * @param look - What it faces and from where.
+     */
+    showLookAt(look: ShownLookAt): Promise<void>;
 
     /**
      * Shows the client a change to a boss bar at the top of its screen.

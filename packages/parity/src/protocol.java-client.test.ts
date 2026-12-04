@@ -12,7 +12,11 @@ import { javaBlockTranslation, javaItemTranslation } from '@jsprismarine/prismar
 import { JavaChunkTranslator } from '@jsprismarine/prismarine/editions/java/javaChunk';
 import type { Arrival, OpenBlockContainer } from '@jsprismarine/prismarine/player/PlayerSession';
 import type PlayerSession from '@jsprismarine/prismarine/player/PlayerSession';
-import type { SessionPresenter, ShownSound } from '@jsprismarine/prismarine/player/presenter/SessionPresenter';
+import type {
+    SessionPresenter,
+    ShownEntityState,
+    ShownSound
+} from '@jsprismarine/prismarine/player/presenter/SessionPresenter';
 import type { ShownEntityFacts } from '@jsprismarine/prismarine/world/ShownActor';
 import { stub } from '@jsprismarine/prismarine/testing/stub.test.helper';
 import Chunk from '@jsprismarine/prismarine/world/chunk/Chunk';
@@ -516,6 +520,48 @@ const carriesVillagerData =
                 JSON.stringify(entry['value']) === JSON.stringify({ type: 2, profession: 9, level: 2 })
         );
 
+/** The state of a mob standing still, led by `leashHolder` when it is given. */
+const leadStateOf = (leashHolder?: bigint): ShownEntityState => ({
+    onFire: false,
+    sneaking: false,
+    sprinting: false,
+    swimming: false,
+    gliding: false,
+    sleeping: false,
+    invisible: false,
+    ...(leashHolder === undefined ? {} : { leashHolder })
+});
+
+/** A pig on a lead held by entity 2 coming into view, as a client that starts seeing it is shown it. */
+const showLeashedPig: PresenterCall = async (presenter) => {
+    await presenter.showEntity(
+        stub<Parameters<SessionPresenter['showEntity']>[0]>({
+            getRuntimeId: () => 9n,
+            describe: () => ({
+                type: 'minecraft:pig',
+                feet: { x: 0, y: 64, z: 0 },
+                yaw: 0,
+                pitch: 0,
+                headYaw: 0,
+                state: leadStateOf(2n)
+            })
+        }),
+        stub<PlayerSession>({})
+    );
+};
+
+/** The same pig's lead cut once it is in view. */
+const cutPigLead: PresenterCall = async (presenter) => {
+    await showLeashedPig(presenter);
+    await presenter.showEntityState(9n, leadStateOf());
+};
+
+/** Whether a `Link Entities` payload ties entity 9 to `holder`, 0 being nobody. */
+const linksPigTo =
+    (holder: number) =>
+    (payload: unknown): boolean =>
+        isRecord(payload) && payload['sourceId'] === 9 && payload['destId'] === holder;
+
 /** Another player coming into view and leaving it, which lists them in the tab list and takes them off. */
 const showAndHidePlayer: PresenterCall = async (presenter) => {
     await presenter.showEntity(
@@ -930,7 +976,25 @@ const BEHAVIORS: readonly Behavior[] = [
         id: 'look-at',
         area: 'player',
         java: 'A client turns to face a position or entity, as `/teleport ... facing` does.',
-        needs: [sent('play/clientbound/player_look_at')]
+        needs: [
+            shown(
+                'play/clientbound/player_look_at',
+                'a point',
+                (presenter) => presenter.showLookAt({ from: 'feet', at: { x: 4, y: 64, z: 0 } }),
+                (payload) => isRecord(payload) && payload['x'] === 4 && payload['entity'] === null
+            ),
+            shown(
+                'play/clientbound/player_look_at',
+                "an entity's eyes",
+                (presenter) =>
+                    presenter.showLookAt({
+                        from: 'eyes',
+                        at: { x: 4, y: 65.62, z: 0 },
+                        entity: { runtimeId: 2n, anchor: 'eyes' }
+                    }),
+                (payload) => isRecord(payload) && isRecord(payload['entity']) && payload['entity']['entityId'] === 2
+            )
+        ]
     },
     {
         id: 'chat',
@@ -1872,7 +1936,10 @@ const BEHAVIORS: readonly Behavior[] = [
         id: 'leashes',
         area: 'player',
         java: 'A client sees a leash between a mob and what holds it.',
-        needs: [sent('play/clientbound/set_entity_link')]
+        needs: [
+            shown('play/clientbound/set_entity_link', 'a led mob coming into view', showLeashedPig, linksPigTo(2)),
+            shown('play/clientbound/set_entity_link', 'a lead cut', cutPigLead, linksPigTo(0))
+        ]
     },
 
     // The player's own state.
