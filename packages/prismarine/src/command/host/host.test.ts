@@ -858,21 +858,26 @@ describe('the server command host', () => {
         });
 
         it('mounts and dismounts through the entity runtime, forced as Java forces /ride', async () => {
+            // A typed fake of the riding half of the runtime: it keeps who rides what and
+            // records the calls, so the test sees what the command asked for and with which force.
             const rides = new Map<number, number>();
-            const board = vi.fn<EntityRuntime['board']>((rider, vehicle) => {
-                rides.set(rider, vehicle);
-                return true;
-            });
-            const leaveVehicle = vi.fn<EntityRuntime['leaveVehicle']>((rider) => rides.delete(rider));
-            const dataEntities = vi.spyOn(fixture.world, 'dataEntities').mockReturnValue(
+            const boarded: Array<[rider: number, vehicle: number, force: boolean | undefined]> = [];
+            const left: number[] = [];
+            fixture.world.dataEntities = () =>
                 stub<LiveEntityRuntime>({
                     runtime: stub<EntityRuntime>({
-                        board,
-                        leaveVehicle,
-                        vehicleIdOf: (rider: number) => rides.get(rider)
+                        board: (rider, vehicle, force) => {
+                            boarded.push([rider, vehicle, force]);
+                            rides.set(rider, vehicle);
+                            return true;
+                        },
+                        leaveVehicle: (rider) => {
+                            left.push(rider);
+                            return rides.delete(rider);
+                        },
+                        vehicleIdOf: (rider) => rides.get(rider)
                     })
-                })
-            );
+                });
             const pig = mobAt(fixture, 1n, 'minecraft:pig', new Vector3(0, 64, 0));
             const boat = mobAt(fixture, 2n, 'minecraft:boat', new Vector3(1, 64, 0), false);
             // Both in the fixture's one world, which answers the runtime above.
@@ -880,14 +885,13 @@ describe('the server command host', () => {
                 Object.defineProperty(actor, 'getWorld', { value: () => fixture.world });
 
             await expect(fixture.run('ride @e[type=pig] mount @e[type=boat]')).resolves.toBe(1);
-            expect(board).toHaveBeenCalledWith(1, 2, true);
+            expect(boarded).toEqual([[1, 2, true]]);
             await expect(fixture.run('ride @e[type=pig] mount @e[type=boat]')).rejects.toThrow(
                 'pig is already riding boat'
             );
             await expect(fixture.run('ride @e[type=pig] dismount')).resolves.toBe(1);
-            expect(leaveVehicle).toHaveBeenCalledWith(1);
+            expect(left).toEqual([1]);
             await expect(fixture.run('ride @e[type=pig] dismount')).rejects.toThrow('pig is not riding any vehicle');
-            dataEntities.mockRestore();
         });
 
         it('adds, lists and removes a tag', async () => {
