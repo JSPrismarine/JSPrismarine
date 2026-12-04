@@ -27,6 +27,10 @@ const donkey = () => {
     return { container, mount, open };
 };
 
+/** A donkey's saddle slot takes a saddle; it has no armor slot. */
+const takesSaddle = (screenSlot: number, item: Item): boolean =>
+    screenSlot === 0 && item.getName() === 'minecraft:saddle';
+
 /** The window's own numbers for a donkey: saddle 0, armor 1, the chest from 2, the main inventory from 17. */
 const CHEST = 2;
 const MAIN = 17;
@@ -47,8 +51,8 @@ describe('mountWindow', () => {
         const { container, mount, open } = donkey();
         container.set(1, new Item({ name: 'minecraft:stick', count: 3 }));
         const inventory = new HumanInventory();
-        const slots = mountContainerSlots(mount, open);
-        const window = mountWindow(slots, inventory);
+        const slots = mountContainerSlots(mount, open, (slot, item) => container.set(slot, item));
+        const window = mountWindow(slots, inventory, takesSaddle);
 
         expect(clickWindow(window, { slot: CHEST, button: 0, input: 'pickup' }, false).applied).toBe(true);
         expect(clickWindow(window, { slot: MAIN, button: 0, input: 'pickup' }, false).applied).toBe(true);
@@ -59,12 +63,23 @@ describe('mountWindow', () => {
         expect(inventory.container('inventory').get(9)?.getAmount()).toBe(3);
     });
 
-    it('refuses a click on the saddle or the armor slot', () => {
+    it('puts a saddle in the saddle slot, and nothing else there or in the armor slot it lacks', () => {
         const { container, mount, open } = donkey();
-        container.set(0, new Item({ name: 'minecraft:saddle', count: 1 }));
-        const window = mountWindow(mountContainerSlots(mount, open), new HumanInventory());
+        const inventory = new HumanInventory();
+        inventory.container('inventory').set(9, new Item({ name: 'minecraft:saddle', count: 2 }));
+        inventory.container('inventory').set(10, new Item({ name: 'minecraft:stick', count: 1 }));
+        const slots = mountContainerSlots(mount, open, (slot, item) => container.set(slot, item));
+        const window = mountWindow(slots, inventory, takesSaddle);
 
-        expect(clickWindow(window, { slot: 0, button: 0, input: 'pickup' }, false).applied).toBe(false);
-        expect(clickWindow(window, { slot: 1, button: 0, input: 'pickup' }, false).applied).toBe(false);
+        expect(clickWindow(window, { slot: MAIN + 1, button: 0, input: 'pickup' }, false).applied).toBe(true);
+        clickWindow(window, { slot: 0, button: 0, input: 'pickup' }, false);
+        clickWindow(window, { slot: 1, button: 0, input: 'pickup' }, false);
+        clickWindow(window, { slot: MAIN + 1, button: 0, input: 'pickup' }, false);
+        clickWindow(window, { slot: MAIN, button: 0, input: 'quickMove' }, false);
+        slots.commit();
+
+        expect(container.get(0)?.getName()).toBe('minecraft:saddle');
+        expect(container.get(0)?.getAmount()).toBe(1);
+        expect(inventory.container('inventory').get(10)?.getName()).toBe('minecraft:stick');
     });
 });
