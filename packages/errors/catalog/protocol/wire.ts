@@ -433,10 +433,11 @@ export const ProtocolWireErrors = defineErrors('protocol/wire', {
      */
     JavaPalettedContainerBits: 'A paletted container of {entries} entries cannot use {bits} bits per entry',
     /**
-     * A Java Edition chunk carries block entities, which this server's chunk reader does not read
-     * yet. Seen when reading another server's chunk.
+     * A Java Edition particle of a type that carries options, such as a block particle's state,
+     * was to be written or read, and this server's particle codec writes only the types without
+     * options. Send a type without options, or add the type's options to the codec.
      */
-    JavaChunkHasBlockEntities: 'A chunk carries {count} block entities, which this server does not read',
+    JavaParticleHasOptions: 'The particle {type} carries options, which this server does not write',
     /**
      * A Java Edition entity spawn carries a velocity, which this server's reader does not read: it
      * sends entities at rest. Seen when reading another server's spawn.

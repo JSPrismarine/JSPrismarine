@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import { LevelChunkWithLight, JavaHeightmapType } from '../chunk/levelChunk';
+import { NBTTagCompound, Types } from '@jsprismarine/nbt';
+
+import { LevelChunkWithLight, JavaHeightmapType, LightUpdate } from '../chunk/levelChunk';
 import { NEWEST_JAVA_RELEASE } from '../versions/javaReleases';
 import {
     AcknowledgeFinishConfiguration,
@@ -82,6 +84,18 @@ import {
     UpdateAdvancements,
     UpdateAttributes,
     UpdateMobEffect,
+    HurtAnimation,
+    DamageEvent,
+    SwingAnimation,
+    SetEntityMotion,
+    ProjectilePower,
+    PlayerCombatEnter,
+    PlayerCombatEnd,
+    BlockEvent,
+    LevelEvent,
+    LevelParticles,
+    BlockEntityData,
+    Explode,
     RemoveMobEffect,
     JavaMobEffectFlag,
     ConfirmTeleportation,
@@ -275,6 +289,17 @@ const SETTINGS = {
     allowsListing: false,
     particleStatus: JavaParticleStatus.Decreased
 };
+/** A sign's front face as Java's network NBT holds it, read back with the empty root name it carries. */
+const SIGN_DATA = (() => {
+    const front = new NBTTagCompound('front_text');
+    front.addValue('color', new Types.StringVal('black'));
+    front.addValue('has_glowing_text', new Types.ByteVal(0));
+    const root = new NBTTagCompound('');
+    root.addValue('front_text', front);
+    root.addValue('is_waxed', new Types.ByteVal(1));
+    return root;
+})();
+
 const SAMPLES: readonly Sample[] = [
     sample(Intention, {
         protocolVersion: NEWEST_JAVA_RELEASE.protocolVersion,
@@ -1182,21 +1207,109 @@ const SAMPLES: readonly Sample[] = [
         { motd: { translate: 'menu.server' }, icon: Buffer.from([0x89, 0x50]) }
     ),
     sample(PlayTransfer, { host: 'play.example.org', port: 25_565 }),
-    sample(LevelChunkWithLight, {
-        x: -1,
-        z: 0,
-        heightmaps: [{ type: JavaHeightmapType.MotionBlocking, data: [0n, -1n] }],
-        data: Buffer.from([0, 0, 0, 0]),
-        blockEntities: [],
-        skyMask: [0, 3, 25],
-        blockMask: [],
-        emptySkyMask: [1],
-        emptyBlockMask: [0, 1, 2],
-        skyLight: [Buffer.alloc(2048, 0xff)],
-        blockLight: []
-    }),
+    sample(
+        LevelChunkWithLight,
+        {
+            x: -1,
+            z: 0,
+            heightmaps: [{ type: JavaHeightmapType.MotionBlocking, data: [0n, -1n] }],
+            data: Buffer.from([0, 0, 0, 0]),
+            blockEntities: [],
+            skyMask: [0, 3, 25],
+            blockMask: [],
+            emptySkyMask: [1],
+            emptyBlockMask: [0, 1, 2],
+            skyLight: [Buffer.alloc(2048, 0xff)],
+            blockLight: []
+        },
+        {
+            x: 0,
+            z: 0,
+            heightmaps: [],
+            data: Buffer.alloc(0),
+            blockEntities: [
+                { packedXZ: 0x3f, y: -12, type: 'minecraft:sign', data: SIGN_DATA },
+                { packedXZ: 0, y: 64, type: 'minecraft:chest', data: null }
+            ],
+            skyMask: [],
+            blockMask: [],
+            emptySkyMask: [],
+            emptyBlockMask: [],
+            skyLight: [],
+            blockLight: []
+        }
+    ),
     sample(SetPlayerInventory, { slot: 3, item: { item: 5, count: 2 } }, { slot: 40, item: null }),
-    sample(ContainerSlotStateChanged, { slot: 4, window: 2, enabled: false })
+    sample(ContainerSlotStateChanged, { slot: 4, window: 2, enabled: false }),
+    sample(HurtAnimation, { entityId: 7, yaw: 90 }),
+    sample(
+        DamageEvent,
+        {
+            entityId: 8,
+            sourceType: 'minecraft:player_attack',
+            sourceCause: 7,
+            sourceDirect: 7,
+            sourcePosition: null
+        },
+        {
+            entityId: 8,
+            sourceType: 'minecraft:explosion',
+            sourceCause: null,
+            sourceDirect: null,
+            sourcePosition: { x: 1.5, y: 64, z: -2.5 }
+        }
+    ),
+    sample(SwingAnimation, { entityId: 8, hand: JavaHand.Off, animation: 'whack', duration: 6 }),
+    sample(SetEntityMotion, { entityId: 7, velocity: { x: 0, y: 0, z: 0 } }),
+    sample(ProjectilePower, { entityId: 9, power: 0.1 }),
+    sample(PlayerCombatEnter, {}),
+    sample(PlayerCombatEnd, { duration: 120 }),
+    sample(BlockEvent, { position: { x: 1, y: 64, z: -3 }, action: 1, parameter: 2, block: 'minecraft:chest' }),
+    sample(LevelEvent, { event: 2001, position: { x: 1, y: 64, z: -3 }, data: 1, global: false }),
+    sample(LevelParticles, {
+        particle: 'minecraft:happy_villager',
+        overrideLimiter: false,
+        alwaysShow: false,
+        x: 1.5,
+        y: 65,
+        z: -2.5,
+        xDist: 0.5,
+        yDist: 0.5,
+        zDist: 0.5,
+        xMaxSpeed: 0,
+        yMaxSpeed: 0,
+        zMaxSpeed: 0,
+        count: 15,
+        randomization: 'default'
+    }),
+    sample(BlockEntityData, {
+        position: { x: 1, y: 64, z: -3 },
+        type: 'minecraft:sign',
+        data: SIGN_DATA
+    }),
+    sample(Explode, {
+        center: { x: 0.5, y: 64, z: 0.5 },
+        radius: 4,
+        blockCount: 12,
+        playerKnockback: null,
+        explosionParticle: 'minecraft:explosion_emitter',
+        sound: { id: 'minecraft:entity.generic.explode' },
+        blockParticles: [
+            { particle: 'minecraft:poof', scaling: 0.5, speed: 1, weight: 1 },
+            { particle: 'minecraft:smoke', scaling: 1, speed: 1, weight: 1 }
+        ],
+        playSound: true
+    }),
+    sample(LightUpdate, {
+        x: 2,
+        z: -1,
+        skyMask: [5],
+        blockMask: [],
+        emptySkyMask: [],
+        emptyBlockMask: [5],
+        skyLight: [Buffer.alloc(2048, 0x0f)],
+        blockLight: []
+    })
 ];
 
 describe('every Java packet goes both ways', () => {

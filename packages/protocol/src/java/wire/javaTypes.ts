@@ -5,8 +5,9 @@
  * groups, so a negative one takes all five bytes. A string is Bedrock's, a VarInt byte length and
  * then UTF-8, with a longest length in characters that the reader enforces.
  */
-import type BinaryStream from '@jsprismarine/binaryutils';
+import BinaryStream from '@jsprismarine/binaryutils';
 import { ProtocolWireErrors } from '@jsprismarine/errors/protocol/wire';
+import { ByteOrder, NBTTagCompound } from '@jsprismarine/nbt';
 
 import type { WireType } from '../../wire/fieldTypes';
 import { custom, string } from '../../wire/fieldTypes';
@@ -327,4 +328,50 @@ export const textComponent: WireType<JavaText> = custom<JavaText>(
         writeTextPayload(s, v);
     },
     (s) => readTextPayload(s, s.readByte())
+);
+
+/**
+ * `NBT` as the network writes it: a compound's tag id, then its payload with no root name, which
+ * the network has left out since 1.20.2. The nbt package writes a named root, so the name's
+ * length is cut out on the way out and put back on the way in. The compound read back has an
+ * empty name.
+ * @javaSource ByteBufCodecs.TRUSTED_COMPOUND_TAG
+ */
+export const networkCompound: WireType<NBTTagCompound> = custom<NBTTagCompound>(
+    'NBT',
+    (s, compound) => {
+        const named = new BinaryStream();
+        compound.writeToStream(named, ByteOrder.BIG_ENDIAN);
+        const bytes = named.getBuffer();
+        const nameLength = Buffer.byteLength(compound.getName() ?? '', 'utf8');
+        s.writeByte(bytes[0]!);
+        s.write(bytes.subarray(3 + nameLength));
+    },
+    (s) => {
+        const start = s.getReadIndex();
+        const rest = s.readRemaining();
+        const named = new BinaryStream(Buffer.concat([rest.subarray(0, 1), Buffer.alloc(2), rest.subarray(1)]));
+        const compound = NBTTagCompound.readFromStream(named, ByteOrder.BIG_ENDIAN);
+        // The two name bytes put back were never on the wire.
+        s.setReadIndex(start + named.getReadIndex() - 2);
+        return compound;
+    }
+);
+
+/**
+ * `Optional NBT`: a compound as {@link networkCompound} writes it, or a lone end tag for none.
+ * @javaSource ByteBufCodecs.OPTIONAL_COMPOUND_TAG
+ */
+export const optionalNetworkCompound: WireType<NBTTagCompound | null> = custom<NBTTagCompound | null>(
+    'Optional NBT',
+    (s, compound) => {
+        if (compound === null) s.writeByte(0);
+        else networkCompound.write(s, compound);
+    },
+    (s) => {
+        const start = s.getReadIndex();
+        if (s.readByte() === 0) return null;
+        s.setReadIndex(start);
+        return networkCompound.read(s);
+    }
 );

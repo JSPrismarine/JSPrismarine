@@ -121,15 +121,6 @@ Thrown as `ProtocolWireErrors.JavaChatTypeInline`, which extends `Error`.
 A Java Edition chat type is written out in full rather than named by its registry id. This
 server names every chat type it sends; seen when reading another server's chat.
 
-## `PROTOCOL_JAVA_CHUNK_HAS_BLOCK_ENTITIES`
-
-`A chunk carries {count} block entities, which this server does not read`
-
-Thrown as `ProtocolWireErrors.JavaChunkHasBlockEntities`, which extends `Error`.
-
-A Java Edition chunk carries block entities, which this server's chunk reader does not read
-yet. Seen when reading another server's chunk.
-
 ## `PROTOCOL_JAVA_CONTAINER_TOO_MANY_SLOTS`
 
 `A container item lists {count} slots; the limit is {max}`
@@ -217,6 +208,16 @@ Thrown as `ProtocolWireErrors.JavaPalettedContainerBits`, which extends `Error`.
 
 A Java Edition paletted container names a bits per entry its kind never uses, so the chunk
 or the packet carrying it is malformed. Seen when reading another server's chunk.
+
+## `PROTOCOL_JAVA_PARTICLE_HAS_OPTIONS`
+
+`The particle {type} carries options, which this server does not write`
+
+Thrown as `ProtocolWireErrors.JavaParticleHasOptions`, which extends `Error`.
+
+A Java Edition particle of a type that carries options, such as a block particle's state,
+was to be written or read, and this server's particle codec writes only the types without
+options. Send a type without options, or add the type's options to the codec.
 
 ## `PROTOCOL_JAVA_REGISTRY_ENTRY_HAS_DATA`
 

@@ -8,12 +8,14 @@
  * the world at each end, then one 2048-byte array per section a mask names.
  */
 import BinaryStream from '@jsprismarine/binaryutils';
-import { ProtocolWireErrors } from '@jsprismarine/errors/protocol/wire';
 
 import type { WireType } from '../../wire/fieldTypes';
-import { byteArray, custom, list, record } from '../../wire/fieldTypes';
+import { byteArray, custom, list, record, uint8 } from '../../wire/fieldTypes';
 import { defineJavaPacket } from '../packet/JavaPacket';
-import { int, long, varInt } from '../wire/javaTypes';
+import type { NBTTagCompound } from '@jsprismarine/nbt';
+import { int, long, optionalNetworkCompound, short, varInt } from '../wire/javaTypes';
+import { registryEntry } from '../packet/registryCodecs';
+import { BLOCK_ENTITY_TYPES } from '../versions/newest';
 import type { PalettedContainerKind } from './palettedContainer';
 import { readPalettedContainer, writePalettedContainer } from './palettedContainer';
 
@@ -91,16 +93,28 @@ export const bitSet: WireType<number[]> = custom<number[]>(
     }
 );
 
-/** The block entities a chunk carries, which this server does not send yet: always none. */
-const noBlockEntities: WireType<[]> = custom<[]>(
-    'Prefixed Array of Block Entity',
-    (s) => varInt.write(s, 0),
-    (s) => {
-        const count = varInt.read(s);
-        if (count !== 0) throw new ProtocolWireErrors.JavaChunkHasBlockEntities({ count });
-        return [];
-    }
-);
+/** One block entity a chunk carries, as Java writes it. */
+export interface JavaChunkBlockEntity {
+    /** Its block's x within the chunk in the high four bits, and its z in the low four. */
+    readonly packedXZ: number;
+    /** Its block's y. */
+    readonly y: number;
+    /** Its type, such as `minecraft:sign`. */
+    readonly type: string;
+    /** The data its client draws it from, or null for none. */
+    readonly data: NBTTagCompound | null;
+}
+
+/**
+ * `Block Entity` in a chunk: its place, its type and its data.
+ * @javaSource ClientboundLevelChunkPacketData$BlockEntityInfo.STREAM_CODEC
+ */
+const chunkBlockEntity: WireType<JavaChunkBlockEntity> = record({
+    packedXZ: uint8,
+    y: short,
+    type: registryEntry(BLOCK_ENTITY_TYPES, 'minecraft:block_entity_type'),
+    data: optionalNetworkCompound
+});
 
 /** Which heightmap an entry is, by Java's `Heightmap.Types` ordinal. */
 export enum JavaHeightmapType {
@@ -121,7 +135,7 @@ export const LevelChunkWithLight = defineJavaPacket(
         z: int,
         heightmaps: list(record({ type: varInt, data: list(long) })),
         data: byteArray,
-        blockEntities: noBlockEntities,
+        blockEntities: list(chunkBlockEntity),
         skyMask: bitSet,
         blockMask: bitSet,
         emptySkyMask: bitSet,
@@ -130,3 +144,21 @@ export const LevelChunkWithLight = defineJavaPacket(
         blockLight: list(byteArray)
     }
 );
+
+/**
+ * `Update Light` (clientbound): the light of a chunk column the client already holds, for the
+ * light sections the masks list. The light fields are the chunk packet's: light sections run one
+ * below the world to one above it, a set section carries its array, and an empty one is dark.
+ * @javaSource ClientboundLightUpdatePacket.STREAM_CODEC
+ * @javaSource ClientboundLightUpdatePacketData.STREAM_CODEC
+ */
+export const LightUpdate = defineJavaPacket('Update Light', 'play/clientbound/light_update', {
+    x: varInt,
+    z: varInt,
+    skyMask: bitSet,
+    blockMask: bitSet,
+    emptySkyMask: bitSet,
+    emptyBlockMask: bitSet,
+    skyLight: list(byteArray),
+    blockLight: list(byteArray)
+});

@@ -2635,12 +2635,13 @@ class JavaPalettedContainerBits extends JSPrismarineError {
 }
 
 /**
- * A Java Edition chunk carries block entities, which this server's chunk reader does not read
- * yet. Seen when reading another server's chunk.
+ * A Java Edition particle of a type that carries options, such as a block particle's state,
+ * was to be written or read, and this server's particle codec writes only the types without
+ * options. Send a type without options, or add the type's options to the codec.
  */
-class JavaChunkHasBlockEntities extends JSPrismarineError {
-    public static get code(): 'PROTOCOL_JAVA_CHUNK_HAS_BLOCK_ENTITIES' {
-        return 'PROTOCOL_JAVA_CHUNK_HAS_BLOCK_ENTITIES';
+class JavaParticleHasOptions extends JSPrismarineError {
+    public static get code(): 'PROTOCOL_JAVA_PARTICLE_HAS_OPTIONS' {
+        return 'PROTOCOL_JAVA_PARTICLE_HAS_OPTIONS';
     }
     public static get domain(): 'protocol' {
         return 'protocol';
@@ -2648,21 +2649,20 @@ class JavaChunkHasBlockEntities extends JSPrismarineError {
     public static get module(): 'wire' {
         return 'wire';
     }
-    public static get template(): 'A chunk carries {count} block entities, which this server does not read' {
-        return 'A chunk carries {count} block entities, which this server does not read';
+    public static get template(): 'The particle {type} carries options, which this server does not write' {
+        return 'The particle {type} carries options, which this server does not write';
     }
-    public static get docs(): 'https://jsprismarine.dev/errors/protocol/wire#protocol-java-chunk-has-block-entities' {
-        return 'https://jsprismarine.dev/errors/protocol/wire#protocol-java-chunk-has-block-entities';
+    public static get docs(): 'https://jsprismarine.dev/errors/protocol/wire#protocol-java-particle-has-options' {
+        return 'https://jsprismarine.dev/errors/protocol/wire#protocol-java-particle-has-options';
     }
 
-    public override readonly code = 'PROTOCOL_JAVA_CHUNK_HAS_BLOCK_ENTITIES';
-    public override readonly docs =
-        'https://jsprismarine.dev/errors/protocol/wire#protocol-java-chunk-has-block-entities';
-    readonly #params: { readonly count: unknown } & Readonly<Record<string, unknown>>;
+    public override readonly code = 'PROTOCOL_JAVA_PARTICLE_HAS_OPTIONS';
+    public override readonly docs = 'https://jsprismarine.dev/errors/protocol/wire#protocol-java-particle-has-options';
+    readonly #params: { readonly type: unknown } & Readonly<Record<string, unknown>>;
 
-    public constructor(params: { readonly count: unknown }, options?: ErrorOptions) {
-        super(`A chunk carries ${String(params?.count)} block entities, which this server does not read`, options);
-        this.#params = params ?? { count: undefined };
+    public constructor(params: { readonly type: unknown }, options?: ErrorOptions) {
+        super(`The particle ${String(params?.type)} carries options, which this server does not write`, options);
+        this.#params = params ?? { type: undefined };
     }
 
     /** The placeholder values the message was built from. */
@@ -3120,7 +3120,7 @@ export const ProtocolWireErrors = Object.freeze({
     JavaFrameLengthOutOfRange,
     JavaBlockStateRowMalformed,
     JavaPalettedContainerBits,
-    JavaChunkHasBlockEntities,
+    JavaParticleHasOptions,
     JavaVelocityNotAtRest,
     JavaItemComponentUnread,
     JavaContainerTooManySlots,

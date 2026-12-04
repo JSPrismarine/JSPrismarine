@@ -26,7 +26,9 @@ import {
     VILLAGER_TYPES as RELEASE_VILLAGER_TYPES,
     RECIPE_DISPLAYS as RELEASE_RECIPE_DISPLAYS,
     SLOT_DISPLAYS as RELEASE_SLOT_DISPLAYS,
-    RECIPE_BOOK_CATEGORIES as RELEASE_RECIPE_BOOK_CATEGORIES
+    RECIPE_BOOK_CATEGORIES as RELEASE_RECIPE_BOOK_CATEGORIES,
+    PARTICLE_TYPES as RELEASE_PARTICLE_TYPES,
+    BLOCK_ENTITY_TYPES as RELEASE_BLOCK_ENTITY_TYPES
 } from './26.3/registries';
 
 /** Every block state's id, by block and property values. */
@@ -91,6 +93,12 @@ export const SLOT_DISPLAYS = RELEASE_SLOT_DISPLAYS;
 
 /** Recipe book categories, the tab a recipe book entry is listed under, by id. */
 export const RECIPE_BOOK_CATEGORIES = RELEASE_RECIPE_BOOK_CATEGORIES;
+
+/** Particle types, which a particle option names by id. */
+export const PARTICLE_TYPES = RELEASE_PARTICLE_TYPES;
+
+/** Block entity types, which `Block Entity Data` names by id. */
+export const BLOCK_ENTITY_TYPES = RELEASE_BLOCK_ENTITY_TYPES;
 
 /** The packet ids, by phase, direction and Mojang's name, which the packet paths are checked against. */
 export type NewestPackets = typeof PACKETS;

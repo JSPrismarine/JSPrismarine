@@ -53,3 +53,9 @@ export const SLOT_DISPLAYS = new JavaRegistry(registries.slot_display);
 
 /** Recipe book categories, the tab a recipe book entry is listed under, by id. */
 export const RECIPE_BOOK_CATEGORIES = new JavaRegistry(registries.recipe_book_category);
+
+/** Particle types, which a particle option names by id. */
+export const PARTICLE_TYPES = new JavaRegistry(registries.particle_type);
+
+/** Block entity types, which `Block Entity Data` names by id. */
+export const BLOCK_ENTITY_TYPES = new JavaRegistry(registries.block_entity_type);

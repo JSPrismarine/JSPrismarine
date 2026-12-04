@@ -143,7 +143,9 @@ export const STATIC_REGISTRIES = [
     'minecraft:villager_type',
     'minecraft:recipe_display',
     'minecraft:slot_display',
-    'minecraft:recipe_book_category'
+    'minecraft:recipe_book_category',
+    'minecraft:particle_type',
+    'minecraft:block_entity_type'
 ] as const;
 
 /**
@@ -248,6 +250,14 @@ export const STATIC_REGISTRY_CONSTANTS: Readonly<
     'minecraft:recipe_book_category': {
         constant: 'RECIPE_BOOK_CATEGORIES',
         doc: 'Recipe book categories, the tab a recipe book entry is listed under, by id.'
+    },
+    'minecraft:particle_type': {
+        constant: 'PARTICLE_TYPES',
+        doc: 'Particle types, which a particle option names by id.'
+    },
+    'minecraft:block_entity_type': {
+        constant: 'BLOCK_ENTITY_TYPES',
+        doc: 'Block entity types, which `Block Entity Data` names by id.'
     }
 };
 
