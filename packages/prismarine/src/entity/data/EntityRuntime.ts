@@ -315,6 +315,7 @@ import { JAVA_POI_TYPES, PointsOfInterest } from './poi';
 import { ItemSteering } from './itemSteering';
 import { changeVillagerProfession, villagerProfessionOf } from './villagerProfession';
 import { PADDLE_LEFT, PADDLE_RIGHT, RideIndex } from './riding';
+import { mobSlotHolder } from '../../inventory/slotAddress';
 import { clickRefusal, rideableOf, riderSeatOf, sameSeat, seatRefusal } from './boarding';
 import { TouchBoarding } from './touchBoarding';
 import type { GroundVector, MoveKeys } from './riderInput';
@@ -5875,6 +5876,47 @@ export class EntityRuntime implements EntityScene {
         const paddles = (left ? PADDLE_LEFT : 0) | (right ? PADDLE_RIGHT : 0);
         if (vehicle.body.paddles !== paddles) vehicle.body.paddles = paddles;
         return true;
+    }
+
+    /**
+     * Starts the leap of the mount a player steers, as Java hands a riding jump to a mount that
+     * jumps on its rider's command: one with `minecraft:can_power_jump` and a saddle on plays its
+     * jump sound for everyone near. The leap itself is the rider's client's, which moves the mount
+     * it steers and reports where it went.
+     *
+     * @param playerId - The player who steers.
+     * @param strength - How long the jump key was held, from 1 to 100; no more makes no leap.
+     * @returns Whether the mount took the jump.
+     * @javaSee ServerGamePacketListenerImpl.handlePlayerCommand
+     * @javaSee AbstractHorse.handleStartJump
+     */
+    public startRidingJump(playerId: number, strength: number): boolean {
+        if (!(strength > 0)) return false;
+        const vehicleId = this.rides.vehicleOf(playerId);
+        const mount = vehicleId === undefined ? undefined : this.store.get(vehicleId);
+        if (mount === undefined || this.controllingPlayerOf(mount) !== playerId) return false;
+        // Java's `AbstractHorse.canJump`: a horse leaps only with a saddle on.
+        const { instance } = mount;
+        if (!instance.hasComponent('minecraft:can_power_jump') || !instance.hasComponent('minecraft:is_saddled'))
+            return false;
+        this.playEntitySound(mount.id, mount.position, 'jump');
+        return true;
+    }
+
+    /**
+     * The mount whose inventory screen a player may open: the one it rides, when that keeps a
+     * mount's inventory (`minecraft:inventory` of `container_type` `horse`) and is tamed, as
+     * Java's mount opens its screen only for a rider of its own once tamed.
+     *
+     * @param playerId - The player asking.
+     * @returns The mount, or undefined when the player rides none with a screen to open.
+     * @javaSee AbstractHorse.openCustomInventoryScreen
+     */
+    public mountWithInventoryOf(playerId: number): DataEntity | undefined {
+        const vehicleId = this.rides.vehicleOf(playerId);
+        const mount = vehicleId === undefined ? undefined : this.store.get(vehicleId);
+        if (mount === undefined || !mount.instance.hasComponent('minecraft:is_tamed')) return undefined;
+        return mobSlotHolder(mount).containerType === 'horse' ? mount : undefined;
     }
 
     /**

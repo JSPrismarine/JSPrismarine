@@ -64,6 +64,8 @@ import { shownEquipmentOf } from '../../player/presenter/shownInventory';
 import type { FirstSight, SightIdentity } from './firstSight';
 import { allSent } from '../allSent';
 import { bedrockYawOf } from '../../entity/data/bedrockBoats';
+import { PADDLE_LEFT, PADDLE_RIGHT } from '../../entity/data/riding';
+import { optionalNumberField } from '../../entity/data/entityFields';
 
 /** The item a firework rocket in flight was, as Bedrock names it. */
 const ROCKET_ITEM = 'minecraft:firework_rocket';
@@ -120,12 +122,17 @@ type Shown = {
     villager: ShownVillager | undefined;
     /** What it rode when its viewers were last shown its vehicle's riders. */
     vehicle: EntityId | undefined;
+    /** A boat's paddles as its viewers were last shown them, as `riding.ts`'s paddle bits. */
+    paddles: number;
 };
 
-/** The state a presenter of another edition shows, from the shown metadata and the villager data. */
-const shownStateOf = (shown: Pick<Shown, 'metadata' | 'villager'>): ShownEntityState => ({
+/** The state a presenter of another edition shows, from the shown metadata, the villager data and the paddles. */
+const shownStateOf = (shown: Pick<Shown, 'metadata' | 'villager' | 'paddles'>): ShownEntityState => ({
     ...shownEntityStateOf(shown.metadata),
-    ...(shown.villager === undefined ? {} : { villager: shown.villager })
+    ...(shown.villager === undefined ? {} : { villager: shown.villager }),
+    ...(shown.paddles === 0
+        ? {}
+        : { paddles: { left: (shown.paddles & PADDLE_LEFT) !== 0, right: (shown.paddles & PADDLE_RIGHT) !== 0 } })
 });
 
 /** What entity replication needs of its world and server. */
@@ -369,15 +376,28 @@ export class EntityReplication {
             }
         }
 
+        // A boat's paddles, which only an edition whose clients turn them from entity data shows.
+        const paddles = fields.has('paddles') ? this.paddlesOf(held) : known.paddles;
+        const paddlesChanged = paddles !== known.paddles;
+        known.paddles = paddles;
+
         // An entity visited with nothing written is one whose leash holder came or went.
         const leashOnly = fields.size === 0 && slots.size === 0;
+        let metadataSent = false;
         if (
             known.kind === 'item'
                 ? fields.has('fireTicks')
                 : leashOnly || some(fields, (field) => !UNSHOWN_FIELDS.has(field))
         ) {
-            const changed = this.showMetadata(known, view, player);
-            if (changed) sends.push(this.sendMetadata(entity, known));
+            metadataSent = this.showMetadata(known, view, player);
+            if (metadataSent) sends.push(this.sendMetadata(entity, known));
+        }
+        if (paddlesChanged && !metadataSent) {
+            sends.push(
+                this.ports.presentToTracked(entity, (presenter) =>
+                    presenter.showEntityState(entity, shownStateOf(known))
+                )
+            );
         }
 
         if (some(fields, (field) => POSE_FIELDS.has(field))) this.showPose(entity, known, view, player, fields);
@@ -398,6 +418,14 @@ export class EntityReplication {
                 packet.tick = 0n;
                 return [packet];
             });
+    }
+
+    /**
+     * The paddles the replica holds for a boat, as `riding.ts`'s paddle bits, or none for an entity
+     * whose body the replica holds no paddles of, such as a player.
+     */
+    private paddlesOf(held: HeldEntity): number {
+        return optionalNumberField('paddles')(this.replica.field(held, 'paddles') ?? null) ?? 0;
     }
 
     /**
@@ -598,7 +626,8 @@ export class EntityReplication {
             equipment: kind === 'item' ? {} : this.equipmentOf(held, player),
             breath: undefined,
             villager: view.villager,
-            vehicle: this.replica.vehicleOf(held)
+            vehicle: this.replica.vehicleOf(held),
+            paddles: this.paddlesOf(held)
         };
         applyActorMetadataProjection(shown, projection);
         if (player !== undefined) this.showMetadata(shown, view, player);

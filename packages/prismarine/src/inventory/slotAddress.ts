@@ -74,7 +74,7 @@ export type SlotHolder =
  * A mob as a slot holder: its inventory, what its `minecraft:inventory` container is for, what
  * its `minecraft:equippable` lists, and whether it carries a chest.
  */
-export const mobSlotHolder = (entity: Pick<DataEntity, 'body' | 'instance'>): SlotHolder => {
+export const mobSlotHolder = (entity: Pick<DataEntity, 'body' | 'instance'>): Extract<SlotHolder, { kind: 'mob' }> => {
     const declared = entity.instance.componentParams('minecraft:inventory');
     return {
         kind: 'mob',
@@ -236,6 +236,27 @@ const chestSlotsOf = (holder: Extract<SlotHolder, { kind: 'mob' }>): number[] =>
     const claimed = holder.equippable.length;
     return Array.from({ length: Math.max(0, size - claimed) }, (_unused, index) => claimed + index);
 };
+
+/** The container slots a mount's inventory screen shows, by the screen's three parts. */
+export interface MountScreenSlots {
+    /** Where its saddle is kept, or undefined for a mount that takes none, such as a llama. */
+    readonly saddle: number | undefined;
+    /** Where its armor or carpet is kept, or undefined for a mount that wears neither. */
+    readonly body: number | undefined;
+    /** Its chest slots, three rows of them, empty for a mount without a chest on. */
+    readonly chest: readonly number[];
+}
+
+/**
+ * The `inventory` container slots a mount's screen shows: its saddle slot, its armor or carpet
+ * slot, and the chest slots it has with a chest on, as Java's `HorseInventoryMenu` lays them out.
+ * @javaSee HorseInventoryMenu.<init>
+ */
+export const mountScreenSlotsOf = (holder: Extract<SlotHolder, { kind: 'mob' }>): MountScreenSlots => ({
+    saddle: equippableSlot(holder, takesSaddle),
+    body: equippableSlot(holder, (entry) => !takesSaddle(entry)),
+    chest: chestSlotsOf(holder)
+});
 
 /** Where a mob's equipment slot is, including a mount's body armor in its own container slot. */
 const mobEquipmentSlot = (holder: Extract<SlotHolder, { kind: 'mob' }>, slot: MobEquipmentSlot): SlotLookup => {

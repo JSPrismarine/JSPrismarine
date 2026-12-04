@@ -1,0 +1,142 @@
+// @module-tag integration
+
+/**
+ * Java Edition clients riding: a rider saddles a tamed horse, gets on, opens its inventory
+ * screen and jumps it, which a watching client hears, and a rower paddles a boat, which the
+ * watching client sees as the boat's paddle data. The horse and the boat are the Bedrock pack's,
+ * so the file is tagged `real-data`.
+ */
+import {
+    AddEntity,
+    ContainerCloseServerbound,
+    ContainerSetContent,
+    Interact,
+    MountScreenOpen,
+    PaddleBoat,
+    PlayerCommand,
+    PlayerCommandAction,
+    SetEntityData,
+    SetPassengers,
+    Sound
+} from '@jsprismarine/protocol/java/packet/play';
+import { ENTITY_DATA, ENTITY_TYPES, ITEMS } from '@jsprismarine/protocol/java/versions/newest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+import type { JavaClient } from '../java/JavaClient';
+import type { LoopbackServer } from '../testing/loopbackServer.test-utils';
+import { startLoopbackServer } from '../testing/loopbackServer.test-utils';
+
+describe('java-riding', { tags: ['real-data'] }, () => {
+    let loopback: LoopbackServer;
+    let watcher: JavaClient;
+
+    beforeAll(async () => {
+        loopback = await startLoopbackServer({
+            name: 'java-riding',
+            config: {
+                'java-enabled': true,
+                'java-port': 0,
+                'view-distance': 4,
+                worlds: { world: { preset: 'minecraft:flat', provider: 'LevelDB', seed: '1' } }
+            }
+        });
+        await loopback.command('gamerule doMobSpawning false');
+        watcher = await loopback.joinJava('Watcher');
+    }, 3_000_000);
+
+    afterAll(async () => {
+        await loopback?.close();
+    }, 120_000);
+
+    /** Waits for a packet the client is expected to receive, stepping the server meanwhile. */
+    const untilReceived = async <T>(waiting: Promise<T>, failure: string): Promise<T> => {
+        let received: { readonly value: T } | undefined;
+        void waiting.then((value) => {
+            received = { value };
+        });
+        await loopback.untilJava(() => received !== undefined, failure);
+        return received!.value;
+    };
+
+    /** Summons a Bedrock entity beside a client and waits for the client to be shown it as a Java type `shownAs` accepts. */
+    const summonBeside = async (java: JavaClient, entity: string, shownAs: (javaType: string) => boolean) => {
+        const pose = java.getPose()!;
+        const spawned = java.next(AddEntity, ({ type }) => shownAs(ENTITY_TYPES.nameOf(type) ?? ''));
+        expect((await loopback.command(`summon ${entity} ${pose.x} ${pose.y} ${pose.z + 2}`)).ran).toBe(true);
+        return (await untilReceived(spawned, `the ${entity} never reached the client`)).entityId;
+    };
+
+    /** The entity id the server gave a client's own player as it joined. */
+    const ownId = (java: JavaClient): number => {
+        const id = java.getLogin()?.entityId;
+        if (id === undefined) throw new Error('the client was given no entity id');
+        return id;
+    };
+
+    /** Clicks an entity with the selected hotbar slot and waits until the client is seated on it. */
+    const rideOn = async (java: JavaClient, vehicle: number): Promise<void> => {
+        const own = ownId(java);
+        const seated = java.next(SetPassengers, (link) => link.vehicle === vehicle && link.passengers.includes(own));
+        java.send(Interact, { entityId: vehicle, hand: 0, location: { x: 0, y: 1, z: 0 }, sneaking: false });
+        await untilReceived(seated, 'the client was never seated on its vehicle');
+    };
+
+    it("opens a tamed horse's inventory screen with its saddle in it, and plays its jump", async () => {
+        const rider = await loopback.joinJava('Rider');
+        const horse = await summonBeside(rider, 'horse', (type) => type === 'minecraft:horse');
+        // Grown and tamed, whatever its spawn rolled: a summoned horse may be a wild foal.
+        const tamed = loopback.server.getWorldManager().getEntryWorld().dataEntities().runtime.byId(horse);
+        if (tamed === undefined) throw new Error('the server holds no horse by that id');
+        tamed.instance.raise('minecraft:ageable_grow_up', 'self', 'test');
+        tamed.instance.raise('minecraft:on_tame', 'self', 'test');
+        await loopback.tick();
+        expect((await loopback.command('give Rider saddle')).ran).toBe(true);
+        // The saddle goes on with the first click, which empties the hand for the second.
+        rider.send(Interact, { entityId: horse, hand: 0, location: { x: 0, y: 1, z: 0 }, sneaking: false });
+        await loopback.tick();
+        // The saddle's `minecraft:equippable` `on_equip` event, which makes the horse steerable,
+        // is not run by the server on its own yet.
+        tamed.instance.raise('minecraft:horse_saddled', 'self', 'test');
+        await loopback.tick();
+        await rideOn(rider, horse);
+
+        const opened = rider.next(MountScreenOpen, (screen) => screen.entityId === horse);
+        const content = rider.next(ContainerSetContent, (set) => set.window !== 0);
+        rider.send(PlayerCommand, {
+            entityId: ownId(rider),
+            action: PlayerCommandAction.OpenInventory,
+            data: 0
+        });
+        const { window, inventoryColumns } = await untilReceived(opened, "the horse's screen never opened");
+        expect(inventoryColumns).toBe(0);
+        const { items } = await untilReceived(content, "the horse's screen was never filled");
+        expect(items[0]?.item).toBe(ITEMS.idOf('minecraft:saddle'));
+        expect(items).toHaveLength(2 + 36);
+        rider.send(ContainerCloseServerbound, { window });
+
+        const heard = watcher.next(Sound, ({ sound }) => sound.id === 'minecraft:entity.horse.jump');
+        rider.send(PlayerCommand, {
+            entityId: ownId(rider),
+            action: PlayerCommandAction.StartRidingJump,
+            data: 80
+        });
+        await untilReceived(heard, "the watcher never heard the horse's jump");
+    });
+
+    it("shows a watcher the paddle its rower rows a boat's with", async () => {
+        const rower = await loopback.joinJava('Rower');
+        // Shown as the Java boat of its wood, which the summon rolls.
+        const boat = await summonBeside(rower, 'boat', (type) => type.endsWith('_boat'));
+        await rideOn(rower, boat);
+
+        // Every wood's boat keeps its paddles in `AbstractBoat`'s fields.
+        const left = ENTITY_DATA.fieldOf('minecraft:oak_boat', 'AbstractBoat.DATA_ID_PADDLE_LEFT')?.index;
+        const rowing = watcher.next(
+            SetEntityData,
+            ({ entityId, entries }) =>
+                entityId === boat && entries.some((entry) => entry.index === left && entry.value === true)
+        );
+        rower.send(PaddleBoat, { left: true, right: false });
+        await untilReceived(rowing, "the watcher never saw the boat's left paddle turn");
+    });
+});

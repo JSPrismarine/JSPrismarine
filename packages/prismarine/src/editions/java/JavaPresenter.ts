@@ -84,6 +84,7 @@ import {
     RemoveEntities,
     SetPassengers,
     MoveVehicleClientbound,
+    MountScreenOpen,
     RotateHead,
     SetEntityLink,
     PlayerLookAt,
@@ -560,7 +561,10 @@ const BABY_FIELDS = [
 
 /**
  * An entity's state as Java's entity data: the shared flags byte and the pose, whether it is a
- * baby, then the bed, the beam and the villager data the state carries and the type has fields for.
+ * baby, then the bed, the beam and the villager data the state carries and the type has fields
+ * for, and a boat's paddles.
+ * @javaSee AbstractBoat.DATA_ID_PADDLE_LEFT
+ * @javaSee AbstractBoat.DATA_ID_PADDLE_RIGHT
  * @param state - The state.
  * @param javaType - The Java entity type the client was shown, such as `minecraft:villager`,
  * which says where each field goes. Without one, nothing is sent.
@@ -608,6 +612,14 @@ export const javaEntityDataOf = (state: ShownEntityState, javaType: string | und
     const villager = state.villager === undefined ? undefined : javaVillagerDataOf(state.villager);
     if (villager !== undefined && villagerAt !== undefined)
         entries.push({ index: villagerAt, serializer: JavaEntityDataSerializer.VillagerData, value: villager });
+    // A boat's paddles, which a client turns while their field is set.
+    for (const [field, rowing] of [
+        ['AbstractBoat.DATA_ID_PADDLE_LEFT', state.paddles?.left === true],
+        ['AbstractBoat.DATA_ID_PADDLE_RIGHT', state.paddles?.right === true]
+    ] as const) {
+        const at = javaFieldIndex(javaType, field, JavaEntityDataSerializer.Boolean);
+        if (at !== undefined) entries.push({ index: at, serializer: JavaEntityDataSerializer.Boolean, value: rowing });
+    }
     return entries;
 };
 
@@ -1701,6 +1713,28 @@ export class JavaPresenter implements SessionPresenter {
         this.send(OpenScreen, { window: window.windowId, menu: 'minecraft:merchant', title: { translate: title } });
         await this.showTradeOffers(window);
         this.showScreen(window.windowId, [...window.inputs.slice(0, 2), null].map(shownStackOf), inventory, null);
+    }
+
+    /**
+     * Sends `Open Horse Screen` for the mount and the screen's slots, as Java's
+     * `ServerPlayer.openHorseInventory` does: a client draws a horse's, a donkey's, a llama's or a
+     * camel's screen from the entity it names, with the chest columns the packet gives.
+     * @javaSee ServerPlayer.openHorseInventory
+     */
+    public async openMountInventory(
+        window: OpenBlockContainer,
+        contents: readonly (Item | null)[],
+        inventory: ShownInventory
+    ): Promise<void> {
+        const mount = window.mount;
+        if (mount === undefined) return;
+        this.openScreen = { window: window.windowId, size: contents.length, screen: window.screen };
+        this.send(MountScreenOpen, {
+            window: window.windowId,
+            inventoryColumns: mount.columns,
+            entityId: Number(mount.entity)
+        });
+        this.showScreen(window.windowId, contents.map(shownStackOf), inventory, null);
     }
 
     /**

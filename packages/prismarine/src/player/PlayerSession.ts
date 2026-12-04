@@ -12,6 +12,8 @@ import type { ChatRecipient } from '../chat/ChatManager';
 import type { DamageSource } from '../entity/DamageSource';
 import { deathMessage } from '../entity/DeathMessages';
 import type { DataEntity } from '../entity/data/DataEntity';
+import { mobSlotHolder, mountScreenSlotsOf } from '../inventory/slotAddress';
+import { mountSlotItemsOf } from '../inventory/mountWindow';
 import type { ExperienceHolder } from '../entity/Experience';
 import type { ViewableEquipment } from '../entity/predicateView';
 import { blockMiningOf } from '../world/BlockMining';
@@ -237,6 +239,8 @@ export interface OpenBlockContainer {
     bookshelfPower: number;
     /** Set when the window is a villager's trade screen rather than a block's container. */
     readonly trade?: OpenTrade;
+    /** Set when the window is the inventory screen of the mount the player rides. */
+    readonly mount?: OpenMount;
     /**
      * The name the player typed into an anvil's field, or undefined until the client sends one.
      * A Java client sends it with every change, and with the item's own name as the item goes in.
@@ -257,6 +261,20 @@ export interface OpenBlockContainer {
      * undefined before a stack first goes in, and -1 once the list changed with none picked.
      */
     pickedRecipe?: number;
+}
+
+/** The mount a mount's inventory screen is open on, and where the screen keeps each slot. */
+export interface OpenMount {
+    /** The mount's runtime id. */
+    readonly entity: bigint;
+    /**
+     * The mount's `inventory` container slot behind each of the screen's own slots, in the
+     * screen's order: the saddle, the armor or carpet, then the chest slots. A slot the mount
+     * lacks, such as a llama's saddle, is undefined and shows empty.
+     */
+    readonly slots: readonly (number | undefined)[];
+    /** How many columns of chest slots the screen shows, three rows each. */
+    readonly columns: number;
 }
 
 /** What a trade screen needs from the trader it is open on. */
@@ -1587,6 +1605,50 @@ export default class PlayerSession {
     }
 
     /**
+     * Opens the inventory screen of the mount the player rides: its saddle, its armor or carpet
+     * and its chest slots above the player's own, as Java's `ServerPlayer.openHorseInventory`
+     * opens it. A client asks only with no screen open, so a session that has one keeps it.
+     *
+     * @param mount - The mount, as the world's runtime holds it.
+     * @returns The window, or undefined when this session already has a screen open.
+     * @javaSee ServerPlayer.openHorseInventory
+     */
+    public async openMountInventory(mount: DataEntity): Promise<OpenBlockContainer | undefined> {
+        if (this.blockContainer !== undefined) return undefined;
+        const entity = BigInt(mount.id);
+        const { saddle, body, chest } = mountScreenSlotsOf(mobSlotHolder(mount));
+        const screen: OpenMount = { entity, slots: [saddle, body, ...chest], columns: Math.floor(chest.length / 3) };
+        const at = mount.position;
+        const windowId = this.nextWindowId();
+        this.openWindows.set(windowId, WindowTypes.HORSE);
+        this.containerData.clear();
+        const opened: OpenBlockContainer = {
+            windowId,
+            position: new Vector3(at.x, at.y, at.z),
+            identifier: mount.identifier,
+            screen: WindowTypes.HORSE,
+            inputs: [],
+            bookshelfPower: 0,
+            mount: screen
+        };
+        this.blockContainer = opened;
+        this.reportContainer(opened, true);
+
+        try {
+            await this.presenter.openMountInventory(
+                opened,
+                mountSlotItemsOf(mount, screen.slots),
+                shownInventoryOf(this.own().getInventory())
+            );
+        } catch (error) {
+            this.openWindows.delete(windowId);
+            if (this.blockContainer === opened) this.blockContainer = undefined;
+            throw error;
+        }
+        return opened;
+    }
+
+    /**
      * Sends the open trade screen the trader's offers as they stand, after a trade or a restock.
      *
      * Nothing goes out in the tick the screen opened: a trader that had drawn no offers draws them
@@ -1711,7 +1773,9 @@ export default class PlayerSession {
         const world = this.getWorld();
         const trader = window.trade?.trader;
         let owner: ContainerOwner;
-        if (trader === undefined) {
+        if (window.mount !== undefined) {
+            owner = { entity: { runtimeId: window.mount.entity, type: window.identifier } };
+        } else if (trader === undefined) {
             const x = window.position.getX();
             const y = window.position.getY();
             const z = window.position.getZ();

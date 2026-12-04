@@ -30,6 +30,9 @@ import StopRidingHandler from './handlers/StopRidingHandler';
 import MoveVehicleHandler from './handlers/MoveVehicleHandler';
 import PaddleBoatHandler from './handlers/PaddleBoatHandler';
 import HoldMoveKeysHandler from './handlers/HoldMoveKeysHandler';
+import StartRidingJumpHandler from './handlers/StartRidingJumpHandler';
+import StopRidingJumpHandler from './handlers/StopRidingJumpHandler';
+import OpenMountInventoryHandler from './handlers/OpenMountInventoryHandler';
 import JumpHandler from './handlers/JumpHandler';
 import LeaveBedHandler from './handlers/LeaveBedHandler';
 import MineBlockHandler from './handlers/MineBlockHandler';
@@ -111,6 +114,9 @@ export {
     MoveVehicleHandler,
     PaddleBoatHandler,
     HoldMoveKeysHandler,
+    StartRidingJumpHandler,
+    StopRidingJumpHandler,
+    OpenMountInventoryHandler,
     JumpHandler,
     LeaveBedHandler,
     MineBlockHandler,
