@@ -185,6 +185,21 @@ export class EntityStore {
     }
 
     /**
+     * {@link EntityStore.written} for values that are already immutable plain data, such as an
+     * entity's frozen component state, which the log can hold as they are.
+     *
+     * Copying them would give the same entry. Skipping the copy matters because a mob's
+     * component timers, such as its ambient sound countdown, change every tick, so this runs
+     * for nearly every mob on every tick.
+     * @param before - The value before the write. The caller never changes it afterwards.
+     * @param after - The value after the write. The caller never changes it afterwards.
+     */
+    public writtenFrozen(entity: DataEntity, field: string, before: PlainData, after: PlainData): void {
+        if (!this.entered.has(entity) || this.reverting || samePlain(before, after)) return;
+        this.append({ kind: 'field', field: 'entity', address: { entity: BigInt(entity.id), field }, before, after });
+    }
+
+    /**
      * Logs one change to an entity the store does not hold, addressed by its runtime id: a rider
      * whose ride changed after its entity left the store.
      */

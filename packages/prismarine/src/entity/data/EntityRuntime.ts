@@ -2333,8 +2333,12 @@ export class EntityRuntime implements EntityScene {
                     const current = this.byInstance.get(changed);
                     if (current !== undefined) this.index.refreshBox(current);
                 },
-                componentStateWritten: (changed, write) =>
-                    this.instanceWritten(changed, `component:${write.component}`, write.before, write.after),
+                componentStateWritten: (changed, write) => {
+                    // `ComponentStates` freezes every value it holds, so the log takes them uncopied.
+                    const entity = this.byInstance.get(changed);
+                    if (entity !== undefined)
+                        this.store.writtenFrozen(entity, `component:${write.component}`, write.before, write.after);
+                },
                 attributeWritten: (changed, write) => {
                     this.instanceWritten(changed, `attribute:${write.name}`, write.before, write.after);
                     const before = write.before?.current;
