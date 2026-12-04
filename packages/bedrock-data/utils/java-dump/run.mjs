@@ -9,7 +9,7 @@ import { readJarVersion, resolveJavaRelease } from '../java/release.ts';
 import { extractServer } from './extract.ts';
 
 /**
- * Compiles and runs the Java property, support, attribute, navigation and sound dumper against the
+ * Compiles and runs the Java property, support, attribute, navigation, tracking and sound dumper against the
  * pinned Java Edition server jar, then writes the goldens under `src/jsp/java/<release>/`.
  *
  * This is a capture-time task, run on a Java version bump rather than on every build. The jar
@@ -250,4 +250,5 @@ writeGolden(outputDir, 'block_properties.json');
 writeSupportGolden(outputDir);
 writeGolden(outputDir, 'entity_attributes.json');
 writeGolden(outputDir, 'entity_navigation.json');
+writeGolden(outputDir, 'entity_tracking.json');
 writeGolden(outputDir, 'sounds.json');

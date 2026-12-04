@@ -64,9 +64,9 @@ import net.minecraft.world.level.storage.WorldData;
 import net.minecraft.server.ServerScoreboard;
 
 /**
- * Dumps the block properties, block support facts, entity attributes, navigation and sounds Java
- * Edition keeps in code and publishes in no report. Run against the unobfuscated server jar on the
- * classpath; writes five JSON files into the output directory given as the only argument. The runner script beside this
+ * Dumps the block properties, block support facts, entity attributes, navigation, tracking and
+ * sounds Java Edition keeps in code and publishes in no report. Run against the unobfuscated server
+ * jar on the classpath; writes six JSON files into the output directory given as the only argument. The runner script beside this
  * file compiles and invokes it; docs/research/java-code-only-behavior.md section 1 describes the
  * approach.
  */
@@ -86,6 +86,7 @@ public final class DumpJavaData {
         write(out.resolve("block_support.json"), dumpBlockSupport());
         write(out.resolve("entity_attributes.json"), dumpEntities());
         write(out.resolve("entity_navigation.json"), dumpEntityNavigation());
+        write(out.resolve("entity_tracking.json"), dumpEntityTracking());
         write(out.resolve("sounds.json"), dumpSounds());
     }
 
@@ -314,6 +315,24 @@ public final class DumpJavaData {
             // What Mob.checkDespawn reads on peaceful, before any persistence rule: a type built
             // with notInPeaceful() is discarded.
             entry.raw("allowedInPeaceful", Boolean.toString(type.isAllowedInPeaceful()));
+            root.raw(BuiltInRegistries.ENTITY_TYPE.getKey(type).toString(), entry.toString());
+        }
+        return root.toString() + "\n";
+    }
+
+    /**
+     * Dumps how far and how often every entity type is synced to the players that track it, as
+     * `ChunkMap.addEntity` reads them: its `clientTrackingRange` in chunks, the period of its
+     * `updateInterval` in ticks or null for a type `hasUpdateInterval` denies (`UpdateInterval.NEVER`),
+     * and whether it sends its velocity (`trackDeltas`).
+     */
+    private static String dumpEntityTracking() {
+        Json root = new Json();
+        for (EntityType<?> type : BuiltInRegistries.ENTITY_TYPE) {
+            Json entry = new Json();
+            entry.raw("clientTrackingRange", Integer.toString(type.clientTrackingRange()));
+            entry.raw("updateInterval", type.hasUpdateInterval() ? Integer.toString(type.updateInterval()) : "null");
+            entry.raw("trackDeltas", Boolean.toString(type.trackDeltas()));
             root.raw(BuiltInRegistries.ENTITY_TYPE.getKey(type).toString(), entry.toString());
         }
         return root.toString() + "\n";

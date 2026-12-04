@@ -123,6 +123,7 @@ unless `--java <release>` names another:
 - `entity_attributes.json`: the default attribute values, dimensions and category for the <!-- fact:java.entityAttributes -->93<!-- /fact --> entity
   types with an attribute supplier.
 - `entity_navigation.json`: the path navigation class and flags each mob type starts with.
+- `entity_tracking.json`: how far and how often each entity type is synced to the players tracking it (`clientTrackingRange`, `updateInterval`, `trackDeltas`).
 - `sounds.json`: the events each block sound type plays, each block's sound type, and each living entity's sound source, volume and ambient, hurt and death sounds.
 
 The dumper needs a JDK matching the jar's class file version (Java <!-- fact:java.jdk -->25<!-- /fact --> for <!-- fact:java.version -->26.3<!-- /fact -->). It shares the

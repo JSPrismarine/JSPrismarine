@@ -153,6 +153,7 @@ export const biome_definitions_network: Buffer = toBuffer(biome_definitions_netw
 
 import java_entity_attributes_data from './jsp/java/entity_attributes';
 import java_entity_navigation_data from './jsp/java/entity_navigation';
+import java_entity_tracking_data from './jsp/java/entity_tracking';
 import java_entity_goals_data from './jsp/java/entity_goals';
 import java_sounds_data from './jsp/java/sounds';
 
@@ -209,6 +210,26 @@ export interface JavaEntityNavigationEntry {
 
 /** The path navigation Java's mob classes construct, keyed by Java entity identifier. */
 export const java_entity_navigation: Record<string, JavaEntityNavigationEntry> = java_entity_navigation_data;
+
+/** How Java Edition syncs one entity type to the players that track it. */
+export interface JavaEntityTrackingEntry {
+    /** `EntityType.clientTrackingRange`: how far players follow the type, in chunks. */
+    clientTrackingRange: number;
+    /**
+     * `EntityType.updateInterval`: the period, in ticks, of the type's movement and rotation
+     * syncs, or null for a type that `EntityType.hasUpdateInterval` denies, whose position Java
+     * only sends when something forces a sync.
+     */
+    updateInterval: number | null;
+    /** `EntityType.trackDeltas`: whether Java sends the type's velocity as well. */
+    trackDeltas: boolean;
+}
+
+/**
+ * How far and how often Java Edition syncs each entity type, as `ChunkMap.addEntity` reads it,
+ * keyed by Java entity identifier. Dumped from the pinned server jar by `utils/java-dump/run.mjs`.
+ */
+export const java_entity_tracking: Record<string, JavaEntityTrackingEntry> = java_entity_tracking_data;
 
 /**
  * One argument a Java goal was constructed with. A number or string is the constant itself. A
