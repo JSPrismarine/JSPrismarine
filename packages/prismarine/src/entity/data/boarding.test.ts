@@ -92,6 +92,34 @@ const fixtureOf = (): EntityFixture =>
             },
             'jsprismarine:walker': {
                 components: { 'minecraft:health': { value: 10, max: 10 } }
+            },
+            'jsprismarine:horse': {
+                components: {
+                    'minecraft:health': { value: 10, max: 10 },
+                    'minecraft:rideable': {
+                        interact_text: 'action.interact.ride.horse',
+                        seat_count: 1,
+                        family_types: ['player'],
+                        seats: { position: [0, 1, 0] }
+                    },
+                    'minecraft:input_ground_controlled': {},
+                    'minecraft:can_power_jump': {},
+                    'minecraft:inventory': { inventory_size: 2, container_type: 'horse' },
+                    'minecraft:equippable': {
+                        slots: [
+                            { slot: 0, item: 'saddle', accepted_items: ['saddle'] },
+                            { slot: 1, item: 'horsearmordiamond', accepted_items: ['horsearmordiamond'] }
+                        ]
+                    }
+                },
+                component_groups: {
+                    'jsprismarine:tamed': { 'minecraft:is_tamed': {} },
+                    'jsprismarine:saddled': { 'minecraft:is_saddled': {} }
+                },
+                events: {
+                    'jsprismarine:tame': { add: { component_groups: ['jsprismarine:tamed'] } },
+                    'jsprismarine:saddle': { add: { component_groups: ['jsprismarine:saddled'] } }
+                }
             }
         }
     );
@@ -315,5 +343,39 @@ describe('what riding tells the host', () => {
         fixture.runtime.leaveVehicle(walker.id);
         expect(fixture.runtime.boardByClick(mount.id, rider.id, false)).toBe(true);
         expect(started).toEqual([rider.id]);
+    });
+});
+
+describe('a mount a player rides', () => {
+    it('plays the jump of a saddled mount its player steers, and of no other', () => {
+        const fixture = fixtureOf();
+        const horse = spawned(fixture, 'jsprismarine:horse');
+        horse.instance.raise('jsprismarine:tame', 'self', 'test');
+        fixture.runtime.tick(0);
+        fixture.runtime.boardByClick(horse.id, PLAYER, false);
+        const jumps = () => fixture.world.entitySounds.filter(({ id }) => id === horse.id).length;
+
+        expect(fixture.runtime.startRidingJump(PLAYER, 80)).toBe(false);
+        horse.instance.raise('jsprismarine:saddle', 'self', 'test');
+        fixture.runtime.tick(0);
+        expect(fixture.runtime.startRidingJump(PLAYER, 0)).toBe(false);
+        expect(fixture.runtime.startRidingJump(OTHER_PLAYER, 80)).toBe(false);
+        expect(jumps()).toBe(0);
+        expect(fixture.runtime.startRidingJump(PLAYER, 80)).toBe(true);
+        expect(jumps()).toBe(1);
+    });
+
+    it("opens the screen of a tamed mount's rider, and of no untamed mount or other vehicle", () => {
+        const fixture = fixtureOf();
+        const horse = spawned(fixture, 'jsprismarine:horse');
+        const boat = spawned(fixture, 'minecraft:boat');
+        horse.instance.raise('jsprismarine:tame', 'self', 'test');
+        fixture.runtime.tick(0);
+        fixture.runtime.boardByClick(horse.id, PLAYER, false);
+        fixture.runtime.boardByClick(boat.id, OTHER_PLAYER, false);
+
+        expect(fixture.runtime.mountWithInventoryOf(PLAYER)).toBe(horse);
+        expect(fixture.runtime.mountWithInventoryOf(OTHER_PLAYER)).toBeUndefined();
+        expect(fixture.runtime.mountWithInventoryOf(9003)).toBeUndefined();
     });
 });

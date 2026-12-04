@@ -237,8 +237,9 @@ Recorded when slice 5 landed, on 2026-11-21.
 ## Open questions
 
 - Bedrock sends a mob's inventory screen (`ContainerOpen` with `WindowTypes.HORSE`) and has an
-  `ItemStackRequest` container for it. The server sends neither, so a player cannot open a horse.
-  That is outside this plan, but `EntityInventory` gives it a store to serve.
+  `ItemStackRequest` container for it. The server sends neither, so a Bedrock player cannot open a
+  horse. A Java player can: `player_command`'s inventory action opens the screen of the tamed mount
+  it rides, whose chest slots take clicks while its saddle and armor slots refuse them.
 - An `Item` has no keep-on-death flag, item lock or script dynamic properties, so a script that
   puts a stack carrying them into a mob's container gets it back without them, as a player's
   inventory already did. A `ContentItemDrop` carried them before slice 4.

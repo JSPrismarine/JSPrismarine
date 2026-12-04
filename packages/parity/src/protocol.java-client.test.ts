@@ -27,7 +27,7 @@ import * as handshakePackets from '@jsprismarine/protocol/java/packet/handshake'
 import type { JavaPacketDefinition, JavaPacketPath, JavaPayload } from '@jsprismarine/protocol/java/packet/JavaPacket';
 import * as loginPackets from '@jsprismarine/protocol/java/packet/login';
 import * as playPackets from '@jsprismarine/protocol/java/packet/play';
-import { ENTITY_DATA } from '@jsprismarine/protocol/java/versions/newest';
+import { CONFIGURATION, ENTITY_DATA } from '@jsprismarine/protocol/java/versions/newest';
 import {
     CHANGE_GAME_MODE,
     WIN_GAME,
@@ -174,6 +174,16 @@ type Need =
           readonly carries?: (payload: unknown) => boolean;
       }
     | {
+          /**
+           * A packet Java's server sends only while an experimental feature is on, which is met
+           * while the server leaves that feature off, as the features it gives a client say.
+           */
+          readonly kind: 'experimental';
+          readonly path: JavaPacketPath;
+          /** The feature flag Java sends it under, such as `minecraft:minecart_improvements`. */
+          readonly feature: string;
+      }
+    | {
           /** A packet Java's server never sends in a case, because the client acts on its own. */
           readonly kind: 'withheld';
           readonly path: JavaPacketPath;
@@ -313,6 +323,7 @@ const shown = (
     call?: PresenterCall,
     carries?: (payload: unknown) => boolean
 ): Need => ({ kind: 'shown', path, variant, call, ...(carries === undefined ? {} : { carries }) });
+const experimental = (path: JavaPacketPath, feature: string): Need => ({ kind: 'experimental', path, feature });
 const withheld = (path: JavaPacketPath, variant: string, call: PresenterCall): Need => ({
     kind: 'withheld',
     path,
@@ -491,8 +502,8 @@ const showVillagerOf =
     };
 
 /** Whether an entity data payload carries the plains librarian of level 2 at `index`. */
-/** Whether a `Set Entity Metadata` payload marks the entity a baby at `index`. */
-const carriesBaby =
+/** Whether a `Set Entity Metadata` payload sets the Boolean field at `index`, such as a baby's flag. */
+const carriesTrueAt =
     (index: number | undefined) =>
     (payload: unknown): boolean =>
         isRecord(payload) &&
@@ -1839,7 +1850,7 @@ const BEHAVIORS: readonly Behavior[] = [
                         baby: true
                     });
                 },
-                carriesBaby(ENTITY_DATA.fieldOf('minecraft:zombie', 'Zombie.DATA_BABY_ID')?.index)
+                carriesTrueAt(ENTITY_DATA.fieldOf('minecraft:zombie', 'Zombie.DATA_BABY_ID')?.index)
             ),
             shown('play/clientbound/player_info_update', 'a player listed as it comes into view', showAndHidePlayer),
             shown('play/clientbound/player_info_remove', 'a player unlisted as it leaves view', showAndHidePlayer)
@@ -1925,11 +1936,52 @@ const BEHAVIORS: readonly Behavior[] = [
             read('play/serverbound/move_vehicle'),
             sent('play/clientbound/move_vehicle'),
             read('play/serverbound/paddle_boat'),
-            playerCommand(PlayerCommandAction.StartRidingJump, 'start a riding jump'),
-            playerCommand(PlayerCommandAction.StopRidingJump, 'stop a riding jump'),
-            playerCommand(PlayerCommandAction.OpenInventory, "open the mount's inventory"),
-            sent('play/clientbound/mount_screen_open'),
-            sent('play/clientbound/move_minecart_along_track')
+            playerCommand(PlayerCommandAction.StartRidingJump, 'start a riding jump', { kind: 'startRidingJump' }),
+            playerCommand(PlayerCommandAction.StopRidingJump, 'stop a riding jump', { kind: 'stopRidingJump' }),
+            playerCommand(PlayerCommandAction.OpenInventory, "open the mount's inventory", {
+                kind: 'openMountInventory'
+            }),
+            shown(
+                'play/clientbound/mount_screen_open',
+                "a donkey's inventory screen",
+                (presenter) =>
+                    presenter.openMountInventory(
+                        {
+                            windowId: 4,
+                            // The Java screen reads no position.
+                            position: stub<OpenBlockContainer['position']>({}),
+                            identifier: 'minecraft:donkey',
+                            screen: WindowTypes.HORSE,
+                            inputs: [],
+                            bookshelfPower: 0,
+                            mount: { entity: 9n, slots: Array.from({ length: 17 }, (_, slot) => slot), columns: 5 }
+                        },
+                        Array.from({ length: 17 }, () => null),
+                        { inventory: Array.from({ length: 36 }, () => null), armor: [], offhand: null, handSlot: 0 }
+                    ),
+                carriesFields({ window: 4, inventoryColumns: 5, entityId: 9 })
+            ),
+            shown(
+                'play/clientbound/set_entity_data',
+                "a boat's left paddle turning",
+                async (presenter) => {
+                    await showEntityOf('minecraft:boat')(presenter);
+                    await presenter.showEntityState(9n, {
+                        onFire: false,
+                        sneaking: false,
+                        sprinting: false,
+                        swimming: false,
+                        gliding: false,
+                        sleeping: false,
+                        invisible: false,
+                        paddles: { left: true, right: false }
+                    });
+                },
+                carriesTrueAt(ENTITY_DATA.fieldOf('minecraft:oak_boat', 'AbstractBoat.DATA_ID_PADDLE_LEFT')?.index)
+            ),
+            // Java moves a minecart along its track only under the minecart improvements experiment,
+            // `AbstractMinecart.useExperimentalMovement`; without it a minecart moves as any entity.
+            experimental('play/clientbound/move_minecart_along_track', 'minecraft:minecart_improvements')
         ]
     },
     {
@@ -2301,6 +2353,10 @@ const unmet = (need: Need): string | undefined => {
                 ? undefined
                 : `${path} (${need.variant}) is not sent`;
         }
+        case 'experimental':
+            return CONFIGURATION.features.includes(need.feature)
+                ? `${need.path} is never sent, though the server turns ${need.feature} on`
+                : undefined;
         case 'withheld': {
             const sentPackets = presenterSends.get(need.call) ?? [];
             return sentPackets.some((packet) => packet.path === need.path)

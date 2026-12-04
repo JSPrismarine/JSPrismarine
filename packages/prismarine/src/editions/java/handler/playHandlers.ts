@@ -444,9 +444,9 @@ export const PLAY_HANDLERS: readonly JavaPacketHandler[] = [
     })),
     // Sprinting starts and stops by command; getting out of bed and starting a glide are ones too.
     // A Java client never says it stopped gliding: the server ends the glide itself, as Java's
-    // `LivingEntity.updateFallFlying` does. The rest, a riding jump and a ridden inventory, wait
-    // for riding.
-    intentHandler(PlayerCommand, ({ action }) => {
+    // `LivingEntity.updateFallFlying` does. A riding jump and a ridden mount's inventory go to
+    // the mount the player rides.
+    intentHandler(PlayerCommand, ({ action, data }) => {
         switch (action) {
             case PlayerCommandAction.StartSprinting:
                 return { kind: 'setSprinting', sprinting: true };
@@ -456,6 +456,13 @@ export const PLAY_HANDLERS: readonly JavaPacketHandler[] = [
                 return { kind: 'leaveBed' };
             case PlayerCommandAction.StartFallFlying:
                 return { kind: 'setGliding', gliding: true };
+            // The jump strength, which the mount's handler turns down at zero, as vanilla does.
+            case PlayerCommandAction.StartRidingJump:
+                return { kind: 'startRidingJump', strength: data };
+            case PlayerCommandAction.StopRidingJump:
+                return { kind: 'stopRidingJump' };
+            case PlayerCommandAction.OpenInventory:
+                return { kind: 'openMountInventory' };
             default:
                 return undefined;
         }

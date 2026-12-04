@@ -293,6 +293,15 @@ export interface IntentPayloads {
         readonly right: boolean;
     };
     /**
+     * The player let go of jump on the mount it steers, which leaps with `strength`, from 1 to
+     * 100, as long as the jump key was held.
+     */
+    readonly startRidingJump: { readonly strength: number };
+    /** The player's mount landed from the leap it started. */
+    readonly stopRidingJump: Record<never, never>;
+    /** The player asked for the inventory screen of the mount it rides. */
+    readonly openMountInventory: Record<never, never>;
+    /**
      * The player let go of the item it was using: `release` for a bow's arrow leaving or a meal
      * cut short, `consume` for a client saying the use ran its course.
      */
@@ -563,6 +572,12 @@ export const Intents = {
     paddleBoat: { lane: 'input' },
     // Records the keys, which the player's minecart reads on its next tick.
     holdMoveKeys: { lane: 'input' },
+    // Plays the mount's jump, which the players near it hear.
+    startRidingJump: { lane: 'input' },
+    // Changes nothing a mount of this server keeps.
+    stopRidingJump: { lane: 'input' },
+    // Opens a window, which the session files before the handler returns.
+    openMountInventory: { lane: 'input' },
     // Ends a draw, which looses an arrow into the world.
     releaseItem: { lane: 'input' },
     // The screens' requests read the block they name; none of them is stored yet.

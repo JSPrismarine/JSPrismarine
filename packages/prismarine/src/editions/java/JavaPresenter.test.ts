@@ -39,6 +39,7 @@ import {
 import {
     bossBarUuidOf,
     javaBossBarTitleOf,
+    javaEntityDataOf,
     javaGameModeOf,
     JavaPresenter,
     javaRawTextOf,
@@ -164,6 +165,33 @@ describe('JavaPresenter', () => {
             const items = content.items.map((item: { item?: number } | null) => nameOf(item?.item));
             expect(items).toHaveLength(27 + 36);
             expect([items[0], items[27], items[54]]).toEqual(['minecraft:stick', 'minecraft:torch', 'minecraft:stone']);
+        });
+
+        it("opens a donkey's screen by the mount, its saddle, armor and chest above the player's slots", async () => {
+            const { sent, java } = presenter();
+            const donkey: OpenBlockContainer = {
+                windowId: 3,
+                position: new Vector3(0, 64, 0),
+                identifier: 'minecraft:donkey',
+                screen: WindowTypes.HORSE,
+                inputs: [],
+                bookshelfPower: 0,
+                mount: { entity: 40n, slots: Array.from({ length: 17 }, (_, slot) => slot), columns: 5 }
+            };
+
+            await java.openMountInventory(
+                donkey,
+                [null, null, stick(), ...Array.from({ length: 14 }, () => null)],
+                inventory
+            );
+
+            expect(sent.map(({ name }) => name)).toEqual(['Open Horse Screen', 'Set Container Content']);
+            expect(sent[0]?.value).toEqual({ window: 3, inventoryColumns: 5, entityId: 40 });
+            const content = sent[1]?.value;
+            if (!isRecord(content) || !Array.isArray(content.items)) throw new Error('expected the window content');
+            const items = content.items.map((item: { item?: number } | null) => nameOf(item?.item));
+            expect(items).toHaveLength(17 + 36);
+            expect([items[2], items[17], items[44]]).toEqual(['minecraft:stick', 'minecraft:torch', 'minecraft:stone']);
         });
 
         it('shows a slot of the open screen that changed, and nothing once it closed', async () => {
@@ -2139,5 +2167,35 @@ describe('JavaPresenter.showAdvancementMade', () => {
             },
             overlay: false
         });
+    });
+});
+
+describe("a boat's paddles", () => {
+    const still = {
+        onFire: false,
+        sneaking: false,
+        sprinting: false,
+        swimming: false,
+        invisible: false,
+        gliding: false,
+        sleeping: false
+    };
+    const left = ENTITY_DATA.fieldOf('minecraft:oak_boat', 'AbstractBoat.DATA_ID_PADDLE_LEFT')?.index;
+    const right = ENTITY_DATA.fieldOf('minecraft:oak_boat', 'AbstractBoat.DATA_ID_PADDLE_RIGHT')?.index;
+    const paddlesIn = (entries: ReturnType<typeof javaEntityDataOf>) =>
+        entries.filter(({ index }) => index === left || index === right).map(({ value }) => value);
+
+    it('turns the paddle a rower rows with, and neither of a boat at rest', () => {
+        expect(
+            paddlesIn(javaEntityDataOf({ ...still, paddles: { left: true, right: false } }, 'minecraft:oak_boat'))
+        ).toEqual([true, false]);
+        expect(paddlesIn(javaEntityDataOf(still, 'minecraft:oak_boat'))).toEqual([false, false]);
+    });
+
+    it('writes no paddle into an entity that has none', () => {
+        const entries = javaEntityDataOf({ ...still, paddles: { left: true, right: true } }, 'minecraft:pig');
+        expect(
+            entries.every(({ serializer, value }) => serializer !== JavaEntityDataSerializer.Boolean || value === false)
+        ).toBe(true);
     });
 });

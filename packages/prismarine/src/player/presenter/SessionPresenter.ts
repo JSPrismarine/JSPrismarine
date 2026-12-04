@@ -382,6 +382,11 @@ export interface ShownEntityState {
      * lead apart from the rest of the state. Left out for an entity nothing leads.
      */
     readonly leashHolder?: bigint;
+    /**
+     * The paddles a boat's rower rows with, for an edition whose clients turn them from the
+     * entity's data. Left out while neither turns.
+     */
+    readonly paddles?: { readonly left: boolean; readonly right: boolean };
 }
 
 /** A villager as a client draws it: the biome it dresses for, its profession and its level. */
@@ -811,6 +816,21 @@ export interface SessionPresenter {
      * @param inventory - The player's own inventory, for an edition whose screen shows it below the payment.
      */
     openTrade(window: OpenBlockContainer, inventory: ShownInventory): Promise<void>;
+
+    /**
+     * Opens the inventory screen of the mount `window.mount` names, which the session has
+     * recorded as `window`, with what its slots hold in the screen's order: the saddle, the armor
+     * or carpet, then the chest slots.
+     *
+     * @param window - The mount's screen.
+     * @param contents - What each of the screen's own slots holds.
+     * @param inventory - The player's own inventory, for an edition whose screen shows it below the mount's slots.
+     */
+    openMountInventory(
+        window: OpenBlockContainer,
+        contents: readonly (Item | null)[],
+        inventory: ShownInventory
+    ): Promise<void>;
 
     /** Shows the open trade screen the trader's offers as they stand, after a trade or a restock. */
     showTradeOffers(window: OpenBlockContainer): Promise<void>;

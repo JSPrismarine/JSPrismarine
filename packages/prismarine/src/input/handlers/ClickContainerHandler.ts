@@ -18,6 +18,7 @@ import type {
 import { sameItem } from '../../inventory/stackMoves';
 import { openContainerContents, openContainerSlots } from '../../inventory/containerStore';
 import { blockWindowOf, inputsOf } from '../../inventory/screenWindows';
+import { mountContainerSlots, mountSlotItemsOf, mountWindow } from '../../inventory/mountWindow';
 import { payCookingExperienceTo } from '../../inventory/furnaceResult';
 import { MERCHANT_OWN_SLOTS_FROM_END, MERCHANT_RESULT_SLOT, merchantWindow } from '../../inventory/merchantWindow';
 import { merchantOfferFor, merchantSlotsOf, takeMerchantOffer } from '../../inventory/merchantTrade';
@@ -286,6 +287,15 @@ export default class ClickContainerHandler implements IntentHandler<'clickContai
         } else if (blockWindow?.screen === WindowTypes.LOOM) {
             refreshLoom(blockWindow, services.content);
             step.output(session.presenter.showContainerSlots(blockWindow, loomSlotsOf(blockWindow)));
+        } else if (blockWindow?.mount !== undefined) {
+            const mount = session.getWorld().dataEntities().runtime.byId(Number(blockWindow.mount.entity));
+            const items = mount === undefined ? [] : mountSlotItemsOf(mount, blockWindow.mount.slots);
+            step.output(
+                session.presenter.showContainerSlots(
+                    blockWindow,
+                    items.map((item, at) => ({ slot: at, item }))
+                )
+            );
         } else if (blockWindow !== undefined) {
             const contents = openContainerContents(session, windowBlockOf(blockWindow), blockWindow.identifier);
             step.output(
@@ -327,6 +337,8 @@ export default class ClickContainerHandler implements IntentHandler<'clickContai
                 return this.clickSmithing(session, open, click, creative, services);
             case WindowTypes.CARTOGRAPHY:
                 return this.clickCartography(session, open, click, creative);
+            case WindowTypes.HORSE:
+                return this.clickMount(session, open, click, creative);
             default:
                 return this.clickBlock(session, open, click, creative, step);
         }
@@ -889,6 +901,28 @@ export default class ClickContainerHandler implements IntentHandler<'clickContai
                 break;
         }
         return thrown;
+    }
+
+    /**
+     * Carries a click out in a mount's screen and keeps what it moved in the mount.
+     * @returns What the click threw.
+     */
+    private clickMount(
+        session: PlayerSession,
+        open: OpenBlockContainer,
+        click: ContainerClick,
+        creative: boolean
+    ): readonly Item[] {
+        const opened = open.mount;
+        const mount =
+            opened === undefined ? undefined : session.getWorld().dataEntities().runtime.byId(Number(opened.entity));
+        if (opened === undefined || mount === undefined) return [];
+        const slots = mountContainerSlots(mount, opened);
+        const window = mountWindow(slots, session.getPlayer().getInventory());
+        const outcome = this.carryOut(session, window, click, creative, dragFor(session, open.windowId));
+        if (!outcome.applied) return [];
+        slots.commit();
+        return outcome.thrown;
     }
 
     /**
