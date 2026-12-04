@@ -10,6 +10,7 @@ import { mobGoalScenarios } from './entityScenarios/mobGoals.ts';
 import { engineScenarios } from './entityScenarios/engine.ts';
 import { finishingScenarios } from './entityScenarios/finishing.ts';
 import { physicsScenarios } from './entityScenarios/physics.ts';
+import { ridingScenarios } from './entityScenarios/riding.ts';
 import { damageScenarios } from './entityScenarios/damage.ts';
 import { sensesScenarios } from './entityScenarios/senses.ts';
 import { entitySlotScenarios, slotScenarios } from './entityScenarios/slots.ts';
@@ -49,6 +50,7 @@ const ENTITY_THEMES: readonly EntityTheme[] = [
     theme('mobGoals', mobGoalScenarios),
     theme('engine', engineScenarios),
     theme('physics', physicsScenarios),
+    theme('riding', ridingScenarios),
     theme('damage', damageScenarios),
     theme('senses', sensesScenarios),
     theme('goals', goalScenarios),
