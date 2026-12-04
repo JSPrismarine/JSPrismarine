@@ -8952,6 +8952,39 @@ export class EntityRuntime implements EntityScene {
         return { hit, horizontalCollision };
     }
 
+    /**
+     * Whether a projectile's blow worth nothing lands on what it hit. Any body but a player's
+     * takes it. `Player.hurtServer` drops a 0 blow to a player, and from
+     * {@link SINCE_ZERO_DAMAGE_KNOCKBACK} on lets one through when its weapon is in
+     * `#minecraft:knocks_back_players_even_with_zero_damage`. A ball projectile's weapon is the
+     * item it was thrown as. A raised shield facing such a blow blocks it, as
+     * `LivingEntity.applyItemBlocking` resolves a 0 blow as 1: the shield sounds, as
+     * `BlocksAttacks.onBlocked` plays it, and does not wear, and the player is not pushed.
+     *
+     * @javaSource Player.hurtServer
+     * @javaSource LivingEntity.applyItemBlocking
+     */
+    private zeroDamageLands(projectile: DataEntity, target: DataEntity | ContentEntity): boolean {
+        if (target instanceof DataEntity && !clientOwnsMovement(target.identifier)) return true;
+        if (!readsSince(this.world.level.javaDataVersion, SINCE_ZERO_DAMAGE_KNOCKBACK)) return false;
+        const weapon = BALL_PROJECTILE_ITEMS.get(projectile.identifier);
+        if (
+            weapon === undefined ||
+            !javaItemTagsForBedrock(this.content().tags, weapon).includes(KNOCKS_BACK_PLAYERS_EVEN_WITH_ZERO_DAMAGE)
+        )
+            return false;
+
+        const body = target instanceof DataEntity ? target : this.store.get(target.id);
+        const rules = body === undefined ? undefined : this.raisedShieldOf(body)?.type.params(blocksAttacks);
+        if (body === undefined || rules === undefined) return true;
+        const cause = 'projectile';
+        if (rules.bypassed_by !== undefined && this.inDamageSet(rules.bypassed_by, cause)) return true;
+        const angle = blockingAngle(body.position, body.body.yaw, projectile.position);
+        if (blockedDamage(rules, 1, angle, (set) => this.inDamageSet(set, cause)) <= 0) return true;
+        if (rules.block_sound !== undefined) this.host.playSoundAt?.(body.position, bedrockSoundOf(rules.block_sound));
+        return false;
+    }
+
     /** Finds the first entity whose current hitbox intersects the projectile. */
     private projectileTargetAt(
         projectile: DataEntity,
@@ -9025,7 +9058,7 @@ export class EntityRuntime implements EntityScene {
             if (this.projectileFilterAllows(impact.filter, target)) damage = this.impactDamage(projectile, impact);
         }
 
-        let landed = blow && damage === 0;
+        let landed = blow && damage === 0 && this.zeroDamageLands(projectile, target);
         if (damage > 0) {
             if (target instanceof DataEntity)
                 // Graced as Java's `hurtServer` graces every blow, which spares the target the
@@ -10304,6 +10337,25 @@ const JAVA_DEFAULT_GRAVITY: ReadonlyMap<string, number> = new Map([
 
 /** The block whose cold freezes a living body inside it. */
 const POWDER_SNOW = 'minecraft:powder_snow';
+
+/**
+ * 26.4 lets a 0 blow land on a player when its weapon is in
+ * `#minecraft:knocks_back_players_even_with_zero_damage`, the snowball, so a snowball pushes a
+ * player again; 26.3 drops every 0 blow to a player. A raised shield counts such a blow as blocked.
+ * First measured in 26.4 Pre-Release 1, data version 5131.
+ *
+ * @javaSee Player.hurtServer
+ */
+export const SINCE_ZERO_DAMAGE_KNOCKBACK = 5131;
+
+/** The item tag of the weapons whose 0 blow still lands on a player from 26.4 on. */
+const KNOCKS_BACK_PLAYERS_EVEN_WITH_ZERO_DAMAGE = 'minecraft:knocks_back_players_even_with_zero_damage';
+
+/**
+ * The item each ball projectile was thrown as, which 26.4's `ThrowableBallProjectile` answers as
+ * its weapon. Its other subclass, the ice ball, is new in 26.4 and not on this server.
+ */
+const BALL_PROJECTILE_ITEMS: ReadonlyMap<string, string> = new Map([['minecraft:snowball', 'minecraft:snowball']]);
 
 /**
  * Java's `Entity.getTicksRequiredToFreeze`: how many ticks of cold freeze a body through.

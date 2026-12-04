@@ -436,6 +436,8 @@ export class TestEntityWorld {
 
     /** Everything played in this world, in the order it was played. */
     public readonly sounds: string[] = [];
+    /** Every push the host was asked to give a player, in order. */
+    public readonly knockbacks: { id: number; x: number; z: number; strength: number }[] = [];
 
     /** Every particle emitted in this world, in the order it was emitted. */
     public readonly particles: string[] = [];
@@ -713,6 +715,7 @@ export class TestEntityWorld {
             itemStackChanged: (itemId, count) => this.stackChanges.push({ itemId, count }),
             itemBurnedAway: (itemId) => this.burnedAway.push(itemId),
             playSoundAt: (_at, sound) => this.sounds.push(sound),
+            knockback: (id, x, z, strength) => void this.knockbacks.push({ id, x, z, strength }),
             levelEvent: (at, event, data) => this.levelEvents.push({ at, event, data }),
             fireworkLaunched: (id, at) => void this.fireworks.push({ kind: 'launched', id, at }),
             fireworkExploded: (id) => void this.fireworks.push({ kind: 'exploded', id }),
