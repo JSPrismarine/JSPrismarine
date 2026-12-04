@@ -8,6 +8,7 @@ import { testWorld } from '../../testing/level';
 import type { World } from '../../world/World';
 import type { ContentBlock, ContentBlockAccess } from '../../content/world/adapter';
 
+import { bodyCanOccupy, isSupported } from './collision';
 import { navigationViewOf } from './navigationView';
 import { entityFixture } from './testing';
 
@@ -33,43 +34,80 @@ const contentBlocks = (
         biomeTags: () => []
     }) satisfies ContentBlockAccess;
 
+/**
+ * A view over a real world holding one chunk at the origin with a stone floor at y 64 from x 0 to
+ * 9, and how many times the adapter has asked for that world, which every chunk lookup does.
+ */
+const worldView = () => {
+    const { content } = entityFixture();
+    const chunk = new Chunk(0, 0);
+    const stone = BlockRuntimeIds.getByName('minecraft:stone');
+    for (let x = 0; x < 10; x += 1) for (let z = 0; z < 10; z += 1) chunk.setBlockRuntimeId(x, 64, z, stone);
+    // A real world, so the chunk lookup is the world's own.
+    const world: World = Object.assign(testWorld(), { chunks: new Map([[Chunk.packXZ(0, 0), chunk]]) });
+    const counted = { resolutions: 0 };
+    const groups = worldContentGroups({
+        dimension: 'minecraft:overworld',
+        world: () => {
+            counted.resolutions += 1;
+            return world;
+        },
+        seed: 0n,
+        difficulty: () => 2,
+        random: constantRandom(0),
+        content: () => content
+    });
+    const { blockChunkAt, blockChunkIdentityAt, blockChunkRevisionAt, runtimeIdAt } = groups.blocks;
+    const blocks = contentBlocks(
+        () => {
+            throw new Error('runtime-id navigation must not construct a content block');
+        },
+        { blockChunkAt, blockChunkIdentityAt, blockChunkRevisionAt, runtimeIdAt }
+    );
+    return { view: navigationViewOf(blocks, () => content).view, counted, chunk, stone };
+};
+
 describe('navigationViewOf', () => {
     it('resolves the world once for each cached read over the world adapter', () => {
-        const { content } = entityFixture();
-        const chunk = new Chunk(0, 0);
-        const stone = BlockRuntimeIds.getByName('minecraft:stone');
-        for (let x = 0; x < 10; x += 1) chunk.setBlockRuntimeId(x, 64, 0, stone);
-        // A real world, so the chunk lookup is the world's own.
-        const world: World = Object.assign(testWorld(), { chunks: new Map([[Chunk.packXZ(0, 0), chunk]]) });
-        let resolutions = 0;
-        const groups = worldContentGroups({
-            dimension: 'minecraft:overworld',
-            world: () => {
-                resolutions += 1;
-                return world;
-            },
-            seed: 0n,
-            difficulty: () => 2,
-            random: constantRandom(0),
-            content: () => content
-        });
-        const { blockChunkAt, blockChunkIdentityAt, blockChunkRevisionAt, runtimeIdAt } = groups.blocks;
-        const blocks = contentBlocks(
-            () => {
-                throw new Error('runtime-id navigation must not construct a content block');
-            },
-            { blockChunkAt, blockChunkIdentityAt, blockChunkRevisionAt, runtimeIdAt }
-        );
-        const { view } = navigationViewOf(blocks, () => content);
+        const { view, counted } = worldView();
         const cells = Array.from({ length: 10 }, (_, x) => ({ x, y: 64, z: 0 }));
         for (const cell of cells) expect(view.isSolid(cell)).toBe(true);
 
-        resolutions = 0;
+        counted.resolutions = 0;
         for (const cell of cells) expect(view.isSolid(cell)).toBe(true);
 
         // A hit asks which chunk holds the cell and what its revision is: one lookup together,
         // where the chunk and its revision used to take one each, twenty for these ten reads.
-        expect(resolutions).toBe(cells.length);
+        expect(counted.resolutions).toBe(cells.length);
+    });
+
+    it('resolves the world once for a collision query that stays in one chunk', () => {
+        const { view, counted } = worldView();
+        // A horse's box on the floor reaches two columns each way and three layers, the one under
+        // its feet included: twelve cells, all in the chunk at the origin.
+        const horse = { width: 1.4, height: 1.6 };
+        const standing = { x: 2, y: 65, z: 2 };
+        expect(bodyCanOccupy(standing, horse, view)).toBe(true);
+        expect(isSupported(standing, horse, view)).toBe(true);
+
+        counted.resolutions = 0;
+        expect(bodyCanOccupy(standing, horse, view)).toBe(true);
+        expect(isSupported(standing, horse, view)).toBe(true);
+
+        // One chunk lookup per query, where each cell read took one: fifteen for these two, since
+        // the support probe stops at the first floor block it overlaps.
+        expect(counted.resolutions).toBe(2);
+    });
+
+    it('sees a block written between two collision queries', () => {
+        const { view, chunk, stone } = worldView();
+        const standing = { x: 5.5, y: 65, z: 5.5 };
+        const body = { width: 0.6, height: 0.6 };
+        expect(bodyCanOccupy(standing, body, view)).toBe(true);
+
+        chunk.setBlockRuntimeId(5, 65, 5, stone);
+
+        expect(bodyCanOccupy(standing, body, view)).toBe(false);
     });
 
     it('caches missing cells until the world invalidates block reads', () => {

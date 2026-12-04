@@ -12,22 +12,34 @@ const COLLISION_EPSILON = 1e-7;
 /** The furthest one collision check advances along an axis, in blocks. */
 const MAX_COLLISION_STEP = 0.2;
 
-/** The block reads a body's collision needs: each cell's shape, and its identifier for powder snow. */
-export type BodyBlocks = Pick<EntityBlockView, 'collisionAt' | 'blockAt'>;
+/**
+ * The block reads a body's collision needs: each cell's shape, and its identifier for powder snow.
+ * A view that offers `collisionQuery` reads each query's cells through it.
+ */
+export type BodyBlocks = Pick<EntityBlockView, 'collisionAt' | 'blockAt' | 'collisionQuery'>;
 
 /** How far under a body's feet {@link isSupported} looks for a surface, in blocks. */
 const SUPPORT_PROBE = 1e-4;
 
 /**
+ * The collision reader for one query: the view's {@link EntityBlockView.collisionQuery} when it
+ * has one, which finds each chunk once for the whole query, and its `collisionAt` otherwise.
+ */
+const queryShape = (blocks: Pick<BodyBlocks, 'collisionAt' | 'collisionQuery'>): CellShape =>
+    blocks.collisionQuery?.() ?? ((cell) => blocks.collisionAt(cell));
+
+/**
  * The cell shapes a body collides with: each block's own boxes, with powder snow a full cube for a
  * body that can stand on it.
+ *
+ * One shape serves one query. It may keep the chunk its first cell was in, so a block written
+ * after the query is not seen through it.
  */
-export const bodyShape =
-    (blocks: BodyBlocks, canStandOnPowderSnow = false): CellShape =>
-    (cell) =>
-        canStandOnPowderSnow && blocks.blockAt(cell) === 'minecraft:powder_snow'
-            ? FULL_CUBE_SHAPE
-            : blocks.collisionAt(cell);
+export const bodyShape = (blocks: BodyBlocks, canStandOnPowderSnow = false): CellShape => {
+    const collisionAt = queryShape(blocks);
+    return (cell) =>
+        canStandOnPowderSnow && blocks.blockAt(cell) === 'minecraft:powder_snow' ? FULL_CUBE_SHAPE : collisionAt(cell);
+};
 
 /** The box a body of this size fills with its feet at a position. */
 export const bodyBounds = (position: EntityPosition, box: EntityBox): BoxBounds => ({
@@ -64,20 +76,20 @@ export const bodyCanOccupyFrom = (
     blocks: BodyBlocks,
     canStandOnPowderSnow = false
 ): ((position: EntityPosition) => boolean) => {
-    const shape = bodyShape(blocks, canStandOnPowderSnow);
     const start = bodyBounds(from, box);
     const inside = new Set<string>();
-    visitBoxes(start, shape, (cell, cellBox) => {
+    visitBoxes(start, bodyShape(blocks, canStandOnPowderSnow), (cell, cellBox) => {
         if (overlaps(start, cell, cellBox)) inside.add(boxKey(cell, cellBox));
         return false;
     });
     if (inside.size === 0) return (position) => bodyCanOccupy(position, box, blocks, canStandOnPowderSnow);
     return (position) => {
         const bounds = bodyBounds(position, box);
+        // A shape per call: the caller may write a block between two of them.
         return (
             visitBoxes(
                 bounds,
-                shape,
+                bodyShape(blocks, canStandOnPowderSnow),
                 (cell, cellBox) => overlaps(bounds, cell, cellBox) && !inside.has(boxKey(cell, cellBox))
             ) === false
         );
@@ -237,15 +249,20 @@ export const isSupported = (
  * @param width - The body's width.
  * @javaSource Entity.isInWall
  */
-export const eyesInWall = (eyes: EntityPosition, width: number, blocks: Pick<BodyBlocks, 'collisionAt'>): boolean => {
+export const eyesInWall = (
+    eyes: EntityPosition,
+    width: number,
+    blocks: Pick<BodyBlocks, 'collisionAt' | 'collisionQuery'>
+): boolean => {
     const half = (width * 0.8) / 2;
     const halfHeight = 5e-7;
     const bounds: BoxBounds = {
         min: { x: eyes.x - half, y: eyes.y - halfHeight, z: eyes.z - half },
         max: { x: eyes.x + half, y: eyes.y + halfHeight, z: eyes.z + half }
     };
+    const collisionAt = queryShape(blocks);
     const suffocating: CellShape = (cell) => {
-        const shape = blocks.collisionAt(cell);
+        const shape = collisionAt(cell);
         return shape !== undefined && isFullCubeShape(shape) ? FULL_CUBE_SHAPE : [];
     };
     return boundsHitSolid(bounds, suffocating) === true;
