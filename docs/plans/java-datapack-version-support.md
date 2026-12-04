@@ -66,7 +66,7 @@ the release ships. Snapshots arrive weekly, so section 7 says when to re-pin.
 | Registry directory names | `javaRegistries.ts`, `WORLDGEN_REGISTRY_KINDS` | No, the 26.3 spellings | Path routing |
 | Grammar parsers | `@jsprismarine/loot`, `predicates`, `recipes`, `advancements`, `features`, `structures`, `worldgen`, `items`, `enchantments`, `commands` | No, the 26.3 grammars, with the `id`/`properties` block state keys and the `modifier`/`condition`/`type` loot keys | Every parse |
 | Hand-written type lists ("the 58 feature types Java 26.3 registers") | `Feature.ts`, `modifiers.ts`, `blockPredicate.ts`, `MaterialRule.ts`, `DensityFunction.ts`, `processors.ts`, `subpredicates.ts`, `catalog.ts`, `gamerules.ts` | No | Parse-time dispatch |
-| Java goldens | `packages/bedrock-data/src/jsp/java/` (`block_properties`, `entity_attributes`, `entity_goals`, `entity_navigation`, `sounds`) | No, one capture | `dump:java`, `dump:java-goals` |
+| Java goldens | `packages/bedrock-data/src/jsp/java/` (`block_properties`, `entity_attributes`, `entity_goals`, `entity_navigation`, `entity_tracking`, `sounds`) | No, one capture | `dump:java`, `dump:java-goals` |
 | Mapping tables and loss lists | `packages/mapping/src/tables/`, `lossList.ts`, `blockMapping.ts` | No, 26.3 against BDS 1.26.51.1 | `generate:tables` |
 | Item types with Java default components | `packages/items/src/tables/itemTypes.json` | No | `generate:item-types` |
 | Blending data versions | `GENERATION_DATA_VERSION = 5023`, `OLD_GENERATION_BELOW_DATA_VERSION = 4997` | No | `@jsprismarine/worldgen` |

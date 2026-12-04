@@ -37,6 +37,10 @@ interface EntityEntry {
 const blocks = readGolden('block_properties.json') as Record<string, BlockEntry>;
 const entities = readGolden('entity_attributes.json') as Record<string, EntityEntry>;
 const navigation = readGolden('entity_navigation.json') as Record<string, unknown>;
+const tracking = readGolden('entity_tracking.json') as Record<
+    string,
+    { clientTrackingRange: number; updateInterval: number | null; trackDeltas: boolean }
+>;
 
 /** One block's packed support values, run-length encoded: a bare value or `[value, count]` runs. */
 type SupportRuns = number | (number | [number, number])[];
@@ -225,6 +229,26 @@ describe('entity_navigation.json', () => {
             canOpenDoors: true,
             moveControlClass: 'net.minecraft.world.entity.ai.control.MoveControl'
         });
+    });
+});
+
+describe('entity_tracking.json', () => {
+    it('gives every entity type with attributes a tracking range and a positive or absent interval', () => {
+        for (const id of Object.keys(entities)) {
+            const entry = tracking[id];
+            expect(entry, id).toBeDefined();
+            expect(entry!.clientTrackingRange, `${id} range`).toBeGreaterThanOrEqual(0);
+            if (entry!.updateInterval !== null) expect(entry!.updateInterval, `${id} interval`).toBeGreaterThan(0);
+        }
+    });
+
+    it("syncs a player more often than a mob, and a dropped item least often, as Java's builders set", () => {
+        const player = tracking['minecraft:player']!;
+        const cow = tracking['minecraft:cow']!;
+        const item = tracking['minecraft:item']!;
+        expect(player.updateInterval).toBeLessThan(cow.updateInterval!);
+        expect(cow.updateInterval).toBeLessThan(item.updateInterval!);
+        expect(player.trackDeltas).toBe(false);
     });
 });
 

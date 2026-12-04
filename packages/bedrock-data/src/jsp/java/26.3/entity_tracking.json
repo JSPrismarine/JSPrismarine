@@ -1,0 +1,807 @@
+{
+    "minecraft:acacia_boat": {
+        "clientTrackingRange": 10,
+        "updateInterval": 3,
+        "trackDeltas": true
+    },
+    "minecraft:acacia_chest_boat": {
+        "clientTrackingRange": 10,
+        "updateInterval": 3,
+        "trackDeltas": true
+    },
+    "minecraft:allay": {
+        "clientTrackingRange": 8,
+        "updateInterval": 2,
+        "trackDeltas": true
+    },
+    "minecraft:area_effect_cloud": {
+        "clientTrackingRange": 10,
+        "updateInterval": null,
+        "trackDeltas": true
+    },
+    "minecraft:armadillo": {
+        "clientTrackingRange": 10,
+        "updateInterval": 3,
+        "trackDeltas": true
+    },
+    "minecraft:armor_stand": {
+        "clientTrackingRange": 10,
+        "updateInterval": 3,
+        "trackDeltas": true
+    },
+    "minecraft:arrow": {
+        "clientTrackingRange": 4,
+        "updateInterval": 20,
+        "trackDeltas": true
+    },
+    "minecraft:axolotl": {
+        "clientTrackingRange": 10,
+        "updateInterval": 3,
+        "trackDeltas": true
+    },
+    "minecraft:bamboo_chest_raft": {
+        "clientTrackingRange": 10,
+        "updateInterval": 3,
+        "trackDeltas": true
+    },
+    "minecraft:bamboo_raft": {
+        "clientTrackingRange": 10,
+        "updateInterval": 3,
+        "trackDeltas": true
+    },
+    "minecraft:bat": {
+        "clientTrackingRange": 5,
+        "updateInterval": 3,
+        "trackDeltas": false
+    },
+    "minecraft:bee": {
+        "clientTrackingRange": 8,
+        "updateInterval": 3,
+        "trackDeltas": true
+    },
+    "minecraft:birch_boat": {
+        "clientTrackingRange": 10,
+        "updateInterval": 3,
+        "trackDeltas": true
+    },
+    "minecraft:birch_chest_boat": {
+        "clientTrackingRange": 10,
+        "updateInterval": 3,
+        "trackDeltas": true
+    },
+    "minecraft:blaze": {
+        "clientTrackingRange": 8,
+        "updateInterval": 3,
+        "trackDeltas": true
+    },
+    "minecraft:block_display": {
+        "clientTrackingRange": 10,
+        "updateInterval": 1,
+        "trackDeltas": true
+    },
+    "minecraft:bogged": {
+        "clientTrackingRange": 8,
+        "updateInterval": 3,
+        "trackDeltas": true
+    },
+    "minecraft:breeze": {
+        "clientTrackingRange": 10,
+        "updateInterval": 3,
+        "trackDeltas": true
+    },
+    "minecraft:breeze_wind_charge": {
+        "clientTrackingRange": 4,
+        "updateInterval": 10,
+        "trackDeltas": true
+    },
+    "minecraft:camel": {
+        "clientTrackingRange": 10,
+        "updateInterval": 3,
+        "trackDeltas": true
+    },
+    "minecraft:camel_husk": {
+        "clientTrackingRange": 10,
+        "updateInterval": 3,
+        "trackDeltas": true
+    },
+    "minecraft:cat": {
+        "clientTrackingRange": 8,
+        "updateInterval": 3,
+        "trackDeltas": true
+    },
+    "minecraft:cave_spider": {
+        "clientTrackingRange": 8,
+        "updateInterval": 3,
+        "trackDeltas": true
+    },
+    "minecraft:cherry_boat": {
+        "clientTrackingRange": 10,
+        "updateInterval": 3,
+        "trackDeltas": true
+    },
+    "minecraft:cherry_chest_boat": {
+        "clientTrackingRange": 10,
+        "updateInterval": 3,
+        "trackDeltas": true
+    },
+    "minecraft:chest_minecart": {
+        "clientTrackingRange": 8,
+        "updateInterval": 3,
+        "trackDeltas": true
+    },
+    "minecraft:chicken": {
+        "clientTrackingRange": 10,
+        "updateInterval": 3,
+        "trackDeltas": true
+    },
+    "minecraft:cod": {
+        "clientTrackingRange": 4,
+        "updateInterval": 3,
+        "trackDeltas": true
+    },
+    "minecraft:command_block_minecart": {
+        "clientTrackingRange": 8,
+        "updateInterval": 3,
+        "trackDeltas": true
+    },
+    "minecraft:copper_golem": {
+        "clientTrackingRange": 10,
+        "updateInterval": 3,
+        "trackDeltas": true
+    },
+    "minecraft:cow": {
+        "clientTrackingRange": 10,
+        "updateInterval": 3,
+        "trackDeltas": true
+    },
+    "minecraft:creaking": {
+        "clientTrackingRange": 8,
+        "updateInterval": 3,
+        "trackDeltas": true
+    },
+    "minecraft:creeper": {
+        "clientTrackingRange": 8,
+        "updateInterval": 3,
+        "trackDeltas": true
+    },
+    "minecraft:cushion": {
+        "clientTrackingRange": 10,
+        "updateInterval": null,
+        "trackDeltas": false
+    },
+    "minecraft:dark_oak_boat": {
+        "clientTrackingRange": 10,
+        "updateInterval": 3,
+        "trackDeltas": true
+    },
+    "minecraft:dark_oak_chest_boat": {
+        "clientTrackingRange": 10,
+        "updateInterval": 3,
+        "trackDeltas": true
+    },
+    "minecraft:dolphin": {
+        "clientTrackingRange": 5,
+        "updateInterval": 3,
+        "trackDeltas": true
+    },
+    "minecraft:donkey": {
+        "clientTrackingRange": 10,
+        "updateInterval": 3,
+        "trackDeltas": true
+    },
+    "minecraft:dragon_fireball": {
+        "clientTrackingRange": 4,
+        "updateInterval": 10,
+        "trackDeltas": true
+    },
+    "minecraft:drowned": {
+        "clientTrackingRange": 8,
+        "updateInterval": 3,
+        "trackDeltas": true
+    },
+    "minecraft:egg": {
+        "clientTrackingRange": 4,
+        "updateInterval": 10,
+        "trackDeltas": true
+    },
+    "minecraft:elder_guardian": {
+        "clientTrackingRange": 10,
+        "updateInterval": 3,
+        "trackDeltas": true
+    },
+    "minecraft:end_crystal": {
+        "clientTrackingRange": 16,
+        "updateInterval": null,
+        "trackDeltas": false
+    },
+    "minecraft:ender_dragon": {
+        "clientTrackingRange": 10,
+        "updateInterval": 3,
+        "trackDeltas": true
+    },
+    "minecraft:ender_pearl": {
+        "clientTrackingRange": 4,
+        "updateInterval": 10,
+        "trackDeltas": true
+    },
+    "minecraft:enderman": {
+        "clientTrackingRange": 8,
+        "updateInterval": 3,
+        "trackDeltas": true
+    },
+    "minecraft:endermite": {
+        "clientTrackingRange": 8,
+        "updateInterval": 3,
+        "trackDeltas": true
+    },
+    "minecraft:evoker": {
+        "clientTrackingRange": 8,
+        "updateInterval": 3,
+        "trackDeltas": true
+    },
+    "minecraft:evoker_fangs": {
+        "clientTrackingRange": 6,
+        "updateInterval": 2,
+        "trackDeltas": false
+    },
+    "minecraft:experience_bottle": {
+        "clientTrackingRange": 4,
+        "updateInterval": 10,
+        "trackDeltas": true
+    },
+    "minecraft:experience_orb": {
+        "clientTrackingRange": 6,
+        "updateInterval": 20,
+        "trackDeltas": true
+    },
+    "minecraft:eye_of_ender": {
+        "clientTrackingRange": 4,
+        "updateInterval": 4,
+        "trackDeltas": true
+    },
+    "minecraft:falling_block": {
+        "clientTrackingRange": 10,
+        "updateInterval": 20,
+        "trackDeltas": true
+    },
+    "minecraft:fireball": {
+        "clientTrackingRange": 4,
+        "updateInterval": 10,
+        "trackDeltas": true
+    },
+    "minecraft:firework_rocket": {
+        "clientTrackingRange": 4,
+        "updateInterval": 10,
+        "trackDeltas": true
+    },
+    "minecraft:fishing_bobber": {
+        "clientTrackingRange": 4,
+        "updateInterval": 5,
+        "trackDeltas": true
+    },
+    "minecraft:fox": {
+        "clientTrackingRange": 8,
+        "updateInterval": 3,
+        "trackDeltas": true
+    },
+    "minecraft:frog": {
+        "clientTrackingRange": 10,
+        "updateInterval": 3,
+        "trackDeltas": true
+    },
+    "minecraft:furnace_minecart": {
+        "clientTrackingRange": 8,
+        "updateInterval": 3,
+        "trackDeltas": true
+    },
+    "minecraft:ghast": {
+        "clientTrackingRange": 10,
+        "updateInterval": 3,
+        "trackDeltas": true
+    },
+    "minecraft:giant": {
+        "clientTrackingRange": 10,
+        "updateInterval": 3,
+        "trackDeltas": true
+    },
+    "minecraft:glow_item_frame": {
+        "clientTrackingRange": 10,
+        "updateInterval": null,
+        "trackDeltas": false
+    },
+    "minecraft:glow_squid": {
+        "clientTrackingRange": 10,
+        "updateInterval": 3,
+        "trackDeltas": true
+    },
+    "minecraft:goat": {
+        "clientTrackingRange": 10,
+        "updateInterval": 3,
+        "trackDeltas": true
+    },
+    "minecraft:guardian": {
+        "clientTrackingRange": 8,
+        "updateInterval": 3,
+        "trackDeltas": true
+    },
+    "minecraft:happy_ghast": {
+        "clientTrackingRange": 10,
+        "updateInterval": 3,
+        "trackDeltas": true
+    },
+    "minecraft:hoglin": {
+        "clientTrackingRange": 8,
+        "updateInterval": 3,
+        "trackDeltas": true
+    },
+    "minecraft:hopper_minecart": {
+        "clientTrackingRange": 8,
+        "updateInterval": 3,
+        "trackDeltas": true
+    },
+    "minecraft:horse": {
+        "clientTrackingRange": 10,
+        "updateInterval": 3,
+        "trackDeltas": true
+    },
+    "minecraft:husk": {
+        "clientTrackingRange": 8,
+        "updateInterval": 3,
+        "trackDeltas": true
+    },
+    "minecraft:illusioner": {
+        "clientTrackingRange": 8,
+        "updateInterval": 3,
+        "trackDeltas": true
+    },
+    "minecraft:interaction": {
+        "clientTrackingRange": 10,
+        "updateInterval": 3,
+        "trackDeltas": true
+    },
+    "minecraft:iron_golem": {
+        "clientTrackingRange": 10,
+        "updateInterval": 3,
+        "trackDeltas": true
+    },
+    "minecraft:item": {
+        "clientTrackingRange": 6,
+        "updateInterval": 20,
+        "trackDeltas": true
+    },
+    "minecraft:item_display": {
+        "clientTrackingRange": 10,
+        "updateInterval": 1,
+        "trackDeltas": true
+    },
+    "minecraft:item_frame": {
+        "clientTrackingRange": 10,
+        "updateInterval": null,
+        "trackDeltas": false
+    },
+    "minecraft:jungle_boat": {
+        "clientTrackingRange": 10,
+        "updateInterval": 3,
+        "trackDeltas": true
+    },
+    "minecraft:jungle_chest_boat": {
+        "clientTrackingRange": 10,
+        "updateInterval": 3,
+        "trackDeltas": true
+    },
+    "minecraft:leash_knot": {
+        "clientTrackingRange": 10,
+        "updateInterval": null,
+        "trackDeltas": false
+    },
+    "minecraft:lightning_bolt": {
+        "clientTrackingRange": 16,
+        "updateInterval": null,
+        "trackDeltas": true
+    },
+    "minecraft:lingering_potion": {
+        "clientTrackingRange": 4,
+        "updateInterval": 10,
+        "trackDeltas": true
+    },
+    "minecraft:llama": {
+        "clientTrackingRange": 10,
+        "updateInterval": 3,
+        "trackDeltas": true
+    },
+    "minecraft:llama_spit": {
+        "clientTrackingRange": 4,
+        "updateInterval": 10,
+        "trackDeltas": false
+    },
+    "minecraft:magma_cube": {
+        "clientTrackingRange": 8,
+        "updateInterval": 3,
+        "trackDeltas": true
+    },
+    "minecraft:mangrove_boat": {
+        "clientTrackingRange": 10,
+        "updateInterval": 3,
+        "trackDeltas": true
+    },
+    "minecraft:mangrove_chest_boat": {
+        "clientTrackingRange": 10,
+        "updateInterval": 3,
+        "trackDeltas": true
+    },
+    "minecraft:mannequin": {
+        "clientTrackingRange": 32,
+        "updateInterval": 2,
+        "trackDeltas": true
+    },
+    "minecraft:marker": {
+        "clientTrackingRange": 0,
+        "updateInterval": 3,
+        "trackDeltas": true
+    },
+    "minecraft:minecart": {
+        "clientTrackingRange": 8,
+        "updateInterval": 3,
+        "trackDeltas": true
+    },
+    "minecraft:mooshroom": {
+        "clientTrackingRange": 10,
+        "updateInterval": 3,
+        "trackDeltas": true
+    },
+    "minecraft:mule": {
+        "clientTrackingRange": 8,
+        "updateInterval": 3,
+        "trackDeltas": true
+    },
+    "minecraft:nautilus": {
+        "clientTrackingRange": 10,
+        "updateInterval": 3,
+        "trackDeltas": true
+    },
+    "minecraft:oak_boat": {
+        "clientTrackingRange": 10,
+        "updateInterval": 3,
+        "trackDeltas": true
+    },
+    "minecraft:oak_chest_boat": {
+        "clientTrackingRange": 10,
+        "updateInterval": 3,
+        "trackDeltas": true
+    },
+    "minecraft:ocelot": {
+        "clientTrackingRange": 10,
+        "updateInterval": 3,
+        "trackDeltas": true
+    },
+    "minecraft:ominous_item_spawner": {
+        "clientTrackingRange": 8,
+        "updateInterval": 3,
+        "trackDeltas": true
+    },
+    "minecraft:painting": {
+        "clientTrackingRange": 10,
+        "updateInterval": null,
+        "trackDeltas": false
+    },
+    "minecraft:pale_oak_boat": {
+        "clientTrackingRange": 10,
+        "updateInterval": 3,
+        "trackDeltas": true
+    },
+    "minecraft:pale_oak_chest_boat": {
+        "clientTrackingRange": 10,
+        "updateInterval": 3,
+        "trackDeltas": true
+    },
+    "minecraft:panda": {
+        "clientTrackingRange": 10,
+        "updateInterval": 3,
+        "trackDeltas": true
+    },
+    "minecraft:parched": {
+        "clientTrackingRange": 8,
+        "updateInterval": 3,
+        "trackDeltas": true
+    },
+    "minecraft:parrot": {
+        "clientTrackingRange": 8,
+        "updateInterval": 3,
+        "trackDeltas": true
+    },
+    "minecraft:phantom": {
+        "clientTrackingRange": 8,
+        "updateInterval": 3,
+        "trackDeltas": true
+    },
+    "minecraft:pig": {
+        "clientTrackingRange": 10,
+        "updateInterval": 3,
+        "trackDeltas": true
+    },
+    "minecraft:piglin": {
+        "clientTrackingRange": 8,
+        "updateInterval": 3,
+        "trackDeltas": true
+    },
+    "minecraft:piglin_brute": {
+        "clientTrackingRange": 8,
+        "updateInterval": 3,
+        "trackDeltas": true
+    },
+    "minecraft:pillager": {
+        "clientTrackingRange": 8,
+        "updateInterval": 3,
+        "trackDeltas": true
+    },
+    "minecraft:player": {
+        "clientTrackingRange": 32,
+        "updateInterval": 2,
+        "trackDeltas": false
+    },
+    "minecraft:polar_bear": {
+        "clientTrackingRange": 10,
+        "updateInterval": 3,
+        "trackDeltas": true
+    },
+    "minecraft:poplar_boat": {
+        "clientTrackingRange": 10,
+        "updateInterval": 3,
+        "trackDeltas": true
+    },
+    "minecraft:poplar_chest_boat": {
+        "clientTrackingRange": 10,
+        "updateInterval": 3,
+        "trackDeltas": true
+    },
+    "minecraft:pufferfish": {
+        "clientTrackingRange": 4,
+        "updateInterval": 3,
+        "trackDeltas": true
+    },
+    "minecraft:rabbit": {
+        "clientTrackingRange": 8,
+        "updateInterval": 3,
+        "trackDeltas": true
+    },
+    "minecraft:ravager": {
+        "clientTrackingRange": 10,
+        "updateInterval": 3,
+        "trackDeltas": true
+    },
+    "minecraft:salmon": {
+        "clientTrackingRange": 4,
+        "updateInterval": 3,
+        "trackDeltas": true
+    },
+    "minecraft:sheep": {
+        "clientTrackingRange": 10,
+        "updateInterval": 3,
+        "trackDeltas": true
+    },
+    "minecraft:shulker": {
+        "clientTrackingRange": 10,
+        "updateInterval": 3,
+        "trackDeltas": true
+    },
+    "minecraft:shulker_bullet": {
+        "clientTrackingRange": 8,
+        "updateInterval": 3,
+        "trackDeltas": true
+    },
+    "minecraft:silverfish": {
+        "clientTrackingRange": 8,
+        "updateInterval": 3,
+        "trackDeltas": true
+    },
+    "minecraft:skeleton": {
+        "clientTrackingRange": 8,
+        "updateInterval": 3,
+        "trackDeltas": true
+    },
+    "minecraft:skeleton_horse": {
+        "clientTrackingRange": 10,
+        "updateInterval": 3,
+        "trackDeltas": true
+    },
+    "minecraft:slime": {
+        "clientTrackingRange": 10,
+        "updateInterval": 3,
+        "trackDeltas": true
+    },
+    "minecraft:small_fireball": {
+        "clientTrackingRange": 4,
+        "updateInterval": 10,
+        "trackDeltas": true
+    },
+    "minecraft:sniffer": {
+        "clientTrackingRange": 10,
+        "updateInterval": 3,
+        "trackDeltas": true
+    },
+    "minecraft:snow_golem": {
+        "clientTrackingRange": 8,
+        "updateInterval": 3,
+        "trackDeltas": true
+    },
+    "minecraft:snowball": {
+        "clientTrackingRange": 4,
+        "updateInterval": 10,
+        "trackDeltas": true
+    },
+    "minecraft:spawner_minecart": {
+        "clientTrackingRange": 8,
+        "updateInterval": 3,
+        "trackDeltas": true
+    },
+    "minecraft:spectral_arrow": {
+        "clientTrackingRange": 4,
+        "updateInterval": 20,
+        "trackDeltas": true
+    },
+    "minecraft:spider": {
+        "clientTrackingRange": 8,
+        "updateInterval": 3,
+        "trackDeltas": true
+    },
+    "minecraft:splash_potion": {
+        "clientTrackingRange": 4,
+        "updateInterval": 10,
+        "trackDeltas": true
+    },
+    "minecraft:spruce_boat": {
+        "clientTrackingRange": 10,
+        "updateInterval": 3,
+        "trackDeltas": true
+    },
+    "minecraft:spruce_chest_boat": {
+        "clientTrackingRange": 10,
+        "updateInterval": 3,
+        "trackDeltas": true
+    },
+    "minecraft:squid": {
+        "clientTrackingRange": 8,
+        "updateInterval": 3,
+        "trackDeltas": true
+    },
+    "minecraft:stray": {
+        "clientTrackingRange": 8,
+        "updateInterval": 3,
+        "trackDeltas": true
+    },
+    "minecraft:strider": {
+        "clientTrackingRange": 10,
+        "updateInterval": 3,
+        "trackDeltas": true
+    },
+    "minecraft:sulfur_cube": {
+        "clientTrackingRange": 10,
+        "updateInterval": 3,
+        "trackDeltas": true
+    },
+    "minecraft:tadpole": {
+        "clientTrackingRange": 10,
+        "updateInterval": 3,
+        "trackDeltas": true
+    },
+    "minecraft:text_display": {
+        "clientTrackingRange": 10,
+        "updateInterval": 1,
+        "trackDeltas": true
+    },
+    "minecraft:tnt": {
+        "clientTrackingRange": 10,
+        "updateInterval": 10,
+        "trackDeltas": true
+    },
+    "minecraft:tnt_minecart": {
+        "clientTrackingRange": 8,
+        "updateInterval": 3,
+        "trackDeltas": true
+    },
+    "minecraft:trader_llama": {
+        "clientTrackingRange": 10,
+        "updateInterval": 3,
+        "trackDeltas": true
+    },
+    "minecraft:trident": {
+        "clientTrackingRange": 4,
+        "updateInterval": 20,
+        "trackDeltas": true
+    },
+    "minecraft:tropical_fish": {
+        "clientTrackingRange": 4,
+        "updateInterval": 3,
+        "trackDeltas": true
+    },
+    "minecraft:turtle": {
+        "clientTrackingRange": 10,
+        "updateInterval": 3,
+        "trackDeltas": true
+    },
+    "minecraft:vex": {
+        "clientTrackingRange": 8,
+        "updateInterval": 3,
+        "trackDeltas": true
+    },
+    "minecraft:villager": {
+        "clientTrackingRange": 10,
+        "updateInterval": 3,
+        "trackDeltas": true
+    },
+    "minecraft:vindicator": {
+        "clientTrackingRange": 8,
+        "updateInterval": 3,
+        "trackDeltas": true
+    },
+    "minecraft:wandering_trader": {
+        "clientTrackingRange": 10,
+        "updateInterval": 3,
+        "trackDeltas": true
+    },
+    "minecraft:warden": {
+        "clientTrackingRange": 16,
+        "updateInterval": 3,
+        "trackDeltas": true
+    },
+    "minecraft:wind_charge": {
+        "clientTrackingRange": 4,
+        "updateInterval": 10,
+        "trackDeltas": true
+    },
+    "minecraft:witch": {
+        "clientTrackingRange": 8,
+        "updateInterval": 3,
+        "trackDeltas": true
+    },
+    "minecraft:wither": {
+        "clientTrackingRange": 10,
+        "updateInterval": 3,
+        "trackDeltas": false
+    },
+    "minecraft:wither_skeleton": {
+        "clientTrackingRange": 8,
+        "updateInterval": 3,
+        "trackDeltas": true
+    },
+    "minecraft:wither_skull": {
+        "clientTrackingRange": 4,
+        "updateInterval": 10,
+        "trackDeltas": true
+    },
+    "minecraft:wolf": {
+        "clientTrackingRange": 10,
+        "updateInterval": 3,
+        "trackDeltas": true
+    },
+    "minecraft:zoglin": {
+        "clientTrackingRange": 8,
+        "updateInterval": 3,
+        "trackDeltas": true
+    },
+    "minecraft:zombie": {
+        "clientTrackingRange": 8,
+        "updateInterval": 3,
+        "trackDeltas": true
+    },
+    "minecraft:zombie_horse": {
+        "clientTrackingRange": 10,
+        "updateInterval": 3,
+        "trackDeltas": true
+    },
+    "minecraft:zombie_nautilus": {
+        "clientTrackingRange": 10,
+        "updateInterval": 3,
+        "trackDeltas": true
+    },
+    "minecraft:zombie_villager": {
+        "clientTrackingRange": 8,
+        "updateInterval": 3,
+        "trackDeltas": true
+    },
+    "minecraft:zombified_piglin": {
+        "clientTrackingRange": 8,
+        "updateInterval": 3,
+        "trackDeltas": true
+    }
+}
