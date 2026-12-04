@@ -208,7 +208,9 @@ const update = async (
         if (seen.has(tag.spelling)) continue;
         seen.add(tag.spelling);
         try {
-            const target = moved.get(tag.spelling);
+            // A move named on the command line, or one recorded for this release, which a re-pin
+            // carries over from the preview it replaces.
+            const target = moved.get(tag.spelling) ?? golden.moves?.[version]?.[tag.spelling];
             const member = resolveJavaSource(target ?? tag.spelling, index);
             const key = javaSourceKey(member);
             const fingerprint = javaSourceFingerprint(javaSourceListing(index.load, member));

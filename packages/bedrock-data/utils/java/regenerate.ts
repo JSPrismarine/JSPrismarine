@@ -9,7 +9,9 @@
  *
  * The release's jar has to be fetched and its datapack generated first (`fetch:sources` and
  * `datagen:java`). The Server Management Protocol catalog and the loader's default target are
- * written only for the default release, the one the server speaks. A failed generator stops the run with its exit status.
+ * written only for the default release, the one the server speaks. The mapping package is built
+ * before the item generator, which imports the build. A failed generator stops the run with its
+ * exit status.
  */
 import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
@@ -38,6 +40,12 @@ if (pinned.versions[release] === undefined) {
     throw new Error(`sources.json pins no Java Edition release ${release}`);
 }
 
+/** Runs one command, stopping the run with its exit status when it fails. */
+const run = (command: string, args: readonly string[]): void => {
+    const result = spawnSync(command, args, { stdio: 'inherit' });
+    if (result.status !== 0) process.exit(result.status ?? 1);
+};
+
 for (const [filter, script, defaultOnly] of GENERATORS) {
     if (defaultOnly === true && release !== pinned.defaultVersion) {
         console.log(`skip ${filter} ${script}: it is generated for the default release only`);
@@ -48,7 +56,13 @@ for (const [filter, script, defaultOnly] of GENERATORS) {
         console.log(`skip ${filter} ${script}: sources.json pins no client jar for ${release}`);
         continue;
     }
+    // `generate:item-types` imports the built mapping package, since Node cannot load its
+    // TypeScript sources. Build it here, after the mapping tables, rather than expecting a build
+    // to be left over: the scheduled job starts from a fresh checkout, which has none.
+    if (script === 'generate:item-types') {
+        console.log('\n> build @jsprismarine/mapping');
+        run('pnpm', ['exec', 'turbo', 'run', 'build', '--filter=@jsprismarine/mapping']);
+    }
     console.log(`\n> ${filter} ${script} --java ${release}`);
-    const result = spawnSync('pnpm', ['--filter', filter, 'run', script, '--java', release], { stdio: 'inherit' });
-    if (result.status !== 0) process.exit(result.status ?? 1);
+    run('pnpm', ['--filter', filter, 'run', script, '--java', release]);
 }
