@@ -15,7 +15,24 @@ export interface EquippableSlot {
     readonly slot: number;
     /** The item names the slot takes, as the pack spells them, such as `carpet` or `minecraft:saddle`. */
     readonly acceptedItems: readonly string[];
+    /** The event raised as an item goes into the empty slot, such as the horse's `minecraft:horse_saddled`. */
+    readonly onEquip?: EquippableTrigger;
+    /** The event raised as the slot's item comes out and leaves it empty. */
+    readonly onUnequip?: EquippableTrigger;
 }
+
+/** An event an equippable slot raises, and who it is raised on as the pack writes it. */
+export interface EquippableTrigger {
+    readonly event: string;
+    /** The `target` the pack gives, `self` when it gives none. */
+    readonly target: unknown;
+}
+
+/** An `on_equip` or `on_unequip` as the pack writes it, or undefined for none. */
+const triggerOf = (value: unknown): EquippableTrigger | undefined =>
+    isRecord(value) && typeof value['event'] === 'string'
+        ? { event: value['event'], target: value['target'] ?? 'self' }
+        : undefined;
 
 /** The slots the entity's active `minecraft:equippable` lists, in the order it lists them. */
 export const equippableSlotsOf = (instance: EntityInstance): readonly EquippableSlot[] => {
@@ -29,9 +46,17 @@ export const equippableSlotsOf = (instance: EntityInstance): readonly Equippable
         const item = entry['item'];
         const names = Array.isArray(accepted) ? accepted.filter((name) => typeof name === 'string') : [];
         if (typeof item === 'string' && !names.includes(item)) names.push(item);
-        return typeof slot === 'number' && Number.isSafeInteger(slot) && slot >= 0
-            ? [{ slot, acceptedItems: names }]
-            : [];
+        if (typeof slot !== 'number' || !Number.isSafeInteger(slot) || slot < 0) return [];
+        const onEquip = triggerOf(entry['on_equip']);
+        const onUnequip = triggerOf(entry['on_unequip']);
+        return [
+            {
+                slot,
+                acceptedItems: names,
+                ...(onEquip === undefined ? {} : { onEquip }),
+                ...(onUnequip === undefined ? {} : { onUnequip })
+            }
+        ];
     });
 };
 

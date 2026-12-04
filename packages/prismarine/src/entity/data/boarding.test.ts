@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { Item } from '../../item/Item';
 import type { DataEntity } from './DataEntity';
 import type { EntityFixture } from './testing';
 import { entityFixture, FLOOR_Y, TestEntityWorld } from './testing';
@@ -107,7 +108,13 @@ const fixtureOf = (): EntityFixture =>
                     'minecraft:inventory': { inventory_size: 2, container_type: 'horse' },
                     'minecraft:equippable': {
                         slots: [
-                            { slot: 0, item: 'saddle', accepted_items: ['saddle'] },
+                            {
+                                slot: 0,
+                                item: 'saddle',
+                                accepted_items: ['saddle'],
+                                on_equip: { event: 'jsprismarine:saddle' },
+                                on_unequip: { event: 'jsprismarine:unsaddle' }
+                            },
                             { slot: 1, item: 'horsearmordiamond', accepted_items: ['horsearmordiamond'] }
                         ]
                     }
@@ -118,7 +125,8 @@ const fixtureOf = (): EntityFixture =>
                 },
                 events: {
                     'jsprismarine:tame': { add: { component_groups: ['jsprismarine:tamed'] } },
-                    'jsprismarine:saddle': { add: { component_groups: ['jsprismarine:saddled'] } }
+                    'jsprismarine:saddle': { add: { component_groups: ['jsprismarine:saddled'] } },
+                    'jsprismarine:unsaddle': { remove: { component_groups: ['jsprismarine:saddled'] } }
                 }
             }
         }
@@ -356,7 +364,7 @@ describe('a mount a player rides', () => {
         const jumps = () => fixture.world.entitySounds.filter(({ id }) => id === horse.id).length;
 
         expect(fixture.runtime.startRidingJump(PLAYER, 80)).toBe(false);
-        horse.instance.raise('jsprismarine:saddle', 'self', 'test');
+        fixture.runtime.writeInventorySlot(horse, 0, new Item({ name: 'minecraft:saddle', count: 1 }));
         fixture.runtime.tick(0);
         expect(fixture.runtime.startRidingJump(PLAYER, 0)).toBe(false);
         expect(fixture.runtime.startRidingJump(OTHER_PLAYER, 80)).toBe(false);
@@ -377,5 +385,20 @@ describe('a mount a player rides', () => {
         expect(fixture.runtime.mountWithInventoryOf(PLAYER)).toBe(horse);
         expect(fixture.runtime.mountWithInventoryOf(OTHER_PLAYER)).toBeUndefined();
         expect(fixture.runtime.mountWithInventoryOf(9003)).toBeUndefined();
+    });
+
+    it("raises the saddle slot's on_equip as a saddle goes on and its on_unequip as it comes off", () => {
+        const fixture = fixtureOf();
+        const horse = spawned(fixture, 'jsprismarine:horse');
+        horse.instance.raise('jsprismarine:tame', 'self', 'test');
+        fixture.runtime.tick(0);
+
+        fixture.runtime.writeInventorySlot(horse, 0, new Item({ name: 'minecraft:saddle', count: 1 }));
+        fixture.runtime.tick(0);
+        expect(horse.instance.hasComponent('minecraft:is_saddled')).toBe(true);
+
+        fixture.runtime.writeInventorySlot(horse, 0, null);
+        fixture.runtime.tick(0);
+        expect(horse.instance.hasComponent('minecraft:is_saddled')).toBe(false);
     });
 });

@@ -89,14 +89,10 @@ describe('java-riding', { tags: ['real-data'] }, () => {
         if (tamed === undefined) throw new Error('the server holds no horse by that id');
         tamed.instance.raise('minecraft:ageable_grow_up', 'self', 'test');
         tamed.instance.raise('minecraft:on_tame', 'self', 'test');
-        await loopback.tick();
+        await loopback.untilJava(() => tamed.instance.hasComponent('minecraft:is_tamed'), 'the horse was never tamed');
         expect((await loopback.command('give Rider saddle')).ran).toBe(true);
         // The saddle goes on with the first click, which empties the hand for the second.
         rider.send(Interact, { entityId: horse, hand: 0, location: { x: 0, y: 1, z: 0 }, sneaking: false });
-        await loopback.tick();
-        // The saddle's `minecraft:equippable` `on_equip` event, which makes the horse steerable,
-        // is not run by the server on its own yet.
-        tamed.instance.raise('minecraft:horse_saddled', 'self', 'test');
         await loopback.tick();
         await rideOn(rider, horse);
 
