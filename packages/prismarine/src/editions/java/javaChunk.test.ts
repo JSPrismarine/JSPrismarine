@@ -4,7 +4,12 @@ import { decodeJavaPacket, encodeJavaPacket, readJavaPacketId } from '@jsprismar
 import { BLOCK_STATES } from '@jsprismarine/protocol/java/versions/newest';
 import { describe, expect, it } from 'vitest';
 
+import { Vector3 } from '@jsprismarine/math';
+import { NBTTagCompound, Types } from '@jsprismarine/nbt';
+
 import { BlockRuntimeIds } from '../../block/state/BlockRuntimeIds';
+import type { BlockEntity } from '../../blockentity/BlockEntity';
+import { stub } from '../../testing/stub.test.helper';
 import Chunk from '../../world/chunk/Chunk';
 import { JAVA_BIOMES } from './editionTranslation';
 import { JAVA_SECTION_KINDS, JavaChunkTranslator } from './javaChunk';
@@ -64,6 +69,28 @@ describe('JavaChunkTranslator', () => {
             BLOCK_STATES.idOf('minecraft:oak_slab', { type: 'bottom', waterlogged: 'false' })
         ]);
         expect(bottom.fluidCount).toBe(1);
+    });
+
+    it("carries a sign's text, which a Java client draws from its data, and not a chest, which it draws without", () => {
+        const front = new NBTTagCompound('FrontText');
+        front.addValue('Text', new Types.StringVal('Welcome'));
+        const sign = new NBTTagCompound('');
+        sign.addValue('id', new Types.StringVal('Sign'));
+        sign.addValue('FrontText', front);
+        const chest = new NBTTagCompound('');
+        chest.addValue('id', new Types.StringVal('Chest'));
+        const placed = (x: number, y: number, z: number, nbt: NBTTagCompound) =>
+            stub<BlockEntity>({ getPosition: () => new Vector3(x, y, z), toNBT: () => nbt });
+        const chunk = Object.assign(flatChunk(), {
+            getBlockEntities: () => [placed(3, -59, -15, sign), placed(4, -59, -15, chest)].values()
+        });
+
+        const { blockEntities } = new JavaChunkTranslator().columnOf(chunk);
+
+        expect(blockEntities.map(({ packedXZ, y, type }) => ({ packedXZ, y, type }))).toEqual([
+            // x 3 and z -15, which is 1 within its chunk.
+            { packedXZ: 0x31, y: -59, type: 'minecraft:sign' }
+        ]);
     });
 
     it('lights the sky above the ground and nothing below it', () => {

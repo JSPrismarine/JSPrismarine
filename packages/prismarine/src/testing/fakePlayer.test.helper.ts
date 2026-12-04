@@ -95,6 +95,7 @@ export const fakePlayer = ({
     const mined = { stays: true };
     const events: any[] = [];
     const actorEvents: number[] = [];
+    const hurts: string[] = [];
     /** The steps of the player's deaths the world was asked to show, in order. */
     const deaths: DeathStage[] = [];
     const actorSounds: number[] = [];
@@ -241,6 +242,7 @@ export const fakePlayer = ({
         loadedBlock: () => stub<Block>({ getName: () => blockName, isSolid: () => false }),
         getChunk: async (x, z) => new Chunk(x, z),
         sendActorEvent: async (_entity, event) => void actorEvents.push(event),
+        showHurt: (_entity, hurt) => void hurts.push(hurt.damageType),
         showEntityDeath: (_entity, stage) => void deaths.push(stage),
         sendStatusEffect: async () => {},
         sendActorSound: async (_entity, sound) => void actorSounds.push(sound),
@@ -336,6 +338,7 @@ export const fakePlayer = ({
         sent,
         events,
         actorEvents,
+        hurts,
         deaths,
         actorSounds,
         namedSounds,

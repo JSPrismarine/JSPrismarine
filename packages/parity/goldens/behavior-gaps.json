@@ -4031,26 +4031,6 @@
         }
     },
     "protocol.java-client": {
-        "combat:combat-tracking": {
-            "kind": "deferred",
-            "reason": "In Java: A client is told when it enters and leaves combat, for its narrator and death message. For a Java client here: play/clientbound/player_combat_enter is never sent; play/clientbound/player_combat_end is never sent.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3767"
-        },
-        "combat:entity-events": {
-            "kind": "deferred",
-            "reason": "In Java: A client sees entity events: deaths, totems, taming hearts, eating and the like. For a Java client here: play/clientbound/entity_event (the events of entities in view) has no presenter call that sends it.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3767"
-        },
-        "combat:entity-velocity": {
-            "kind": "deferred",
-            "reason": "In Java: A client is told an entity's velocity, which moves the player itself when it is knocked back. For a Java client here: play/clientbound/set_entity_motion is never sent; play/clientbound/projectile_power is never sent.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3767"
-        },
-        "combat:hurt-feedback": {
-            "kind": "deferred",
-            "reason": "In Java: A client sees an entity hurt, the direction it was hurt from, and the arm swings and critical hits of others. For a Java client here: play/clientbound/hurt_animation is never sent; play/clientbound/damage_event is never sent; play/clientbound/animate is never sent; play/clientbound/swing_animation is never sent.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3767"
-        },
         "hud:tab-list-game-modes": {
             "kind": "deferred",
             "reason": "In Java: A client's tab list shows each player's game mode, latency and display name. For a Java client here: play/clientbound/player_info_update (a player's latency) has no presenter call that sends it; play/clientbound/player_info_update (a player's display name) has no presenter call that sends it.",
@@ -4191,16 +4171,6 @@
             "reason": "In Java: A client is sent the biomes `/fillbiome` changed in chunks it holds. For a Java client here: play/clientbound/chunks_biomes is never sent.",
             "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3813"
         },
-        "world:block-entities": {
-            "kind": "deferred",
-            "reason": "In Java: A client is sent a block entity's data when it changes, such as a sign's text or a banner's patterns. For a Java client here: play/clientbound/block_entity_data is never sent.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3813"
-        },
-        "world:block-events": {
-            "kind": "deferred",
-            "reason": "In Java: A client sees block events: chests opening, note blocks playing, pistons moving and bells ringing. For a Java client here: play/clientbound/block_event is never sent.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3813"
-        },
         "world:chunk-rate": {
             "kind": "deferred",
             "reason": "In Java: A server sends chunks at the rate each client's batch acknowledgments ask for. For a Java client here: play/serverbound/chunk_batch_received is not read.",
@@ -4211,24 +4181,9 @@
             "reason": "In Java: A client is shown the difficulty, and an operator changes or locks it from the options screen. For a Java client here: play/serverbound/lock_difficulty is not read.",
             "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3813"
         },
-        "world:explosions": {
-            "kind": "deferred",
-            "reason": "In Java: A client sees an explosion, its particles and sound, and is knocked back by it. For a Java client here: play/clientbound/explode is never sent.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3813"
-        },
         "world:game-events": {
             "kind": "deferred",
             "reason": "In Java: A client is told the game events with no packet of their own: no respawn block, arrow hits, the pufferfish sting, the elder guardian curse, immediate respawn and limited crafting. For a Java client here: play/clientbound/game_event (every event other than the game mode, waiting for chunks and the end credits) has no presenter call that sends it.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3813"
-        },
-        "world:level-events": {
-            "kind": "deferred",
-            "reason": "In Java: A client sees level events and particles: break particles, doors, dispensers, fireworks and potions. For a Java client here: play/clientbound/level_event is never sent; play/clientbound/level_particles is never sent.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3813"
-        },
-        "world:light-updates": {
-            "kind": "deferred",
-            "reason": "In Java: A client is sent the light that changed in a chunk it holds. For a Java client here: play/clientbound/light_update is never sent.",
             "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3813"
         },
         "world:maps": {

@@ -21,6 +21,8 @@ import type { ShownEntityFacts } from '@jsprismarine/prismarine/world/ShownActor
 import { stub } from '@jsprismarine/prismarine/testing/stub.test.helper';
 import Chunk from '@jsprismarine/prismarine/world/chunk/Chunk';
 import { Position } from '@jsprismarine/prismarine/world/Position';
+import { Dimensions } from '@jsprismarine/prismarine/world/DimensionType';
+import { NBTTagCompound, Types } from '@jsprismarine/nbt';
 import * as chunkPackets from '@jsprismarine/protocol/java/chunk/levelChunk';
 import * as configurationPackets from '@jsprismarine/protocol/java/packet/configuration';
 import * as handshakePackets from '@jsprismarine/protocol/java/packet/handshake';
@@ -405,6 +407,19 @@ const blockSound = (event: LevelSoundEvent, block: string, madeBy: bigint): Show
     z: 0.5,
     madeBy
 });
+
+/** An oak sign's compound as the world keeps it, with a line on its front. */
+const signCompound = (): NBTTagCompound => {
+    const front = new NBTTagCompound('FrontText');
+    front.addValue('Text', new Types.StringVal('Hello'));
+    const sign = new NBTTagCompound('');
+    sign.addValue('id', new Types.StringVal('Sign'));
+    sign.addValue('FrontText', front);
+    return sign;
+};
+
+/** A section lit 15 throughout, as the light engine reads one. */
+const FULL_SECTION = new Uint8Array(4096).fill(15);
 
 /** The server's recipes in the recipe book rows: a torch, whose one display is number 0. */
 const RECIPES = loadRecipes([
@@ -918,7 +933,17 @@ const BEHAVIORS: readonly Behavior[] = [
         id: 'light-updates',
         area: 'world',
         java: 'A client is sent the light that changed in a chunk it holds.',
-        needs: [sent('play/clientbound/light_update')]
+        needs: [
+            shown('play/clientbound/light_update', 'a section whose light changed', (presenter) =>
+                presenter.showLight({
+                    chunkX: 0,
+                    chunkZ: 0,
+                    dimension: Dimensions.Overworld,
+                    sky: new Map([[4, FULL_SECTION]]),
+                    block: new Map([[4, undefined]])
+                })
+            )
+        ]
     },
     {
         id: 'biome-updates',
@@ -1207,19 +1232,58 @@ const BEHAVIORS: readonly Behavior[] = [
         id: 'block-entities',
         area: 'world',
         java: "A client is sent a block entity's data when it changes, such as a sign's text or a banner's patterns.",
-        needs: [sent('play/clientbound/block_entity_data')]
+        needs: [
+            shown('play/clientbound/block_entity_data', "a sign's text", (presenter) =>
+                presenter.showBlockEntity({ x: 1, y: 64, z: 1 }, signCompound())
+            )
+        ]
     },
     {
         id: 'block-events',
         area: 'world',
         java: 'A client sees block events: chests opening, note blocks playing, pistons moving and bells ringing.',
-        needs: [sent('play/clientbound/block_event')]
+        needs: [
+            shown('play/clientbound/block_event', "a chest's lid opening", (presenter) =>
+                presenter.showBlockEvent({
+                    x: 1,
+                    y: 64,
+                    z: 1,
+                    type: 1,
+                    value: 1,
+                    block: BlockRuntimeIds.getByName('minecraft:chest')
+                })
+            )
+        ]
     },
     {
         id: 'level-events',
         area: 'world',
         java: 'A client sees level events and particles: break particles, doors, dispensers, fireworks and potions.',
-        needs: [sent('play/clientbound/level_event'), sent('play/clientbound/level_particles')]
+        needs: [
+            shown('play/clientbound/level_event', "another player's block breaking", (presenter) =>
+                presenter.showLevelEvent({
+                    kind: 'block-broken',
+                    x: 1,
+                    y: 64,
+                    z: 1,
+                    block: BlockRuntimeIds.getByName('minecraft:stone'),
+                    madeBy: 9n
+                })
+            ),
+            withheld('play/clientbound/level_event', "the player's own block breaking", (presenter) =>
+                presenter.showLevelEvent({
+                    kind: 'block-broken',
+                    x: 1,
+                    y: 64,
+                    z: 1,
+                    block: BlockRuntimeIds.getByName('minecraft:stone'),
+                    madeBy: 7n
+                })
+            ),
+            shown('play/clientbound/level_particles', "a villager's happy sparkles", (presenter) =>
+                presenter.showParticle({ name: 'minecraft:villager_happy', x: 1.5, y: 65.75, z: 1.5 })
+            )
+        ]
     },
     {
         id: 'sounds',
@@ -1244,7 +1308,11 @@ const BEHAVIORS: readonly Behavior[] = [
         id: 'explosions',
         area: 'world',
         java: 'A client sees an explosion, its particles and sound, and is knocked back by it.',
-        needs: [sent('play/clientbound/explode')]
+        needs: [
+            shown('play/clientbound/explode', 'a blast near the client', (presenter) =>
+                presenter.showExplosion({ x: 0.5, y: 64, z: 0.5, radius: 4, blockCount: 12, large: true })
+            )
+        ]
     },
     {
         id: 'transient-blocks',
@@ -1880,7 +1948,12 @@ const BEHAVIORS: readonly Behavior[] = [
         id: 'entity-velocity',
         area: 'combat',
         java: "A client is told an entity's velocity, which moves the player itself when it is knocked back.",
-        needs: [sent('play/clientbound/set_entity_motion'), sent('play/clientbound/projectile_power')]
+        needs: [
+            shown('play/clientbound/set_entity_motion', "the player's own knockback", (presenter) =>
+                presenter.showMotion({ x: 0.4, y: 0.36, z: 0 })
+            ),
+            shown('play/clientbound/projectile_power', "a fireball's push", showEntityOf('minecraft:fireball'))
+        ]
     },
     {
         id: 'attack-entities',
@@ -1909,23 +1982,54 @@ const BEHAVIORS: readonly Behavior[] = [
         area: 'combat',
         java: 'A client sees an entity hurt, the direction it was hurt from, and the arm swings and critical hits of others.',
         needs: [
-            sent('play/clientbound/hurt_animation'),
-            sent('play/clientbound/damage_event'),
-            sent('play/clientbound/animate'),
-            sent('play/clientbound/swing_animation')
+            shown('play/clientbound/hurt_animation', "the player's own camera tilting toward a blow", (presenter) =>
+                presenter.showHurt({
+                    runtimeId: 7n,
+                    damageType: 'minecraft:mob_attack',
+                    cause: 9n,
+                    direct: 9n,
+                    yaw: 90
+                })
+            ),
+            shown('play/clientbound/damage_event', 'an entity hurt', (presenter) =>
+                presenter.showHurt({
+                    runtimeId: 9n,
+                    damageType: 'minecraft:player_attack',
+                    cause: 7n,
+                    direct: 7n,
+                    yaw: 0
+                })
+            ),
+            shown('play/clientbound/animate', "a critical hit's stars", (presenter) =>
+                presenter.showAnimation(9n, 'critical')
+            ),
+            shown('play/clientbound/swing_animation', "another player's arm swing", (presenter) =>
+                presenter.showAnimation(9n, 'swing')
+            )
         ]
     },
     {
         id: 'entity-events',
         area: 'combat',
         java: 'A client sees entity events: deaths, totems, taming hearts, eating and the like.',
-        needs: [shown('play/clientbound/entity_event', 'the events of entities in view', undefined)]
+        needs: [
+            shown('play/clientbound/entity_event', 'an animal falling in love', (presenter) =>
+                presenter.showEntityEvent(9n, 'love-hearts')
+            )
+        ]
     },
     {
         id: 'combat-tracking',
         area: 'combat',
         java: 'A client is told when it enters and leaves combat, for its narrator and death message.',
-        needs: [sent('play/clientbound/player_combat_enter'), sent('play/clientbound/player_combat_end')]
+        needs: [
+            shown('play/clientbound/player_combat_enter', 'a blow from a mob', (presenter) =>
+                presenter.showCombat({ kind: 'enter' })
+            ),
+            shown('play/clientbound/player_combat_end', 'fifteen seconds without a blow', (presenter) =>
+                presenter.showCombat({ kind: 'end', durationTicks: 300 })
+            )
+        ]
     },
     {
         id: 'riding',

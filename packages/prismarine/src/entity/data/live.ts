@@ -40,7 +40,7 @@ import type { World } from '../../world/World';
 import { damageCauseOf, DamageCause } from '../DamageCause';
 import { DamageSource } from '../DamageSource';
 import { entityIds } from '../entityIds';
-import AnimatePacket, { AnimateAction } from '@jsprismarine/protocol/bedrock/packet/AnimatePacket';
+import { AnimateAction } from '@jsprismarine/protocol/bedrock/packet/AnimatePacket';
 import { actorHealthIn, actorMotionIn, dataEntityRecordOf, writeDataEntityRecord } from './persistence';
 import { lookVector } from '../Archery';
 import { strikeLightning } from '@jsprismarine/block-behaviors/rules/lightning';
@@ -118,6 +118,19 @@ import { storedItemActorOf } from '../EntitySerializer';
 import type { StoredActor } from '../EntitySerializer';
 import { worldKeyOf } from '../../world/worldKey';
 import { scoreDeath } from '../../player/playerScores';
+
+/**
+ * Which way a blow came from, as `ServerPlayer.indicateDamage` gives a player's client it: the
+ * yaw from the entity toward the blow's origin, in degrees, less the way the entity faces. A blow
+ * from nowhere has Java's zero offsets, the yaw of the x axis.
+ * @javaSource ServerPlayer.indicateDamage
+ */
+const hurtYawOf = (target: StoreActor, origin: EntityPosition | undefined): number => {
+    const at = target.getPosition();
+    const xd = origin === undefined ? 0 : origin.x - at.getX();
+    const zd = origin === undefined ? 0 : origin.z - at.getZ();
+    return Math.fround(Math.atan2(zd, xd) * 57.2957763671875 - target.yaw);
+};
 
 /** What a player's filter view reads of the player. */
 interface FilteredPlayer {
@@ -630,13 +643,23 @@ const liveHost = (
                 : DamageSource.projectileFrom(projectile, owner);
         void target.damage(amount, source).catch((error: unknown) => options.report(String(error)));
     },
-    hurtFeedback: (id) => {
+    hurtFeedback: (id, blow) => {
         const world = options.liveWorld();
         const target = actors.actorOf(id);
         if (world === undefined || target === undefined) return;
 
-        world.sendActorEvent(target, ActorEvent.HURT_ANIMATION);
+        // Java's direct entity: what landed the blow, which is the attacker for a blow in hand.
+        const direct = blow.projectile ?? blow.attacker;
+        world.showHurt(target, {
+            damageType: blow.damageType,
+            cause: blow.attacker === undefined ? null : BigInt(blow.attacker),
+            direct: direct === undefined ? null : BigInt(direct),
+            yaw: hurtYawOf(target, blow.origin)
+        });
         world.sendActorSound(target, LevelSoundEvent.HURT);
+        // Java's `CombatTracker.recordDamage`, for a player: a blow a living entity is answerable for
+        // puts it in combat, which its client is told.
+        world.viewerOf(BigInt(id))?.recordCombatDamage(world.getTicks(), blow.byLiving);
     },
     // Java's `ServerPlayer.dismountTo` teleports its client there; a Bedrock client places its
     // own player, and Bedrock Dedicated Server sends it no position. @bdsSee ride-boat
@@ -1389,21 +1412,13 @@ export class LiveEntityRuntime {
             target.getWorld().spawnNamedParticleAt(new Vector3(x, y, z), particle.particleType);
         }
         if (interaction.accepted && interaction.swing === true && session !== undefined) {
-            const runtimeEntityId = session.runtimeId;
-            const watchers = player
-                .getWorld()
-                .getViewers()
-                .filter((viewer) => viewer.runtimeId !== runtimeEntityId && viewer.tracks(runtimeEntityId));
-
-            void Promise.all(
-                watchers.map(async (viewer) => {
-                    const animation = new AnimatePacket();
-                    animation.runtimeEntityId = runtimeEntityId;
-                    animation.action = AnimateAction.Swing;
-                    animation.swingSource = 'interact';
-                    await viewer.send(animation);
-                })
-            ).catch((error: unknown) => this.options.report(String(error)));
+            // The players watching see the arm swing; the player's own client already played it.
+            player.getWorld().relayAnimation({
+                entity: session.runtimeId,
+                action: AnimateAction.Swing,
+                data: 0,
+                swingSource: 'interact'
+            });
         }
         const loveTicks = this.runtime.byId(id)?.body.loveTicks ?? 0;
         if (interaction.accepted && previousLoveTicks <= 0 && loveTicks > 0) {

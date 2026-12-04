@@ -28,6 +28,8 @@ import type { OpenBlockContainer } from '../PlayerSession';
 import type { Item } from '../../item/Item';
 import type { StackAnswer } from '../../inventory/stackRequest';
 import type { ShownActor, ShownEntity } from '../../world/ShownActor';
+import type { NBTTagCompound } from '@jsprismarine/nbt';
+import type { DimensionType } from '../../world/DimensionType';
 import type { Attribute } from '@jsprismarine/protocol/bedrock/wire/structures/Attribute';
 import type { GameRule } from '@jsprismarine/protocol/bedrock/wire/structures/GameRule';
 import type { Metadata } from '@jsprismarine/protocol/bedrock/wire/structures/Metadata';
@@ -162,6 +164,94 @@ export interface ShownBlockCracks {
     readonly z: number;
     /** How far the cracks have gone, 0 to 9 tenths, or null once they are gone. */
     readonly stage: number | null;
+}
+
+/** A blow an entity took, as a client is shown it. */
+export interface ShownHurt {
+    /** The entity that took it. */
+    readonly runtimeId: bigint;
+    /** The Java damage type it stands for, such as `minecraft:player_attack`. */
+    readonly damageType: string;
+    /** The entity answerable for it, such as an archer, when there is one. */
+    readonly cause?: bigint;
+    /** What landed it, such as the arrow, when there is anything. */
+    readonly direct?: bigint;
+    /**
+     * Which way the blow came from, as the yaw in degrees from where the hurt entity faces, which
+     * tilts a player's own camera that way.
+     */
+    readonly yaw: number;
+}
+
+/** An animation one entity plays, as a client is shown it. */
+export type ShownAnimation = 'swing' | 'critical' | 'magic-critical';
+
+/** Something that happened to one entity that its viewers see, as a client is shown it. */
+export type ShownEntityEvent = 'love-hearts';
+
+/** A change of whether the player is in combat, and how long the combat lasted when it ends. */
+export type ShownCombat = { readonly kind: 'enter' } | { readonly kind: 'end'; readonly durationTicks: number };
+
+/** A block-defined event, such as a chest's lid opening, as Java's block reads it. */
+export interface ShownBlockEvent {
+    readonly x: number;
+    readonly y: number;
+    readonly z: number;
+    readonly type: number;
+    readonly value: number;
+    /** The runtime id of the block it happened to. */
+    readonly block: number;
+}
+
+/** A numbered effect at a block, such as a block's break particles and sound. */
+export type ShownLevelEvent =
+    | {
+          readonly kind: 'block-broken';
+          readonly x: number;
+          readonly y: number;
+          readonly z: number;
+          /** The runtime id of the block that broke. */
+          readonly block: number;
+          /** The player whose own client already played it, or undefined. */
+          readonly madeBy?: bigint;
+      }
+    | {
+          readonly kind: 'door-knocked' | 'door-broken' | 'eye-of-ender-shattered';
+          readonly x: number;
+          readonly y: number;
+          readonly z: number;
+      };
+
+/** A particle effect, by the Bedrock name content names it with, at a point. */
+export interface ShownParticle {
+    readonly name: string;
+    readonly x: number;
+    readonly y: number;
+    readonly z: number;
+}
+
+/** The light of a chunk column's sections that changed, each 4096 levels or undefined for dark. */
+export interface ShownLight {
+    readonly chunkX: number;
+    readonly chunkZ: number;
+    /** The world the chunk is in, whose Java height numbers the client's light sections. */
+    readonly dimension: Pick<DimensionType, 'java'>;
+    /** The sky light of each changed section, by section y. */
+    readonly sky: ReadonlyMap<number, Uint8Array | undefined>;
+    /** The block light of each changed section, by section y. */
+    readonly block: ReadonlyMap<number, Uint8Array | undefined>;
+}
+
+/** An explosion, as a client near it is shown it. */
+export interface ShownExplosion {
+    readonly x: number;
+    readonly y: number;
+    readonly z: number;
+    readonly radius: number;
+    /** How many blocks it broke. */
+    readonly blockCount: number;
+    /** Whether it is the large kind, which breaks blocks and has a radius of 2 or more. */
+    readonly large: boolean;
 }
 
 /** Where a sound plays: the point a Bedrock client is told, a block's sound at the block's center. */
@@ -753,6 +843,65 @@ export interface SessionPresenter {
      * @param sound - The sound.
      */
     playSound(sound: ShownSound): Promise<void>;
+
+    /**
+     * Shows an entity hurt: it flashes and plays its hurt sound, and the player's own camera
+     * tilts toward the blow. For a client the replicator's Bedrock actor events do not reach.
+     *
+     * @param hurt - The blow, to the player itself or to an entity it tracks.
+     */
+    showHurt(hurt: ShownHurt): Promise<void>;
+
+    /**
+     * Shows an entity's animation, such as an arm swing or a critical hit, for a client the
+     * replicator's Bedrock packets do not reach.
+     *
+     * @param runtimeId - The entity that plays it: the one swinging, or the one hit.
+     * @param animation - The animation.
+     */
+    showAnimation(runtimeId: bigint, animation: ShownAnimation): Promise<void>;
+
+    /**
+     * Shows something that happened to an entity, such as an animal falling in love, for a client
+     * the replicator's Bedrock actor events do not reach.
+     *
+     * @param runtimeId - The entity it happened to.
+     * @param event - What happened.
+     */
+    showEntityEvent(runtimeId: bigint, event: ShownEntityEvent): Promise<void>;
+
+    /** Tells the player it entered combat or left it, which a Java client's narrator reads. */
+    showCombat(combat: ShownCombat): Promise<void>;
+
+    /** Shows a block-defined event, such as a chest's lid opening, for a client the Bedrock packets do not reach. */
+    showBlockEvent(event: ShownBlockEvent): Promise<void>;
+
+    /** Shows a numbered effect at a block, for a client the replicator's Bedrock level events do not reach. */
+    showLevelEvent(event: ShownLevelEvent): Promise<void>;
+
+    /** Shows a particle effect at a point, for a client the replicator's Bedrock packets do not reach. */
+    showParticle(particle: ShownParticle): Promise<void>;
+
+    /**
+     * Shows a block entity's data after it changed, such as a sign's text, for a client the
+     * replicator's Bedrock packets do not reach.
+     *
+     * @param position - The block entity's block.
+     * @param compound - Its compound, as the world keeps it.
+     */
+    showBlockEntity(
+        position: { readonly x: number; readonly y: number; readonly z: number },
+        compound: NBTTagCompound
+    ): Promise<void>;
+
+    /**
+     * Shows the light that changed in a chunk the client holds, for a client that keeps its own
+     * copy of the light. A Bedrock client works out its light itself.
+     */
+    showLight(light: ShownLight): Promise<void>;
+
+    /** Shows an explosion near the client, for a client the replicator's Bedrock level events do not reach. */
+    showExplosion(explosion: ShownExplosion): Promise<void>;
 
     /**
      * Shows the player its whole inventory, for a client the session's Bedrock sends do not reach.

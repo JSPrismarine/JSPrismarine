@@ -656,10 +656,9 @@ describe('network', () => {
                 sealOccurrences(replicator, ...sounds);
                 await replicator.flushOccurrences();
 
-                // A Bedrock client plays the hurt sound with the hurt animation, and is sent none.
+                // Every client plays the hurt sound with the hurt it is shown, and is sent none.
                 expect(bedrock.frames).toHaveLength(sounds.length - 1);
                 expect(java.played).toEqual([
-                    { kind: 'entity', event: LevelSoundEvent.HURT, entityType: 'minecraft:zombie', x: 1, y: 64, z: 1 },
                     { kind: 'block', event: LevelSoundEvent.PLACE, block: 42, x: 3.5, y: 64.5, z: 4.5 },
                     { kind: 'named', name: 'random.chestopen', volume: 0.5, pitch: 2, x: 1, y: 64, z: 1 }
                 ]);

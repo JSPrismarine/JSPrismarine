@@ -71,6 +71,7 @@ const worldTicking = ({
         shownEntities: () => [],
         flushBlockChanges: record('flushBlockChanges'),
         flushBlockEntities: record('flushBlockEntities'),
+        flushLight: record('flushLight'),
         flushMovement: record('flushMovement')
     };
 
@@ -175,6 +176,7 @@ describe('world', () => {
                 'reconcile',
                 'flushBlockChanges',
                 'flushBlockEntities',
+                'flushLight',
                 'flushMovement',
                 'timeChanged'
             ]);
@@ -262,6 +264,7 @@ describe('world', () => {
                 'reconcile',
                 'flushBlockChanges',
                 'flushBlockEntities',
+                'flushLight',
                 'flushMovement'
             ]);
         });

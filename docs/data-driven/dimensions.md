@@ -547,8 +547,7 @@ End, such as one a command placed in the Overworld, leads nowhere.
 
 A gateway that was used refuses travelers for <!-- fact:gateway.cooldownTicks -->40<!-- /fact --> ticks, and the
 clients near it are sent block event <!-- fact:gateway.beamEvent -->1<!-- /fact -->, which a Bedrock client draws as
-the gateway's beam. Java clients do not see block events yet
-([#3813](https://github.com/JSPrismarine/JSPrismarine/issues/3813)). A player keeps their facing and
+the gateway's beam, as a Java client does too. A player keeps their facing and
 refuses portals for <!-- fact:portal.playerCooldownTicks -->10<!-- /fact --> ticks after the trip; anything else
 refuses them for <!-- fact:portal.entityCooldownTicks -->300<!-- /fact --> ticks and arrives at rest. A gateway's age,
 its creation beam and the beam it flashes on its own are not modeled

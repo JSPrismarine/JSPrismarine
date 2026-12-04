@@ -1844,6 +1844,14 @@ export class World implements Service {
             endBlockEntitiesProfile?.();
         }
 
+        // After the blocks, so a client holds the blocks whose light it is sent.
+        const endLightProfile = startProfile?.(`World.light:${this.name}`);
+        try {
+            this.changes.flushLight();
+        } finally {
+            endLightProfile?.();
+        }
+
         // After every entity has moved, so a tick's movement leaves as one batch per player rather
         // than one per mob - see `flushMovement`.
         const endMovementProfile = startProfile?.(`World.movement:${this.name}`);
@@ -2628,8 +2636,15 @@ export class World implements Service {
      * @param {Vector3 | null} position - Where, or null for the world as a whole.
      * @param {LevelEvent} event - Which effect.
      * @param {number} data - Extra detail, for the effects that carry any.
+     * @param madeBy - The player whose own client already played it, such as the one that broke
+     * the block, which a Java client leaves out.
      */
-    public sendWorldEvent(position: Vector3 | null, event: LevelEvent, data: number): void {
+    public sendWorldEvent(
+        position: Vector3 | null,
+        event: LevelEvent,
+        data: number,
+        madeBy?: Pick<ShownActor, 'getRuntimeId'>
+    ): void {
         if (position !== null && !this.isHere(position)) return;
         this.occurred({
             kind: 'occurrence',
@@ -2637,8 +2652,62 @@ export class World implements Service {
             data: {
                 position: position === null ? null : { x: position.getX(), y: position.getY(), z: position.getZ() },
                 effect: event,
-                data
+                data,
+                ...(madeBy === undefined ? {} : { madeBy: madeBy.getRuntimeId() })
             }
+        });
+    }
+
+    /**
+     * Shows an entity hurt by a blow to the players that see it and to its own client: it
+     * flashes and plays its hurt sound. It is a `hurt` occurrence in the change log.
+     * @param entity - The entity hurt.
+     * @param hurt - What the blow was, who is answerable and which way it came from.
+     */
+    public showHurt(entity: Pick<ShownActor, 'getRuntimeId'>, hurt: Omit<OccurrenceKinds['hurt'], 'entity'>): void {
+        this.occurred({ kind: 'occurrence', occurrence: 'hurt', data: { entity: entity.getRuntimeId(), ...hurt } });
+    }
+
+    /**
+     * Shows the stars of a critical hit, or of a blow its weapon's enchantments added damage to,
+     * about the target. It is a `critical` occurrence in the change log, which a Java client is
+     * shown as the attacker's trackers are, and a Bedrock client as the players near the target are.
+     * @param attacker - Who landed it.
+     * @param target - Who took it.
+     * @param hit - Whether it was critical, and whether enchantments added damage.
+     */
+    public showCritical(
+        attacker: Pick<ShownActor, 'getRuntimeId'>,
+        target: Pick<ShownActor, 'getRuntimeId' | 'getPosition'>,
+        { critical, magic }: { readonly critical: boolean; readonly magic: boolean }
+    ): void {
+        const at = target.getPosition();
+        this.occurred({
+            kind: 'occurrence',
+            occurrence: 'critical',
+            data: {
+                attacker: attacker.getRuntimeId(),
+                target: target.getRuntimeId(),
+                x: at.getX(),
+                y: at.getY(),
+                z: at.getZ(),
+                critical,
+                magic
+            }
+        });
+    }
+
+    /**
+     * Shows an explosion to the players near it. It is an `explosion` occurrence in the change log.
+     * @param at - Its center.
+     * @param explosion - How large, and how many blocks it broke.
+     */
+    public showExplosion(at: Vector3, explosion: Omit<OccurrenceKinds['explosion'], 'x' | 'y' | 'z'>): void {
+        if (!this.isHere(at)) return;
+        this.occurred({
+            kind: 'occurrence',
+            occurrence: 'explosion',
+            data: { x: at.getX(), y: at.getY(), z: at.getZ(), ...explosion }
         });
     }
 
@@ -3492,7 +3561,8 @@ export class World implements Service {
         this.sendWorldEvent(
             new Vector3(x + 0.5, y + 0.5, z + 0.5),
             LevelEvent.PARTICLES_DESTROY_BLOCK,
-            brokenRuntimeId
+            brokenRuntimeId,
+            player
         );
 
         // Creative takes a block away without its own yield and wears no tool. What the content

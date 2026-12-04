@@ -1,4 +1,5 @@
 import type { GenerationPriority } from '@jsprismarine/chunkgen';
+import { CombatTracker } from './combatTracker';
 import { Vector3 } from '@jsprismarine/math';
 import type NetworkPacket from '@jsprismarine/protocol/NetworkPacket';
 import type { Gametype } from '@jsprismarine/minecraft';
@@ -99,6 +100,7 @@ import { BedrockPresenter } from '../editions/bedrock/presenter/BedrockPresenter
 import type {
     MoveMode,
     SessionPresenter,
+    ShownCombat,
     ShownDimension,
     ShownInventory,
     ShownMessage
@@ -388,6 +390,8 @@ export default class PlayerSession {
 
     /** Which chunks the client holds and still has to receive, the same for both editions. */
     private readonly chunks = new ChunkView();
+    /** Whether the player is in combat, which a Java client's narrator is told. */
+    private readonly combat = new CombatTracker();
 
     /**
      * The chunk the last `NetworkChunkPublisherUpdate` was centered on, and the radius it named
@@ -916,6 +920,7 @@ export default class PlayerSession {
      * @param tick - The current server tick.
      */
     public update(tick: number): void {
+        this.showCombat(this.combat.recheckStatus(tick, this.own().getHealth() > 0));
         const pending = this.pendingChange;
         // A change still waiting for its arrival is not overdue: the client cannot close a screen
         // it has no terrain for, and whoever holds the change lands it. The minute starts then.
@@ -959,6 +964,25 @@ export default class PlayerSession {
 
         this.released(this.needNewChunks());
         this.released(this.reconcileTrackedEntities());
+    }
+
+    /**
+     * Records a blow the player took for its combat, which a blow a living entity is answerable
+     * for starts, and tells the client when it enters or leaves combat.
+     * @param tick - The server tick.
+     * @param byLiving - Whether a living entity is answerable for the blow.
+     */
+    public recordCombatDamage(tick: number, byLiving: boolean): void {
+        this.showCombat(this.combat.recordDamage(tick, byLiving, this.own().getHealth() > 0));
+    }
+
+    private showCombat(changes: readonly ShownCombat[]): void {
+        for (const change of changes) this.released(this.presenter.showCombat(change));
+    }
+
+    /** Whether the client holds a chunk, which it was sent and has not been told to forget. */
+    public holdsChunk(x: number, z: number): boolean {
+        return this.chunks.holds(x, z);
     }
 
     /**

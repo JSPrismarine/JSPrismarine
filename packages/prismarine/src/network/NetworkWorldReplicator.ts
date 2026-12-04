@@ -64,11 +64,16 @@ import { allSent } from './allSent';
 import { PrismarineNetworkErrors } from '@jsprismarine/errors/prismarine/network';
 import type {
     SessionPresenter,
+    ShownAnimation,
     ShownBlockChange,
     ShownBlockCracks,
+    ShownEntityEvent,
     ShownEntityMove,
+    ShownLevelEvent,
     ShownSound
 } from '../player/presenter/SessionPresenter';
+import { AnimateAction } from '@jsprismarine/protocol/bedrock/wire/definitions/animate';
+import { ActorEvent } from '@jsprismarine/minecraft';
 import { BlockCracks } from './BlockCracks';
 import { deathAnimationPacket } from '../editions/bedrock/deathAnimation';
 import { BlockRuntimeIds } from '../block/state/BlockRuntimeIds';
@@ -86,11 +91,35 @@ const SOUND_ACTOR_TYPE: Partial<Record<LevelSoundEvent, string>> = {
 };
 
 /**
- * The actor sounds a Bedrock client plays itself and is never sent: an actor's hurt sound, which
- * it plays with the hurt animation's actor event. A client of another edition is still handed it.
+ * The actor sounds every client plays itself and is never sent: an actor's hurt sound, which a
+ * Bedrock client plays with the hurt animation's actor event and a Java client with the damage
+ * event.
  * @bdsSee hurt-and-kill-mob
+ * @javaSee LivingEntity.handleDamageEvent
  */
 const CLIENT_PLAYED_ACTOR_SOUNDS: ReadonlySet<LevelSoundEvent> = new Set([SoundEvent.HURT]);
+
+/** How far from an explosion a Java client is sent it: `ServerLevel.explode`'s 64 blocks. */
+const EXPLOSION_RADIUS = 64;
+
+/** What another edition is shown for a Bedrock animation, by its `Animate` action. */
+const SHOWN_ANIMATIONS: Partial<Record<number, ShownAnimation>> = {
+    [AnimateAction.Swing]: 'swing',
+    [AnimateAction.CriticalHit]: 'critical',
+    [AnimateAction.MagicCriticalHit]: 'magic-critical'
+};
+
+/** What another edition is shown for a Bedrock actor event; one not listed it is not shown. */
+const SHOWN_ENTITY_EVENTS: Partial<Record<number, ShownEntityEvent>> = {
+    [ActorEvent.LOVE_HEARTS]: 'love-hearts'
+};
+
+/** What another edition is shown for each Bedrock level event at a point that it shows. */
+const SHOWN_LEVEL_EVENTS: Partial<Record<number, Exclude<ShownLevelEvent['kind'], 'block-broken'>>> = {
+    [LevelEvent.SOUND_ZOMBIE_WOODEN_DOOR]: 'door-knocked',
+    [LevelEvent.SOUND_ZOMBIE_DOOR_CRASH]: 'door-broken',
+    [LevelEvent.PARTICLES_EYE_OF_ENDER_DEATH]: 'eye-of-ender-shattered'
+};
 
 /** A block change waiting for the end of the tick. */
 interface BlockChange {
@@ -478,18 +507,15 @@ export class NetworkWorldReplicator implements WorldChangeSink {
     private sendOccurrence(entry: OccurrenceEntry): Promise<void> | undefined {
         switch (entry.occurrence) {
             case 'world-effect':
-                this.sendWorldEffect(entry.data);
-                return undefined;
+                return this.sendWorldEffect(entry.data);
             case 'block-event':
-                this.sendBlockEvent(entry.data);
-                return undefined;
+                return this.sendBlockEvent(entry.data);
             case 'block-sound':
                 return this.sendBlockSound(entry.data);
             case 'named-sound':
                 return this.sendNamedSound(entry.data);
             case 'named-particle':
-                this.sendNamedParticle(entry.data);
-                return undefined;
+                return this.sendNamedParticle(entry.data);
             case 'actor-sound':
                 return this.sendActorSound(entry.data);
             case 'actor-event':
@@ -497,7 +523,13 @@ export class NetworkWorldReplicator implements WorldChangeSink {
             case 'death':
                 return this.sendDeath(entry.data);
             case 'animate':
-                return this.sendToTrackedEntity(entry.data.entity, () => [animatePacketOf(entry.data)]);
+                return this.sendAnimation(entry.data);
+            case 'hurt':
+                return this.sendHurt(entry.data);
+            case 'critical':
+                return this.sendCritical(entry.data);
+            case 'explosion':
+                return this.sendExplosion(entry.data);
             case 'impulse':
                 // To the client that owns the body's movement, which moves it and says where it went.
                 return this.world
@@ -851,8 +883,40 @@ export class NetworkWorldReplicator implements WorldChangeSink {
                 actorDataTags: tags
             });
 
-            this.sendAround(new Vector3(at.x, at.y, at.z), packet);
+            const position = new Vector3(at.x, at.y, at.z);
+            this.sendAround(position, packet);
+            this.released([this.presentAround(position, {}, (presenter) => presenter.showBlockEntity(at, tags))]);
         }
+    }
+
+    /**
+     * Sends the light the tick's block changes moved to each client of another edition that
+     * holds the chunk, which keeps its own copy of the light. A Bedrock client works its light
+     * out itself, so with none in the world the record is only cleared.
+     */
+    public flushLight(): void {
+        const systems = this.world.getSystems();
+        const changes = systems.takeLightChanges();
+        if (changes.length === 0) return;
+        const others = this.world.getViewers().filter((session) => session.presenter.edition !== 'bedrock');
+        if (others.length === 0) return;
+        const dimension = this.world.getDimension();
+        const sends: Promise<void>[] = [];
+        for (const { chunkX, chunkZ, sky, block } of changes) {
+            // A chunk the client has not been sent yet carries its light when it is.
+            const viewers = others.filter((session) => session.holdsChunk(chunkX, chunkZ));
+            if (viewers.length === 0) continue;
+            const read = (layer: 'sky' | 'block', sections: ReadonlySet<number>) =>
+                new Map(
+                    [...sections].map((sectionY) => [
+                        sectionY,
+                        systems.getSectionLight(layer, chunkX, sectionY, chunkZ)
+                    ])
+                );
+            const light = { chunkX, chunkZ, dimension, sky: read('sky', sky), block: read('block', block) };
+            for (const session of viewers) sends.push(session.presenter.showLight(light));
+        }
+        this.released(sends);
     }
 
     /** A block's noise, to the players near it but the one whose own client plays it. */
@@ -925,7 +989,7 @@ export class NetworkWorldReplicator implements WorldChangeSink {
     }
 
     /** A particle effect by name, to the players near it. */
-    private sendNamedParticle({ x, y, z, name }: OccurrenceKinds['named-particle']): void {
+    private sendNamedParticle({ x, y, z, name }: OccurrenceKinds['named-particle']): Promise<void> {
         const position = new Vector3(x, y, z);
         const packet = new SpawnParticleEffectPacket();
         packet.dimensionId = this.world.getDimension().bedrockId;
@@ -933,6 +997,9 @@ export class NetworkWorldReplicator implements WorldChangeSink {
         packet.position = position;
 
         this.sendAround(position, packet, { radius: WORLD_EVENT_RADIUS });
+        return this.presentAround(position, { radius: WORLD_EVENT_RADIUS }, (presenter) =>
+            presenter.showParticle({ name, x, y, z })
+        );
     }
 
     /** A sound a client made, to the players near it but that client. */
@@ -987,8 +1054,8 @@ export class NetworkWorldReplicator implements WorldChangeSink {
         packet.isBabyMob = false;
         packet.disableRelativeVolume = false;
 
-        if (!CLIENT_PLAYED_ACTOR_SOUNDS.has(sound))
-            this.sendAround(new Vector3(x, y, z), packet, { radius: SOUND_RADIUS });
+        if (CLIENT_PLAYED_ACTOR_SOUNDS.has(sound)) return allSent([]);
+        this.sendAround(new Vector3(x, y, z), packet, { radius: SOUND_RADIUS });
         return this.playSoundAround(
             new Vector3(x, y, z),
             { radius: SOUND_RADIUS },
@@ -1001,15 +1068,27 @@ export class NetworkWorldReplicator implements WorldChangeSink {
      * Bedrock sound packets sent beside it do not reach.
      */
     private playSoundAround(position: Vector3, audience: AudienceOptions, sound: ShownSound): Promise<void> {
+        return this.presentAround(position, audience, (presenter) => presenter.playSound(sound));
+    }
+
+    /** Shows something through the presenter of every client of another edition near a point. */
+    private presentAround(
+        position: Vector3,
+        audience: AudienceOptions,
+        present: (presenter: SessionPresenter) => Promise<void>
+    ): Promise<void> {
         return allSent(
             this.getViewers(position, audience)
                 .filter((session) => session.presenter.edition !== 'bedrock')
-                .map((session) => session.presenter.playSound(sound))
+                .map((session) => present(session.presenter))
         );
     }
 
-    /** A numbered level event, at a point or to the whole world. */
-    private sendWorldEffect({ position, effect, data }: OccurrenceKinds['world-effect']): void {
+    /**
+     * A numbered level event, at a point or to the whole world, and what a client of another
+     * edition near it is shown for it.
+     */
+    private sendWorldEffect({ position, effect, data, madeBy }: OccurrenceKinds['world-effect']): Promise<void> {
         if (position !== null && effect === LevelEvent.START_BLOCK_CRACKING) this.cracks.started(position, data);
         else if (position !== null && effect === LevelEvent.STOP_BLOCK_CRACKING) this.cracks.stopped(position);
         const protocolPosition = position === null ? null : new Vec3(position.x, position.y, position.z);
@@ -1019,7 +1098,7 @@ export class NetworkWorldReplicator implements WorldChangeSink {
 
         if (position === null) {
             this.send(packet);
-            return;
+            return allSent([]);
         }
 
         const at = new Vector3(position.x, position.y, position.z);
@@ -1030,19 +1109,119 @@ export class NetworkWorldReplicator implements WorldChangeSink {
                     new LevelEventPacket({ eventId: effect, position: protocolPosition, data: toClient(data) }),
                 { radius: WORLD_EVENT_RADIUS }
             );
-            return;
-        }
-        this.sendAround(at, packet, { radius: WORLD_EVENT_RADIUS });
+        } else this.sendAround(at, packet, { radius: WORLD_EVENT_RADIUS });
+
+        const shown: ShownLevelEvent | undefined =
+            effect === LevelEvent.PARTICLES_DESTROY_BLOCK
+                ? { kind: 'block-broken', ...position, block: data, ...(madeBy == null ? {} : { madeBy }) }
+                : SHOWN_LEVEL_EVENTS[effect] === undefined
+                  ? undefined
+                  : { kind: SHOWN_LEVEL_EVENTS[effect], ...position };
+        if (shown === undefined) return allSent([]);
+        return this.presentAround(at, { radius: WORLD_EVENT_RADIUS }, (presenter) => presenter.showLevelEvent(shown));
     }
 
     /** A block-defined event, such as a chest lid opening, to the players near the block. */
-    private sendBlockEvent({ x, y, z, type, value }: OccurrenceKinds['block-event']): void {
+    private sendBlockEvent({ x, y, z, type, value }: OccurrenceKinds['block-event']): Promise<void> {
         const packet = new BlockEventPacket({
             blockPosition: new BlockPos(x, y, z),
             eventType: type,
             eventValue: value
         });
-        this.sendAround(new Vector3(x + 0.5, y + 0.5, z + 0.5), packet, { radius: WORLD_EVENT_RADIUS });
+        const at = new Vector3(x + 0.5, y + 0.5, z + 0.5);
+        const viewers = this.getViewers(at, { radius: WORLD_EVENT_RADIUS });
+        this.sendToAll(viewers, packet);
+        const others = viewers.filter((session) => session.presenter.edition !== 'bedrock');
+        if (others.length === 0) return allSent([]);
+        // Another edition names the block it happened to, which only a loaded chunk can say.
+        const block = this.world.getLoadedChunk(x >> 4, z >> 4)?.getBlockRuntimeId(x, y, z);
+        if (block === undefined) return allSent([]);
+        return allSent(others.map((session) => session.presenter.showBlockEvent({ x, y, z, type, value, block })));
+    }
+
+    /**
+     * An entity's animation, to the players tracking it: the Bedrock packet to each Bedrock
+     * client, and the animation it stands for to each client of another edition.
+     */
+    private sendAnimation(animation: OccurrenceKinds['animate']): Promise<void> {
+        const sends = [this.sendToTrackedEntity(animation.entity, () => [animatePacketOf(animation)])];
+        const shown = SHOWN_ANIMATIONS[animation.action];
+        if (shown !== undefined)
+            sends.push(
+                this.presentToTrackers(animation.entity, (presenter) =>
+                    presenter.showAnimation(animation.entity, shown)
+                )
+            );
+        return allSent(sends);
+    }
+
+    /**
+     * A blow that hurt an entity, to the players tracking it and to its own client: the hurt
+     * animation's actor event to a Bedrock client, and the hurt itself to a client of another
+     * edition, which plays its own sound and tilts its own player's camera.
+     */
+    private sendHurt({ entity, damageType, cause, direct, yaw }: OccurrenceKinds['hurt']): Promise<void> {
+        const sends = [
+            this.sendActorEvent({ entity, event: ActorEvent.HURT_ANIMATION, data: 0 }),
+            this.presentToTrackersAndSelf(entity, (presenter) =>
+                presenter.showHurt({
+                    runtimeId: entity,
+                    damageType,
+                    ...(cause === null ? {} : { cause }),
+                    ...(direct === null ? {} : { direct }),
+                    yaw
+                })
+            )
+        ];
+        return allSent(sends);
+    }
+
+    /**
+     * A critical hit's stars, or a magic critical's. A Bedrock client is sent a critical hit's
+     * stars as a level event at the target, as it always was, and no magic critical; a client of
+     * another edition is shown the animation on the target, as Java's `Player.crit` and
+     * `Player.magicCrit` send it to the attacker's trackers and the attacker.
+     * @javaSee Player.crit
+     * @javaSee Player.magicCrit
+     */
+    private sendCritical({ attacker, target, x, y, z, critical, magic }: OccurrenceKinds['critical']): Promise<void> {
+        if (critical)
+            this.sendAround(
+                new Vector3(x, y, z),
+                new LevelEventPacket({ eventId: LevelEvent.PARTICLES_CRIT, position: new Vec3(x, y, z), data: 0 }),
+                { radius: WORLD_EVENT_RADIUS }
+            );
+        const sends: Promise<void>[] = [];
+        if (critical)
+            sends.push(
+                this.presentToTrackersAndSelf(attacker, (presenter) => presenter.showAnimation(target, 'critical'))
+            );
+        if (magic)
+            sends.push(
+                this.presentToTrackersAndSelf(attacker, (presenter) =>
+                    presenter.showAnimation(target, 'magic-critical')
+                )
+            );
+        return allSent(sends);
+    }
+
+    /**
+     * An explosion: its level event to the Bedrock clients near it, and the explosion to each
+     * client of another edition within `ServerLevel.explode`'s 64 blocks.
+     * @javaSee ServerLevel.explode
+     */
+    private sendExplosion({ x, y, z, radius, blockCount, large }: OccurrenceKinds['explosion']): Promise<void> {
+        const at = new Vector3(x, y, z);
+        this.sendAround(
+            at,
+            new LevelEventPacket({ eventId: LevelEvent.PARTICLES_EXPLOSION, position: new Vec3(x, y, z), data: 0 }),
+            {
+                radius: WORLD_EVENT_RADIUS
+            }
+        );
+        return this.presentAround(at, { radius: EXPLOSION_RADIUS }, (presenter) =>
+            presenter.showExplosion({ x, y, z, radius, blockCount, large })
+        );
     }
 
     /**
@@ -1078,7 +1257,10 @@ export class NetworkWorldReplicator implements WorldChangeSink {
         };
         const sends = [this.sendToTrackedEntity(entity, (codec) => [packetForViewer(codec)])];
         const own = this.world.viewerOf(entity);
-        if (own !== undefined) sends.push(own.send(packetForViewer(own.getConnection().codec)));
+        if (own?.presenter.edition === 'bedrock') sends.push(own.send(packetForViewer(own.getConnection().codec)));
+        const shown = SHOWN_ENTITY_EVENTS[event];
+        if (shown !== undefined)
+            sends.push(this.presentToTrackersAndSelf(entity, (presenter) => presenter.showEntityEvent(entity, shown)));
         return allSent(sends);
     }
 
@@ -1138,6 +1320,19 @@ export class NetworkWorldReplicator implements WorldChangeSink {
                 y: at.getY(),
                 z: at.getZ()
             }
+        );
+    }
+
+    /** Shows a change through the presenter of every client of another edition that tracks an entity, and its own. */
+    private presentToTrackersAndSelf(
+        runtimeId: bigint,
+        present: (presenter: SessionPresenter) => Promise<void>
+    ): Promise<void> {
+        return allSent(
+            this.world
+                .getViewers()
+                .filter((session) => session.presenter.edition !== 'bedrock' && session.tracks(runtimeId))
+                .map((session) => present(session.presenter))
         );
     }
 

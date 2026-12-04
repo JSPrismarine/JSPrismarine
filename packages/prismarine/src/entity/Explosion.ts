@@ -16,7 +16,7 @@
 import type { BlockPosition, ExplosionEntity, ExplosionWorld } from '@jsprismarine/engine-systems';
 import { EXPLOSION_ENTITY_REACH, explode as castBlast, isSolid } from '@jsprismarine/engine-systems';
 import type { Vector3 } from '@jsprismarine/math';
-import { LevelEvent, LevelSoundEvent } from '@jsprismarine/minecraft';
+import { LevelSoundEvent } from '@jsprismarine/minecraft';
 
 import type { Block } from '../block/Block';
 import type { Item } from '../item/Item';
@@ -82,11 +82,12 @@ export const explode = (world: World, at: Vector3, options: ExplosionOptions): v
 
     const { events } = world.getServer().getKernel();
     const cleared: BrokenBlock[] = [];
+    const interactsWithBlocks = breaksBlocks && griefingAllowed(world);
     const blast = castBlast<CaughtEntity>(explosionWorldOf(world), {
         center,
         radius: power,
         entities: caught,
-        breaksBlocks: breaksBlocks && griefingAllowed(world),
+        breaksBlocks: interactsWithBlocks,
         guard: (blocks) => {
             if (!events.hasListeners('explosion')) return { blocks };
             const event = new ExplosionEvent(world, source, blocks);
@@ -106,7 +107,12 @@ export const explode = (world: World, at: Vector3, options: ExplosionOptions): v
 
     // A blast a listener canceled shows and does nothing.
     if (blast.canceled === true) return;
-    world.sendWorldEvent(at, LevelEvent.PARTICLES_EXPLOSION, 0);
+    // Java's `ServerExplosion.isSmall`: the large kind breaks blocks with a radius of 2 or more.
+    world.showExplosion(at, {
+        radius: power,
+        blockCount: cleared.length,
+        large: power >= 2 && interactsWithBlocks
+    });
     // Java plays the blast's sound for every explosion, a bed's and a dragon fight's included,
     // so one with nobody behind it plays as no entity's (Bedrock's actor id -1).
     if (source) world.sendActorSound(source, LevelSoundEvent.EXPLODE);
