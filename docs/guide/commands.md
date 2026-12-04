@@ -33,7 +33,11 @@ full name, `jsp:tpsbar`. When no entry names that node, the level the script ask
 on Bedrock Dedicated Server, so a command registered for game directors needs an operator or a
 `level` meta. An entry that grants the node lets a player run the command at any level, and a
 negation takes the command away, even from an operator. Granting `jsp:tpsbar` to the `default`
-group lets every player run `/tpsbar`.
+group lets every player run `/tpsbar`. Each addon's page in the [marketplace](../addons/README.md) lists the
+commands it registers, with each one's node, level and who runs it on a fresh server. A page has no
+list when the addon's listing records no commands: a version published before listings recorded
+them, or one whose scripts the build could not run, keeps that listing until its author publishes a
+new version.
 
 The **level** column is the command's permission level, which follows Java Edition. A player runs
 at level 0 unless a `level` meta in `permissions.json` raises it, an operator at 4 and the console

@@ -24,6 +24,7 @@ import {
     isAddonName,
     isAddonRepository,
     isAddonVersion,
+    parseAddonCommands,
     parseAddonIndex
 } from '../../packages/addon-tools/src/addonIndex.ts';
 import { fetchPublishedIndex, releaseDownloadUrl } from '../../packages/addon-tools/src/build.ts';
@@ -257,6 +258,9 @@ export function parseListingsLock(value: unknown): ListingsLock {
             if (replacedBy !== undefined && !isAddonInstallId(replacedBy))
                 throw fail(file, `${where}.listing.replacedBy is not an install id`);
             const screenshots = Array.isArray(raw.screenshots) ? raw.screenshots : [];
+            const commands = raw.commands === undefined ? undefined : parseAddonCommands(raw.commands);
+            if (raw.commands !== undefined && commands === undefined)
+                throw fail(file, `${where}.listing.commands is not a list of commands`);
             listing = {
                 title: text('title'),
                 license: text('license'),
@@ -274,7 +278,8 @@ export function parseListingsLock(value: unknown): ListingsLock {
                         alt: shot.alt,
                         ...(typeof shot.file === 'string' ? { file: shot.file } : {})
                     };
-                })
+                }),
+                ...(commands === undefined ? {} : { commands })
             };
         }
         const { deprecated } = addon;
@@ -439,11 +444,13 @@ export async function refreshListings(
         if (newest !== undefined) {
             const { listing, ...entry } = newest;
             // A version's files are fixed, so a lock that verified all of them needs no new download.
+            // A lock written before the snapshot kept commands is refreshed to pick them up.
             const complete =
                 last?.listing !== undefined &&
                 last.listing.readme !== undefined &&
                 (last.listing.icon !== undefined) === (listing?.icon !== undefined) &&
-                last.listing.screenshots.length === listing?.screenshots.length;
+                last.listing.screenshots.length === listing?.screenshots.length &&
+                (last.listing.commands !== undefined) === (listing?.commands !== undefined);
             const sameListing = last?.entry.sha256 === entry.sha256 && complete;
             locked = {
                 repository,

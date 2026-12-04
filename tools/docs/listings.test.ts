@@ -136,6 +136,23 @@ describe('refreshListings', () => {
         expect(parseListingsLock(JSON.parse(serializeListingsLock(lock)))).toEqual(lock);
     });
 
+    it('keeps the commands a listing records, and refreshes a lock written without them', async () => {
+        const plain = entry('acme/addons', 'warps', '1.0.0');
+        const commands = [
+            { name: 'warps:warp', description: 'Warps.', permissionLevel: 0, cheatsRequired: false, parameters: [] }
+        ];
+        const fake = fakeSources({ 'acme/addons': { index: createAddonIndex([plain]) } });
+        const without = await refreshListings(listing('acme/addons', 'warps'), [], empty, fake.sources);
+        const withCommands = fakeSources({
+            'acme/addons': { index: createAddonIndex([{ ...plain, listing: { ...plain.listing!, commands } }]) }
+        });
+
+        const lock = await refreshListings(listing('acme/addons', 'warps'), [], without, withCommands.sources);
+
+        expect(lock.addons[0]?.listing?.commands).toEqual(commands);
+        expect(parseListingsLock(JSON.parse(serializeListingsLock(lock)))).toEqual(lock);
+    });
+
     it('leaves out a listing file that does not match its hash, and downloads nothing a full lock verified', async () => {
         const index = createAddonIndex([entry('acme/addons', 'warps', '1.0.0')]);
         const fake = fakeSources({ 'acme/addons': { index } });

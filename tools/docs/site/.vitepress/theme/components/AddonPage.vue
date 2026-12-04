@@ -5,15 +5,25 @@ import { computed, ref } from 'vue';
 import AddonIcon from '../AddonIcon.vue';
 import { copyText } from '../clipboard.ts';
 import type { MarketAddonPage } from '../addonMarket';
-import { installCommand, releaseLabel, tagLabel } from '../addonMarket';
+import {
+    commandAlias,
+    commandGrantedTo,
+    commandUsage,
+    grantToEveryoneCommand,
+    installCommand,
+    releaseLabel,
+    tagLabel
+} from '../addonMarket';
 import BrandButton from './BrandButton.vue';
+import CopyButton from './CopyButton.vue';
 import HeadingAnchor from './HeadingAnchor.vue';
 import PrismMark from './PrismMark.vue';
 
 /**
  * One addon's page in the marketplace: its install command with Copy, the versions it has, its
- * screenshots and its README. A community addon's page says it is listed, not reviewed, and a
- * deprecated addon's page opens with why.
+ * screenshots, its README and the commands its scripts register with the permission each needs. A
+ * community addon's page says it is listed, not reviewed, and a deprecated addon's page opens with
+ * why.
  */
 const props = defineProps<{ addon: MarketAddonPage }>();
 const copied = ref(false);
@@ -23,6 +33,8 @@ const command = computed(() => installCommand(props.addon.id));
 const released = computed(() =>
     releaseLabel(props.addon.versions.find(({ version }) => version === props.addon.version))
 );
+/** The first command a fresh server keeps from players, which the grant example names. */
+const restricted = computed(() => props.addon.commands?.find((each) => commandGrantedTo(each) !== 'Everyone'));
 const shortHash = computed(() => `${props.addon.sha256.slice(0, 4)}…${props.addon.sha256.slice(-4)}`);
 const deprecatedBy = computed(() => {
     const by = props.addon.deprecated?.by;
@@ -148,6 +160,58 @@ async function copy() {
                     <p v-if="addon.readmeHtml" class="addon-page__source">
                         From the addon's README.md, version {{ addon.version }}.
                     </p>
+
+                    <section v-if="addon.commands?.length" class="addon-page__commands">
+                        <h2 id="addon-commands">Commands <HeadingAnchor id="addon-commands" title="Commands" /></h2>
+                        <p>
+                            Each command's name is also its permission node in <code>permissions.json</code>. With no
+                            entry for the node, the command's level decides, so a command above level 0 needs an
+                            operator or a <code>level</code> meta. An entry that grants the node lets a player run the
+                            command at any level, and a node with a leading <code>-</code> takes it away, even from an
+                            operator.
+                            <a :href="withBase('/guide/commands#who-can-run-a-command')">The command reference</a>
+                            explains both.
+                        </p>
+                        <div class="addon-page__table">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th scope="col">Command</th>
+                                        <th scope="col">Description</th>
+                                        <th scope="col">Permission</th>
+                                        <th scope="col">Level</th>
+                                        <th scope="col">Granted to</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr v-for="command in addon.commands" :key="command.name">
+                                        <th scope="row">
+                                            <code>{{ commandUsage(command) }}</code>
+                                            <small v-if="commandAlias(command.name)"
+                                                >also <code>/{{ commandAlias(command.name) }}</code></small
+                                            >
+                                        </th>
+                                        <td data-label="Description">{{ command.description }}</td>
+                                        <td class="addon-page__node" data-label="Permission">
+                                            <code>{{ command.name }}</code>
+                                        </td>
+                                        <td data-label="Level">{{ command.permissionLevel }}</td>
+                                        <td data-label="Granted to">{{ commandGrantedTo(command) }}</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                        <div v-if="restricted" class="addon-page__grant">
+                            <p>
+                                To let every player run <code>/{{ restricted.name }}</code
+                                >, type this on the console:
+                            </p>
+                            <div class="addon-page__grant-line">
+                                <code>{{ grantToEveryoneCommand(restricted.name) }}</code>
+                                <CopyButton :text="grantToEveryoneCommand(restricted.name)" />
+                            </div>
+                        </div>
+                    </section>
                 </article>
 
                 <aside class="addon-page__rail" aria-label="About this addon">
@@ -584,6 +648,113 @@ async function copy() {
     overflow-wrap: anywhere;
 }
 
+/* The commands take the README's section heading, so the two read as one document. */
+.addon-page__commands {
+    margin-top: 72px;
+}
+
+.addon-page__commands h2 {
+    margin: 0 0 20px;
+    font-size: 34px;
+    font-weight: 600;
+    line-height: 1.05;
+    letter-spacing: -0.045em;
+}
+
+.addon-page__commands h2::before {
+    display: block;
+    width: 36px;
+    height: 5px;
+    margin-bottom: 18px;
+    content: '';
+    background: var(--jsp-state);
+}
+
+.addon-page__commands p {
+    margin: 0 0 16px;
+    font-size: 17px;
+    line-height: 1.7;
+}
+
+.addon-page__commands code {
+    font-family: var(--vp-font-family-mono);
+    font-size: 0.875em;
+    overflow-wrap: anywhere;
+}
+
+.addon-page__table {
+    overflow-x: auto;
+    border: 1px solid var(--vp-c-divider);
+    border-radius: var(--jsp-radius-panel);
+}
+
+.addon-page__table table {
+    width: 100%;
+    margin: 0;
+    font-size: 15px;
+    border-collapse: collapse;
+}
+
+.addon-page__table :is(th, td) {
+    padding: 10px 14px;
+    text-align: left;
+    vertical-align: top;
+    border-bottom: 1px solid var(--vp-c-divider);
+}
+
+.addon-page__table thead th {
+    font: var(--jsp-label-size) / 1.3 var(--vp-font-family-mono);
+    color: var(--vp-c-text-2);
+    white-space: nowrap;
+    background: var(--vp-c-bg-soft);
+}
+
+.addon-page__table tbody tr:last-child :is(th, td) {
+    border-bottom: 0;
+}
+
+.addon-page__table tbody th {
+    min-width: 14ch;
+    font-weight: 400;
+}
+
+/* A node is one word to type; breaking it would hide where it ends. */
+.addon-page__node code {
+    overflow-wrap: normal;
+    white-space: nowrap;
+}
+
+.addon-page__table tbody th small {
+    display: block;
+    margin-top: 4px;
+    font-size: 13px;
+    color: var(--vp-c-text-2);
+}
+
+.addon-page__grant {
+    margin-top: 20px;
+}
+
+.addon-page__grant p {
+    margin-bottom: 8px;
+}
+
+.addon-page__grant-line {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    align-items: center;
+    padding: 12px 16px;
+    color: var(--vp-code-block-color);
+    background: var(--vp-code-block-bg);
+    border-radius: var(--jsp-radius-panel);
+}
+
+.addon-page__grant-line code {
+    flex: 1 1 24ch;
+    font-size: 14px;
+}
+
 @media (max-width: 900px) {
     .addon-page__body {
         grid-template-columns: 1fr;
@@ -625,8 +796,43 @@ async function copy() {
         font-size: 17px;
     }
 
-    .addon-page__readme-text :deep(h2) {
+    .addon-page__readme-text :deep(h2),
+    .addon-page__commands h2 {
         font-size: 28px;
+    }
+
+    /* Five columns do not fit a phone, so each command becomes a card of labeled lines. */
+    .addon-page__table thead {
+        display: none;
+    }
+
+    .addon-page__table :is(table, tbody, tr, th, td) {
+        display: block;
+    }
+
+    .addon-page__table tbody tr {
+        padding: 12px 14px;
+        border-bottom: 1px solid var(--vp-c-divider);
+    }
+
+    .addon-page__table tbody tr:last-child {
+        border-bottom: 0;
+    }
+
+    .addon-page__table tbody :is(th, td) {
+        padding: 2px 0;
+        border-bottom: 0;
+    }
+
+    .addon-page__table tbody th {
+        padding-bottom: 6px;
+    }
+
+    .addon-page__table tbody td[data-label]:not([data-label='Description'])::before {
+        margin-right: 8px;
+        font: var(--jsp-label-size) / 1.3 var(--vp-font-family-mono);
+        color: var(--vp-c-text-2);
+        content: attr(data-label);
     }
 }
 </style>

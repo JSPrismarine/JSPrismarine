@@ -125,6 +125,43 @@ describe('addonMarkdown', () => {
         expect(markdown).not.toContain('## README');
     });
 
+    it('lists the commands with their permission nodes and levels, and how to grant one to everyone', () => {
+        const markdown = addonMarkdown(
+            {
+                ...addon,
+                commands: [
+                    {
+                        name: 'warps:warp',
+                        description: 'Sends you to a warp.',
+                        permissionLevel: 0,
+                        cheatsRequired: false,
+                        parameters: [{ name: 'warps:action', type: 'Enum', optional: false, values: ['go', 'list'] }]
+                    },
+                    {
+                        name: 'warps:setwarp',
+                        description: 'Sets a warp\nat your feet.',
+                        permissionLevel: 1,
+                        cheatsRequired: false,
+                        parameters: []
+                    }
+                ]
+            },
+            'Use it.\n'
+        );
+        const rows = markdown.split('\n').filter((line) => line.startsWith('| `'));
+
+        expect(markdown.indexOf('## Commands')).toBeLessThan(markdown.indexOf('## README'));
+        expect(rows).toEqual([
+            '| `/warps:warp <go\\|list>`, also `/warp` | Sends you to a warp. | `warps:warp` | 0 | Everyone |',
+            '| `/warps:setwarp`, also `/setwarp` | Sets a warp at your feet. | `warps:setwarp` | 1 | Operators |'
+        ]);
+        expect(markdown).toContain('`perms group default permission set warps:setwarp`');
+    });
+
+    it('leaves the commands out when the addon registers none', () => {
+        expect(addonMarkdown({ ...addon, commands: [] }, undefined)).not.toContain('## Commands');
+    });
+
     it('opens a deprecated addon with why, and how to install its replacement', () => {
         const markdown = addonMarkdown(
             { ...addon, deprecated: { by: 'author', reason: 'Moved.', replacedBy: 'acme/addons/portals' } },

@@ -6,7 +6,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import type { Addon } from '../../packages/addon-tools/src/addon.ts';
-import type { AddonListingFile } from '../../packages/addon-tools/src/addonIndex.ts';
+import type { AddonCommand, AddonListingFile } from '../../packages/addon-tools/src/addonIndex.ts';
 import type { MarketInput } from './addonMarket.mts';
 import { addonJsonLd, buildMarket, cachedDownloader } from './addonMarket.mts';
 import { releaseLabel } from './site/.vitepress/theme/addonMarket.ts';
@@ -36,6 +36,15 @@ const tpsBar: Addon = {
     ]),
     media: new Map([['media/bar.png', encoder.encode('bar')]])
 };
+
+/** A command an addon registers, for the tests that follow commands onto a page. */
+const command = (name: string, permissionLevel: number): AddonCommand => ({
+    name,
+    description: `Runs ${name}.`,
+    permissionLevel,
+    cheatsRequired: false,
+    parameters: []
+});
 
 const base = 'https://github.com/acme/addons/releases/download/addons';
 /** An addon from another repository, as the snapshot locked it. */
@@ -94,10 +103,28 @@ const input = (addons: readonly LockedListingAddon[], overrides: Partial<MarketI
         const text = served.get(url);
         return text === undefined ? undefined : bytes(text);
     },
+    firstPartyCommands: async () => [command('jsp:tpsbar', 1)],
     ...overrides
 });
 
 describe('buildMarket', () => {
+    it("gives each page the commands its addon's scripts register, from its listing for another repository's", async () => {
+        const listing = { ...warps().listing!, commands: [command('warps:warp', 0)] };
+
+        const { pages } = await buildMarket(input([warps({ listing })]));
+
+        expect(pages.map(({ id, commands }) => ({ id, commands }))).toEqual([
+            { id: 'tps-bar', commands: [command('jsp:tpsbar', 1)] },
+            { id: 'acme/addons/warps', commands: [command('warps:warp', 0)] }
+        ]);
+    });
+
+    it('leaves the commands off a page when they are not known', async () => {
+        const { pages } = await buildMarket(input([warps()], { firstPartyCommands: async () => undefined }));
+
+        expect(pages.map((page) => 'commands' in page)).toEqual([false, false]);
+    });
+
     it('lists JSPrismarine’s addons first, with an unreleased version above the released ones', async () => {
         const { market, pages } = await buildMarket(input([warps()]));
 

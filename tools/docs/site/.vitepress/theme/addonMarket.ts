@@ -3,6 +3,8 @@
  * stages: one {@link MarketAddon} per listed addon, JSPrismarine's and other people's.
  */
 
+import type { AddonCommand } from '../../../../../packages/addon-tools/src/addonIndex.ts';
+
 /** Who deprecated an addon, and why. */
 export interface MarketDeprecation {
     /** `author` from the addon's own listing, `maintainer` from `listings.json`, `snapshot` from the refresh. */
@@ -60,12 +62,18 @@ export interface MarketAddon {
     readonly issuesUrl: string;
 }
 
-/** An addon's page: its card's fields, with its screenshots and README. */
+/** An addon's page: its card's fields, with its screenshots, README and commands. */
 export interface MarketAddonPage extends MarketAddon {
     /** The screenshots the README does not show itself, with their URLs on the site. */
     readonly screenshots: readonly { readonly src: string; readonly alt: string }[];
     /** The README rendered to HTML with raw HTML off, its first heading dropped; empty when it could not be read. */
     readonly readmeHtml: string;
+    /**
+     * The commands the newest version's scripts register, in the order they register them. Absent
+     * when they are not known: a listing built before listings recorded commands, or scripts that
+     * could not be run to read them.
+     */
+    readonly commands?: readonly AddonCommand[];
 }
 
 /** The marketplace index. */
@@ -100,3 +108,38 @@ export const releaseLabel = (version: MarketVersion | undefined): string => {
     if (version?.published !== undefined) return formatDay(version.published);
     return version?.unreleased ? 'Not released yet' : 'Date unknown';
 };
+
+/**
+ * A command's usage line: its name, then each parameter, `<...>` when it is mandatory and `[...]`
+ * when it is optional. An enum parameter lists its values; another names itself, with its type
+ * unless it is a string.
+ */
+export const commandUsage = (command: AddonCommand): string =>
+    [
+        `/${command.name}`,
+        ...command.parameters.map(({ name, type, optional, values }) => {
+            const label = values?.length
+                ? values.join('|')
+                : `${name}${type === 'String' || type === 'Enum' ? '' : `: ${type}`}`;
+            return optional ? `[${label}]` : `<${label}>`;
+        })
+    ].join(' ');
+
+/**
+ * The name the server also answers a command to, its name without the namespace, as Bedrock
+ * Dedicated Server does. The server skips it when another command already has that name.
+ */
+export const commandAlias = (name: string): string | undefined => {
+    const colon = name.indexOf(':');
+    return colon === -1 ? undefined : name.slice(colon + 1);
+};
+
+/**
+ * Who may run a command on a server whose `permissions.json` is fresh, in the words the command
+ * reference uses: a player runs at level 0 and an operator at 4.
+ */
+export const commandGrantedTo = (command: AddonCommand): string =>
+    command.permissionLevel === 0 ? 'Everyone' : 'Operators';
+
+/** The console command that grants a permission node to every player, through the `default` group. */
+export const grantToEveryoneCommand = (node: string): string => `perms group default permission set ${node}`;

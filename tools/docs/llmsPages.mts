@@ -32,6 +32,10 @@ import { pageSummary } from './sections.mts';
 import { type BenchmarkPageData, readBenchmarkPage } from './site/benchmarks.data.mts';
 import { GAPS_PER_FAMILY, readParityPage } from './site/parity.data.mts';
 import {
+    commandAlias,
+    commandGrantedTo,
+    commandUsage,
+    grantToEveryoneCommand,
     installCommand,
     type Market,
     type MarketAddon,
@@ -141,11 +145,43 @@ export function addonMarkdown(addon: MarketAddonPage, readme: string | undefined
             : [
                   `This addon comes from ${addon.repository}. JSPrismarine lists it without reviewing it: it checks that the download matches the hash the addon's index lists, not what its scripts do.`
               ]),
+        ...addonCommandsMarkdown(addon),
         // The README is the addon author's text, so the copy says whose it is.
         ...(readme ? [`## README\n\nFrom the addon's README.md, version ${addon.version}.`, readme.trim()] : [])
     ]
         .join('\n\n')
         .concat('\n');
+}
+
+/**
+ * An addon page's commands as Markdown: the table the page shows, and how to grant one to every
+ * player. Empty when the addon registers none or they are not known.
+ */
+export function addonCommandsMarkdown(addon: MarketAddonPage): string[] {
+    const commands = addon.commands ?? [];
+    if (commands.length === 0) return [];
+    // A pipe or a line break in a usage line or a description would end its table cell or row.
+    const cell = (text: string) => text.replace(/\s*\n\s*/g, ' ').replaceAll('|', '\\|');
+    const rows = commands.map((command) => {
+        const alias = commandAlias(command.name);
+        const name = `\`${cell(commandUsage(command))}\`${alias === undefined ? '' : `, also \`/${alias}\``}`;
+        return `| ${name} | ${cell(command.description)} | \`${command.name}\` | ${command.permissionLevel} | ${commandGrantedTo(command)} |`;
+    });
+    const restricted = commands.find((command) => commandGrantedTo(command) !== 'Everyone');
+    return [
+        '## Commands',
+        "Each command's name is also its permission node in `permissions.json`. With no entry for the node, the command's level decides, so a command above level 0 needs an operator or a `level` meta. An entry that grants the node lets a player run the command at any level, and a node with a leading `-` takes it away, even from an operator. [The command reference](/guide/commands#who-can-run-a-command) explains both.",
+        [
+            '| Command | Description | Permission | Level | Granted to |',
+            '| --- | --- | --- | --- | --- |',
+            ...rows
+        ].join('\n'),
+        ...(restricted === undefined
+            ? []
+            : [
+                  `To let every player run \`/${restricted.name}\`, type \`${grantToEveryoneCommand(restricted.name)}\` on the console.`
+              ])
+    ];
 }
 
 /** The marketplace: each addon with its install command, JSPrismarine's first, as its cards list them. */

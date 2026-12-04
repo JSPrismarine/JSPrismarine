@@ -9,8 +9,9 @@ category: Guides
 
 The [marketplace](../addons/README.md) on jsprismarine.dev lists JSPrismarine's own addons and
 addons from other people's repositories. Each listed addon gets a card owners can search and filter,
-and a page built from its README, icon and screenshots, with the command that installs it. This
-guide takes an addon you already publish from your own repository to a page there.
+and a page built from its README, icon and screenshots, with the command that installs it and the
+commands its scripts register. This guide takes an addon you already publish from your own
+repository to a page there.
 
 ## What a listing is
 
@@ -80,7 +81,7 @@ The marketplace reads everything from the addon's folder. Beside `description`, 
 
 The README is the body of the page. The page drops its first heading, since the page's title
 replaces it, and puts the rest under that title. Write it for an owner deciding whether to install
-the addon: what it does, the commands it adds, who may run them, and anything to set up. On the
+the addon: what it does, how to use its commands, and anything to set up. On the
 page:
 
 - Raw HTML in the README shows as text, and only relative, `http:`, `https:` and `mailto:` links
@@ -92,16 +93,23 @@ page:
 `jsp-addon build` checks each of these keys, the tag list and the icon, so a mistake fails the build
 on your pull request rather than on the page.
 
+The page also lists the commands your scripts register in `system.beforeEvents.startup`, each with
+its name, description, permission node and level, so an owner can set who runs them without reading
+your code. The build reads them by loading your scripts against a stand-in for `@minecraft/server`
+and running `startup` once. Keep other work out of the top level of your scripts and `startup`, as
+Bedrock expects anyway: a script that throws there builds without its commands, and the build says
+why.
+
 ## Release a version
 
 A listing is fixed with the version it belongs to. The build writes the README, the icon and the
 screenshots beside each pack, the release workflow uploads them, and the index entry for that
-version gains a `listing` that links each file with its SHA-256. Changing any of them for a version
+version gains a `listing` that links each file with its SHA-256 and names your commands. Changing any of them for a version
 already on the release fails the build, as changing the pack does. So raise the version to publish a
 new listing, the same way you would for a change to the scripts.
 
 After the release, open your `index.json` and check that the new version's entry has a `listing`
-with your title, tags and files. Versions you published before listings existed have none; the
+with your title, tags, files and commands. Versions you published before listings existed have none; the
 marketplace shows their description until a newer version has one.
 
 ## Open the pull request
