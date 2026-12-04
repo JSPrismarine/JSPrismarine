@@ -7,7 +7,7 @@ import { LevelEvent, LevelSoundEvent as SoundEvent } from '@jsprismarine/minecra
 import type { NBTTagCompound } from '@jsprismarine/nbt';
 import type Server from '../Server';
 import type { ShownActor, ShownEntity } from '../world/ShownActor';
-import { toNetworkGameRule } from '../world/GameRuleManager';
+import { isJavaOnlyGameRule, toNetworkGameRule } from '../world/GameRuleManager';
 import { Position } from '../world/Position';
 import { bedrockMobEffectId } from '../entity/StatusEffect';
 import { statusEffectPacket } from './replica/firstSight';
@@ -1404,6 +1404,8 @@ export class NetworkWorldReplicator implements WorldChangeSink {
 
     /** @inheritdoc */
     public gameRuleChanged(name: string, value: boolean | number, editable: boolean): void {
+        // A Java-only rule has no name a Bedrock client could match on.
+        if (isJavaOnlyGameRule(name)) return;
         const rule = toNetworkGameRule(name, value, editable);
         this.released(this.world.getViewers().map((session) => session.sendGameRules([rule])));
     }

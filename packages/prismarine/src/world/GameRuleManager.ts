@@ -112,12 +112,32 @@ const DEFAULTS: ReadonlyArray<readonly [name: string, value: boolean | number]> 
 ];
 
 /**
+ * The rules of Java's registry that Bedrock has no counterpart for, with the values every world
+ * starts them at.
+ *
+ * A world carries them so `/gamerule` can set them and the server can read them, but the pinned
+ * Bedrock Dedicated Server sends none of them, so they stay out of what a Bedrock client is told:
+ * see {@link isJavaOnlyGameRule}. They are stored under the pre-1.21.11 name, which is the one
+ * `/gamerule` resolves a Java id to.
+ */
+const JAVA_ONLY_DEFAULTS: ReadonlyArray<readonly [name: string, value: boolean | number]> = [
+    ['announceAdvancements', true]
+];
+
+/**
+ * Whether a rule is one a Bedrock client has no counterpart for.
+ * @param name - The rule's name as the manager stores it, in any casing.
+ */
+export const isJavaOnlyGameRule = (name: string): boolean =>
+    JAVA_ONLY_DEFAULTS.some(([rule]) => rule.toLowerCase() === name.toLowerCase());
+
+/**
  * The value every world starts a rule at, found by any spelling of its name.
  * @returns The default, or undefined for a rule no world registers.
  */
 export const defaultGameRule = (name: string): boolean | number | undefined => {
     const spellings = new Set(gameRuleSpellings(name).map((spelling) => spelling.toLowerCase()));
-    return DEFAULTS.find(([rule]) => spellings.has(rule.toLowerCase()))?.[1];
+    return [...DEFAULTS, ...JAVA_ONLY_DEFAULTS].find(([rule]) => spellings.has(rule.toLowerCase()))?.[1];
 };
 
 /**
@@ -166,7 +186,7 @@ export default class GameRuleManager {
         this.server = server;
         this.onChange = onChange;
 
-        for (const [name, value] of DEFAULTS) this.store(name, value, true);
+        for (const [name, value] of [...DEFAULTS, ...JAVA_ONLY_DEFAULTS]) this.store(name, value, true);
     }
 
     /**
@@ -218,13 +238,15 @@ export default class GameRuleManager {
     }
 
     /**
-     * Writes the rules as `GameRulesChangedPacketData`: a varuint32 count, then each rule as
-     * `writeGameRule` lays it out. `StartGamePacket` carries this as its Rule Data.
+     * Writes the rules a Bedrock client is told of as `GameRulesChangedPacketData`: a varuint32
+     * count, then each rule as `writeGameRule` lays it out. `StartGamePacket` carries this as its
+     * Rule Data.
      * @param stream - The stream to append to.
      */
     public networkSerialize(stream: BinaryStream): void {
-        stream.writeUnsignedVarInt(this.rules.size);
-        for (const [name, [value, editable]] of this.rules) {
+        const shown = [...this.rules].filter(([name]) => !isJavaOnlyGameRule(name));
+        stream.writeUnsignedVarInt(shown.length);
+        for (const [name, [value, editable]] of shown) {
             writeGameRule(stream, toNetworkGameRule(name, value, editable));
         }
     }

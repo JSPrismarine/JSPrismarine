@@ -26,6 +26,9 @@ const idOf = (name: string): string => {
     return rule.name;
 };
 
+/** `minecraft:show_advancement_messages`: whether a completed advancement is announced in chat. */
+export const SHOW_ADVANCEMENT_MESSAGES = idOf('announceAdvancements');
+
 /** `minecraft:advance_time`: whether the time of day moves on. */
 export const ADVANCE_TIME = idOf('doDaylightCycle');
 
