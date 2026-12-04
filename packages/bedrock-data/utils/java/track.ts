@@ -36,7 +36,15 @@ import { parseArgs } from 'node:util';
 
 import type { JavaServerData, JavaVersion } from '../fetch/manifest.ts';
 import { isRecord } from '../isRecord.ts';
-import { decideJavaTracking, javaVersionKind, type PistonManifest, type TrackingDecision } from './tracking.ts';
+import { javaBedrockPair } from '../../src/sources.ts';
+import {
+    decideJavaTracking,
+    javaVersionKind,
+    nextJavaServer,
+    type PistonManifest,
+    renameKey,
+    type TrackingDecision
+} from './tracking.ts';
 import { packageDir } from './worldgen-cache.ts';
 
 const VERSION_MANIFEST_URL = 'https://piston-meta.mojang.com/mc/game/version_manifest_v2.json';
@@ -101,42 +109,6 @@ const entryComment = (id: string, role: 'preview' | 'default'): string[] => [
     `URLs, sha1s and sizes from the version's piston-meta package; sha256 measured on ${new Date().toISOString().slice(0, 10)}.`,
     ...(role === 'preview' ? ['Replaced, not kept beside, when a later pre-release ships or the release does.'] : [])
 ];
-
-/** Rebuilds an object with one key renamed in place, keeping every other key's position. */
-const renameKey = (
-    record: Record<string, unknown>,
-    from: string,
-    to: string,
-    value: unknown
-): Record<string, unknown> =>
-    Object.fromEntries(Object.entries(record).map(([key, entry]) => (key === from ? [to, value] : [key, entry])));
-
-/** The new `javaServer` section for a decision, with the measured entry for `to`. */
-const nextJavaServer = (
-    data: JavaServerData & Record<string, unknown>,
-    decision: Exclude<TrackingDecision, { action: 'none' }>,
-    entry: Record<string, unknown>,
-    bedrockDefault: number
-): Record<string, unknown> => {
-    const versions: Record<string, unknown> = { ...data.versions };
-    switch (decision.action) {
-        case 'repin':
-            return { ...data, versions: renameKey(versions, decision.from, decision.to, entry) };
-        case 'start-preview':
-            return { ...data, versions: { ...versions, [decision.to]: entry } };
-        case 'promote': {
-            // The old default stays pinned beside the new one until a maintainer retires it, which
-            // the skill's last step does by hand; an entry that is neither the default nor the
-            // preview has to name the Bedrock protocol it pairs with.
-            const kept = { ...data.versions[decision.from], bedrockProtocol: bedrockDefault };
-            const withRelease =
-                decision.preview === undefined
-                    ? { ...versions, [decision.to]: entry }
-                    : renameKey(versions, decision.preview, decision.to, entry);
-            return { ...data, defaultVersion: decision.to, versions: { ...withRelease, [decision.from]: kept } };
-        }
-    }
-};
 
 const git = (...args: string[]): string => {
     const result = spawnSync('git', args, { cwd: repoRoot, encoding: 'utf8' });
@@ -247,7 +219,13 @@ const apply = async (decision: Exclude<TrackingDecision, { action: 'none' }>, de
         ...(await measure(details.downloads.server)),
         ...(release ? { client: await measure(details.downloads.client) } : {})
     };
-    manifest.javaServer = nextJavaServer(pinned, decision, entry, bds.defaultProtocolVersion);
+    manifest.javaServer = nextJavaServer(
+        pinned,
+        decision,
+        entry,
+        (release) => javaBedrockPair(release)?.protocol,
+        bds.defaultProtocolVersion
+    );
     await writeJson(sourcesPath, manifest);
 
     const retired =
