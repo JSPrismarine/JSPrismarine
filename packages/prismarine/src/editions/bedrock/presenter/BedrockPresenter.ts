@@ -110,6 +110,7 @@ import type {
     ShownInventory,
     ShownDeath,
     ShownMessage,
+    ShownPlayerEvent,
     ShownMove,
     ShownMovement,
     ShownObjective,
@@ -865,6 +866,22 @@ export class BedrockPresenter implements SessionPresenter {
 
     /** Sends nothing: a Bedrock client is sent the replicator's actor events. */
     public async showEntityEvent(): Promise<void> {}
+
+    /**
+     * Tells the player its home bed was missing or obstructed, by Bedrock's own key. The other
+     * events have no Bedrock packet of their own, and send nothing.
+     */
+    public async showPlayerEvent(event: ShownPlayerEvent): Promise<void> {
+        if (event === 'spawn-point-lost')
+            await this.sendMessage({
+                message: 'tile.bed.notValid',
+                kind: 'translation',
+                parameters: [],
+                needsTranslation: true,
+                sourceName: '',
+                xuid: ''
+            });
+    }
 
     /** Sends nothing: Bedrock has no combat packet, and its client keeps no narrator of combat. */
     public async showCombat(): Promise<void> {}

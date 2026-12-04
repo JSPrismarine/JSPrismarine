@@ -21,6 +21,8 @@ import type { ShownEntityFacts } from '@jsprismarine/prismarine/world/ShownActor
 import { stub } from '@jsprismarine/prismarine/testing/stub.test.helper';
 import Chunk from '@jsprismarine/prismarine/world/chunk/Chunk';
 import { Position } from '@jsprismarine/prismarine/world/Position';
+import { GameRules } from '@jsprismarine/prismarine/world/GameRuleManager';
+import { GameRuleValueType } from '@jsprismarine/protocol/bedrock/wire/structures/GameRule';
 import { Dimensions } from '@jsprismarine/prismarine/world/DimensionType';
 import { NBTTagCompound, Types } from '@jsprismarine/nbt';
 import * as chunkPackets from '@jsprismarine/protocol/java/chunk/levelChunk';
@@ -33,6 +35,12 @@ import { CONFIGURATION, ENTITY_DATA } from '@jsprismarine/protocol/java/versions
 import {
     CHANGE_GAME_MODE,
     WIN_GAME,
+    NO_RESPAWN_BLOCK_AVAILABLE,
+    PLAY_ARROW_HIT_SOUND,
+    PUFFER_FISH_STING,
+    GUARDIAN_ELDER_EFFECT,
+    IMMEDIATE_RESPAWN,
+    LIMITED_CRAFTING,
     ClientCommand,
     ContainerButtonClick,
     ContainerSlotStateChanged,
@@ -1364,9 +1372,40 @@ const BEHAVIORS: readonly Behavior[] = [
         area: 'world',
         java: 'A client is told the game events with no packet of their own: no respawn block, arrow hits, the pufferfish sting, the elder guardian curse, immediate respawn and limited crafting.',
         needs: [
-            shown(
-                'play/clientbound/game_event',
-                'every event other than the game mode, waiting for chunks and the end credits'
+            ...(
+                [
+                    ['the respawn block gone', 'spawn-point-lost', NO_RESPAWN_BLOCK_AVAILABLE],
+                    ["the client's arrow hitting a player", 'arrow-hit-player', PLAY_ARROW_HIT_SOUND],
+                    ["a pufferfish's sting", 'pufferfish-sting', PUFFER_FISH_STING],
+                    ["an elder guardian's curse", 'elder-guardian-curse', GUARDIAN_ELDER_EFFECT]
+                ] as const
+            ).map(([variant, event, id]) =>
+                shown(
+                    'play/clientbound/game_event',
+                    variant,
+                    (presenter) => presenter.showPlayerEvent(event),
+                    (payload) => isRecord(payload) && payload.event === id
+                )
+            ),
+            ...(
+                [
+                    ['immediate respawn turned on', GameRules.DoImmediateRespawn, IMMEDIATE_RESPAWN],
+                    ['limited crafting turned on', GameRules.DoLimitedCrafting, LIMITED_CRAFTING]
+                ] as const
+            ).map(([variant, rule, id]) =>
+                shown(
+                    'play/clientbound/game_event',
+                    variant,
+                    (presenter) =>
+                        presenter.showGameRules([
+                            {
+                                ruleName: rule,
+                                ruleCanBeModified: true,
+                                ruleValue: { type: GameRuleValueType.Boolean, value: true }
+                            }
+                        ]),
+                    (payload) => isRecord(payload) && payload.event === id && payload.value === 1
+                )
             )
         ]
     },

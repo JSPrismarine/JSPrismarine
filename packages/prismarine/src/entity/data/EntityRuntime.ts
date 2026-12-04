@@ -3895,6 +3895,8 @@ export class EntityRuntime implements EntityScene {
                 }
                 this.host.hurt(id, damage, cause, sourceId, params.deathMessageOverride);
                 if (sourceId !== undefined) this.markBlow(id, 'hurtBy', sourceId);
+                // Java's `Pufferfish.touch` tells the player it stung.
+                if (entity.identifier === PUFFERFISH) this.host.playerEvent?.(id, 'pufferfish-sting');
             } else this.hurt(target, sourceId, cause, damage, { route: 'area_attack' });
 
             if (params.playAttackSound) this.host.attackSound?.(entity.id);
@@ -3949,7 +3951,13 @@ export class EntityRuntime implements EntityScene {
         effect: EntityStatusEffect
     ): boolean {
         const targetId = target.id?.();
-        return typeof targetId === 'number' ? this.applyStatusEffectToId(source, targetId, effect) : false;
+        if (typeof targetId !== 'number') return false;
+        const applied = this.applyStatusEffectToId(source, targetId, effect);
+        // Java's elder guardian shows each player it curses its ghost, `MobEffectUtil.addEffectToPlayersAround`.
+        // Only a player's client hears of it; the host passes over any other target.
+        if (applied && this.byInstance.get(source)?.identifier === ELDER_GUARDIAN)
+            this.host.playerEvent?.(targetId, 'elder-guardian-curse');
+        return applied;
     }
 
     /** Removes a component effect from a selected entity, using the live body when it is present. */
@@ -10596,6 +10604,15 @@ const LAVA_DRAG = 0.5;
 
 /** Java's vertical drag in either liquid, applied once per tick. */
 const FLUID_DRAG = 0.8;
+
+/**
+ * The mobs whose effect on a player its client is told of: the elder guardian's curse and the
+ * pufferfish's sting.
+ * @javaSee MobEffectUtil.addEffectToPlayersAround
+ * @javaSee Pufferfish.touch
+ */
+const ELDER_GUARDIAN = 'minecraft:elder_guardian';
+const PUFFERFISH = 'minecraft:pufferfish';
 
 /** The damage type of a mob's melee blow, and the one Java gives a player's instead. */
 const MOB_ATTACK = 'minecraft:mob_attack';

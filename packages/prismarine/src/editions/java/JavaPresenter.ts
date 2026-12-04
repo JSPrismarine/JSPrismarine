@@ -130,6 +130,12 @@ import {
     BlockEvent,
     SoundEntity,
     StopSound,
+    NO_RESPAWN_BLOCK_AVAILABLE,
+    PLAY_ARROW_HIT_SOUND,
+    PUFFER_FISH_STING,
+    GUARDIAN_ELDER_EFFECT,
+    IMMEDIATE_RESPAWN,
+    LIMITED_CRAFTING,
     DamageEvent,
     Explode,
     HurtAnimation,
@@ -180,6 +186,7 @@ import type {
     ShownLevelEvent,
     ShownLight,
     ShownParticle,
+    ShownPlayerEvent,
     ShownBlockChange,
     ShownBlockCracks,
     ShownBossBar,
@@ -258,6 +265,9 @@ import type { ShownAdvancements } from '../../advancement/shown';
 import type { ShownStatistic } from '../../player/statistics';
 import type { CommandSuggestions } from '../../command/CommandManager';
 import type { ShownGameRule } from '../../content/world/gameRules';
+import type { GameRule } from '@jsprismarine/protocol/bedrock/wire/structures/GameRule';
+import { GameRuleValueType } from '@jsprismarine/protocol/bedrock/wire/structures/GameRule';
+import { GameRules } from '../../world/GameRuleManager';
 import type { JavaChunkLight } from './javaChunk';
 import { JavaChunkTranslator, javaLightUpdateOf } from './javaChunk';
 import { javaBlockEntityOf } from './javaBlockEntities';
@@ -303,6 +313,15 @@ const OWN_PLAYER_SOUNDS: ReadonlySet<LevelSoundEvent> = new Set([
     LevelSoundEvent.FENCE_GATE_CLOSE,
     LevelSoundEvent.BUTTON_CLICK_ON
 ]);
+
+/** The `Game Event` each player event is sent as. */
+const JAVA_PLAYER_EVENTS: Readonly<Record<ShownPlayerEvent, { readonly event: number; readonly value: number }>> = {
+    'spawn-point-lost': { event: NO_RESPAWN_BLOCK_AVAILABLE, value: 0 },
+    'arrow-hit-player': { event: PLAY_ARROW_HIT_SOUND, value: 0 },
+    'pufferfish-sting': { event: PUFFER_FISH_STING, value: 0 },
+    // 1 plays the curse's sound, which a silent elder guardian leaves out; none is silent here.
+    'elder-guardian-curse': { event: GUARDIAN_ELDER_EFFECT, value: 1 }
+};
 
 /** The damage types the client was configured with, which a damage event names. */
 const DAMAGE_TYPES: ReadonlySet<string> = new Set(configuredRegistry('minecraft:damage_type'));
@@ -1778,6 +1797,18 @@ export class JavaPresenter implements SessionPresenter {
     }
 
     /**
+     * Sends the `Game Event` for it: the missing respawn block, the arrow's ding, the pufferfish's
+     * sting, or the elder guardian's curse with its sound.
+     * @javaSee ServerPlayer.findRespawnAndUseSpawnBlock
+     * @javaSee AbstractArrow.onHitEntity
+     * @javaSee Pufferfish.touch
+     * @javaSee MobEffectUtil.addEffectToPlayersAround
+     */
+    public async showPlayerEvent(event: ShownPlayerEvent): Promise<void> {
+        this.send(GameEvent, JAVA_PLAYER_EVENTS[event]);
+    }
+
+    /**
      * Sends `Enter Combat` or `End Combat`, as `ServerPlayer.onEnterCombat` and
      * `ServerPlayer.onLeaveCombat` do.
      * @javaSee ServerPlayer.onEnterCombat
@@ -2257,10 +2288,22 @@ export class JavaPresenter implements SessionPresenter {
     public async showRespawned(): Promise<void> {}
 
     /**
-     * Sends nothing yet. Known gap: Java tells a client of the few rules it reads, such as
-     * `reducedDebugInfo`, through `Game Event` and `Entity Event`, which are not sent for a rule.
+     * Tells the client of a change to the rules it reads itself, immediate respawn and limited
+     * crafting, through `Game Event`. The rest it is shown through `showGameRuleValues`, when it
+     * asks.
+     * @javaSee GameRules.IMMEDIATE_RESPAWN
+     * @javaSee GameRules.LIMITED_CRAFTING
      */
-    public async showGameRules(): Promise<void> {}
+    public async showGameRules(rules: readonly GameRule[]): Promise<void> {
+        for (const { ruleName, ruleValue } of rules) {
+            if (ruleValue.type !== GameRuleValueType.Boolean) continue;
+            const on = ruleValue.value;
+            if (ruleName === GameRules.DoImmediateRespawn)
+                this.send(GameEvent, { event: IMMEDIATE_RESPAWN, value: on ? 1 : 0 });
+            else if (ruleName === GameRules.DoLimitedCrafting)
+                this.send(GameEvent, { event: LIMITED_CRAFTING, value: on ? 1 : 0 });
+        }
+    }
 
     /**
      * Sends `Respawn` into the player's dimension, keeping the player's data unless it died, and

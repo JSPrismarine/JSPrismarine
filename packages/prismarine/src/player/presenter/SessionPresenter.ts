@@ -189,6 +189,12 @@ export type ShownAnimation = 'swing' | 'critical' | 'magic-critical';
 /** Something that happened to one entity that its viewers see, as a client is shown it. */
 export type ShownEntityEvent = 'love-hearts';
 
+/**
+ * Something that happened to the player alone, which its client is told: its respawn point gone,
+ * its arrow landing on another player, a pufferfish's sting or an elder guardian's curse.
+ */
+export type ShownPlayerEvent = 'spawn-point-lost' | 'arrow-hit-player' | 'pufferfish-sting' | 'elder-guardian-curse';
+
 /** A change of whether the player is in combat, and how long the combat lasted when it ends. */
 export type ShownCombat = { readonly kind: 'enter' } | { readonly kind: 'end'; readonly durationTicks: number };
 
@@ -879,6 +885,9 @@ export interface SessionPresenter {
      * @param event - What happened.
      */
     showEntityEvent(runtimeId: bigint, event: ShownEntityEvent): Promise<void>;
+
+    /** Tells the player of something that happened to it alone. */
+    showPlayerEvent(event: ShownPlayerEvent): Promise<void>;
 
     /** Tells the player it entered combat or left it, which a Java client's narrator reads. */
     showCombat(combat: ShownCombat): Promise<void>;
