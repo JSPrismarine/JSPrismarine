@@ -7,172 +7,172 @@ importers:
     configDependencies: {}
     packageManagerDependencies:
       pnpm:
-        specifier: 12.25.1
-        version: 12.25.1
+        specifier: 12.26.0
+        version: 12.26.0
 
 packages:
 
-  '@pnpm/exe.android-arm64@12.25.1':
-    resolution: {integrity: sha512-QHXIyWMsuntq05xq9twYS6upQZS2TYeJIfmBWDFw1Xyi8XQxiaD06DSTWwZYjR38GwOP/dveeMC2jk2Y68IAAg==}
+  '@pnpm/exe.android-arm64@12.26.0':
+    resolution: {integrity: sha512-OY1jWzRb3IfN1Z5+IyILgc9LW7M0z5PGGnqrSS3g5f28Eu1g1eKEVlS8wtBfpn4isxtmmYD8xCIfwXZNpdvsbw==}
     cpu: [arm64]
     os: [android]
 
-  '@pnpm/exe.android-x64@12.25.1':
-    resolution: {integrity: sha512-bOJZTzi5c0MrI8xn6qU+0QzYu3gHMUtwLxb8ZRzuk/by7u6XhGXpn+gfppw7BF3te+rxpqK/mSR2PXb40d/7kg==}
+  '@pnpm/exe.android-x64@12.26.0':
+    resolution: {integrity: sha512-RisG0x6N4iJ0GQ+48BjY83F9vrySNTOzVxvh0r5WMpDZZwvCVLVXYNvuiy/kbLT6Qdeyc6P2JWgWr6wFshY94Q==}
     cpu: [x64]
     os: [android]
 
-  '@pnpm/exe.darwin-arm64@12.25.1':
-    resolution: {integrity: sha512-NXG2kaXA7ui3T7aznhAmG8AwWZ/BmKkxqT9DIIQJ0jU1jLKkRhGce1gbyJ+RAeGKx0HcRHAJbRi38lcHgpCteA==}
+  '@pnpm/exe.darwin-arm64@12.26.0':
+    resolution: {integrity: sha512-pk0zRMEYZUf63PSn9sc9IQ8tLixHRpAGem34qyKAYtTKELcbufQ2X271MlS6EJbGiciFC21Wea3h3wWBra1vHQ==}
     cpu: [arm64]
     os: [darwin]
 
-  '@pnpm/exe.darwin-x64@12.25.1':
-    resolution: {integrity: sha512-cDnnUeocsg6ESvgjxTs9az5SUt9MEaINaMKGzAEqrfFMCRvaYgkC+0Ct7eYb/41i9WYPvd9DFv8H29LHECwcVA==}
+  '@pnpm/exe.darwin-x64@12.26.0':
+    resolution: {integrity: sha512-anyxq5Ew6iNpXYu2h+jW5WeZMPX/kv7TbHLm9k4rnRIb50MNJJfmaoTEKAdDUrO+ny9I2aF5pN/05RuzWPhdbQ==}
     cpu: [x64]
     os: [darwin]
 
-  '@pnpm/exe.freebsd-x64@12.25.1':
-    resolution: {integrity: sha512-LEDM+BE5BdYEetfEHKSD9f5IhOWmMAHix9bMqhds6dn3cMICNQeJZQaoimwUDeVVAR8yMtvaDwRZGuWXOq5gJw==}
+  '@pnpm/exe.freebsd-x64@12.26.0':
+    resolution: {integrity: sha512-IY70n6CTJv3Dv/pez7irOjAFaWWe+vzKqVbiPRnpEGCheIMwc/58as+jnYeRKlCqmyTncTaVRMhXj/JSUvhJFA==}
     cpu: [x64]
     os: [freebsd]
 
-  '@pnpm/exe.linux-arm64-musl@12.25.1':
-    resolution: {integrity: sha512-LtURUp1sJoS0ENQtKLk+oTI7oSlcEDHl3SOxxS8AUD/FTmP1AM1htwYwxi+91J+MTinOYqcUFrgb1f87Zn1Vfw==}
+  '@pnpm/exe.linux-arm64-musl@12.26.0':
+    resolution: {integrity: sha512-46GKcquLpXDdeE3SwEf9yg76fETb6EdA0k62+nGvJZTS4gzpSGn9Bkf956KusALiJvD+NFhyRn9dE5U+xH0XyA==}
     cpu: [arm64]
     os: [linux]
     libc: [musl]
 
-  '@pnpm/exe.linux-arm64@12.25.1':
-    resolution: {integrity: sha512-55Ni6+zebnL2zdvKq23tZCEWbtPSMKeQ1MwJAwqDqS/VjD/Z6hT0BlJSTFvHKUgrWOBxnH501iTIyQgLVD+Cfw==}
+  '@pnpm/exe.linux-arm64@12.26.0':
+    resolution: {integrity: sha512-UrKGXpcTmvm7S8nEMCcJk0nRq/GtuJU+bhYaXtjQ/9nKT9HEINmMLEZJeli9wfgfgr+cWP1hv4SPhgZAOERX/w==}
     cpu: [arm64]
     os: [linux]
     libc: [glibc]
 
-  '@pnpm/exe.linux-loong64@12.25.1':
-    resolution: {integrity: sha512-52Fzal3IdcqsJ1kChNZC00JoFcwA9tDem/qTuZxpeJcc0KTALXTI5U/LbVF1+OXBfn72ADjS0Hxewkng7Q1iBA==}
+  '@pnpm/exe.linux-loong64@12.26.0':
+    resolution: {integrity: sha512-88idddQ+WUIjGX6ypUqci9ZQuDtDGkEyn76FiCYv1p1gtDj5IpuVDYahmOd2cUwyyXZFXs/UklpTjE4fOPLTTA==}
     cpu: [loong64]
     os: [linux]
     libc: [glibc]
 
-  '@pnpm/exe.linux-ppc64@12.25.1':
-    resolution: {integrity: sha512-x3b9VQyrmHi1IIejDGqZWrdmgbtTV/qgE3Sca0NVYmY6gT1cAvkKFq6tQvHJEgeEdny7hGKl+1sk6YkKRs1Sfg==}
+  '@pnpm/exe.linux-ppc64@12.26.0':
+    resolution: {integrity: sha512-viCV1LiKWKRKG0OXJV0Sgw6kQ5mm2LpAb2oymCSOP6ASM/AY8yBNYCQP9m9kToI7ajhxRNxqG3YZpuSuxs9/3A==}
     cpu: [ppc64]
     os: [linux]
     libc: [glibc]
 
-  '@pnpm/exe.linux-riscv64@12.25.1':
-    resolution: {integrity: sha512-lPQ5PjYog/N07VsOBEZr661GgZ7y39wQLRCviHcL4RfpMBpe4XeJKK3W7YKl9NJz6+5/nzMYYfTcvZPFLWuMvA==}
+  '@pnpm/exe.linux-riscv64@12.26.0':
+    resolution: {integrity: sha512-8t9RG7Hratl//OFCTYSsRWhykfnlMt+yYmpyr9waaZE9rl9YEJjjn4/OH+H3QxkhrAMfJI0DFdw1yWTXQ3CUfw==}
     cpu: [riscv64]
     os: [linux]
     libc: [glibc]
 
-  '@pnpm/exe.linux-s390x@12.25.1':
-    resolution: {integrity: sha512-5kdJeOXns1O/PYqdR2Zk/0ci/0mCz1LhaJDIA6NiqNdgFxwCC6ufRTBiu9u4FB/F2MWBLPDtyHxwzpcbBFCP9Q==}
+  '@pnpm/exe.linux-s390x@12.26.0':
+    resolution: {integrity: sha512-dnYk5INg16EfkVIP8+SxznEFmtvAHeZZ/bZauUMKUTicSqzq+9gaNZerNaqMImgcn7RwLRQBgq+YO9mWEDTeSw==}
     cpu: [s390x]
     os: [linux]
     libc: [glibc]
 
-  '@pnpm/exe.linux-x64-musl@12.25.1':
-    resolution: {integrity: sha512-GRsFj54bSmdhceZwrA+zReMfGJw6X6qpC4pJh6iLaUcy3p0fG7A7Zqr70AKmtzvW1Zm2VGkeeIzja6QSkN09Vw==}
+  '@pnpm/exe.linux-x64-musl@12.26.0':
+    resolution: {integrity: sha512-erYpcj7GU3NU7++XkszdcCmYSXfED7GqyNJB5Rsfy1vdkO3r82GnAbATibVNITHeLIeJWqcw2Ayf3G2QEiTJKg==}
     cpu: [x64]
     os: [linux]
     libc: [musl]
 
-  '@pnpm/exe.linux-x64@12.25.1':
-    resolution: {integrity: sha512-Db2T6CtSNO8hjG6FISkOaZ2PW/OpynoXcT+jWEh44xDgSBt68rgbjGIbzjXSKJ+vH2mkoUxaUZCcLLusBVqelw==}
+  '@pnpm/exe.linux-x64@12.26.0':
+    resolution: {integrity: sha512-MZiMSTkC8buH3EGfkDootc2WvE/5tUzXhrM6hVcCgDWS7WbU7AefjLAp7hEjBw74E88JXglp7d+A0BSbRt91yA==}
     cpu: [x64]
     os: [linux]
     libc: [glibc]
 
-  '@pnpm/exe.netbsd-x64@12.25.1':
-    resolution: {integrity: sha512-2hU5yNM/C8FT5eqbrNzB+0yGw/SS3oMJ1afk8pXEDsGU4vWdiiWxSqQ0kM8GHIvCDa/qRyw9ns98XWu5KZxxiA==}
+  '@pnpm/exe.netbsd-x64@12.26.0':
+    resolution: {integrity: sha512-ujMZzueds7rfEMDbvexTaLpFTLBdU01H79yMN28RXfnyLb9rDe8uMGLq2QsvuCfFBL21riaEdK7Yolv93/y5aQ==}
     cpu: [x64]
     os: [netbsd]
 
-  '@pnpm/exe.win32-arm64@12.25.1':
-    resolution: {integrity: sha512-v7YduE+TgEid1AiIThVBmYBnF0dj6vtk3ymcCkcM5FvanAM8MXoZhSiQYayQruh8xDwTXf5n8Zgn1OOi8WtqDg==}
+  '@pnpm/exe.win32-arm64@12.26.0':
+    resolution: {integrity: sha512-CeNctRVkKRRVGGwJ3Nb9hoyh0P/+ULMBmLsfXUw6AE17hEH0kVSiwdbnZqgy7G0EhYmEuIRAEIUnwRUSX377Vw==}
     cpu: [arm64]
     os: [win32]
 
-  '@pnpm/exe.win32-x64@12.25.1':
-    resolution: {integrity: sha512-cMfLsOE4zxSYBZYWyK1tr6BvCKVDyC81CnZg953t/6MEL592D8gk0eGdHQilEcd+yO+o6Ey1W9LLQdjl7pglsQ==}
+  '@pnpm/exe.win32-x64@12.26.0':
+    resolution: {integrity: sha512-p0x3aUOh+4BHLQvvE8DTpCzOYWe9tWdbiqtUwljCSfkXk/OeWTKDlCqzTd3rxAsZhDQkTIULWeMitJZqkWGt6g==}
     cpu: [x64]
     os: [win32]
 
-  pnpm@12.25.1:
-    resolution: {integrity: sha512-psZ31wNNPXmvE28z2zPNbUEz1z+lZaBr1kqPCW0lN92HoI1o4Y/zd3cf9RwY4uwxvgO0RnDrGeJBiQ6uOu0Bag==}
+  pnpm@12.26.0:
+    resolution: {integrity: sha512-W05eCOcD3LyL/gkedH0c9ws0Sdlto5E3sFDLSQTz6qTOPPnkX7CaMpCmTwPY6LNw+VuQ75qTf9APs5+DNINFqQ==}
     engines: {node: '>=18'}
     hasBin: true
 
 snapshots:
 
-  '@pnpm/exe.android-arm64@12.25.1':
+  '@pnpm/exe.android-arm64@12.26.0':
     optional: true
 
-  '@pnpm/exe.android-x64@12.25.1':
+  '@pnpm/exe.android-x64@12.26.0':
     optional: true
 
-  '@pnpm/exe.darwin-arm64@12.25.1':
+  '@pnpm/exe.darwin-arm64@12.26.0':
     optional: true
 
-  '@pnpm/exe.darwin-x64@12.25.1':
+  '@pnpm/exe.darwin-x64@12.26.0':
     optional: true
 
-  '@pnpm/exe.freebsd-x64@12.25.1':
+  '@pnpm/exe.freebsd-x64@12.26.0':
     optional: true
 
-  '@pnpm/exe.linux-arm64-musl@12.25.1':
+  '@pnpm/exe.linux-arm64-musl@12.26.0':
     optional: true
 
-  '@pnpm/exe.linux-arm64@12.25.1':
+  '@pnpm/exe.linux-arm64@12.26.0':
     optional: true
 
-  '@pnpm/exe.linux-loong64@12.25.1':
+  '@pnpm/exe.linux-loong64@12.26.0':
     optional: true
 
-  '@pnpm/exe.linux-ppc64@12.25.1':
+  '@pnpm/exe.linux-ppc64@12.26.0':
     optional: true
 
-  '@pnpm/exe.linux-riscv64@12.25.1':
+  '@pnpm/exe.linux-riscv64@12.26.0':
     optional: true
 
-  '@pnpm/exe.linux-s390x@12.25.1':
+  '@pnpm/exe.linux-s390x@12.26.0':
     optional: true
 
-  '@pnpm/exe.linux-x64-musl@12.25.1':
+  '@pnpm/exe.linux-x64-musl@12.26.0':
     optional: true
 
-  '@pnpm/exe.linux-x64@12.25.1':
+  '@pnpm/exe.linux-x64@12.26.0':
     optional: true
 
-  '@pnpm/exe.netbsd-x64@12.25.1':
+  '@pnpm/exe.netbsd-x64@12.26.0':
     optional: true
 
-  '@pnpm/exe.win32-arm64@12.25.1':
+  '@pnpm/exe.win32-arm64@12.26.0':
     optional: true
 
-  '@pnpm/exe.win32-x64@12.25.1':
+  '@pnpm/exe.win32-x64@12.26.0':
     optional: true
 
-  pnpm@12.25.1:
+  pnpm@12.26.0:
     optionalDependencies:
-      '@pnpm/exe.android-arm64': 12.25.1
-      '@pnpm/exe.android-x64': 12.25.1
-      '@pnpm/exe.darwin-arm64': 12.25.1
-      '@pnpm/exe.darwin-x64': 12.25.1
-      '@pnpm/exe.freebsd-x64': 12.25.1
-      '@pnpm/exe.linux-arm64': 12.25.1
-      '@pnpm/exe.linux-arm64-musl': 12.25.1
-      '@pnpm/exe.linux-loong64': 12.25.1
-      '@pnpm/exe.linux-ppc64': 12.25.1
-      '@pnpm/exe.linux-riscv64': 12.25.1
-      '@pnpm/exe.linux-s390x': 12.25.1
-      '@pnpm/exe.linux-x64': 12.25.1
-      '@pnpm/exe.linux-x64-musl': 12.25.1
-      '@pnpm/exe.netbsd-x64': 12.25.1
-      '@pnpm/exe.win32-arm64': 12.25.1
-      '@pnpm/exe.win32-x64': 12.25.1
+      '@pnpm/exe.android-arm64': 12.26.0
+      '@pnpm/exe.android-x64': 12.26.0
+      '@pnpm/exe.darwin-arm64': 12.26.0
+      '@pnpm/exe.darwin-x64': 12.26.0
+      '@pnpm/exe.freebsd-x64': 12.26.0
+      '@pnpm/exe.linux-arm64': 12.26.0
+      '@pnpm/exe.linux-arm64-musl': 12.26.0
+      '@pnpm/exe.linux-loong64': 12.26.0
+      '@pnpm/exe.linux-ppc64': 12.26.0
+      '@pnpm/exe.linux-riscv64': 12.26.0
+      '@pnpm/exe.linux-s390x': 12.26.0
+      '@pnpm/exe.linux-x64': 12.26.0
+      '@pnpm/exe.linux-x64-musl': 12.26.0
+      '@pnpm/exe.netbsd-x64': 12.26.0
+      '@pnpm/exe.win32-arm64': 12.26.0
+      '@pnpm/exe.win32-x64': 12.26.0
 
 ---
 lockfileVersion: '9.0'
@@ -205,11 +205,11 @@ importers:
         version: link:packages/minecraft
     devDependencies:
       '@biomejs/biome':
-        specifier: 2.6.9
-        version: 2.6.9
+        specifier: 2.6.10
+        version: 2.6.10
       '@changesets/changelog-github':
-        specifier: 2.0.0
-        version: 2.0.0
+        specifier: 2.0.1
+        version: 2.0.1
       '@changesets/cli':
         specifier: 3.1.0
         version: 3.1.0
@@ -235,8 +235,8 @@ importers:
         specifier: 0.1.1
         version: 0.1.1
       '@scriptc/threads':
-        specifier: 0.4.17
-        version: 0.4.17
+        specifier: 0.5.0
+        version: 0.5.0
       '@turbo/gen':
         specifier: 2.11.13
         version: 2.11.13(@types/node@26.6.11)
@@ -265,20 +265,20 @@ importers:
         specifier: 1.96.0
         version: 1.96.0
       prettier:
-        specifier: 3.10.1
-        version: 3.10.1
+        specifier: 3.10.2
+        version: 3.10.2
       rolldown:
         specifier: 1.4.0
         version: 1.4.0
       scriptc:
-        specifier: 0.4.17
-        version: 0.4.17
+        specifier: 0.5.0
+        version: 0.5.0
       ts-mockito:
         specifier: 2.6.1
         version: 2.6.1
       tsc-ts:
         specifier: 0.1.5
-        version: 0.1.5(@scriptc/threads@0.4.17)
+        version: 0.1.5(@scriptc/threads@0.5.0)
       tsx:
         specifier: 4.23.15
         version: 4.23.15
@@ -314,7 +314,7 @@ importers:
         version: 6.1.4
       tsc-ts:
         specifier: 0.1.5
-        version: 0.1.5(@scriptc/threads@0.4.17)
+        version: 0.1.5(@scriptc/threads@0.5.0)
 
   addons/multiverse:
     devDependencies:
@@ -329,7 +329,7 @@ importers:
         version: 6.1.4
       tsc-ts:
         specifier: 0.1.5
-        version: 0.1.5(@scriptc/threads@0.4.17)
+        version: 0.1.5(@scriptc/threads@0.5.0)
 
   addons/standard-placeholders:
     devDependencies:
@@ -344,7 +344,7 @@ importers:
         version: 6.1.4
       tsc-ts:
         specifier: 0.1.5
-        version: 0.1.5(@scriptc/threads@0.4.17)
+        version: 0.1.5(@scriptc/threads@0.5.0)
 
   addons/tab-list:
     devDependencies:
@@ -359,7 +359,7 @@ importers:
         version: 6.1.4
       tsc-ts:
         specifier: 0.1.5
-        version: 0.1.5(@scriptc/threads@0.4.17)
+        version: 0.1.5(@scriptc/threads@0.5.0)
 
   addons/tps-bar:
     devDependencies:
@@ -374,7 +374,7 @@ importers:
         version: 6.1.4
       tsc-ts:
         specifier: 0.1.5
-        version: 0.1.5(@scriptc/threads@0.4.17)
+        version: 0.1.5(@scriptc/threads@0.5.0)
 
   packages/addon-tools:
     dependencies:
@@ -386,7 +386,7 @@ importers:
         version: link:../packs
       tsc-ts:
         specifier: 0.1.5
-        version: 0.1.5(@scriptc/threads@0.4.17)
+        version: 0.1.5(@scriptc/threads@0.5.0)
     devDependencies:
       '@types/node':
         specifier: 26.6.11
@@ -770,8 +770,8 @@ importers:
         specifier: 15.0.0
         version: 15.0.0
       prettier:
-        specifier: 3.10.1
-        version: 3.10.1
+        specifier: 3.10.2
+        version: 3.10.2
       rimraf:
         specifier: 6.1.4
         version: 6.1.4
@@ -797,8 +797,8 @@ importers:
         specifier: workspace:*
         version: link:../logger
       '@opentui/core':
-        specifier: 0.9.12
-        version: 0.9.12(typescript@7.0.2)(web-tree-sitter@0.25.10)
+        specifier: 0.9.13
+        version: 0.9.13(typescript@7.0.2)(web-tree-sitter@0.25.10)
     devDependencies:
       '@types/node':
         specifier: 26.6.11
@@ -1132,8 +1132,8 @@ importers:
         specifier: 15.0.0
         version: 15.0.0
       prettier:
-        specifier: 3.10.1
-        version: 3.10.1
+        specifier: 3.10.2
+        version: 3.10.2
       rimraf:
         specifier: 6.1.4
         version: 6.1.4
@@ -2002,7 +2002,7 @@ importers:
         version: 2.10.0
       tsc-ts:
         specifier: 0.1.5
-        version: 0.1.5(@scriptc/threads@0.4.17)
+        version: 0.1.5(@scriptc/threads@0.5.0)
       tsx:
         specifier: 4.23.15
         version: 4.23.15
@@ -2560,71 +2560,71 @@ packages:
     resolution: {integrity: sha512-6zABk/ECA/QYSCQ1NGiVwwbQerUCZ+TQbp64Q3AgmfNvurHH0j8TtXa1qbShXA6qqkpAj4V5W8pP6mLe1mcMqA==}
     engines: {node: '>=18'}
 
-  '@biomejs/biome@2.6.9':
-    resolution: {integrity: sha512-RelCBDzTXu4DBU8c35P4iMrDO80SUjW0OgjDA7CT1z3UcCU5IclWTZ2XnMelI4frQL//xg2K2BQxAhcOKxdPQA==}
+  '@biomejs/biome@2.6.10':
+    resolution: {integrity: sha512-cpdkEmVimYKUOu9GtaDQs7HEPLknqyfBzlBONfkI05VGR7WkL0kTdQ9Fy/dl7S7Do8KDE3dxO7BJx4teWQRwoQ==}
     engines: {node: '>=14.21.3'}
     hasBin: true
 
-  '@biomejs/cli-android-arm64@2.6.9':
-    resolution: {integrity: sha512-/3Aj5aiG+Iz8yDBJJb/GFDsptr9ONk3n1wZUIERuU+pVXMIslBaOnrTYJI5QVVXZ9jE494myQHiIvFrjQCBYeQ==}
+  '@biomejs/cli-android-arm64@2.6.10':
+    resolution: {integrity: sha512-VSeOiWI6nIKfqUnwTE9PIA5pzzVt/HGeYR+XR/sKZS2IK6Ow8XrHnYr21/G8gv49qKyJMIVGBg7LSQ+haYTLEQ==}
     engines: {node: '>=14.21.3'}
     cpu: [arm64]
     os: [android]
 
-  '@biomejs/cli-android-x64@2.6.9':
-    resolution: {integrity: sha512-erjbUpD9KJhzTsGHY9oStJ1bSiUJ1ikUXgdr0iOFoIAMiKqW+GdVdEqAlEyqiZA6CBiFqf2fV+g0AVl3hYOuYg==}
+  '@biomejs/cli-android-x64@2.6.10':
+    resolution: {integrity: sha512-2fDzSCkXkD3QdLP3KXVrZd9ZYzCf3RF4c1fJ8enTdBqo8osd4pxEgBOVdema45OXUqd2ETI9xMCAj4/jdv05Pw==}
     engines: {node: '>=14.21.3'}
     cpu: [x64]
     os: [android]
 
-  '@biomejs/cli-darwin-arm64@2.6.9':
-    resolution: {integrity: sha512-fO67s0SF+lKGhNPQ7jUXiz0yXGl/1Qm3XTIn/4Hd2Z2z3ewQMrotWIMVdIPxZAgLJdQtRLBOzgsTRzTl981yWA==}
+  '@biomejs/cli-darwin-arm64@2.6.10':
+    resolution: {integrity: sha512-BHQz2DiXPM8V5B+Mj2cp9+Jva1iMXARf3now7eCy78gtKweKWThvoBxGwWnRRaGtChVasZiKbOwKKfsie8tlBA==}
     engines: {node: '>=14.21.3'}
     cpu: [arm64]
     os: [darwin]
 
-  '@biomejs/cli-darwin-x64@2.6.9':
-    resolution: {integrity: sha512-RdjT3Z6dLlii0x6EroncTp9jg38FMx2R1aeaaU4BbZ4//3TJ2mA2R39KMIrZYxHdHXcfv9X2V5hwKkXhg08w/g==}
+  '@biomejs/cli-darwin-x64@2.6.10':
+    resolution: {integrity: sha512-CbTvsWg1vO4d1Kqtik17RuRdkOkgcqfKvPfdfZa0LzSjexNNr4Jxlqu0T82htFhWwfApNKCmM3BzhJBThY+j5Q==}
     engines: {node: '>=14.21.3'}
     cpu: [x64]
     os: [darwin]
 
-  '@biomejs/cli-linux-arm64-musl@2.6.9':
-    resolution: {integrity: sha512-qoG0R5MhJ8VFozVFZQC42V3qCI1TInDhL/YcPPg0oTzfv3vuh0ZDXj+2nNahq8gboHUMv7MWpGjRDLhpQatJ+A==}
+  '@biomejs/cli-linux-arm64-musl@2.6.10':
+    resolution: {integrity: sha512-7FQYizRztwR3EKHB5KvT5EsFaql3QRjebOzI7yM896Kt5dVa+bYNqK8wEXWD/sSaQr0p9Acj60w10Dw47OSb/g==}
     engines: {node: '>=14.21.3'}
     cpu: [arm64]
     os: [linux]
     libc: [musl]
 
-  '@biomejs/cli-linux-arm64@2.6.9':
-    resolution: {integrity: sha512-x73OpQSuQLuvNfzXWEjf0mK95NxlJQX4eG/jmuSrGWOz+/jcLUE4N/21yBu3n0X+wa8bJ3NsWNvmNacLnyc2CQ==}
+  '@biomejs/cli-linux-arm64@2.6.10':
+    resolution: {integrity: sha512-mgdDObU9esnB4LHDTeHW5rNY97L0cnSBhgz3aVn3xN452kOUJ8aDfEDVdYxzrEL43ifkPFG8IYXvrJS93z9VlQ==}
     engines: {node: '>=14.21.3'}
     cpu: [arm64]
     os: [linux]
     libc: [glibc]
 
-  '@biomejs/cli-linux-x64-musl@2.6.9':
-    resolution: {integrity: sha512-o73Sk1hCbGOFOrDlxtpHGIubnLwMXscT32+ujMwUyq9o0f4onxO7OznzkFgcZGbwKy1R3ohroOkqZDXqj1u29g==}
+  '@biomejs/cli-linux-x64-musl@2.6.10':
+    resolution: {integrity: sha512-stw0eamOkE2DJc3WwuC1KEBo9PGPmE6TJf/1ZHNXfR7JWYgspfRA9WimmFG1Nua2QWQP9+t2znkJfRFKamDLGw==}
     engines: {node: '>=14.21.3'}
     cpu: [x64]
     os: [linux]
     libc: [musl]
 
-  '@biomejs/cli-linux-x64@2.6.9':
-    resolution: {integrity: sha512-uVrqS0HDjRzFlx88ZpfmlZvJ+xIwTU+110vunzrYvZQ5OqXl/1ugMTNvAs61hejH7jh7iequKJwagRVarrYcSQ==}
+  '@biomejs/cli-linux-x64@2.6.10':
+    resolution: {integrity: sha512-GcVJ9SJjWBMQUgwn+VQwEzN5mlKk/XQRlK+Bunu25FohZOtr9wtygIKQSS+9ChWoauUbN/4Y/nFTltng5XghRA==}
     engines: {node: '>=14.21.3'}
     cpu: [x64]
     os: [linux]
     libc: [glibc]
 
-  '@biomejs/cli-win32-arm64@2.6.9':
-    resolution: {integrity: sha512-4yvNG4nQGJsJA/PTVAt8IBFXvY6hXk4UdjtPlTf4QTMIjH7ysOwBew78bKThkRv1eyRwH2mGLIk4lAZp8tfAdw==}
+  '@biomejs/cli-win32-arm64@2.6.10':
+    resolution: {integrity: sha512-Fmv2JxQbQRmx7qSMFZslzzcQVbQq4wo6wfXmql0w8AP6oa5EFPDDuh131kiGMjdmeXyxpc5l1JGhWT+tEOqgsQ==}
     engines: {node: '>=14.21.3'}
     cpu: [arm64]
     os: [win32]
 
-  '@biomejs/cli-win32-x64@2.6.9':
-    resolution: {integrity: sha512-mwarNc4GEg5JknsRaJDyJDFr4kICD7snsGM8yYFOoIHimSU1ekWNbcZ44QDa6/30fUZC9077wbBpXE8fp03aug==}
+  '@biomejs/cli-win32-x64@2.6.10':
+    resolution: {integrity: sha512-JxmB7xWbMJxYhuEh/3E3GuVyp0aU1Yzw2RZDF6IstobKAlpXvh3FjBx1F6g66sETvqPuBzE6l2CNGWdptIILPA==}
     engines: {node: '>=14.21.3'}
     cpu: [x64]
     os: [win32]
@@ -2644,8 +2644,8 @@ packages:
     resolution: {integrity: sha512-FdS99KzRb4fVUCeMcXcIyUCa6wkUHVyIqFEd1joVERZ+dOVHV77Aq4owRKnfb5LDJ1Ank1ZY+9b0qJG6jGHDIg==}
     engines: {node: ^22.11 || ^24 || >=26}
 
-  '@changesets/changelog-github@2.0.0':
-    resolution: {integrity: sha512-i2c9rub+cYmgzYZ+xc6cFP/mOXRkd0pgcINOdsjC2rVGBWw95Kds7Nfpl9PHIB7QSmTfQdvkThVaUeYsW9tI8w==}
+  '@changesets/changelog-github@2.0.1':
+    resolution: {integrity: sha512-mIHmO9iMRPcdORzrhY1ZwyQ+rPj6PxjzjjidyIhYEYepr4Sqy9cZiVpzPCd5YMywEa3XR2t7BJk5CHVmtCx/DQ==}
     engines: {node: ^22.11 || ^24 || >=26}
 
   '@changesets/cli@3.1.0':
@@ -3361,50 +3361,50 @@ packages:
   '@octokit/types@18.0.0':
     resolution: {integrity: sha512-l6bAF43PNxkJp6g+W4PjoUSSkxHomXw2nOum5CTftJz1NlV3vu93NImgOYtLf6CbBUb5j+fiuzW0PPQ5JTSvZA==}
 
-  '@opentui/core-darwin-arm64@0.9.12':
-    resolution: {integrity: sha512-xDBNOdZsqGxlNUzJ6bc2uQ8UfLJz5epuU4h/mn6c9yQA5WL8QWfzzezB9fHSo3cx3Tr/NOkHqGPFHJwVBcDXAw==}
+  '@opentui/core-darwin-arm64@0.9.13':
+    resolution: {integrity: sha512-KHOfP/L8uoYdYNabDa03ttPxCfZoKE1uFGdgsEDp9iTEEfc9e/Y/5AcgnsWbO3kdtfujG94sryno5QcBwxq7sg==}
     cpu: [arm64]
     os: [darwin]
 
-  '@opentui/core-darwin-x64@0.9.12':
-    resolution: {integrity: sha512-vYX014WClF/CQVgf0syVyQs9k2XkZUg0chLSlfEdwRdhaSQ48lAb0SNixA3MaQY55zPxsh+8lOUj9xeGQ8+60A==}
+  '@opentui/core-darwin-x64@0.9.13':
+    resolution: {integrity: sha512-/FReVcC5edtjILASd04lxfYL2Y1qJLc3GCc7rzBJYAXHp0IEnRzKNnVxOHe5kg/FjkOufHd7T86rzNcxnLRvNw==}
     cpu: [x64]
     os: [darwin]
 
-  '@opentui/core-linux-arm64-musl@0.9.12':
-    resolution: {integrity: sha512-bOtr2OT8XVicv29zTVRUkacSwNb6AUKPmiCXbEwCzIlguNDnIScefaPQQZ6b7y13X3VXqm+1cPSYcaPLl4PeMA==}
+  '@opentui/core-linux-arm64-musl@0.9.13':
+    resolution: {integrity: sha512-lXIIEGnhVBBnApKXYny5VmqQIpcq1Ga4aFdp5A2j6eYrAQMsdCTbsdXN5hokBqkW92ZYbZ/iW1ybIwDj9Xtn9Q==}
     cpu: [arm64]
     os: [linux]
     libc: [musl]
 
-  '@opentui/core-linux-arm64@0.9.12':
-    resolution: {integrity: sha512-TPDRJGII7LdXKPsnyYmyAiMM37zLMsRIBdxDr2sK968rW6Hp1bmg0PffziEIrhk71W9VLW11GpYHOnVJ4ytVEA==}
+  '@opentui/core-linux-arm64@0.9.13':
+    resolution: {integrity: sha512-ph7Eak7njGmQFluHBToxB+1KtsgVvq3x3E+S059EcyciZ7f3ojDV9qJr6a3Xj4EtDPnN+km8NIDUdLS2wDIWfg==}
     cpu: [arm64]
     os: [linux]
 
-  '@opentui/core-linux-x64-musl@0.9.12':
-    resolution: {integrity: sha512-EEjxwdbgqjv9nv5Y7joayiYOiyfWk8YwVFXIxfQk+DJrcejT92AY+iiniOeJ/jvNMF6A4OdWt2r5c6eJFo53Ww==}
+  '@opentui/core-linux-x64-musl@0.9.13':
+    resolution: {integrity: sha512-4jGsG4MiBJKBoZ5TCFRcI5PxqzRFO0WJRSmfkZhZFfulR+6WaitJQ4UqOAjouf8C+q+deNTraw/TkW24hPVd5w==}
     cpu: [x64]
     os: [linux]
     libc: [musl]
 
-  '@opentui/core-linux-x64@0.9.12':
-    resolution: {integrity: sha512-uNUQVbv+myH58NT93PTurZvrarjl+2nIM6Gy3ES9PzA5BxzoAju5X38zVfDEfl+uH/Sbs6MOrKOf+Y01dYXGpQ==}
+  '@opentui/core-linux-x64@0.9.13':
+    resolution: {integrity: sha512-jNN3P+YQdHMpAePE6hVtSB4lr79na335NYYjMgiw3z+BKIkLmcZ6CZkTlP9r1m1KyefxHCFegk2/+s8IHZUykw==}
     cpu: [x64]
     os: [linux]
 
-  '@opentui/core-win32-arm64@0.9.12':
-    resolution: {integrity: sha512-wz0PZsZu7POpk4cwLayONhP/ewkTxbHVaoSW/ek5IOJJPysxBlSkd6Tn956VQBvL8wOUHx/BaRbJmXYpaqSQDg==}
+  '@opentui/core-win32-arm64@0.9.13':
+    resolution: {integrity: sha512-p5LtzdM6qFIqiD0goUNHVXVCt8G6IlKM7DsaTFXqkEw4eXZ0V8O8eJf5zvgftiaxcNv9ZFhubMaV6owzPNUSmQ==}
     cpu: [arm64]
     os: [win32]
 
-  '@opentui/core-win32-x64@0.9.12':
-    resolution: {integrity: sha512-LHdYeh4hVJ/YUhpsZWNQ8P910UgQi7FvZxgS5gTzmMYei7pa1pBDcb608PM+iium/IKHOsFhxUB3SGQ5vumcTQ==}
+  '@opentui/core-win32-x64@0.9.13':
+    resolution: {integrity: sha512-DbkSWgKKNgi2gO0FgRmqEB1opSUo44hiEpwuktbVcwgB886V6zNMbTPP/sfMMUT7F156jaxhguMxutw4QZm8Rw==}
     cpu: [x64]
     os: [win32]
 
-  '@opentui/core@0.9.12':
-    resolution: {integrity: sha512-2nmFVIQEjqaAmAHCCnU22R6rB521++Kh9bxlwXoqPX4Cx5gvtSS0enHEgt7kz32M9gSrpciD/KIWzJSOyvDpAg==}
+  '@opentui/core@0.9.13':
+    resolution: {integrity: sha512-jEq8bxDnaGJSAXrgx2qmrbP+3Q2tKlsXp/C2lcH59017QlcC7CAYETnaCZ27CVtJ/gGmznJUAOiZt1YppRifaw==}
     engines: {bun: '>=1.3.14', node: '>=26.4.0'}
     peerDependencies:
       web-tree-sitter: 0.25.10
@@ -3933,109 +3933,109 @@ packages:
   '@rolldown/pluginutils@1.1.1':
     resolution: {integrity: sha512-glFIJDvLNDtJhT9qrMFWLPbvS+skxgt4L0K8Ei2YtnhPysAJnsI7nyxSJxKj4ADeKX0OLjC4ntRkwpLOoS3rwA==}
 
-  '@scriptc/cli-darwin-arm64@0.4.17':
-    resolution: {integrity: sha512-axPmcti/ZMhVmrDr9G5R5VOg/CNulOjuDJk+RXEWOvwyNvA5smzxaI21YWwkt1a3nskGWh3rZ9J+GRDGPH5h4g==}
+  '@scriptc/cli-darwin-arm64@0.5.0':
+    resolution: {integrity: sha512-Z3cFuQjTfNkSNiKyoO4P34KnkG+EAJhM7+i0rO/0RbKh5Spm9w5mnSNgvoS8AznSAWI8R1fsdNsnhsxhhhw5yw==}
     cpu: [arm64]
     os: [darwin]
 
-  '@scriptc/cli-darwin-x64@0.4.17':
-    resolution: {integrity: sha512-3qW9kqk6EablsSuKTAqHjiGC9ZMMYlHGn2LUrlMxf7kI+zoQbVe0TCLrhVKXIX+uyr4VaoR7kL0qjLGLAzFq5g==}
+  '@scriptc/cli-darwin-x64@0.5.0':
+    resolution: {integrity: sha512-WlW4b9P60AY57rSnfeu0bgZVv/HZxsoA4mgLjO96PsqVxvN13IrCphmH+IgeXbpXGQMcrMrSpDilgvtsFNitEw==}
     cpu: [x64]
     os: [darwin]
 
-  '@scriptc/cli-linux-arm64-gnu@0.4.17':
-    resolution: {integrity: sha512-IQ0g6m3qFvOPuuZ5pTrT1MXddhBUiX7dRKNVdOatOFht6T2GLSE13anrgfOmubfkQJV+bg16AMLpoeFLj84wrQ==}
+  '@scriptc/cli-linux-arm64-gnu@0.5.0':
+    resolution: {integrity: sha512-ocQoBkCTroFZ5sR0cxnFPKAa03KcxUjswILTxLViwP8AiL19eREColjLW7Qh2nZ48QW0ShafRAsycp1uZhxbAg==}
     cpu: [arm64]
     os: [linux]
     libc: [glibc]
 
-  '@scriptc/cli-linux-arm64-musl@0.4.17':
-    resolution: {integrity: sha512-QjJci2TvXCu1jouO3c3f2sb8wO5FDbxMGnmKfwn5Mgp5Iu5T7nJKGHLNCGCB3lJkaKfqSJpW2th23B+P+Q7Jpw==}
+  '@scriptc/cli-linux-arm64-musl@0.5.0':
+    resolution: {integrity: sha512-O2pgWDmL9zGxwWx9c3A8kU7eQYPekJSP6JQ13fB7UtVVZNelLR9W7/62VAdKsRyS6QiYrIohkjj/Wj92Vreqjg==}
     cpu: [arm64]
     os: [linux]
     libc: [musl]
 
-  '@scriptc/cli-linux-x64-gnu@0.4.17':
-    resolution: {integrity: sha512-ABY3WpwYfRZCdAoXMwxnjMWgP78YJT4E6E+cuJr2zqnUv90pTPHeEuRZvvTm0uhvAxt+axngw4VDOr05/kgigg==}
+  '@scriptc/cli-linux-x64-gnu@0.5.0':
+    resolution: {integrity: sha512-X24LwlaehRXqHHzRf6RIdR3S1dyBHFG4xd8gd0b9NSdo2GAAqjERoo5fmtzOuZyneoTxoHFjaQ1XBdVaRaV4Yg==}
     cpu: [x64]
     os: [linux]
     libc: [glibc]
 
-  '@scriptc/cli-linux-x64-musl@0.4.17':
-    resolution: {integrity: sha512-aNFHvEQrdIpk/POv0HK09WeT63lV0cmq1KTpj6XlJMEODbtewEUEJByTQerZRMWVyKNSFt+9IFN9FnrX6c6vfw==}
+  '@scriptc/cli-linux-x64-musl@0.5.0':
+    resolution: {integrity: sha512-5X8B9PGSBeZ2mo0z5N7LdF12xAVBr+6LeJ9Dg3zW6K0sKnUrShFCvSvS+4E+6ao8NKtM37UU8v3fPIRYRCmz+w==}
     cpu: [x64]
     os: [linux]
     libc: [musl]
 
-  '@scriptc/cli-win32-x64-msvc@0.4.17':
-    resolution: {integrity: sha512-mnhWOhVMG8xwCdIDnee/ubGN+XhrsyPYdH9LCsUIIC8G5J5Fy6VZqwpLQAgYUUL02N+WQ49NsBpzPmuVcNDvKQ==}
+  '@scriptc/cli-win32-x64-msvc@0.5.0':
+    resolution: {integrity: sha512-2vbUqdDHGQEd6Porhy0YA1yeO3pSXJaHJBA8Hzv3ACqxBRxESys6N1F+jGHoYPybirI3SnQvhcMmtqIYWTEKYw==}
     cpu: [x64]
     os: [win32]
 
-  '@scriptc/llvm-darwin-arm64@0.4.17':
-    resolution: {integrity: sha512-BrzXBEZLFNFXr7V+x1LuE+3evusIKU0pPItO08hj/6mGOxVomrYMq1DlGTYSnzhvk+xeQLs4I1+rzG7xQywB5g==}
+  '@scriptc/llvm-darwin-arm64@0.5.0':
+    resolution: {integrity: sha512-3JHZ3xo0JLX3JF/5ibQDQ+kUs5gkXUGOZHijXTw5zNVpfIXsZkI30NOYXNGdv3prinL0eAUUFA4CwBs7Yjd3Kg==}
     cpu: [arm64]
     os: [darwin]
     hasBin: true
 
-  '@scriptc/llvm-darwin-x64@0.4.17':
-    resolution: {integrity: sha512-ZbjUvmfxfZyKfi9p4S5igoE0hZrvfb9vJP19owOZq4K6+npw7ryWvzp4TsmSpfhqdfFZeKuApUTz8ERndIX1Ew==}
+  '@scriptc/llvm-darwin-x64@0.5.0':
+    resolution: {integrity: sha512-1BD18Tx5cDLgdnYeZCWTBtj4BOzLhXw0WVYa0vJllTlK46N20VK1b3apj3ryOOnGrD/AkV9BB2Ql1yVz41tflg==}
     cpu: [x64]
     os: [darwin]
     hasBin: true
 
-  '@scriptc/llvm-linux-arm64-gnu@0.4.17':
-    resolution: {integrity: sha512-kEjlAO5VjycWBGn9IDxgQ4OkwGrjeKDJRMfjUHUMZw8NmM+aWDvMOx+mnbA5DqerfLS8Oyu0rAzyP/w+lYnPmg==}
+  '@scriptc/llvm-linux-arm64-gnu@0.5.0':
+    resolution: {integrity: sha512-ZyyGkCUPLZxR0byUN9m5iUlXVAcsppPJspeU5SEnoDXtIySDhnHi3/9n0QKKEXNlDSPMJa+VNMdYCFkXGVp80w==}
     cpu: [arm64]
     os: [linux]
     hasBin: true
 
-  '@scriptc/llvm-linux-arm64-musl@0.4.17':
-    resolution: {integrity: sha512-JWoFE4p5vUCpEv64T0cpVmBVV5z6WhnIsfpCEbq4LERsHpHfDVu9oiBeUWxEqQ+r7d4Xir1jcI3aWJ3Pgqh0sw==}
+  '@scriptc/llvm-linux-arm64-musl@0.5.0':
+    resolution: {integrity: sha512-0kuyMChiC+FU2Z8qjC/OKXhCGyXIBYS6hTRXJ2nZF8Vs0pg3otRu1QVLNW1p4diLDrMqPrqNouPxVPFzUHehNw==}
     cpu: [arm64]
     os: [linux]
     hasBin: true
 
-  '@scriptc/llvm-linux-x64-gnu@0.4.17':
-    resolution: {integrity: sha512-oyoeYHEt9uaeSOowngzIwkUCspB0qzNgLYwGTGPRZto9i2mEupl8lirwCQ/KW+7/nf78ek0Nw9QrnQzIqWYGzw==}
+  '@scriptc/llvm-linux-x64-gnu@0.5.0':
+    resolution: {integrity: sha512-kCPwuHTRxN8fidVLNHdcliOP2dmq3H7Zoc9pER8wr/0pVZU4/Udx3gDe7zE2Vu/obyV+csoeBRuC3XFK5bjY6w==}
     cpu: [x64]
     os: [linux]
     hasBin: true
 
-  '@scriptc/llvm-linux-x64-musl@0.4.17':
-    resolution: {integrity: sha512-ZgjkaeWwmef+4IiIeX0OEfknE5/WhPtoGAnETqSftb2zrojjcKqlFOsVCt+B7cnD1k5vlWwf5raFj41+Iq931Q==}
+  '@scriptc/llvm-linux-x64-musl@0.5.0':
+    resolution: {integrity: sha512-odvzLm7A0fTY6K3MnvkSrhzggcD5IfOmONIJyr2Cz5sl76JbhM+uYTJYgxOGis+phXe3fVn4apxsa+hnj8GSIg==}
     cpu: [x64]
     os: [linux]
     hasBin: true
 
-  '@scriptc/llvm-win32-x64-msvc@0.4.17':
-    resolution: {integrity: sha512-WXBuSTGhOKZfJ7YgEAjTJpWhZ7xNy9QhE05qPABt9r2TOnh3M68qnt/c461RynyqO74KEw4eMflBxWM5hvl6DQ==}
+  '@scriptc/llvm-win32-x64-msvc@0.5.0':
+    resolution: {integrity: sha512-4mVm6e5Q/uUOXAX85u17szeFb6xu9NhbKrKJ1VgR80eH1RdZWLSchJ3H9rNy5FdbZUgGB/8ddtZdt0T/R/UwSQ==}
     cpu: [x64]
     os: [win32]
 
-  '@scriptc/runtime-darwin-arm64@0.4.17':
-    resolution: {integrity: sha512-Fj0jXNUOHmLfCSaH+p2QVI1FwNpvl+d3Msdi8Y0JBt/rfB0msNs+houGX+WNkpNCYfz0mRlX1xy8YhFRORXcIw==}
+  '@scriptc/runtime-darwin-arm64@0.5.0':
+    resolution: {integrity: sha512-eHCSfa6XqaNMerseFt/85gN419QMynqtRoVBxWP6cFmLxw4ETNCX7mwjEpvCbrlIxCBR13zpQRbF5OJmZGIbHQ==}
 
-  '@scriptc/runtime-darwin-x64@0.4.17':
-    resolution: {integrity: sha512-eKb751gVpLAiEbxTveR/nZtSx050liAgjj9o0CkytoubKygJ4oW63PT+ay2kZ7VodQUa743Lg4Hb2rzzse+uYw==}
+  '@scriptc/runtime-darwin-x64@0.5.0':
+    resolution: {integrity: sha512-kHNU8yQYMJ5G8YjRXxdJ4zZiOu71r6iP+7icOl26DBwJUJ7eCduEdDyTzzTuPg6Vr/XHpUGRIntGHZ/YhJ54zQ==}
 
-  '@scriptc/runtime-linux-arm64-gnu@0.4.17':
-    resolution: {integrity: sha512-m2gN2p9L+QmklWB7NLMvGHBthu4cqDoerui+Sd9tRrSKHFZ07r2ae4yqll4UczSylXn1MRJigzi4HQWAVR5Ijg==}
+  '@scriptc/runtime-linux-arm64-gnu@0.5.0':
+    resolution: {integrity: sha512-6bicxYuMnL0vMBRA3i0XO5Rk0vA0DNL7Se+xJX93B90zFNmfgyg9NW/GB/5E4cAqSDrJ/5+IfVELu/agZRowEw==}
 
-  '@scriptc/runtime-linux-arm64-musl@0.4.17':
-    resolution: {integrity: sha512-xw1tzANr9N1qoqFkhB31SzmAaXJ3BTyVL53JiinaSKR28UGvDBmGlemB3un3b0hoJjDGLj31mMxQHS4mRLAxJQ==}
+  '@scriptc/runtime-linux-arm64-musl@0.5.0':
+    resolution: {integrity: sha512-LBSY5XKZ+Se4r1gVuiDjhxa/BcnHUigj/IE6q0+ptFV0Qczng1TONkMtMFd+IBP9Xt9rls89crg42Kt75GUytA==}
 
-  '@scriptc/runtime-linux-x64-gnu@0.4.17':
-    resolution: {integrity: sha512-VMzmCPSjUEHpQsfMu4+VBOtFT2o4mOreYHMNp/h5Q6Ot6qvEtrpUG8pdyNRBv/ezGeF2Ch5grIdtRUeUFVEqAQ==}
+  '@scriptc/runtime-linux-x64-gnu@0.5.0':
+    resolution: {integrity: sha512-6wRanMfskg8NuBNzEko4QjeHFeBnPUGLOTCxsKeIjE7oYVmLFc1yG3afifAVzpK/LzJfEqdzsHibXd0sToV1Ew==}
 
-  '@scriptc/runtime-linux-x64-musl@0.4.17':
-    resolution: {integrity: sha512-WPAc1AY8GNrh2Brsg1evXm6dHkuIkBGWrOch8TP9sShQuS08kFAWo1+PkGBr80H57gwf1peMG89rTXjm98ty+A==}
+  '@scriptc/runtime-linux-x64-musl@0.5.0':
+    resolution: {integrity: sha512-3Tuj2PRMcixCSPcP96KI5+NouH0ZJzHyjqvrzYZJKVuhfk1IdUv7H0ATWO0LdUfIkuOVXfKj5EXI77WDgcVX3A==}
 
-  '@scriptc/runtime-win32-x64-msvc@0.4.17':
-    resolution: {integrity: sha512-EOlzqbkBEu5mQHItlS+zKXZB8fWAorKHNXHhSKiaaW/4+RUBg5byMwtHTgujiuAeHMLqIw7+tH5h0DzKkFAgLw==}
+  '@scriptc/runtime-win32-x64-msvc@0.5.0':
+    resolution: {integrity: sha512-1cYf0SWEuE/alRebahh86XcqoSP5tPKTi9wfXmme7H+3Y59OD+4JXcJZjBZRrjIOMZb2BjoHQmgOU4QyMINZGw==}
 
-  '@scriptc/threads@0.4.17':
-    resolution: {integrity: sha512-cNfbhMU/UWAscYIJJKfsN/mWyKIDx+2S5H6Uz0hxG+TnD9qWNhvfJ+K3yESW6Va7xjF1ktZ7U6ndF0tFbmpyKA==}
+  '@scriptc/threads@0.5.0':
+    resolution: {integrity: sha512-uVX5u6xF4By4x2TklW1PoVFtKboSjoEZF/Jei+Oa5WAaTBXlvRuQzf0mr4FWeF0BfTorcWdnAH8I4eH3z6M8AQ==}
     engines: {node: '>=24.0.0'}
 
   '@sec-ant/readable-stream@0.4.1':
@@ -5616,8 +5616,8 @@ packages:
     resolution: {integrity: sha512-P1Qzj0XXZjMda74C7qiVnBG90UKNbyNUAOeQRBW8X63RsIMV57gevRqjnkELdwtZ/S2/uQFksJhmwuN8xShLPw==}
     engines: {node: ^10 || ^12 || >=14}
 
-  prettier@3.10.1:
-    resolution: {integrity: sha512-70vp3ZUYoPlFbF9uiTdXHUUCGEIp7d4+6p+8DYbkm2jP7x/3i/paXVF6dopSI3zd/CEitrZN1rc4i85xWmmXlg==}
+  prettier@3.10.2:
+    resolution: {integrity: sha512-VQGIFOC0JNYLvfT57+Tre9wvgpc1Njx0JcnTDwRD6IFQGPTfPMghvi2A7gSwa/I0emKTK4KpBIN4mWYHyCDNDQ==}
     engines: {node: '>=14'}
     hasBin: true
 
@@ -5711,8 +5711,8 @@ packages:
     resolution: {integrity: sha512-OLllvoVcDUU2YGZHS9aiwxaj2o6Ebu/ndDNeZ7JenjtybGfqx/WdpyA87YteID7Jh23DIosdvwwCdRq7PDGjww==}
     engines: {node: '>=16'}
 
-  scriptc@0.4.17:
-    resolution: {integrity: sha512-t3C+zTsz8D3wSM6xp6dTkFnpOOodX3l+2OfGt2hSqwxnhGfWz6I4vwHwIqphgrnCLbwCks2ZPWtksPIE9I4lJw==}
+  scriptc@0.5.0:
+    resolution: {integrity: sha512-tTi+fvLbWwM0kUpJHo4yidzz16/fH8VAULiJkRRvKQCFGinKSoBumKouJYMfG4jnUo+ABg4yS+785hdJGPwVuA==}
     engines: {node: '>=24'}
     hasBin: true
 
@@ -6334,47 +6334,47 @@ snapshots:
 
   '@bcoe/v8-coverage@1.0.2': {}
 
-  '@biomejs/biome@2.6.9':
+  '@biomejs/biome@2.6.10':
     optionalDependencies:
-      '@biomejs/cli-android-arm64': 2.6.9
-      '@biomejs/cli-android-x64': 2.6.9
-      '@biomejs/cli-darwin-arm64': 2.6.9
-      '@biomejs/cli-darwin-x64': 2.6.9
-      '@biomejs/cli-linux-arm64': 2.6.9
-      '@biomejs/cli-linux-arm64-musl': 2.6.9
-      '@biomejs/cli-linux-x64': 2.6.9
-      '@biomejs/cli-linux-x64-musl': 2.6.9
-      '@biomejs/cli-win32-arm64': 2.6.9
-      '@biomejs/cli-win32-x64': 2.6.9
+      '@biomejs/cli-android-arm64': 2.6.10
+      '@biomejs/cli-android-x64': 2.6.10
+      '@biomejs/cli-darwin-arm64': 2.6.10
+      '@biomejs/cli-darwin-x64': 2.6.10
+      '@biomejs/cli-linux-arm64': 2.6.10
+      '@biomejs/cli-linux-arm64-musl': 2.6.10
+      '@biomejs/cli-linux-x64': 2.6.10
+      '@biomejs/cli-linux-x64-musl': 2.6.10
+      '@biomejs/cli-win32-arm64': 2.6.10
+      '@biomejs/cli-win32-x64': 2.6.10
 
-  '@biomejs/cli-android-arm64@2.6.9':
+  '@biomejs/cli-android-arm64@2.6.10':
     optional: true
 
-  '@biomejs/cli-android-x64@2.6.9':
+  '@biomejs/cli-android-x64@2.6.10':
     optional: true
 
-  '@biomejs/cli-darwin-arm64@2.6.9':
+  '@biomejs/cli-darwin-arm64@2.6.10':
     optional: true
 
-  '@biomejs/cli-darwin-x64@2.6.9':
+  '@biomejs/cli-darwin-x64@2.6.10':
     optional: true
 
-  '@biomejs/cli-linux-arm64-musl@2.6.9':
+  '@biomejs/cli-linux-arm64-musl@2.6.10':
     optional: true
 
-  '@biomejs/cli-linux-arm64@2.6.9':
+  '@biomejs/cli-linux-arm64@2.6.10':
     optional: true
 
-  '@biomejs/cli-linux-x64-musl@2.6.9':
+  '@biomejs/cli-linux-x64-musl@2.6.10':
     optional: true
 
-  '@biomejs/cli-linux-x64@2.6.9':
+  '@biomejs/cli-linux-x64@2.6.10':
     optional: true
 
-  '@biomejs/cli-win32-arm64@2.6.9':
+  '@biomejs/cli-win32-arm64@2.6.10':
     optional: true
 
-  '@biomejs/cli-win32-x64@2.6.9':
+  '@biomejs/cli-win32-x64@2.6.10':
     optional: true
 
   '@borewit/text-codec@0.2.3': {}
@@ -6402,7 +6402,7 @@ snapshots:
     dependencies:
       '@changesets/types': 7.1.0
 
-  '@changesets/changelog-github@2.0.0':
+  '@changesets/changelog-github@2.0.1':
     dependencies:
       '@changesets/get-github-info': 1.0.1
       '@changesets/types': 7.1.0
@@ -7093,45 +7093,45 @@ snapshots:
     dependencies:
       '@octokit/openapi-types': 29.0.1
 
-  '@opentui/core-darwin-arm64@0.9.12':
+  '@opentui/core-darwin-arm64@0.9.13':
     optional: true
 
-  '@opentui/core-darwin-x64@0.9.12':
+  '@opentui/core-darwin-x64@0.9.13':
     optional: true
 
-  '@opentui/core-linux-arm64-musl@0.9.12':
+  '@opentui/core-linux-arm64-musl@0.9.13':
     optional: true
 
-  '@opentui/core-linux-arm64@0.9.12':
+  '@opentui/core-linux-arm64@0.9.13':
     optional: true
 
-  '@opentui/core-linux-x64-musl@0.9.12':
+  '@opentui/core-linux-x64-musl@0.9.13':
     optional: true
 
-  '@opentui/core-linux-x64@0.9.12':
+  '@opentui/core-linux-x64@0.9.13':
     optional: true
 
-  '@opentui/core-win32-arm64@0.9.12':
+  '@opentui/core-win32-arm64@0.9.13':
     optional: true
 
-  '@opentui/core-win32-x64@0.9.12':
+  '@opentui/core-win32-x64@0.9.13':
     optional: true
 
-  '@opentui/core@0.9.12(typescript@7.0.2)(web-tree-sitter@0.25.10)':
+  '@opentui/core@0.9.13(typescript@7.0.2)(web-tree-sitter@0.25.10)':
     dependencies:
       bun-ffi-structs: 0.3.1(typescript@7.0.2)
       diff: 9.0.0
       string-width: 7.2.0
       web-tree-sitter: 0.25.10
     optionalDependencies:
-      '@opentui/core-darwin-arm64': 0.9.12
-      '@opentui/core-darwin-x64': 0.9.12
-      '@opentui/core-linux-arm64': 0.9.12
-      '@opentui/core-linux-arm64-musl': 0.9.12
-      '@opentui/core-linux-x64': 0.9.12
-      '@opentui/core-linux-x64-musl': 0.9.12
-      '@opentui/core-win32-arm64': 0.9.12
-      '@opentui/core-win32-x64': 0.9.12
+      '@opentui/core-darwin-arm64': 0.9.13
+      '@opentui/core-darwin-x64': 0.9.13
+      '@opentui/core-linux-arm64': 0.9.13
+      '@opentui/core-linux-arm64-musl': 0.9.13
+      '@opentui/core-linux-x64': 0.9.13
+      '@opentui/core-linux-x64-musl': 0.9.13
+      '@opentui/core-win32-arm64': 0.9.13
+      '@opentui/core-win32-x64': 0.9.13
     transitivePeerDependencies:
       - typescript
 
@@ -7414,91 +7414,91 @@ snapshots:
 
   '@rolldown/pluginutils@1.1.1': {}
 
-  '@scriptc/cli-darwin-arm64@0.4.17':
+  '@scriptc/cli-darwin-arm64@0.5.0':
     dependencies:
-      '@scriptc/llvm-darwin-arm64': 0.4.17
-      '@scriptc/runtime-darwin-arm64': 0.4.17
+      '@scriptc/llvm-darwin-arm64': 0.5.0
+      '@scriptc/runtime-darwin-arm64': 0.5.0
     optional: true
 
-  '@scriptc/cli-darwin-x64@0.4.17':
+  '@scriptc/cli-darwin-x64@0.5.0':
     dependencies:
-      '@scriptc/llvm-darwin-x64': 0.4.17
-      '@scriptc/runtime-darwin-x64': 0.4.17
+      '@scriptc/llvm-darwin-x64': 0.5.0
+      '@scriptc/runtime-darwin-x64': 0.5.0
     optional: true
 
-  '@scriptc/cli-linux-arm64-gnu@0.4.17':
+  '@scriptc/cli-linux-arm64-gnu@0.5.0':
     dependencies:
-      '@scriptc/llvm-linux-arm64-gnu': 0.4.17
-      '@scriptc/runtime-linux-arm64-gnu': 0.4.17
+      '@scriptc/llvm-linux-arm64-gnu': 0.5.0
+      '@scriptc/runtime-linux-arm64-gnu': 0.5.0
     optional: true
 
-  '@scriptc/cli-linux-arm64-musl@0.4.17':
+  '@scriptc/cli-linux-arm64-musl@0.5.0':
     dependencies:
-      '@scriptc/llvm-linux-arm64-musl': 0.4.17
-      '@scriptc/runtime-linux-arm64-musl': 0.4.17
+      '@scriptc/llvm-linux-arm64-musl': 0.5.0
+      '@scriptc/runtime-linux-arm64-musl': 0.5.0
     optional: true
 
-  '@scriptc/cli-linux-x64-gnu@0.4.17':
+  '@scriptc/cli-linux-x64-gnu@0.5.0':
     dependencies:
-      '@scriptc/llvm-linux-x64-gnu': 0.4.17
-      '@scriptc/runtime-linux-x64-gnu': 0.4.17
+      '@scriptc/llvm-linux-x64-gnu': 0.5.0
+      '@scriptc/runtime-linux-x64-gnu': 0.5.0
     optional: true
 
-  '@scriptc/cli-linux-x64-musl@0.4.17':
+  '@scriptc/cli-linux-x64-musl@0.5.0':
     dependencies:
-      '@scriptc/llvm-linux-x64-musl': 0.4.17
-      '@scriptc/runtime-linux-x64-musl': 0.4.17
+      '@scriptc/llvm-linux-x64-musl': 0.5.0
+      '@scriptc/runtime-linux-x64-musl': 0.5.0
     optional: true
 
-  '@scriptc/cli-win32-x64-msvc@0.4.17':
+  '@scriptc/cli-win32-x64-msvc@0.5.0':
     dependencies:
-      '@scriptc/llvm-win32-x64-msvc': 0.4.17
-      '@scriptc/runtime-win32-x64-msvc': 0.4.17
+      '@scriptc/llvm-win32-x64-msvc': 0.5.0
+      '@scriptc/runtime-win32-x64-msvc': 0.5.0
     optional: true
 
-  '@scriptc/llvm-darwin-arm64@0.4.17':
+  '@scriptc/llvm-darwin-arm64@0.5.0':
     optional: true
 
-  '@scriptc/llvm-darwin-x64@0.4.17':
+  '@scriptc/llvm-darwin-x64@0.5.0':
     optional: true
 
-  '@scriptc/llvm-linux-arm64-gnu@0.4.17':
+  '@scriptc/llvm-linux-arm64-gnu@0.5.0':
     optional: true
 
-  '@scriptc/llvm-linux-arm64-musl@0.4.17':
+  '@scriptc/llvm-linux-arm64-musl@0.5.0':
     optional: true
 
-  '@scriptc/llvm-linux-x64-gnu@0.4.17':
+  '@scriptc/llvm-linux-x64-gnu@0.5.0':
     optional: true
 
-  '@scriptc/llvm-linux-x64-musl@0.4.17':
+  '@scriptc/llvm-linux-x64-musl@0.5.0':
     optional: true
 
-  '@scriptc/llvm-win32-x64-msvc@0.4.17':
+  '@scriptc/llvm-win32-x64-msvc@0.5.0':
     optional: true
 
-  '@scriptc/runtime-darwin-arm64@0.4.17':
+  '@scriptc/runtime-darwin-arm64@0.5.0':
     optional: true
 
-  '@scriptc/runtime-darwin-x64@0.4.17':
+  '@scriptc/runtime-darwin-x64@0.5.0':
     optional: true
 
-  '@scriptc/runtime-linux-arm64-gnu@0.4.17':
+  '@scriptc/runtime-linux-arm64-gnu@0.5.0':
     optional: true
 
-  '@scriptc/runtime-linux-arm64-musl@0.4.17':
+  '@scriptc/runtime-linux-arm64-musl@0.5.0':
     optional: true
 
-  '@scriptc/runtime-linux-x64-gnu@0.4.17':
+  '@scriptc/runtime-linux-x64-gnu@0.5.0':
     optional: true
 
-  '@scriptc/runtime-linux-x64-musl@0.4.17':
+  '@scriptc/runtime-linux-x64-musl@0.5.0':
     optional: true
 
-  '@scriptc/runtime-win32-x64-msvc@0.4.17':
+  '@scriptc/runtime-win32-x64-msvc@0.5.0':
     optional: true
 
-  '@scriptc/threads@0.4.17': {}
+  '@scriptc/threads@0.5.0': {}
 
   '@sec-ant/readable-stream@0.4.1': {}
 
@@ -9022,7 +9022,7 @@ snapshots:
       picocolors: 1.1.1
       source-map-js: 1.3.0
 
-  prettier@3.10.1: {}
+  prettier@3.10.2: {}
 
   prismarine-auth@3.1.1(supports-color@11.0.0):
     dependencies:
@@ -9160,15 +9160,15 @@ snapshots:
       parse-css-color: 0.2.1
       postcss-value-parser: 4.2.0
 
-  scriptc@0.4.17:
+  scriptc@0.5.0:
     optionalDependencies:
-      '@scriptc/cli-darwin-arm64': 0.4.17
-      '@scriptc/cli-darwin-x64': 0.4.17
-      '@scriptc/cli-linux-arm64-gnu': 0.4.17
-      '@scriptc/cli-linux-arm64-musl': 0.4.17
-      '@scriptc/cli-linux-x64-gnu': 0.4.17
-      '@scriptc/cli-linux-x64-musl': 0.4.17
-      '@scriptc/cli-win32-x64-msvc': 0.4.17
+      '@scriptc/cli-darwin-arm64': 0.5.0
+      '@scriptc/cli-darwin-x64': 0.5.0
+      '@scriptc/cli-linux-arm64-gnu': 0.5.0
+      '@scriptc/cli-linux-arm64-musl': 0.5.0
+      '@scriptc/cli-linux-x64-gnu': 0.5.0
+      '@scriptc/cli-linux-x64-musl': 0.5.0
+      '@scriptc/cli-win32-x64-msvc': 0.5.0
 
   seek-bzip@2.0.0:
     dependencies:
@@ -9391,9 +9391,9 @@ snapshots:
     dependencies:
       lodash: 4.18.1
 
-  tsc-ts@0.1.5(@scriptc/threads@0.4.17):
+  tsc-ts@0.1.5(@scriptc/threads@0.5.0):
     optionalDependencies:
-      '@scriptc/threads': 0.4.17
+      '@scriptc/threads': 0.5.0
       '@tsc-ts/darwin-arm64': 0.1.5
       '@tsc-ts/darwin-x64': 0.1.5
       '@tsc-ts/linux-arm64-gnu': 0.1.5
