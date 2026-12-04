@@ -8,6 +8,7 @@
  * client's are: waiting a tick on each one let a lagging server fall further behind the client with
  * every packet.
  */
+import { JavaChunkPace } from '../javaChunkPace';
 import { Gametype, WindowTypes } from '@jsprismarine/minecraft';
 import type { JavaPacketDefinition, JavaPayload } from '@jsprismarine/protocol/java/packet/JavaPacket';
 import {
@@ -61,6 +62,7 @@ import {
     PlayerLoaded,
     PlayPingRequest,
     PlayPongResponse,
+    ChunkBatchReceived,
     PlayServerboundPluginMessage,
     Punch,
     RecipeBookChangeSettings,
@@ -271,6 +273,11 @@ const moveHandler = <D extends JavaPacketDefinition>(
 export const PLAY_HANDLERS: readonly JavaPacketHandler[] = [
     javaHandler(ServerboundKeepAlive, ({ id }, { connection }) => {
         connection.keepAlive?.answered(id);
+    }),
+    // The client's answer to a batch of chunks, and how many a tick it takes from now on.
+    javaHandler(ChunkBatchReceived, ({ chunksPerTick }, { connection }) => {
+        if (connection.session?.presenter.chunkWire.pace instanceof JavaChunkPace)
+            connection.session.presenter.chunkWire.pace.acknowledged(chunksPerTick);
     }),
     // The ping chart on the client's debug screen times this round trip.
     javaHandler(PlayPingRequest, (ping, { connection }) => connection.send(PlayPongResponse, ping)),

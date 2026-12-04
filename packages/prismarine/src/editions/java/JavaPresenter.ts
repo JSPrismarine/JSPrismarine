@@ -272,6 +272,7 @@ import { GameRules } from '../../world/GameRuleManager';
 import type { JavaChunkLight } from './javaChunk';
 import { JavaChunkTranslator, javaLightUpdateOf } from './javaChunk';
 import { javaBlockEntityOf } from './javaBlockEntities';
+import { JavaChunkPace } from './javaChunkPace';
 import { projectileFlight } from '../../entity/data/projectileFlight';
 import type { JavaCustomItems } from './JavaCustomItems';
 import { javaComponentTextOf, javaItemComponentsOf } from './javaItemComponents';
@@ -1127,6 +1128,9 @@ export class JavaPresenter implements SessionPresenter {
      */
     private ownSkinParts = ALL_SKIN_PARTS;
 
+    /** How fast the client takes its chunks, which it says after each batch. */
+    public readonly chunkPace = new JavaChunkPace();
+
     /** The chunk the client's view was last centered on, which a center only moves. */
     private center: { readonly x: number; readonly z: number } | undefined;
 
@@ -1157,6 +1161,7 @@ export class JavaPresenter implements SessionPresenter {
                 progress.sent(index);
             }
             this.send(ChunkBatchFinished, { batchSize: chunks.length });
+            this.chunkPace.batchSent();
         },
         forget: async (chunks) => {
             for (const { x, z } of chunks) this.send(ForgetLevelChunk, { x, z });
@@ -1165,7 +1170,8 @@ export class JavaPresenter implements SessionPresenter {
         radius: async (distance) => {
             this.send(SetChunkCacheRadius, { radius: distance });
             this.send(SetSimulationDistance, { distance });
-        }
+        },
+        pace: this.chunkPace
     };
 
     /**

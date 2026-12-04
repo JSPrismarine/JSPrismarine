@@ -850,6 +850,16 @@ export default class PlayerSession {
         if (failure !== undefined) throw failure.error;
     }
 
+    /** Whether the client's own pace takes another chunk - see `ChunkRecipient.admits`. */
+    public admits(): boolean {
+        return this.presenter.chunkWire.pace?.admits() ?? true;
+    }
+
+    /** Moves the client's own pace on by a tick - see `ChunkRecipient.paceTick`. */
+    public paceTick(): void {
+        this.presenter.chunkWire.pace?.tick();
+    }
+
     /** The queue the scheduler drains - see `ChunkRecipient`. */
     public get sender(): ChunkSender {
         return this.chunks.sender;
@@ -1372,6 +1382,7 @@ export default class PlayerSession {
     }
 
     private queueChunkNow(queued: WireChunk): void {
+        this.presenter.chunkWire.pace?.claim();
         this.chunkSendQueue.push(queued);
         this.queuedChunkBytes += queued.memoryBytes;
     }
