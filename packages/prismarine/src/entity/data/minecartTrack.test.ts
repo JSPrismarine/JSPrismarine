@@ -108,6 +108,26 @@ describe('a minecart on a rail', () => {
         expect(cart.velocity.x).toBe(0.02);
     });
 
+    it("takes a thousandth of its player's input a tick while nearly at rest, and none once moving", () => {
+        const { tick } = track(eastWest(40));
+        const pushed = { ...cartAt(1.5, 0, true), riderInput: { x: 1, z: 0 } };
+        tick(pushed);
+        const fast = { ...cartAt(1.5, 0.2, true), riderInput: { x: 1, z: 0 } };
+        tick(fast);
+
+        expect(pushed.velocity.x).toBeCloseTo(0.001 * RIDDEN_SLOWDOWN, 12);
+        expect(pushed.position.x).toBeCloseTo(1.5 + 0.001 * 0.75, 12);
+        expect(fast.velocity.x).toBeCloseTo(0.2 * RIDDEN_SLOWDOWN, 12);
+    });
+
+    it('lets a pushing rider start the cart on an unpowered powered rail, which brakes it otherwise', () => {
+        const { tick } = track(eastWest(40, rail(1, 'minecraft:golden_rail', false)));
+        const pushed = { ...cartAt(1.5, 0.02, true), riderInput: { x: 1, z: 0 } };
+        tick(pushed);
+
+        expect(pushed.velocity.x).toBeCloseTo(0.021 * RIDDEN_SLOWDOWN, 12);
+    });
+
     it('rolls down a slope and turns its drop into speed', () => {
         // An ascending-east rail at x 1, rising from the rail at x 0 to the one at x 2, y 1.
         const rails = new Map([

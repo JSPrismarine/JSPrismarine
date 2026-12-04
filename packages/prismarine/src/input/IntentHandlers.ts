@@ -29,6 +29,7 @@ import InteractEntityHandler from './handlers/InteractEntityHandler';
 import StopRidingHandler from './handlers/StopRidingHandler';
 import MoveVehicleHandler from './handlers/MoveVehicleHandler';
 import PaddleBoatHandler from './handlers/PaddleBoatHandler';
+import HoldMoveKeysHandler from './handlers/HoldMoveKeysHandler';
 import JumpHandler from './handlers/JumpHandler';
 import LeaveBedHandler from './handlers/LeaveBedHandler';
 import MineBlockHandler from './handlers/MineBlockHandler';
@@ -109,6 +110,7 @@ export {
     StopRidingHandler,
     MoveVehicleHandler,
     PaddleBoatHandler,
+    HoldMoveKeysHandler,
     JumpHandler,
     LeaveBedHandler,
     MineBlockHandler,

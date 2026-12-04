@@ -117,6 +117,21 @@ export const rejectionReason = (input: ReturnType<typeof playerAuthInputFromProt
 /** The paddles each player last held down, as bits: 1 the left, 2 the right. */
 const rowing = new WeakMap<object, number>();
 
+/** The movement keys each player last held, as bits: 1 forward, 2 back, 4 left, 8 right. */
+const steering = new WeakMap<object, number>();
+
+/** The movement keys an input holds, as `steering` keeps them; a diagonal flag holds both of its keys. */
+const moveKeysOf = (flags: ReadonlySet<number>): number => {
+    const held = (...any: readonly PlayerAuthInputData[]) => any.some((flag) => flags.has(flag));
+    const { UP, DOWN, LEFT, RIGHT, UP_LEFT, UP_RIGHT, DOWN_LEFT, DOWN_RIGHT } = PlayerAuthInputData;
+    return (
+        (held(UP, UP_LEFT, UP_RIGHT) ? 1 : 0) |
+        (held(DOWN, DOWN_LEFT, DOWN_RIGHT) ? 2 : 0) |
+        (held(LEFT, UP_LEFT, DOWN_LEFT) ? 4 : 0) |
+        (held(RIGHT, UP_RIGHT, DOWN_RIGHT) ? 8 : 0)
+    );
+};
+
 /**
  * Where the player is and what they pressed, every tick.
  *
@@ -205,6 +220,19 @@ export default class PlayerAuthInputHandler implements InputLaneHandler<PlayerAu
         if ((rowing.get(session) ?? 0) !== paddles) {
             rowing.set(session, paddles);
             run({ kind: 'paddleBoat', left, right });
+        }
+
+        // The movement keys, each time they change, which push a minecart the player rides.
+        const keys = moveKeysOf(input.inputData);
+        if ((steering.get(session) ?? 0) !== keys) {
+            steering.set(session, keys);
+            run({
+                kind: 'holdMoveKeys',
+                forward: (keys & 1) !== 0,
+                backward: (keys & 2) !== 0,
+                left: (keys & 4) !== 0,
+                right: (keys & 8) !== 0
+            });
         }
 
         for (const [flag, action] of FLAG_ACTIONS) {
