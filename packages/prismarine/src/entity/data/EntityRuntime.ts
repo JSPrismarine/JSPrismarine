@@ -6924,13 +6924,29 @@ export class EntityRuntime implements EntityScene {
             return false;
         }
 
+        const previous = entity.body.inventory.container('inventory').get(index);
+        if (previous !== null) this.dropItems(entity.position, [previous]);
+        this.writeInventorySlot(entity, index, this.itemOf({ ...heldItem, count: 1 }) ?? null);
+        return true;
+    }
+
+    /**
+     * Writes one slot of an entity's `inventory` container, as an interaction or a mount's screen
+     * puts a saddle, armor or a chest's stack there or takes it out. Armor or a carpet becomes the
+     * equipment the slot's item is worn as. The slot's `minecraft:equippable` entry raises its
+     * `on_equip` event as an item goes into the empty slot and its `on_unequip` as the slot is
+     * emptied, which is how a horse's saddle makes it steerable.
+     *
+     * @param entity - The entity, such as a mount.
+     * @param index - The container slot.
+     * @param item - What goes there, or null to empty it. What it held before is the caller's.
+     */
+    public writeInventorySlot(entity: DataEntity, index: number, item: Item | null): void {
         const container = entity.body.inventory.container('inventory');
-        const previous = container.get(index);
+        const before = container.get(index);
         // An equipment slot that read this container slot stops reading it, even when it is empty,
         // so vacating that equipment slot below cannot take the stack this puts here.
         this.removeEquipmentProjectionAt(entity, index);
-        if (previous !== null) this.dropItems(entity.position, [previous]);
-        const item = this.itemOf({ ...heldItem, count: 1 });
         container.set(index, item);
         const declared = item?.getEquipmentSlot();
         const projectedSlot = declared === undefined ? undefined : mobEquipmentSlotOf(declared);
@@ -6939,7 +6955,20 @@ export class EntityRuntime implements EntityScene {
             this.vacateEquipment(entity, projectedSlot);
             entity.body.equipmentInventorySlots.set(projectedSlot, index);
         }
-        return true;
+
+        // An equippable slot keeps its item in the container slot of its place in the list.
+        const entry = equippableSlotsOf(entity.instance)[index];
+        const trigger =
+            before === null && item !== null
+                ? entry?.onEquip
+                : before !== null && item === null
+                  ? entry?.onUnequip
+                  : undefined;
+        if (trigger === undefined) return;
+        const target = parseEventTarget(trigger.target, (code, message) =>
+            this.report(`${entity.identifier}: ${code}: ${message}`)
+        );
+        entity.instance.raise(trigger.event, target, 'minecraft:equippable');
     }
 
     /**
@@ -7003,11 +7032,9 @@ export class EntityRuntime implements EntityScene {
                 );
             return;
         }
-        const container = entity.body.inventory.container('inventory');
-        const item = container.get(index);
+        const item = entity.body.inventory.container('inventory').get(index);
         if (item === null) return;
-        container.set(index, null);
-        this.removeEquipmentProjectionAt(entity, index);
+        this.writeInventorySlot(entity, index, null);
         this.dropItems(at, [item]);
     }
 

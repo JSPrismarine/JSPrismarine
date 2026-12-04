@@ -166,3 +166,42 @@ describe('ride-pig', { tags: ['real-data'] }, () => {
         await leaveAndWait(jsp, player);
     });
 });
+
+describe('ride-horse', { tags: ['real-data'] }, () => {
+    it("saddles a tamed horse through its saddle slot's on_equip, which lets the player steer it", async () => {
+        const { player, links } = await joinRecordingLinks('Horseman');
+        const feet = player.world.getPosition();
+        if (feet === undefined) throw new Error('the player has no position');
+        await jsp.command(`summon minecraft:horse ${feet.x + 1} ${Math.floor(feet.y - 1.62)} ${feet.z}`);
+        await jsp.until(
+            () => player.world.actorsOfType('minecraft:horse').length > 0,
+            'the player never saw the horse'
+        );
+        const horse = player.world.actorsOfType('minecraft:horse')[0]!;
+        const { runtime } = jsp.server.getWorldManager().getEntryWorld().dataEntities();
+        const mount = runtime.byId(Number(horse.runtimeId));
+        if (mount === undefined) throw new Error('the server holds no horse by that id');
+        // Grown and tamed, whatever its spawn rolled: a summoned horse may be a wild foal.
+        mount.instance.raise('minecraft:ageable_grow_up', 'self', 'test');
+        mount.instance.raise('minecraft:on_tame', 'self', 'test');
+        await jsp.until(() => mount.instance.hasComponent('minecraft:is_tamed'), 'the horse was never tamed');
+        await jsp.command('replaceitem entity Horseman slot.hotbar 0 minecraft:saddle 1');
+        await jsp.until(() => (player.world.inventory(0)[0]?.stackSize ?? 0) > 0, 'the saddle never reached the hand');
+
+        await interactWith(player, horse.runtimeId);
+        await jsp.until(() => (player.world.inventory(0)[0]?.stackSize ?? 0) === 0, 'the saddle never left the hand');
+        await jsp.until(
+            () => mount.instance.hasComponent('minecraft:is_saddled'),
+            'the saddle never made the horse saddled'
+        );
+        await interactWith(player, horse.runtimeId);
+        await jsp.until(
+            () => links.some((link) => link.targetA === horse.runtimeId),
+            'the player never sat on the horse'
+        );
+        const riderId = Number(player.client.getStartGame()?.runtimeEntityId ?? 0n);
+        expect(runtime.controllingPlayerOf(mount)).toBe(riderId);
+
+        await leaveAndWait(jsp, player);
+    });
+});
