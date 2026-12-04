@@ -19,7 +19,7 @@ import {
     resourceArgument,
     stringArgument
 } from '../argumentTypes';
-import type { CommandSource, DamageOrigin } from '../host';
+import type { CommandSource, DamageOrigin, EntityRef } from '../host';
 import type { CommandRegistry } from '../tree';
 import type { Context } from './support';
 import {
@@ -27,12 +27,14 @@ import {
     command,
     gameModeArgument,
     lit,
+    fail,
     report,
     resolvePosition,
     resolveRotation,
     select,
     selectOne,
     source,
+    SUCCESS,
     value
 } from './support';
 
@@ -43,6 +45,40 @@ const CHEATS = {
     permissionLevel: CommandPermissionLevel.GAME_DIRECTORS,
     requiresCheats: true
 } as const;
+
+/**
+ * `/ride <target> mount <vehicle>`, refusing in the order Java's `RideCommand.mount` checks: a
+ * target that already rides, a player as the vehicle, a vehicle that is the target or rides on it,
+ * and a vehicle in another dimension. The host mounts past the seat checks, as Java's forced
+ * `startRiding` does, and a vehicle that still takes nobody fails the command.
+ *
+ * @javaSource RideCommand.mount
+ */
+const mount = (current: CommandSource, rider: EntityRef, vehicle: EntityRef): number => {
+    const entities = current.host.entities;
+    const riding = entities.vehicleOf(rider);
+    if (riding !== undefined) fail(`${rider.name} is already riding ${riding.name}`);
+    if (vehicle.isPlayer) fail("Players can't be ridden");
+    for (let below: EntityRef | undefined = vehicle; below !== undefined; below = entities.vehicleOf(below))
+        if (below.id === rider.id) fail("Can't mount entity on itself or any of its passengers");
+    if (rider.dimension !== vehicle.dimension) fail("Can't mount entity in different dimension");
+    if (!entities.ride(rider, vehicle)) fail(`${rider.name} couldn't start riding ${vehicle.name}`);
+    current.sendFeedback(`${rider.name} started riding ${vehicle.name}`);
+    return SUCCESS;
+};
+
+/**
+ * `/ride <target> dismount`, which refuses a target that rides nothing.
+ *
+ * @javaSource RideCommand.dismount
+ */
+const dismount = (current: CommandSource, rider: EntityRef): number => {
+    const vehicle = current.host.entities.vehicleOf(rider);
+    if (vehicle === undefined) fail(`${rider.name} is not riding any vehicle`);
+    current.host.entities.ride(rider, undefined);
+    current.sendFeedback(`${rider.name} stopped riding ${vehicle.name}`);
+    return SUCCESS;
+};
 
 /** Reports a `/summon`, naming the failure when the host could not create the entity. */
 const reportSummon = (current: CommandSource, summoned: unknown): number => {
@@ -413,8 +449,7 @@ export const registerEntityCommands = (registry: CommandRegistry<CommandSource>)
                                 const current = source(context);
                                 const rider = selectOne(current, value(context, 'target'));
                                 const vehicle = selectOne(current, value(context, 'vehicle'));
-                                const mounted = current.host.entities.ride(rider, vehicle);
-                                return report(current, mounted ? 1 : 0, `${rider.name} is riding ${vehicle.name}`);
+                                return mount(current, rider, vehicle);
                             })
                         )
                     )
@@ -423,9 +458,7 @@ export const registerEntityCommands = (registry: CommandRegistry<CommandSource>)
                     lit('dismount').executes(
                         command((context) => {
                             const current = source(context);
-                            const rider = selectOne(current, value(context, 'target'));
-                            const dismounted = current.host.entities.ride(rider, undefined);
-                            return report(current, dismounted ? 1 : 0, `${rider.name} dismounted`);
+                            return dismount(current, selectOne(current, value(context, 'target')));
                         })
                     )
                 )

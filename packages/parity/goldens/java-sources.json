@@ -1062,6 +1062,8 @@
         "ResetProfession.create": "net/minecraft/world/entity/ai/behavior/ResetProfession.create()Lnet/minecraft/world/entity/ai/behavior/BehaviorControl;",
         "ResetRaidStatus.create": "net/minecraft/world/entity/ai/behavior/ResetRaidStatus.create()Lnet/minecraft/world/entity/ai/behavior/BehaviorControl;",
         "ResultSlot.onTake": "net/minecraft/world/inventory/ResultSlot.onTake(Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/item/ItemStack;)V",
+        "RideCommand.dismount": "net/minecraft/server/commands/RideCommand.dismount(Lnet/minecraft/commands/CommandSourceStack;Lnet/minecraft/world/entity/Entity;)I",
+        "RideCommand.mount": "net/minecraft/server/commands/RideCommand.mount(Lnet/minecraft/commands/CommandSourceStack;Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/entity/Entity;)I",
         "Rotation.getRotated": "net/minecraft/world/level/block/Rotation.getRotated(Lnet/minecraft/world/level/block/Rotation;)Lnet/minecraft/world/level/block/Rotation;",
         "Rotation.rotate(Lnet/minecraft/core/Direction;)Lnet/minecraft/core/Direction;": "net/minecraft/world/level/block/Rotation.rotate(Lnet/minecraft/core/Direction;)Lnet/minecraft/core/Direction;",
         "RotationSegment.convertToDirection": "net/minecraft/world/level/block/state/properties/RotationSegment.convertToDirection(I)Ljava/util/Optional;",
@@ -2426,6 +2428,12 @@
         "net/minecraft/server/commands/LootCommand.entityReplace(Ljava/util/Collection;IILjava/util/List;Lnet/minecraft/server/commands/CommandResponseTracker;)V": {
             "26.3": "sha256:a9a7674b33ddc57b53b79b56c2b9538bd73a51db681be5dd69978193ddaeccb3",
             "26.4-pre-1": "sha256:a9a7674b33ddc57b53b79b56c2b9538bd73a51db681be5dd69978193ddaeccb3"
+        },
+        "net/minecraft/server/commands/RideCommand.dismount(Lnet/minecraft/commands/CommandSourceStack;Lnet/minecraft/world/entity/Entity;)I": {
+            "26.3": "sha256:b27c8797a55548c35d4731de7fc307fb27a1b74136d754589980ed59f175589f"
+        },
+        "net/minecraft/server/commands/RideCommand.mount(Lnet/minecraft/commands/CommandSourceStack;Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/entity/Entity;)I": {
+            "26.3": "sha256:67e2c68d71fa4601a3705a9200cd20d73a7e029b72b116dfdd3cbfcd7c47143a"
         },
         "net/minecraft/server/level/ChunkMap.getPlayerViewDistance(Lnet/minecraft/server/level/ServerPlayer;)I": {
             "26.3": "sha256:a8047b495a87f3451d672bd94aa21cf42c6f367293fd7e69844f0f52e52865f9",

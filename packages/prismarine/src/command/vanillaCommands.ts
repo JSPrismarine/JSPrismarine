@@ -31,8 +31,7 @@ import { JAVA_STATISTICS } from './javaStatistics';
  */
 export const UNWIRED_COMMANDS: Readonly<Record<string, string>> = {
     attribute: "attribute modifiers; this server's `Attribute` holds one value and no modifier stack",
-    place: 'feature, jigsaw and structure placement outside the generator, which places them as it writes a chunk',
-    ride: 'entity riding outside the data-driven entity runtime'
+    place: 'feature, jigsaw and structure placement outside the generator, which places them as it writes a chunk'
 };
 
 /**

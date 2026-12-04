@@ -83,12 +83,12 @@ all six shapes is in [the commands package README](../../packages/commands/READM
 
 ## What you can actually type
 
-`@jsprismarine/commands` implements <!-- fact:commands.implemented -->64<!-- /fact --> commands, and this server registers <!-- fact:commands.registered -->61<!-- /fact --> of them:
+`@jsprismarine/commands` implements <!-- fact:commands.implemented -->64<!-- /fact --> commands, and this server registers <!-- fact:commands.registered -->62<!-- /fact --> of them:
 
 <!-- fact:commands.registered.list -->
 ```
-execute summon kill teleport damage effect enchant gamemode give clear xp tag setblock fill clone
-time weather gamerule difficulty setworldspawn spawnpoint locate particle playsound stopsound
+execute summon kill teleport damage effect enchant gamemode give clear xp ride tag setblock fill
+clone time weather gamerule difficulty setworldspawn spawnpoint locate particle playsound stopsound
 spreadplayers data item loot function return schedule scoreboard random say me tell tellraw title op
 deop kick list stop reload transfer tick help recipe testfor event testforblock testforblocks
 daylock titleraw tickingarea allowlist replaceitem camerashake fog playanimation
@@ -142,7 +142,7 @@ permission node says otherwise. `/op` and `/deop` sit higher still.
 
 ## What the server leaves out, and why
 
-The server deliberately leaves <!-- fact:commands.unwired -->3<!-- /fact --> commands unwired. The rule the project follows is worth stating plainly,
+The server deliberately leaves <!-- fact:commands.unwired -->2<!-- /fact --> commands unwired. The rule the project follows is worth stating plainly,
 because it decides what you see when you type one: an unwired command is **not registered at all**.
 Nothing parses it, no alias is registered for it, and it never reaches your client's command list.
 Type <!-- fact:commands.unwired.example -->`/attribute`<!-- /fact --> and you get `Unknown command. Type "/help" for help.` A
@@ -158,7 +158,6 @@ it, so the gap closes by deleting a row:
 | ------------ | ----------------------------------------------------------------------------------------------------- |
 | `/attribute` | attribute modifiers; this server's `Attribute` holds one value and no modifier stack                  |
 | `/place`     | feature, jigsaw and structure placement outside the generator, which places them as it writes a chunk |
-| `/ride`      | entity riding outside the data-driven entity runtime                                                  |
 <!-- /fact -->
 
 `vanillaCommands.test.ts` asserts that the registered set plus this table equals everything the

@@ -9,7 +9,14 @@ import type {
     LiteralArgumentBuilder,
     RequiredArgumentBuilder
 } from '@jsprismarine/brigadier';
-import { CommandSyntaxException, StringReader, argument, literal } from '@jsprismarine/brigadier';
+import {
+    CommandSyntaxException,
+    LiteralMessage,
+    SimpleCommandExceptionType,
+    StringReader,
+    argument,
+    literal
+} from '@jsprismarine/brigadier';
 
 import type { BedrockDescribedType, Coordinate, CoordinateTriple, ScoreHolderModel } from '../argumentTypes';
 import { enumArgument, stringArgument } from '../argumentTypes';
@@ -23,6 +30,15 @@ export const FAILED = 0;
 
 /** The command result a success with nothing to count reports. */
 export const SUCCESS = 1;
+
+/**
+ * Fails the command with exactly a message, as the exception types a Java command declares do,
+ * where {@link refuse} words the message as a failure to parse the line.
+ * @throws {CommandSyntaxException} Always.
+ */
+export const fail: (message: string) => never = (message) => {
+    throw new SimpleCommandExceptionType(new LiteralMessage(message)).create();
+};
 
 /**
  * Fails the command with a message, which the dispatcher reports as a failure, so

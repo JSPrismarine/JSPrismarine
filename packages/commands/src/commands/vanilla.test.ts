@@ -120,6 +120,67 @@ describe('the command set', () => {
 describe('the entity commands', () => {
     const pig = testEntity({ id: 'pig-1', type: 'minecraft:pig', name: 'Pig', isPlayer: false });
 
+    describe('/ride', () => {
+        const steve = testEntity({ id: 'steve', name: 'Steve' });
+        const alex = testEntity({ id: 'alex', name: 'Alex' });
+        const boat = testEntity({ id: 'boat', type: 'minecraft:boat', name: 'Oak Boat', isPlayer: false });
+        const nether = testEntity({ id: 'pig-2', name: 'Pig', isPlayer: false, dimension: 'minecraft:the_nether' });
+
+        /**
+         * Runs a `/ride` line over a host that keeps who rides what. The selectors name entities by
+         * their literal names; `rides` says what each rides before the line runs.
+         */
+        const ride = (line: string, rides: Record<string, EntityRef> = {}, mounts = true) => {
+            const everyone = [steve, alex, boat, pig, nether];
+            const feedback: string[] = [];
+            const vehicles = new Map(Object.entries(rides));
+            const byLiteral = (literal: string | undefined) =>
+                everyone.filter((entity) => entity.name.replaceAll(' ', '_') === literal || entity.id === literal);
+            run(
+                line,
+                {
+                    entities: {
+                        select: (selector) => byLiteral(selector.literal),
+                        vehicleOf: (entity) => vehicles.get(entity.id),
+                        ride: (rider, vehicle) => {
+                            if (vehicle === undefined) return vehicles.delete(rider.id);
+                            if (!mounts) return false;
+                            vehicles.set(rider.id, vehicle);
+                            return true;
+                        }
+                    }
+                },
+                { feedback }
+            );
+            return { feedback, vehicles };
+        };
+
+        it("mounts and dismounts with Java's feedback", () => {
+            const mounted = ride('ride Steve mount boat');
+            expect(mounted.feedback).toEqual(['Steve started riding Oak Boat']);
+            expect(mounted.vehicles.get('steve')).toBe(boat);
+
+            const dismounted = ride('ride Steve dismount', { steve: boat });
+            expect(dismounted.feedback).toEqual(['Steve stopped riding Oak Boat']);
+            expect(dismounted.vehicles.has('steve')).toBe(false);
+        });
+
+        it("refuses in the order Java's RideCommand checks, with its messages", () => {
+            expect(() => ride('ride Steve mount boat', { steve: pig })).toThrow('Steve is already riding Pig');
+            expect(() => ride('ride Steve mount Alex')).toThrow("Players can't be ridden");
+            expect(() => ride('ride Steve mount Steve', {}, true)).toThrow("Players can't be ridden");
+            expect(() => ride('ride pig-1 mount boat', { boat: pig })).toThrow(
+                "Can't mount entity on itself or any of its passengers"
+            );
+            expect(() => ride('ride pig-1 mount pig-1')).toThrow(
+                "Can't mount entity on itself or any of its passengers"
+            );
+            expect(() => ride('ride Steve mount pig-2')).toThrow("Can't mount entity in different dimension");
+            expect(() => ride('ride Steve mount boat', {}, false)).toThrow("Steve couldn't start riding Oak Boat");
+            expect(() => ride('ride Steve dismount')).toThrow('Steve is not riding any vehicle');
+        });
+    });
+
     describe('/damage', () => {
         const target = testEntity({ id: 'dragon-1' });
         const attacker = testEntity({ id: 'player-1' });
