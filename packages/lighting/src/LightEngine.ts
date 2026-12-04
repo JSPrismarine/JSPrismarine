@@ -32,6 +32,17 @@ export interface LightFlushResult extends LightQueueDepth {
     readonly processed: number;
 }
 
+/**
+ * The light sections of one chunk column whose levels changed since they were last taken, by
+ * layer: each a section y, the block y shifted right by 4.
+ */
+export interface LightSectionChanges {
+    readonly chunkX: number;
+    readonly chunkZ: number;
+    readonly sky: ReadonlySet<number>;
+    readonly block: ReadonlySet<number>;
+}
+
 /** The block light layer, which floods out of emitting blocks. */
 const BLOCK_LAYER = 0;
 /** The sky light layer, which floods down from the open sky. */
@@ -61,9 +72,10 @@ const OFFSET_Y = [0, 0, 0, 0, -1, 1] as const;
  * light layer that falls from the open sky, both kept current as blocks change and both advanced in
  * bounded steps so a tick cannot stall.
  *
- * These levels never reach a player. The Bedrock protocol has no light packet and neither
+ * These levels never reach a Bedrock player. The Bedrock protocol has no light packet and neither
  * `LevelChunkPacket` nor `SubChunkPacket` carries light arrays, so the connected client computes
- * and renders light itself from the block palette it already has. The server keeps its own copy for
+ * and renders light itself from the block palette it already has. A Java Edition client is sent
+ * them, in its chunks and again for each section {@link LightEngine.takeChangedSections} names. The server keeps its own copy for
  * the three rules that read it: mob spawning, crop growth, and daylight detectors. Where the two
  * models disagree, the player sees the client's answer and the server acts on this one.
  *
@@ -98,6 +110,16 @@ export class LightEngine {
         new LightQueue(this.queuedByColumn)
     ] as const;
     private readonly awaitingChunks = new Set<number>();
+    /** The sections whose levels changed since {@link LightEngine.takeChangedSections}, by column. */
+    private readonly changed = new Map<
+        number,
+        { readonly chunkX: number; readonly chunkZ: number; readonly sky: Set<number>; readonly block: Set<number> }
+    >();
+    /** The section {@link LightEngine.markChanged} recorded last, which it skips recording again. */
+    private lastMarkedLayer = -1;
+    private lastMarkedSection = 0;
+    private lastMarkedX = 0;
+    private lastMarkedZ = 0;
 
     public constructor(private readonly view: BlockLightView) {}
 
@@ -266,7 +288,56 @@ export class LightEngine {
      */
     public onChunkUnloaded(chunkX: number, chunkZ: number): void {
         this.columns.delete(columnKeyOf(chunkX, chunkZ));
+        this.changed.delete(columnKeyOf(chunkX, chunkZ));
+        this.lastMarkedLayer = -1;
         this.forgetLastColumn();
+    }
+
+    /**
+     * The sections whose light changed since the last call, which a client that keeps its own
+     * copy of the light, as a Java Edition client does, has to be sent again. A section counts
+     * when a stored level in it changed, or when a column's open sky moved through it. Taking
+     * them clears the record.
+     * @returns {LightSectionChanges[]} One entry for each column with a changed section.
+     */
+    public takeChangedSections(): LightSectionChanges[] {
+        const changes = [...this.changed.values()];
+        this.changed.clear();
+        this.lastMarkedLayer = -1;
+        return changes;
+    }
+
+    /** Records that a section's light changed, for {@link LightEngine.takeChangedSections}. */
+    private markChanged(layer: LightLayer, x: number, sectionY: number, z: number): void {
+        const chunkX = chunkOf(x);
+        const chunkZ = chunkOf(z);
+        // A flood writes one section many times in a row, and the record already holds it.
+        if (
+            layer === this.lastMarkedLayer &&
+            sectionY === this.lastMarkedSection &&
+            chunkX === this.lastMarkedX &&
+            chunkZ === this.lastMarkedZ
+        )
+            return;
+        this.lastMarkedLayer = layer;
+        this.lastMarkedSection = sectionY;
+        this.lastMarkedX = chunkX;
+        this.lastMarkedZ = chunkZ;
+        const key = columnKeyOf(chunkX, chunkZ);
+        let column = this.changed.get(key);
+        if (column === undefined) {
+            column = { chunkX, chunkZ, sky: new Set(), block: new Set() };
+            this.changed.set(key, column);
+        }
+        (layer === SKY_LAYER ? column.sky : column.block).add(sectionY);
+    }
+
+    /** Records the sky sections a column's open sky moved through, between its old and new height. */
+    private markSkyMoved(x: number, z: number, from: number, to: number): void {
+        const low = Math.min(from, to);
+        const high = Math.max(from, to);
+        for (let sectionY = low >> 4; sectionY <= (high - 1) >> 4; sectionY++)
+            this.markChanged(SKY_LAYER, x, sectionY, z);
     }
 
     /**
@@ -439,7 +510,9 @@ export class LightEngine {
             sections.set(sectionY, section);
         }
 
+        if (section.get(x & 15, y & 15, z & 15) === level) return;
         section.set(x & 15, y & 15, z & 15, level);
+        this.markChanged(layer, x, sectionY, z);
     }
 
     /** The level a block holds on its own: its emission for block light, nothing for sky light. */
@@ -603,12 +676,14 @@ export class LightEngine {
             // read 15 a moment ago, so every level they fed has to come down before the sky light
             // that reaches them through the new blocker can fill them in again.
             column.heightmap[index] = newHeight;
+            this.markSkyMoved(x, z, oldHeight, newHeight);
             for (let gapY = oldHeight; gapY < newHeight; gapY++) {
                 this.write(SKY_LAYER, column, x, gapY, z, 0);
                 this.decreaseQueues[SKY_LAYER].push(x, gapY, z, MAX_LIGHT_LEVEL);
             }
         } else if (newHeight < oldHeight) {
             column.heightmap[index] = newHeight;
+            this.markSkyMoved(x, z, oldHeight, newHeight);
         } else if (y < oldHeight) {
             const previous = this.read(SKY_LAYER, column, x, y, z);
             this.write(SKY_LAYER, column, x, y, z, 0);

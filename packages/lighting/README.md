@@ -29,7 +29,9 @@ computes and renders light itself from the block palette it already has. When th
 Bedrock client disagree, the player sees the client's answer and the server acts on this one.
 
 A Java Edition client sees exactly this light. Java ships both arrays in its chunk packet, so the
-server sends a joining Java player the light this engine holds for each chunk it is shown.
+server sends a joining Java player the light this engine holds for each chunk it is shown. The
+engine also records each section whose light changed, which `takeChangedSections` hands over, and
+the server sends those sections to the Java players holding the chunk once a tick.
 
 The server also keeps it because three rules read it:
 
