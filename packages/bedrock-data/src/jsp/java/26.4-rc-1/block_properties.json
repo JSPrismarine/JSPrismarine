@@ -28551,7 +28551,7 @@
             "hardness": 0.5,
             "lightEmission": 0,
             "lightDampening": 0,
-            "mapColor": "color_light_blue",
+            "mapColor": "ice",
             "soundType": "minecraft:icicle",
             "pushReaction": "popped",
             "instrument": "chime",

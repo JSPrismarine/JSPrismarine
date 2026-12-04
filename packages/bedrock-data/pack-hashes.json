@@ -96,10 +96,10 @@
             "server.jar": "d052f14d7a173734fba553711e5b570162e2f2a313267ee31a21b975a679be64"
         }
     },
-    "java-server/26.4-pre-1": {
-        "version": "26.4-pre-1",
+    "java-server/26.4-rc-1": {
+        "version": "26.4-rc-1",
         "entries": {
-            "server.jar": "e82d51679154e4e5ea5e26a0bde7a44156f3329d3f08cae2e2d595f955a4715f"
+            "server.jar": "3cff384938333e76ad06c2d33ba15f9a9addf6e284b9ab40d9879037f4e10a1b"
         }
     },
     "vanilla-mcdoc": {
