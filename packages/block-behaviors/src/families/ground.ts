@@ -22,7 +22,7 @@ import {
 } from '../rules/dripstone';
 import { FALL_DELAY, fallOneStep, isFallingBlock, scheduleFall } from '../rules/gravity';
 import { hasSilkTouch } from '../rules/heldItem';
-import { fluidAt } from '../rules/fluid';
+import { fluidOfBlockAt } from '../rules/fluid';
 import { dampensLightMoreThan } from '../rules/light';
 import { placementLookingVertical } from '../rules/placement';
 import { snowLayerSurvives } from '../rules/precipitation';
@@ -165,29 +165,32 @@ const OPAQUE_DAMPENING = 15;
 const nextInt = (world: WorldActions, bound: number): number => Math.floor(world.random() * bound);
 
 /**
- * Java's `SpreadingSnowyBlock.canStayAlive`: grass lives under a single snow layer or anything
- * light passes through, and dies under an opaque block or a water source.
+ * Java's `SpreadingSnowyBlock.canStayAlive`, or with `spreading` its `canPropagate`: grass lives
+ * under a single snow layer or anything light passes through, and dies under an opaque block or a
+ * water source; it spreads only onto a block it could live on with no water above.
+ *
+ * Java reads the block above once for each check. This reads it, and its liquid layer, at most
+ * once for both, because a lawn's random ticks make these the most frequent block reads an idle
+ * world has. The opacity test also runs before the water source test, the reverse of Java's
+ * order: both are reads that can only answer no, so the order changes no outcome, and dirt or
+ * grass above a block, which is what most spread attempts find, then needs no liquid read.
  *
  * @javaSource SpreadingSnowyBlock.canStayAlive
- */
-const canBeGrass = (world: WorldActions, at: BlockPosition): boolean => {
-    const abovePosition = offset(at, 'up');
-    const above = world.getBlock(abovePosition);
-    if (above === undefined) return true;
-    if (bareName(above.identifier) === 'snow_layer' && stateNumber(above, 'height') === 0) return true;
-    // A waterlogged block's water counts, which Bedrock keeps in the position's liquid layer.
-    const fluid = fluidAt(world, abovePosition);
-    if (fluid?.kind === 'water' && fluid.source) return false;
-    return !dampensLightMoreThan(world, above, OPAQUE_DAMPENING - 1);
-};
-
-/**
- * Java's `SpreadingSnowyBlock.canPropagate`: grass could live there, and no water is above it.
- *
  * @javaSource SpreadingSnowyBlock.canPropagate
  */
-const canPropagate = (world: WorldActions, at: BlockPosition): boolean =>
-    canBeGrass(world, at) && fluidAt(world, offset(at, 'up'))?.kind !== 'water';
+const grassFits = (world: WorldActions, at: BlockPosition, spreading: boolean): boolean => {
+    const abovePosition = offset(at, 'up');
+    const above = world.getBlock(abovePosition);
+    // Grass lives under an unloaded block and under a single snow layer whatever they hold.
+    const covered =
+        above !== undefined && !(bareName(above.identifier) === 'snow_layer' && stateNumber(above, 'height') === 0);
+    if (covered && dampensLightMoreThan(world, above, OPAQUE_DAMPENING - 1)) return false;
+    if (!covered && !spreading) return true;
+    // A waterlogged block's water counts, which Bedrock keeps in the position's liquid layer.
+    const fluid = fluidOfBlockAt(world, above, abovePosition);
+    if (covered && fluid?.kind === 'water' && fluid.source) return false;
+    return !spreading || fluid?.kind !== 'water';
+};
 
 /**
  * Whether pale hanging moss holds: under more moss or a block whose underside it attaches to.
@@ -298,7 +301,7 @@ export const soilFamily = defineFamily(
             }
 
             if (name !== 'grass_block' && name !== 'mycelium') return;
-            if (!canBeGrass(world, event.block.position)) {
+            if (!grassFits(world, event.block.position, false)) {
                 world.setBlock(event.block.position, sibling(event.block.identifier, 'dirt'));
                 return;
             }
@@ -314,7 +317,7 @@ export const soilFamily = defineFamily(
                 };
                 const block = world.getBlock(target);
                 if (block === undefined || bareName(block.identifier) !== 'dirt') continue;
-                if (!canPropagate(world, target)) continue;
+                if (!grassFits(world, target, true)) continue;
                 world.setBlock(target, event.block.identifier);
             }
         },

@@ -121,7 +121,20 @@ export const liquidStateOf = (block: Pick<HookBlock, 'identifier' | 'states'> | 
  * @javaSee BlockBehaviour$BlockStateBase.getFluidState
  */
 export const fluidAt = (world: WorldActions, at: BlockPosition): LiquidState | undefined =>
-    liquidStateOf(world.getBlock(at)) ?? liquidStateOf(world.getLiquid?.(at));
+    fluidOfBlockAt(world, world.getBlock(at), at);
+
+/**
+ * {@link fluidAt} for a caller that has already read the block at the position, so the block is
+ * not read a second time.
+ *
+ * @param block - What `world.getBlock(at)` returned.
+ * @javaSee BlockBehaviour$BlockStateBase.getFluidState
+ */
+export const fluidOfBlockAt = (
+    world: WorldActions,
+    block: HookBlock | undefined,
+    at: BlockPosition
+): LiquidState | undefined => liquidStateOf(block) ?? liquidStateOf(world.getLiquid?.(at));
 
 /**
  * Whether a position holds water that lava reacts to: a water block, or a waterlogged block's
