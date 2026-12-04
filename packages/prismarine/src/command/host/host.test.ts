@@ -686,8 +686,21 @@ describe('the server command host', () => {
             expect(fixture.blockEntityAt(10, 0, 10)?.getString('CustomName', '')).toBe('loot');
         });
 
-        it('refuses a region bigger than the block-modification limit', async () => {
-            await expect(fixture.run('fill 0 0 0 100 100 100 minecraft:stone')).rejects.toThrow('32768');
+        it('refuses a region bigger than the block-modification limit with the limit and the size asked for', async () => {
+            // 101 * 101 * 101 blocks, against a limit of 32768.
+            await expect(fixture.run('fill 0 0 0 100 100 100 minecraft:stone')).rejects.toSatisfy(
+                (error: unknown) =>
+                    error instanceof CommandSyntaxException &&
+                    error.message.includes('32768') &&
+                    error.message.includes('1030301') &&
+                    !error.message.includes('This server has no')
+            );
+            await expect(fixture.run('clone 0 0 0 100 100 100 0 200 0')).rejects.toSatisfy(
+                (error: unknown) =>
+                    error instanceof CommandSyntaxException &&
+                    error.message.includes('32768') &&
+                    error.message.includes('1030301')
+            );
         });
     });
 

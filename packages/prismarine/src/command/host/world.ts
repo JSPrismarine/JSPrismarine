@@ -43,6 +43,7 @@ import {
     dimensionInLevelOf,
     loadedDimensions,
     playersOf,
+    refuse,
     resolveTarget,
     sessionsOf,
     unsupported,
@@ -113,6 +114,22 @@ const regionOf = (from: HostVector, to: HostVector) => {
 
 const regionSize = (region: ReturnType<typeof regionOf>): number =>
     (region.maxX - region.minX + 1) * (region.maxY - region.minY + 1) * (region.maxZ - region.minZ + 1);
+
+/**
+ * Refuses a region bigger than {@link MAX_BLOCK_MODIFICATIONS}.
+ *
+ * The sentence is Java's `commands.fill.toobig` and `commands.clone.toobig`, which
+ * name the limit and the size asked for.
+ *
+ * @param region - The region `/fill` or `/clone` would touch.
+ * @throws {CommandSyntaxException} When the region holds more blocks than one command may touch.
+ */
+const refuseTooManyBlocks = (region: ReturnType<typeof regionOf>): void => {
+    const size = regionSize(region);
+    if (size > MAX_BLOCK_MODIFICATIONS) {
+        refuse(`Too many blocks in the specified area (maximum ${MAX_BLOCK_MODIFICATIONS}, specified ${size})`);
+    }
+};
 
 /** Whether a position sits on the shell of a region, which is what `hollow` and `outline` keep. */
 const onShell = (region: ReturnType<typeof regionOf>, x: number, y: number, z: number): boolean =>
@@ -303,9 +320,7 @@ export const worldCommandHost = (
         fill: (dimension, from, to, block, mode, filter) => {
             const world = worldIn(dimension);
             const region = regionOf(from, to);
-            if (regionSize(region) > MAX_BLOCK_MODIFICATIONS) {
-                unsupported(`a region bigger than ${MAX_BLOCK_MODIFICATIONS} blocks, which this`);
-            }
+            refuseTooManyBlocks(region);
 
             let changed = 0;
             for (let x = region.minX; x <= region.maxX; x += 1) {
@@ -332,9 +347,7 @@ export const worldCommandHost = (
         clone: (dimension, begin, end, destination, maskMode, mode, filter) => {
             const world = worldIn(dimension);
             const region = regionOf(begin, end);
-            if (regionSize(region) > MAX_BLOCK_MODIFICATIONS) {
-                unsupported(`a region bigger than ${MAX_BLOCK_MODIFICATIONS} blocks, which this`);
-            }
+            refuseTooManyBlocks(region);
 
             const offset = blockPositionOf(destination);
             const shift = {
