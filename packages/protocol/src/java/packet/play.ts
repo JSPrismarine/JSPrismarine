@@ -507,6 +507,18 @@ export const PaddleBoat = defineJavaPacket('Paddle Boat', 'play/serverbound/padd
 });
 
 /**
+ * `Open Horse Screen` (clientbound): opens the inventory screen of the mount an entity id names,
+ * with `inventoryColumns` columns of chest slots, three rows each. Its slots follow in
+ * `Set Container Content`.
+ * @javaSource ClientboundMountScreenOpenPacket.write
+ */
+export const MountScreenOpen = defineJavaPacket('Open Horse Screen', 'play/clientbound/mount_screen_open', {
+    window: varInt,
+    inventoryColumns: varInt,
+    entityId: int
+});
+
+/**
  * `Remove Entities` (clientbound): entities leaving view.
  * @javaSource ClientboundRemoveEntitiesPacket.STREAM_CODEC
  */
