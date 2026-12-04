@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { bindFamily, heldItem, silkTouchTool } from '../harness';
 import { AIR } from '../identifiers';
@@ -312,6 +312,39 @@ describe('soilFamily: grass', () => {
         spreading.dimension.queueRandom(...[0, 1, 2, 3].flatMap(() => attempt(1, 0, 0)));
         spreading.randomTick(origin);
         expect(spreading.dimension.identifierAt(target)).toBe('minecraft:dirt');
+    });
+
+    it('reads the block above each checked block once, and no liquid under an opaque one', () => {
+        // A flat world's lawn: grass over two layers of dirt over bedrock, open to the sky.
+        const harness = bindFamily(soilFamily, 'minecraft:grass_block');
+        for (let x = -1; x <= 1; x += 1) {
+            for (let z = -1; z <= 1; z += 1) {
+                harness.dimension.set({ x, y: origin.y, z }, 'minecraft:grass_block');
+                harness.dimension.set({ x, y: origin.y - 1, z }, 'minecraft:dirt');
+                harness.dimension.set({ x, y: origin.y - 2, z }, 'minecraft:dirt');
+                harness.dimension.set({ x, y: origin.y - 3, z }, 'minecraft:bedrock');
+            }
+        }
+        harness.dimension.setLight({ ...origin, y: origin.y + 1 }, 15);
+        // Two attempts land on dirt under more soil, one on bedrock and one in the air.
+        harness.dimension.queueRandom(
+            ...attempt(1, -1, 0),
+            ...attempt(0, -2, 1),
+            ...attempt(-1, -3, 0),
+            ...attempt(0, 1, 0)
+        );
+        const blockReads = vi.spyOn(harness.dimension, 'getBlock');
+        const liquidReads = vi.spyOn(harness.dimension, 'getLiquid');
+
+        harness.randomTick(origin);
+
+        // The block above the grass, the four attempts, and the block above each dirt target.
+        expect(blockReads).toHaveBeenCalledTimes(1 + 4 + 2);
+        // Only the open air above the grass is asked for water; soil above dirt is opaque.
+        expect(liquidReads).toHaveBeenCalledTimes(1);
+        expect(harness.dimension.identifierAt(origin)).toBe('minecraft:grass_block');
+        expect(harness.dimension.identifierAt({ x: 1, y: origin.y - 1, z: 0 })).toBe('minecraft:dirt');
+        expect(harness.dimension.identifierAt({ x: 0, y: origin.y - 2, z: 1 })).toBe('minecraft:dirt');
     });
 
     it('dies under an opaque block and a water source, and lives under a single snow layer', () => {
