@@ -44,6 +44,8 @@ export interface InputTick {
     readonly handledTeleport?: boolean;
     /** The block actions of this tick, such as the start of a break, in the order they happened. */
     readonly blockActions?: readonly PlayerBlockAction[];
+    /** The inputs the player holds down beside its walk, such as a boat's paddles. */
+    readonly held?: readonly PlayerAuthInputData[];
 }
 
 /**
@@ -56,14 +58,14 @@ export interface InputTick {
  * by the yaw the input reports: a bot that looked away after walking reports a sideways step.
  * The delta is the walk plus the standing fall the ground cancels, and `VerticalCollision` is
  * that ground, which the server reads as standing on it. Block actions set `PerformBlockActions`,
- * the flag a server reads them under.
+ * the flag a server reads them under, and the held inputs add their own flags.
  * @param pose - Where the player is at the end of the tick.
  * @param input - The tick, and what else happened in it.
  * @returns The packet, ready to send.
  */
 export const playerAuthInput = (
     pose: InputPose,
-    { tick, walk, handledTeleport = false, blockActions = [] }: InputTick
+    { tick, walk, handledTeleport = false, blockActions = [], held = [] }: InputTick
 ) => {
     const yaw = pose.yaw * DEGREES;
     const pitch = pose.pitch * DEGREES;
@@ -85,6 +87,7 @@ export const playerAuthInput = (
     if (moveVector.x < -KEY_DEAD_ZONE) inputData.add(PlayerAuthInputData.RIGHT);
     if (handledTeleport) inputData.add(PlayerAuthInputData.HANDLED_TELEPORT);
     if (blockActions.length > 0) inputData.add(PlayerAuthInputData.PERFORM_BLOCK_ACTIONS);
+    for (const input of held) inputData.add(input);
 
     return new PlayerAuthInputPacket({
         pitch: pose.pitch,

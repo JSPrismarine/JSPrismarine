@@ -12,6 +12,7 @@
  * ```
  */
 import { ClientErrors } from '@jsprismarine/errors/client';
+import type { PlayerAuthInputData } from '@jsprismarine/protocol/bedrock/wire/structures/PlayerAuthInput';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import process from 'node:process';
@@ -92,6 +93,8 @@ const world = new ClientWorld(client);
 
 let inputTick = 0n;
 let teleportsHandled = 0;
+/** The inputs the player holds down, which every input carries until a scenario lets go. */
+let held: readonly PlayerAuthInputData[] = [];
 
 /** One `PlayerAuthInput` from where the client stands, saying it handled any teleport since the last. */
 const input = async (): Promise<void> => {
@@ -102,7 +105,9 @@ const input = async (): Promise<void> => {
     inputTick += 1n;
     await client
         .getSession()
-        .send(playerAuthInput({ position: at, pitch: 0, yaw: 0, headYaw: 0 }, { tick: inputTick, handledTeleport }));
+        .send(
+            playerAuthInput({ position: at, pitch: 0, yaw: 0, headYaw: 0 }, { tick: inputTick, handledTeleport, held })
+        );
 };
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -120,6 +125,9 @@ const driver: ExchangeDriver = {
     name: NAME,
     command,
     wait,
+    hold: (inputs) => {
+        held = inputs;
+    },
     until: async (condition, what) => {
         for (let tick = 0; !condition(); tick++) {
             if (tick > UNTIL_TICKS) throw new ClientErrors.ExchangeNeverHappened({ what, ticks: String(UNTIL_TICKS) });
