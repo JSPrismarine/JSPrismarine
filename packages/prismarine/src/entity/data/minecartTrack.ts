@@ -160,6 +160,11 @@ export interface TrackCart {
      * container cart's `AbstractMinecartContainer.applyNaturalSlowdown`.
      */
     readonly slowdown: number;
+    /**
+     * Which way a player sitting in front of the cart presses to go, across the ground and at most
+     * one long: `ServerPlayer.getLastClientMoveIntent`. Absent for a cart no player rides.
+     */
+    readonly riderInput?: { readonly x: number; readonly z: number };
 }
 
 const floorOf = (position: EntityPosition): EntityPosition => ({
@@ -203,6 +208,15 @@ export const railPoint = (position: EntityPosition, host: Pick<TrackHost, 'block
 const horizontal = (velocity: EntityPosition): number => Math.hypot(velocity.x, velocity.z);
 const clamp = (value: number, limit: number): number => Math.min(limit, Math.max(-limit, value));
 
+/**
+ * How much of a player rider's input a cart nearly at rest takes each tick, and the squared speed
+ * across the ground below which it takes any.
+ *
+ * @javaSee OldMinecartBehavior.moveAlongTrack
+ */
+const RIDER_PUSH = 0.001;
+const RIDER_PUSH_BELOW_SQUARED = 0.01;
+
 /** `OldMinecartBehavior.getMaxSpeed`. */
 const maxSpeedOf = (cart: TrackCart): number => (cart.inWater ? WATER_MAX_SPEED : MAX_SPEED);
 
@@ -210,8 +224,8 @@ const maxSpeedOf = (cart: TrackCart): number => (cart.inWater ? WATER_MAX_SPEED 
  * `OldMinecartBehavior.moveAlongTrack`: one tick of a cart on the rail at `rail`. The step
  * rewrites the cart's position and velocity.
  *
- * A player rider's input, which Java adds to a cart nearly at rest, is the client's to send and
- * does not reach this step.
+ * A player in front pressing a key pushes a cart nearly at rest a little the way it presses, and
+ * a push starts the cart even on an unpowered powered rail, which would otherwise brake it.
  */
 export const moveAlongTrack = (cart: TrackCart, rail: EntityPosition, block: TrackBlock, host: TrackHost): void => {
     const shape = railShapeOf(block);
@@ -256,7 +270,17 @@ export const moveAlongTrack = (cart: TrackCart, rail: EntityPosition, block: Tra
     }
     const speed = Math.min(TRACK_SPEED_LIMIT, horizontal(velocity));
     velocity = { x: (speed * ex) / length, y: velocity.y, z: (speed * ez) / length };
-    if (braking)
+    let brakes = braking;
+    const input = cart.riderInput;
+    if (
+        input !== undefined &&
+        input.x * input.x + input.z * input.z > 0 &&
+        velocity.x * velocity.x + velocity.z * velocity.z < RIDER_PUSH_BELOW_SQUARED
+    ) {
+        velocity = { x: velocity.x + input.x * RIDER_PUSH, y: velocity.y, z: velocity.z + input.z * RIDER_PUSH };
+        brakes = false;
+    }
+    if (brakes)
         velocity =
             horizontal(velocity) < BRAKE_STOP_SPEED
                 ? { x: 0, y: 0, z: 0 }

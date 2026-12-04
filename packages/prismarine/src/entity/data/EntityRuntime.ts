@@ -317,6 +317,8 @@ import { changeVillagerProfession, villagerProfessionOf } from './villagerProfes
 import { PADDLE_LEFT, PADDLE_RIGHT, RideIndex } from './riding';
 import { clickRefusal, rideableOf, riderSeatOf, sameSeat, seatRefusal } from './boarding';
 import { TouchBoarding } from './touchBoarding';
+import type { GroundVector, MoveKeys } from './riderInput';
+import { moveIntentOf } from './riderInput';
 import { dismountLocation } from './dismount';
 import type { EntityScene, LastDamage, SpawnOptions } from './scene';
 import {
@@ -1093,6 +1095,8 @@ export class EntityRuntime implements EntityScene {
         },
         ejectRiders: (entity) => this.ejectRiders(entity.body)
     };
+    /** The movement keys each player last said it holds, which a minecart it rides in front of reads. */
+    private readonly moveKeys = new Map<number, MoveKeys>();
     /** The boats and minecarts that seat the mobs they touch, and who may board again when. */
     private readonly touchBoarding = new TouchBoarding({
         gameTime: () => this.world.level.gameTime(),
@@ -5833,6 +5837,30 @@ export class EntityRuntime implements EntityScene {
     }
 
     /**
+     * Records the movement keys a player holds, as Java's `ServerPlayer.setLastClientInput` keeps
+     * them, for the minecart the player rides in front of to read.
+     *
+     * @javaSee ServerPlayer.setLastClientInput
+     */
+    public setMoveKeys(playerId: number, keys: MoveKeys): void {
+        if (keys.forward || keys.backward || keys.left || keys.right) this.moveKeys.set(playerId, keys);
+        else this.moveKeys.delete(playerId);
+    }
+
+    /**
+     * Which way the player sitting in front of a vehicle presses to go, Java's
+     * `getLastClientMoveIntent` of a cart's first passenger, or undefined when no player sits there.
+     */
+    private riderInputOf(vehicle: DataEntity): GroundVector | undefined {
+        const [first] = this.rides.ridersOf(vehicle.id);
+        const keys = first === undefined ? undefined : this.moveKeys.get(first);
+        if (first === undefined || keys === undefined) return undefined;
+        const rider = this.store.get(first);
+        const yaw = rider?.body.yaw ?? this.playerForCurrentContext(first)?.yaw ?? 0;
+        return moveIntentOf(keys, yaw);
+    }
+
+    /**
      * Sets which of its boat's paddles a player rows with, which every player watching the boat
      * sees turn, as Java's `AbstractBoat.setPaddleState` does for the boat's controller.
      *
@@ -9313,6 +9341,7 @@ export class EntityRuntime implements EntityScene {
             velocity: body.velocity,
             ridden,
             inWater: body.conditions.has('in_water'),
+            riderInput: this.riderInputOf(entity),
             slowdown: cartSlowdown(
                 ridden,
                 capacity > 0

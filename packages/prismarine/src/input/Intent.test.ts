@@ -27,6 +27,7 @@ describe('input/Intent', () => {
             'emote',
             'finishCredits',
             'holdButtons',
+            'holdMoveKeys',
             'interactEntity',
             'jump',
             'leaveBed',

@@ -283,6 +283,16 @@ export interface IntentPayloads {
     /** The player rows its boat with the left paddle, the right one, both or neither. */
     readonly paddleBoat: { readonly left: boolean; readonly right: boolean };
     /**
+     * The movement keys the player holds, each time they change, which push a minecart the player
+     * sits in front of.
+     */
+    readonly holdMoveKeys: {
+        readonly forward: boolean;
+        readonly backward: boolean;
+        readonly left: boolean;
+        readonly right: boolean;
+    };
+    /**
      * The player let go of the item it was using: `release` for a bow's arrow leaving or a meal
      * cut short, `consume` for a client saying the use ran its course.
      */
@@ -551,6 +561,8 @@ export const Intents = {
     moveVehicle: { lane: 'input' },
     // Writes the boat's paddles, which the players that see it watch turn.
     paddleBoat: { lane: 'input' },
+    // Records the keys, which the player's minecart reads on its next tick.
+    holdMoveKeys: { lane: 'input' },
     // Ends a draw, which looses an arrow into the world.
     releaseItem: { lane: 'input' },
     // The screens' requests read the block they name; none of them is stored yet.

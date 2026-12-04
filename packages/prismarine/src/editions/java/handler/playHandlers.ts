@@ -460,8 +460,8 @@ export const PLAY_HANDLERS: readonly JavaPacketHandler[] = [
                 return undefined;
         }
     }),
-    // The held keys, each time they change: the jump and sneak buttons scripts hear of, and the
-    // sneak itself, which a Java client says only here.
+    // The held keys, each time they change: the jump and sneak buttons scripts hear of, the sneak
+    // itself, which a Java client says only here, and the movement keys a minecart reads.
     javaHandler(PlayerInput, ({ flags }, context) => {
         const { session, world } = inWorld(context, PlayerInput);
         const sneak = (flags & PlayerInputFlag.Shift) !== 0;
@@ -470,6 +470,15 @@ export const PLAY_HANDLERS: readonly JavaPacketHandler[] = [
             world.players.intent(session, { kind: 'holdButtons', jump: (flags & PlayerInputFlag.Jump) !== 0, sneak })
         );
         connection.queue(world.players.intent(session, { kind: 'setSneaking', sneaking: sneak }));
+        connection.queue(
+            world.players.intent(session, {
+                kind: 'holdMoveKeys',
+                forward: (flags & PlayerInputFlag.Forward) !== 0,
+                backward: (flags & PlayerInputFlag.Backward) !== 0,
+                left: (flags & PlayerInputFlag.Left) !== 0,
+                right: (flags & PlayerInputFlag.Right) !== 0
+            })
+        );
     }),
     // Where the client moved the vehicle its player steers; the handler checks that it steers it.
     intentHandler(MoveVehicleServerbound, ({ x, y, z, yaw, pitch, onGround }) => ({
