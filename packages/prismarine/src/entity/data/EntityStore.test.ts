@@ -245,6 +245,28 @@ describe('the entity store', () => {
         }
     );
 
+    it("logs a component's state as the frozen values it held and holds, without copying either", () => {
+        const { runtime } = fixture();
+        const entity = spawnLogged(runtime);
+        const states = entity.instance.componentState;
+        const stateOf = (): unknown =>
+            [...states.entries()].find(([component]) => component === 'minecraft:breathable')?.[1];
+        const held = stateOf();
+        beginMeasuredTick(runtime.store);
+
+        states.write('minecraft:breathable', { remaining: 2, untilHurt: 1 });
+        const entries = runtime.store.sealTick()?.entries ?? [];
+
+        // A mob's timers change every tick, so the log keeps the values the state froze rather
+        // than copying both on each write.
+        expect(entries).toHaveLength(1);
+        const [entry] = entries;
+        if (entry?.kind !== 'field' || entry.field !== 'entity') throw new Error('expected an entity field entry');
+        expect(entry.before).toBe(held);
+        expect(entry.after).toBe(stateOf());
+        expect(entry.after).toEqual({ remaining: 2, untilHurt: 1 });
+    });
+
     it.each(SLOT_WRITES)(
         'logs a write to $name as an inventory-slot entry, and undoes it exactly',
         ({ container, slot, write }) => {

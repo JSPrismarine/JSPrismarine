@@ -178,7 +178,8 @@ const deepFreeze = <T extends ComponentStateData>(value: T): T => {
 /**
  * One write to a component's state, as the host observes it.
  *
- * `null` means "no state", so writing `before` back undoes the write exactly.
+ * `null` means "no state", so writing `before` back undoes the write exactly. Both values are
+ * frozen all the way down, so a host may keep them without copying.
  */
 export interface ComponentStateWrite {
     /** The component whose state changed. */
