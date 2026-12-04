@@ -68,6 +68,7 @@ import { DimensionTravel } from '../../world/portal/DimensionTravel';
 import type { World } from '../../world/World';
 import type WorldManager from '../../world/WorldManager';
 import { inertEntityRuntime, testContent } from '../../testing/entityServer';
+import { entityFixture, TestEntityWorld } from '../../entity/data/testing';
 import type { DataEntity, MobBody } from '../../entity/data/DataEntity';
 import { Attributes as StoreAttributes } from '@jsprismarine/entities/attributes';
 import type { AttributeWrite } from '@jsprismarine/entities/attributes';
@@ -858,36 +859,39 @@ describe('the server command host', () => {
         });
 
         it('mounts and dismounts through the entity runtime, forced as Java forces /ride', async () => {
-            const rides = new Map<number, number>();
-            const board = vi.fn<EntityRuntime['board']>((rider, vehicle) => {
-                rides.set(rider, vehicle);
-                return true;
-            });
-            const leaveVehicle = vi.fn<EntityRuntime['leaveVehicle']>((rider) => rides.delete(rider));
-            const dataEntities = vi.spyOn(fixture.world, 'dataEntities').mockReturnValue(
-                stub<LiveEntityRuntime>({
-                    runtime: stub<EntityRuntime>({
-                        board,
-                        leaveVehicle,
-                        vehicleIdOf: (rider: number) => rides.get(rider)
-                    })
-                })
+            // A real runtime holding a pig and a boat with seats. The command resolves the store
+            // actors below by these ids and the host forwards to this runtime.
+            const entities = entityFixture(
+                new TestEntityWorld(),
+                {},
+                {
+                    'minecraft:pig': { components: { 'minecraft:health': { value: 10, max: 10 } } },
+                    'minecraft:boat': {
+                        components: {
+                            'minecraft:rideable': { seat_count: 1, seats: { position: [0, -0.2, 0] } }
+                        }
+                    }
+                }
             );
-            const pig = mobAt(fixture, 1n, 'minecraft:pig', new Vector3(0, 64, 0));
-            const boat = mobAt(fixture, 2n, 'minecraft:boat', new Vector3(1, 64, 0), false);
-            // Both in the fixture's one world, which answers the runtime above.
-            for (const { actor } of [pig, boat])
-                Object.defineProperty(actor, 'getWorld', { value: () => fixture.world });
+            const riderEntity = entities.runtime.spawn('minecraft:pig', { x: 0, y: 64, z: 0 });
+            const boatEntity = entities.runtime.spawn('minecraft:boat', { x: 1, y: 64, z: 0 });
+            if (riderEntity === undefined || boatEntity === undefined) throw new Error('the fixture spawned nothing');
+            const pig = mobAt(fixture, BigInt(riderEntity.id), 'minecraft:pig', new Vector3(0, 64, 0));
+            const boat = mobAt(fixture, BigInt(boatEntity.id), 'minecraft:boat', new Vector3(1, 64, 0), false);
+            // Both in one world, which answers the runtime above.
+            const world: World = Object.assign(Object.create(fixture.world), {
+                dataEntities: () => stub<LiveEntityRuntime>({ runtime: entities.runtime })
+            });
+            for (const { actor } of [pig, boat]) Object.defineProperty(actor, 'getWorld', { value: () => world });
 
             await expect(fixture.run('ride @e[type=pig] mount @e[type=boat]')).resolves.toBe(1);
-            expect(board).toHaveBeenCalledWith(1, 2, true);
+            expect(entities.runtime.vehicleIdOf(riderEntity.id)).toBe(boatEntity.id);
             await expect(fixture.run('ride @e[type=pig] mount @e[type=boat]')).rejects.toThrow(
                 'pig is already riding boat'
             );
             await expect(fixture.run('ride @e[type=pig] dismount')).resolves.toBe(1);
-            expect(leaveVehicle).toHaveBeenCalledWith(1);
+            expect(entities.runtime.vehicleIdOf(riderEntity.id)).toBeUndefined();
             await expect(fixture.run('ride @e[type=pig] dismount')).rejects.toThrow('pig is not riding any vehicle');
-            dataEntities.mockRestore();
         });
 
         it('adds, lists and removes a tag', async () => {
