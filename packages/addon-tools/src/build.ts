@@ -7,6 +7,7 @@ import type { Addon } from './addon';
 import { addonIndexEntry, addonListingFiles, listingFileList, packAddon, readAddon } from './addon';
 import type { AddonIndex, AddonIndexEntry } from './addonIndex';
 import { compileAddon } from './compile';
+import { readAddonCommands } from './scriptCommands';
 import { fileUrl } from './url';
 import {
     ADDON_INDEX_BACKUP_FILE,
@@ -83,6 +84,8 @@ export interface BuildAddonsResult {
     readonly added: readonly AddonIndexEntry[];
     /** The listing files of the added entries, in index order: what a release uploads beside their packs. */
     readonly addedListingFiles: readonly string[];
+    /** Each addon whose commands could not be read, and why. Its listing goes without them. */
+    readonly warnings: readonly string[];
 }
 
 /**
@@ -120,8 +123,10 @@ const addonFolders = async (addonsDirectory: string): Promise<string[]> =>
  * Builds every addon in a folder: compiles the TypeScript ones with {@link compileAddons}, reads
  * them with {@link readAddons}, merges their entries into the published index, then writes each
  * pack into the output folder as `<name>-<version>.mcpack`, its listing files beside it, and
- * `index.json`. A build it refuses writes nothing to the output folder, so it keeps the last good
- * build.
+ * `index.json`. Each listing records the commands the addon's scripts register, read with
+ * `readAddonCommands`; an addon whose commands cannot be read is built without them, and the
+ * result's warnings say why. A build it refuses writes nothing to the output folder, so it keeps
+ * the last good build.
  *
  * @throws {InvalidAddonError} When an addon is invalid or does not compile, or a built version is
  * published with other contents.
@@ -133,24 +138,34 @@ export const buildAddons = async (options: BuildAddonsOptions): Promise<BuildAdd
         throw new AddonToolsErrors.InvalidBaseUrl({ url: baseUrl });
 
     await compileAddons(addonsDirectory);
-    const packs = (await readAddons(addonsDirectory)).map((addon) => ({
-        addon,
-        pack: packAddon(addon),
-        listing: listingFileList(addonListingFiles(addon))
-    }));
-    const built = packs.map(({ addon, pack }) => addonIndexEntry(addon, pack, baseUrl));
+    const warnings: string[] = [];
+    const packs = [];
+    for (const addon of await readAddons(addonsDirectory)) {
+        const read = await readAddonCommands(addon);
+        if ('problem' in read)
+            warnings.push(`${addon.name}: its commands are left out of its listing, as ${read.problem}`);
+        packs.push({
+            addon,
+            pack: packAddon(addon),
+            files: addonListingFiles(addon),
+            commands: 'commands' in read ? read.commands : undefined
+        });
+    }
+    const built = packs.map(({ addon, pack, files, commands }) =>
+        addonIndexEntry(addon, pack, baseUrl, files, commands)
+    );
     const { index, added } = mergeAddonIndex(published, built);
 
     await mkdir(outDirectory, { recursive: true });
-    for (const { pack, listing } of packs) {
+    for (const { pack, files } of packs) {
         await writeFile(path.join(outDirectory, pack.fileName), pack.bytes);
-        for (const file of listing) await writeFile(path.join(outDirectory, file.fileName), file.bytes);
+        for (const file of listingFileList(files)) await writeFile(path.join(outDirectory, file.fileName), file.bytes);
     }
     await writeFile(path.join(outDirectory, ADDON_INDEX_FILE), serializeAddonIndex(index));
 
     const addedKeys = new Set(added.map(({ name, version }) => `${name}@${version}`));
     const addedListingFiles = packs
         .filter(({ addon }) => addedKeys.has(`${addon.name}@${addon.version}`))
-        .flatMap(({ listing }) => listing.map((file) => file.fileName));
-    return { index, built, added, addedListingFiles };
+        .flatMap(({ files }) => listingFileList(files).map((file) => file.fileName));
+    return { index, built, added, addedListingFiles, warnings };
 };

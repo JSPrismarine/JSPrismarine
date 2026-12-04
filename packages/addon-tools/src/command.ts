@@ -12,7 +12,8 @@ export const USAGE = `Usage: jsp-addon build [options]
 
 Compiles each TypeScript addon (one with a tsconfig.json) with tsc-ts, checks every addon under
 the addons folder, packs each into <name>-<version>.mcpack, writes its listing files (README, icon
-and screenshots) beside the pack, and writes index.json.
+and screenshots) beside the pack, and writes index.json. Each listing names the commands the
+addon's scripts register, which the build reads by running them.
 
 Options:
   --addons <dir>          The folder of addons (default: addons)
@@ -59,6 +60,7 @@ const build = async (args: readonly string[], context: CommandContext): Promise<
         published
     });
 
+    for (const warning of result.warnings) context.stderr(`${warning}\n`);
     const added = new Set(result.added);
     for (const entry of result.built) {
         context.stdout(

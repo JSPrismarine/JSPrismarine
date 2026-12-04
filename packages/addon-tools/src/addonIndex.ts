@@ -83,6 +83,44 @@ export interface AddonListing {
     readonly icon?: AddonListingFile;
     /** The screenshots, in the order `addon.json` lists them. */
     readonly screenshots: readonly AddonListingScreenshot[];
+    /**
+     * The commands the addon's scripts register, in the order they register them. A version built
+     * before listings recorded commands, or whose scripts could not be run to read them, has none.
+     */
+    readonly commands?: readonly AddonCommand[];
+}
+
+/**
+ * The names of `CommandPermissionLevel` in `@minecraft/server`, in the order of their values, from
+ * `Any` at 0 to `Owner`. A command's level is stored as the number, which the server compares
+ * with a player's level.
+ */
+export const COMMAND_PERMISSION_LEVELS = ['Any', 'GameDirectors', 'Admin', 'Host', 'Owner'] as const;
+
+/** A command an addon's scripts register with `customCommandRegistry.registerCommand`. */
+export interface AddonCommand {
+    /**
+     * The name with its namespace, such as `jsp:tpsbar`. It is also the permission node that
+     * grants or takes away the command in a server's `permissions.json`.
+     */
+    readonly name: string;
+    readonly description: string;
+    /** The `CommandPermissionLevel` it needs, an index into {@link COMMAND_PERMISSION_LEVELS}. */
+    readonly permissionLevel: number;
+    /** Whether it needs cheats on, as the script asked. */
+    readonly cheatsRequired: boolean;
+    /** The mandatory parameters, then the optional ones. */
+    readonly parameters: readonly AddonCommandParameter[];
+}
+
+/** One parameter of an {@link AddonCommand}. */
+export interface AddonCommandParameter {
+    readonly name: string;
+    /** The `CustomCommandParamType` member, such as `String` or `Enum`. */
+    readonly type: string;
+    readonly optional: boolean;
+    /** The values an `Enum` parameter takes, when its enum was registered. */
+    readonly values?: readonly string[];
 }
 
 /** A parsed addon index. */
@@ -181,6 +219,48 @@ export const satisfiesAddonRange = (version: string, range: string): boolean => 
 export const addonVersionsInRange = (index: AddonIndex, name: string, range: string): AddonIndexEntry[] =>
     index.addons.filter((entry) => entry.name === name && satisfiesAddonRange(entry.version, range)).reverse();
 
+const isStringList = (value: unknown): value is string[] =>
+    Array.isArray(value) && value.every((item) => typeof item === 'string');
+
+/** Reads one command parameter, or undefined when it does not have the shape. */
+const parseParameter = (value: unknown): AddonCommandParameter | undefined => {
+    if (!isRecord(value) || typeof value.name !== 'string' || typeof value.type !== 'string') return undefined;
+    if (typeof value.optional !== 'boolean') return undefined;
+    if (value.values !== undefined && !isStringList(value.values)) return undefined;
+    const parameter = { name: value.name, type: value.type, optional: value.optional };
+    return value.values === undefined ? parameter : { ...parameter, values: value.values };
+};
+
+/** Reads one command, or undefined when it does not have the shape. */
+const parseCommand = (value: unknown): AddonCommand | undefined => {
+    if (!isRecord(value) || typeof value.name !== 'string' || value.name.length === 0) return undefined;
+    if (typeof value.description !== 'string' || typeof value.cheatsRequired !== 'boolean') return undefined;
+    const level = value.permissionLevel;
+    if (typeof level !== 'number' || !Number.isInteger(level) || level < 0) return undefined;
+    if (level >= COMMAND_PERMISSION_LEVELS.length) return undefined;
+    if (!Array.isArray(value.parameters)) return undefined;
+    const parameters = value.parameters.map(parseParameter);
+    if (!parameters.every((parameter) => parameter !== undefined)) return undefined;
+    return {
+        name: value.name,
+        description: value.description,
+        permissionLevel: level,
+        cheatsRequired: value.cheatsRequired,
+        parameters
+    };
+};
+
+/**
+ * Reads a listing's `commands`. Keys beyond the schema are dropped, as they are elsewhere in the
+ * index.
+ * @returns The commands, or undefined when the value is not a list of them.
+ */
+export const parseAddonCommands = (value: unknown): AddonCommand[] | undefined => {
+    if (!Array.isArray(value)) return undefined;
+    const commands = value.map(parseCommand);
+    return commands.every((command) => command !== undefined) ? commands : undefined;
+};
+
 /** Whether a string is an `https:` URL. */
 const isHttpsUrl = (url: string): boolean => URL.canParse(url) && new URL(url).protocol === 'https:';
 
@@ -226,6 +306,9 @@ const parseListing = (value: unknown, fail: (problem: string) => Error): AddonLi
         const shot = { ...file(screenshot, where), alt: text(screenshot, 'alt', `${where}.`) };
         return screenshot.file === undefined ? shot : { ...shot, file: text(screenshot, 'file', `${where}.`) };
     });
+    const commands = value.commands === undefined ? undefined : parseAddonCommands(value.commands);
+    if (value.commands !== undefined && commands === undefined)
+        throw fail('has a listing.commands that is not a list of commands');
 
     return {
         title: text(value, 'title', 'listing.'),
@@ -236,7 +319,8 @@ const parseListing = (value: unknown, fail: (problem: string) => Error): AddonLi
         ...(replacedBy === undefined ? {} : { replacedBy }),
         readme: file(value.readme, 'listing.readme'),
         ...(value.icon === undefined ? {} : { icon: file(value.icon, 'listing.icon') }),
-        screenshots
+        screenshots,
+        ...(commands === undefined ? {} : { commands })
     };
 };
 

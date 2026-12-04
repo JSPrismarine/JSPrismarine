@@ -45,7 +45,8 @@ describe('buildAddons', () => {
                         url: 'https://github.com/owner/repo/releases/download/addons/hello-1.2.3.md',
                         sha256: sha256(readme)
                     },
-                    screenshots: []
+                    screenshots: [],
+                    commands: []
                 }
             }
         ]);
@@ -181,7 +182,46 @@ describe('buildAddons', () => {
             published
         });
 
-        expect(result).toEqual({ index: published, built: [], added: [], addedListingFiles: [] });
+        expect(result).toEqual({ index: published, built: [], added: [], addedListingFiles: [], warnings: [] });
+    });
+
+    it("records the commands each addon's scripts register in its listing", async () => {
+        const { addons, addon } = await copyHello();
+        await writeFile(
+            path.join(addon, 'scripts', 'main.js'),
+            `import { CommandPermissionLevel, system } from '@minecraft/server';
+system.beforeEvents.startup.subscribe(({ customCommandRegistry }) =>
+    customCommandRegistry.registerCommand(
+        { name: 'hello:wave', description: 'Waves.', permissionLevel: CommandPermissionLevel.GameDirectors },
+        () => undefined
+    )
+);`
+        );
+
+        const { built, warnings } = await buildAddons({
+            addonsDirectory: addons,
+            outDirectory: await temporaryDirectory(),
+            baseUrl: BASE_URL
+        });
+
+        expect(built[0]?.listing?.commands).toEqual([
+            { name: 'hello:wave', description: 'Waves.', permissionLevel: 1, cheatsRequired: false, parameters: [] }
+        ]);
+        expect(warnings).toEqual([]);
+    });
+
+    it('builds an addon whose commands cannot be read without them, and says why', async () => {
+        const { addons, addon } = await copyHello();
+        await writeFile(path.join(addon, 'scripts', 'main.js'), "throw new Error('broken');");
+
+        const { built, warnings } = await buildAddons({
+            addonsDirectory: addons,
+            outDirectory: await temporaryDirectory(),
+            baseUrl: BASE_URL
+        });
+
+        expect(built[0]?.listing).not.toHaveProperty('commands');
+        expect(warnings).toEqual([expect.stringMatching(/^hello: .*broken/)]);
     });
 
     it.each([

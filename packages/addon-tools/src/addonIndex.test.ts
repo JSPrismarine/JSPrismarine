@@ -41,6 +41,18 @@ const listing = (hashDigit = 'c'): AddonListing => ({
             alt: 'A warp sign.',
             file: 'media/sign.png'
         }
+    ],
+    commands: [
+        {
+            name: 'warps:warp',
+            description: 'Sends you to a warp.',
+            permissionLevel: 0,
+            cheatsRequired: false,
+            parameters: [
+                { name: 'warps:action', type: 'Enum', optional: false, values: ['go', 'list'] },
+                { name: 'warp', type: 'String', optional: true }
+            ]
+        }
     ]
 });
 
@@ -156,6 +168,58 @@ describe('parseAddonIndex', () => {
         [
             'a replacedBy that is not an install id',
             withAddons([{ ...entry('warps', '1.0.0'), listing: { ...listing(), replacedBy: 'Warps Plus' } }])
+        ],
+        [
+            'a command without a level',
+            withAddons([
+                {
+                    ...entry('warps', '1.0.0'),
+                    listing: {
+                        ...listing(),
+                        commands: [{ name: 'warps:warp', description: '', cheatsRequired: false, parameters: [] }]
+                    }
+                }
+            ])
+        ],
+        [
+            "a command level past the Script API's last",
+            withAddons([
+                {
+                    ...entry('warps', '1.0.0'),
+                    listing: {
+                        ...listing(),
+                        commands: [
+                            {
+                                name: 'warps:warp',
+                                description: '',
+                                permissionLevel: 5,
+                                cheatsRequired: false,
+                                parameters: []
+                            }
+                        ]
+                    }
+                }
+            ])
+        ],
+        [
+            'a command parameter without a type',
+            withAddons([
+                {
+                    ...entry('warps', '1.0.0'),
+                    listing: {
+                        ...listing(),
+                        commands: [
+                            {
+                                name: 'warps:warp',
+                                description: '',
+                                permissionLevel: 0,
+                                cheatsRequired: false,
+                                parameters: [{ name: 'warp', optional: true }]
+                            }
+                        ]
+                    }
+                }
+            ])
         ],
         [
             'a tag that is not a tag name',

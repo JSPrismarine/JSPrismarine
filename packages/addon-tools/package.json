@@ -26,6 +26,11 @@
                 "import": "./dist/compile.js",
                 "module": "./dist/compile.js"
             },
+            "./scriptCommands": {
+                "types": "./dist/scriptCommands.d.ts",
+                "import": "./dist/scriptCommands.js",
+                "module": "./dist/scriptCommands.js"
+            },
             "./package.json": "./package.json"
         }
     },
@@ -54,6 +59,10 @@
         "./compile": {
             "jsprismarine:dist": "./dist/compile.js",
             "default": "./src/compile.ts"
+        },
+        "./scriptCommands": {
+            "jsprismarine:dist": "./dist/scriptCommands.js",
+            "default": "./src/scriptCommands.ts"
         },
         "./package.json": "./package.json"
     },
