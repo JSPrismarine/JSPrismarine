@@ -1300,8 +1300,21 @@ const BEHAVIORS: readonly Behavior[] = [
                     z: 1
                 })
             ),
-            sent('play/clientbound/sound_entity'),
-            sent('play/clientbound/stop_sound')
+            shown('play/clientbound/sound_entity', "a goat horn the client's player hears from another", (presenter) =>
+                presenter.playSound({
+                    kind: 'named',
+                    name: 'minecraft:item.goat_horn.sound.0',
+                    volume: 16,
+                    pitch: 1,
+                    x: 1,
+                    y: 64,
+                    z: 1,
+                    entity: 9n
+                })
+            ),
+            shown('play/clientbound/stop_sound', '`/stopsound` with no sound', (presenter) =>
+                presenter.stopSound(undefined)
+            )
         ]
     },
     {

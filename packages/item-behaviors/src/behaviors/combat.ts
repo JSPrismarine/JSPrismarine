@@ -136,10 +136,12 @@ export const tridentBehavior: ItemBehaviorSpec = {
             const state = context.world.stateOf(source);
             if (riptide > 0) {
                 if (!state.inWaterOrRain) return undefined;
+                // `TridentItem.releaseUsing` plays it from the player, whose launch it follows.
                 context.world.perform({
                     kind: 'play-sound',
                     sound: `minecraft:item.trident.riptide_${Math.min(riptide, 3)}`,
-                    position: state.position
+                    position: state.position,
+                    follows: source
                 });
                 return { stack: spendItemDurability(context.world, itemStack, source, 1) };
             }

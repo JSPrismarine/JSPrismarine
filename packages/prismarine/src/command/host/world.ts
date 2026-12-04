@@ -32,7 +32,7 @@ import SetSpawnPositionPacket, {
     SpawnPositionType
 } from '@jsprismarine/protocol/bedrock/packet/SetSpawnPositionPacket';
 import SpawnParticleEffectPacket from '@jsprismarine/protocol/bedrock/packet/SpawnParticleEffectPacket';
-import StopSoundPacket from '@jsprismarine/protocol/bedrock/packet/StopSoundPacket';
+import type { SessionPresenter } from '../../player/presenter/SessionPresenter';
 import type { World } from '../../world/World';
 import type { Level } from '../../world/Level';
 import { OVERWORLD_STEM_ID } from '@jsprismarine/worldgen';
@@ -276,9 +276,18 @@ export const worldCommandHost = (
         return nbt;
     };
 
-    const soundTo = (listeners: readonly EntityRef[], build: () => PlaySoundPacket | StopSoundPacket): number => {
+    /**
+     * Hands each listener's session a sound: a Bedrock client the packet, another edition's
+     * client through its presenter.
+     */
+    const soundTo = (
+        listeners: readonly EntityRef[],
+        build: () => PlaySoundPacket,
+        present: (presenter: SessionPresenter) => Promise<void>
+    ): number => {
         const sessions = sessionsOf(server, listeners);
-        for (const session of sessions) carryOut(session.send(build()), 0);
+        for (const session of sessions)
+            carryOut(session.presenter.edition === 'bedrock' ? session.send(build()) : present(session.presenter), 0);
         return sessions.length;
     };
 
@@ -530,22 +539,24 @@ export const worldCommandHost = (
         },
 
         playSound: (sound, listeners, position, volume, pitch) =>
-            soundTo(listeners, () => {
-                const packet = new PlaySoundPacket();
-                packet.name = sound;
-                packet.position = new Vector3(position.x, position.y, position.z);
-                packet.volume = volume;
-                packet.pitch = pitch;
-                return packet;
-            }),
+            soundTo(
+                listeners,
+                () => {
+                    const packet = new PlaySoundPacket();
+                    packet.name = sound;
+                    packet.position = new Vector3(position.x, position.y, position.z);
+                    packet.volume = volume;
+                    packet.pitch = pitch;
+                    return packet;
+                },
+                (presenter) => presenter.playSound({ kind: 'named', name: sound, volume, pitch, ...position })
+            ),
 
-        stopSound: (listeners, sound) =>
-            soundTo(listeners, () => {
-                const packet = new StopSoundPacket();
-                packet.soundName = sound ?? '';
-                packet.stopAllSounds = sound === undefined;
-                return packet;
-            }),
+        stopSound: (listeners, sound) => {
+            const sessions = sessionsOf(server, listeners);
+            for (const session of sessions) carryOut(session.presenter.stopSound(sound), 0);
+            return sessions.length;
+        },
 
         spreadPlayers: (dimension, center, spreadDistance, maxRange, _respectTeams, targets) => {
             // No teams exist on this server, so every player is their own

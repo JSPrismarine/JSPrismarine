@@ -3406,7 +3406,8 @@ export class World implements Service {
                 volume: options?.volume ?? 1,
                 pitch: options?.pitch ?? 1,
                 madeBy: options?.madeBy ?? null,
-                ...(options?.radius === undefined ? {} : { radius: options.radius })
+                ...(options?.radius === undefined ? {} : { radius: options.radius }),
+                ...(options?.follows === undefined ? {} : { follows: options.follows })
             }
         });
     }

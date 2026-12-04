@@ -137,6 +137,31 @@ describe('NetworkWorldReplicator for a Java client', () => {
         expect(swinger.shown).toEqual([]);
     });
 
+    it('plays a sound from an entity as following it to a client that holds the entity, and at a point to one that does not', async () => {
+        const holding = javaClient(1n, { tracked: [9n] });
+        const other = javaClient(2n);
+        const { replicator } = replicatorOver([holding.session, other.session]);
+
+        sealOccurrences(replicator, {
+            kind: 'occurrence',
+            occurrence: 'named-sound',
+            data: {
+                x: 1,
+                y: 64,
+                z: 1,
+                name: 'minecraft:item.goat_horn.sound.0',
+                volume: 16,
+                pitch: 1,
+                madeBy: null,
+                follows: 9n
+            }
+        });
+        await replicator.flushOccurrences();
+
+        expect(holding.shown).toEqual([{ method: 'playSound', args: [expect.objectContaining({ entity: 9n })] }]);
+        expect(other.shown).toEqual([{ method: 'playSound', args: [expect.not.objectContaining({ entity: 9n })] }]);
+    });
+
     it('shows an animal in love to the clients tracking it', async () => {
         const watcher = javaClient(1n, { tracked: [9n] });
         const { replicator } = replicatorOver([watcher.session]);
