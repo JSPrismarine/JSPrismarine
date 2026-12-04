@@ -42,7 +42,7 @@ import { isBreakableVehicle } from './vehicleDamage';
 import { DamageCause } from '../DamageCause';
 import { DamageSource } from '../DamageSource';
 import { KNOCKBACK_LIFT } from '../knockback';
-import { PORTAL_COOLDOWN_TICKS, PORTAL_TRANSITION_TICKS, PortalContact, portalCooldownOf } from '../PortalContact';
+import { PORTAL_TRANSITION_TICKS, PortalContact, dimensionChangingDelayOf, portalCooldownOf } from '../PortalContact';
 import type { ViewableEquipment } from '../predicateView';
 import type { StatusEffect, StatusEffectChange, StatusEffectInput } from '../StatusEffect';
 import {
@@ -403,9 +403,18 @@ export class StoreActor implements ShownActor {
         return PORTAL_TRANSITION_TICKS.other;
     }
 
-    /** How long the entity refuses portals after a dimension change. */
+    /**
+     * How long the entity refuses portals after a dimension change: a player's half second for a
+     * boat, a raft or a minecart and for an entity a player rides in front of, fifteen seconds for
+     * anything else.
+     */
     public getDefaultPortalCooldown(): number {
-        return PORTAL_COOLDOWN_TICKS.entity;
+        const families = this.entity.instance.families();
+        const [first] = this.getWorld().dataEntities().runtime.riderIdsOf(this.entity.id);
+        return dimensionChangingDelayOf({
+            vehicle: families.includes('boat') || families.includes('minecart'),
+            playerInFront: first !== undefined && this.getWorld().viewerOf(BigInt(first)) !== undefined
+        });
     }
 
     /** Ticks left before the entity may enter a portal again. */

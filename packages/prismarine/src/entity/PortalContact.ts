@@ -25,8 +25,8 @@ export const PORTAL_TRANSITION_TICKS = {
  * How long an entity refuses portals after a dimension change.
  *
  * Java's `Entity.getDimensionChangingDelay` is 300 ticks, and `Player` and `VehicleEntity`
- * return 10 instead, so a mob waits fifteen seconds and a player half a second. A vehicle
- * carrying a player takes the player's delay; that case arrives with vehicles.
+ * return 10 instead, so a mob waits fifteen seconds and a player half a second. An entity a
+ * player rides in front of takes the player's delay: see {@link dimensionChangingDelayOf}.
  *
  * @javaSource Entity.getDimensionChangingDelay
  */
@@ -36,6 +36,22 @@ export const PORTAL_COOLDOWN_TICKS = {
     /** Half a second, long enough to step out of the arrival portal. */
     player: 10
 } as const;
+
+/**
+ * How long an entity that is not a player refuses portals after a dimension change: a boat, a
+ * raft or a minecart, Java's `VehicleEntity`, and an entity whose first rider is a player wait a
+ * player's half second, and anything else fifteen seconds.
+ *
+ * @param traveler - Whether the entity is a boat, a raft or a minecart, and whether a player
+ *   rides it in front.
+ * @javaSee VehicleEntity.getDimensionChangingDelay
+ * @javaSee Entity.getDimensionChangingDelay
+ */
+export const dimensionChangingDelayOf = (traveler: {
+    readonly vehicle: boolean;
+    readonly playerInFront: boolean;
+}): number =>
+    traveler.vehicle || traveler.playerInFront ? PORTAL_COOLDOWN_TICKS.player : PORTAL_COOLDOWN_TICKS.entity;
 
 /** A portal cooldown as it is held: whole ticks, never below zero. */
 export const portalCooldownOf = (ticks: number): number => Math.max(0, Math.floor(ticks));

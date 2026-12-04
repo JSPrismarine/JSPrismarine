@@ -3,7 +3,12 @@ import { describe, expect, it } from 'vitest';
 
 import { stub } from '../testing/stub.test.helper';
 import type { World } from '../world/World';
-import { PORTAL_TRANSITION_TICKS, PortalContact } from './PortalContact';
+import {
+    PORTAL_COOLDOWN_TICKS,
+    PORTAL_TRANSITION_TICKS,
+    PortalContact,
+    dimensionChangingDelayOf
+} from './PortalContact';
 
 const origin = new Vector3(0, 64, 0);
 
@@ -80,6 +85,20 @@ describe('entity', () => {
 
             expect(contact.getPortalTime()).toBe(0);
             expect(contact.hasExpired()).toBe(true);
+        });
+    });
+
+    describe('dimensionChangingDelayOf', () => {
+        it("gives a boat or minecart and anything a player rides in front of a player's ten ticks", () => {
+            expect(dimensionChangingDelayOf({ vehicle: true, playerInFront: false })).toBe(
+                PORTAL_COOLDOWN_TICKS.player
+            );
+            expect(dimensionChangingDelayOf({ vehicle: false, playerInFront: true })).toBe(
+                PORTAL_COOLDOWN_TICKS.player
+            );
+            expect(dimensionChangingDelayOf({ vehicle: false, playerInFront: false })).toBe(
+                PORTAL_COOLDOWN_TICKS.entity
+            );
         });
     });
 });
