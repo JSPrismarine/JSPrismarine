@@ -225,6 +225,8 @@ describe('a store player shown to other clients', () => {
                 onGround: true
             })
         );
+        // A player's move goes out on Java's interval for players, every second tick.
+        await tick();
 
         expect(ofType(own!.sent, AddPlayerPacket)).toHaveLength(0);
         expect(ofType(own!.sent, MoveActorAbsolutePacket, ownId)).toHaveLength(0);

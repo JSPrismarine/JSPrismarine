@@ -201,7 +201,8 @@ const EXTRA = {
         components: {
             'minecraft:health': { value: 10, max: 10 },
             'minecraft:movement': { value: 0.25 },
-            'minecraft:collision_box': { width: 0.9, height: 1.4 }
+            'minecraft:collision_box': { width: 0.9, height: 1.4 },
+            'minecraft:rideable': { seat_count: 1, seats: { position: [0, 1, 0] } }
         }
     }
 };
@@ -697,6 +698,49 @@ describe('network', () => {
                 await tick(() => (entity!.body.yaw = 3));
 
                 expect(movesIn(watching.spy.frames)).toHaveLength(1);
+            });
+
+            it("sends a player's moves every second tick, Java's interval for players, the reported ones too", async () => {
+                const watching = fakePlayer(1001n);
+                const { runtime, replicator, tick } = replicatorOverLog([watching.player]);
+                let walker: DataEntity | undefined;
+                await tick(() => (walker = enteredStorePlayer({ runtime }).entity));
+                watching.spy.frames.length = 0;
+
+                // Its client reports each step, which the world announces as well as writes.
+                for (let step = 1; step <= 4; step++)
+                    await tick(() => {
+                        walker!.body.position = { x: 0.5 + step, y: FLOOR_Y + 1, z: 0.5 };
+                        replicator.entityMoved(fakeMob(BigInt(walker!.id)));
+                    });
+
+                expect(movesIn(watching.spy.frames).map(({ x }) => x)).toStrictEqual([2.5, 4.5]);
+            });
+
+            it("follows each entity as far as its Java type's tracking range, or a rider's when that is further", async () => {
+                const { runtime, replicator, tick, spawn } = replicatorOverLog([]);
+                let cow: DataEntity | undefined;
+                let own: DataEntity | undefined;
+                await tick(() => {
+                    cow = spawn(undefined, 'minecraft:cow');
+                    own = spawn();
+                });
+                const rangeOf = (entity: DataEntity) =>
+                    replicator
+                        .shownEntities()
+                        .find((shown) => shown.getRuntimeId() === BigInt(entity.id))
+                        ?.getTrackingRange();
+                // Java's cow is followed ten chunks out, and a type Java lacks the default eight.
+                expect([rangeOf(cow!), rangeOf(own!)]).toStrictEqual([10, 8]);
+
+                await tick(() => {
+                    const seat = runtime.mobById(cow!.id);
+                    if (seat === undefined) throw new Error('the cow is not in the store');
+                    runtime.mount(enteredStorePlayer({ runtime }).entity.body, seat);
+                });
+
+                // A player rides it, and a player is followed 32 chunks out.
+                expect(rangeOf(cow!)).toBe(32);
             });
 
             it('tells the viewers an off hand that was emptied holds air', async () => {

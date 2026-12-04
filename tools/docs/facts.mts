@@ -975,9 +975,9 @@ function gatewayFacts() {
 
 /**
  * How far clients follow an entity, and how the chunk admission step shares its turns, read off the
- * constants that decide them.
+ * constants that decide them and the default Java release's tracking table.
  */
-function replicationFacts() {
+function replicationFacts(javaRelease: string) {
     const shown = sourceText('packages', 'prismarine', 'src', 'world', 'ShownActor.ts');
     const range = (name: string) => {
         const value = new RegExp(`export const ${name} = (\\d+);`).exec(shown)?.[1];
@@ -994,11 +994,22 @@ function replicationFacts() {
     };
     return {
         'tracking.actorRangeChunks': range('ACTOR_TRACKING_RANGE_CHUNKS'),
-        'tracking.itemRangeChunks': range('ITEM_TRACKING_RANGE_CHUNKS'),
+        'tracking.itemRangeChunks': javaTrackingRange(javaRelease, 'minecraft:item'),
         'tick.chunkAdmissionTurns.immediate': turns('immediate'),
         'tick.chunkAdmissionTurns.soon': turns('soon'),
         'tick.chunkAdmissionTurns.idle': turns('idle')
     };
+}
+
+/** How far clients follow one Java entity type, in chunks, from the release's `entity_tracking.json`. */
+function javaTrackingRange(javaRelease: string, identifier: string): string {
+    const table: unknown = JSON.parse(
+        sourceText('packages', 'bedrock-data', 'src', 'jsp', 'java', javaRelease, 'entity_tracking.json')
+    );
+    const entry = isRecord(table) ? table[identifier] : undefined;
+    const range = isRecord(entry) ? entry.clientTrackingRange : undefined;
+    if (typeof range !== 'number') throw new Error(`entity_tracking.json has no tracking range for ${identifier}.`);
+    return String(range);
 }
 
 /** The rows of each parity family group, such as `parity.families.gameplay`, in declaration order. */
@@ -1799,7 +1810,7 @@ export async function loadFacts(): Promise<Facts> {
             ...tickBudgetFacts(),
             ...generationFacts(),
             ...fluidFacts(),
-            ...replicationFacts(),
+            ...replicationFacts(sources.javaServer.defaultVersion),
             ...gatewayFacts(),
             ...blendingFacts(),
             ...packCacheFacts(),
