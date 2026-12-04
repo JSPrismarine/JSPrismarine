@@ -351,6 +351,18 @@ export interface DroppedItemsHost {
     burnedAway?(itemId: number, at: EntityPosition): void;
 }
 
+/**
+ * The squared change in a stack's speed in one tick, in blocks a tick, past which Java syncs it at
+ * once.
+ *
+ * @javaSee ItemEntity.tick
+ */
+const SHARP_SPEED_CHANGE_SQUARED = 0.01;
+
+/** The squared length of the change from one speed to another. */
+const squaredChange = (before: EntityPosition, after: EntityPosition): number =>
+    (after.x - before.x) ** 2 + (after.y - before.y) ** 2 + (after.z - before.z) ** 2;
+
 /** The dropped stacks of one runtime, and the system that runs each of them once a tick. */
 export class DroppedItems {
     public constructor(private readonly host: DroppedItemsHost) {}
@@ -408,7 +420,11 @@ export class DroppedItems {
             return;
         }
 
+        const before = entity.body.velocity;
         this.move(entity, tuning);
+        // Java's `ItemEntity.tick` has a stack whose speed changed sharply synced at once, so a
+        // client sees it land where it lands rather than at its next update interval.
+        if (squaredChange(before, entity.body.velocity) > SHARP_SPEED_CHANGE_SQUARED) entity.body.needsSync();
         if (entity.position.y < this.host.minY() - VOID_DEPTH) {
             this.host.remove(entity.id, 'fell_out_of_world');
             return;
