@@ -2698,6 +2698,23 @@ export class World implements Service {
     }
 
     /**
+     * Shows the players tracking a falling block the block it came to rest as, ahead of the block
+     * change. It is a `transient-block` occurrence in the change log.
+     * @param entity - The falling block's runtime id.
+     * @param at - The block it became.
+     */
+    public showTransientBlock(
+        entity: bigint,
+        at: { readonly x: number; readonly y: number; readonly z: number }
+    ): void {
+        this.occurred({
+            kind: 'occurrence',
+            occurrence: 'transient-block',
+            data: { entity, x: at.x, y: at.y, z: at.z }
+        });
+    }
+
+    /**
      * Shows an explosion to the players near it. It is an `explosion` occurrence in the change log.
      * @param at - Its center.
      * @param explosion - How large, and how many blocks it broke.

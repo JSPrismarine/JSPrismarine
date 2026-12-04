@@ -656,6 +656,9 @@ export class TestEntityWorld {
         };
     }
 
+    /** Each falling block that came to rest as a block, and where. */
+    public readonly landings: { readonly id: number; readonly at: ContentPosition }[] = [];
+
     /**
      * The facts about entities the runtime's index does not hold.
      *
@@ -698,6 +701,7 @@ export class TestEntityWorld {
                 return item.count - fits;
             },
             takeExperienceOrb: (playerId, orbId, value) => void this.orbsTaken.push({ playerId, orbId, value }),
+            fallingBlockLanded: (id, at) => void this.landings.push({ id, at }),
             itemStackChanged: (itemId, count) => this.stackChanges.push({ itemId, count }),
             itemBurnedAway: (itemId) => this.burnedAway.push(itemId),
             playSoundAt: (_at, sound) => this.sounds.push(sound),

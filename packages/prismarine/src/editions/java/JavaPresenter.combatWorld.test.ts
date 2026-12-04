@@ -260,6 +260,23 @@ describe('JavaPresenter world events', () => {
         expect(typeof data === 'number' ? BLOCK_STATES.stateOf(data)?.name : undefined).toBe('minecraft:stone');
     });
 
+    it('draws the block a falling block came to rest as, by its Java state', async () => {
+        const { sent, java } = record();
+
+        await java.showTransientBlock({
+            x: 4,
+            y: 64,
+            z: -9,
+            runtimeId: BlockRuntimeIds.getByName('minecraft:sand'),
+            waterlogged: false
+        });
+
+        expect(sent).toHaveLength(1);
+        const { position, state } = fieldsOf(sent[0]);
+        expect(position).toEqual({ x: 4, y: 64, z: -9 });
+        expect(typeof state === 'number' ? BLOCK_STATES.stateOf(state)?.name : undefined).toBe('minecraft:sand');
+    });
+
     it('plays a zombie at a door as the door knock', async () => {
         const { sent, java } = record();
 

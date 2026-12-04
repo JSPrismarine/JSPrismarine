@@ -84,6 +84,7 @@ import {
     UpdateAdvancements,
     UpdateAttributes,
     UpdateMobEffect,
+    AddTransientBlock,
     StopSound,
     HurtAnimation,
     DamageEvent,
@@ -1243,6 +1244,7 @@ const SAMPLES: readonly Sample[] = [
     sample(SetPlayerInventory, { slot: 3, item: { item: 5, count: 2 } }, { slot: 40, item: null }),
     sample(ContainerSlotStateChanged, { slot: 4, window: 2, enabled: false }),
     sample(HurtAnimation, { entityId: 7, yaw: 90 }),
+    sample(AddTransientBlock, { position: { x: 4, y: -60, z: -9 }, state: 118 }),
     sample(
         StopSound,
         { stop: {} },

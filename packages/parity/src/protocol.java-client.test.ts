@@ -1339,7 +1339,17 @@ const BEHAVIORS: readonly Behavior[] = [
         id: 'transient-blocks',
         area: 'world',
         java: 'A client is shown the block a landing falling block becomes, before the block update reaches it.',
-        needs: [sent('play/clientbound/add_transient_block')]
+        needs: [
+            shown('play/clientbound/add_transient_block', 'sand landing', (presenter) =>
+                presenter.showTransientBlock({
+                    x: 1,
+                    y: 64,
+                    z: 1,
+                    runtimeId: BlockRuntimeIds.getByName('minecraft:sand'),
+                    waterlogged: false
+                })
+            )
+        ]
     },
     {
         id: 'time',

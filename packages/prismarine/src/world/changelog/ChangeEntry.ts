@@ -192,6 +192,16 @@ export interface OccurrenceKinds {
         /** Whether the weapon's enchantments added damage. */
         readonly magic: boolean;
     }>;
+    /**
+     * A falling block came to rest as the block at a position, which the players tracking the
+     * falling block are shown at once.
+     */
+    'transient-block': OccurrenceShape<{
+        readonly entity: EntityId;
+        readonly x: number;
+        readonly y: number;
+        readonly z: number;
+    }>;
     /** An explosion went off, which clients near it draw. */
     explosion: OccurrenceShape<{
         readonly x: number;

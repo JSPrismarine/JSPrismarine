@@ -919,6 +919,14 @@ export interface SessionPresenter {
      */
     showLight(light: ShownLight): Promise<void>;
 
+    /**
+     * Shows the block a falling block the client tracks came to rest as, before the block change
+     * reaches it, so the client draws no gap between the two. A Bedrock client has no such packet.
+     *
+     * @param block - Where, and the block's runtime id.
+     */
+    showTransientBlock(block: ShownBlockChange): Promise<void>;
+
     /** Shows an explosion near the client, for a client the replicator's Bedrock level events do not reach. */
     showExplosion(explosion: ShownExplosion): Promise<void>;
 

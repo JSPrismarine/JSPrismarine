@@ -251,6 +251,7 @@
         "ChunkGeneratorStructureState.lambda$generateRingPositions$0": "net/minecraft/world/level/chunk/ChunkGeneratorStructureState.lambda$generateRingPositions$0(IILnet/minecraft/core/HolderSet;Lnet/minecraft/util/RandomSource;)Lnet/minecraft/world/level/ChunkPos;",
         "ChunkMap.getPlayerViewDistance": "net/minecraft/server/level/ChunkMap.getPlayerViewDistance(Lnet/minecraft/server/level/ServerPlayer;)I",
         "ClientboundAddEntityPacket.STREAM_CODEC": "net/minecraft/network/protocol/game/ClientboundAddEntityPacket.STREAM_CODEC",
+        "ClientboundAddTransientBlockPacket.write": "net/minecraft/network/protocol/game/ClientboundAddTransientBlockPacket.write(Lnet/minecraft/network/RegistryFriendlyByteBuf;)V",
         "ClientboundAnimatePacket.write": "net/minecraft/network/protocol/game/ClientboundAnimatePacket.write(Lnet/minecraft/network/FriendlyByteBuf;)V",
         "ClientboundAwardStatsPacket.STREAM_CODEC": "net/minecraft/network/protocol/game/ClientboundAwardStatsPacket.STREAM_CODEC",
         "ClientboundBlockChangedAckPacket.STREAM_CODEC": "net/minecraft/network/protocol/game/ClientboundBlockChangedAckPacket.STREAM_CODEC",
@@ -1826,6 +1827,9 @@
         "net/minecraft/network/protocol/game/ClientboundAddEntityPacket.STREAM_CODEC": {
             "26.3": "sha256:1646eccf372533153ea8f52aa8f036dc063b4c1ab6e2d9c62c8b8cf23474fe27",
             "26.4-pre-1": "sha256:1646eccf372533153ea8f52aa8f036dc063b4c1ab6e2d9c62c8b8cf23474fe27"
+        },
+        "net/minecraft/network/protocol/game/ClientboundAddTransientBlockPacket.write(Lnet/minecraft/network/RegistryFriendlyByteBuf;)V": {
+            "26.3": "sha256:84ef020f6ca28f8c2437672bc6104392a14ad88e0a0315549f6bba8a4d4c7dd0"
         },
         "net/minecraft/network/protocol/game/ClientboundAnimatePacket.write(Lnet/minecraft/network/FriendlyByteBuf;)V": {
             "26.3": "sha256:8b49b501dcf87f06ee674f4ad0f83612cd824d87c7b2a338d551897af46b2a12",

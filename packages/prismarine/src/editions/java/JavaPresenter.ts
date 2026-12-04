@@ -130,6 +130,7 @@ import {
     BlockEvent,
     SoundEntity,
     StopSound,
+    AddTransientBlock,
     NO_RESPAWN_BLOCK_AVAILABLE,
     PLAY_ARROW_HIT_SOUND,
     PUFFER_FISH_STING,
@@ -1652,6 +1653,16 @@ export class JavaPresenter implements SessionPresenter {
             });
             this.send(RotateHead, { entityId: Number(runtimeId), headYaw });
         }
+    }
+
+    /**
+     * Sends `Add Transient Block` with the block's Java state, as vanilla's falling block does on
+     * landing for the players tracking it.
+     * @javaSee FallingBlockEntity.tick
+     */
+    public async showTransientBlock({ x, y, z, runtimeId, waterlogged }: ShownBlockChange): Promise<void> {
+        const main = this.blocks.toJava(runtimeId);
+        this.send(AddTransientBlock, { position: { x, y, z }, state: waterlogged ? javaWaterloggedOf(main) : main });
     }
 
     /**
