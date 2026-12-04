@@ -9,6 +9,7 @@
  */
 import type { EntityCommandHost, EntityRef, Rotation, SelectorFacts, Vector3 } from '@jsprismarine/commands';
 import { matchSelector } from '@jsprismarine/commands';
+import type { LookTarget } from '@jsprismarine/commands/host';
 import { NbtErrors } from '@jsprismarine/errors/nbt';
 import { parseSnbtCompound } from '@jsprismarine/nbt/snbt';
 import type { NbtCompoundTag } from '@jsprismarine/nbt/tag';
@@ -32,6 +33,7 @@ import type { World } from '../../world/World';
 import { isSummonable } from '../vanillaCommands';
 import { targetDataAccess } from './targetData';
 import type { Scoreboard } from '../../world/Scoreboard';
+import type { ShownLookAt } from '../../player/presenter/SessionPresenter';
 import { scoreFactOf } from './scoreboard';
 import type { CommandPlayer } from './support';
 import {
@@ -339,11 +341,21 @@ export const entityCommandHost = (server: Server, scoreboard: () => Scoreboard):
             return true;
         },
 
-        teleport: (ref, position, rotation, dimension) => {
+        teleport: (ref, position, rotation, dimension, facing) => {
+            // What a client turns its player toward; the entity it faces, when it is still here.
+            const lookOf = ({ position: at, from, entity: faced }: LookTarget): ShownLookAt => {
+                const runtimeId = faced === undefined ? undefined : resolveEntity(server, faced.ref)?.getRuntimeId();
+                return {
+                    from,
+                    at: { x: at.x, y: at.y, z: at.z },
+                    ...(faced === undefined || runtimeId === undefined
+                        ? {}
+                        : { entity: { runtimeId, anchor: faced.anchor } })
+                };
+            };
             const entity = resolveEntity(server, ref);
             if (entity === undefined) return false;
             const target = resolveTarget(server, ref);
-            const player = target?.player;
 
             // A thunk rather than a promise: `setPosition` starts the moment it is
             // called, and a cross-dimension move has to know its destination first.
@@ -352,14 +364,17 @@ export const entityCommandHost = (server: Server, scoreboard: () => Scoreboard):
             // eyes, so it is raised here the way `changeWorld` raises its arrival; every
             // other entity's position is already its feet.
             const move = async () => {
-                if (player !== undefined) {
-                    return player.setPlayerPosition({
+                if (target !== undefined) {
+                    await target.player.setPlayerPosition({
                         position: eyePositionAt(vectorOf(position)),
                         type: 'teleport',
                         yaw: rotation.yaw,
                         pitch: rotation.pitch,
                         headYaw: rotation.yaw
                     });
+                    // Java's `LookAt.perform` turns a player after its teleport, and tells its client.
+                    if (facing !== undefined) await target.session.presenter.showLookAt(lookOf(facing));
+                    return;
                 }
 
                 // Any other entity moves in the store, and clients are shown a teleport.
@@ -391,6 +406,8 @@ export const entityCommandHost = (server: Server, scoreboard: () => Scoreboard):
                 // The command waits for nothing, so the player hears of a move that was dropped,
                 // such as one into a world that could not be built.
                 void landed.then((moved) => {
+                    if (moved && facing !== undefined)
+                        target.session.released(target.session.presenter.showLookAt(lookOf(facing)));
                     if (moved || !target.session.isConnected()) return;
                     target.session.released(target.session.sendMessage(`§cCould not move you to ${dimension}`));
                 });

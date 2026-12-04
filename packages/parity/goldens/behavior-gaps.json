@@ -4076,16 +4076,6 @@
             "reason": "In Java: A client's locator bar shows the waypoints of other players. For a Java client here: play/clientbound/waypoint is never sent.",
             "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3812"
         },
-        "player:leashes": {
-            "kind": "deferred",
-            "reason": "In Java: A client sees a leash between a mob and what holds it. For a Java client here: play/clientbound/set_entity_link is never sent.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3772"
-        },
-        "player:look-at": {
-            "kind": "deferred",
-            "reason": "In Java: A client turns to face a position or entity, as `/teleport ... facing` does. For a Java client here: play/clientbound/player_look_at is never sent.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3772"
-        },
         "player:riding": {
             "kind": "deferred",
             "reason": "In Java: A client rides an entity, steers it, jumps a horse, opens its inventory and paddles a boat. For a Java client here: play/clientbound/set_passengers is never sent; play/serverbound/move_vehicle is not read; play/clientbound/move_vehicle is never sent; play/serverbound/paddle_boat is not read; play/serverbound/player_command (start a riding jump) decodes into nothing; play/serverbound/player_command (stop a riding jump) decodes into nothing; play/serverbound/player_command (open the mount's inventory) decodes into nothing; play/clientbound/mount_screen_open is never sent; play/clientbound/move_minecart_along_track is never sent.",

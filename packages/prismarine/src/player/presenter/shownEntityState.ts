@@ -24,6 +24,12 @@ const beamOf = (metadata: Metadata): ShownEntityState['beam'] => {
     return { x: target.getX(), y: target.getY(), z: target.getZ() };
 };
 
+/** Who holds the entity's leash, from `LEASH_HOLDER`, which is -1 for an entity nothing leads. */
+const leashHolderOf = (metadata: Metadata): bigint | undefined => {
+    const holder = metadata.getPropertyValue(ActorDataID.LEASH_HOLDER);
+    return typeof holder === 'bigint' && holder >= 0n ? holder : undefined;
+};
+
 /**
  * How an entity carries itself, from the flags replication shows Bedrock clients.
  * @param metadata - The entity's Bedrock metadata.
@@ -32,6 +38,7 @@ export const shownEntityStateOf = (metadata: Metadata): ShownEntityState => {
     const sleeping = metadata.getGenericFlag(ActorFlags.SLEEPING);
     const bed = bedOf(metadata, sleeping);
     const beam = beamOf(metadata);
+    const leashHolder = leashHolderOf(metadata);
     return {
         onFire: metadata.getGenericFlag(ActorFlags.ONFIRE),
         sneaking: metadata.getGenericFlag(ActorFlags.SNEAKING),
@@ -42,6 +49,7 @@ export const shownEntityStateOf = (metadata: Metadata): ShownEntityState => {
         sleeping,
         baby: metadata.getGenericFlag(ActorFlags.BABY),
         ...(bed === undefined ? {} : { bed }),
-        ...(beam === undefined ? {} : { beam })
+        ...(beam === undefined ? {} : { beam }),
+        ...(leashHolder === undefined ? {} : { leashHolder })
     };
 };

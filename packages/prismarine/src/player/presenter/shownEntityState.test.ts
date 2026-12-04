@@ -36,4 +36,15 @@ describe('shownEntityStateOf', () => {
         metadata.setPropertyValue(ActorDataID.BLOCK_TARGET, FlagType.POSITION, new Vector3(0, 0, 0));
         expect(shownEntityStateOf(metadata).beam).toBeNull();
     });
+
+    it('reads who holds the leash from its holder id, and -1 as nobody', () => {
+        const metadata = new Metadata(false);
+        expect(shownEntityStateOf(metadata).leashHolder).toBeUndefined();
+
+        metadata.setLong(ActorDataID.LEASH_HOLDER, 12n);
+        expect(shownEntityStateOf(metadata).leashHolder).toBe(12n);
+
+        metadata.setLong(ActorDataID.LEASH_HOLDER, -1n);
+        expect(shownEntityStateOf(metadata).leashHolder).toBeUndefined();
+    });
 });

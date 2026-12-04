@@ -85,6 +85,9 @@ import {
     SetPassengers,
     MoveVehicleClientbound,
     RotateHead,
+    SetEntityLink,
+    PlayerLookAt,
+    JavaEntityAnchor,
     EntityEvent,
     JavaEntityEvent,
     JavaAnimation,
@@ -172,6 +175,7 @@ import type {
     ShownActorData,
     ShownMessage,
     ShownMove,
+    ShownLookAt,
     ShownMovement,
     ShownSleepStatus,
     ShownObjective,
@@ -273,6 +277,10 @@ const OWN_PLAYER_SOUNDS: ReadonlySet<LevelSoundEvent> = new Set([
 
 /** A UUID for an entity that has none of its own to show, made from its id so it stays the same. */
 const entityUuidOf = (runtimeId: bigint): string => hyphenatedUuid(runtimeId.toString(16).padStart(32, '0'));
+
+/** The Java anchor a look starts from or aims at. */
+const javaAnchorOf = (anchor: ShownLookAt['from']): JavaEntityAnchor =>
+    anchor === 'eyes' ? JavaEntityAnchor.Eyes : JavaEntityAnchor.Feet;
 
 /**
  * A boss bar's UUID, made from the bar's number so it stays the same for the bar's life. A
@@ -941,6 +949,8 @@ export class JavaPresenter implements SessionPresenter {
     private readonly entities = javaEntityTranslation();
     /** The shared flags and pose each shown entity was last sent, as `flags,pose`. */
     private readonly entityData = new Map<bigint, string>();
+    /** Who holds each shown entity's leash as the client was last told; an entity left out is led by nobody. */
+    private readonly leashHolders = new Map<bigint, bigint>();
     /** The stack each item entity was shown with, which a merge changes the count of. */
     private readonly itemStacks = new Map<bigint, ShownStack>();
     /** The dead entities whose bodies vanished at the end of their death animation, which the client no longer holds. */
@@ -1267,6 +1277,7 @@ export class JavaPresenter implements SessionPresenter {
         const equipment = this.javaEquipmentOf(facts.equipment ?? {}).filter(({ item }) => item !== null);
         if (equipment.length > 0) this.send(SetEquipment, { entityId: Number(runtimeId), equipment });
         this.entityData.delete(runtimeId);
+        this.leashHolders.delete(runtimeId);
         if (facts.state !== undefined) await this.showEntityState(runtimeId, facts.state);
         // What an item and an orb are drawn as: without it, an item is a stack of nothing and an
         // orb the smallest there is.
@@ -1324,8 +1335,13 @@ export class JavaPresenter implements SessionPresenter {
      * metadata changes for much a Java client does not show, such as the air a player has left.
      * An entity the client was never shown is sent nothing, since there is no type to place its
      * fields by.
+     *
+     * A change of who holds its leash goes out as `Link Entities`, which a client that starts
+     * seeing a leashed mob is sent too, the holder 0 when the lead is cut.
+     * @javaSee ServerEntity.sendPairingData
      */
     public async showEntityState(runtimeId: bigint, state: ShownEntityState): Promise<void> {
+        this.showLeashHolder(runtimeId, state.leashHolder);
         const javaType = this.javaTypes.get(runtimeId);
         const entries = javaEntityDataOf(state, javaType);
         if (entries.length === 0) return;
@@ -1333,6 +1349,18 @@ export class JavaPresenter implements SessionPresenter {
         if ((this.entityData.get(runtimeId) ?? newEntityDataOf(javaType)) === shown) return;
         this.entityData.set(runtimeId, shown);
         this.send(SetEntityData, { entityId: Number(runtimeId), entries });
+    }
+
+    /**
+     * Sends `Link Entities` when who holds an entity's leash differs from what the client was
+     * last told. A client shown the entity afresh was told nobody.
+     * @javaSee ClientboundSetEntityLinkPacket.<init>(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/entity/Entity;)V
+     */
+    private showLeashHolder(runtimeId: bigint, holder: bigint | undefined): void {
+        if (!this.javaTypes.has(runtimeId) || this.leashHolders.get(runtimeId) === holder) return;
+        if (holder === undefined) this.leashHolders.delete(runtimeId);
+        else this.leashHolders.set(runtimeId, holder);
+        this.send(SetEntityLink, { sourceId: Number(runtimeId), destId: holder === undefined ? 0 : Number(holder) });
     }
 
     /**
@@ -1411,6 +1439,7 @@ export class JavaPresenter implements SessionPresenter {
      */
     public async hideEntity(runtimeId: bigint): Promise<void> {
         this.entityData.delete(runtimeId);
+        this.leashHolders.delete(runtimeId);
         this.itemStacks.delete(runtimeId);
         this.tailFacing.delete(runtimeId);
         this.javaTypes.delete(runtimeId);
@@ -2079,6 +2108,25 @@ export class JavaPresenter implements SessionPresenter {
      */
     public async showStoodUp(move: ShownMove): Promise<void> {
         await this.sendMove(move);
+    }
+
+    /**
+     * Sends `Look At`, which turns the client's own player to face the point, or the entity there
+     * when the client knows it.
+     * @javaSee ServerPlayer.lookAt(Lnet/minecraft/commands/arguments/EntityAnchorArgument$Anchor;Lnet/minecraft/world/phys/Vec3;)V
+     * @javaSee ServerPlayer.lookAt(Lnet/minecraft/commands/arguments/EntityAnchorArgument$Anchor;Lnet/minecraft/world/entity/Entity;Lnet/minecraft/commands/arguments/EntityAnchorArgument$Anchor;)V
+     */
+    public async showLookAt({ from, at, entity }: ShownLookAt): Promise<void> {
+        this.send(PlayerLookAt, {
+            fromAnchor: javaAnchorOf(from),
+            x: at.x,
+            y: at.y,
+            z: at.z,
+            entity:
+                entity === undefined
+                    ? null
+                    : { entityId: Number(entity.runtimeId), toAnchor: javaAnchorOf(entity.anchor) }
+        });
     }
 
     /**
