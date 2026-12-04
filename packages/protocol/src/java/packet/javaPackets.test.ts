@@ -154,6 +154,7 @@ import {
     MoveVehicleClientbound,
     MoveVehicleServerbound,
     PaddleBoat,
+    MountScreenOpen,
     ResetScore,
     Respawn,
     RotateHead,
@@ -443,6 +444,7 @@ const SAMPLES: readonly Sample[] = [
     sample(MoveVehicleClientbound, { x: 1.5, y: 64, z: -2.25, yaw: 90, pitch: 0 }),
     sample(MoveVehicleServerbound, { x: 1.5, y: 64, z: -2.25, yaw: 90, pitch: 0, onGround: true }),
     sample(PaddleBoat, { left: true, right: false }),
+    sample(MountScreenOpen, { window: 3, inventoryColumns: 5, entityId: 42 }),
     sample(TeleportEntity, {
         entityId: 8,
         x: 1,
