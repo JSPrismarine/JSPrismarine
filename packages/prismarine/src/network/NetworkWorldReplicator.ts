@@ -530,6 +530,8 @@ export class NetworkWorldReplicator implements WorldChangeSink {
                 return this.sendCritical(entry.data);
             case 'explosion':
                 return this.sendExplosion(entry.data);
+            case 'transient-block':
+                return this.sendTransientBlock(entry.data);
             case 'impulse':
                 // To the client that owns the body's movement, which moves it and says where it went.
                 return this.world
@@ -1220,6 +1222,24 @@ export class NetworkWorldReplicator implements WorldChangeSink {
                 )
             );
         return allSent(sends);
+    }
+
+    /**
+     * The block a falling block came to rest as, to each client of another edition that tracks the
+     * falling block, as Java's `FallingBlockEntity.tick` sends it before discarding the entity.
+     * @javaSee FallingBlockEntity.tick
+     */
+    private sendTransientBlock({ entity, x, y, z }: OccurrenceKinds['transient-block']): Promise<void> {
+        const chunk = this.world.getLoadedChunk(x >> 4, z >> 4);
+        if (chunk === null) return allSent([]);
+        const block: ShownBlockChange = {
+            x,
+            y,
+            z,
+            runtimeId: chunk.getBlockRuntimeId(x, y, z),
+            waterlogged: isWaterIdentifier(BlockRuntimeIds.getState(chunk.getBlockRuntimeId(x, y, z, 1))?.name)
+        };
+        return this.presentToTrackers(entity, (presenter) => presenter.showTransientBlock(block));
     }
 
     /**

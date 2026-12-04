@@ -42,6 +42,7 @@ const javaClient = (
             showLevelEvent: recorder('showLevelEvent'),
             showExplosion: recorder('showExplosion'),
             showLight: recorder('showLight'),
+            showTransientBlock: recorder('showTransientBlock'),
             playSound: recorder('playSound')
         }),
         runtimeId,
@@ -160,6 +161,27 @@ describe('NetworkWorldReplicator for a Java client', () => {
 
         expect(holding.shown).toEqual([{ method: 'playSound', args: [expect.objectContaining({ entity: 9n })] }]);
         expect(other.shown).toEqual([{ method: 'playSound', args: [expect.not.objectContaining({ entity: 9n })] }]);
+    });
+
+    it('shows the block a falling block became to the clients tracking the falling block', async () => {
+        const watcher = javaClient(1n, { tracked: [9n] });
+        const stranger = javaClient(2n);
+        const { replicator, chest } = replicatorOver([watcher.session, stranger.session]);
+
+        sealOccurrences(replicator, {
+            kind: 'occurrence',
+            occurrence: 'transient-block',
+            data: { entity: 9n, x: 1, y: 64, z: 2 }
+        });
+        await replicator.flushOccurrences();
+
+        expect(watcher.shown).toEqual([
+            {
+                method: 'showTransientBlock',
+                args: [{ x: 1, y: 64, z: 2, runtimeId: chest, waterlogged: false }]
+            }
+        ]);
+        expect(stranger.shown).toEqual([]);
     });
 
     it('shows an animal in love to the clients tracking it', async () => {

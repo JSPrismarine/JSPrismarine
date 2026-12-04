@@ -9388,6 +9388,7 @@ export class EntityRuntime implements EntityScene {
                 if (resting.identifier !== AIR) this.world.blocks.destroy?.(landing);
                 const states = blockStatesOf(entity.spawnData?.['states']);
                 this.world.blocks.set(landing, { identifier: blockName, states }, true);
+                this.host.fallingBlockLanded?.(entity.id, landing);
             } else {
                 this.host.drop(
                     { x: landing.x + 0.5, y: landing.y + 0.5, z: landing.z + 0.5 },

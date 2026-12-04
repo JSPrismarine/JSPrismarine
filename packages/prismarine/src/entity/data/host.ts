@@ -270,6 +270,13 @@ export interface EntityHostFacts {
      */
     playerEvent?(playerId: number, event: ShownPlayerEvent): void;
     /**
+     * A falling block came to rest as a block, which the players tracking it are shown at once,
+     * before the block change reaches them.
+     * @param id - The falling block's runtime id, which is gone by the time it is shown.
+     * @param at - The block it became.
+     */
+    fallingBlockLanded?(id: number, at: ContentPosition): void;
+    /**
      * Gets a player out of bed the way anything but morning wakes it, as a blow does: the players
      * that see it watch it get up, its client is put beside the bed, and the count of sleepers
      * is told again.

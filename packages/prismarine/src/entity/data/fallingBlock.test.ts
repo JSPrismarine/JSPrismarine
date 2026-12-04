@@ -72,6 +72,20 @@ describe('a falling block', () => {
         });
     });
 
+    it('tells the host where it came to rest, and not when it breaks into its item', () => {
+        const { runtime, world } = fixture();
+        const block = runtime.spawn(
+            FALLING,
+            { x: 0.5, y: FLOOR_Y + 4, z: 0.5 },
+            { data: { block: 'minecraft:stone' } }
+        );
+        world.setBlock({ x: 3, y: FLOOR_Y + 1, z: 0 }, 'minecraft:torch');
+        runtime.spawn(FALLING, { x: 3.5, y: FLOOR_Y + 4, z: 0.5 }, { data: { block: 'minecraft:stone' } });
+        for (let tick = 1; tick <= 40; tick += 1) runtime.tick(tick);
+
+        expect(world.landings).toEqual([{ id: block?.id, at: { x: 0, y: FLOOR_Y + 1, z: 0 } }]);
+    });
+
     it('breaks into its item where it lands when its spawn data says it cannot stand there', () => {
         const { runtime, world } = fixture();
         const landing = { x: 0, y: FLOOR_Y + 1, z: 0 };

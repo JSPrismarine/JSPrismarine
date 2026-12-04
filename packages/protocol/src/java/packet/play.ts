@@ -2945,3 +2945,13 @@ export const Explode = defineJavaPacket('Explosion', 'play/clientbound/explode',
     blockParticles: list(explosionParticle),
     playSound: bool
 });
+
+/**
+ * `Add Transient Block` (clientbound): the block state a falling block came to rest as, which the
+ * client draws at once so nothing flickers between the entity going and the block update coming.
+ * @javaSource ClientboundAddTransientBlockPacket.write
+ */
+export const AddTransientBlock = defineJavaPacket('Add Transient Block', 'play/clientbound/add_transient_block', {
+    position: blockPosition,
+    state: varInt
+});

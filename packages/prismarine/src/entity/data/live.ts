@@ -637,6 +637,7 @@ const liveHost = (
         const target = options.liveWorld()?.getActor(BigInt(id));
         return target !== null && target !== undefined ? target.removeStatusEffect(identifier) : false;
     },
+    fallingBlockLanded: (id, at) => options.liveWorld()?.showTransientBlock(BigInt(id), at),
     playerEvent: (id, event) => {
         const session = options.liveWorld()?.viewerOf(BigInt(id));
         session?.released(session.presenter.showPlayerEvent(event));

@@ -901,6 +901,9 @@ export class BedrockPresenter implements SessionPresenter {
     /** Sends nothing: a Bedrock client works out its light from the blocks it holds. */
     public async showLight(): Promise<void> {}
 
+    /** Sends nothing: Bedrock has no transient block, and its client draws the landing from the block change. */
+    public async showTransientBlock(): Promise<void> {}
+
     /** Sends nothing: a Bedrock client is sent the replicator's explosion level event. */
     public async showExplosion(): Promise<void> {}
 
