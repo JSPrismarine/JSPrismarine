@@ -831,6 +831,11 @@
                 "import": "./dist/bedrock/wire/definitions/animate.js",
                 "module": "./dist/bedrock/wire/definitions/animate.js"
             },
+            "./bedrock/wire/definitions/movement": {
+                "types": "./dist/bedrock/wire/definitions/movement.d.ts",
+                "import": "./dist/bedrock/wire/definitions/movement.js",
+                "module": "./dist/bedrock/wire/definitions/movement.js"
+            },
             "./bedrock/wire/definitions/playerList": {
                 "types": "./dist/bedrock/wire/definitions/playerList.d.ts",
                 "import": "./dist/bedrock/wire/definitions/playerList.js",
@@ -1812,6 +1817,10 @@
         "./bedrock/wire/definitions/animate": {
             "jsprismarine:dist": "./dist/bedrock/wire/definitions/animate.js",
             "default": "./src/bedrock/wire/definitions/animate.ts"
+        },
+        "./bedrock/wire/definitions/movement": {
+            "jsprismarine:dist": "./dist/bedrock/wire/definitions/movement.js",
+            "default": "./src/bedrock/wire/definitions/movement.ts"
         },
         "./bedrock/wire/definitions/playerList": {
             "jsprismarine:dist": "./dist/bedrock/wire/definitions/playerList.js",

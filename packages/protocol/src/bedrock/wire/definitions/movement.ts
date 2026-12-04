@@ -28,15 +28,24 @@ const teleportData: WireType<TeleportData> = t.custom(
 );
 
 /**
- * An angle as the single byte the movement packets carry it in.
+ * The byte an angle in degrees goes on the wire as: a 256th of a turn.
  *
- * The wire unit is a 256th of a turn, so the conversion is lossy in both directions, and the
- * rounding and the mask are load-bearing: angles accumulate freely either side of `[0, 360)`
- * and the raw division would hand `writeByte` a fraction or a number out of range.
+ * The rounding and the mask are load-bearing: angles accumulate freely either side of
+ * `[0, 360)`, and the raw division would hand `writeByte` a fraction or a number out of range.
+ * Two angles with the same byte reach a client as the same angle.
+ *
+ * @param degrees - The angle, any number of turns either side of zero.
+ * @returns The byte, from 0 to 255.
+ */
+export const rotationByteOf = (degrees: number): number => Math.round(degrees / (360 / 256)) & 0xff;
+
+/**
+ * An angle as the single byte the movement packets carry it in. The conversion is lossy in both
+ * directions; see {@link rotationByteOf}.
  */
 export const byteRotation: WireType<number> = t.custom(
     'byte rotation',
-    (stream, value) => t.uint8.write(stream, Math.round(value / (360 / 256)) & 0xff),
+    (stream, value) => t.uint8.write(stream, rotationByteOf(value)),
     (stream) => t.uint8.read(stream) * (360 / 256)
 );
 
