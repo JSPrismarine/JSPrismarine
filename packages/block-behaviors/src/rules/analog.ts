@@ -11,6 +11,10 @@ import type { HookBlock } from '@jsprismarine/blocks';
 import { bedrockBlockStateToJava } from '@jsprismarine/mapping';
 import { blocksTable } from '@jsprismarine/mapping/tables';
 
+import { stateBoolean } from '../state';
+import type { WorldActions } from '../world';
+import { containerSignal } from './container';
+
 /** The most a comparator reads, `Redstone.SIGNAL_MAX`. */
 const SIGNAL_MAX = 15;
 
@@ -48,9 +52,8 @@ export const analogOutputOf = (block: HookBlock): number | undefined => {
     if (name === 'respawn_anchor') return Math.floor((number('charges') / MAX_ANCHOR_CHARGES) * SIGNAL_MAX);
     if (name === 'end_portal_frame') return properties['eye'] === 'true' ? SIGNAL_MAX : 0;
     if (name.endsWith('copper_bulb')) return properties['lit'] === 'true' ? SIGNAL_MAX : 0;
-    // A detector rail reads what a container or command block minecart on it holds, and 0 for
-    // any other minecart or none. The block world carries no minecart's contents, so every
-    // minecart reads as holding nothing (issue #4113).
+    // A detector rail's reading is the minecart on it, which `detectorRailSignal` reads; from its
+    // state alone it gives 0, which still marks it as a block a comparator reads.
     if (name === 'detector_rail') return 0;
     // `CopperGolemStatueBlock.getAnalogOutputSignal`: its pose's place in Java's order, plus one.
     if (name.endsWith('copper_golem_statue')) {
@@ -58,4 +61,21 @@ export const analogOutputOf = (block: HookBlock): number | undefined => {
         return poses.indexOf(properties['copper_golem_pose'] ?? '') + 1;
     }
     return undefined;
+};
+
+/**
+ * What a comparator reads from a detector rail: nothing while the rail is unpowered, a command
+ * block minecart's success count when one is on it, or else how full a container minecart on it
+ * is, and 0 for any other minecart.
+ *
+ * @javaSource DetectorRailBlock.getAnalogOutputSignal
+ */
+export const detectorRailSignal = (world: WorldActions, rail: HookBlock): number => {
+    if (!stateBoolean(rail, 'rail_data_bit')) return 0;
+    const contents = world.entitiesAt(rail.position).flatMap((entity) => world.minecartContents?.(entity.id) ?? []);
+    const commandBlock = contents.find((entry) => entry.kind === 'command_block');
+    if (commandBlock !== undefined) return commandBlock.successCount;
+    const container = contents.find((entry) => entry.kind === 'container');
+    // `AbstractContainerMenu.getRedstoneSignalFromContainer` over the minecart's slots.
+    return container === undefined ? 0 : containerSignal(container);
 };

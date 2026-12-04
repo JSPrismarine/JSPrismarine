@@ -49,6 +49,7 @@ export type ContentBlockGroup = Pick<
     | 'setData'
     | 'notifyNeighbors'
     | 'notifyNeighbor'
+    | 'updateNeighborForOutputSignal'
     | 'updateShape'
     | 'power'
     | 'powerToWire'
@@ -486,6 +487,10 @@ export const createContentBlockGroup = (options: ContentBlockGroupOptions): Cont
                 return next.x === at.x && next.y === at.y && next.z === at.z;
             });
             if (face !== undefined) notifyNeighbors(from, undefined, face);
+        },
+        updateNeighborForOutputSignal: (at) => {
+            const block = hookBlockAt(storage, dimension, level, at);
+            if (block !== undefined) updateNeighborForOutputSignal(at, block);
         },
         updateShape,
         data: (at) => blockEntities.at(at),

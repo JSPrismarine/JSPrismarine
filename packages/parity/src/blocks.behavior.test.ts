@@ -5,7 +5,7 @@ import {
     heldItem,
     isFallingBlock
 } from '@jsprismarine/block-behaviors';
-import type { FamilyHarness } from '@jsprismarine/block-behaviors';
+import type { BlockEntityData, FamilyHarness, ItemDrop } from '@jsprismarine/block-behaviors';
 import { createVoxelWorld } from '@jsprismarine/block-behaviors';
 import { wireShapeOf } from '@jsprismarine/engine-systems';
 import type { WorldAccess } from '@jsprismarine/engine-systems';
@@ -151,7 +151,7 @@ const MAX_SIGNAL = 15;
  * What a comparator reads from a powered detector rail behind it with a minecart on the rail. The
  * rail puts out full power to the comparator, as a powered detector rail does.
  */
-const detectorRailReading = (rail: BlockSubject, minecart: string): number => {
+const detectorRailReading = (rail: BlockSubject, minecart: string, data?: BlockEntityData): number => {
     const world = createVoxelWorld().overworld;
     const behind = { ...ORIGIN, x: ORIGIN.x + 1 };
     const comparator = javaBlockStateToBedrock('minecraft:comparator', {
@@ -163,7 +163,7 @@ const detectorRailReading = (rail: BlockSubject, minecart: string): number => {
     world.set(ORIGIN, comparator.bedrock.name, comparator.bedrock.states);
     world.set(behind, rail.bedrock, { ...rail.states, rail_data_bit: true });
     world.setPower(behind, MAX_SIGNAL);
-    world.addEntity(minecart, behind);
+    world.addEntity(minecart, behind, data);
     return comparatorInput(world, world.block(ORIGIN));
 };
 
@@ -898,24 +898,18 @@ const blockScenarios: readonly BehaviorScenario<BlockSubject>[] = [
     },
     {
         name: 'detector-rail-comparator-contents',
-        java: 'A comparator behind a powered detector rail under a chest minecart reads how full the chest minecart is, 15 for one with a stack in every slot.',
+        java: "A comparator behind a powered detector rail reads how full a chest minecart on it is, 15 for one with a stack in every slot, and a command block minecart's success count.",
         reference:
             'Java DetectorRailBlock getAnalogOutputSignal and AbstractContainerMenu getRedstoneSignalFromContainer',
         subjects: () => [subjectOf('minecraft:detector_rail')].flatMap((subject) => subject ?? []),
         idOf: (subject) => subject.javaId,
         run: (subject) => {
-            // The block world reports a minecart by its identifier alone, so the chest minecart
-            // here holds what the world can say it holds: nothing a comparator could count.
-            const reading = detectorRailReading(subject, 'minecraft:chest_minecart');
-            return reading === MAX_SIGNAL
-                ? undefined
-                : `the block world carries no minecart's contents, so a full chest minecart reads ${reading}, Java ${MAX_SIGNAL}`;
-        },
-        classify: () => ({
-            kind: 'deferred',
-            reason: "The block behaviors see a minecart by its identifier and position only, so a detector rail cannot read a container or command block minecart's contents for a comparator.",
-            reference: 'https://github.com/JSPrismarine/JSPrismarine/issues/4113'
-        })
+            const full = new Array<ItemDrop>(27).fill({ identifier: 'minecraft:stone', count: 64 });
+            const chest = detectorRailReading(subject, 'minecraft:chest_minecart', { items: full });
+            if (chest !== MAX_SIGNAL) return `a full chest minecart reads ${chest}, Java ${MAX_SIGNAL}`;
+            const command = detectorRailReading(subject, 'minecraft:command_block_minecart', { successCount: 6 });
+            return command === 6 ? undefined : `a command block minecart that succeeded 6 times reads ${command}`;
+        }
     },
     {
         name: 'plant-needs-ground',

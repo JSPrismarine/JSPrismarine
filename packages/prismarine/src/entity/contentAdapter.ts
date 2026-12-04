@@ -99,7 +99,8 @@ const entityAccessOf = (runtime: EntityRuntime): ContentEntityAccess => ({
     move: (id, by) => runtime.carry(id, by),
     drop: (at, item) => runtime.host.drop(at, item),
     countOfType: (identifier, at, radius) => runtime.countOfType(identifier, at, radius),
-    ringBell: (at) => runtime.ringBell(at)
+    ringBell: (at) => runtime.ringBell(at),
+    minecartContents: (id) => runtime.minecartContents(id)
 });
 
 /** `ContentSpawnAccess`: the facts a spawn rule asks for that nothing else does. */

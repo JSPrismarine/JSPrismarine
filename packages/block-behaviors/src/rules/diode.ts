@@ -11,7 +11,7 @@ import type { JavaBlockState } from '@jsprismarine/mapping';
 
 import { offset, opposite, rotateClockwise, rotateCounterClockwise } from '../geometry';
 import type { HorizontalFace } from '../geometry';
-import { analogOutputOf } from './analog';
+import { analogOutputOf, detectorRailSignal } from './analog';
 import { setJavaState } from './boneMeal';
 import { containerSignal } from './container';
 import { MAX_POWER } from './redstone';
@@ -105,7 +105,9 @@ const analogSignalAt = (world: WorldActions, position: BlockPosition): number | 
     if (typeof data?.analogOutput === 'number') return Math.min(MAX_POWER, Math.max(0, data.analogOutput));
     if (data?.items !== undefined) return containerSignal(data);
     const block = world.getBlock(position);
-    return block === undefined ? undefined : analogOutputOf(block);
+    if (block === undefined) return undefined;
+    if (bareName(block.identifier) === 'detector_rail') return detectorRailSignal(world, block);
+    return analogOutputOf(block);
 };
 
 /**

@@ -322,6 +322,9 @@ const blockActionsOf = (
                 identifier: entity.identifier,
                 position: entity.position
             })),
+        ...(adapter.entities.minecartContents === undefined
+            ? {}
+            : { minecartContents: (entity: number) => adapter.entities.minecartContents?.(entity) }),
         isLivingEntity: (identifier) => isJavaLivingEntity(identifier, content().entities.javaStats),
         playSound: (position, sound, options) => adapter.effects.playSound(position, sound, options),
         playBlockSound: (position, sound, source) => adapter.effects.playBlockSound?.(position, sound, source),
@@ -358,6 +361,12 @@ const blockActionsOf = (
         getBlockData: (position) => adapter.blocks.data(position),
         setBlockData: (position, data) => adapter.blocks.setData(position, data),
         notifyNeighbors: (position) => adapter.blocks.notifyNeighbors(position),
+        ...(adapter.blocks.updateNeighborForOutputSignal === undefined
+            ? {}
+            : {
+                  updateNeighborForOutputSignal: (position: ContentPosition) =>
+                      adapter.blocks.updateNeighborForOutputSignal?.(position)
+              }),
         notifyNeighbor: (position, from) =>
             adapter.blocks.notifyNeighbor === undefined
                 ? adapter.blocks.notifyNeighbors(from)

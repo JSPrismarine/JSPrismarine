@@ -401,6 +401,7 @@
         "DesertPyramidPiece.postProcess": "net/minecraft/world/level/levelgen/structure/structures/DesertPyramidPiece.postProcess(Lnet/minecraft/world/level/WorldGenLevel;Lnet/minecraft/world/level/StructureManager;Lnet/minecraft/world/level/chunk/ChunkGenerator;Lnet/minecraft/util/RandomSource;Lnet/minecraft/world/level/levelgen/structure/BoundingBox;Lnet/minecraft/world/level/ChunkPos;Lnet/minecraft/core/BlockPos;)V",
         "DesertPyramidStructure.afterPlace": "net/minecraft/world/level/levelgen/structure/structures/DesertPyramidStructure.afterPlace(Lnet/minecraft/world/level/WorldGenLevel;Lnet/minecraft/world/level/StructureManager;Lnet/minecraft/world/level/chunk/ChunkGenerator;Lnet/minecraft/util/RandomSource;Lnet/minecraft/world/level/levelgen/structure/BoundingBox;Lnet/minecraft/world/level/ChunkPos;Lnet/minecraft/world/level/levelgen/structure/pieces/PiecesContainer;)V",
         "DetectorRailBlock.checkPressed": "net/minecraft/world/level/block/DetectorRailBlock.checkPressed(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;)V",
+        "DetectorRailBlock.getAnalogOutputSignal": "net/minecraft/world/level/block/DetectorRailBlock.getAnalogOutputSignal(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;)I",
         "DetectorRailBlock.updatePowerToConnected": "net/minecraft/world/level/block/DetectorRailBlock.updatePowerToConnected(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Z)V",
         "DimensionType.getTeleportationScale": "net/minecraft/world/level/dimension/DimensionType.getTeleportationScale(Lnet/minecraft/world/level/dimension/DimensionType;Lnet/minecraft/world/level/dimension/DimensionType;)D",
         "DiodeBlock.checkTickOnNeighbor": "net/minecraft/world/level/block/DiodeBlock.checkTickOnNeighbor(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;)V",
@@ -5461,6 +5462,9 @@
         "net/minecraft/world/level/block/DetectorRailBlock.checkPressed(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;)V": {
             "26.3": "sha256:b678b0bfb2b5963e56c8a141d701b6d10b44cc55ad9ca76849bae962d0e4d747",
             "26.4-pre-1": "sha256:b678b0bfb2b5963e56c8a141d701b6d10b44cc55ad9ca76849bae962d0e4d747"
+        },
+        "net/minecraft/world/level/block/DetectorRailBlock.getAnalogOutputSignal(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;)I": {
+            "26.3": "sha256:4ff57a433e6eb6a2e9ee01d3194ddf3a65653cef43ee8a171d5c735f4edb273d"
         },
         "net/minecraft/world/level/block/DetectorRailBlock.updatePowerToConnected(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Z)V": {
             "26.3": "sha256:723dfd0070acc2adc07578a191ad06318b9b87beb1d0792a48e59078a9c03f4e"

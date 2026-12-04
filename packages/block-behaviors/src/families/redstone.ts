@@ -1213,7 +1213,7 @@ const railShouldBeRemoved = (world: WorldActions, block: HookBlock): boolean => 
 /**
  * Java's `DetectorRailBlock.checkPressed`: powers the rail while a minecart is on it and releases
  * it once none is, telling the rails it joins, its neighbors and the block below, which the rail
- * powers strongly. A powered rail checks again every second.
+ * powers strongly, and then the comparators that read it. A powered rail checks again every second.
  *
  * @javaSource DetectorRailBlock.checkPressed
  */
@@ -1230,6 +1230,9 @@ const checkDetectorRail = (world: WorldActions, block: HookBlock): void => {
         world.notifyNeighbors(offset(current.position, 'down'));
     }
     if (pressed) world.scheduleTick(current.position, DETECTOR_RAIL_CHECK_TICKS);
+    // A comparator behind the rail reads the minecart on it, whose contents may have changed
+    // since the last check, so the rail tells it every time.
+    world.updateNeighborForOutputSignal?.(current.position);
 };
 
 /**
