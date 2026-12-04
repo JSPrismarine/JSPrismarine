@@ -14,6 +14,7 @@ import {
     javaString,
     long,
     lpVec3,
+    networkCompound,
     optionalVarInt,
     sectionPosition,
     short,
@@ -34,12 +35,21 @@ import {
 } from './configuration';
 import { commandNode } from './commandNodes';
 import { mobEffect, soundEvent } from './itemBehavior';
-import { itemCost, itemStack, itemStackTemplate, untrustedItemStack } from './itemStack';
+import { configuredRegistry, itemCost, itemStack, itemStackTemplate, untrustedItemStack } from './itemStack';
 import type { JavaItemStack } from './itemStack';
 import { defineJavaPacket } from './JavaPacket';
 import { enumOf, registryEntry } from './registryCodecs';
 import { itemSet, javaItem, recipeDisplay, recipeDisplayEntry, slotDisplay } from './recipeDisplay';
-import { ATTRIBUTES, DATA_COMPONENT_TYPES, ITEMS, MENUS } from '../versions/newest';
+import {
+    ATTRIBUTES,
+    BLOCK_ENTITY_TYPES,
+    BLOCKS,
+    DATA_COMPONENT_TYPES,
+    ITEMS,
+    MENUS,
+    PARTICLE_TYPES
+} from '../versions/newest';
+import { JavaRegistry } from '../versions/javaRegistry';
 
 /**
  * `Disconnect (play)` (clientbound): ends the connection, with the reason as a text component.
@@ -634,6 +644,11 @@ export enum JavaEntityEvent {
      * @javaSee EntityEvent.FIREWORKS_EXPLODE
      */
     FireworksExplode = 17,
+    /**
+     * An animal fell in love, which the client draws as hearts about it.
+     * @javaSee EntityEvent.IN_LOVE_HEARTS
+     */
+    InLoveHearts = 18,
     /**
      * A dead entity's body vanishes in a puff of smoke, at the end of its death animation.
      * @javaSee EntityEvent.POOF
@@ -2635,3 +2650,221 @@ export const ContainerSlotStateChanged = defineJavaPacket(
         enabled: bool
     }
 );
+
+/**
+ * `Hurt Animation` (clientbound): the client's own player was hurt from a direction, which tilts
+ * its camera that way. The yaw is the direction of the blow from where the player faces.
+ * @javaSource ClientboundHurtAnimationPacket.write
+ */
+export const HurtAnimation = defineJavaPacket('Hurt Animation', 'play/clientbound/hurt_animation', {
+    entityId: varInt,
+    yaw: float
+});
+
+/** The damage types the server configured the client with, which a damage event names by index. */
+const DAMAGE_TYPES = new JavaRegistry(configuredRegistry('minecraft:damage_type'));
+
+/**
+ * `Damage Event` (clientbound): an entity took damage of a type, from what and from where. The
+ * client flashes it red, plays its hurt sound and, for its own player, records what hurt it.
+ * The cause is the entity behind the damage and the direct one what landed it, each as its id or
+ * null for none.
+ * @javaSource ClientboundDamageEventPacket.write
+ */
+export const DamageEvent = defineJavaPacket('Damage Event', 'play/clientbound/damage_event', {
+    entityId: varInt,
+    sourceType: registryEntry(DAMAGE_TYPES, 'minecraft:damage_type'),
+    sourceCause: optionalVarInt,
+    sourceDirect: optionalVarInt,
+    sourcePosition: optional(record({ x: double, y: double, z: double }))
+});
+
+/**
+ * How an arm swings, by `SwingAnimationType`'s ids: an ordinary whack, or a spear's stab.
+ * @javaSee SwingAnimationType.WHACK
+ */
+export const JAVA_SWING_ANIMATIONS = ['none', 'whack', 'stab'] as const;
+
+/**
+ * `Swing Animation` (clientbound): an entity swings an arm, the swing's shape and its length in
+ * ticks. An ordinary swing is a whack of six ticks.
+ * @javaSource ClientboundSwingAnimationPacket.STREAM_CODEC
+ * @javaSource SwingAnimation.STREAM_CODEC
+ */
+export const SwingAnimation = defineJavaPacket('Swing Animation', 'play/clientbound/swing_animation', {
+    entityId: varInt,
+    /** One of {@link JavaHand}. */
+    hand: varInt,
+    animation: enumOf('Swing Animation Type', JAVA_SWING_ANIMATIONS),
+    duration: varInt
+});
+
+/**
+ * `Set Entity Velocity` (clientbound): an entity's velocity in blocks a tick. For the client's
+ * own player it is the push of a knockback, which the client moves itself by.
+ * @javaSource ClientboundSetEntityMotionPacket.STREAM_CODEC
+ */
+export const SetEntityMotion = defineJavaPacket('Set Entity Velocity', 'play/clientbound/set_entity_motion', {
+    entityId: varInt,
+    velocity: lpVec3
+});
+
+/**
+ * `Projectile Power` (clientbound): how hard a fireball or a wind charge accelerates each tick,
+ * which the client moves it by between the server's updates.
+ * @javaSource ClientboundProjectilePowerPacket.write
+ */
+export const ProjectilePower = defineJavaPacket('Projectile Power', 'play/clientbound/projectile_power', {
+    entityId: varInt,
+    power: double
+});
+
+/**
+ * `Enter Combat` (clientbound): the client's own player is in combat, which the narrator reads.
+ * @javaSource ClientboundPlayerCombatEnterPacket.STREAM_CODEC
+ */
+export const PlayerCombatEnter = defineJavaPacket('Enter Combat', 'play/clientbound/player_combat_enter', {});
+
+/**
+ * `End Combat` (clientbound): the client's own player left combat, after the ticks it lasted.
+ * @javaSource ClientboundPlayerCombatEndPacket.write
+ */
+export const PlayerCombatEnd = defineJavaPacket('End Combat', 'play/clientbound/player_combat_end', {
+    duration: varInt
+});
+
+/**
+ * `Block Action` (clientbound): an event a block plays, such as a chest's lid opening, whose
+ * action and parameter the block reads. The block is its id in the block registry, not a state.
+ * @javaSource ClientboundBlockEventPacket.write
+ */
+export const BlockEvent = defineJavaPacket('Block Action', 'play/clientbound/block_event', {
+    position: blockPosition,
+    action: uint8,
+    parameter: uint8,
+    block: registryEntry(BLOCKS, 'minecraft:block')
+});
+
+/**
+ * `World Event` (clientbound): a numbered effect at a block, such as a block's break particles
+ * and sound, with the data the effect reads. A global one is heard from anywhere.
+ * @javaSource ClientboundLevelEventPacket.write
+ */
+export const LevelEvent = defineJavaPacket('World Event', 'play/clientbound/level_event', {
+    event: int,
+    position: blockPosition,
+    data: int,
+    global: bool
+});
+
+/**
+ * The particle types that carry options after their id, such as a block particle's state, which
+ * {@link particle} does not write.
+ */
+const PARTICLES_WITH_OPTIONS: ReadonlySet<string> = new Set([
+    'minecraft:block',
+    'minecraft:block_marker',
+    'minecraft:geyser',
+    'minecraft:geyser_base',
+    'minecraft:geyser_poof',
+    'minecraft:geyser_plume',
+    'minecraft:dragon_breath',
+    'minecraft:dust',
+    'minecraft:dust_color_transition',
+    'minecraft:effect',
+    'minecraft:entity_effect',
+    'minecraft:falling_dust',
+    'minecraft:tinted_leaves',
+    'minecraft:sculk_charge',
+    'minecraft:flash',
+    'minecraft:instant_effect',
+    'minecraft:item',
+    'minecraft:vibration',
+    'minecraft:trail',
+    'minecraft:shriek',
+    'minecraft:dust_pillar',
+    'minecraft:block_crumble',
+    'minecraft:sulfur_cube_goo'
+]);
+
+/** The particle type registry's entries, by network id. */
+const particleType = registryEntry(PARTICLE_TYPES, 'minecraft:particle_type');
+
+/**
+ * `Particle`: a particle type by id, then its options. Only the types with no options are
+ * written; one with options throws, as its options would be missing from the wire.
+ * @javaSource ParticleTypes.STREAM_CODEC
+ */
+export const particle = custom<string>(
+    'Particle',
+    (s, type) => {
+        if (PARTICLES_WITH_OPTIONS.has(type)) throw new ProtocolWireErrors.JavaParticleHasOptions({ type });
+        particleType.write(s, type);
+    },
+    (s) => {
+        const type = particleType.read(s);
+        if (PARTICLES_WITH_OPTIONS.has(type)) throw new ProtocolWireErrors.JavaParticleHasOptions({ type });
+        return type;
+    }
+);
+
+/** How the client spreads a particle burst, by the ids of the packet's `RandomizationType`. */
+export const JAVA_PARTICLE_RANDOMIZATIONS = ['default', 'alternative', 'alternative_with_speed'] as const;
+
+/**
+ * `Particle` (clientbound): a burst of particles about a point, spread by the distances and
+ * moving up to the speeds given. A count of zero is one particle moving by the distances.
+ * @javaSource ClientboundLevelParticlesPacket.STREAM_CODEC
+ */
+export const LevelParticles = defineJavaPacket('Particle', 'play/clientbound/level_particles', {
+    particle,
+    overrideLimiter: bool,
+    alwaysShow: bool,
+    x: double,
+    y: double,
+    z: double,
+    xDist: float,
+    yDist: float,
+    zDist: float,
+    xMaxSpeed: float,
+    yMaxSpeed: float,
+    zMaxSpeed: float,
+    count: varInt,
+    randomization: enumOf('Particle Randomization', JAVA_PARTICLE_RANDOMIZATIONS)
+});
+
+/**
+ * `Block Entity Data` (clientbound): a block entity's data, such as a sign's text, as network NBT.
+ * @javaSource ClientboundBlockEntityDataPacket.STREAM_CODEC
+ */
+export const BlockEntityData = defineJavaPacket('Block Entity Data', 'play/clientbound/block_entity_data', {
+    position: blockPosition,
+    type: registryEntry(BLOCK_ENTITY_TYPES, 'minecraft:block_entity_type'),
+    data: networkCompound
+});
+
+/** A vector of three doubles, as `Vec3.STREAM_CODEC` writes one. */
+const vec3 = record({ x: double, y: double, z: double });
+
+/**
+ * One kind of particle an explosion throws off the blocks it breaks, how large and how fast, and
+ * how often it is picked among the others.
+ * @javaSource ExplosionParticleInfo.STREAM_CODEC
+ */
+const explosionParticle = record({ particle, scaling: float, speed: float, weight: varInt });
+
+/**
+ * `Explosion` (clientbound): an explosion the client draws and hears, with the push it gave the
+ * client's own player, or null for none. The sound is played only when `playSound` is set.
+ * @javaSource ClientboundExplodePacket.STREAM_CODEC
+ */
+export const Explode = defineJavaPacket('Explosion', 'play/clientbound/explode', {
+    center: vec3,
+    radius: float,
+    blockCount: int,
+    playerKnockback: optional(vec3),
+    explosionParticle: particle,
+    sound: soundEvent,
+    blockParticles: list(explosionParticle),
+    playSound: bool
+});
