@@ -5,7 +5,11 @@
  * into the ids a Java client names them by. Light comes from the world's light engine when the
  * caller gives one, and is otherwise worked out from each column's height.
  */
-import type { JavaChunkSection, JavaSectionKinds } from '@jsprismarine/protocol/java/chunk/levelChunk';
+import type {
+    JavaChunkBlockEntity,
+    JavaChunkSection,
+    JavaSectionKinds
+} from '@jsprismarine/protocol/java/chunk/levelChunk';
 import { encodeSections, JavaHeightmapType } from '@jsprismarine/protocol/java/chunk/levelChunk';
 import { biomesKind, blockStatesKind, packHeightmap } from '@jsprismarine/protocol/java/chunk/palettedContainer';
 import { BLOCK_STATES } from '@jsprismarine/protocol/java/versions/newest';
@@ -13,7 +17,9 @@ import { BLOCK_STATES } from '@jsprismarine/protocol/java/versions/newest';
 import { BlockRuntimeIds } from '../../block/state/BlockRuntimeIds';
 import type Chunk from '../../world/chunk/Chunk';
 import { isWaterIdentifier } from '../../entity/data/navigationView';
+import type { ShownLight } from '../../player/presenter/SessionPresenter';
 import type { EditionTranslation } from './editionTranslation';
+import { javaBlockEntityOf } from './javaBlockEntities';
 import { JAVA_BIOMES, javaBiomeTranslation, javaBlockTranslation, javaWaterloggedOf } from './editionTranslation';
 
 const JAVA_AIR = new Set(['minecraft:air', 'minecraft:cave_air', 'minecraft:void_air']);
@@ -82,13 +88,77 @@ const lightMasks = (
     };
 };
 
+/**
+ * The fields of an `Update Light` packet for the sections of a column whose light changed. A
+ * section's light section is its place from the bottom of Java's world, plus one for the light
+ * section below the world; one outside Java's height is left out. A section listed in neither
+ * mask keeps the light the client has.
+ * @param light - The changed sections, each 4096 levels or undefined for dark.
+ */
+export const javaLightUpdateOf = ({ chunkX, chunkZ, dimension, sky, block }: ShownLight) => {
+    const { minY, height } = dimension.java;
+    const lowest = minY >> 4;
+    const count = height / 16;
+    const layer = (sections: ReadonlyMap<number, Uint8Array | undefined>) => {
+        const mask: number[] = [];
+        const empty: number[] = [];
+        const arrays: Buffer[] = [];
+        for (const [sectionY, levels] of [...sections].sort(([a], [b]) => a - b)) {
+            const index = sectionY - lowest;
+            if (index < 0 || index >= count) continue;
+            if (levels === undefined) empty.push(index + 1);
+            else {
+                mask.push(index + 1);
+                arrays.push(nibbles((i) => levels[i]!));
+            }
+        }
+        return { mask, empty, arrays };
+    };
+    const skyLayer = layer(sky);
+    const blockLayer = layer(block);
+    return {
+        x: chunkX,
+        z: chunkZ,
+        skyMask: skyLayer.mask,
+        blockMask: blockLayer.mask,
+        emptySkyMask: skyLayer.empty,
+        emptyBlockMask: blockLayer.empty,
+        skyLight: skyLayer.arrays,
+        blockLight: blockLayer.arrays
+    };
+};
+
+/**
+ * The block entities of a chunk that a Java client draws from their data, such as a sign's text,
+ * within Java's height. One it draws without any, such as a chest, it makes itself from the block.
+ * @param chunk - The chunk.
+ * @param minY - The bottom of Java's world.
+ * @param height - The height of Java's world.
+ */
+const javaChunkBlockEntitiesOf = (
+    chunk: Pick<Chunk, 'getBlockEntities'>,
+    minY: number,
+    height: number
+): JavaChunkBlockEntity[] => {
+    const entities: JavaChunkBlockEntity[] = [];
+    for (const blockEntity of chunk.getBlockEntities()) {
+        const at = blockEntity.getPosition();
+        const y = at.getY();
+        if (y < minY || y >= minY + height) continue;
+        const shown = javaBlockEntityOf(blockEntity.toNBT());
+        if (shown === undefined) continue;
+        entities.push({ packedXZ: ((at.getX() & 15) << 4) | (at.getZ() & 15), y, type: shown.type, data: shown.data });
+    }
+    return entities;
+};
+
 /** The fields of a `Chunk Data and Update Light` packet. */
 export interface JavaChunkColumn {
     x: number;
     z: number;
     heightmaps: { type: number; data: bigint[] }[];
     data: Buffer;
-    blockEntities: [];
+    blockEntities: JavaChunkBlockEntity[];
     skyMask: number[];
     blockMask: number[];
     emptySkyMask: number[];
@@ -146,7 +216,10 @@ export class JavaChunkTranslator {
      * @returns The packet's fields.
      */
     public columnOf(
-        chunk: Pick<Chunk, 'getX' | 'getZ' | 'getSubChunk' | 'getBiome' | 'heightmap' | 'getDimension'>,
+        chunk: Pick<
+            Chunk,
+            'getX' | 'getZ' | 'getSubChunk' | 'getBiome' | 'heightmap' | 'getDimension' | 'getBlockEntities'
+        >,
         light?: JavaChunkLight
     ): JavaChunkColumn {
         const dimension = chunk.getDimension();
@@ -225,7 +298,7 @@ export class JavaChunkTranslator {
                 { type: JavaHeightmapType.WorldSurface, data: heightmap }
             ],
             data: encodeSections(sections, JAVA_SECTION_KINDS),
-            blockEntities: [],
+            blockEntities: javaChunkBlockEntitiesOf(chunk, minY, height),
             // Light sections run one below the world to one above: the world's own are 1 to count.
             ...lightMasks(sky, block)
         };

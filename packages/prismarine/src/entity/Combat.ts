@@ -1,5 +1,5 @@
 import type { Vector3 } from '@jsprismarine/math';
-import { LevelEvent, LevelSoundEvent } from '@jsprismarine/minecraft';
+import { LevelSoundEvent } from '@jsprismarine/minecraft';
 import { meleeEnchantmentBonus, meleePostAttackEffects } from '../enchantment/melee';
 import type { Item } from '../item/Item';
 import { GameRules } from '../world/GameRuleManager';
@@ -224,8 +224,10 @@ export const meleeAttack = (attacker: StoreActor, target: StoreActor, options: M
     world.sendActorSound(attacker, critical ? LevelSoundEvent.ATTACK_STRONG : LevelSoundEvent.ATTACK);
     applyPostAttackEffects(attacker, target, weapon);
 
-    // On the target rather than on the attacker: the stars burst around what was hit.
-    if (critical) world.sendWorldEvent(target.getPosition(), LevelEvent.PARTICLES_CRIT, 0);
+    // On the target rather than on the attacker: the stars burst around what was hit. Java's
+    // `Player.attack` draws a magic critical for any blow enchantments added damage to.
+    const magic = bonus.damage > 0;
+    if (critical || magic) world.showCritical(attacker, target, { critical, magic });
 
     return true;
 };

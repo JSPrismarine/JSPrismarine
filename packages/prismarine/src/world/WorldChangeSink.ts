@@ -173,6 +173,13 @@ export interface WorldChangeSink {
     flushBlockEntities(): void;
 
     /**
+     * Tick phase: send the light the block changes moved to the clients that keep their own copy
+     * of it. Runs after {@link WorldChangeSink.flushBlockEntities}, so a client has the blocks the
+     * light is about.
+     */
+    flushLight(): void;
+
+    /**
      * Tick phase: send the movement this tick produced, as one batch each.
      */
     flushMovement(): void;
@@ -200,5 +207,6 @@ export const NULL_WORLD_CHANGE_SINK: WorldChangeSink = {
     shownEntities: () => [],
     flushBlockChanges: () => {},
     flushBlockEntities: () => {},
+    flushLight: () => {},
     flushMovement: () => {}
 };

@@ -32,6 +32,7 @@ const playerAt = (x: number, z: number) => {
     const player = stub<PlayerSession>({
         getViewPosition: () => new Position(x, 64, z, stub<World>()),
         getViewDistance: () => 4,
+        presenter: stub<PlayerSession['presenter']>({ edition: 'bedrock' }),
         send: async (packet: NetworkPacket) => void sent.push(packet)
     });
 

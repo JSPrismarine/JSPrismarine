@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-
-import { LevelEvent, LevelSoundEvent } from '@jsprismarine/minecraft';
+import type { LevelEvent } from '@jsprismarine/minecraft';
+import { LevelSoundEvent } from '@jsprismarine/minecraft';
 import { Vector3 } from '@jsprismarine/math';
 import { storeWorld } from '../testing/storeWorld.test.helper';
 import { stub, stubOf } from '../testing/stub.test.helper';
@@ -28,12 +28,14 @@ const item = (name: string) => new Item({ name });
 const scene = ({ pvp = true } = {}) => {
     const noises: Array<{ actor: StoreActor; sound: LevelSoundEvent }> = [];
     const effects: LevelEvent[] = [];
+    const criticals: unknown[] = [];
     const { world, live } = storeWorld();
 
     Object.assign(world, {
         sendActorEvent: () => {},
         sendActorSound: (actor: StoreActor, sound: LevelSoundEvent) => void noises.push({ actor, sound }),
         sendWorldEvent: (_at: unknown, event: LevelEvent) => void effects.push(event),
+        showCritical: (_attacker: unknown, _target: unknown, hit: unknown) => void criticals.push(hit),
         broadcastMove: async () => {},
         getGameRuleManager: () =>
             stub<GameRuleManager>({ getGameRule: () => [pvp, true], findGameRule: () => undefined }),
@@ -56,7 +58,7 @@ const scene = ({ pvp = true } = {}) => {
         return actor;
     };
 
-    return { noises, effects, spawn, world, live };
+    return { noises, effects, criticals, spawn, world, live };
 };
 
 /** A person, for the rules that only apply between two of them: an actor of the player's type. */
@@ -179,7 +181,7 @@ describe('melee', () => {
             meleeAttack(attacker, cow, { damage: 4, critical: true });
 
             expect(cow.getHealth()).toBe(4);
-            expect(stage.effects).toContain(LevelEvent.PARTICLES_CRIT);
+            expect(stage.criticals).toEqual([{ critical: true, magic: false }]);
         });
 
         it('passes the sprint through to the blow, so it shoves harder', async () => {

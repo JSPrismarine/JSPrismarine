@@ -3,6 +3,9 @@ import type { Attributes } from '@jsprismarine/protocol/bedrock/wire/structures/
 import UUID from '@jsprismarine/protocol/bedrock/wire/structures/UUID';
 
 import PlayerSession from '../player/PlayerSession';
+import { CombatTracker } from '../player/combatTracker';
+import type { SessionPresenter } from '../player/presenter/SessionPresenter';
+import { stub } from './stub.test.helper';
 import { entityIds } from '../entity/entityIds';
 import { PlayerComponents } from '../entity/playerComponents';
 import { EYE_HEIGHT } from '../entity/playerEyes';
@@ -126,7 +129,14 @@ export const sessionOnPrototype = (
         identity,
         players: { of: () => store, delete: () => true },
         permissions: [],
-        joined: true
+        joined: true,
+        combat: new CombatTracker(),
+        // A Bedrock client's, which a blow and a kill reach.
+        presenter: stub<SessionPresenter>({
+            edition: 'bedrock',
+            showCombat: async () => {},
+            reportKill: async () => {}
+        })
     });
     const { position } = placed;
     if (position !== undefined) {

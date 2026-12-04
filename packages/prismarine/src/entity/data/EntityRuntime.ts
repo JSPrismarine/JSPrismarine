@@ -290,7 +290,13 @@ import { DamageSensingSlot, ITEM_BLOCKING, damageGuards, damageModifiers } from 
 import { INVULNERABILITY_TICKS } from '../Damage';
 import type { DamageCause } from '../DamageCause';
 import { damageCauseOf } from '../DamageCause';
-import { damageCauseOfType, damageCausesInTag, damageScalingOf, foodExhaustionOf } from '../damageTypes';
+import {
+    damageCauseOfType,
+    damageCausesInTag,
+    damageScalingOf,
+    foodExhaustionOf,
+    javaDamageTypeOf
+} from '../damageTypes';
 import { scaleForDifficulty } from '../Difficulty';
 import { damageTagsOf } from '../mobLoot';
 import type { HitGrace, PlayerDamageRule } from './damageStages';
@@ -4169,7 +4175,22 @@ export class EntityRuntime implements EntityScene {
         if (blocking !== undefined) this.blockedBlow(entity, intent, -blocking.value, wholeBlocked);
 
         const taken = computation.amount;
-        if (fresh && taken > 0 && source.feedback !== false) this.host.hurtFeedback?.(entity.id);
+        if (fresh && taken > 0 && source.feedback !== false) {
+            const attacker = intent.attacker === undefined ? undefined : this.store.get(intent.attacker);
+            const damageType = javaDamageTypeOf(intent.cause, source.damageType);
+            this.host.hurtFeedback?.(entity.id, {
+                // Java's `DamageSources.playerAttack` for a player's blow, which the cause leaves a mob's.
+                damageType:
+                    damageType === MOB_ATTACK && attacker !== undefined && clientOwnsMovement(attacker.identifier)
+                        ? PLAYER_ATTACK
+                        : damageType,
+                ...(intent.attacker === undefined ? {} : { attacker: intent.attacker }),
+                ...(intent.projectile === undefined ? {} : { projectile: intent.projectile }),
+                ...(source.knockback === undefined ? {} : { origin: source.knockback.origin }),
+                // Java's `CombatTracker.shouldEnterCombat`: the entity answerable is a living one.
+                byLiving: attacker?.instance.attributes.get('health') !== undefined
+            });
+        }
         if (fresh && !wholeBlocked && source.knockback !== undefined)
             this.shove(entity, source.knockback, intent, requested.amount);
 
@@ -10572,6 +10593,10 @@ const LAVA_DRAG = 0.5;
 
 /** Java's vertical drag in either liquid, applied once per tick. */
 const FLUID_DRAG = 0.8;
+
+/** The damage type of a mob's melee blow, and the one Java gives a player's instead. */
+const MOB_ATTACK = 'minecraft:mob_attack';
+const PLAYER_ATTACK = 'minecraft:player_attack';
 
 /** Java reduces downward acceleration to one sixteenth in a liquid. */
 const FLUID_GRAVITY = GRAVITY / 16;

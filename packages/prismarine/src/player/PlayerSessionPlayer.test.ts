@@ -410,11 +410,11 @@ describe("PlayerSession's player", () => {
         });
 
         it('is hurt visibly, not just numerically', async () => {
-            const { session, actorEvents } = fakePlayer({ underwater: true });
+            const { session, hurts } = fakePlayer({ underwater: true });
 
             await tick(session, UNTIL_DROWNED);
 
-            expect(actorEvents).toContain(ActorEvent.HURT_ANIMATION);
+            expect(hurts).toContain('minecraft:drown');
         });
 
         it('refills, faster than it emptied, back on dry land', async () => {

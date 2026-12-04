@@ -1,7 +1,7 @@
 import { testKernel } from '../testing/kernel.test.helper';
 import { beforeEach, describe, expect, it } from 'vitest';
-
-import { Difficulty, LevelEvent, LevelSoundEvent } from '@jsprismarine/minecraft';
+import type { LevelEvent } from '@jsprismarine/minecraft';
+import { Difficulty, LevelSoundEvent } from '@jsprismarine/minecraft';
 import { Vector3 } from '@jsprismarine/math';
 import { vanillaItemDefinitions } from '@jsprismarine/items';
 import type { Logger } from '@jsprismarine/logger';
@@ -71,6 +71,7 @@ const scene = ({ griefing = true, solid = false, block = '', content = emptyCont
         }
     });
     const effects: LevelEvent[] = [];
+    const explosions: unknown[] = [];
     /** Each explosion sound: who made it, the event and where, or `actor` for one an entity made. */
     const sounds: ({ entity: bigint; at: [number, number, number]; sound: LevelSoundEvent } | 'actor')[] = [];
     const cleared: string[] = [];
@@ -102,6 +103,7 @@ const scene = ({ griefing = true, solid = false, block = '', content = emptyCont
         playEntitySoundAt: (entity: bigint, at: Vector3, sound: LevelSoundEvent) =>
             void sounds.push({ entity, at: [at.getX(), at.getY(), at.getZ()], sound }),
         sendWorldEvent: (_at: unknown, event: LevelEvent) => void effects.push(event),
+        showExplosion: (_at: unknown, explosion: unknown) => void explosions.push(explosion),
         broadcastMove: async () => {},
         playNamedSound: () => {},
         getGameRuleManager: () =>
@@ -167,7 +169,7 @@ const scene = ({ griefing = true, solid = false, block = '', content = emptyCont
         return hit;
     };
 
-    return { world, spawn, drop, effects, sounds, cleared, dropped };
+    return { world, spawn, drop, effects, explosions, sounds, cleared, dropped };
 };
 
 /**
@@ -309,10 +311,10 @@ describe('explosions', () => {
         expect(stage.sounds).toEqual([{ entity: -1n, at: [0, 64, 0], sound: LevelSoundEvent.EXPLODE }]);
     });
 
-    it('throws up particles', async () => {
+    it('shows itself, the small kind for a blast that leaves the blocks alone', async () => {
         await explode(stage.world, new Vector3(0, 64, 0), { power: 3, breaksBlocks: false });
 
-        expect(stage.effects).toContain(LevelEvent.PARTICLES_EXPLOSION);
+        expect(stage.explosions).toEqual([{ radius: 3, blockCount: 0, large: false }]);
     });
 
     describe('what it does to the world', () => {

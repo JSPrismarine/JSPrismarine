@@ -33,6 +33,20 @@ import type {
     RandomSource
 } from '../../content/world/adapter';
 
+/** A blow that hurt an entity, as its hurt feedback reads it. */
+export interface HurtBlow {
+    /** The Java damage type it stands for, such as `minecraft:player_attack`. */
+    readonly damageType: string;
+    /** The runtime id of the entity answerable for it, when there is one. */
+    readonly attacker?: number;
+    /** The runtime id of the projectile that landed it, when one did. */
+    readonly projectile?: number;
+    /** Where it came from, which it shoves the entity away from, when it came from somewhere. */
+    readonly origin?: EntityPosition;
+    /** Whether a living entity is answerable for it, which puts a player in combat. */
+    readonly byLiving: boolean;
+}
+
 /** One item stack lying in the world, as the pickup goals read it. */
 export interface ContentItemEntity {
     /** The runtime id, which is what {@link EntityHostFacts.takeItem} takes. */
@@ -244,8 +258,9 @@ export interface EntityHostFacts {
     /**
      * Sends the hurt animation and entity-attributed sound for one runtime-applied hit.
      * @param id - The data-driven entity's runtime id.
+     * @param blow - What hurt it.
      */
-    hurtFeedback?(id: number): void;
+    hurtFeedback?(id: number, blow: HurtBlow): void;
     /**
      * Gets a player out of bed the way anything but morning wakes it, as a blow does: the players
      * that see it watch it get up, its client is put beside the bed, and the count of sleepers

@@ -19,7 +19,8 @@ import type {
     JavaVillagerData,
     SectionBlock
 } from '@jsprismarine/protocol/java/packet/play';
-import { LevelChunkWithLight } from '@jsprismarine/protocol/java/chunk/levelChunk';
+import { LevelChunkWithLight, LightUpdate } from '@jsprismarine/protocol/java/chunk/levelChunk';
+import { configuredRegistry } from '@jsprismarine/protocol/java/packet/itemStack';
 import {
     JavaAbilityFlag,
     PlayerAbilities,
@@ -124,11 +125,25 @@ import {
     JavaMobEffectFlag,
     RemoveMobEffect,
     UpdateAttributes,
-    UpdateMobEffect
+    UpdateMobEffect,
+    BlockEntityData,
+    BlockEvent,
+    DamageEvent,
+    Explode,
+    HurtAnimation,
+    JavaHand,
+    LevelEvent,
+    LevelParticles,
+    PlayerCombatEnd,
+    PlayerCombatEnter,
+    ProjectilePower,
+    SetEntityMotion,
+    SwingAnimation
 } from '@jsprismarine/protocol/java/packet/play';
 import type { Attribute } from '@jsprismarine/protocol/bedrock/wire/structures/Attribute';
 import { AttributeIds } from '@jsprismarine/protocol/bedrock/wire/structures/Attribute';
 import { bedrockIdentifierToJava } from '@jsprismarine/mapping';
+import type { NBTTagCompound } from '@jsprismarine/nbt';
 import type { StatusEffect, StatusEffectChange } from '../../entity/StatusEffect';
 import {
     BLOCK_STATES,
@@ -154,6 +169,15 @@ import { isRecord } from '../../utils/isRecord';
 import type {
     BossBarChange,
     SessionPresenter,
+    ShownAnimation,
+    ShownBlockEvent,
+    ShownCombat,
+    ShownEntityEvent,
+    ShownExplosion,
+    ShownHurt,
+    ShownLevelEvent,
+    ShownLight,
+    ShownParticle,
     ShownBlockChange,
     ShownBlockCracks,
     ShownBossBar,
@@ -233,7 +257,9 @@ import type { ShownStatistic } from '../../player/statistics';
 import type { CommandSuggestions } from '../../command/CommandManager';
 import type { ShownGameRule } from '../../content/world/gameRules';
 import type { JavaChunkLight } from './javaChunk';
-import { JavaChunkTranslator } from './javaChunk';
+import { JavaChunkTranslator, javaLightUpdateOf } from './javaChunk';
+import { javaBlockEntityOf } from './javaBlockEntities';
+import { projectileFlight } from '../../entity/data/projectileFlight';
 import type { JavaCustomItems } from './JavaCustomItems';
 import { javaComponentTextOf, javaItemComponentsOf } from './javaItemComponents';
 import {
@@ -275,6 +301,73 @@ const OWN_PLAYER_SOUNDS: ReadonlySet<LevelSoundEvent> = new Set([
     LevelSoundEvent.FENCE_GATE_CLOSE,
     LevelSoundEvent.BUTTON_CLICK_ON
 ]);
+
+/** The damage types the client was configured with, which a damage event names. */
+const DAMAGE_TYPES: ReadonlySet<string> = new Set(configuredRegistry('minecraft:damage_type'));
+
+/** The damage type a blow of a type the client was not configured with goes out as. */
+const GENERIC_DAMAGE = 'minecraft:generic';
+
+/**
+ * How long an ordinary arm swing lasts, in ticks: `SwingAnimation.DEFAULT`'s whack.
+ * @javaSee SwingAnimation.DEFAULT
+ */
+const SWING_TICKS = 6;
+
+/** The Java level event each shown level event plays, by vanilla's `LevelEvent` numbers. */
+const JAVA_LEVEL_EVENTS: Readonly<Record<ShownLevelEvent['kind'], number>> = {
+    /** @javaSee LevelEvent.PARTICLES_AND_SOUND_DESTROY_BLOCK */
+    'block-broken': 2001,
+    /** @javaSee LevelEvent.SOUND_ZOMBIE_WOODEN_DOOR */
+    'door-knocked': 1019,
+    /** @javaSee LevelEvent.SOUND_ZOMBIE_DOOR_CRASH */
+    'door-broken': 1021,
+    /** @javaSee LevelEvent.PARTICLES_EYE_OF_ENDER_DEATH */
+    'eye-of-ender-shattered': 2003
+};
+
+/**
+ * What a Java client is shown for each Bedrock particle effect content names: the particles
+ * vanilla draws for the same thing, or the level event that draws them. A name not listed has
+ * no Java counterpart here and is not shown.
+ */
+const JAVA_PARTICLES: Readonly<
+    Record<
+        string,
+        | { readonly kind: 'particles'; readonly type: string; readonly count: number; readonly spread: number }
+        | { readonly kind: 'level-event'; readonly event: number; readonly data: number }
+    >
+> = {
+    /**
+     * A villager's happy sparkles, which Java draws for its entity event 14 as five particles
+     * about the villager.
+     * @javaSee Villager.handleEntityEvent
+     */
+    'minecraft:villager_happy': { kind: 'particles', type: 'minecraft:happy_villager', count: 5, spread: 0.3 },
+    /**
+     * A farmer's bone meal, which Java plays as level event 1505 with fifteen particles.
+     * @javaSee UseBonemeal.tick
+     */
+    'minecraft:crop_growth_emitter': { kind: 'level-event', event: 1505, data: 15 }
+};
+
+/**
+ * The particle a large explosion draws at its center, and a small one's, as `Level.explode`
+ * passes them to `ServerLevel.explode`.
+ * @javaSee ServerLevel.explode
+ */
+const LARGE_EXPLOSION_PARTICLE = 'minecraft:explosion_emitter';
+const SMALL_EXPLOSION_PARTICLE = 'minecraft:explosion';
+
+/**
+ * The particles an explosion throws off the blocks it breaks: poof at half size and smoke, each
+ * picked as often as the other, as `Level` builds them.
+ * @javaSee Level.DEFAULT_EXPLOSION_BLOCK_PARTICLES
+ */
+const EXPLOSION_BLOCK_PARTICLES = [
+    { particle: 'minecraft:poof', scaling: 0.5, speed: 1, weight: 1 },
+    { particle: 'minecraft:smoke', scaling: 1, speed: 1, weight: 1 }
+];
 
 /** A UUID for an entity that has none of its own to show, made from its id so it stays the same. */
 const entityUuidOf = (runtimeId: bigint): string => hyphenatedUuid(runtimeId.toString(16).padStart(32, '0'));
@@ -1284,6 +1377,10 @@ export class JavaPresenter implements SessionPresenter {
             data: facts.facing === undefined ? 0 : JAVA_DIRECTION[facts.facing]
         });
         this.send(RotateHead, { entityId: Number(runtimeId), headYaw });
+        // A fireball's push each tick, which the client moves it by between moves.
+        const flight = projectileFlight(facts.type, {});
+        if (flight.order === 'hurting')
+            this.send(ProjectilePower, { entityId: Number(runtimeId), power: flight.acceleration ?? 0 });
         if (facts.player !== undefined) await this.showSkinParts(runtimeId, facts.player.skinParts ?? ALL_SKIN_PARTS);
         // Only what it has: a client shows an entity it was just told of with empty hands.
         const equipment = this.javaEquipmentOf(facts.equipment ?? {}).filter(({ item }) => item !== null);
@@ -1602,6 +1699,166 @@ export class JavaPresenter implements SessionPresenter {
             volume: played.volume,
             pitch: played.pitch,
             seed: this.soundSeed++
+        });
+    }
+
+    /**
+     * Sends `Damage Event`, which flashes the entity, plays its hurt sound and, for the client's
+     * own player, records what hurt it, as `ServerLevel.broadcastDamageEvent` does; and for the
+     * client's own player `Hurt Animation` too, which tilts its camera toward the blow, as
+     * `ServerPlayer.indicateDamage` does.
+     * @javaSee ServerLevel.broadcastDamageEvent
+     * @javaSee ServerPlayer.indicateDamage
+     */
+    public async showHurt({ runtimeId, damageType, cause, direct, yaw }: ShownHurt): Promise<void> {
+        const entityId = Number(runtimeId);
+        this.send(DamageEvent, {
+            entityId,
+            sourceType: DAMAGE_TYPES.has(damageType) ? damageType : GENERIC_DAMAGE,
+            sourceCause: cause === undefined ? null : Number(cause),
+            sourceDirect: direct === undefined ? null : Number(direct),
+            sourcePosition: null
+        });
+        if (runtimeId === this.ownRuntimeId) this.send(HurtAnimation, { entityId, yaw });
+    }
+
+    /**
+     * Sends `Swing Animation` for an arm swing, as `LivingEntity.swing` does, and `Entity
+     * Animation` for a critical hit, as `Player.crit` and `Player.magicCrit` do.
+     * @javaSee Player.crit
+     * @javaSee Player.magicCrit
+     */
+    public async showAnimation(runtimeId: bigint, animation: ShownAnimation): Promise<void> {
+        const entityId = Number(runtimeId);
+        if (animation === 'swing') {
+            this.send(SwingAnimation, { entityId, hand: JavaHand.Main, animation: 'whack', duration: SWING_TICKS });
+            return;
+        }
+        this.send(Animate, {
+            entityId,
+            action: animation === 'critical' ? JavaAnimation.CriticalHit : JavaAnimation.MagicCriticalHit
+        });
+    }
+
+    /** Sends the `Entity Event` that plays it, as `ServerLevel.broadcastEntityEvent` does. */
+    public async showEntityEvent(runtimeId: bigint, event: ShownEntityEvent): Promise<void> {
+        if (event === 'love-hearts')
+            this.send(EntityEvent, { entityId: Number(runtimeId), event: JavaEntityEvent.InLoveHearts });
+    }
+
+    /**
+     * Sends `Enter Combat` or `End Combat`, as `ServerPlayer.onEnterCombat` and
+     * `ServerPlayer.onLeaveCombat` do.
+     * @javaSee ServerPlayer.onEnterCombat
+     * @javaSee ServerPlayer.onLeaveCombat
+     */
+    public async showCombat(combat: ShownCombat): Promise<void> {
+        if (combat.kind === 'enter') this.send(PlayerCombatEnter, {});
+        else this.send(PlayerCombatEnd, { duration: combat.durationTicks });
+    }
+
+    /**
+     * Sends `Block Action` with the block it happened to, by its id in the block registry, which
+     * the client checks against the block it holds there.
+     * @javaSee ServerLevel.runBlockEvents
+     */
+    public async showBlockEvent({ x, y, z, type, value, block }: ShownBlockEvent): Promise<void> {
+        const name = BLOCK_STATES.stateOf(this.blocks.toJava(block))?.name;
+        if (name === undefined) return;
+        this.send(BlockEvent, { position: { x, y, z }, action: type & 0xff, parameter: value & 0xff, block: name });
+    }
+
+    /**
+     * Sends `World Event`. A block broken by the client's own player is left out: its client
+     * played the particles and the sound itself, and vanilla's `levelEvent` leaves that player out.
+     * @javaSee ServerLevel.levelEvent(Lnet/minecraft/world/entity/Entity;ILnet/minecraft/core/BlockPos;I)V
+     */
+    public async showLevelEvent(event: ShownLevelEvent): Promise<void> {
+        if (event.kind === 'block-broken' && event.madeBy === this.ownRuntimeId) return;
+        this.send(LevelEvent, {
+            event: JAVA_LEVEL_EVENTS[event.kind],
+            position: { x: Math.floor(event.x), y: Math.floor(event.y), z: Math.floor(event.z) },
+            data: event.kind === 'block-broken' ? this.blocks.toJava(event.block) : 0,
+            global: false
+        });
+    }
+
+    /** Sends the particles, or the level event, that vanilla draws for the effect. */
+    public async showParticle({ name, x, y, z }: ShownParticle): Promise<void> {
+        const shown = JAVA_PARTICLES[name];
+        if (shown === undefined) return;
+        if (shown.kind === 'level-event') {
+            this.send(LevelEvent, {
+                event: shown.event,
+                position: { x: Math.floor(x), y: Math.floor(y), z: Math.floor(z) },
+                data: shown.data,
+                global: false
+            });
+            return;
+        }
+        this.send(LevelParticles, {
+            particle: shown.type,
+            overrideLimiter: false,
+            alwaysShow: false,
+            x,
+            y,
+            z,
+            xDist: shown.spread,
+            yDist: shown.spread,
+            zDist: shown.spread,
+            xMaxSpeed: 0,
+            yMaxSpeed: 0,
+            zMaxSpeed: 0,
+            count: shown.count,
+            randomization: 'default'
+        });
+    }
+
+    /** Sends `Block Entity Data` for a block entity a Java client draws from its data, such as a sign. */
+    public async showBlockEntity(
+        { x, y, z }: { readonly x: number; readonly y: number; readonly z: number },
+        compound: NBTTagCompound
+    ): Promise<void> {
+        const entity = javaBlockEntityOf(compound);
+        if (entity !== undefined)
+            this.send(BlockEntityData, { position: { x, y, z }, type: entity.type, data: entity.data });
+    }
+
+    /**
+     * Sends `Update Light` for the sections whose light changed, as vanilla's chunk holder does
+     * once a tick for the sections its light engine changed.
+     * @javaSee ChunkHolder.broadcastChanges
+     */
+    public async showLight(light: ShownLight): Promise<void> {
+        const update = javaLightUpdateOf(light);
+        if (
+            update.skyMask.length +
+                update.emptySkyMask.length +
+                update.blockMask.length +
+                update.emptyBlockMask.length ===
+            0
+        )
+            return;
+        this.send(LightUpdate, update);
+    }
+
+    /**
+     * Sends `Explosion`, the large kind's particle for a blast that broke blocks with a radius of 2
+     * or more, as `ServerExplosion.isSmall` decides. The push goes out as the player's own velocity,
+     * and the sound as the blast's sound, so the packet carries neither.
+     * @javaSee ServerLevel.explode
+     * @javaSee ServerExplosion.isSmall
+     */
+    public async showExplosion({ x, y, z, radius, blockCount, large }: ShownExplosion): Promise<void> {
+        this.send(Explode, {
+            center: { x, y, z },
+            radius,
+            blockCount,
+            playerKnockback: null,
+            explosionParticle: large ? LARGE_EXPLOSION_PARTICLE : SMALL_EXPLOSION_PARTICLE,
+            sound: { id: 'minecraft:entity.generic.explode' },
+            blockParticles: EXPLOSION_BLOCK_PARTICLES,
+            playSound: false
         });
     }
 
@@ -1945,10 +2202,13 @@ export class JavaPresenter implements SessionPresenter {
     }
 
     /**
-     * Sends nothing yet. Known gap: `Set Entity Velocity` is not defined, so a knockback moves a
-     * Java player only when its next position comes back from the server.
+     * Sends `Set Entity Velocity` for the client's own player, which pushes it: a knockback, as
+     * vanilla sends a player it marked hurt.
+     * @javaSee ServerEntity.sendChanges
      */
-    public async showMotion(): Promise<void> {}
+    public async showMotion(motion: { readonly x: number; readonly y: number; readonly z: number }): Promise<void> {
+        this.send(SetEntityMotion, { entityId: Number(this.ownRuntimeId), velocity: motion });
+    }
 
     /**
      * Sends the client's own player's state, its pose and the bed it lies in among it, as a Java

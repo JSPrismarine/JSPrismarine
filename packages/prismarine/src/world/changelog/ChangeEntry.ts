@@ -161,6 +161,48 @@ export interface OccurrenceKinds {
          */
         readonly item?: string;
     }>;
+    /**
+     * An entity took a blow that hurt it: it flashes and plays its hurt sound, and a player's
+     * camera tilts toward the blow.
+     */
+    hurt: OccurrenceShape<{
+        readonly entity: EntityId;
+        /** The Java damage type the blow stands for, such as `minecraft:player_attack`. */
+        readonly damageType: string;
+        /** The entity answerable for the blow, or null. */
+        readonly cause: EntityId | null;
+        /** What landed the blow, or null. */
+        readonly direct: EntityId | null;
+        /** Which way the blow came from, in degrees from where the entity faces. */
+        readonly yaw: number;
+    }>;
+    /**
+     * An attacker landed a critical hit, which bursts in stars around the target, or a blow its
+     * weapon's enchantments added damage to, which Java bursts in magic stars.
+     */
+    critical: OccurrenceShape<{
+        readonly attacker: EntityId;
+        readonly target: EntityId;
+        /** Where the target stood. */
+        readonly x: number;
+        readonly y: number;
+        readonly z: number;
+        /** Whether the blow was a critical hit. */
+        readonly critical: boolean;
+        /** Whether the weapon's enchantments added damage. */
+        readonly magic: boolean;
+    }>;
+    /** An explosion went off, which clients near it draw. */
+    explosion: OccurrenceShape<{
+        readonly x: number;
+        readonly y: number;
+        readonly z: number;
+        readonly radius: number;
+        /** How many blocks it broke. */
+        readonly blockCount: number;
+        /** Whether it is the large kind: one that breaks blocks, with a radius of 2 or more. */
+        readonly large: boolean;
+    }>;
     /** A step of an entity's death, which each edition shows its own way: see {@link DeathStage}. */
     death: OccurrenceShape<{ readonly entity: EntityId; readonly stage: DeathStage }>;
     /** An entity's animation, such as swinging an arm. */
@@ -220,6 +262,8 @@ export interface OccurrenceKinds {
         readonly position: { readonly x: number; readonly y: number; readonly z: number } | null;
         readonly effect: LevelEvent;
         readonly data: number;
+        /** The player whose own client already played it, such as the one that broke the block, or null. */
+        readonly madeBy?: EntityId | null;
     }>;
     /** A block-defined event, such as a chest lid opening, whose type and value the block reads. */
     'block-event': OccurrenceShape<{

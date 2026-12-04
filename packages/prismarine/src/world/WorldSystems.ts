@@ -9,6 +9,7 @@
  */
 import type { BlockPosition, LightFlushResult, LightSectionHint } from '@jsprismarine/lighting';
 import { LightEngine } from '@jsprismarine/lighting';
+import type { LightSectionChanges } from '@jsprismarine/lighting';
 import type { BlockLightProperties, BlockLightView } from '@jsprismarine/lighting';
 import type { Engine, EngineOptions, ScheduledTick, SectionOrigin, TickKind } from '@jsprismarine/engine-systems';
 import type { WorldAccess } from '@jsprismarine/engine-systems';
@@ -548,6 +549,14 @@ export class WorldSystems {
     ): Uint8Array | undefined {
         this.ensureLightForRead(chunkX << 4, sectionY << 4, chunkZ << 4);
         return this.lighting.getSectionLight(layer, chunkX, sectionY, chunkZ);
+    }
+
+    /**
+     * The light sections that changed since the last call, by chunk column, which a client that
+     * keeps its own copy of the light is sent again. Taking them clears the record.
+     */
+    public takeLightChanges(): LightSectionChanges[] {
+        return this.lighting.takeChangedSections();
     }
 
     /** Drops a chunk's light. The neighbors keep what it gave them until something changes. */

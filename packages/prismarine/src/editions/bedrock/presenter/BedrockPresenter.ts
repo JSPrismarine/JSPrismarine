@@ -848,6 +848,36 @@ export class BedrockPresenter implements SessionPresenter {
     /** Sends nothing: a Bedrock client's sounds go in the replicator's shared batches. */
     public async playSound(): Promise<void> {}
 
+    /** Sends nothing: a Bedrock client is sent the hurt animation's actor event by the replicator. */
+    public async showHurt(): Promise<void> {}
+
+    /** Sends nothing: a Bedrock client is sent the replicator's `Animate` and level events. */
+    public async showAnimation(): Promise<void> {}
+
+    /** Sends nothing: a Bedrock client is sent the replicator's actor events. */
+    public async showEntityEvent(): Promise<void> {}
+
+    /** Sends nothing: Bedrock has no combat packet, and its client keeps no narrator of combat. */
+    public async showCombat(): Promise<void> {}
+
+    /** Sends nothing: a Bedrock client is sent the replicator's `BlockEvent`. */
+    public async showBlockEvent(): Promise<void> {}
+
+    /** Sends nothing: a Bedrock client is sent the replicator's level events. */
+    public async showLevelEvent(): Promise<void> {}
+
+    /** Sends nothing: a Bedrock client is sent the replicator's `SpawnParticleEffect`. */
+    public async showParticle(): Promise<void> {}
+
+    /** Sends nothing: a Bedrock client is sent the replicator's `BlockActorData`. */
+    public async showBlockEntity(): Promise<void> {}
+
+    /** Sends nothing: a Bedrock client works out its light from the blocks it holds. */
+    public async showLight(): Promise<void> {}
+
+    /** Sends nothing: a Bedrock client is sent the replicator's explosion level event. */
+    public async showExplosion(): Promise<void> {}
+
     /** Sends nothing: a Bedrock client's entity data goes in the replicator's shared batches. */
     public async showEntityState(): Promise<void> {}
 

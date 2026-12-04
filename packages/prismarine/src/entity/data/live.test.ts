@@ -753,6 +753,7 @@ const playerAt = (world: World, x: number, z: number, uuid?: string): PlayerSess
 interface Broadcasts {
     readonly actorSounds: Array<{ identifier: string; entityId: bigint; sound: LevelSoundEvent }>;
     readonly actorEffects: Array<{ identifier: string; entityId: bigint; effect: ActorEvent }>;
+    readonly hurts: Array<{ identifier: string; entityId: bigint; damageType: string }>;
 }
 
 /**
@@ -769,7 +770,11 @@ const liveWorld = (
     runtimes: EntityRuntimes;
     hold(content: ServerContent): void;
 } => {
-    const heard: Pick<Broadcasts, 'actorSounds' | 'actorEffects'> = { actorSounds: [], actorEffects: [] };
+    const heard: Pick<Broadcasts, 'actorSounds' | 'actorEffects' | 'hurts'> = {
+        actorSounds: [],
+        actorEffects: [],
+        hurts: []
+    };
     /** Seals what the world logged so far, which hands its occurrences to the sink. */
     const seal = () => {
         world.beginChangeTick();
@@ -783,6 +788,10 @@ const liveWorld = (
         get actorEffects() {
             seal();
             return heard.actorEffects;
+        },
+        get hurts() {
+            seal();
+            return heard.hurts;
         }
     };
     let content: ServerContent | undefined;
@@ -846,6 +855,12 @@ const liveWorld = (
                         identifier: entry.data.type,
                         entityId: entry.data.entity,
                         sound: entry.data.sound
+                    });
+                if (entry.occurrence === 'hurt')
+                    heard.hurts.push({
+                        identifier: world.getActor(entry.data.entity)?.getType() ?? 'removed',
+                        entityId: entry.data.entity,
+                        damageType: entry.data.damageType
                     });
                 if (entry.occurrence === 'actor-event')
                     heard.actorEffects.push({
@@ -2494,8 +2509,8 @@ describe('the data-driven entity runtime over a live world', () => {
             live.runtime.hurt(cow, undefined, 'entity_attack', 1);
 
             expect(cow.instance.attributes.get('health')?.current).toBe(9);
-            expect(broadcasts.actorEffects).toEqual([
-                { identifier: 'minecraft:cow', entityId: body.getRuntimeId(), effect: ActorEvent.HURT_ANIMATION }
+            expect(broadcasts.hurts).toEqual([
+                { identifier: 'minecraft:cow', entityId: body.getRuntimeId(), damageType: 'minecraft:mob_attack' }
             ]);
             expect(broadcasts.actorSounds).toEqual([
                 { identifier: 'minecraft:cow', entityId: body.getRuntimeId(), sound: LevelSoundEvent.HURT }
@@ -2511,9 +2526,7 @@ describe('the data-driven entity runtime over a live world', () => {
             await body.damage(1);
             await run(1);
 
-            expect(broadcasts.actorEffects).toEqual([
-                { identifier: 'minecraft:cow', entityId: body.getRuntimeId(), effect: ActorEvent.HURT_ANIMATION }
-            ]);
+            expect(broadcasts.hurts.map(({ entityId }) => entityId)).toEqual([body.getRuntimeId()]);
             expect(broadcasts.actorSounds).toEqual([
                 { identifier: 'minecraft:cow', entityId: body.getRuntimeId(), sound: LevelSoundEvent.HURT }
             ]);
