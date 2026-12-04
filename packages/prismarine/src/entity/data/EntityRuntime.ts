@@ -23,6 +23,7 @@
 import type { EntitySpawnCause } from '../../events/entity/EntitySpawnEvent';
 import { legacy_item_aliases } from '@jsprismarine/bedrock-data';
 import { javaDyeColorIndexOf } from '@jsprismarine/mapping';
+import { readsSince } from '@jsprismarine/packs/javaDataTarget';
 import type {
     DamageEvent,
     DamageResult,
@@ -684,15 +685,40 @@ const JAVA_TYPE_EFFECT_IMMUNITIES: ReadonlyMap<string, readonly string[]> = new 
 ]);
 
 /**
+ * 26.4 adds the `minecraft:freezing` effect, which freezes a body outside powder snow and makes
+ * a fully frozen body's blow 1.5 where the cold alone hurts 1. A type in
+ * `#minecraft:immune_to_freezing` cannot get it. 26.3 has no such effect, so a Bedrock freezing
+ * effect does nothing to the cold. First measured in 26.4 Pre-Release 1, data version 5131.
+ *
+ * @javaSee LivingEntity.aiStep
+ * @javaSee LivingEntity.canBeAffected
+ */
+export const SINCE_FREEZING_EFFECT = 5131;
+
+/** The effect 26.4 adds that freezes a body, and the entity type tag of the types it cannot reach. */
+const FREEZING_EFFECT = 'minecraft:freezing';
+const IMMUNE_TO_FREEZING_TAG = 'minecraft:immune_to_freezing';
+
+/**
  * Whether an active data-driven entity accepts the named status effect: not when its
  * `minecraft:mob_effect_immunity` names it, nor when Java's `canBeAffected` refuses it the
- * effect by its entity type tags or its class.
+ * effect by its entity type tags or its class. From {@link SINCE_FREEZING_EFFECT} on, a type in
+ * `#minecraft:immune_to_freezing` refuses the freezing effect.
+ *
+ * @param dataVersion - The data version of the Java release the world runs; undefined runs 26.3's.
+ * @javaSource LivingEntity.canBeAffected
  */
-export const acceptsStatusEffect = (entity: EntityInstance, identifier: string): boolean => {
+export const acceptsStatusEffect = (entity: EntityInstance, identifier: string, dataVersion?: number): boolean => {
     const normalized = normalizeStatusEffectId(identifier);
     if (JAVA_TYPE_EFFECT_IMMUNITIES.get(entity.type.identifier)?.includes(normalized) === true) return false;
     for (const [tag, effects] of JAVA_TAG_EFFECT_IMMUNITIES)
         if (effects.includes(normalized) && entity.hasTag(tag)) return false;
+    if (
+        normalized === FREEZING_EFFECT &&
+        readsSince(dataVersion, SINCE_FREEZING_EFFECT) &&
+        entity.hasTag(IMMUNE_TO_FREEZING_TAG)
+    )
+        return false;
     const immunity = entity.componentParams('minecraft:mob_effect_immunity');
     if (!isRecord(immunity) || !Array.isArray(immunity.mob_effects)) return true;
     return !immunity.mob_effects.some(
@@ -3986,10 +4012,15 @@ export class EntityRuntime implements EntityScene {
         effect: EntityStatusEffect | StatusEffectInput
     ): boolean {
         const recipient = this.store.get(targetId);
-        if (recipient !== undefined && !acceptsStatusEffect(recipient.instance, effect.id)) return false;
+        const dataVersion = this.world.level.javaDataVersion;
+        if (recipient !== undefined && !acceptsStatusEffect(recipient.instance, effect.id, dataVersion)) return false;
 
         const spawning = this.spawning;
-        if (recipient === undefined && spawning?.id === targetId && !acceptsStatusEffect(source, effect.id))
+        if (
+            recipient === undefined &&
+            spawning?.id === targetId &&
+            !acceptsStatusEffect(source, effect.id, dataVersion)
+        )
             return false;
         if (this.host.applyStatusEffectIfChanged !== undefined) {
             if (this.host.applyStatusEffectIfChanged(targetId, effect)) return true;
@@ -8432,10 +8463,16 @@ export class EntityRuntime implements EntityScene {
      *
      * A body whose box is in powder snow and that can freeze takes a tick of cold, up to
      * `TICKS_REQUIRED_TO_FREEZE`; out of the snow it warms by two a tick. A fully frozen
-     * body takes a `freezing` blow every {@link FREEZE_HURT_INTERVAL} ticks: 1, or 5 for a type in
-     * Java's `freeze_hurts_extra_types` tag or one that declares `minecraft:freezing_vulnerable`.
-     * Whether it can freeze is what its damage sensing makes of a freezing blow, which is where
-     * `minecraft:freezing_immune` and Java's `freeze_immune_entity_types` tag turn the cold aside.
+     * body takes a `freezing` blow every {@link FREEZE_HURT_INTERVAL} ticks: 1, five times over for
+     * a type in Java's `freeze_hurts_extra_types` tag or one that declares
+     * `minecraft:freezing_vulnerable`. Whether it can freeze is what its damage sensing makes of a
+     * freezing blow, which is where `minecraft:freezing_immune` and Java's
+     * `freeze_immune_entity_types` tag turn the cold aside.
+     *
+     * From {@link SINCE_FREEZING_EFFECT} on, the freezing effect adds a tick of cold of its own
+     * each tick, keeps a body out of the snow from warming, and makes the blow 1.5. 26.4's
+     * `FreezingMobEffect` adds that tick; the class is new in 26.4, so no tag can name it while
+     * 26.3 is the release the tags resolve in.
      *
      * @javaSource LivingEntity.aiStep
      */
@@ -8443,16 +8480,21 @@ export class EntityRuntime implements EntityScene {
         if (javaEntityStats(entity.identifier, this.content().entities.javaStats) === undefined) return;
         const frozen = this.frozenTicks.get(entity.id) ?? 0;
         const inSnow = this.contentsOf(entity).powderSnow;
-        if (!inSnow && frozen === 0) return;
+        const effect =
+            readsSince(this.world.level.javaDataVersion, SINCE_FREEZING_EFFECT) &&
+            entity.body.statusEffects.has(FREEZING_EFFECT);
+        if (!inSnow && !effect && frozen === 0) return;
         const canFreeze =
             !this.wearsFreezeImmune(entity) && !entity.instance.senseDamage({ cause: 'freezing', amount: 1 }).blocked;
-        this.setFrozenTicks(entity.id, inSnow && canFreeze ? frozen + 1 : frozen - 2);
+        const cold = canFreeze ? Number(inSnow) + Number(effect) : 0;
+        this.setFrozenTicks(entity.id, cold > 0 ? frozen + cold : frozen - 2);
         if (!canFreeze || this.frozenTicksOf(entity.id) < TICKS_REQUIRED_TO_FREEZE) return;
         if (tick % FREEZE_HURT_INTERVAL !== 0) return;
         const extra =
             entity.instance.hasTag(FREEZE_HURTS_EXTRA_TAG) ||
             entity.instance.hasComponent('minecraft:freezing_vulnerable');
-        this.hurt(entity, undefined, 'freezing', extra ? FREEZE_EXTRA_DAMAGE : FREEZE_DAMAGE, {
+        const blow = effect ? FREEZING_EFFECT_DAMAGE : FREEZE_DAMAGE;
+        this.hurt(entity, undefined, 'freezing', extra ? blow * FREEZE_EXTRA_FACTOR : blow, {
             route: 'component',
             graced: true,
             mitigated: true
@@ -10273,9 +10315,13 @@ const TICKS_REQUIRED_TO_FREEZE = 140;
 /** How often `LivingEntity.aiStep` hurts a fully frozen body: when `tickCount % 40` is 0. */
 const FREEZE_HURT_INTERVAL = 40;
 
-/** The freezing blow, and the blow on a type in {@link FREEZE_HURTS_EXTRA_TAG}. */
+/**
+ * The freezing blow, the blow on a body with the freezing effect, and what `LivingEntity.hurtServer`
+ * multiplies a freezing blow by for a type in {@link FREEZE_HURTS_EXTRA_TAG}.
+ */
 const FREEZE_DAMAGE = 1;
-const FREEZE_EXTRA_DAMAGE = 5;
+const FREEZING_EFFECT_DAMAGE = 1.5;
+const FREEZE_EXTRA_FACTOR = 5;
 
 /** Java's item tag of what keeps the cold out when worn: leather armor. */
 const FREEZE_IMMUNE_WEARABLES = 'minecraft:freeze_immune_wearables';

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { definitionOf } from '../../content/ContentOptions';
 import { Item } from '../../item/Item';
+import { SINCE_FREEZING_EFFECT } from './EntityRuntime';
 import { FLOOR_Y, TestEntityWorld, entityFixture, entityFixtureStack } from './testing';
 
 const body = (extra: Record<string, unknown> = {}) => ({
@@ -14,9 +15,17 @@ const body = (extra: Record<string, unknown> = {}) => ({
 
 const AT = { x: 0.5, y: FLOOR_Y + 1, z: 0.5 };
 
+interface FreezeOptions {
+    /** The data version of the Java release the world runs. */
+    readonly dataVersion?: number;
+    /** Whether the body has the freezing effect from the start. */
+    readonly effect?: boolean;
+}
+
 /** Stands one entity in powder snow for `ticks` and answers the freezing blows it took. */
-const freeze = (identifier: string, ticks: number, snow = true, boots?: string) => {
+const freeze = (identifier: string, ticks: number, snow = true, boots?: string, options: FreezeOptions = {}) => {
     const world = new TestEntityWorld();
+    world.javaDataVersion = options.dataVersion;
     const extra = {
         'minecraft:pig': body(),
         'minecraft:strider': body({ 'minecraft:freezing_vulnerable': {} }),
@@ -34,6 +43,15 @@ const freeze = (identifier: string, ticks: number, snow = true, boots?: string) 
     const entity = fixture.runtime.spawn(identifier, AT);
     if (entity === undefined) throw new Error(`the fixture declares ${identifier}`);
     if (boots !== undefined) entity.body.inventory.setEquipment('feet', new Item({ name: boots }));
+    if (options.effect === true)
+        entity.body.statusEffects.set('minecraft:freezing', {
+            id: 'minecraft:freezing',
+            amplifier: 0,
+            durationTicks: 1000,
+            ambient: false,
+            showParticles: true,
+            showIcon: true
+        });
     for (let tick = 1; tick <= ticks; tick += 1) {
         world.advance();
         fixture.runtime.tick(tick);
@@ -79,5 +97,47 @@ describe('powder snow', () => {
         fixture.runtime.tick(2);
 
         expect(fixture.runtime.frozenTicksOf(entity.id)).toBe(98);
+    });
+});
+
+describe('the freezing effect', () => {
+    const asOf = (dataVersion: number | undefined) => ({ dataVersion, effect: true });
+
+    it('does nothing to the cold in 26.3, which has no such effect', () => {
+        const { blows, fixture, entity } = freeze('minecraft:pig', 240, false, undefined, asOf(undefined));
+
+        expect(fixture.runtime.frozenTicksOf(entity.id)).toBe(0);
+        expect(blows).toEqual([]);
+    });
+
+    it('freezes a body outside powder snow from 26.4 on, and hurts it 1.5 a blow', () => {
+        const { blows, fixture, entity } = freeze('minecraft:pig', 240, false, undefined, asOf(SINCE_FREEZING_EFFECT));
+
+        expect(fixture.runtime.frozenTicksOf(entity.id)).toBe(140);
+        expect(blows.map((blow) => blow.taken)).toEqual([1.5, 1.5, 1.5]);
+    });
+
+    it("adds its cold to the snow's and takes five times the blow on a freezing_vulnerable type", () => {
+        const in263 = freeze('minecraft:strider', 80, true, undefined, asOf(undefined));
+        // Snow alone: 80 ticks of cold, not yet frozen through.
+        expect(in263.fixture.runtime.frozenTicksOf(in263.entity.id)).toBe(80);
+        expect(in263.blows).toEqual([]);
+
+        const in264 = freeze('minecraft:strider', 80, true, undefined, asOf(SINCE_FREEZING_EFFECT));
+        // Two ticks of cold a tick freeze it through on tick 70, so tick 80 hurts it.
+        expect(in264.blows.map((blow) => blow.taken)).toEqual([7.5]);
+    });
+
+    it('leaves a type whose cold is turned aside warm', () => {
+        const { blows, fixture, entity } = freeze(
+            'minecraft:creeper',
+            200,
+            false,
+            undefined,
+            asOf(SINCE_FREEZING_EFFECT)
+        );
+
+        expect(blows).toEqual([]);
+        expect(fixture.runtime.frozenTicksOf(entity.id)).toBe(0);
     });
 });

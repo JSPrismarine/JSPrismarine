@@ -2,7 +2,7 @@ import { EntityTypes } from '@jsprismarine/entities';
 import type { EntityInstance } from '@jsprismarine/entities';
 import { describe, expect, it } from 'vitest';
 
-import { acceptsStatusEffect } from './EntityRuntime';
+import { SINCE_FREEZING_EFFECT, acceptsStatusEffect } from './EntityRuntime';
 
 /** Spawns a bare entity type with the Java entity type tags a test gives it. */
 const spawn = (
@@ -48,5 +48,14 @@ describe('acceptsStatusEffect', () => {
 
         expect(acceptsStatusEffect(slime, 'minecraft:oozing')).toBe(false);
         expect(acceptsStatusEffect(slime, 'minecraft:speed')).toBe(true);
+    });
+
+    it('refuses the freezing effect to a type in immune_to_freezing from 26.4 on, and not in 26.3', () => {
+        const bear = spawn('minecraft:polar_bear', ['minecraft:immune_to_freezing']);
+
+        expect(acceptsStatusEffect(bear, 'minecraft:freezing')).toBe(true);
+        expect(acceptsStatusEffect(bear, 'minecraft:freezing', SINCE_FREEZING_EFFECT)).toBe(false);
+        expect(acceptsStatusEffect(bear, 'minecraft:slowness', SINCE_FREEZING_EFFECT)).toBe(true);
+        expect(acceptsStatusEffect(spawn('minecraft:pig'), 'minecraft:freezing', SINCE_FREEZING_EFFECT)).toBe(true);
     });
 });

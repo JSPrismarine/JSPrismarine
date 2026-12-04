@@ -526,6 +526,11 @@ export class TestEntityWorld {
     public weather: 'clear' | 'rain' | 'thunder' = 'clear';
     /** The world difficulty, which a test changes between ticks. */
     public difficulty: Difficulty;
+    /**
+     * The data version of the Java release the world runs, which a test sets to run a gated copy
+     * as one release or another; undefined runs the oldest release's.
+     */
+    public javaDataVersion: number | undefined;
     /** Game rules a test set after building the world, read before {@link TestWorldOptions.gameRules}. */
     public readonly gameRules = new Map<string, boolean | number>();
     private readonly runtimeIds = new Map<string, number>();
@@ -601,6 +606,7 @@ export class TestEntityWorld {
                 gameTime: () => this.gameTimeTicks,
                 dayTime: () => this.dayTimeTicks,
                 difficulty: () => this.difficulty,
+                ...(this.javaDataVersion === undefined ? {} : { javaDataVersion: this.javaDataVersion }),
                 inhabitedTime: () => this.options.inhabitedTime ?? 0,
                 weather: () => this.weather,
                 // Rain on the open sky, as the live world answers it; this world's one biome is a plains.
