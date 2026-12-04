@@ -393,6 +393,17 @@ export const ProtocolWireErrors = defineErrors('protocol/wire', {
      */
     JavaStringTooLong: 'A string of {length} characters is longer than the {max} its field allows',
     /**
+     * A Java Edition peer sent a byte array of another length than its field allows, so the packet
+     * is malformed. The connection is dropped; a modified client, or one that writes the protocol
+     * differently than this server reads it, is the usual cause.
+     */
+    JavaByteArrayLength: 'A byte array of {length} bytes does not fit {field}, which allows {max}',
+    /**
+     * A Java Edition peer's login key is not an X25519 key, which every 26.4 login exchanges. The
+     * connection is dropped; a modified client is the usual cause.
+     */
+    JavaSessionKeyNotX25519: 'The login key is a {type} key, not an X25519 one',
+    /**
      * A Java Edition packet has bytes after the fields this server reads, so the client wrote a
      * layout this server does not read. The connection is dropped; a client of another release,
      * or a modified one, is the usual cause.
@@ -404,6 +415,12 @@ export const ProtocolWireErrors = defineErrors('protocol/wire', {
      * release lists; report it with the stack trace.
      */
     JavaPacketNotInRelease: 'Java Edition {release} has no {name} packet',
+    /**
+     * A Java Edition packet was written or read at a release whose layout of it this server does
+     * not implement yet. This is a bug in the server's Java handling, which should not send the
+     * packet on such a connection; report it with the stack trace.
+     */
+    JavaLayoutNotImplemented: 'This server does not read or write the {name} layout of Java Edition {release}',
     /**
      * A Java Edition client sent a text component that is not plain text, which the server does
      * not read yet. The connection is dropped.

@@ -8,9 +8,10 @@ import { ProtocolWireErrors } from '@jsprismarine/errors/protocol/wire';
 
 import type { WireType } from '../../wire/fieldTypes';
 import { bool, custom, list, optional } from '../../wire/fieldTypes';
-import type { JavaRegistry } from '../versions/javaRegistry';
-import { BLOCKS, CONSUME_EFFECT_TYPES, ENTITY_TYPES, MOB_EFFECTS, SOUND_EVENTS } from '../versions/newest';
+import { javaTables, javaWireVersion } from '../versions/javaTables';
+import { SINCE_26_4 } from '../wire/javaGates';
 import { float, javaString, varInt } from '../wire/javaTypes';
+import type { RegistryOf } from './registryCodecs';
 import { entryIn, enumOf, idIn, registryEntry } from './registryCodecs';
 
 /** `Identifier`: a namespaced id as a string. */
@@ -23,7 +24,7 @@ export type JavaHolderSet = { readonly tag: string } | readonly string[];
  * `HolderSet`: zero and then a tag's id, or the entry count plus one and then each entry's id.
  * @javaSource ByteBufCodecs.holderSet
  */
-export const holderSet = (registry: JavaRegistry, name: string): WireType<JavaHolderSet> =>
+export const holderSet = (registry: RegistryOf, name: string): WireType<JavaHolderSet> =>
     custom<JavaHolderSet>(
         `HolderSet<${name}>`,
         (s, set) => {
@@ -33,13 +34,13 @@ export const holderSet = (registry: JavaRegistry, name: string): WireType<JavaHo
                 return;
             }
             varInt.write(s, set.length + 1);
-            for (const entry of set) varInt.write(s, idIn(registry, name, entry));
+            for (const entry of set) varInt.write(s, idIn(registry(javaTables()), name, entry));
         },
         (s) => {
             const size = varInt.read(s);
             if (size === 0) return { tag: identifier.read(s) };
             const entries: string[] = [];
-            for (let i = 1; i < size; i++) entries.push(entryIn(registry, name, varInt.read(s)));
+            for (let i = 1; i < size; i++) entries.push(entryIn(registry(javaTables()), name, varInt.read(s)));
             return entries;
         }
     );
@@ -61,7 +62,7 @@ const optionalFloat = optional(float);
 export const soundEvent = custom<JavaSoundEvent>(
     'Sound Event',
     (s, { id, range }) => {
-        const registered = range === undefined ? SOUND_EVENTS.idOf(id) : undefined;
+        const registered = range === undefined ? javaTables().SOUND_EVENTS.idOf(id) : undefined;
         if (registered !== undefined) {
             varInt.write(s, registered + 1);
             return;
@@ -72,7 +73,7 @@ export const soundEvent = custom<JavaSoundEvent>(
     },
     (s) => {
         const holder = varInt.read(s);
-        if (holder > 0) return { id: entryIn(SOUND_EVENTS, 'minecraft:sound_event', holder - 1) };
+        if (holder > 0) return { id: entryIn(javaTables().SOUND_EVENTS, 'minecraft:sound_event', holder - 1) };
         const id = identifier.read(s);
         const range = optionalFloat.read(s);
         return range === null ? { id } : { id, range };
@@ -172,7 +173,7 @@ const readDetails = (s: BinaryStream): JavaEffectDetails => {
 };
 
 /** A status effect, by its network id in the release's `minecraft:mob_effect` registry. */
-export const mobEffect = registryEntry(MOB_EFFECTS, 'minecraft:mob_effect');
+export const mobEffect = registryEntry((t) => t.MOB_EFFECTS, 'minecraft:mob_effect');
 
 /**
  * `MobEffectInstance`: the effect's id, then its details.
@@ -205,8 +206,8 @@ export type JavaConsumeEffect =
     | { readonly type: 'minecraft:play_sound'; readonly sound: JavaSoundEvent };
 
 const effectInstances = list(effectInstance);
-const mobEffectSet = holderSet(MOB_EFFECTS, 'minecraft:mob_effect');
-const consumeEffectType = registryEntry(CONSUME_EFFECT_TYPES, 'minecraft:consume_effect_type');
+const mobEffectSet = holderSet((t) => t.MOB_EFFECTS, 'minecraft:mob_effect');
+const consumeEffectType = registryEntry((t) => t.CONSUME_EFFECT_TYPES, 'minecraft:consume_effect_type');
 
 /**
  * `ConsumeEffect`: its type's id, then the fields that type writes.
@@ -257,18 +258,39 @@ const consumeEffect = custom<JavaConsumeEffect>(
 );
 
 /**
+ * A sound a component may leave out from 26.4 on, which 26.3 writes always: absent there, it is the
+ * default the component's data codec gives it.
+ * @param fallback - What 26.3 writes for an absent sound.
+ * @returns The type.
+ */
+const optionalSound = (fallback: string): WireType<JavaSoundEvent | undefined> => {
+    const present = optional(soundEvent);
+    return custom<JavaSoundEvent | undefined>(
+        'Optional<Holder<SoundEvent>>',
+        (s, sound) => {
+            if (SINCE_26_4.includedAt(javaWireVersion())) present.write(s, sound ?? null);
+            else soundEvent.write(s, sound ?? { id: fallback });
+        },
+        (s) => (SINCE_26_4.includedAt(javaWireVersion()) ? (present.read(s) ?? undefined) : soundEvent.read(s))
+    );
+};
+
+/**
  * `minecraft:consumable`: how long using the item takes, how the player holds it and what it does.
  */
 export interface JavaConsumable {
     readonly seconds: number;
     readonly animation: JavaUseAnimation;
-    readonly sound: JavaSoundEvent;
+    /** The sound eating plays; none from 26.4 on, when the component leaves it out. */
+    readonly sound?: JavaSoundEvent;
     readonly particles: boolean;
     readonly effects: readonly JavaConsumeEffect[];
 }
 
 const useAnimation = enumOf('Item Use Animation', JAVA_USE_ANIMATIONS);
 const consumeEffects = list(consumeEffect);
+/** `SoundEvents.GENERIC_EAT`, which 26.3 writes for a consumable without a sound. */
+const consumeSound = optionalSound('minecraft:entity.generic.eat');
 
 /**
  * The `minecraft:consumable` component's codec.
@@ -279,17 +301,22 @@ export const consumable = custom<JavaConsumable>(
     (s, value) => {
         float.write(s, value.seconds);
         useAnimation.write(s, value.animation);
-        soundEvent.write(s, value.sound);
+        consumeSound.write(s, value.sound);
         bool.write(s, value.particles);
         consumeEffects.write(s, [...value.effects]);
     },
-    (s) => ({
-        seconds: float.read(s),
-        animation: useAnimation.read(s),
-        sound: soundEvent.read(s),
-        particles: bool.read(s),
-        effects: consumeEffects.read(s)
-    })
+    (s) => {
+        const seconds = float.read(s);
+        const animation = useAnimation.read(s);
+        const sound = consumeSound.read(s);
+        return {
+            seconds,
+            animation,
+            ...(sound === undefined ? {} : { sound }),
+            particles: bool.read(s),
+            effects: consumeEffects.read(s)
+        };
+    }
 );
 
 /** One of a tool's rules: the blocks it covers, how fast it mines them, and whether they drop. */
@@ -309,7 +336,7 @@ export interface JavaTool {
     readonly canDestroyBlocksInCreative: boolean;
 }
 
-const blockSet = holderSet(BLOCKS, 'minecraft:block');
+const blockSet = holderSet((t) => t.BLOCKS, 'minecraft:block');
 const optionalBool = optional(bool);
 
 /**
@@ -363,7 +390,8 @@ export const tool = custom<JavaTool>(
  */
 export interface JavaEquippable {
     readonly slot: JavaEquippableSlot;
-    readonly equipSound: JavaSoundEvent;
+    /** The sound putting it on plays; none from 26.4 on, when the component leaves it out. */
+    readonly equipSound?: JavaSoundEvent;
     /** The `equipment/` asset drawn on the wearer. */
     readonly assetId?: string;
     /** The texture drawn over the screen while it is worn on the head, as a pumpkin's is. */
@@ -375,12 +403,16 @@ export interface JavaEquippable {
     readonly damageOnHurt: boolean;
     readonly equipOnInteract: boolean;
     readonly canBeSheared: boolean;
-    readonly shearingSound: JavaSoundEvent;
+    /** The sound shearing it off plays; none from 26.4 on, when the component leaves it out. */
+    readonly shearingSound?: JavaSoundEvent;
 }
 
 const equippableSlot = enumOf('Equipment Slot', JAVA_EQUIPPABLE_SLOTS);
 const optionalIdentifier = optional(identifier);
-const optionalEntities = optional(holderSet(ENTITY_TYPES, 'minecraft:entity_type'));
+/** `SoundEvents.ARMOR_EQUIP_GENERIC` and `SoundEvents.SHEARS_SNIP`, which 26.3 writes for an absent sound. */
+const equipSound = optionalSound('minecraft:item.armor.equip_generic');
+const shearingSound = optionalSound('minecraft:item.shears.snip');
+const optionalEntities = optional(holderSet((t) => t.ENTITY_TYPES, 'minecraft:entity_type'));
 
 /**
  * The `minecraft:equippable` component's codec.
@@ -390,7 +422,7 @@ export const equippable = custom<JavaEquippable>(
     'Equippable',
     (s, value) => {
         equippableSlot.write(s, value.slot);
-        soundEvent.write(s, value.equipSound);
+        equipSound.write(s, value.equipSound);
         optionalIdentifier.write(s, value.assetId ?? null);
         optionalIdentifier.write(s, value.cameraOverlay ?? null);
         optionalEntities.write(s, value.allowedEntities ?? null);
@@ -399,26 +431,32 @@ export const equippable = custom<JavaEquippable>(
         bool.write(s, value.damageOnHurt);
         bool.write(s, value.equipOnInteract);
         bool.write(s, value.canBeSheared);
-        soundEvent.write(s, value.shearingSound);
+        shearingSound.write(s, value.shearingSound);
     },
     (s) => {
         const slot = equippableSlot.read(s);
-        const equipSound = soundEvent.read(s);
+        const equip = equipSound.read(s);
         const assetId = optionalIdentifier.read(s);
         const cameraOverlay = optionalIdentifier.read(s);
         const allowedEntities = optionalEntities.read(s);
+        const dispensable = bool.read(s);
+        const swappable = bool.read(s);
+        const damageOnHurt = bool.read(s);
+        const equipOnInteract = bool.read(s);
+        const canBeSheared = bool.read(s);
+        const shearing = shearingSound.read(s);
         return {
             slot,
-            equipSound,
+            ...(equip === undefined ? {} : { equipSound: equip }),
             ...(assetId === null ? {} : { assetId }),
             ...(cameraOverlay === null ? {} : { cameraOverlay }),
             ...(allowedEntities === null ? {} : { allowedEntities }),
-            dispensable: bool.read(s),
-            swappable: bool.read(s),
-            damageOnHurt: bool.read(s),
-            equipOnInteract: bool.read(s),
-            canBeSheared: bool.read(s),
-            shearingSound: soundEvent.read(s)
+            dispensable,
+            swappable,
+            damageOnHurt,
+            equipOnInteract,
+            canBeSheared,
+            ...(shearing === undefined ? {} : { shearingSound: shearing })
         };
     }
 );

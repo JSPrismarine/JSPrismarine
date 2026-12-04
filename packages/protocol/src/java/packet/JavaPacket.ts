@@ -9,37 +9,46 @@
  * packet's name. The frame around a packet, its length and, after login, its compression, belongs
  * to the connection.
  *
- * The layouts carry no gates: a gate admits Bedrock protocol numbers, and Java numbers its
- * releases on a scale of its own. A layout that changes between Java releases needs a Java gate.
+ * A field that changed between Java releases is gated with a gate from `../wire/javaGates`, since
+ * Java numbers its releases on a scale of its own, and a codec that names registry entries reads
+ * the connection's release's tables through `javaTables`.
  */
 import BinaryStream from '@jsprismarine/binaryutils';
 import { ProtocolWireErrors } from '@jsprismarine/errors/protocol/wire';
 
-import type { PacketBound, PacketDefinition, PayloadOf } from '../../wire/define';
+import type { FieldSpec, PacketBound, PacketDefinition, PayloadOf } from '../../wire/define';
 import { definePacket } from '../../wire/define';
-import type { WireType } from '../../wire/fieldTypes';
 import { frozen } from '../../wire/frozen';
 import { layoutAt } from '../../wire/WireLayout';
+import type { JavaPacketTables } from '../versions/javaReleases';
 import type { JavaProtocol } from '../versions/javaRelease';
-import type { NewestPackets } from '../versions/newest';
+import { withJavaRelease } from '../versions/javaTables';
 import { varInt } from '../wire/javaTypes';
 
-/** The newest release's table, which the packet paths are checked against. */
-type Table = NewestPackets;
-
 /** A phase of the conversation: handshake, status, login, configuration or play. */
-export type JavaPhase = keyof Table;
+export type JavaPhase = keyof JavaPacketTables;
 
-/** Every packet the newest release has, as `phase/direction/name` in Mojang's names. */
-export type JavaPacketPath = {
-    [P in JavaPhase]: {
+/** Every packet one release's table has, as `phase/direction/name` in Mojang's names. */
+type PathsOf<Table> = {
+    [P in keyof Table & string]: {
         [B in keyof Table[P] & PacketBound]: `${P}/${B}/${keyof Table[P][B] & string}`;
     }[keyof Table[P] & PacketBound];
-}[JavaPhase];
+}[keyof Table & string];
+
+/**
+ * Every packet a release the server speaks has, the preview's included, as `phase/direction/name`
+ * in Mojang's names. The union distributes over the releases' tables, so a packet only the preview
+ * has, such as `login/clientbound/key`, is a path too.
+ */
+export type JavaPacketPath = JavaPacketTables extends infer Table
+    ? Table extends unknown
+        ? PathsOf<Table>
+        : never
+    : never;
 
 /** One Java packet: where it is in the conversation, and its fields. */
 export interface JavaPacketDefinition<
-    F extends Record<string, WireType<unknown>> = Record<string, WireType<unknown>>
+    F extends Record<string, FieldSpec<unknown>> = Record<string, FieldSpec<unknown>>
 > extends PacketDefinition<F> {
     /** The community protocol page's name for the packet, which errors name it by. */
     readonly name: string;
@@ -59,7 +68,7 @@ export type JavaPayload<D extends JavaPacketDefinition> = PayloadOf<D>;
  * @param fields - The fields, in wire order.
  * @returns The definition.
  */
-export const defineJavaPacket = <F extends Record<string, WireType<unknown>>>(
+export const defineJavaPacket = <F extends Record<string, FieldSpec<unknown>>>(
     name: string,
     path: JavaPacketPath,
     fields: F
@@ -72,6 +81,15 @@ export const defineJavaPacket = <F extends Record<string, WireType<unknown>>>(
 };
 
 /**
+ * A packet's id in a release, if the release has it.
+ * @param protocol - The release the connection speaks.
+ * @param definition - The packet.
+ * @returns Its id within its phase and direction, or undefined when the release has no such packet.
+ */
+export const javaPacketIdIn = (protocol: JavaProtocol, definition: JavaPacketDefinition): number | undefined =>
+    protocol.packets[definition.phase]?.[definition.bound]?.[definition.key];
+
+/**
  * A packet's id in a release.
  * @param protocol - The release the connection speaks.
  * @param definition - The packet.
@@ -79,7 +97,7 @@ export const defineJavaPacket = <F extends Record<string, WireType<unknown>>>(
  * @throws {Error} When the release has no such packet.
  */
 export const javaPacketId = (protocol: JavaProtocol, definition: JavaPacketDefinition): number => {
-    const id = protocol.packets[definition.phase]?.[definition.bound]?.[definition.key];
+    const id = javaPacketIdIn(protocol, definition);
     if (id === undefined) {
         throw new ProtocolWireErrors.JavaPacketNotInRelease({
             name: definition.name,
@@ -103,7 +121,8 @@ export const encodeJavaPacket = <D extends JavaPacketDefinition>(
 ): Buffer => {
     const stream = new BinaryStream();
     varInt.write(stream, javaPacketId(protocol, definition));
-    layoutAt(definition, protocol.protocolVersion).encode(stream, value);
+    const layout = layoutAt(definition, protocol.protocolVersion);
+    withJavaRelease(protocol, () => layout.encode(stream, value));
     return stream.getBuffer();
 };
 
@@ -136,7 +155,8 @@ export const decodeJavaPacket = <D extends JavaPacketDefinition>(
     definition: D,
     body: BinaryStream
 ): JavaPayload<D> => {
-    const value = layoutAt(definition, protocol.protocolVersion).decode(body);
+    const layout = layoutAt(definition, protocol.protocolVersion);
+    const value = withJavaRelease(protocol, () => layout.decode(body));
     const unread = body.getBuffer().byteLength - body.getReadIndex();
     if (unread > 0) throw new ProtocolWireErrors.JavaPacketHasTrailingBytes({ name: definition.name, unread });
     return value;

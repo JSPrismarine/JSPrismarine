@@ -103,6 +103,16 @@ A Java Edition `Boss Event` names an operation past the six that 26.3 defines (a
 and updates to progress, name, style and flags). The packet is corrupt, or comes from a
 release whose operations this server does not know.
 
+## `PROTOCOL_JAVA_BYTE_ARRAY_LENGTH`
+
+`A byte array of {length} bytes does not fit {field}, which allows {max}`
+
+Thrown as `ProtocolWireErrors.JavaByteArrayLength`, which extends `Error`.
+
+A Java Edition peer sent a byte array of another length than its field allows, so the packet
+is malformed. The connection is dropped; a modified client, or one that writes the protocol
+differently than this server reads it, is the usual cause.
+
 ## `PROTOCOL_JAVA_BYTE_ARRAY_TOO_LONG`
 
 `A byte array of {length} bytes is longer than the {max} its field allows`
@@ -159,6 +169,16 @@ Thrown as `ProtocolWireErrors.JavaItemComponentUnread`, which extends `Error`.
 A Java Edition item stack the server sent carries a data component this reader has no codec
 for, and the server's codec gives no length to skip it by. The reader knows the components
 this server sends; seen when reading another server's inventory, whose stacks carry others.
+
+## `PROTOCOL_JAVA_LAYOUT_NOT_IMPLEMENTED`
+
+`This server does not read or write the {name} layout of Java Edition {release}`
+
+Thrown as `ProtocolWireErrors.JavaLayoutNotImplemented`, which extends `Error`.
+
+A Java Edition packet was written or read at a release whose layout of it this server does
+not implement yet. This is a bug in the server's Java handling, which should not send the
+packet on such a connection; report it with the stack trace.
 
 ## `PROTOCOL_JAVA_NUMBER_FORMAT_UNREAD`
 
@@ -239,6 +259,15 @@ A Java Edition packet names a registry entry the release's data lacks: an item c
 an enchantment the server was asked to send that 26.3's registries do not have, or an id
 past the end of the registry in a packet another server sent. Check the name against the
 release's registries.
+
+## `PROTOCOL_JAVA_SESSION_KEY_NOT_X25519`
+
+`The login key is a {type} key, not an X25519 one`
+
+Thrown as `ProtocolWireErrors.JavaSessionKeyNotX25519`, which extends `Error`.
+
+A Java Edition peer's login key is not an X25519 key, which every 26.4 login exchanges. The
+connection is dropped; a modified client is the usual cause.
 
 ## `PROTOCOL_JAVA_STRING_TOO_LONG`
 

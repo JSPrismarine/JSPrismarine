@@ -11,7 +11,8 @@ import { ProtocolWireErrors } from '@jsprismarine/errors/protocol/wire';
 
 import { custom } from '../../wire/fieldTypes';
 import type { WireType } from '../../wire/fieldTypes';
-import { COMMAND_ARGUMENT_TYPES } from '../versions/newest';
+import { javaTables, javaWireVersion } from '../versions/javaTables';
+import { UNTIL_26_4 } from '../wire/javaGates';
 import { double, float, int, javaString, long, varInt } from '../wire/javaTypes';
 import { identifier } from './configuration';
 
@@ -161,7 +162,7 @@ const NO_PROPERTIES: PropertiesCodec = { write: () => undefined, read: () => ({}
 
 /** A parser's id in the release's registry. */
 const parserId = (parser: string): number => {
-    const id = COMMAND_ARGUMENT_TYPES.idOf(parser);
+    const id = javaTables().COMMAND_ARGUMENT_TYPES.idOf(parser);
     if (id === undefined)
         throw new ProtocolWireErrors.JavaRegistryEntryUnknown({
             registry: 'minecraft:command_argument_type',
@@ -172,7 +173,7 @@ const parserId = (parser: string): number => {
 
 /** The parser a registry id names. */
 const parserNamed = (id: number): string => {
-    const parser = COMMAND_ARGUMENT_TYPES.nameOf(id);
+    const parser = javaTables().COMMAND_ARGUMENT_TYPES.nameOf(id);
     if (parser === undefined)
         throw new ProtocolWireErrors.JavaRegistryEntryUnknown({
             registry: 'minecraft:command_argument_type',
@@ -184,6 +185,23 @@ const parserNamed = (id: number): string => {
 const nodeName = javaString(32_767);
 
 /**
+ * Whether this package writes a release's command tree. 26.4 rewrote it: an argument names its
+ * type by a new `minecraft:command_argument_type` id with a codec of its own, and a suggestion
+ * provider is an entry of a registry of its own rather than an identifier. Only the layout before
+ * it is written, so a 26.4 connection is sent no command tree.
+ * @param protocolVersion - The connection's protocol number.
+ * @returns True for a release before 26.4.
+ */
+export const writesJavaCommandTree = (protocolVersion: number): boolean => UNTIL_26_4.includedAt(protocolVersion);
+
+/** Refuses a command tree at a release whose layout of it this package does not implement. */
+const checkLayout = (): void => {
+    const version = javaWireVersion();
+    if (!writesJavaCommandTree(version))
+        throw new ProtocolWireErrors.JavaLayoutNotImplemented({ name: 'Commands', release: String(version) });
+};
+
+/**
  * `Node`: the flags, the children's indices, the redirect's index when the flags say so, then the
  * literal's text, or the argument's name, parser, properties and suggestion provider.
  * @javaSource ClientboundCommandsPacket.readNode
@@ -191,6 +209,7 @@ const nodeName = javaString(32_767);
 export const commandNode: WireType<JavaCommandNode> = custom<JavaCommandNode>(
     'Node',
     (s, node) => {
+        checkLayout();
         const type = NODE_TYPES.indexOf(node.kind);
         const suggests = node.kind === 'argument' && node.suggestions !== null;
         s.writeByte(
@@ -212,6 +231,7 @@ export const commandNode: WireType<JavaCommandNode> = custom<JavaCommandNode>(
         if (suggests && node.suggestions !== null) identifier.write(s, node.suggestions);
     },
     (s) => {
+        checkLayout();
         const flags = s.readByte();
         const kind = NODE_TYPES[flags & MASK_TYPE];
         if (kind === undefined)

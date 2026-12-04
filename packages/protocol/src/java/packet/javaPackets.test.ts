@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { NBTTagCompound, Types } from '@jsprismarine/nbt';
 
 import { LevelChunkWithLight, JavaHeightmapType, LightUpdate } from '../chunk/levelChunk';
-import { NEWEST_JAVA_RELEASE } from '../versions/javaReleases';
+import { JAVA_PREVIEW_RELEASE, NEWEST_JAVA_RELEASE } from '../versions/javaReleases';
+import type { JavaProtocol } from '../versions/javaRelease';
 import {
     AcknowledgeFinishConfiguration,
     ClientboundKnownPacks,
@@ -30,16 +31,22 @@ import {
 } from './configuration';
 import { ClientIntent, Intention } from './handshake';
 import type { JavaPacketDefinition, JavaPayload } from './JavaPacket';
-import { decodeJavaPacket, encodeJavaPacket, javaPacketId, readJavaPacketId } from './JavaPacket';
+import { decodeJavaPacket, encodeJavaPacket, javaPacketId, javaPacketIdIn, readJavaPacketId } from './JavaPacket';
 import { JAVA_PACKETS, javaPacketsById } from './javaPackets';
 import {
+    ApplyOptions,
     EncryptionRequest,
     EncryptionResponse,
+    INTEGRITY_DIGEST_BYTES,
+    JavaConnectionOption,
     LoginAcknowledged,
     LoginDisconnect,
+    LoginKey,
     LoginStart,
     LoginSuccess,
-    SetCompression
+    OptionsApplied,
+    SetCompression,
+    SetupCompression
 } from './login';
 import {
     AddEntity,
@@ -241,24 +248,62 @@ import { PingRequest, PongResponse, StatusRequest, StatusResponse } from './stat
 /** One packet and payloads it has to carry unchanged, as either end of a connection writes them. */
 interface Sample {
     readonly definition: JavaPacketDefinition;
+    /** The releases the payloads round-trip at. */
+    readonly releases: readonly JavaProtocol[];
     /** Each payload's round trip: written, read back as the same value, and written to the same bytes. */
-    readonly roundTrips: readonly (() => void)[];
+    readonly roundTrips: readonly ((release: JavaProtocol) => void)[];
 }
 
-const roundTrip = <D extends JavaPacketDefinition>(definition: D, value: JavaPayload<D>): void => {
-    const frame = encodeJavaPacket(NEWEST_JAVA_RELEASE, definition, value);
+const roundTrip = <D extends JavaPacketDefinition>(
+    release: JavaProtocol,
+    definition: D,
+    value: JavaPayload<D>
+): void => {
+    const frame = encodeJavaPacket(release, definition, value);
     const { id, body } = readJavaPacketId(frame);
 
-    expect(id).toBe(javaPacketId(NEWEST_JAVA_RELEASE, definition));
-    const read = decodeJavaPacket(NEWEST_JAVA_RELEASE, definition, body);
+    expect(id).toBe(javaPacketId(release, definition));
+    const read = decodeJavaPacket(release, definition, body);
     expect(read).toEqual(value);
-    expect(encodeJavaPacket(NEWEST_JAVA_RELEASE, definition, read)).toEqual(frame);
+    expect(encodeJavaPacket(release, definition, read)).toEqual(frame);
 };
 
+/** The releases the samples run at: the newest, and the preview when one is dumped. */
+const RELEASES: readonly JavaProtocol[] = [
+    NEWEST_JAVA_RELEASE,
+    ...(JAVA_PREVIEW_RELEASE === undefined || JAVA_PREVIEW_RELEASE === NEWEST_JAVA_RELEASE
+        ? []
+        : [JAVA_PREVIEW_RELEASE])
+];
+
+/** Payloads that read back the same at every release that has the packet. */
 const sample = <D extends JavaPacketDefinition>(definition: D, ...values: JavaPayload<D>[]): Sample => ({
     definition,
-    roundTrips: values.map((value) => () => roundTrip(definition, value))
+    releases: RELEASES.filter((release) => javaPacketIdIn(release, definition) !== undefined),
+    roundTrips: values.map((value) => (release) => roundTrip(release, definition, value))
 });
+
+/** Payloads of a layout one release's gates pick, which read back the same at that release only. */
+const sampleAt = <D extends JavaPacketDefinition>(
+    release: JavaProtocol | undefined,
+    definition: D,
+    ...values: JavaPayload<D>[]
+): Sample => ({
+    definition,
+    releases: release === undefined ? [] : [release],
+    roundTrips: values.map((value) => (at) => roundTrip(at, definition, value))
+});
+
+/**
+ * Packets a release has whose layout there this package does not write yet, with why. The test
+ * that wants a sample for every definition at every release skips these.
+ */
+const UNSAMPLED: ReadonlyMap<JavaPacketDefinition, string> = new Map([
+    [
+        Commands,
+        '26.4 rewrote the command tree: arguments name `minecraft:command_argument_type` entries by new ids with new property codecs, and suggestions became a registry of their own'
+    ]
+]);
 
 const STEVE = '0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0';
 const SPAWN_INFO = {
@@ -322,16 +367,44 @@ const SAMPLES: readonly Sample[] = [
         verifyToken: Buffer.from([4, 5, 6, 7]),
         shouldAuthenticate: true
     }),
-    sample(EncryptionResponse, { sharedSecret: Buffer.alloc(128, 1), verifyToken: Buffer.alloc(128, 2) }),
+    sampleAt(NEWEST_JAVA_RELEASE, EncryptionResponse, {
+        sharedSecret: Buffer.alloc(128, 1),
+        verifyToken: Buffer.alloc(128, 2),
+        publicKey: Buffer.alloc(0),
+        signature: Buffer.alloc(INTEGRITY_DIGEST_BYTES)
+    }),
+    sampleAt(JAVA_PREVIEW_RELEASE, EncryptionResponse, {
+        sharedSecret: Buffer.alloc(0),
+        verifyToken: Buffer.alloc(0),
+        publicKey: Buffer.alloc(44, 3),
+        signature: Buffer.alloc(INTEGRITY_DIGEST_BYTES, 4)
+    }),
+    sample(LoginKey, {
+        salt: -1_234_567_890_123_456_789n,
+        serverId: 'server',
+        publicKey: Buffer.alloc(44, 5),
+        shouldAuthenticate: true
+    }),
+    sample(ApplyOptions, { options: JavaConnectionOption.Encryption }),
+    sample(OptionsApplied, {}),
     sample(SetCompression, { threshold: 256 }),
-    sample(LoginSuccess, {
+    sample(SetupCompression, { threshold: 256 }),
+    sampleAt(NEWEST_JAVA_RELEASE, LoginSuccess, {
         uuid: STEVE,
         username: 'Steve',
         properties: [
             { name: 'textures', value: 'e30=', signature: null },
             { name: 'textures', value: 'e30=', signature: 'c2ln' }
         ],
-        sessionId: '83b77f6c-6c4b-4976-b32e-1c63c8d95583'
+        sessionId: '83b77f6c-6c4b-4976-b32e-1c63c8d95583',
+        options: 0
+    }),
+    sampleAt(JAVA_PREVIEW_RELEASE, LoginSuccess, {
+        uuid: STEVE,
+        username: 'Steve',
+        properties: [{ name: 'textures', value: 'e30=', signature: 'c2ln' }],
+        sessionId: '83b77f6c-6c4b-4976-b32e-1c63c8d95583',
+        options: JavaConnectionOption.Compression
     }),
     sample(LoginAcknowledged, {}),
     sample(ConfigurationDisconnect, { reason: 'Bye' }, { reason: { translate: 'disconnect.timeout' } }),
@@ -851,7 +924,7 @@ const SAMPLES: readonly Sample[] = [
     sample(SetHealth, { health: 20, food: 20, saturation: 5 }),
     sample(PlayerCombatKill, { playerId: 7, message: { translate: 'death.attack.fall', with: ['Steve'] } }),
     sample(ClientCommand, { action: ClientCommandAction.PerformRespawn }),
-    sample(Commands, {
+    sampleAt(NEWEST_JAVA_RELEASE, Commands, {
         nodes: [
             {
                 kind: 'root',
@@ -1209,7 +1282,12 @@ const SAMPLES: readonly Sample[] = [
         { motd: 'A server', icon: null },
         { motd: { translate: 'menu.server' }, icon: Buffer.from([0x89, 0x50]) }
     ),
-    sample(PlayTransfer, { host: 'play.example.org', port: 25_565 }),
+    sampleAt(NEWEST_JAVA_RELEASE, PlayTransfer, { host: 'play.example.org', port: 25_565, properties: [] }),
+    sampleAt(JAVA_PREVIEW_RELEASE, PlayTransfer, {
+        host: 'play.example.org',
+        port: 25_565,
+        properties: [{ key: 'party', value: 'blue' }]
+    }),
     sample(
         LevelChunkWithLight,
         {
@@ -1338,16 +1416,34 @@ const SAMPLES: readonly Sample[] = [
 ];
 
 describe('every Java packet goes both ways', () => {
-    it('has a sample for each definition', () => {
-        const sampled = new Set(SAMPLES.map(({ definition }) => definition));
-        expect(JAVA_PACKETS.filter((definition) => !sampled.has(definition)).map(({ name }) => name)).toEqual([]);
-    });
+    it.each(RELEASES.map((release) => ({ release, version: release.minecraftVersion })))(
+        'has a sample for each definition $version has',
+        ({ release }) => {
+            const sampled = new Set(
+                SAMPLES.filter(({ releases }) => releases.includes(release)).map(({ definition }) => definition)
+            );
+            const missing = JAVA_PACKETS.filter(
+                (definition) =>
+                    javaPacketIdIn(release, definition) !== undefined &&
+                    !sampled.has(definition) &&
+                    !(release !== NEWEST_JAVA_RELEASE && UNSAMPLED.has(definition))
+            );
+            expect(missing.map(({ name }) => name)).toEqual([]);
+        }
+    );
 
     it.each(
-        SAMPLES.flatMap(({ definition, roundTrips }) =>
-            roundTrips.map((check, index) => ({ name: definition.name, index, check }))
+        SAMPLES.flatMap(({ definition, releases, roundTrips }) =>
+            releases.flatMap((release) =>
+                roundTrips.map((check, index) => ({
+                    name: definition.name,
+                    version: release.minecraftVersion,
+                    index,
+                    check: () => check(release)
+                }))
+            )
         )
-    )('writes and reads back $name, sample $index', ({ check }) => check());
+    )('writes and reads back $name at $version, sample $index', ({ check }) => check());
 });
 
 describe('the brand payload', () => {

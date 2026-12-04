@@ -15,7 +15,6 @@ import { defineJavaPacket } from '../packet/JavaPacket';
 import type { NBTTagCompound } from '@jsprismarine/nbt';
 import { int, long, optionalNetworkCompound, short, varInt } from '../wire/javaTypes';
 import { registryEntry } from '../packet/registryCodecs';
-import { BLOCK_ENTITY_TYPES } from '../versions/newest';
 import type { PalettedContainerKind } from './palettedContainer';
 import { readPalettedContainer, writePalettedContainer } from './palettedContainer';
 
@@ -112,7 +111,7 @@ export interface JavaChunkBlockEntity {
 const chunkBlockEntity: WireType<JavaChunkBlockEntity> = record({
     packedXZ: uint8,
     y: short,
-    type: registryEntry(BLOCK_ENTITY_TYPES, 'minecraft:block_entity_type'),
+    type: registryEntry((t) => t.BLOCK_ENTITY_TYPES, 'minecraft:block_entity_type'),
     data: optionalNetworkCompound
 });
 

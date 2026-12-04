@@ -8,7 +8,6 @@ import { BLOCK_STATES as RELEASE_BLOCK_STATES } from './26.3/blockStates';
 import { CONFIGURATION as RELEASE_CONFIGURATION } from './26.3/configuration';
 import { ENTITY_DATA as RELEASE_ENTITY_DATA } from './26.3/entityData';
 import { ENGLISH as RELEASE_ENGLISH } from './26.3/lang';
-import type { PACKETS } from './26.3/packets';
 import {
     ENTITY_TYPES as RELEASE_ENTITY_TYPES,
     ITEMS as RELEASE_ITEMS,
@@ -103,6 +102,3 @@ export const BLOCK_ENTITY_TYPES = RELEASE_BLOCK_ENTITY_TYPES;
 
 /** Map decoration types, which a map's markers name by id. */
 export const MAP_DECORATION_TYPES = RELEASE_MAP_DECORATION_TYPES;
-
-/** The packet ids, by phase, direction and Mojang's name, which the packet paths are checked against. */
-export type NewestPackets = typeof PACKETS;

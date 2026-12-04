@@ -7,13 +7,7 @@ import { ProtocolWireErrors } from '@jsprismarine/errors/protocol/wire';
 
 import type { WireType } from '../../wire/fieldTypes';
 import { custom, list, optional } from '../../wire/fieldTypes';
-import {
-    DATA_COMPONENT_TYPES,
-    ITEMS,
-    RECIPE_BOOK_CATEGORIES,
-    RECIPE_DISPLAYS,
-    SLOT_DISPLAYS
-} from '../versions/newest';
+import { javaTables } from '../versions/javaTables';
 import { float, optionalVarInt, varInt } from '../wire/javaTypes';
 import { holderSet } from './itemBehavior';
 import type { JavaHolderSet } from './itemBehavior';
@@ -22,10 +16,10 @@ import type { JavaItemStack } from './itemStack';
 import { entryIn, idIn, registryEntry } from './registryCodecs';
 
 /** An item by its id in the release's item registry, as `Holder<Item>` writes it. */
-export const javaItem = registryEntry(ITEMS, 'minecraft:item');
+export const javaItem = registryEntry((t) => t.ITEMS, 'minecraft:item');
 
 /** A set of items: a tag, or the items themselves. */
-export const itemSet = holderSet(ITEMS, 'minecraft:item');
+export const itemSet = holderSet((t) => t.ITEMS, 'minecraft:item');
 
 /**
  * What one slot of a recipe display shows. Most slots cycle through a set of items; the rest show
@@ -59,9 +53,6 @@ export type JavaSlotDisplay =
       }
     | { readonly type: 'minecraft:composite'; readonly contents: readonly JavaSlotDisplay[] };
 
-/** The trim patterns, which the configuration phase sent and a trim preview names by index. */
-const TRIM_PATTERNS = configuredRegistry('minecraft:trim_pattern');
-
 /**
  * `Holder<TrimPattern>`: a pattern the client was sent in configuration, by its index plus one.
  * Zero, a pattern written out in full, is not one this server reads.
@@ -70,8 +61,8 @@ const TRIM_PATTERNS = configuredRegistry('minecraft:trim_pattern');
 const trimPattern = custom<string>(
     'Holder<TrimPattern>',
     (s, pattern) => {
-        const id = TRIM_PATTERNS.indexOf(pattern);
-        if (id === -1)
+        const id = configuredRegistry('minecraft:trim_pattern').idOf(pattern);
+        if (id === undefined)
             throw new ProtocolWireErrors.JavaRegistryEntryUnknown({
                 registry: 'minecraft:trim_pattern',
                 entry: pattern
@@ -81,7 +72,7 @@ const trimPattern = custom<string>(
     (s) => {
         const id = varInt.read(s);
         if (id === 0) throw new ProtocolWireErrors.JavaRegistryEntryHasData();
-        const pattern = TRIM_PATTERNS[id - 1];
+        const pattern = configuredRegistry('minecraft:trim_pattern').nameOf(id - 1);
         if (pattern === undefined)
             throw new ProtocolWireErrors.JavaRegistryEntryUnknown({
                 registry: 'minecraft:trim_pattern',
@@ -91,10 +82,11 @@ const trimPattern = custom<string>(
     }
 );
 
-const dataComponentType = registryEntry(DATA_COMPONENT_TYPES, 'minecraft:data_component_type');
+const dataComponentType = registryEntry((t) => t.DATA_COMPONENT_TYPES, 'minecraft:data_component_type');
 
 /** A slot display type's network id. */
-const slotDisplayType = (type: JavaSlotDisplay['type']): number => idIn(SLOT_DISPLAYS, 'minecraft:slot_display', type);
+const slotDisplayType = (type: JavaSlotDisplay['type']): number =>
+    idIn(javaTables().SLOT_DISPLAYS, 'minecraft:slot_display', type);
 
 /**
  * `SlotDisplay`: the type's id in the `minecraft:slot_display` registry, then the type's fields.
@@ -143,7 +135,7 @@ export const slotDisplay: WireType<JavaSlotDisplay> = custom<JavaSlotDisplay>(
         }
     },
     (s): JavaSlotDisplay => {
-        const type = entryIn(SLOT_DISPLAYS, 'minecraft:slot_display', varInt.read(s));
+        const type = entryIn(javaTables().SLOT_DISPLAYS, 'minecraft:slot_display', varInt.read(s));
         switch (type) {
             case 'minecraft:empty':
             case 'minecraft:any_fuel':
@@ -226,7 +218,7 @@ export type JavaRecipeDisplay =
 export const recipeDisplay: WireType<JavaRecipeDisplay> = custom<JavaRecipeDisplay>(
     'Recipe Display',
     (s, display) => {
-        varInt.write(s, idIn(RECIPE_DISPLAYS, 'minecraft:recipe_display', display.type));
+        varInt.write(s, idIn(javaTables().RECIPE_DISPLAYS, 'minecraft:recipe_display', display.type));
         switch (display.type) {
             case 'minecraft:crafting_shapeless':
                 slotDisplays.write(s, [...display.ingredients]);
@@ -257,7 +249,7 @@ export const recipeDisplay: WireType<JavaRecipeDisplay> = custom<JavaRecipeDispl
         }
     },
     (s): JavaRecipeDisplay => {
-        const type = entryIn(RECIPE_DISPLAYS, 'minecraft:recipe_display', varInt.read(s));
+        const type = entryIn(javaTables().RECIPE_DISPLAYS, 'minecraft:recipe_display', varInt.read(s));
         switch (type) {
             case 'minecraft:crafting_shapeless':
                 return {
@@ -326,7 +318,7 @@ export interface JavaRecipeDisplayEntry {
     readonly craftingRequirements: JavaHolderSet[] | null;
 }
 
-const category = registryEntry(RECIPE_BOOK_CATEGORIES, 'minecraft:recipe_book_category');
+const category = registryEntry((t) => t.RECIPE_BOOK_CATEGORIES, 'minecraft:recipe_book_category');
 const craftingRequirements = optional(list(itemSet));
 
 /**

@@ -5,6 +5,8 @@
  */
 import { ProtocolWireErrors } from '@jsprismarine/errors/protocol/wire';
 
+import { gated } from '../../wire/define';
+import { SINCE_26_4 } from '../wire/javaGates';
 import { bool, byteArray, custom, int8, list, optional, record, uint8 } from '../../wire/fieldTypes';
 import {
     blockPosition,
@@ -40,17 +42,7 @@ import type { JavaItemStack } from './itemStack';
 import { defineJavaPacket } from './JavaPacket';
 import { enumOf, registryEntry } from './registryCodecs';
 import { itemSet, javaItem, recipeDisplay, recipeDisplayEntry, slotDisplay } from './recipeDisplay';
-import {
-    ATTRIBUTES,
-    BLOCK_ENTITY_TYPES,
-    BLOCKS,
-    DATA_COMPONENT_TYPES,
-    ITEMS,
-    MENUS,
-    MAP_DECORATION_TYPES,
-    PARTICLE_TYPES
-} from '../versions/newest';
-import { JavaRegistry } from '../versions/javaRegistry';
+import type { JavaRegistry } from '../versions/javaRegistry';
 
 /**
  * `Disconnect (play)` (clientbound): ends the connection, with the reason as a text component.
@@ -288,12 +280,14 @@ export const ServerData = defineJavaPacket('Server Data', 'play/clientbound/serv
 
 /**
  * `Transfer (play)`: sends the client to another server, which it connects to as it would from its
- * server list.
+ * server list. From 26.4 it carries string properties for the next server, which the client hands
+ * on with its login.
  * @javaSource ClientboundTransferPacket.STREAM_CODEC
  */
 export const PlayTransfer = defineJavaPacket('Transfer (play)', 'play/clientbound/transfer', {
     host: javaString(32_767),
-    port: varInt
+    port: varInt,
+    properties: gated(SINCE_26_4, list(record({ key: javaString(32_767), value: javaString(32_767) })), [])
 });
 
 /** The flags byte the move packets end with: on the ground, and against a wall. */
@@ -952,7 +946,7 @@ export const ContainerSetContent = defineJavaPacket('Set Container Content', 'pl
  */
 export const OpenScreen = defineJavaPacket('Open Screen', 'play/clientbound/open_screen', {
     window: varInt,
-    menu: registryEntry(MENUS, 'minecraft:menu'),
+    menu: registryEntry((t) => t.MENUS, 'minecraft:menu'),
     title: textComponent
 });
 
@@ -1047,12 +1041,15 @@ export type JavaContainerInput = (typeof JAVA_CONTAINER_INPUTS)[number];
  */
 export const hashedStack = optional(
     record({
-        item: registryEntry(ITEMS, 'minecraft:item'),
+        item: registryEntry((t) => t.ITEMS, 'minecraft:item'),
         count: varInt,
         added: list(
-            record({ component: registryEntry(DATA_COMPONENT_TYPES, 'minecraft:data_component_type'), hash: int })
+            record({
+                component: registryEntry((t) => t.DATA_COMPONENT_TYPES, 'minecraft:data_component_type'),
+                hash: int
+            })
         ),
-        removed: list(registryEntry(DATA_COMPONENT_TYPES, 'minecraft:data_component_type'))
+        removed: list(registryEntry((t) => t.DATA_COMPONENT_TYPES, 'minecraft:data_component_type'))
     })
 );
 
@@ -1510,7 +1507,7 @@ const attributeModifier = record({
  * @javaSource ClientboundUpdateAttributesPacket$AttributeSnapshot.STREAM_CODEC
  */
 const attributeSnapshot = record({
-    attribute: registryEntry(ATTRIBUTES, 'minecraft:attribute'),
+    attribute: registryEntry((t) => t.ATTRIBUTES, 'minecraft:attribute'),
     base: double,
     modifiers: list(attributeModifier)
 });
@@ -2740,7 +2737,7 @@ export const HurtAnimation = defineJavaPacket('Hurt Animation', 'play/clientboun
 });
 
 /** The damage types the server configured the client with, which a damage event names by index. */
-const DAMAGE_TYPES = new JavaRegistry(configuredRegistry('minecraft:damage_type'));
+const DAMAGE_TYPES = (): JavaRegistry => configuredRegistry('minecraft:damage_type');
 
 /**
  * `Damage Event` (clientbound): an entity took damage of a type, from what and from where. The
@@ -2820,7 +2817,7 @@ export const BlockEvent = defineJavaPacket('Block Action', 'play/clientbound/blo
     position: blockPosition,
     action: uint8,
     parameter: uint8,
-    block: registryEntry(BLOCKS, 'minecraft:block')
+    block: registryEntry((t) => t.BLOCKS, 'minecraft:block')
 });
 
 /**
@@ -2866,7 +2863,7 @@ const PARTICLES_WITH_OPTIONS: ReadonlySet<string> = new Set([
 ]);
 
 /** The particle type registry's entries, by network id. */
-const particleType = registryEntry(PARTICLE_TYPES, 'minecraft:particle_type');
+const particleType = registryEntry((t) => t.PARTICLE_TYPES, 'minecraft:particle_type');
 
 /**
  * `Particle`: a particle type by id, then its options. Only the types with no options are
@@ -2917,7 +2914,7 @@ export const LevelParticles = defineJavaPacket('Particle', 'play/clientbound/lev
  */
 export const BlockEntityData = defineJavaPacket('Block Entity Data', 'play/clientbound/block_entity_data', {
     position: blockPosition,
-    type: registryEntry(BLOCK_ENTITY_TYPES, 'minecraft:block_entity_type'),
+    type: registryEntry((t) => t.BLOCK_ENTITY_TYPES, 'minecraft:block_entity_type'),
     data: networkCompound
 });
 
@@ -2974,7 +2971,7 @@ export interface JavaMapDecoration {
  * @javaSource MapDecoration.STREAM_CODEC
  */
 const mapDecoration = record({
-    type: registryEntry(MAP_DECORATION_TYPES, 'minecraft:map_decoration_type'),
+    type: registryEntry((t) => t.MAP_DECORATION_TYPES, 'minecraft:map_decoration_type'),
     x: int8,
     y: int8,
     rotation: int8,
