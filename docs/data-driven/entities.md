@@ -310,7 +310,8 @@ finder's profile; its walking, swimming, and flight capabilities project to `CAN
 `CANFLY`. `minecraft:can_climb` enables ladder traversal and projects to `CANCLIMB`, while
 `minecraft:can_fly` lets the pathfinder leave solid ground, and `minecraft:can_stand_on_powder_snow`
 makes powder snow support the entity in pathfinding and body collision. The host also reads
-`minecraft:explode` to detonate a creeper, `minecraft:rideable` to seat riders, and the two
+`minecraft:explode` to detonate a creeper, `minecraft:rideable` to seat riders, its
+`pull_in_entities` to let a boat or a minecart seat the mob it touches as Java's do, and the two
 trade-table components to build a merchant. The shared body physics reads `minecraft:air_drag_modifier`,
 `minecraft:uses_uniform_air_drag`, `minecraft:friction_modifier`, and `minecraft:bounciness` to apply
 the active entity's drag, ground friction, and collision response.
