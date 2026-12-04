@@ -2,11 +2,13 @@ name: Addon listings
 
 # Refreshes addons/listings.lock.json once a day: the marketplace's snapshot of each listed addon's
 # newest version, its listing files and every published version, read from each repository's
-# addons release. When the snapshot changed, it opens a pull request, set to merge once its checks
-# pass, so each change lands in the history without anyone approving it. Listing a new addon still
-# takes a reviewed pull request to addons/listings.json; the refresh only moves addons already
-# listed. Pull requests start no job here: the lint job's `lint:docs-facts` checks that the lock
-# matches addons/listings.json.
+# addons release. When only JSPrismarine's own addons changed, it commits the snapshot straight to
+# master, since their releases already went through this repository's review. When a listed
+# repository's entry changed, it opens a pull request, set to merge once its checks pass, so each
+# change lands in the history without anyone approving it. Listing a new addon still takes a
+# reviewed pull request to addons/listings.json; the refresh only moves addons already listed.
+# Pull requests start no job here: the lint job's `lint:docs-facts` checks that the lock matches
+# addons/listings.json.
 on:
     schedule:
         - cron: '41 5 * * *'
@@ -28,7 +30,8 @@ jobs:
         if: ${{ github.repository == 'JSPrismarine/JSPrismarine' }}
         runs-on: ubuntu-latest
         steps:
-            # The machine user's token, so the pull request runs the required checks.
+            # The machine user's token: it may push to master past the merge queue, which
+            # GITHUB_TOKEN may not, and a pull request it opens runs the required checks.
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
               with:
                   # master, so a manual run on another branch cannot carry that branch's commits.
@@ -48,11 +51,16 @@ jobs:
                   GITHUB_TOKEN: ${{ github.token }}
               run: pnpm run addons:listings
 
-            - name: 📝 Open the pull request
+            # The entries of other repositories, compared before and after the refresh, decide where
+            # the commit goes.
+            - name: 📝 Commit the snapshot
               env:
                   GH_TOKEN: ${{ secrets.MACHINE_USER }}
+                  REPOSITORY: ${{ github.repository }}
               run: |
-                  git add addons/listings.lock.json
+                  set -euo pipefail
+                  lock=addons/listings.lock.json
+                  git add "$lock"
                   if git diff --cached --quiet; then
                       echo 'The snapshot has not changed'
                       exit 0
@@ -63,6 +71,29 @@ jobs:
                   git commit -m "$message"
                   # One branch, replaced on each change, so at most one refresh waits at a time.
                   branch=addons/listings-refresh
+                  # shellcheck disable=SC2016 # $repo is a jq variable.
+                  external='.addons |= map(select(.repository != $repo))'
+                  if [ "$(git show HEAD~1:"$lock" | jq -S --arg repo "$REPOSITORY" "$external")" = \
+                       "$(jq -S --arg repo "$REPOSITORY" "$external" "$lock")" ]; then
+                      # Only this repository's addons moved. An open refresh pull request carried a
+                      # change to another repository's entry that this run no longer sees, so it
+                      # closes. Master may move between the rebase and the push.
+                      pushed=false
+                      for attempt in 1 2 3 4 5; do
+                          git pull --rebase origin master
+                          if git push origin HEAD:master; then pushed=true; break; fi
+                          sleep $((attempt * 5))
+                      done
+                      if [ "$pushed" != true ]; then
+                          echo 'Master kept moving; the snapshot was not pushed.'
+                          exit 1
+                      fi
+                      if [ "$(gh pr view "$branch" --json state --jq .state 2>/dev/null)" = OPEN ]; then
+                          gh pr close "$branch" --delete-branch \
+                              --comment 'The refresh committed the snapshot to master, since only JSPrismarine'"'"'s own addons changed.'
+                      fi
+                      exit 0
+                  fi
                   git push --force origin "HEAD:refs/heads/$branch"
                   if [ "$(gh pr view "$branch" --json state --jq .state 2>/dev/null)" != OPEN ]; then
                       gh pr create --base master --head "$branch" --title "$message" \
