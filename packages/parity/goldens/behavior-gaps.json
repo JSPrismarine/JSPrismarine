@@ -4181,11 +4181,6 @@
             "reason": "In Java: A client is shown the difficulty, and an operator changes or locks it from the options screen. For a Java client here: play/serverbound/lock_difficulty is not read.",
             "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3813"
         },
-        "world:game-events": {
-            "kind": "deferred",
-            "reason": "In Java: A client is told the game events with no packet of their own: no respawn block, arrow hits, the pufferfish sting, the elder guardian curse, immediate respawn and limited crafting. For a Java client here: play/clientbound/game_event (every event other than the game mode, waiting for chunks and the end credits) has no presenter call that sends it.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3813"
-        },
         "world:maps": {
             "kind": "deferred",
             "reason": "In Java: A client holding a filled map is sent the map's colors and decorations. For a Java client here: play/clientbound/map_item_data is never sent.",

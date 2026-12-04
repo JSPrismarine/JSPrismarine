@@ -3603,22 +3603,16 @@ export default class PlayerSession {
     /**
      * Clears a spawn point the search found no longer holds, and tells the player once.
      *
-     * Java's "Your home bed was missing or obstructed", which is a message this server has no
-     * translation path for yet. Cleared so the next death goes straight to the world spawn rather
-     * than walking the bed's neighbors again.
+     * Java's "Your home bed was missing or obstructed", which each edition's client words itself.
+     * Cleared so the next death goes straight to the world spawn rather than walking the bed's
+     * neighbors again.
      */
     private forgetLostSpawnPoint(answer: RespawnAnswer): void {
         // The search may have waited for chunks, and a point set meanwhile is not the lost one.
         if (!answer.spawnPointLost || !sameSpawnPoint(this.getPlayer().getSpawnPoint(), answer.spawnPoint)) return;
 
         this.getPlayer().setSpawnPoint(undefined);
-        this.released(
-            this.sendMessage({
-                message: 'tile.bed.notValid',
-                kind: 'translation',
-                needsTranslation: true
-            })
-        );
+        this.released(this.presenter.showPlayerEvent('spawn-point-lost'));
     }
 
     /** What the level's respawn search is asked for this player. */

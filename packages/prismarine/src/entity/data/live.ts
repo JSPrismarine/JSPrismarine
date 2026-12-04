@@ -120,6 +120,13 @@ import { worldKeyOf } from '../../world/worldKey';
 import { scoreDeath } from '../../player/playerScores';
 
 /**
+ * The projectiles that are Java's `AbstractArrow`s and ding their shooter on a player hit. A
+ * trident's own hit does not.
+ * @javaSee AbstractArrow.onHitEntity
+ */
+const ARROWS: ReadonlySet<string> = new Set(['minecraft:arrow']);
+
+/**
  * Which way a blow came from, as `ServerPlayer.indicateDamage` gives a player's client it: the
  * yaw from the entity toward the blow's origin, in degrees, less the way the entity faces. A blow
  * from nowhere has Java's zero offsets, the yaw of the x axis.
@@ -630,6 +637,10 @@ const liveHost = (
         const target = options.liveWorld()?.getActor(BigInt(id));
         return target !== null && target !== undefined ? target.removeStatusEffect(identifier) : false;
     },
+    playerEvent: (id, event) => {
+        const session = options.liveWorld()?.viewerOf(BigInt(id));
+        session?.released(session.presenter.showPlayerEvent(event));
+    },
     hurtByProjectile: (id, amount, projectileId, ownerId) => {
         const world = options.liveWorld();
         const target = world?.getActor(BigInt(id));
@@ -641,7 +652,18 @@ const liveHost = (
             projectile === null || projectile === undefined
                 ? DamageSource.of(DamageCause.Projectile)
                 : DamageSource.projectileFrom(projectile, owner);
-        void target.damage(amount, source).catch((error: unknown) => options.report(String(error)));
+        // Java's `AbstractArrow.onHitEntity` dings the shooter when its arrow lands on a player.
+        const shooter = owner === null ? undefined : world?.viewerOf(owner.getRuntimeId());
+        const dings =
+            shooter !== undefined &&
+            ARROWS.has(projectile?.getType() ?? '') &&
+            world?.viewerOf(BigInt(id)) !== undefined;
+        void target
+            .damage(amount, source)
+            .then((landed) => {
+                if (landed && dings) shooter.released(shooter.presenter.showPlayerEvent('arrow-hit-player'));
+            })
+            .catch((error: unknown) => options.report(String(error)));
     },
     hurtFeedback: (id, blow) => {
         const world = options.liveWorld();

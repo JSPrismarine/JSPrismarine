@@ -141,6 +141,44 @@ export const GameEvent = defineJavaPacket('Game Event', 'play/clientbound/game_e
 /** The `Game Event` that tells a joining client to wait for chunks around it before showing the world. */
 export const START_WAITING_FOR_LEVEL_CHUNKS = 13;
 
+/**
+ * `Game Event` 0: the player's bed or respawn anchor was missing or obstructed, which the client
+ * says in its own words.
+ * @javaSee ClientboundGameEventPacket.NO_RESPAWN_BLOCK_AVAILABLE
+ */
+export const NO_RESPAWN_BLOCK_AVAILABLE = 0;
+
+/**
+ * `Game Event` 6: the player's arrow hit another player, which the client dings for.
+ * @javaSee ClientboundGameEventPacket.PLAY_ARROW_HIT_SOUND
+ */
+export const PLAY_ARROW_HIT_SOUND = 6;
+
+/**
+ * `Game Event` 9: a pufferfish stung the player.
+ * @javaSee ClientboundGameEventPacket.PUFFER_FISH_STING
+ */
+export const PUFFER_FISH_STING = 9;
+
+/**
+ * `Game Event` 10: an elder guardian cursed the player, whose client shows its ghost, and plays
+ * its sound unless the value is 0.
+ * @javaSee ClientboundGameEventPacket.GUARDIAN_ELDER_EFFECT
+ */
+export const GUARDIAN_ELDER_EFFECT = 10;
+
+/**
+ * `Game Event` 11: whether the player respawns without a death screen, 1 for yes.
+ * @javaSee ClientboundGameEventPacket.IMMEDIATE_RESPAWN
+ */
+export const IMMEDIATE_RESPAWN = 11;
+
+/**
+ * `Game Event` 12: whether the player crafts only the recipes it unlocked, 1 for yes.
+ * @javaSee ClientboundGameEventPacket.LIMITED_CRAFTING
+ */
+export const LIMITED_CRAFTING = 12;
+
 /** `Game Event` 1: rain begins, at no strength until a rain level follows. */
 export const START_RAINING = 1;
 

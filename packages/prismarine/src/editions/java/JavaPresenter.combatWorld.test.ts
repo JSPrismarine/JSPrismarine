@@ -1,11 +1,23 @@
 import { NBTTagCompound, Types } from '@jsprismarine/nbt';
 import { BLOCK_STATES } from '@jsprismarine/protocol/java/versions/newest';
-import { JavaAnimation, JavaEntityEvent, JavaHand } from '@jsprismarine/protocol/java/packet/play';
+import { GameRuleValueType } from '@jsprismarine/protocol/bedrock/wire/structures/GameRule';
+import {
+    GUARDIAN_ELDER_EFFECT,
+    IMMEDIATE_RESPAWN,
+    JavaAnimation,
+    JavaEntityEvent,
+    JavaHand,
+    LIMITED_CRAFTING,
+    NO_RESPAWN_BLOCK_AVAILABLE,
+    PLAY_ARROW_HIT_SOUND,
+    PUFFER_FISH_STING
+} from '@jsprismarine/protocol/java/packet/play';
 import { describe, expect, it } from 'vitest';
 
 import { BlockRuntimeIds } from '../../block/state/BlockRuntimeIds';
 import { isRecord } from '../../utils/isRecord';
 import { Dimensions } from '../../world/DimensionType';
+import { GameRules } from '../../world/GameRuleManager';
 import type { ShownEntity } from '../../world/ShownActor';
 import { JavaPresenter } from './JavaPresenter';
 
@@ -134,6 +146,47 @@ describe('JavaPresenter combat', () => {
         const { names: arrowNames, java: arrows } = record();
         await arrows.showEntity(shown('minecraft:arrow'));
         expect(arrowNames()).not.toContain('Projectile Power');
+    });
+});
+
+describe('JavaPresenter player events and rules', () => {
+    it('tells the client of each event that happened to its player alone', async () => {
+        const { sent, java } = record();
+
+        for (const event of [
+            'spawn-point-lost',
+            'arrow-hit-player',
+            'pufferfish-sting',
+            'elder-guardian-curse'
+        ] as const)
+            await java.showPlayerEvent(event);
+
+        expect(sent.map(({ value }) => value)).toEqual([
+            { event: NO_RESPAWN_BLOCK_AVAILABLE, value: 0 },
+            { event: PLAY_ARROW_HIT_SOUND, value: 0 },
+            { event: PUFFER_FISH_STING, value: 0 },
+            { event: GUARDIAN_ELDER_EFFECT, value: 1 }
+        ]);
+    });
+
+    it('tells the client of the rules it reads itself, and nothing of the rest', async () => {
+        const { sent, java } = record();
+        const rule = (ruleName: string, value: boolean) => ({
+            ruleName,
+            ruleCanBeModified: true,
+            ruleValue: { type: GameRuleValueType.Boolean, value }
+        });
+
+        await java.showGameRules([
+            rule(GameRules.DoImmediateRespawn, true),
+            rule(GameRules.DoLimitedCrafting, false),
+            rule(GameRules.DoDayLightCycle, false)
+        ]);
+
+        expect(sent).toEqual([
+            { name: 'Game Event', value: { event: IMMEDIATE_RESPAWN, value: 1 } },
+            { name: 'Game Event', value: { event: LIMITED_CRAFTING, value: 0 } }
+        ]);
     });
 });
 

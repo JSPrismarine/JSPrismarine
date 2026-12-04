@@ -20,6 +20,7 @@ import type { VillagerRaidEffect, VillagerRaidState } from '@jsprismarine/entity
 import type { StatusEffectInput } from '../StatusEffect';
 import type { PlayerMining } from '../playerComponents';
 import type { DeathStage } from '../../world/changelog/ChangeEntry';
+import type { ShownPlayerEvent } from '../../player/presenter/SessionPresenter';
 import type { DataEntity } from './DataEntity';
 import type { DamageIntent } from './damagePipeline';
 import type { DamageMitigation } from './damageStages';
@@ -261,6 +262,13 @@ export interface EntityHostFacts {
      * @param blow - What hurt it.
      */
     hurtFeedback?(id: number, blow: HurtBlow): void;
+    /**
+     * Tells a player's client something that happened to the player alone, such as a pufferfish's
+     * sting or an elder guardian's curse.
+     * @param playerId - The player's runtime id.
+     * @param event - What happened.
+     */
+    playerEvent?(playerId: number, event: ShownPlayerEvent): void;
     /**
      * Gets a player out of bed the way anything but morning wakes it, as a blow does: the players
      * that see it watch it get up, its client is put beside the bed, and the count of sleepers
