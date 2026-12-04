@@ -7,7 +7,7 @@ category: Guides
 
 # Command reference
 
-JSPrismarine answers <!-- fact:commands.server -->77<!-- /fact --> commands: the vanilla set it implements, plus a few of its own
+JSPrismarine answers <!-- fact:commands.server -->78<!-- /fact --> commands: the vanilla set it implements, plus a few of its own
 such as `/tps` and `/version`. The table below lists each one with its description, the permission
 node that gates it in `permissions.json` and the permission level it needs. It is generated from the
 commands the server registers, so it lists exactly what a server of this version accepts.
@@ -242,6 +242,7 @@ does the same thing.
 | `/replaceitem`             | Replaces items in inventories.                                                                            | `minecraft.command.replaceitem`   | 1     | Operators   |
 | `/restart`                 | Stops the server and starts it again in a new process. Only the console runs it by default.               | `jsprismarine.command.restart`    | 0     | The console |
 | `/return`                  | Ends the running function and sets what it returns.                                                       | `minecraft.command.return`        | 1     | Operators   |
+| `/ride`                    | Mounts and dismounts entities.                                                                            | `minecraft.command.ride`          | 1     | Operators   |
 | `/say`                     | Sends a message to everyone.                                                                              | `minecraft.command.say`           | 1     | Operators   |
 | `/schedule`                | Queues a function for later.                                                                              | `minecraft.command.schedule`      | 1     | Operators   |
 | `/scoreboard`              | Tracks and displays scores.                                                                               | `minecraft.command.scoreboard`    | 1     | Operators   |

@@ -857,6 +857,39 @@ describe('the server command host', () => {
             expect(player.getInventory().container('inventory').get(0)?.getAmount()).toBe(2);
         });
 
+        it('mounts and dismounts through the entity runtime, forced as Java forces /ride', async () => {
+            const rides = new Map<number, number>();
+            const board = vi.fn<EntityRuntime['board']>((rider, vehicle) => {
+                rides.set(rider, vehicle);
+                return true;
+            });
+            const leaveVehicle = vi.fn<EntityRuntime['leaveVehicle']>((rider) => rides.delete(rider));
+            const dataEntities = vi.spyOn(fixture.world, 'dataEntities').mockReturnValue(
+                stub<LiveEntityRuntime>({
+                    runtime: stub<EntityRuntime>({
+                        board,
+                        leaveVehicle,
+                        vehicleIdOf: (rider: number) => rides.get(rider)
+                    })
+                })
+            );
+            const pig = mobAt(fixture, 1n, 'minecraft:pig', new Vector3(0, 64, 0));
+            const boat = mobAt(fixture, 2n, 'minecraft:boat', new Vector3(1, 64, 0), false);
+            // Both in the fixture's one world, which answers the runtime above.
+            for (const { actor } of [pig, boat])
+                Object.defineProperty(actor, 'getWorld', { value: () => fixture.world });
+
+            await expect(fixture.run('ride @e[type=pig] mount @e[type=boat]')).resolves.toBe(1);
+            expect(board).toHaveBeenCalledWith(1, 2, true);
+            await expect(fixture.run('ride @e[type=pig] mount @e[type=boat]')).rejects.toThrow(
+                'pig is already riding boat'
+            );
+            await expect(fixture.run('ride @e[type=pig] dismount')).resolves.toBe(1);
+            expect(leaveVehicle).toHaveBeenCalledWith(1);
+            await expect(fixture.run('ride @e[type=pig] dismount')).rejects.toThrow('pig is not riding any vehicle');
+            dataEntities.mockRestore();
+        });
+
         it('adds, lists and removes a tag', async () => {
             const pig = mobAt(fixture, 1n, 'minecraft:pig', new Vector3(0, 0, 0));
 

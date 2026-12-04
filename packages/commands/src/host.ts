@@ -192,8 +192,14 @@ export interface EntityCommandHost {
      * @javaSee LookAt$LookAtEntity.perform
      */
     teleport(entity: EntityRef, position: Vector3, rotation: Rotation, dimension: string, facing?: LookTarget): boolean;
-    /** Mounts `rider` on `vehicle`, or dismounts it when `vehicle` is undefined. */
+    /**
+     * Mounts `rider` on `vehicle` past the vehicle's seat and family checks, as Java's forced
+     * `startRiding` does, or dismounts it when `vehicle` is undefined.
+     * @returns Whether the rider got on, or got off.
+     */
     ride(rider: EntityRef, vehicle: EntityRef | undefined): boolean;
+    /** What an entity rides, or undefined when it rides nothing. */
+    vehicleOf(entity: EntityRef): EntityRef | undefined;
     setGameMode(player: EntityRef, gameMode: string): boolean;
     /** @returns How many items were actually given. */
     giveItem(player: EntityRef, item: string, count: number, data: number): number;

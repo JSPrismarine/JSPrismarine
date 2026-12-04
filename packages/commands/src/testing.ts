@@ -38,6 +38,7 @@ const entities = (): EntityCommandHost => ({
     damage: () => false,
     teleport: () => false,
     ride: () => false,
+    vehicleOf: () => undefined,
     setGameMode: () => false,
     giveItem: () => 0,
     clearItems: () => 0,

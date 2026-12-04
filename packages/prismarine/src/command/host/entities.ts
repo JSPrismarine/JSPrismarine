@@ -417,7 +417,25 @@ export const entityCommandHost = (server: Server, scoreboard: () => Scoreboard):
             return carryOut(move(), true);
         },
 
-        ride: () => unsupported('riding'),
+        ride: (riderRef, vehicleRef) => {
+            const rider = resolveEntity(server, riderRef);
+            if (rider === undefined) return false;
+            const { runtime } = rider.getWorld().dataEntities();
+            if (vehicleRef === undefined) return runtime.leaveVehicle(rider.entity.id);
+            const vehicle = resolveEntity(server, vehicleRef);
+            if (vehicle === undefined || vehicle.getWorld() !== rider.getWorld()) return false;
+            // Forced, as Java's `RideCommand` calls `startRiding(vehicle, true, true)`.
+            return runtime.board(rider.entity.id, vehicle.entity.id, true);
+        },
+
+        vehicleOf: (ref) => {
+            const entity = resolveEntity(server, ref);
+            if (entity === undefined) return undefined;
+            const world = entity.getWorld();
+            const vehicleId = world.dataEntities().runtime.vehicleIdOf(entity.entity.id);
+            const vehicle = vehicleId === undefined ? null : world.getActor(BigInt(vehicleId));
+            return vehicle === null ? undefined : entityRefOf(vehicle);
+        },
 
         setGameMode: (ref, gameMode) => {
             const player = resolvePlayer(server, ref);
