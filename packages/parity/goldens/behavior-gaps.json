@@ -3939,20 +3939,15 @@
         }
     },
     "java.transcriptions": {
-        "preview:AbstractBoat.getDismountLocationForPassenger": {
+        "preview:ByteBufCodecs.OPTIONAL_COMPOUND_TAG": {
             "kind": "deferred",
-            "reason": "AbstractBoat.getDismountLocationForPassenger changed its bytecode in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/prismarine/src/entity/data/dismount.ts then.",
-            "reference": "Java 26.4-pre-1"
+            "reason": "ByteBufCodecs.OPTIONAL_COMPOUND_TAG changed its bytecode in 26.4-rc-1. The server runs the default release until 26.4-rc-1 replaces it; read the change against packages/protocol/src/java/wire/javaTypes.ts then.",
+            "reference": "Java 26.4-rc-1"
         },
-        "preview:BlockItem.place": {
+        "preview:ByteBufCodecs.TRUSTED_COMPOUND_TAG": {
             "kind": "deferred",
-            "reason": "BlockItem.place changed its bytecode in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/prismarine/src/editions/java/javaSounds.ts then.",
-            "reference": "Java 26.4-pre-1"
-        },
-        "preview:BoatItem.use": {
-            "kind": "deferred",
-            "reason": "BoatItem.use changed its bytecode in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/item-behaviors/src/behaviors/placement.ts then.",
-            "reference": "Java 26.4-pre-1"
+            "reason": "ByteBufCodecs.TRUSTED_COMPOUND_TAG changed its bytecode in 26.4-rc-1. The server runs the default release until 26.4-rc-1 replaces it; read the change against packages/protocol/src/java/wire/javaTypes.ts then.",
+            "reference": "Java 26.4-rc-1"
         },
         "preview:ByteBufCodecs.OPTIONAL_COMPOUND_TAG": {
             "kind": "deferred",
@@ -3971,13 +3966,18 @@
         },
         "preview:ClientboundCommandsPacket.readNode": {
             "kind": "deferred",
-            "reason": "ClientboundCommandsPacket.readNode resolves to net/minecraft/network/protocol/game/ClientboundCommandsPacket.readNode(Lnet/minecraft/network/RegistryFriendlyByteBuf;)Lnet/minecraft/network/protocol/game/ClientboundCommandsPacket$Entry;, the golden says net/minecraft/network/protocol/game/ClientboundCommandsPacket.readNode(Lnet/minecraft/network/FriendlyByteBuf;)Lnet/minecraft/network/protocol/game/ClientboundCommandsPacket$Entry; in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/protocol/src/java/packet/commandNodes.ts then.",
-            "reference": "Java 26.4-pre-1"
+            "reason": "ClientboundCommandsPacket.readNode resolves to net/minecraft/network/protocol/game/ClientboundCommandsPacket.readNode(Lnet/minecraft/network/RegistryFriendlyByteBuf;)Lnet/minecraft/network/protocol/game/ClientboundCommandsPacket$Entry;, the golden says net/minecraft/network/protocol/game/ClientboundCommandsPacket.readNode(Lnet/minecraft/network/FriendlyByteBuf;)Lnet/minecraft/network/protocol/game/ClientboundCommandsPacket$Entry; in 26.4-rc-1. The server runs the default release until 26.4-rc-1 replaces it; read the change against packages/protocol/src/java/packet/commandNodes.ts then.",
+            "reference": "Java 26.4-rc-1"
         },
         "preview:ClientboundCommandsPacket.STREAM_CODEC": {
             "kind": "deferred",
-            "reason": "ClientboundCommandsPacket.STREAM_CODEC changed its bytecode in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/protocol/src/java/packet/play.ts then.",
-            "reference": "Java 26.4-pre-1"
+            "reason": "ClientboundCommandsPacket.STREAM_CODEC changed its bytecode in 26.4-rc-1. The server runs the default release until 26.4-rc-1 replaces it; read the change against packages/protocol/src/java/packet/play.ts then.",
+            "reference": "Java 26.4-rc-1"
+        },
+        "preview:ClientboundExplodePacket.STREAM_CODEC": {
+            "kind": "deferred",
+            "reason": "ClientboundExplodePacket.STREAM_CODEC changed its bytecode in 26.4-rc-1. The server runs the default release until 26.4-rc-1 replaces it; read the change against packages/protocol/src/java/packet/play.ts then.",
+            "reference": "Java 26.4-rc-1"
         },
         "preview:ClientboundExplodePacket.STREAM_CODEC": {
             "kind": "deferred",
@@ -3986,28 +3986,28 @@
         },
         "preview:ClientboundHelloPacket.STREAM_CODEC": {
             "kind": "deferred",
-            "reason": "ClientboundHelloPacket.STREAM_CODEC does not resolve: ClientboundHelloPacket.STREAM_CODEC: the jar holds no class ClientboundHelloPacket in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/protocol/src/java/packet/login.ts then.",
-            "reference": "Java 26.4-pre-1"
+            "reason": "ClientboundHelloPacket.STREAM_CODEC does not resolve: ClientboundHelloPacket.STREAM_CODEC: the jar holds no class ClientboundHelloPacket in 26.4-rc-1. The server runs the default release until 26.4-rc-1 replaces it; read the change against packages/protocol/src/java/packet/login.ts then.",
+            "reference": "Java 26.4-rc-1"
         },
         "preview:ClientboundLoginCompressionPacket.STREAM_CODEC": {
             "kind": "deferred",
-            "reason": "ClientboundLoginCompressionPacket.STREAM_CODEC does not resolve: ClientboundLoginCompressionPacket.STREAM_CODEC: the jar holds no class ClientboundLoginCompressionPacket in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/protocol/src/java/packet/login.ts then.",
-            "reference": "Java 26.4-pre-1"
+            "reason": "ClientboundLoginCompressionPacket.STREAM_CODEC does not resolve: ClientboundLoginCompressionPacket.STREAM_CODEC: the jar holds no class ClientboundLoginCompressionPacket in 26.4-rc-1. The server runs the default release until 26.4-rc-1 replaces it; read the change against packages/protocol/src/java/packet/login.ts then.",
+            "reference": "Java 26.4-rc-1"
         },
         "preview:ClientboundLoginFinishedPacket.STREAM_CODEC": {
             "kind": "deferred",
-            "reason": "ClientboundLoginFinishedPacket.STREAM_CODEC changed its bytecode in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/protocol/src/java/packet/login.ts then.",
-            "reference": "Java 26.4-pre-1"
+            "reason": "ClientboundLoginFinishedPacket.STREAM_CODEC changed its bytecode in 26.4-rc-1. The server runs the default release until 26.4-rc-1 replaces it; read the change against packages/protocol/src/java/packet/login.ts then.",
+            "reference": "Java 26.4-rc-1"
         },
         "preview:ClientboundTransferPacket.STREAM_CODEC": {
             "kind": "deferred",
-            "reason": "ClientboundTransferPacket.STREAM_CODEC changed its bytecode in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/protocol/src/java/packet/play.ts then.",
-            "reference": "Java 26.4-pre-1"
+            "reason": "ClientboundTransferPacket.STREAM_CODEC changed its bytecode in 26.4-rc-1. The server runs the default release until 26.4-rc-1 replaces it; read the change against packages/protocol/src/java/packet/play.ts then.",
+            "reference": "Java 26.4-rc-1"
         },
         "preview:ClientIntentionPacket.STREAM_CODEC": {
             "kind": "deferred",
-            "reason": "ClientIntentionPacket.STREAM_CODEC changed its bytecode in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/protocol/src/java/packet/handshake.ts then.",
-            "reference": "Java 26.4-pre-1"
+            "reason": "ClientIntentionPacket.STREAM_CODEC changed its bytecode in 26.4-rc-1. The server runs the default release until 26.4-rc-1 replaces it; read the change against packages/protocol/src/java/packet/handshake.ts then.",
+            "reference": "Java 26.4-rc-1"
         },
         "preview:CombatTracker.recordDamage": {
             "kind": "deferred",
@@ -4016,28 +4016,18 @@
         },
         "preview:Consumable.STREAM_CODEC": {
             "kind": "deferred",
-            "reason": "Consumable.STREAM_CODEC changed its bytecode in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/protocol/src/java/packet/itemBehavior.ts then.",
-            "reference": "Java 26.4-pre-1"
-        },
-        "preview:Entity.playStepSound": {
-            "kind": "deferred",
-            "reason": "Entity.playStepSound changed its bytecode in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/prismarine/src/editions/java/javaSounds.ts then.",
-            "reference": "Java 26.4-pre-1"
+            "reason": "Consumable.STREAM_CODEC changed its bytecode in 26.4-rc-1. The server runs the default release until 26.4-rc-1 replaces it; read the change against packages/protocol/src/java/packet/itemBehavior.ts then.",
+            "reference": "Java 26.4-rc-1"
         },
         "preview:Equippable.STREAM_CODEC": {
             "kind": "deferred",
-            "reason": "Equippable.STREAM_CODEC changed its bytecode in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/protocol/src/java/packet/itemBehavior.ts then.",
-            "reference": "Java 26.4-pre-1"
+            "reason": "Equippable.STREAM_CODEC changed its bytecode in 26.4-rc-1. The server runs the default release until 26.4-rc-1 replaces it; read the change against packages/protocol/src/java/packet/itemBehavior.ts then.",
+            "reference": "Java 26.4-rc-1"
         },
-        "preview:FlowingFluid.getHeight": {
+        "preview:ParticleTypes.STREAM_CODEC": {
             "kind": "deferred",
-            "reason": "FlowingFluid.getHeight changed its bytecode in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/prismarine/src/item/viewHit.ts then.",
-            "reference": "Java 26.4-pre-1"
-        },
-        "preview:LivingEntity.playBlockFallSound": {
-            "kind": "deferred",
-            "reason": "LivingEntity.playBlockFallSound changed its bytecode in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/prismarine/src/editions/java/javaSounds.ts then.",
-            "reference": "Java 26.4-pre-1"
+            "reason": "ParticleTypes.STREAM_CODEC changed its bytecode in 26.4-rc-1. The server runs the default release until 26.4-rc-1 replaces it; read the change against packages/protocol/src/java/packet/play.ts then.",
+            "reference": "Java 26.4-rc-1"
         },
         "preview:ParticleTypes.STREAM_CODEC": {
             "kind": "deferred",
@@ -4051,23 +4041,23 @@
         },
         "preview:ServerboundChangeDifficultyPacket.STREAM_CODEC": {
             "kind": "deferred",
-            "reason": "ServerboundChangeDifficultyPacket.STREAM_CODEC changed its bytecode in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/protocol/src/java/packet/play.ts then.",
-            "reference": "Java 26.4-pre-1"
+            "reason": "ServerboundChangeDifficultyPacket.STREAM_CODEC changed its bytecode in 26.4-rc-1. The server runs the default release until 26.4-rc-1 replaces it; read the change against packages/protocol/src/java/packet/play.ts then.",
+            "reference": "Java 26.4-rc-1"
         },
         "preview:ServerboundChangeGameModePacket.STREAM_CODEC": {
             "kind": "deferred",
-            "reason": "ServerboundChangeGameModePacket.STREAM_CODEC changed its bytecode in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/protocol/src/java/packet/play.ts then.",
-            "reference": "Java 26.4-pre-1"
+            "reason": "ServerboundChangeGameModePacket.STREAM_CODEC changed its bytecode in 26.4-rc-1. The server runs the default release until 26.4-rc-1 replaces it; read the change against packages/protocol/src/java/packet/play.ts then.",
+            "reference": "Java 26.4-rc-1"
         },
         "preview:ServerboundCustomPayloadPacket.STREAM_CODEC": {
             "kind": "deferred",
-            "reason": "ServerboundCustomPayloadPacket.STREAM_CODEC changed its bytecode in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/protocol/src/java/packet/configuration.ts, packages/protocol/src/java/packet/play.ts then.",
-            "reference": "Java 26.4-pre-1"
+            "reason": "ServerboundCustomPayloadPacket.STREAM_CODEC changed its bytecode in 26.4-rc-1. The server runs the default release until 26.4-rc-1 replaces it; read the change against packages/protocol/src/java/packet/configuration.ts, packages/protocol/src/java/packet/play.ts then.",
+            "reference": "Java 26.4-rc-1"
         },
         "preview:ServerboundKeyPacket.STREAM_CODEC": {
             "kind": "deferred",
-            "reason": "ServerboundKeyPacket.STREAM_CODEC changed its bytecode in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/protocol/src/java/packet/login.ts then.",
-            "reference": "Java 26.4-pre-1"
+            "reason": "ServerboundKeyPacket.STREAM_CODEC changed its bytecode in 26.4-rc-1. The server runs the default release until 26.4-rc-1 replaces it; read the change against packages/protocol/src/java/packet/login.ts then.",
+            "reference": "Java 26.4-rc-1"
         }
     },
     "protocol.java-client": {

@@ -136,18 +136,17 @@
                     "sizeInBytes": 41483720
                 }
             },
-            "26.4-pre-1": {
+            "26.4-rc-1": {
                 "$comment": [
-                    "Java Edition 26.4 Pre-Release 1, the preview, paired with Bedrock preview 2259. It is",
-                    "brought up and checked with `pnpm run bringup:java --java 26.4-pre-1`. Replaced, not",
-                    "kept beside, when a later pre-release or release candidate ships or 26.4 is released.",
-                    "sha1 from the version's piston-meta package; sha256 measured on 2026-11-24."
+                    "Java Edition 26.4-rc-1, the preview, pinned by `java:track`.",
+                    "URLs, sha1s and sizes from the version's piston-meta package; sha256 measured on 2026-12-04.",
+                    "Replaced, not kept beside, when a later pre-release ships or the release does."
                 ],
                 "preview": true,
-                "url": "https://piston-data.mojang.com/v1/objects/7ade6b7bb19a6ffbc3185c9227ab1871bf17e00e/server.jar",
-                "sha1": "7ade6b7bb19a6ffbc3185c9227ab1871bf17e00e",
-                "sha256": "e82d51679154e4e5ea5e26a0bde7a44156f3329d3f08cae2e2d595f955a4715f",
-                "sizeInBytes": 64146748
+                "url": "https://piston-data.mojang.com/v1/objects/5beed0a6d37bae91cc6553a71298a7c3db0af5e8/server.jar",
+                "sha1": "5beed0a6d37bae91cc6553a71298a7c3db0af5e8",
+                "sha256": "3cff384938333e76ad06c2d33ba15f9a9addf6e284b9ab40d9879037f4e10a1b",
+                "sizeInBytes": 64186483
             }
         }
     },
