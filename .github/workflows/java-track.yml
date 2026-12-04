@@ -76,6 +76,7 @@ jobs:
                       ${{ runner.os }}-jsp-java-track-
 
             - name: 📌 Pin and regenerate
+              id: pin
               if: ${{ steps.decide.outputs.action != 'none' && steps.decide.outputs.open != 'true' }}
               env:
                   ACTION: ${{ steps.decide.outputs.action }}
@@ -91,9 +92,16 @@ jobs:
                       data datagen:java --java "$release"
                   done
                   data java:diff "$BASE" "$TO" --out "docs/research/java-$TO-delta.md"
-                  data java:regenerate --java "$TO"
+                  # A generator the new version breaks, such as the Java configuration capture after
+                  # a login change, is work for the pull request, not a reason to open none.
+                  if ! data java:regenerate --java "$TO" 2>&1 | tee "$RUNNER_TEMP/regenerate.txt"; then
+                      echo "regenerate=failed" >> "$GITHUB_OUTPUT"
+                  fi
                   data java:transcriptions --java "$TO"
-                  data java:sources --update --java "$TO"
+                  # The update stamps every member the new version left alone and exits non-zero
+                  # when one changed, which a new version always does. Those members are the
+                  # review the pull request asks for, recorded as deferred rows by the next line.
+                  data java:sources --update --java "$TO" || echo "::notice::java:sources --update listed changed members to review"
                   PARITY_UPDATE_BEHAVIOR_GAPS=1 pnpm exec vitest run packages/parity/src/java.transcriptions.test.ts
                   if [ "$ACTION" = promote ]; then data generate; fi
                   pnpm run docs:facts
@@ -119,6 +127,7 @@ jobs:
                   FROM: ${{ steps.decide.outputs.from }}
                   TO: ${{ steps.decide.outputs.to }}
                   BRINGUP_STATUS: ${{ steps.bringup.outputs.status }}
+                  REGENERATE: ${{ steps.pin.outputs.regenerate }}
                   BASE_BRANCH: ${{ github.ref_name }}
                   RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
               run: |
@@ -143,6 +152,13 @@ jobs:
                       echo "- [ ] Read \`docs/research/java-$TO-delta.md\` against Mojang's changelog and add a \`SINCE_\` gate per grammar change (skill step 4)."
                       echo "- [ ] Read each changed transcription in the note and restamp it with \`--reviewed\`, or gate it (skill step 6)."
                       echo "- [ ] Point each new \`behavior-gaps.json\` row at its issue."
+                      if [ "$REGENERATE" = failed ]; then
+                          echo "- [ ] Fix the generator \`java:regenerate\` stopped at, and run it again. Its last lines:"
+                          echo
+                          echo '```'
+                          tail -n 30 "$RUNNER_TEMP/regenerate.txt"
+                          echo '```'
+                      fi
                       if [ "$ACTION" = promote ]; then
                           echo "- [ ] Retire \`$FROM\`, the previous default, which stays pinned with \`bedrockProtocol\` (skill step 9)."
                       fi

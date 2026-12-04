@@ -14,10 +14,11 @@
  *   size, and for a release does the same for the client jar, which `dump:java-textures` reads;
  * - rewrites `javaServer` in `sources.json`;
  * - for a re-pin or a promotion, moves every tracked directory named for the retired preview to
- *   the new id, so the regenerated files show as changes rather than as a delete and an add, and
- *   drops the retired preview's fingerprints, recorded gaps and pack hash, which the regeneration
- *   records again for the new id;
- * - points the guide's link to the preview's delta note at the new note;
+ *   the new id, so the regenerated files show as changes rather than as a delete and an add,
+ *   carries the retired preview's reviewed fingerprints and moves over to the new id, so only
+ *   what changed since needs a review, and drops its recorded gaps and pack hash, which the
+ *   regeneration records again;
+ * - names the new id in the guide, in its link to the preview's delta note and its examples;
  * - writes a Changeset.
  *
  * It stops there. The scheduled `java-track` workflow runs the rest of the skill's mechanical
@@ -159,15 +160,30 @@ const moveReleaseDirectories = (from: string, to: string): string[] => {
     return [...roots];
 };
 
-/** Drops what the regeneration records again under the new id. */
-const dropRetiredRecords = async (from: string): Promise<void> => {
+/**
+ * Hands the retired preview's reviewed fingerprints and moves to the version that replaces it,
+ * and drops its recorded gaps and pack hash, which the regeneration records again.
+ *
+ * A carried fingerprint is what a maintainer last read the member's copy against, so
+ * `java:sources --update` asks for a review only of the members the new version changed since,
+ * and overwrites the rest with the new version's own. A move records where a member the default
+ * spells one way lives in the preview, which a later version of the same cycle almost always
+ * keeps; one the new version undoes shows up in the update as an unresolved spelling.
+ */
+const retireRecords = async (from: string, to: string): Promise<void> => {
     const goldens = join(repoRoot, 'packages/parity/goldens');
 
     const fingerprints = await readJson(join(goldens, 'java-sources.json'));
-    const sources = fingerprints.sources;
+    const { sources, moves } = fingerprints;
     if (isRecord(sources)) {
-        for (const releases of Object.values(sources)) if (isRecord(releases)) delete releases[from];
+        for (const [key, releases] of Object.entries(sources)) {
+            if (isRecord(releases) && releases[from] !== undefined) {
+                sources[key] = renameKey(releases, from, to, releases[from]);
+            }
+        }
     }
+    // On a promotion `java:sources --update` then turns the carried moves into names.
+    if (isRecord(moves) && moves[from] !== undefined) fingerprints.moves = renameKey(moves, from, to, moves[from]);
     await writeJson(join(goldens, 'java-sources.json'), fingerprints);
 
     const gaps = await readJson(join(goldens, 'behavior-gaps.json'));
@@ -184,11 +200,14 @@ const dropRetiredRecords = async (from: string): Promise<void> => {
     await writeJson(join(packageDir, 'pack-hashes.json'), hashes);
 };
 
-/** Points the guide's link to the retired preview's delta note at the new one. */
+/**
+ * Moves the guide to the new id: its link to the preview's delta note and its examples, which
+ * name the pinned preview. The docs facts in it are refilled from the code either way.
+ */
 const relinkGuide = async (from: string, to: string): Promise<void> => {
     const guide = join(repoRoot, 'docs/guide/java-versions.md');
     const text = await readFile(guide, 'utf8');
-    await writeFile(guide, text.replaceAll(`java-${from}-delta.md`, `java-${to}-delta.md`));
+    await writeFile(guide, text.replaceAll(from, to));
 };
 
 const changeset = (decision: Exclude<TrackingDecision, { action: 'none' }>): string => {
@@ -236,7 +255,7 @@ const apply = async (decision: Exclude<TrackingDecision, { action: 'none' }>, de
     if (retired !== undefined) {
         const moved = moveReleaseDirectories(retired, decision.to);
         for (const root of moved) console.log(`moved ${root} to ${decision.to}`);
-        await dropRetiredRecords(retired);
+        await retireRecords(retired, decision.to);
         await relinkGuide(retired, decision.to);
     }
     await writeFile(join(repoRoot, '.changeset', `java-${decision.to.replaceAll('.', '-')}.md`), changeset(decision));
