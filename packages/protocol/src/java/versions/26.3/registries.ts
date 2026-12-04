@@ -59,3 +59,6 @@ export const PARTICLE_TYPES = new JavaRegistry(registries.particle_type);
 
 /** Block entity types, which `Block Entity Data` names by id. */
 export const BLOCK_ENTITY_TYPES = new JavaRegistry(registries.block_entity_type);
+
+/** Map decoration types, which a map's markers name by id. */
+export const MAP_DECORATION_TYPES = new JavaRegistry(registries.map_decoration_type);

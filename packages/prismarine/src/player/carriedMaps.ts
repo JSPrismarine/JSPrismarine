@@ -6,8 +6,6 @@
  * fills in around the player when it shows the dimension the player is in. Each map then sends
  * the player the pixels and markers it has not been sent yet.
  */
-import ClientboundMapItemDataPacket from '@jsprismarine/protocol/bedrock/packet/ClientboundMapItemDataPacket';
-
 import type { Item } from '../item/Item';
 import type { MapCarrier } from '../world/mapCarriers';
 import { carriersOf } from '../world/mapCarriers';
@@ -15,7 +13,6 @@ import { updateMapAround } from '../world/mapRender';
 import { mapTerrainOf } from '../world/mapTerrain';
 import type { SavedMap } from '../world/savedMap';
 import { drawnColors } from '../world/savedMap';
-import { mapItemDataOf } from '../editions/bedrock/mapItemData';
 import type PlayerSession from './PlayerSession';
 
 /** The containers Java's `Inventory` holds: the slots, the armor and the off hand, not the ender chest. */
@@ -118,12 +115,13 @@ export const tickCarriedMaps = (session: PlayerSession): Promise<void>[] => {
 
         const update = mapCarriers.nextUpdate(carrier);
         if (update === undefined) continue;
-        const data = mapItemDataOf(id, map, mapWorld.getDimension().bedrockId, update);
         sends.push(
-            session.send(new ClientboundMapItemDataPacket(data)).catch((error: unknown) => {
-                mapCarriers.unsent(carrier, update);
-                throw error;
-            })
+            session.presenter
+                .showMapData({ id, map, dimension: mapWorld.getDimension().bedrockId, update })
+                .catch((error: unknown) => {
+                    mapCarriers.unsent(carrier, update);
+                    throw error;
+                })
         );
     }
     return sends;

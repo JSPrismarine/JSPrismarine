@@ -145,7 +145,8 @@ export const STATIC_REGISTRIES = [
     'minecraft:slot_display',
     'minecraft:recipe_book_category',
     'minecraft:particle_type',
-    'minecraft:block_entity_type'
+    'minecraft:block_entity_type',
+    'minecraft:map_decoration_type'
 ] as const;
 
 /**
@@ -258,6 +259,10 @@ export const STATIC_REGISTRY_CONSTANTS: Readonly<
     'minecraft:block_entity_type': {
         constant: 'BLOCK_ENTITY_TYPES',
         doc: 'Block entity types, which `Block Entity Data` names by id.'
+    },
+    'minecraft:map_decoration_type': {
+        constant: 'MAP_DECORATION_TYPES',
+        doc: "Map decoration types, which a map's markers name by id."
     }
 };
 

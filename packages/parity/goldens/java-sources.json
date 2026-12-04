@@ -297,6 +297,7 @@
         "ClientboundLoginDisconnectPacket.STREAM_CODEC": "net/minecraft/network/protocol/login/ClientboundLoginDisconnectPacket.STREAM_CODEC",
         "ClientboundLoginFinishedPacket.STREAM_CODEC": "net/minecraft/network/protocol/login/ClientboundLoginFinishedPacket.STREAM_CODEC",
         "ClientboundLoginPacket.STREAM_CODEC": "net/minecraft/network/protocol/game/ClientboundLoginPacket.STREAM_CODEC",
+        "ClientboundMapItemDataPacket.STREAM_CODEC": "net/minecraft/network/protocol/game/ClientboundMapItemDataPacket.STREAM_CODEC",
         "ClientboundMerchantOffersPacket.write": "net/minecraft/network/protocol/game/ClientboundMerchantOffersPacket.write(Lnet/minecraft/network/RegistryFriendlyByteBuf;)V",
         "ClientboundMountScreenOpenPacket.write": "net/minecraft/network/protocol/game/ClientboundMountScreenOpenPacket.write(Lnet/minecraft/network/FriendlyByteBuf;)V",
         "ClientboundMoveVehiclePacket.STREAM_CODEC": "net/minecraft/network/protocol/game/ClientboundMoveVehiclePacket.STREAM_CODEC",
@@ -836,6 +837,7 @@
         "MacroFunction.stringify": "net/minecraft/commands/functions/MacroFunction.stringify(Lnet/minecraft/nbt/Tag;)Ljava/lang/String;",
         "MangrovePropaguleBlock.getStateForPlacement": "net/minecraft/world/level/block/MangrovePropaguleBlock.getStateForPlacement(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/level/block/state/BlockState;",
         "MangrovePropaguleBlock.MAX_AGE": "net/minecraft/world/level/block/MangrovePropaguleBlock.MAX_AGE",
+        "MapDecoration.STREAM_CODEC": "net/minecraft/world/level/saveddata/maps/MapDecoration.STREAM_CODEC",
         "MapItem.create": "net/minecraft/world/item/MapItem.create(Lnet/minecraft/server/level/ServerLevel;IIBZZ)Lnet/minecraft/world/item/ItemStack;",
         "MapItem.createNewSavedData": "net/minecraft/world/item/MapItem.createNewSavedData(Lnet/minecraft/server/level/ServerLevel;IIIZZLnet/minecraft/resources/ResourceKey;)Lnet/minecraft/world/level/saveddata/maps/MapId;",
         "MapItem.onCraftedPostProcess": "net/minecraft/world/item/MapItem.onCraftedPostProcess(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/level/Level;)V",
@@ -844,6 +846,7 @@
         "MapItemSavedData.locked()Lnet/minecraft/world/level/saveddata/maps/MapItemSavedData;": "net/minecraft/world/level/saveddata/maps/MapItemSavedData.locked()Lnet/minecraft/world/level/saveddata/maps/MapItemSavedData;",
         "MapItemSavedData.MAX_SCALE": "net/minecraft/world/level/saveddata/maps/MapItemSavedData.MAX_SCALE",
         "MapItemSavedData.scaled": "net/minecraft/world/level/saveddata/maps/MapItemSavedData.scaled()Lnet/minecraft/world/level/saveddata/maps/MapItemSavedData;",
+        "MapItemSavedData$MapPatch.STREAM_CODEC": "net/minecraft/world/level/saveddata/maps/MapItemSavedData$MapPatch.STREAM_CODEC",
         "MeleeAttackGoal.canUse": "net/minecraft/world/entity/ai/goal/MeleeAttackGoal.canUse()Z",
         "MemorySlot.NEVER_EXPIRE": "net/minecraft/world/entity/ai/memory/MemorySlot.NEVER_EXPIRE",
         "MerchantMenu.tryMoveItems": "net/minecraft/world/inventory/MerchantMenu.tryMoveItems(I)V",
@@ -1968,6 +1971,9 @@
         "net/minecraft/network/protocol/game/ClientboundLoginPacket.STREAM_CODEC": {
             "26.3": "sha256:644d083767089263141240c4728f5336000544af4fa72422fe45b51e7a7c4425",
             "26.4-pre-1": "sha256:79e847f858d2546fe2035f1f7bc1657be471da0cd2090f4061c8f79f45e4a3ca"
+        },
+        "net/minecraft/network/protocol/game/ClientboundMapItemDataPacket.STREAM_CODEC": {
+            "26.3": "sha256:386d6e9e5b704a67dd37bf9f8bad7cadfd7dd7164d04a043903a0a3730c8ef5b"
         },
         "net/minecraft/network/protocol/game/ClientboundMerchantOffersPacket.write(Lnet/minecraft/network/RegistryFriendlyByteBuf;)V": {
             "26.3": "sha256:e4411ec8f8dab3f732f817df25503ebf74f6b0143e7b023d910b00369b71f84a",
@@ -7261,6 +7267,9 @@
             "26.3": "sha256:6ba87403fca2bd878c35ca402b3f460af30a10427a507403c5972389c856a57c",
             "26.4-pre-1": "sha256:6ba87403fca2bd878c35ca402b3f460af30a10427a507403c5972389c856a57c"
         },
+        "net/minecraft/world/level/saveddata/maps/MapDecoration.STREAM_CODEC": {
+            "26.3": "sha256:35b7af84639f49b4b7b6866783bd3e3c3024c226c74c555d8a39d75813a693a6"
+        },
         "net/minecraft/world/level/saveddata/maps/MapItemSavedData.createFresh(DDBZZLnet/minecraft/resources/ResourceKey;)Lnet/minecraft/world/level/saveddata/maps/MapItemSavedData;": {
             "26.3": "sha256:02b9ad785bd183a016e47ba01419ac4c8977d09fced09fa009b9740e92c7683b",
             "26.4-pre-1": "sha256:165efda19450f8c70286f4d7089bb1551c42abc4e5ea80a94238a9aff7bb08ae"
@@ -7276,6 +7285,9 @@
         "net/minecraft/world/level/saveddata/maps/MapItemSavedData.scaled()Lnet/minecraft/world/level/saveddata/maps/MapItemSavedData;": {
             "26.3": "sha256:268585db609ad8479fd389fdf7598da5299988e3d664a51af5cfb1e3fd655f8e",
             "26.4-pre-1": "sha256:42b1de185e8118986dbb934988ef16774ca33cf85e8e4544d3264ed2651641ac"
+        },
+        "net/minecraft/world/level/saveddata/maps/MapItemSavedData$MapPatch.STREAM_CODEC": {
+            "26.3": "sha256:88377265ca0d8aeadfb33bf20922dcaea9fc5e72147964bdffc8862394f3f324"
         },
         "net/minecraft/world/level/SignalGetter.getControlInputSignal(Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;Z)I": {
             "26.3": "sha256:b2de53a5eae82d8075be65d91b660eceb29727372a1342e39ee9ffded46d8ec2",

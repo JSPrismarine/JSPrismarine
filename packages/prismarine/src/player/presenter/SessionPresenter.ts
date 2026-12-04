@@ -30,6 +30,8 @@ import type { StackAnswer } from '../../inventory/stackRequest';
 import type { ShownActor, ShownEntity } from '../../world/ShownActor';
 import type { NBTTagCompound } from '@jsprismarine/nbt';
 import type { DimensionType } from '../../world/DimensionType';
+import type { MapUpdate } from '../../world/mapCarriers';
+import type { SavedMap } from '../../world/savedMap';
 import type { Attribute } from '@jsprismarine/protocol/bedrock/wire/structures/Attribute';
 import type { GameRule } from '@jsprismarine/protocol/bedrock/wire/structures/GameRule';
 import type { Metadata } from '@jsprismarine/protocol/bedrock/wire/structures/Metadata';
@@ -442,6 +444,19 @@ export interface ShownStack {
     readonly contents?: readonly (ShownStack | null)[];
     /** What a bundle holds, newest first, left out for an empty bundle. */
     readonly bundle?: readonly ShownStack[];
+    /** The saved map a filled map shows, by its id in the level. */
+    readonly mapId?: number;
+}
+
+/** A saved map's changes, which a client holding the map is sent. */
+export interface ShownMapData {
+    /** The map's id in its level, which the map item names. */
+    readonly id: number;
+    readonly map: SavedMap;
+    /** The number a Bedrock client knows the map's dimension by. */
+    readonly dimension: number;
+    /** What changed since the client was last sent the map. */
+    readonly update: MapUpdate;
 }
 
 /** What an entity holds and wears, by slot; a slot left out is empty. */
@@ -885,6 +900,9 @@ export interface SessionPresenter {
      * @param event - What happened.
      */
     showEntityEvent(runtimeId: bigint, event: ShownEntityEvent): Promise<void>;
+
+    /** Sends the player the changes of a map it carries: its pixels and markers. */
+    showMapData(data: ShownMapData): Promise<void>;
 
     /** Tells the player of something that happened to it alone. */
     showPlayerEvent(event: ShownPlayerEvent): Promise<void>;

@@ -131,6 +131,7 @@ import {
     SoundEntity,
     StopSound,
     AddTransientBlock,
+    MapItemData,
     NO_RESPAWN_BLOCK_AVAILABLE,
     PLAY_ARROW_HIT_SOUND,
     PUFFER_FISH_STING,
@@ -160,6 +161,7 @@ import {
     ENTITY_DATA,
     ENTITY_TYPES,
     ITEMS,
+    MAP_DECORATION_TYPES,
     MOB_EFFECTS,
     VILLAGER_PROFESSIONS,
     VILLAGER_TYPES
@@ -188,6 +190,7 @@ import type {
     ShownLight,
     ShownParticle,
     ShownPlayerEvent,
+    ShownMapData,
     ShownBlockChange,
     ShownBlockCracks,
     ShownBossBar,
@@ -1811,6 +1814,27 @@ export class JavaPresenter implements SessionPresenter {
     public async showEntityEvent(runtimeId: bigint, event: ShownEntityEvent): Promise<void> {
         if (event === 'love-hearts')
             this.send(EntityEvent, { entityId: Number(runtimeId), event: JavaEntityEvent.InLoveHearts });
+    }
+
+    /**
+     * Sends `Map Data` with the map's scale and lock, its markers when they changed, and the
+     * changed pixels, which a map already keeps as Java's packed colors.
+     * @javaSee MapItemSavedData$HoldingPlayer.nextUpdatePacket
+     */
+    public async showMapData({ id, map, update }: ShownMapData): Promise<void> {
+        const { patch, decorations } = update;
+        this.send(MapItemData, {
+            mapId: id,
+            scale: map.scale,
+            locked: map.locked,
+            decorations:
+                decorations === undefined
+                    ? null
+                    : decorations.flatMap(({ type, x, y, rotation }) =>
+                          MAP_DECORATION_TYPES.idOf(type) === undefined ? [] : [{ type, x, y, rotation, name: null }]
+                      ),
+            patch: patch === undefined ? null : { ...patch, colors: Buffer.from(patch.colors) }
+        });
     }
 
     /**

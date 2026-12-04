@@ -28,7 +28,8 @@ import {
     SLOT_DISPLAYS as RELEASE_SLOT_DISPLAYS,
     RECIPE_BOOK_CATEGORIES as RELEASE_RECIPE_BOOK_CATEGORIES,
     PARTICLE_TYPES as RELEASE_PARTICLE_TYPES,
-    BLOCK_ENTITY_TYPES as RELEASE_BLOCK_ENTITY_TYPES
+    BLOCK_ENTITY_TYPES as RELEASE_BLOCK_ENTITY_TYPES,
+    MAP_DECORATION_TYPES as RELEASE_MAP_DECORATION_TYPES
 } from './26.3/registries';
 
 /** Every block state's id, by block and property values. */
@@ -99,6 +100,9 @@ export const PARTICLE_TYPES = RELEASE_PARTICLE_TYPES;
 
 /** Block entity types, which `Block Entity Data` names by id. */
 export const BLOCK_ENTITY_TYPES = RELEASE_BLOCK_ENTITY_TYPES;
+
+/** Map decoration types, which a map's markers name by id. */
+export const MAP_DECORATION_TYPES = RELEASE_MAP_DECORATION_TYPES;
 
 /** The packet ids, by phase, direction and Mojang's name, which the packet paths are checked against. */
 export type NewestPackets = typeof PACKETS;

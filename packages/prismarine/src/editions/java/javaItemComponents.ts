@@ -139,6 +139,7 @@ export const javaItemComponentsOf = (stack: ShownStack): JavaItemComponents => {
         ...(stack.damage !== undefined && stack.damage > 0 ? { 'minecraft:damage': stack.damage } : {}),
         ...(stack.customName === undefined ? {} : { 'minecraft:custom_name': stack.customName }),
         ...(lore.length === 0 ? {} : { 'minecraft:lore': lore }),
+        ...(stack.mapId === undefined ? {} : { 'minecraft:map_id': stack.mapId }),
         ...(Object.keys(enchantments).length === 0
             ? {}
             : stack.name === ENCHANTED_BOOK
