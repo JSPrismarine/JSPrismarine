@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 
 import type Server from '../Server';
 import { stub } from '../testing/stub.test.helper';
-import GameRuleManager, { GameRules, toNetworkGameRule } from './GameRuleManager';
+import GameRuleManager, { GameRules, isJavaOnlyGameRule, toNetworkGameRule } from './GameRuleManager';
 
 /**
  * One rule as the docs lay it out: the name after its varuint length, the editable flag, the
@@ -67,7 +67,7 @@ describe('GameRuleManager', () => {
     });
 
     it('stores every default under the name a dedicated server sends', () => {
-        const names = [...gameRuleManager.getGameRules().keys()];
+        const names = [...gameRuleManager.getGameRules().keys()].filter((name) => !isJavaOnlyGameRule(name));
 
         expect(names).toEqual(Object.values(GameRules));
         expect(names).toContain('doDayLightCycle');
@@ -151,6 +151,14 @@ describe('GameRuleManager', () => {
         ]);
 
         expect(serialize(gameRuleManager)).toEqual(expected);
+    });
+
+    it('carries show_advancement_messages, on, but never tells a Bedrock client of it', () => {
+        expect(gameRuleManager.getGameRule('announceAdvancements')).toEqual([true, true]);
+        expect(isJavaOnlyGameRule('announceAdvancements')).toBe(true);
+        expect(isJavaOnlyGameRule('showDeathMessages')).toBe(false);
+        // `serialize` is `StartGame`'s rule data: the count and every rule are BDS's alone.
+        expect(serialize(gameRuleManager)).not.toContain(Buffer.from('announceAdvancements'));
     });
 
     it('writes a negative integer rather than throwing', () => {

@@ -15,6 +15,7 @@ import { Item } from '../item/Item';
 import { createItemActorPort } from '../item/actorPort';
 import type { ContentEntityAccess } from '../content/world/adapter';
 import { unwiredWorld } from '../content/world/unwired';
+import GameRuleManager from '../world/GameRuleManager';
 import { testContent } from '../testing/entityServer';
 import { stub } from '../testing/stub.test.helper';
 import type { SessionPresenter } from '../player/presenter/SessionPresenter';
@@ -253,7 +254,9 @@ const scene = (english: ReadonlyMap<string, string> = new Map()) => {
     const inventory = new HumanInventory();
 
     const server = stub<Server>({ getContent: () => built, getJavaEnglish: () => english });
+    const gameRules = new GameRuleManager(server);
     const world = stub<World>({
+        getGameRuleManager: () => gameRules,
         getViewers: () => [player],
         getActor: (id: bigint) => (id === runtimeId ? (player.getActor() ?? null) : null),
         // The player's session, which is how the item actor port finds the player.
@@ -322,7 +325,7 @@ const scene = (english: ReadonlyMap<string, string> = new Map()) => {
         level: { ...unwiredWorld().level, gameTime: () => 0 }
     });
 
-    return { player, inventory, announced, port, source, inUnit };
+    return { player, inventory, announced, gameRules, port, source, inUnit };
 };
 
 const mob = (type: string): StoreActor =>
@@ -452,6 +455,21 @@ describe('earning vanilla advancements by playing', () => {
         expect(announced).toEqual([
             { player: player.getName(), frame: 'task', name: 'advancements.story.mine_stone.title' }
         ]);
+    });
+
+    it('announces a completion only while the world has show_advancement_messages on', () => {
+        const off = scene();
+        // The rule is the world's, and a Java id finds it under the name the world stores it by.
+        off.gameRules.setGameRule('announceAdvancements', false, true);
+        off.inventory.container('inventory').set(0, new Item({ name: 'minecraft:cobblestone' }));
+        expect(off.announced).toEqual([]);
+        // The award itself is untouched: only the line in chat is skipped.
+        expect(done(off.player, 'minecraft:story/mine_stone')).toBe(true);
+
+        const on = scene();
+        on.gameRules.setGameRule('announceAdvancements', true, true);
+        on.inventory.container('inventory').set(0, new Item({ name: 'minecraft:cobblestone' }));
+        expect(on.announced).toHaveLength(1);
     });
 
     it('names a completion in English, since a Bedrock client has no string for the Java key', () => {

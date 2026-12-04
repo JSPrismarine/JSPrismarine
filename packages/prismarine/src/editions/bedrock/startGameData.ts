@@ -18,6 +18,7 @@ import type { ShownPlayer } from '../../world/ShownPlayer';
 import type { PlayerSpawn } from '../../world/SpawnPlacement';
 import type { World } from '../../world/World';
 import { experimentToggles } from '../../world/WorldExperiments';
+import { isJavaOnlyGameRule } from '../../world/GameRuleManager';
 import { isFlatGenerator } from '../../world/WorldPersistence';
 
 /** What the join state reads of the joining player, which `PlayerSession.getPlayer` answers with. */
@@ -71,11 +72,13 @@ export const createStartGameData = ({
 }: StartGameDataOptions): StartGame => {
     const joinSpawn = player.getJoinSpawn();
     const position = joinSpawn ? eyePositionAt(joinSpawn.requested) : player.getPosition();
-    const gameRules: GameRule[] = [...world.getGameRuleManager().getGameRules()].map(([name, [value, editable]]) => {
-        if (typeof value === 'boolean') return { name, editable, type: GameRuleType.BOOL, value };
-        if (Number.isInteger(value)) return { name, editable, type: GameRuleType.INT, value };
-        return { name, editable, type: GameRuleType.FLOAT, value };
-    });
+    const gameRules: GameRule[] = [...world.getGameRuleManager().getGameRules()]
+        .filter(([name]) => !isJavaOnlyGameRule(name))
+        .map(([name, [value, editable]]) => {
+            if (typeof value === 'boolean') return { name, editable, type: GameRuleType.BOOL, value };
+            if (Number.isInteger(value)) return { name, editable, type: GameRuleType.INT, value };
+            return { name, editable, type: GameRuleType.FLOAT, value };
+        });
 
     // A Bedrock Dedicated Server with `allow-cheats=false` sends achievements on and commands off
     // together, and a client awards no achievement in a world it was told has cheats on.

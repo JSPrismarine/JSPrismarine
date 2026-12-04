@@ -19,6 +19,8 @@ import type { TriggerEvents, TriggerName } from '@jsprismarine/advancements';
 import type Server from '../Server';
 import { advancementsOf } from './progress';
 import { isRecord } from '../utils/isRecord';
+import { SHOW_ADVANCEMENT_MESSAGES, gameRuleValue } from '../content/world/gameRules';
+import type { GameRuleStore } from '../content/world/gameRules';
 import type { KeyedPlayerHolder } from '../keyedPlayer';
 import type { JavaEnglish } from './javaEnglish';
 import type { SessionPresenter } from '../player/presenter/SessionPresenter';
@@ -30,6 +32,8 @@ export interface AnnouncementRecipient {
 
 /** The world an announcement goes out to. */
 export interface AnnouncingWorld {
+    /** The rules of the level the world belongs to; `show_advancement_messages` is one. */
+    getGameRuleManager(): GameRuleStore;
     getViewers(): readonly AnnouncementRecipient[];
 }
 
@@ -72,11 +76,18 @@ export type AdvancementRaiser = typeof raiseAdvancement;
  * has no string for a Java title's key, gets `chat.type.achievement` with the title in English. The
  * server names it in English from Java's own strings, and falls back to the key, or to the
  * advancement id when the title carries neither a key nor text.
+ *
+ * Nothing goes out when the world's `show_advancement_messages` rule is off, which is on unless the
+ * world says otherwise. Only the announcement is skipped: the toast and the rewards are the
+ * award's, not this.
+ *
+ * @javaSee PlayerAdvancements.award
  */
 const announce = async (player: RaisingPlayer, server: Server, id: string): Promise<void> => {
     const advancement = server.getContent().advancements.get(id);
     const display = advancement?.display;
     if (display?.announceToChat === false || display === undefined) return;
+    if (gameRuleValue(player.getWorld().getGameRuleManager(), SHOW_ADVANCEMENT_MESSAGES) === false) return;
 
     const made = { player: player.getName(), display, name: titleOf(display.title, server.getJavaEnglish()) ?? id };
     await Promise.all(
