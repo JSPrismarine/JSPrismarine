@@ -16,7 +16,7 @@ describe.skipIf(!process.env.JSP_CONTENT_VANILLA)('entity AI digest', { tags: ['
     // The scenarios drive thousands of mob ticks between them, which takes a minute or more on a
     // loaded runner, so they all run once here and each test only compares a digest.
     beforeAll(() => {
-        for (const scenario of SCENARIOS) digests.set(scenario.name, digestOf(scenario, undefined).outputDigest);
+        for (const scenario of SCENARIOS) digests.set(scenario.name, digestOf(scenario).outputDigest);
     }, 600_000);
 
     for (const scenario of SCENARIOS) {

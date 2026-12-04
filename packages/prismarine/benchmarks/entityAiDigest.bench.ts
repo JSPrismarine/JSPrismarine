@@ -23,11 +23,11 @@ const selected = SCENARIOS.filter((entry) => only.length === 0 || only.includes(
 
 for (const scenario of selected) {
     const started = performance.now();
-    const original = digestOf(scenario, undefined);
+    const original = digestOf(scenario);
     let replaySummary = '';
 
     if (verifyReplay) {
-        const replay = digestOf(scenario, undefined);
+        const replay = digestOf(scenario);
         const divergentTick = firstDivergentTick(original.tickDigests, replay.tickDigests);
 
         if (divergentTick !== undefined) {

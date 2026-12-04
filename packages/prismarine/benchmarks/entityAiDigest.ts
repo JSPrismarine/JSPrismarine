@@ -288,8 +288,7 @@ const bits = (value: number): string => {
 };
 
 export const digestOf = (
-    scenario: Scenario,
-    content: ServerContent | undefined
+    scenario: Scenario
 ): { readonly outputDigest: string; readonly tickDigests: readonly string[] } => {
     const hash = createHash('sha256');
     const sounds: string[] = [];
@@ -309,7 +308,9 @@ export const digestOf = (
     );
     const host = digestHost(players, drops);
 
-    let built: ServerContent | undefined = content;
+    // The runtime takes a content getter because the content is built from the runtime's own
+    // adapter, so it exists only once the runtime does.
+    let built: ServerContent | undefined;
     const runtime = new EntityRuntime({
         content: () => {
             if (built === undefined) throw new Error('the runtime was read before the content was built');
