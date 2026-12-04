@@ -194,6 +194,15 @@ const EXTRA = {
         },
         component_groups: { grown: { 'minecraft:health': { value: 30, max: 30 } } },
         events: { grow: { add: { component_groups: ['grown'] } } }
+    },
+    // A type Java has, which Java syncs every third tick (`java_entity_tracking`).
+    'minecraft:cow': {
+        description: { identifier: 'minecraft:cow', is_spawnable: true, is_summonable: true },
+        components: {
+            'minecraft:health': { value: 10, max: 10 },
+            'minecraft:movement': { value: 0.25 },
+            'minecraft:collision_box': { width: 0.9, height: 1.4 }
+        }
     }
 };
 
@@ -235,13 +244,24 @@ const replicatorOverLog = (players: PlayerSession[]) => {
         await replicateEntities(replicator);
         await replicator.flushMovement();
     };
-    const spawn = (at = { x: 0.5, y: FLOOR_Y + 1, z: 0.5 }) => {
-        const entity = runtime.spawn('jsprismarine:shown', at);
-        if (entity === undefined) throw new Error('the fixture declares jsprismarine:shown');
+    const spawn = (at = { x: 0.5, y: FLOOR_Y + 1, z: 0.5 }, identifier = 'jsprismarine:shown') => {
+        const entity = runtime.spawn(identifier, at);
+        if (entity === undefined) throw new Error(`the fixture declares ${identifier}`);
         return entity;
     };
     return { runtime, replicator, tick, spawn };
 };
+
+/** The moves in the frames a session was handed, decoded. */
+const movesIn = (frames: readonly Buffer[]): { readonly x: number; readonly yaw: number }[] =>
+    packetsIn(frames)
+        .filter(({ name }) => name === 'MoveActorAbsolutePacket')
+        .map(({ buffer }) => {
+            const packet = new MoveActorAbsolutePacket(buffer);
+            packet.codecProtocol = Codec2193.protocolVersion;
+            packet.decode();
+            return { x: packet.position.getX(), yaw: packet.yaw };
+        });
 
 /** Packet names by their wire id at protocol 2193. */
 const NAMES = new Map(Object.entries(Codec2193.ids).map(([name, id]) => [id, name]));
@@ -630,6 +650,53 @@ describe('network', () => {
                     [2.5, false],
                     [6.5, true]
                 ]);
+            });
+
+            it("sends a mob's moves on its type's update interval, and where it stopped at the next sync", async () => {
+                const watching = fakePlayer(1001n);
+                const { tick, spawn } = replicatorOverLog([watching.player]);
+                let cow: DataEntity | undefined;
+                await tick(() => (cow = spawn(undefined, 'minecraft:cow')));
+                watching.spy.frames.length = 0;
+
+                // Walks for six ticks, steps once more, then stands for two.
+                for (let step = 1; step <= 7; step++)
+                    await tick(() => (cow!.body.position = { x: 0.5 + step, y: FLOOR_Y + 1, z: 0.5 }));
+                await tick(() => {});
+                await tick(() => {});
+
+                // Java's cow syncs every third tick from the tick it was first shown: the third and
+                // sixth steps, then the seventh at the ninth tick, though nothing moved it then.
+                expect(movesIn(watching.spy.frames).map(({ x }) => x)).toStrictEqual([3.5, 6.5, 7.5]);
+            });
+
+            it("sends a pushed mob's move on the tick it was pushed, as Java's needsSync does", async () => {
+                const watching = fakePlayer(1001n);
+                const { tick, spawn } = replicatorOverLog([watching.player]);
+                let cow: DataEntity | undefined;
+                await tick(() => (cow = spawn(undefined, 'minecraft:cow')));
+                watching.spy.frames.length = 0;
+
+                await tick(() => {
+                    cow!.body.position = { x: 1.5, y: FLOOR_Y + 1, z: 0.5 };
+                    cow!.body.push({ x: 0, y: 0.42, z: 0 });
+                });
+
+                expect(movesIn(watching.spy.frames).map(({ x }) => x)).toStrictEqual([1.5]);
+            });
+
+            it('sends no move for a turn smaller than the byte an angle goes on the wire as', async () => {
+                const watching = fakePlayer(1001n);
+                const { tick, spawn } = replicatorOverLog([watching.player]);
+                let entity: DataEntity | undefined;
+                await tick(() => (entity = spawn()));
+                watching.spy.frames.length = 0;
+
+                // A 256th of a turn is 1.40625 degrees: half a degree sends the same byte.
+                await tick(() => (entity!.body.yaw = 0.5));
+                await tick(() => (entity!.body.yaw = 3));
+
+                expect(movesIn(watching.spy.frames)).toHaveLength(1);
             });
 
             it('tells the viewers an off hand that was emptied holds air', async () => {

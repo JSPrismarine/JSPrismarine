@@ -313,6 +313,16 @@ export interface OccurrenceKinds {
      */
     impulse: OccurrenceShape<{ readonly entity: EntityId; readonly x: number; readonly y: number; readonly z: number }>;
     /**
+     * A body the server moves itself changed course sharply: a jump, a knockback or a push added
+     * to its velocity, or a dropped stack landing. Replication sends such an entity's movement on
+     * that tick rather than at its next update interval, as Java's `Entity.needsSync` makes
+     * `ServerEntity.sendChanges` do.
+     *
+     * @javaSee Entity.needsSync
+     * @javaSee ServerEntity.sendChanges
+     */
+    'needs-sync': OccurrenceShape<{ readonly entity: EntityId }>;
+    /**
      * Clients are told what stands at a position although it did not change, such as for a client
      * that drew a placement the server refused. It carries the block runtime id it shows, since
      * replication keeps no copy of the blocks.

@@ -326,6 +326,23 @@ export class MobBody {
     public onImpulse: ((impulse: EntityPosition) => void) | undefined;
 
     /**
+     * Told by {@link MobBody.needsSync}. `EntityRuntime` sets it so replication sends the entity's
+     * movement on this tick rather than at its next update interval.
+     */
+    public onNeedsSync: (() => void) | undefined;
+
+    /**
+     * Has the body's movement sent on this tick rather than at its next update interval: Java's
+     * `Entity.needsSync`, which a jump, a knockback or a push sets, and a dropped stack whose speed
+     * changed sharply, as when it lands.
+     *
+     * @javaSee Entity.needsSync
+     */
+    public needsSync(): void {
+        this.onNeedsSync?.();
+    }
+
+    /**
      * The block jump factor where the body stands, Java's `Entity.getBlockJumpFactor`: 0.5 on
      * honey, 1 elsewhere. `EntityRuntime` sets it to read the world.
      *
@@ -1010,6 +1027,7 @@ export class MobBody {
             y: this.velocity.y + velocity.y,
             z: this.velocity.z + velocity.z
         };
+        this.needsSync();
     }
 
     /** Drops the impulse, which is what landing does. */

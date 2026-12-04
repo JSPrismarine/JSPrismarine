@@ -2420,6 +2420,9 @@ export class EntityRuntime implements EntityScene {
         body.onSlotWrite = (container, slot, before, after) => {
             if (this.store.hasEntered(entity)) this.store.writtenSlot(id, container, slot, before, after);
         };
+        // Java's `Entity.needsSync`: the body's movement is sent on this tick.
+        body.onNeedsSync = () =>
+            this.store.occurred({ kind: 'occurrence', occurrence: 'needs-sync', data: { entity: BigInt(id) } });
         if (clientOwnsMovement(entity.identifier))
             body.onImpulse = ({ x, y, z }) => {
                 // The client owns a player's movement (ADR 0008), so the store moves nothing, and

@@ -12,9 +12,11 @@
  * first sight is built from the replica too, encoded once for each codec and compression group.
  */
 import type { Point3 } from '../../world/Proximity';
+import { java_entity_tracking } from '@jsprismarine/bedrock-data';
 import type { ProtocolCodec } from '@jsprismarine/protocol';
 import type NetworkPacket from '@jsprismarine/protocol/NetworkPacket';
 import MoveActorAbsolutePacket from '@jsprismarine/protocol/bedrock/packet/MoveActorAbsolutePacket';
+import { rotationByteOf } from '@jsprismarine/protocol/bedrock/wire/definitions/movement';
 import SetActorDataPacket from '@jsprismarine/protocol/bedrock/packet/SetActorDataPacket';
 import UpdateAttributesPacket from '@jsprismarine/protocol/bedrock/packet/UpdateAttributesPacket';
 import { Vector3 } from '@jsprismarine/math';
@@ -69,8 +71,19 @@ import { optionalNumberField } from '../../entity/data/entityFields';
 
 /** The item a firework rocket in flight was, as Bedrock names it. */
 const ROCKET_ITEM = 'minecraft:firework_rocket';
-/** How far an entity has to move before the movement is worth putting on the wire, in blocks. */
+/**
+ * How far a player has to move before the movement is worth putting on the wire, in blocks, along
+ * any one axis. Other entities use Java's {@link SYNC_DISTANCE_SQUARED}.
+ */
 const MOVEMENT_EPSILON = 1e-4;
+
+/**
+ * The squared distance an entity synced on an update interval has to move from where its viewers
+ * last saw it before a sync sends its position: Java's `ServerEntity.sendChanges` threshold.
+ *
+ * @javaSee ServerEntity.sendChanges
+ */
+const SYNC_DISTANCE_SQUARED = 7.62939453125e-6;
 
 /**
  * The fields that move an entity, which a move is sent for and nothing else reads. A player's head
@@ -124,7 +137,34 @@ type Shown = {
     vehicle: EntityId | undefined;
     /** A boat's paddles as its viewers were last shown them, as `riding.ts`'s paddle bits. */
     paddles: number;
+    /**
+     * The tick it was first shown, which its update interval counts from, as Java's
+     * `ServerEntity.tickCount` counts from the tick the entity started being tracked.
+     */
+    readonly shownSince: number;
+    /** How often its movement is synced; see {@link syncIntervalOf}. */
+    readonly syncInterval: SyncInterval;
 };
+
+/**
+ * How often an entity's movement is synced: every tick (`undefined`), every so many ticks, or
+ * never on a schedule (`null`), only when something forces a sync.
+ */
+type SyncInterval = number | null | undefined;
+
+/**
+ * How often an entity's viewers are sent its movement: Java's `EntityType.updateInterval` for its
+ * type, so a mob that walks or looks about every tick is synced every third.
+ *
+ * A player is synced every tick. Java syncs players every second tick, but a player's own client
+ * moves it and the server relays what it reports, which still waits on #4150. A type Java does not
+ * have, such as one of Bedrock's own, is synced every tick too.
+ *
+ * @javaSee ChunkMap.addEntity
+ * @javaSee EntityType.updateInterval()I
+ */
+const syncIntervalOf = (kind: ShownKind, identifier: string): SyncInterval =>
+    kind === 'player' ? undefined : java_entity_tracking[identifier]?.updateInterval;
 
 /** The state a presenter of another edition shows, from the shown metadata, the villager data and the paddles. */
 const shownStateOf = (shown: Pick<Shown, 'metadata' | 'villager' | 'paddles'>): ShownEntityState => ({
@@ -184,6 +224,13 @@ export class EntityReplication {
     private visited = 0;
     private firstSightEncodes = 0;
     private firstSights = 0;
+    /** The tick last read, and the tick the last flush sent, which the update intervals count by. */
+    private tick = 0;
+    private flushedTick = Number.NEGATIVE_INFINITY;
+    /** The entities that need a sync since the last flush, whose movement goes out now ({@link SyncInterval}). */
+    private readonly needingSync = new Set<EntityId>();
+    /** The entities that moved since their viewers were last sent a move, waiting for their next sync. */
+    private readonly unsentPoses = new Set<EntityId>();
 
     public constructor(
         public readonly replica: EntityReplica,
@@ -196,11 +243,17 @@ export class EntityReplication {
      */
     public read(sealed: SealedTick): void {
         const changes = this.replica.read(sealed);
+        this.tick = sealed.tick;
         this.memberships.push(...changes.memberships);
         for (const { change, entity } of changes.memberships) {
             if (change !== 'leave') continue;
             this.fields.delete(entity);
             this.slots.delete(entity);
+            this.unsentPoses.delete(entity);
+        }
+        for (const entry of sealed.entries) {
+            if (entry.kind === 'occurrence' && entry.occurrence === 'needs-sync')
+                this.needingSync.add(entry.data.entity);
         }
         merge(this.fields, changes.fields);
         merge(this.slots, changes.slots);
@@ -263,7 +316,47 @@ export class EntityReplication {
         // After the equipment and the metadata of every entity, as the attributes always went.
         for (const send of health) sends.push(send());
         this.sights.clear();
+        this.showUnsentPoses(written);
+        this.flushedTick = this.tick;
+        this.needingSync.clear();
         return allSent(sends);
+    }
+
+    /**
+     * Sends the moves this flush's visits left waiting whose sync is now due: an entity that moved
+     * between two of its syncs and then stood still is sent where it stopped at the next one.
+     */
+    private showUnsentPoses(visited: ReadonlySet<EntityId>): void {
+        for (const entity of this.unsentPoses) {
+            if (visited.has(entity)) continue;
+            const known = this.shown.get(entity);
+            const held = this.replica.held(entity);
+            if (known === undefined || held === undefined) {
+                this.unsentPoses.delete(entity);
+                continue;
+            }
+            if (!this.syncDue(known, this.needingSync.has(entity))) continue;
+            this.unsentPoses.delete(entity);
+            const view = this.replica.view(held, this.playerIdOf);
+            if (view === undefined) continue;
+            const player = known.kind === 'player' ? this.replica.player(held) : undefined;
+            this.showPose(entity, known, view, player, NONE);
+        }
+    }
+
+    /**
+     * Whether an entity's movement goes out this flush: when something forces it, or when a tick
+     * its interval syncs on has come since the last flush.
+     *
+     * @javaSee ServerEntity.sendChanges
+     * @javaSee UpdateInterval.periodic
+     */
+    private syncDue(shown: Shown, forced: boolean): boolean {
+        const interval = shown.syncInterval;
+        if (forced || interval === undefined) return true;
+        if (interval === null) return false;
+        const since = shown.shownSince;
+        return Math.floor((this.tick - since) / interval) > Math.floor((this.flushedTick - since) / interval);
     }
 
     /**
@@ -400,7 +493,15 @@ export class EntityReplication {
             );
         }
 
-        if (some(fields, (field) => POSE_FIELDS.has(field))) this.showPose(entity, known, view, player, fields);
+        if (some(fields, (field) => POSE_FIELDS.has(field)) || this.unsentPoses.has(entity)) {
+            // Java syncs between intervals too when the entity needs a sync or teleported, or its
+            // synced data changed (`Entity.needsSync`, `SynchedEntityData.isDirty`).
+            const forced = fields.has('teleports') || this.needingSync.has(entity) || metadataSent;
+            if (this.syncDue(known, forced)) {
+                this.unsentPoses.delete(entity);
+                this.showPose(entity, known, view, player, fields);
+            } else this.unsentPoses.add(entity);
+        }
         if (fields.has('vehicle')) this.showRiding(entity, known, sends);
 
         if (held.identifier === PLAYER_IDENTIFIER || known.kind === 'item' || !fields.has('attribute:health')) return;
@@ -529,14 +630,24 @@ export class EntityReplication {
     ): void {
         const pose = view.pose;
         const last = shown.pose;
+        const dx = last.x - pose.x;
+        const dy = last.y - pose.y;
+        const dz = last.z - pose.z;
+        const stayed =
+            shown.syncInterval === undefined
+                ? Math.abs(dx) < MOVEMENT_EPSILON && Math.abs(dy) < MOVEMENT_EPSILON && Math.abs(dz) < MOVEMENT_EPSILON
+                : dx * dx + dy * dy + dz * dz < SYNC_DISTANCE_SQUARED;
+        // Compared as the bytes the packet carries, as Java compares `Mth.packDegrees`: a turn
+        // smaller than a 256th of a circle reaches a client as no turn at all.
+        const sameAngle = (before: number | undefined, after: number | undefined): boolean =>
+            before === after ||
+            (before !== undefined && after !== undefined && rotationByteOf(before) === rotationByteOf(after));
         const still =
-            Math.abs(last.x - pose.x) < MOVEMENT_EPSILON &&
-            Math.abs(last.y - pose.y) < MOVEMENT_EPSILON &&
-            Math.abs(last.z - pose.z) < MOVEMENT_EPSILON &&
-            last.yaw === pose.yaw &&
-            last.headYaw === pose.headYaw &&
-            last.pitch === pose.pitch &&
-            shown.headYaw === player?.headYaw;
+            stayed &&
+            sameAngle(bedrockYawOf(view.identifier, last.yaw), bedrockYawOf(view.identifier, pose.yaw)) &&
+            sameAngle(last.headYaw, pose.headYaw) &&
+            sameAngle(last.pitch, pose.pitch) &&
+            sameAngle(shown.headYaw, player?.headYaw);
         if (still) return;
         shown.pose = pose;
         shown.headYaw = player?.headYaw;
@@ -627,7 +738,9 @@ export class EntityReplication {
             breath: undefined,
             villager: view.villager,
             vehicle: this.replica.vehicleOf(held),
-            paddles: this.paddlesOf(held)
+            paddles: this.paddlesOf(held),
+            shownSince: this.tick,
+            syncInterval: syncIntervalOf(kind, held.identifier)
         };
         applyActorMetadataProjection(shown, projection);
         if (player !== undefined) this.showMetadata(shown, view, player);
