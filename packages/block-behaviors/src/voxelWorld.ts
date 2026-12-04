@@ -21,6 +21,7 @@ import type {
     CommandRun,
     EntitySpawnOptions,
     ItemDrop,
+    MinecartContents,
     SoundOptions,
     WorldActions,
     WorldEntity
@@ -96,6 +97,8 @@ export class VoxelDimension implements WorldActions {
     public readonly scheduled: RecordedTick[] = [];
     /** Every entity spawned, in order, including removed ones. */
     public readonly entities: RecordedEntity[] = [];
+    /** Every position whose comparators were told to read it again, in order. */
+    public readonly outputSignalUpdates: BlockPosition[] = [];
     /** Every position whose neighbors were notified, in order. */
     public readonly notified: BlockPosition[] = [];
 
@@ -363,6 +366,19 @@ export class VoxelDimension implements WorldActions {
             .map((entity) => ({ id: entity.id, identifier: entity.identifier, position: entity.position }));
     }
 
+    /**
+     * What a minecart a test added holds, out of the data it passed to
+     * {@link VoxelDimension.addEntity}: a `successCount` number makes it a command block minecart,
+     * and `items` a container minecart, whose `capacity` defaults to its slot count.
+     */
+    public minecartContents(entity: number): MinecartContents | undefined {
+        const data = this.entities.find((recorded) => recorded.id === entity && !recorded.removed)?.data;
+        if (typeof data?.['successCount'] === 'number')
+            return { kind: 'command_block', successCount: data['successCount'] };
+        if (data?.items === undefined) return undefined;
+        return { kind: 'container', items: data.items, capacity: data.capacity ?? data.items.length };
+    }
+
     /** Whether an entity type is living: one in {@link VoxelDimension.livingEntities}, or any while that is unset. */
     public isLivingEntity(identifier: string): boolean {
         return this.livingEntities?.has(identifier) ?? true;
@@ -420,6 +436,11 @@ export class VoxelDimension implements WorldActions {
     /** Records a neighbor notice. */
     public notifyNeighbors(position: BlockPosition): void {
         this.notified.push(position);
+    }
+
+    /** Records that the comparators reading a position were told, in `outputSignalUpdates`. */
+    public updateNeighborForOutputSignal(position: BlockPosition): void {
+        this.outputSignalUpdates.push(position);
     }
 
     /** Records a notice to one block, in `notifiedOne`. */

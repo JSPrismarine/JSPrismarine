@@ -739,6 +739,9 @@ describe('railFamily', () => {
 
         harness.tick(origin);
         expect(harness.dimension.stateAt(origin, 'rail_data_bit')).toBe(true);
+        // Each check tells the comparators reading the rail, since the minecart's contents may
+        // have changed while the rail stayed powered.
+        expect(harness.dimension.outputSignalUpdates).toEqual([origin, origin]);
 
         harness.dimension.removeEntity(cart);
         harness.tick(origin);

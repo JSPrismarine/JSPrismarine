@@ -70,6 +70,7 @@ import { javaItemTagsForBedrock } from '../../content/javaTags';
 import { bedrockEntityTypeTagsFor } from '../../content/entityTypeTags';
 import { itemMatchesName } from '@jsprismarine/entities/itemNames';
 import { liquidStateOf } from '@jsprismarine/block-behaviors';
+import type { MinecartContents } from '@jsprismarine/block-behaviors';
 import { blockStatesOf } from './blockStatesOf';
 import { isFullCubeShape } from '@jsprismarine/blocks/geometry';
 import { isLovedItem, PIGLIN, wantsToPickUp as wantsToPickUpAsPiglin } from '@jsprismarine/entity-brains/mobs/piglin';
@@ -187,7 +188,12 @@ import {
 import type { RailSensorHost } from './railSensor';
 import { activateMinecart } from './railSensor';
 import type { MinecartCommandEdit } from './minecartCommandBlock';
-import { activateMinecartCommand, COMMAND_BLOCK_MINECART, setMinecartCommand } from './minecartCommandBlock';
+import {
+    activateMinecartCommand,
+    COMMAND_BLOCK_MINECART,
+    minecartCommandOf,
+    setMinecartCommand
+} from './minecartCommandBlock';
 import type { FlappingHost } from './flapping';
 import type { MobBlockHost } from './mobBlockRules';
 import { BREAK_BLOCKS_COMPONENT, breakLeaves, leaveTrail } from './mobBlockRules';
@@ -1685,6 +1691,27 @@ export class EntityRuntime implements EntityScene {
         if (entity?.identifier !== COMMAND_BLOCK_MINECART) return false;
         setMinecartCommand(entity, edit);
         return true;
+    }
+
+    /**
+     * What a minecart carries for a comparator behind a detector rail: a command block minecart's
+     * success count, or the slots of a minecart whose `minecraft:inventory` holds any, as Java's
+     * `EntitySelector.CONTAINER_ENTITY_SELECTOR` picks a living `Container`.
+     *
+     * @param id - The runtime id.
+     * @returns Undefined for an entity that is not a minecart, one that has gone, and a minecart
+     *   that carries neither.
+     * @javaSee DetectorRailBlock.getAnalogOutputSignal
+     */
+    public minecartContents(id: number): MinecartContents | undefined {
+        const entity = this.byId(id);
+        if (entity === undefined || entity.removed !== undefined) return undefined;
+        if (!this.componentFactsOf(entity).families.includes('minecart')) return undefined;
+        if (entity.identifier === COMMAND_BLOCK_MINECART)
+            return { kind: 'command_block', successCount: minecartCommandOf(entity)?.successCount ?? 0 };
+        const items = entity.body.inventory.container('inventory').items();
+        if (items.length === 0) return undefined;
+        return { kind: 'container', items: items.map(dropOfItem), capacity: items.length };
     }
 
     /**

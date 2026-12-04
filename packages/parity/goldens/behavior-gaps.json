@@ -545,11 +545,6 @@
             "reason": "The server moves a piston's blocks in the step that powers it, where Java queues a block event for the next tick and leaves moving_piston blocks for two more. Matching it writes Bedrock moving_block entities the client draws, which waits on a capture of BDS's own piston exchange.",
             "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4039"
         },
-        "detector-rail-comparator-contents:minecraft:detector_rail": {
-            "kind": "deferred",
-            "reason": "The block behaviors see a minecart by its identifier and position only, so a detector rail cannot read a container or command block minecart's contents for a comparator.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4113"
-        },
         "light-dampening:minecraft:piston[extended=true,facing=down]": {
             "kind": "deferred",
             "reason": "Bedrock's piston keeps whether it is extended in its block entity, not its state, so the light table dampens an extended piston as a full block.",

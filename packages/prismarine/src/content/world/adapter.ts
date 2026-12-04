@@ -23,7 +23,8 @@ import type {
     BlockEntityData,
     BlockProperties,
     CommandRun,
-    ItemDrop
+    ItemDrop,
+    MinecartContents
 } from '@jsprismarine/block-behaviors';
 import type { CommandHost } from '@jsprismarine/commands';
 import type { Difficulty, TickKind, Weather } from '@jsprismarine/engine-systems';
@@ -182,6 +183,13 @@ export interface ContentBlockAccess {
      */
     notifyNeighbor?(at: ContentPosition, from: ContentPosition): void;
     /**
+     * Tells the comparators that read a position that what they read may have changed, Java's
+     * `Level.updateNeighbourForOutputSignal`. Left out by an adapter that dispatches no block hooks.
+     *
+     * @javaSee Level.updateNeighbourForOutputSignal
+     */
+    updateNeighborForOutputSignal?(at: ContentPosition): void;
+    /**
      * Settles the block at a position against its six neighbors, which is Java's
      * `Block.updateFromNeighbourShapes` as `LevelChunk.postProcessGeneration` runs it on a newly
      * generated chunk. What the block's families write tells no neighbor and drops nothing.
@@ -291,6 +299,12 @@ export interface ContentEntityAccess {
     countOfType(identifier: string, at: ContentPosition, radius: number): number;
     /** Tells the entities around a bell that it rang, which sends villagers to hide. */
     ringBell?(at: ContentPosition): void;
+    /**
+     * What a minecart carries for a comparator behind a detector rail, by runtime id: a container
+     * minecart's slots or a command block minecart's success count. Left out where the entities
+     * keep no contents, and undefined for any entity that is not such a minecart.
+     */
+    minecartContents?(id: number): MinecartContents | undefined;
 }
 
 /** A sound of a block's own material, which an item or a block family asks for by its event. */

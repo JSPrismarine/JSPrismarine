@@ -135,6 +135,26 @@ export interface WorldEntity extends HookActor {
 }
 
 /**
+ * What a minecart carries that a comparator behind a detector rail reads: a chest or hopper
+ * minecart's slots, or a command block minecart's success count.
+ *
+ * @javaSee DetectorRailBlock.getAnalogOutputSignal
+ */
+export type MinecartContents =
+    | {
+          readonly kind: 'container';
+          /** One entry per slot, `undefined` for an empty one, as {@link BlockEntityData.items}. */
+          readonly items: readonly (ItemDrop | undefined)[];
+          /** How many slots the minecart has, which the comparator divides by. */
+          readonly capacity: number;
+      }
+    | {
+          readonly kind: 'command_block';
+          /** How many times its last command succeeded. */
+          readonly successCount: number;
+      };
+
+/**
  * The per-state facts the overlay's `jsprismarine:block_properties`
  * component carries, derived from the component factory that declares them so
  * the field names and the `push_reaction` domain have one source.
@@ -413,6 +433,12 @@ export interface WorldActions {
     /** Every entity whose position is inside the block at a position. */
     entitiesAt(position: BlockPosition): readonly WorldEntity[];
     /**
+     * What a minecart carries, by the id {@link WorldActions.entitiesAt} reports: its slots for a
+     * container minecart, its success count for a command block minecart, and undefined for any
+     * other entity. Absent on a world that cannot tell, where every minecart holds nothing.
+     */
+    minecartContents?(entity: number): MinecartContents | undefined;
+    /**
      * Whether an entity type is one of Java's `LivingEntity` types, the mobs, players and armor
      * stands a stone pressure plate senses, as opposed to an item, an arrow or a minecart.
      * Absent on a world that cannot tell, where every entity counts as living.
@@ -495,6 +521,15 @@ export interface WorldActions {
     runCommand?(position: BlockPosition, command: string, name: string): CommandRun | undefined;
     /** Tells the six neighbors of a position that it changed. */
     notifyNeighbors(position: BlockPosition): void;
+    /**
+     * Tells the comparators that read a position, beside it or one block further on behind a
+     * block that conducts, that what they read may have changed, Java's
+     * `Level.updateNeighbourForOutputSignal`. Absent on a world that has the comparators read
+     * again only when a block changes.
+     *
+     * @javaSee Level.updateNeighbourForOutputSignal
+     */
+    updateNeighborForOutputSignal?(position: BlockPosition): void;
     /**
      * Tells one block that its neighbor at `from` changed, and no other, Java's
      * `Level.neighborChanged`. A host without it is asked for {@link notifyNeighbors} of `from`
