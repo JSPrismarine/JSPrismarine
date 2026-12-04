@@ -8,7 +8,7 @@ import { parseLenientJson } from '@jsprismarine/packs/lenientJson';
 import { parseManifest } from '@jsprismarine/packs/manifest';
 import { writeZip } from '@jsprismarine/packs/zip';
 
-import type { AddonIndexEntry, AddonListing } from './addonIndex';
+import type { AddonCommand, AddonIndexEntry, AddonListing } from './addonIndex';
 import { isAddonInstallId, isAddonName, isAddonVersion, packFileName } from './addonIndex';
 import { ADDON_SOURCE_ENTRIES, ADDON_SOURCE_MAP_EXTENSION, isTypeScriptAddon } from './compile';
 import { isRecord } from './isRecord';
@@ -426,12 +426,15 @@ export const listingFileList = (files: AddonListingFiles): AddonReleaseFile[] =>
  * The index entry for an addon's pack, with the listing that names its listing files.
  * @param baseUrl - Where the release's files download from; each file's name is added to it.
  * @param listing - The addon's listing files, as {@link addonListingFiles} gives them.
+ * @param commands - The commands its scripts register, as `readAddonCommands` read them; left
+ * out when they could not be read.
  */
 export const addonIndexEntry = (
     addon: Addon,
     pack: AddonPack,
     baseUrl: string,
-    listing: AddonListingFiles = addonListingFiles(addon)
+    listing: AddonListingFiles = addonListingFiles(addon),
+    commands?: readonly AddonCommand[]
 ): AddonIndexEntry => {
     const link = (file: AddonReleaseFile) => ({ url: fileUrl(baseUrl, file.fileName), sha256: file.sha256 });
     const entryListing: AddonListing = {
@@ -443,7 +446,8 @@ export const addonIndexEntry = (
         ...(addon.replacedBy === undefined ? {} : { replacedBy: addon.replacedBy }),
         readme: link(listing.readme),
         ...(listing.icon ? { icon: link(listing.icon) } : {}),
-        screenshots: listing.screenshots.map((shot) => ({ ...link(shot), alt: shot.alt, file: shot.file }))
+        screenshots: listing.screenshots.map((shot) => ({ ...link(shot), alt: shot.alt, file: shot.file })),
+        ...(commands === undefined ? {} : { commands })
     };
     return {
         name: addon.name,

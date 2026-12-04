@@ -41,10 +41,12 @@ import {
     ADDON_INDEX_FILE,
     ADDON_INDEX_SCHEMA_VERSION,
     ADDON_RELEASE_TAG,
+    COMMAND_PERMISSION_LEVELS,
     createAddonIndex,
     packFileName,
     serializeAddonIndex
 } from '../../packages/addon-tools/src/addonIndex.ts';
+import { readAddonCommands } from '../../packages/addon-tools/src/scriptCommands.ts';
 import {
     ADDON_FILES,
     ADDON_ICON_FILE,
@@ -1341,6 +1343,13 @@ async function addonFacts() {
         return found;
     };
     const { version: serverVersion } = loadProject();
+    const addons = await loadAddons();
+    const tpsBarAddon = addons.find(({ name }) => name === 'tps-bar');
+    const tpsBarCommands = tpsBarAddon === undefined ? undefined : await readAddonCommands(tpsBarAddon);
+    const exampleCommand =
+        tpsBarCommands !== undefined && 'commands' in tpsBarCommands ? tpsBarCommands.commands[0] : undefined;
+    if (exampleCommand === undefined)
+        throw new Error("The docs facts no longer read a command from tps-bar's scripts.");
     const otherSource = 'someone/their-addons';
     const requested = {
         addons: {
@@ -1384,7 +1393,7 @@ async function addonFacts() {
         }
     } satisfies AddonsLockFile;
     return {
-        'addons.catalog': addonCatalog(await loadAddons(), command.name),
+        'addons.catalog': addonCatalog(addons, command.name),
         'addons.files': list(ADDON_FILES.map(inlineCode)),
         'addons.moduleTypes': list(ADDON_MODULE_TYPES.map(inlineCode)),
         'addons.requiredKeys': list(ADDON_JSON_REQUIRED_KEYS.map(inlineCode)),
@@ -1428,6 +1437,10 @@ async function addonFacts() {
         // Where `addon install <owner>/<repo>/<name>` reads a source's index.
         'addons.indexUrl': inlineCode(`${releaseDownloadUrl('<owner>/<repo>')}/${ADDON_INDEX_FILE}`),
         'addons.cli': inlineCode(cli ?? ''),
+        // The level range a listing's commands carry, by number and name.
+        // A command as a listing records it, read from tps-bar's scripts as the build reads them.
+        'addons.commandExample': JSON.stringify(exampleCommand, null, 4),
+        'addons.commandLevels': `0 (\`${COMMAND_PERMISSION_LEVELS[0]}\`) to ${COMMAND_PERMISSION_LEVELS.length - 1} (\`${COMMAND_PERMISSION_LEVELS.at(-1)}\`)`,
         'addons.cliUsage': ADDON_TOOLS_USAGE.trimEnd(),
         'addons.workflowPath': inlineCode(releaseWorkflow),
         'addons.listingsFile': inlineCode(path.relative(repoRoot, listingsFile).split(path.sep).join('/')),

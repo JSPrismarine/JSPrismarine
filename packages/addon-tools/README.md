@@ -152,7 +152,8 @@ published version of every addon, sorted by name and then version:
                 "icon": { "url": "<…>/tps-bar-1.0.0.png", "sha256": "<the icon's SHA-256>" },
                 "screenshots": [
                     { "url": "<…>/tps-bar-1.0.0-1.png", "sha256": "<…>", "alt": "<…>", "file": "media/bar.png" }
-                ]
+                ],
+                "commands": ["<each command, as below>"]
             }
         }
     ]
@@ -162,6 +163,29 @@ published version of every addon, sorted by name and then version:
 `listing` carries what the marketplace shows for that version, with `deprecated` and `replacedBy`
 when `addon.json` has them. Versions built before listings existed have none. Adding it kept the
 schema at version 1, because a reader drops keys it does not know.
+
+`commands` lists the commands the addon's scripts register with
+`customCommandRegistry.registerCommand`, in the order they register them. Each has its name with
+the namespace, which is also its permission node on a server, its description, the
+`CommandPermissionLevel` it needs as a number, <!-- fact:addons.commandLevels -->0 (`Any`) to 4 (`Owner`)<!-- /fact -->, whether it needs
+cheats, and its parameters, with the values of each `Enum` parameter. The build reads them by
+running the scripts in a worker thread against a stand-in for the `@minecraft/` modules: the
+scripts load, `system.beforeEvents.startup` fires once, and no other event fires. A script that
+throws while it loads or in `startup` leaves `commands` out of that version's listing, and the
+build prints why and carries on. `readAddonCommands` from `@jsprismarine/addon-tools/scriptCommands`
+reads one addon's commands the same way. The TPS Bar addon's first command reads as:
+
+<!-- fact:addons.commandExample -->
+```json
+{
+    "name": "jsp:tpsbar",
+    "description": "Shows or hides a bar with the server's TPS, MSPT and your ping.",
+    "permissionLevel": 1,
+    "cheatsRequired": false,
+    "parameters": []
+}
+```
+<!-- /fact -->
 
 `@jsprismarine/addon-tools/addonIndex` reads and writes it:
 
