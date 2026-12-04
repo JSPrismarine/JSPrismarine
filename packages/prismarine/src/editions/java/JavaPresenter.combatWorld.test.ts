@@ -18,6 +18,7 @@ import { BlockRuntimeIds } from '../../block/state/BlockRuntimeIds';
 import { isRecord } from '../../utils/isRecord';
 import { Dimensions } from '../../world/DimensionType';
 import { GameRules } from '../../world/GameRuleManager';
+import { blankSavedMap } from '../../world/savedMap';
 import type { ShownEntity } from '../../world/ShownActor';
 import { JavaPresenter } from './JavaPresenter';
 
@@ -275,6 +276,36 @@ describe('JavaPresenter world events', () => {
         const { position, state } = fieldsOf(sent[0]);
         expect(position).toEqual({ x: 4, y: 64, z: -9 });
         expect(typeof state === 'number' ? BLOCK_STATES.stateOf(state)?.name : undefined).toBe('minecraft:sand');
+    });
+
+    it("sends a map's changed pixels and its markers, leaving out a marker Java has no type for", async () => {
+        const { sent, java } = record();
+        const map = blankSavedMap({ dimension: 'minecraft:overworld', x: 0, z: 0, scale: 1 });
+
+        await java.showMapData({
+            id: 7,
+            map,
+            dimension: 0,
+            update: {
+                patch: { startX: 4, startY: 8, width: 2, height: 1, colors: new Uint8Array([30, 31]) },
+                decorations: [
+                    { type: 'minecraft:player', x: -4, y: 6, rotation: 8 },
+                    { type: 'example:none', x: 0, y: 0, rotation: 0 }
+                ]
+            }
+        });
+        await java.showMapData({ id: 7, map, dimension: 0, update: {} });
+
+        expect(sent.map(({ value }) => value)).toEqual([
+            {
+                mapId: 7,
+                scale: 1,
+                locked: false,
+                decorations: [{ type: 'minecraft:player', x: -4, y: 6, rotation: 8, name: null }],
+                patch: { startX: 4, startY: 8, width: 2, height: 1, colors: Buffer.from([30, 31]) }
+            },
+            { mapId: 7, scale: 1, locked: false, decorations: null, patch: null }
+        ]);
     });
 
     it('plays a zombie at a door as the door knock', async () => {

@@ -21,6 +21,7 @@ import type { ShownEntityFacts } from '@jsprismarine/prismarine/world/ShownActor
 import { stub } from '@jsprismarine/prismarine/testing/stub.test.helper';
 import Chunk from '@jsprismarine/prismarine/world/chunk/Chunk';
 import { Position } from '@jsprismarine/prismarine/world/Position';
+import { blankSavedMap } from '@jsprismarine/prismarine/world/savedMap';
 import { GameRules } from '@jsprismarine/prismarine/world/GameRuleManager';
 import { GameRuleValueType } from '@jsprismarine/protocol/bedrock/wire/structures/GameRule';
 import { Dimensions } from '@jsprismarine/prismarine/world/DimensionType';
@@ -1482,7 +1483,19 @@ const BEHAVIORS: readonly Behavior[] = [
         id: 'maps',
         area: 'world',
         java: "A client holding a filled map is sent the map's colors and decorations.",
-        needs: [sent('play/clientbound/map_item_data')]
+        needs: [
+            shown('play/clientbound/map_item_data', 'a held map filling in, with its holder on it', (presenter) =>
+                presenter.showMapData({
+                    id: 3,
+                    map: blankSavedMap({ dimension: 'minecraft:overworld', x: 0, z: 0, scale: 0 }),
+                    dimension: 0,
+                    update: {
+                        patch: { startX: 0, startY: 0, width: 2, height: 1, colors: new Uint8Array([30, 31]) },
+                        decorations: [{ type: 'minecraft:player', x: 0, y: 0, rotation: 8 }]
+                    }
+                })
+            )
+        ]
     },
 
     // Inventory and containers.

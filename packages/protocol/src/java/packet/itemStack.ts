@@ -93,6 +93,8 @@ export interface JavaItemComponents {
     readonly 'minecraft:container'?: readonly (JavaItemStack | null)[];
     /** What a bundle holds, newest first. */
     readonly 'minecraft:bundle_contents'?: readonly JavaItemStack[];
+    /** The saved map a filled map shows, by its id. */
+    readonly 'minecraft:map_id'?: number;
 }
 
 /** A component type this module reads and writes. */
@@ -321,7 +323,8 @@ const CODECS: { readonly [K in JavaItemComponentType]: WireType<ComponentValues[
     'minecraft:equippable': equippable,
     'minecraft:banner_patterns': bannerPatterns,
     'minecraft:container': containerContents,
-    'minecraft:bundle_contents': bundleContents
+    'minecraft:bundle_contents': bundleContents,
+    'minecraft:map_id': varInt
 };
 
 const isComponentType = (name: string): name is JavaItemComponentType => Object.hasOwn(CODECS, name);

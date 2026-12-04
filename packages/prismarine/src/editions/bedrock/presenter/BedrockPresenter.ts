@@ -2,6 +2,8 @@ import type { Weather } from '@jsprismarine/engine-systems';
 import { bedrockStackAnswers } from '../stackAnswers';
 import SyncWorldClocksPacket from '@jsprismarine/protocol/bedrock/packet/SyncWorldClocksPacket';
 import StopSoundPacket from '@jsprismarine/protocol/bedrock/packet/StopSoundPacket';
+import ClientboundMapItemDataPacket from '@jsprismarine/protocol/bedrock/packet/ClientboundMapItemDataPacket';
+import { mapItemDataOf } from '../mapItemData';
 import { worldClockSyncOf } from '../worldClock';
 import ContainerSetDataPacket from '@jsprismarine/protocol/bedrock/packet/ContainerSetDataPacket';
 import PlayerStartItemCooldownPacket from '@jsprismarine/protocol/bedrock/packet/PlayerStartItemCooldownPacket';
@@ -111,6 +113,7 @@ import type {
     ShownDeath,
     ShownMessage,
     ShownPlayerEvent,
+    ShownMapData,
     ShownMove,
     ShownMovement,
     ShownObjective,
@@ -866,6 +869,13 @@ export class BedrockPresenter implements SessionPresenter {
 
     /** Sends nothing: a Bedrock client is sent the replicator's actor events. */
     public async showEntityEvent(): Promise<void> {}
+
+    /** Sends `ClientboundMapItemData` with the map's changed pixels and markers. */
+    public async showMapData({ id, map, dimension, update }: ShownMapData): Promise<void> {
+        await this.connection.sendDataPacket(
+            new ClientboundMapItemDataPacket(mapItemDataOf(id, map, dimension, update))
+        );
+    }
 
     /**
      * Tells the player its home bed was missing or obstructed, by Bedrock's own key. The other

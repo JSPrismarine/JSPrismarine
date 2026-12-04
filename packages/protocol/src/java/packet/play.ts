@@ -47,6 +47,7 @@ import {
     DATA_COMPONENT_TYPES,
     ITEMS,
     MENUS,
+    MAP_DECORATION_TYPES,
     PARTICLE_TYPES
 } from '../versions/newest';
 import { JavaRegistry } from '../versions/javaRegistry';
@@ -2954,4 +2955,77 @@ export const Explode = defineJavaPacket('Explosion', 'play/clientbound/explode',
 export const AddTransientBlock = defineJavaPacket('Add Transient Block', 'play/clientbound/add_transient_block', {
     position: blockPosition,
     state: varInt
+});
+
+/** One marker on a map: its type, where it sits in half-pixels from the center, its turn and a name. */
+export interface JavaMapDecoration {
+    readonly type: string;
+    /** From -128 to 127, two to a pixel, from the left. */
+    readonly x: number;
+    /** From -128 to 127, two to a pixel, from the top. */
+    readonly y: number;
+    /** Sixteenths of a full turn, 0 to 15. */
+    readonly rotation: number;
+    readonly name: JavaText | null;
+}
+
+/**
+ * A map marker on the wire.
+ * @javaSource MapDecoration.STREAM_CODEC
+ */
+const mapDecoration = record({
+    type: registryEntry(MAP_DECORATION_TYPES, 'minecraft:map_decoration_type'),
+    x: int8,
+    y: int8,
+    rotation: int8,
+    name: optional(textComponent)
+});
+
+/** A rectangle of a map's pixels, each a packed map color id, row by row. */
+export interface JavaMapPatch {
+    readonly startX: number;
+    readonly startY: number;
+    readonly width: number;
+    readonly height: number;
+    readonly colors: Buffer;
+}
+
+/**
+ * The changed pixels of a map: a width of 0 for none, or the width, height, corner and colors.
+ * @javaSource MapItemSavedData$MapPatch.STREAM_CODEC
+ */
+const mapPatch = custom<JavaMapPatch | null>(
+    'Map Patch',
+    (s, patch) => {
+        if (patch === null) {
+            s.writeByte(0);
+            return;
+        }
+        s.writeByte(patch.width);
+        s.writeByte(patch.height);
+        s.writeByte(patch.startX);
+        s.writeByte(patch.startY);
+        byteArray.write(s, patch.colors);
+    },
+    (s) => {
+        const width = s.readByte();
+        if (width === 0) return null;
+        const height = s.readByte();
+        const startX = s.readByte();
+        const startY = s.readByte();
+        return { startX, startY, width, height, colors: byteArray.read(s) };
+    }
+);
+
+/**
+ * `Map Data` (clientbound): a map's scale and lock, its markers when they changed, and the pixels
+ * that changed. A client draws a map item whose `minecraft:map_id` names the map.
+ * @javaSource ClientboundMapItemDataPacket.STREAM_CODEC
+ */
+export const MapItemData = defineJavaPacket('Map Data', 'play/clientbound/map_item_data', {
+    mapId: varInt,
+    scale: int8,
+    locked: bool,
+    decorations: optional(list(mapDecoration)),
+    patch: mapPatch
 });

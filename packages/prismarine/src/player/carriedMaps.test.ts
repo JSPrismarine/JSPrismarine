@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest';
 
 import { Vector3 } from '@jsprismarine/math';
 import ClientboundMapItemDataPacket from '@jsprismarine/protocol/bedrock/packet/ClientboundMapItemDataPacket';
+import { BedrockPresenter } from '../editions/bedrock/presenter/BedrockPresenter';
+import type { PresenterConnection } from '../editions/bedrock/presenter/BedrockPresenter';
 import type NetworkPacket from '@jsprismarine/protocol/NetworkPacket';
 
 import type Server from '../Server';
@@ -76,10 +78,15 @@ const playerWith = (map: SavedMap, slot: 'mainhand' | 'backpack' = 'mainhand', n
         },
         getWorld: () => world,
         getServer: () => server,
-        send: async (packet: NetworkPacket<unknown>) => {
-            if (state.failing) throw new TypeError('the transport refused the packet');
-            sent.push(packet);
-        }
+        // A Bedrock client's presenter, which writes the map as the packet a Bedrock client reads.
+        presenter: new BedrockPresenter(
+            stub<PresenterConnection>({
+                sendDataPacket: async (packet: NetworkPacket<unknown>) => {
+                    if (state.failing) throw new TypeError('the transport refused the packet');
+                    sent.push(packet);
+                }
+            })
+        )
     });
     return { session, sent, state };
 };

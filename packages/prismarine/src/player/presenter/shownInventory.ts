@@ -29,7 +29,8 @@ export const shownStackOf = (item: Item | null): ShownStack | null => {
         ...(enchantments.size === 0 ? {} : { enchantments }),
         ...(hasStackComponents(components) ? { components } : {}),
         ...(contents.some((slot) => slot !== null) ? { contents: contents.map(shownStackOf) } : {}),
-        ...(bundle.length === 0 ? {} : { bundle })
+        ...(bundle.length === 0 ? {} : { bundle }),
+        ...(item.getMapId() === undefined ? {} : { mapId: item.getMapId() })
     };
 };
 

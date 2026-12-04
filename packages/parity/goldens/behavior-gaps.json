@@ -4181,11 +4181,6 @@
             "reason": "In Java: A client is shown the difficulty, and an operator changes or locks it from the options screen. For a Java client here: play/serverbound/lock_difficulty is not read.",
             "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3813"
         },
-        "world:maps": {
-            "kind": "deferred",
-            "reason": "In Java: A client holding a filled map is sent the map's colors and decorations. For a Java client here: play/clientbound/map_item_data is never sent.",
-            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/3813"
-        },
         "world:world-border": {
             "kind": "deferred",
             "reason": "In Java: A client is shown the world border, its center, size, growth and warnings. For a Java client here: play/clientbound/initialize_border is never sent; play/clientbound/set_border_center is never sent; play/clientbound/set_border_lerp_size is never sent; play/clientbound/set_border_size is never sent; play/clientbound/set_border_warning_delay is never sent; play/clientbound/set_border_warning_distance is never sent.",

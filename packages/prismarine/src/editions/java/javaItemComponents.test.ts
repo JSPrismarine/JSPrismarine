@@ -3,6 +3,12 @@ import { describe, expect, it } from 'vitest';
 import { javaComponentTextOf, javaItemComponentsOf, shownStackOfJava } from './javaItemComponents';
 
 describe('javaItemComponentsOf', () => {
+    it('names the saved map a filled map shows, which its client draws the map data on', () => {
+        expect(javaItemComponentsOf({ name: 'minecraft:filled_map', count: 1, mapId: 4 })).toEqual({
+            'minecraft:map_id': 4
+        });
+    });
+
     it("gives an enchanted book's enchantments as the ones it stores, to apply", () => {
         expect(
             javaItemComponentsOf({

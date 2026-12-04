@@ -84,6 +84,7 @@ import {
     UpdateAdvancements,
     UpdateAttributes,
     UpdateMobEffect,
+    MapItemData,
     AddTransientBlock,
     StopSound,
     HurtAnimation,
@@ -1244,6 +1245,20 @@ const SAMPLES: readonly Sample[] = [
     sample(SetPlayerInventory, { slot: 3, item: { item: 5, count: 2 } }, { slot: 40, item: null }),
     sample(ContainerSlotStateChanged, { slot: 4, window: 2, enabled: false }),
     sample(HurtAnimation, { entityId: 7, yaw: 90 }),
+    sample(
+        MapItemData,
+        { mapId: 3, scale: 0, locked: false, decorations: null, patch: null },
+        {
+            mapId: 3,
+            scale: 2,
+            locked: true,
+            decorations: [
+                { type: 'minecraft:player', x: -4, y: 10, rotation: 8, name: null },
+                { type: 'minecraft:red_x', x: 100, y: -100, rotation: 0, name: 'Treasure' }
+            ],
+            patch: { startX: 2, startY: 4, width: 2, height: 1, colors: Buffer.from([30, 31]) }
+        }
+    ),
     sample(AddTransientBlock, { position: { x: 4, y: -60, z: -9 }, state: 118 }),
     sample(
         StopSound,
