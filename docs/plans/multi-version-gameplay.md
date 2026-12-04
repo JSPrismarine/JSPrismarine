@@ -228,8 +228,11 @@ Each slice merges on its own with CI green.
 3. **The 26.4 changes behind gates.** Done against 26.4 Pre-Release 1. Of 182 deferred rows,
    168 closed: 153 were refactors that leave the copy as it is, two needed gates (the mushroom's
    support and the dragon's climb), seven moved to another member, and six change code the server
-   does not copy, which [#4114](https://github.com/JSPrismarine/JSPrismarine/issues/4114) tracks.
-   The 14 left are Java client packets and sounds, which wait for slice 5. The golden gained
+   did not copy, which [#4114](https://github.com/JSPrismarine/JSPrismarine/issues/4114) tracks.
+   Two of those are gated now in `@jsprismarine/prismarine`: the freezing effect
+   (`SINCE_FREEZING_EFFECT`) and the snowball's 0 blow to a player (`SINCE_ZERO_DAMAGE_KNOCKBACK`).
+   The frost slowdown, the fall reset in `#minecraft:fall_damage_resetting` blocks and the silent
+   thorns sound stay open there. The 14 left are Java client packets and sounds, which wait for slice 5. The golden gained
    per-release `moves` so a moved member can be stamped for the preview without breaking the
    default. [The review](../research/java-26.4-pre-1-transcription-review.md) lists every verdict.
 4. **Parity on the preview.** `JSP_JAVA_RELEASE` in the parity runner, a merge-group and nightly
