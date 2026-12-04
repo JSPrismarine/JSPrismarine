@@ -142,11 +142,11 @@
             "name": "tps-bar",
             "entry": {
                 "name": "tps-bar",
-                "version": "1.0.3",
-                "description": "Shows TPS, MSPT and ping on a boss bar.",
+                "version": "1.2.0",
+                "description": "Shows TPS, MSPT and ping, memory, or a compass on a boss bar.",
                 "minServer": "0.23.0",
-                "url": "https://github.com/JSPrismarine/JSPrismarine/releases/download/addons/tps-bar-1.0.3.mcpack",
-                "sha256": "cc028b08b533c5598a0731eac0a42b4dec8391f60deb5110748612cd2a96f654"
+                "url": "https://github.com/JSPrismarine/JSPrismarine/releases/download/addons/tps-bar-1.2.0.mcpack",
+                "sha256": "cbc6af420473a8ae660be2d0449541fa0dd6193030d75ba01f65d0a130289817"
             },
             "listing": {
                 "title": "TPS Bar",
@@ -158,16 +158,16 @@
                     "JSPrismarine"
                 ],
                 "readme": {
-                    "url": "https://github.com/JSPrismarine/JSPrismarine/releases/download/addons/tps-bar-1.0.3.md",
-                    "sha256": "38c0e2fd062c5741698ab32d24faf06c82f9b089872ecb3576ccc391337bdda5"
+                    "url": "https://github.com/JSPrismarine/JSPrismarine/releases/download/addons/tps-bar-1.2.0.md",
+                    "sha256": "f53bd660a540bd2d4202fbb9f23c273b95034406c985a23e43fd76feb9e29cb5"
                 },
                 "icon": {
-                    "url": "https://github.com/JSPrismarine/JSPrismarine/releases/download/addons/tps-bar-1.0.3.png",
+                    "url": "https://github.com/JSPrismarine/JSPrismarine/releases/download/addons/tps-bar-1.2.0.png",
                     "sha256": "8c25eedc395b5baa97c1ecbc2c70c2ec64c91b1a0a09fe385ebc5b1c19eebf1f"
                 },
                 "screenshots": [
                     {
-                        "url": "https://github.com/JSPrismarine/JSPrismarine/releases/download/addons/tps-bar-1.0.3-1.png",
+                        "url": "https://github.com/JSPrismarine/JSPrismarine/releases/download/addons/tps-bar-1.2.0-1.png",
                         "sha256": "104b4b349ee7a405ceea84cf84e2a2e4745a66646f7616f42919f17e632c65ce",
                         "alt": "The TPS bar three times: green with an idle server, gold at 32 MSPT, and red at 65 MSPT and 15 TPS.",
                         "file": "media/bar.png"
@@ -175,6 +175,24 @@
                 ]
             },
             "versions": [
+                {
+                    "version": "1.2.0",
+                    "minServer": "0.23.0",
+                    "sha256": "cbc6af420473a8ae660be2d0449541fa0dd6193030d75ba01f65d0a130289817",
+                    "published": "2026-12-02"
+                },
+                {
+                    "version": "1.1.0",
+                    "minServer": "0.23.0",
+                    "sha256": "39939950cb6c9feccc2f4c48e335f061b49f8fc7a7e8954bc6bbe1e866aeaca0",
+                    "published": "2026-12-02"
+                },
+                {
+                    "version": "1.0.4",
+                    "minServer": "0.23.0",
+                    "sha256": "e5e2453aafd2a1638692f37077289151b67fd47eeaf91948461158b2c9bc3e68",
+                    "published": "2026-12-02"
+                },
                 {
                     "version": "1.0.3",
                     "minServer": "0.23.0",
