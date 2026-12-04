@@ -67,6 +67,7 @@ import type { EventNode } from '@jsprismarine/entities/events';
 import { calmAnger } from '@jsprismarine/entities/components/combat';
 import { addTrusted } from '@jsprismarine/entities/components/trust';
 import { javaItemTagsForBedrock } from '../../content/javaTags';
+import { bedrockEntityTypeTagsFor } from '../../content/entityTypeTags';
 import { itemMatchesName } from '@jsprismarine/entities/itemNames';
 import { liquidStateOf } from '@jsprismarine/block-behaviors';
 import { blockStatesOf } from './blockStatesOf';
@@ -315,6 +316,7 @@ import { ItemSteering } from './itemSteering';
 import { changeVillagerProfession, villagerProfessionOf } from './villagerProfession';
 import { PADDLE_LEFT, PADDLE_RIGHT, RideIndex } from './riding';
 import { clickRefusal, rideableOf, riderSeatOf, sameSeat, seatRefusal } from './boarding';
+import { TouchBoarding } from './touchBoarding';
 import { dismountLocation } from './dismount';
 import type { EntityScene, LastDamage, SpawnOptions } from './scene';
 import {
@@ -1091,6 +1093,18 @@ export class EntityRuntime implements EntityScene {
         },
         ejectRiders: (entity) => this.ejectRiders(entity.body)
     };
+    /** The boats and minecarts that seat the mobs they touch, and who may board again when. */
+    private readonly touchBoarding = new TouchBoarding({
+        gameTime: () => this.world.level.gameTime(),
+        inBox: (min, max) => this.inBox(min, max),
+        familiesOf: (entity) => this.componentFactsOf(entity).families,
+        tagsOf: (entity) => bedrockEntityTypeTagsFor(this.content().tags, entity.identifier),
+        isPushable: (entity) => this.isPushable(entity),
+        ridersOf: (id) => this.rides.ridersOf(id),
+        vehicleOf: (id) => this.rides.vehicleOf(id),
+        controllingPlayerOf: (vehicle) => this.controllingPlayerOf(vehicle),
+        board: (riderId, vehicleId) => this.board(riderId, vehicleId)
+    });
     /** The sensing of the damage run in progress, which the sensor guard and modifier share. */
     private readonly damageSensing: DamageSensingSlot;
     /**
@@ -2858,6 +2872,7 @@ export class EntityRuntime implements EntityScene {
         this.giveRidersBreath(entity);
         this.steerings.get(entity)?.tick();
         if (entity.removed !== undefined) return;
+        this.touchBoarding.tick(entity);
         this.pushIntersectingEntity(entity);
     }
 
@@ -5634,6 +5649,7 @@ export class EntityRuntime implements EntityScene {
     public leaveVehicle(riderId: number): boolean {
         const vehicleId = this.rides.dismount(riderId);
         if (vehicleId === undefined) return false;
+        this.touchBoarding.left(riderId);
         const vehicle = this.store.get(vehicleId);
         if (vehicle === undefined) return true;
         const exit = rideableOf(vehicle)?.onRiderExitEvent;
