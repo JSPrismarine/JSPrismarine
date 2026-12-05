@@ -1,7 +1,7 @@
 /**
  * `levels.json`: the levels created while the server ran, which the config never names
  * ([ADR 0029](../../../../docs/adr/0029-worlds-are-levels-the-server-manages.md)). The server owns
- * the file and rewrites it whenever a level is created, attached or detached.
+ * the file and rewrites it whenever a level is created, attached, detached or deleted.
  */
 import type { MigrationLogger, FileMigrations } from '../config/FileMigrations';
 import { migrateFile } from '../config/FileMigrations';
@@ -102,14 +102,22 @@ export class LevelRegistry {
         await this.write();
     }
 
-    private async write(): Promise<void> {
+    /**
+     * Removes a level's record and writes the file. The record stays when the write fails, so
+     * the registry never forgets a level the file still holds.
+     */
+    public async remove(id: string): Promise<void> {
+        const wanted = id.toLowerCase();
+        await this.write(this.all().filter((level) => level.id !== wanted));
+        this.levels.delete(wanted);
+    }
+
+    private async write(levels: readonly RegisteredLevel[] = this.all()): Promise<void> {
         const document = parseConfigDocument('{}', LEVELS_MIGRATIONS.keyOrder);
         document.set(['schemaVersion'], LEVELS_SCHEMA_VERSION);
         document.set(
             ['levels'],
-            Object.fromEntries(
-                this.all().map(({ id, name, folder, state, world }) => [id, { name, folder, state, world }])
-            )
+            Object.fromEntries(levels.map(({ id, name, folder, state, world }) => [id, { name, folder, state, world }]))
         );
         await writeJsonFile(this.file, document);
     }

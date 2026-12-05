@@ -311,8 +311,38 @@ export const PrismarineWorldErrors = defineErrors('prismarine/world', {
     /** No detached level in `levels.json` has that name or UUID. `/world list` shows them. */
     LevelNotRegistered: 'No detached level is named {name}',
     /**
+     * The level players join first, the one `level-name` names, cannot be deleted. Name another
+     * level in `level-name` and restart the server first.
+     */
+    EntryLevelCannotDelete: 'Level {name} is the level players join first, so it cannot be deleted',
+    /**
+     * A level the config's `worlds` declares cannot be deleted while the server runs. Remove its
+     * entry from `config.json`, restart the server, and delete its folder under `worlds/` yourself.
+     */
+    ConfigLevelCannotDelete:
+        'Level {name} is declared in config.json; remove it from `worlds` and restart the server, then delete its folder',
+    /**
+     * The folder `levels.json` records for the level is not a folder inside the server's `worlds/`
+     * folder, or reaches outside it through a link, so the server refuses to delete it. Correct
+     * the level's `folder` in `levels.json`, or delete the files yourself and remove its entry.
+     */
+    LevelFolderOutsideWorlds:
+        'Level {name} keeps its files in {folder}, outside the worlds folder, so it was not deleted',
+    /**
+     * Another level keeps its files in the folder `levels.json` records for this one, so deleting
+     * it would delete the other level's save. Correct the `folder` of one of them in `levels.json`.
+     */
+    LevelFolderShared: 'Level {name} was not deleted: level {other} keeps its files there too, in {folder}',
+    /**
+     * The level was detached and saved, but its folder could not be deleted, such as when another
+     * program holds a file in it open or the server may not write to it. Some of its files may be
+     * gone. `levels.json` still records the level as detached, so delete it again once the cause is
+     * fixed; the cause says what failed.
+     */
+    LevelFilesNotDeleted: 'Level {name} is detached, but its folder {folder} was not deleted',
+    /**
      * More than one detached level has that name, which detached levels may share. Name the one
-     * to attach by its UUID, which `/world list` shows.
+     * to attach or delete by its UUID, which `/world list` shows.
      */
     AmbiguousLevelName: 'More than one detached level is named {name}: {ids}',
     /**

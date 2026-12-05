@@ -615,6 +615,141 @@ describe('WorldManager', () => {
         await manager.disable();
     });
 
+    it('deletes an attached level after moving its players out and detaching it, and frees its name', async () => {
+        const { manager, kernel, sessions, transfers } = buildManager('main', { main: entryOf() });
+        await manager.enable();
+        const arena = await manager.createLevel('arena', entryOf());
+        const arenaWorld = arena.loadedWorld(OVERWORLD_STEM_ID);
+        if (arenaWorld === undefined) throw new Error('the arena has an Overworld');
+        let world = arenaWorld;
+        const session = stub<PlayerSession>({
+            getWorld: () => world,
+            setWorld: (to) => {
+                world = to;
+            }
+        });
+        sessions.push(session);
+        const seen: string[] = [];
+        kernel.events.on('levelDetached', (event) => {
+            seen.push(`detached ${event.getLevel().isClosed()} ${fs.existsSync(withCwd('worlds', 'arena'))}`);
+        });
+
+        const deleted = await manager.deleteLevel('arena');
+
+        expect(deleted).toMatchObject({ id: arena.id, name: 'arena', folder: 'arena' });
+        expect(transfers).toEqual([{ session, level: 'main' }]);
+        expect(seen).toEqual(['detached true true']);
+        expect(fs.existsSync(withCwd('worlds', 'arena'))).toBe(false);
+        expect(manager.getLevel('arena')).toBeUndefined();
+        expect(manager.getRegisteredLevels()).toEqual([]);
+        expect(JSON.parse(fs.readFileSync(path.join(scratch, 'levels.json'), 'utf8')).levels).toEqual({});
+        const again = await manager.createLevel('arena', entryOf());
+        expect(again.id).not.toBe(arena.id);
+        expect(again.getFolder()).toBe(withCwd('worlds', 'arena'));
+
+        await manager.disable();
+    });
+
+    it('deletes a detached level by name or UUID, and refuses a name detached levels share', async () => {
+        const { manager } = buildManager('main', { main: entryOf() });
+        await manager.enable();
+        const first = await manager.createLevel('arena', entryOf());
+        await manager.detachLevel('arena');
+        const second = await manager.createLevel('arena', entryOf());
+        await manager.detachLevel('arena');
+        const lobby = await manager.createLevel('lobby', entryOf());
+        await manager.detachLevel('lobby');
+        const firstFolder = manager.getRegisteredLevels().find((record) => record.id === first.id)?.folder ?? '';
+
+        await expect(manager.deleteLevel('arena')).rejects.toThrow(/More than one detached level is named arena/);
+        await manager.deleteLevel(first.id.toUpperCase());
+        await manager.deleteLevel('arena');
+        await manager.deleteLevel('LOBBY');
+
+        expect(manager.getRegisteredLevels()).toEqual([]);
+        expect(fs.existsSync(withCwd('worlds', firstFolder))).toBe(false);
+        expect(fs.readdirSync(withCwd('worlds'))).toEqual(['main']);
+        expect([first.id, second.id, lobby.id].every((id) => manager.getLevelById(id) === undefined)).toBe(true);
+        await expect(manager.deleteLevel('arena')).rejects.toThrow(/No detached level is named arena/);
+
+        await manager.disable();
+    });
+
+    it('refuses to delete the entry level, a configured level, or a level whose folder is not its own', async () => {
+        const { manager } = buildManager('main', { main: entryOf(), other: entryOf() });
+        await manager.enable();
+        await expect(manager.deleteLevel('main')).rejects.toThrow(/players join first, so it cannot be deleted/);
+        await expect(manager.deleteLevel('other')).rejects.toThrow(/declared in config.json/);
+        await expect(manager.deleteLevel('nowhere')).rejects.toThrow(/No detached level is named nowhere/);
+        await manager.disable();
+
+        // levels.json is a file the owner can edit, so a folder in it is checked before anything goes.
+        const outside = path.join(scratch, 'precious');
+        fs.mkdirSync(outside);
+        const levels = (folders: Readonly<Record<string, string>>) =>
+            fs.writeFileSync(
+                path.join(scratch, 'levels.json'),
+                JSON.stringify({
+                    schemaVersion: 1,
+                    levels: Object.fromEntries(
+                        Object.entries(folders).map(([id, folder]) => [
+                            id,
+                            { name: `level-${id.slice(-1)}`, folder, state: 'detached', world: entryOf() }
+                        ])
+                    )
+                })
+            );
+        fs.symlinkSync(outside, withCwd('worlds', 'linked'));
+        levels({
+            '00000000-0000-4000-8000-000000000001': '../precious',
+            '00000000-0000-4000-8000-000000000002': outside,
+            '00000000-0000-4000-8000-000000000003': '.',
+            '00000000-0000-4000-8000-000000000004': 'linked',
+            '00000000-0000-4000-8000-000000000005': 'MAIN',
+            '00000000-0000-4000-8000-000000000006': 'shared',
+            '00000000-0000-4000-8000-000000000007': 'shared/'
+        });
+        const second = buildManager('main', { main: entryOf(), other: entryOf() });
+        await second.manager.enable();
+
+        for (const n of [1, 2, 3, 4]) {
+            await expect(second.manager.deleteLevel(`level-${n}`)).rejects.toThrow(/outside the worlds folder/);
+        }
+        await expect(second.manager.deleteLevel('level-5')).rejects.toThrow(/level main keeps its files there/);
+        await expect(second.manager.deleteLevel('level-6')).rejects.toThrow(/level level-7 keeps its files there/);
+        expect(fs.existsSync(outside)).toBe(true);
+        expect(fs.existsSync(withCwd('worlds', 'main', 'level.dat'))).toBe(true);
+        expect(second.manager.getRegisteredLevels()).toHaveLength(7);
+
+        await second.manager.disable();
+    });
+
+    // A folder without write permission keeps its entries, which neither Windows nor root honors.
+    it.skipIf(process.platform === 'win32' || process.getuid?.() === 0)(
+        'keeps the record of a level whose files fail to delete, so deleting it again finishes the job',
+        async () => {
+            const { manager } = buildManager('main', { main: entryOf() });
+            await manager.enable();
+            const arena = await manager.createLevel('arena', entryOf());
+            await manager.detachLevel('arena');
+            const folder = withCwd('worlds', 'arena');
+            fs.chmodSync(folder, 0o555);
+
+            const refused = manager.deleteLevel('arena');
+
+            await expect(refused).rejects.toThrow(/Level arena is detached, but its folder arena was not deleted/);
+            await expect(refused).rejects.toHaveProperty('cause.code', 'EACCES');
+            expect(manager.getRegisteredLevels().map(({ id, state }) => [id, state])).toEqual([[arena.id, 'detached']]);
+
+            fs.chmodSync(folder, 0o755);
+            await manager.deleteLevel('arena');
+            expect(manager.getRegisteredLevels()).toEqual([]);
+            expect(fs.existsSync(folder)).toBe(false);
+
+            await manager.disable();
+        }
+    );
+
     it('says each old key once and writes the entry back in the new spelling', async () => {
         const { manager, logged, setWorld } = buildManager('main', {
             main: { ...entryOf(), generator: 'Flat', layers: [{ block: 'minecraft:stone', size: 3 }] }
