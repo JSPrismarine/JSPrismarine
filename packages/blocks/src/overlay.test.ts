@@ -8,6 +8,7 @@ import { describe, expect, it } from 'vitest';
 import { blockProperties, friction } from './components';
 import { BLOCK_BEHAVIOR_NAMES, behaviorFor } from './families';
 import { flattenBlockStates } from './flatten';
+import { bedrockStaticCollisionBoxesOf, collisionShapeOf } from './geometry';
 import { JAVA_BLOCK_PROPERTIES } from './javaProperties';
 import { BEDROCK_FRICTION_CAP, generateVanillaOverlay } from './overlay';
 import { vanillaBlockPalette } from './state';
@@ -181,6 +182,30 @@ describe('the committed overlay pack', () => {
 
             for (const state of type.states) expect(table.solid[state.runtimeId], identifier).toBe(0);
         }
+    });
+
+    it('reads a captured static collision shape back from the pack as captured, x axis included', () => {
+        const { definitions } = load([{ kind: 'directory', path: packDirectory }]);
+        const resolved = resolveBlocks(definitions.blocks.values());
+        let asymmetric = 0;
+
+        for (const identifier of identifiers()) {
+            const captured = bedrockStaticCollisionBoxesOf(identifier);
+            const type = resolved.types.get(identifier);
+            if (captured === undefined || type === undefined) continue;
+
+            const shape = collisionShapeOf(type.state());
+            expect(shape.length, identifier).toBe(captured.length);
+            shape.forEach((box, index) => {
+                box.forEach((edge, axis) =>
+                    expect(edge, `${identifier} box ${index} edge ${axis}`).toBeCloseTo(captured[index]![axis]!, 9)
+                );
+                // A box that is not centered on x is the case an unmirrored read gets wrong.
+                if (Math.abs(box[0] + box[3] - 1) > 1e-9) asymmetric += 1;
+            });
+        }
+
+        expect(asymmetric).toBeGreaterThan(0);
     });
 
     it('keeps the Java friction readable through the component that carries it', () => {

@@ -45,7 +45,7 @@
                 "condition": "(query.block_state('direction') == 0) && (query.block_state('open_bit') == 1)",
                 "components": {
                     "minecraft:collision_box": {
-                        "origin": [-8, 0, -8],
+                        "origin": [5.08, 0, -8],
                         "size": [2.92, 16, 16]
                     }
                 }
@@ -54,7 +54,7 @@
                 "condition": "(query.block_state('direction') == 1) && (query.block_state('open_bit') == 1)",
                 "components": {
                     "minecraft:collision_box": {
-                        "origin": [5.079984, 0, -8],
+                        "origin": [-8, 0, -8],
                         "size": [2.9200160000000004, 16, 16]
                     }
                 }

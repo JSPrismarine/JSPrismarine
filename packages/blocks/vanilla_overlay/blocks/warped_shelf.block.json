@@ -36,7 +36,7 @@
                 "condition": "query.block_state('minecraft:cardinal_direction') == 'west'",
                 "components": {
                     "minecraft:collision_box": {
-                        "origin": [3, 0, -8],
+                        "origin": [-8, 0, -8],
                         "size": [5, 16, 16]
                     }
                 }
@@ -54,7 +54,7 @@
                 "condition": "query.block_state('minecraft:cardinal_direction') == 'east'",
                 "components": {
                     "minecraft:collision_box": {
-                        "origin": [-8, 0, -8],
+                        "origin": [3, 0, -8],
                         "size": [5, 16, 16]
                     }
                 }

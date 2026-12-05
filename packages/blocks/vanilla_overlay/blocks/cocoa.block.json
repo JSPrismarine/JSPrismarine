@@ -36,7 +36,7 @@
                 "condition": "(query.block_state('age') == 0) && (query.block_state('direction') == 1)",
                 "components": {
                     "minecraft:collision_box": {
-                        "origin": [-7, 7, -2],
+                        "origin": [3, 7, -2],
                         "size": [4, 5, 4]
                     }
                 }
@@ -54,7 +54,7 @@
                 "condition": "(query.block_state('age') == 0) && (query.block_state('direction') == 3)",
                 "components": {
                     "minecraft:collision_box": {
-                        "origin": [3, 7, -2],
+                        "origin": [-7, 7, -2],
                         "size": [4, 5, 4]
                     }
                 }
@@ -72,7 +72,7 @@
                 "condition": "(query.block_state('age') == 1) && (query.block_state('direction') == 1)",
                 "components": {
                     "minecraft:collision_box": {
-                        "origin": [-7, 5, -3],
+                        "origin": [1, 5, -3],
                         "size": [6, 7, 6]
                     }
                 }
@@ -90,7 +90,7 @@
                 "condition": "(query.block_state('age') == 1) && (query.block_state('direction') == 3)",
                 "components": {
                     "minecraft:collision_box": {
-                        "origin": [1, 5, -3],
+                        "origin": [-7, 5, -3],
                         "size": [6, 7, 6]
                     }
                 }
@@ -108,7 +108,7 @@
                 "condition": "(query.block_state('age') == 2) && (query.block_state('direction') == 1)",
                 "components": {
                     "minecraft:collision_box": {
-                        "origin": [-7, 3, -4],
+                        "origin": [-1, 3, -4],
                         "size": [8, 9, 8]
                     }
                 }
@@ -126,7 +126,7 @@
                 "condition": "(query.block_state('age') == 2) && (query.block_state('direction') == 3)",
                 "components": {
                     "minecraft:collision_box": {
-                        "origin": [-1, 3, -4],
+                        "origin": [-7, 3, -4],
                         "size": [8, 9, 8]
                     }
                 }

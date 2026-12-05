@@ -20,7 +20,7 @@
 import type { FormatVersion } from '@jsprismarine/packs';
 import { compareVersions } from '@jsprismarine/packs';
 import type { BlockDefinitionDocument, BlockStateDefinition, BlockTrait, BlockType } from '@jsprismarine/blocks';
-import { TRAIT_STATES } from '@jsprismarine/blocks';
+import { cornersOfBox, TRAIT_STATES } from '@jsprismarine/blocks';
 import type { ComponentEntry } from '@jsprismarine/content';
 import type { NBTTagCompound } from '@jsprismarine/nbt';
 import type { BlockProperty } from '../packet/StartGamePacket';
@@ -119,17 +119,18 @@ const booleanAt = (source: Record<string, unknown>, key: string, fallback: boole
  * `origin [0, 8, -8]` with `size [8, 8, 8]` as x 0 to 8, not 8 to 16.
  */
 const boundingBox = (box: Record<string, unknown>): NBTTagCompound => {
-    const [originX, originY, originZ] = triple(box.origin, [-8, 0, -8]);
-    const [sizeX, sizeY, sizeZ] = triple(box.size, [16, 16, 16]);
-    const [minX, minY, minZ] = [8 - originX - sizeX, originY, originZ + 8];
+    const [minX, minY, minZ, maxX, maxY, maxZ] = cornersOfBox(
+        triple(box.origin, [-8, 0, -8]),
+        triple(box.size, [16, 16, 16])
+    );
 
     return nbtCompound({
         minX: nbtFloat(minX),
         minY: nbtFloat(minY),
         minZ: nbtFloat(minZ),
-        maxX: nbtFloat(minX + sizeX),
-        maxY: nbtFloat(minY + sizeY),
-        maxZ: nbtFloat(minZ + sizeZ)
+        maxX: nbtFloat(maxX),
+        maxY: nbtFloat(maxY),
+        maxZ: nbtFloat(maxZ)
     });
 };
 

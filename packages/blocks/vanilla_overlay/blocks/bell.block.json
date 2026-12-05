@@ -63,7 +63,7 @@
                 "condition": "(query.block_state('attachment') == 'side') && (query.block_state('direction') == 1)",
                 "components": {
                     "minecraft:collision_box": {
-                        "origin": [-5, 4, -4],
+                        "origin": [-8, 4, -4],
                         "size": [13, 11, 8]
                     }
                 }
@@ -81,7 +81,7 @@
                 "condition": "(query.block_state('attachment') == 'side') && (query.block_state('direction') == 3)",
                 "components": {
                     "minecraft:collision_box": {
-                        "origin": [-8, 4, -4],
+                        "origin": [-5, 4, -4],
                         "size": [13, 11, 8]
                     }
                 }
