@@ -229,14 +229,48 @@ export const collisionShapeOf = (state: Pick<BlockState, 'content'>): readonly B
     if (component === undefined || component === true) return FULL_CUBE_SHAPE;
     if (component === false) return [];
     const boxes = Array.isArray(component) ? component : [component];
-    return boxes.flatMap(({ origin, size }) => {
-        if (size.every((side: number) => side === 0)) return [];
-        const minX = (origin[0] + 8) / 16;
-        const minY = origin[1] / 16;
-        const minZ = (origin[2] + 8) / 16;
-        return [[minX, minY, minZ, minX + size[0] / 16, minY + size[1] / 16, minZ + size[2] / 16] as const];
+    return boxes.flatMap((box) => {
+        if (box.size.every((side: number) => side === 0)) return [];
+        const [minX, minY, minZ, maxX, maxY, maxZ] = cornersOfBox(box.origin, box.size);
+        return [[minX / 16, minY / 16, minZ / 16, maxX / 16, maxY / 16, maxZ / 16] as const];
     });
 };
+
+/**
+ * The two corners of a `minecraft:collision_box` or `minecraft:selection_box` entry, in sixteenths
+ * of its cell.
+ *
+ * A block file measures x from the cell's far side, so the x axis is mirrored: an origin of
+ * `[0, 8, -8]` with a size of `[8, 8, 8]` covers x 0 to 8 of the cell, not 8 to 16. The horizontal
+ * axes are shifted so that an origin of -8 is the cell's edge. The protocol's block properties
+ * and the server's own collision both read the component through this one conversion.
+ * @param origin - The box's origin as a block file writes it.
+ * @param size - The box's size.
+ * @returns The corners, ordered min X/Y/Z then max X/Y/Z.
+ * @example
+ * ```typescript
+ * cornersOfBox([0, 8, -8], [8, 8, 8]); // [0, 8, 0, 8, 16, 8]
+ * ```
+ */
+export const cornersOfBox = (
+    origin: readonly [number, number, number],
+    size: readonly [number, number, number]
+): readonly [number, number, number, number, number, number] => {
+    const minX = 8 - origin[0] - size[0];
+    const minY = origin[1];
+    const minZ = origin[2] + 8;
+    return [minX, minY, minZ, minX + size[0], minY + size[1], minZ + size[2]];
+};
+
+/**
+ * The origin and size a block file writes for a box in its cell, which undoes {@link cornersOfBox}.
+ * @param box - The box normalized to its cell, min X/Y/Z then max X/Y/Z.
+ * @returns The origin and size in sixteenths.
+ */
+export const boxOfCorners = ([minX, minY, minZ, maxX, maxY, maxZ]: BedrockCollisionBox) => ({
+    origin: [8 - maxX * 16, minY * 16, minZ * 16 - 8],
+    size: [(maxX - minX) * 16, (maxY - minY) * 16, (maxZ - minZ) * 16]
+});
 
 /**
  * Whether a shape fills its whole cell, which is what Java's `isCollisionShapeFullBlock` asks.

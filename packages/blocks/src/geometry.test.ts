@@ -10,6 +10,8 @@ import {
     PASSABLE,
     bedrockCollisionTopOf,
     bedrockLiquidReactionOf,
+    boxOfCorners,
+    cornersOfBox,
     collisionShapeOf,
     FULL_CUBE_SHAPE,
     isFullCubeShape,
@@ -153,6 +155,41 @@ describe('collisionShapeOf', () => {
         const post = stateOf({ 'minecraft:collision_box': { origin: [-2, 0, -2], size: [4, 24, 4] } });
 
         expect(collisionShapeOf(post)).toEqual([[0.375, 0, 0.375, 0.625, 1.5, 0.625]]);
+    });
+
+    it('mirrors the x axis, so an off-center box lies where Bedrock draws it', () => {
+        // A block file's origin x of -8 is the cell's high-x edge, which Bedrock mirrors.
+        const highX = stateOf({ 'minecraft:collision_box': { origin: [-8, 0, -8], size: [4, 16, 16] } });
+        const lowX = stateOf({ 'minecraft:collision_box': { origin: [4, 0, -8], size: [4, 16, 16] } });
+        // The Sift's stair step, which the pinned Bedrock Dedicated Server writes as x 0 to 8.
+        const step = stateOf({ 'minecraft:collision_box': { origin: [0, 8, -8], size: [8, 8, 8] } });
+
+        expect(collisionShapeOf(highX)).toEqual([[0.75, 0, 0, 1, 1, 1]]);
+        expect(collisionShapeOf(lowX)).toEqual([[0, 0, 0, 0.25, 1, 1]]);
+        expect(collisionShapeOf(step)).toEqual([[0, 0.5, 0, 0.5, 1, 0.5]]);
+    });
+});
+
+describe('cornersOfBox and boxOfCorners', () => {
+    it('mirror x and shift the horizontal axes, in sixteenths', () => {
+        expect(cornersOfBox([0, 8, -8], [8, 8, 8])).toEqual([0, 8, 0, 8, 16, 8]);
+        expect(cornersOfBox([-8, 0, -8], [4, 16, 16])).toEqual([12, 0, 0, 16, 16, 16]);
+    });
+
+    it('write back the origin and size a block file would carry', () => {
+        expect(boxOfCorners([0, 0.5, 0, 0.5, 1, 0.5])).toEqual({ origin: [0, 8, -8], size: [8, 8, 8] });
+        expect(boxOfCorners([0.75, 0, 0, 1, 1, 1])).toEqual({ origin: [-8, 0, -8], size: [4, 16, 16] });
+    });
+
+    it('round trip a cell box through a block file', () => {
+        const cell = [0.125, 0.25, 0.375, 0.5, 0.75, 1] as const;
+        const { origin, size } = boxOfCorners(cell);
+        const [minX, minY, minZ, maxX, maxY, maxZ] = cornersOfBox(
+            [origin[0]!, origin[1]!, origin[2]!],
+            [size[0]!, size[1]!, size[2]!]
+        );
+
+        expect([minX / 16, minY / 16, minZ / 16, maxX / 16, maxY / 16, maxZ / 16]).toEqual(cell);
     });
 });
 

@@ -51,7 +51,7 @@
                 "condition": "query.block_state('facing_direction') == 4",
                 "components": {
                     "minecraft:collision_box": {
-                        "origin": [5, 0, -8],
+                        "origin": [-8, 0, -8],
                         "size": [3, 16, 16]
                     }
                 }
@@ -60,7 +60,7 @@
                 "condition": "query.block_state('facing_direction') == 5",
                 "components": {
                     "minecraft:collision_box": {
-                        "origin": [-8, 0, -8],
+                        "origin": [5, 0, -8],
                         "size": [3, 16, 16]
                     }
                 }

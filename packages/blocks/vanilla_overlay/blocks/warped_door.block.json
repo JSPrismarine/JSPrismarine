@@ -19,7 +19,7 @@
             },
             "minecraft:display_name": "tile.warped_door.name",
             "minecraft:collision_box": {
-                "origin": [-8, 0, -8],
+                "origin": [5, 0, -8],
                 "size": [3, 16, 16]
             },
             "jsprismarine:behavior": "jsprismarine:door",
@@ -45,7 +45,7 @@
                 "condition": "(((query.block_state('door_hinge_bit') == 0) && ((((query.block_state('minecraft:cardinal_direction') == 'west') && (query.block_state('open_bit') == 1)) || ((query.block_state('minecraft:cardinal_direction') == 'north') && (query.block_state('open_bit') == 0))))) || ((query.block_state('door_hinge_bit') == 1) && ((((query.block_state('minecraft:cardinal_direction') == 'north') && (query.block_state('open_bit') == 0)) || ((query.block_state('minecraft:cardinal_direction') == 'east') && (query.block_state('open_bit') == 1))))))",
                 "components": {
                     "minecraft:collision_box": {
-                        "origin": [5, 0, -8],
+                        "origin": [-8, 0, -8],
                         "size": [3, 16, 16]
                     }
                 }

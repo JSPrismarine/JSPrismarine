@@ -63,7 +63,7 @@
                 "condition": "query.block_state('minecraft:block_face') == 'west'",
                 "components": {
                     "minecraft:collision_box": {
-                        "origin": [3, 3, -5],
+                        "origin": [-8, 3, -5],
                         "size": [5, 10, 10]
                     }
                 }
@@ -72,7 +72,7 @@
                 "condition": "query.block_state('minecraft:block_face') == 'east'",
                 "components": {
                     "minecraft:collision_box": {
-                        "origin": [-8, 3, -5],
+                        "origin": [3, 3, -5],
                         "size": [5, 10, 10]
                     }
                 }

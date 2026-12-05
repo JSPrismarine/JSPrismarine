@@ -7,6 +7,7 @@ import vanillaRedstoneConductivity from './tables/vanillaRedstoneConductivity.js
 import vanillaBlockTags from './tables/vanillaBlockTags.json';
 import {
     bedrockCollisionDefaultBoxesOf,
+    boxOfCorners,
     bedrockCollisionPermutationsOf,
     bedrockHasCollisionOf,
     BLOCKS_WITHOUT_CAPTURED_GEOMETRY,
@@ -236,10 +237,7 @@ const collisionComponentFor = (boxes: readonly (readonly [number, number, number
     if (boxes.length === 0) return false;
     if (boxes.length > 16) throw new BlocksErrors.TooManyCollisionBoxes({ boxesCount: boxes.length });
 
-    const components = boxes.map(([minX, minY, minZ, maxX, maxY, maxZ]) => ({
-        origin: [minX * 16 - 8, minY * 16, minZ * 16 - 8],
-        size: [(maxX - minX) * 16, (maxY - minY) * 16, (maxZ - minZ) * 16]
-    }));
+    const components = boxes.map(boxOfCorners);
     return components.length === 1 ? components[0] : components;
 };
 

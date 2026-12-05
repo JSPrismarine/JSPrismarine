@@ -26,7 +26,7 @@
                 "destroy_chance_modifier": 60
             },
             "minecraft:collision_box": {
-                "origin": [0, 0, 0],
+                "origin": [-2, 0, 0],
                 "size": [2, 16, 2]
             },
             "jsprismarine:behavior": "jsprismarine:bamboo",
@@ -43,7 +43,7 @@
                 "condition": "query.block_state('bamboo_stalk_thickness') == 'thick'",
                 "components": {
                     "minecraft:collision_box": {
-                        "origin": [0, 0, 0],
+                        "origin": [-3, 0, 0],
                         "size": [3, 16, 3]
                     }
                 }
