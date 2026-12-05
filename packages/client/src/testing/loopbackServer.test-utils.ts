@@ -126,8 +126,13 @@ export interface LoopbackServer {
      * @throws Error when `condition` still fails after `maxTicks` ticks.
      */
     until(condition: () => boolean, what: string, maxTicks?: number): Promise<number>;
-    /** Runs a console command between ticks, as a console line lands, and settles. */
-    command(line: string): Promise<CommandResult>;
+    /**
+     * Runs a console command between ticks, as a console line lands, and settles.
+     * @param dialect - The edition the line is written in. Left out, the line reads as the real
+     *   console's does: in the `console-command-dialect` setting's edition, or in the other one
+     *   for a command only it has.
+     */
+    command(line: string, dialect?: 'java' | 'bedrock'): Promise<CommandResult>;
     /** Joins a client under `displayName`, ticking until the server has spawned it. */
     /**
      * Joins a client and waits until the server has put its player in the world.
@@ -166,6 +171,14 @@ export interface LoopbackServer {
 /** A console sender that keeps the replies a command sends it. */
 class RecordingConsole extends ConsoleSender {
     public readonly messages: string[] = [];
+
+    /** The edition its lines are written in, when the test names one. */
+    public readonly getCommandDialect?: () => 'java' | 'bedrock';
+
+    public constructor(server: Server, dialect: 'java' | 'bedrock' | undefined) {
+        super(server);
+        if (dialect !== undefined) this.getCommandDialect = () => dialect;
+    }
 
     public override sendMessage(message: string): void {
         this.messages.push(message);
@@ -245,9 +258,9 @@ export const startLoopbackServer = async (options: LoopbackServerOptions): Promi
         }
     };
 
-    const command = async (line: string): Promise<CommandResult> => {
+    const command = async (line: string, dialect?: 'java' | 'bedrock'): Promise<CommandResult> => {
         // The console's identity, with the replies kept for the caller instead of logged.
-        const console = new RecordingConsole(server);
+        const console = new RecordingConsole(server, dialect);
         const ran = await server.getCommandManager().dispatchCommand(console, console, line);
         await settle();
         return { ran, messages: console.messages };

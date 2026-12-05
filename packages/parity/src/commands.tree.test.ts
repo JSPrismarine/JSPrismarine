@@ -46,7 +46,7 @@ const compareCommandTree = (): {
     detail: string[];
     cases: ReturnType<typeof parityCase>[];
 } => {
-    const registry = registerVanillaCommands();
+    const registry = registerVanillaCommands('bedrock');
     const flattened = flattenCommandTree(registry);
     const javaOnly = new Set<string>(JAVA_ONLY_COMMAND_NAMES);
     const gaps: string[] = [];
@@ -114,7 +114,9 @@ describeFamily(FAMILIES.commandsTree, [REFERENCES.bedrockCommandMetadata], () =>
     });
 
     it('carries no stale allow-list entry', () => {
-        expect(verdict.stale).toEqual([]);
+        // `commands.overloads.test.ts` records its `bedrock-overload:` rows under this family too,
+        // and checks them itself.
+        expect(verdict.stale.filter((id) => !id.startsWith('bedrock-overload:'))).toEqual([]);
     });
 
     it('reports the current Bedrock command comparison volume', () => {
@@ -143,12 +145,14 @@ const compareSummonEnum = (): { gaps: string[]; detail: string[]; cases: ReturnT
     // The overlay loads over the vanilla pack, so its definition wins where both declare a type.
     const loaded: EntityTypes[] = [loadVanillaEntityTypes(), loadOverlayEntityTypes()];
     const types = new Map(loaded.flatMap((entityTypes) => [...entityTypes.registry.entries()]));
-    const registry = buildVanillaCommands({
+    const registry = buildVanillaCommands('bedrock', {
         entityTypes: [...new Set(loaded.flatMap((entityTypes) => summonableEntityTypes(entityTypes.registry)))]
     });
 
     const summon = flattenCommandTree(registry).commands.find((command) => command.name === 'summon');
-    const shape = summon?.overloads[0]?.parameters.find((parameter) => parameter.name === 'entity')?.shape;
+    const shape = summon?.overloads[0]?.parameters.find(
+        (parameter) => parameter.shape.kind === 'enum' && parameter.shape.name === 'EntityType'
+    )?.shape;
     const advertised = new Set(shape?.kind === 'enum' ? shape.values : []);
     const offered = (identifier: string) =>
         advertised.has(identifier) ||
@@ -199,7 +203,7 @@ const compareCommandNames = (): { gaps: string[]; detail: string[]; cases: Retur
         )
     );
 
-    const { payload } = buildAvailableCommands(registerVanillaCommands());
+    const { payload } = buildAvailableCommands(registerVanillaCommands('bedrock'));
     const enumNamed = (name: string) =>
         payload.enums.find((entry) => entry.name === name)?.valueIndexes.map((index) => payload.enumValues[index]);
     const listed = new Set(enumNamed(COMMAND_NAME_ENUM));

@@ -48,9 +48,10 @@ in [mcmeta's 26.3 summary](https://github.com/misode/mcmeta/tree/26.3-summary/co
 commit is `d96c75fec200c4580dd75e033a76341521165461`, and the report SHA-256 is
 `9e14a839e32dbcaae044aeb987f1d9c4a4a3c8f7f3a8a3a87dc055e61fa8a84a`.
 
-`src/tables/javaCommands.json` holds that report. `registerVanillaCommands()` adds its signatures
-for the 46 shared commands and the five Java-only commands this package implements, while keeping
-the existing Bedrock spellings. Regenerate the table with:
+`src/tables/javaCommands.json` holds that report. `registerVanillaCommands('java')` adds its
+signatures to Java's tree, for the commands in `SHARED_COMMAND_NAMES` and `JAVA_ONLY_COMMAND_NAMES`.
+Bedrock's tree, from `registerVanillaCommands('bedrock')`, takes its syntax from Bedrock's own
+metadata instead. Regenerate the table with:
 
 ```sh
 pnpm --filter @jsprismarine/commands run generate:java-commands
@@ -185,11 +186,23 @@ built can legitimately carry a Java-only argument on a connection whose player i
 
 ## The command set
 
-`registerVanillaCommands()` returns a `CommandRegistry` holding 60 commands: the 46 names Java 26.3
-and Bedrock 1.26.50 share, plus `/data`, `/item`, `/attribute`, `/random` and `/return`, which are
-Java-only and which the datapack runtime cannot work without, plus ten of Bedrock's own. Aliases
-are registered as redirects, so `/tp`, `/msg`, `/w` and `/experience` parse and run as their
-owners.
+`registerVanillaCommands(dialect)` returns a `CommandRegistry` holding one edition's commands. A
+command line runs against the tree of the edition it is written in, which its source's `dialect`
+names. Both trees hold the names the two editions share, `SHARED_COMMAND_NAMES`. Java's adds
+`JAVA_ONLY_COMMAND_NAMES`, the Java-only commands the datapack runtime cannot work without, and
+Bedrock's adds `BEDROCK_ONLY_COMMAND_NAMES` instead. Aliases are registered as redirects, so `/tp`,
+`/msg`, `/w` and `/experience` parse and run as their owners.
+
+Each edition's published data owns its syntax, and the hand-written commands own what a command
+does. Java's report adds its signatures to the hand-written nodes. Bedrock's tree is rebuilt from
+`tables/bedrockCommands.json`: each overload becomes a route, and each place an overload may end
+runs the hand-written executor it matches. An enum whose values are the command's subcommand
+keywords, such as `/scoreboard players`' `set|add|remove`, becomes one literal per value, and any
+other enum stays one argument. The registry then sends a Bedrock client those overloads as Mojang
+spells them (`CommandRegistry.publishOverloads`), each only as far as an executor reads it, and
+none that no executor runs. A command
+whose hand-written tree redirects or forks, which is `/execute`, keeps that tree and is flattened.
+Every selector in a tree reads that tree's edition's grammar.
 
 ```
 clear clone damage deop difficulty effect enchant execute fill function gamemode gamerule give
@@ -232,7 +245,7 @@ breadth-first loop in `CommandDispatcher.execute` does the fan-out.
 source as a `CommandResultCallback`, which arrived with `ContextChain` in 2023; the port predates
 it. `storeCommandResults(dispatcher)` installs a `ResultConsumer` instead, which sees the same
 thing, one call per executed context, and feeds the sinks that `withStore` attached to the derived
-source. `registerVanillaCommands` wires it.
+source. `registerVanillaCommands` wires it into each tree.
 
 `/return run <command>` is built on the same machinery, because it asks the same question: Java
 hangs a `CommandResultCallback` off the source, and here the redirect to the dispatcher root
@@ -314,10 +327,13 @@ rules, 8 of which Java has no counterpart for, and it still spells the command l
 - `Constraints` is always empty. Mojang's schema names the field and stops, and gophertunnel,
   Cloudburst and PocketMine do not agree on what the indices mean, so nothing is written rather
   than guessing.
-- The selector argument reads with the Java grammar unless a caller passes `dialect: 'bedrock'`.
-  Wiring the dialect to the connection a `CommandRequestPacket` arrived on belongs to the server.
-  In practice both dialects parse either way: a Bedrock-only argument in a Java-dialect string is
-  normalized and noted rather than refused, so `@e[r=5,c=1]` reads as `distance=..5, limit=1, sort=nearest`.
+- A selector argument reads with the Java grammar unless it is declared with `dialect: 'bedrock'`
+  or sits in Bedrock's tree. In practice both dialects parse either way: a Bedrock-only argument
+  in a Java-dialect string is normalized and noted rather than refused, so `@e[r=5,c=1]` reads as
+  `distance=..5, limit=1, sort=nearest`.
+- Some overloads Mojang's Bedrock metadata publishes for a command this package registers have no
+  executor, or none for their optional tail, so a Bedrock client is not sent them, or is sent them
+  without the tail ([#4072](https://github.com/JSPrismarine/JSPrismarine/issues/4072)).
 - `execute if stopwatch` parses and always answers false. `/stopwatch` is a 26.x Java command with
   no timer behind it here yet.
 - 29 of Bedrock's commands are not implemented. `/allowlist`, `/save`, `/setmaxplayers`,

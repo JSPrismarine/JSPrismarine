@@ -16,6 +16,7 @@
  */
 import type { CommandRegistryOptions, CommandSource, ContentRegistryIds } from '@jsprismarine/commands';
 import { CommandRegistry, registerVanillaCommands } from '@jsprismarine/commands';
+import type { SelectorDialect } from '@jsprismarine/commands/selector';
 import type { Registry } from '@jsprismarine/content';
 import type { EntityType } from '@jsprismarine/entities';
 
@@ -96,6 +97,7 @@ export const contentRegistryIds = (content: ServerContent): ContentRegistryIds =
  * `CommandSource` it runs with, which is built per dispatch, so one registry
  * serves every sender.
  *
+ * @param dialect - The edition whose command set to build.
  * @param content - What the pack stack holds, from
  * {@link contentRegistryIds}. Its lists are what the registry arguments
  * accept on top of Mojang's. Left out before the content build has run, which
@@ -105,10 +107,12 @@ export const contentRegistryIds = (content: ServerContent): ContentRegistryIds =
  * {@link UNWIRED_COMMANDS} left out.
  */
 export const buildVanillaCommands = (
+    dialect: SelectorDialect,
     content?: ContentRegistryIds,
     canUse?: CommandRegistryOptions<CommandSource>['canUse']
 ): CommandRegistry<CommandSource> =>
     registerVanillaCommands(
+        dialect,
         new CommandRegistry<CommandSource>({
             include: (name) => !Object.hasOwn(UNWIRED_COMMANDS, name),
             ...(content === undefined ? {} : { content }),

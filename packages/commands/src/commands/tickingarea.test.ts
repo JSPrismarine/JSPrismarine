@@ -46,7 +46,7 @@ const run = (line: string, tickingAreas: TickingAreaCommandHost | undefined) => 
         onFeedback: (message) => said.push(message),
         onError: (message) => said.push(`error ${message}`)
     });
-    return { results: registerVanillaCommands().getDispatcher().execute(line, source), said };
+    return { results: registerVanillaCommands('bedrock').getDispatcher().execute(line, source), said };
 };
 
 describe('/tickingarea', () => {

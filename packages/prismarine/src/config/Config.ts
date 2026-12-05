@@ -1,4 +1,5 @@
 import type { LogLevel } from '@jsprismarine/logger';
+import type { SelectorDialect } from '@jsprismarine/commands/selector';
 import { isLogLevel } from '@jsprismarine/logger/levels';
 
 import { JAVA_PACK_CACHE_DIRECTORY } from '../resourcePacks/javaPackCache';
@@ -130,6 +131,8 @@ const COMMENTS = {
         'Whether Bedrock clients join with Education Edition features on, as the Education toggle in world settings does.',
     'fluid-replacement':
         "Which edition decides what flowing water and lava wash away: java follows Java's #minecraft:washed_away_by_fluids tag, keeps flowing fluids out of waterloggable blocks and lets a water source waterlog one, bedrock follows each block's Bedrock liquid reaction.",
+    'console-command-dialect':
+        "Which edition's command syntax the console reads: java for Java's commands and selectors, as a datapack writes them, or bedrock for Bedrock's, as a Bedrock Dedicated Server's console does.",
     'entity-tracking-hysteresis': "Chunks past view distance before an entity leaves a player's screen.",
     'entity-tracking-interval': 'Ticks between entity visibility passes, at least 1.',
     'keep-alive-interval':
@@ -354,6 +357,7 @@ const DEFAULTS = {
     'server-authoritative-block-breaking': true,
     'education-features': false,
     'fluid-replacement': DEFAULT_FLUID_REPLACEMENT,
+    'console-command-dialect': 'java',
     'entity-tracking-hysteresis': 2,
     'entity-tracking-interval': 4,
     'keep-alive-interval': 15,
@@ -565,6 +569,7 @@ export class Config {
     private serverAuthoritativeBlockBreaking: boolean = DEFAULTS['server-authoritative-block-breaking'];
     private educationFeatures: boolean = DEFAULTS['education-features'];
     private fluidReplacement: string = DEFAULTS['fluid-replacement'];
+    private consoleCommandDialect: string = DEFAULTS['console-command-dialect'];
     private entityTrackingHysteresis: number = DEFAULTS['entity-tracking-hysteresis'];
     private entityTrackingInterval: number = DEFAULTS['entity-tracking-interval'];
     private keepAliveInterval: number = DEFAULTS['keep-alive-interval'];
@@ -750,6 +755,7 @@ export class Config {
         );
         this.educationFeatures = read('education-features', DEFAULTS['education-features']);
         this.fluidReplacement = read('fluid-replacement', DEFAULTS['fluid-replacement']);
+        this.consoleCommandDialect = read('console-command-dialect', DEFAULTS['console-command-dialect']);
         this.entityTrackingHysteresis = read('entity-tracking-hysteresis', DEFAULTS['entity-tracking-hysteresis']);
         this.entityTrackingInterval = read('entity-tracking-interval', DEFAULTS['entity-tracking-interval']);
         this.keepAliveInterval = read('keep-alive-interval', DEFAULTS['keep-alive-interval']);
@@ -1288,6 +1294,16 @@ export class Config {
             : this.fluidReplacement === 'java'
               ? 'java'
               : DEFAULT_FLUID_REPLACEMENT;
+    }
+
+    /**
+     * Which edition's command syntax a line typed at the console, or sent over the remote console,
+     * is read in. Any value but `bedrock` is treated as the default, `java`.
+     *
+     * @returns `java` or `bedrock`
+     */
+    public getConsoleCommandDialect(): SelectorDialect {
+        return this.consoleCommandDialect === 'bedrock' ? 'bedrock' : 'java';
     }
 
     /**

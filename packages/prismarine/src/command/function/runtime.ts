@@ -112,7 +112,9 @@ export class FunctionRuntime {
                 run: (commandLine, context) => {
                     this.pendingReturn = undefined;
                     try {
-                        const outcome = options.dispatch(commandLine, context.source);
+                        // A function's lines are in its own edition's syntax, whoever called it.
+                        const source = context.source.withDialect(options.loaded.dialectOf(context.functionId));
+                        const outcome = options.dispatch(commandLine, source);
                         const returned = this.pendingReturn;
                         return returned === undefined ? outcome : { ...outcome, returned };
                     } catch (error: unknown) {

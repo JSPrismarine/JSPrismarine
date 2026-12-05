@@ -3,6 +3,7 @@ import { CommandPermissionLevel } from '@jsprismarine/minecraft';
 import { describe, expect, it } from 'vitest';
 
 import Console from '../Console';
+import type { Config } from '../config/Config';
 import type Server from '../Server';
 import type SessionManager from '../SessionManager';
 import type { StoreActor } from '../entity/data/storeActors';
@@ -75,6 +76,7 @@ const setUp = async ({ host = true }: { host?: boolean } = {}) => {
     const server: Server = stub<Server>({
         getLogger: () => logger,
         getContent: () => testContent(),
+        getConfig: () => stub<Config>({ getConsoleCommandDialect: () => 'java' }),
         getSessionManager: () =>
             stub<SessionManager>({
                 getSessions: () => [],

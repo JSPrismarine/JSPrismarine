@@ -30,7 +30,7 @@ const run = (
         onFeedback: (message) => extra.feedback?.push(message),
         onError: (message) => extra.errors?.push(message)
     });
-    return registerVanillaCommands().getDispatcher().execute(line, source);
+    return registerVanillaCommands('bedrock').getDispatcher().execute(line, source);
 };
 
 const pig = testEntity({ id: 'pig-1', type: 'minecraft:pig', name: 'Pig', isPlayer: false });

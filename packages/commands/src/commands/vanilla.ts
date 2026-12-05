@@ -9,8 +9,10 @@
  * world state.
  */
 import type { CommandSource } from '../host';
+import type { SelectorDialect } from '../selector';
 import { CommandRegistry } from '../tree';
 import { registerBedrockCommands } from './bedrock';
+import { rebuildFromBedrockCommandData } from './bedrockSchema';
 import { registerDataCommands } from './data';
 import { registerEntityCommands } from './entities';
 import { registerExecute, storeCommandResults } from './execute';
@@ -101,25 +103,44 @@ export const BEDROCK_ONLY_COMMAND_NAMES: readonly string[] = [
     'titleraw'
 ];
 
-/**
- * Builds a registry holding the whole command set.
- *
- * The dispatcher's `ResultConsumer` is wired to the `execute store` sinks, so
- * `execute store result score ... run ...` captures what the last command
- * returned.
- *
- * @returns The registry, ready to dispatch and to flatten into a packet.
- */
-export const registerVanillaCommands = (
-    registry: CommandRegistry<CommandSource> = new CommandRegistry<CommandSource>()
-): CommandRegistry<CommandSource> => {
+/** Registers the hand-written commands, the ones whose executors call the host. */
+const registerHandlers = (registry: CommandRegistry<CommandSource>): void => {
     registerExecute(registry);
     registerEntityCommands(registry);
     registerWorldCommands(registry);
     registerDataCommands(registry);
     registerServerCommands(registry);
     registerBedrockCommands(registry);
+};
+
+/**
+ * Builds one edition's command set.
+ *
+ * Java's is the hand-written tree without the Bedrock-only commands, with the signatures Mojang's
+ * report publishes merged in. Bedrock's is the overloads Mojang's Bedrock metadata publishes, for
+ * the commands without Java-only ones. Each data route runs the hand-written form it matches. A
+ * command line runs against the tree of the dialect it is written in, so `execute … run` stays in
+ * that tree.
+ *
+ * The dispatcher's `ResultConsumer` is wired to the `execute store` sinks, so
+ * `execute store result score ... run ...` captures what the last command
+ * returned.
+ *
+ * @param dialect - The edition whose commands to build.
+ * @param registry - The registry to fill; a new one by default.
+ * @returns The registry, ready to dispatch and, for Bedrock, to flatten into a packet.
+ */
+export const registerVanillaCommands = (
+    dialect: SelectorDialect,
+    registry: CommandRegistry<CommandSource> = new CommandRegistry<CommandSource>()
+): CommandRegistry<CommandSource> => {
+    const leftOut = dialect === 'java' ? BEDROCK_ONLY_COMMAND_NAMES : JAVA_ONLY_COMMAND_NAMES;
+    for (const name of leftOut) registry.exclude(name);
+    registerHandlers(registry);
+    // Each edition's published data owns its syntax. Java's signatures join the hand-written
+    // nodes; Bedrock's overloads replace them, since a Bedrock client is sent exactly those.
+    if (dialect === 'java') extendWithJavaCommandData(registry, [...SHARED_COMMAND_NAMES, ...JAVA_ONLY_COMMAND_NAMES]);
+    else rebuildFromBedrockCommandData(registry, registry.getNames());
     storeCommandResults(registry.getDispatcher());
-    extendWithJavaCommandData(registry, [...SHARED_COMMAND_NAMES, ...JAVA_ONLY_COMMAND_NAMES]);
     return registry;
 };

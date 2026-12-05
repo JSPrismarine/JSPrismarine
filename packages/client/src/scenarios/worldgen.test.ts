@@ -51,7 +51,7 @@ const chunksAround = (player: LoopbackPlayer): Promise<number> =>
  * @returns The console's reply.
  */
 const testForBlock = async ({ x, y, z }: WorldPosition, block: string): Promise<string> =>
-    (await jsp.command(`testforblock ${x} ${y} ${z} ${block}`)).messages.join('\n');
+    (await jsp.command(`testforblock ${x} ${y} ${z} ${block}`, 'bedrock')).messages.join('\n');
 
 describe('worldgen-spawn', { tags: ['real-data'] }, () => {
     let player: LoopbackPlayer;

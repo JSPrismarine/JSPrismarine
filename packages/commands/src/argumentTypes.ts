@@ -32,6 +32,12 @@ export interface BedrockDescribedType<T> extends ArgumentType<T> {
     readonly bedrockGap?: string;
     /** How many space-separated words the argument reads; unset is one. See {@link argumentWords}. */
     readonly words?: ArgumentWords;
+    /**
+     * The same argument reading selectors in another edition's grammar, set on the arguments that
+     * read one. A tree declares its arguments without knowing its edition, so the edition's tree
+     * builder asks each argument for its own copy.
+     */
+    readonly inDialect?: (dialect: SelectorDialect) => BedrockDescribedType<T>;
 }
 
 /** How many space-separated words an argument reads: a count, or `rest` for the rest of the line. */
@@ -197,7 +203,8 @@ export const entityArgument = (
         if (!reader.canRead() || reader.peek() === ' ') fail(reader, 'Expected a target selector');
         return readSelector(reader, options.dialect ?? 'java');
     },
-    describeBedrock: () => ({ kind: 'basic', type: options.wildcard === true ? 'WILDCARDSELECTION' : 'SELECTION' })
+    describeBedrock: () => ({ kind: 'basic', type: options.wildcard === true ? 'WILDCARDSELECTION' : 'SELECTION' }),
+    inDialect: (dialect) => entityArgument({ ...options, dialect })
 });
 
 /**
@@ -232,7 +239,8 @@ export const scoreHolderArgument = (
     },
     // Bedrock's own `/scoreboard players` parameter is the wildcard selection,
     // which is the type that lets `*` through.
-    describeBedrock: () => ({ kind: 'basic', type: 'WILDCARDSELECTION' })
+    describeBedrock: () => ({ kind: 'basic', type: 'WILDCARDSELECTION' }),
+    inDialect: (dialect) => scoreHolderArgument({ ...options, dialect })
 });
 
 /** A block position, three integer-or-relative coordinates. */
@@ -314,6 +322,12 @@ export const wildcardIntegerArgument = (): BedrockDescribedType<number | '*'> =>
 
 /** A single word, the `ID` type. This is the fallback everything else degrades to. */
 export const stringArgument = (): BedrockDescribedType<string> => basic('ID', readToken);
+
+/**
+ * A time marker's name, Bedrock's `CLOCK_TIMEMARKER_NAME` type: any word, which `/time set` looks up
+ * among the markers of the source's dimension.
+ */
+export const timeMarkerArgument = (): BedrockDescribedType<string> => basic('CLOCK_TIMEMARKER_NAME', readToken);
 
 /** The rest of the line as one string, the `MESSAGE_ROOT` type. */
 export const messageArgument = (): BedrockDescribedType<string> =>

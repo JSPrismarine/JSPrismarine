@@ -17,6 +17,7 @@ import { CommandPermissionLevel } from '@jsprismarine/minecraft';
 import { CommandsErrors } from '@jsprismarine/errors/commands';
 
 import type { StatisticEntries } from './criteria';
+import type { FlattenedOverload } from './flatten';
 
 /** The per-command data `AvailableCommandsPacket` carries and Brigadier does not. */
 export interface CommandMetadata {
@@ -117,10 +118,15 @@ export class CommandRegistry<S> {
     private readonly metadata = new Map<string, CommandMetadata>();
     private readonly aliasOwners = new Map<string, string>();
     private readonly excluded = new Set<string>();
+    /** The commands of the other edition, which {@link CommandRegistry.exclude} left out. */
+    private readonly otherEdition = new Set<string>();
     private readonly include: (name: string) => boolean;
     private readonly canUse: ((name: string, source: S) => boolean) | undefined;
 
     private readonly content: ContentRegistryIds;
+
+    /** The overloads a command sends a Bedrock client instead of its flattened tree. */
+    private readonly publishedOverloads = new Map<string, readonly FlattenedOverload[]>();
 
     public constructor(options: CommandRegistryOptions<S> = {}) {
         this.include = options.include ?? (() => true);
@@ -140,6 +146,17 @@ export class CommandRegistry<S> {
         // The builder's own requirement first: it is the cheaper check, and a command that refuses
         // the source anyway, such as a console-only one, is never asked about through the gate.
         return builder.requires((source) => (own === undefined || own(source)) && canUse(name, source));
+    }
+
+    /**
+     * Leaves a command of another edition out of this registry: a later `register` of the name
+     * builds its node and keeps it out of the tree. Unlike a refused `include`, the name is not
+     * listed by {@link CommandRegistry.getExcludedNames}, which lists what this edition lacks.
+     *
+     * @param name - The command's name.
+     */
+    public exclude(name: string): void {
+        this.otherEdition.add(name);
     }
 
     /**
@@ -175,6 +192,7 @@ export class CommandRegistry<S> {
             throw new CommandsErrors.CommandIsAlreadyRegistered({ name });
         }
 
+        if (this.otherEdition.has(name)) return builder.build();
         if (!this.include(name)) {
             this.excluded.add(name);
             return builder.build();
@@ -209,6 +227,27 @@ export class CommandRegistry<S> {
         }
 
         return node;
+    }
+
+    /**
+     * Gives a command the overloads a Bedrock client is sent for it, in place of the ones the
+     * flattener would derive from its tree. A tree built from Bedrock's own metadata publishes the
+     * metadata's overloads, so the packet spells each one as Mojang does.
+     *
+     * @param name - The command's name.
+     * @param overloads - The overloads, in the order the packet lists them.
+     */
+    public publishOverloads(name: string, overloads: readonly FlattenedOverload[]): void {
+        this.publishedOverloads.set(name, overloads);
+    }
+
+    /**
+     * The overloads {@link CommandRegistry.publishOverloads} gave a command.
+     *
+     * @returns The overloads, or undefined when the command's tree is flattened instead.
+     */
+    public getPublishedOverloads(name: string): readonly FlattenedOverload[] | undefined {
+        return this.publishedOverloads.get(name);
     }
 
     /** The Brigadier dispatcher the registry builds into. */

@@ -13,7 +13,7 @@ const TICKS = 20;
 const SAMPLES = 5;
 const commandLine = 'scoreboard players add Counter objective 1';
 const lines = Array.from({ length: LINE_COUNT }, () => commandLine);
-const dispatcher = registerVanillaCommands().getDispatcher();
+const dispatcher = registerVanillaCommands('java').getDispatcher();
 const source = createCommandSource({ host: testCommandHost(), permissionLevel: 4 });
 const parsed = dispatcher.parse(commandLine, source);
 

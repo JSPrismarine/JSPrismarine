@@ -220,7 +220,14 @@ const encode = (
             case 'enum':
                 return {
                     name: parameter.name,
-                    parseSymbol: enumParseSymbol(addEnum(shape.name, shape.values)),
+                    // A parameter that names a command, as `/help`'s does, offers the commands this
+                    // packet carries, not the list Mojang's metadata froze.
+                    parseSymbol: enumParseSymbol(
+                        addEnum(
+                            shape.name,
+                            shape.name === COMMAND_NAME_ENUM ? commandNames(flattened.commands) : shape.values
+                        )
+                    ),
                     optional: parameter.optional,
                     options: ParameterOption.None
                 };

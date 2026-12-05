@@ -314,7 +314,7 @@ const handledOf = async <D extends JavaPacketDefinition>(
 };
 
 /** The server's `/give`, as the session offers it. */
-const COMMAND_GRAPH: CommandGraph = commandGraph(buildVanillaCommands().getRoot(), new Set(['give']));
+const COMMAND_GRAPH: CommandGraph = commandGraph(buildVanillaCommands('java').getRoot(), new Set(['give']));
 
 /** Speed II for a minute, as `/effect` gives it. */
 const SPEED_EFFECT = {

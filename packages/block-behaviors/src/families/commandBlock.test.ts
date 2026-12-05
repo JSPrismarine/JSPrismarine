@@ -51,7 +51,9 @@ describe('commandBlockFamily: an impulse block', () => {
         expect(ran(harness)).toEqual([]);
 
         harness.tick(origin);
-        expect(harness.dimension.commands).toEqual([{ position: origin, command: 'say hi', name: '!' }]);
+        expect(harness.dimension.commands).toEqual([
+            { position: origin, command: 'say hi', name: '!', dialect: 'bedrock' }
+        ]);
         expect(stateAt(harness, origin).successCount).toBe(1);
         expect(harness.dimension.getBlockData(origin)?.analogOutput).toBe(1);
 
@@ -228,6 +230,19 @@ describe('editCommandBlock', () => {
         expect(harness.dimension.scheduled).toEqual([]);
     });
 
+    it('runs the command in the syntax of the edition whose client set it, and keeps it on an edit that names none', () => {
+        const harness = bindFamily(commandBlockFamily, 'minecraft:command_block');
+        put(harness, origin, 'minecraft:command_block');
+
+        editCommandBlock(harness.dimension, origin, edit({ needsRedstone: false, dialect: 'java' }));
+        harness.tick(origin);
+        expect(stateAt(harness, origin).dialect).toBe('java');
+        expect(harness.dimension.commands.map((entry) => entry.dialect)).toEqual(['java']);
+
+        editCommandBlock(harness.dimension, origin, edit({ needsRedstone: false, command: 'say again' }));
+        expect(stateAt(harness, origin).dialect).toBe('java');
+    });
+
     it('starts a block set to always active, which then runs without power', () => {
         const harness = bindFamily(commandBlockFamily, 'minecraft:command_block');
         put(harness, origin, 'minecraft:command_block');
@@ -236,7 +251,9 @@ describe('editCommandBlock', () => {
         expect(harness.dimension.scheduled).toEqual([{ position: origin, delay: 1 }]);
         harness.tick(origin);
 
-        expect(harness.dimension.commands).toEqual([{ position: origin, command: 'say edited', name: 'Herald' }]);
+        expect(harness.dimension.commands).toEqual([
+            { position: origin, command: 'say edited', name: 'Herald', dialect: 'bedrock' }
+        ]);
     });
 
     it('starts a powered block switched to repeating, which power alone keeps running', () => {

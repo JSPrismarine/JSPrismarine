@@ -180,7 +180,7 @@ const buildFixture = (): Fixture => {
         );
     }
 
-    const registry = buildVanillaCommands();
+    const registry = buildVanillaCommands('java');
     const host = serverCommandHost(server);
 
     return {

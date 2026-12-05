@@ -39,7 +39,7 @@ const answerOf = (host: CommandHost, command: string): Omit<CommandAnswer, 'comm
         onError: (message) => errors.push(message)
     });
     try {
-        registerVanillaCommands().getDispatcher().execute(command, source);
+        registerVanillaCommands('bedrock').getDispatcher().execute(command, source);
     } catch (error) {
         if (!(error instanceof CommandSyntaxException)) throw error;
         return { level: 'ERROR', message: bedrockSyntaxError(error) ?? error.getMessage() };
