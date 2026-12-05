@@ -204,4 +204,37 @@ describe('ride-horse', { tags: ['real-data'] }, () => {
 
         await leaveAndWait(jsp, player);
     });
+
+    it('leaves the saddle in the hand of a player who uses it on a wild horse, which stays unridden (#4156)', async () => {
+        const { player, links } = await joinRecordingLinks('Wrangler');
+        const feet = player.world.getPosition();
+        if (feet === undefined) throw new Error('the player has no position');
+        const world = jsp.server.getWorldManager().getEntryWorld();
+        // The horse the test before left, which this one is not about.
+        const earlier = new Set(world.getActors().map((actor) => actor.getRuntimeId()));
+        await jsp.command(
+            `summon minecraft:horse ${feet.x - 1} ${Math.floor(feet.y - 1.62)} ${feet.z} 0 0 minecraft:spawn_adult`
+        );
+        const wild = () =>
+            player.world.actorsOfType('minecraft:horse').find(({ runtimeId }) => !earlier.has(runtimeId));
+        await jsp.until(() => wild() !== undefined, 'the player never saw the horse');
+        const horse = wild()!;
+        const { runtime } = world.dataEntities();
+        const mount = runtime.byId(Number(horse.runtimeId));
+        if (mount === undefined) throw new Error('the server holds no horse by that id');
+        expect(mount.instance.hasComponent('minecraft:is_tamed')).toBe(false);
+        await jsp.command('replaceitem entity Wrangler slot.hotbar 0 minecraft:saddle 1');
+        await jsp.until(() => (player.world.inventory(0)[0]?.stackSize ?? 0) > 0, 'the saddle never reached the hand');
+
+        await interactWith(player, horse.runtimeId);
+        await jsp.tick(5);
+        expect(player.world.inventory(0)[0]?.stackSize ?? 0).toBe(1);
+        expect(player.session()?.getInventory().equipment('mainhand')?.getName()).toBe('minecraft:saddle');
+        expect(mount.instance.hasComponent('minecraft:is_saddled')).toBe(false);
+        expect(mount.body.inventory.container('inventory').isEmpty(0)).toBe(true);
+        // Java's `Horse.mobInteract` makes the horse mad instead of letting the player on.
+        expect(links.some((link) => link.targetA === horse.runtimeId)).toBe(false);
+
+        await leaveAndWait(jsp, player);
+    });
 });

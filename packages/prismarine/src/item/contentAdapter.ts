@@ -26,6 +26,7 @@ import type {
     BlockReference,
     EffectApplication,
     EnvironmentState,
+    EquipmentSlot,
     FluidClip,
     ItemSource,
     ItemWorldAction,
@@ -34,6 +35,7 @@ import type {
     SourceState,
     ViewHit
 } from '@jsprismarine/item-behaviors';
+import type { ItemStack } from '@jsprismarine/items';
 
 import { holderSetIncludes } from './holderSets';
 import { instrumentSoundOf } from './instruments';
@@ -117,6 +119,8 @@ export interface ItemActorPort {
     eyesInEntity?(source: ItemSource): boolean;
     /** Whether a new entity of a type would stand clear at a position; see `WorldActions.entityFits`. */
     entityFits?(identifier: string, position: BlockPosition): boolean;
+    /** Puts an item on the entity a use landed on, and says whether it took it; see `WorldActions.equipOnTarget`. */
+    equipOnTarget?(target: ItemSource, slot: EquipmentSlot, item: ItemStack): boolean;
     /** Whether the port performs an action of this kind, when it can say. */
     supports?(action: ItemWorldActionKind): boolean;
     /** Does one thing to an entity, an inventory or a screen. */
@@ -284,6 +288,7 @@ export const createContentItemGroup = (options: ContentItemGroupOptions): Conten
         viewHit: (source, fluid) => actors.viewHit?.(source, fluid),
         eyesInEntity: (source) => actors.eyesInEntity?.(source) ?? false,
         entityFits: (identifier, position) => actors.entityFits?.(identifier, position) ?? true,
+        equipOnTarget: (target, slot, item) => actors.equipOnTarget?.(target, slot, item) ?? false,
         instrumentSound: (instrument) => instrumentSoundOf(content().definitions, instrument),
         // The six world kinds are performed here, so the only kinds in question are the
         // port's; a port that cannot say is taken to perform them all.

@@ -80,6 +80,8 @@ export interface TestWorldOptions {
     readonly eyesInEntity?: boolean;
     /** Whether an entity fits at a position, which makes `entityFits` answer. */
     readonly entityFits?: (identifier: string, position: BlockPosition) => boolean;
+    /** Whether a target takes what is put on it, which makes `equipOnTarget` answer. */
+    readonly equipOnTarget?: boolean;
 }
 
 /** The double, which is a {@link WorldActions} plus the log and a few setters. */
@@ -184,6 +186,7 @@ export const createTestWorld = (options: TestWorldOptions = {}): TestWorld => {
         ...(options.viewHit === undefined ? {} : { viewHit: () => options.viewHit ?? undefined }),
         ...(options.eyesInEntity === undefined ? {} : { eyesInEntity: () => options.eyesInEntity === true }),
         ...(options.entityFits === undefined ? {} : { entityFits: options.entityFits }),
+        ...(options.equipOnTarget === undefined ? {} : { equipOnTarget: () => options.equipOnTarget === true }),
         supports: (action) => !unsupported.has(action),
         perform: (action) => {
             actions.push(action);

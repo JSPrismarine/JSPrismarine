@@ -41,6 +41,7 @@ import type {
     BlockSound as ItemBlockSound,
     EffectApplication,
     EnvironmentState,
+    EquipmentSlot,
     FluidClip,
     HolderSet,
     ItemSource,
@@ -49,6 +50,7 @@ import type {
     SourceState,
     ViewHit
 } from '@jsprismarine/item-behaviors';
+import type { ItemStack } from '@jsprismarine/items';
 
 import type { FluidReplacement } from './fluidReplacement';
 import type { BlockSound as FamilyBlockSound, RedstoneActivation, SoundOptions } from '@jsprismarine/block-behaviors';
@@ -505,6 +507,8 @@ export interface ContentItemAccess {
     eyesInEntity?(source: ItemSource): boolean;
     /** Whether a new entity of a type would stand clear at a position; see `WorldActions.entityFits`. */
     entityFits?(identifier: string, position: BlockPosition): boolean;
+    /** Puts an item on the entity a use landed on, and says whether it took it; see `WorldActions.equipOnTarget`. */
+    equipOnTarget?(target: ItemSource, slot: EquipmentSlot, item: ItemStack): boolean;
     /** Whether an action of this kind is performed, so a behavior can keep its item when not. */
     supports?(action: ItemWorldActionKind): boolean;
     /** Does one thing to the world. */

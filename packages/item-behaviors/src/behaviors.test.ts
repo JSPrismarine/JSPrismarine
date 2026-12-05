@@ -60,6 +60,9 @@ const world: WorldActions = {
     get entityFits() {
         return current.entityFits;
     },
+    get equipOnTarget() {
+        return current.equipOnTarget;
+    },
     perform: (action) => current.perform(action)
 };
 
@@ -380,6 +383,17 @@ describe('armor and equipment', () => {
         const result = use(stackOf('minecraft:saddle', 2));
         expect(recording.performed('equip')[0]).toMatchObject({ target, slot: 'saddle' });
         expect(result?.stack?.count).toBe(1);
+    });
+
+    it('keeps a saddle that the entity turns down, as a wild horse does (#4156)', () => {
+        const target = testSource('minecraft:horse', 6);
+        const recording = withWorld({
+            target,
+            tags: { 'minecraft:can_equip_saddle': ['minecraft:horse'] },
+            equipOnTarget: false
+        });
+        expect(use(stackOf('minecraft:saddle'))).toBeUndefined();
+        expect(recording.did('equip')).toBe(false);
     });
 
     it('leaves an entity the equipment does not allow alone', () => {

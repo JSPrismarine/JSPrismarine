@@ -71,7 +71,10 @@ export const equippableBehavior: ItemBehaviorSpec = {
                 ) {
                     return undefined;
                 }
-                context.world.perform({ kind: 'equip', target, slot, item: itemStack.copy(1) });
+                // A host that can say whether the target took it keeps the item when it did not.
+                if (context.world.equipOnTarget !== undefined) {
+                    if (!context.world.equipOnTarget(target, slot, itemStack.copy(1))) return undefined;
+                } else context.world.perform({ kind: 'equip', target, slot, item: itemStack.copy(1) });
                 playEquipSound(context, rules.equip_sound, target);
                 return { stack: consumeOne(itemStack, context.world.stateOf(source).creative) };
             }
