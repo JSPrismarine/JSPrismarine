@@ -60,6 +60,7 @@ import {
     PERMISSION_HOST_FUNCTIONS,
     placeholdersModuleSource,
     PLAYER_HOST_FUNCTIONS,
+    PLAYER_STORE_HOST_FUNCTIONS,
     SERVER_LIST_HOST_FUNCTIONS
 } from './jsprismarineServer';
 import type { JsprismarineServerMembers, ScriptPermissionsChange } from './jsprismarineMembers';
@@ -1265,7 +1266,8 @@ export class WorldScripts {
                     this.setPriority(loaded, signal, callback, priority);
                     return undefined;
                 },
-                ...this.playerFunctions(members, playerOf)
+                ...this.playerFunctions(members, playerOf),
+                ...this.playerStoreFunctions(loaded, members, playerOf)
             };
         const permissions = members.permissions;
         const configFunctions: readonly string[] = JSPRISMARINE_CONFIG_FUNCTIONS;
@@ -1278,6 +1280,8 @@ export class WorldScripts {
             if (members.levels === undefined && (LEVEL_HOST_FUNCTIONS as readonly string[]).includes(name)) continue;
             // And `players` without a way to tell who they are.
             if (members.players === undefined && (PLAYER_HOST_FUNCTIONS as readonly string[]).includes(name)) continue;
+            if (members.playerStore === undefined && (PLAYER_STORE_HOST_FUNCTIONS as readonly string[]).includes(name))
+                continue;
             // And `serverList` without a status to change.
             if (this.serverList === undefined && (SERVER_LIST_HOST_FUNCTIONS as readonly string[]).includes(name))
                 continue;
@@ -1774,6 +1778,65 @@ export class WorldScripts {
                 const found = players().find(value);
                 return found === undefined ? undefined : JSON.stringify(found);
             }
+        };
+    }
+
+    /**
+     * The host functions behind `playerStore` of `@jsprismarine/server`. The pack is the one whose
+     * context made the call, never an argument, so a pack reaches only its own entries.
+     */
+    private playerStoreFunctions(
+        loaded: LoadedPack,
+        members: JsprismarineServerMembers,
+        playerOf: (value: ScriptValue, member: string) => FormPlayer
+    ): Record<(typeof PLAYER_STORE_HOST_FUNCTIONS)[number], (...args: ScriptValue[]) => ScriptValue> {
+        const pack = { uuid: loaded.pack.uuid, name: loaded.pack.name };
+        const store = () => {
+            if (members.playerStore === undefined)
+                throw new ScriptHostErrors.JspMemberUnavailable({ member: 'playerStore' });
+            return members.playerStore;
+        };
+        /** The entity id of an online player. @throws JspModuleArgument for anything else. */
+        const online = (value: ScriptValue, member: string): string => {
+            const player = playerOf(value, member);
+            if (!player.present)
+                throw new ScriptHostErrors.JspModuleArgument({
+                    member,
+                    expected: 'a Player who is online',
+                    argument: 'player'
+                });
+            return player.id;
+        };
+        const keyOf = (value: ScriptValue, member: string): string => {
+            if (typeof value !== 'string' || value === '')
+                throw new ScriptHostErrors.JspModuleArgument({
+                    member,
+                    expected: 'a non-empty string',
+                    argument: 'key'
+                });
+            return value;
+        };
+        return {
+            storeGet: (player, key) =>
+                store().get(pack, online(player, 'playerStore.get'), keyOf(key, 'playerStore.get')),
+            storeSet: (player, key, json, bad) => {
+                const member = 'playerStore.set';
+                const id = online(player, member);
+                const name = keyOf(key, member);
+                // The module walked the value in the pack's context and names the first part JSON cannot carry.
+                if (typeof json !== 'string')
+                    throw new ScriptHostErrors.JspModuleArgument({
+                        member,
+                        expected:
+                            'a JSON value: null, a boolean, a finite number, a string, or an array or plain object of them',
+                        argument: typeof bad === 'string' ? bad : 'value'
+                    });
+                store().set(pack, id, name, json);
+                return undefined;
+            },
+            storeDelete: (player, key) =>
+                store().delete(pack, online(player, 'playerStore.delete'), keyOf(key, 'playerStore.delete')),
+            storeKeys: (player) => JSON.stringify(store().keys(pack, online(player, 'playerStore.keys')))
         };
     }
 

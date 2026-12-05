@@ -78,7 +78,11 @@ const recordingHost = () => {
         deleteLevel: record('deleteLevel', () => undefined),
         setEventPriority: record('setEventPriority', () => undefined),
         playerIdentity: record('playerIdentity', () => JSON.stringify(steve)),
-        findPlayer: record('findPlayer', (query) => (query === 'Steve' ? JSON.stringify(steve) : undefined))
+        findPlayer: record('findPlayer', (query) => (query === 'Steve' ? JSON.stringify(steve) : undefined)),
+        storeGet: record('storeGet', () => JSON.stringify({ coins: 12 })),
+        storeSet: record('storeSet', () => undefined),
+        storeDelete: record('storeDelete', () => true),
+        storeKeys: record('storeKeys', () => JSON.stringify(['coins']))
     } satisfies Record<(typeof JSPRISMARINE_HOST_FUNCTIONS)[number], unknown>;
     const placeholdersHost = {
         register: record('register', () => 3),

@@ -401,6 +401,35 @@ export const JSPRISMARINE_SERVER = {
                 returns: 'KnownPlayer | undefined'
             }
         }
+    },
+    playerStore: {
+        kind: 'methods',
+        summary:
+            'JSON entries the pack keeps about a player, the same in every level and saved with the server. Each pack has its own entries, filed by its header UUID, and a linked account reads and writes those of the account it plays as. The player must be online.',
+        methods: {
+            get: {
+                summary:
+                    'The value under the key, as a new frozen copy each read, or `undefined` when the pack keeps none. Throws a `TypeError` for a player who left or a key that is not a non-empty string.',
+                parameters: 'player: Player, key: string',
+                returns: 'PlayerStoreValue | undefined'
+            },
+            set: {
+                summary:
+                    "Keeps the value under the key, replacing what was there. Throws a `TypeError` naming the path to a part of the value JSON cannot carry, and a `RangeError` when the entry, or the pack's entries for the player together, would pass the server's limits; nothing is written then.",
+                parameters: 'player: Player, key: string, value: PlayerStoreValue',
+                returns: 'void'
+            },
+            delete: {
+                summary: 'Removes the entry under the key. Answers whether there was one.',
+                parameters: 'player: Player, key: string',
+                returns: 'boolean'
+            },
+            keys: {
+                summary: "The keys of the pack's entries for the player, in no fixed order.",
+                parameters: 'player: Player',
+                returns: 'readonly string[]'
+            }
+        }
     }
 } as const satisfies Readonly<Record<string, MemberDefinition>>;
 
@@ -503,6 +532,12 @@ export const JSPRISMARINE_TYPES = {
                 summary: 'The world seed, read as `config.json` reads one. A random seed when left out.'
             }
         }
+    },
+    PlayerStoreValue: {
+        kind: 'alias',
+        summary:
+            'A value `playerStore` keeps: `null`, a boolean, a finite number, a string, or an array or plain object of them.',
+        type: 'null | boolean | number | string | readonly PlayerStoreValue[] | { readonly [key: string]: PlayerStoreValue }'
     },
     PlayerEdition: {
         kind: 'union',
@@ -890,7 +925,11 @@ export const JSPRISMARINE_HOST_FUNCTIONS = [
     'deleteLevel',
     'setEventPriority',
     'playerIdentity',
-    'findPlayer'
+    'findPlayer',
+    'storeGet',
+    'storeSet',
+    'storeDelete',
+    'storeKeys'
 ] as const;
 
 /**
@@ -1041,6 +1080,50 @@ const CALLABLE_SOURCES: Readonly<Record<Exclude<LiveMember, 'performance'>, stri
         '        find: (player) => info(host.findPlayer(player))',
         '    });',
         '})()'
+    ].join('\n'),
+    playerStore: [
+        '(() => {',
+        '    const isArray = Array.isArray;',
+        '    const keysOf = Object.keys;',
+        '    const prototypeOf = Object.getPrototypeOf;',
+        '    const ObjectPrototype = Object.prototype;',
+        '    const ArrayPrototype = Array.prototype;',
+        '    const finite = Number.isFinite;',
+        '    const define = Object.defineProperty;',
+        '    // A copy of the value made of plain data, read once, so what is stored is what was checked:',
+        '    // { copy }, or { bad } with the path to the first part JSON cannot carry. `open` holds the',
+        '    // objects being copied, so a cycle is found rather than walked forever.',
+        '    const copy = (value, path, open) => {',
+        '        if (value === null || typeof value === "string" || typeof value === "boolean") return { copy: value };',
+        '        if (typeof value === "number") return finite(value) ? { copy: value } : { bad: path };',
+        '        if (typeof value !== "object" || open.includes(value)) return { bad: path };',
+        '        const list = isArray(value);',
+        '        if (prototypeOf(value) !== (list ? ArrayPrototype : ObjectPrototype)) return { bad: path };',
+        '        open.push(value);',
+        '        const result = list ? [] : {};',
+        '        // An array is read by index, so a hole is an undefined the copy refuses.',
+        '        const keys = list ? [] : keysOf(value);',
+        '        if (list) for (let index = 0; index < value.length; index++) keys[index] = String(index);',
+        '        for (let index = 0; index < keys.length; index++) {',
+        '            const key = keys[index];',
+        '            const item = copy(value[key], list ? path + "[" + key + "]" : path + "." + key, open);',
+        '            if (item.bad !== undefined) return item;',
+        '            // Defined rather than assigned, so a key such as `__proto__` is kept as data.',
+        '            define(result, key, { value: item.copy, enumerable: true, writable: true, configurable: true });',
+        '        }',
+        '        open.pop();',
+        '        return { copy: result };',
+        '    };',
+        '    return freeze({',
+        '        get(player, key) { const json = host.storeGet(player, key); return json === undefined ? undefined : deepFreeze(parse(json)); },',
+        '        set(player, key, value) {',
+        '            const checked = copy(value, "value", []);',
+        '            host.storeSet(player, key, checked.bad === undefined ? stringify(checked.copy) : undefined, checked.bad);',
+        '        },',
+        '        delete: (player, key) => host.storeDelete(player, key),',
+        '        keys: (player) => freeze(parse(host.storeKeys(player)))',
+        '    });',
+        '})()'
     ].join('\n')
 };
 
@@ -1077,6 +1160,14 @@ export const PLAYER_HOST_FUNCTIONS = [
     'findPlayer'
 ] as const satisfies readonly (typeof JSPRISMARINE_HOST_FUNCTIONS)[number][];
 
+/** The host functions behind `playerStore`, installed only on a server that keeps a player store. */
+export const PLAYER_STORE_HOST_FUNCTIONS = [
+    'storeGet',
+    'storeSet',
+    'storeDelete',
+    'storeKeys'
+] as const satisfies readonly (typeof JSPRISMARINE_HOST_FUNCTIONS)[number][];
+
 /** The host functions behind `serverList`, installed only on a server that advertises a status. */
 export const SERVER_LIST_HOST_FUNCTIONS = [
     'serverListStatus',
@@ -1091,7 +1182,8 @@ const MEMBER_GUARDS: Readonly<Record<string, string>> = {
     // Without the permission files a server installs none of these, and the module leaves `permissions` out.
     permissions: `host.${PERMISSION_HOST_FUNCTIONS[0]} !== undefined`,
     levels: `host.${LEVEL_HOST_FUNCTIONS[0]} !== undefined`,
-    players: `host.${PLAYER_HOST_FUNCTIONS[0]} !== undefined`
+    players: `host.${PLAYER_HOST_FUNCTIONS[0]} !== undefined`,
+    playerStore: `host.${PLAYER_STORE_HOST_FUNCTIONS[0]} !== undefined`
 };
 
 /** The getters of a member whose properties read the server, each through `host.read`. */

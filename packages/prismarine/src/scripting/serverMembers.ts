@@ -19,6 +19,7 @@ import type {
     ScriptPermissionMembers,
     ScriptPlayerIdentity,
     ScriptPlayerMembers,
+    ScriptPlayerStoreMembers,
     ScriptServerListMembers
 } from '@jsprismarine/script-host/host/jsprismarineMembers';
 import type { JsprismarineBossBarColor } from '@jsprismarine/script-host/host/jsprismarineServer';
@@ -27,8 +28,9 @@ import { qualifiedSubject, splitQualified } from '../command/qualifiedSubject';
 import type { AccountLinks } from '../identity/AccountLinks';
 import { parseSubject, sameSubject } from '../identity/Subject';
 import type { CachedUser, UserCache } from '../identity/UserCache';
-import { accountLinksToken, userCacheToken } from '../modules/tokens';
-import { isJavaLogin } from '../playerIdentity';
+import { accountLinksToken, playerStoreToken, userCacheToken } from '../modules/tokens';
+import { isJavaLogin, playerKeyOf } from '../playerIdentity';
+import type { PlayerStore } from '../playerStore/PlayerStore';
 import { BossBar } from '../player/BossBar';
 import type PlayerSession from '../player/PlayerSession';
 import type { PermissionManager } from '../permission/PermissionManager';
@@ -411,6 +413,31 @@ export const scriptPlayerMembers = (
 };
 
 /**
+ * `playerStore` of `@jsprismarine/server` over the server's player store. A player's entries are
+ * filed under the key their saved record is (`playerKeyOf`), from the identity their login
+ * resolved to, so a linked account reads and writes the entries of the account it plays as.
+ * @param sessionOf - The session of a player, by the entity id the scripts know them by.
+ * @param store - The player store.
+ */
+export const scriptPlayerStoreMembers = (
+    sessionOf: (player: string) => PlayerSession | undefined,
+    store: () => Pick<PlayerStore, 'get' | 'set' | 'delete' | 'keys'>
+): ScriptPlayerStoreMembers => {
+    /** The record key of an online player. @throws PlayerNotFound for one who left. */
+    const keyOf = (player: string): string => {
+        const session = sessionOf(player);
+        if (session === undefined) throw new PrismarineServerErrors.PlayerNotFound({ username: player });
+        return playerKeyOf(session.identity);
+    };
+    return {
+        get: (pack, player, key) => store().get(pack, keyOf(player), key),
+        set: (pack, player, key, json) => store().set(pack, keyOf(player), key, json),
+        delete: (pack, player, key) => store().delete(pack, keyOf(player), key),
+        keys: (pack, player) => store().keys(pack, keyOf(player))
+    };
+};
+
+/**
  * The members of `@jsprismarine/server` that reach a running server.
  * @param server - The server whose ticker, sessions and transports they read.
  * @param level - The level the runtime's packs run in.
@@ -432,6 +459,7 @@ export const scriptServerMembers = (server: Server, level: Level): JsprismarineS
             () => server.getKernel().get(userCacheToken),
             () => server.getKernel().get(accountLinksToken)
         ),
+        playerStore: scriptPlayerStoreMembers(sessionOf, () => server.getKernel().get(playerStoreToken)),
         serverList: scriptServerListMembers(server.getServerStatus()),
         // Getters, since a script reads one property at a time and the heap's figures cost more to read.
         performance: () => ({
