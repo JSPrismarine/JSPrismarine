@@ -29,14 +29,21 @@ const ignoresPermissions = process.getuid?.() === 0;
 /** A behavior pack's files: a manifest at `version`, an `addon.json` and a script. */
 const packFiles = (
     version: string,
-    options: { readonly minServer?: string; readonly extra?: Record<string, string>; readonly script?: string } = {}
+    options: {
+        readonly minServer?: string;
+        readonly extra?: Record<string, string>;
+        readonly script?: string;
+        /** The addons its `addon.json` says it needs. */
+        readonly dependencies?: Record<string, string>;
+    } = {}
 ): Map<string, Uint8Array> => {
     const [major, minor, patch] = version.split('.').map(Number);
     const files: Record<string, string> = {
         'addon.json': JSON.stringify({
             description: 'Does a thing.',
             minServer: options.minServer ?? '0.1.0',
-            license: 'MIT'
+            license: 'MIT',
+            ...(options.dependencies === undefined ? {} : { dependencies: options.dependencies })
         }),
         'manifest.json': JSON.stringify({
             format_version: 2,
@@ -1436,5 +1443,465 @@ describe('AddonManager', () => {
         ).rejects.toThrow();
 
         expect(await readFile(path.join(target, 'manifest.json'), 'utf8')).toBe('{}');
+    });
+
+    describe('dependencies', () => {
+        /** Publishes addons on JSPrismarine's source, each a pack that needs the addons `needs` names. */
+        const publishAll = (
+            addons: readonly { name: string; version: string; needs?: Record<string, string> }[],
+            source = DEFAULT_ADDON_SOURCE
+        ) =>
+            github.publish(
+                source,
+                addons.map(({ name, version, needs }) => ({
+                    name,
+                    version,
+                    bytes: pack(version, needs === undefined ? {} : { dependencies: needs })
+                }))
+            );
+        const lockOf = async (): Promise<Record<string, unknown>> => {
+            const lock = await readJson(ADDONS_LOCK_FILE);
+            assert(isRecord(lock) && isRecord(lock.addons), 'the lock has addons');
+            return lock.addons;
+        };
+
+        it('installs the addons an addon needs, locks them without asking for them, and loads them', async () => {
+            publishAll([
+                { name: 'placeholders', version: '1.0.0' },
+                { name: 'placeholders', version: '1.2.0' },
+                { name: 'tab-list', version: '1.0.0', needs: { placeholders: '~1.0.0' } }
+            ]);
+            const addons = manager();
+
+            await addons.install('tab-list');
+
+            expect(await installedVersion('placeholders')).toBe('1.0.0');
+            expect(await readJson(ADDONS_FILE)).toEqual({
+                addons: { 'tab-list': { source: DEFAULT_ADDON_SOURCE, version: '^1.0.0' } }
+            });
+            const locks = await lockOf();
+            expect(locks['tab-list']).toMatchObject({ dependencies: { placeholders: '~1.0.0' } });
+            expect(locks.placeholders).toMatchObject({ source: DEFAULT_ADDON_SOURCE, version: '1.0.0' });
+            expect(addons.loadedAddons().map(({ name }) => name)).toEqual(['placeholders', 'tab-list']);
+            expect(reloads).toBe(1);
+            expect(logged).toContain('tab-list needs placeholders ~1.0.0');
+            expect((await addons.list()).find(({ key }) => key === 'placeholders')?.neededBy).toEqual(['tab-list']);
+        });
+
+        it('uses an installed addon of the same source and name, under whatever name it has', async () => {
+            publishAll([
+                { name: 'placeholders', version: '1.0.0' },
+                { name: 'tab-list', version: '1.0.0', needs: { placeholders: '^1.0.0' } }
+            ]);
+            const addons = manager();
+            await addons.install('placeholders', 'ph');
+
+            await addons.install('tab-list');
+
+            expect(Object.keys(await lockOf()).sort()).toEqual(['ph', 'tab-list']);
+            expect(await exists('addons', 'placeholders')).toBe(false);
+            await expect(addons.remove('ph')).rejects.toBeInstanceOf(PrismarineAddonErrors.AddonDependencyInUse);
+        });
+
+        it('refuses a dependency whose name another addon has, and writes nothing', async () => {
+            publishAll([{ name: 'tab-list', version: '1.0.0', needs: { placeholders: '^1.0.0' } }]);
+            publishAll([{ name: 'placeholders', version: '1.0.0' }], 'someone/their-addons');
+            const addons = manager();
+            await addons.install('someone/their-addons/placeholders');
+
+            await expect(addons.install('tab-list')).rejects.toBeInstanceOf(
+                PrismarineAddonErrors.AddonDependencyKeyTaken
+            );
+
+            expect(Object.keys(await lockOf())).toEqual(['placeholders']);
+            expect(await exists('addons', 'tab-list')).toBe(false);
+        });
+
+        it('installs a chain of dependencies, shares one, and removes one once nothing needs it', async () => {
+            publishAll([
+                { name: 'a', version: '1.0.0', needs: { b: '^1.0.0' } },
+                { name: 'b', version: '1.0.0', needs: { c: '^1.0.0' } },
+                { name: 'c', version: '1.0.0' },
+                { name: 'd', version: '1.0.0', needs: { c: '^1.0.0' } }
+            ]);
+            const addons = manager();
+            await addons.install('a');
+            await addons.install('d');
+            expect(Object.keys(await lockOf()).sort()).toEqual(['a', 'b', 'c', 'd']);
+
+            await addons.remove('a');
+
+            expect(Object.keys(await lockOf()).sort()).toEqual(['c', 'd']);
+            expect(await exists('addons', 'b')).toBe(false);
+            expect(await exists('addons', 'c')).toBe(true);
+            expect(logged).toContain('Removed b, which no installed addon needs any more');
+        });
+
+        it('refuses dependencies that loop back, and writes nothing', async () => {
+            publishAll([
+                { name: 'a', version: '1.0.0', needs: { b: '^1.0.0' } },
+                { name: 'b', version: '1.0.0', needs: { a: '^1.0.0' } }
+            ]);
+
+            const install = manager().install('a');
+
+            await expect(install).rejects.toBeInstanceOf(PrismarineAddonErrors.AddonDependencyCycle);
+            await expect(install).rejects.toThrow('a needs b, b needs a');
+            expect(await exists(ADDONS_FILE)).toBe(false);
+            expect(await exists('addons', 'a')).toBe(false);
+            expect(await exists('addons', 'b')).toBe(false);
+        });
+
+        it('refuses ranges no version of a dependency falls in, and names who asks for each', async () => {
+            publishAll([
+                { name: 'a', version: '1.0.0', needs: { b: '^1.0.0', c: '^1.0.0' } },
+                { name: 'b', version: '1.0.0' },
+                { name: 'b', version: '2.0.0' },
+                { name: 'c', version: '1.0.0', needs: { b: '^2.0.0' } }
+            ]);
+
+            const install = manager().install('a');
+
+            await expect(install).rejects.toBeInstanceOf(PrismarineAddonErrors.AddonDependencyConflict);
+            await expect(install).rejects.toThrow('a needs ^1.0.0, c needs ^2.0.0');
+            expect(await exists(ADDONS_FILE)).toBe(false);
+        });
+
+        it('refuses an addon that needs another version of an installed one than it has', async () => {
+            publishAll([
+                { name: 'a', version: '1.0.0', needs: { b: '^1.1.0' } },
+                { name: 'b', version: '1.0.0' },
+                { name: 'b', version: '1.1.0' }
+            ]);
+            const addons = manager();
+            await addons.install('b@~1.0.0');
+
+            await expect(addons.install('a')).rejects.toBeInstanceOf(PrismarineAddonErrors.AddonDependencyOutOfRange);
+
+            expect(Object.keys(await lockOf())).toEqual(['b']);
+            expect(await installedVersion('b')).toBe('1.0.0');
+        });
+
+        it('refuses to remove an addon whose pack another installed addon’s manifest names', async () => {
+            const base = '8c2b3c4e-0d1a-4c8e-9f00-000000000030';
+            await writeFile(path.join(directory, 'base.mcpack'), dependentPack(base, []));
+            await writeFile(
+                path.join(directory, 'extension.mcpack'),
+                dependentPack('8c2b3c4e-0d1a-4c8e-9f00-000000000031', [base])
+            );
+            const addons = manager();
+            await addons.install('./base.mcpack');
+            await addons.install('./extension.mcpack');
+
+            const remove = addons.remove('base');
+
+            await expect(remove).rejects.toBeInstanceOf(PrismarineAddonErrors.AddonDependencyInUse);
+            await expect(remove).rejects.toThrow('extension');
+            await addons.remove('extension');
+            await addons.remove('base');
+        });
+
+        it('adds an addon that was only a dependency to addons.json, and keeps it after its dependent goes', async () => {
+            publishAll([
+                { name: 'placeholders', version: '1.0.0' },
+                { name: 'tab-list', version: '1.0.0', needs: { placeholders: '^1.0.0' } }
+            ]);
+            const addons = manager();
+            await addons.install('tab-list');
+            const downloads = github.requested.length;
+
+            await addons.install('placeholders');
+            await addons.remove('tab-list');
+
+            expect(github.requested.length).toBe(downloads);
+            expect(await readJson(ADDONS_FILE)).toEqual({
+                addons: { placeholders: { source: DEFAULT_ADDON_SOURCE, version: '^1.0.0' } }
+            });
+            expect(await installedVersion('placeholders')).toBe('1.0.0');
+        });
+
+        it('moves a dependency on update for a new range, and installs one a new version adds', async () => {
+            const first = [
+                { name: 'a', version: '1.0.0', needs: { b: '^1.0.0' } },
+                { name: 'b', version: '1.0.0' },
+                { name: 'b', version: '2.0.0' },
+                { name: 'c', version: '1.0.0' }
+            ];
+            publishAll(first);
+            const addons = manager();
+            await addons.install('a');
+            expect(await installedVersion('b')).toBe('1.0.0');
+            publishAll([...first, { name: 'a', version: '1.1.0', needs: { b: '^2.0.0', c: '^1.0.0' } }]);
+
+            expect(await addons.update()).toEqual(['a', 'b', 'c']);
+
+            expect(await installedVersion('a')).toBe('1.1.0');
+            expect(await installedVersion('b')).toBe('2.0.0');
+            expect(await installedVersion('c')).toBe('1.0.0');
+            expect(Object.keys(await lockOf()).sort()).toEqual(['a', 'b', 'c']);
+        });
+
+        it('installs the dependencies of an entry added by hand, restores a missing one, and removes them with it', async () => {
+            publishAll([
+                { name: 'placeholders', version: '1.0.0' },
+                { name: 'tab-list', version: '1.0.0', needs: { placeholders: '^1.0.0' } }
+            ]);
+            const addons = manager();
+            await writeFile(
+                path.join(directory, ADDONS_FILE),
+                JSON.stringify({ addons: { 'tab-list': { source: DEFAULT_ADDON_SOURCE, version: '^1.0.0' } } })
+            );
+
+            expect(await addons.sync()).toEqual([]);
+            expect(await installedVersion('placeholders')).toBe('1.0.0');
+
+            await rm(path.join(directory, 'addons', 'placeholders'), { recursive: true });
+            expect(await addons.sync()).toEqual([]);
+            expect(await installedVersion('placeholders')).toBe('1.0.0');
+
+            await writeFile(path.join(directory, ADDONS_FILE), JSON.stringify({ addons: {} }));
+            expect(await addons.sync()).toEqual([]);
+            expect(await lockOf()).toEqual({});
+            expect(await exists('addons', 'placeholders')).toBe(false);
+        });
+
+        it('refuses an install whose alias would take an installed addon’s dependency out of its range', async () => {
+            publishAll([
+                { name: 'b', version: '1.0.0' },
+                { name: 'b', version: '2.0.0' },
+                { name: 'c', version: '1.0.0', needs: { b: '^1.0.0' } }
+            ]);
+            const addons = manager();
+            await addons.install('b@1.0.0', 'z');
+            await addons.install('c');
+
+            await expect(addons.install('b@2.0.0', 'a')).rejects.toBeInstanceOf(
+                PrismarineAddonErrors.AddonDependencyConflict
+            );
+
+            expect(Object.keys(await lockOf()).sort()).toEqual(['c', 'z']);
+            expect(await addons.sync()).toEqual([]);
+            expect(await installedVersion('z')).toBe('1.0.0');
+        });
+
+        it('installs a dependency beside a key whose request names it while its lock is another addon', async () => {
+            publishAll([
+                { name: 'b', version: '1.0.0' },
+                { name: 'a', version: '1.0.0', needs: { b: '^1.0.0' } }
+            ]);
+            publishAll([{ name: 'b', version: '1.0.0' }], 'someone/their-addons');
+            const addons = manager();
+            await addons.install('someone/their-addons/b', 'ph');
+            await writeFile(
+                path.join(directory, ADDONS_FILE),
+                JSON.stringify({ addons: { ph: { source: DEFAULT_ADDON_SOURCE, name: 'b', version: '^1.0.0' } } })
+            );
+
+            await addons.install('a');
+
+            const locks = await lockOf();
+            expect(Object.keys(locks).sort()).toEqual(['a', 'b', 'ph']);
+            expect(locks.b).toMatchObject({ source: DEFAULT_ADDON_SOURCE, name: 'b' });
+        });
+
+        it('restores a dependency’s missing folder when it is installed by name', async () => {
+            publishAll([
+                { name: 'placeholders', version: '1.0.0' },
+                { name: 'tab-list', version: '1.0.0', needs: { placeholders: '^1.0.0' } }
+            ]);
+            const addons = manager();
+            await addons.install('tab-list');
+            await rm(path.join(directory, 'addons', 'placeholders'), { recursive: true });
+
+            await addons.install('placeholders');
+
+            expect(await installedVersion('placeholders')).toBe('1.0.0');
+            expect(addons.loadedAddons().map(({ name }) => name)).toEqual(['placeholders', 'tab-list']);
+        });
+
+        it.skipIf(ignoresPermissions)('places an archive’s dependencies before it imports its worlds', async () => {
+            publishAll([{ name: 'b', version: '1.0.0' }]);
+            await writeFile(
+                path.join(directory, 'maps.mcaddon'),
+                writeZip(
+                    new Map([
+                        ['behavior.mcpack', pack('1.0.0', { dependencies: { b: '^1.0.0' } })],
+                        ['world.mcworld', writeZip(new Map([['level.dat', new Uint8Array([1])]]))]
+                    ])
+                )
+            );
+            const imported: string[] = [];
+            const addons = new AddonManager({
+                directory,
+                serverVersion: '0.22.0',
+                fetch: github.fetcher,
+                log: { info: () => undefined, warn: () => undefined, error: () => undefined },
+                // Nothing else can install once a world is in: whatever installs after it fails.
+                importWorld: async ({ member }) => {
+                    imported.push(member);
+                    await chmod(path.join(directory, 'addons'), 0o555);
+                    return { id: '00000000-0000-4000-8000-000000000001', name: member };
+                }
+            });
+
+            try {
+                await addons.install('./maps.mcaddon');
+            } finally {
+                await chmod(path.join(directory, 'addons'), 0o755);
+            }
+
+            expect(imported).toEqual(['world.mcworld']);
+            expect(await lockOf()).toMatchObject({ maps: { worlds: [{ member: 'world.mcworld' }] } });
+        });
+
+        it('resolves what an update needs before it replaces the addon, and fails again on a retry', async () => {
+            const first = [
+                { name: 'a', version: '1.0.0', needs: { b: '^1.0.0' } },
+                { name: 'b', version: '1.0.0' }
+            ];
+            publishAll(first);
+            const addons = manager();
+            await addons.install('a');
+            publishAll([...first, { name: 'a', version: '1.1.0', needs: { b: '^2.0.0' } }]);
+
+            await expect(addons.update('a')).rejects.toBeInstanceOf(PrismarineAddonErrors.AddonDependencyConflict);
+            await expect(addons.update('a')).rejects.toBeInstanceOf(PrismarineAddonErrors.AddonDependencyConflict);
+
+            expect(await installedVersion('a')).toBe('1.0.0');
+            expect(await lockOf()).toMatchObject({ a: { version: '1.0.0' } });
+        });
+
+        it.skipIf(ignoresPermissions)('records each dependency an update pruned before one failed', async () => {
+            publishAll([
+                { name: 'a', version: '1.0.0' },
+                { name: 'b', version: '1.0.0' },
+                { name: 'x', version: '1.0.0', needs: { a: '^1.0.0', b: '^1.0.0' } }
+            ]);
+            const addons = manager();
+            await addons.install('x');
+            await writeFile(path.join(directory, ADDONS_FILE), JSON.stringify({ addons: {} }));
+            reloads = 0;
+            await chmod(path.join(directory, 'addons', 'b', 'scripts'), 0o555);
+
+            try {
+                await expect(addons.update()).rejects.toThrow();
+            } finally {
+                await chmod(path.join(directory, 'addons', 'b', 'scripts'), 0o755);
+            }
+
+            expect(Object.keys(await lockOf())).not.toContain('a');
+            expect(reloads).toBe(1);
+        });
+
+        it.skipIf(ignoresPermissions)('unloads a removed addon though a dependency could not be pruned', async () => {
+            publishAll([
+                { name: 'a', version: '1.0.0', needs: { b: '^1.0.0' } },
+                { name: 'b', version: '1.0.0' }
+            ]);
+            const addons = manager();
+            await addons.install('a');
+            reloads = 0;
+            await chmod(path.join(directory, 'addons', 'b', 'scripts'), 0o555);
+
+            try {
+                await expect(addons.remove('a')).rejects.toThrow();
+            } finally {
+                await chmod(path.join(directory, 'addons', 'b', 'scripts'), 0o755);
+            }
+
+            expect(reloads).toBe(1);
+            expect(addons.loadedAddons().map(({ name }) => name)).not.toContain('a');
+            expect(Object.keys(await lockOf())).toEqual(['b']);
+        });
+
+        it('leaves out an addon whose dependency could not be restored', async () => {
+            const [, b] = publishAll([
+                { name: 'a', version: '1.0.0', needs: { b: '^1.0.0' } },
+                { name: 'b', version: '1.0.0' }
+            ]);
+            await manager().install('a');
+            await rm(path.join(directory, 'addons', 'b'), { recursive: true });
+            github.replace(b!.url, pack('9.9.9'));
+            const restarted = manager();
+
+            expect([...(await restarted.sync({ reload: false }))].sort()).toEqual(['a', 'b']);
+
+            expect(restarted.packDirectories()).toEqual([]);
+        });
+
+        it('fails only the addons in a dependency loop that addons.json asks for by hand', async () => {
+            publishAll([
+                { name: 'a', version: '1.0.0', needs: { b: '^1.0.0' } },
+                { name: 'b', version: '1.0.0', needs: { a: '^1.0.0' } },
+                { name: 'c', version: '1.0.0' }
+            ]);
+            const request = { source: DEFAULT_ADDON_SOURCE, version: '^1.0.0' };
+            await writeFile(
+                path.join(directory, ADDONS_FILE),
+                JSON.stringify({ addons: { a: request, b: request, c: request } })
+            );
+            const addons = manager();
+
+            expect([...(await addons.sync({ reload: false }))].sort()).toEqual(['a', 'b']);
+
+            expect(addons.packDirectories()).toEqual([path.join(directory, 'addons', 'c')]);
+        });
+
+        it('keeps a dependency whose pack another installed addon’s manifest names when its dependent goes', async () => {
+            const base = '8c2b3c4e-0d1a-4c8e-9f00-000000000040';
+            github.publish(DEFAULT_ADDON_SOURCE, [
+                { name: 'a', version: '1.0.0', bytes: pack('1.0.0', { dependencies: { b: '^1.0.0' } }) },
+                { name: 'b', version: '1.0.0', bytes: dependentPack(base, []) }
+            ]);
+            await writeFile(
+                path.join(directory, 'extension.mcpack'),
+                dependentPack('8c2b3c4e-0d1a-4c8e-9f00-000000000041', [base])
+            );
+            const addons = manager();
+            await addons.install('a');
+            await addons.install('./extension.mcpack');
+
+            await addons.remove('a');
+            expect(await addons.sync()).toEqual([]);
+
+            expect(Object.keys(await lockOf()).sort()).toEqual(['b', 'extension']);
+            expect(await exists('addons', 'b')).toBe(true);
+            expect((await addons.list()).find(({ key }) => key === 'b')?.neededBy).toEqual(['extension']);
+        });
+
+        it('refuses an archive whose behavior packs ask for one addon in different ranges', async () => {
+            publishAll([{ name: 'b', version: '1.0.0' }]);
+            const second = packFiles('1.0.0', { dependencies: { b: '^1.0.0' } });
+            const manifest = JSON.parse(new TextDecoder().decode(second.get('manifest.json')));
+            manifest.header.uuid = '8c2b3c4e-0d1a-4c8e-9f00-000000000050';
+            manifest.modules[0].uuid = '8c2b3c4e-0d1a-4c8e-9f00-000000000051';
+            second.set('manifest.json', encoder.encode(JSON.stringify(manifest)));
+            await writeFile(
+                path.join(directory, 'twin.mcaddon'),
+                writeZip(
+                    new Map([
+                        ['first.mcpack', pack('1.0.0', { dependencies: { b: '~1.0.0' } })],
+                        ['second.mcpack', writeZip(second)]
+                    ])
+                )
+            );
+
+            const install = manager().install('./twin.mcaddon');
+
+            await expect(install).rejects.toBeInstanceOf(PrismarineAddonErrors.AddonDependencyRangesDiffer);
+            await expect(install).rejects.toThrow('b');
+        });
+
+        it('lists no dependent that a sync is about to remove', async () => {
+            publishAll([
+                { name: 'placeholders', version: '1.0.0' },
+                { name: 'tab-list', version: '1.0.0', needs: { placeholders: '^1.0.0' } }
+            ]);
+            const addons = manager();
+            await addons.install('tab-list');
+            await writeFile(path.join(directory, ADDONS_FILE), JSON.stringify({ addons: {} }));
+
+            expect((await addons.list()).find(({ key }) => key === 'placeholders')?.neededBy).toEqual([]);
+        });
     });
 });

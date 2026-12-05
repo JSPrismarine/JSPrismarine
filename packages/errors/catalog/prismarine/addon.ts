@@ -120,5 +120,49 @@ export const PrismarineAddonErrors = defineErrors('prismarine/addon', {
      */
     AddonSourceInsideTarget: {
         message: 'cannot install {key} from {path}: it is inside addons/{key}, which the install replaces'
-    }
+    },
+    /**
+     * The `dependencies` of the addons' `addon.json` files lead back to where they started: an addon
+     * needs itself, directly or through the addons it needs. The installer installs none of them.
+     * Ask the authors of the addons the message names to break the loop.
+     */
+    AddonDependencyCycle: { message: 'addon dependencies loop back: {cycle}' },
+    /**
+     * No version of an addon falls in every range asked of it: its own range in `addons.json`, and
+     * the range each addon that needs it declares. The message lists each range and who asks for it.
+     * Install a version of the addon that asks for the other range with `@<range>`, or change the
+     * range in `addons.json`.
+     */
+    AddonDependencyConflict: { message: '{source} has no version of {name} in every range asked of it: {needs}' },
+    /**
+     * An addon needs a version of an installed addon outside the version installed, and an install
+     * never moves an addon that is already installed. Run `addon update <name>` for the installed
+     * addon, or change its range in `addons.json` and run `addon sync`, then install again.
+     */
+    AddonDependencyOutOfRange: {
+        message: '{dependent} needs {key} {range}, and {key} {version} is installed; run addon update {key} first'
+    },
+    /**
+     * An addon needs another addon, whose name is the local name of an installed addon from another
+     * source, URL or path. Install the needed addon under another local name first, with
+     * `addon install <owner>/<repo>/<name> as <another name>`: the installer finds an installed
+     * dependency by its source and name, under any local name.
+     */
+    AddonDependencyKeyTaken: {
+        message:
+            '{dependent} needs {dependency}, and another addon is installed as {key}; install {dependency} as <another name> first'
+    },
+    /**
+     * Two behavior packs of one archive list the same addon in their `addon.json` with different
+     * ranges, and a lock records one range for each addon an addon needs. Ask the addon's author to
+     * give the packs the same range.
+     */
+    AddonDependencyRangesDiffer: {
+        message: "{key}'s packs ask for {dependency} in different ranges: {ranges}; they have to ask for the same one"
+    },
+    /**
+     * Another installed addon needs this one: its `addon.json` lists it, or its manifest names a
+     * pack that only this addon holds. Remove the addons the message names first.
+     */
+    AddonDependencyInUse: { message: 'cannot remove {key} while installed addons need it: {dependents}' }
 });

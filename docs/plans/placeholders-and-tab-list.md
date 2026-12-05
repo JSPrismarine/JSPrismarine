@@ -39,9 +39,11 @@ Out of scope for now:
   syntax leaves room for them.
 - Hiding players, ordering the list, or a header and footer. Bedrock's list shows a name, a skin
   and a platform, and the server controls only the name.
-- Dependencies between addons in the installer. The tab list README says to install
-  `standard-placeholders` first, and the addon warns on the console when the `player` namespace is
-  missing.
+- Declaring the tab list's dependency on `standard-placeholders`. The installer resolves the
+  `dependencies` an addon's `addon.json` lists ([addon dependencies](addon-dependencies.md)), but a
+  server that predates the key refuses the file, so `tab-list` names it once a published release
+  reads it. Until then its README says to install `standard-placeholders` first, and the addon
+  warns on the console when the `player` namespace is missing.
 
 ## What we know
 

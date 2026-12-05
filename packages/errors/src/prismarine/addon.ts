@@ -668,6 +668,278 @@ class AddonSourceInsideTarget extends JSPrismarineError {
     }
 }
 
+/**
+ * The `dependencies` of the addons' `addon.json` files lead back to where they started: an addon
+ * needs itself, directly or through the addons it needs. The installer installs none of them.
+ * Ask the authors of the addons the message names to break the loop.
+ */
+class AddonDependencyCycle extends JSPrismarineError {
+    public static get code(): 'PRISMARINE_ADDON_DEPENDENCY_CYCLE' {
+        return 'PRISMARINE_ADDON_DEPENDENCY_CYCLE';
+    }
+    public static get domain(): 'prismarine' {
+        return 'prismarine';
+    }
+    public static get module(): 'addon' {
+        return 'addon';
+    }
+    public static get template(): 'addon dependencies loop back: {cycle}' {
+        return 'addon dependencies loop back: {cycle}';
+    }
+    public static get docs(): 'https://jsprismarine.dev/errors/prismarine/addon#prismarine-addon-dependency-cycle' {
+        return 'https://jsprismarine.dev/errors/prismarine/addon#prismarine-addon-dependency-cycle';
+    }
+
+    public override readonly code = 'PRISMARINE_ADDON_DEPENDENCY_CYCLE';
+    public override readonly docs =
+        'https://jsprismarine.dev/errors/prismarine/addon#prismarine-addon-dependency-cycle';
+    readonly #params: { readonly cycle: unknown } & Readonly<Record<string, unknown>>;
+
+    public constructor(params: { readonly cycle: unknown }, options?: ErrorOptions) {
+        super(`addon dependencies loop back: ${String(params?.cycle)}`, options);
+        this.#params = params ?? { cycle: undefined };
+    }
+
+    /** The placeholder values the message was built from. */
+    public override get params() {
+        return this.#params;
+    }
+}
+
+/**
+ * No version of an addon falls in every range asked of it: its own range in `addons.json`, and
+ * the range each addon that needs it declares. The message lists each range and who asks for it.
+ * Install a version of the addon that asks for the other range with `@<range>`, or change the
+ * range in `addons.json`.
+ */
+class AddonDependencyConflict extends JSPrismarineError {
+    public static get code(): 'PRISMARINE_ADDON_DEPENDENCY_CONFLICT' {
+        return 'PRISMARINE_ADDON_DEPENDENCY_CONFLICT';
+    }
+    public static get domain(): 'prismarine' {
+        return 'prismarine';
+    }
+    public static get module(): 'addon' {
+        return 'addon';
+    }
+    public static get template(): '{source} has no version of {name} in every range asked of it: {needs}' {
+        return '{source} has no version of {name} in every range asked of it: {needs}';
+    }
+    public static get docs(): 'https://jsprismarine.dev/errors/prismarine/addon#prismarine-addon-dependency-conflict' {
+        return 'https://jsprismarine.dev/errors/prismarine/addon#prismarine-addon-dependency-conflict';
+    }
+
+    public override readonly code = 'PRISMARINE_ADDON_DEPENDENCY_CONFLICT';
+    public override readonly docs =
+        'https://jsprismarine.dev/errors/prismarine/addon#prismarine-addon-dependency-conflict';
+    readonly #params: { readonly source: unknown; readonly name: unknown; readonly needs: unknown } & Readonly<
+        Record<string, unknown>
+    >;
+
+    public constructor(
+        params: { readonly source: unknown; readonly name: unknown; readonly needs: unknown },
+        options?: ErrorOptions
+    ) {
+        super(
+            `${String(params?.source)} has no version of ${String(params?.name)} in every range asked of it: ${String(params?.needs)}`,
+            options
+        );
+        this.#params = params ?? { source: undefined, name: undefined, needs: undefined };
+    }
+
+    /** The placeholder values the message was built from. */
+    public override get params() {
+        return this.#params;
+    }
+}
+
+/**
+ * An addon needs a version of an installed addon outside the version installed, and an install
+ * never moves an addon that is already installed. Run `addon update <name>` for the installed
+ * addon, or change its range in `addons.json` and run `addon sync`, then install again.
+ */
+class AddonDependencyOutOfRange extends JSPrismarineError {
+    public static get code(): 'PRISMARINE_ADDON_DEPENDENCY_OUT_OF_RANGE' {
+        return 'PRISMARINE_ADDON_DEPENDENCY_OUT_OF_RANGE';
+    }
+    public static get domain(): 'prismarine' {
+        return 'prismarine';
+    }
+    public static get module(): 'addon' {
+        return 'addon';
+    }
+    public static get template(): '{dependent} needs {key} {range}, and {key} {version} is installed; run addon update {key} first' {
+        return '{dependent} needs {key} {range}, and {key} {version} is installed; run addon update {key} first';
+    }
+    public static get docs(): 'https://jsprismarine.dev/errors/prismarine/addon#prismarine-addon-dependency-out-of-range' {
+        return 'https://jsprismarine.dev/errors/prismarine/addon#prismarine-addon-dependency-out-of-range';
+    }
+
+    public override readonly code = 'PRISMARINE_ADDON_DEPENDENCY_OUT_OF_RANGE';
+    public override readonly docs =
+        'https://jsprismarine.dev/errors/prismarine/addon#prismarine-addon-dependency-out-of-range';
+    readonly #params: {
+        readonly dependent: unknown;
+        readonly key: unknown;
+        readonly range: unknown;
+        readonly version: unknown;
+    } & Readonly<Record<string, unknown>>;
+
+    public constructor(
+        params: {
+            readonly dependent: unknown;
+            readonly key: unknown;
+            readonly range: unknown;
+            readonly version: unknown;
+        },
+        options?: ErrorOptions
+    ) {
+        super(
+            `${String(params?.dependent)} needs ${String(params?.key)} ${String(params?.range)}, and ${String(params?.key)} ${String(params?.version)} is installed; run addon update ${String(params?.key)} first`,
+            options
+        );
+        this.#params = params ?? { dependent: undefined, key: undefined, range: undefined, version: undefined };
+    }
+
+    /** The placeholder values the message was built from. */
+    public override get params() {
+        return this.#params;
+    }
+}
+
+/**
+ * An addon needs another addon, whose name is the local name of an installed addon from another
+ * source, URL or path. Install the needed addon under another local name first, with
+ * `addon install <owner>/<repo>/<name> as <another name>`: the installer finds an installed
+ * dependency by its source and name, under any local name.
+ */
+class AddonDependencyKeyTaken extends JSPrismarineError {
+    public static get code(): 'PRISMARINE_ADDON_DEPENDENCY_KEY_TAKEN' {
+        return 'PRISMARINE_ADDON_DEPENDENCY_KEY_TAKEN';
+    }
+    public static get domain(): 'prismarine' {
+        return 'prismarine';
+    }
+    public static get module(): 'addon' {
+        return 'addon';
+    }
+    public static get template(): '{dependent} needs {dependency}, and another addon is installed as {key}; install {dependency} as <another name> first' {
+        return '{dependent} needs {dependency}, and another addon is installed as {key}; install {dependency} as <another name> first';
+    }
+    public static get docs(): 'https://jsprismarine.dev/errors/prismarine/addon#prismarine-addon-dependency-key-taken' {
+        return 'https://jsprismarine.dev/errors/prismarine/addon#prismarine-addon-dependency-key-taken';
+    }
+
+    public override readonly code = 'PRISMARINE_ADDON_DEPENDENCY_KEY_TAKEN';
+    public override readonly docs =
+        'https://jsprismarine.dev/errors/prismarine/addon#prismarine-addon-dependency-key-taken';
+    readonly #params: { readonly dependent: unknown; readonly dependency: unknown; readonly key: unknown } & Readonly<
+        Record<string, unknown>
+    >;
+
+    public constructor(
+        params: { readonly dependent: unknown; readonly dependency: unknown; readonly key: unknown },
+        options?: ErrorOptions
+    ) {
+        super(
+            `${String(params?.dependent)} needs ${String(params?.dependency)}, and another addon is installed as ${String(params?.key)}; install ${String(params?.dependency)} as <another name> first`,
+            options
+        );
+        this.#params = params ?? { dependent: undefined, dependency: undefined, key: undefined };
+    }
+
+    /** The placeholder values the message was built from. */
+    public override get params() {
+        return this.#params;
+    }
+}
+
+/**
+ * Two behavior packs of one archive list the same addon in their `addon.json` with different
+ * ranges, and a lock records one range for each addon an addon needs. Ask the addon's author to
+ * give the packs the same range.
+ */
+class AddonDependencyRangesDiffer extends JSPrismarineError {
+    public static get code(): 'PRISMARINE_ADDON_DEPENDENCY_RANGES_DIFFER' {
+        return 'PRISMARINE_ADDON_DEPENDENCY_RANGES_DIFFER';
+    }
+    public static get domain(): 'prismarine' {
+        return 'prismarine';
+    }
+    public static get module(): 'addon' {
+        return 'addon';
+    }
+    public static get template(): "{key}'s packs ask for {dependency} in different ranges: {ranges}; they have to ask for the same one" {
+        return "{key}'s packs ask for {dependency} in different ranges: {ranges}; they have to ask for the same one";
+    }
+    public static get docs(): 'https://jsprismarine.dev/errors/prismarine/addon#prismarine-addon-dependency-ranges-differ' {
+        return 'https://jsprismarine.dev/errors/prismarine/addon#prismarine-addon-dependency-ranges-differ';
+    }
+
+    public override readonly code = 'PRISMARINE_ADDON_DEPENDENCY_RANGES_DIFFER';
+    public override readonly docs =
+        'https://jsprismarine.dev/errors/prismarine/addon#prismarine-addon-dependency-ranges-differ';
+    readonly #params: { readonly key: unknown; readonly dependency: unknown; readonly ranges: unknown } & Readonly<
+        Record<string, unknown>
+    >;
+
+    public constructor(
+        params: { readonly key: unknown; readonly dependency: unknown; readonly ranges: unknown },
+        options?: ErrorOptions
+    ) {
+        super(
+            `${String(params?.key)}'s packs ask for ${String(params?.dependency)} in different ranges: ${String(params?.ranges)}; they have to ask for the same one`,
+            options
+        );
+        this.#params = params ?? { key: undefined, dependency: undefined, ranges: undefined };
+    }
+
+    /** The placeholder values the message was built from. */
+    public override get params() {
+        return this.#params;
+    }
+}
+
+/**
+ * Another installed addon needs this one: its `addon.json` lists it, or its manifest names a
+ * pack that only this addon holds. Remove the addons the message names first.
+ */
+class AddonDependencyInUse extends JSPrismarineError {
+    public static get code(): 'PRISMARINE_ADDON_DEPENDENCY_IN_USE' {
+        return 'PRISMARINE_ADDON_DEPENDENCY_IN_USE';
+    }
+    public static get domain(): 'prismarine' {
+        return 'prismarine';
+    }
+    public static get module(): 'addon' {
+        return 'addon';
+    }
+    public static get template(): 'cannot remove {key} while installed addons need it: {dependents}' {
+        return 'cannot remove {key} while installed addons need it: {dependents}';
+    }
+    public static get docs(): 'https://jsprismarine.dev/errors/prismarine/addon#prismarine-addon-dependency-in-use' {
+        return 'https://jsprismarine.dev/errors/prismarine/addon#prismarine-addon-dependency-in-use';
+    }
+
+    public override readonly code = 'PRISMARINE_ADDON_DEPENDENCY_IN_USE';
+    public override readonly docs =
+        'https://jsprismarine.dev/errors/prismarine/addon#prismarine-addon-dependency-in-use';
+    readonly #params: { readonly key: unknown; readonly dependents: unknown } & Readonly<Record<string, unknown>>;
+
+    public constructor(params: { readonly key: unknown; readonly dependents: unknown }, options?: ErrorOptions) {
+        super(
+            `cannot remove ${String(params?.key)} while installed addons need it: ${String(params?.dependents)}`,
+            options
+        );
+        this.#params = params ?? { key: undefined, dependents: undefined };
+    }
+
+    /** The placeholder values the message was built from. */
+    public override get params() {
+        return this.#params;
+    }
+}
+
 /** The errors the addon installer of `@jsprismarine/prismarine` throws. */
 export const PrismarineAddonErrors = Object.freeze({
     InvalidAddonSpec,
@@ -685,5 +957,11 @@ export const PrismarineAddonErrors = Object.freeze({
     InvalidAddonsFile,
     AddonPathMissing,
     AddonPathNotPack,
-    AddonSourceInsideTarget
+    AddonSourceInsideTarget,
+    AddonDependencyCycle,
+    AddonDependencyConflict,
+    AddonDependencyOutOfRange,
+    AddonDependencyKeyTaken,
+    AddonDependencyRangesDiffer,
+    AddonDependencyInUse
 });

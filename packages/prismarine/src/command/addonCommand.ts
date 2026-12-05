@@ -10,7 +10,7 @@ import { CommandPermissionLevel } from '@jsprismarine/minecraft';
 import type Server from '../Server';
 import type { InstalledAddon } from '../addons/AddonManager';
 import { isPathLock, isSourceLock } from '../addons/addonFiles';
-import type { AddonRequest } from '../addons/addonFiles';
+import type { AddonRequest, LockedAddon } from '../addons/addonFiles';
 import { isConsoleSource } from './consoleSource';
 import { deferCommandWork } from './deferred';
 
@@ -21,15 +21,28 @@ const describeRequest = (key: string, request: AddonRequest): string => {
     return request.path;
 };
 
+/** Where a lock installed from, as `addon list` prints it. */
+const describeLock = (locked: LockedAddon): string => {
+    if (isSourceLock(locked)) return `${locked.source}/${locked.name}`;
+    return isPathLock(locked) ? locked.path : locked.url;
+};
+
+/** What `addon list` adds for a lock whose version its author deprecated, or nothing. */
+const deprecationOf = (locked: LockedAddon): string => {
+    const reason = isSourceLock(locked) ? locked.deprecated : undefined;
+    return reason === undefined ? '' : `, §cdeprecated§r: ${reason}`;
+};
+
 /** One line of `addon list`. */
-const listLine = ({ key, request, locked, packs }: InstalledAddon): string => {
+const listLine = ({ key, request, locked, packs, neededBy }: InstalledAddon): string => {
+    const needs = neededBy.join(', ');
+    if (request === undefined && locked !== undefined && neededBy.length > 0)
+        return `§e${key}§r ${locked.version} from ${describeLock(locked)}, installed for ${needs}${deprecationOf(locked)}`;
     if (request === undefined)
         return `§e${key}§r ${locked?.version ?? ''}, no longer in addons.json; addon sync removes it`;
     const from = describeRequest(key, request);
     if (locked === undefined) return `§e${key}§r from ${from}, not installed yet; addon sync installs it`;
     const linked = isPathLock(locked) && locked.sha256 === undefined ? ', linked to the folder' : '';
-    const reason = isSourceLock(locked) ? locked.deprecated : undefined;
-    const deprecated = reason === undefined ? '' : `, §cdeprecated§r: ${reason}`;
     // A lone behavior pack is what an addon was before archives held more, and needs no list.
     const contents =
         packs.length > 1 || packs.some(({ summary }) => summary.kind !== 'behavior')
@@ -37,7 +50,8 @@ const listLine = ({ key, request, locked, packs }: InstalledAddon): string => {
             : '';
     const worlds = isSourceLock(locked) || locked.worlds === undefined ? 0 : locked.worlds.length;
     const imported = worlds === 0 ? '' : `, imported ${worlds} world${worlds === 1 ? '' : 's'}`;
-    return `§e${key}§r ${locked.version} from ${from}${linked}${contents}${imported}${deprecated}`;
+    const needed = neededBy.length === 0 ? '' : `, needed by ${needs}`;
+    return `§e${key}§r ${locked.version} from ${from}${linked}${contents}${imported}${needed}${deprecationOf(locked)}`;
 };
 
 /**
