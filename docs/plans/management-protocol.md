@@ -78,6 +78,80 @@ the run sees it sent with params that match. A method the server does not answer
 notification it does not send, is recorded in `goldens/behavior-gaps.json` as `deferred`, with
 the issue that tracks it; any other difference is a defect.
 
+## JSPrismarine methods
+
+Planned 2026-12-05. Agents run the demo server's levels and addons over MSMP and SFTP, and the
+console command is the only other way in. These methods give them typed calls with schemas, so
+an agent does not parse console output, and the protocol never gets a method that runs any
+command it is handed.
+
+### Naming
+
+The methods live in the `jsprismarine:` namespace, beside Java's `minecraft:` one, and follow
+Java's shape: a noun lists, and `<noun>/<verb>` changes. A name without a namespace still means
+`minecraft:`, so a client spells these in full.
+
+| Method                          | Parameter                      | Result                                         |
+| ------------------------------- | ------------------------------ | ---------------------------------------------- |
+| `jsprismarine:packs/reload`     | none                           | `reload_result`: the addons that failed to sync |
+| `jsprismarine:addons`           | none                           | every `addon`                                  |
+| `jsprismarine:addons/install`   | `addon`: `addon_install`       | every `addon`, as Java's list methods answer   |
+| `jsprismarine:addons/remove`    | `key`: string                  | every `addon`                                  |
+| `jsprismarine:levels`           | none                           | every `level`, attached first                  |
+| `jsprismarine:levels/create`    | `level`: `new_level`           | the `level`                                    |
+| `jsprismarine:levels/attach`    | `level`: string, name or UUID  | the `level`                                    |
+| `jsprismarine:levels/detach`    | `level`: string                | the `level`, detached                          |
+| `jsprismarine:levels/delete`    | `level`: string                | the `level` as `levels.json` recorded it       |
+| `jsprismarine:logs`             | `count`: integer               | the newest `log_line`s, oldest first           |
+
+The notifications are `jsprismarine:notification/scripts/error`, with a `script_error` (the level
+and the line), and `jsprismarine:notification/levels/attached` and `.../levels/detached`, with
+the `level`. The level ones come from the level events, so a level a script or the console
+attaches is announced too. Addon changes send nothing yet: the addon manager has no event, and a
+notification sent only for changes made over MSMP would miss the console's.
+
+`packs/reload` does what `/reload` does, through the same function: the functions compile again,
+the addons sync, the scripts start over and the permission files are read again.
+
+### Schemas and discovery
+
+`@jsprismarine/management-protocol` holds the extension document, `jsprismarineApi.ts`, in the
+shape of Mojang's: each method's `name`, `description`, `params` and `result`, and the
+components its schemas refer to. The TypeScript types of each method come from the schemas, so
+the document is the only copy. `rpc.discover` merges it into Mojang's, keeping the methods the
+server handles, and adds its components beside Mojang's under names Mojang's document does not
+use.
+
+The extension schemas use `required`, which Mojang's do not, and the schema check enforces it, so
+a missing name or spec is an invalid params error before a handler runs.
+
+A Java client reads `rpc.discover` as an OpenRPC document and calls the methods it knows by name.
+Extra methods and components keep the document valid OpenRPC, and every `$ref` resolves, which a
+unit test checks.
+
+### Errors
+
+The schema check answers a malformed parameter with -32602, as for Java's methods. An operation
+the server refuses, such as installing an addon twice or deleting the entry level, throws one of
+the `@jsprismarine/errors` catalog errors; the handler answers it with -32000, `Server error`,
+and the data `<code>: <message>`, such as `PRISMARINE_ADDON_NOT_INSTALLED: no addon is installed
+as shop`, so an agent can tell the cases apart by code. Any other error stays an internal error
+that the server logs and the client sees no detail of.
+
+### Logs
+
+`jsprismarine:logs` reads a ring of the newest log records that the management module adds to
+the logger as a transport when it starts. The logger keeps no history of its own: its console
+transport buffers only until a console attaches, and the console process keeps its own store. So
+the ring holds what was logged since the management server started, up to its capacity, which is
+also the most a call may ask for. A record keeps its level, time, namespace and message.
+
+### Authentication
+
+These methods sit behind the same secret as Java's. Holding the secret already lets a client
+stop the server, op a player or change the allow list; installing an addon runs its code, which
+is what the console's `addon` command allows the server's owner, and the secret is the owner's.
+
 ## Status
 
 The first version, built 2026-11-27, covers the transport, discovery, the players, the allow
