@@ -1774,6 +1774,12 @@ export class JavaPresenter implements SessionPresenter {
     }
 
     /**
+     * Sends nothing. A Java client draws a player's skin from the textures its profile carries,
+     * signed by Mojang, which a Bedrock player's skin change mid-session does not change.
+     */
+    public async showSkin(): Promise<void> {}
+
+    /**
      * Sends `Damage Event`, which flashes the entity, plays its hurt sound and, for the client's
      * own player, records what hurt it, as `ServerLevel.broadcastDamageEvent` does; and for the
      * client's own player `Hurt Animation` too, which tilts its camera toward the blow, as

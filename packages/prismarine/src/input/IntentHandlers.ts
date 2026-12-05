@@ -28,6 +28,11 @@ import HoldButtonsHandler from './handlers/HoldButtonsHandler';
 import InteractEntityHandler from './handlers/InteractEntityHandler';
 import StopRidingHandler from './handlers/StopRidingHandler';
 import MoveVehicleHandler from './handlers/MoveVehicleHandler';
+import ChangeSkinHandler from './handlers/ChangeSkinHandler';
+import CloseScreenHandler from './handlers/CloseScreenHandler';
+import SetLocaleHandler from './handlers/SetLocaleHandler';
+import SetSkinPartsHandler from './handlers/SetSkinPartsHandler';
+import WriteScreenDataHandler from './handlers/WriteScreenDataHandler';
 import PaddleBoatHandler from './handlers/PaddleBoatHandler';
 import HoldMoveKeysHandler from './handlers/HoldMoveKeysHandler';
 import StartRidingJumpHandler from './handlers/StartRidingJumpHandler';
@@ -83,6 +88,11 @@ import SelectBundleItemHandler from './handlers/SelectBundleItemHandler';
 export {
     AnimateHandler,
     AnswerFormHandler,
+    ChangeSkinHandler,
+    CloseScreenHandler,
+    SetLocaleHandler,
+    SetSkinPartsHandler,
+    WriteScreenDataHandler,
     AttackEntityHandler,
     ChangeGameModeHandler,
     SetDifficultyHandler,

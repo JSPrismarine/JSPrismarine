@@ -20,7 +20,6 @@ import PartyChangedHandler from './handler/PartyChangedHandler';
 import PhotoTransferHandler from './handler/PhotoTransferHandler';
 import PlayerAuthInputHandler from './handler/PlayerAuthInputHandler';
 import PlayerLocationHandler from './handler/PlayerLocationHandler';
-import PlayerSkinHandler from './handler/PlayerSkinHandler';
 import PositionTrackingDBClientRequestHandler from './handler/PositionTrackingDBClientRequestHandler';
 import PurchaseReceiptHandler from './handler/PurchaseReceiptHandler';
 import RequestNetworkSettingsHandler from './handler/RequestNetworkSettingsHandler';
@@ -28,8 +27,6 @@ import ResourcePackChunkRequestHandler from './handler/ResourcePackChunkRequestH
 import ResourcePackClientResponseHandler from './handler/ResourcePackClientResponseHandler';
 import ResourcePacksReadyForValidationHandler from './handler/ResourcePacksReadyForValidationHandler';
 import ServerSettingsRequestHandler from './handler/ServerSettingsRequestHandler';
-import ServerboundDataDrivenScreenClosedHandler from './handler/ServerboundDataDrivenScreenClosedHandler';
-import ServerboundDataStoreHandler from './handler/ServerboundDataStoreHandler';
 import ServerboundCursorItemDragHandler from './handler/ServerboundCursorItemDragHandler';
 import ServerboundDiagnosticsHandler from './handler/ServerboundDiagnosticsHandler';
 import ServerboundPackSettingChangeHandler from './handler/ServerboundPackSettingChangeHandler';
@@ -63,7 +60,6 @@ export {
     PhotoTransferHandler,
     PlayerAuthInputHandler,
     PlayerLocationHandler,
-    PlayerSkinHandler,
     PositionTrackingDBClientRequestHandler,
     PurchaseReceiptHandler,
     RequestNetworkSettingsHandler,
@@ -71,8 +67,6 @@ export {
     ResourcePackClientResponseHandler,
     ResourcePacksReadyForValidationHandler,
     ServerSettingsRequestHandler,
-    ServerboundDataDrivenScreenClosedHandler,
-    ServerboundDataStoreHandler,
     ServerboundCursorItemDragHandler,
     ServerboundDiagnosticsHandler,
     ServerboundPackSettingChangeHandler,

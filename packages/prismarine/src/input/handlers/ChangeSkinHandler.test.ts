@@ -1,19 +1,24 @@
 import type { Logger } from '@jsprismarine/logger';
 import { describe, expect, it, vi } from 'vitest';
 
-import type SessionManager from '../../../SessionManager';
-import { inputContext } from '../../../testing/handlerContext.test.helper';
-import { identityNamed } from '../../../testing/sessionIdentity.test.helper';
-import type { StorePlayer } from '../../../entity/storePlayer';
-import { stub } from '../../../testing/stub.test.helper';
+import type SessionManager from '../../SessionManager';
+import { inputContext } from '../../testing/handlerContext.test.helper';
+import { identityNamed } from '../../testing/sessionIdentity.test.helper';
+import type { StorePlayer } from '../../entity/storePlayer';
+import { stub } from '../../testing/stub.test.helper';
 import UUID from '@jsprismarine/protocol/bedrock/wire/structures/UUID';
 import Skin from '@jsprismarine/protocol/bedrock/wire/structures/skin/Skin';
-import type PlayerSession from '../../../player/PlayerSession';
-import type ClientConnection from '../../../network/ClientConnection';
-import type { SessionPhase } from '../../../network/SessionPhase';
+import type PlayerSession from '../../player/PlayerSession';
+import type ClientConnection from '../../network/ClientConnection';
+import type { SessionPhase } from '../../network/SessionPhase';
 import PlayerSkinPacket from '@jsprismarine/protocol/bedrock/packet/PlayerSkinPacket';
-import PlayerSkinHandler from './PlayerSkinHandler';
-import type { ListedPlayer } from '../../../network/playerListEntry';
+import ChangeSkinHandler from './ChangeSkinHandler';
+import PlayerSkinDecoder from '../../editions/bedrock/decoder/PlayerSkinDecoder';
+import type { DecodeView } from '../../editions/bedrock/decoder/DecodeView';
+import { BedrockPresenter } from '../../editions/bedrock/presenter/BedrockPresenter';
+import type { PresenterConnection } from '../../editions/bedrock/presenter/BedrockPresenter';
+import type { InputContext } from '../../player/context/HandlerContext';
+import type { ListedPlayer } from '../../network/playerListEntry';
 
 const SENDER_UUID = '0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0';
 
@@ -47,11 +52,14 @@ const classicSkin = (id: string, overrides: Partial<ClientData> = {}) =>
 
 /** An online player, as its store player, whose session records what it is sent. */
 const onlinePlayer = (name: string, runtimeId: bigint, phase: SessionPhase = 'play') => {
-    const send = vi.fn(async () => {});
+    const sent: unknown[] = [];
+    const send = async (packet: unknown): Promise<void> => void sent.push(packet);
     const player = stub<StorePlayer>({ skin: classicSkin(`${name}-old`) });
     const connection = stub<ClientConnection>({ phase });
-    const session = stub<PlayerSession>({ runtimeId, send, getConnection: () => connection });
-    return { player, session, send };
+    // A Bedrock client, whose presenter writes the skin as the packet a Bedrock client reads.
+    const presenter = new BedrockPresenter(stub<PresenterConnection>({ sendDataPacket: send }));
+    const session = stub<PlayerSession>({ runtimeId, send, getConnection: () => connection, presenter });
+    return { player, session, sent };
 };
 
 const skinChange = (uuid: string, skin = classicSkin('new-skin')) =>
@@ -99,30 +107,39 @@ const setUp = () => {
 };
 
 /** The one packet a session was sent, typed for the assertions that follow. */
-const sentPacket = (send: ReturnType<typeof vi.fn>): PlayerSkinPacket => {
-    expect(send).toHaveBeenCalledOnce();
-    const [packet] = send.mock.calls[0] ?? [];
+const sentPacket = (sent: readonly unknown[]): PlayerSkinPacket => {
+    expect(sent).toHaveLength(1);
+    const [packet] = sent;
     expect(packet).toBeInstanceOf(PlayerSkinPacket);
     if (!(packet instanceof PlayerSkinPacket)) throw new Error('unreachable');
     return packet;
 };
 
-describe('PlayerSkinHandler', () => {
+/**
+ * The skin change as the server takes it: the Bedrock decoder, which drops a skin other clients
+ * could not draw, then the intent handler.
+ */
+const change = (packet: PlayerSkinPacket, context: InputContext): void => {
+    const view = stub<DecodeView>({ name: 'runner', log: context.log });
+    for (const intent of new PlayerSkinDecoder().decode(packet, view)) new ChangeSkinHandler().handle(intent, context);
+};
+
+describe('a skin change', () => {
     it('stores the skin on the sender and relays a fresh packet to everyone else', async () => {
         const { sender, alice, bob, debug, context, outputs, settled } = setUp();
         const packet = skinChange(SENDER_UUID);
 
-        new PlayerSkinHandler().handle(packet, context);
+        change(packet, context);
         // The two relays go to the input step, which waits for them before the next input.
         expect(outputs).toHaveLength(2);
         await settled();
 
         expect(sender.player.skin).toBe(packet.skin);
-        expect(sender.send).not.toHaveBeenCalled();
+        expect(sender.sent).toEqual([]);
 
         // A new packet for the server's writer to encode, not the client's bytes forwarded.
         for (const other of [alice, bob]) {
-            const relay = sentPacket(other.send);
+            const relay = sentPacket(other.sent);
             expect(relay).not.toBe(packet);
             expect(relay.getEncoded()).toBe(false);
             expect(relay.uuid.equals(packet.uuid)).toBe(true);
@@ -139,17 +156,17 @@ describe('PlayerSkinHandler', () => {
     it('relays nothing to a client still in the resource pack exchange', async () => {
         const { joining, context, settled } = setUp();
 
-        new PlayerSkinHandler().handle(skinChange(SENDER_UUID), context);
+        change(skinChange(SENDER_UUID), context);
         await settled();
 
-        expect(joining.send).not.toHaveBeenCalled();
+        expect(joining.sent).toEqual([]);
     });
 
     it('puts the new skin on the player list entry and keeps the rest of it', async () => {
         const { context, settled, playerList, loginEntry } = setUp();
         const packet = skinChange(SENDER_UUID);
 
-        new PlayerSkinHandler().handle(packet, context);
+        change(packet, context);
         await settled();
 
         const entry = playerList.get(SENDER_UUID);
@@ -165,13 +182,13 @@ describe('PlayerSkinHandler', () => {
         const { sender, alice, bob, debug, context, settled, playerList, loginEntry } = setUp();
         const packet = skinChange('11111111-1111-4111-8111-111111111111');
 
-        new PlayerSkinHandler().handle(packet, context);
+        change(packet, context);
         await settled();
 
         expect(sender.player.skin?.getId()).toBe('runner-old');
         expect(playerList.get(SENDER_UUID)).toBe(loginEntry);
-        expect(alice.send).not.toHaveBeenCalled();
-        expect(bob.send).not.toHaveBeenCalled();
+        expect(alice.sent).toEqual([]);
+        expect(bob.sent).toEqual([]);
         expect(debug).toHaveBeenCalledOnce();
         expect(debug.mock.calls[0]?.[0]).toContain('Dropped');
     });
@@ -210,13 +227,13 @@ describe('PlayerSkinHandler', () => {
         const { sender, alice, bob, debug, context, settled, playerList, loginEntry } = setUp();
         const packet = skinChange(SENDER_UUID, classicSkin('bad-skin', overrides));
 
-        new PlayerSkinHandler().handle(packet, context);
+        change(packet, context);
         await settled();
 
         expect(sender.player.skin?.getId()).toBe('runner-old');
         expect(playerList.get(SENDER_UUID)).toBe(loginEntry);
-        expect(alice.send).not.toHaveBeenCalled();
-        expect(bob.send).not.toHaveBeenCalled();
+        expect(alice.sent).toEqual([]);
+        expect(bob.sent).toEqual([]);
         expect(debug).toHaveBeenCalledOnce();
         expect(debug.mock.calls[0]?.[0]).toContain('Dropped');
         expect(debug.mock.calls[0]?.[0]).toContain(reason);
@@ -231,10 +248,10 @@ describe('PlayerSkinHandler', () => {
             })
         );
 
-        new PlayerSkinHandler().handle(packet, context);
+        change(packet, context);
         await settled();
 
         expect(sender.player.skin).toBe(packet.skin);
-        expect(alice.send).toHaveBeenCalledOnce();
+        expect(alice.sent).toHaveLength(1);
     });
 });

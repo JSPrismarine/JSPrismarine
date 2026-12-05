@@ -150,38 +150,6 @@ describe('network', () => {
                 expect(sources).toEqual([connection, connection]);
             });
 
-            it('keeps the skin parts a Java client changes and shows them to every client that sees its player', async () => {
-                // No input step will come, so the change applies as it is held.
-                const inputs = new InputQueue(() => false);
-                const player = stub<ReturnType<PlayerSession['getPlayer']>>({});
-                const shown: string[] = [];
-                const viewer = (name: string, sees: boolean) =>
-                    stub<PlayerSession>({
-                        tracks: (runtimeId) => sees && runtimeId === 7n,
-                        presenter: stub<PlayerSession['presenter']>({
-                            showSkinParts: async (runtimeId, parts) => void shown.push(`${name} ${runtimeId} ${parts}`)
-                        })
-                    });
-                const session = stub<PlayerSession>({
-                    runtimeId: 7n,
-                    getConnection: () => stub<ClientConnection>({}),
-                    // Still in the world when the held change applies.
-                    hasPlayer: () => true,
-                    getPlayer: () => player,
-                    getWorld: () =>
-                        stub<World>({
-                            getViewers: () => [viewer('own', true), viewer('near', true), viewer('far', false)]
-                        }),
-                    released: (sent) => void sent
-                });
-                const players = javaPlayersOf(stub<Server>({ getLogger: () => stub<Logger>({}) }), inputs);
-
-                await players.showSkinParts(session, 0x7e);
-
-                expect(player.javaSkinParts).toBe(0x7e);
-                expect(shown).toEqual(['own 7 126', 'near 7 126']);
-            });
-
             it("tells a Java client replaced by another login vanilla's duplicate login message", () => {
                 expect(
                     javaDisconnectReason('Logged in from another location', DisconnectReason.LOGGED_IN_OTHER_LOCATION)

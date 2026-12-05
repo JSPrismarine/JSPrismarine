@@ -25,6 +25,9 @@ import RespawnDecoder from './RespawnDecoder';
 import ScriptMessageDecoder from './ScriptMessageDecoder';
 import SetDefaultGameTypeDecoder from './SetDefaultGameTypeDecoder';
 import SetDifficultyDecoder from './SetDifficultyDecoder';
+import PlayerSkinDecoder from './PlayerSkinDecoder';
+import ServerboundDataDrivenScreenClosedDecoder from './ServerboundDataDrivenScreenClosedDecoder';
+import ServerboundDataStoreDecoder from './ServerboundDataStoreDecoder';
 import SetLocalPlayerAsInitializedDecoder from './SetLocalPlayerAsInitializedDecoder';
 import SetPlayerFurnaceOptionsDecoder from './SetPlayerFurnaceOptionsDecoder';
 import SetPlayerGameTypeDecoder from './SetPlayerGameTypeDecoder';
@@ -69,6 +72,9 @@ export {
     ScriptMessageDecoder,
     SetDefaultGameTypeDecoder,
     SetDifficultyDecoder,
+    PlayerSkinDecoder,
+    ServerboundDataDrivenScreenClosedDecoder,
+    ServerboundDataStoreDecoder,
     SetLocalPlayerAsInitializedDecoder,
     SetPlayerFurnaceOptionsDecoder,
     SetPlayerGameTypeDecoder,

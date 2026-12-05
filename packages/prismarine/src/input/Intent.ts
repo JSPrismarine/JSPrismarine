@@ -18,6 +18,9 @@ import type { ShownGameRule } from '../content/world/gameRules';
 import type { ContainerClick } from '../inventory/containerClicks';
 import type { StackRequest, StackSlotNames } from '../inventory/stackRequest';
 import type { CommandRequest, ShownStack } from '../player/presenter/SessionPresenter';
+import type { DataDrivenScreenClosedReason } from '@jsprismarine/protocol/bedrock/packet/ServerboundDataDrivenScreenClosedPacket';
+import type { ServerboundDataStore } from '@jsprismarine/protocol/bedrock/packet/ServerboundDataStorePacket';
+import type Skin from '@jsprismarine/protocol/bedrock/wire/structures/skin/Skin';
 
 /**
  * The animations a player plays on itself and asks the server to show everyone else, by name.
@@ -337,6 +340,33 @@ export interface IntentPayloads {
         readonly response: string | null;
         readonly cancelReason: number | null;
     };
+    /**
+     * The player wrote to a data-driven screen a script showed it: a button's click, or a new
+     * value for a toggle, a slider, a dropdown or a text field. The write is the client's update
+     * as its packet decoded, which the screen's bookkeeping reads to drop a stale one. Only a
+     * Bedrock client shows these screens.
+     */
+    readonly writeScreenData: { readonly write: ServerboundDataStore };
+    /**
+     * The player's data-driven screen closed: dismissed, unshowable, or closed by the server, as
+     * the reason says.
+     */
+    readonly closeScreen: { readonly formId: number; readonly reason: DataDrivenScreenClosedReason };
+    /**
+     * The player changed its skin mid-session, naming itself by the UUID the packet carried.
+     * The skin is the server's skin model, which a Java player's profile textures are read into
+     * at login, and the two names are the ones the client gave the new skin and the old one.
+     */
+    readonly changeSkin: {
+        readonly uuid: string;
+        readonly skin: Skin;
+        readonly skinName: string;
+        readonly previousSkinName: string;
+    };
+    /** The player changed which parts of its skin show, as Java's model customisation bits. */
+    readonly setSkinParts: { readonly parts: number };
+    /** The player changed its language, as a locale such as `en_US`. */
+    readonly setLocale: { readonly locale: string };
     /** The player edited the book and quill in a slot of its inventory, the hotbar's 9 first. */
     readonly editBook: { readonly slot: number; readonly edit: BookEditStep };
     /**
@@ -592,6 +622,15 @@ export const Intents = {
     setRecipeBook: { lane: 'input' },
     // Settles a script's form, which changes what the scripts do next.
     answerForm: { lane: 'input' },
+    // Settles a script's screen or changes an observable, which changes what the scripts do next.
+    writeScreenData: { lane: 'input' },
+    closeScreen: { lane: 'input' },
+    // Writes the player's skin, which the player list keeps and every other player is shown.
+    changeSkin: { lane: 'input' },
+    // Writes the player's skin parts, which the players tracking it are shown.
+    setSkinParts: { lane: 'input' },
+    // Writes the player's locale, which scripts read.
+    setLocale: { lane: 'input' },
     // Reads the slot it names; books are not stored yet.
     editBook: { lane: 'read' },
     // Change a block and its block entity, or a cart's stored command.

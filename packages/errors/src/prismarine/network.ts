@@ -804,6 +804,78 @@ class SetDifficultyNotDecoded extends JSPrismarineError {
  * A packet reached its handler without the decoded body the handler reads. This is a bug in the
  * server; report it with the stack trace.
  */
+class ServerboundDataStoreNotDecoded extends JSPrismarineError {
+    public static get code(): 'PRISMARINE_SERVERBOUND_DATA_STORE_NOT_DECODED' {
+        return 'PRISMARINE_SERVERBOUND_DATA_STORE_NOT_DECODED';
+    }
+    public static get domain(): 'prismarine' {
+        return 'prismarine';
+    }
+    public static get module(): 'network' {
+        return 'network';
+    }
+    public static get template(): 'Cannot handle ServerboundDataStorePacket without decoded data' {
+        return 'Cannot handle ServerboundDataStorePacket without decoded data';
+    }
+    public static get docs(): 'https://jsprismarine.dev/errors/prismarine/network#prismarine-serverbound-data-store-not-decoded' {
+        return 'https://jsprismarine.dev/errors/prismarine/network#prismarine-serverbound-data-store-not-decoded';
+    }
+
+    public override readonly code = 'PRISMARINE_SERVERBOUND_DATA_STORE_NOT_DECODED';
+    public override readonly docs =
+        'https://jsprismarine.dev/errors/prismarine/network#prismarine-serverbound-data-store-not-decoded';
+    readonly #params: Readonly<Record<string, unknown>> = {};
+
+    public constructor(options?: ErrorOptions) {
+        super('Cannot handle ServerboundDataStorePacket without decoded data', options);
+    }
+
+    /** The placeholder values the message was built from. */
+    public override get params() {
+        return this.#params;
+    }
+}
+
+/**
+ * A packet reached its handler without the decoded body the handler reads. This is a bug in the
+ * server; report it with the stack trace.
+ */
+class ServerboundDataDrivenScreenClosedNotDecoded extends JSPrismarineError {
+    public static get code(): 'PRISMARINE_SERVERBOUND_DATA_DRIVEN_SCREEN_CLOSED_NOT_DECODED' {
+        return 'PRISMARINE_SERVERBOUND_DATA_DRIVEN_SCREEN_CLOSED_NOT_DECODED';
+    }
+    public static get domain(): 'prismarine' {
+        return 'prismarine';
+    }
+    public static get module(): 'network' {
+        return 'network';
+    }
+    public static get template(): 'Cannot handle ServerboundDataDrivenScreenClosedPacket without decoded data' {
+        return 'Cannot handle ServerboundDataDrivenScreenClosedPacket without decoded data';
+    }
+    public static get docs(): 'https://jsprismarine.dev/errors/prismarine/network#prismarine-serverbound-data-driven-screen-closed-not-decoded' {
+        return 'https://jsprismarine.dev/errors/prismarine/network#prismarine-serverbound-data-driven-screen-closed-not-decoded';
+    }
+
+    public override readonly code = 'PRISMARINE_SERVERBOUND_DATA_DRIVEN_SCREEN_CLOSED_NOT_DECODED';
+    public override readonly docs =
+        'https://jsprismarine.dev/errors/prismarine/network#prismarine-serverbound-data-driven-screen-closed-not-decoded';
+    readonly #params: Readonly<Record<string, unknown>> = {};
+
+    public constructor(options?: ErrorOptions) {
+        super('Cannot handle ServerboundDataDrivenScreenClosedPacket without decoded data', options);
+    }
+
+    /** The placeholder values the message was built from. */
+    public override get params() {
+        return this.#params;
+    }
+}
+
+/**
+ * A packet reached its handler without the decoded body the handler reads. This is a bug in the
+ * server; report it with the stack trace.
+ */
 class FurnaceOptionsNotDecoded extends JSPrismarineError {
     public static get code(): 'PRISMARINE_FURNACE_OPTIONS_NOT_DECODED' {
         return 'PRISMARINE_FURNACE_OPTIONS_NOT_DECODED';
@@ -3175,6 +3247,8 @@ export const PrismarineNetworkErrors = Object.freeze({
     LoadingScreenNotDecoded,
     PackSettingChangeNotDecoded,
     SetDifficultyNotDecoded,
+    ServerboundDataStoreNotDecoded,
+    ServerboundDataDrivenScreenClosedNotDecoded,
     FurnaceOptionsNotDecoded,
     SetGameTypeNotDecoded,
     SettingsCommandNotDecoded,
