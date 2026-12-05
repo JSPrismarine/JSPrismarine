@@ -57,6 +57,11 @@ export interface JavaLoginOptions {
     compressionThreshold(): number;
     /** The time between the pings that check a client is still there, in milliseconds; 0 for none. */
     keepAliveIntervalMs(): number;
+    /**
+     * How long a ping may go unanswered before the client is disconnected, in milliseconds; one
+     * interval when left out or 0.
+     */
+    keepAliveTimeoutMs?(): number;
     /** Runs the keep-alives' pings; the real clock unless a test gives its own. */
     readonly keepAliveTimer?: KeepAliveTimer;
     /**

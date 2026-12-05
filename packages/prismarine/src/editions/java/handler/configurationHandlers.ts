@@ -39,6 +39,7 @@ import { javaHandler } from './JavaPacketHandler';
 export const beginConfiguration = ({ connection, services }: JavaContext): void => {
     connection.keepAlive = new KeepAlive({
         intervalMs: services.options.keepAliveIntervalMs(),
+        timeoutMs: services.options.keepAliveTimeoutMs?.() ?? 0,
         ...(services.options.keepAliveTimer === undefined ? {} : { timer: services.options.keepAliveTimer }),
         roundTrip: connection.roundTrip,
         ping: (id) => connection.send(ConfigurationClientboundKeepAlive, { id }),

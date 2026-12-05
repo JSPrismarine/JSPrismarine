@@ -8,7 +8,13 @@ import { DEFAULT_DEBUGGER_PORT } from '@jsprismarine/script-host/debugger/protoc
 import { DEFAULT_LISTEN_ADDRESS } from '@jsprismarine/script-host/debugger/transport';
 import pkg from '../../package.json' with { type: 'json' };
 import { PrismarineServerErrors } from '@jsprismarine/errors/prismarine/server';
-import { CONFIG_SCHEMA_VERSION, Config, toPacketCompressionLevel, toPacketCompressionThreshold } from './Config';
+import {
+    BEDROCK_KEEP_ALIVE_TIMEOUT_SECONDS,
+    CONFIG_SCHEMA_VERSION,
+    Config,
+    toPacketCompressionLevel,
+    toPacketCompressionThreshold
+} from './Config';
 import { parseConfigDocument } from './ConfigDocument';
 import { normalizeWorldData, worldDataOf } from './normalizeWorldData';
 import { chunkWorkerCount } from '../world/generators/chunkConcurrency';
@@ -415,6 +421,29 @@ describe('config', () => {
             const set = new Config();
             await set.enable();
             expect(set.getQueryPort()).toBe(19132);
+        });
+
+        it("gives Java vanilla's keep-alive timeout and Bedrock a longer one, which the file can override", async () => {
+            const text = readFileSync(path.join(configDirectory, 'config.json'), 'utf8');
+            expect(text).toContain('"keep-alive-timeout": 15');
+            expect(text).not.toContain('"bedrock-keep-alive-timeout"');
+            expect(config.getKeepAliveTimeoutMs()).toBe(15_000);
+            expect(config.getBedrockKeepAliveTimeoutMs()).toBe(BEDROCK_KEEP_ALIVE_TIMEOUT_SECONDS * 1000);
+
+            // Unset, Bedrock's follows the universal timeout once that is the longer.
+            writeFileSync(path.join(configDirectory, 'config.json'), '{ "keep-alive-timeout": 90 }\n');
+            const longer = new Config();
+            await longer.enable();
+            expect(longer.getBedrockKeepAliveTimeoutMs()).toBe(90_000);
+
+            writeFileSync(
+                path.join(configDirectory, 'config.json'),
+                '{ "keep-alive-timeout": 90, "bedrock-keep-alive-timeout": 20 }\n'
+            );
+            const overridden = new Config();
+            await overridden.enable();
+            expect(overridden.getKeepAliveTimeoutMs()).toBe(90_000);
+            expect(overridden.getBedrockKeepAliveTimeoutMs()).toBe(20_000);
         });
 
         it("keeps the script debugger off with BDS's defaults, and writes none of its keys to a fresh file", () => {

@@ -61,6 +61,7 @@ describe('the config file a boot generates', () => {
         'entity-tracking-hysteresis',
         'entity-tracking-interval',
         'keep-alive-interval',
+        'keep-alive-timeout',
         'protocol-window',
         'protocol-content',
         'allow-list',

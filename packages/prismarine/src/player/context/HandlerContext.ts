@@ -42,6 +42,7 @@ export type HandlerConfig = Pick<
     | 'getCraftingRecipeLimit'
     | 'getPacketCompressionLevel'
     | 'getKeepAliveIntervalMs'
+    | 'getBedrockKeepAliveTimeoutMs'
     | 'getTexturepackRequired'
     | 'getXboxAchievements'
 >;

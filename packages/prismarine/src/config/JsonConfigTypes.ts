@@ -194,6 +194,10 @@ export interface ConfigFile {
     'entity-tracking-interval'?: number;
     /** Seconds between the pings that check a client is still there, for both editions; 0 sends none. @minimum 0 */
     'keep-alive-interval'?: number;
+    /** Seconds a client may leave a ping unanswered before it is disconnected, for both editions. @minimum 0 */
+    'keep-alive-timeout'?: number;
+    /** Seconds a Bedrock client may leave a ping unanswered before it is disconnected, overriding keep-alive-timeout. @minimum 0 */
+    'bedrock-keep-alive-timeout'?: number;
     /** How many Bedrock releases to accept, counted back from the newest this server supports. @asType integer @minimum 1 */
     'protocol-window'?: number;
     /** Which release in the protocol window the world's content comes from: the newest, or the oldest so every accepted client has all of it. */
@@ -361,6 +365,8 @@ export const CONFIG_KEY_ORDER = [
     'entity-tracking-hysteresis',
     'entity-tracking-interval',
     'keep-alive-interval',
+    'keep-alive-timeout',
+    'bedrock-keep-alive-timeout',
     'protocol-window',
     'protocol-content',
     'allow-list',

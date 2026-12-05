@@ -107,6 +107,7 @@ export const beginPlay = async ({ connection, services }: JavaContext, world: Ja
 
     connection.keepAlive = new KeepAlive({
         intervalMs: services.options.keepAliveIntervalMs(),
+        timeoutMs: services.options.keepAliveTimeoutMs?.() ?? 0,
         ...(services.options.keepAliveTimer === undefined ? {} : { timer: services.options.keepAliveTimer }),
         roundTrip: connection.roundTrip,
         ping: (id) => connection.send(ClientboundKeepAlive, { id }),

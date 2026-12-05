@@ -1,8 +1,9 @@
 /**
  * The pings that check a client of either edition is still there. Each edition sends its own ping,
  * Java's `Clientbound Keep Alive` and Bedrock's `NetworkStackLatency`, and hears its own answer;
- * the timing and the verdict are the same for both. A client that leaves a ping unanswered until
- * the next one is due is disconnected, as vanilla Java disconnects it.
+ * the timing and the verdict are the same for both. A client that leaves a ping unanswered for the
+ * timeout is disconnected. With the timeout at its default of one interval, that is a ping still
+ * unanswered when the next one is due, as vanilla Java disconnects it.
  */
 
 /**
@@ -22,9 +23,15 @@ const realTimer: KeepAliveTimer = (run, ms) => {
 export interface KeepAliveOptions {
     /** The time between pings, in milliseconds. */
     readonly intervalMs: number;
+    /**
+     * How long a ping may go unanswered before the client is disconnected, in milliseconds; one
+     * interval when left out. It is checked as each ping falls due, so it rounds up to a whole number
+     * of intervals, and no new ping goes out while one is unanswered.
+     */
+    readonly timeoutMs?: number;
     /** Sends the edition's ping, which carries `id`. */
     ping(id: bigint): void;
-    /** Disconnects the client, which left a ping unanswered for a whole interval. */
+    /** Disconnects the client, which left a ping unanswered for the timeout. */
     timedOut(): void;
     /** The id each ping carries; the time it is sent, in milliseconds, unless a test gives another. */
     readonly idOf?: () => bigint;
@@ -64,6 +71,8 @@ export class KeepAlive {
     private awaiting: bigint | undefined;
     /** When the ping in `awaiting` left, by `now`. */
     private sentAt = 0;
+    /** How many times a ping fell due while the one in `awaiting` went unanswered. */
+    private missed = 0;
 
     public constructor(private readonly options: KeepAliveOptions) {}
 
@@ -71,12 +80,18 @@ export class KeepAlive {
     public start(): void {
         if (this.options.intervalMs <= 0 || this.cancel !== undefined) return;
         const idOf = this.options.idOf ?? (() => BigInt(Date.now()));
+        const timeoutMs = this.options.timeoutMs ?? this.options.intervalMs;
         this.cancel = (this.options.timer ?? realTimer)(() => {
             if (this.awaiting !== undefined) {
+                // Counted in intervals rather than read off a clock, so the verdict follows the
+                // timer that drives it, which a test fires by hand.
+                this.missed += 1;
+                if (this.missed * this.options.intervalMs < timeoutMs) return;
                 this.stop();
                 this.options.timedOut();
                 return;
             }
+            this.missed = 0;
             this.awaiting = idOf();
             this.sentAt = this.now();
             this.options.ping(this.awaiting);

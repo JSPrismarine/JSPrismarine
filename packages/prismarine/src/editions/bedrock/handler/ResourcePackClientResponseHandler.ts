@@ -215,7 +215,12 @@ export default class ResourcePackClientResponseHandler implements InputLaneHandl
                 whenInputCommits(session, () => {
                     this.joined.add(session);
                     session.getConnection().phase = 'play';
-                    session.getConnection().startKeepAlive(context.config.getKeepAliveIntervalMs());
+                    session
+                        .getConnection()
+                        .startKeepAlive(
+                            context.config.getKeepAliveIntervalMs(),
+                            context.config.getBedrockKeepAliveTimeoutMs()
+                        );
                 });
 
                 this.startJoin(context);

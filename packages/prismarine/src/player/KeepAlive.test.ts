@@ -3,12 +3,13 @@ import { describe, expect, it } from 'vitest';
 import { KeepAlive, RoundTripTime } from './KeepAlive';
 
 /** A keep-alive on a timer the test fires by hand, recording what it does. */
-const keepAlive = (intervalMs = 15_000) => {
+const keepAlive = (intervalMs = 15_000, timeoutMs?: number) => {
     const did: string[] = [];
     let fire: (() => void) | undefined;
     let next = 0n;
     const pings = new KeepAlive({
         intervalMs,
+        ...(timeoutMs === undefined ? {} : { timeoutMs }),
         ping: (id) => void did.push(`ping ${id}`),
         timedOut: () => void did.push('timed out'),
         idOf: () => ++next,
@@ -44,6 +45,48 @@ describe('KeepAlive', () => {
         tick();
 
         expect(did).toEqual(['ping 1', 'stopped', 'timed out']);
+    });
+
+    it('waits out a longer timeout without pinging again, and keeps a client that answers within it', () => {
+        const { did, pings, tick } = keepAlive(15_000, 45_000);
+
+        pings.start();
+        tick();
+        tick();
+        tick();
+        pings.answered();
+        tick();
+
+        expect(did).toEqual(['ping 1', 'ping 2']);
+    });
+
+    it('disconnects a client that leaves a ping unanswered for a longer timeout', () => {
+        const { did, pings, tick } = keepAlive(15_000, 45_000);
+
+        pings.start();
+        tick();
+        tick();
+        tick();
+        expect(did).toEqual(['ping 1']);
+        tick();
+
+        expect(did).toEqual(['ping 1', 'stopped', 'timed out']);
+    });
+
+    it('rounds a timeout up to whole intervals, and treats one shorter than the interval as one', () => {
+        const rounded = keepAlive(15_000, 20_000);
+        rounded.pings.start();
+        rounded.tick();
+        rounded.tick();
+        expect(rounded.did).toEqual(['ping 1']);
+        rounded.tick();
+        expect(rounded.did).toEqual(['ping 1', 'stopped', 'timed out']);
+
+        const short = keepAlive(15_000, 1_000);
+        short.pings.start();
+        short.tick();
+        short.tick();
+        expect(short.did).toEqual(['ping 1', 'stopped', 'timed out']);
     });
 
     it('takes an answer only for the ping it names, or any answer when it names none', () => {
