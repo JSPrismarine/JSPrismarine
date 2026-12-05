@@ -291,9 +291,15 @@ export const PLAY_HANDLERS: readonly JavaPacketHandler[] = [
         context.connection.information = information;
         if (context.connection.session === undefined) return;
         const { session, world } = inWorld(context, PlayClientInformation);
-        session.getPlayer().locale = javaLocaleOf(information.language);
+        if (information.language !== before?.language) {
+            context.connection.queue(
+                world.players.intent(session, { kind: 'setLocale', locale: javaLocaleOf(information.language) })
+            );
+        }
         if (information.modelCustomisation !== before?.modelCustomisation) {
-            context.connection.queue(world.players.showSkinParts(session, information.modelCustomisation));
+            context.connection.queue(
+                world.players.intent(session, { kind: 'setSkinParts', parts: information.modelCustomisation })
+            );
         }
         // Against the last radius asked for rather than the session's, which an earlier request
         // still waiting for the input step has yet to change.

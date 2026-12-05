@@ -444,7 +444,6 @@ describe('JavaConnections', () => {
                     },
                     showWorld: async (_session, viewDistance) => void did.push(`show world ${viewDistance}`),
                     announce: async () => void did.push('announce'),
-                    showSkinParts: async () => {},
                     intent: async (_session, intent) =>
                         void did.push(
                             intent.kind === 'move'
@@ -684,7 +683,6 @@ describe('JavaConnections', () => {
                     }),
                     showWorld: async () => {},
                     announce: async () => {},
-                    showSkinParts: async () => {},
                     intent: async (_session, intent) => held(intent.kind),
                     shareChatSession: () => {},
                     borrowsAt: () => false,
@@ -756,8 +754,9 @@ describe('JavaConnections', () => {
                     },
                     showWorld: async () => {},
                     announce: async () => {},
-                    showSkinParts: async (_session, parts) => void shown.push(parts),
-                    intent: async () => {},
+                    intent: async (_session, intent) => {
+                        if (intent.kind === 'setSkinParts' && 'parts' in intent) shown.push(Number(intent.parts));
+                    },
                     shareChatSession: () => {},
                     borrowsAt: () => false,
                     leave: async () => {}
@@ -822,7 +821,6 @@ describe('JavaConnections', () => {
                     },
                     showWorld: async () => {},
                     announce: async () => {},
-                    showSkinParts: async () => {},
                     intent: async () => {},
                     shareChatSession: () => {},
                     borrowsAt: () => false,
@@ -932,7 +930,6 @@ describe('JavaConnections', () => {
                     },
                     showWorld: async () => {},
                     announce: async () => {},
-                    showSkinParts: async () => {},
                     intent: async () => {},
                     shareChatSession: () => {},
                     borrowsAt: () => false,
@@ -978,7 +975,6 @@ describe('JavaConnections', () => {
                     join: async () => undefined,
                     showWorld: async () => {},
                     announce: async () => {},
-                    showSkinParts: async () => {},
                     intent: async () => {},
                     shareChatSession: () => {},
                     borrowsAt: () => false,

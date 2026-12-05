@@ -199,11 +199,6 @@ export interface JavaPlayers {
     showWorld(session: PlayerSession, viewDistance: number): Promise<void>;
     /** Tells everyone the player joined, once its client has the world to show the message in. */
     announce(session: PlayerSession): Promise<void>;
-    /**
-     * Keeps the parts of its skin the player's client now shows, and shows them to every client
-     * that sees the player, its own included.
-     */
-    showSkinParts(session: PlayerSession, parts: number): Promise<void>;
     /** Runs an intent the client's packet decoded into, by its lane. */
     intent<K extends IntentKind>(session: PlayerSession, intent: Intent<K>): Promise<void>;
     /**
@@ -428,17 +423,6 @@ export const javaPlayersOf = (
                 if (!session.hasPlayer()) return;
                 session.released(showLevelState(server, session));
                 session.released(session.setViewDistance(viewDistance));
-            }),
-
-        // Held under the connection, as an input is, so it applies in the order the client sent it.
-        showSkinParts: (session, parts) =>
-            inputs.hold(session.getConnection(), () => {
-                if (!session.hasPlayer()) return;
-                session.getPlayer().javaSkinParts = parts;
-                const { runtimeId } = session;
-                for (const viewer of session.getWorld().getViewers()) {
-                    if (viewer.tracks(runtimeId)) session.released(viewer.presenter.showSkinParts(runtimeId, parts));
-                }
             }),
 
         shareChatSession: (session, chat) => {

@@ -2,6 +2,7 @@ import type { Weather } from '@jsprismarine/engine-systems';
 import { bedrockStackAnswers } from '../stackAnswers';
 import SyncWorldClocksPacket from '@jsprismarine/protocol/bedrock/packet/SyncWorldClocksPacket';
 import StopSoundPacket from '@jsprismarine/protocol/bedrock/packet/StopSoundPacket';
+import PlayerSkinPacket from '@jsprismarine/protocol/bedrock/packet/PlayerSkinPacket';
 import ClientboundMapItemDataPacket from '@jsprismarine/protocol/bedrock/packet/ClientboundMapItemDataPacket';
 import { mapItemDataOf } from '../mapItemData';
 import { worldClockSyncOf } from '../worldClock';
@@ -115,6 +116,7 @@ import type {
     ShownDeath,
     ShownMessage,
     ShownPlayerEvent,
+    ShownSkin,
     ShownMapData,
     ShownMove,
     ShownMovement,
@@ -870,6 +872,20 @@ export class BedrockPresenter implements SessionPresenter {
         const packet = new StopSoundPacket();
         packet.soundName = sound ?? '';
         packet.stopAllSounds = sound === undefined;
+        await this.connection.sendDataPacket(packet);
+    }
+
+    /**
+     * Sends `PlayerSkin`, written by the server's own skin writer rather than the bytes the
+     * changing client sent: those would carry whatever `TrustedSkinFlag` it claimed, where the
+     * server vouches for no skin and writes false.
+     */
+    public async showSkin({ uuid, skin, skinName, previousSkinName }: ShownSkin): Promise<void> {
+        const packet = new PlayerSkinPacket();
+        packet.uuid = UUID.fromString(uuid);
+        packet.skin = skin;
+        packet.newSkinName = skinName;
+        packet.oldSkinName = previousSkinName;
         await this.connection.sendDataPacket(packet);
     }
 

@@ -119,6 +119,17 @@ export const PrismarineNetworkErrors = defineErrors('prismarine/network', {
      * A packet reached its handler without the decoded body the handler reads. This is a bug in the
      * server; report it with the stack trace.
      */
+    ServerboundDataStoreNotDecoded: 'Cannot handle ServerboundDataStorePacket without decoded data',
+    /**
+     * A packet reached its handler without the decoded body the handler reads. This is a bug in the
+     * server; report it with the stack trace.
+     */
+    ServerboundDataDrivenScreenClosedNotDecoded:
+        'Cannot handle ServerboundDataDrivenScreenClosedPacket without decoded data',
+    /**
+     * A packet reached its handler without the decoded body the handler reads. This is a bug in the
+     * server; report it with the stack trace.
+     */
     FurnaceOptionsNotDecoded: 'Cannot handle a SetPlayerFurnaceOptionsPacket without decoded data',
     /**
      * A packet reached its handler without the decoded body the handler reads. This is a bug in the

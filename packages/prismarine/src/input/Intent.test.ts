@@ -11,10 +11,12 @@ describe('input/Intent', () => {
             'answerForm',
             'attackEntity',
             'changeGameMode',
+            'changeSkin',
             'chat',
             'clickContainer',
             'closeContainer',
             'closeLoadingScreen',
+            'closeScreen',
             'completeCommand',
             'damageAnvil',
             'dropHeldItem',
@@ -68,8 +70,10 @@ describe('input/Intent', () => {
             'setFlying',
             'setGameRules',
             'setGliding',
+            'setLocale',
             'setPlayerPermission',
             'setRecipeBook',
+            'setSkinParts',
             'setSneaking',
             'setSprinting',
             'setViewDistance',
@@ -83,7 +87,8 @@ describe('input/Intent', () => {
             'useItem',
             'useItemOnBlock',
             'useLabTable',
-            'useStructureBlock'
+            'useStructureBlock',
+            'writeScreenData'
         ]);
     });
 

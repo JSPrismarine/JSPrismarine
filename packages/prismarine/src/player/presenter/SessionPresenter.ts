@@ -29,6 +29,7 @@ import type { Item } from '../../item/Item';
 import type { StackAnswer } from '../../inventory/stackRequest';
 import type { ShownActor, ShownEntity } from '../../world/ShownActor';
 import type { NBTTagCompound } from '@jsprismarine/nbt';
+import type Skin from '@jsprismarine/protocol/bedrock/wire/structures/skin/Skin';
 import type { DimensionType } from '../../world/DimensionType';
 import type { MapUpdate } from '../../world/mapCarriers';
 import type { SavedMap } from '../../world/savedMap';
@@ -188,6 +189,17 @@ export interface ShownHurt {
      * tilts a player's own camera that way.
      */
     readonly yaw: number;
+}
+
+/** A player's new skin, as the other clients are shown it. */
+export interface ShownSkin {
+    /** The player's UUID. */
+    readonly uuid: string;
+    readonly skin: Skin;
+    /** The name the client gave the new skin. */
+    readonly skinName: string;
+    /** The name the client gave the skin it replaced. */
+    readonly previousSkinName: string;
 }
 
 /** An animation one entity plays, as a client is shown it. */
@@ -889,6 +901,9 @@ export interface SessionPresenter {
      * @param hurt - The blow, to the player itself or to an entity it tracks.
      */
     showHurt(hurt: ShownHurt): Promise<void>;
+
+    /** Shows another player's new skin, which that player changed mid-session. */
+    showSkin(skin: ShownSkin): Promise<void>;
 
     /**
      * Stops the sounds playing on the client, as `/stopsound` does.
