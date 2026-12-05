@@ -15,6 +15,7 @@ import { PrismarineNetworkErrors } from '@jsprismarine/errors/prismarine/network
 import NetworkStackLatencyPacket from '@jsprismarine/protocol/bedrock/packet/NetworkStackLatencyPacket';
 import { englishOf } from '../chat/ConsoleText';
 import { KeepAlive } from '../player/KeepAlive';
+import { ConnectionActivity, warnConnectionLoss } from './ConnectionLoss';
 
 /**
  * Handles the connection before the player creation itself, very helpful as
@@ -41,6 +42,9 @@ export default class ClientConnection extends MinecraftSession {
 
     /** The pings that check the client is still there, once its player is in play. */
     private keepAlive: KeepAlive | undefined;
+
+    /** When the client last sent anything, and who ended the connection, to explain a lost one. */
+    private readonly activity = new ConnectionActivity();
 
     public constructor(
         private readonly transportConnection: TransportConnection,
@@ -116,9 +120,58 @@ export default class ClientConnection extends MinecraftSession {
                 // A connection that cannot send has closed, which stops the pings anyway.
                 void this.sendDataPacket(ping).catch(() => {});
             },
-            timedOut: () => void this.disconnect(englishOf('disconnect.timeout'), false, DisconnectReason.TIMEOUT)
+            timedOut: () => {
+                this.activity.keepAliveTimedOut();
+                void this.disconnect(englishOf('disconnect.timeout'), false, DisconnectReason.TIMEOUT);
+            }
         });
         this.keepAlive.start();
+    }
+
+    /** Notes a frame from the client, which the transport has just delivered. */
+    public heard(): void {
+        this.activity.heard();
+    }
+
+    /** Notes that the client said goodbye with a `DisconnectPacket`, so its close is one it meant. */
+    public clientLeft(): void {
+        this.activity.endedBy('client');
+    }
+
+    /**
+     * Logs why the client's player lost its connection, when neither side said goodbye and the
+     * client's traffic explains it. A client that went quiet, or dropped the connection soon after
+     * coming back from being quiet, is warned about; a connection the server ended while the client
+     * was still using it is reported with a link to file it.
+     * @param log - Where it is logged.
+     * @param reason - The reason the transport gave for the close.
+     * @returns Whether it was logged.
+     */
+    public reportConnectionLoss(log: Pick<Logger, 'warn'>, reason: string): boolean {
+        const session = this.playerSession;
+        if (session === null || !this.hasSpawned()) return false;
+        const loss = this.activity.lossOf(reason);
+        if (loss === undefined) return false;
+        const platform = this.platform();
+        warnConnectionLoss(
+            log,
+            {
+                who: `${session.identity.name} (${this.getAddress().toToken()})`,
+                minecraftVersions: this.codec.minecraftVersions,
+                protocolVersion: this.codec.protocolVersion,
+                ...(platform === undefined ? {} : { platform }),
+                transport: this.getTransport()
+            },
+            loss,
+            reason
+        );
+        return true;
+    }
+
+    /** The device the client runs on, as its login named it, or undefined before the login. */
+    private platform(): string | undefined {
+        const os = this.playerSession?.getPlayer().device?.os;
+        return os === undefined ? undefined : BuildPlatform[os];
     }
 
     /** Takes the client's answer to a keep-alive ping. */
@@ -142,6 +195,7 @@ export default class ClientConnection extends MinecraftSession {
         hideReason = true,
         code: DisconnectReason = DisconnectReason.DISCONNECTED
     ): Promise<void> {
+        this.activity.endedBy('server');
         const packet = new DisconnectPacket({
             reason: code,
             messages: { skipMessage: hideReason, message: reason, filteredMessage: '' }
@@ -185,8 +239,7 @@ export default class ClientConnection extends MinecraftSession {
     public reportJoinFailure(log: Pick<Logger, 'warn'>, cause: string, error?: unknown): boolean {
         if (this.hasSpawned()) return false;
         const session = this.playerSession;
-        const os = session?.getPlayer().device?.os;
-        const platform = os === undefined ? undefined : BuildPlatform[os];
+        const platform = this.platform();
         const address = this.getAddress().toToken();
         return this.joinDiagnostics.report(log, session === null ? address : `${session.identity.name} (${address})`, {
             edition: 'Bedrock',

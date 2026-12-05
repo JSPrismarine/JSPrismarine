@@ -271,6 +271,9 @@ export default class NetworkDispatcher<C extends TransportConnection> {
                     'The client stopped answering during the join, which is how a client crash looks to the server.'
                 );
             }
+            // A player in play that lost its connection, with no goodbye from either side: its
+            // client shows only a lost connection, so the log says what the server saw.
+            if (spawned) session.reportConnectionLoss(this.logger, reason);
 
             try {
                 session.closePlayerSession();
@@ -310,6 +313,9 @@ export default class NetworkDispatcher<C extends TransportConnection> {
     private enqueueFrame(payload: Buffer, id: ConnectionId): Promise<void> {
         const connection = this.sessionManager.get(id);
         if (connection === null) return this.handleFrame(payload, id);
+        // On arrival rather than once decoded, so a backlog in the queue below does not make a
+        // client that is sending look quiet.
+        connection.heard();
 
         // One queue per connection: frames are decrypted and decoded in arrival order, and each
         // packet is routed before the next (see `route`).
