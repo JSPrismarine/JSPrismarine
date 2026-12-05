@@ -114,7 +114,8 @@ describe('the command set', () => {
         // first holder `targets`, as Java's command data has them.
         // `/event entity <target> <eventName>` then joined the Bedrock-only commands.
         // `/clone … filtered` then took Bedrock's `<cloneMode> <tileName>` beside Java's `<filter>`.
-        expect(digest).toBe('bcf464b5ec1bbf1b9499ee30cd6e47cc686ad188');
+        // `/summon` then took Bedrock's `<spawnPos> <yRot> <xRot> [spawnEvent] [nameTag]` overload.
+        expect(digest).toBe('8978d2a20c77282921dfc62413971cb989445e81');
     });
 });
 
@@ -292,6 +293,28 @@ describe('the entity commands', () => {
         expect(registry.getDispatcher().execute('summon minecraft:pig', source)).toEqual([0]);
         expect(feedback).toEqual([]);
         expect(errors).toEqual(['Unable to summon entity']);
+    });
+
+    it("/summon takes Bedrock's rotation, spawn event and name tag", () => {
+        const calls: unknown[] = [];
+        const { results } = run('summon minecraft:horse ~ ~ ~2 90 0 minecraft:spawn_tame_adult Ed', {
+            entities: {
+                summon: (type, position, rotation, options) => {
+                    calls.push({ type, position, rotation, options });
+                    return pig;
+                }
+            }
+        });
+
+        expect(results).toEqual([1]);
+        expect(calls).toEqual([
+            {
+                type: 'minecraft:horse',
+                position: { x: 0, y: 0, z: 2 },
+                rotation: { yaw: 90, pitch: 0 },
+                options: expect.objectContaining({ spawnEvent: 'minecraft:spawn_tame_adult', name: 'Ed' })
+            }
+        ]);
     });
 
     it('/summon uses the dimension selected by execute in', () => {
