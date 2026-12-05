@@ -361,7 +361,8 @@ const loadPlaceholders = async () => {
 The split follows one rule. `@jsprismarine/server` holds the members that read or change the
 running server and its players: its version, how fast it ticks, a player's ping, a boss bar on a
 player's screen. A feature with a type vocabulary of its own, one that would stand as a library by
-itself, gets its own `@jsprismarine/<name>` module, and the placeholders are the first. An import
+itself, gets its own `@jsprismarine/<name>` module: the placeholders, and the
+[services](#call-another-packs-services). An import
 of any other `@jsprismarine/` name rejects with the message BDS gives for an unknown module.
 
 A placeholder is a token such as `{player:ping}` in a text. The module is the registry every pack
@@ -477,6 +478,175 @@ parse, and says where in the tree.
 soonest across every animation with more than one frame the render reached. A consumer that refreshes on an interval
 renders again at that tick too, so an animation runs at its own pace and a template without one
 costs nothing between refreshes.
+
+## Call another pack's services
+
+The `@jsprismarine/services` module lets one pack call another in the same tick. A pack can
+already send another pack a `/scriptevent`, but the event is queued, every pack receives it later,
+and nothing comes back. A service answers at once: one pack provides it under an id, and any pack gets
+it and calls its methods. Load the module like the other two, with `import()` inside `try`.
+
+```js
+/** The service registry, or undefined on a server without it. */
+const loadServices = async () => {
+    try {
+        return await import('@jsprismarine/services');
+    } catch {
+        return undefined;
+    }
+};
+```
+
+<!-- fact:scripting.servicesModule.table -->
+| Member                 | Type     | What it is                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| ---------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `provide(id, service)` | function | Provides a service under an id such as `economy:bank`. A later pack in the world's pack order that provides the same id replaces it whole, and the pack's patches below that pack stop applying. Throws a `TypeError` for an id that is not `namespace:name`, a version that is not `MAJOR.MINOR.PATCH`, a service without methods or data that is not plain data, and an `Error` for an id the pack provides already.                                                     |
+| `patch(id, patch)`     | function | Patches the service an id resolves to, when its version is in the patch's range and the pack comes after its provider in the world's pack order: the patch's methods replace the service's own of the same name, and its data merges into the service's data as a JSON merge patch. A patch outside its range does nothing, and the content log reports it once. Throws as `provide` does, for a range that does not parse, and for a patch with neither methods nor data. |
+| `get(id, range)`       | function | The service an id resolves to, when its version is in the range, any version when no range is given. Throws an `Error` when no pack provides the service, or when its version is outside the range, naming the version found, and a `TypeError` for an id or range that does not parse. The service is checked again each time it is used, since its provider can change.                                                                                                  |
+| `list()`               | function | Every service provided, by id, as each resolves now: its version, the pack that provides it, its methods and the packs whose patches apply. A new frozen list each call.                                                                                                                                                                                                                                                                                                   |
+<!-- /fact -->
+
+Its types, which `@jsprismarine/script-types` declares too:
+
+<!-- fact:scripting.servicesModule.types -->
+| Type                               | Kind                                      | What it is                                                                                                                                                                                                                                                                                                                                                                                         |
+| ---------------------------------- | ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ServiceMethod`                    | type                                      | A method a pack provides. It runs in the providing pack, with `this` undefined, inside the caller's watchdog budget. Its arguments are copies of plain data, and a function the caller passed arrives as a callback into the caller's pack. It returns plain data or nothing.                                                                                                                      |
+| `ServiceDefinition`                | interface                                 | What a pack provides.                                                                                                                                                                                                                                                                                                                                                                              |
+| `ServiceDefinition.version`        | string                                    | The service's version, `MAJOR.MINOR.PATCH`, which consumers ask for with a range. Raise the major version when a change breaks its callers.                                                                                                                                                                                                                                                        |
+| `ServiceDefinition.methods`        | `Readonly<Record<string, ServiceMethod>>` | The methods other packs call by name. At least one.                                                                                                                                                                                                                                                                                                                                                |
+| `ServiceDefinition.data?`          | `unknown`                                 | Plain data the service offers, such as defaults a patch can tune: strings, finite numbers, booleans, `null`, arrays and plain objects. Copied when the service is provided.                                                                                                                                                                                                                        |
+| `ServicePatch`                     | interface                                 | What a pack changes of a service another pack provides.                                                                                                                                                                                                                                                                                                                                            |
+| `ServicePatch.version`             | string                                    | The range of service versions the patch was written for, such as `^1.2`. Against another version it does nothing.                                                                                                                                                                                                                                                                                  |
+| `ServicePatch.methods?`            | `Readonly<Record<string, ServiceMethod>>` | Methods that replace the service's own of the same name, or add to them.                                                                                                                                                                                                                                                                                                                           |
+| `ServicePatch.data?`               | `unknown`                                 | A JSON merge patch over the service's data: an object merges key by key, `null` removes a key, and any other value replaces what was there.                                                                                                                                                                                                                                                        |
+| `ServiceRegistration`              | interface                                 | A service or patch a pack registered.                                                                                                                                                                                                                                                                                                                                                              |
+| `ServiceRegistration.unregister()` | function                                  | Ends the registration. An earlier pack's provider of the same id takes over again. A pack's registrations end on their own when its scripts stop.                                                                                                                                                                                                                                                  |
+| `Service`                          | interface                                 | A service as a consumer holds it: the id and the range it was asked for. Each property and call resolves the id again and throws as `get` does when the service is gone or out of range.                                                                                                                                                                                                           |
+| `Service.id`                       | string                                    | The id it was asked for.                                                                                                                                                                                                                                                                                                                                                                           |
+| `Service.version`                  | string                                    | The version its provider gives now.                                                                                                                                                                                                                                                                                                                                                                |
+| `Service.pack`                     | string                                    | The name of the pack that provides it now.                                                                                                                                                                                                                                                                                                                                                         |
+| `Service.data`                     | `unknown`                                 | The provider's data with every patch's merged in, as a new frozen copy each read.                                                                                                                                                                                                                                                                                                                  |
+| `Service.call(method, ...args)`    | function                                  | Calls a method in the pack that gave it, the provider or a patch, and returns what it returned, copied. Each argument is plain data, and a function crosses as a callback the provider can call until this pack's scripts stop. Throws an `Error` for a method the service lacks and when the method throws, naming the error, and a `TypeError` for an argument or result that is not plain data. |
+| `ServiceInfo`                      | interface                                 | One service as `list` shows it.                                                                                                                                                                                                                                                                                                                                                                    |
+| `ServiceInfo.id`                   | string                                    | Its id.                                                                                                                                                                                                                                                                                                                                                                                            |
+| `ServiceInfo.version`              | string                                    | Its version.                                                                                                                                                                                                                                                                                                                                                                                       |
+| `ServiceInfo.pack`                 | string                                    | The name of the pack that provides it.                                                                                                                                                                                                                                                                                                                                                             |
+| `ServiceInfo.methods`              | `readonly string[]`                       | Its methods, patched ones included.                                                                                                                                                                                                                                                                                                                                                                |
+| `ServiceInfo.patches`              | `readonly string[]`                       | The names of the packs whose patches apply, in the order they apply.                                                                                                                                                                                                                                                                                                                               |
+<!-- /fact -->
+
+An economy addon provides a bank, and a quest addon pays its rewards through it:
+
+```js
+// The economy addon.
+import { world } from '@minecraft/server';
+
+world.afterEvents.worldLoad.subscribe(async () => {
+    const services = await loadServices();
+    if (services === undefined) return;
+    const balances = new Map();
+    // A patch can change the starting balance, so it is read from the service, not a constant.
+    const balance = (name) => balances.get(name) ?? services.get('economy:bank').data.start;
+    services.provide('economy:bank', {
+        version: '1.2.0',
+        data: { start: 100 },
+        methods: {
+            balance,
+            pay(name, amount) {
+                balances.set(name, balance(name) + amount);
+                return balances.get(name);
+            }
+        }
+    });
+});
+
+// The quest addon.
+const reward = async (player, amount) => {
+    const services = await loadServices();
+    let bank;
+    try {
+        bank = services?.get('economy:bank', '^1.2');
+    } catch (error) {
+        console.warn(`Quests pay no rewards: ${error.message}`);
+        return;
+    }
+    if (bank !== undefined) player.sendMessage(`You have ${bank.call('pay', player.name, amount)} coins`);
+};
+```
+
+An id matches <!-- fact:scripting.serviceId -->`[a-z][a-z0-9_]*:[a-z][a-z0-9_]*`<!-- /fact -->: a namespace and a name, each lowercase letters, digits and
+underscores starting with a letter, as a placeholder namespace is. Use the addon's own name as the
+namespace. A version is `MAJOR.MINOR.PATCH`, without a prerelease part; raise the major version
+when a change breaks the service's callers.
+
+### Ask for a version
+
+`get` takes a range in a subset of npm's grammar: a version (`1.2.3`), a partial version (`1`, `1.2`, `1.x`),
+`*`, a caret (`^1.2`, from 1.2.0 up to the next major version) or a tilde (`~1.2.3`, up to the next
+minor version), the comparisons `>=`, `>`, `<=`, `<` and `=`, comparators joined by spaces, and
+`||` between alternatives. Other npm forms, such as the hyphen range `1.2.3 - 2.3.4`, do not
+parse. `get` without a range takes any version.
+
+`get` throws an `Error` when no pack provides the id, and another when the version found is outside
+the range, which names that version. A pack that can run without the service catches either, as
+the quest addon does above. The `Service` that `get` returns holds only the id and the range, so it
+always reaches the provider registered now: each property and each `call` resolves the id again and
+throws the same errors when the provider has gone or changed to a version outside the range.
+
+### Pass data and callbacks
+
+A call's arguments, its result and a service's `data` cross between the packs as JSON. Each is
+plain data: strings, finite numbers, booleans, `null`, arrays and objects whose prototype is
+`Object.prototype` or `null`. An `undefined` in an array becomes `null`, and an `undefined` property
+is left out, as `JSON.stringify` does. Anything else, such as a `Map`, a `Date`, `NaN` or data
+nested deeper than <!-- fact:scripting.serviceDataDepth -->64<!-- /fact --> levels, throws a `TypeError` that names the
+path to the value, such as `arguments[1].items[0]`. The key <!-- fact:scripting.serviceCallbackKey -->`$jsprismarine:callback`<!-- /fact --> is
+reserved. Each side gets its own copy, so a method that changes an argument changes nothing the
+caller holds.
+
+A function in a call's arguments, at any depth, crosses as a callback. The method gets a function
+that runs the caller's function in the caller's pack, with plain data both ways, and may keep it
+and call it later. The callback stays callable until the caller's scripts stop. The module keeps
+each function the pack passes, and passing the same function again reuses it, so pass a function
+the pack keeps, rather than a new closure on every call, to a method called often.
+
+A method runs in the pack that gave it, with `this` undefined, inside the budget of the script that
+calls it. When it throws, the call throws an `Error` that names the service, the method and the
+error the method threw. The watchdog's errors end the whole callback instead.
+
+### Replace and patch a service
+
+The packs load in the order the world applies them: the world's own packs, then each installed
+addon's. Services follow the rule the [data-driven loader](../data-driven/using-packs.md#precedence-later-pack-wins-whole-replacement)
+uses for definitions, in that order:
+
+1. A later pack that provides an id replaces the earlier provider whole: its version, methods and
+   data, and every patch below it. The order the packs' scripts happen to run in does not matter.
+2. A later pack's patch, when the service's version is in the patch's `version` range, replaces the
+   methods it names, adds the ones the service lacks, and merges its `data` into the service's as a
+   [JSON merge patch](https://www.rfc-editor.org/rfc/rfc7386): an object merges key by key, `null`
+   removes a key, and any other value replaces what was there.
+3. A patch whose range does not match does nothing, and the content log says so once. A patch
+   below every provider does nothing too, and the log says nothing, since no version was there to
+   miss.
+4. A pack that provides an id and patches it too has its provider first, so its patch applies
+   whichever it registers first.
+
+A private pack on a server tunes a public addon's defaults this way, without copying the addon:
+
+```js
+services.patch('economy:bank', { version: '^1', data: { start: 250 } });
+```
+
+When the economy addon moves to version 2, the patch stops applying instead of tuning a service it
+was not written for. `list` shows which pack provides each service and whose patches apply.
+
+A provider or patch belongs to the pack that registered it. `unregister` ends it. Ending the
+provider the id resolves to hands the id to the next provider down the pack order, when a pack
+still provides it, and otherwise `get` throws until one does. Ending a patch only stops it applying.
+Every one of a pack's services and patches ends when its scripts stop, as on `/reload`, and the
+reload provides them again.
 
 ## Read the pack's config file
 
@@ -643,10 +813,11 @@ if (jsp !== undefined && 'someNewMember' in jsp) {
 
 ## Types for TypeScript
 
-`@jsprismarine/script-types` holds the declarations of both modules. The npm name
+`@jsprismarine/script-types` holds the declarations of every module this guide describes. The npm name
 `@jsprismarine/server` belongs to the server package, so the declarations package has its own name
 and declares the modules inside. Add it to `types` in your `tsconfig.json`, and
-`import('@jsprismarine/server')` and `import('@jsprismarine/placeholders')` are typed:
+`import('@jsprismarine/server')`, `import('@jsprismarine/placeholders')` and
+`import('@jsprismarine/services')` are typed:
 
 ```json
 {

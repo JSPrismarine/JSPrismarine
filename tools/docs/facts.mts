@@ -119,8 +119,13 @@ import {
     JSPRISMARINE_PLACEHOLDER_TYPES,
     JSPRISMARINE_PLACEHOLDERS,
     JSPRISMARINE_SERVER,
-    JSPRISMARINE_TYPES
+    JSPRISMARINE_SERVICE_TYPES,
+    JSPRISMARINE_SERVICES,
+    JSPRISMARINE_TYPES,
+    SERVICE_CALLBACK_KEY,
+    SERVICE_DATA_DEPTH
 } from '../../packages/script-host/src/host/jsprismarineServer.ts';
+import { SERVICE_ID } from '../../packages/script-host/src/host/services.ts';
 import { DEFAULT_ALLOWED_MODULES } from '../../packages/script-host/src/host/pack.ts';
 import { STEPS_PER_MILLISECOND } from '../../packages/script-host/src/host/WorldScripts.ts';
 import { nativeWorldgenLibrary } from '../../packages/native-worldgen/src/library.ts';
@@ -816,6 +821,12 @@ function scriptingFacts() {
             ['Type', 'Kind', 'What it is'],
             typeRows(JSPRISMARINE_PLACEHOLDER_TYPES)
         )}\n`,
+        'scripting.servicesModule.table': `\n${table(['Member', 'Type', 'What it is'], memberRows(JSPRISMARINE_SERVICES))}\n`,
+        'scripting.servicesModule.types': `\n${table(['Type', 'Kind', 'What it is'], typeRows(JSPRISMARINE_SERVICE_TYPES))}\n`,
+        // The pattern a service id matches, as the registry tests it.
+        'scripting.serviceId': inlineCode(SERVICE_ID.source.replace(/^\^|\$$/g, '')),
+        'scripting.serviceCallbackKey': inlineCode(SERVICE_CALLBACK_KEY),
+        'scripting.serviceDataDepth': String(SERVICE_DATA_DEPTH),
         // The pattern a namespace or key matches, as the registry tests it.
         'scripting.placeholderName': inlineCode(PLACEHOLDER_NAME.source.replace(/^\^|\$$/g, '')),
         'scripting.conditionOperators': list(CONDITION_OPERATORS.map(inlineCode)),
