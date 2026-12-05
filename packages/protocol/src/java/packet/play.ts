@@ -3,7 +3,9 @@
  * 26.x were read off the vanilla server's own encoders: `Login (play)` gained `onlineMode`, and
  * `Confirm Teleportation` carries the position and rotation the client accepted.
  */
+import BinaryStream from '@jsprismarine/binaryutils';
 import { ProtocolWireErrors } from '@jsprismarine/errors/protocol/wire';
+import type { NBTTagCompound } from '@jsprismarine/nbt';
 
 import { gated, versioned } from '../../wire/define';
 import { SINCE_26_4, UNTIL_26_4 } from '../wire/javaGates';
@@ -18,6 +20,7 @@ import {
     long,
     lpVec3,
     networkCompound,
+    optionalNetworkCompound,
     optionalVarInt,
     sectionPosition,
     short,
@@ -42,7 +45,7 @@ import { mobEffect, soundEvent } from './itemBehavior';
 import { configuredRegistry, itemCost, itemStack, itemStackTemplate, untrustedItemStack } from './itemStack';
 import type { JavaItemStack } from './itemStack';
 import { defineJavaPacket } from './JavaPacket';
-import { enumOf, registryEntry } from './registryCodecs';
+import { entryIn, enumOf, idIn, registryEntry } from './registryCodecs';
 import { itemSet, javaItem, recipeDisplay, recipeDisplayEntry, slotDisplay } from './recipeDisplay';
 import type { JavaRegistry } from '../versions/javaRegistry';
 
@@ -291,6 +294,95 @@ export const PlayTransfer = defineJavaPacket('Transfer (play)', 'play/clientboun
     port: varInt,
     properties: gated(SINCE_26_4, list(record({ key: javaString(32_767), value: javaString(32_767) })), [])
 });
+
+/** A dialog a packet carries: one the client's `minecraft:dialog` registry names, or one written out. */
+export type JavaDialog = { readonly id: string } | { readonly inline: NBTTagCompound };
+
+/** The dialogs the configuration of the release being written registers, which a holder names by index. */
+const DIALOGS = (): JavaRegistry => configuredRegistry('minecraft:dialog');
+
+/**
+ * `Holder<Dialog>`: a registered dialog's index plus one, or zero and then the dialog itself as
+ * network NBT.
+ * @javaSource Dialog.STREAM_CODEC
+ */
+const dialogHolder = custom<JavaDialog>(
+    'Dialog',
+    (s, value) => {
+        if ('id' in value) {
+            varInt.write(s, idIn(DIALOGS(), 'minecraft:dialog', value.id) + 1);
+            return;
+        }
+        varInt.write(s, 0);
+        networkCompound.write(s, value.inline);
+    },
+    (s) => {
+        const holder = varInt.read(s);
+        if (holder > 0) return { id: entryIn(DIALOGS(), 'minecraft:dialog', holder - 1) };
+        return { inline: networkCompound.read(s) };
+    }
+);
+
+/**
+ * `Show Dialog (play)` (clientbound): opens a dialog screen over whatever the client shows, in
+ * place of a dialog already open.
+ * @javaSource ClientboundShowDialogPacket.STREAM_CODEC
+ */
+export const ShowDialog = defineJavaPacket('Show Dialog (play)', 'play/clientbound/show_dialog', {
+    dialog: dialogHolder
+});
+
+/**
+ * `Clear Dialog (play)` (clientbound): closes the dialog the client has open, if any.
+ * @javaSource ClientboundClearDialogPacket.STREAM_CODEC
+ */
+export const ClearDialog = defineJavaPacket('Clear Dialog (play)', 'play/clientbound/clear_dialog', {});
+
+/**
+ * The most bytes a click's payload may take.
+ * @javaSee ServerboundCustomClickActionPacket.UNTRUSTED_TAG_CODEC
+ */
+export const MAX_CLICK_PAYLOAD_BYTES = 65_536;
+
+/** NBT's Compound tag id, which the one payload this server reads starts with. */
+const NBT_COMPOUND = 10;
+
+/**
+ * A click's payload: a VarInt byte length, then one NBT tag of any type, or a lone end tag for
+ * none. The server only reads a compound, which is what every dialog it sends asks the client for,
+ * so a tag of another type reads as no payload.
+ * @javaSource ServerboundCustomClickActionPacket.UNTRUSTED_TAG_CODEC
+ */
+const clickPayload = custom<NBTTagCompound | null>(
+    'Click Payload',
+    (s, payload) => {
+        const body = new BinaryStream();
+        optionalNetworkCompound.write(body, payload);
+        const bytes = body.getBuffer();
+        varInt.write(s, bytes.byteLength);
+        s.write(bytes);
+    },
+    (s) => {
+        const length = varInt.read(s);
+        if (length < 0 || length > MAX_CLICK_PAYLOAD_BYTES)
+            throw new ProtocolWireErrors.JavaByteArrayTooLong({ length, max: MAX_CLICK_PAYLOAD_BYTES });
+        const bytes = s.read(length);
+        if (bytes[0] !== NBT_COMPOUND) return null;
+        return networkCompound.read(new BinaryStream(bytes));
+    }
+);
+
+/**
+ * `Custom Click Action (play)` (serverbound): the player pressed a dialog button or clicked text
+ * whose action is `minecraft:custom`, with the id and payload the action names. A
+ * `minecraft:dynamic/custom` action adds each of the dialog's inputs to the payload by its key.
+ * @javaSource ServerboundCustomClickActionPacket.STREAM_CODEC
+ */
+export const CustomClickAction = defineJavaPacket(
+    'Custom Click Action (play)',
+    'play/serverbound/custom_click_action',
+    { id: identifier, payload: clickPayload }
+);
 
 /** The flags byte the move packets end with: on the ground, and against a wall. */
 const moveFlags = uint8;
