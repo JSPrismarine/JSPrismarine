@@ -173,7 +173,10 @@ const inWorld = (
  * book numbers them.
  */
 const recipeOfDisplay = (context: JavaContext, packet: JavaPacketDefinition, display: number): string | undefined =>
-    javaRecipeDisplaysOf(inWorld(context, packet).session.getServer().getContent().recipes).recipeOf(display);
+    javaRecipeDisplaysOf(
+        inWorld(context, packet).session.getServer().getContent().recipes,
+        context.connection.protocol.tables.ITEMS
+    ).recipeOf(display);
 
 /**
  * A handler that runs the intent a packet decodes into, if it decodes into one.

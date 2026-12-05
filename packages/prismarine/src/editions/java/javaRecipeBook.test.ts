@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { loadRecipes } from '@jsprismarine/recipes';
+import { JAVA_PREVIEW_RELEASE, NEWEST_JAVA_RELEASE } from '@jsprismarine/protocol/java/versions/javaReleases';
 import { ITEMS } from '@jsprismarine/protocol/java/versions/newest';
 
 import { javaDisplaysOf, javaRecipeDisplaysOf } from './javaRecipeBook';
@@ -74,7 +75,7 @@ const registry = () =>
 
 describe('the Java recipe book displays', () => {
     it("numbers every recipe's displays in the registry's order, a transmute recipe once per count", () => {
-        const displays = javaRecipeDisplaysOf(registry());
+        const displays = javaRecipeDisplaysOf(registry(), ITEMS);
 
         expect(displays.entries.map(({ id }) => displays.recipeOf(id))).toEqual([
             'minecraft:iron_ingot_from_blasting_iron_ore',
@@ -89,11 +90,11 @@ describe('the Java recipe book displays', () => {
         expect(displays.recipeOf(7)).toBeUndefined();
         expect(displays.entriesOf('minecraft:firework_rocket')).toEqual([]);
         // The same recipes number the same way on another start.
-        expect(javaRecipeDisplaysOf(registry()).entries).toEqual(displays.entries);
+        expect(javaRecipeDisplaysOf(registry(), ITEMS).entries).toEqual(displays.entries);
     });
 
     it("lists each recipe under its screen's tab and its group, with the items each ingredient takes", () => {
-        const displays = javaRecipeDisplaysOf(registry());
+        const displays = javaRecipeDisplaysOf(registry(), ITEMS);
         const [torch] = displays.entriesOf('minecraft:torch');
         const [blasted] = displays.entriesOf('minecraft:iron_ingot_from_blasting_iron_ore');
         const [smelted] = displays.entriesOf('minecraft:iron_ingot_from_smelting_iron_ore');
@@ -130,7 +131,7 @@ describe('the Java recipe book displays', () => {
     });
 
     it("makes a transmute recipe's result the input's item when the recipe names none", () => {
-        const [, second] = javaDisplaysOf(registry().get('minecraft:map_cloning')!);
+        const [, second] = javaDisplaysOf(registry().get('minecraft:map_cloning')!, ITEMS);
         expect(second).toEqual({
             type: 'minecraft:crafting_shapeless',
             ingredients: [
@@ -149,7 +150,7 @@ describe('the Java recipe book displays', () => {
     });
 
     it('sends the items each furnace screen takes, and every stonecutter recipe', () => {
-        const { updateRecipes } = javaRecipeDisplaysOf(registry());
+        const { updateRecipes } = javaRecipeDisplaysOf(registry(), ITEMS);
         const sets = new Map(updateRecipes.propertySets.map(({ id, items }) => [id, items]));
 
         expect(sets.get('minecraft:furnace_input')).toEqual(['minecraft:iron_ore']);
@@ -165,4 +166,18 @@ describe('the Java recipe book displays', () => {
             }
         ]);
     });
+
+    it.runIf(JAVA_PREVIEW_RELEASE !== undefined && JAVA_PREVIEW_RELEASE !== NEWEST_JAVA_RELEASE)(
+        'names a result by the item id of the release it is shown in, numbering the displays alike',
+        () => {
+            const previewItems = JAVA_PREVIEW_RELEASE!.tables.ITEMS;
+            const preview = javaRecipeDisplaysOf(registry(), previewItems);
+            const release = javaRecipeDisplaysOf(registry(), ITEMS);
+
+            expect(preview.entriesOf('minecraft:torch')[0]?.display).toMatchObject({
+                result: { stack: { item: previewItems.idOf('minecraft:torch') } }
+            });
+            expect(preview.entries.map(({ id }) => id)).toEqual(release.entries.map(({ id }) => id));
+        }
+    );
 });

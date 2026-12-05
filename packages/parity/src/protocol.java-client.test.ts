@@ -292,6 +292,7 @@ const handledOf = async <D extends JavaPacketDefinition>(
     const context: Context = {
         connection: stub<Context['connection']>({
             session,
+            protocol: RELEASE,
             pose: { x: 0, y: 64, z: 0, yaw: 0, pitch: 0, onGround: true },
             queue: (applied) => void queued.push(applied),
             send: (answer) => void answers.push(pathOf(answer))

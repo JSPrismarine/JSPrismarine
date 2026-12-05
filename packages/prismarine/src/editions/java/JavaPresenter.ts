@@ -2433,7 +2433,7 @@ export class JavaPresenter implements SessionPresenter {
 
     /** Sends `Update Advancements`, with toasts on. */
     public async showAdvancements(change: ShownAdvancements): Promise<void> {
-        this.send(UpdateAdvancements, javaAdvancementsOf(change));
+        this.send(UpdateAdvancements, javaAdvancementsOf(change, this.tables.ITEMS));
     }
 
     /** Sends `Select Advancements Tab`. */
@@ -2766,7 +2766,7 @@ export class JavaPresenter implements SessionPresenter {
      */
     public async showRecipeBook({ kind, recipes, registry, settings, highlighted }: RecipeBookChange): Promise<void> {
         if (registry === undefined) return;
-        const displays = javaRecipeDisplaysOf(registry);
+        const displays = javaRecipeDisplaysOf(registry, this.tables.ITEMS);
         switch (kind) {
             case 'initial': {
                 const marked = new Set(highlighted);
@@ -2810,7 +2810,7 @@ export class JavaPresenter implements SessionPresenter {
      * shows no display of.
      */
     public async showGhostRecipe(window: number, recipe: Recipe): Promise<void> {
-        const [display] = javaDisplaysOf(recipe);
+        const [display] = javaDisplaysOf(recipe, this.tables.ITEMS);
         if (display !== undefined) this.send(PlaceGhostRecipe, { window, recipe: display });
     }
 
