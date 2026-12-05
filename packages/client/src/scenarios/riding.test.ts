@@ -21,7 +21,11 @@ import ItemStackRequestPacket from '@jsprismarine/protocol/bedrock/packet/ItemSt
 import { PlayerAuthInputData } from '@jsprismarine/protocol/bedrock/wire/structures/PlayerAuthInput';
 import InteractPacket, { InteractAction } from '@jsprismarine/protocol/bedrock/packet/InteractPacket';
 import InventoryTransactionPacket from '@jsprismarine/protocol/bedrock/packet/InventoryTransactionPacket';
+import AnimatePacket from '@jsprismarine/protocol/bedrock/packet/AnimatePacket';
+import SetActorDataPacket from '@jsprismarine/protocol/bedrock/packet/SetActorDataPacket';
 import SetActorLinkPacket from '@jsprismarine/protocol/bedrock/packet/SetActorLinkPacket';
+import { PlayerAuthInputData } from '@jsprismarine/protocol/bedrock/wire/structures/PlayerAuthInput';
+import { ActorDataID } from '@jsprismarine/minecraft/ActorDataID';
 import type { ActorLink } from '@jsprismarine/protocol/bedrock/wire/definitions/addActor';
 import { ActorLinkType } from '@jsprismarine/protocol/bedrock/wire/definitions/addActor';
 import { Vector3 } from '@jsprismarine/math';
@@ -118,6 +122,58 @@ describe('ride-boat', { tags: ['real-data'] }, () => {
 
         await leaveAndWait(jsp, watcher);
         await leaveAndWait(jsp, rider);
+    });
+
+    /**
+     * The pinned servers send a player watching a rowed boat no paddle times on the boat or the
+     * rower and no row animation, only the link that ends the ride.
+     * @bdsSee row-boat-watched
+     */
+    it('rows with the paddles a rower holds and sends a watcher nothing of them', async () => {
+        // The boats earlier tests left behind, so the one summoned here is the only one.
+        await jsp.command('kill @e[type=boat]');
+        const { player: rower, links: rowerLinks } = await joinRecordingLinks('Oarsman');
+        const { player: watcher } = await joinRecordingLinks('Onlooker');
+        const feet = rower.world.getPosition();
+        if (feet === undefined) throw new Error('the rower has no position');
+        await jsp.command(`summon minecraft:boat ${feet.x} ${Math.floor(feet.y - 1.62)} ${feet.z + 1}`);
+        await jsp.until(() => rower.world.actorsOfType('minecraft:boat').length > 0, 'the rower never saw the boat');
+        await jsp.until(() => watcher.world.actorsOfType('minecraft:boat').length > 0, 'the watcher never saw it');
+        const [boat] = rower.world.actorsOfType('minecraft:boat');
+        if (boat === undefined) throw new Error('the rower lost sight of the boat');
+        const rowerId = rower.client.getStartGame()?.runtimeEntityId ?? 0n;
+        await interactWith(rower, boat.runtimeId);
+        await jsp.until(() => rowerLinks.length > 0, 'the rower was never seated');
+
+        const paddleNews: string[] = [];
+        watcher.client.on('packet', ({ packet }: DecodedPacket) => {
+            if (packet instanceof AnimatePacket && [boat.runtimeId, rowerId].includes(packet.runtimeEntityId)) {
+                paddleNews.push(`Animate ${packet.action}`);
+            }
+            if (!(packet instanceof SetActorDataPacket)) return;
+            if (![boat.runtimeId, rowerId].includes(packet.runtimeEntityId)) return;
+            for (const id of [ActorDataID.ROW_TIME_LEFT, ActorDataID.ROW_TIME_RIGHT]) {
+                if (packet.metadata.getPropertyValue(id) !== null) paddleNews.push(`SetActorData ${id}`);
+            }
+        });
+        const { runtime } = jsp.server.getWorldManager().getEntryWorld().dataEntities();
+        const row = async (held: PlayerAuthInputData[]): Promise<void> => {
+            for (let tick = 0; tick < 10; tick++) {
+                await rower.input({ held });
+                await watcher.input();
+                await jsp.tick();
+            }
+        };
+        await row([PlayerAuthInputData.PADDLING_LEFT]);
+        expect(runtime.byId(Number(boat.runtimeId))?.body.paddles).toBe(1);
+        await row([PlayerAuthInputData.PADDLING_LEFT, PlayerAuthInputData.PADDLING_RIGHT]);
+        expect(runtime.byId(Number(boat.runtimeId))?.body.paddles).toBe(3);
+        await row([]);
+        expect(runtime.byId(Number(boat.runtimeId))?.body.paddles).toBe(0);
+        expect(paddleNews).toEqual([]);
+
+        await leaveAndWait(jsp, watcher);
+        await leaveAndWait(jsp, rower);
     });
 
     it('shows a player who arrives later the rider already seated', async () => {

@@ -5,7 +5,8 @@
  * They run in this order on one connection, so a replay meets the same state as the capture: the
  * screens first, then the death, the respawn that ends it, and last the trip to the Nether. Each
  * builds what it needs with commands, at a place it computes from where the player stands, so a
- * capture does not depend on where a server spawned the player.
+ * capture does not depend on where a server spawned the player. A scenario with a watcher has a
+ * second player in the world for its length only.
  */
 import { ClientErrors } from '@jsprismarine/errors/client';
 import { Vector3 } from '@jsprismarine/math';
@@ -1682,31 +1683,73 @@ const ROW_FIELDS = [`metadata.${ActorDataID.ROW_TIME_LEFT}`, `metadata.${ActorDa
 let rowState = new Map<bigint, Readonly<Record<string, unknown>>>();
 
 /**
- * Keeps a `SetActorData` of the boat or its rider that changes what it says of a paddle, and an
- * `Animate` of either.
+ * Keeps a `SetActorData` of the boat or its rider that changes what it says of a paddle from what
+ * `state` last held, an `Animate` of either, and every link.
  */
-const keepsRow = (exchanged: ExchangedPacket, payload: unknown): boolean => {
+const keepsRowIn = (
+    state: Map<bigint, Readonly<Record<string, unknown>>>,
+    exchanged: ExchangedPacket,
+    payload: unknown
+): boolean => {
+    if (exchanged.name === 'SetActorLinkPacket') return true;
     if (!concernsRide(payload)) return false;
     if (exchanged.name !== 'SetActorDataPacket') return true;
     const runtimeId = BigInt(Reflect.get(Object(payload), 'runtimeEntityId'));
-    const before = rowState.get(runtimeId) ?? {};
+    const before = state.get(runtimeId) ?? {};
     const changed = Object.entries(exchanged.fields).filter(
         ([field, value]) => value !== undefined && JSON.stringify(value) !== JSON.stringify(before[field])
     );
     if (changed.length === 0) return false;
-    rowState.set(runtimeId, { ...before, ...Object.fromEntries(changed) });
+    state.set(runtimeId, { ...before, ...Object.fromEntries(changed) });
     return true;
 };
+
+/** {@link keepsRowIn} for the rower's own packets. */
+const keepsRow = (exchanged: ExchangedPacket, payload: unknown): boolean => keepsRowIn(rowState, exchanged, payload);
 
 /** How long a rowing scenario holds each paddle, in ticks. */
 const ROW_TICKS = 10;
 
 /**
+ * Gets into the boat, rows with the left paddle, then with both, lets go and gets out. The
+ * recording starts once the player sits, so it holds what the paddles change.
+ */
+const rowAndLeave = async (driver: ExchangeDriver, boat: bigint): Promise<void> => {
+    const rider = driver.client.getStartGame()?.runtimeEntityId ?? 0n;
+    ridden = { vehicle: boat, rider };
+    rowState = new Map();
+    // Watched apart from the recording, which starts only once the player sits.
+    let seated = false;
+    const watchLinks = ({ packet }: DecodedPacket): void => {
+        if (packet instanceof SetActorLinkPacket) seated = packet.link.type !== UNLINKED;
+    };
+    driver.client.on('packet', watchLinks);
+    try {
+        await driver.wait(10);
+        await clickActor(driver, boat);
+        await driver.until(() => seated, 'the player never sat down');
+        await driver.wait(10);
+        driver.record();
+        driver.hold([PlayerAuthInputData.PADDLING_LEFT]);
+        await driver.wait(ROW_TICKS);
+        driver.hold([PlayerAuthInputData.PADDLING_LEFT, PlayerAuthInputData.PADDLING_RIGHT]);
+        await driver.wait(ROW_TICKS);
+        driver.hold([]);
+        await driver.wait(ROW_TICKS);
+        await leaveVehicle(driver, boat);
+        await driver.until(() => !seated, 'the player never got off');
+    } finally {
+        driver.hold([]);
+        driver.client.off('packet', watchLinks);
+    }
+};
+
+/**
  * A player gets into an oak boat on the ground, rows with the left paddle, then with both, lets
  * go and gets out. The recording starts once it sits, so it holds what the paddles change.
  * Bedrock Dedicated Server sends the rower nothing for it: no paddle times on the boat or the
- * rider, and no row animation, since the rower's own client turns its paddles. What a player
- * watching the boat is sent needs a second client, which an exchange does not have.
+ * rider, and no row animation, since the rower's own client turns its paddles.
+ * {@link rowBoatWatched} records what a second player watching the boat is sent.
  * @bdsSee row-boat
  */
 const rowBoat: ExchangeScenario = {
@@ -1719,33 +1762,51 @@ const rowBoat: ExchangeScenario = {
         const at = inFront(driver);
         await support(driver, at);
         const boat = await summonVehicle(driver, 'minecraft:boat', at);
-        const rider = driver.client.getStartGame()?.runtimeEntityId ?? 0n;
-        ridden = { vehicle: boat, rider };
-        rowState = new Map();
-        // Watched apart from the recording, which starts only once the player sits.
-        let seated = false;
-        const watchLinks = ({ packet }: DecodedPacket): void => {
-            if (packet instanceof SetActorLinkPacket) seated = packet.link.type !== UNLINKED;
-        };
-        driver.client.on('packet', watchLinks);
-        try {
-            await driver.wait(10);
-            await clickActor(driver, boat);
-            await driver.until(() => seated, 'the player never sat down');
-            await driver.wait(10);
-            driver.record();
-            driver.hold([PlayerAuthInputData.PADDLING_LEFT]);
-            await driver.wait(ROW_TICKS);
-            driver.hold([PlayerAuthInputData.PADDLING_LEFT, PlayerAuthInputData.PADDLING_RIGHT]);
-            await driver.wait(ROW_TICKS);
-            driver.hold([]);
-            await driver.wait(ROW_TICKS);
-            await leaveVehicle(driver, boat);
-            await driver.until(() => !seated, 'the player never got off');
-        } finally {
-            driver.hold([]);
-            driver.client.off('packet', watchLinks);
+        await rowAndLeave(driver, boat);
+        await driver.command('kill @e[type=boat]');
+        await driver.command('kill @e[type=item]');
+    }
+};
+
+/** What the watcher of a rowing scenario last saw of the paddles, by runtime id and field. */
+let watchedRowState = new Map<bigint, Readonly<Record<string, unknown>>>();
+
+/**
+ * A player rows an oak boat as in {@link rowBoat} while a second player stands beside it, and the
+ * capture holds what the second player is sent for the paddles and the dismount that ends the
+ * rowing. Bedrock Dedicated Server sends the watcher no paddle times on the boat or the rower and
+ * no row animation either: only the unlink, so the watcher's client learns nothing of the paddles
+ * from the server.
+ * @bdsSee row-boat-watched
+ */
+const rowBoatWatched: ExchangeScenario = {
+    id: 'row-boat-watched',
+    description: 'A player rows an oak boat as in row-boat while a second player watches from beside it.',
+    subjects: {},
+    watcher: {
+        subjects: {
+            SetActorDataPacket: ROW_FIELDS,
+            AnimatePacket: ['action', 'data'],
+            SetActorLinkPacket: RIDE_SUBJECTS.SetActorLinkPacket
+        },
+        keeps: (exchanged, payload) => keepsRowIn(watchedRowState, exchanged, payload)
+    },
+    settleTicks: 10,
+    run: async (driver) => {
+        const { watcher } = driver;
+        if (watcher === undefined) {
+            throw new ClientErrors.ExchangeNeverHappened({ what: 'the watcher never joined', ticks: '0' });
         }
+        const at = inFront(driver);
+        await support(driver, at);
+        const boat = await summonVehicle(driver, 'minecraft:boat', at);
+        watchedRowState = new Map();
+        await driver.command(`tp ${watcher.name} ${at.x + 3.5} ${at.y} ${at.z + 0.5}`);
+        await driver.until(
+            () => watcher.world.actorsOfType('minecraft:boat').length > 0,
+            'the boat never reached the watcher'
+        );
+        await rowAndLeave(driver, boat);
         await driver.command('kill @e[type=boat]');
         await driver.command('kill @e[type=item]');
     }
@@ -2093,6 +2154,7 @@ export const EXCHANGE_SCENARIOS: readonly ExchangeScenario[] = [
     launchFirework,
     rideBoat,
     rowBoat,
+    rowBoatWatched,
     rideMinecart,
     ridePig,
     rideHorse,
