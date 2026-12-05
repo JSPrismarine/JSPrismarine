@@ -114,20 +114,27 @@ const scenarios: readonly BehaviorScenario<DatapackEntry>[] = [
     }
 ];
 
-describeFamily(FAMILIES.gameplayDatapack, [REFERENCES.javaWorldgenData, REFERENCES.bedrockBehaviorPack], () => {
-    it('loads each vanilla datapack registry entry into the server content', { timeout: 180_000 }, () => {
-        const rows = measureScenarios(FAMILIES.gameplayDatapack, import.meta.filename, scenarioGroup(scenarios));
+describeFamily(
+    FAMILIES.gameplayDatapack,
+    [REFERENCES.javaWorldgenData, REFERENCES.bedrockBehaviorPack],
+    () => {
+        it('loads each vanilla datapack registry entry into the server content', { timeout: 180_000 }, () => {
+            const rows = measureScenarios(FAMILIES.gameplayDatapack, import.meta.filename, scenarioGroup(scenarios));
 
-        reportCoverage(
-            FAMILIES.gameplayDatapack,
-            import.meta.filename,
-            Object.keys(LOADED),
-            rows,
-            'Every entry of this vanilla datapack registry is present in the content the server loads.'
-        );
-        expect(rows.length).toBeGreaterThan(0);
-        expect(
-            rows.some((row) => row.id === 'registry-entry-loaded:enchantment/sharpness' && row.difference === undefined)
-        ).toBe(true);
-    });
-});
+            reportCoverage(
+                FAMILIES.gameplayDatapack,
+                import.meta.filename,
+                Object.keys(LOADED),
+                rows,
+                'Every entry of this vanilla datapack registry is present in the content the server loads.'
+            );
+            expect(rows.length).toBeGreaterThan(0);
+            expect(
+                rows.some(
+                    (row) => row.id === 'registry-entry-loaded:enchantment/sharpness' && row.difference === undefined
+                )
+            ).toBe(true);
+        });
+    },
+    { tags: ['real-data'] }
+);

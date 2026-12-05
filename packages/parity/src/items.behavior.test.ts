@@ -1701,5 +1701,6 @@ describeFamily(
             expect(Object.keys(itemsTable.items)).toContain('minecraft:diamond_pickaxe');
             expect(javaItemToBedrock('minecraft:diamond_pickaxe').kind).toBe('mapped');
         });
-    }
+    },
+    { tags: ['real-data'] }
 );

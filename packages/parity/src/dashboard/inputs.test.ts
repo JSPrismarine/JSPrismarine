@@ -134,6 +134,33 @@ describe('mergeInputs', () => {
     });
 });
 
+describe('mergeInputs with a file two shards report', () => {
+    it('keeps the shard that ran the file over one that skipped it as not measured, in either order', () => {
+        const measured = file(BLOCKS, FAMILIES.registryBlocks, 'failed');
+        const skipped = file(BLOCKS, FAMILIES.registryBlocks, 'skipped');
+        const shard = (reported: ReportedFile): DashboardInputs => ({
+            report: { testResults: [reported] },
+            measurements: [],
+            cases: []
+        });
+
+        expect(mergeInputs([shard(measured), shard(skipped)]).report.testResults).toEqual([measured]);
+        expect(mergeInputs([shard(skipped), shard(measured)]).report.testResults).toEqual([measured]);
+    });
+
+    it('keeps the later of two reports that both ran the file', () => {
+        const first = file(BLOCKS, FAMILIES.registryBlocks, 'failed');
+        const second = file(BLOCKS, FAMILIES.registryBlocks, 'passed');
+
+        expect(
+            mergeInputs([
+                { report: { testResults: [first] }, measurements: [], cases: [] },
+                { report: { testResults: [second] }, measurements: [], cases: [] }
+            ]).report.testResults
+        ).toEqual([second]);
+    });
+});
+
 describe('overlayInputs', () => {
     const base: DashboardInputs = {
         report: {

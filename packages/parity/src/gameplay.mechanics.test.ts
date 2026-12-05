@@ -2927,5 +2927,6 @@ describeFamily(
                 rows.some((row) => row.id === 'game-rule:minecraft:keep_inventory' && row.difference === undefined)
             ).toBe(true);
         });
-    }
+    },
+    { tags: ['real-data'] }
 );

@@ -3358,50 +3358,55 @@ const REFERENCES_NEEDED = [
     REFERENCES.javaWorldgenData
 ] as const;
 
-describeFamily(FAMILIES.blocksBehavior, REFERENCES_NEEDED, () => {
-    // The first read of the server content builds the whole pinned stack, overlays and all.
-    it('prevents pushing and pulling bedrock using the shipped server definition', { timeout: 180_000 }, () => {
-        const world = dimensionPlayingParityRelease(createVoxelWorld().overworld);
-        const properties = serverContent()
-            .blocks.types.get('minecraft:bedrock')!
-            .state()
-            .content.params(blockProperties)!;
-        world.defineProperties('minecraft:bedrock', properties);
-        const origin = { x: 0, y: 0, z: 0 };
-        const front = { x: 1, y: 0, z: 0 };
-        const beyond = { x: 2, y: 0, z: 0 };
-        world.set(front, 'minecraft:bedrock');
-        expect(planPush(world, origin, 'east')).toMatchObject({ blocked: true, moved: [] });
-        expect(performPush(world, origin, 'east')).toBe(false);
-        expect(world.identifierAt(front)).toBe('minecraft:bedrock');
-        expect(world.identifierAt(beyond)).toBe('minecraft:air');
-        world.set(front, 'minecraft:air');
-        world.set(beyond, 'minecraft:bedrock');
-        expect(performPull(world, origin, 'east')).toBe(false);
-        expect(world.identifierAt(beyond)).toBe('minecraft:bedrock');
-        expect(world.identifierAt(front)).toBe('minecraft:air');
-    });
+describeFamily(
+    FAMILIES.blocksBehavior,
+    REFERENCES_NEEDED,
+    () => {
+        // The first read of the server content builds the whole pinned stack, overlays and all.
+        it('prevents pushing and pulling bedrock using the shipped server definition', { timeout: 180_000 }, () => {
+            const world = dimensionPlayingParityRelease(createVoxelWorld().overworld);
+            const properties = serverContent()
+                .blocks.types.get('minecraft:bedrock')!
+                .state()
+                .content.params(blockProperties)!;
+            world.defineProperties('minecraft:bedrock', properties);
+            const origin = { x: 0, y: 0, z: 0 };
+            const front = { x: 1, y: 0, z: 0 };
+            const beyond = { x: 2, y: 0, z: 0 };
+            world.set(front, 'minecraft:bedrock');
+            expect(planPush(world, origin, 'east')).toMatchObject({ blocked: true, moved: [] });
+            expect(performPush(world, origin, 'east')).toBe(false);
+            expect(world.identifierAt(front)).toBe('minecraft:bedrock');
+            expect(world.identifierAt(beyond)).toBe('minecraft:air');
+            world.set(front, 'minecraft:air');
+            world.set(beyond, 'minecraft:bedrock');
+            expect(performPull(world, origin, 'east')).toBe(false);
+            expect(world.identifierAt(beyond)).toBe('minecraft:bedrock');
+            expect(world.identifierAt(front)).toBe('minecraft:air');
+        });
 
-    // A guard against a hang, not a measure: every block in every placement and shape vector
-    // runs here, which takes minutes on a loaded runner beside the rest of the suite.
-    it('exercises each Java block behavior against the server block families', { timeout: 600_000 }, () => {
-        const rows = measureScenarios(
-            FAMILIES.blocksBehavior,
-            import.meta.filename,
-            scenarioGroup(scenarios),
-            scenarioGroup(blockPropertyScenarios),
-            scenarioGroup(creativeBreakScenarios),
-            scenarioGroup(circuitScenarios)
-        );
+        // A guard against a hang, not a measure: every block in every placement and shape vector
+        // runs here, which takes minutes on a loaded runner beside the rest of the suite.
+        it('exercises each Java block behavior against the server block families', { timeout: 600_000 }, () => {
+            const rows = measureScenarios(
+                FAMILIES.blocksBehavior,
+                import.meta.filename,
+                scenarioGroup(scenarios),
+                scenarioGroup(blockPropertyScenarios),
+                scenarioGroup(creativeBreakScenarios),
+                scenarioGroup(circuitScenarios)
+            );
 
-        reportCoverage(
-            FAMILIES.blocksBehavior,
-            import.meta.filename,
-            Object.keys(blocksTable.blocks).sort((left, right) => left.localeCompare(right, 'en')),
-            rows,
-            "No scenario compares this block's Java placement, update, ticking, interaction or block-entity behavior with the server.",
-            blockAspects
-        );
-        expect(rows.length).toBeGreaterThan(0);
-    });
-});
+            reportCoverage(
+                FAMILIES.blocksBehavior,
+                import.meta.filename,
+                Object.keys(blocksTable.blocks).sort((left, right) => left.localeCompare(right, 'en')),
+                rows,
+                "No scenario compares this block's Java placement, update, ticking, interaction or block-entity behavior with the server.",
+                blockAspects
+            );
+            expect(rows.length).toBeGreaterThan(0);
+        });
+    },
+    { tags: ['real-data'] }
+);

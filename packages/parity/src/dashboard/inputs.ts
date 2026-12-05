@@ -158,20 +158,32 @@ const familiesOf = (file: ReportedFile): Set<string> => {
 
 /**
  * Merges the inputs of several shards of one run. Each file ran in one shard, so the files are
- * concatenated; a file reported twice keeps the later report.
+ * concatenated. A file reported twice keeps the later report, unless only the earlier one ran a
+ * test: a unit shard skips a real-data file as not measured, and that skip must not hide the
+ * real-data shard's results.
  *
  * @param shards - One run's shards, in any order.
  * @returns One set of inputs.
  */
 export const mergeInputs = (shards: readonly DashboardInputs[]): DashboardInputs => {
     const files = new Map<string, ReportedFile>();
-    for (const shard of shards) for (const file of shard.report.testResults) files.set(file.name, file);
+    for (const shard of shards) {
+        for (const file of shard.report.testResults) {
+            const earlier = files.get(file.name);
+            if (earlier !== undefined && ran(earlier) && !ran(file)) continue;
+            files.set(file.name, file);
+        }
+    }
     return {
         report: { testResults: [...files.values()].sort((a, b) => a.name.localeCompare(b.name)) },
         measurements: shards.flatMap((shard) => shard.measurements),
         cases: shards.flatMap((shard) => shard.cases)
     };
 };
+
+/** Whether a reported file ran any test, rather than skipping every one. */
+const ran = (file: ReportedFile): boolean =>
+    file.assertionResults.some((test) => test.status === 'passed' || test.status === 'failed');
 
 /**
  * Builds a run's complete inputs from the base commit's and what the run re-ran.
