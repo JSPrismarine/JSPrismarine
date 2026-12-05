@@ -16,8 +16,9 @@ import { ClientErrors } from '@jsprismarine/errors/client';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import type { ExchangeCapture, ExchangeDriver, ExchangedPacket } from '@jsprismarine/client/exchanges/exchange';
-import { exchangeDifferences, runExchange } from '@jsprismarine/client/exchanges/exchange';
+import type { ExchangeCapture, ExchangeHost, ExchangeRecording } from '@jsprismarine/client/exchanges/exchange';
+import { recordingDifferences, runExchange } from '@jsprismarine/client/exchanges/exchange';
+import type { LoopbackPlayer } from '@jsprismarine/client/testing/loopbackServer';
 import { EXCHANGE_SCENARIOS, EXCHANGE_SETUP } from '@jsprismarine/client/exchanges/scenarios';
 import { startLoopbackServer } from '@jsprismarine/client/testing/loopbackServer';
 import { resolveProtocolPolicy } from '@jsprismarine/prismarine/network/codec/ProtocolPolicy';
@@ -66,7 +67,7 @@ interface Replayed {
     readonly protocol: number;
     readonly scenario: (typeof EXCHANGE_SCENARIOS)[number];
     readonly capture: ExchangeCapture | undefined;
-    readonly replay: readonly ExchangedPacket[] | Error;
+    readonly replay: ExchangeRecording | Error;
 }
 
 /** Runs every scenario against a loopback JSPrismarine with a client speaking `protocol`. */
@@ -81,13 +82,15 @@ const replayAt = async (protocol: number): Promise<Replayed[]> => {
         for (const line of EXCHANGE_SETUP) await jsp.command(line);
         const player = await jsp.join('ExchangeCapture', protocol);
         let held: readonly PlayerAuthInputData[] = [];
+        let watcher: LoopbackPlayer | undefined;
         const wait = async (ticks: number): Promise<void> => {
             for (let tick = 0; tick < ticks; tick++) {
                 await player.input({ held });
+                await watcher?.input();
                 await jsp.tick();
             }
         };
-        const driver: ExchangeDriver = {
+        const driver: ExchangeHost = {
             client: player.client,
             world: player.world,
             name: player.name,
@@ -103,7 +106,16 @@ const replayAt = async (protocol: number): Promise<Replayed[]> => {
                     await wait(1);
                 }
             },
-            record: () => {}
+            joinWatcher: async () => {
+                watcher = await jsp.join('ExchangeWatcher', protocol);
+                await wait(40);
+                return watcher;
+            },
+            leaveWatcher: async () => {
+                watcher?.leave();
+                watcher = undefined;
+                await wait(20);
+            }
         };
         await wait(40);
         for (const scenario of EXCHANGE_SCENARIOS) {
@@ -152,10 +164,10 @@ const DEFERRED: readonly { readonly scenario: string; readonly shows: string; re
 ];
 
 /** Every way a replay differs from its capture, or the one reason it could not be compared. */
-const differencesOf = ({ capture, replay, protocol }: Replayed): string[] => {
+const differencesOf = ({ capture, replay, protocol, scenario }: Replayed): string[] => {
     if (capture === undefined) return [`no capture at protocol ${protocol}; run dump:bedrock --pass exchanges`];
     if (replay instanceof Error) return [`the replay stopped: ${replay.message}`];
-    return exchangeDifferences(capture.packets, replay);
+    return recordingDifferences(scenario, capture, replay);
 };
 
 /** The issue a difference waits on, or undefined for one nothing defers. */
