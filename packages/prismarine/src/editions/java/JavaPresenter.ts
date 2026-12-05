@@ -274,7 +274,7 @@ import { GameRuleValueType } from '@jsprismarine/protocol/bedrock/wire/structure
 import { GameRules } from '../../world/GameRuleManager';
 import type { JavaChunkLight } from './javaChunk';
 import { JavaChunkTranslator, javaLightUpdateOf } from './javaChunk';
-import { javaBlockEntityOf } from './javaBlockEntities';
+import { javaBlockEntityOf, javaStateFacing } from './javaBlockEntities';
 import { JavaChunkPace } from './javaChunkPace';
 import { projectileFlight } from '../../entity/data/projectileFlight';
 import type { JavaCustomItems } from './JavaCustomItems';
@@ -1680,14 +1680,15 @@ export class JavaPresenter implements SessionPresenter {
      */
     public async showBlocks(changes: readonly ShownBlockChange[]): Promise<void> {
         const sections = new Map<string, { x: number; y: number; z: number; blocks: Map<number, SectionBlock> }>();
-        for (const { x, y, z, runtimeId, waterlogged } of changes) {
+        for (const { x, y, z, runtimeId, waterlogged, facing } of changes) {
             const key = `${x >> 4},${y >> 4},${z >> 4}`;
             let section = sections.get(key);
             if (section === undefined) {
                 section = { x: x >> 4, y: y >> 4, z: z >> 4, blocks: new Map() };
                 sections.set(key, section);
             }
-            const main = this.blocks.toJava(runtimeId);
+            const mapped = this.blocks.toJava(runtimeId);
+            const main = facing === undefined ? mapped : javaStateFacing(mapped, facing);
             const state = waterlogged ? javaWaterloggedOf(main) : main;
             const block = { state, x: x & 15, y: y & 15, z: z & 15 };
             section.blocks.set((block.x << 8) | (block.z << 4) | block.y, block);

@@ -93,6 +93,34 @@ describe('JavaChunkTranslator', () => {
         ]);
     });
 
+    it("sends a shulker box facing the way its block entity says, which Bedrock keeps outside the block's state", () => {
+        const box = BlockRuntimeIds.getByName('minecraft:undyed_shulker_box');
+        const faces = ['down', 'up', 'north', 'south', 'west', 'east'] as const;
+        const chunk = flatChunk();
+        const entities = faces.map((_, facing) => {
+            // One box per facing, side by side at x 0 to 5 and z -15, which is 1 within the chunk.
+            chunk.setBlockRuntimeId(facing, -59, -15, box);
+            const nbt = new NBTTagCompound('');
+            nbt.addValue('id', new Types.StringVal('ShulkerBox'));
+            nbt.addValue('facing', new Types.ByteVal(facing));
+            return stub<BlockEntity>({ getPosition: () => new Vector3(facing, -59, -15), toNBT: () => nbt });
+        });
+        // A box with no block entity of its own facing keeps Java's default state, up.
+        chunk.setBlockRuntimeId(6, -59, -15, box);
+        const withEntities = Object.assign(chunk, { getBlockEntities: () => entities.values() });
+
+        const bottom = decodeSections(
+            new JavaChunkTranslator().columnOf(withEntities).data,
+            24,
+            JAVA_SECTION_KINDS
+        )[0]!;
+        const at = (x: number) => bottom.blocks[5 * 256 + 1 * 16 + x];
+
+        expect([0, 1, 2, 3, 4, 5, 6].map(at)).toEqual(
+            [...faces, 'up'].map((facing) => BLOCK_STATES.idOf('minecraft:shulker_box', { facing }))
+        );
+    });
+
     it('lights the sky above the ground and nothing below it', () => {
         const column = new JavaChunkTranslator().columnOf(flatChunk());
         const bottomLight = column.skyLight[0]!;

@@ -8,7 +8,9 @@
  */
 import type { SignFace } from '@jsprismarine/block-behaviors/rules/sign';
 import { SIGN_FIELD, signStateOf } from '@jsprismarine/block-behaviors/rules/sign';
+import { BLOCK_FACES } from '@jsprismarine/blocks';
 import { NBTTagCompound, Types } from '@jsprismarine/nbt';
+import { BLOCK_STATES } from '@jsprismarine/protocol/java/versions/newest';
 
 import { blockEntityRecord } from '../../blockentity/contentRecord';
 
@@ -58,4 +60,19 @@ export const javaBlockEntityOf = (compound: NBTTagCompound): JavaBlockEntity | u
     data.addValue('back_text', javaSignFace('back_text', sign.back));
     data.addValue('is_waxed', new Types.ByteVal(sign.waxed ? 1 : 0));
     return { type: signType, data };
+};
+
+/**
+ * A Java state with its `facing` set from a Bedrock facing byte, the index of a face in
+ * Bedrock's down, up, north, south, west, east order, which is also `BLOCK_FACES`.
+ * @param javaId - The Java state id.
+ * @param facing - Bedrock's facing byte.
+ * @returns The state's id, or the one given for a state with no `facing` or a byte out of range.
+ * @javaSee ShulkerBoxBlock.getStateForPlacement
+ */
+export const javaStateFacing = (javaId: number, facing: number): number => {
+    const face = BLOCK_FACES[facing];
+    const state = BLOCK_STATES.stateOf(javaId);
+    if (face === undefined || state === undefined || !('facing' in state.properties)) return javaId;
+    return BLOCK_STATES.idOf(state.name, { ...state.properties, facing: face }) ?? javaId;
 };

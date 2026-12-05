@@ -519,6 +519,23 @@ describe('JavaPresenter', () => {
         ]);
     });
 
+    it("sends a shulker box with the facing its block entity holds, which Bedrock's state does not", async () => {
+        const { sent, java } = presenter();
+        const box = BlockRuntimeIds.getByName('minecraft:undyed_shulker_box');
+
+        await java.showBlocks([{ x: 1, y: 2, z: 3, runtimeId: box, waterlogged: false, facing: 2 }]);
+
+        expect(sent).toEqual([
+            {
+                name: 'Block Update',
+                value: {
+                    position: { x: 1, y: 2, z: 3 },
+                    state: BLOCK_STATES.idOf('minecraft:shulker_box', { facing: 'north' })
+                }
+            }
+        ]);
+    });
+
     it('fills the inventory window from the containers, translating items, and tells the client its held slot', async () => {
         const { sent, java } = presenter();
         const stone = { name: 'minecraft:stone', count: 64 };
