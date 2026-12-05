@@ -189,3 +189,29 @@ if (jsp !== undefined && 'permissions' in jsp) {
     permissions.grant('vip', 'a.b');
     void [allowed, groups, primary, prefix];
 }
+
+// The services live in a module of their own too.
+const services = await (async () => {
+    try {
+        return await import('@jsprismarine/services');
+    } catch {
+        return undefined;
+    }
+})();
+if (services !== undefined) {
+    const registration = services.provide('economy:bank', {
+        version: '1.0.0',
+        data: { start: 100 },
+        methods: { balance: (name: string) => name.length, each: (visit: (name: string) => void) => visit('Steve') }
+    });
+    services.patch('economy:bank', { version: '^1', data: { start: 250 } });
+    const bank = services.get('economy:bank', '^1');
+    const fields: string[] = [bank.id, bank.version, bank.pack];
+    const balance: unknown = bank.call('balance', 'Steve');
+    bank.call('each', (name: string) => void name);
+    const listed: readonly string[] = services.list().flatMap(({ methods, patches }) => [...methods, ...patches]);
+    registration.unregister();
+    // @ts-expect-error A service has a version.
+    services.provide('economy:shop', { methods: {} });
+    void [fields, balance, listed, bank.data];
+}

@@ -20,6 +20,9 @@ export const JSPRISMARINE_MODULE = '@jsprismarine/server';
  */
 export const JSPRISMARINE_PLACEHOLDERS_MODULE = '@jsprismarine/placeholders';
 
+/** The name a pack imports the service registry by, a module of its own as the placeholders are. */
+export const JSPRISMARINE_SERVICES_MODULE = '@jsprismarine/services';
+
 /** A property of an object of plain values that stay the same while the server runs. */
 export interface ValueProperty {
     readonly type: 'string' | 'number';
@@ -860,6 +863,145 @@ export const JSPRISMARINE_PLACEHOLDER_TYPES = {
     }
 } as const satisfies Readonly<Record<string, TypeDefinition>>;
 
+/**
+ * The members of `@jsprismarine/services`, by export name: the registry where a pack provides a
+ * service and other packs call it in the same tick
+ * ([ADR 0032](../../../../docs/adr/0032-packs-call-each-other-through-a-service-registry.md)).
+ */
+export const JSPRISMARINE_SERVICES = {
+    provide: {
+        kind: 'function',
+        summary:
+            "Provides a service under an id such as `economy:bank`. A later pack in the world's pack order that provides the same id replaces it whole, and the pack's patches below that pack stop applying. Throws a `TypeError` for an id that is not `namespace:name`, a version that is not `MAJOR.MINOR.PATCH`, a service without methods, or data that is not plain data, and an `Error` for an id the pack provides already.",
+        parameters: 'id: string, service: ServiceDefinition',
+        returns: 'ServiceRegistration'
+    },
+    patch: {
+        kind: 'function',
+        summary:
+            "Patches the service an id resolves to, when its version is in the patch's range and the pack comes after its provider in the world's pack order: the patch's methods replace the service's own of the same name, and its data merges into the service's data as a JSON merge patch. A patch outside its range does nothing, and the content log reports it once. A pack's patch applies to its own provider too, whichever it registers first. Throws a `TypeError` for an id that is not `namespace:name`, a range that does not parse, a patch with neither methods nor data, or data that is not plain data, and an `Error` for an id the pack patches already.",
+        parameters: 'id: string, patch: ServicePatch',
+        returns: 'ServiceRegistration'
+    },
+    get: {
+        kind: 'function',
+        summary:
+            'The service an id resolves to, when its version is in the range, any version when no range is given. Throws an `Error` when no pack provides the service, or when its version is outside the range, naming the version found, and a `TypeError` for an id or range that does not parse. The service is checked again each time it is used, since its provider can change.',
+        parameters: 'id: string, range?: string',
+        returns: 'Service'
+    },
+    list: {
+        kind: 'function',
+        summary:
+            'Every service provided, by id, as each resolves now: its version, the pack that provides it, its methods and the packs whose patches apply. A new frozen list each call.',
+        parameters: '',
+        returns: 'readonly ServiceInfo[]'
+    }
+} as const satisfies Readonly<Record<string, MemberDefinition>>;
+
+/** The types `@jsprismarine/services` takes and gives. */
+export const JSPRISMARINE_SERVICE_TYPES = {
+    ServiceMethod: {
+        kind: 'alias',
+        summary:
+            "A method a pack provides. It runs in the providing pack, with `this` undefined, inside the caller's watchdog budget. Its arguments are copies of plain data, and a function the caller passed arrives as a callback into the caller's pack. It returns plain data or nothing.",
+        // A method's parameters are the provider's to declare; `any` lets a typed function fit.
+        type: '(...args: any[]) => unknown'
+    },
+    ServiceDefinition: {
+        kind: 'interface',
+        summary: 'What a pack provides.',
+        properties: {
+            version: {
+                type: 'string',
+                summary:
+                    "The service's version, `MAJOR.MINOR.PATCH`, which consumers ask for with a range. Raise the major version when a change breaks its callers."
+            },
+            methods: {
+                type: 'Readonly<Record<string, ServiceMethod>>',
+                summary: 'The methods other packs call by name. At least one.'
+            },
+            data: {
+                type: 'unknown',
+                optional: true,
+                summary:
+                    'Plain data the service offers, such as defaults a patch can tune: strings, finite numbers, booleans, `null`, arrays and plain objects. Copied when the service is provided.'
+            }
+        }
+    },
+    ServicePatch: {
+        kind: 'interface',
+        summary: 'What a pack changes of a service another pack provides.',
+        properties: {
+            version: {
+                type: 'string',
+                summary:
+                    'The range of service versions the patch was written for, such as `^1.2`. Against another version it does nothing.'
+            },
+            methods: {
+                type: 'Readonly<Record<string, ServiceMethod>>',
+                optional: true,
+                summary: "Methods that replace the service's own of the same name, or add to them."
+            },
+            data: {
+                type: 'unknown',
+                optional: true,
+                summary:
+                    "A JSON merge patch over the service's data: an object merges key by key, `null` removes a key, and any other value replaces what was there."
+            }
+        }
+    },
+    ServiceRegistration: {
+        kind: 'interface',
+        summary: 'A service or patch a pack registered.',
+        properties: {},
+        methods: {
+            unregister: {
+                summary:
+                    "Ends the registration. When it was the provider the id resolved to, the next provider down the world's pack order takes over, if any pack still provides the id; a patch stops applying. A pack's registrations end on their own when its scripts stop.",
+                parameters: '',
+                returns: 'void'
+            }
+        }
+    },
+    Service: {
+        kind: 'interface',
+        summary:
+            'A service as a consumer holds it: the id and the range it was asked for. `version`, `pack`, `data` and `call` resolve the id again each use and throw as `get` does when the service is gone or out of range; `id` stays readable.',
+        properties: {
+            id: { type: 'string', summary: 'The id it was asked for.' },
+            version: { type: 'string', summary: 'The version its provider gives now.' },
+            pack: { type: 'string', summary: 'The name of the pack that provides it now.' },
+            data: {
+                type: 'unknown',
+                summary: "The provider's data with every patch's merged in, as a new frozen copy each read."
+            }
+        },
+        methods: {
+            call: {
+                summary:
+                    "Calls a method in the pack that gave it, the provider or a patch, and returns what it returned, copied. Each argument is plain data, and a function crosses as a callback the provider can call until this pack's scripts stop. Throws an `Error` for a method the service lacks and when the method throws, naming the error, and a `TypeError` for an argument or result that is not plain data.",
+                parameters: 'method: string, ...args: unknown[]',
+                returns: 'unknown'
+            }
+        }
+    },
+    ServiceInfo: {
+        kind: 'interface',
+        summary: 'One service as `list` shows it.',
+        properties: {
+            id: { type: 'string', summary: 'Its id.' },
+            version: { type: 'string', summary: 'Its version.' },
+            pack: { type: 'string', summary: 'The name of the pack that provides it.' },
+            methods: { type: 'readonly string[]', summary: 'Its methods, patched ones included.' },
+            patches: {
+                type: 'readonly string[]',
+                summary: 'The names of the packs whose patches apply, in the order they apply.'
+            }
+        }
+    }
+} as const satisfies Readonly<Record<string, TypeDefinition>>;
+
 /** A boss bar color as a script names it. */
 export type JsprismarineBossBarColor = (typeof JSPRISMARINE_TYPES)['BossBarColor']['values'][number];
 
@@ -945,6 +1087,30 @@ export const JSPRISMARINE_PLACEHOLDERS_HOST_FUNCTIONS = [
     'namespaces',
     'parseTemplate',
     'renderTemplate'
+] as const;
+
+/**
+ * The functions `@jsprismarine/services` calls, which the embedder makes in the pack's context.
+ * Plain data crosses as JSON text. `host.bind(run, callback, encode)` keeps the module's three entry
+ * points: `run(method, json, token)` runs a provided method with arguments a consumer encoded,
+ * `callback(index, json)` runs a function the pack passed in a call, and `encode(value)` turns
+ * what either returned into JSON. Encoding is a call of its own, so a result that is not plain
+ * data is told apart from a method that throws. `host.callback(token, index,
+ * json)` reaches another pack's callback, `host.refuse(where, problem)` throws for a value that is
+ * not plain data, `host.describe` and `host.list` answer as JSON, and the others are named for
+ * what they do.
+ */
+export const JSPRISMARINE_SERVICES_HOST_FUNCTIONS = [
+    'bind',
+    'provide',
+    'patch',
+    'unregister',
+    'check',
+    'describe',
+    'call',
+    'callback',
+    'list',
+    'refuse'
 ] as const;
 
 /**
@@ -1280,6 +1446,156 @@ export const placeholdersModuleSource = (): string =>
         '})'
     ].join('\n');
 
+/**
+ * The key of the object a function in a service call's arguments crosses as, holding the
+ * function's index among the callbacks of the pack that passed it. Plain data may not use it.
+ */
+export const SERVICE_CALLBACK_KEY = '$jsprismarine:callback';
+
+/** How deep plain data may nest before it is refused, which also stops a cycle. */
+export const SERVICE_DATA_DEPTH = 64;
+
+/**
+ * The script that evaluates to a function making the `@jsprismarine/services` namespace, run in
+ * the pack's context with an object of the {@link JSPRISMARINE_SERVICES_HOST_FUNCTIONS}. It holds
+ * the pack's half of a cross-pack call: it turns values into JSON text with its own intrinsics,
+ * refusing what is not plain data, keeps the functions the pack passes as callbacks, and wraps the
+ * callbacks it receives.
+ * @returns A script whose value is that function. The namespace and every object in it are frozen.
+ */
+export const servicesModuleSource = (): string =>
+    [
+        '((host) => {',
+        '    const freeze = Object.freeze;',
+        '    const create = Object.create;',
+        '    const keys = Object.keys;',
+        '    const getPrototypeOf = Object.getPrototypeOf;',
+        '    const setPrototypeOf = Object.setPrototypeOf;',
+        '    const hasOwn = Object.hasOwn;',
+        '    const objectPrototype = Object.prototype;',
+        '    const isArray = Array.isArray;',
+        '    const isFinite = Number.isFinite;',
+        '    const apply = Reflect.apply;',
+        '    const parse = JSON.parse;',
+        '    const stringify = JSON.stringify;',
+        '    const NewMap = Map;',
+        '    const mapGet = Map.prototype.get;',
+        '    const mapSet = Map.prototype.set;',
+        '    const mapForEach = Map.prototype.forEach;',
+        `    const CALLBACK = ${JSON.stringify(SERVICE_CALLBACK_KEY)};`,
+        `    const DEPTH = ${SERVICE_DATA_DEPTH};`,
+        '    const deepFreeze = (value) => {',
+        '        if (typeof value === "object" && value !== null) {',
+        '            for (const key of keys(value)) deepFreeze(value[key]);',
+        '            freeze(value);',
+        '        }',
+        '        return value;',
+        '    };',
+        '    // The functions this pack passed in calls, by index; the same function keeps its index. An',
+        "    // object without a prototype, since a refused call's index leaves a gap nothing inherited fills.",
+        '    const callbacks = create(null);',
+        '    const indexes = new NewMap();',
+        '    // The next index, never given twice, so a call encoded while another is encoding takes its own.',
+        '    let nextIndex = 0;',
+        "    // Without Array.prototype, so a pack's toJSON on it cannot change what JSON.stringify writes.",
+        '    const bareArray = () => setPrototypeOf([], null);',
+        '    // `functions` holds the functions new to this encoding, which reach `callbacks` only once it succeeds.',
+        '    const plain = (value, where, functions, depth) => {',
+        '        if (value === null || typeof value === "string" || typeof value === "boolean") return value;',
+        '        if (typeof value === "number") {',
+        '            if (!isFinite(value)) host.refuse(where, "it is not a finite number");',
+        '            return value;',
+        '        }',
+        '        if (depth > DEPTH) host.refuse(where, `it nests deeper than ${DEPTH}`);',
+        '        if (typeof value === "function") {',
+        '            if (!functions) host.refuse(where, "a function crosses only in the arguments of a call");',
+        '            let index = apply(mapGet, indexes, [value]);',
+        '            if (index === undefined) index = apply(mapGet, functions, [value]);',
+        '            if (index === undefined) {',
+        '                index = nextIndex++;',
+        '                apply(mapSet, functions, [value, index]);',
+        '            }',
+        '            const marker = create(null);',
+        '            marker[CALLBACK] = index;',
+        '            return marker;',
+        '        }',
+        '        if (typeof value !== "object") host.refuse(where, `it is ${value === undefined ? "undefined" : `a ${typeof value}`}`);',
+        '        if (isArray(value)) {',
+        '            const list = bareArray();',
+        '            for (let index = 0; index < value.length; index++) {',
+        '                const item = value[index];',
+        '                list[index] = item === undefined ? null : plain(item, `${where}[${index}]`, functions, depth + 1);',
+        '            }',
+        '            return list;',
+        '        }',
+        '        const prototype = getPrototypeOf(value);',
+        '        if (prototype !== objectPrototype && prototype !== null) host.refuse(where, "it is not a plain object or array");',
+        '        // A null prototype, so a key such as __proto__ is a key like any other.',
+        '        const object = create(null);',
+        '        for (const key of keys(value)) {',
+        '            if (key === CALLBACK) host.refuse(`${where}.${key}`, "the key is reserved");',
+        '            const item = value[key];',
+        '            if (item !== undefined) object[key] = plain(item, `${where}.${key}`, functions, depth + 1);',
+        '        }',
+        '        return object;',
+        '    };',
+        '    const encode = (value, where, functions) => (value === undefined ? undefined : stringify(plain(value, where, functions, 0)));',
+        "    // A call's arguments, keeping the functions in them only once all of them are plain data.",
+        '    const encodeArguments = (args) => {',
+        '        const functions = new NewMap();',
+        '        const json = encode(args, "arguments", functions);',
+        '        apply(mapForEach, functions, [',
+        '            (index, fn) => {',
+        '                callbacks[index] = fn;',
+        '                apply(mapSet, indexes, [fn, index]);',
+        '            }',
+        '        ]);',
+        '        return json;',
+        '    };',
+        '    const decode = (json) => (json === undefined ? undefined : parse(json));',
+        "    // A consumer's arguments, with each callback marker made a function that calls back into it.",
+        '    const decodeArguments = (json, token) =>',
+        '        parse(json, (key, value) =>',
+        '            typeof value === "object" && value !== null && !isArray(value) && hasOwn(value, CALLBACK)',
+        '                ? freeze((...args) => decode(host.callback(token, value[CALLBACK], encode(args, "arguments", undefined))))',
+        '                : value',
+        '        );',
+        '    host.bind(',
+        '        (method, json, token) => apply(method, undefined, decodeArguments(json, token)),',
+        '        (index, json) => apply(callbacks[index], undefined, decode(json)),',
+        '        (value) => encode(value, "result", undefined)',
+        '    );',
+        '    const given = (value) => (typeof value === "object" && value !== null ? value : undefined);',
+        '    const namesOf = (methods) => (typeof methods === "object" && methods !== null ? stringify(setPrototypeOf(keys(methods), null)) : undefined);',
+        '    const register = (provide, id, value) => {',
+        '        const definition = given(value);',
+        '        const methods = definition === undefined ? undefined : definition.methods;',
+        '        const data = definition === undefined ? undefined : encode(definition.data, "data", undefined);',
+        '        const version = definition === undefined ? undefined : definition.version;',
+        '        const registration = provide(id, value, version, methods, namesOf(methods), data);',
+        '        return freeze({ unregister() { host.unregister(registration); } });',
+        '    };',
+        '    const describe = (id, range) => parse(host.describe(id, range));',
+        '    const service = (id, range) =>',
+        '        freeze({',
+        '            id,',
+        '            get version() { return describe(id, range).version; },',
+        '            get pack() { return describe(id, range).pack; },',
+        '            get data() { return deepFreeze(describe(id, range).data); },',
+        '            call: (method, ...args) => decode(host.call(id, range, method, encodeArguments(args)))',
+        '        });',
+        '    return freeze({',
+        '        provide: (id, definition) => register(host.provide, id, definition),',
+        '        patch: (id, patch) => register(host.patch, id, patch),',
+        '        get: (id, range) => {',
+        '            host.check(id, range);',
+        '            return service(id, range);',
+        '        },',
+        '        list: () => deepFreeze(parse(host.list()))',
+        '    });',
+        '})'
+    ].join('\n');
+
 const docComment = (summary: string, indent: string): string => `${indent}/** ${summary} */`;
 
 /** The declaration lines of an object's properties and methods, at an indent. */
@@ -1363,8 +1679,8 @@ const moduleLines = (
 ];
 
 /**
- * The declarations a pack's TypeScript sees for `@jsprismarine/server` and
- * `@jsprismarine/placeholders`: one ambient module each, so a project that names the typings
+ * The declarations a pack's TypeScript sees for `@jsprismarine/server`,
+ * `@jsprismarine/placeholders` and `@jsprismarine/services`: one ambient module each, so a project that names the typings
  * package in its `types` gets them for the module names.
  * @returns The contents of the typings package's `index.d.ts`.
  */
@@ -1397,6 +1713,17 @@ export const jsprismarineServerTypings = (): string =>
                 "import type { Player } from '@jsprismarine/server';",
                 "import type { Player as MinecraftPlayer } from '@minecraft/server';"
             ]
+        ),
+        '',
+        ...moduleLines(
+            JSPRISMARINE_SERVICES_MODULE,
+            [
+                'The service registry every pack shares. Load it as `@jsprismarine/server`:',
+                "`await import('@jsprismarine/services')` inside `try`, since Bedrock Dedicated Server",
+                'rejects the import.'
+            ],
+            JSPRISMARINE_SERVICES,
+            JSPRISMARINE_SERVICE_TYPES
         ),
         ''
     ].join('\n');

@@ -54,6 +54,7 @@ import {
     JSPRISMARINE_MODULE,
     JSPRISMARINE_PLACEHOLDERS_HOST_FUNCTIONS,
     JSPRISMARINE_PLACEHOLDERS_MODULE,
+    JSPRISMARINE_SERVICES_MODULE,
     JSPRISMARINE_TYPES,
     jsprismarineServerSource,
     LEVEL_HOST_FUNCTIONS,
@@ -73,6 +74,8 @@ import {
     serverListOptions
 } from './jsprismarineMembers';
 import { ScriptPlaceholders } from './placeholders';
+import type { ServicePack } from './servicesHost';
+import { ServicesHost } from './servicesHost';
 import type { TemplateHost } from './templates';
 import { parseShorthand, renderTemplate, templateOf } from './templates';
 import type { EntityFilter, EventData, PackHost, SignalName, WatchdogTerminateReason } from './minecraftServer';
@@ -305,6 +308,8 @@ interface LoadedPack {
     jsp?: ScriptHandle;
     /** Its `@jsprismarine/placeholders` namespace, made the first time it imports the module. */
     placeholders?: ScriptHandle;
+    /** Its `@jsprismarine/services` module, made the first time it imports it. */
+    services?: ServicePack;
     /** What the `config/` folder said about its script module when it loaded, or when it was last reloaded. */
     moduleConfig: ScriptModuleConfig;
     /** Its `config.afterEvents.change` callbacks, in subscription order. */
@@ -492,6 +497,8 @@ export class WorldScripts {
      * keeps the server's.
      */
     public readonly placeholders: ScriptPlaceholders;
+    /** The services the packs provide and patch through `@jsprismarine/services`. A reload ends them all. */
+    private readonly services: ServicesHost;
 
     /** Stops hearing of permission changes, at shutdown. */
     private readonly stopPermissionChanges: (() => void) | undefined;
@@ -506,6 +513,17 @@ export class WorldScripts {
             // The watchdog's errors end the render, so a resolver that hangs charges the script
             // that renders, as the budget says.
             fatal: (error) => error instanceof ScriptTerminatedError || error instanceof ScriptOutOfMemoryError
+        });
+        this.services = new ServicesHost({
+            engine: () => this.engine,
+            packOf: (context) => this.byContext.get(context)?.services,
+            isFunction: (context, value) => {
+                const loaded = this.byContext.get(context);
+                return loaded !== undefined && this.isFunction(loaded, value);
+            },
+            stopped: () => this.stopped,
+            fatal: (error) => error instanceof ScriptTerminatedError || error instanceof ScriptOutOfMemoryError,
+            warn: (message) => this.options.log.warn(message)
         });
         this.engine = this.createEngine();
         this.gametests = new GameTests<LoadedPack>({
@@ -819,6 +837,8 @@ export class WorldScripts {
         for (const loaded of this.loaded) {
             // So does a placeholder namespace, whose resolver is one of the pack's functions.
             this.placeholders.release(loaded.pack);
+            // And a service or patch, whose methods are too.
+            if (loaded.services !== undefined) this.services.release(loaded.services);
             loaded.stopConfigWatch?.();
             for (const listener of loaded.configListeners ?? []) this.engine.free(listener);
             if (loaded.configEventMaker !== undefined) this.engine.free(loaded.configEventMaker);
@@ -1128,6 +1148,13 @@ export class WorldScripts {
         if (name === JSPRISMARINE_PLACEHOLDERS_MODULE) {
             loaded.placeholders ??= this.placeholdersNamespace(loaded);
             return loaded.placeholders;
+        }
+        if (name === JSPRISMARINE_SERVICES_MODULE) {
+            // A later pack in the world's order outranks an earlier one's service of the same id.
+            const owner = { name: loaded.pack.name, rank: this.options.packs.indexOf(loaded.pack) };
+            loaded.services ??= { context: loaded.context, owner };
+            loaded.services.namespace ??= this.services.namespace(loaded.services);
+            return loaded.services.namespace;
         }
         if (name.startsWith('@')) throw unrecognized(name);
         return readPackFile(loaded.pack, name);
