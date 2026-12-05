@@ -437,8 +437,14 @@ export const physicsScenarios: readonly BehaviorScenario<EntitySubject>[] = [
             const pushed = measureOnce('pushed-by-entity', subject.bedrock, () => {
                 const at = dirtLane();
                 return withEntity(subject.bedrock, { x: at.x + 0.5, y: GROUND, z: at.z + 0.5 }, (entity) => {
-                    const partner = runtime.spawn('minecraft:pig', { x: at.x + 0.75, y: GROUND, z: at.z + 0.5 });
-                    if (partner === undefined) throw new Error('the server refused to spawn a pig');
+                    // An iron golem, wider than any boat: a boat seats a living mob narrower than it
+                    // that it touches instead of being pushed, and a still minecart seats none.
+                    const partner = runtime.spawn('minecraft:iron_golem', {
+                        x: at.x + 0.75,
+                        y: GROUND,
+                        z: at.z + 0.5
+                    });
+                    if (partner === undefined) throw new Error('the server refused to spawn an iron golem');
                     try {
                         entity.body.velocity = { x: 0, y: 0, z: 0 };
                         tick();
@@ -450,8 +456,8 @@ export const physicsScenarios: readonly BehaviorScenario<EntitySubject>[] = [
             });
             if (pushed === javaPushable) return undefined;
             return javaPushable
-                ? 'a pig standing in it did not push it, where Java pushes it away'
-                : 'a pig standing in it pushed it, where Java does not push it';
+                ? 'an iron golem standing in it did not push it, where Java pushes it away'
+                : 'an iron golem standing in it pushed it, where Java does not push it';
         }
     },
     {
