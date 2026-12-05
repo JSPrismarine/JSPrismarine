@@ -1,0 +1,17 @@
+{
+    "scenario": "row-boat-watched",
+    "protocolVersion": 2193,
+    "server": "1.26.51.1",
+    "packets": [],
+    "watched": [
+        {
+            "name": "SetActorLinkPacket",
+            "fields": {
+                "link.type": 0,
+                "link.immediate": false,
+                "link.passengerInitiated": true,
+                "link.vehicleAngularVelocity": 0
+            }
+        }
+    ]
+}
