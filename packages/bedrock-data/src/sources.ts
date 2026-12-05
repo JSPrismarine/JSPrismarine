@@ -64,6 +64,14 @@ export const javaPreviewRelease: string | undefined = Object.keys(pinnedJava.ver
 );
 
 /**
+ * What marks the Java preview's own rows in a record keyed by family, such as the parity suite's
+ * `goldens/behavior-gaps.json`: `entities.behavior@preview` holds what the preview shows beside
+ * the default release's `entities.behavior`. `java:track` carries those rows over when it re-pins
+ * the preview or promotes it.
+ */
+export const JAVA_PREVIEW_KEY_SUFFIX = '@preview';
+
+/**
  * The (Java release, Bedrock protocol) pairs the manifest implies. Mojang ships one game drop to
  * both editions, so the default Java release pairs with `bds.defaultProtocolVersion`, or with the
  * `bedrockProtocol` its entry names, and a Java preview pairs with the Bedrock preview. A default

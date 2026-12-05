@@ -8,7 +8,9 @@
  * or nothing. `track.ts` prints the decision and applies it; this module only decides, so the
  * rules are tested without the network.
  */
+import { JAVA_PREVIEW_KEY_SUFFIX } from '../../src/sources.ts';
 import { compareJavaReleases, type JavaServerData } from '../fetch/manifest.ts';
+import { isRecord } from '../isRecord.ts';
 
 /** One entry of piston-meta's `version_manifest_v2.json`. */
 export interface PistonVersion {
@@ -190,6 +192,67 @@ export const renameKey = (
     value: unknown
 ): Record<string, unknown> =>
     Object.fromEntries(Object.entries(record).map(([key, entry]) => (key === from ? [to, value] : [key, entry])));
+
+/** A family's rows in a gap record, by row id: each one's kind, reason and reference. */
+export type GapRows = Record<string, Record<string, unknown>>;
+
+/**
+ * A parity gap record, keyed by family and then row id, after the preview `from` retires for `to`.
+ *
+ * A row whose reference is `Java <from>` in a family's own key, such as a `java.transcriptions`
+ * row, is dropped: the regeneration records it again. The preview's own rows, under
+ * `<family>@preview`, are what the behavior families showed on the retired preview, and nothing in
+ * the tracker plays them again, so they are carried, their `Java <from>` reference renamed:
+ *
+ * - on a re-pin they stay the new preview's rows, and the merge group's preview run reports the
+ *   ones `to` closed as stale;
+ * - on a promotion `to` is the default, so they join its family's rows, taking a row of the same
+ *   id, and the preview keys go.
+ *
+ * @param gaps - The record, keyed by family; a preview key ends in {@link JAVA_PREVIEW_KEY_SUFFIX}.
+ * @param from - The retired preview's id.
+ * @param to - The id that replaces it.
+ * @param promote - Whether `to` becomes the default, rather than the next preview.
+ * @returns The record to write, with its keys in their original order.
+ */
+export const carriedGaps = (
+    gaps: Readonly<Record<string, unknown>>,
+    from: string,
+    to: string,
+    promote: boolean
+): Record<string, unknown> => {
+    const rename = (row: Record<string, unknown>): Record<string, unknown> =>
+        row.reference === `Java ${from}` ? { ...row, reference: `Java ${to}` } : row;
+    const rowsOf = (value: unknown): GapRows => {
+        const rows: GapRows = {};
+        if (isRecord(value)) for (const [id, row] of Object.entries(value)) if (isRecord(row)) rows[id] = row;
+        return rows;
+    };
+
+    const next: Record<string, unknown> = {};
+    for (const [key, value] of Object.entries(gaps)) {
+        if (key.endsWith(JAVA_PREVIEW_KEY_SUFFIX)) {
+            if (!promote)
+                next[key] = Object.fromEntries(Object.entries(rowsOf(value)).map(([id, row]) => [id, rename(row)]));
+            continue;
+        }
+        next[key] = Object.fromEntries(
+            Object.entries(rowsOf(value)).filter(([, row]) => row.reference !== `Java ${from}`)
+        );
+    }
+    if (promote) {
+        for (const [key, value] of Object.entries(gaps)) {
+            if (!key.endsWith(JAVA_PREVIEW_KEY_SUFFIX)) continue;
+            const family = key.slice(0, -JAVA_PREVIEW_KEY_SUFFIX.length);
+            const carried = Object.entries(rowsOf(value)).map(([id, row]) => [id, rename(row)] as const);
+            const merged = { ...rowsOf(next[family]), ...Object.fromEntries(carried) };
+            next[family] = Object.fromEntries(
+                Object.entries(merged).sort(([left], [right]) => left.localeCompare(right, 'en'))
+            );
+        }
+    }
+    return next;
+};
 
 /**
  * The `javaServer` section after a decision, with `entry` as the pin for `decision.to`.

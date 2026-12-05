@@ -17,7 +17,8 @@
  * - for a re-pin or a promotion, moves every tracked directory named for the retired preview to
  *   the new id, so the regenerated files show as changes rather than as a delete and an add,
  *   carries the retired preview's reviewed fingerprints and moves over to the new id, so only
- *   what changed since needs a review, and drops its recorded gaps and pack hash, which the
+ *   what changed since needs a review, carries the behavior gaps its parity run recorded, into
+ *   the default's rows on a promotion, and drops its other recorded gaps and pack hash, which the
  *   regeneration records again;
  * - names the new id in the guide, in its link to the preview's delta note and its examples;
  * - writes a Changeset.
@@ -45,6 +46,7 @@ import { isRecord } from '../isRecord.ts';
 import { javaBedrockPair } from '../../src/sources.ts';
 import { readZipEntriesFrom } from '../fetch/unzip.ts';
 import {
+    carriedGaps,
     type DataPackFormat,
     decideJavaTracking,
     javaVersionKind,
@@ -143,7 +145,8 @@ const moveReleaseDirectories = (from: string, to: string): string[] => {
 
 /**
  * Hands the retired preview's reviewed fingerprints and moves to the version that replaces it,
- * and drops its recorded gaps and pack hash, which the regeneration records again.
+ * carries the behavior gaps the preview's parity run recorded (see `carriedGaps`), and drops its
+ * other recorded gaps and its pack hash, which the regeneration records again.
  *
  * A carried fingerprint is what a maintainer last read the member's copy against, so
  * `java:sources --update` asks for a review only of the members the new version changed since,
@@ -151,7 +154,7 @@ const moveReleaseDirectories = (from: string, to: string): string[] => {
  * spells one way lives in the preview, which a later version of the same cycle almost always
  * keeps; one the new version undoes shows up in the update as an unresolved spelling.
  */
-const retireRecords = async (from: string, to: string): Promise<void> => {
+const retireRecords = async (from: string, to: string, promote: boolean): Promise<void> => {
     const goldens = join(repoRoot, 'packages/parity/goldens');
 
     const fingerprints = await readJson(join(goldens, 'java-sources.json'));
@@ -168,13 +171,7 @@ const retireRecords = async (from: string, to: string): Promise<void> => {
     await writeJson(join(goldens, 'java-sources.json'), fingerprints);
 
     const gaps = await readJson(join(goldens, 'behavior-gaps.json'));
-    for (const rows of Object.values(gaps)) {
-        if (!isRecord(rows)) continue;
-        for (const [id, row] of Object.entries(rows)) {
-            if (isRecord(row) && row.reference === `Java ${from}`) delete rows[id];
-        }
-    }
-    await writeJson(join(goldens, 'behavior-gaps.json'), gaps);
+    await writeJson(join(goldens, 'behavior-gaps.json'), carriedGaps(gaps, from, to, promote));
 
     const hashes = await readJson(join(packageDir, 'pack-hashes.json'));
     delete hashes[`java-server/${from}`];
@@ -242,7 +239,7 @@ const apply = async (decision: Exclude<TrackingDecision, { action: 'none' }>, de
     if (retired !== undefined) {
         const moved = moveReleaseDirectories(retired, decision.to);
         for (const root of moved) console.log(`moved ${root} to ${decision.to}`);
-        await retireRecords(retired, decision.to);
+        await retireRecords(retired, decision.to, decision.action === 'promote');
         await relinkGuide(retired, decision.to);
     }
     await writeFile(join(repoRoot, '.changeset', `java-${decision.to.replaceAll('.', '-')}.md`), changeset(decision));
