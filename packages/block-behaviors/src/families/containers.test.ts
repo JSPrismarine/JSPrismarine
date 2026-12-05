@@ -34,6 +34,34 @@ describe('containerFamily', () => {
         expect(harness.dimension.stateAt(origin, 'minecraft:cardinal_direction')).toBe('north');
     });
 
+    it('faces a placed shulker box toward the face it was placed against', () => {
+        // Java's `ShulkerBoxBlock.getStateForPlacement` takes `getClickedFace`, and Bedrock keeps
+        // the facing in the block entity's byte, which numbers the faces down, up, north, south,
+        // west, east.
+        const faces = ['down', 'up', 'north', 'south', 'west', 'east'] as const;
+
+        for (const [facing, face] of faces.entries()) {
+            for (const identifier of ['minecraft:undyed_shulker_box', 'minecraft:magenta_shulker_box']) {
+                const harness = bindFamily(containerFamily, identifier);
+                harness.dimension.set(origin, identifier);
+
+                harness.place(origin, { face, placedBy: { identifier: 'minecraft:player', position: origin, yaw: 0 } });
+
+                expect(harness.dimension.getBlockData(origin)?.['facing'], `${identifier} on ${face}`).toBe(facing);
+                expect(harness.dimension.getBlockData(origin)?.capacity).toBe(27);
+            }
+        }
+    });
+
+    it('leaves the facing of a shulker box nobody placed against a face to its block entity default', () => {
+        const harness = bindFamily(containerFamily, 'minecraft:undyed_shulker_box');
+        harness.dimension.set(origin, 'minecraft:undyed_shulker_box');
+
+        harness.place(origin);
+
+        expect(harness.dimension.getBlockData(origin)).not.toHaveProperty('facing');
+    });
+
     it('turns a placed decorated pot with the placer', () => {
         // Java's `DecoratedPotBlock.getStateForPlacement` keeps the placer's horizontal
         // direction unopposed, and the Geyser-derived table spells it in the pot's
