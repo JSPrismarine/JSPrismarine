@@ -27,6 +27,8 @@ packages/minecraft/src/generated/*
 packages/blocks/src/tables/blockGeometry.json
 packages/minecraft/datagen/snapshot/*
 packages/parity/goldens/*
+# Written by tools/docs/record-inputs.mts on every facts run.
+tools/docs/facts-inputs.json
 packages/script-host/src/generated/*
 tools/docs/site/public/parity-tracker/
 # Written by `pnpm run bench:servers`, and committed as the harness wrote it.

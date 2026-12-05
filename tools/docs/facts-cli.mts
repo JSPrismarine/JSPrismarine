@@ -5,11 +5,14 @@
  *     node --import tsx facts-cli.mts --write   # refresh the values in the source
  *     node --import tsx facts-cli.mts --check   # fail on unknown markers, report stale values
  *
- * A stale value is reported, not failed: the docs build fills in the current value anyway, so a code
- * change never has to wait for a docs edit.
+ * A stale value is reported, not failed: the docs build fills in the current value anyway, and the
+ * Regenerate workflow (`.github/workflows/regenerate.yml`) writes it into the Markdown on master, so
+ * a code change never has to wait for a docs edit. The workflow preloads `record-inputs.mts`, which
+ * writes `facts-inputs.json`: every file the facts read, which it compares a diff with to decide
+ * whether the facts need writing.
  */
 
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { globSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 import { addonNames, applyFacts, loadFacts } from './facts.mts';
@@ -40,9 +43,9 @@ const packagePages = [
  * package pages above, and the addons' pages.
  */
 function markdownFiles() {
-    const docs = readdirSync(path.join(repoRoot, 'docs'), { recursive: true, encoding: 'utf8' })
-        .filter((entry) => entry.endsWith('.md'))
-        .map((entry) => path.join('docs', entry));
+    // A glob rather than a filtered listing, so the recorded inputs (`record-inputs.mts`) name only
+    // the Markdown files and another file added under docs/ does not run the Regenerate workflow.
+    const docs = globSync('docs/**/*.md', { cwd: repoRoot });
     const addons = addonNames().map((name) => path.join('addons', name, 'README.md'));
     return [
         'README.md',
