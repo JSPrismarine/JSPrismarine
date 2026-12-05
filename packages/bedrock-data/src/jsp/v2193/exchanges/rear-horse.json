@@ -1,0 +1,57 @@
+{
+    "scenario": "rear-horse",
+    "protocolVersion": 2193,
+    "server": "1.26.51.1",
+    "packets": [
+        {
+            "name": "SetActorDataPacket",
+            "fields": {
+                "metadata.flag39": true
+            }
+        },
+        {
+            "name": "SetActorDataPacket",
+            "fields": {
+                "metadata.flag39": false
+            }
+        },
+        {
+            "name": "SetActorDataPacket",
+            "fields": {
+                "metadata.flag39": true
+            }
+        },
+        {
+            "name": "SetActorDataPacket",
+            "fields": {
+                "metadata.flag39": false
+            }
+        }
+    ],
+    "watched": [
+        {
+            "name": "SetActorDataPacket",
+            "fields": {
+                "metadata.flag39": true
+            }
+        },
+        {
+            "name": "SetActorDataPacket",
+            "fields": {
+                "metadata.flag39": false
+            }
+        },
+        {
+            "name": "SetActorDataPacket",
+            "fields": {
+                "metadata.flag39": true
+            }
+        },
+        {
+            "name": "SetActorDataPacket",
+            "fields": {
+                "metadata.flag39": false
+            }
+        }
+    ]
+}

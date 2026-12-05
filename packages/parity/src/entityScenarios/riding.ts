@@ -4,6 +4,7 @@ import type { EntityRef } from '@jsprismarine/commands/host';
 import { testCommandHost } from '@jsprismarine/commands/testing';
 import type { EntityPosition } from '@jsprismarine/entities';
 import { loadJavaEnglish } from '@jsprismarine/prismarine/advancement/javaEnglish';
+import { ActorFlags } from '@jsprismarine/minecraft/ActorFlags';
 import { actorMetadataProjection } from '@jsprismarine/prismarine/entity/data/actorMetadata';
 import type { DataEntity } from '@jsprismarine/prismarine/entity/data/DataEntity';
 import { dimensionChangingDelayOf } from '@jsprismarine/prismarine/entity/PortalContact';
@@ -92,12 +93,6 @@ const saddled = (stack: RealStack, mount: DataEntity): boolean => {
     stack.runtime.tick(0);
     return mount.instance.hasComponent('minecraft:is_saddled');
 };
-
-/** An entity's Bedrock actor data, as text two states can be compared by. */
-const projected = (entity: DataEntity): string =>
-    JSON.stringify(actorMetadataProjection(entity), (_key, value: unknown) =>
-        typeof value === 'bigint' ? String(value) : value
-    );
 
 /** Fills in a Java English string's `%s` placeholders in order. */
 const format = (text: string, ...values: readonly string[]): string => {
@@ -402,18 +397,24 @@ export const ridingScenarios: readonly BehaviorScenario<EntitySubject>[] = [
     },
     {
         name: 'mount-stance-shown-to-bedrock',
-        java: "A Java client watching a rearing horse or a dashing camel is shown it in the mount's entity data, AbstractHorse's stand flag and Camel's DASH.",
+        java: "A client watching a rearing horse or a camel that dashed is shown it in the mount's entity data: a Java client AbstractHorse's stand flag and Camel's DASH, a Bedrock client the STANDING flag while the horse stands and HAS_DASH_COOLDOWN until the camel can dash again, as the pinned Bedrock Dedicated Servers send them.",
         reference:
-            'Java AbstractHorse.setStanding (setFlag(32)) and Camel.setDashing (entityData DASH), which every watching client is sent; what a Bedrock client is sent waits on a capture of BDS',
+            'Java AbstractHorse.setStanding (setFlag(32)) and Camel.setDashing (entityData DASH); the rear-horse and dash-camel exchanges under packages/bedrock-data/src/jsp/v<protocol>/exchanges',
         subjects: () => subjectsOf(['minecraft:horse', 'minecraft:camel']),
         idOf: (subject) => subject.javaId,
         run: (subject) => {
             const shown = inSandbox(subject.bedrock, 'air', (sandbox) => {
                 const mount = sandbox.entity;
-                const before = projected(mount);
+                const flag = (id: number): boolean | undefined =>
+                    actorMetadataProjection(mount).flags.find((projection) => projection.flag === id)?.value;
+                if (subject.javaId === 'minecraft:camel') {
+                    mount.body.dashing = true;
+                    // Any cooldown left at all, which a dash starts at its full length.
+                    mount.body.dashCooldown = 1;
+                    return flag(ActorFlags.HAS_DASH_COOLDOWN) === true;
+                }
                 mount.body.standTicks = 20;
-                mount.body.dashing = true;
-                return projected(mount) !== before;
+                return flag(ActorFlags.STANDING) === true;
             });
             if (typeof shown === 'string') return shown;
             return shown

@@ -105,9 +105,7 @@ const UNSHOWN_FIELDS: ReadonlySet<string> = new Set([
     'statusEffectClock',
     'condition:on_ground',
     'paddles',
-    'standTicks',
-    'dashing',
-    'dashCooldown'
+    'dashing'
 ]);
 
 /** The bit of a shown stance that says a horse stands on its hind legs. */
