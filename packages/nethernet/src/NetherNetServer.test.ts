@@ -1,9 +1,9 @@
 import { createPublicKey, generateKeyPairSync } from 'node:crypto';
 import dgram from 'node:dgram';
 import { once } from 'node:events';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
-import { PEER_END_GRACE_MS, PEER_RECOVERY_MS, SEGMENT_BYTES } from './Connection';
+import { SEGMENT_BYTES } from './Connection';
 import type { Connection } from './Connection';
 import { BEDROCK_CURVE } from './es384';
 import { LanDiscovery } from './LanDiscovery';
@@ -340,29 +340,11 @@ describe('NetherNetServer peer states', () => {
         return { fake, server, closed };
     };
 
-    it('keeps a connection whose peer is disconnected for a moment and comes back', async () => {
-        const { fake, server, closed } = await offered();
-        vi.useFakeTimers();
-        try {
-            fake.state('connected');
-            fake.state('disconnected');
-            vi.advanceTimersByTime(PEER_RECOVERY_MS / 2);
-            fake.state('connected');
-            vi.advanceTimersByTime(PEER_RECOVERY_MS + PEER_END_GRACE_MS);
-
-            expect(closed).toStrictEqual([]);
-            expect(server.connections.has(1n)).toBe(true);
-        } finally {
-            vi.useRealTimers();
-            server.close();
-        }
-    });
-
-    it('drops a connection whose peer failed', async () => {
+    it.each(['disconnected', 'failed'] as const)('drops a connection whose peer is %s', async (state) => {
         const { fake, server, closed } = await offered();
         try {
             fake.state('connected');
-            fake.state('failed');
+            fake.state(state);
 
             expect(closed).toStrictEqual(['disconnected']);
             expect(server.connections.has(1n)).toBe(false);
