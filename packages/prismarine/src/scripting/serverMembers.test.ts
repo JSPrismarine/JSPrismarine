@@ -12,7 +12,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BuildPlatform } from '@jsprismarine/minecraft';
 import { InetAddress } from '@jsprismarine/raknet';
 import type { PlayerIdentity } from '../playerIdentity';
+import { AccountLinks } from '../identity/AccountLinks';
 import { UserCache } from '../identity/UserCache';
+import { PlayerStore } from '../playerStore/PlayerStore';
+import { PrismarineServerErrors } from '@jsprismarine/errors/prismarine/server';
 import Device from '../utils/Device';
 import type ClientConnection from '../network/ClientConnection';
 import { ServerStatus } from '../network/ServerStatus';
@@ -34,6 +37,7 @@ import {
     scriptLevelMembers,
     scriptPermissionMembers,
     scriptPlayerMembers,
+    scriptPlayerStoreMembers,
     scriptServerMembers
 } from './serverMembers';
 
@@ -605,5 +609,77 @@ describe('scriptPlayerMembers', () => {
             uuid: 'uuid-java-notch',
             edition: 'java'
         });
+    });
+});
+
+describe('scriptPlayerStoreMembers', () => {
+    const pack = { uuid: 'aaaaaaaa-0000-4000-8000-000000000001', name: 'Shop' };
+    const XUID = '2535400000000001';
+    const bedrockSteve: PlayerIdentity = {
+        name: 'Steve',
+        xuid: XUID,
+        uuid: 'uuid-xbox-steve',
+        subject: { kind: 'xbox', xuid: XUID }
+    };
+    const javaSteve: PlayerIdentity = {
+        name: 'SteveJava',
+        xuid: '',
+        uuid: 'uuid-java-steve',
+        subject: { kind: 'java', uuid: 'uuid-java-steve' }
+    };
+    /** Members over a real store and real links, with each session holding the identity its login resolved to. */
+    const setUp = () => {
+        const store = new PlayerStore({ load: async () => [], save: async () => {} });
+        const links = new AccountLinks({ load: async () => [], save: async () => {} }, () => true);
+        const sessions = new Map<string, PlayerSession>();
+        const login = (id: string, identity: PlayerIdentity) =>
+            sessions.set(id, stub<PlayerSession>({ identity: links.resolve(identity) }));
+        const members = scriptPlayerStoreMembers(
+            (player) => sessions.get(player),
+            () => store
+        );
+        return { members, links, login, sessions, store };
+    };
+
+    it("files a player's entries under their saved record's key", () => {
+        const { members, login, store } = setUp();
+        login('7', bedrockSteve);
+        login('8', javaSteve);
+
+        members.set(pack, '7', 'coins', '12');
+        members.set(pack, '8', 'coins', '3');
+
+        expect(store.get(pack, XUID, 'coins')).toBe('12');
+        expect(store.get(pack, 'java:uuid-java-steve', 'coins')).toBe('3');
+        expect(members.keys(pack, '7')).toEqual(['coins']);
+        expect(members.delete(pack, '8', 'coins')).toBe(true);
+        expect(members.get(pack, '8', 'coins')).toBeUndefined();
+    });
+
+    it('gives a linked account the entries of the account it plays as, and its own back after an unlink', async () => {
+        const { members, links, login } = setUp();
+        login('7', javaSteve);
+        members.set(pack, '7', 'coins', '3');
+
+        const issued = links.issueCode(bedrockSteve);
+        if (!('code' in issued)) throw new TypeError(`refused: ${issued.refused}`);
+        await links.redeem(issued.code, javaSteve);
+        login('7', bedrockSteve);
+        members.set(pack, '7', 'coins', '12');
+        login('8', javaSteve);
+        expect(members.get(pack, '8', 'coins')).toBe('12');
+        members.set(pack, '8', 'gems', '1');
+
+        await links.unlink(javaSteve);
+        login('8', javaSteve);
+        expect(members.get(pack, '8', 'coins')).toBe('3');
+        expect(members.get(pack, '8', 'gems')).toBeUndefined();
+        expect(members.get(pack, '7', 'gems')).toBe('1');
+    });
+
+    it('throws for a player who is not online', () => {
+        const { members } = setUp();
+
+        expect(() => members.get(pack, '9', 'coins')).toThrow(PrismarineServerErrors.PlayerNotFound);
     });
 });
