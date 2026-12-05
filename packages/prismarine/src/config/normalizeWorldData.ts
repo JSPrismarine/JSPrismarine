@@ -56,6 +56,8 @@ export interface NormalizedWorldData {
     readonly dimensions: Readonly<Record<string, DimensionConfig>>;
     /** The entry's `experiments`, kept as written. */
     readonly experiments?: WorldData['experiments'];
+    /** The entry's `script-random-seed`, kept as written. */
+    readonly 'script-random-seed'?: WorldData['script-random-seed'];
     /**
      * One sentence per old key the entry used, written for a log line. Empty when the entry
      * already spells everything the new way, which is what a caller that logs these once per
@@ -152,6 +154,7 @@ export const normalizeWorldData = (data: LegacyWorldData, knownKinds: readonly s
         preset: preset ?? DEFAULT_WORLD_PRESET,
         dimensions,
         ...(data.experiments === undefined ? {} : { experiments: data.experiments }),
+        ...(data['script-random-seed'] === undefined ? {} : { 'script-random-seed': data['script-random-seed'] }),
         deprecations
     };
 };
@@ -160,10 +163,18 @@ export const normalizeWorldData = (data: LegacyWorldData, knownKinds: readonly s
  * The entry to write back to the file for a normalized world: the new keys only, with
  * `provider` and `dimensions` left out when there is nothing to say.
  */
-export const worldDataOf = ({ seed, provider, preset, dimensions, experiments }: NormalizedWorldData): WorldData => ({
+export const worldDataOf = ({
+    seed,
+    provider,
+    preset,
+    dimensions,
+    experiments,
+    'script-random-seed': scriptRandomSeed
+}: NormalizedWorldData): WorldData => ({
     preset,
     ...(provider === undefined ? {} : { provider }),
     seed,
     ...(Object.keys(dimensions).length === 0 ? {} : { dimensions }),
-    ...(experiments === undefined ? {} : { experiments })
+    ...(experiments === undefined ? {} : { experiments }),
+    ...(scriptRandomSeed === undefined ? {} : { 'script-random-seed': scriptRandomSeed })
 });

@@ -72,7 +72,7 @@ describe.skipIf(!scriptHostAvailable())("WorldScripts's @minecraft/debug-utiliti
             config: readScriptConfig(undefined, () => {}),
             betaApis: true,
             log: { info: () => {}, warn: (line) => lines.push(line), error: (line) => lines.push(line) },
-            seed: 1n,
+            randomSeed: () => 1n,
             server: TEST_SERVER
         });
         running.push(scripts);

@@ -217,10 +217,14 @@ changes for this, but a few things behave differently from BDS:
   server down unless `script-watchdog-enable-shutdown` is `false`, and a beta pack can cancel the
   shutdown for a hang or a stack overflow in `system.beforeEvents.watchdogTerminate`.
   [Every setting](running.md#every-setting) describes the three settings.
-- **`Math.random` is seeded from the world's seed.** Each pack draws its own sequence, and the
-  sequence starts over whenever the scripts load, so it repeats on every restart and every
-  `/reload`. Don't use it for anything that must differ between runs, such as identifiers you
-  store in dynamic properties.
+- **`Math.random` comes from a seed the server records.** Each time the scripts load, at startup
+  and on `/reload`, the server draws a new seed from its own source of chance, and each pack draws
+  its own sequence from it. A replay restores that source, so it draws the same numbers. To make
+  every load draw the same numbers, as a test or a reproducible server wants, set
+  `script-random-seed` to a fixed seed, written as a world's `seed` is, or to `world` to use each
+  level's seed. A level's `worlds.<name>` entry can set its own `script-random-seed`, so an arena
+  repeats while the lobby does not. [Every setting](running.md#every-setting) and
+  [the world entry](../data-driven/dimensions.md#the-config-shape) describe it.
 - **The clock moves once per tick.** `Date.now()`, `new Date()` and `Date()` return the time the
   tick started, the same value for every call in that tick. Measure work in ticks with
   `system.currentTick` rather than by subtracting two dates.

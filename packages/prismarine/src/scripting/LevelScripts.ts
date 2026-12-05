@@ -47,8 +47,11 @@ export interface LevelScriptsOptions {
     readonly addonConfig?: AddonConfigStore;
     /** How many players may be online at once, which `jsprismarine.maxPlayers` tells the packs. */
     readonly maxPlayers: number;
-    /** The level's seed, which `Math.random` is seeded from. */
-    readonly seed: bigint;
+    /**
+     * Draws the seed the scripts' `Math.random` starts from, each time they load; see
+     * {@link scriptRandomSeed}.
+     */
+    readonly randomSeed: () => bigint;
     readonly watchdog: ScriptWatchdogConfig;
     /**
      * The experiments the level has on, by their `level.dat` names. Beta APIs lets a pack
@@ -230,7 +233,7 @@ export class LevelScripts {
             ...(options.members === undefined ? {} : { members: options.members }),
             ...(options.admin === undefined ? {} : { admin: options.admin }),
             ...(options.addonConfig === undefined ? {} : { addonConfig: options.addonConfig }),
-            seed: options.seed,
+            randomSeed: options.randomSeed,
             watchdog: host.watchdogSettings({
                 'script-watchdog-enable-shutdown': String(options.watchdog.enableShutdown),
                 'script-watchdog-hang-threshold': String(options.watchdog.hangThreshold),

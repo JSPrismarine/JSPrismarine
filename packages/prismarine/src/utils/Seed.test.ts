@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SeedGenerator, worldSeedOf } from './Seed';
+import { SeedGenerator, seedSetting, worldSeedOf } from './Seed';
 
 const LONG_MAX = 2n ** 63n - 1n;
 const LONG_MIN = -(2n ** 63n);
@@ -18,10 +18,25 @@ describe('utils', () => {
             expect(seeds.some((seed) => seed > BigInt(Number.MAX_SAFE_INTEGER))).toBe(true);
         });
 
+        it('draws both halves from the source it is given', () => {
+            const draws = [0.5, 0.25];
+            // The high half's top bit set makes the signed seed negative, as a Java `long` would be.
+            expect(SeedGenerator(() => draws.shift() ?? 0)).toBe(
+                BigInt.asIntN(64, (0x8000_0000n << 32n) | 0x4000_0000n)
+            );
+        });
+
         it('should generate different numbers on subsequent calls', () => {
             const seed1 = SeedGenerator();
             const seed2 = SeedGenerator();
             expect(seed1).not.toBe(seed2);
+        });
+    });
+
+    describe('seedSetting', () => {
+        it('keeps a number or text with something in it, and reads anything else as unset', () => {
+            expect([42, '42', 'world'].map(seedSetting)).toEqual([42, '42', 'world']);
+            expect(['', '  ', true, null, undefined, {}].map(seedSetting)).toEqual(Array(6).fill(undefined));
         });
     });
 

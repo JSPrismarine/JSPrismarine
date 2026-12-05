@@ -124,7 +124,7 @@ describe.skipIf(!scriptHostAvailable())("WorldScripts's @minecraft/server-net an
             config: readScriptConfig(config, (warning) => warnings.push(warning)),
             betaApis: true,
             log,
-            seed: 1n,
+            randomSeed: () => 1n,
             server: TEST_SERVER
         });
         running.push(scripts);

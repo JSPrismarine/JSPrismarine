@@ -108,7 +108,7 @@ describe.skipIf(!scriptHostAvailable())("WorldScripts's @minecraft/server-ui for
             packs: [writePack(PRELUDE + source, major)],
             config: readScriptConfig(undefined),
             log,
-            seed: 1n
+            randomSeed: () => 1n
         });
         running.push(scripts);
         scripts.startEarly();

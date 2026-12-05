@@ -71,7 +71,7 @@ describe.skipIf(!scriptHostAvailable())('the Multiverse addon', () => {
             packs: [pack],
             config: readScriptConfig(undefined),
             log: { info: () => {}, warn: (line) => warnings.push(line), error: (line) => warnings.push(line) },
-            seed: 1n,
+            randomSeed: () => 1n,
             ...(bds ? {} : { members, addonConfig: store })
         });
         runtimes.push(scripts);

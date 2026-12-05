@@ -100,6 +100,11 @@ export interface WorldData {
      * experiment the world's `level.dat` already has on stays on.
      */
     experiments?: WorldExperiment[];
+    /**
+     * Where this level's scripts' `Math.random` starts, in place of the server-wide
+     * `script-random-seed`: `"world"` for the level's seed, or a fixed seed written as `seed` is.
+     */
+    'script-random-seed'?: string | number;
 }
 
 /** The subset of world settings read by a generator or provider. */
@@ -291,6 +296,11 @@ export interface ConfigFile {
     'script-watchdog-hang-threshold'?: number;
     /** How many megabytes the scripts of one world may allocate together; 0 for no limit. @asType integer @minimum 0 */
     'script-watchdog-memory-limit'?: number;
+    /**
+     * Where the scripts' `Math.random` starts. Unset, each load draws a new seed; `"world"` uses
+     * the level's seed; anything else is a fixed seed, read as a world seed is.
+     */
+    'script-random-seed'?: string | number;
     /** Whether `/script debugger listen` and auto-attach's listen mode may open a port for the script debugger. */
     'allow-inbound-script-debugging'?: boolean;
     /** Whether `/script debugger connect` and auto-attach's connect mode may connect to a script debugger. */
@@ -411,6 +421,7 @@ export const CONFIG_KEY_ORDER = [
     'script-watchdog-enable-shutdown',
     'script-watchdog-hang-threshold',
     'script-watchdog-memory-limit',
+    'script-random-seed',
     'allow-inbound-script-debugging',
     'allow-outbound-script-debugging',
     'force-inbound-debug-port',

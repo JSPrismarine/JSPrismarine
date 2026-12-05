@@ -209,8 +209,12 @@ export interface WorldScriptsOptions {
      * follows. Without it, the module leaves `config` out.
      */
     readonly addonConfig?: AddonConfigStore;
-    /** The world's seed, which `Math.random` is seeded from. */
-    readonly seed: bigint;
+    /**
+     * Draws the seed `Math.random` starts from, once each time the packs load: at the start and
+     * at every reload. A source that changes gives each run new numbers; one that returns the same
+     * seed every time makes every run draw the same ones.
+     */
+    readonly randomSeed: () => bigint;
     readonly watchdog?: WatchdogSettings;
     /** Asked to shut the server down after a critical exception, when the watchdog says to. */
     readonly onShutdown?: (reason: CriticalException) => void;
@@ -406,6 +410,8 @@ export class WorldScripts {
      */
     private nextShapeId = 1;
     private clock: number | undefined;
+    /** The seed this load's packs draw `Math.random` from, from {@link WorldScriptsOptions.randomSeed}. */
+    private runSeed = 0n;
     /** The steps the jobs took in the last tick; see {@link WorldScripts.jobStepsLastTick}. */
     private lastJobSteps = 0;
     private releaseGuards: (() => void)[] = [];
@@ -592,6 +598,8 @@ export class WorldScripts {
             ];
         }
         this.refreshClock();
+        // Each load is a run of its own, so a reload draws new numbers unless the seed is fixed.
+        this.runSeed = this.options.randomSeed();
         const early = this.loadPacks(2);
         this.withPrivilege('early_execution', () => {
             for (const loaded of early) this.evaluateEntry(loaded);
@@ -1031,7 +1039,7 @@ export class WorldScripts {
             const installer = engine.evaluate(installInputsSource(), '<jsp inputs>');
             if (!(installer instanceof ScriptHandle))
                 throw new ScriptHostErrors.NotAFunction({ what: 'The inputs installer' });
-            const words = randomState(this.options.seed, this.loaded.length);
+            const words = randomState(this.runSeed, this.loaded.length);
             const setNow = engine.call(installer, undefined, ...words);
             engine.free(installer);
             if (setNow instanceof ScriptHandle) entry.setNow = setNow;

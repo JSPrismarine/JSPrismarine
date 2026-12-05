@@ -85,7 +85,7 @@ describe.skipIf(!scriptHostAvailable())('WorldScripts GameTests', () => {
             config: readScriptConfig(undefined),
             betaApis: true,
             log,
-            seed: 1n
+            randomSeed: () => 1n
         });
         runtimes.push(scripts);
         scripts.startEarly();

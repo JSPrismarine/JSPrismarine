@@ -172,7 +172,7 @@ no stem for is logged as a warning and the player stays in the world the login b
 
 ## The config shape
 
-A `worlds.<name>` entry is `{ seed, provider, preset?, dimensions?, experiments? }`. Every key:
+A `worlds.<name>` entry is `{ seed, provider, preset?, dimensions?, experiments?, script-random-seed? }`. Every key:
 
 | Key | What it does |
 | --- | --- |
@@ -184,6 +184,7 @@ A `worlds.<name>` entry is `{ seed, provider, preset?, dimensions?, experiments?
 | `dimensions.<id>.generator` | The stem's generator object, in the shape a Java `dimension` document writes: `type`, and `settings` and `biome_source` as the kind needs them. Defaults to the preset's stem. A flat generator's `settings` is the object with `layers`, `biome`, `lakes`, `features` and `structure_overrides`, or a `worldgen/flat_level_generator_preset` id such as `minecraft:tunnelers_dream`, which resolves through the pack stack when the world's flat generator is built. |
 | `dimensions.<id>.load` | `lazy`, the default for everything but the Overworld, builds the world on first entry; `eager` builds it at startup. |
 | `experiments` | The Bedrock experiments the world turns on, by the id `level.dat` keeps each under. The server implements <!-- fact:world.experiments -->`gametest`<!-- /fact -->. `gametest` is the experiment Minecraft's world settings call Beta APIs, which a behavior pack script needs to declare a beta Script API version such as `@minecraft/server` <!-- fact:scripting.serverBeta -->2.12.0-beta<!-- /fact -->. The server writes each one into `level.dat` and sends it to joining clients, and one that `level.dat` already has on, as in a world from Bedrock Dedicated Server, stays on without the key. |
+| `script-random-seed` | Where the level's behavior pack scripts start `Math.random`, in place of the server-wide `script-random-seed`: `world` for the level's own `seed`, or a fixed seed written as `seed` is. Left out, the server-wide setting decides, and with that unset too, each load starts somewhere new. |
 
 A config written before `preset` existed spelled a world with `generator` and `layers` keys. The
 schema no longer lists them, and the server translates them once on its first start; see

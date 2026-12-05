@@ -67,7 +67,7 @@ describe.skipIf(!scriptHostAvailable())("WorldScripts's world events", () => {
                 warn: (line: string) => lines.push(line.replace(/^\[Scripting\] /, '')),
                 error: (line: string) => lines.push(`error ${line.replace(/^\[Scripting\] \[events\] /, '')}`)
             },
-            seed: 1n,
+            randomSeed: () => 1n,
             betaApis: true
         });
         running.push(scripts);

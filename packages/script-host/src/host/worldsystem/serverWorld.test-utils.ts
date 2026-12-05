@@ -79,7 +79,7 @@ export class SystemScripts {
                 warn: (line: string) => lines.push(line.replace(/^\[Scripting\] /, '')),
                 error: (line: string) => lines.push(`error ${line.replace(/^\[Scripting\] \[settings\] /, '')}`)
             },
-            seed: 1n,
+            randomSeed: () => 1n,
             betaApis: true
         });
         this.running.push(scripts);

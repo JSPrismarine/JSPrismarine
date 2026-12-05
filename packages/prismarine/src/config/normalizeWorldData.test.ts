@@ -164,4 +164,12 @@ describe('worldDataOf', () => {
 
         expect(written.experiments).toStrictEqual(['gametest']);
     });
+
+    it("keeps the entry's script-random-seed when it rewrites the entry", () => {
+        const written = worldDataOf(
+            normalizeWorldData({ seed: '1', generator: 'Flat', 'script-random-seed': 'world' }, KINDS)
+        );
+
+        expect(written['script-random-seed']).toBe('world');
+    });
 });

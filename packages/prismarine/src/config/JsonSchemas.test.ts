@@ -192,7 +192,14 @@ describe('JSON schemas', () => {
         it('describes a world by preset and dimensions, without the old generator and layers keys', () => {
             const { properties } = readSchema('config.schema.json').definitions.WorldData;
 
-            expect(Object.keys(properties).sort()).toEqual(['dimensions', 'experiments', 'preset', 'provider', 'seed']);
+            expect(Object.keys(properties).sort()).toEqual([
+                'dimensions',
+                'experiments',
+                'preset',
+                'provider',
+                'script-random-seed',
+                'seed'
+            ]);
             expect(properties.preset.default).toBe('minecraft:normal');
             expect(validate({ seed: 1, preset: 'minecraft:flat' })).toBe(true);
             expect(validate({ seed: 1, generator: 'Flat', layers: [{ block: 'stone', size: 1 }] })).toBe(false);

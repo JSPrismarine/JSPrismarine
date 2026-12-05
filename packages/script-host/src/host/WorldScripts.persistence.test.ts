@@ -70,7 +70,7 @@ describe.skipIf(!scriptHostAvailable())("WorldScripts's dynamic properties and s
                 warn: (line: string) => lines.push(line.replace(/^\[Scripting\] /, '')),
                 error: (line: string) => lines.push(line)
             },
-            seed: 1n
+            randomSeed: () => 1n
         });
         running.push(scripts);
         scripts.startEarly();

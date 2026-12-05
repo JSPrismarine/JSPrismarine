@@ -1,3 +1,5 @@
+import type { Random } from './Random';
+
 /** The largest and smallest values a Java `long` holds, which is the range a world seed has. */
 const LONG_MAX = 2n ** 63n - 1n;
 const LONG_MIN = -(2n ** 63n);
@@ -37,12 +39,23 @@ const javaStringHash = (text: string): bigint => {
  * Two 32-bit halves rather than one `Math.random`, which only has 53 bits to give and would
  * leave the top of the range unreachable.
  *
+ * @param random - The source of chance to draw from: `Math.random` unless the caller holds one,
+ *   such as the server's, whose draws a replay restores.
  * @returns A random signed 64-bit seed.
  */
-export const SeedGenerator = (): bigint => {
-    const half = () => BigInt(Math.floor(Math.random() * 0x1_0000_0000));
+export const SeedGenerator = (random: Random = Math.random): bigint => {
+    const half = () => BigInt(Math.floor(random() * 0x1_0000_0000));
     return BigInt.asIntN(64, (half() << 32n) | half());
 };
+
+/**
+ * A seed setting as a config file holds it: a number, or text with something in it. Anything
+ * else, empty text included, reads as unset.
+ * @param value - The value from the file.
+ * @returns The setting, or undefined.
+ */
+export const seedSetting = (value: unknown): string | number | undefined =>
+    typeof value === 'number' || (typeof value === 'string' && value.trim() !== '') ? value : undefined;
 
 /**
  * The seed a configured value means, by Java's rule for the text in its world creation box.

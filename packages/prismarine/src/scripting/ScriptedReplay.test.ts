@@ -98,7 +98,8 @@ const accepts = (port: number): Promise<boolean> =>
 
 /**
  * Runs a scripted server for {@link TICKS} ticks and returns each tick's world digest and weather.
- * @param seed - The world's seed, which the script's `Math.random` is seeded from.
+ * @param seed - The world's seed, and the seed of the server's own source of chance, from which
+ *   each load draws the seed of the script's `Math.random`.
  * @param wallClock - What each input step admits as the wall clock.
  * @param replay - Whether the server replays the session.
  */
@@ -145,7 +146,8 @@ const runSession = async (seed: string, wallClock: () => number, replay: boolean
     );
 
     const server = new Server({ logger: new Logger('error'), config: new Config(), headless: true, wallClock, replay });
-    // The server's own draws come from a seeded source, as the replay contract asks of a session.
+    // The server's own draws come from a seeded source, as the replay contract asks of a session,
+    // and so does the seed the scripts' `Math.random` starts from.
     server.setRandom(seededRandom(Number(seed)));
     await server.bootstrap('127.0.0.1', 0);
     try {

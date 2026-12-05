@@ -26,8 +26,10 @@ and a warning never changes what the simulation does.
 
 Everything else a script can observe from outside the simulation enters as a recorded input:
 
-- `Math.random` is seeded for each runtime from the world's seed, and its state is part of the
-  saved runtime state that replay restores.
+- `Math.random` is seeded each time the scripts load from a seed drawn from the server's source
+  of chance, whose state a replay restores, so a replay draws the same seed. The
+  `script-random-seed` setting fixes the seed instead. (Until 2026-12, the seed was the world's,
+  which made every restart and `/reload` repeat the same numbers.)
 - `Date` reads one clock value per tick, admitted and recorded with the tick's inputs.
 - `@minecraft/server-net` responses arrive as inputs to a later tick, as offloaded work does under
   [ADR 0011](0011-a-world-exchanges-only-plain-data.md).
