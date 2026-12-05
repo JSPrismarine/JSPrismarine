@@ -4,7 +4,7 @@
  * ```
  * node scripts/dashboard.ts                                   # runs the suite, then renders
  * node scripts/dashboard.ts --changed <commit>                # runs what changed since <commit>
- * node scripts/dashboard.ts --update <dir>... [--base <dir>] [--save-inputs <dir>]
+ * node scripts/dashboard.ts --update <dir>... [--base <dir>] [--save-inputs <dir>] [--preview <dir>...]
  * ```
  *
  * Without options the script runs the parity suite with the Vitest JSON reporter, the way local
@@ -14,7 +14,8 @@
  * `src/dashboard/inputs.ts`): each directory holds one CI shard's `report.json`, `progress.jsonl`
  * and `cases/`. `--base` names the base commit's complete inputs, which the shards' files overlay,
  * since a shard runs only the files its changes reach. `--save-inputs` keeps the complete inputs
- * for the runs based on this one.
+ * for the runs based on this one. `--preview` names the directories a run on the Java preview
+ * wrote, in the same form, and adds a column with each family's status on the preview.
  *
  * Writes the Markdown table to `dist/dashboard.md`, prints it to stdout, and appends it to
  * `$GITHUB_STEP_SUMMARY` when a CI job provides one. The test run gates test failures separately;
@@ -64,7 +65,8 @@ registerHooks({
 
 // Loaded after the hook is in place: a static import resolves the whole graph before any of
 // this file runs, which is too early for the hook to be registered.
-const { allowList } = await import('../src/allowlist.ts');
+const { allowList, defaultReleaseEntries } = await import('../src/allowlist.ts');
+const { javaPreviewRelease } = await import('@jsprismarine/bedrock-data/sources');
 
 const packageRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
 const repositoryRoot = join(packageRoot, '..', '..');
@@ -76,6 +78,7 @@ const { values } = parseArgs({
         base: { type: 'string' },
         changed: { type: 'string' },
         update: { type: 'string', multiple: true },
+        preview: { type: 'string', multiple: true },
         'save-inputs': { type: 'string' }
     }
 });
@@ -139,11 +142,21 @@ const inputs: DashboardInputs = (() => {
 if (values['save-inputs'] !== undefined) writeInputs(values['save-inputs'], inputs);
 const { report, measurements, cases: parityCases } = inputs;
 
-const markdown = renderDashboard(report, allowList, measurements);
+// A merge group or nightly run that played the preview hands its directories here; a run with no
+// preview pinned has none to hand.
+const preview =
+    values.preview === undefined || javaPreviewRelease === undefined
+        ? undefined
+        : {
+              release: javaPreviewRelease,
+              report: mergeInputs(values.preview.map((directory) => readInputs(directory))).report
+          };
+const markdown = renderDashboard(report, allowList, measurements, preview);
 const missingFamilies = familiesWithoutTests(report);
+// The tracker is the default release's, so the preview's own rows stay out of it.
 const tracker = buildTrackerData(
     report,
-    allowList,
+    defaultReleaseEntries(allowList),
     repositoryRoot,
     packageRoot,
     { sourceCommit: process.env.GITHUB_SHA ?? 'working tree' },

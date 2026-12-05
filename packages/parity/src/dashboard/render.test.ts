@@ -152,3 +152,46 @@ describe('dashboard renderer', () => {
         expect(statusOf({ passed: 1, failed: 1, notMeasured: 1, intentional: 0, deferred: 0, defects: 0 })).toBe('red');
     });
 });
+
+describe('dashboard preview column', () => {
+    const previewReport: VitestJsonReport = {
+        testResults: [
+            {
+                name: 'packages/parity/src/items.behavior.test.ts',
+                assertionResults: [{ ancestorTitles: ['items.behavior'], status: 'passed', title: 'plays every item' }]
+            }
+        ]
+    };
+    const entries: AllowListEntry[] = [
+        { family: FAMILIES.itemsBehavior, id: 'a', kind: 'defect', reason: 'fixture', reference: 'this test' },
+        {
+            family: FAMILIES.itemsBehavior,
+            id: 'a',
+            kind: 'deferred',
+            reason: 'fixture',
+            reference: 'Java 9',
+            release: 'preview'
+        },
+        {
+            family: FAMILIES.itemsBehavior,
+            id: 'b',
+            kind: 'deferred',
+            reason: 'fixture',
+            reference: 'Java 9',
+            release: 'preview'
+        }
+    ];
+
+    it("adds a column with each family's status on the preview, and a dash for a family it does not play", () => {
+        const markdown = renderDashboard(fixtureReport, entries, [], { release: '9', report: previewReport });
+        expect(markdown).toContain('| Known defects | Java 9 |');
+        // The preview's own row stands in for the default's defect, so the family reads green there.
+        expect(rowFor(markdown, FAMILIES.itemsBehavior)).toMatch(/ \| green \|$/);
+        expect(rowFor(markdown, FAMILIES.registryBlocks)).toMatch(/ \| — \|$/);
+    });
+
+    it("counts only the default's rows in the default columns", () => {
+        const markdown = renderDashboard({ testResults: [] }, entries);
+        expect(rowFor(markdown, FAMILIES.itemsBehavior)).toBe('| items.behavior | no tests | 0 | 0 | 0 | 0 | 0 | 1 |');
+    });
+});
