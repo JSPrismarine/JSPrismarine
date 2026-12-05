@@ -8,7 +8,7 @@ import { ScriptHostErrors } from '@jsprismarine/errors/script-host';
 import type { ScriptEngine } from '../ScriptEngine';
 import type { ScriptValue } from '../values';
 import { ScriptHandle } from '../values';
-import type { JsprismarineBossBarColor } from './jsprismarineServer';
+import type { JsprismarineBossBarColor, JsprismarinePlayerEdition } from './jsprismarineServer';
 import type { JSPRISMARINE_SERVER } from './jsprismarineServer';
 import { JSPRISMARINE_TYPES } from './jsprismarineServer';
 
@@ -117,6 +117,45 @@ export interface ScriptLevelMembers {
     detach(level: string): Promise<void>;
 }
 
+/** A player who joined the server, as `players.find` in `@jsprismarine/server` gives them. */
+export interface ScriptKnownPlayer {
+    /** The id that stays the same from one login to the next: the subject in the form `/perms` reads. */
+    readonly key: string;
+    readonly name: string;
+    /** Absent for a player without a verified Xbox Live account. */
+    readonly xuid?: string;
+    readonly uuid: string;
+    readonly edition: JsprismarinePlayerEdition;
+}
+
+/** An online player's account, client and connection, as `players.identity` gives them. */
+export interface ScriptPlayerIdentity {
+    readonly key: string;
+    readonly name: string;
+    /** The XUID the login carried, absent when it carried none. */
+    readonly xuid?: string;
+    readonly uuid: string;
+    readonly edition: JsprismarinePlayerEdition;
+    readonly protocolVersion: number;
+    /** Absent when the client reported no game version. */
+    readonly clientVersion?: string;
+    /** The `BuildPlatform` name of the client's operating system, absent when the server knows none. */
+    readonly deviceOs?: string;
+    readonly address: string;
+    readonly port: number;
+}
+
+/**
+ * What `players` in `@jsprismarine/server` reads of the server's players: the accounts, clients
+ * and connections of the online ones, by entity id, and the accounts of every player who joined.
+ */
+export interface ScriptPlayerMembers {
+    /** An online player's identity, or undefined for a player who left. */
+    identity(player: string): ScriptPlayerIdentity | undefined;
+    /** A player who joined, by key, name, XUID or UUID, or undefined for one the server does not know. */
+    find(query: string): ScriptKnownPlayer | undefined;
+}
+
 /**
  * What `@jsprismarine/server`'s members that reach the running server read and show. Players are
  * named by their entity ids, as `ScriptWorld.players` lists them. Boss bars are named by an id
@@ -127,6 +166,8 @@ export interface JsprismarineServerMembers {
     readonly permissions?: ScriptPermissionMembers;
     /** The server's levels. Without it the module leaves `levels` out. */
     readonly levels?: ScriptLevelMembers;
+    /** Who the players are. Without it the module leaves `players` out. */
+    readonly players?: ScriptPlayerMembers;
     /** What a server list shows. Without it the module leaves `serverList` out. */
     readonly serverList?: ScriptServerListMembers;
     /** How fast the server ticks right now. */
