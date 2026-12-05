@@ -615,6 +615,15 @@ Thrown as `PrismarineNetworkErrors.ReplayProviderMismatch`, which extends `Error
 
 A replay was started with a different world storage provider than it was recorded with.
 
+## `PRISMARINE_REPLAY_SUB_CLIENT_NOT_OPEN`
+
+`Replay record {packetName} on connection {connectionId} is for split screen player {subClientId}, which the connection does not have`
+
+Thrown as `PrismarineNetworkErrors.ReplaySubClientNotOpen`, which extends `Error`.
+
+A recorded session failed to replay: a recorded packet belongs to a split screen player its
+connection does not have, because the player's login was not replayed before it.
+
 ## `PRISMARINE_REPLAY_TICK_MISMATCH`
 
 `Replay packet tick {expectedTick} does not match server tick {currentTick}`
@@ -727,6 +736,15 @@ server; report it with the stack trace.
 `Cannot handle a StructureTemplateDataRequestPacket without decoded data`
 
 Thrown as `PrismarineNetworkErrors.StructureTemplateRequestNotDecoded`, which extends `Error`.
+
+A packet reached its handler without the decoded body the handler reads. This is a bug in the
+server; report it with the stack trace.
+
+## `PRISMARINE_SUB_CLIENT_LOGIN_NOT_DECODED`
+
+`Cannot handle SubClientLoginPacket without packet data`
+
+Thrown as `PrismarineNetworkErrors.SubClientLoginNotDecoded`, which extends `Error`.
 
 A packet reached its handler without the decoded body the handler reads. This is a bug in the
 server; report it with the stack trace.

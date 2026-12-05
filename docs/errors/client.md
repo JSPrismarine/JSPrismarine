@@ -336,6 +336,15 @@ Thrown as `ClientErrors.SpawnedWithoutStartGame`, which extends `Error`.
 The server said the client may spawn before it described the world, which a working server
 never does.
 
+## `CLIENT_SUB_CLIENT_ID_OUT_OF_RANGE`
+
+`A split screen player has sub-client id 1, 2 or 3, not {subClientId}`
+
+Thrown as `ClientErrors.SubClientIdOutOfRange`, which extends `Error`.
+
+A split screen player was given a sub-client id the packet header cannot carry. The header
+has two bits for it, and 0 is the connection's own player, so use 1, 2 or 3.
+
 ## `CLIENT_TRANSPORT_NOT_CONNECTED`
 
 `Cannot send on a transport that is not connected`
