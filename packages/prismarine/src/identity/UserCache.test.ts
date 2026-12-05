@@ -51,6 +51,20 @@ describe('UserCache', () => {
         expect(cache.of(xboxSteve.subject)).toBeUndefined();
     });
 
+    it("finds an account by its XUID, its Java profile UUID or its login UUID, but not an offline player's name", () => {
+        const { cache } = setUp();
+
+        cache.remember(xboxSteve);
+        cache.remember(javaSteve);
+        cache.remember(offlineAlex);
+
+        expect(cache.withId('2535400000000001').map(({ subject }) => subject)).toEqual([xboxSteve.subject]);
+        expect(cache.withId('uuid-xbox-steve').map(({ subject }) => subject)).toEqual([xboxSteve.subject]);
+        expect(cache.withId('uuid-java-steve').map(({ subject }) => subject)).toEqual([javaSteve.subject]);
+        expect(cache.withId('uuid-alex').map(({ subject }) => subject)).toEqual([offlineAlex.subject]);
+        expect(cache.withId('Alex')).toEqual([]);
+    });
+
     it('moves an account to the name it joined with last', () => {
         const { cache } = setUp();
 
