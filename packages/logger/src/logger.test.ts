@@ -98,6 +98,18 @@ describe('message punctuation', () => {
     });
 });
 
+it('hands records to a transport added after it was made, until the transport is removed', () => {
+    const { logger } = makeLogger();
+    const messages: string[] = [];
+    const remove = logger.addTransport({ log: ({ message }) => messages.push(message) });
+
+    logger.info('kept');
+    remove();
+    logger.info('dropped');
+
+    expect(messages).toEqual(['kept.']);
+});
+
 it('punctuates a message of many format codes that do not close it', () => {
     const { logger } = makeLogger();
     const messages: string[] = [];
