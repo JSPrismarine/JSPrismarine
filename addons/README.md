@@ -42,6 +42,6 @@ In VS Code, install the recommended Minecraft Bedrock Debugger extension and sta
 the addons' scripts start, so a breakpoint on their first lines stops.
 `scripts/script-debug-server.mts` prepares the folder; it writes `config.json` only when the
 folder has none, so your edits to it stay. It also writes the launch configurations, one per addon
-with scripts: after adding an addon, run `node scripts/script-debug-server.mts --update`, which
-`pnpm run lint` checks. [Debugging](../docs/guide/extending.md#debugging) covers the debugger
+with scripts. Master's Regenerate workflow adds a new addon's configuration once the addon
+lands. [Debugging](../docs/guide/extending.md#debugging) covers the debugger
 itself.

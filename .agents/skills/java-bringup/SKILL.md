@@ -247,11 +247,13 @@ checked-in re-exports under `packages/bedrock-data/src/jsp/java/`, which name th
 pnpm --filter @jsprismarine/bedrock-data run generate
 ```
 
-Run `pnpm run docs:facts`, update `blending.json` and the guide pages that name the release the
-server runs. Every `java.transcriptions` row of R in `behavior-gaps.json` has to be read and
+Update `blending.json` and the guide pages that name the release the server runs. Master's
+Regenerate workflow writes the docs facts once the change lands. Every `java.transcriptions` row of R in `behavior-gaps.json` has to be read and
 restamped before the flip, since the family then checks R's fingerprints and fails on a change.
 Retag each spelling the golden's `moves` records for R with the spelling it moved to, and run
-`java:sources --update`, which turns R's moves into its names now that R is the default.
+`JSP_REGENERATE_LOCAL=1 pnpm --filter @jsprismarine/bedrock-data run java:sources --update`, which
+turns R's moves into its names now that R is the default. The variable lets the command past the
+commit gate, which leaves plain stamps to master; the parity family needs this one in the change.
 
 Done when: `pnpm run test` passes with the old release's directories gone, and a search for the
 old release id outside dated notes finds only gates named for a change.

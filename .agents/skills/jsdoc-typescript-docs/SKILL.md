@@ -26,8 +26,8 @@ this skill gives practical guidance for writing comments that fit them.
 
 The root `pnpm lint` command runs `scripts/check-jsdoc.mts`, which fails when an exported
 declaration or a public method of an exported class lacks a JSDoc block. Symbols that predate the
-check are grandfathered in `scripts/jsdoc-baseline.json`; after documenting one, run
-`node scripts/check-jsdoc.mts --update` to shrink the baseline. The check only sees that a JSDoc
+check are grandfathered in `scripts/jsdoc-baseline.json`. After you document one, leave the
+baseline alone: master's Regenerate workflow shrinks it. The check only sees that a JSDoc
 block exists, so the content requirements above are reviewed by hand.
 
 ## Examples

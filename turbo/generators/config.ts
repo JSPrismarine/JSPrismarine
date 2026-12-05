@@ -182,7 +182,7 @@ export default function generator(plop: PlopTypes.NodePlopAPI): void {
                 abortOnFail: true
             },
             () =>
-                'Run `pnpm install` to link the addon, then `pnpm run docs:facts` to add it to the catalog in docs/addons/README.md'
+                'Run `pnpm install` to link the addon. Master adds it to the catalog in docs/addons/README.md once it lands.'
         ]
     });
 }

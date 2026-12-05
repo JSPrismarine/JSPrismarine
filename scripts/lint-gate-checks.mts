@@ -78,8 +78,8 @@ export const CHECK_INPUTS: Readonly<Record<string, (change: ChangedPath) => bool
             'packages/bedrock-data/sources.json'
         )(path),
     'lint:encoding': () => true,
-    // Facts also read code all over the repository; a code change that moves a fact is left to CI,
-    // and the docs build refills the value on the site either way.
+    // Facts also read code all over the repository; a code change that moves a fact is left to the
+    // Regenerate workflow, which writes the value on master, and the docs build refills it on the site.
     'lint:docs-facts': ({ path }) => MARKDOWN.test(path) || MANIFEST.test(path) || path.startsWith('tools/docs/'),
     'lint:brand-assets': ({ path }) => under('docs/brand/', 'tools/docs/')(path),
     'lint:coderabbit-labels': ({ path }) =>

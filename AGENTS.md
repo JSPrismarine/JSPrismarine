@@ -66,8 +66,8 @@ commit messages and comments.
     it to `tsconfig.build.json`. Run `pnpm install` afterwards to link it.
   - `pnpm exec turbo gen Addon --args <name> <title> <description> <minServer>` writes
     `addons/<name>/` with fresh UUIDs and TypeScript sources in `src/`. Run `pnpm install`
-    afterwards to link it, `pnpm run docs:facts` to list it in the addon catalog, and
-    `node scripts/script-debug-server.mts --update` to give it a VS Code launch configuration.
+    afterwards to link it. Master's Regenerate workflow lists it in the addon catalog and gives it
+    a VS Code launch configuration.
   - `pnpm exec turbo gen Tool --args <name> <description>` writes `tools/<name>/`, a private
     workspace that runs from source and is never published. Run `pnpm install` afterwards to link it.
 
@@ -123,23 +123,26 @@ commit messages and comments.
   `pnpm --filter @jsprismarine/errors run generate`, and throw `new <Package>Errors.<Key>({ ... })`;
   its [README](packages/errors/README.md) covers templates, bases and fields. The JSDoc on an entry
   is its text in the error reference, so explain the cause and the fix there. Biome's
-  `no-raw-errors` plugin rejects `new Error(...)` and `extends Error` in package source. Run
-  `pnpm run docs:facts` after changing a catalog.
+  `no-raw-errors` plugin rejects `new Error(...)` and `extends Error` in package source.
 - Add no barrel files and no `export *` ([ADR 0010](docs/adr/0010-no-barrel-files.md)). Import
   from the module that defines a symbol. `pnpm run lint:barrels` runs Biome's `noBarrelFile` and
-  `noReExportAll` rules and fails when a file fires either more often than
-  `scripts/barrel-baseline.json` allows, or less often, so the baseline only shrinks. After removing
-  a barrel or an `export *`, lower the baseline with `node scripts/check-barrels.mts --update`,
-  which never adds an entry.
+  `noReExportAll` rules and fails when a file fires more often than
+  `scripts/barrel-baseline.json` allows. The baseline only shrinks, and master's Regenerate workflow
+  lowers it after a barrel goes.
 - Biome cannot run JavaScript rules, so Oxlint runs the testing and structure rules from
   [`@interfere/landmines`](https://github.com/interfere-inc/landmines) that `.oxlintrc.json`
   enables, with Oxlint's own rules off. `pnpm run lint:landmines` fails when a file breaks a rule
-  more often, or less often, than `scripts/landmines-baseline.json` records. Follow the rule's
-  message rather than raising the baseline, and lower it with
-  `node scripts/check-landmines.mts --update` after fixing a finding. `pnpm exec oxlint <path>`
+  more often than `scripts/landmines-baseline.json` records. Follow the rule's message rather than
+  raising the baseline; master's Regenerate workflow lowers it after a fix. `pnpm exec oxlint <path>`
   prints the full messages. The check counts a `package-exports` finding against the package's
   `package.json`, but Oxlint reports it on the package's source files, so pass the package
   directory rather than the manifest.
+- Leave generated files to master. The Regenerate workflow (`.github/workflows/regenerate.yml`)
+  writes the docs fact values, the shrink-only lint baselines, the Java fingerprint golden and
+  `.vscode/launch.json` once a change lands, and the checks pass while they lag behind.
+  `scripts/regenerate-plan.mts` lists them. The commit gate refuses the commands that write them,
+  such as `pnpm run docs:facts`; a step that has to run one anyway, like a Java bring-up's reviewed
+  restamp, starts the command with `JSP_REGENERATE_LOCAL=1`.
 - Choose the smallest design that meets the request. Trace affected callers, package dependents, and
   failure paths before changing shared behavior.
 - Code is the source of truth for every value it owns: versions, requirements, defaults, counts,
@@ -149,9 +152,9 @@ commit messages and comments.
   - Mark the value as a docs fact: `<!-- fact:name -->value<!-- /fact -->`. `tools/docs/facts.mts`
     defines the facts; when a page needs a value no fact provides, add the fact (or a generator for a
     table or list) there rather than writing the value in.
-  - Run `pnpm run docs:facts` to write current values into the Markdown, and commit the result. The
-    docs build refills every fact from the code, so the site stays right even when the checked-in
-    value lags behind.
+  - Put any value in a new marker. Master's Regenerate workflow writes the current values into the
+    Markdown, and the docs build refills every fact from the code, so the site stays right while the
+    checked-in value lags behind.
   - Dated research, plans and decisions record values as they were when written, and stay unmarked.
 - Keep user docs in step with the code. A change that finishes, removes or changes a feature also
   updates every page that describes it: search `docs/`, the READMEs and the addon READMEs for the
@@ -168,11 +171,9 @@ commit messages and comments.
   ([ADR 0031](docs/adr/0031-copied-java-code-names-its-source.md)). Name an overloaded member with
   its JVM descriptor, as in `@javaSee RandomSource.nextInt(I)I`. With the pinned jar cached,
   `pnpm run lint:java-sources`, and so the commit gate, resolves every tag in the jar and fails on
-  one that names no member or several. After adding or removing a
-  `@javaSource`, stamp it with `pnpm --filter @jsprismarine/bedrock-data run java:sources --update`.
-  After tagging a citation, lower the untagged-citation baseline with
-  `node scripts/check-java-sources.mts --update-baseline`.
-  When `java.transcriptions` reports a changed member, read its new bytecode
+  one that names no member or several. Master's Regenerate workflow stamps a new tag's fingerprint
+  and lowers the untagged-citation baseline. When `java.transcriptions` reports a changed member,
+  read its new bytecode
   (`java:sources --list <spelling>`) against the copy, fix the copy if Java's behavior changed,
   and restamp with `--reviewed <spelling>`.
 - Check a Bedrock behavior against each protocol's own pinned Bedrock Dedicated Server, never a

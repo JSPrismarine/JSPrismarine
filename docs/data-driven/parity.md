@@ -226,13 +226,12 @@ fingerprint it. [ADR 0031](../adr/0031-copied-java-code-names-its-source.md) rec
 
 `java.transcriptions` resolves every tag in the pinned jar. It fails a row when a `@javaSource`
 member is gone or its fingerprint differs from the golden's, naming the code that copies it, and
-when a `@javaSee` member no longer resolves. After adding or removing a `@javaSource`, run
-`pnpm --filter @jsprismarine/bedrock-data run java:sources --update` to stamp it.
+when a `@javaSee` member no longer resolves. A `@javaSource` the golden has no fingerprint for
+yet only has to resolve: master's Regenerate workflow stamps it once the change lands.
 `pnpm run lint:java-sources` checks the tags against the golden without the jar. It also counts
 the citations of the form ``Java's `Class.member` `` in JSDoc comments that carry neither tag,
-against a baseline that only shrinks. It fails when a file has fewer citations than the baseline
-allows as well as more, so after tagging a citation, lower the baseline with
-`node scripts/check-java-sources.mts --update-baseline`.
+against a baseline that only shrinks. It fails when a file has more citations than the baseline
+allows, and the workflow lowers the baseline after a citation is tagged.
 
 `java:sources --tag <directory>` turns the untagged citations under a directory into tags. It
 resolves each citation in the pinned jar, follows an inherited member to the class that declares
