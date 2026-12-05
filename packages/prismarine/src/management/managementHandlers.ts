@@ -10,12 +10,11 @@
 import { JAVA_GAME_RULES } from '@jsprismarine/commands/gamerules';
 import type { GameRule } from '@jsprismarine/commands/gamerules';
 import { ManagementProtocolErrors } from '@jsprismarine/errors/management-protocol';
-import type { Handlers } from '@jsprismarine/management-protocol/ManagementServer';
+import type { Handlers, ServerNotifications } from '@jsprismarine/management-protocol/ManagementServer';
 import type {
     Difficulty as MsmpDifficulty,
     GameType,
     Message,
-    Notifications,
     Operator,
     Player,
     ServerState,
@@ -46,7 +45,7 @@ export type ManagementServerSlice = Pick<
 >;
 
 /** Sends a notification to every management client. */
-export type Notify = <K extends keyof Notifications>(name: K, params: Notifications[K]) => void;
+export type Notify = <K extends keyof ServerNotifications>(name: K, params: ServerNotifications[K]) => void;
 
 /** The operator level the server gives every operator; it has no other. */
 const OPERATOR_LEVEL = 4;

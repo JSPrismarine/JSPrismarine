@@ -8,7 +8,23 @@ import { generateSecret } from './secret';
 const secret = generateSecret();
 const handlers: Handlers = {
     'minecraft:players': () => [{ id: '853c80ef-3c37-49fd-aa49-938b674adae6', name: 'jeb_' }],
-    'minecraft:allowlist/add': ({ add }) => add
+    'minecraft:allowlist/add': ({ add }) => add,
+    'jsprismarine:levels/attach': ({ level }) => ({
+        id: '0b0e8f3a-1c35-4a3c-9a8e-5a7cfb0a8a10',
+        name: level,
+        attached: true,
+        entry: false,
+        players: []
+    })
+};
+
+/** Every `$ref` anywhere in a value. */
+const refsIn = (value: unknown): string[] => {
+    if (Array.isArray(value)) return value.flatMap(refsIn);
+    if (typeof value !== 'object' || value === null) return [];
+    return Object.entries(value).flatMap(([key, field]) =>
+        key === '$ref' && typeof field === 'string' ? [field] : refsIn(field)
+    );
 };
 
 let server: ManagementServer | undefined;
@@ -28,7 +44,11 @@ const start = async (allowedOrigins: readonly string[] = []) => {
         allowedOrigins,
         started: () => true,
         handlers,
-        notifications: ['minecraft:notification/players/joined', 'minecraft:notification/server/started']
+        notifications: [
+            'minecraft:notification/players/joined',
+            'minecraft:notification/server/started',
+            'jsprismarine:notification/scripts/error'
+        ]
     });
     return `ws://127.0.0.1:${server.port}`;
 };
@@ -117,8 +137,44 @@ describe('ManagementServer', () => {
             'minecraft:allowlist/add',
             'minecraft:players',
             'minecraft:notification/server/started',
-            'minecraft:notification/players/joined'
+            'minecraft:notification/players/joined',
+            'jsprismarine:levels/attach',
+            'jsprismarine:notification/scripts/error'
         ]);
+    });
+
+    it('keeps the discover document one a Java client reads: Mojang shapes, and every reference resolves', async () => {
+        const socket = await open(await start(), bearer);
+        const { result } = (await call(socket, 'rpc.discover')) as {
+            result: {
+                openrpc: string;
+                info: { version: string };
+                methods: Record<string, unknown>[];
+                components: { schemas: Record<string, unknown> };
+            };
+        };
+        expect(result.openrpc).toBe('1.3.2');
+        for (const method of result.methods) {
+            expect(Object.keys(method).every((key) => ['name', 'description', 'params', 'result'].includes(key))).toBe(
+                true
+            );
+            expect(Array.isArray(method.params)).toBe(true);
+        }
+        const attach = result.methods.find(({ name }) => name === 'jsprismarine:levels/attach');
+        expect(attach).toMatchObject({
+            params: [{ name: 'level', schema: { type: 'string' } }],
+            result: { name: 'level', schema: { $ref: '#/components/schemas/level' } }
+        });
+        for (const ref of refsIn(result)) {
+            expect(result.components.schemas[ref.slice('#/components/schemas/'.length)]).toBeDefined();
+        }
+    });
+
+    it('answers a jsprismarine method by its full name', async () => {
+        const socket = await open(await start(), bearer);
+        expect(await call(socket, 'jsprismarine:levels/attach', ['arena'])).toMatchObject({
+            result: { name: 'arena', attached: true }
+        });
     });
 
     it('sends a notification to every client', async () => {

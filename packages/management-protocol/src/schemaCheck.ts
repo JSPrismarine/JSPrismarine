@@ -3,8 +3,9 @@
  *
  * The document uses a small part of JSON Schema: `type` (one or a list), `enum`, an object's
  * `properties`, an array's `items` and `$ref` to a component. This checks exactly those. An
- * object's properties are all optional, as Java's codecs read them, and a property the schema does
- * not name is ignored, as Java ignores it.
+ * object's properties are optional, as Java's codecs read them, unless the schema lists them in
+ * `required`, which only JSPrismarine's own methods use. A property the schema does not name is
+ * ignored, as Java ignores it.
  */
 import { isRecord } from './isRecord';
 
@@ -64,6 +65,10 @@ export const schemaMismatch = (
             const mismatch = schemaMismatch(schema.items, item, components, `${path}[${index}]`);
             if (mismatch !== undefined) return mismatch;
         }
+    }
+    if (isRecord(value) && Array.isArray(schema.required)) {
+        const missing = schema.required.find((name: unknown) => typeof name === 'string' && value[name] === undefined);
+        if (missing !== undefined) return `${path}.${String(missing)} is required`;
     }
     if (isRecord(value) && isRecord(schema.properties)) {
         for (const [name, field] of Object.entries(schema.properties)) {

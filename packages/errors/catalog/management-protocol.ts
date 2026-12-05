@@ -10,6 +10,13 @@ export const ManagementProtocolErrors = defineErrors('management-protocol', {
      */
     InvalidParams: { message: 'Invalid params for {method}: {reason}', base: TypeError },
     /**
+     * The server refused an operation a management client asked for, such as installing an addon
+     * that is already installed or deleting the entry level. The client gets JSON-RPC error -32000
+     * with the reason as its data, which starts with the code of the error the server threw. Read
+     * that error's entry in this reference for what to change.
+     */
+    MethodFailed: '{method} failed: {reason}',
+    /**
      * `management-server-secret` is not 40 letters and digits. Management clients authenticate
      * with it, and Java Edition's server accepts no other form. Leave it empty to have the server
      * generate one, or set 40 characters from A-Z, a-z and 0-9.

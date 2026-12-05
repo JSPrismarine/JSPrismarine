@@ -121,6 +121,20 @@ export class Logger {
     }
 
     /**
+     * Hands every record logged from now on to one more transport, such as a ring of recent
+     * records that a management client reads.
+     * @param {LogTransport} transport - The transport to add.
+     * @returns {() => void} Removes the transport again, without closing it.
+     */
+    public addTransport(transport: LogTransport): () => void {
+        this.transports.push(transport);
+        return () => {
+            const index = this.transports.indexOf(transport);
+            if (index !== -1) this.transports.splice(index, 1);
+        };
+    }
+
+    /**
      * Set the console instance to use.
      * @param {ConsoleLike} console - The console instance to use.
      */

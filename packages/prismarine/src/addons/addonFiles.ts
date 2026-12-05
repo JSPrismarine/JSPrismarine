@@ -127,6 +127,13 @@ export interface AddonsLockFile {
 export const isSourceLock = (locked: LockedAddon): locked is Extract<LockedAddon, { source: string }> =>
     'source' in locked;
 
+/** Where a request installs from, as `addon list` prints it: `source/name@range`, a URL or a path. */
+export const describeRequest = (key: string, request: AddonRequest): string => {
+    if ('source' in request) return `${request.source}/${request.name ?? key}@${request.version}`;
+    if ('url' in request) return request.url;
+    return request.path;
+};
+
 /** Whether a locked addon was installed from a path on disk. */
 export const isPathLock = (locked: LockedAddon): locked is Extract<LockedAddon, { path: string }> => 'path' in locked;
 
