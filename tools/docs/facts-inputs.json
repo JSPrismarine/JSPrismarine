@@ -102,6 +102,7 @@
         "packages/bedrock-data/src/jsp/v2193/block_definitions.json",
         "packages/bedrock-data/src/jsp/v2225/block_definitions.json",
         "packages/bedrock-data/src/jsp/v2259/block_definitions.json",
+        "packages/bedrock-data/src/sources.ts",
         "packages/bedrock-data/src/v2193.ts",
         "packages/bedrock-data/src/v2225.ts",
         "packages/bedrock-data/src/v2259.ts",

@@ -35,7 +35,7 @@ server; report it with the stack trace.
 Thrown as `PrismarineWorldErrors.AmbiguousLevelName`, which extends `Error`.
 
 More than one detached level has that name, which detached levels may share. Name the one
-to attach by its UUID, which `/world list` shows.
+to attach or delete by its UUID, which `/world list` shows.
 
 ## `PRISMARINE_BIOME_ID_OUT_OF_RANGE`
 
@@ -118,6 +118,15 @@ Thrown as `PrismarineWorldErrors.ConfigDimensionsShareType`, which extends `Erro
 Two dimensions in `config.json` use the same dimension type, and each type backs one
 dimension in a world. Give one of them another type.
 
+## `PRISMARINE_CONFIG_LEVEL_CANNOT_DELETE`
+
+`` Level {name} is declared in config.json; remove it from `worlds` and restart the server, then delete its folder ``
+
+Thrown as `PrismarineWorldErrors.ConfigLevelCannotDelete`, which extends `Error`.
+
+A level the config's `worlds` declares cannot be deleted while the server runs. Remove its
+entry from `config.json`, restart the server, and delete its folder under `worlds/` yourself.
+
 ## `PRISMARINE_CONFIG_LEVEL_CANNOT_DETACH`
 
 `` Level {name} is declared in config.json; remove it from `worlds` and restart the server to detach it ``
@@ -162,6 +171,15 @@ Thrown as `PrismarineWorldErrors.EmptySingleBlockStorage`, which extends `RangeE
 A sub-chunk's single-block storage has no block in its palette. The world on disk is damaged,
 or was written by a tool that writes the format differently; open it in the game to let it
 repair what it can, or restore a backup.
+
+## `PRISMARINE_ENTRY_LEVEL_CANNOT_DELETE`
+
+`Level {name} is the level players join first, so it cannot be deleted`
+
+Thrown as `PrismarineWorldErrors.EntryLevelCannotDelete`, which extends `Error`.
+
+The level players join first, the one `level-name` names, cannot be deleted. Name another
+level in `level-name` and restart the server first.
 
 ## `PRISMARINE_ENTRY_LEVEL_CANNOT_DETACH`
 
@@ -477,6 +495,36 @@ Thrown as `PrismarineWorldErrors.LevelDatTruncated`, which extends `Error`.
 
 The world's `level.dat` is shorter than its header, so it was cut short. Restore it from
 `level.dat_old` or a backup.
+
+## `PRISMARINE_LEVEL_FILES_NOT_DELETED`
+
+`Level {name} is detached, but its folder {folder} was not deleted`
+
+Thrown as `PrismarineWorldErrors.LevelFilesNotDeleted`, which extends `Error`.
+
+The level was detached and saved, but its folder could not be deleted, such as when another
+program holds a file in it open or the server may not write to it. Some of its files may be
+gone. `levels.json` still records the level as detached, so delete it again once the cause is
+fixed; the cause says what failed.
+
+## `PRISMARINE_LEVEL_FOLDER_OUTSIDE_WORLDS`
+
+`Level {name} keeps its files in {folder}, outside the worlds folder, so it was not deleted`
+
+Thrown as `PrismarineWorldErrors.LevelFolderOutsideWorlds`, which extends `Error`.
+
+The folder `levels.json` records for the level is not a folder inside the server's `worlds/`
+folder, or reaches outside it through a link, so the server refuses to delete it. Correct
+the level's `folder` in `levels.json`, or delete the files yourself and remove its entry.
+
+## `PRISMARINE_LEVEL_FOLDER_SHARED`
+
+`Level {name} was not deleted: level {other} keeps its files there too, in {folder}`
+
+Thrown as `PrismarineWorldErrors.LevelFolderShared`, which extends `Error`.
+
+Another level keeps its files in the folder `levels.json` records for this one, so deleting
+it would delete the other level's save. Correct the `folder` of one of them in `levels.json`.
 
 ## `PRISMARINE_LEVEL_HAS_NO_OVERWORLD`
 
