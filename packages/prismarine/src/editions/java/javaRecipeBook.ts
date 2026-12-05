@@ -17,7 +17,7 @@ import type {
     JavaRecipeDisplayEntry,
     JavaSlotDisplay
 } from '@jsprismarine/protocol/java/packet/recipeDisplay';
-import { ITEMS } from '@jsprismarine/protocol/java/versions/newest';
+import type { JavaRegistry } from '@jsprismarine/protocol/java/versions/javaRegistry';
 
 import { isLearnableRecipe } from '../../crafting/recipeBook';
 import { recipePlacementOf } from '../../crafting/recipePlacement';
@@ -36,43 +36,56 @@ export interface JavaRecipeDisplays {
 
 const EMPTY: JavaSlotDisplay = { type: 'minecraft:empty' };
 
-/** An item the client's registry has, which is every item a slot can name. */
-const isJavaItem = (id: string): boolean => ITEMS.idOf(id) !== undefined;
-
 /**
- * The items an ingredient accepts. Written as the items themselves even for an ingredient written
- * as a tag, so a datapack's tag that the client was never sent still shows.
+ * The slots a recipe shows, in one release's item ids: the release a connection speaks, since a
+ * release that adds an item moves the ids after it.
+ * @param items - The release's items.
+ * @returns The slot builders.
  */
-const itemsOf = (ingredient: Ingredient): string[] => ingredient.items.filter(isJavaItem);
+const slotsIn = (items: JavaRegistry) => {
+    /** An item the client's registry has, which is every item a slot can name. */
+    const isJavaItem = (id: string): boolean => items.idOf(id) !== undefined;
 
-/**
- * The slot an ingredient shows: each item it accepts in turn.
- * @javaSource Ingredient.display
- */
-const ingredientDisplay = (ingredient: Ingredient): JavaSlotDisplay => ({
-    type: 'minecraft:tag',
-    items: itemsOf(ingredient)
-});
+    /**
+     * The items an ingredient accepts. Written as the items themselves even for an ingredient
+     * written as a tag, so a datapack's tag that the client was never sent still shows.
+     */
+    const itemsOf = (ingredient: Ingredient): string[] => ingredient.items.filter(isJavaItem);
 
-/**
- * The slot an ingredient a recipe may leave out shows: nothing when it is left out.
- * @javaSource Ingredient.optionalIngredientToDisplay
- */
-const optionalDisplay = (ingredient: Ingredient | undefined): JavaSlotDisplay =>
-    ingredient === undefined ? EMPTY : ingredientDisplay(ingredient);
+    /**
+     * The slot an ingredient shows: each item it accepts in turn.
+     * @javaSource Ingredient.display
+     */
+    const ingredientDisplay = (ingredient: Ingredient): JavaSlotDisplay => ({
+        type: 'minecraft:tag',
+        items: itemsOf(ingredient)
+    });
 
-/**
- * A stack of an item, or nothing for an item the client has no id for. The components a result
- * sets, such as a suspicious stew's effects, are left out: the protocol's item codec writes only
- * the components the server's own stacks carry.
- */
-const stackDisplay = (id: string | undefined, count: number): JavaSlotDisplay => {
-    const item = id === undefined ? undefined : ITEMS.idOf(id);
-    return item === undefined ? EMPTY : { type: 'minecraft:item_stack', stack: { item, count } };
+    /**
+     * The slot an ingredient a recipe may leave out shows: nothing when it is left out.
+     * @javaSource Ingredient.optionalIngredientToDisplay
+     */
+    const optionalDisplay = (ingredient: Ingredient | undefined): JavaSlotDisplay =>
+        ingredient === undefined ? EMPTY : ingredientDisplay(ingredient);
+
+    /**
+     * A stack of an item, or nothing for an item the client has no id for. The components a
+     * result sets, such as a suspicious stew's effects, are left out: the protocol's item codec
+     * writes only the components the server's own stacks carry.
+     */
+    const stackDisplay = (id: string | undefined, count: number): JavaSlotDisplay => {
+        const item = id === undefined ? undefined : items.idOf(id);
+        return item === undefined ? EMPTY : { type: 'minecraft:item_stack', stack: { item, count } };
+    };
+
+    /** The slot a recipe's result shows. */
+    const resultDisplay = (result: ItemStackTemplate): JavaSlotDisplay => stackDisplay(result.id, result.count);
+
+    /** The client's item id order, which a property set is written in. */
+    const byItemId = (left: string, right: string): number => (items.idOf(left) ?? 0) - (items.idOf(right) ?? 0);
+
+    return { isJavaItem, itemsOf, ingredientDisplay, optionalDisplay, stackDisplay, resultDisplay, byItemId };
 };
-
-/** The slot a recipe's result shows. */
-const resultDisplay = (result: ItemStackTemplate): JavaSlotDisplay => stackDisplay(result.id, result.count);
 
 /** The slot a screen's own block shows, as the station a recipe is made at. */
 const station = (item: string): JavaSlotDisplay => ({ type: 'minecraft:item', item });
@@ -91,9 +104,13 @@ const FURNACE_ICONS = {
  * How a recipe is laid out in the book, one display a way it can be made: a transmute recipe has
  * one for each count of material it takes, and a recipe whose result Java's code works out, such
  * as a firework, has none.
+ * @param recipe - The recipe.
+ * @param items - The items of the release the connection speaks.
+ * @returns The displays.
  * @javaSee Recipe.display
  */
-export const javaDisplaysOf = (recipe: Recipe): readonly JavaRecipeDisplay[] => {
+export const javaDisplaysOf = (recipe: Recipe, items: JavaRegistry): readonly JavaRecipeDisplay[] => {
+    const { isJavaItem, ingredientDisplay, optionalDisplay, stackDisplay, resultDisplay } = slotsIn(items);
     switch (recipe.type) {
         // @javaSee ShapedRecipe.display
         case 'minecraft:crafting_shaped':
@@ -328,15 +345,13 @@ const propertyInputsOf = (recipe: Recipe): readonly [(typeof PROPERTY_SETS)[numb
     }
 };
 
-/** The client's item id order, which a property set is written in. */
-const byItemId = (left: string, right: string): number => (ITEMS.idOf(left) ?? 0) - (ITEMS.idOf(right) ?? 0);
-
 /**
  * The displays of every recipe, numbered in the registry's order, with the property sets and the
  * stonecutter recipes the recipes give.
  * @javaSee RecipeManager.finalizeRecipeLoading
  */
-const buildDisplays = (registry: RecipeRegistry): JavaRecipeDisplays => {
+const buildDisplays = (registry: RecipeRegistry, items: JavaRegistry): JavaRecipeDisplays => {
+    const { itemsOf, resultDisplay, byItemId } = slotsIn(items);
     const entries: JavaRecipeDisplayEntry[] = [];
     const byRecipe = new Map<string, JavaRecipeDisplayEntry[]>();
     const recipeByDisplay: string[] = [];
@@ -364,7 +379,7 @@ const buildDisplays = (registry: RecipeRegistry): JavaRecipeDisplays => {
         }
         const requirements = special ? null : (placement?.ingredients ?? []).map(itemsOf);
         const own: JavaRecipeDisplayEntry[] = [];
-        for (const display of javaDisplaysOf(recipe)) {
+        for (const display of javaDisplaysOf(recipe, items)) {
             const entry: JavaRecipeDisplayEntry = {
                 id: entries.length,
                 display,
@@ -384,22 +399,28 @@ const buildDisplays = (registry: RecipeRegistry): JavaRecipeDisplays => {
         entriesOf: (recipe) => byRecipe.get(recipe) ?? [],
         recipeOf: (display) => recipeByDisplay[display],
         updateRecipes: {
-            propertySets: [...properties].map(([id, items]) => ({ id, items: [...items].sort(byItemId) })),
+            propertySets: [...properties].map(([id, members]) => ({ id, items: [...members].sort(byItemId) })),
             stonecutterRecipes
         }
     };
 };
 
-const built = new WeakMap<RecipeRegistry, JavaRecipeDisplays>();
+/** The displays worked out of each registry, by the release items they name. */
+const built = new WeakMap<RecipeRegistry, Map<JavaRegistry, JavaRecipeDisplays>>();
 
 /**
- * The displays of a recipe registry, worked out once for as long as the registry is held.
+ * The displays of a recipe registry in one release's item ids, worked out once for as long as the
+ * registry is held. Every release numbers the displays alike: a recipe has as many whatever its
+ * items' ids.
  * @param registry - The server's recipes, which a content reload replaces.
+ * @param items - The items of the release the connection speaks.
  */
-export const javaRecipeDisplaysOf = (registry: RecipeRegistry): JavaRecipeDisplays => {
-    const held = built.get(registry);
+export const javaRecipeDisplaysOf = (registry: RecipeRegistry, items: JavaRegistry): JavaRecipeDisplays => {
+    const byRelease = built.get(registry) ?? new Map<JavaRegistry, JavaRecipeDisplays>();
+    built.set(registry, byRelease);
+    const held = byRelease.get(items);
     if (held !== undefined) return held;
-    const displays = buildDisplays(registry);
-    built.set(registry, displays);
+    const displays = buildDisplays(registry, items);
+    byRelease.set(items, displays);
     return displays;
 };

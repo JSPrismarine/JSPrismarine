@@ -5,7 +5,7 @@ import type { AdvancementFrame } from '@jsprismarine/advancements';
 import type { JavaPayload } from '@jsprismarine/protocol/java/packet/JavaPacket';
 import { JavaAdvancementFrame } from '@jsprismarine/protocol/java/packet/play';
 import type { UpdateAdvancements } from '@jsprismarine/protocol/java/packet/play';
-import { ITEMS } from '@jsprismarine/protocol/java/versions/newest';
+import type { JavaRegistry } from '@jsprismarine/protocol/java/versions/javaRegistry';
 
 import type { ShownAdvancements } from '../../advancement/shown';
 import { javaComponentTextOf } from './javaItemComponents';
@@ -17,22 +17,21 @@ const FRAMES: Readonly<Record<AdvancementFrame, JavaAdvancementFrame>> = {
     goal: JavaAdvancementFrame.Goal
 };
 
-/** The icon an advancement whose item the release lacks is drawn with. */
-const MISSING_ICON = ITEMS.idOf('minecraft:barrier') ?? 0;
+/** The item an advancement whose item the release lacks is drawn with. */
+const MISSING_ICON = 'minecraft:barrier';
 
 /**
  * The change as the packet's payload. An icon's data components are not sent, so an icon is the
  * plain item, and a title that is no text component shows as nothing.
  * @param change - What changed of the advancements the player is shown.
+ * @param items - The items of the release the connection speaks, which name each icon.
  * @returns The payload, with toasts on as vanilla's player tick sends it.
  * @javaSee ClientboundUpdateAdvancementsPacket.STREAM_CODEC
  */
-export const javaAdvancementsOf = ({
-    reset,
-    added,
-    removed,
-    progress
-}: ShownAdvancements): JavaPayload<typeof UpdateAdvancements> => ({
+export const javaAdvancementsOf = (
+    { reset, added, removed, progress }: ShownAdvancements,
+    items: JavaRegistry
+): JavaPayload<typeof UpdateAdvancements> => ({
     reset,
     added: added.map(({ id, parent, display, requirements, sendsTelemetryEvent }) => ({
         id,
@@ -44,7 +43,7 @@ export const javaAdvancementsOf = ({
                       title: javaComponentTextOf(display.title) ?? '',
                       description: javaComponentTextOf(display.description) ?? '',
                       icon: {
-                          item: ITEMS.idOf(display.icon.id) ?? MISSING_ICON,
+                          item: items.idOf(display.icon.id) ?? items.idOf(MISSING_ICON) ?? 0,
                           count: Math.max(1, display.icon.count)
                       },
                       frame: FRAMES[display.frame],

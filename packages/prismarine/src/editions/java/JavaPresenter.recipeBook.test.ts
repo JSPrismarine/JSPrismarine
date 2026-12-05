@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { JavaPacketDefinition, JavaPayload } from '@jsprismarine/protocol/java/packet/JavaPacket';
 import { RECIPE_BOOK_HIGHLIGHT, RECIPE_BOOK_NOTIFICATION } from '@jsprismarine/protocol/java/packet/play';
+import { NEWEST_JAVA_RELEASE } from '@jsprismarine/protocol/java/versions/javaReleases';
 import { loadRecipes } from '@jsprismarine/recipes';
 
 import { DEFAULT_RECIPE_BOOK_SETTINGS } from '../../crafting/recipeBook';
@@ -30,7 +31,7 @@ const registry = loadRecipes([
         }
     ]
 ]).book;
-const displays = javaRecipeDisplaysOf(registry);
+const displays = javaRecipeDisplaysOf(registry, NEWEST_JAVA_RELEASE.tables.ITEMS);
 const [quiet] = displays.entriesOf('minecraft:quiet_torch');
 const [torch] = displays.entriesOf('minecraft:torch');
 
