@@ -1,5 +1,6 @@
 import type { Chat } from './Chat';
 import { ChatType } from './Chat';
+import type { JavaProtocol } from '@jsprismarine/protocol/java/versions/javaRelease';
 import { ENGLISH } from '@jsprismarine/protocol/java/versions/newest';
 
 /** The server's own words, which no client has a translation of. */
@@ -30,8 +31,19 @@ const CONSOLE_TEXT = { ...ENGLISH, ...OWN_TEXT };
 /** A key the server has English for. */
 export type TranslationKey = keyof typeof CONSOLE_TEXT;
 
-/** Whether the server has English for a key. */
-const isTranslationKey = (key: string): key is TranslationKey => Object.hasOwn(CONSOLE_TEXT, key);
+/** A release's English with the server's own words, by the release's English. */
+const texts = new WeakMap<JavaProtocol['tables']['ENGLISH'], Readonly<Record<string, string>>>([
+    [ENGLISH, CONSOLE_TEXT]
+]);
+
+/** A release's English with the server's own words. */
+const textsOf = (english: JavaProtocol['tables']['ENGLISH']): Readonly<Record<string, string>> => {
+    const held = texts.get(english);
+    if (held !== undefined) return held;
+    const text = { ...english, ...OWN_TEXT };
+    texts.set(english, text);
+    return text;
+};
 
 /**
  * Fills a translation key's English template with its parameters.
@@ -41,15 +53,22 @@ const isTranslationKey = (key: string): key is TranslationKey => Object.hasOwn(C
  * in brackets, so the console still shows what was sent.
  * @param key - The translation key, with or without the leading `%`.
  * @param parameters - The values to fill the template with, in order.
+ * @param english - The English of the Java release the server runs; the default release's when
+ *   left out.
  * @example
  * ```typescript
  * translateForConsole('%multiplayer.player.joined', ['filfat']);
  * // => 'filfat joined the game'
  * ```
  */
-export const translateForConsole = (key: string, parameters: readonly string[]): string => {
+export const translateForConsole = (
+    key: string,
+    parameters: readonly string[],
+    english: JavaProtocol['tables']['ENGLISH'] = ENGLISH
+): string => {
     const bareKey = key.startsWith('%') ? key.slice(1) : key;
-    const template = isTranslationKey(bareKey) ? CONSOLE_TEXT[bareKey] : undefined;
+    const text = textsOf(english);
+    const template = Object.hasOwn(text, bareKey) ? text[bareKey] : undefined;
 
     if (template === undefined) {
         return parameters.length ? `${bareKey} [${parameters.join(', ')}]` : bareKey;
@@ -77,10 +96,14 @@ export const englishOf = (key: TranslationKey, ...parameters: string[]): string 
  * `<name>` in front of it, as the client draws it from the packet's author. Everything else
  * is the message as written, color codes included. The chat itself is not changed, so players
  * still receive the key and parameters and translate them client-side.
+ * @param chat - The chat.
+ * @param english - The English of the Java release the server runs; the default release's when
+ *   left out.
+ * @returns The line.
  */
-export const consoleTextOf = (chat: Chat): string => {
+export const consoleTextOf = (chat: Chat, english: JavaProtocol['tables']['ENGLISH'] = ENGLISH): string => {
     if (chat.getType() === ChatType.TRANSLATION || chat.isNeedsTranslation()) {
-        return translateForConsole(chat.getMessage(), chat.getParameters());
+        return translateForConsole(chat.getMessage(), chat.getParameters(), english);
     }
 
     if (chat.getType() === ChatType.CHAT) {

@@ -100,7 +100,9 @@ export class RemoteConsole implements Service {
         if (!this.server.getConsole()) {
             const onChat = (event: ChatEvent): void => {
                 if (event.isCanceled()) return;
-                this.server.getLogger().info(consoleTextOf(event.getChat()));
+                this.server
+                    .getLogger()
+                    .info(consoleTextOf(event.getChat(), this.server.getJavaReleases()[0]?.tables.ENGLISH));
             };
             this.server.on('chat', onChat);
             this.unsubscribe.push(() => this.server.removeListener('chat', onChat));
