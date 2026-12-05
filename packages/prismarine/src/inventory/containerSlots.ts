@@ -128,6 +128,48 @@ export const blockSlotName = (screen: WindowTypes, slot: number): { containerId:
 };
 
 /**
+ * The mount screen slot a request names under `LEVEL_ENTITY_CONTAINER`, or null for another name
+ * or a slot the screen does not show. A Bedrock client numbers those slots as the mount's own
+ * container does, the donkey's saddle at 0 and its chest after it and the llama's carpet at 0
+ * and its chest after it, where the screen lays them out saddle, armor, then chest.
+ *
+ * @param slots - The mount's container slot behind each screen slot, as `OpenMount.slots` lists them.
+ * @param containerId - The `Container Name` off the request.
+ * @param slotId - The slot, as the client numbers it.
+ * @bdsSee chest-donkey
+ * @bdsSee chest-llama
+ */
+export const mountScreenSlotOf = (
+    slots: readonly (number | undefined)[],
+    containerId: number,
+    slotId: number
+): number | null => {
+    if (containerId !== ContainerUiId.LEVEL_ENTITY_CONTAINER || !Number.isInteger(slotId)) return null;
+    const screenSlot = slots.indexOf(slotId);
+    return screenSlot < 0 ? null : screenSlot;
+};
+
+/**
+ * The slots of a mount's screen as a Bedrock client's window numbers them, the mount's own
+ * container order, from the screen's order: a slot the mount lacks drops out and the window runs
+ * to the mount's last container slot it shows.
+ *
+ * @param slots - The mount's container slot behind each screen slot, as `OpenMount.slots` lists them.
+ * @param items - What each screen slot holds, in the screen's order.
+ * @param empty - What a window slot no screen slot fills holds.
+ * @bdsSee chest-donkey
+ */
+export const mountWindowOrder = <T>(slots: readonly (number | undefined)[], items: readonly T[], empty: T): T[] => {
+    const shown = slots.filter((slot): slot is number => slot !== undefined);
+    const ordered = Array.from({ length: shown.length === 0 ? 0 : Math.max(...shown) + 1 }, () => empty);
+    for (const [screenSlot, slot] of slots.entries()) {
+        const held = items[screenSlot];
+        if (slot !== undefined && held !== undefined) ordered[slot] = held;
+    }
+    return ordered;
+};
+
+/**
  * A block's slots in the order the client numbers them, for showing them all at once: the block's
  * own order, but for a brewing stand's, whose ingredient comes first.
  * @param screen - The screen the block's slots are shown in.

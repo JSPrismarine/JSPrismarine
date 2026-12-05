@@ -2081,6 +2081,135 @@ const rideHorse: ExchangeScenario = {
     }
 };
 
+/** The hotbar slot a chest scenario keeps its dirt in. */
+const DIRT_HOTBAR_SLOT = 2;
+
+/** One dirt from the hotbar into the slot a request names, as a retail client's drop of one does. */
+const placeDirt = async (driver: ExchangeDriver, container: ContainerUiId, slot: number, requestId: number) => {
+    await stackRequest(driver, {
+        requestId,
+        actions: [
+            {
+                type: ItemStackRequestActionType.PLACE,
+                count: 1,
+                source: {
+                    container: { containerId: HOTBAR_CONTAINER, dynamicId: null },
+                    slotId: DIRT_HOTBAR_SLOT,
+                    stackNetId: driver.world.inventory(0)[DIRT_HOTBAR_SLOT]?.stackNetId ?? 0
+                },
+                destination: { container: { containerId: container, dynamicId: null }, slotId: slot, stackNetId: 0 }
+            }
+        ],
+        filterStrings: [],
+        filterStringCause: 0
+    });
+    await driver.wait(5);
+};
+
+/**
+ * A chested mount's screen: a tamed `type` is given a chest from the hand, the player climbs on,
+ * opens the screen and drops one dirt into each of `slots`, named under `LEVEL_ENTITY_CONTAINER`
+ * by the mount's container slot, then closes it and gets off.
+ */
+const chestedMount = (type: 'donkey' | 'llama', slots: readonly number[]): ExchangeScenario['run'] => {
+    return async (driver) => {
+        const at = inFront(driver);
+        await support(driver, at);
+        try {
+            const rider = driver.client.getStartGame()?.runtimeEntityId ?? 0n;
+            rideState = new Map();
+            linked = false;
+            mountWindow = undefined;
+            await driver.command(
+                `summon minecraft:${type} ${at.x + 0.5} ${at.y} ${at.z + 0.5} 0 0 minecraft:spawn_tame_adult`
+            );
+            const mount = await shownActor(driver, `minecraft:${type}`);
+            ridden = { vehicle: mount, rider };
+            await driver.command(`replaceitem entity ${driver.name} slot.hotbar 0 minecraft:chest 1`);
+            await driver.command(
+                `replaceitem entity ${driver.name} slot.hotbar ${DIRT_HOTBAR_SLOT} minecraft:dirt ${slots.length + 1}`
+            );
+            await driver.until(() => (driver.world.inventory(0)[0]?.stackSize ?? 0) > 0, 'the chest was never given');
+            await driver.until(
+                () => (driver.world.inventory(0)[DIRT_HOTBAR_SLOT]?.stackSize ?? 0) > 0,
+                'the dirt was never given'
+            );
+            await driver.wait(5);
+            driver.record();
+            await clickActor(driver, mount, driver.world.inventory(0)[0]);
+            await driver.until(
+                () => (driver.world.inventory(0)[0]?.stackSize ?? 0) === 0,
+                `the ${type} never took the chest`
+            );
+            await driver.wait(10);
+            await clickActor(driver, mount);
+            await driver.until(() => linked, `the player never sat on the ${type}`);
+            await driver.wait(10);
+            const open = new InteractPacket();
+            open.action = InteractAction.OpenInventory;
+            open.target = mount;
+            open.position = new Vector3(0, 0, 0);
+            await driver.client.getSession().send(open);
+            await driver.until(() => mountWindow !== undefined, `the ${type}'s screen never opened`);
+            await driver.wait(5);
+            for (const [index, slot] of slots.entries()) {
+                await placeDirt(driver, ContainerUiId.LEVEL_ENTITY_CONTAINER, slot, -1 - 2 * index);
+            }
+            const close = new ContainerClosePacket();
+            close.containerId = mountWindow ?? 0;
+            close.containerType = WindowTypes.HORSE;
+            close.serverInitiatedClose = false;
+            await driver.client.getSession().send(close);
+            await driver.wait(5);
+            await leaveVehicle(driver, mount);
+            await driver.until(() => !linked, 'the player never got off');
+        } finally {
+            ridden = undefined;
+        }
+        await clearMounts(driver, type);
+    };
+};
+
+/** What a chested mount scenario compares: the ride, the screen's open and the answer to each move. */
+const CHESTED_SUBJECTS = {
+    ...RIDE_SUBJECTS,
+    // Without the window id, which counts the screens every scenario before this one opened.
+    UpdateEquipPacket: ['type', 'size'],
+    ...MOVE_ANSWER
+} as const;
+
+/**
+ * A tamed donkey given a chest, whose screen takes one dirt in its first and last chest slots and
+ * refuses one in its saddle slot and one past its last. A Bedrock client names a mount's
+ * container slots under `LEVEL_ENTITY_CONTAINER` by the container's own numbering, which the
+ * screen's window shows whole: the donkey's 16, the saddle at 0 and the chest after it.
+ * @bdsSee chest-donkey
+ */
+const chestDonkey: ExchangeScenario = {
+    id: 'chest-donkey',
+    description: "A player gives a tamed donkey a chest, rides it and puts dirt in its screen's slots.",
+    subjects: { ...CHESTED_SUBJECTS, InventoryContentPacket: ['items.length'] },
+    keeps: keepsHorse,
+    settleTicks: 10,
+    run: chestedMount('donkey', [1, 15, 0, 16])
+};
+
+/**
+ * A tamed llama given a chest, whose screen takes one dirt in its first chest slot and refuses one
+ * in its carpet slot. The llama's container keeps its carpet at 0 and its chest after it, three
+ * slots for each point of the strength it was spawned with, which the scenario cannot choose, so
+ * the screen's length is not compared.
+ * @bdsSee chest-llama
+ */
+const chestLlama: ExchangeScenario = {
+    id: 'chest-llama',
+    description: "A player gives a tamed llama a chest, rides it and puts dirt in its screen's slots.",
+    subjects: CHESTED_SUBJECTS,
+    keeps: keepsHorse,
+    settleTicks: 10,
+    run: chestedMount('llama', [1, 0])
+};
+
 /** What a mount last said of the flag a stance scenario is about, by viewer. */
 const stanceShown = new Map<string, unknown>();
 
@@ -2314,6 +2443,8 @@ export const EXCHANGE_SCENARIOS: readonly ExchangeScenario[] = [
     rideHorse,
     rearHorse,
     dashCamel,
+    chestDonkey,
+    chestLlama,
     placeBoatOnWater,
     toTheNether,
     subClientJoin

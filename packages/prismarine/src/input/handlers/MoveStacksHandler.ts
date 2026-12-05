@@ -440,7 +440,7 @@ export default class MoveStacksHandler implements IntentHandler<'moveStacks'> {
             for (const step of request.steps) {
                 switch (step.kind) {
                     case 'refuse':
-                        return deny(step.reason);
+                        return deny(step.reason, step.refusal);
 
                     case 'create': {
                         // A full stack, of which the steps that follow take what they name.

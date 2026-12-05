@@ -428,6 +428,93 @@ describe('ride-horse', { tags: ['real-data'] }, () => {
     });
 });
 
+describe('chest-donkey', { tags: ['real-data'] }, () => {
+    /**
+     * A Bedrock client numbers a chested mount's window as the mount's container, and names its
+     * chest slots under `LEVEL_ENTITY_CONTAINER`, as the pinned servers number and take them.
+     * @bdsSee chest-donkey
+     */
+    it("opens a chested donkey's container whole and takes a stack into a chest slot it names by container slot", async () => {
+        const { player, links } = await joinRecordingLinks('Muleteer');
+        const feet = player.world.getPosition();
+        if (feet === undefined) throw new Error('the player has no position');
+        const world = jsp.server.getWorldManager().getEntryWorld();
+        await jsp.command(
+            `summon minecraft:donkey ${feet.x + 1} ${Math.floor(feet.y - 1.62)} ${feet.z} 0 0 minecraft:spawn_tame_adult`
+        );
+        await jsp.until(
+            () => player.world.actorsOfType('minecraft:donkey').length > 0,
+            'the player never saw the donkey'
+        );
+        const donkey = player.world.actorsOfType('minecraft:donkey')[0]!;
+        const { runtime } = world.dataEntities();
+        const mount = runtime.byId(Number(donkey.runtimeId));
+        if (mount === undefined) throw new Error('the server holds no donkey by that id');
+
+        await jsp.command('replaceitem entity Muleteer slot.hotbar 0 minecraft:chest 1');
+        await jsp.command('replaceitem entity Muleteer slot.hotbar 2 minecraft:dirt 4');
+        await jsp.until(() => (player.world.inventory(0)[2]?.stackSize ?? 0) > 0, 'the dirt never reached the hotbar');
+        await interactWith(player, donkey.runtimeId);
+        await jsp.until(() => mount.instance.hasComponent('minecraft:is_chested'), 'the donkey never took the chest');
+        await interactWith(player, donkey.runtimeId);
+        await jsp.until(
+            () => links.some((link) => link.targetA === donkey.runtimeId),
+            'the player never sat on the donkey'
+        );
+
+        const screens: UpdateEquipPacket[] = [];
+        const registry = player.client.getRegistry();
+        if (!registry.has(new UpdateEquipPacket().getId())) registry.register(UpdateEquipPacket);
+        player.client.on('packet', ({ packet }: DecodedPacket) => {
+            if (packet instanceof UpdateEquipPacket) screens.push(packet);
+        });
+        const open = new InteractPacket();
+        open.action = InteractAction.OpenInventory;
+        open.target = donkey.runtimeId;
+        open.position = new Vector3(0, 0, 0);
+        await player.client.getSession().send(open);
+        await jsp.until(() => screens.length > 0, "the donkey's screen never opened");
+        const windowId = screens[0]!.containerId;
+        // The donkey's 16: its saddle at 0 and its chest after it.
+        await jsp.until(() => player.world.inventory(windowId).length === 16, "the screen's slots never came");
+
+        const place = new ItemStackRequestPacket();
+        place.requests = [
+            {
+                requestId: -1,
+                actions: [
+                    {
+                        type: ItemStackRequestActionType.PLACE,
+                        count: 1,
+                        source: {
+                            container: { containerId: ContainerUiId.HOTBAR, dynamicId: null },
+                            slotId: 2,
+                            stackNetId: player.world.inventory(0)[2]?.stackNetId ?? 0
+                        },
+                        destination: {
+                            container: { containerId: ContainerUiId.LEVEL_ENTITY_CONTAINER, dynamicId: null },
+                            slotId: 1,
+                            stackNetId: 0
+                        }
+                    }
+                ],
+                filterStrings: [],
+                filterStringCause: 0
+            }
+        ];
+        await player.client.getSession().send(place);
+        const chest = mount.body.inventory.container('inventory');
+        await jsp.until(
+            () => chest.get(1)?.getName() === 'minecraft:dirt',
+            'the dirt never reached the first chest slot'
+        );
+        expect(chest.get(1)?.getAmount()).toBe(1);
+        expect(chest.isEmpty(0)).toBe(true);
+
+        await leaveAndWait(jsp, player);
+    });
+});
+
 describe('dash-camel', { tags: ['real-data'] }, () => {
     /**
      * The pinned servers show a camel's `HAS_DASH_COOLDOWN` flag from its dash until it can dash

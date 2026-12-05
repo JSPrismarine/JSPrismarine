@@ -8,11 +8,12 @@ import { WindowTypes } from '@jsprismarine/minecraft';
 import CraftingInput from '../../../crafting/CraftingInput';
 import type { Intent } from '../../../input/Intent';
 import { ARMOR_SLOTS } from '../../../inventory/EntityInventory';
-import { blockSlotOf, screenStoresSlots } from '../../../inventory/containerSlots';
+import { blockSlotOf, mountScreenSlotOf, screenStoresSlots } from '../../../inventory/containerSlots';
 import type {
     PickedItem,
     ShownResult,
     SlotLabel,
+    StackRefusal,
     StackRequest,
     StackSlot,
     StackSlotNames,
@@ -51,6 +52,8 @@ interface DecodeServices {
     readonly itemData: ProtocolItemData;
     /** The screen the player has open, which decides what a container name and a recipe number mean. */
     readonly screen: WindowTypes | undefined;
+    /** The open mount screen's container slot behind each of its slots, while a mount's screen is open. */
+    readonly mountSlots?: readonly (number | undefined)[] | undefined;
 }
 
 /**
@@ -122,9 +125,19 @@ const creativePick = ({ services, log, itemData }: DecodeServices, netId: number
  * A block's slot is bounded by the block's size when the request runs, since only the block's
  * own record knows it.
  */
-const slotOf = (info: ItemStackRequestSlotInfo, screen: WindowTypes | undefined): StackSlot | null => {
+const slotIn = (
+    info: ItemStackRequestSlotInfo,
+    screen: WindowTypes | undefined,
+    mountSlots?: readonly (number | undefined)[]
+): StackSlot | null => {
     const containerId = info.container.containerId;
     const label: SlotLabel = { container: containerId, slot: info.slotId };
+
+    // A mount's chest, and its saddle and carpet too, by the mount's own container slot.
+    if (mountSlots !== undefined) {
+        const slot = mountScreenSlotOf(mountSlots, containerId, info.slotId);
+        if (slot !== null) return { store: 'block', index: slot, label };
+    }
 
     // Before the crafting grid, because an anvil's input container is id 0 and a bare number says
     // nothing about which screen it belongs to: the open window does.
@@ -173,7 +186,8 @@ const slotOf = (info: ItemStackRequestSlotInfo, screen: WindowTypes | undefined)
 const named = (info: ItemStackRequestSlotInfo): string => `${info.container.containerId}/${info.slotId}`;
 
 /** A refusal at the point a request stands, for the reason given. */
-const refuse = (reason: string): StackStep => ({ kind: 'refuse', reason });
+const refuse = (reason: string, refusal?: StackRefusal): StackStep =>
+    refusal === undefined ? { kind: 'refuse', reason } : { kind: 'refuse', reason, refusal };
 
 /**
  * Decodes Bedrock's `ItemStackRequest` into the `moveStacks` intent, which moves the stacks for
@@ -204,8 +218,15 @@ export default class ItemStackRequestHandler implements InputLaneHandler<ItemSta
             );
         }
 
-        const screen = session.getOpenBlockContainer()?.screen;
-        const decoding: DecodeServices = { services, log, itemData: itemDataForProtocol(packet.codecProtocol), screen };
+        const open = session.getOpenBlockContainer();
+        const screen = open?.screen;
+        const decoding: DecodeServices = {
+            services,
+            log,
+            itemData: itemDataForProtocol(packet.codecProtocol),
+            screen,
+            mountSlots: open?.mount?.slots
+        };
         const intent: Intent<'moveStacks'> = {
             kind: 'moveStacks',
             requests: packet.requests.map((request) => this.decode(request, decoding)),
@@ -247,7 +268,14 @@ export default class ItemStackRequestHandler implements InputLaneHandler<ItemSta
 
     /** The move one action names, a refusal for one this cannot read, or null for one that moves nothing. */
     private stepOf(action: RequestAction, request: ItemStackRequest, decoding: DecodeServices): StackStep | null {
-        const { screen } = decoding;
+        const { screen, mountSlots } = decoding;
+        const slotOf = (info: ItemStackRequestSlotInfo): StackSlot | null => slotIn(info, screen, mountSlots);
+        // A slot past an open mount's container, which the pinned servers refuse as a slot that
+        // takes nothing rather than as a request they cannot read. @bdsSee chest-donkey
+        const pastMount = (info: ItemStackRequestSlotInfo): StackRefusal | undefined =>
+            mountSlots !== undefined && info.container.containerId === ContainerUiId.LEVEL_ENTITY_CONTAINER
+                ? 'cannotPlace'
+                : undefined;
 
         // Amount is a byte on the wire and 1 to 64 in the docs. A zero would move nothing and
         // claim a slot changed; anything above a stack is a request no client sent.
@@ -270,21 +298,24 @@ export default class ItemStackRequestHandler implements InputLaneHandler<ItemSta
                 // numbers 50, and only a step naming it as the source takes from it. A step naming
                 // a grid slot moves what is in that slot, not the result.
                 if (action.source!.container.containerId === ContainerUiId.CREATED_OUTPUT) {
-                    const to = slotOf(action.destination!, screen);
+                    const to = slotOf(action.destination!);
                     return to === null
                         ? refuse(`what was made has nowhere to land: ${named(action.destination!)}`)
                         : { kind: 'placeCreated', to, ...count };
                 }
-                const from = slotOf(action.source!, screen);
-                const to = slotOf(action.destination!, screen);
+                const from = slotOf(action.source!);
+                const to = slotOf(action.destination!);
                 return from === null || to === null
-                    ? refuse(`cannot move ${named(action.source!)} -> ${named(action.destination!)}`)
+                    ? refuse(
+                          `cannot move ${named(action.source!)} -> ${named(action.destination!)}`,
+                          from === null ? undefined : pastMount(action.destination!)
+                      )
                     : { kind: 'move', from, to, ...count };
             }
 
             case ItemStackRequestActionType.SWAP: {
-                const first = slotOf(action.source!, screen);
-                const second = slotOf(action.destination!, screen);
+                const first = slotOf(action.source!);
+                const second = slotOf(action.destination!);
                 return first === null || second === null
                     ? refuse(`cannot swap ${named(action.source!)} <-> ${named(action.destination!)}`)
                     : { kind: 'swap', first, second };
@@ -292,7 +323,7 @@ export default class ItemStackRequestHandler implements InputLaneHandler<ItemSta
 
             case ItemStackRequestActionType.DROP:
             case ItemStackRequestActionType.DESTROY: {
-                const from = slotOf(action.source!, screen);
+                const from = slotOf(action.source!);
                 if (from === null) return refuse(`cannot drop from ${named(action.source!)}`);
                 return { kind: action.type === ItemStackRequestActionType.DROP ? 'drop' : 'destroy', from, ...count };
             }
@@ -315,7 +346,7 @@ export default class ItemStackRequestHandler implements InputLaneHandler<ItemSta
                 return this.craftOf(action, decoding);
 
             case ItemStackRequestActionType.CRAFTING_CONSUME_INPUT: {
-                const from = slotOf(action.source!, screen);
+                const from = slotOf(action.source!);
                 return from === null
                     ? refuse(`not an input slot: ${named(action.source!)}`)
                     : { kind: 'consume', from, count: action.count ?? 1 };
