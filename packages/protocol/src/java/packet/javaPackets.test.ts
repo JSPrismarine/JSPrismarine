@@ -80,6 +80,7 @@ import {
     CommandSuggestion,
     CommandSuggestions,
     Commands,
+    ConfigurationCommands,
     CustomChatCompletions,
     GameRuleValues,
     SetGameRule,
@@ -301,12 +302,114 @@ const sampleAt = <D extends JavaPacketDefinition>(
  * Packets a release has whose layout there this package does not write yet, with why. The test
  * that wants a sample for every definition at every release skips these.
  */
-const UNSAMPLED: ReadonlyMap<JavaPacketDefinition, string> = new Map([
-    [
-        Commands,
-        '26.4 rewrote the command tree: arguments name `minecraft:command_argument_type` entries by new ids with new property codecs, and suggestions became a registry of their own'
-    ]
-]);
+const UNSAMPLED: ReadonlyMap<JavaPacketDefinition, string> = new Map([]);
+
+/** A command tree in 26.4's words: its argument types, their fields and its suggestion providers. */
+const TREE_26_4: JavaPayload<typeof Commands> = {
+    nodes: [
+        {
+            kind: 'root',
+            name: '',
+            children: [1, 5],
+            redirect: null,
+            executable: false,
+            restricted: false,
+            argument: null,
+            suggestions: null
+        },
+        {
+            kind: 'literal',
+            name: 'give',
+            children: [2],
+            redirect: null,
+            executable: false,
+            restricted: false,
+            argument: null,
+            suggestions: null
+        },
+        {
+            kind: 'argument',
+            name: 'targets',
+            children: [3, 4],
+            redirect: null,
+            executable: false,
+            restricted: false,
+            argument: { parser: 'minecraft:entity', properties: { single_result: false, players_only: true } },
+            suggestions: null
+        },
+        {
+            kind: 'argument',
+            name: 'count',
+            children: [],
+            redirect: null,
+            executable: true,
+            restricted: true,
+            argument: { parser: 'minecraft:integer', properties: { min: 1, max: 64 } },
+            suggestions: null
+        },
+        {
+            kind: 'argument',
+            name: 'name',
+            children: [6],
+            redirect: null,
+            executable: true,
+            restricted: false,
+            argument: { parser: 'minecraft:greedy_string', properties: {} },
+            suggestions: { type: 'minecraft:ask_server' }
+        },
+        {
+            kind: 'literal',
+            name: 'g',
+            children: [],
+            redirect: 1,
+            executable: false,
+            restricted: false,
+            argument: null,
+            suggestions: null
+        },
+        {
+            kind: 'argument',
+            name: 'delay',
+            children: [7, 8],
+            redirect: null,
+            executable: true,
+            restricted: false,
+            argument: { parser: 'minecraft:time', properties: { min: 0 } },
+            suggestions: { type: 'minecraft:literal', values: ['1t', '1s'] }
+        },
+        {
+            kind: 'argument',
+            name: 'at',
+            children: [9],
+            redirect: null,
+            executable: false,
+            restricted: false,
+            argument: { parser: 'minecraft:vec3', properties: { auto_center: true } },
+            suggestions: null
+        },
+        {
+            kind: 'argument',
+            name: 'loot',
+            children: [],
+            redirect: null,
+            executable: true,
+            restricted: false,
+            argument: { parser: 'minecraft:loot_table', properties: { context: 'minecraft:fishing' } },
+            suggestions: null
+        },
+        {
+            kind: 'argument',
+            name: 'holders',
+            children: [],
+            redirect: null,
+            executable: true,
+            restricted: false,
+            argument: { parser: 'minecraft:score_holder', properties: { multiple: true } },
+            suggestions: { type: 'minecraft:summonable_entities' }
+        }
+    ],
+    rootIndex: 0
+};
 
 const STEVE = '0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0';
 const SPAWN_INFO = {
@@ -1005,7 +1108,7 @@ const SAMPLES: readonly Sample[] = [
                 executable: true,
                 restricted: false,
                 argument: { parser: 'brigadier:string', properties: { type: 'greedy' } },
-                suggestions: 'minecraft:ask_server'
+                suggestions: { type: 'minecraft:ask_server' }
             },
             {
                 kind: 'argument',
@@ -1030,6 +1133,8 @@ const SAMPLES: readonly Sample[] = [
         ],
         rootIndex: 0
     }),
+    sampleAt(JAVA_PREVIEW_RELEASE, Commands, TREE_26_4),
+    sampleAt(JAVA_PREVIEW_RELEASE, ConfigurationCommands, TREE_26_4),
     sample(CommandSuggestion, { id: 3, command: '/give @p ' }),
     sample(GameRuleValues, {
         values: [

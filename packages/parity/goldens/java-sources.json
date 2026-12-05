@@ -1927,8 +1927,12 @@
         "net/minecraft/network/protocol/game/ClientboundCommandsPacket.readNode(Lnet/minecraft/network/FriendlyByteBuf;)Lnet/minecraft/network/protocol/game/ClientboundCommandsPacket$Entry;": {
             "26.3": "sha256:69fa6ce2e6beb5dd54ea8781063e628e2ea746a21d4c7653117897b933241553"
         },
+        "net/minecraft/network/protocol/game/ClientboundCommandsPacket.readNode(Lnet/minecraft/network/RegistryFriendlyByteBuf;)Lnet/minecraft/network/protocol/game/ClientboundCommandsPacket$Entry;": {
+            "26.4-rc-1": "sha256:07108bf10e62b48dd68cda3e3671aaffa793e440f40611649973f3ec562ffdb2"
+        },
         "net/minecraft/network/protocol/game/ClientboundCommandsPacket.STREAM_CODEC": {
-            "26.3": "sha256:d78eb3170a7b6e6b291554347db9f5bf67d8581d7ffe9c6e63fb4986b91d5ff2"
+            "26.3": "sha256:d78eb3170a7b6e6b291554347db9f5bf67d8581d7ffe9c6e63fb4986b91d5ff2",
+            "26.4-rc-1": "sha256:bd3c74f5ad41b07d2378dee1892b13593274de72ec34bfdc26dfc6d0e7a5e071"
         },
         "net/minecraft/network/protocol/game/ClientboundCommandSuggestionsPacket.STREAM_CODEC": {
             "26.3": "sha256:6b251e4617c7ac5363e2898e317372a8b985f89bce8bcc198390ac685503ea93",
@@ -7518,6 +7522,7 @@
             "BiomeResolver.getBiomesWithin": "net/minecraft/world/level/biome/NoiseBiomeResolver.getBiomesWithin(IIII)Ljava/util/Set;",
             "BlocksAttacks.resolveBlockedDamage": "net/minecraft/world/item/component/BlocksAttacks.resolveBlockedDamage(Lnet/minecraft/world/damagesource/DamageSource;FD)Ljava/util/Optional;",
             "ChunkGenerator.lambda$createStructures$0": "net/minecraft/world/level/levelgen/structure/StructureSet.tryGenerateStartInChunk(Lnet/minecraft/world/level/chunk/ChunkGenerator;Lnet/minecraft/core/HolderGetter$Provider;Lnet/minecraft/world/level/chunk/ChunkGeneratorStructureState;Lnet/minecraft/world/level/ChunkPos;Lnet/minecraft/world/level/LevelHeightAccessor;Lnet/minecraft/world/level/levelgen/structure/templatesystem/StructureTemplateManager;Lnet/minecraft/resources/ResourceKey;Lnet/minecraft/world/level/biome/Climate$Sampler;)Lnet/minecraft/world/level/levelgen/structure/StructureStart;",
+            "ClientboundCommandsPacket.readNode": "net/minecraft/network/protocol/game/ClientboundCommandsPacket.readNode(Lnet/minecraft/network/RegistryFriendlyByteBuf;)Lnet/minecraft/network/protocol/game/ClientboundCommandsPacket$Entry;",
             "EnchantmentMenu.getEnchantmentList": "net/minecraft/world/inventory/EnchantmentMenu.getEnchantmentList(Lnet/minecraft/core/HolderGetter$Provider;Lnet/minecraft/world/item/ItemStack;II)Ljava/util/List;",
             "Entity.checkFallDamage": "net/minecraft/world/entity/Entity.checkFallDamage(ZLnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/core/BlockPos;)V",
             "InfestedBlock.spawnAfterBreak": "net/minecraft/world/level/block/InfestedBlock.spawnAfterBreak(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/item/ItemStack;ZLnet/minecraft/world/entity/Entity;)V",
