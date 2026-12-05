@@ -3,12 +3,15 @@
  *
  * A baseline file maps each file that broke a rule when the rule was adopted to how often it
  * fires there. A check built on this module fails when a file fires a rule more often than its
- * entry allows, and also when it fires less often, so the entry is lowered as the code is fixed.
- * `--update` lowers or drops entries and never raises one or adds a file. It seeds the baseline
- * from the current findings only when the baseline file does not exist.
+ * entry allows. When a file fires a rule less often, the check passes and says so: the Regenerate
+ * workflow (`.github/workflows/regenerate.yml`) lowers the entry on master, so a pull request
+ * never carries a baseline edit that would conflict with another's. `--update` lowers or drops
+ * entries and never raises one or adds a file. It seeds the baseline from the current findings
+ * only when the baseline file does not exist.
  */
 
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
 
 import { scopeBaseline } from './gate-scope.mts';
 import { isRecord } from './isRecord.mts';
@@ -105,7 +108,7 @@ export interface BaselineCheck<Rule extends string> {
     update: boolean;
     /** The baseline's name at the start of a sentence, such as `Barrel`. */
     name: string;
-    /** The command that lowers the baseline. */
+    /** The command that creates a missing baseline. */
     updateCommand: string;
     /** Explains a failure from new findings; given how many files added them. */
     added: (files: number) => string;
@@ -115,8 +118,9 @@ export interface BaselineCheck<Rule extends string> {
 
 /**
  * Compares findings with a baseline file, reports the result, and sets `process.exitCode` when
- * the check fails. With `update`, it writes the lowered baseline instead, or creates the file from
- * the findings when it does not exist.
+ * the check fails. Entries above the findings pass with a note, since master lowers them. With
+ * `update`, it writes the lowered baseline instead, or creates the file from the findings when it
+ * does not exist.
  */
 export const runBaselineCheck = <Rule extends string>(check: BaselineCheck<Rule>): void => {
     const { rules, found, baselinePath, update, name } = check;
@@ -159,11 +163,10 @@ export const runBaselineCheck = <Rule extends string>(check: BaselineCheck<Rule>
     }
 
     if (removed.length > 0) {
-        for (const difference of removed) console.error(explain(difference));
-        console.error(
-            `\n${removed.length} baseline entries are above what the check finds; run \`${check.updateCommand}\` to shrink the baseline.`
+        for (const difference of removed) console.log(explain(difference));
+        console.log(
+            `\n${removed.length} baseline entries are above what the check finds. The Regenerate workflow lowers them once this lands on master; leave ${path.relative(process.cwd(), baselinePath)} as it is.`
         );
-        process.exitCode = 1;
         return;
     }
 

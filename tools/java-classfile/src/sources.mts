@@ -333,21 +333,34 @@ export const formatJavaSourceGolden = (golden: JavaSourceGolden): string => {
     )}\n`;
 };
 
+/** What {@link goldenProblems} found, split by who settles it. */
+export interface GoldenProblems {
+    /**
+     * Disagreements `java:sources --update` settles with the pinned jar and no review: a spelling
+     * the golden does not name yet, a name no tag uses any more, and a fingerprint no name points
+     * at. The Regenerate workflow stamps them on master, so a pull request passes with them.
+     */
+    readonly pending: string[];
+    /** Disagreements that need a person: a move no tag uses, or a name with no fingerprint. */
+    readonly problems: string[];
+}
+
 /**
- * What a tag set and the golden disagree on, with no jar: a spelling the golden does not name, a
- * name no tag uses any more, and a member no name points at.
+ * What a tag set and the golden disagree on, with no jar.
  *
  * @param tags - Every tag in the repository.
  * @param golden - The committed golden.
  */
-export const goldenProblems = (tags: readonly JavaSourceTag[], golden: JavaSourceGolden): string[] => {
+export const goldenProblems = (tags: readonly JavaSourceTag[], golden: JavaSourceGolden): GoldenProblems => {
+    const pending: string[] = [];
     const problems: string[] = [];
     const spellings = new Set(tags.map((tag) => tag.spelling));
     for (const tag of tags)
         if (golden.names[tag.spelling] === undefined)
-            problems.push(`${tag.file}:${tag.line}: ${tag.spelling} has no fingerprint in the golden`);
+            pending.push(`${tag.file}:${tag.line}: ${tag.spelling} has no fingerprint in the golden`);
     for (const spelling of Object.keys(golden.names))
-        if (!spellings.has(spelling)) problems.push(`the golden names ${spelling}, which no tag uses`);
+        if (!spellings.has(spelling)) pending.push(`the golden names ${spelling}, which no tag uses`);
+    // `--update` keeps a preview's moves, so one no tag uses stays until a person drops it.
     for (const [release, moved] of Object.entries(golden.moves ?? {}))
         for (const spelling of Object.keys(moved))
             if (!spellings.has(spelling))
@@ -357,11 +370,11 @@ export const goldenProblems = (tags: readonly JavaSourceTag[], golden: JavaSourc
         ...Object.values(golden.moves ?? {}).flatMap((moved) => Object.values(moved))
     ]);
     for (const key of Object.keys(golden.sources))
-        if (!named.has(key)) problems.push(`the golden fingerprints ${key}, which no name points at`);
+        if (!named.has(key)) pending.push(`the golden fingerprints ${key}, which no name points at`);
     for (const [spelling, key] of Object.entries(golden.names))
         if (golden.sources[key] === undefined)
             problems.push(`the golden names ${spelling} as ${key}, with no fingerprint`);
-    return problems;
+    return { pending, problems };
 };
 
 /**

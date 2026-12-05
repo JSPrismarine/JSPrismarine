@@ -117,7 +117,13 @@ describeFamily(FAMILIES.javaTranscriptions, [REFERENCES.javaServerJar], () => {
                 const key = javaSourceKey(member);
                 const fingerprint = javaSourceFingerprint(javaSourceListing(pinnedClassFile, member));
                 const stamped = golden.sources[key]?.[release];
-                if (golden.names[spelling] !== key)
+                // A spelling the golden does not name yet only has to resolve in the pinned jar: the
+                // Regenerate workflow stamps it on master from this jar. Another spelling may have
+                // stamped its member already, with a fingerprint this jar no longer matches.
+                if (golden.names[spelling] === undefined) {
+                    if (needsReview(golden.sources[key], fingerprint))
+                        details = `changed in ${release}: the golden's fingerprints of ${key} differ from the jar's ${fingerprint}`;
+                } else if (golden.names[spelling] !== key)
                     details = `resolves to ${key}, the golden says ${golden.names[spelling] ?? 'nothing'}`;
                 else if (stamped === undefined) details = `has no fingerprint for ${release}`;
                 else if (stamped !== fingerprint)

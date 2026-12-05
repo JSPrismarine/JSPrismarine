@@ -100,19 +100,23 @@ describe('scanJavaSources', () => {
 });
 
 describe('goldenProblems', () => {
-    it('reports a tag with no fingerprint, a name no tag uses and a fingerprint no name points at', () => {
-        const problems = goldenProblems([{ file: 'a.ts', line: 1, spelling: 'Sponge.absorb', verified: undefined }], {
-            names: { 'Sponge.describe': 'net/example/Sponge.describe(I)Ljava/lang/String;' },
-            sources: {
-                'net/example/Sponge.describe(I)Ljava/lang/String;': { '26.3': 'sha256:0' },
-                'net/example/Sponge.gone()V': { '26.3': 'sha256:1' }
+    it('leaves a tag with no fingerprint, a name no tag uses and a fingerprint no name points at to the next stamp', () => {
+        const { pending, problems } = goldenProblems(
+            [{ file: 'a.ts', line: 1, spelling: 'Sponge.absorb', verified: undefined }],
+            {
+                names: { 'Sponge.describe': 'net/example/Sponge.describe(I)Ljava/lang/String;' },
+                sources: {
+                    'net/example/Sponge.describe(I)Ljava/lang/String;': { '26.3': 'sha256:0' },
+                    'net/example/Sponge.gone()V': { '26.3': 'sha256:1' }
+                }
             }
-        });
+        );
 
-        expect(problems).toHaveLength(3);
-        expect(problems.join('\n')).toMatch(/Sponge\.absorb has no fingerprint/);
-        expect(problems.join('\n')).toMatch(/names Sponge\.describe, which no tag uses/);
-        expect(problems.join('\n')).toMatch(/fingerprints net\/example\/Sponge\.gone\(\)V/);
+        expect(problems).toEqual([]);
+        expect(pending).toHaveLength(3);
+        expect(pending.join('\n')).toMatch(/Sponge\.absorb has no fingerprint/);
+        expect(pending.join('\n')).toMatch(/names Sponge\.describe, which no tag uses/);
+        expect(pending.join('\n')).toMatch(/fingerprints net\/example\/Sponge\.gone\(\)V/);
     });
 
     it('counts a member a release moved a spelling to as named, and reports a move no tag uses', () => {
@@ -123,11 +127,12 @@ describe('goldenProblems', () => {
             moves: { '26.4': { 'Sponge.absorb': moved, 'Sponge.gone': moved } }
         };
 
-        const problems = goldenProblems(
+        const { pending, problems } = goldenProblems(
             [{ file: 'a.ts', line: 1, spelling: 'Sponge.absorb', verified: undefined }],
             golden
         );
 
+        expect(pending).toEqual([]);
         expect(problems).toEqual(['the golden moves Sponge.gone in 26.4, which no tag uses']);
         expect(javaSourceKeyIn(golden, 'Sponge.absorb', '26.4')).toBe(moved);
         expect(javaSourceKeyIn(golden, 'Sponge.absorb', '26.3')).toBe('net/example/Sponge.absorb([I)I');

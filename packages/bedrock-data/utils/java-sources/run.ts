@@ -119,19 +119,23 @@ const readJar = async (): Promise<{ readonly version: string; readonly index: Ja
  * reference that names no member, or several overloads, and a `@javaSource` member whose
  * resolution or fingerprint the golden does not record for the release.
  *
+ * A spelling the golden does not name yet, whose member `--update` can stamp without a review, is
+ * pending rather than a problem: the Regenerate workflow stamps it on master.
+ *
  * @param tags - The `@javaSource` tags.
  * @param references - The `@javaSee` tags.
  * @param golden - `packages/parity/goldens/java-sources.json`.
  * @param jar - The pinned jar, from {@link readPinnedJar}.
- * @returns One `file:line: message` line per problem.
+ * @returns One `file:line: message` line per problem, and per pending stamp.
  */
 const pinnedJarProblems = (
     tags: readonly JavaSourceTag[],
     references: readonly JavaReference[],
     golden: JavaSourceGolden,
     { version, index }: { readonly version: string; readonly index: JavaClassIndex }
-): string[] => {
+): { problems: string[]; pending: string[] } => {
     const problems: string[] = [];
+    const pending: string[] = [];
     const seen = new Set<string>();
     for (const tag of tags) {
         if (seen.has(`source ${tag.spelling}`)) continue;
@@ -141,7 +145,9 @@ const pinnedJarProblems = (
             const key = javaSourceKey(member);
             const stamped = golden.sources[key]?.[version];
             const fingerprint = javaSourceFingerprint(javaSourceListing(index.load, member));
-            if (golden.names[tag.spelling] !== key)
+            if (golden.names[tag.spelling] === undefined && !needsReview(golden.sources[key], fingerprint))
+                pending.push(`${tag.file}:${tag.line}: ${tag.spelling} resolves to ${key}, not stamped yet`);
+            else if (golden.names[tag.spelling] !== key)
                 problems.push(
                     `${tag.file}:${tag.line}: ${tag.spelling} resolves to ${key}, the golden says ${golden.names[tag.spelling] ?? 'nothing'}`
                 );
@@ -164,7 +170,7 @@ const pinnedJarProblems = (
             );
         }
     }
-    return problems;
+    return { problems, pending };
 };
 
 /**
@@ -309,16 +315,21 @@ if (import.meta.filename === process.argv[1]) {
                 'The pinned Java server jar is not cached, so the Java tags were not resolved in it; `pnpm --filter @jsprismarine/bedrock-data run fetch:sources` fetches it.'
             );
         } else {
-            const problems = pinnedJarProblems(
+            const { problems, pending } = pinnedJarProblems(
                 scans.flatMap((scan) => scan.tags),
                 scans.flatMap((scan) => scan.references),
                 readJavaSourceGolden(goldenPath),
                 jar
             );
+            for (const entry of pending) console.log(entry);
+            if (pending.length > 0)
+                console.log(
+                    `\n${pending.length} Java tags resolve in the ${jar.version} jar and wait for the Regenerate workflow to stamp them on master.`
+                );
             for (const problem of problems) console.error(problem);
             if (problems.length > 0) {
                 console.error(
-                    `\n${problems.length} Java tags do not match the ${jar.version} jar. Spell an overloaded member with its descriptor, and run \`pnpm --filter @jsprismarine/bedrock-data run java:sources --update\` after adding or removing a @javaSource tag.`
+                    `\n${problems.length} Java tags do not match the ${jar.version} jar. Spell an overloaded member with its descriptor.`
                 );
                 process.exitCode = 1;
             } else console.log(`Every Java tag resolves in the ${jar.version} jar.`);

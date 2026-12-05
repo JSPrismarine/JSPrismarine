@@ -16,7 +16,9 @@
  *   run is there too. The folder is separate from the `jsp/` folder `pnpm dev` uses, so debugging
  *   leaves that server's settings, addons and worlds as they were.
  * - `--update` writes the configurations into `.vscode/launch.json`, keeping any others.
- * - `--check` fails when `.vscode/launch.json` lacks a configuration, or holds a stale one.
+ * - `--check` reports when `.vscode/launch.json` lacks a configuration or holds a stale one, and
+ *   fails only when the file has no configurations list. The Regenerate workflow
+ *   (`.github/workflows/regenerate.yml`) runs `--update` on master.
  */
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -116,10 +118,14 @@ const updatedConfigurations = (current: readonly unknown[]): unknown[] => [
 
 const check = (): void => {
     const current = readLaunchFile().configurations;
-    if (!Array.isArray(current) || !isDeepStrictEqual(current, updatedConfigurations(current))) {
-        fail(
-            `${path.relative(REPOSITORY, LAUNCH_FILE)} does not match the addons; run node scripts/script-debug-server.mts --update`
+    if (!Array.isArray(current)) fail(`${path.relative(REPOSITORY, LAUNCH_FILE)} has no configurations list`);
+    // The configurations follow from the addons' manifests, so a stale file passes: the Regenerate
+    // workflow writes it on master, and a pull request that edited it would conflict with others.
+    if (!isDeepStrictEqual(current, updatedConfigurations(current))) {
+        process.stdout.write(
+            `${path.relative(REPOSITORY, LAUNCH_FILE)} does not match the addons yet; the Regenerate workflow updates it once this lands on master.\n`
         );
+        return;
     }
     process.stdout.write('Every addon with scripts has a launch configuration.\n');
 };
