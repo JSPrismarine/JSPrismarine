@@ -137,6 +137,8 @@ export const STATIC_REGISTRIES = [
     'minecraft:mob_effect',
     'minecraft:consume_effect_type',
     'minecraft:command_argument_type',
+    'minecraft:command_suggestion_type',
+    'minecraft:context_key_set',
     'minecraft:attribute',
     'minecraft:menu',
     'minecraft:villager_profession',
@@ -150,20 +152,29 @@ export const STATIC_REGISTRIES = [
 ] as const;
 
 /**
+ * The static registries a release before the one that added them lacks, which such a release
+ * writes empty: `minecraft:command_suggestion_type` came with 26.4, when a command tree's
+ * suggestion providers became a registry.
+ */
+export const ADDED_STATIC_REGISTRIES: ReadonlySet<string> = new Set(['minecraft:command_suggestion_type']);
+
+/**
  * The JSON of the static registries: each one's entry names in network id order, under its name
  * without the namespace.
  * @param report - The data generator's registries report.
  * @param names - The registries to write.
  * @returns The file text.
- * @throws Error for a registry the report lacks, or ids that are not 0 to the entry count.
+ * @throws Error for a registry the report lacks, unless it is one of
+ *   {@link ADDED_STATIC_REGISTRIES}, or ids that are not 0 to the entry count.
  */
 export const staticRegistriesSource = (report: unknown, names: readonly string[]): string => {
     const out: string[] = [];
     for (const name of names) {
         // Extracted game data in the report's shape; a missing entry list throws below.
         const registry = (report as Record<string, { entries?: Record<string, { protocol_id: number }> }>)[name];
-        if (registry?.entries === undefined) throw new Error(`the registries report has no ${name}`);
-        const entries = Object.entries(registry.entries).sort(([, a], [, b]) => a.protocol_id - b.protocol_id);
+        if (registry?.entries === undefined && !ADDED_STATIC_REGISTRIES.has(name))
+            throw new Error(`the registries report has no ${name}`);
+        const entries = Object.entries(registry?.entries ?? {}).sort(([, a], [, b]) => a.protocol_id - b.protocol_id);
         entries.forEach(([entry, { protocol_id }], index) => {
             if (protocol_id !== index) throw new Error(`${name} ${entry} has id ${protocol_id}, not ${index}`);
         });
@@ -229,6 +240,14 @@ export const STATIC_REGISTRY_CONSTANTS: Readonly<
     'minecraft:command_argument_type': {
         constant: 'COMMAND_ARGUMENT_TYPES',
         doc: 'Command argument parsers, which a `Commands` argument node names by id.'
+    },
+    'minecraft:command_suggestion_type': {
+        constant: 'COMMAND_SUGGESTION_TYPES',
+        doc: 'Command suggestion providers, which a `Commands` argument node names by id from 26.4 on; empty before it.'
+    },
+    'minecraft:context_key_set': {
+        constant: 'CONTEXT_KEY_SETS',
+        doc: 'Loot context parameter sets, which a `Commands` loot or provider argument names by id from 26.4 on.'
     },
     'minecraft:attribute': { constant: 'ATTRIBUTES', doc: 'Entity attributes, which `Update Attributes` names by id.' },
     'minecraft:menu': { constant: 'MENUS', doc: 'Screen types, which `Open Screen` names by id.' },

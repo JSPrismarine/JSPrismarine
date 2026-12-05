@@ -19,6 +19,8 @@ import {
     MOB_EFFECTS as RELEASE_MOB_EFFECTS,
     CONSUME_EFFECT_TYPES as RELEASE_CONSUME_EFFECT_TYPES,
     COMMAND_ARGUMENT_TYPES as RELEASE_COMMAND_ARGUMENT_TYPES,
+    COMMAND_SUGGESTION_TYPES as RELEASE_COMMAND_SUGGESTION_TYPES,
+    CONTEXT_KEY_SETS as RELEASE_CONTEXT_KEY_SETS,
     ATTRIBUTES as RELEASE_ATTRIBUTES,
     MENUS as RELEASE_MENUS,
     VILLAGER_PROFESSIONS as RELEASE_VILLAGER_PROFESSIONS,
@@ -72,6 +74,12 @@ export const CONSUME_EFFECT_TYPES = RELEASE_CONSUME_EFFECT_TYPES;
 
 /** Command argument parsers, which a `Commands` argument node names by id. */
 export const COMMAND_ARGUMENT_TYPES = RELEASE_COMMAND_ARGUMENT_TYPES;
+
+/** Command suggestion providers, which a `Commands` argument node names by id from 26.4 on; empty before it. */
+export const COMMAND_SUGGESTION_TYPES = RELEASE_COMMAND_SUGGESTION_TYPES;
+
+/** Loot context parameter sets, which a `Commands` loot or provider argument names by id from 26.4 on. */
+export const CONTEXT_KEY_SETS = RELEASE_CONTEXT_KEY_SETS;
 
 /** Entity attributes, which `Update Attributes` names by id. */
 export const ATTRIBUTES = RELEASE_ATTRIBUTES;

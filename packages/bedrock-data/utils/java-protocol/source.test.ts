@@ -9,10 +9,27 @@ import {
     packetTableSource,
     registriesModuleSource,
     releaseSource,
+    staticRegistriesSource,
     tablesModuleSource
 } from './source.ts';
 
 describe('dump:java-protocol sources', () => {
+    it('writes a registry a release has not added yet empty, and refuses any other it lacks', () => {
+        const report = {
+            'minecraft:item': {
+                entries: { 'minecraft:stone': { protocol_id: 1 }, 'minecraft:air': { protocol_id: 0 } }
+            }
+        };
+
+        expect(
+            JSON.parse(staticRegistriesSource(report, ['minecraft:item', 'minecraft:command_suggestion_type']))
+        ).toEqual({
+            item: ['minecraft:air', 'minecraft:stone'],
+            command_suggestion_type: []
+        });
+        expect(() => staticRegistriesSource(report, ['minecraft:block'])).toThrow('no minecraft:block');
+    });
+
     it('writes each phase, direction and packet in name order, without the namespace', () => {
         const source = packetTableSource('26.3', {
             status: { serverbound: { 'minecraft:status_request': 0, 'minecraft:ping_request': 1 } },

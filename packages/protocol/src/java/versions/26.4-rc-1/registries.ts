@@ -33,6 +33,12 @@ export const CONSUME_EFFECT_TYPES = new JavaRegistry(registries.consume_effect_t
 /** Command argument parsers, which a `Commands` argument node names by id. */
 export const COMMAND_ARGUMENT_TYPES = new JavaRegistry(registries.command_argument_type);
 
+/** Command suggestion providers, which a `Commands` argument node names by id from 26.4 on; empty before it. */
+export const COMMAND_SUGGESTION_TYPES = new JavaRegistry(registries.command_suggestion_type);
+
+/** Loot context parameter sets, which a `Commands` loot or provider argument names by id from 26.4 on. */
+export const CONTEXT_KEY_SETS = new JavaRegistry(registries.context_key_set);
+
 /** Entity attributes, which `Update Attributes` names by id. */
 export const ATTRIBUTES = new JavaRegistry(registries.attribute);
 
