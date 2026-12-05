@@ -69,7 +69,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { JavaClient } from '../java/JavaClient';
 import type { LoopbackPlayer, LoopbackServer } from '../testing/loopbackServer.test-utils';
 import { startLoopbackServer } from '../testing/loopbackServer.test-utils';
-import { shownText } from './scenarioSupport.test-utils';
+import { shownText, untilJavaReceived } from './scenarioSupport.test-utils';
 
 /** A text component's words, with every translation argument, as one string to search. */
 const wordsOf = (text: JavaText): string =>
@@ -676,14 +676,8 @@ describe('a Java Edition client', () => {
     });
 
     /** Ticks until a packet the client waits for arrives, and gives its fields. */
-    const untilReceived = async <T>(waiting: Promise<T>, failure: string): Promise<T> => {
-        let received: { readonly value: T } | undefined;
-        void waiting.then((value) => {
-            received = { value };
-        });
-        await loopback.untilJava(() => received !== undefined, failure);
-        return received!.value;
-    };
+    const untilReceived = <T>(waiting: Promise<T>, failure: string): Promise<T> =>
+        untilJavaReceived(loopback, waiting, failure);
 
     it('is answered with the commands a line it is typing could start', async () => {
         const answer = java.next(CommandSuggestions, ({ id }) => id === 41);

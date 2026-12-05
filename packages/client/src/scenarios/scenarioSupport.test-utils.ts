@@ -75,6 +75,22 @@ export const onJavaPacket = <D extends JavaPacketDefinition>(
     });
 };
 
+/**
+ * Ticks the server until a packet a Java client waits for arrives, and gives its fields.
+ * @param jsp - The server, ticked until the packet comes.
+ * @param waiting - The client's wait, such as `java.next(Commands)`.
+ * @param failure - What the test fails with when the packet never comes.
+ * @returns The packet's fields.
+ */
+export const untilJavaReceived = async <T>(jsp: LoopbackServer, waiting: Promise<T>, failure: string): Promise<T> => {
+    let received: { readonly value: T } | undefined;
+    void waiting.then((value) => {
+        received = { value };
+    });
+    await jsp.untilJava(() => received !== undefined, failure);
+    return received!.value;
+};
+
 /** Whether a value, such as one parsed from JSON or NBT, is an object with string keys. */
 export const isRecord = (value: unknown): value is Record<string, unknown> =>
     typeof value === 'object' && value !== null && !Array.isArray(value);
