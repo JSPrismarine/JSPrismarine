@@ -116,9 +116,15 @@ class JavaClientConnection extends ClientConnection {
         address: InetAddress,
         logger: ConstructorParameters<typeof ClientConnection>[1],
         private readonly hangUp: (reason: JavaText) => Promise<void>,
-        roundTripTime: () => number | undefined
+        roundTripTime: () => number | undefined,
+        private readonly javaProtocolVersion: number
     ) {
         super(javaSide(id, address, roundTripTime), logger);
+    }
+
+    /** The Java protocol version the client's handshake named, not the Bedrock codec's the world encodes with. */
+    public override getProtocolVersion(): number {
+        return this.javaProtocolVersion;
     }
 
     public override async disconnect(
@@ -152,6 +158,7 @@ export interface JavaPlayers {
      * @param skinParts - The parts of its skin the client's settings show, or undefined when it
      *   sent none, which shows them all.
      * @param hangUp - Tells the client why it is disconnected and closes its connection.
+     * @param protocolVersion - The Java protocol version the client speaks.
      * @param roundTripTime - The round trip time the connection's keep-alives measure, in
      *   milliseconds, or undefined before the first answer. Left out, the player has no ping.
      * @returns The session, where the player's feet are, and the dimension they are in; undefined
@@ -167,6 +174,7 @@ export interface JavaPlayers {
         skinParts: number | undefined,
         send: JavaSend,
         hangUp: (reason: JavaText) => Promise<void>,
+        protocolVersion: number,
         chat?: JavaChat,
         roundTripTime?: () => number | undefined
     ): Promise<
@@ -283,7 +291,19 @@ export const javaPlayersOf = (
                 server.getConfig().getMaxPlayers()
             ),
 
-        join: async (profile, verified, id, address, locale, skinParts, send, hangUp, chat, roundTripTime) => {
+        join: async (
+            profile,
+            verified,
+            id,
+            address,
+            locale,
+            skinParts,
+            send,
+            hangUp,
+            protocolVersion,
+            chat,
+            roundTripTime
+        ) => {
             // A new login starts without a session until its client names one.
             chatSessions.delete(profile.id);
             const connection = new JavaClientConnection(
@@ -291,7 +311,8 @@ export const javaPlayersOf = (
                 address,
                 server.getLogger(),
                 hangUp,
-                roundTripTime ?? (() => undefined)
+                roundTripTime ?? (() => undefined),
+                protocolVersion
             );
             connection.codec = latestCodec;
             connection.phase = 'play';

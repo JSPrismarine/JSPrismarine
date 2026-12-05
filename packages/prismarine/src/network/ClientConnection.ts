@@ -266,6 +266,11 @@ export default class ClientConnection extends MinecraftSession {
         return this.transportConnection.address;
     }
 
+    /** The network protocol version the client speaks, of its own edition. */
+    public getProtocolVersion(): number {
+        return this.codec.protocolVersion;
+    }
+
     /** The transport the client connected over. */
     public getTransport(): TransportName {
         return this.transportConnection.transport;

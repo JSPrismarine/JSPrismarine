@@ -46,6 +46,7 @@ export const beginPlay = async ({ connection, services }: JavaContext, world: Ja
             connection.send(PlayDisconnect, { reason });
             await connection.close();
         },
+        connection.protocol.protocolVersion,
         connection.chat,
         () => connection.roundTrip.milliseconds()
     );
