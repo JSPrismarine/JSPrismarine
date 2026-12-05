@@ -621,6 +621,16 @@ export interface WorldActions {
      */
     entityFits?(identifier: string, position: BlockPosition): boolean;
     /**
+     * Puts an item on the entity a use landed on, as Java's `Equippable.equipOnTarget` does: only
+     * when the entity can wear it in that slot, the slot is empty and the entity is alive. A wild
+     * horse cannot wear a saddle, so it takes none.
+     *
+     * @returns Whether the entity took the item. A false answer leaves the item stack alone. Absent,
+     *   the behavior performs an `equip` action and spends the item.
+     * @javaSee Equippable.equipOnTarget
+     */
+    equipOnTarget?(target: ItemSource, slot: EquipmentSlot, item: ItemStack): boolean;
+    /**
      * Whether the host performs an action of this kind, when it can say.
      *
      * `perform` returns nothing, so a host that has not written the system

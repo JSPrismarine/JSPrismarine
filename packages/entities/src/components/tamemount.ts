@@ -25,6 +25,8 @@ export interface TamemountParams {
     readonly maxTemper: number;
     /** The temper each food adds, by namespaced item. */
     readonly feedItems: ReadonlyMap<string, number>;
+    /** The items the mount refuses while it is wild, such as a saddle, by namespaced item. */
+    readonly autoRejectItems?: ReadonlySet<string>;
     /** Event raised when the mount is tamed. */
     readonly tameEvent?: SensorTrigger;
 }
@@ -90,6 +92,15 @@ export const buckMount = (entity: EntityInstance): boolean | undefined => {
     return false;
 };
 
+/**
+ * Whether an untamed mount refuses `item`, one of its `auto_reject_items`: it grows angry and takes
+ * nothing, and the player keeps the item and stays on the ground. Java's horse does the same for
+ * any held item that is not its food while it is untamed.
+ * @javaSee Horse.mobInteract
+ */
+export const rejectsMountItem = (entity: EntityInstance, item: string): boolean =>
+    mountOf(entity)?.params.autoRejectItems?.has(normalizedItemIdentifier(item)) === true;
+
 /** The event an entity's `minecraft:tamemount` raises once it is tamed. */
 export const mountTameEvent = (entity: EntityInstance): SensorTrigger | undefined => mountOf(entity)?.params.tameEvent;
 
@@ -104,11 +115,16 @@ export const tamemount: ComponentFactory<EntityHooks, TamemountParams> = {
             if (!isRecord(raw) || typeof raw.item !== 'string') continue;
             feedItems.set(normalizedItemIdentifier(raw.item), numberAt(raw, 'temper_mod', 0));
         }
+        const autoRejectItems = new Set<string>();
+        for (const raw of asList(value.auto_reject_items)) {
+            if (isRecord(raw) && typeof raw.item === 'string') autoRejectItems.add(normalizedItemIdentifier(raw.item));
+        }
         const tameEvent = parseComponentTrigger(value.tame_event);
         return accepted({
             minTemper: numberAt(value, 'min_temper', 0),
             maxTemper: numberAt(value, 'max_temper', 100),
             feedItems,
+            ...(autoRejectItems.size === 0 ? {} : { autoRejectItems }),
             ...(tameEvent === undefined ? {} : { tameEvent })
         });
     },

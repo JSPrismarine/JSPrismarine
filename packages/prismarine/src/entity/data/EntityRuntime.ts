@@ -60,7 +60,7 @@ import {
     noEffects,
     parseEventTarget
 } from '@jsprismarine/entities';
-import { feedMount, mountTameEvent } from '@jsprismarine/entities/components/tamemount';
+import { feedMount, mountTameEvent, rejectsMountItem } from '@jsprismarine/entities/components/tamemount';
 import { spawnEventFor } from '@jsprismarine/entities/eventEngine';
 import { EVENT_TARGETS } from '@jsprismarine/entities/events';
 import type { EventEffects } from '@jsprismarine/entities/eventEngine';
@@ -6761,6 +6761,13 @@ export class EntityRuntime implements EntityScene {
         // does, and eats the food for the temper alone.
         const temperRose =
             heldItem.count > 0 && entity.body.owner === undefined && feedMount(entity.instance, itemIdentifier);
+
+        // A wild horse grows angry at a saddle or armor, takes neither and lets nobody on, as Java's
+        // `Horse.mobInteract` makes it mad at any item that is not its food. The player keeps it.
+        if (heldItem.count > 0 && !temperRose && rejectsMountItem(entity.instance, itemIdentifier)) {
+            this.playEntitySound(entity.id, entity.position, 'mad');
+            return { accepted: true, consumeItem: false };
+        }
 
         if (itemIdentifier === 'minecraft:shears' && heldItem.count > 0 && this.cutLeashesAt(entity)) {
             return { accepted: true, hurtItem: 1, consumeItem: false };

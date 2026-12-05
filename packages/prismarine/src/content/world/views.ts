@@ -426,6 +426,7 @@ const itemActionsOf = (adapter: () => ServerWorldAdapter, content: ContentLookup
         viewHit: (source, fluid) => items().viewHit?.(source, fluid),
         eyesInEntity: (source) => items().eyesInEntity?.(source) ?? false,
         entityFits: (identifier, position) => items().entityFits?.(identifier, position) ?? true,
+        equipOnTarget: (target, slot, item) => items().equipOnTarget?.(target, slot, item) ?? false,
         locate: (destination, origin) => items().locate?.(destination, origin),
         instrumentSound: (instrument) => items().instrumentSound?.(instrument),
         supports: (action) => items().supports?.(action) ?? true,

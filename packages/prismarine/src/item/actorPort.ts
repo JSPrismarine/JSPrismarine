@@ -884,6 +884,10 @@ export const createItemActorPort = (options: ItemActorPortOptions): ServerItemAc
             return target !== null && (canDyeEntity?.(target, color) ?? false);
         },
         interactWithEntity: useItemOnEntity,
+        // A player wears it as its own equipment. A mob's slots take an item only through its own
+        // interaction, which had the item first and turned it down, as a wild horse turns down a
+        // saddle: Java's `AbstractHorse.canUseSlot` opens the saddle slot to a tamed adult alone.
+        equipOnTarget: (target, slot, item) => playerOf(target) !== undefined && equip(target, slot, item, false),
         // The tag goes to the world as the item spells it. `World.locateStructure` reads a
         // `#tag` by its members off the generator, as `/locate` does, so the vanilla tag finds
         // the stronghold and a tag the generator does not carry finds nothing.
