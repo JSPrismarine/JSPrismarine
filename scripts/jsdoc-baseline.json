@@ -587,7 +587,6 @@
     "packages/prismarine/src/player/PlayerSession.ts public method `PlayerSession.sendMetadata`",
     "packages/prismarine/src/utils/BinaryHeap.ts public method `BinaryHeap.push`",
     "packages/prismarine/src/utils/BinaryHeap.ts public method `BinaryHeap.size`",
-    "packages/prismarine/src/utils/Device.ts exported class `Device`",
     "packages/prismarine/src/utils/Service.ts exported class `Service`",
     "packages/prismarine/src/utils/cwd.ts exported constant `cwd`",
     "packages/prismarine/src/utils/cwd.ts exported constant `withCwd`",

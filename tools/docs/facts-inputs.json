@@ -1807,6 +1807,7 @@
         "packages/script-host/src/host/entities/components.ts",
         "packages/script-host/src/host/entities/entityMembers.ts",
         "packages/script-host/src/host/entities/playerMembers.ts",
+        "packages/script-host/src/host/eventPriority.ts",
         "packages/script-host/src/host/events/componentEvents.ts",
         "packages/script-host/src/host/events/eventOptions.ts",
         "packages/script-host/src/host/events/eventValues.ts",
