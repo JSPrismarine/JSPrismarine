@@ -5,7 +5,7 @@ name: Executable
 # the files they embed or the dependencies Bun bundles. Every other change is compiled by the next
 # nightly, since the build is three jobs on three runner platforms, two of them in the small
 # Windows and macOS pools, and no pull request check requires it. Run by hand on master, it
-# publishes a nightly whenever it is started, without the six-hour interval; on another branch it
+# publishes a nightly whenever it is started, without the three-hour interval; on another branch it
 # only builds.
 on:
     workflow_dispatch:
@@ -128,7 +128,7 @@ jobs:
                   GITHUB_RUN_STARTED_AT: ${{ steps.start_time.outputs.started_at }}
               run: node .github/scripts/set-build-metadata.mjs
 
-            # Nightlies are published at most once every six hours, except that the push after a
+            # Nightlies are published at most once every three hours, except that the push after a
             # failed run publishes at once. Deciding that here, before the builds, keeps a push
             # inside the interval from compiling three executables that the release job would then
             # discard.

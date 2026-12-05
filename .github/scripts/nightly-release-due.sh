@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Decides whether this run publishes a nightly release, and writes `publish=true` or
-# `publish=false` to the step's outputs. Nightlies are published at most once every six hours; a
+# `publish=false` to the step's outputs. Nightlies are published at most once every three hours; a
 # run that already owns the latest nightly's tag publishes again, so a rerun can finish its release.
 #
 # A push after a failed nightly run publishes whatever the interval says. Otherwise a push that
-# repairs the nightly waits out the six hours from the last nightly that was published, and the
+# repairs the nightly waits out the three hours from the last nightly that was published, and the
 # channel keeps a build older than the fix.
 #
 # NIGHTLY_FORCE=1, as a run started by hand sets, publishes whatever the interval says.
@@ -34,13 +34,13 @@ if [[ -n "$latest_nightly" ]]; then
     if [[ "$latest_tag" != "jsprismarine@${BUILD_VERSION}" ]]; then
         latest_published_epoch="$(date -u --date="$latest_published_at" +%s)"
         current_epoch="$(date -u +%s)"
-        if (( current_epoch - latest_published_epoch < 6 * 60 * 60 )); then
+        if (( current_epoch - latest_published_epoch < 3 * 60 * 60 )); then
             echo "publish=false" >> "$GITHUB_OUTPUT"
             echo "Skipping the nightly release; the previous one was published at $latest_published_at."
             {
                 echo '### Nightly release skipped'
                 echo
-                echo 'The previous nightly was published less than six hours ago, so this run publishes none.'
+                echo 'The previous nightly was published less than three hours ago, so this run publishes none.'
             } >> "$GITHUB_STEP_SUMMARY"
             exit 0
         fi

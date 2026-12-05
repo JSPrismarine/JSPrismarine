@@ -31,7 +31,7 @@ Gathered on 2026-11-25.
   executables" uploads `prismarine-<target>` for six targets, `JSPrismarine-arm64.app.zip` and
   `highlights.md` to the GitHub release `jsprismarine@<version>`. A recovery run of an old release
   passes `--latest=false`, so the newest release is not always the one a run just published.
-- **Nightlies.** `nightly.yml` publishes at most one prerelease every six hours, and the push after
+- **Nightlies.** `nightly.yml` publishes at most one prerelease every three hours, and the push after
   a failed run publishes one at once, tagged
   `jsprismarine@<next>-nightly.<yyyymmdd>.<run>`, for Linux x64, macOS arm64 and Windows x64. The
   version is a prerelease of the next release, so it sorts below that release and above the one
@@ -191,9 +191,9 @@ checks too and the operator notice has the players to send it to. The host proce
 anything in the first phase.
 
 - It checks a minute after the server starts, so a slow or unreachable feed never delays
-  startup, then every `updates.interval` minutes. The default of six hours matches how often a
-  nightly can be published. The floor of an hour keeps a misconfigured server from polling the
-  feed host, since every server shares it.
+  startup, then every `updates.interval` minutes. The default is six hours, twice the three hours
+  between nightlies. The floor of an hour keeps a misconfigured server from polling the feed
+  host, since every server shares it.
 - The request is one `GET` per feed file through `httpsFetch`, with a short deadline and a
   `User-Agent` of `JSPrismarine/<version>`. It sends no body, no server UUID and no settings. The
   guide says this, and says that the feed host sees the address the request comes from.
