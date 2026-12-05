@@ -35,16 +35,6 @@ export const DEFAULT_MAX_BUFFERED_BYTES = 64 * 1024 * 1024;
 export const PEER_END_GRACE_MS = 2_000;
 
 /**
- * How long a peer connection may stay `disconnected` before the connection is given up. WebRTC
- * reports `disconnected` once a few consent checks go unanswered, and the peer comes back to
- * `connected` when they are answered again. A phone that puts the game in the background stops
- * answering for as long as it stays there, so a connection closed at the first `disconnected`
- * dropped every player who opened their notifications. Thirty seconds is the consent timeout
- * RFC 7675 gives, after which WebRTC itself calls the peer `failed`.
- */
-export const PEER_RECOVERY_MS = 30_000;
-
-/**
  * The payload one segment may carry to a peer: what its description's `a=max-message-size`
  * allows, less the count byte, and never more than {@link SEGMENT_BYTES}.
  * @param description - The remote SDP description.
@@ -155,7 +145,6 @@ export class Connection extends EventEmitter {
     private readonly queue: Uint8Array[] = [];
     private segmentBytes = SEGMENT_BYTES;
     private endTimer: NodeJS.Timeout | undefined;
-    private recoveryTimer: NodeJS.Timeout | undefined;
 
     /**
      * @param id - The connection ID the client picked.
@@ -258,25 +247,19 @@ export class Connection extends EventEmitter {
     }
 
     /**
-     * Follows the peer connection's state. `failed` and `closed` end the connection. `disconnected`
-     * ends it only when the peer stays that way for {@link PEER_RECOVERY_MS}, since a peer whose
-     * consent checks lapse for a moment recovers to `connected` by itself.
+     * Follows the peer connection's state. `disconnected`, `failed` and `closed` all end the
+     * connection.
+     *
+     * `disconnected` is final too, though a browser's WebRTC can come back from it. libdatachannel
+     * reports it only when ICE, DTLS or SCTP has given up, and closes the data channels in the same
+     * step, so there is nothing left to recover. A phone that puts the game in the background is
+     * kept by the transports' own patience instead: SCTP's retransmission attempts, which the native
+     * library raises, and ICE's thirty-second consent timeout.
      * @param state - The peer connection's new state.
      */
     public peerStateChanged(state: PeerState): void {
         if (this.closed) return;
-        if (state === 'disconnected') {
-            if (this.recoveryTimer !== undefined) return;
-            this.recoveryTimer = setTimeout(() => {
-                this.recoveryTimer = undefined;
-                this.peerEnded('disconnected');
-            }, PEER_RECOVERY_MS);
-            this.recoveryTimer.unref();
-            return;
-        }
-        clearTimeout(this.recoveryTimer);
-        this.recoveryTimer = undefined;
-        if (state === 'failed' || state === 'closed') this.peerEnded('disconnected');
+        if (state === 'disconnected' || state === 'failed' || state === 'closed') this.peerEnded('disconnected');
     }
 
     /**
@@ -305,7 +288,6 @@ export class Connection extends EventEmitter {
         if (this.closed) return;
         this.closedReason = reason;
         clearTimeout(this.endTimer);
-        clearTimeout(this.recoveryTimer);
         this.queue.length = 0;
         this.reliable?.close();
         this.unreliable?.close();
