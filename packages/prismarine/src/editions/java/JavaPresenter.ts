@@ -166,7 +166,7 @@ import { javaDisplaysOf, javaRecipeDisplaysOf } from './javaRecipeBook';
 import type { HangingFacing } from '../../entity/data/hangingEntities';
 import { PAINTING } from '../../entity/data/paintings';
 import { EYE_HEIGHT } from '../../entity/playerEyes';
-import { isRecord } from '../../utils/isRecord';
+import { javaRawTextOf } from './javaRawText';
 import type {
     BossBarChange,
     SessionPresenter,
@@ -964,58 +964,6 @@ export const javaSpawnInfoOf = (
 
 /** `Respawn`'s `dataToKeep` for a player who lives on: its attributes (1) and its entity data (2). */
 const KEEP_ALL_DATA = 3;
-
-/**
- * A `rawtext` object, as `/tellraw` and `/titleraw` send it, as the Java text it reads: its parts'
- * text joined. Text that is not such an object is shown as written.
- * @param raw - The object as JSON, a command's argument, which is parsed for its text and never run.
- * @returns The text.
- */
-export const javaRawTextOf = (raw: string): JavaText => {
-    try {
-        // A command's argument, parsed for its text and never run.
-        const parsed: unknown = JSON.parse(raw);
-        const parts = rawtextPartsOf(parsed);
-        if (parts !== undefined) return joinedTextOf(parts);
-    } catch {
-        // Not JSON after all; it is shown as written.
-    }
-    return raw;
-};
-
-/** The parts of a `rawtext` object as Java text, or undefined when the value is no such object. */
-const rawtextPartsOf = (value: unknown): JavaText[] | undefined => {
-    const rawtext = isRecord(value) ? value.rawtext : undefined;
-    return Array.isArray(rawtext) ? rawtext.map(rawtextPartOf) : undefined;
-};
-
-/**
- * One `rawtext` part as Java text: its text, or its translation with the arguments `with` gives,
- * as a list of strings or as a `rawtext` object of its own. A part this server cannot fill, such
- * as a selector or a score, shows nothing.
- */
-const rawtextPartOf = (part: unknown): JavaText => {
-    if (!isRecord(part)) return '';
-    if (typeof part.text === 'string') return part.text;
-    if (typeof part.translate !== 'string') return '';
-    const args = Array.isArray(part.with)
-        ? part.with.map((argument: unknown) => (typeof argument === 'string' ? argument : ''))
-        : rawtextPartsOf(part.with);
-    return args === undefined || args.length === 0
-        ? { translate: part.translate }
-        : { translate: part.translate, with: args };
-};
-
-/**
- * Parts shown one after another. Plain text joins into one string; a translation among them goes
- * as a translation of `%s` repeated, whose key a client does not know and so formats as written.
- */
-const joinedTextOf = (parts: readonly JavaText[]): JavaText => {
-    if (parts.every((part) => typeof part === 'string')) return parts.join('');
-    const [only] = parts;
-    if (parts.length === 1 && only !== undefined) return only;
-    return { translate: '%s'.repeat(parts.length), with: [...parts] };
-};
 
 /**
  * A title instruction as the Java packet that carries it. A Java client keeps a title's timing
