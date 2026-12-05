@@ -2443,7 +2443,7 @@ export class JavaPresenter implements SessionPresenter {
 
     /** Sends `Award Statistics` with every statistic the release can name. */
     public async showStatistics(statistics: readonly ShownStatistic[]): Promise<void> {
-        this.send(AwardStats, { stats: javaStatisticsOf(statistics, this.entities) });
+        this.send(AwardStats, { stats: javaStatisticsOf(statistics, this.entities, this.tables) });
     }
 
     /** Sends `Game Rule Values`, each value as the text vanilla writes it. */

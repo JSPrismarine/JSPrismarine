@@ -2,7 +2,11 @@
  * Which Java Edition releases a server lets join, from the release its content runs.
  */
 import type { JavaProtocol } from '@jsprismarine/protocol/java/versions/javaRelease';
-import { JAVA_PREVIEW_RELEASE, JAVA_RELEASES } from '@jsprismarine/protocol/java/versions/javaReleases';
+import {
+    JAVA_PREVIEW_RELEASE,
+    JAVA_RELEASES,
+    NEWEST_JAVA_RELEASE
+} from '@jsprismarine/protocol/java/versions/javaReleases';
 
 /**
  * The releases a server whose content runs `contentRelease` speaks, newest first. A server running
@@ -19,3 +23,12 @@ export const javaServedReleases = (contentRelease: string | undefined): readonly
     !JAVA_RELEASES.includes(JAVA_PREVIEW_RELEASE)
         ? [JAVA_PREVIEW_RELEASE]
         : JAVA_RELEASES;
+
+/**
+ * The release whose data the server's own words come from, such as a scoreboard criterion's
+ * statistics and the English the console prints: the newest release the server speaks.
+ * @param contentRelease - The Java release the content runs, or undefined for the default.
+ * @returns The release.
+ */
+export const javaContentRelease = (contentRelease: string | undefined): JavaProtocol =>
+    javaServedReleases(contentRelease)[0] ?? NEWEST_JAVA_RELEASE;
