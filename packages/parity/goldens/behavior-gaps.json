@@ -3939,16 +3939,6 @@
         }
     },
     "java.transcriptions": {
-        "preview:ClientboundCommandsPacket.readNode": {
-            "kind": "deferred",
-            "reason": "ClientboundCommandsPacket.readNode resolves to net/minecraft/network/protocol/game/ClientboundCommandsPacket.readNode(Lnet/minecraft/network/RegistryFriendlyByteBuf;)Lnet/minecraft/network/protocol/game/ClientboundCommandsPacket$Entry;, the golden says net/minecraft/network/protocol/game/ClientboundCommandsPacket.readNode(Lnet/minecraft/network/FriendlyByteBuf;)Lnet/minecraft/network/protocol/game/ClientboundCommandsPacket$Entry; in 26.4-rc-1. The server runs the default release until 26.4-rc-1 replaces it; read the change against packages/protocol/src/java/packet/commandNodes.ts then.",
-            "reference": "Java 26.4-rc-1"
-        },
-        "preview:ClientboundCommandsPacket.STREAM_CODEC": {
-            "kind": "deferred",
-            "reason": "ClientboundCommandsPacket.STREAM_CODEC changed its bytecode in 26.4-rc-1. The server runs the default release until 26.4-rc-1 replaces it; read the change against packages/protocol/src/java/packet/play.ts then.",
-            "reference": "Java 26.4-rc-1"
-        },
         "preview:ClientboundHelloPacket.STREAM_CODEC": {
             "kind": "deferred",
             "reason": "ClientboundHelloPacket.STREAM_CODEC does not resolve: ClientboundHelloPacket.STREAM_CODEC: the jar holds no class ClientboundHelloPacket in 26.4-rc-1. The server runs the default release until 26.4-rc-1 replaces it; read the change against packages/protocol/src/java/packet/login.ts then.",

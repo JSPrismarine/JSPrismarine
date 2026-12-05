@@ -2374,15 +2374,29 @@ export const PlayResourcePackResponse = defineJavaPacket(
     RESOURCE_PACK_RESPONSE
 );
 
-/**
- * `Commands` (clientbound): the command tree the client completes and checks command lines
- * against, every node it may use numbered, and the root's number.
- * @javaSource ClientboundCommandsPacket.STREAM_CODEC
- */
-export const Commands = defineJavaPacket('Commands', 'play/clientbound/commands', {
+/** The command tree: every node the client may use, numbered, and the root's number. */
+const COMMAND_TREE = {
     nodes: list(commandNode),
     rootIndex: varInt
-});
+};
+
+/**
+ * `Commands` (clientbound): the command tree the client completes and checks command lines
+ * against.
+ * @javaSource ClientboundCommandsPacket.STREAM_CODEC
+ */
+export const Commands = defineJavaPacket('Commands', 'play/clientbound/commands', COMMAND_TREE);
+
+/**
+ * `Commands (configuration)` (clientbound): the same tree, which 26.4 lets a server send before
+ * play. Vanilla sends it only in play, from `Commands.sendCommands`, and so does this server; the
+ * client package reads it. The client handles both in its common listener, which 26.3 lacks.
+ */
+export const ConfigurationCommands = defineJavaPacket(
+    'Commands (configuration)',
+    'configuration/clientbound/commands',
+    COMMAND_TREE
+);
 
 /**
  * `Command Suggestions Request` (serverbound): the client asks what the command line it is typing

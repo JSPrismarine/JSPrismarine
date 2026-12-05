@@ -252,7 +252,6 @@ import { BEACON_DATA_LEVELS, BEACON_DATA_PRIMARY, BEACON_DATA_SECONDARY, beaconE
 import { shownEntityStateOf } from '../../player/presenter/shownEntityState';
 import type { Metadata } from '@jsprismarine/protocol/bedrock/wire/structures/Metadata';
 import type { EditionTranslation } from './editionTranslation';
-import { writesJavaCommandTree } from '@jsprismarine/protocol/java/packet/commandNodes';
 import { javaCommandNodesOf } from './javaCommands';
 import { javaStatisticsOf } from './javaStatistics';
 import { CLEARED_CRACKS, javaCrackBreakerOf } from './javaMining';
@@ -2429,10 +2428,7 @@ export class JavaPresenter implements SessionPresenter {
      * knows the values of asks for them with `Command Suggestion`.
      */
     public async showCommands({ graph }: ShownCommands): Promise<void> {
-        // A release whose command tree the protocol package does not write is sent none, and its
-        // player types commands without the client's completion.
-        if (!writesJavaCommandTree(this.release.protocolVersion)) return;
-        this.send(Commands, javaCommandNodesOf(graph()));
+        this.send(Commands, javaCommandNodesOf(graph(), this.release.protocolVersion));
     }
 
     /** Sends `Update Advancements`, with toasts on. */
