@@ -84,7 +84,50 @@ export interface ManagementClient {
     /** Every notification received so far. */
     readonly notifications: { readonly method: string; readonly params?: readonly unknown[] }[];
     close(): void;
+    /** Drops the connection at once, without a closing handshake. */
+    terminate(): void;
 }
+
+/**
+ * Opens a management client on a listener on this machine with the secret as a bearer token, and
+ * records every frame it gets.
+ * @param port - The port the management server listens on, on `127.0.0.1`.
+ * @param secret - The management secret.
+ */
+export const connectManagementClient = async (port: number, secret: string): Promise<ManagementClient> => {
+    const socket = new WebSocket(`ws://127.0.0.1:${port}`, { headers: { Authorization: `Bearer ${secret}` } });
+    const notifications: ManagementClient['notifications'] = [];
+    const pending = new Map<number, (response: Record<string, unknown>) => void>();
+    let next = 1;
+    socket.on('message', (data) => {
+        // Parsed JSON from the server under test.
+        const frame = JSON.parse(data.toString()) as Record<string, unknown>;
+        if (typeof frame.id === 'number') pending.get(frame.id)?.(frame);
+        else if (typeof frame.method === 'string') {
+            notifications.push({
+                method: frame.method,
+                ...(Array.isArray(frame.params) ? { params: frame.params } : {})
+            });
+        }
+    });
+    await new Promise<void>((resolve, reject) => {
+        socket.once('open', () => resolve());
+        socket.once('error', reject);
+    });
+    return {
+        notifications,
+        call: (method, params) =>
+            new Promise((resolve) => {
+                const id = next++;
+                pending.set(id, resolve);
+                socket.send(
+                    JSON.stringify({ jsonrpc: '2.0', id, method, ...(params === undefined ? {} : { params }) })
+                );
+            }),
+        close: () => socket.close(),
+        terminate: () => socket.terminate()
+    };
+};
 
 /**
  * Starts the management module on a fresh server directory.
@@ -207,7 +250,7 @@ export const startManagementFixture = async (
     }
     const port = (): number => service?.port() ?? 0;
 
-    const clients: WebSocket[] = [];
+    const clients: ManagementClient[] = [];
     const fixture: ManagementFixture = {
         server,
         events,
@@ -252,43 +295,12 @@ export const startManagementFixture = async (
         level,
         tick: () => events.post('tick', stub<ServerEvents['tick'][0]>({})),
         connect: async () => {
-            const socket = new WebSocket(`ws://127.0.0.1:${port()}`, {
-                headers: { Authorization: `Bearer ${config.getManagementServer().secret}` }
-            });
-            clients.push(socket);
-            const notifications: ManagementClient['notifications'] = [];
-            const pending = new Map<number, (response: Record<string, unknown>) => void>();
-            let next = 1;
-            socket.on('message', (data) => {
-                // Parsed JSON from the server under test.
-                const frame = JSON.parse(data.toString()) as Record<string, unknown>;
-                if (typeof frame.id === 'number') pending.get(frame.id)?.(frame);
-                else if (typeof frame.method === 'string') {
-                    notifications.push({
-                        method: frame.method,
-                        ...(Array.isArray(frame.params) ? { params: frame.params } : {})
-                    });
-                }
-            });
-            await new Promise<void>((resolve, reject) => {
-                socket.once('open', () => resolve());
-                socket.once('error', reject);
-            });
-            return {
-                notifications,
-                call: (method, params) =>
-                    new Promise((resolve) => {
-                        const id = next++;
-                        pending.set(id, resolve);
-                        socket.send(
-                            JSON.stringify({ jsonrpc: '2.0', id, method, ...(params === undefined ? {} : { params }) })
-                        );
-                    }),
-                close: () => socket.close()
-            };
+            const client = await connectManagementClient(port(), config.getManagementServer().secret);
+            clients.push(client);
+            return client;
         },
         close: async () => {
-            for (const socket of clients) socket.terminate();
+            for (const client of clients) client.terminate();
             await module.stop?.(context);
             await new Promise<void>((resolve) => setImmediate(resolve));
             await permissions.disable();
