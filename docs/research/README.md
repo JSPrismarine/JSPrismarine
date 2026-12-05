@@ -38,6 +38,10 @@ The dimension notes, written 2026-10-30, ask what it takes to run the Overworld,
 - [end-dragon-fight.md](end-dragon-fight.md): the End dragon fight read from the 26.3 jar (fight state, spikes, crystals, dragon, podium, respawn stages, credits, gateways), the repo audit of what exists today, and the Bedrock wire mapping; executed by [docs/plans/end-dragon-fight.md](../plans/end-dragon-fight.md).
 - [portals-and-dimension-travel.md](portals-and-dimension-travel.md): nether portal frame, lighting, collapse, timers, cooldown, coordinate scaling, search and creation read from the 26.3 jar, end portal ring, platform and exit, the eight-step Bedrock dimension change sequence three reimplementations agree on, what the repository has, and the block-layer and server-layer design with its test plan.
 
+## Server owners
+
+- [server-owner-addon-api.md](server-owner-addon-api.md): which plugins owners run on Paper, Spigot, PocketMine-MP, Nukkit, PowerNukkitX, Endstone and LeviLamina, ranked from bStats, Hangar, Spiget, Modrinth and the Poggit archive as of 2026-12-05, what JSPrismarine's addon API has and lacks against them, the gaps ranked by impact, and the addons that would test and fill each one.
+
 ## Method and prior art
 
 - [move-actor-delta.md](move-actor-delta.md): compressed MoveActorAbsolute and MoveActorDelta measurements over deterministic walking, idle, and farm-mob runtime traces, plus the decision to keep absolute movement packets.
