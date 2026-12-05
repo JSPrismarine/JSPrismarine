@@ -5,7 +5,7 @@ import SessionManager from './SessionManager';
 import type ClientConnection from './network/ClientConnection';
 import type PlayerSession from './player/PlayerSession';
 import type { PlayerIdentity } from './playerIdentity';
-import { identityNamed } from './testing/sessionIdentity.test.helper';
+import { STEVE, identityNamed } from './testing/sessionIdentity.test.helper';
 import { stub } from './testing/stub.test.helper';
 
 /** Who a test's player logged in as, unless it names someone else. */
@@ -159,5 +159,47 @@ describe('SessionManager', () => {
 
             expect(manager.claimIdentity(login, steve, Promise.resolve())).toEqual([]);
         });
+    });
+});
+
+describe('SessionManager split screen players', () => {
+    /** A split screen player's connection on `primary`, whose session holds runtime id `id`. */
+    const subClientOn = (primary: ClientConnection, id: bigint, identity: PlayerIdentity) => {
+        const { session } = connectionFor(id, identity);
+        const connection = stub<ClientConnection>({ getPlayerSession: () => session, getPrimary: () => primary });
+        return { connection, session };
+    };
+
+    it("counts a split screen player's session as an online player until it is released", () => {
+        const manager = new SessionManager();
+        const primary = connectionFor(1n);
+        manager.add(1, primary.connection);
+        const sub = subClientOn(primary.connection, 2n, STEVE);
+        manager.addSubClient(sub.connection);
+
+        expect(manager.getSessions()).toEqual([primary.session, sub.session]);
+        expect(manager.sessionOf(2n)).toBe(sub.session);
+
+        manager.release(sub.connection);
+
+        expect(manager.getSessions()).toEqual([primary.session]);
+    });
+
+    it("lets a login replace a split screen player of the same account, and forgets its claim with its primary's connection", () => {
+        const manager = new SessionManager();
+        const primary = connectionFor(1n);
+        manager.add(1, primary.connection);
+        const sub = subClientOn(primary.connection, 2n, STEVE);
+        manager.addSubClient(sub.connection);
+        manager.reserveIdentity(sub.connection, STEVE);
+
+        const elsewhere = stub<ClientConnection>({ getPlayerSession: () => null });
+        expect(manager.claimIdentity(elsewhere, STEVE, Promise.resolve()).map(({ connection }) => connection)).toEqual([
+            sub.connection
+        ]);
+
+        manager.reserveIdentity(sub.connection, STEVE);
+        manager.remove(1);
+        expect(manager.holdsIdentity(sub.connection)).toBe(false);
     });
 });

@@ -553,6 +553,42 @@ class LoginNotDecoded extends JSPrismarineError {
  * A packet reached its handler without the decoded body the handler reads. This is a bug in the
  * server; report it with the stack trace.
  */
+class SubClientLoginNotDecoded extends JSPrismarineError {
+    public static get code(): 'PRISMARINE_SUB_CLIENT_LOGIN_NOT_DECODED' {
+        return 'PRISMARINE_SUB_CLIENT_LOGIN_NOT_DECODED';
+    }
+    public static get domain(): 'prismarine' {
+        return 'prismarine';
+    }
+    public static get module(): 'network' {
+        return 'network';
+    }
+    public static get template(): 'Cannot handle SubClientLoginPacket without packet data' {
+        return 'Cannot handle SubClientLoginPacket without packet data';
+    }
+    public static get docs(): 'https://jsprismarine.dev/errors/prismarine/network#prismarine-sub-client-login-not-decoded' {
+        return 'https://jsprismarine.dev/errors/prismarine/network#prismarine-sub-client-login-not-decoded';
+    }
+
+    public override readonly code = 'PRISMARINE_SUB_CLIENT_LOGIN_NOT_DECODED';
+    public override readonly docs =
+        'https://jsprismarine.dev/errors/prismarine/network#prismarine-sub-client-login-not-decoded';
+    readonly #params: Readonly<Record<string, unknown>> = {};
+
+    public constructor(options?: ErrorOptions) {
+        super('Cannot handle SubClientLoginPacket without packet data', options);
+    }
+
+    /** The placeholder values the message was built from. */
+    public override get params() {
+        return this.#params;
+    }
+}
+
+/**
+ * A packet reached its handler without the decoded body the handler reads. This is a bug in the
+ * server; report it with the stack trace.
+ */
 class PartyChangedNotDecoded extends JSPrismarineError {
     public static get code(): 'PRISMARINE_PARTY_CHANGED_NOT_DECODED' {
         return 'PRISMARINE_PARTY_CHANGED_NOT_DECODED';
@@ -2494,6 +2530,53 @@ class ReplayPacketNotDecodable extends JSPrismarineError {
 }
 
 /**
+ * A recorded session failed to replay: a recorded packet belongs to a split screen player its
+ * connection does not have, because the player's login was not replayed before it.
+ */
+class ReplaySubClientNotOpen extends JSPrismarineError {
+    public static get code(): 'PRISMARINE_REPLAY_SUB_CLIENT_NOT_OPEN' {
+        return 'PRISMARINE_REPLAY_SUB_CLIENT_NOT_OPEN';
+    }
+    public static get domain(): 'prismarine' {
+        return 'prismarine';
+    }
+    public static get module(): 'network' {
+        return 'network';
+    }
+    public static get template(): 'Replay record {packetName} on connection {connectionId} is for split screen player {subClientId}, which the connection does not have' {
+        return 'Replay record {packetName} on connection {connectionId} is for split screen player {subClientId}, which the connection does not have';
+    }
+    public static get docs(): 'https://jsprismarine.dev/errors/prismarine/network#prismarine-replay-sub-client-not-open' {
+        return 'https://jsprismarine.dev/errors/prismarine/network#prismarine-replay-sub-client-not-open';
+    }
+
+    public override readonly code = 'PRISMARINE_REPLAY_SUB_CLIENT_NOT_OPEN';
+    public override readonly docs =
+        'https://jsprismarine.dev/errors/prismarine/network#prismarine-replay-sub-client-not-open';
+    readonly #params: {
+        readonly packetName: unknown;
+        readonly connectionId: unknown;
+        readonly subClientId: unknown;
+    } & Readonly<Record<string, unknown>>;
+
+    public constructor(
+        params: { readonly packetName: unknown; readonly connectionId: unknown; readonly subClientId: unknown },
+        options?: ErrorOptions
+    ) {
+        super(
+            `Replay record ${String(params?.packetName)} on connection ${String(params?.connectionId)} is for split screen player ${String(params?.subClientId)}, which the connection does not have`,
+            options
+        );
+        this.#params = params ?? { packetName: undefined, connectionId: undefined, subClientId: undefined };
+    }
+
+    /** The placeholder values the message was built from. */
+    public override get params() {
+        return this.#params;
+    }
+}
+
+/**
  * A recorded session failed to replay: its packets are not in the order they were recorded, so
  * the trace is damaged.
  */
@@ -3240,6 +3323,7 @@ export const PrismarineNetworkErrors = Object.freeze({
     LabTableNotDecoded,
     LecternUpdateNotDecoded,
     LoginNotDecoded,
+    SubClientLoginNotDecoded,
     PartyChangedNotDecoded,
     PlayerLocationNotDecoded,
     PurchaseReceiptNotDecoded,
@@ -3293,6 +3377,7 @@ export const PrismarineNetworkErrors = Object.freeze({
     EmptyPacketEncoding,
     ProviderCannotRestoreReplay,
     ReplayPacketNotDecodable,
+    ReplaySubClientNotOpen,
     ReplayPacketOutOfSequence,
     ReplayConnectionClosed,
     ReplayConnectionNotOpen,

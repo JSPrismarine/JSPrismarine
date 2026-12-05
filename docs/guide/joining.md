@@ -55,6 +55,17 @@ checks each player's Xbox account the way a vanilla server does, so players sign
 as usual. A host can turn `online-mode`
 off for a private network; anyone who reaches the server can then join under any name.
 
+## Split screen
+
+Players sharing a console's split screen can join together. Once the first player is in, each
+extra local player joins through the same connection as a player of its own, with its own name,
+inventory and chat. A player who leaves split screen leaves the server, and the others stay. When
+the first player leaves, the others leave with them.
+
+With `online-mode` on, the extra players are refused: their join carries nothing that shows the
+server their sign-in was not copied from somebody else's, the way the first player's encryption
+handshake does.
+
 ## What works
 
 JSPrismarine is under active development and does not do everything a vanilla server does yet.

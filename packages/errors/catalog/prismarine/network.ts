@@ -84,6 +84,11 @@ export const PrismarineNetworkErrors = defineErrors('prismarine/network', {
      * A packet reached its handler without the decoded body the handler reads. This is a bug in the
      * server; report it with the stack trace.
      */
+    SubClientLoginNotDecoded: 'Cannot handle SubClientLoginPacket without packet data',
+    /**
+     * A packet reached its handler without the decoded body the handler reads. This is a bug in the
+     * server; report it with the stack trace.
+     */
     PartyChangedNotDecoded: 'Cannot handle a PartyChangedPacket without decoded data',
     /**
      * A packet reached its handler without the decoded body the handler reads. This is a bug in the
@@ -333,6 +338,12 @@ export const PrismarineNetworkErrors = defineErrors('prismarine/network', {
      * was. It was recorded with a different version of the server.
      */
     ReplayPacketNotDecodable: 'Replay bytes did not decode as {name}',
+    /**
+     * A recorded session failed to replay: a recorded packet belongs to a split screen player its
+     * connection does not have, because the player's login was not replayed before it.
+     */
+    ReplaySubClientNotOpen:
+        'Replay record {packetName} on connection {connectionId} is for split screen player {subClientId}, which the connection does not have',
     /**
      * A recorded session failed to replay: its packets are not in the order they were recorded, so
      * the trace is damaged.

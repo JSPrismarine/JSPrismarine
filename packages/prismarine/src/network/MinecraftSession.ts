@@ -521,9 +521,53 @@ export default class MinecraftSession {
             return;
         }
 
+        await this.queueEncoded(encodedPacket, buffer, options, direct);
+    }
+
+    /**
+     * Queues packets already encoded for this session's codec, in order, as
+     * {@link MinecraftSession.sendDataPacket} queues the one it encodes.
+     *
+     * For a split screen player sharing this connection: it encodes its packets itself, so their
+     * headers carry its sub-client id, and frames them here, through this connection's queue and
+     * encryption.
+     * @param packets - The version-specific packets, as `encodePacketsForCodec` returned them.
+     * @param buffers - Their encoded bytes, in the same order.
+     * @param comp - Whether the batch is compressed, as for `sendDataPacket`.
+     * @param direct - Whether the batch goes out in a datagram of its own.
+     * @returns Settles once every packet has been framed.
+     */
+    public async sendEncoded(
+        packets: readonly NetworkPacket<unknown>[],
+        buffers: readonly Buffer[],
+        comp = true,
+        direct = false
+    ): Promise<void> {
+        const options = this.withCompressionOptions({
+            compressed: comp,
+            compressionAlgorithm: this.compressionAlgorithm,
+            compressionThreshold: this.compressionThreshold
+        });
+        const sends: Promise<void>[] = [];
+        for (const [index, packet] of packets.entries()) {
+            const buffer = buffers[index];
+            if (buffer === undefined) throw new PrismarineNetworkErrors.EmptyPacketEncoding();
+            // Only the last packet of a direct send flushes, so the others share its batch.
+            sends.push(this.queueEncoded(packet, buffer, options, direct && index === packets.length - 1));
+        }
+        await Promise.all(sends);
+    }
+
+    /** Queues one encoded packet, the shared part of {@link sendDataPacket} and {@link sendEncoded}. */
+    private async queueEncoded(
+        packet: NetworkPacket<unknown>,
+        buffer: Buffer,
+        options: PacketBatchOptions,
+        direct: boolean
+    ): Promise<void> {
         if (this.dropped.has(packet.getName())) {
             // Transient encoding does not populate `packet.getBuffer()`, so dump the captured bytes.
-            this.dump(encodedPacket, buffer);
+            this.dump(packet, buffer);
             this.drops(packet.getName());
             return;
         }
@@ -536,7 +580,7 @@ export default class MinecraftSession {
             this.queuedPacketBytes + buffer.byteLength > OUTBOUND_QUEUE_BYTE_LIMIT;
         const previousFlush = needsBoundary ? this.flushOutboundPackets() : Promise.resolve();
 
-        const queued = this.enqueuePreparedPacket(encodedPacket, buffer, options, direct);
+        const queued = this.enqueuePreparedPacket(packet, buffer, options, direct);
         if (direct || this.queuedPacketBytes >= OUTBOUND_QUEUE_BYTE_LIMIT) {
             const currentFlush = this.flushOutboundPackets();
             await Promise.all([previousFlush, currentFlush, queued.done]);

@@ -29,7 +29,7 @@ import type { StorePlayer } from '../../entity/storePlayer';
 import type { PlayerIdentity } from '../../playerIdentity';
 import { loginSubject } from '../../identity/Subject';
 import type { SessionPhase } from '../../network/SessionPhase';
-import type { HandlerLog } from './HandlerContext';
+import type { HandlerLog, InputContext } from './HandlerContext';
 import type { ProtocolPolicy } from '../../network/codec/ProtocolPolicy';
 
 /** The phases a connection passes through before its login becomes a player session. */
@@ -125,6 +125,18 @@ export interface LoginServices {
      *   finished.
      */
     removeAsInput(connection: ClientConnection, remove: () => Promise<void>): Promise<void>;
+    /**
+     * Applies `apply` to the connection's player session as the connection's next input, in one
+     * unit of the world the player is in, as an input-lane handler is applied. What it hands
+     * {@link InputContext.step} finishes outside the tick. A split screen player's join starts
+     * this way, since its client sends no resource pack answer that would start it.
+     *
+     * @param connection - The connection whose player it applies to; nothing is applied once it
+     *   has none.
+     * @param apply - The input.
+     * @returns Settles once the input step that applied it is over.
+     */
+    applyAsInput(connection: ClientConnection, apply: (context: InputContext) => void): Promise<void>;
 }
 
 /** What a handler of a connection with no player session is handed. */
