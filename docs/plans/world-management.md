@@ -29,7 +29,6 @@ What done looks like:
 
 Out of scope for now:
 
-- Deleting a level's files. Detaching keeps them; deleting can come as its own command later.
 - Linking portals between levels, as Multiverse-NetherPortals does.
 - Levels in more than one process.
 
@@ -94,6 +93,10 @@ Out of scope for now:
         creates, attaches and detaches levels.
 12. [x] **Multiverse.** The addon in #3630 rebuilt on slices 10 and 11: its own file holds only
         per-world rules (alias, game mode, spawn, access), keyed by level UUID.
+13. [x] **Deleting a level.** `WorldManager.deleteLevel` and `levels.delete` in
+        `@jsprismarine/server` delete a level `levels.json` records and its folder, detaching it
+        first. A failed delete leaves the level detached, and a second delete finishes it.
+14. [ ] **`/world delete`.** The command and its console form over `deleteLevel`.
 
 ## Decided along the way
 
