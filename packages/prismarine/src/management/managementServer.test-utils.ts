@@ -1,7 +1,9 @@
 /**
  * A server for the management module to run against: the real config, allow list, ban list,
- * operators and game rules, read from and written to a temporary server directory, with online
- * players a test adds by hand. The parity suite's `management.api` family runs on it too.
+ * operators, game rules and addons, read from and written to a temporary server directory, with
+ * online players a test adds by hand. It has one level, the entry level, and counts the reloads
+ * of the functions, scripts and permissions a pack reload asks for. The parity suite's
+ * `management.api` family runs on it too.
  */
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -13,6 +15,7 @@ import type { Module, ServiceToken } from '@jsprismarine/kernel';
 import { vi } from 'vitest';
 import { WebSocket } from 'ws';
 
+import { AddonManager } from '../addons/AddonManager';
 import AllowList from '../allowlist/AllowList';
 import BanManager from '../ban/BanManager';
 import { Config } from '../config/Config';
@@ -34,6 +37,7 @@ import { stub } from '../testing/stub.test.helper';
 import { testKernel } from '../testing/kernel.test.helper';
 import GameRuleManager from '../world/GameRuleManager';
 import type { Level } from '../world/Level';
+import type { World } from '../world/World';
 import type WorldManager from '../world/WorldManager';
 
 /** One player a test put online, and what the server did to them. */
@@ -60,6 +64,10 @@ export interface ManagementFixture {
     stops(): number;
     /** How many times the worlds were saved. */
     saves(): number;
+    /** What a pack reload reloaded, in order: `functions`, `scripts` and `permissions`. */
+    reloads(): readonly string[];
+    /** The entry level, the fixture's only one. */
+    readonly level: Level;
     /** Runs the first tick, after which the server counts as started. */
     tick(): void;
     /** Stops the module, as a server shutting down does, leaving the clients connected until it closes them. */
@@ -124,14 +132,32 @@ export const startManagementFixture = async (
     const bans = new BanManager(base);
     const permissions = new PermissionManager(base, { watch: false });
     await Promise.all([allowList.enable(), bans.enable(), permissions.enable()]);
+    const reloads: string[] = [];
+    const permissionsReload = permissions.reload.bind(permissions);
+    Object.assign(permissions, {
+        reload: async () => {
+            reloads.push('permissions');
+            await permissionsReload();
+        }
+    });
+    const addons = new AddonManager({
+        directory,
+        serverVersion: '1.0.0',
+        log: { info: () => {}, warn: () => {}, error: () => {} },
+        reload: async () => {
+            reloads.push('scripts');
+        }
+    });
 
-    const level = stub<Level>({});
+    const level = stub<Level>({ id: '6f1c8a52-3b0e-4e6a-9d55-0d6f7f9a1b20', name: 'world' });
     const rules = new GameRuleManager(base, (name, value) => {
         events.post('gameRuleChanged', new GameRuleChangedEvent(level, name, value));
     });
     Object.assign(level, { getGameRuleManager: () => rules });
     const worlds = stub<WorldManager>({
         getEntryLevel: () => level,
+        getLevels: () => [level],
+        getRegisteredLevels: () => [],
         save: async () => {
             saves++;
         }
@@ -146,6 +172,16 @@ export const startManagementFixture = async (
         getBanManager: () => bans,
         getPermissionManager: () => permissions,
         getWorldManager: () => worlds,
+        getAddons: () => addons,
+        getCommandManager: () =>
+            stub<ReturnType<Server['getCommandManager']>>({
+                reloadFunctions: () => {
+                    reloads.push('functions');
+                }
+            }),
+        reloadScripts: async () => {
+            reloads.push('scripts');
+        },
         shutdown: async () => {
             stops++;
             return true;
@@ -184,6 +220,7 @@ export const startManagementFixture = async (
             const session = stub<PlayerSession>({
                 identity: identityNamed(name, uuid),
                 runtimeId: BigInt(online.length + 1),
+                getWorld: () => stub<World>({ getLevel: () => level }),
                 // A kicked player leaves, as a disconnect on the real server says.
                 kick: async (reason = '') => {
                     kicked = reason;
@@ -211,6 +248,8 @@ export const startManagementFixture = async (
             await module.stop?.(context);
         },
         saves: () => saves,
+        reloads: () => reloads,
+        level,
         tick: () => events.post('tick', stub<ServerEvents['tick'][0]>({})),
         connect: async () => {
             const socket = new WebSocket(`ws://127.0.0.1:${port()}`, {
