@@ -1,21 +1,37 @@
 /**
  * The login: the player's name, Mojang's word for it when `online-mode` is on, then encryption,
  * compression and the profile the player joins with.
+ *
+ * Until 26.4 the client encrypts a shared secret with the server's RSA key, and `Set Compression`
+ * turns compression on at once. From 26.4 both sides exchange X25519 keys, `Apply Options` turns
+ * encryption on once Mojang has vouched for the player, and `Setup Compression` names a threshold
+ * that `Login Success` turns on after the client acknowledges it.
  */
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 
 import { PrismarineNetworkErrors } from '@jsprismarine/errors/prismarine/network';
-import type { JavaPacketDefinition } from '@jsprismarine/protocol/java/packet/JavaPacket';
-import { offlineUuid, serverHash } from '@jsprismarine/protocol/java/javaIdentity';
-import { javaPacketId } from '@jsprismarine/protocol/java/packet/JavaPacket';
+import type { JavaSessionKeyPair } from '@jsprismarine/protocol/java/javaIdentity';
+import type { JavaPacketDefinition, JavaPayload } from '@jsprismarine/protocol/java/packet/JavaPacket';
 import {
+    deriveJavaSessionKeys,
+    javaSessionKeyPair,
+    offlineUuid,
+    serverHash
+} from '@jsprismarine/protocol/java/javaIdentity';
+import { javaPacketId, javaPacketIdIn } from '@jsprismarine/protocol/java/packet/JavaPacket';
+import {
+    ApplyOptions,
     EncryptionRequest,
     EncryptionResponse,
+    JavaConnectionOption,
     LoginAcknowledged,
     LoginDisconnect,
+    LoginKey,
     LoginStart,
     LoginSuccess,
-    SetCompression
+    OptionsApplied,
+    SetCompression,
+    SetupCompression
 } from '@jsprismarine/protocol/java/packet/login';
 
 import type { LoginRefusal } from '../../../player/playerAdmission';
@@ -32,6 +48,20 @@ const VALID_NAME = /^[A-Za-z0-9_]{1,16}$/;
 
 /** The shared secret's length: an AES-128 key, which is what a Java client sends. */
 const SHARED_SECRET_BYTES = 16;
+
+/**
+ * The name a 26.4 server gives itself in the key exchange, which both sides derive with, as
+ * 26.4's `ServerLoginPacketListenerImpl.SERVER_NAME` names it.
+ */
+const SERVER_NAME = 'server';
+
+/**
+ * Whether a connection's release logs in the 26.4 way, with X25519 and `Apply Options`.
+ * @param connection - The connection.
+ * @returns True when its release has `Setup Compression`, which came with the new login.
+ */
+const logsInWithKeys = (connection: JavaConnection): boolean =>
+    javaPacketIdIn(connection.protocol, SetupCompression) !== undefined;
 
 /**
  * Ends a login with a reason the client shows.
@@ -87,7 +117,13 @@ const finishLogin = async (
     connection.verified = verified;
     // A threshold of 0 compresses nothing, as it does for Bedrock, so no `Set Compression` goes.
     const threshold = services.options.compressionThreshold();
-    if (threshold > 0) {
+    const keys = logsInWithKeys(connection);
+    if (threshold > 0 && keys) {
+        // Named now, turned on by `Login Success`'s flag once the client acknowledges it, as 26.4's
+        // `ServerLoginPacketListenerImpl.verifyLoginAndFinishConnectionSetup` does.
+        connection.send(SetupCompression, { threshold });
+        connection.pendingCompression = threshold;
+    } else if (threshold > 0) {
         connection.send(SetCompression, { threshold });
         connection.compression = threshold;
     }
@@ -97,11 +133,43 @@ const finishLogin = async (
         username: profile.name,
         properties: [...profile.properties],
         sessionId: services.sessionId,
-        options: 0
+        options: keys && threshold > 0 ? JavaConnectionOption.Compression : 0
     });
 };
 
-/** The login's three serverbound packets, each at its point of the login. */
+/**
+ * Checks a 26.4 client's key against the integrity digest it sent, as 26.4's
+ * `ServerLoginPacketListenerImpl.handleKey` does, asks Mojang's session server
+ * about the digest of both keys, and asks the client to turn encryption on.
+ * @param response - The client's key and digest.
+ * @param pending - The login's salt and the server's key pair.
+ * @param context - The connection and the server's services.
+ */
+const answerKey = async (
+    { publicKey, signature }: JavaPayload<typeof EncryptionResponse>,
+    pending: { readonly name: string; readonly salt: bigint; readonly keyPair: JavaSessionKeyPair },
+    context: JavaContext
+): Promise<void> => {
+    const { connection, services } = context;
+    connection.pending = undefined;
+    const keys = deriveJavaSessionKeys(
+        { protocolVersion: connection.protocol.protocolVersion, salt: pending.salt, authenticationRequested: true },
+        { name: SERVER_NAME, publicKey: pending.keyPair.publicKey },
+        { name: pending.name, publicKey },
+        pending.keyPair.privateKey
+    );
+    if (!timingSafeEqual(keys.integrityDigest, signature)) {
+        throw new PrismarineNetworkErrors.JavaVerifyTokenMismatch();
+    }
+    const profile = await services.askSessionServer(pending.name, keys.authenticationDigest);
+    if (profile === undefined) {
+        return refuseLogin(connection, translated('multiplayer.disconnect.unverified_username'));
+    }
+    connection.pending = { kind: 'options', name: pending.name, keys, profile };
+    connection.send(ApplyOptions, { options: JavaConnectionOption.Encryption });
+};
+
+/** The login's serverbound packets, each at its point of the login. */
 export const LOGIN_HANDLERS: readonly JavaPacketHandler[] = [
     javaHandler(LoginStart, async ({ name }, context) => {
         const { connection, services } = context;
@@ -113,8 +181,22 @@ export const LOGIN_HANDLERS: readonly JavaPacketHandler[] = [
         if (!services.options.onlineMode()) {
             return finishLogin(context, { id: offlineUuid(name), name, properties: [] }, false);
         }
+        if (logsInWithKeys(connection)) {
+            // A fresh key pair each login, where 26.4's `ServerLoginPacketListenerImpl.handleHello`
+            // keeps one for a while and salts each.
+            const keyPair = javaSessionKeyPair();
+            const salt = randomBytes(8).readBigInt64BE();
+            connection.pending = { kind: 'key', name, salt, keyPair };
+            connection.send(LoginKey, {
+                salt,
+                serverId: SERVER_NAME,
+                publicKey: keyPair.publicKey,
+                shouldAuthenticate: true
+            });
+            return;
+        }
         const verifyToken = randomBytes(4);
-        connection.pending = { name, verifyToken };
+        connection.pending = { kind: 'rsa', name, verifyToken };
         connection.send(EncryptionRequest, {
             serverId: '',
             publicKey: services.key.publicDer,
@@ -126,7 +208,8 @@ export const LOGIN_HANDLERS: readonly JavaPacketHandler[] = [
     javaHandler(EncryptionResponse, async (response, context) => {
         const { connection, services } = context;
         const pending = connection.pending;
-        if (pending === undefined) throw outOfTurn(connection, EncryptionResponse);
+        if (pending?.kind === 'key') return answerKey(response, pending, context);
+        if (pending?.kind !== 'rsa') throw outOfTurn(connection, EncryptionResponse);
         connection.pending = undefined;
         const { privateKey, publicDer } = services.key;
         const token = decryptFromClient(privateKey, response.verifyToken, pending.verifyToken.byteLength);
@@ -143,10 +226,33 @@ export const LOGIN_HANDLERS: readonly JavaPacketHandler[] = [
         await finishLogin(context, profile, true);
     }),
 
+    javaHandler(OptionsApplied, async (_applied, context) => {
+        const { connection } = context;
+        const pending = connection.pending;
+        if (pending?.kind !== 'options') throw outOfTurn(connection, OptionsApplied);
+        connection.pending = undefined;
+        // What the client sends from here on is encrypted, as what the server sends is, as 26.4's
+        // `ServerLoginPacketListenerImpl.applyConnectionOptions` turns it on.
+        const { keys } = pending;
+        connection.transport.encryptWith({
+            outKey: keys.serverToClient,
+            outIv: keys.serverToClientIv,
+            inKey: keys.clientToServer,
+            inIv: keys.clientToServerIv
+        });
+        await finishLogin(context, pending.profile, true);
+    }),
+
     javaHandler(LoginAcknowledged, (_acknowledged, context) => {
         const { connection } = context;
         if (connection.profile === undefined || connection.pending !== undefined) {
             throw outOfTurn(connection, LoginAcknowledged);
+        }
+        // The acknowledgment came uncompressed; everything after it is compressed both ways, as
+        // 26.4's `ServerLoginPacketListenerImpl.handleLoginAcknowledgement` turns it on.
+        if (connection.pendingCompression !== undefined) {
+            connection.compression = connection.pendingCompression;
+            connection.pendingCompression = undefined;
         }
         connection.phase = 'configuration';
         beginConfiguration(context);

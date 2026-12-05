@@ -479,6 +479,7 @@ export class ServerNetworking implements Networking {
             // Enforced only where every client signs, as vanilla's enforce-secure-profile is in online mode.
             enforcesSecureChat: () => config.getJavaSecureChat() && config.getOnlineMode(),
             secureChat: () => config.getJavaSecureChat(),
+            releases: () => server.getJavaReleases(),
             log: logger,
             customItems: server.getJavaCustomItems(),
             resourcePacks: javaResourcePackOffer({

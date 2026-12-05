@@ -13,7 +13,7 @@ import { framed, JavaFrameReader } from '@jsprismarine/protocol/java/wire/frames
 import { ClientIntent, Intention } from '@jsprismarine/protocol/java/packet/handshake';
 import { decodeJavaPacket, encodeJavaPacket, readJavaPacketId } from '@jsprismarine/protocol/java/packet/JavaPacket';
 import { StatusRequest, StatusResponse } from '@jsprismarine/protocol/java/packet/status';
-import { NEWEST_JAVA_RELEASE } from '@jsprismarine/protocol/java/versions/javaReleases';
+import { JAVA_RELEASES, NEWEST_JAVA_RELEASE } from '@jsprismarine/protocol/java/versions/javaReleases';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { Logger } from '@jsprismarine/logger';
@@ -303,6 +303,7 @@ describe('modules/network', () => {
             ...server,
             getJavaCustomItems: noJavaCustomItems,
             getJavaResourcePacks: noJavaResourcePacks,
+            getJavaReleases: () => JAVA_RELEASES,
             getConfig: () =>
                 Object.assign(Object.create(config), { getJavaEnabled: () => true, getJavaPort: () => javaPort })
         });

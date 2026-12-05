@@ -12,15 +12,17 @@ import {
 
 import { compressFrame, decompressFrame } from '@jsprismarine/protocol/java/wire/compression';
 import { framed, JavaFrameReader } from '@jsprismarine/protocol/java/wire/frames';
+import type { JavaProtocol } from '@jsprismarine/protocol/java/versions/javaRelease';
 import { NEWEST_JAVA_RELEASE } from '@jsprismarine/protocol/java/versions/javaReleases';
 
 /**
  * A Java Edition client on a loopback socket, as far as a login needs one: it frames, compresses
  * once told to, encrypts once told to, and reads the server's packets in order.
  * @param port - The server's port on 127.0.0.1.
+ * @param release - The release the client speaks.
  * @returns The client.
  */
-export const javaClient = async (port: number) => {
+export const javaClient = async (port: number, release: JavaProtocol = NEWEST_JAVA_RELEASE) => {
     const socket = connect(port, '127.0.0.1');
     await new Promise<void>((resolve) => socket.once('connect', () => resolve()));
     const reader = new JavaFrameReader();
@@ -46,7 +48,7 @@ export const javaClient = async (port: number) => {
         closed,
         next,
         send: <D extends JavaPacketDefinition>(definition: D, value: JavaPayload<D>): void => {
-            const packet = encodeJavaPacket(NEWEST_JAVA_RELEASE, definition, value);
+            const packet = encodeJavaPacket(release, definition, value);
             const bytes = framed(compression === undefined ? packet : compressFrame(packet, compression));
             socket.write(cipher === undefined ? bytes : cipher.out.update(bytes));
         },
@@ -58,17 +60,22 @@ export const javaClient = async (port: number) => {
         /** The next packet, which must be `definition`. */
         receive: async <D extends JavaPacketDefinition>(definition: D): Promise<JavaPayload<D>> => {
             const { id, body } = await next();
-            if (id !== javaPacketId(NEWEST_JAVA_RELEASE, definition))
-                throw new Error(
-                    `expected ${definition.name} (${javaPacketId(NEWEST_JAVA_RELEASE, definition)}), got packet ${id}`
-                );
-            return decodeJavaPacket(NEWEST_JAVA_RELEASE, definition, body);
+            if (id !== javaPacketId(release, definition))
+                throw new Error(`expected ${definition.name} (${javaPacketId(release, definition)}), got packet ${id}`);
+            return decodeJavaPacket(release, definition, body);
         },
         /** Encrypts both ways from here on, as a client does once it has sent its encryption response. */
         encrypt: (secret: Buffer): void => {
             cipher = {
                 out: createCipheriv('aes-128-cfb8', secret, secret),
                 in: createDecipheriv('aes-128-cfb8', secret, secret)
+            };
+        },
+        /** Encrypts both ways from here on with a key and IV each way, as a 26.4 client does. */
+        encryptWith: (keys: { outKey: Buffer; outIv: Buffer; inKey: Buffer; inIv: Buffer }): void => {
+            cipher = {
+                out: createCipheriv('aes-128-cfb8', keys.outKey, keys.outIv),
+                in: createDecipheriv('aes-128-cfb8', keys.inKey, keys.inIv)
             };
         },
         /** Compresses both ways from here on, as a client does once `Set Compression` arrives. */

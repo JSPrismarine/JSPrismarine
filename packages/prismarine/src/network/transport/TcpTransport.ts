@@ -74,9 +74,23 @@ export class TcpTransportConnection implements TransportConnection {
      * @param secret - The sixteen-byte shared secret.
      */
     public encrypt(secret: Buffer): void {
+        this.encryptWith({ outKey: secret, outIv: secret, inKey: secret, inIv: secret });
+    }
+
+    /**
+     * Encrypts the stream both ways from here on, with AES-128 in CFB8 mode and a key and IV each
+     * way, as Java Edition does from 26.4, whose login derives four values rather than one secret.
+     * @param keys - The key and IV the server writes with, and the key and IV it reads with.
+     */
+    public encryptWith(keys: {
+        readonly outKey: Buffer;
+        readonly outIv: Buffer;
+        readonly inKey: Buffer;
+        readonly inIv: Buffer;
+    }): void {
         this.cipher = {
-            out: createCfb8('encrypt', secret, secret),
-            in: createCfb8('decrypt', secret, secret)
+            out: createCfb8('encrypt', keys.outKey, keys.outIv),
+            in: createCfb8('decrypt', keys.inKey, keys.inIv)
         };
     }
 

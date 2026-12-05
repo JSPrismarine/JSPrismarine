@@ -48,7 +48,8 @@ export const beginPlay = async ({ connection, services }: JavaContext, world: Ja
         },
         connection.protocol.protocolVersion,
         connection.chat,
-        () => connection.roundTrip.milliseconds()
+        () => connection.roundTrip.milliseconds(),
+        connection.protocol
     );
     // The join ended before the player was in the world, and hung up on the client.
     if (joined === undefined) return;
@@ -71,7 +72,7 @@ export const beginPlay = async ({ connection, services }: JavaContext, world: Ja
         reducedDebugInfo: settings.reducedDebugInfo,
         showDeathScreen: settings.showDeathScreen,
         doLimitedCrafting: settings.doLimitedCrafting,
-        ...javaSpawnInfoOf(dimension, player.gamemode),
+        ...javaSpawnInfoOf(dimension, player.gamemode, connection.protocol.tables),
         onlineMode: services.options.onlineMode(),
         enforcesSecureChat: services.options.enforcesSecureChat()
     });

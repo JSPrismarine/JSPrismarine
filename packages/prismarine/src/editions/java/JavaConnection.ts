@@ -5,6 +5,7 @@
 import type { ConfigurationClientInformation } from '@jsprismarine/protocol/java/packet/configuration';
 import type { JavaPacketDefinition, JavaPayload } from '@jsprismarine/protocol/java/packet/JavaPacket';
 import { encodeJavaPacket } from '@jsprismarine/protocol/java/packet/JavaPacket';
+import type { JavaSessionKeyPair, JavaSessionKeys } from '@jsprismarine/protocol/java/javaIdentity';
 import type { JavaProtocol } from '@jsprismarine/protocol/java/versions/javaRelease';
 import { NEWEST_JAVA_RELEASE } from '@jsprismarine/protocol/java/versions/javaReleases';
 import { compressFrame } from '@jsprismarine/protocol/java/wire/compression';
@@ -43,8 +44,29 @@ export class JavaConnection {
     public phase: JavaConnectionPhase = 'handshake';
     /** The threshold once `Set Compression` has gone, after which every frame is compressed. */
     public compression?: number;
-    /** The name and token of a login waiting for its encryption response. */
-    public pending?: { readonly name: string; readonly verifyToken: Buffer };
+    /**
+     * A login waiting on the client: until 26.4, for its encryption response to the token; from
+     * 26.4, for its key, then, once Mojang vouched for it, for `Options Applied`.
+     */
+    public pending?:
+        | { readonly kind: 'rsa'; readonly name: string; readonly verifyToken: Buffer }
+        | {
+              readonly kind: 'key';
+              readonly name: string;
+              readonly salt: bigint;
+              readonly keyPair: JavaSessionKeyPair;
+          }
+        | {
+              readonly kind: 'options';
+              readonly name: string;
+              readonly keys: JavaSessionKeys;
+              readonly profile: JavaProfile;
+          };
+    /**
+     * The compression threshold a 26.4 login named in `Setup Compression`, which both sides turn
+     * on once the client's `Login Acknowledged` arrives.
+     */
+    public pendingCompression?: number;
     public profile?: JavaProfile;
     /** Whether the server sent `Finish Configuration`, which the client's acknowledgement answers. */
     public configured?: boolean;

@@ -12,7 +12,8 @@ import type {
 } from '@jsprismarine/protocol/java/chunk/levelChunk';
 import { encodeSections, JavaHeightmapType } from '@jsprismarine/protocol/java/chunk/levelChunk';
 import { biomesKind, blockStatesKind, packHeightmap } from '@jsprismarine/protocol/java/chunk/palettedContainer';
-import { BLOCK_STATES } from '@jsprismarine/protocol/java/versions/newest';
+import { NEWEST_JAVA_RELEASE } from '@jsprismarine/protocol/java/versions/javaReleases';
+import type { JavaProtocol } from '@jsprismarine/protocol/java/versions/javaRelease';
 
 import { shulkerFacingFromNbt } from '../../blockentity/contentRecord';
 import { BlockRuntimeIds } from '../../block/state/BlockRuntimeIds';
@@ -21,15 +22,19 @@ import { isWaterIdentifier } from '../../entity/data/navigationView';
 import type { ShownLight } from '../../player/presenter/SessionPresenter';
 import type { EditionTranslation } from './editionTranslation';
 import { javaBlockEntityOf, javaStateFacing } from './javaBlockEntities';
-import { JAVA_BIOMES, javaBiomeTranslation, javaBlockTranslation, javaWaterloggedOf } from './editionTranslation';
+import { javaBiomesOf, javaBiomeTranslation, javaBlockTranslation, javaWaterloggedOf } from './editionTranslation';
 
 const JAVA_AIR = new Set(['minecraft:air', 'minecraft:cave_air', 'minecraft:void_air']);
 
-/** The registry sizes a section's containers are written against. */
-export const JAVA_SECTION_KINDS: JavaSectionKinds = {
-    blocks: blockStatesKind(BLOCK_STATES.size),
-    biomes: biomesKind(JAVA_BIOMES.length)
-};
+/**
+ * The registry sizes a section's containers are written against, which are a release's own.
+ * @param tables - The release's tables.
+ * @returns The sizes.
+ */
+export const javaSectionKindsOf = (tables: JavaProtocol['tables'] = NEWEST_JAVA_RELEASE.tables): JavaSectionKinds => ({
+    blocks: blockStatesKind(tables.BLOCK_STATES.size),
+    biomes: biomesKind(javaBiomesOf(tables).length)
+});
 
 /**
  * The world's light, one section at a time: 4096 levels, y slowest, then z, then x, or undefined
@@ -173,19 +178,26 @@ export class JavaChunkTranslator {
     /** Whether each Java state id is air, and whether it holds a fluid, which a section counts. */
     private readonly facts = new Map<number, { readonly air: boolean; readonly fluid: boolean }>();
 
+    /** The registry sizes the sections are written against. */
+    private readonly kinds: JavaSectionKinds;
+
     /**
      * @param blocks - Bedrock runtime ids to Java state ids.
      * @param biomes - Bedrock biome ids to Java biome ids.
+     * @param tables - The tables of the release both translations give ids of.
      */
     public constructor(
         private readonly blocks: EditionTranslation<number, number> = javaBlockTranslation(),
-        private readonly biomes: EditionTranslation<number, number> = javaBiomeTranslation()
-    ) {}
+        private readonly biomes: EditionTranslation<number, number> = javaBiomeTranslation(),
+        private readonly tables: JavaProtocol['tables'] = NEWEST_JAVA_RELEASE.tables
+    ) {
+        this.kinds = javaSectionKindsOf(tables);
+    }
 
     private factsOf(javaId: number): { readonly air: boolean; readonly fluid: boolean } {
         const known = this.facts.get(javaId);
         if (known !== undefined) return known;
-        const state = BLOCK_STATES.stateOf(javaId);
+        const state = this.tables.BLOCK_STATES.stateOf(javaId);
         const facts = {
             air: state === undefined || JAVA_AIR.has(state.name),
             fluid:
@@ -269,10 +281,10 @@ export class JavaChunkTranslator {
                 const z = (i >> 4) & 15;
                 const mapped = this.blocks.toJava(sub === null ? air : sub.getBlockRuntimeId(x, y, z));
                 const facing = facings.get(section * 4096 + i);
-                const main = facing === undefined ? mapped : javaStateFacing(mapped, facing);
+                const main = facing === undefined ? mapped : javaStateFacing(mapped, facing, this.tables);
                 const id =
                     liquids && isWaterIdentifier(BlockRuntimeIds.getState(sub.getBlockRuntimeId(x, y, z, 1))?.name)
-                        ? javaWaterloggedOf(main)
+                        ? javaWaterloggedOf(main, this.tables)
                         : main;
                 blocks[i] = id;
                 const facts = this.factsOf(id);
@@ -309,7 +321,7 @@ export class JavaChunkTranslator {
                 { type: JavaHeightmapType.MotionBlockingNoLeaves, data: heightmap },
                 { type: JavaHeightmapType.WorldSurface, data: heightmap }
             ],
-            data: encodeSections(sections, JAVA_SECTION_KINDS),
+            data: encodeSections(sections, this.kinds),
             blockEntities: javaChunkBlockEntitiesOf(chunk, minY, height),
             // Light sections run one below the world to one above: the world's own are 1 to count.
             ...lightMasks(sky, block)

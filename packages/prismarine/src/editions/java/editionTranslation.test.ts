@@ -6,7 +6,7 @@ import { BlockRuntimeIds } from '../../block/state/BlockRuntimeIds';
 import type { EditionTranslation } from './editionTranslation';
 import {
     cachedTranslation,
-    JAVA_BIOMES,
+    javaBiomesOf,
     javaBiomeTranslation,
     javaBlockTranslation,
     javaEntityTranslation,
@@ -47,10 +47,10 @@ describe('javaBlockTranslation', () => {
 describe('javaBiomeTranslation', () => {
     it("turns plains into the configured registry's plains, and back", () => {
         const biomes = javaBiomeTranslation();
-        const javaPlains = JAVA_BIOMES.indexOf('minecraft:plains');
+        const javaPlains = javaBiomesOf().indexOf('minecraft:plains');
 
         expect(biomes.toJava(biomes.toBedrock(javaPlains))).toBe(javaPlains);
-        expect(JAVA_BIOMES[biomes.toJava(biomes.toBedrock(JAVA_BIOMES.indexOf('minecraft:desert')))]).toBe(
+        expect(javaBiomesOf()[biomes.toJava(biomes.toBedrock(javaBiomesOf().indexOf('minecraft:desert')))]).toBe(
             'minecraft:desert'
         );
     });

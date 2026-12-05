@@ -5,7 +5,7 @@ import path from 'node:path';
 import type { EventListener } from '@jsprismarine/kernel';
 import { Kernel } from '@jsprismarine/kernel';
 import { DisconnectReason } from '@jsprismarine/minecraft';
-import { NEWEST_JAVA_RELEASE } from '@jsprismarine/protocol/java/versions/javaReleases';
+import type { JavaProtocol } from '@jsprismarine/protocol/java/versions/javaRelease';
 import type { RakNetListenerLike } from '@jsprismarine/raknet';
 import Console from './Console';
 import { ConsoleSender } from './command/ConsoleSender';
@@ -25,6 +25,7 @@ import { lootBuildReport, lootSummary, lootWarning } from './content/lootReport'
 import { buildServerContent } from './content/ServerContent';
 import type { ServerContent } from './content/ServerContent';
 import { readContentSettings } from './content/settings';
+import { javaServedReleases } from './editions/java/javaServedReleases';
 import { resolveProtocolPolicy } from './network/codec/ProtocolPolicy';
 import type { ProtocolPolicy } from './network/codec/ProtocolPolicy';
 import { NOTHING_WITHHELD, contentMissingAt, withheldNames } from './content/withheldContent';
@@ -1079,6 +1080,14 @@ export default class Server {
     }
 
     /**
+     * The Java Edition releases a client may join with, newest first: the preview alone when the
+     * content runs the preview `content-java-version` names, and the releases otherwise.
+     */
+    public getJavaReleases(): readonly JavaProtocol[] {
+        return javaServedReleases(this.content?.javaTarget.release ?? this.contentSettings?.javaVersion);
+    }
+
+    /**
      * The content settings the content build read, such as the world pack directories.
      * @throws {Error} Before the content has been built.
      */
@@ -1261,8 +1270,8 @@ export default class Server {
             merges: () => this.config.getJavaResourcePackMerge(),
             readIcon: async (file) => new Uint8Array(await readFile(path.resolve(cwd(), file))),
             target: {
-                release: NEWEST_JAVA_RELEASE.minecraftVersion,
-                format: NEWEST_JAVA_RELEASE.resourcePackFormat
+                release: this.getJavaReleases()[0]!.minecraftVersion,
+                format: this.getJavaReleases()[0]!.resourcePackFormat
             },
             cacheDirectory: path.join(cwd(), ...JAVA_PACK_CACHE_DIRECTORY.split('/')),
             log: {

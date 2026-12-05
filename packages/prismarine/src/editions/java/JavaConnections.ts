@@ -14,6 +14,7 @@ import { PrismarineNetworkErrors } from '@jsprismarine/errors/prismarine/network
 import type { Logger } from '@jsprismarine/logger';
 import { decodeJavaPacket, readJavaPacketId } from '@jsprismarine/protocol/java/packet/JavaPacket';
 import { decompressFrame } from '@jsprismarine/protocol/java/wire/compression';
+import type { JavaProtocol } from '@jsprismarine/protocol/java/versions/javaRelease';
 
 import { errorMessage } from '../../utils/errorMessage';
 import type { KeepAliveTimer } from '../../player/KeepAlive';
@@ -22,6 +23,7 @@ import type { ConnectionId } from '../../network/transport/ConnectionId';
 import type { TcpTransportConnection } from '../../network/transport/TcpTransport';
 import type { Transport } from '../../network/transport/Transport';
 import type { JavaCustomItems } from './JavaCustomItems';
+import type { EditionTranslation } from './editionTranslation';
 import { javaItemTranslation } from './editionTranslation';
 import { CONFIGURATION_HANDLERS } from './handler/configurationHandlers';
 import type { JavaServices } from './handler/JavaPacketHandler';
@@ -73,6 +75,11 @@ export interface JavaLoginOptions {
     secureChat(): boolean;
     /** Asks the session server; {@link hasJoined} against Mojang unless a test gives another. */
     readonly hasJoined?: typeof hasJoined;
+    /**
+     * The releases a client may join with, newest first, which a server list ping advertises the
+     * first of; `JAVA_RELEASES` when absent. `javaServedReleases` gives a server's.
+     */
+    releases?(): readonly JavaProtocol[];
     readonly log: Pick<Logger, 'debug' | 'info' | 'warn'>;
     /** The world a player who reaches play is shown; without one, the join ends there. */
     readonly world?: JavaWorldHost;
@@ -141,12 +148,17 @@ export class JavaConnections {
     ) {
         // 1024 bits, as the vanilla server and every client expect.
         const { publicKey, privateKey } = generateKeyPairSync('rsa', { modulusLength: 1024 });
+        const items = new Map<JavaProtocol, EditionTranslation<string, number | undefined>>();
         this.services = {
             options,
             key: { publicDer: publicKey.export({ type: 'spki', format: 'der' }), privateKey },
             askSessionServer: options.hasJoined ?? hasJoined,
             sessionId: randomUUID(),
-            items: javaItemTranslation()
+            itemsOf: (release) => {
+                let translation = items.get(release);
+                if (translation === undefined) items.set(release, (translation = javaItemTranslation(release.tables)));
+                return translation;
+            }
         };
         transport.onConnect(
             (connection) => void this.connections.set(connection.id, new JavaConnection(connection, options.log))
