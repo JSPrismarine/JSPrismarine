@@ -4,7 +4,7 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { LogRecord } from './transport';
-import { FileTransport, PrismarineTransport } from './transport';
+import { FileTransport, PrismarineTransport, RecentLogTransport } from './transport';
 
 /** What the file transport starts a record's continuation lines with. */
 const CONTINUATION_INDENT = '    ';
@@ -165,5 +165,16 @@ describe('FileTransport', () => {
             ''
         ]);
         expect(lines.filter((line) => line.startsWith('['))).toHaveLength(1);
+    });
+});
+
+describe('RecentLogTransport', () => {
+    it('gives the newest records, oldest first, and keeps no more than its capacity', () => {
+        const recent = new RecentLogTransport({ capacity: 3, now: () => new Date('2026-12-05T10:00:00.000Z') });
+        for (const text of ['one', 'two', 'three', 'four']) recent.log(record(text));
+
+        expect(recent.recent(2).map(({ message }) => message)).toEqual(['three', 'four']);
+        expect(recent.recent(10).map(({ message }) => message)).toEqual(['two', 'three', 'four']);
+        expect(recent.recent(1)[0]).toMatchObject({ level: 'info', time: '2026-12-05T10:00:00.000Z' });
     });
 });
