@@ -5,12 +5,14 @@ import { KernelEventBus } from '@jsprismarine/kernel';
 import type { ServerEvents } from '../events/ServerEvents';
 import { AccountLinks } from '../identity/AccountLinks';
 import { UserCache } from '../identity/UserCache';
-import { accountLinksToken, userCacheToken } from '../modules/tokens';
+import { accountLinksToken, playerStoreToken, userCacheToken } from '../modules/tokens';
+import { PlayerStore } from '../playerStore/PlayerStore';
 import { stub } from './stub.test.helper';
 
 /**
- * A kernel double whose only parts are its event bus, the account links and the user cache, for a
- * server double whose code raises the server's events.
+ * A kernel double whose only parts are its event bus, the account links, the user cache and an
+ * empty player store that keeps nothing on disk, for a server double whose code raises the
+ * server's events.
  * @param events - The bus, a fresh one by default. Pass one to listen on it.
  * @param links - The account links, by default none with linking off, so a login plays as the
  *   account it logged in with.
@@ -22,12 +24,14 @@ export const testKernel = (
     links = new AccountLinks({ load: async () => [], save: async () => {} }, () => false),
     users = new UserCache({ load: async () => [], save: async () => {} })
 ): Kernel<ServerEvents> => {
+    const store = new PlayerStore({ load: async () => [], save: async () => {} });
     return stub<Kernel<ServerEvents>>({
         events,
         get: <T>(token: ServiceToken<T>): T => {
-            // The token's type parameter is erased at run time; the identity check is what ties it to `links` and `users`.
+            // The token's type parameter is erased at run time; the identity check is what ties it to each service.
             if (token === accountLinksToken) return links as T;
             if (token === userCacheToken) return users as T;
+            if (token === playerStoreToken) return store as T;
             throw new KernelErrors.ServiceNotProvidedYet({ id: token.id });
         }
     });
