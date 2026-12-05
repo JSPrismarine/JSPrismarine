@@ -651,6 +651,24 @@ Thrown as `PrismarineNetworkErrors.ScriptMessageNotDecoded`, which extends `Erro
 A packet reached its handler without the decoded body the handler reads. This is a bug in the
 server; report it with the stack trace.
 
+## `PRISMARINE_SERVERBOUND_DATA_DRIVEN_SCREEN_CLOSED_NOT_DECODED`
+
+`Cannot handle ServerboundDataDrivenScreenClosedPacket without decoded data`
+
+Thrown as `PrismarineNetworkErrors.ServerboundDataDrivenScreenClosedNotDecoded`, which extends `Error`.
+
+A packet reached its handler without the decoded body the handler reads. This is a bug in the
+server; report it with the stack trace.
+
+## `PRISMARINE_SERVERBOUND_DATA_STORE_NOT_DECODED`
+
+`Cannot handle ServerboundDataStorePacket without decoded data`
+
+Thrown as `PrismarineNetworkErrors.ServerboundDataStoreNotDecoded`, which extends `Error`.
+
+A packet reached its handler without the decoded body the handler reads. This is a bug in the
+server; report it with the stack trace.
+
 ## `PRISMARINE_SET_DIFFICULTY_NOT_DECODED`
 
 `Cannot handle SetDifficultyPacket without decoded data`

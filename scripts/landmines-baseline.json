@@ -275,9 +275,6 @@
     "packages/prismarine/src/editions/bedrock/handler/PlayerAuthInputHandler.test.ts": {
         "landmines/no-test-doubles": 8
     },
-    "packages/prismarine/src/editions/bedrock/handler/PlayerSkinHandler.test.ts": {
-        "landmines/no-test-doubles": 1
-    },
     "packages/prismarine/src/editions/bedrock/handler/RequestNetworkSettingsHandler.test.ts": {
         "landmines/no-test-doubles": 1
     },
