@@ -53,6 +53,7 @@ import { bedrockMobEffectId, normalizeStatusEffectId } from '../entity/StatusEff
 import { damageSourceOfScript } from './scriptEntityEvents';
 import { itemOfScriptItem, levelActors, presentActor } from './levelActors';
 import { scriptScoreboard } from './scriptScoreboard';
+import { scoreboardSends } from '../command/host/scoreboard';
 import { levelCatalog, packBlockFacts } from './blocksItems/levelCatalog';
 import { overworldSkyDarken } from '../world/skyDarken';
 import { scriptEffectTypes } from '@jsprismarine/bedrock-data/script-catalog';
@@ -628,7 +629,14 @@ export const levelScriptAccess = (server: Server, level: Level): ScriptLevelAcce
                     ...(nbt?.has('UniqueID') === true ? { saved: nbt.getLong('UniqueID', 0n) } : {})
                 };
             },
-            liveActor
+            liveActor,
+            // The level's players see a script's changes as they see a command's.
+            scoreboardSends(
+                server,
+                () => level.getScoreboard(),
+                () => level,
+                (session, sent) => session.released(sent)
+            )
         ),
         runCommand: (command: string, source: ScriptCommandSource): ScriptCommandResult => {
             const manager = server.getCommandManager();

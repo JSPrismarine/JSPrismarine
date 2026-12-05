@@ -2,7 +2,8 @@
 
 /**
  * What a joined player sees of a behavior pack script: the client e2e scenarios
- * `script-client-feedback`, `script-custom-command`, `script-rotation` and `script-teleport`,
+ * `script-client-feedback`, `script-custom-command`, `script-rotation` and `script-teleport`, and
+ * `script-sidebar`, which has no cinnabar counterpart,
  * played over a loopback pipe against a server stepped by hand. One server loads one script pack
  * that holds every scenario's handler, as the cinnabar suite's server does.
  *
@@ -16,7 +17,7 @@
  * tagged `real-data`.
  */
 import { LevelEvent } from '@jsprismarine/minecraft';
-import { MovePlayerPacket } from '@jsprismarine/protocol';
+import { MovePlayerPacket, SetDisplayObjectivePacket, SetScorePacket } from '@jsprismarine/protocol';
 import AvailableCommandsPacket from '@jsprismarine/protocol/bedrock/packet/AvailableCommandsPacket';
 import CameraInstructionPacket from '@jsprismarine/protocol/bedrock/packet/CameraInstructionPacket';
 import CameraPresetsPacket from '@jsprismarine/protocol/bedrock/packet/CameraPresetsPacket';
@@ -51,6 +52,13 @@ const SKY_EVENT = 'e2e:sky';
 /** What the pack says for {@link SKY_EVENT}, followed by the light level. */
 const SKY_MESSAGE = 'client-e2e sky light: ';
 
+/** The `/scriptevent` id that makes the pack draw a sidebar with each player's score; `end` removes it. */
+const SIDEBAR_EVENT = 'e2e:sidebar';
+/** The objective the pack draws in the sidebar. */
+const SIDEBAR_OBJECTIVE = 'e2e_sidebar';
+/** The score the pack gives each player. */
+const SIDEBAR_SCORE = 7;
+
 /** The `/scriptevent` id that sends music, a property override and a camera spline; `end` stops them. */
 const FEEDBACK_EVENT = 'e2e:feedback';
 /** How long the pack's camera spline runs, in seconds. */
@@ -79,7 +87,7 @@ const MANIFEST = {
 };
 
 /** The cinnabar suite's script pack, without the form, weather message and visit counter. */
-const SCRIPT = `import { CommandPermissionLevel, CustomCommandParamType, CustomCommandStatus, LinearSpline, system, world } from '@minecraft/server';
+const SCRIPT = `import { CommandPermissionLevel, CustomCommandParamType, CustomCommandStatus, DisplaySlotId, LinearSpline, system, world } from '@minecraft/server';
 
 system.beforeEvents.startup.subscribe(({ customCommandRegistry }) => {
     customCommandRegistry.registerCommand(
@@ -109,6 +117,18 @@ system.afterEvents.scriptEventReceive.subscribe((event) => {
         const block = player.dimension.getBlock(player.location);
         player.sendMessage(\`${SKY_MESSAGE}\${block?.getSkyLightLevel()}\`);
     }
+});
+
+system.afterEvents.scriptEventReceive.subscribe((event) => {
+    if (event.id !== '${SIDEBAR_EVENT}') return;
+    if (event.message === 'end') {
+        world.scoreboard.removeObjective('${SIDEBAR_OBJECTIVE}');
+        return;
+    }
+    const objective =
+        world.scoreboard.getObjective('${SIDEBAR_OBJECTIVE}') ?? world.scoreboard.addObjective('${SIDEBAR_OBJECTIVE}', 'Stats');
+    world.scoreboard.setObjectiveAtDisplaySlot(DisplaySlotId.Sidebar, { objective });
+    for (const player of world.getAllPlayers()) objective.setScore(player, ${SIDEBAR_SCORE});
 });
 
 let feedbackPig;
@@ -387,6 +407,33 @@ describe('script-teleport', () => {
         } finally {
             await jsp.command('weather clear');
         }
+        player.leave();
+        await jsp.tick();
+    });
+});
+
+describe('script-sidebar', () => {
+    it("draws the script's objective in the sidebar with the player's score, and takes it away", async (context) => {
+        requireScripts(context);
+        const { player, received } = await joinRecording('Scorer', [SetDisplayObjectivePacket, SetScorePacket]);
+        const sidebar = (): string | undefined =>
+            ofType(received, SetDisplayObjectivePacket)
+                .filter((packet) => packet.displaySlotName === 'sidebar')
+                .at(-1)?.objectiveName;
+        const scores = (): number[] =>
+            ofType(received, SetScorePacket).flatMap((packet) =>
+                packet.entries.flatMap((entry) =>
+                    'scoreValue' in entry && entry.objectiveName === SIDEBAR_OBJECTIVE ? [entry.scoreValue] : []
+                )
+            );
+
+        await jsp.command(`scriptevent ${SIDEBAR_EVENT} start`);
+        await jsp.until(() => scores().includes(SIDEBAR_SCORE), "the client was never sent the player's score");
+        expect(sidebar()).toBe(SIDEBAR_OBJECTIVE);
+
+        await jsp.command(`scriptevent ${SIDEBAR_EVENT} end`);
+        await jsp.until(() => sidebar() === '', 'the client was never told to clear the sidebar');
+        expect(player.world.getDisconnectReason()).toBeUndefined();
         player.leave();
         await jsp.tick();
     });

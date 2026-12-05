@@ -700,11 +700,13 @@ order of the breadth slices, and each breadth slice names the corpus packs it ma
       entity as a fake player of that name, while a script scores its identity; a player's own
       dynamic properties and player identities are not saved, since the player record keeps no
       unmodeled tags; an item stack's properties stay on the script's stack and are dropped when
-      it goes into an inventory; clients are not sent a script's scoreboard changes;
-      `/scoreboard objectives setdisplay` defaults to ascending, as Java does, where BDS
+      it goes into an inventory; `/scoreboard objectives setdisplay` defaults to ascending, as Java does, where BDS
       defaults to descending; and the level's properties and scores are written through the
       level's setters but, like the weather, reach no change log, which has no level-wide entry
       yet.
+    - Done 2026-12-05: a script's scoreboard changes reach the level's clients through the same
+      sender `/scoreboard` uses, and a slot keys each line by its participant, so a player a script
+      scored and the fake player of the same name draw as two lines.
     - Learned: JSPrismarine neither saves nor loads an actor's `CustomName`, so a name tag a
       script sets is gone after a restart, and an entity from a BDS world loads without its name.
       The compatibility pack finds its armor stand by a tag instead.

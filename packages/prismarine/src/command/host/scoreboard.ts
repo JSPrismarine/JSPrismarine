@@ -11,7 +11,7 @@
 import type { EntityRef, ScoreboardCommandHost } from '@jsprismarine/commands';
 
 import type PlayerSession from '../../player/PlayerSession';
-import type { ShownObjective } from '../../player/presenter/SessionPresenter';
+import type { ShownObjective, ShownScore } from '../../player/presenter/SessionPresenter';
 import type Server from '../../Server';
 import type { Level } from '../../world/Level';
 import type { Scoreboard } from '../../world/Scoreboard';
@@ -57,9 +57,11 @@ export const shownObjectiveOf = (scoreboard: Scoreboard, slot: string): ShownObj
         displayName: scoreboard.displayNameOf(display.objective),
         criterion: scoreboard.criterionOf(display.objective),
         sortOrder: display.sortOrder,
-        scores: scoreboard.holdersOf(display.objective).map(({ holder, value }) => ({
+        // Keyed by the participant, so a player or an entity a script scored is a line of its own
+        // rather than the fake player that shares its name.
+        scores: scoreboard.holdersOf(display.objective).map(({ holder, value, participant }) => ({
             holder,
-            identity: scoreboard.identityOf(holder),
+            identity: BigInt(participant),
             value
         }))
     };
@@ -120,6 +122,58 @@ export const showScoreChange = (
 };
 
 /**
+ * Sends a scoreboard's changes to the players who see it: those in its level, or every player
+ * without one. `/scoreboard` and the scripts' `world.scoreboard` both write through this, so a
+ * change either makes reaches the clients the same way.
+ *
+ * @param server - The live server, for its players.
+ * @param scoreboard - The scoreboard, read at each send.
+ * @param level - The level the scoreboard belongs to, read at each send. Left out, or answering
+ *   undefined, every player sees it.
+ * @param release - Takes one player's send: a command defers it into its result, a script lets
+ *   the session settle it.
+ */
+export const scoreboardSends = (
+    server: Server,
+    scoreboard: () => Scoreboard,
+    level: (() => Level | undefined) | undefined,
+    release: (session: PlayerSession, sent: Promise<void>) => void
+) => {
+    /** Shows a change to the players of the scoreboard's level, or to every player without one. */
+    const show = (change: (session: PlayerSession) => Promise<void>): void => {
+        const here = level?.();
+        for (const session of server.getSessionManager().getSessions()) {
+            if (here === undefined || session.getWorld().getLevel() === here) release(session, change(session));
+        }
+    };
+
+    /** Draws a slot from scratch: the objective's header, then every score in it. */
+    const display = (slot: string): void => {
+        const shown = shownObjectiveOf(scoreboard(), slot);
+        show((session) => session.presenter.showDisplaySlot(slot, shown));
+    };
+
+    return {
+        show,
+        display,
+        /**
+         * Shows one line's new score, or its reset for undefined. Skipped for an objective no
+         * slot is drawing: a Bedrock client refuses a score naming an objective it was never shown.
+         */
+        score: (objective: string, line: Omit<ShownScore, 'value'>, value: number | undefined): void => {
+            if (isDisplayed(scoreboard(), objective)) {
+                show((session) => session.presenter.showScore(objective, line, value));
+            }
+        },
+        /** Takes an objective off the clients, and redraws the slots that were showing it. */
+        removed: (objective: string, cleared: readonly string[]): void => {
+            show((session) => session.presenter.removeObjective(objective));
+            for (const slot of cleared) display(slot);
+        }
+    };
+};
+
+/**
  * The text an objective's display name shows. Java's command takes a text component, which is
  * SNBT such as `"Play time"` or `{text:"Play time"}`; Bedrock's takes plain text, which is kept
  * as typed when it does not read as a component.
@@ -150,25 +204,12 @@ export const scoreboardCommandHost = (
     scoreboard: () => Scoreboard,
     level?: () => Level
 ): ScoreboardCommandHost => {
-    /** Shows a change to the players of the scoreboard's level, or to every player without one. */
-    const show = (change: (session: PlayerSession) => Promise<void>): void => {
-        const here = level?.();
-        for (const session of server.getSessionManager().getSessions()) {
-            if (here === undefined || session.getWorld().getLevel() === here) carryOut(change(session), undefined);
-        }
-    };
+    const sends = scoreboardSends(server, scoreboard, level, (_session, sent) => carryOut(sent, undefined));
+    const sendDisplay = sends.display;
 
     /** Tells the level's clients about one holder's score in one objective. */
-    const sendScore = (holder: string, objective: string, value: number | undefined): void => {
-        for (const sent of showScoreChange(server, level?.(), scoreboard(), holder, objective, value))
-            carryOut(sent, undefined);
-    };
-
-    /** Draws a slot from scratch: the objective's header, then every score in it. */
-    const sendDisplay = (slot: string): void => {
-        const shown = shownObjectiveOf(scoreboard(), slot);
-        show((session) => session.presenter.showDisplaySlot(slot, shown));
-    };
+    const sendScore = (holder: string, objective: string, value: number | undefined): void =>
+        sends.score(objective, { holder, identity: scoreboard().identityOf(holder) }, value);
 
     /** The objective an existing score names, refusing when nobody declared it. */
     const require = (objective: string): string => {
@@ -199,8 +240,7 @@ export const scoreboardCommandHost = (
             const cleared = scoreboard().remove(name);
             if (cleared === undefined) return false;
 
-            show((session) => session.presenter.removeObjective(name));
-            for (const slot of cleared) sendDisplay(slot);
+            sends.removed(name, cleared);
             return true;
         },
 
