@@ -31,7 +31,7 @@ Branch `docs/multi-version-gameplay-plan`, 2026-12-02.
 | 5. The preview's Java client protocol | Done against 26.4 Release Candidate 1 ([#4092](https://github.com/JSPrismarine/JSPrismarine/issues/4092)), but for the 26.4 command tree and the recipe book's item ids; see section 5. |
 | 6. A flip with nothing typed by hand | Done in this branch ([#4093](https://github.com/JSPrismarine/JSPrismarine/issues/4093)). |
 | 7. Retiring the previous default | Open. |
-| 8. Snapshots by format | Open. |
+| 8. Snapshots by format | Done ([#4095](https://github.com/JSPrismarine/JSPrismarine/issues/4095)): `java:track --formats` reads the jars and re-pins on a new major. |
 | 9. The Bedrock pair at the flip | Done ([#4096](https://github.com/JSPrismarine/JSPrismarine/issues/4096)): a promotion carries the preview's Bedrock pair. |
 
 Slices 2 to 9 are issues [#4089](https://github.com/JSPrismarine/JSPrismarine/issues/4089) to [#4096](https://github.com/JSPrismarine/JSPrismarine/issues/4096), listed in section 6.
@@ -161,7 +161,7 @@ the pins, and names one change. The rules, in `utils/java/tracking.ts`:
 | --- | --- | --- |
 | A release newer than the default | Anything | **promote** it to the default, retiring the preview of its cycle |
 | A pre-release or release candidate newer than the preview, same cycle | A preview | **repin** the preview to the newest one |
-| Only snapshots newer than the preview, same cycle | A preview | Nothing; see slice 8 |
+| Only snapshots newer than the preview, same cycle | A preview | With `--formats`, re-pin to the newest when its data pack format major is above the preview's; otherwise nothing, and the workflow notes a minor bump on a tracking issue |
 | A version of a later cycle | A preview | Nothing; the slot is taken until the preview ships |
 | Any version newer than the default | No preview | **start-preview** with the newest |
 

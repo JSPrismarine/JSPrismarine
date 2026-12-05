@@ -21,7 +21,9 @@ takes the same steps with these differences:
   reads the preview from `sources.json`, so it needs no edit.
 - Re-pin the preview only when the data pack format major changes or Mojang publishes a
   pre-release. A minor-only format bump is backward compatible by Mojang's definition and needs
-  no gate: attach its diff to the tracking issue and keep the current pin.
+  no gate: attach its diff to the tracking issue and keep the current pin. `java:track --formats`
+  reads both jars' `version.json` and makes this call, and the scheduled workflow comments a
+  minor bump on the tracking issue for you.
 - Step 9 runs only when R is a release.
 
 Work the steps in order; each later step consumes the one before it. Commit each completed,

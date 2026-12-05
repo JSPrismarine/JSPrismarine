@@ -2,11 +2,13 @@ import { describe, expect, it } from 'vitest';
 
 import type { JavaServerData, JavaVersion } from '../fetch/manifest.ts';
 import {
+    type DataPackFormat,
     decideJavaTracking,
     javaReleaseCycle,
     javaVersionKind,
     nextJavaServer,
-    type PistonManifest
+    type PistonManifest,
+    snapshotToMeasure
 } from './tracking.ts';
 
 const jar: JavaVersion = { url: 'https://example.invalid/server.jar', sha1: 'a', sha256: 'b', sizeInBytes: 1 };
@@ -71,6 +73,43 @@ describe('decideJavaTracking', () => {
         );
 
         expect(decision).toMatchObject({ action: 'none', skipped: [{ id: '26.4-snapshot-9' }] });
+    });
+
+    it('re-pins a snapshot preview to a newer snapshot whose data pack format major moved', () => {
+        const manifest = published('26.5-snapshot-3', '26.5-snapshot-2', '26.5-snapshot-1', '26.4');
+        const formats = new Map<string, DataPackFormat>([
+            ['26.5-snapshot-1', [130, 0]],
+            ['26.5-snapshot-3', [131, 0]]
+        ]);
+
+        expect(decideJavaTracking(manifest, pins('26.4', '26.5-snapshot-1'), formats)).toEqual({
+            action: 'repin',
+            from: '26.5-snapshot-1',
+            to: '26.5-snapshot-3'
+        });
+    });
+
+    it('keeps a snapshot preview whose newer snapshot moved only the format minor, and says so', () => {
+        const manifest = published('26.5-snapshot-2', '26.5-snapshot-1', '26.4');
+        const formats = new Map<string, DataPackFormat>([
+            ['26.5-snapshot-1', [130, 0]],
+            ['26.5-snapshot-2', [130, 1]]
+        ]);
+
+        const decision = decideJavaTracking(manifest, pins('26.4', '26.5-snapshot-1'), formats);
+
+        expect(decision).toMatchObject({ action: 'none', skipped: [{ id: '26.5-snapshot-2' }] });
+        expect(decision.action === 'none' && decision.skipped[0]?.reason).toContain('130.1');
+    });
+
+    it('names the snapshot whose jar it needs to read, and none once a pre-release decides', () => {
+        const snapshots = published('26.5-snapshot-3', '26.5-snapshot-2', '26.5-snapshot-1');
+        const pinned = pins('26.4', '26.5-snapshot-1');
+
+        expect(snapshotToMeasure(decideJavaTracking(snapshots, pinned), '26.5-snapshot-1')).toBe('26.5-snapshot-3');
+        expect(
+            snapshotToMeasure(decideJavaTracking(published('26.5-pre-1', '26.5-snapshot-3'), pinned), '26.5-snapshot-1')
+        ).toBeUndefined();
     });
 
     it('promotes the shipped release and retires the preview of its cycle', () => {

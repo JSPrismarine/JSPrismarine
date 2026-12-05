@@ -6,6 +6,7 @@
  * pnpm --filter @jsprismarine/bedrock-data run java:track           # print the decision
  * pnpm --filter @jsprismarine/bedrock-data run java:track --json    # the decision as JSON
  * pnpm --filter @jsprismarine/bedrock-data run java:track --apply   # and make it
+ * pnpm --filter @jsprismarine/bedrock-data run java:track --formats # read snapshot jars' formats
  * ```
  *
  * `tracking.ts` holds the rules. `--apply` then:
@@ -25,8 +26,13 @@
  * steps (fetch, generate, diff, derived data, transcriptions) and opens a pull request; the gates
  * and reviews the regenerated data asks for are a maintainer's.
  *
+ * With `--formats`, when the only newer versions of the preview's cycle are snapshots, it reads
+ * the data pack format from the preview's jar and the newest snapshot's, and re-pins when the
+ * major moved, as the skill does by hand.
+ *
  * In GitHub Actions it also writes `action`, `from`, `to`, `base` (the default before the change,
- * which `java:diff` measures the new version against) and `jdk` to `$GITHUB_OUTPUT`.
+ * which `java:diff` measures the new version against), `jdk` and `minor` (a snapshot left at a
+ * minor-only format bump, with why, or empty) to `$GITHUB_OUTPUT`.
  */
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -37,12 +43,15 @@ import { parseArgs } from 'node:util';
 import type { JavaServerData, JavaVersion } from '../fetch/manifest.ts';
 import { isRecord } from '../isRecord.ts';
 import { javaBedrockPair } from '../../src/sources.ts';
+import { readZipEntriesFrom } from '../fetch/unzip.ts';
 import {
+    type DataPackFormat,
     decideJavaTracking,
     javaVersionKind,
     nextJavaServer,
     type PistonManifest,
     renameKey,
+    snapshotToMeasure,
     type TrackingDecision
 } from './tracking.ts';
 import { packageDir } from './worldgen-cache.ts';
@@ -239,15 +248,64 @@ const apply = async (decision: Exclude<TrackingDecision, { action: 'none' }>, de
     await writeFile(join(repoRoot, '.changeset', `java-${decision.to.replaceAll('.', '-')}.md`), changeset(decision));
 };
 
+/**
+ * The data pack format a server jar declares in its `version.json`, read from the jar in memory.
+ * piston-meta does not publish it, and a snapshot re-pin turns on its major.
+ */
+const jarFormat = async (url: string): Promise<DataPackFormat> => {
+    const response = await fetch(url);
+    if (!response.ok) throw new Error(`GET ${url} failed: ${response.status}`);
+    const jar = Buffer.from(await response.arrayBuffer());
+    const file = readZipEntriesFrom(jar, (name) => name === 'version.json').get('version.json');
+    // The jar's own version.json: parsed game data, read through the fields used.
+    const parsed: unknown = file === undefined ? undefined : JSON.parse(file.toString('utf8'));
+    const pack = isRecord(parsed) ? parsed.pack_version : undefined;
+    if (!isRecord(pack) || typeof pack.data_major !== 'number' || typeof pack.data_minor !== 'number') {
+        throw new Error(`${url} has no version.json with pack_version.data_major and data_minor`);
+    }
+    return [pack.data_major, pack.data_minor];
+};
+
+/**
+ * Reads the formats a snapshot re-pin needs, the preview's and the newest snapshot of its cycle,
+ * when the decision without them skipped such a snapshot. Two jar downloads, so only `--formats`
+ * asks for it.
+ */
+const snapshotFormats = async (
+    decision: TrackingDecision,
+    published: PistonManifest,
+    pinned: JavaServerData
+): Promise<Map<string, DataPackFormat>> => {
+    const preview = Object.keys(pinned.versions).find((id) => pinned.versions[id]?.preview === true);
+    const snapshot = snapshotToMeasure(decision, preview);
+    const previewUrl = preview === undefined ? undefined : pinned.versions[preview]?.url;
+    const snapshotMeta = published.versions.find((version) => version.id === snapshot)?.url;
+    if (preview === undefined || snapshot === undefined || previewUrl === undefined || snapshotMeta === undefined) {
+        return new Map();
+    }
+    // A version's piston-meta JSON, parsed and read through the fields used.
+    const details = (await fetchJson(snapshotMeta)) as PistonVersionDetails;
+    return new Map([
+        [preview, await jarFormat(previewUrl)],
+        [snapshot, await jarFormat(details.downloads.server.url)]
+    ]);
+};
+
 const main = async (): Promise<void> => {
     const { values } = parseArgs({
-        options: { apply: { type: 'boolean', default: false }, json: { type: 'boolean', default: false } }
+        options: {
+            apply: { type: 'boolean', default: false },
+            json: { type: 'boolean', default: false },
+            formats: { type: 'boolean', default: false }
+        }
     });
 
     // piston-meta's manifest and the pinned section, parsed JSON read through the fields used.
     const published = (await fetchJson(VERSION_MANIFEST_URL)) as PistonManifest;
     const pinned = (await readJson(sourcesPath)).javaServer as JavaServerData;
-    const decision = decideJavaTracking(published, pinned);
+    const unmeasured = decideJavaTracking(published, pinned);
+    const formats = values.formats ? await snapshotFormats(unmeasured, published, pinned) : new Map();
+    const decision = formats.size === 0 ? unmeasured : decideJavaTracking(published, pinned, formats);
 
     const details =
         decision.action === 'none'
@@ -271,9 +329,15 @@ const main = async (): Promise<void> => {
     if (output !== undefined && output !== '') {
         const from = decision.action === 'none' || decision.action === 'start-preview' ? '' : decision.from;
         const to = decision.action === 'none' ? '' : decision.to;
+        // A snapshot of the preview's cycle left at a minor-only format bump, for the job to note.
+        const minor =
+            decision.action === 'none' && formats.size === 2
+                ? decision.skipped.find(({ id }) => formats.has(id))
+                : undefined;
         await appendFile(
             output,
-            `action=${decision.action}\nfrom=${from}\nto=${to}\nbase=${pinned.defaultVersion}\njdk=${jdk ?? ''}\n`
+            `action=${decision.action}\nfrom=${from}\nto=${to}\nbase=${pinned.defaultVersion}\njdk=${jdk ?? ''}\n` +
+                `minor=${minor === undefined ? '' : `${minor.id}: ${minor.reason}`}\n`
         );
     }
 
