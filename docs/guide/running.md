@@ -672,11 +672,13 @@ for changes made from the console or by a command
 
 With `account-linking` on, as it is by default, a player who owns both editions can link their
 Java Edition account and their Xbox account, so both play as one player: one saved record, one set
-of permissions, and one live session, so a login on the second edition replaces the first, which
+of permissions, one set of [pack entries](jsprismarine-module.md#keep-data-about-a-player-in-every-level)
+and one live session, so a login on the second edition replaces the first, which
 is told it logged in from another location, as vanilla tells a second login of one account. Type
 `/link` on one edition to get a short code, then, within five minutes, `/link <code>` on the other.
 The account that asked for the code leads: from its next login, the other account plays as it, by
-its name. The other account's own record stays saved, and `/unlink` on either side brings it back.
+its name. The other account's own record stays saved, and `/unlink` on either side brings it back
+from the next login.
 
 Only accounts a sign-in vouched for can link, so linking needs `online-mode` on. The links are kept
 in `account-links.json` beside the ban list. With `account-linking` off, `/link` and `/unlink` say
@@ -829,7 +831,9 @@ module](jsprismarine-module.md#manage-levels)).
 Each world keeps its own player records, so a player moving between worlds leaves their
 inventory, health, experience and game mode behind and picks up what they had in the other
 world, or starts fresh there. `player-data-groups` lets a group of worlds share parts of the
-record; [dimensions.md](../data-driven/dimensions.md#the-runtime-model) covers it.
+record; [dimensions.md](../data-driven/dimensions.md#the-runtime-model) covers it. A pack keeps what
+should follow a player into every world in
+[`playerStore`](jsprismarine-module.md#keep-data-about-a-player-in-every-level).
 
 ### World seeds
 

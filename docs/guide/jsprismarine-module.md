@@ -324,7 +324,9 @@ form `/perms`, `/op` and `/deop` take: `xbox:` and the XUID of an account Xbox L
 `java:` and the profile UUID of a Java Edition account Mojang verified, or `offline:` and the name
 on an offline-mode server. A [linked account](running.md#linked-accounts) has the key of the
 account it plays as. Keep a player's own data under the key rather than under the XUID: on an
-offline-mode server the client chooses the XUID it sends.
+offline-mode server the client chooses the XUID it sends. A pack that runs in more than one level
+keeps such data in [`playerStore`](#keep-data-about-a-player-in-every-level) instead, which every
+level reads.
 
 `players.find` takes a key, a name in any case, an XUID or a UUID, and answers the player's
 `key`, `name`, `xuid`, `uuid` and `edition`, or `undefined` for a player it does not know. It
@@ -340,6 +342,71 @@ operating system as the Bedrock login names it, such as `WIN32`, `GOOGLE` or `IO
 `player.clientSystemInfo.platformType` of `@minecraft/server` gives the coarser platform, and
 `player.inputInfo.lastInputModeUsed` the input mode. `players.identity` throws a `TypeError` for a
 player who left. Every pack can read a player's address, so install only packs you trust with it.
+
+## Keep data about a player in every level
+
+A dynamic property is saved with its level, so a pack that runs in two levels keeps two copies.
+`playerStore` keeps entries about a player on the server instead, so every level reads the same
+ones. A character, a purchase or a quest log written while a player is in one level is there after
+`levels.transfer` moves them to another, and on the other edition once they
+[link their accounts](running.md#linked-accounts).
+
+```js
+import { world } from '@minecraft/server';
+
+world.afterEvents.playerSpawn.subscribe(async ({ player, initialSpawn }) => {
+    if (!initialSpawn) return;
+    const jsp = await loadJsprismarine();
+    if (jsp === undefined || !('playerStore' in jsp)) return;
+    const character = jsp.playerStore.get(player, 'character') ?? { level: 1, items: [] };
+    player.sendMessage(`Level ${character.level}, carrying ${character.items.length} items`);
+    jsp.playerStore.set(player, 'character', { ...character, lastSeen: Date.now() });
+});
+```
+
+| Method                          | What it does                                                                     |
+| ------------------------------- | -------------------------------------------------------------------------------- |
+| `get(player, key)`              | The value under the key, a new frozen copy each read, or `undefined`.            |
+| `set(player, key, value)`       | Keeps the value under the key, replacing what was there.                         |
+| `delete(player, key)`           | Removes the entry, and answers whether there was one.                            |
+| `keys(player)`                  | The keys of the pack's entries for the player, in no fixed order.                |
+
+Each pack has entries of its own, filed by the UUID in its manifest's header. The server fills in
+the pack; no argument names it, so a pack reads and writes only its own entries. A pack that keeps
+its header UUID from one version to the next keeps its entries through an update.
+
+**Values.** A value is JSON: `null`, a boolean, a finite number, a string, or an array or plain
+object of them. `set` throws a `TypeError` that names the path to the first part it cannot keep,
+such as `value.items[2]` for a `NaN`, a function, a `Date` or a loop back to an object already
+in the value. A key is a non-empty string.
+
+**Limits.** One entry, its key in UTF-8 plus its value as UTF-8 JSON, may take
+<!-- fact:scripting.playerStore.entryLimit -->32 KiB<!-- /fact -->. One pack's entries for one
+player may take <!-- fact:scripting.playerStore.packLimit -->256 KiB<!-- /fact --> together. A
+`set` past either throws a `RangeError` and changes nothing; delete what the pack no longer needs.
+
+**Players.** The player must be online; every method throws a `TypeError` for a player who left.
+Entries are filed under the key the server files the player's saved record under: the XUID when
+the login carries one, `java:` and the profile UUID for a Java Edition account, or the name. An
+offline Java player's UUID is derived from the name, so a Java player and a Bedrock player of one
+name keep separate entries. On an offline-mode server the client chooses the XUID it sends, so a
+client that claims another player's XUID reads and writes that player's entries; keep nothing there
+that one player must not read or change. A linked account reads and writes the entries of the
+account it plays as. Linking moves nothing: the linked account's own entries stay as they were,
+and from its next login after `/unlink` it reads them again, while what it wrote during the link
+stays with the other account.
+
+**Saving.** A write changes what the server holds at once, so the next `get` in any level reads
+it. The server writes the entries to disk on its save cycle: at each autosave, when a management
+client asks it to save, and when it stops, after the scripts have stopped. Each pack's entries go
+in a file of their own, `<uuid>.json` under
+<!-- fact:scripting.playerStore.directory -->`player-store/`<!-- /fact --> beside `config.json`. The
+server owns the files and rewrites them whole. A save that fails is logged, and the entries it
+could not write stay changed, so the next save writes them again. Scripts are not told of the
+failure, and a crash loses every change that no successful save has written, even one made
+while the last successful save was running.
+Uninstalling a pack leaves its file, so installing it again finds its entries; delete the file
+while the server is stopped to remove them.
 
 ## The placeholders module
 
