@@ -53,6 +53,7 @@ import { isUnwrittenItemAction } from '@jsprismarine/prismarine/item/actorPort';
 import { isJavaLiquidContainer } from '@jsprismarine/prismarine/content/world/fluidReplacement';
 import { expect, it } from 'vitest';
 
+import { dimensionPlayingParityRelease, measuresRelease } from './javaRelease.ts';
 import analogVectors from '../../block-behaviors/vectors/26.3/analog.json' with { type: 'json' };
 import type { SignalGroup } from '../../block-behaviors/vectors/signal.ts';
 import { signalAnswerOf, signalStateFor, signalVectors } from '../../block-behaviors/vectors/signal.ts';
@@ -152,7 +153,7 @@ const MAX_SIGNAL = 15;
  * rail puts out full power to the comparator, as a powered detector rail does.
  */
 const detectorRailReading = (rail: BlockSubject, minecart: string, data?: BlockEntityData): number => {
-    const world = createVoxelWorld().overworld;
+    const world = dimensionPlayingParityRelease(createVoxelWorld().overworld);
     const behind = { ...ORIGIN, x: ORIGIN.x + 1 };
     const comparator = javaBlockStateToBedrock('minecraft:comparator', {
         facing: 'east',
@@ -298,7 +299,7 @@ const FLOOR_REACH = 6;
  * slab is not walled in by the test double's own fallback, and whose floor is stone.
  */
 const fluidWorld = () => {
-    const world = createVoxelWorld().overworld;
+    const world = dimensionPlayingParityRelease(createVoxelWorld().overworld);
     for (let x = -FLOOR_REACH; x <= FLOOR_REACH; x++) {
         for (let z = -FLOOR_REACH; z <= FLOOR_REACH; z++) world.set({ x, y: BELOW.y, z }, 'minecraft:stone');
     }
@@ -2608,7 +2609,10 @@ const blockScenarios: readonly BehaviorScenario<BlockSubject>[] = [
         java: "A block a player places takes the state Java's getStateForPlacement gives it, or is refused where Java's item refuses it, for every click, look, neighbor layout, water and sneak the placement vectors record; a block whose placement the port copies no rule for goes down through the server's own placement decision.",
         reference:
             "packages/block-behaviors/vectors/26.3/placement.json, Java's getStateForPlacement run against the pinned server jar; issue #3997",
-        subjects: () => [...PLACEMENT_VECTOR_BLOCKS.keys()].flatMap((javaId) => subjectOf(javaId) ?? []),
+        subjects: () =>
+            measuresRelease(placementVectors.version)
+                ? [...PLACEMENT_VECTOR_BLOCKS.keys()].flatMap((javaId) => subjectOf(javaId) ?? [])
+                : [],
         idOf: (subject) => subject.javaId,
         run: (subject) => {
             const mismatches = vectorMismatchesOf(subject.javaId);
@@ -2634,7 +2638,10 @@ const blockScenarios: readonly BehaviorScenario<BlockSubject>[] = [
         java: "A block whose neighbor changes takes the state Java's neighborChanged and updateShape give it, or breaks where Java's break it, in each of its states, from each side, with air or stone around and the neighbor becoming air, stone or the block itself, wherever the block could stand before the change.",
         reference:
             "packages/block-behaviors/vectors/26.3/shape.json, Java's neighborChanged and updateShape run against the pinned server jar; issue #3993",
-        subjects: () => [...SHAPE_VECTOR_BLOCKS.keys()].flatMap((javaId) => subjectOf(javaId) ?? []),
+        subjects: () =>
+            measuresRelease(shapeVectors.version)
+                ? [...SHAPE_VECTOR_BLOCKS.keys()].flatMap((javaId) => subjectOf(javaId) ?? [])
+                : [],
         idOf: (subject) => subject.javaId,
         run: (subject) => {
             const mismatches = shapeMismatchesOf(subject.javaId);
@@ -2674,7 +2681,10 @@ const blockScenarios: readonly BehaviorScenario<BlockSubject>[] = [
         java: "A redstone source gives the weak and strong signal Java's getSignal and getDirectSignal give toward each direction, in each of its states, and a block is a signal source where Java's isSignalSource says so.",
         reference:
             "packages/block-behaviors/vectors/26.3/signal.json, Java's getSignal, getDirectSignal and isSignalSource run against the pinned server jar; issue #4004",
-        subjects: () => [...SIGNAL_VECTOR_BLOCKS.keys()].flatMap((javaId) => subjectOf(javaId) ?? []),
+        subjects: () =>
+            measuresRelease(signalVectors.version)
+                ? [...SIGNAL_VECTOR_BLOCKS.keys()].flatMap((javaId) => subjectOf(javaId) ?? [])
+                : [],
         idOf: (subject) => subject.javaId,
         run: (subject) => {
             const differences = signalDifferences(subject.javaId);
@@ -2688,7 +2698,10 @@ const blockScenarios: readonly BehaviorScenario<BlockSubject>[] = [
         java: "A comparator reads from a block what Java's getAnalogOutputSignal gives in each of its states: a cake's bites, a cauldron's level, a composter's fill, a hive's honey, an anchor's charges, an end portal frame's eye, a copper bulb's light, and 0 from an empty container.",
         reference:
             "packages/block-behaviors/vectors/26.3/analog.json, Java's getAnalogOutputSignal run against the pinned server jar; issue #4004",
-        subjects: () => [...ANALOG_VECTOR_BLOCKS.keys()].flatMap((javaId) => subjectOf(javaId) ?? []),
+        subjects: () =>
+            measuresRelease(analogVectors.version)
+                ? [...ANALOG_VECTOR_BLOCKS.keys()].flatMap((javaId) => subjectOf(javaId) ?? [])
+                : [],
         idOf: (subject) => subject.javaId,
         run: (subject) => {
             const differences = analogDifferences(subject.javaId);
@@ -3348,7 +3361,7 @@ const REFERENCES_NEEDED = [
 describeFamily(FAMILIES.blocksBehavior, REFERENCES_NEEDED, () => {
     // The first read of the server content builds the whole pinned stack, overlays and all.
     it('prevents pushing and pulling bedrock using the shipped server definition', { timeout: 180_000 }, () => {
-        const world = createVoxelWorld().overworld;
+        const world = dimensionPlayingParityRelease(createVoxelWorld().overworld);
         const properties = serverContent()
             .blocks.types.get('minecraft:bedrock')!
             .state()

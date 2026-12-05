@@ -2,11 +2,13 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { JAVA_PREVIEW_KEY_SUFFIX } from '@jsprismarine/bedrock-data/sources';
 import { expect } from 'vitest';
 
 import type { AllowListEntry, GapKind } from './allowlist.ts';
 import { checkAllowList, checkGapKinds } from './allowlist.ts';
 import type { Family } from './families.ts';
+import { PARITY_JAVA_RELEASE, PLAYS_DEFAULT_RELEASE, behaviorGapsKey } from './javaRelease.ts';
 import { reportParityCases } from './trackerCases.ts';
 
 /** The committed record of every behavior scenario row known to fail, with why. */
@@ -29,11 +31,16 @@ export const readBehaviorGaps = (): BehaviorGaps => {
     return JSON.parse(readFileSync(BEHAVIOR_GAPS_PATH, 'utf-8')) as BehaviorGaps;
 };
 
-/** Replaces one family's rows in the baseline, keeping rows sorted so a diff shows only real changes. */
-export const writeBehaviorGaps = (family: Family, gaps: Readonly<Record<string, BehaviorGap>>): void => {
+/**
+ * Replaces one key's rows in the baseline, keeping rows sorted so a diff shows only real changes.
+ * @param key - A family id, or a family's preview key from `behaviorGapsKey`.
+ */
+export const writeBehaviorGaps = (key: string, gaps: Readonly<Record<string, BehaviorGap>>): void => {
     const current = readBehaviorGaps();
     const sorted = Object.fromEntries(Object.entries(gaps).sort(([left], [right]) => left.localeCompare(right, 'en')));
-    const next = { ...current, [family]: sorted };
+    const next: Record<string, Readonly<Record<string, BehaviorGap>>> = { ...current, [key]: sorted };
+    // A family's own key stays, empty or not; a preview key goes once the preview has caught up.
+    if (Object.keys(sorted).length === 0 && key.endsWith(JAVA_PREVIEW_KEY_SUFFIX)) delete next[key];
     const ordered = Object.fromEntries(Object.entries(next).sort(([left], [right]) => left.localeCompare(right, 'en')));
     writeFileSync(BEHAVIOR_GAPS_PATH, `${JSON.stringify(ordered, null, 4)}\n`);
 };
@@ -173,6 +180,37 @@ export const updatedBehaviorGaps = (
 };
 
 /**
+ * A preview run's baseline for one family: the rows the preview shows and the default release
+ * does not record, or records as another kind.
+ *
+ * Each is `deferred`, whatever its scenario calls the difference, with the preview's id as its
+ * reference: the server has not caught up with the preview yet. A row recorded before keeps its
+ * reason and reference, so one pointed at an issue stays pointed there.
+ * @param defaults - The family's default rows in the committed baseline.
+ * @param recorded - The family's preview rows in the committed baseline.
+ * @param rows - The rows the preview run observed.
+ * @param inScope - Whether a row id belongs to the scenarios that ran.
+ * @param release - The preview's id.
+ * @returns The preview rows to write, by row id.
+ */
+export const updatedPreviewGaps = (
+    defaults: Readonly<Record<string, BehaviorGap>>,
+    recorded: Readonly<Record<string, BehaviorGap>>,
+    rows: readonly ScenarioRow[],
+    inScope: (id: string) => boolean,
+    release: string
+): Record<string, BehaviorGap> => {
+    const gaps: Record<string, BehaviorGap> = Object.fromEntries(
+        Object.entries(recorded).filter(([id]) => !inScope(id))
+    );
+    for (const row of rows) {
+        if (row.gap === undefined || defaults[row.id]?.kind === row.gap.kind) continue;
+        gaps[row.id] = recorded[row.id] ?? { kind: 'deferred', reason: row.gap.reason, reference: `Java ${release}` };
+    }
+    return gaps;
+};
+
+/**
  * One failure message per differing row whose observed kind is not the kind
  * `goldens/behavior-gaps.json` records for it, such as an `intentional` row that now differs in
  * a way its scenario classifies as a `defect`.
@@ -241,7 +279,14 @@ export const measureScenarioScope = (
     const inScope = (id: string): boolean => scope === undefined || scope.has(id.slice(0, id.indexOf(':')));
 
     if (updatingBehaviorGaps()) {
-        writeBehaviorGaps(family, updatedBehaviorGaps(readBehaviorGaps()[family] ?? {}, rows, inScope));
+        const recorded = readBehaviorGaps();
+        const key = behaviorGapsKey(family);
+        writeBehaviorGaps(
+            key,
+            PLAYS_DEFAULT_RELEASE
+                ? updatedBehaviorGaps(recorded[family] ?? {}, rows, inScope)
+                : updatedPreviewGaps(recorded[family] ?? {}, recorded[key] ?? {}, rows, inScope, PARITY_JAVA_RELEASE)
+        );
     } else {
         const verdict = checkAllowList(
             family,

@@ -14,6 +14,8 @@ import { findJavaWorldgenSources } from '@jsprismarine/prismarine/world/generato
 import { javaServerCacheFolder } from '@jsprismarine/bedrock-data/sources';
 import { blockPaletteSnapshotPath } from '@jsprismarine/minecraft/datagen/paths';
 
+import { PARITY_JAVA_RELEASE, PLAYS_DEFAULT_RELEASE, measuresRelease } from './javaRelease.ts';
+
 import { scenarioGoldenPath } from './scripting/record.ts';
 import { SCRIPT_SCENARIOS } from './scripting/scenarios.ts';
 import type { ScriptingFamily } from './scripting/scenarios.ts';
@@ -105,6 +107,42 @@ const committed = (id: string, path: string, holds: string): ReferenceSource => 
     }
 });
 
+/**
+ * A committed file kept per Java release, under `<root>/<release>/`, for the release this run
+ * plays. A release nothing has captured the file for reports its rows as not measured.
+ *
+ * @param capture - The command that writes the file for a release.
+ */
+const releaseFile = (id: string, root: string, file: string, holds: string, capture: string): ReferenceSource => {
+    const source = committed(id, `${root}/${PARITY_JAVA_RELEASE}/${file}`, holds);
+    return PLAYS_DEFAULT_RELEASE
+        ? source
+        : { ...source, howToGet: `nothing has captured it for Java ${PARITY_JAVA_RELEASE} yet; ${capture} writes it` };
+};
+
+/** The `--java` argument the fetch and generate commands take for the release this run plays. */
+const RELEASE_ARGUMENT = PLAYS_DEFAULT_RELEASE ? '' : ` --java ${PARITY_JAVA_RELEASE}`;
+
+/** The command that writes a release's mapping tables and jar dumps. */
+const JAVA_REGENERATE = `\`pnpm --filter @jsprismarine/bedrock-data run java:regenerate --java ${PARITY_JAVA_RELEASE}\``;
+
+/** The command that writes the worldgen oracle's vectors for a release. */
+const WORLDGEN_VECTORS = `\`pnpm --filter @jsprismarine/worldgen run vectors --java ${PARITY_JAVA_RELEASE}\` (#3284)`;
+
+/**
+ * A reference recorded from one Java release, which a run on any other release has nothing to
+ * compare with. Its rows report not measured there, rather than holding one release's server to
+ * another release's recording.
+ */
+const capturedFrom = (release: string, source: ReferenceSource): ReferenceSource =>
+    measuresRelease(release)
+        ? source
+        : {
+              ...source,
+              howToGet: `it is recorded from Java ${release}, and this run plays ${PARITY_JAVA_RELEASE}`,
+              locate: () => undefined
+          };
+
 /** The pins in `sources.json` the reference locators read, or `undefined` without the file. */
 const pinnedSources = ():
     | {
@@ -170,24 +208,30 @@ const firstMatching = (root: string, depth: number, holds: (path: string) => boo
 /** Every reference source the parity comparisons read, with how this checkout gets it. */
 export const REFERENCES = {
     /** The Java 26.3 block registry, keyed by every block in the generated mapping table. */
-    javaBlockRegistry: committed(
+    javaBlockRegistry: releaseFile(
         'java-block-registry',
-        `packages/mapping/src/tables/${javaServerCacheFolder}/blocks.json`,
-        'Java block identifiers and their state mapping'
+        'packages/mapping/src/tables',
+        'blocks.json',
+        'Java block identifiers and their state mapping',
+        JAVA_REGENERATE
     ),
 
     /** The Java 26.3 item registry, keyed by every item in the generated mapping table. */
-    javaItemRegistry: committed(
+    javaItemRegistry: releaseFile(
         'java-item-registry',
-        `packages/mapping/src/tables/${javaServerCacheFolder}/items.json`,
-        'Java item identifiers and their Bedrock mapping'
+        'packages/mapping/src/tables',
+        'items.json',
+        'Java item identifiers and their Bedrock mapping',
+        JAVA_REGENERATE
     ),
 
     /** The Java 26.3 entity registry, keyed by every entity in the generated mapping table. */
-    javaEntityRegistry: committed(
+    javaEntityRegistry: releaseFile(
         'java-entity-registry',
-        `packages/mapping/src/tables/${javaServerCacheFolder}/entities.json`,
-        'Java entity identifiers and their Bedrock mapping'
+        'packages/mapping/src/tables',
+        'entities.json',
+        'Java entity identifiers and their Bedrock mapping',
+        JAVA_REGENERATE
     ),
 
     /** The committed Bedrock Dedicated Server block palette snapshot and its property domains. */
@@ -203,17 +247,21 @@ export const REFERENCES = {
         }
     },
     /** The default Java release's jar dump: per-state hardness, light, friction and related properties. */
-    javaBlockProperties: committed(
+    javaBlockProperties: releaseFile(
         'java-block-properties',
-        `packages/bedrock-data/src/jsp/java/${javaServerCacheFolder}/block_properties.json`,
-        'per-state properties for Java blocks'
+        'packages/bedrock-data/src/jsp/java',
+        'block_properties.json',
+        'per-state properties for Java blocks',
+        JAVA_REGENERATE
     ),
 
     /** The default Java release's attribute supplier dump: entity sizes and attributes. */
-    javaEntityAttributes: committed(
+    javaEntityAttributes: releaseFile(
         'java-entity-attributes',
-        `packages/bedrock-data/src/jsp/java/${javaServerCacheFolder}/entity_attributes.json`,
-        'attribute suppliers for Java entity types'
+        'packages/bedrock-data/src/jsp/java',
+        'entity_attributes.json',
+        'attribute suppliers for Java entity types',
+        JAVA_REGENERATE
     ),
 
     /** The `ItemRegistryPacket` capture: every item identifier a 1.26.51 server advertises. */
@@ -238,10 +286,12 @@ export const REFERENCES = {
     ),
 
     /** The Java 26.3 identifier census: every identifier of a registry no Bedrock table answers. */
-    javaIdentifierCensus: committed(
+    javaIdentifierCensus: releaseFile(
         'java-identifier-census',
-        `packages/mapping/src/tables/${javaServerCacheFolder}/javaIdentifiers.json`,
-        "Java 26.3's identifiers for the registries no Bedrock mapping table answers"
+        'packages/mapping/src/tables',
+        'javaIdentifiers.json',
+        "Java 26.3's identifiers for the registries no Bedrock mapping table answers",
+        JAVA_REGENERATE
     ),
 
     /** Mojang's published Bedrock command metadata, generated into this repository's own table. */
@@ -266,79 +316,103 @@ export const REFERENCES = {
     ),
 
     /** The Java worldgen registries the oracle dumper copied out of the jar. */
-    worldgenRegistries: committed(
+    worldgenRegistries: releaseFile(
         'worldgen-registries',
-        `packages/worldgen/vectors/${javaServerCacheFolder}/surface-registries.json`,
-        "Java's density functions, noises, noise settings and biome climates"
+        'packages/worldgen/vectors',
+        'surface-registries.json',
+        "Java's density functions, noises, noise settings and biome climates",
+        WORLDGEN_VECTORS
     ),
 
     /** Whole overworld columns Java generated for seed 1234, as block runs. */
-    worldgenColumns: committed(
+    worldgenColumns: releaseFile(
         'worldgen-columns',
-        `packages/worldgen/vectors/${javaServerCacheFolder}/chunk.json`,
-        'nine Java overworld columns at seed 1234, aquifers applied'
+        'packages/worldgen/vectors',
+        'chunk.json',
+        'nine Java overworld columns at seed 1234, aquifers applied',
+        WORLDGEN_VECTORS
     ),
 
     /** `final_density` over whole chunks from both of Java's density paths, hashed per section. */
-    worldgenDensityVolumes: committed(
+    worldgenDensityVolumes: releaseFile(
         'worldgen-density-volumes',
-        `packages/worldgen/vectors/${javaServerCacheFolder}/density-volume.json`,
-        "final_density over 14 whole chunks from Java's sampleVolume and sampleValue paths"
+        'packages/worldgen/vectors',
+        'density-volume.json',
+        "final_density over 14 whole chunks from Java's sampleVolume and sampleValue paths",
+        WORLDGEN_VECTORS
     ),
 
     /** Java's climate parameter lists with the biome each sample point resolves to. */
-    worldgenBiomePoints: committed(
+    worldgenBiomePoints: releaseFile(
         'worldgen-biome-points',
-        `packages/worldgen/vectors/${javaServerCacheFolder}/biome-points.json`,
-        "Java's multi-noise biome lookups for the overworld and the end"
+        'packages/worldgen/vectors',
+        'biome-points.json',
+        "Java's multi-noise biome lookups for the overworld and the end",
+        WORLDGEN_VECTORS
     ),
 
     /** The overworld cells whose nearest climate box is tied, with Java's answer after each history. */
-    worldgenClimateTies: committed(
+    worldgenClimateTies: releaseFile(
         'worldgen-climate-ties',
-        `packages/worldgen/vectors/${javaServerCacheFolder}/climate-ties.json`,
-        "Java's multi-noise lookups at exact ties, with and without an earlier lookup"
+        'packages/worldgen/vectors',
+        'climate-ties.json',
+        "Java's multi-noise lookups at exact ties, with and without an earlier lookup",
+        WORLDGEN_VECTORS
     ),
 
     /** The biome Java reads a source chunk's carvers from, beside the jittered biome at its corner. */
-    worldgenCarverBiomes: committed(
+    worldgenCarverBiomes: releaseFile(
         'worldgen-carver-biomes',
-        `packages/worldgen/vectors/${javaServerCacheFolder}/carver-biomes.json`,
-        "Java's carver-selection noise biome for a 48 by 48 window of overworld chunks"
+        'packages/worldgen/vectors',
+        'carver-biomes.json',
+        "Java's carver-selection noise biome for a 48 by 48 window of overworld chunks",
+        WORLDGEN_VECTORS
     ),
 
     /** Java NoiseSpawnFinder's selected Overworld origin positions across representative seeds. */
-    worldgenSpawnPositions: committed(
+    worldgenSpawnPositions: releaseFile(
         'worldgen-spawn-positions',
-        `packages/worldgen/vectors/${javaServerCacheFolder}/spawn.json`,
-        "Java's climate-selected spawn positions and containing chunks"
+        'packages/worldgen/vectors',
+        'spawn.json',
+        "Java's climate-selected spawn positions and containing chunks",
+        WORLDGEN_VECTORS
+    ),
+
+    /** Which structures Java starts in which chunks for one seed, from its own `/locate`. */
+    javaStructureStarts: capturedFrom(
+        javaServerCacheFolder,
+        committed(
+            'java-structure-starts',
+            JAVA_STRUCTURE_STARTS_PATH,
+            "the chunks the pinned Java dedicated server's `/locate structure` reports a start in, and the placement chunks it reports none in"
+        )
+    ),
+
+    /** The blocks Java placed for a set of structure starts, from the chunks its server saved. */
+    javaStructureBlocks: capturedFrom(
+        javaServerCacheFolder,
+        committed(
+            'java-structure-blocks',
+            JAVA_STRUCTURE_BLOCKS_PATH,
+            "the non-terrain blocks inside each captured structure's pieces, read from the region files the pinned Java dedicated server saved"
+        )
     ),
 
     /**
-     * The generation corpus: what this server's chunk generator produced at a named commit.
+     * The generation corpus: what this server's chunk generator produced at a named commit, from the
+     * default release's data.
      *
      * The only reference here the server itself wrote, so it measures change rather than
      * parity with Java. `packages/parity/README.md` under "The generation corpus" says what
      * that row does and does not claim.
      */
-    /** Which structures Java starts in which chunks for one seed, from its own `/locate`. */
-    javaStructureStarts: committed(
-        'java-structure-starts',
-        JAVA_STRUCTURE_STARTS_PATH,
-        "the chunks the pinned Java dedicated server's `/locate structure` reports a start in, and the placement chunks it reports none in"
-    ),
-
-    /** The blocks Java placed for a set of structure starts, from the chunks its server saved. */
-    javaStructureBlocks: committed(
-        'java-structure-blocks',
-        JAVA_STRUCTURE_BLOCKS_PATH,
-        "the non-terrain blocks inside each captured structure's pieces, read from the region files the pinned Java dedicated server saved"
-    ),
-
-    generationCorpus: committed(
-        'generation-corpus',
-        GENERATION_CORPUS_PATH,
-        "digests, whole chunks, a block census and the structure placements of this server's own generator"
+    generationCorpus: capturedFrom(
+        javaServerCacheFolder,
+        committed(
+            'generation-corpus',
+            GENERATION_CORPUS_PATH,
+            "digests, whole chunks, a block census and the structure placements of this server's own generator"
+        )
     ),
 
     /**
@@ -352,18 +426,18 @@ export const REFERENCES = {
         kind: 'fetched',
         holds: "Java's density functions, biomes, features, structures and climate boxes",
         howToGet:
-            'run `pnpm --filter @jsprismarine/bedrock-data run fetch:sources` and ' +
-            '`pnpm --filter @jsprismarine/bedrock-data run datagen:java`',
-        locate: () => findJavaWorldgenSources()?.datapack
+            `run \`pnpm --filter @jsprismarine/bedrock-data run fetch:sources${RELEASE_ARGUMENT}\` and ` +
+            `\`pnpm --filter @jsprismarine/bedrock-data run datagen:java${RELEASE_ARGUMENT}\``,
+        locate: () => findJavaWorldgenSources(PARITY_JAVA_RELEASE)?.datapack
     },
 
-    /** The pinned Java server jar, which carries the vanilla datapack. */
+    /** The server jar of the release this run plays, which carries the vanilla datapack. */
     javaServerJar: {
         id: 'java-server-jar',
         kind: 'fetched',
         holds: "Java's loot tables and recipe files",
-        howToGet: 'run `pnpm --filter @jsprismarine/bedrock-data run fetch:sources`',
-        locate: () => cachedJavaServerJar(pinnedJavaVersion())
+        howToGet: `run \`pnpm --filter @jsprismarine/bedrock-data run fetch:sources${RELEASE_ARGUMENT}\``,
+        locate: () => cachedJavaServerJar(PARITY_JAVA_RELEASE)
     },
 
     /** The server jar of the Java preview `sources.json` pins, which a Java bring-up fetches. */

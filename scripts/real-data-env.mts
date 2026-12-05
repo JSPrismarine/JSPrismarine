@@ -12,6 +12,9 @@ import { fileURLToPath } from 'node:url';
  * `packages/bedrock-data/sources.json`, checks the path exists, and refuses to emit anything
  * when one does not.
  *
+ * The Java paths name the default release, or the release `JSP_JAVA_RELEASE` picks, which is how
+ * the parity suite's run on the Java preview gets the preview's data.
+ *
  * Run it after `fetch:sources`, `datagen:java` and `dump:java` have filled the cache. Printing
  * the assignments is the local form; `--github-env` appends them to `$GITHUB_ENV` so the rest
  * of a workflow job inherits them.
@@ -31,7 +34,7 @@ interface Sources {
     bds: { defaultProtocolVersion: number };
     bedrockSamples: { tag: string };
     /** Pinned per Java Edition release; the cache segment is the release id. */
-    javaServer: { defaultVersion: string };
+    javaServer: { defaultVersion: string; versions: Record<string, unknown> };
     geyserMappings: { commit: string };
 }
 
@@ -53,12 +56,27 @@ const readSources = (): Sources => {
 
 const sources = readSources();
 
+/**
+ * The Java release whose data the Java paths name: the one `JSP_JAVA_RELEASE` picks, as the
+ * parity suite's run on the preview does, or the default release.
+ */
+const javaRelease = ((): string => {
+    const named = process.env['JSP_JAVA_RELEASE']?.trim() ?? '';
+    if (named === '') return sources.javaServer.defaultVersion;
+    if (!(named in sources.javaServer.versions)) {
+        throw new Error(`JSP_JAVA_RELEASE names ${named}, which packages/bedrock-data/sources.json does not pin`);
+    }
+    return named;
+})();
+const JAVA_RELEASE_ARGUMENT = javaRelease === sources.javaServer.defaultVersion ? '' : ` --java ${javaRelease}`;
+
 /** The cache directory holding the default protocol version's unpacked server. */
 const bdsUnpacked = path.join(cacheRoot, 'bds', `v${sources.bds.defaultProtocolVersion}`, 'unpacked');
 
 const FETCH = 'pnpm --filter @jsprismarine/bedrock-data run fetch:sources';
-const DATAGEN = 'pnpm --filter @jsprismarine/bedrock-data run datagen:java';
-const DUMP = 'pnpm --filter @jsprismarine/bedrock-data run dump:java';
+const FETCH_JAVA = `${FETCH}${JAVA_RELEASE_ARGUMENT}`;
+const DATAGEN = `pnpm --filter @jsprismarine/bedrock-data run datagen:java${JAVA_RELEASE_ARGUMENT}`;
+const DUMP = `pnpm --filter @jsprismarine/bedrock-data run dump:java${JAVA_RELEASE_ARGUMENT}`;
 
 /**
  * The paths the suites read.
@@ -81,8 +99,8 @@ const paths: RequiredPath[] = [
     },
     {
         name: 'JSP_JAVA_JAR_PATH',
-        value: path.join(cacheRoot, 'java-server', sources.javaServer.defaultVersion, 'server.jar'),
-        filledBy: FETCH
+        value: path.join(cacheRoot, 'java-server', javaRelease, 'server.jar'),
+        filledBy: FETCH_JAVA
     },
     {
         name: 'JSP_BEDROCK_SAMPLES_PATH',
@@ -96,12 +114,12 @@ const paths: RequiredPath[] = [
     },
     {
         name: 'JSP_VANILLA_DATAPACK',
-        value: path.join(cacheRoot, 'vanilla-datapack', sources.javaServer.defaultVersion),
+        value: path.join(cacheRoot, 'vanilla-datapack', javaRelease),
         filledBy: DATAGEN
     },
     {
         name: 'JSP_JAVA_REPORTS',
-        value: path.join(cacheRoot, 'java-reports', sources.javaServer.defaultVersion, 'generated'),
+        value: path.join(cacheRoot, 'java-reports', javaRelease, 'generated'),
         filledBy: DATAGEN
     },
     {
@@ -111,10 +129,10 @@ const paths: RequiredPath[] = [
         value: path.join(
             cacheRoot,
             'java',
-            sources.javaServer.defaultVersion,
+            javaRelease,
             'extracted/META-INF/versions',
-            sources.javaServer.defaultVersion,
-            `server-${sources.javaServer.defaultVersion}.jar`
+            javaRelease,
+            `server-${javaRelease}.jar`
         ),
         filledBy: DUMP
     }

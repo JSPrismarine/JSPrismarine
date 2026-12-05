@@ -29,6 +29,8 @@ import { NO_COOLDOWN_TIME, pushItemsTick } from '@jsprismarine/prismarine/world/
 import type { HopperClock } from '@jsprismarine/prismarine/world/hopper';
 import { HopperPass } from '@jsprismarine/prismarine/world/hopperWorld';
 
+import { PARITY_PACK_REQUEST, playingParityRelease } from '../javaRelease.ts';
+
 const AIR: ContentBlock = { identifier: 'minecraft:air', states: {} };
 const DIMENSION = 'minecraft:overworld';
 
@@ -89,7 +91,7 @@ interface CircuitState {
 export class ServerCircuit {
     private readonly content: ServerContent;
     private readonly world: ServerWorldAdapter;
-    private readonly entityWorld = new TestEntityWorld();
+    private readonly entityWorld = playingParityRelease(new TestEntityWorld());
     private readonly runtime: EntityRuntime;
     private state!: CircuitState;
 
@@ -166,7 +168,7 @@ export class ServerCircuit {
             },
             ...entityContentGroups(runtime)
         };
-        content = buildServerContent({ world: singleDimension(adapter) });
+        content = buildServerContent({ world: singleDimension(adapter), packs: PARITY_PACK_REQUEST });
         this.content = content;
         this.world = adapter;
         this.reset();

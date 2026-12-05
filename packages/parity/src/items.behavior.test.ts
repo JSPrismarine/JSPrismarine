@@ -52,6 +52,7 @@ import { instrumentSoundOf } from '@jsprismarine/prismarine/item/instruments';
 import { BlockRuntimeIds } from '@jsprismarine/prismarine/block/state/BlockRuntimeIds';
 import { expect, it } from 'vitest';
 
+import { dimensionPlayingParityRelease, playingParityRelease } from './javaRelease.ts';
 import type { BehaviorAspect, BehaviorScenario } from './behaviorScenarios.ts';
 import { measureScenarios, reportCoverage, scenarioGroup } from './behaviorScenarios.ts';
 import { FAMILIES } from './families.ts';
@@ -1184,7 +1185,7 @@ const scenarios: readonly BehaviorScenario<ItemSubject>[] = [
             };
             const resisted = typeof types === 'string' ? causes[types] : undefined;
             if (resisted === undefined) return `no server damage is mapped for Java's ${String(types)}`;
-            const runtime = (droppedStackRuntime ??= entityFixture(new TestEntityWorld(), {
+            const runtime = (droppedStackRuntime ??= entityFixture(playingParityRelease(new TestEntityWorld()), {
                 itemDefinitions: vanillaItemDefinitions()
             }).runtime);
             const stack = runtime.droppedItems.spawn(
@@ -1358,7 +1359,7 @@ const scenarios: readonly BehaviorScenario<ItemSubject>[] = [
             const placed = javaBlockStateToBedrock(subject.javaId, {});
             if (placed.kind !== 'mapped' && placed.kind !== 'loss') return `${subject.javaId} maps to no Bedrock block`;
             const block = placed.bedrock.name;
-            const world = createVoxelWorld().overworld;
+            const world = dimensionPlayingParityRelease(createVoxelWorld().overworld);
             const at = { x: 0, y: 1, z: 0 };
             world.set(at, block);
             const stick = new Item({ name: 'minecraft:stick', count: 3 });

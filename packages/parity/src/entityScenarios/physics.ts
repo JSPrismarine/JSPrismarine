@@ -7,6 +7,7 @@ import { collisionBox, statRuling } from '@jsprismarine/entities';
 import { Navigator, navigationProfile } from '@jsprismarine/entity-goals';
 import { dragonPhaseState } from '@jsprismarine/entity-goals/goals/dragonPhases';
 
+import { dimensionPlayingParityRelease } from '../javaRelease.ts';
 import type { BehaviorScenario } from '../behaviorScenarios.ts';
 import { loadJavaEntityAttributes } from '../goldens.ts';
 import { isRecord } from '../isRecord.ts';
@@ -472,7 +473,7 @@ export const physicsScenarios: readonly BehaviorScenario<EntitySubject>[] = [
         },
         run: (subject) => {
             const world = createVoxelWorld();
-            const dimension = world.overworld;
+            const dimension = dimensionPlayingParityRelease(world.overworld);
             const piston = { x: 0, y: 5, z: 0 };
             dimension.set({ x: 1, y: 5, z: 0 }, 'minecraft:stone');
             const id = dimension.addEntity(subject.bedrock, { x: 2, y: 5, z: 0 });

@@ -2,7 +2,6 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 
-import { javaServerCacheFolder } from '@jsprismarine/bedrock-data/sources';
 import type { EntityPosition } from '@jsprismarine/entities';
 import { normalizedItemIdentifier } from '@jsprismarine/entities/components/shared';
 import { canUsePortal } from '@jsprismarine/prismarine/entity/portalUse';
@@ -10,6 +9,7 @@ import { EntityRuntime } from '@jsprismarine/prismarine/entity/data/EntityRuntim
 import { FLOOR_Y, TestEntityWorld } from '@jsprismarine/prismarine/entity/data/testing';
 import { GameEventListenerRegistry } from '@jsprismarine/prismarine/world/GameEventListenerRegistry';
 
+import { PARITY_JAVA_RELEASE, playingParityRelease } from '../javaRelease.ts';
 import type { BehaviorScenario } from '../behaviorScenarios.ts';
 import { isRecord } from '../isRecord.ts';
 import { javaOperations } from '../javaClassFile.ts';
@@ -104,7 +104,7 @@ const nutritionOf = (javaItem: string): number | undefined => {
         const manifest = createRequire(import.meta.url).resolve('@jsprismarine/items/package.json');
         // Parsed JSON boundary: the item table the items package generates from Java's data.
         const table: unknown = JSON.parse(
-            readFileSync(join(dirname(manifest), 'src', 'tables', javaServerCacheFolder, 'itemTypes.json'), 'utf-8')
+            readFileSync(join(dirname(manifest), 'src', 'tables', PARITY_JAVA_RELEASE, 'itemTypes.json'), 'utf-8')
         );
         const items = field(table, 'items');
         const found = new Map<string, number>();
@@ -189,7 +189,7 @@ let listening: ListeningStage | undefined;
 /** A runtime over the shared content whose vibration listeners register with a real game-event registry. */
 const listeningStage = (): ListeningStage => {
     if (listening !== undefined) return listening;
-    const world = new TestEntityWorld();
+    const world = playingParityRelease(new TestEntityWorld());
     const events = new GameEventListenerRegistry({ getLoadedChunk: () => ({}) });
     const runtime = new EntityRuntime({
         content: serverContent,

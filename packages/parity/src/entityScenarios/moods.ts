@@ -2,10 +2,10 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { javaServerCacheFolder } from '@jsprismarine/bedrock-data/sources';
 import type { EntityPosition } from '@jsprismarine/entities';
 import { peekAmount } from '@jsprismarine/entities/components/peek';
 
+import { PARITY_JAVA_RELEASE } from '../javaRelease.ts';
 import type { BehaviorScenario } from '../behaviorScenarios.ts';
 import { isRecord } from '../isRecord.ts';
 import { serverContent, varyingRealStack } from '../serverStack.ts';
@@ -54,7 +54,7 @@ const javaTargetGoals = (javaId: string): readonly JavaTargetGoal[] | undefined 
             'src',
             'jsp',
             'java',
-            javaServerCacheFolder,
+            PARITY_JAVA_RELEASE,
             'entity_goals.json'
         );
         // Parsed JSON boundary: the goal capture `packages/bedrock-data/utils/java-goals` writes.

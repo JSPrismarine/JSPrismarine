@@ -13,6 +13,7 @@ import type { ContentEntity, ContentPosition } from '@jsprismarine/prismarine/co
 import { EntityRuntime } from '@jsprismarine/prismarine/entity/data/EntityRuntime';
 import { FLOOR_Y, TestEntityWorld } from '@jsprismarine/prismarine/entity/data/testing';
 
+import { playingParityRelease } from '../javaRelease.ts';
 import type { BehaviorScenario } from '../behaviorScenarios.ts';
 import type { JavaEntityState } from '../javaEntityClasses.ts';
 import { LegacyRandomSource } from '@jsprismarine/worldgen/random/LegacyRandomSource';
@@ -92,10 +93,12 @@ interface Bench {
  */
 const bench = (dayTime?: number, biome?: string): Bench => {
     // TNT explodes by default, which a primed TNT minecart's interaction checks.
-    const world = new TestEntityWorld({
-        gameRules: { tntExplodes: true },
-        ...(dayTime === undefined ? {} : { dayTime })
-    });
+    const world = playingParityRelease(
+        new TestEntityWorld({
+            gameRules: { tntExplodes: true },
+            ...(dayTime === undefined ? {} : { dayTime })
+        })
+    );
     const tags = biome === undefined ? undefined : (bedrockBiomeTags().get(biome) ?? []);
     const player = (position: ContentPosition): ContentEntity => ({
         id: PLAYER,

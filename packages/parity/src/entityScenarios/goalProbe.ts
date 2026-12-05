@@ -7,6 +7,8 @@ import { EntityRuntime } from '@jsprismarine/prismarine/entity/data/EntityRuntim
 import { FLOOR_Y, TestEntityWorld } from '@jsprismarine/prismarine/entity/data/testing';
 import type { EntityPosition } from '@jsprismarine/entities';
 
+import { PARITY_PACK_REQUEST, playingParityRelease } from '../javaRelease.ts';
+
 /**
  * A private server stack for the mob goal scenarios: the fetched content, a live entity runtime
  * and a flat stone test world, wired the way `buildServerContent` wires the server's own.
@@ -52,7 +54,7 @@ let built: GoalStack | undefined;
 
 const goalStack = (): GoalStack => {
     if (built !== undefined) return built;
-    const world = new TestEntityWorld({ random, skyLight: true });
+    const world = playingParityRelease(new TestEntityWorld({ random, skyLight: true }));
     const reports: string[] = [];
     let content: ServerContent | undefined;
     const runtime = new EntityRuntime({
@@ -65,7 +67,8 @@ const goalStack = (): GoalStack => {
         report: (message) => reports.push(message)
     });
     content = buildServerContent({
-        world: singleDimension({ ...world.world, ticks: world.ticks, ...entityContentGroups(runtime) })
+        world: singleDimension({ ...world.world, ticks: world.ticks, ...entityContentGroups(runtime) }),
+        packs: PARITY_PACK_REQUEST
     });
     built = { content, runtime, world, reports };
     return built;

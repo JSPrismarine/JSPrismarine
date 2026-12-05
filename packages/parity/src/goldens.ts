@@ -4,7 +4,6 @@ import { dirname, join } from 'node:path';
 
 import BinaryStream from '@jsprismarine/binaryutils';
 import type { PortalVectorFile } from '@jsprismarine/block-behaviors/rules/portalVectors';
-import { javaServerCacheFolder } from '@jsprismarine/bedrock-data/sources';
 import { blockPaletteSnapshotPath } from '@jsprismarine/minecraft/datagen/paths';
 import type { ClimateEntry } from '@jsprismarine/worldgen';
 import { ByteOrder, NBTReader, NBTTagCompound } from '@jsprismarine/nbt';
@@ -12,6 +11,7 @@ import { readCraftingData } from '@jsprismarine/protocol/bedrock/packet/Crafting
 import type { CraftingData } from '@jsprismarine/protocol/bedrock/packet/CraftingDataPacket';
 import NetworkBinaryStream from '@jsprismarine/protocol/NetworkBinaryStream';
 
+import { PARITY_JAVA_RELEASE } from './javaRelease.ts';
 import type { GenerationCorpusGolden } from './generation/golden.ts';
 import { GENERATION_CORPUS_FORMAT } from './generation/golden.ts';
 import { isRecord } from './isRecord.ts';
@@ -269,7 +269,7 @@ const blockBehaviorsRoot = packageRoot('@jsprismarine/block-behaviors');
  */
 export const loadJavaPortalCreationVectors = (): PortalVectorFile =>
     // Parsed JSON boundary; PortalVectorFile is the dumper's documented shape.
-    readJson(join(blockBehaviorsRoot, 'vectors', javaServerCacheFolder, 'portal-creation.json')) as PortalVectorFile;
+    readJson(join(blockBehaviorsRoot, 'vectors', PARITY_JAVA_RELEASE, 'portal-creation.json')) as PortalVectorFile;
 
 /** The Java-sourced properties of one block, as the 26.3 jar dumper wrote them. */
 export interface JavaBlockPropertyRow {
@@ -284,7 +284,7 @@ export interface JavaBlockPropertyRow {
 /** Reads the default Java release's block property dump. */
 export const loadJavaBlockProperties = (): Record<string, JavaBlockPropertyRow> =>
     // Parsed JSON boundary; JavaBlockPropertyRow is the dumper's documented shape.
-    readJson(join(bedrockDataRoot, 'src/jsp/java', javaServerCacheFolder, 'block_properties.json')) as Record<
+    readJson(join(bedrockDataRoot, 'src/jsp/java', PARITY_JAVA_RELEASE, 'block_properties.json')) as Record<
         string,
         JavaBlockPropertyRow
     >;
@@ -302,7 +302,7 @@ export interface JavaEntityAttributeRow {
 /** Reads the default Java release's attribute supplier dump. */
 export const loadJavaEntityAttributes = (): Record<string, JavaEntityAttributeRow> =>
     // Parsed JSON boundary; JavaEntityAttributeRow is the dumper's documented shape.
-    readJson(join(bedrockDataRoot, 'src/jsp/java', javaServerCacheFolder, 'entity_attributes.json')) as Record<
+    readJson(join(bedrockDataRoot, 'src/jsp/java', PARITY_JAVA_RELEASE, 'entity_attributes.json')) as Record<
         string,
         JavaEntityAttributeRow
     >;
@@ -352,12 +352,12 @@ export interface JavaDensityVolumeVectors {
 /** Reads the whole-chunk `final_density` hashes the worldgen oracle dumped for seed 1234. */
 export const loadJavaDensityVolumes = (): JavaDensityVolumeVectors =>
     // Parsed JSON boundary; JavaDensityVolumeVectors is the dumper's documented shape.
-    readJson(join(worldgenRoot, 'vectors', javaServerCacheFolder, 'density-volume.json')) as JavaDensityVolumeVectors;
+    readJson(join(worldgenRoot, 'vectors', PARITY_JAVA_RELEASE, 'density-volume.json')) as JavaDensityVolumeVectors;
 
 /** Reads the nine Java overworld columns the worldgen oracle dumped for seed 1234. */
 export const loadJavaColumns = (): JavaColumnVectors =>
     // Parsed JSON boundary; JavaColumnVectors is the dumper's documented shape.
-    readJson(join(worldgenRoot, 'vectors', javaServerCacheFolder, 'chunk.json')) as JavaColumnVectors;
+    readJson(join(worldgenRoot, 'vectors', PARITY_JAVA_RELEASE, 'chunk.json')) as JavaColumnVectors;
 
 /** One selected Java spawn block and its containing origin chunk. */
 export interface JavaSpawnPosition {
@@ -375,7 +375,7 @@ export interface JavaSpawnVectors {
 /** Reads the pinned Java server's noise spawn positions. */
 export const loadJavaSpawnPositions = (): JavaSpawnVectors =>
     // Parsed JSON boundary; JavaSpawnVectors is the dumper's documented shape.
-    readJson(join(worldgenRoot, 'vectors', javaServerCacheFolder, 'spawn.json')) as JavaSpawnVectors;
+    readJson(join(worldgenRoot, 'vectors', PARITY_JAVA_RELEASE, 'spawn.json')) as JavaSpawnVectors;
 
 /** The worldgen registry documents the oracle copied out of the jar, each one a JSON string. */
 export interface JavaWorldgenRegistries {
@@ -390,7 +390,7 @@ export interface JavaWorldgenRegistries {
 /** Reads Java's density function, noise, noise settings and biome climate registries. */
 export const loadJavaWorldgenRegistries = (): JavaWorldgenRegistries =>
     // Parsed JSON boundary; the dumper writes each registry as a map of documents.
-    readJson(join(worldgenRoot, 'vectors', javaServerCacheFolder, 'surface-registries.json')) as JavaWorldgenRegistries;
+    readJson(join(worldgenRoot, 'vectors', PARITY_JAVA_RELEASE, 'surface-registries.json')) as JavaWorldgenRegistries;
 
 /** Java's climate parameter lists with the biome each sampled target resolves to. */
 export interface JavaBiomePointVectors {
@@ -412,7 +412,7 @@ export interface JavaBiomePointVectors {
 /** Reads Java's multi-noise biome lookups, the oracle's own answers for sampled climates. */
 export const loadJavaBiomePoints = (): JavaBiomePointVectors =>
     // Parsed JSON boundary; the dumper writes one entry per climate parameter list.
-    readJson(join(worldgenRoot, 'vectors', javaServerCacheFolder, 'biome-points.json')) as JavaBiomePointVectors;
+    readJson(join(worldgenRoot, 'vectors', PARITY_JAVA_RELEASE, 'biome-points.json')) as JavaBiomePointVectors;
 
 /** Overworld cells where two climate boxes tie, and what Java answers with and without history. */
 export interface JavaClimateTieVectors {
@@ -433,7 +433,7 @@ export interface JavaClimateTieVectors {
 /** Reads the tie cells the oracle dumped from Java's search tree. */
 export const loadJavaClimateTies = (): JavaClimateTieVectors =>
     // Parsed JSON boundary; the dumper writes this file.
-    readJson(join(worldgenRoot, 'vectors', javaServerCacheFolder, 'climate-ties.json')) as JavaClimateTieVectors;
+    readJson(join(worldgenRoot, 'vectors', PARITY_JAVA_RELEASE, 'climate-ties.json')) as JavaClimateTieVectors;
 
 /** The biome Java reads a chunk's carvers from, and the jittered biome at the same corner. */
 export interface JavaCarverBiomeVectors {
@@ -451,7 +451,7 @@ export interface JavaCarverBiomeVectors {
 /** Reads the carver-selection biomes the oracle dumped for a window of overworld chunks. */
 export const loadJavaCarverBiomes = (): JavaCarverBiomeVectors =>
     // Parsed JSON boundary; the dumper writes this file.
-    readJson(join(worldgenRoot, 'vectors', javaServerCacheFolder, 'carver-biomes.json')) as JavaCarverBiomeVectors;
+    readJson(join(worldgenRoot, 'vectors', PARITY_JAVA_RELEASE, 'carver-biomes.json')) as JavaCarverBiomeVectors;
 
 /**
  * Unpacks one climate parameter point out of the biome vector file.

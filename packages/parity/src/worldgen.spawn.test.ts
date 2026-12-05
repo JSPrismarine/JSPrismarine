@@ -11,11 +11,12 @@ import { describeFamily } from './measure.ts';
 import { reportParityProgress } from './progress.ts';
 import { REFERENCES } from './references.ts';
 
-/** The seeds include deep-ocean origins as well as a seed whose Java result remains at origin. */
-const vectors = loadJavaSpawnPositions();
-const environment = openGeneration();
-
 describeFamily(FAMILIES.worldgenSpawn, [REFERENCES.javaWorldgenData, REFERENCES.worldgenSpawnPositions], () => {
+    // Read inside the family, which runs only when both are present: a release with no spawn
+    // vectors reports the row not measured rather than failing to load the file.
+    /** The seeds include deep-ocean origins as well as a seed whose Java result remains at origin. */
+    const vectors = loadJavaSpawnPositions();
+    const environment = openGeneration();
     const generator = new DataDrivenGenerator({
         registries: environment!.registries,
         structures: false,

@@ -36,6 +36,7 @@ import {
 } from '@jsprismarine/prismarine/world/generators/datadriven/javaWorldgenSources';
 import { loadJavaWorldgenRegistries } from '@jsprismarine/prismarine/world/generators/datadriven/javaWorldgenData';
 
+import { PARITY_JAVA_RELEASE } from '../javaRelease.ts';
 import type { ChunkDigest, StructurePlacement, WholeChunkSample } from './golden.ts';
 import type { CorpusChunk } from './plan.ts';
 import { CORPUS_CHUNKS, STRUCTURE_SCAN_RADIUS, STRUCTURE_SCAN_SEEDS } from './plan.ts';
@@ -58,17 +59,20 @@ export interface GenerationEnvironment {
 }
 
 /**
- * Loads Java's world generation data, or reports that this checkout does not have it.
+ * Loads the world generation data of the Java release this run plays, or reports that this checkout does not have it.
  *
  * @returns The registries and templates, or undefined when the fetched datapack or the data
  *   generator reports are missing, which is what makes the corpus rows read "not measured".
  */
 export const openGeneration = (): GenerationEnvironment | undefined => {
-    const sources = findJavaWorldgenSources();
+    const sources = findJavaWorldgenSources(PARITY_JAVA_RELEASE);
     if (sources === undefined) return undefined;
 
     const registries = loadJavaWorldgenRegistries(sources);
-    return { registries, templates: findJavaTemplateSource(cacheRoot(), registries.processorLists) };
+    return {
+        registries,
+        templates: findJavaTemplateSource(cacheRoot(), registries.processorLists, PARITY_JAVA_RELEASE)
+    };
 };
 
 const sha = (parts: Iterable<string>): string => {

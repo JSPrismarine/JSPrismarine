@@ -3,6 +3,7 @@ import { EntityRuntime } from '@jsprismarine/prismarine/entity/data/EntityRuntim
 import { orbViewOf } from '@jsprismarine/prismarine/entity/data/experienceOrbs';
 import { rocketState } from '@jsprismarine/prismarine/entity/data/fireworkRockets';
 import { FLOOR_Y, TestEntityWorld } from '@jsprismarine/prismarine/entity/data/testing';
+import { playingParityRelease } from '../javaRelease.ts';
 import { inSandbox } from './sandbox.ts';
 
 import type { BehaviorScenario } from '../behaviorScenarios.ts';
@@ -42,7 +43,7 @@ let clock = 0;
 
 const hitStage = (): HitStage => {
     if (built !== undefined) return built;
-    const world = new TestEntityWorld({ random: draws, skyLight: true });
+    const world = playingParityRelease(new TestEntityWorld({ random: draws, skyLight: true }));
     const runtime = new EntityRuntime({
         content: serverContent,
         world: world.world,
