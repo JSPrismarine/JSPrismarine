@@ -379,15 +379,22 @@ From what the other platforms provide owners beyond their plugins:
   addon API as a stable surface. Owners benefit most when the JSP members that fill the gaps above
   are stable, not beta, so an addon written today runs on the next release.
 
-## Decisions this note leaves open
+## Decisions
+
+Decided on 2026-12-05:
+
+- A web map and pregeneration past the spawn area are addons, not server features. They need the
+  sandbox to offer what it does not yet: an inbound HTTP listener for the map, chunk and block
+  reads for its tiles, and a way to ask for chunks to generate with progress for pregeneration.
+- The profiler belongs in the developer tools, beside the script debugger, rather than in an addon.
+
+Still open:
 
 - Whether the service registry is synchronous across pack contexts in one QuickJS runtime, or an
   asynchronous request and reply over script events with a typed wrapper. The synchronous form is
   what Vault offers and what economy callers expect inside a before-event.
 - Whether storage is a key-value API backed by LevelDB, which the server already embeds, or SQLite
   per addon. Either stays inside the sandbox.
-- Whether some owner tools (web map, pregeneration, profiler) belong in the server rather than in
-  addons.
 
 ## Reproduce
 
