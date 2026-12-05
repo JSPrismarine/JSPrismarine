@@ -70,6 +70,11 @@ export interface Engine {
  */
 export const createEngine = (world: WorldAccess, options: EngineOptions = {}): Engine => {
     const randomTickHandlers = options.randomTickHandlers ?? {};
+    // One dispatch for the engine's life, rather than a new one for each chunk every tick.
+    const dispatchRandomTick = (at: BlockPosition, block: BlockRef): void => {
+        const handler = randomTickHandlers[block.name];
+        if (handler !== undefined) handler(at, block);
+    };
 
     const reportRedstoneUpdate = (at: BlockPosition): void => {
         if (options.onRedstoneUpdate === undefined) return;
@@ -100,16 +105,7 @@ export const createEngine = (world: WorldAccess, options: EngineOptions = {}): E
         setBlockAndUpdate,
         updateAround,
         runRandomTicks(positions, sections, tickSpeed = DEFAULT_RANDOM_TICK_SPEED) {
-            return runRandomTicks(
-                world,
-                positions,
-                sections,
-                (at, block) => {
-                    const handler = randomTickHandlers[block.name];
-                    if (handler !== undefined) handler(at, block);
-                },
-                tickSpeed
-            );
+            return runRandomTicks(world, positions, sections, dispatchRandomTick, tickSpeed);
         }
     };
 };

@@ -52,6 +52,10 @@ export const createEngineWorld = (world: World): WorldSystemsAccess & ExplosionW
     // `sectionRandomTickIds`: a tick asks for one per section of every simulated chunk, and a
     // closure each was most of what random ticks allocated.
     let tickStorage: ReadonlyBlockStorage | undefined;
+    // The storage's palette, read once a section: a draw reads it again only for a slot past its
+    // end, which a write earlier in the tick appended. A write that copies the palette keeps every
+    // slot it had, so the copy read here still names them.
+    let tickPalette: readonly number[] = [];
     let tickFlags: Uint8Array = new Uint8Array(0);
     let ticks: (runtimeId: number) => boolean = () => false;
     // What each palette slot of a storage answered: 0 not asked yet, 1 no, 2 yes. A storage only
@@ -69,14 +73,17 @@ export const createEngineWorld = (world: World): WorldSystemsAccess & ExplosionW
         const storage = tickStorage;
         if (storage === undefined) return undefined;
         const slot = storage.getPaletteIndexAt(x & 15, y & 15, z & 15);
-        const runtimeId = storage.getPalette()[slot]!;
         const known = slot < tickFlags.length ? tickFlags[slot]! : 0;
-        if (known !== 0) return known === 2 ? runtimeId : undefined;
+        // Most draws land on a block that takes no tick, which costs the slot read and this byte.
+        if (known === 1) return undefined;
+        if (slot >= tickPalette.length) tickPalette = storage.getPalette();
+        const runtimeId = tickPalette[slot]!;
+        if (known === 2) return runtimeId;
 
         const ticking = ticks(runtimeId);
         if (slot >= tickFlags.length) {
             // A write earlier in this tick can append to the palette.
-            const grown = new Uint8Array(storage.getPalette().length);
+            const grown = new Uint8Array(tickPalette.length);
             grown.set(tickFlags);
             tickFlags = grown;
             flagsByStorage.set(storage, grown);
@@ -139,8 +146,10 @@ export const createEngineWorld = (world: World): WorldSystemsAccess & ExplosionW
             }
             tickStorage = section.getBlockStorage(0);
             if (tickStorage === undefined) {
+                tickPalette = [];
                 tickFlags = new Uint8Array(0);
             } else {
+                tickPalette = tickStorage.getPalette();
                 let flags = flagsByStorage.get(tickStorage);
                 if (flags === undefined) {
                     flags = new Uint8Array(tickStorage.getPalette().length);
