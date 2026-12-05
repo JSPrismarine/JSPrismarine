@@ -135,13 +135,13 @@ needs no `/perms` at all and give them the commands directly.
 other repositories publish, and the resource packs, `.mcaddon` archives and worlds people share. It runs on the console only, typed on the terminal or sent through the
 remote console, so nobody adds code to a server from inside the game.
 
-| Subcommand                                         | What it does                                                         |
-| -------------------------------------------------- | -------------------------------------------------------------------- |
-| `addon list`                                       | Lists each addon, its version, where it came from and its packs.     |
-| `addon install <addon> [as <name>]`                | Installs the newest version the addon allows and loads it.           |
-| `addon update [name]`                              | Moves each addon, or the one named, to the newest version in range. |
-| `addon remove <name>`                              | Removes the addon and unloads it.                                    |
-| `addon sync`                                       | Installs and removes addons until the folder matches the two files. |
+| Subcommand                          | What it does                                                                               |
+| ----------------------------------- | ------------------------------------------------------------------------------------------ |
+| `addon list`                        | Lists each addon, its version, where it came from, its packs and the addons that need it.  |
+| `addon install <addon> [as <name>]` | Installs the newest version the addon allows, and the addons it needs, and loads them.     |
+| `addon update [name]`               | Moves each addon, or the one named, to the newest version in range.                        |
+| `addon remove <name>`               | Removes the addon, and the dependencies nothing else needs, unless another addon needs it. |
+| `addon sync`                        | Installs and removes addons until the folder matches the two files.                        |
 
 `<addon>` takes one of these forms:
 

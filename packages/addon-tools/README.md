@@ -29,8 +29,10 @@ plus the pack's `scripts/` and any other pack files.
   ```
 
   `minServer` is the oldest JSPrismarine version the addon runs on. Beside those three keys the
-  file takes only the listing keys below, so a version written here by mistake fails the build
-  instead of disagreeing with the manifest.
+  file takes only the listing keys below and <!-- fact:addons.installKeys -->`dependencies`<!-- /fact -->,
+  so a version written here by mistake fails the build instead of disagreeing with the manifest.
+  `dependencies` maps the install id of each addon this one needs to a range, such as
+  `{ "standard-placeholders": "^1.0.0" }`, and a server installs them with it.
 
 The pack holds every file in the folder except those whose names start with a dot and those under
 <!-- fact:addons.mediaDirectory -->`media/`<!-- /fact -->. A symbolic link fails the build.

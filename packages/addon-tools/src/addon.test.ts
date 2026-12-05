@@ -75,6 +75,19 @@ describe('readAddon', () => {
         expect([...readZip(packAddon(read).bytes).keys()]).not.toContain('media/wave.png');
     });
 
+    it('reads the addons it depends on, by install id and range', async () => {
+        const { addon } = await copyHello();
+        await editJson(path.join(addon, 'addon.json'), (value) => ({
+            ...value,
+            dependencies: { 'standard-placeholders': '^1.0.0', 'owner/repo/warps': '~2.1.0' }
+        }));
+
+        expect((await readAddon(addon)).dependencies).toEqual({
+            'standard-placeholders': '^1.0.0',
+            'owner/repo/warps': '~2.1.0'
+        });
+    });
+
     it('leaves out files and folders whose names start with a dot', async () => {
         const { addon } = await copyHello();
         await writeFile(path.join(addon, '.DS_Store'), '');
@@ -184,6 +197,23 @@ describe('readAddon', () => {
         [
             'names a replacement that is not an install id',
             (addon) => editJson(path.join(addon, 'addon.json'), (value) => ({ ...value, replacedBy: 'Greetings' })),
+            AddonToolsErrors.InvalidAddonJson
+        ],
+        [
+            'lists dependencies that are not an object',
+            (addon) => editJson(path.join(addon, 'addon.json'), (value) => ({ ...value, dependencies: ['warps'] })),
+            AddonToolsErrors.InvalidAddonJson
+        ],
+        [
+            'depends on something that is not an install id',
+            (addon) =>
+                editJson(path.join(addon, 'addon.json'), (value) => ({ ...value, dependencies: { Warps: '^1.0.0' } })),
+            AddonToolsErrors.InvalidAddonJson
+        ],
+        [
+            'depends on an addon with something that is not a range',
+            (addon) =>
+                editJson(path.join(addon, 'addon.json'), (value) => ({ ...value, dependencies: { warps: '>=1.0.0' } })),
             AddonToolsErrors.InvalidAddonJson
         ],
         [

@@ -145,6 +145,47 @@ Use `as` to install two addons of the same name from different repositories side
 name a pack whose URL or file name gives no addon name. A pack file such as `warps-1.0.0.mcpack`
 installs as `warps` without it. The other subcommands take the local name.
 
+### Dependencies
+
+An addon can need other addons, which its author lists in its `addon.json`
+([Writing an addon](writing-addons.md#depend-on-other-addons)). `addon install` installs them with
+it and says which addon needs each one. For a scoreboard addon whose `addon.json` lists
+`standard-placeholders`:
+
+```text
+addon install someone/their-addons/scoreboard
+```
+
+```text
+Installed scoreboard 1.0.0 from someone/their-addons, checked against its index's SHA-256
+Installed standard-placeholders 1.0.0 from JSPrismarine/JSPrismarine, checked against its index's SHA-256
+scoreboard needs standard-placeholders ^1.0.0
+```
+
+A dependency installs as the newest version in every range on it: the range each addon that needs
+it asks for, and its own range in `addons.json` when you installed it yourself. An addon that is
+already installed from the same repository under the same name counts, whatever local name `as`
+gave it, so nothing installs twice. The install fails, and changes nothing, when:
+
+- an installed addon's version is outside the range the new addon asks for. An install never
+  moves an addon that the new one needs, so run `addon update <name>` for it first, or change its range in
+  `addons.json` and run `addon sync`.
+- no version of a dependency falls in every range on it. The error lists each range and the addon
+  that asks for it.
+- the dependencies loop back, as when two addons each need the other.
+- another addon already has the dependency's name. Install the dependency under another name with
+  `as`, then install again.
+
+A dependency goes into `addons.lock.json` only, since `addons.json` says what you asked for.
+`addon list` shows which addons it is installed for. When you later install it yourself, it joins
+`addons.json` and then stays when the addons that needed it go. `addon install` downloads nothing
+when the installed version falls in the range you ask for and its folder is in place; otherwise it
+installs the newest version in that range and in the ranges of the addons that need it.
+
+A pack's manifest can also name packs by UUID in its own `dependencies`. Those install nothing,
+since no index records a pack's UUID. The console warns when no installed addon holds one, and
+the packs load after the packs they name.
+
 ## The two files
 
 The server's folder holds two files beside `config.json`.
@@ -161,6 +202,10 @@ it came from, or its URL or path:
         },
         "my-addon": {
             "path": "../my-addon"
+        },
+        "tab-list": {
+            "source": "JSPrismarine/JSPrismarine",
+            "version": "^1.0.0"
         },
         "their-tps-bar": {
             "source": "someone/their-addons",
@@ -218,6 +263,23 @@ lockfile version <!-- fact:addons.lockfileVersion -->`1`<!-- /fact -->:
             "name": "my-addon",
             "version": "0.1.0"
         },
+        "standard-placeholders": {
+            "source": "JSPrismarine/JSPrismarine",
+            "name": "standard-placeholders",
+            "version": "1.0.0",
+            "url": "https://github.com/JSPrismarine/JSPrismarine/releases/download/addons/standard-placeholders-1.0.0.mcpack",
+            "sha256": "<the pack's SHA-256>"
+        },
+        "tab-list": {
+            "source": "JSPrismarine/JSPrismarine",
+            "name": "tab-list",
+            "version": "1.0.1",
+            "url": "https://github.com/JSPrismarine/JSPrismarine/releases/download/addons/tab-list-1.0.1.mcpack",
+            "sha256": "<the pack's SHA-256>",
+            "dependencies": {
+                "standard-placeholders": "^1.0.0"
+            }
+        },
         "their-tps-bar": {
             "source": "someone/their-addons",
             "name": "tps-bar",
@@ -241,7 +303,9 @@ The SHA-256 is the hash of the archive as downloaded or read, not of the unpacke
 folder has no hash, since its files change as you edit them. A path to an archive has one, like a
 URL. An archive's entry also lists its `packs`, each with its folder inside the addon's, its type,
 its header UUID and its version, and the `worlds` it imported, each with the level it became. An
-addon from a source is one behavior pack, so its entry lists neither.
+addon from a source is one behavior pack, so its entry lists neither. An addon whose `addon.json`
+needs other addons lists them in `dependencies`, as `scoreboard` does above, and each one it needs
+has an entry of its own, which `addons.json` names only when you asked for it too.
 
 An `.mcaddon` that a server before this one installed got its behavior pack alone. One from a
 URL or a path installs again on the next sync, from the bytes its lock's hash pins, and takes the
@@ -279,7 +343,12 @@ range no longer allows resolves again and locks the newest version it allows. Re
 and installing it again does the same.
 
 `addon remove tps-bar` takes the addon out of both files, deletes its folder and unloads its
-scripts.
+scripts. It refuses an addon that another installed addon needs, by its `addon.json` or because
+the other addon's manifest names a pack only this one holds, and names those addons: remove them
+first. The dependencies `addons.json` does not name and nothing else needs go with it.
+
+`addon update` also updates the addons installed as dependencies, each within every range on it,
+and installs or moves the dependencies a new version asks for.
 
 `addon sync` brings the `addons/` folder in line with the two files, the same way the server does
 at startup. Run it after you edit `addons.json` by hand.
@@ -290,12 +359,14 @@ Before the server loads its packs, it does what `addon sync` does:
 
 - It adds each archive in `addons/` that `addons.json` does not name, and takes out an entry
   whose file in `addons/` is gone.
-- It removes a locked addon that `addons.json` no longer names.
+- It removes a locked addon that `addons.json` no longer names, unless an addon it names needs it.
 - It installs a locked addon whose folder is missing, or holds another version, from the URL in
   the lock, and refuses a download whose SHA-256 is no longer the one locked.
 - It resolves an entry of `addons.json` that has no lock, or whose lock its range no longer
   allows, installs it and locks it. A file in `addons/` whose hash is no longer the one locked
   installs again.
+- It installs what each addon needs and lacks, and resolves again a dependency whose locked
+  version is outside a range an addon asks for. It removes a dependency nothing needs any more.
 
 `/reload` runs the same sync before it reloads the scripts.
 

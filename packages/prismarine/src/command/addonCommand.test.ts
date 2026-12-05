@@ -119,13 +119,15 @@ describe('addon', () => {
                 key: 'warps',
                 request: { source: 'someone/packs', version: '^1.0.0' },
                 locked: { ...locked, name: 'warps', sha256: '0'.repeat(64), deprecated: 'Use warps-plus instead.' },
-                packs: []
+                packs: [],
+                neededBy: []
             },
             {
                 key: 'homes',
                 request: { source: 'someone/packs', version: '^1.0.0' },
                 locked: { ...locked, name: 'homes', sha256: '1'.repeat(64) },
-                packs: []
+                packs: [],
+                neededBy: []
             }
         ]);
         const console = new Console(server);
@@ -165,7 +167,8 @@ describe('addon', () => {
                 packs: [
                     { folder: 'bp', directory: '/addons/furniture/bp', summary: summary('behavior', 'Furniture') },
                     { folder: 'rp', directory: '/addons/furniture/rp', summary: summary('resource', 'Furniture') }
-                ]
+                ],
+                neededBy: []
             }
         ]);
         const console = new Console(server);
@@ -175,6 +178,34 @@ describe('addon', () => {
         expect(logged).toContain(
             '- §efurniture§r 1.0.0 from addons/furniture.mcaddon, holding behavior pack bp, resource pack rp, imported 1 world'
         );
+    });
+
+    it('lists an addon installed for others, whether it is deprecated, and which addons need one', async () => {
+        const locked = { source: 'someone/packs', version: '1.0.0', url: 'https://example.com/a.mcpack' };
+        const { commands, server, logged } = await setUp([
+            {
+                key: 'placeholders',
+                locked: { ...locked, name: 'placeholders', sha256: '0'.repeat(64), deprecated: 'Use tokens.' },
+                packs: [],
+                neededBy: ['motd', 'tab-list']
+            },
+            {
+                key: 'warps',
+                request: { source: 'someone/packs', version: '^1.0.0' },
+                locked: { ...locked, name: 'warps', sha256: '1'.repeat(64) },
+                packs: [],
+                neededBy: ['homes']
+            }
+        ]);
+        const console = new Console(server);
+
+        await commands.dispatchCommand(console, console, 'addon list');
+
+        expect(logged).toEqual([
+            '§62 addon(s):',
+            '- §eplaceholders§r 1.0.0 from someone/packs/placeholders, installed for motd, tab-list, §cdeprecated§r: Use tokens.',
+            '- §ewarps§r 1.0.0 from someone/packs/warps@^1.0.0, needed by homes'
+        ]);
     });
 
     it('hands install the addon and the local name after as', async () => {
