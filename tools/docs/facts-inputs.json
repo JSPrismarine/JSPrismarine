@@ -985,6 +985,7 @@
         "packages/prismarine/src/entity/data/minecartTrack.ts",
         "packages/prismarine/src/entity/data/mobBlockRules.ts",
         "packages/prismarine/src/entity/data/mobInventory.ts",
+        "packages/prismarine/src/entity/data/mountStance.ts",
         "packages/prismarine/src/entity/data/navigationView.ts",
         "packages/prismarine/src/entity/data/numberOf.ts",
         "packages/prismarine/src/entity/data/observedCollections.ts",
