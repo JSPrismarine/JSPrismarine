@@ -3,7 +3,13 @@ import { EventEmitter } from 'node:events';
 
 import { ClientErrors } from '@jsprismarine/errors/client';
 import { LevelChunkWithLight } from '@jsprismarine/protocol/java/chunk/levelChunk';
-import { offlineUuid, serverHash } from '@jsprismarine/protocol/java/javaIdentity';
+import type { JavaSessionKeys } from '@jsprismarine/protocol/java/javaIdentity';
+import {
+    deriveJavaSessionKeys,
+    javaSessionKeyPair,
+    offlineUuid,
+    serverHash
+} from '@jsprismarine/protocol/java/javaIdentity';
 import {
     AcknowledgeFinishConfiguration,
     brandOf,
@@ -33,14 +39,20 @@ import type {
 import { decodeJavaPacket } from '@jsprismarine/protocol/java/packet/JavaPacket';
 import { javaPacketsById } from '@jsprismarine/protocol/java/packet/javaPackets';
 import {
+    ApplyOptions,
     EncryptionRequest,
     EncryptionResponse,
+    JavaConnectionOption,
+    keyEncryptionResponse,
     rsaEncryptionResponse,
     LoginAcknowledged,
     LoginDisconnect,
+    LoginKey,
     LoginStart,
     LoginSuccess,
-    SetCompression
+    OptionsApplied,
+    SetCompression,
+    SetupCompression
 } from '@jsprismarine/protocol/java/packet/login';
 import {
     ChatCommand,
@@ -96,10 +108,11 @@ export interface JavaClientOptions {
     readonly protocol?: JavaProtocol;
     /**
      * Tells Mojang's session server the player is joining, as an online-mode login needs: the
-     * official client posts the hash with its access token to `session/minecraft/join`. Without
-     * it, a server in online mode cannot be joined.
+     * official client posts the server id with its access token to `session/minecraft/join`. The
+     * id is the server hash until 26.4, and the digest of both login keys from 26.4. Without it, a
+     * server in online mode cannot be joined.
      */
-    readonly joinSession?: (serverHash: string) => Promise<void>;
+    readonly joinSession?: (serverId: string) => Promise<void>;
     /** The chunks per tick the client says it can take after each batch. Defaults to vanilla's ceiling, 64. */
     readonly chunksPerTick?: number;
     /** The language the client's settings name, such as `sv_se`. Defaults to `en_us`. */
@@ -251,6 +264,10 @@ export class JavaClient extends EventEmitter<JavaClientEvents> {
     private readonly packRemovals = new Map<string, number>();
     private allPackRemovals = 0;
     private disconnectReason: JavaText | undefined;
+    /** The keys a 26.4 login derived, which `Apply Options` turns encryption on with. */
+    private sessionKeys: JavaSessionKeys | undefined;
+    /** The threshold a 26.4 `Setup Compression` named, which `Login Success` turns on. */
+    private compressionThreshold: number | undefined;
 
     public constructor(private readonly options: JavaClientOptions) {
         super();
@@ -569,10 +586,46 @@ export class JavaClient extends EventEmitter<JavaClientEvents> {
             const encrypt = (data: Buffer) => publicEncrypt({ key, padding: constants.RSA_PKCS1_PADDING }, data);
             socket.send(EncryptionResponse, rsaEncryptionResponse(encrypt(secret), encrypt(verifyToken)));
             socket.encrypt(secret);
+        } else if (isJavaPacket(received, LoginKey)) {
+            // 26.4's X25519 exchange: the client's key, and the digest that proves it derived the
+            // server's keys, after it told Mojang's session server it is joining.
+            const { salt, serverId, publicKey, shouldAuthenticate } = received.payload;
+            const own = javaSessionKeyPair();
+            const keys = deriveJavaSessionKeys(
+                { protocolVersion: this.protocol.protocolVersion, salt, authenticationRequested: shouldAuthenticate },
+                { name: serverId, publicKey },
+                { name: this.options.username, publicKey: own.publicKey },
+                own.privateKey
+            );
+            if (shouldAuthenticate) {
+                if (this.options.joinSession === undefined) throw new ClientErrors.JavaSessionJoinRequired();
+                await this.options.joinSession(keys.authenticationDigest);
+            }
+            this.sessionKeys = keys;
+            socket.send(EncryptionResponse, keyEncryptionResponse(own.publicKey, keys.integrityDigest));
+        } else if (isJavaPacket(received, ApplyOptions)) {
+            // Answered in the clear, then encrypted both ways.
+            socket.send(OptionsApplied, {});
+            const keys = this.sessionKeys;
+            if ((received.payload.options & JavaConnectionOption.Encryption) !== 0 && keys !== undefined) {
+                socket.encryptWith({
+                    outKey: keys.clientToServer,
+                    outIv: keys.clientToServerIv,
+                    inKey: keys.serverToClient,
+                    inIv: keys.serverToClientIv
+                });
+            }
         } else if (isJavaPacket(received, SetCompression)) {
             socket.compress(received.payload.threshold);
+        } else if (isJavaPacket(received, SetupCompression)) {
+            this.compressionThreshold = received.payload.threshold;
         } else if (isJavaPacket(received, LoginSuccess)) {
             socket.send(LoginAcknowledged, {});
+            // 26.4 compresses from after the acknowledgment on, when `Login Success` says so.
+            const threshold = this.compressionThreshold;
+            if ((received.payload.options & JavaConnectionOption.Compression) !== 0 && threshold !== undefined) {
+                socket.compress(threshold);
+            }
             this.phase = 'configuration';
             // A vanilla client's settings, which it sends as soon as it configures.
             socket.send(ConfigurationClientInformation, {
