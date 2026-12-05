@@ -114,6 +114,11 @@ export interface IntentPayloads {
         readonly flags: number;
     };
     /**
+     * The player equipped emotes, by each emote piece's uuid, in the order its client listed them,
+     * which other players' clients download.
+     */
+    readonly equipEmotes: { readonly emotes: readonly string[] };
+    /**
      * The player made a sound at a point, which the server relays to the players near it. The
      * fields are the sound as the Bedrock client reports it: `sound` is the level sound id,
      * `type` the actor identifier it attributes the sound to, and `actor` its unique id or -1.
@@ -529,6 +534,8 @@ export const Intents = {
     eat: { lane: 'input' },
     // Logs an occurrence that replication relays to the players that see the sender.
     emote: { lane: 'input' },
+    // Tells every other player of the emotes no player was told of before, which the server keeps.
+    equipEmotes: { lane: 'input' },
     // Logs an occurrence that replication relays to the players near the sound.
     playSound: { lane: 'input' },
     // The chat event calls the plugins' listeners in the input's unit.

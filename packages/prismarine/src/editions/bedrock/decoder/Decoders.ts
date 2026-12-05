@@ -10,6 +10,7 @@ import CommandBlockUpdateDecoder from './CommandBlockUpdateDecoder';
 import CommandRequestDecoder from './CommandRequestDecoder';
 import ContainerCloseDecoder from './ContainerCloseDecoder';
 import EmoteDecoder from './EmoteDecoder';
+import EmoteListDecoder from './EmoteListDecoder';
 import InteractDecoder from './InteractDecoder';
 import MoveActorAbsoluteDecoder from './MoveActorAbsoluteDecoder';
 import LabTableDecoder from './LabTableDecoder';
@@ -57,6 +58,7 @@ export {
     CommandRequestDecoder,
     ContainerCloseDecoder,
     EmoteDecoder,
+    EmoteListDecoder,
     InteractDecoder,
     MoveActorAbsoluteDecoder,
     LabTableDecoder,

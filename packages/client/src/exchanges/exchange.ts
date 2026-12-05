@@ -12,6 +12,7 @@ import { ClientErrors } from '@jsprismarine/errors/client';
 import type NetworkPacket from '@jsprismarine/protocol/NetworkPacket';
 import { ActorDataID } from '@jsprismarine/minecraft/ActorDataID';
 import { Metadata } from '@jsprismarine/protocol/bedrock/wire/structures/Metadata';
+import UUID from '@jsprismarine/protocol/bedrock/wire/structures/UUID';
 import type { PlayerAuthInputData } from '@jsprismarine/protocol/bedrock/wire/structures/PlayerAuthInput';
 
 import type Client from '../Client';
@@ -134,6 +135,8 @@ const plain = (value: unknown): unknown => {
     if (typeof value === 'bigint') return `${value}n`;
     if (value === null || typeof value !== 'object') return value;
     if (Array.isArray(value)) return value.map(plain);
+    // A uuid as it is written, such as an emote piece's id.
+    if (value instanceof UUID) return value.toString();
     // An NBT compound keeps its children in a map and a list tag its items in a set, as a
     // firework's metadata does, and neither has own properties for the entries below to read.
     if (value instanceof Map) return Object.fromEntries([...value].map(([key, entry]) => [String(key), plain(entry)]));

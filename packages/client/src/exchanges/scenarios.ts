@@ -26,8 +26,10 @@ import {
     TransactionType
 } from '@jsprismarine/protocol';
 import { Metadata } from '@jsprismarine/protocol/bedrock/wire/structures/Metadata';
+import UUID from '@jsprismarine/protocol/bedrock/wire/structures/UUID';
 import { PlayerAuthInputData } from '@jsprismarine/protocol/bedrock/wire/structures/PlayerAuthInput';
 import ContainerClosePacket from '@jsprismarine/protocol/bedrock/packet/ContainerClosePacket';
+import EmoteListPacket from '@jsprismarine/protocol/bedrock/packet/EmoteListPacket';
 import InteractPacket, { InteractAction } from '@jsprismarine/protocol/bedrock/packet/InteractPacket';
 import InventoryTransactionPacket from '@jsprismarine/protocol/bedrock/packet/InventoryTransactionPacket';
 import LevelSoundEventPacket from '@jsprismarine/protocol/bedrock/packet/LevelSoundEventPacket';
@@ -38,6 +40,7 @@ import ItemStackResponsePacket from '@jsprismarine/protocol/bedrock/packet/ItemS
 
 import type { ItemStackDescriptorData, ItemStackRequest } from '@jsprismarine/protocol';
 
+import type Client from '../Client';
 import type { DecodedPacket } from '../net/ClientPacketRegistry';
 import type { ExchangeDriver, ExchangedPacket, ExchangeScenario } from './exchange';
 
@@ -2400,6 +2403,69 @@ const subClientJoin: ExchangeScenario = {
     }
 };
 
+/** An emote piece id of the emote list scenario's own, for each index. */
+const emotePiece = (index: number): string => `00000000-0000-4000-8000-${String(index).padStart(12, '0')}`;
+
+/** Sends `pieces` as the emotes the player with runtime id `runtimeId` has equipped. */
+const equipEmotes = (client: Client, runtimeId: bigint, pieces: readonly number[]): Promise<void> =>
+    client
+        .getSession()
+        .send(new EmoteListPacket({ runtimeId, emoteIds: pieces.map((piece) => UUID.fromString(emotePiece(piece))) }));
+
+/** The runtime id a client's player was given. */
+const runtimeIdOf = (client: Client): bigint => client.getStartGame()?.runtimeEntityId ?? 0n;
+
+/** What the emote list scenario compares, for the player and the watcher alike. */
+const EMOTE_LIST_SUBJECTS = { EmoteListPacket: ['emoteIds'], AddPlayerPacket: [] };
+
+/**
+ * Equipped emotes between two players. The player equips two pieces. The watcher equips a list with
+ * one of those and a new one, then a list naming the player's runtime id, then one repeating the
+ * piece that list named, seven new pieces, and six of those seven. It equips one more from far out
+ * of sight, comes back into view, and last the player equips a new piece. Bedrock Dedicated Server
+ * tells the other player of each piece once for the whole server, wherever it stands, sends a
+ * list's new pieces only, drops a list naming somebody else or longer than six, sends nothing
+ * when a player comes into view, and never tells a player of its own list.
+ * @bdsSee emote-lists
+ */
+const emoteLists: ExchangeScenario = {
+    id: 'emote-lists',
+    description: 'A player and a watcher equip emotes, some new, some seen before, some refused.',
+    subjects: EMOTE_LIST_SUBJECTS,
+    watcher: { subjects: EMOTE_LIST_SUBJECTS },
+    settleTicks: 10,
+    run: async (driver) => {
+        const { watcher } = driver;
+        if (watcher === undefined) {
+            throw new ClientErrors.ExchangeNeverHappened({ what: 'the watcher never joined', ticks: '0' });
+        }
+        const own = runtimeIdOf(driver.client);
+        const theirs = runtimeIdOf(watcher.client);
+        driver.record();
+        await equipEmotes(driver.client, own, [1, 2]);
+        await driver.wait(10);
+        const steps: readonly (readonly [bigint, readonly number[]])[] = [
+            [theirs, [1, 3]],
+            [own, [4]],
+            [theirs, [4, 4]],
+            [theirs, [10, 11, 12, 13, 14, 15, 16]],
+            [theirs, [10, 11, 12, 13, 14, 15]]
+        ];
+        for (const [runtimeId, pieces] of steps) {
+            await equipEmotes(watcher.client, runtimeId, pieces);
+            await driver.wait(10);
+        }
+        await driver.command(`tp ${watcher.name} 2000 -60 2000`);
+        await driver.wait(10);
+        await equipEmotes(watcher.client, theirs, [5]);
+        await driver.wait(10);
+        await driver.command(`tp ${watcher.name} ${driver.name}`);
+        await driver.wait(20);
+        await equipEmotes(driver.client, own, [2, 6]);
+        await driver.wait(10);
+    }
+};
+
 /** Every exchange, in the order a capture and a replay run them. */
 export const EXCHANGE_SCENARIOS: readonly ExchangeScenario[] = [
     openChest,
@@ -2446,6 +2512,7 @@ export const EXCHANGE_SCENARIOS: readonly ExchangeScenario[] = [
     chestDonkey,
     chestLlama,
     placeBoatOnWater,
+    emoteLists,
     toTheNether,
     subClientJoin
 ];

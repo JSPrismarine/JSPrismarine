@@ -21,6 +21,7 @@ import EditCommandMinecartHandler from './handlers/EditCommandMinecartHandler';
 import EditSignHandler from './handlers/EditSignHandler';
 import EditStructureBlockHandler from './handlers/EditStructureBlockHandler';
 import EmoteHandler from './handlers/EmoteHandler';
+import EquipEmotesHandler from './handlers/EquipEmotesHandler';
 import CloseLoadingScreenHandler from './handlers/CloseLoadingScreenHandler';
 import FinishCreditsHandler from './handlers/FinishCreditsHandler';
 import OpenLoadingScreenHandler from './handlers/OpenLoadingScreenHandler';
@@ -115,6 +116,7 @@ export {
     EditSignHandler,
     EditStructureBlockHandler,
     EmoteHandler,
+    EquipEmotesHandler,
     CloseLoadingScreenHandler,
     FinishCreditsHandler,
     OpenLoadingScreenHandler,

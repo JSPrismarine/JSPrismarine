@@ -941,6 +941,15 @@ export interface SessionPresenter {
     /** Sends the player the changes of a map it carries: its pixels and markers. */
     showMapData(data: ShownMapData): Promise<void>;
 
+    /**
+     * Tells the client of emote pieces another player equipped, by uuid, so it can download them
+     * before that player plays one. An edition with no emotes sends nothing.
+     *
+     * @param runtimeId - The player who equipped them.
+     * @param emotes - The pieces' uuids.
+     */
+    showEquippedEmotes(runtimeId: bigint, emotes: readonly string[]): Promise<void>;
+
     /** Tells the player of something that happened to it alone. */
     showPlayerEvent(event: ShownPlayerEvent): Promise<void>;
 
