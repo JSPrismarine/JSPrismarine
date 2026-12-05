@@ -903,7 +903,8 @@ const armorSlots: ExchangeScenario = {
         await driver.wait(5);
         await sendMoves(driver, moves);
         await closeScreen(driver);
-        // Taken off by name: JSPrismarine's `clear` leaves armor on (#4087).
+        // Taken off by name, as the captured exchange does, so the recorded stream stays what
+        // BDS sent. `clear` takes armor off too.
         await driver.command(`replaceitem entity ${driver.name} slot.armor.head 0 minecraft:air`);
         await driver.command(`clear ${driver.name}`);
     }

@@ -27,6 +27,8 @@ import type { StoreActor } from '../../entity/data/storeActors';
 import type { ExperienceHolder } from '../../entity/Experience';
 import { eyePositionAt } from '../../entity/playerEyes';
 import { addExperiencePoints, pointsForNextLevel } from '../../entity/Experience';
+import type HumanInventory from '../../inventory/HumanInventory';
+import type { ItemContainer } from '../../inventory/ItemContainer';
 import { itemFromContent } from '../../item/itemFromContent';
 import { stemTarget } from '../../world/portal/DimensionTravel';
 import type { World } from '../../world/World';
@@ -210,6 +212,20 @@ const summonDataEntity = (
     if (name !== undefined) actor.setName(name);
     return entityRefOf(actor);
 };
+
+/**
+ * The containers `/clear` empties and its count reads: the main inventory and hotbar, the armor,
+ * the off hand and the stack the pointer holds. The ender chest stays out, as it does in Java.
+ * @javaSee Inventory.clearOrCountMatchingItems
+ * @javaSee ClearInventoryCommands.clearInventory
+ * @param inventory - The player's inventory.
+ */
+const clearableContainers = (inventory: HumanInventory): ItemContainer[] => [
+    inventory.container('inventory'),
+    inventory.container('armor'),
+    inventory.container('offhand'),
+    inventory.container('cursor')
+];
 
 /**
  * The identifier a typed entity name actually spawns under.
@@ -487,19 +503,20 @@ export const entityCommandHost = (server: Server, scoreboard: () => Scoreboard):
                     : identifier.includes(':')
                       ? identifier
                       : `minecraft:${identifier}`;
-            const inventory = player.getInventory().container('inventory');
             let removed = 0;
 
-            for (let slot = 0; slot < inventory.size && removed < maxCount; slot += 1) {
-                const held = inventory.get(slot);
-                if (held === null) continue;
-                if (wanted !== undefined && held.getName() !== wanted) continue;
+            for (const container of clearableContainers(player.getInventory())) {
+                for (let slot = 0; slot < container.size && removed < maxCount; slot += 1) {
+                    const held = container.get(slot);
+                    if (held === null) continue;
+                    if (wanted !== undefined && held.getName() !== wanted) continue;
 
-                const take = Math.min(held.getAmount(), maxCount - removed);
-                removed += take;
-                // A smaller copy written into the slot, which a count of zero empties. Lowering
-                // the count in place would be a change the change log never hears.
-                inventory.set(slot, held.withCount(held.getAmount() - take));
+                    const take = Math.min(held.getAmount(), maxCount - removed);
+                    removed += take;
+                    // A smaller copy written into the slot, which a count of zero empties. Lowering
+                    // the count in place would be a change the change log never hears.
+                    container.set(slot, held.withCount(held.getAmount() - take));
+                }
             }
 
             if (removed === 0) return 0;
@@ -516,10 +533,8 @@ export const entityCommandHost = (server: Server, scoreboard: () => Scoreboard):
                     : identifier.includes(':')
                       ? identifier
                       : `minecraft:${identifier}`;
-            return player
-                .getInventory()
-                .container('inventory')
-                .stacks()
+            return clearableContainers(player.getInventory())
+                .flatMap((container) => container.stacks())
                 .filter((held) => wanted === undefined || held.getName() === wanted)
                 .reduce((found, held) => found + held.getAmount(), 0);
         },
