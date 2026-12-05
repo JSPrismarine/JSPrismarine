@@ -2893,6 +2893,19 @@ export const SetEntityMotion = defineJavaPacket('Set Entity Velocity', 'play/cli
 });
 
 /**
+ * `Add Entity Velocity` (clientbound), new in 26.4: an impulse added to an entity's velocity in
+ * blocks a tick. 26.4's `ServerExplosion.hurtEntities` sends it to the player an explosion
+ * pushes, the push 26.3 sent inside `Explosion`. This server pushes a player with
+ * `Set Entity Velocity` on every release, explosions included, so it sends none; the client
+ * package reads it. The codec is 26.4's `ClientboundAddEntityMotionPacket.STREAM_CODEC`, which
+ * the default release's jar lacks, so no tag names it.
+ */
+export const AddEntityMotion = defineJavaPacket('Add Entity Velocity', 'play/clientbound/add_entity_motion', {
+    entityId: varInt,
+    impulse: lpVec3
+});
+
+/**
  * `Projectile Power` (clientbound): how hard a fireball or a wind charge accelerates each tick,
  * which the client moves it by between the server's updates.
  * @javaSource ClientboundProjectilePowerPacket.write
