@@ -27,9 +27,11 @@ export const AddonToolsErrors = defineErrors('addon-tools', {
     /**
      * An addon's `addon.json` is not the object the build expects: a `description`, a `minServer`
      * version such as `0.23.0`, and a `license`, each a non-empty string, plus the optional listing
-     * keys `title`, `tags`, `authors`, `screenshots`, `deprecated` and `replacedBy`, and no other
-     * keys. Tags come from a fixed list, and each screenshot is a file under `media/` with alt text.
-     * The addon's version lives in its `manifest.json` header, not here.
+     * keys `title`, `tags`, `authors`, `screenshots`, `deprecated` and `replacedBy`, the optional
+     * `dependencies`, and no other keys. Tags come from a fixed list, each screenshot is a file
+     * under `media/` with alt text, and `dependencies` maps install ids such as `warps` or
+     * `owner/repo/warps` to ranges such as `^1.0.0`. The addon's version lives in its
+     * `manifest.json` header, not here.
      */
     InvalidAddonJson: { message: "addon {addon}'s addon.json is invalid: {problem}", base: InvalidAddonError },
     /**

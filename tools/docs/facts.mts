@@ -50,6 +50,7 @@ import { readAddonCommands } from '../../packages/addon-tools/src/scriptCommands
 import {
     ADDON_FILES,
     ADDON_ICON_FILE,
+    ADDON_JSON_INSTALL_KEYS,
     ADDON_JSON_OPTIONAL_KEYS,
     ADDON_JSON_REQUIRED_KEYS,
     ADDON_MEDIA_DIRECTORY,
@@ -1412,6 +1413,7 @@ async function addonFacts() {
         'addons.moduleTypes': list(ADDON_MODULE_TYPES.map(inlineCode)),
         'addons.requiredKeys': list(ADDON_JSON_REQUIRED_KEYS.map(inlineCode)),
         'addons.listingKeys': list(ADDON_JSON_OPTIONAL_KEYS.map(inlineCode)),
+        'addons.installKeys': list(ADDON_JSON_INSTALL_KEYS.map(inlineCode)),
         'addons.tags': list(ADDON_TAGS.map(inlineCode)),
         'addons.mediaDirectory': inlineCode(`${ADDON_MEDIA_DIRECTORY}/`),
         'world.playerDataParts': list(PLAYER_DATA_PARTS.map(inlineCode)),
