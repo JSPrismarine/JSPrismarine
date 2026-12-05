@@ -104,7 +104,6 @@ const UNSHOWN_FIELDS: ReadonlySet<string> = new Set([
     'velocity',
     'statusEffectClock',
     'condition:on_ground',
-    'steeredBy',
     'paddles',
     'standTicks',
     'dashing',
@@ -336,6 +335,7 @@ export class EntityReplication {
             return held === undefined ? [] : [{ entity, held }];
         });
         visits.sort((left, right) => left.held.order - right.held.order);
+        this.orderAroundRides(visits, fields);
 
         const health: (() => Promise<void>)[] = [];
         for (const { entity, held } of visits) {
@@ -356,6 +356,36 @@ export class EntityReplication {
         this.flushedTick = this.tick;
         this.needingSync.clear();
         return allSent(sends);
+    }
+
+    /**
+     * Moves the vehicle a rider got on ahead of the rider, and the one it got off behind it, so a
+     * client is shown a mount's controls before its rider sits and loses them after the rider is
+     * off, as the pinned servers order them.
+     * @bdsSee ride-horse
+     */
+    private orderAroundRides(
+        visits: { readonly entity: EntityId; readonly held: HeldEntity }[],
+        fields: ReadonlyMap<EntityId, ReadonlySet<string>>
+    ): void {
+        const riders = visits.filter(({ entity }) => fields.get(entity)?.has('vehicle') === true);
+        for (const { entity } of riders) {
+            const before = this.shown.get(entity)?.vehicle;
+            const now = this.replica.vehicleOf(entity);
+            if (before === now) continue;
+            for (const [vehicle, ahead] of [
+                [now, true],
+                [before, false]
+            ] as const) {
+                if (vehicle === undefined) continue;
+                const from = visits.findIndex((visit) => visit.entity === vehicle);
+                if (from === -1) continue;
+                const [moved] = visits.splice(from, 1);
+                if (moved === undefined) continue;
+                const at = visits.findIndex((visit) => visit.entity === entity);
+                visits.splice(ahead ? at : at + 1, 0, moved);
+            }
+        }
     }
 
     /**

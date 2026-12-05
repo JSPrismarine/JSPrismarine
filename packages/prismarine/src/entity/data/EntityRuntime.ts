@@ -1631,8 +1631,14 @@ export class EntityRuntime implements EntityScene {
         });
         this.rides.onChange = (rider, before, after) => {
             const entity = this.store.get(rider);
-            // Each rider's seat first, so a client is shown where it sits before it is seated.
-            for (const vehicle of [before, after]) if (vehicle !== undefined) this.seatRiders(vehicle);
+            // Who steers each vehicle, then each rider's seat, so a client is shown a mount's
+            // controls and where its rider sits before the rider is seated.
+            // @bdsSee ride-horse
+            for (const vehicle of [before, after]) {
+                if (vehicle === undefined) continue;
+                this.noteSteering(vehicle);
+                this.seatRiders(vehicle);
+            }
             if (entity !== undefined) this.store.written(entity, 'vehicle', before, after);
             else this.store.writtenLegacy(rider, 'vehicle', before, after);
         };
@@ -2925,9 +2931,7 @@ export class EntityRuntime implements EntityScene {
         this.floorBounces.delete(entity.id);
         // A vehicle a player steers is moved by that player's client, which reports where it went,
         // as Java leaves it to whichever side `isLocalInstanceAuthoritative`.
-        const steeredBy = this.controllingPlayerOf(entity);
-        if (entity.body.steeredBy !== steeredBy) entity.body.steeredBy = steeredBy;
-        const driven = steeredBy !== undefined;
+        const driven = this.noteSteering(entity.id) !== undefined;
         // Java's ender dragon is `noPhysics`: its phases fly it, and nothing pulls it down.
         if (!driven && !JAVA_NO_PHYSICS.has(entity.identifier)) this.coast(entity);
         if (entity.removed !== undefined) return;
@@ -10213,6 +10217,19 @@ export class EntityRuntime implements EntityScene {
             if (start === undefined) this.lavaRideStarts.set(player.id, { ...player.position });
             else this.host.playerRidingInLava?.(player.id, start);
         } else if (start !== undefined) this.lavaRideStarts.delete(player.id);
+    }
+
+    /**
+     * Writes which player steers a vehicle, which changes as riders get on and off and as a mount
+     * gains or loses the controls a saddle gives it.
+     * @returns The player's runtime id, or undefined when no player steers it.
+     */
+    private noteSteering(vehicleId: number): number | undefined {
+        const vehicle = this.store.get(vehicleId);
+        if (vehicle === undefined) return undefined;
+        const steeredBy = this.controllingPlayerOf(vehicle);
+        if (vehicle.body.steeredBy !== steeredBy) vehicle.body.steeredBy = steeredBy;
+        return steeredBy;
     }
 
     /**

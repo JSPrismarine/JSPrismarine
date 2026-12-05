@@ -275,8 +275,9 @@ walk and swim abilities to `CANWALK` and `CANSWIM`, and its flight ability to `C
 `minecraft:can_power_jump`, `minecraft:dash_action`, `minecraft:input_ground_controlled`,
 `minecraft:free_camera_controlled`, and `minecraft:vertical_movement_action` to `CAN_POWER_JUMP`,
 `CAN_DASH`, `WASD_CONTROLLED`, `WASD_FREE_CAMERA_CONTROLLED`, and
-`CAN_USE_VERTICAL_MOVEMENT_ACTION`. These flags tell the client which controls are available; the
-server does not yet apply those inputs to entity movement. The outer runtime also reads physics
+`CAN_USE_VERTICAL_MOVEMENT_ACTION`, with `WASD_CONTROLLED` set only while a player steers the mount.
+These flags tell the client which controls are available, and the client of the player who steers
+moves the mount. The outer runtime also reads physics
 values from the active component set: `minecraft:air_drag_modifier` changes air resistance,
 `minecraft:uses_uniform_air_drag` applies the same drag on both axes,
 `minecraft:friction_modifier` changes ground friction, and `minecraft:bounciness` changes how much

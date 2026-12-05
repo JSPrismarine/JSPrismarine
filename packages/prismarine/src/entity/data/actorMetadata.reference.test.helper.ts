@@ -72,7 +72,10 @@ export const referenceActorMetadataProjection = (
         { flag: ActorFlags.CANWALK, value: navigation.canWalk },
         { flag: ActorFlags.CAN_POWER_JUMP, value: instance.hasComponent('minecraft:can_power_jump') },
         { flag: ActorFlags.CAN_DASH, value: instance.hasComponent('minecraft:dash_action') },
-        { flag: ActorFlags.WASD_CONTROLLED, value: instance.hasComponent('minecraft:input_ground_controlled') },
+        {
+            flag: ActorFlags.WASD_CONTROLLED,
+            value: instance.hasComponent('minecraft:input_ground_controlled') && body.steeredBy !== undefined
+        },
         {
             flag: ActorFlags.WASD_FREE_CAMERA_CONTROLLED,
             value: instance.hasComponent('minecraft:free_camera_controlled')
