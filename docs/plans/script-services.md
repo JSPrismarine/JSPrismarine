@@ -146,10 +146,10 @@ the id and the range, so it reaches whatever provider and patches are registered
 ## Slices
 
 - [x] 1. This plan and the ADR.
-- [ ] 2. The version ranges and the registry's fold, unit-tested without the engine.
-- [ ] 3. The module in the runtime: provide, patch, get, call with callbacks, list, and cleanup on
+- [x] 2. The version ranges and the registry's fold, unit-tested without the engine.
+- [x] 3. The module in the runtime: provide, patch, get, call with callbacks, list, and cleanup on
       reload, tested with two packs in a runtime.
-- [ ] 4. The generated docs facts, the guide section and the typings.
+- [x] 4. The generated docs facts, the guide section and the typings.
 
 ## Decisions
 
