@@ -4,6 +4,7 @@ import SyncWorldClocksPacket from '@jsprismarine/protocol/bedrock/packet/SyncWor
 import StopSoundPacket from '@jsprismarine/protocol/bedrock/packet/StopSoundPacket';
 import PlayerSkinPacket from '@jsprismarine/protocol/bedrock/packet/PlayerSkinPacket';
 import ClientboundMapItemDataPacket from '@jsprismarine/protocol/bedrock/packet/ClientboundMapItemDataPacket';
+import EmoteListPacket from '@jsprismarine/protocol/bedrock/packet/EmoteListPacket';
 import { mapItemDataOf } from '../mapItemData';
 import { worldClockSyncOf } from '../worldClock';
 import ContainerSetDataPacket from '@jsprismarine/protocol/bedrock/packet/ContainerSetDataPacket';
@@ -908,6 +909,13 @@ export class BedrockPresenter implements SessionPresenter {
 
     /** Sends nothing: a Bedrock client is sent the replicator's actor events. */
     public async showEntityEvent(): Promise<void> {}
+
+    /** Sends `EmoteList` naming the player and the pieces. */
+    public async showEquippedEmotes(runtimeId: bigint, emotes: readonly string[]): Promise<void> {
+        await this.connection.sendDataPacket(
+            new EmoteListPacket({ runtimeId, emoteIds: emotes.map((emote) => UUID.fromString(emote)) })
+        );
+    }
 
     /** Sends `ClientboundMapItemData` with the map's changed pixels and markers. */
     public async showMapData({ id, map, dimension, update }: ShownMapData): Promise<void> {

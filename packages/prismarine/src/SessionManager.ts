@@ -40,6 +40,30 @@ export default class SessionManager {
      */
     private readonly replacedJoins: Map<ClientConnection, Promise<void> | null> = new Map();
 
+    /**
+     * Every emote piece a player equipped since the server started, by uuid. Bedrock Dedicated
+     * Server keeps such a set for the whole server: a player who leaves takes nothing out of it,
+     * and an emote in it is never announced again, whoever equips it next.
+     * @bdsSee emote-lists
+     */
+    private readonly announcedEmotes: Set<string> = new Set();
+
+    /**
+     * Records emote pieces a player equipped and returns the ones no player equipped before, which
+     * are the ones the other players' clients have to be told of to download them.
+     * @param emotes - The equipped emote pieces' uuids, in the client's order.
+     * @returns The new ones, each once, in the order given; empty when every one was seen before.
+     */
+    public announceEmotes(emotes: readonly string[]): string[] {
+        const announced: string[] = [];
+        for (const emote of emotes) {
+            if (this.announcedEmotes.has(emote)) continue;
+            this.announcedEmotes.add(emote);
+            announced.push(emote);
+        }
+        return announced;
+    }
+
     public add(id: ConnectionId, connection: ClientConnection): void {
         this.connections.set(id, connection);
     }

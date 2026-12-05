@@ -4,7 +4,6 @@ import ClientCameraAimAssistHandler from './handler/ClientCameraAimAssistHandler
 import ClientMovementPredictionSyncHandler from './handler/ClientMovementPredictionSyncHandler';
 import ClientToServerHandshakeHandler from './handler/ClientToServerHandshakeHandler';
 import DisconnectHandler from './handler/DisconnectHandler';
-import EmoteListHandler from './handler/EmoteListHandler';
 import InventoryTransactionHandler from './handler/InventoryTransactionHandler';
 import ItemStackRequestHandler from './handler/ItemStackRequestHandler';
 import LoginHandler from './handler/LoginHandler';
@@ -44,7 +43,6 @@ export {
     ClientMovementPredictionSyncHandler,
     ClientToServerHandshakeHandler,
     DisconnectHandler,
-    EmoteListHandler,
     InventoryTransactionHandler,
     ItemStackRequestHandler,
     LoginHandler,

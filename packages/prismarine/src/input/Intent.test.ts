@@ -27,6 +27,7 @@ describe('input/Intent', () => {
             'editSign',
             'editStructureBlock',
             'emote',
+            'equipEmotes',
             'finishCredits',
             'holdButtons',
             'holdMoveKeys',

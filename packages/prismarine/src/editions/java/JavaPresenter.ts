@@ -1842,6 +1842,9 @@ export class JavaPresenter implements SessionPresenter {
             this.send(EntityEvent, { entityId: Number(runtimeId), event: JavaEntityEvent.InLoveHearts });
     }
 
+    /** Sends nothing: Java Edition has no emotes, so a Java client has nothing to download. */
+    public async showEquippedEmotes(): Promise<void> {}
+
     /**
      * Sends `Map Data` with the map's scale and lock, its markers when they changed, and the
      * changed pixels, which a map already keeps as Java's packed colors.

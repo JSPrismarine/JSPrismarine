@@ -73,8 +73,8 @@ export interface HandlerServices {
      * join's menu when no payloads were built.
      */
     readonly creativeInventory: Pick<CreativeInventory, 'get' | 'getGroups' | 'getEntries'>;
-    /** The other sessions on the server, and the player list. */
-    readonly sessions: Pick<SessionManager, 'getSessions' | 'sessionOf' | 'getPlayerList'>;
+    /** The other sessions on the server, the player list, and the emotes the players were told of. */
+    readonly sessions: Pick<SessionManager, 'getSessions' | 'sessionOf' | 'getPlayerList' | 'announceEmotes'>;
     /**
      * The operator list and permission checks. `setOpNow` changes the list in memory and writes
      * the operator file off the tick.

@@ -30,6 +30,17 @@ const joinedAs = (identity: PlayerIdentity) =>
     stub<ClientConnection>({ getPlayerSession: () => stub<PlayerSession>({ identity }) });
 
 describe('SessionManager', () => {
+    describe('announceEmotes', () => {
+        it('returns each piece no player equipped before once, in order, for as long as the server runs', () => {
+            const sessions = new SessionManager();
+
+            expect(sessions.announceEmotes(['a', 'b'])).toEqual(['a', 'b']);
+            expect(sessions.announceEmotes(['b', 'c', 'c', 'a', 'd'])).toEqual(['c', 'd']);
+            expect(sessions.announceEmotes(['a'])).toEqual([]);
+            expect(sessions.announceEmotes([])).toEqual([]);
+        });
+    });
+
     describe('getPlayerById', () => {
         it('finds the online player with that runtime id', () => {
             const manager = new SessionManager();
