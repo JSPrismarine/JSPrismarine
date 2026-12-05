@@ -145,9 +145,12 @@ export interface ScriptWorldPlayer {
     readonly name?: string;
     /** Puts a line of chat on the player's screen. */
     sendMessage(message: string): void;
-    /** Sends the player a form, as a `ModalFormRequestPacket`. A player without it is sent none. */
+    /**
+     * Shows the player a form, as its edition's presenter does: a `ModalFormRequestPacket` for a
+     * Bedrock client, a dialog for a Java one. A player without it is sent none.
+     */
     showForm?(formId: number, json: string): void;
-    /** Closes every form the player has open, as a `ClientboundCloseFormPacket`. */
+    /** Closes every form the player has open. */
     closeForms?(): void;
     /**
      * The player's data-driven `@minecraft/server-ui` screens, as `DataDrivenScreens` sends them.

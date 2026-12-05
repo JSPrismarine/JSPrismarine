@@ -706,9 +706,12 @@ export type DataDrivenResponse =
 
 /** How the scripts' forms reach the world's players, and their answers come back. */
 export interface ScriptFormChannel {
-    /** Sends a player a form: a `ModalFormRequestPacket` with the id and the JSON as they are. */
+    /**
+     * Sends a player a form with its id and JSON: a `ModalFormRequestPacket` to a Bedrock client,
+     * which the world shows another edition's client in that edition's own way.
+     */
     show(player: string, formId: number, json: string): void;
-    /** Closes every form a player has open: a `ClientboundCloseFormPacket`. */
+    /** Closes every form a player has open: a `ClientboundCloseFormPacket` to a Bedrock client. */
     closeAll(player: string): void;
     /** The answers the input step admitted since the last call, in the order they arrived. */
     takeResponses(): readonly ScriptFormResponse[];

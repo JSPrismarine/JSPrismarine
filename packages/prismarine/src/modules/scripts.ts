@@ -1,6 +1,4 @@
 import type { Module } from '@jsprismarine/kernel';
-import ClientboundCloseFormPacket from '@jsprismarine/protocol/bedrock/packet/ClientboundCloseFormPacket';
-import ModalFormRequestPacket from '@jsprismarine/protocol/bedrock/packet/ModalFormRequestPacket';
 import PrimitiveShapesPacket from '@jsprismarine/protocol/bedrock/packet/PrimitiveShapesPacket';
 
 import type { ScriptComponentSink } from '@jsprismarine/script-host/host/world';
@@ -149,11 +147,9 @@ export const startLevelScripts = async (
                             void session
                                 .sendMessage(message)
                                 .catch((error: unknown) => server.getLogger().error(error)),
-                        showForm: (formId, formUiJson) =>
-                            session.released(
-                                session.send(Object.assign(new ModalFormRequestPacket(), { formId, formUiJson }))
-                            ),
-                        closeForms: () => session.released(session.send(new ClientboundCloseFormPacket({}))),
+                        // Each edition's presenter shows the form its own way: Java's as a dialog.
+                        showForm: (formId, json) => session.released(session.presenter.showForm(formId, json)),
+                        closeForms: () => session.released(session.presenter.closeForms()),
                         screens: dataDrivenScreensOf(session),
                         drawDebugShapes: (changes) =>
                             session.released(

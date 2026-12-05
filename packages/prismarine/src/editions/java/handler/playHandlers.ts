@@ -31,6 +31,7 @@ import {
     SelectTrade,
     SetBeacon,
     ContainerClick,
+    CustomClickAction,
     ContainerCloseServerbound,
     ClientCommandAction,
     CommandSuggestion,
@@ -101,7 +102,7 @@ import {
     javaStabIntentOf
 } from '../javaMining';
 import { javaGameRuleOf } from '../javaGameRules';
-import { gametypeOfJava } from '../JavaPresenter';
+import { gametypeOfJava, JavaPresenter } from '../JavaPresenter';
 import { javaUseItemOnIntentOf } from '../javaUseItemOn';
 import { javaRecipeDisplaysOf } from '../javaRecipeBook';
 import { outOfTurn } from './loginHandlers';
@@ -282,6 +283,13 @@ export const PLAY_HANDLERS: readonly JavaPacketHandler[] = [
     // The ping chart on the client's debug screen times this round trip.
     javaHandler(PlayPingRequest, (ping, { connection }) => connection.send(PlayPongResponse, ping)),
     javaHandler(PlayServerboundPluginMessage, (message, context) => hearPluginMessage(message, context)),
+    // A dialog's button: the answer to the script form the dialog shows, as a Bedrock client's
+    // `ModalFormResponse` decodes into. A click that answers no open form does nothing.
+    intentHandler(CustomClickAction, ({ id, payload }, context) => {
+        const { presenter } = inWorld(context, CustomClickAction).session;
+        const answer = presenter instanceof JavaPresenter ? presenter.answerFormClick(id, payload) : undefined;
+        return answer === undefined ? undefined : { kind: 'answerForm', ...answer };
+    }),
     // A changed setting: the language a script reads, the parts of the skin everyone sees, and
     // the view distance, which the session grants as it grants a Bedrock client's radius request.
     // One changed while the player is still joining is kept for the join, which reads it once the

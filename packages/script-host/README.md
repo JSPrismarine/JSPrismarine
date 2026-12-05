@@ -481,7 +481,8 @@ A pack that declares `@minecraft/server-ui` gets `ActionFormData`, `ModalFormDat
 shapes and the beta. It also gets the data-driven `CustomForm`, `MessageBox` and four `Observable*`
 classes, described under [Data-driven screens](#data-driven-screens). Forms reach the world through
 `ScriptWorld.forms`, a `ScriptFormChannel` that sends a player a form, closes a player's forms, and
-hands back the answers the input step admitted. A world without one sends no form.
+hands back the answers the input step admitted. A world without one sends no form. The server shows
+each player the form its client's edition can show: Bedrock's form packets, or a Java dialog.
 
 The `scripting.ui` family of the parity suite records each rule below on the pinned BDS, and its
 scenarios compare the form JSON a client receives byte for byte.

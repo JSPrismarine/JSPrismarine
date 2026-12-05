@@ -143,9 +143,11 @@ presenter's `showCommandOutcome` sends the acknowledgement. PR 4 migrates the re
 pull requests, grouped by area, so a regression names its area. A handler that only logs and drops a
 packet, such as the map requests and the pick requests, has no behavior to move and stays a
 handler until a behavior exists for it; ADR 0027's rule applies to a packet with game meaning the
-server acts on. A Bedrock-only feature with no Java counterpart, such as a skin change, a form
-answer or the loading screen edges around a dimension change, also stays a Bedrock handler: an
-intent for it would carry a Bedrock structure and have one producer. The handlers whose packets are Bedrock's own inventory protocol, the item stack
+server acts on. A Bedrock-only feature with no Java counterpart, such as a skin change or the
+loading screen edges around a dimension change, also stays a Bedrock handler: an
+intent for it would carry a Bedrock structure and have one producer. A form answer was one, until
+Java's dialogs gave it a second producer: a dialog's `Custom Click Action` decodes into the same
+`answerForm` intent ([Script forms for Java players](java-form-dialogs.md)). The handlers whose packets are Bedrock's own inventory protocol, the item stack
 request and the inventory transaction, wait for the inventory slice in PR 10, where the neutral
 inventory intents are designed with the Java click-slot protocol beside them. Each PR runs the Bedrock
 client e2e suite, and the replay traces under `packages/prismarine` keep producing the same
@@ -209,7 +211,8 @@ edition and codec, exist to avoid.
 
 The order the first milestone needs is chunks, position and look, chat and system messages, time,
 game mode and abilities, the player list, and keep-alive. Entities, windows, inventories, block
-changes, forms, trade, maps, books and camera follow in PR 10's slices.
+changes, forms, trade, maps, books and camera follow in PR 10's slices. Forms are done:
+script forms reach Java players as dialogs ([Script forms for Java players](java-form-dialogs.md)).
 
 PR 5 closed with every item but chunks and keep-alive. Bedrock's chunk send is Bedrock from top
 to bottom: the publisher view, sub chunk request mode, the client blob cache and a batch cache keyed
@@ -487,5 +490,5 @@ the workflow records the before and after job counts in its description.
 - Resource packs for Java clients and server-side rendering of Bedrock-only blocks through a Java
   resource pack, which [Bedrock resource packs for Java clients](bedrock-resource-packs-for-java.md)
   now plans, and Java-side plugin messaging channels.
-- Per-world `protocol-content`, inventory, blocks, forms, trade, maps, books and camera for Java
+- Per-world `protocol-content`, inventory, blocks, trade, maps, books and camera for Java
   sessions. These are PR 10's slices and the follow-up issues.

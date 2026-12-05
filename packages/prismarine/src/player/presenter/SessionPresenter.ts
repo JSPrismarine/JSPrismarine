@@ -1511,4 +1511,16 @@ export interface SessionPresenter {
      * @param port - Its port.
      */
     transfer(host: string, port: number): Promise<void>;
+
+    /**
+     * Shows the player a behavior pack script's `@minecraft/server-ui` form. The client's answer
+     * comes back as the `answerForm` intent, with the JSON and cancel reason a Bedrock client sends.
+     *
+     * @param formId - The id the answer names.
+     * @param json - The form as Bedrock Dedicated Server writes it.
+     */
+    showForm(formId: number, json: string): Promise<void>;
+
+    /** Closes every form the player has open, as `uiManager.closeAllForms` does. It answers none of them. */
+    closeForms(): Promise<void>;
 }
