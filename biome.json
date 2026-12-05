@@ -27,6 +27,8 @@
             "!packages/minecraft/src/generated",
             "!packages/script-host/src/generated",
             "!**/*.json",
+            "**/package.json",
+            "!**/node_modules",
             "!**/*.lock",
             "!**/*.log",
             "!**/*.bak",

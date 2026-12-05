@@ -1295,11 +1295,6 @@
                 "import": "./dist/content/ContentOptions.js",
                 "module": "./dist/content/ContentOptions.js"
             },
-            "./item/actorPort": {
-                "types": "./dist/item/actorPort.d.ts",
-                "import": "./dist/item/actorPort.js",
-                "module": "./dist/item/actorPort.js"
-            },
             "./entity/data/itemInteraction": {
                 "types": "./dist/entity/data/itemInteraction.d.ts",
                 "import": "./dist/entity/data/itemInteraction.js",
@@ -3047,10 +3042,6 @@
         "./content/ContentOptions": {
             "jsprismarine:dist": "./dist/content/ContentOptions.js",
             "default": "./src/content/ContentOptions.ts"
-        },
-        "./item/actorPort": {
-            "jsprismarine:dist": "./dist/item/actorPort.js",
-            "default": "./src/item/actorPort.ts"
         },
         "./entity/data/itemInteraction": {
             "jsprismarine:dist": "./dist/entity/data/itemInteraction.js",
