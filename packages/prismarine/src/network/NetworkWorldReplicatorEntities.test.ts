@@ -717,6 +717,31 @@ describe('network', () => {
                 expect(movesIn(watching.spy.frames).map(({ x }) => x)).toStrictEqual([2.5, 4.5]);
             });
 
+            it("counts each player's interval from the tick it was first shown, not from the world's tick (#4193)", async () => {
+                const watching = fakePlayer(1001n);
+                const { runtime, tick } = replicatorOverLog([watching.player]);
+                let first: DataEntity | undefined;
+                let second: DataEntity | undefined;
+                await tick(() => (first = enteredStorePlayer({ runtime }).entity));
+                await tick(() => {
+                    second = enteredStorePlayer({ runtime }).entity;
+                    first!.body.position = { x: 1.5, y: FLOOR_Y + 1, z: 0.5 };
+                });
+                watching.spy.frames.length = 0;
+
+                // Both walk a step a tick; the second, shown a tick later, keeps its own x range.
+                for (let step = 2; step <= 5; step++)
+                    await tick(() => {
+                        first!.body.position = { x: 0.5 + step, y: FLOOR_Y + 1, z: 0.5 };
+                        second!.body.position = { x: 9.5 + step, y: FLOOR_Y + 1, z: 0.5 };
+                    });
+
+                // Java's ServerEntity.tickCount starts when tracking does, so two players shown on
+                // ticks of different parity are synced on alternate ticks. One phase for the whole
+                // world would send both moves on the same ticks.
+                expect(movesIn(watching.spy.frames).map(({ x }) => x)).toStrictEqual([2.5, 12.5, 4.5, 14.5]);
+            });
+
             it("follows each entity as far as its Java type's tracking range, or a rider's when that is further", async () => {
                 const { runtime, replicator, tick, spawn } = replicatorOverLog([]);
                 let cow: DataEntity | undefined;
