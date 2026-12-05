@@ -23,6 +23,7 @@ import { crafterWindow } from './crafterWindow';
 import { enchantingWindow } from './enchantingWindow';
 import { furnaceWindow } from './furnaceWindow';
 import { inventoryWindow } from './inventoryWindow';
+import { mountSlotTakes, mountWindow } from './mountWindow';
 import type { WindowGrid } from './inventoryWindow';
 import type { StackSlot } from './stackRequest';
 import { isStorageScreen, storageWindow } from './storageWindow';
@@ -49,6 +50,10 @@ export const blockWindowOf = (
     block: OpenContainerSlots
 ): ClickWindow<StorageSlot> | undefined => {
     const inventory = session.getPlayer().getInventory();
+    if (open.mount !== undefined) {
+        const mount = session.getWorld().dataEntities().runtime.byId(Number(open.mount.entity));
+        return mount === undefined ? undefined : mountWindow(block, inventory, mountSlotTakes(mount, open.mount));
+    }
     if (isStorageScreen(open.screen)) return storageWindow(open.identifier, block, inventory);
     if (open.screen === WindowTypes.CRAFTER) {
         return crafterWindow(block, inventory, crafterDisabledSlotsAt(session, windowBlockOf(open)));

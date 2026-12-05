@@ -63,9 +63,12 @@ export const clickRefusal = (
 
 /**
  * How far above its seat a player sits, as Bedrock Dedicated Server sends a player's seat
- * offset: a boat's seat at -0.2 is sent at 1.02001, and a saddled pig's at 0.63 at 1.85001.
+ * offset: a boat's seat at -0.2 is sent at 1.02001, and a saddled pig's at 0.63 at 1.85001. The
+ * sum is taken in 32-bit floats, as a horse's seat at 1.1 shows: it is sent at 2.3200102, one
+ * float above where the sum rounds in doubles.
  * @bdsSee ride-boat
  * @bdsSee ride-pig
+ * @bdsSee ride-horse
  */
 const PLAYER_SEAT_HEIGHT = 1.22001;
 
@@ -92,7 +95,7 @@ export const riderSeatOf = (
     const [x, y, z] = seat.position;
     const rotate = seat.rotateRiderBy;
     return {
-        offset: { x, y: y + (player ? PLAYER_SEAT_HEIGHT : 0), z },
+        offset: { x, y: player ? Math.fround(Math.fround(y) + Math.fround(PLAYER_SEAT_HEIGHT)) : y, z },
         lockDegrees: seat.lockRiderRotation,
         rotationDegrees: typeof rotate === 'string' ? (evaluate(rotate) ?? 0) : (rotate ?? null)
     };

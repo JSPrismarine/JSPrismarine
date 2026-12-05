@@ -18,6 +18,7 @@ import {
     StartGamePacket,
     StopSoundPacket,
     TextPacket,
+    UpdateEquipPacket,
     newestRelease,
     v2193,
     v2225
@@ -202,6 +203,8 @@ export default class Client extends EventEmitter {
             ActorEventPacket,
             // Who rides what: a mount or a dismount, which a listener may read.
             SetActorLinkPacket,
+            // A mount's inventory screen, which a Bedrock server opens with this instead of `ContainerOpen`.
+            UpdateEquipPacket,
             // The server's answer to each item stack request, which a listener may read.
             ItemStackResponsePacket,
             // A behavior pack's data-driven `@minecraft/server-ui` screens.

@@ -20,11 +20,20 @@ describe('InteractDecoder', () => {
         expect(logged).toEqual([]);
     });
 
-    it('drops an inventory open that names another actor', () => {
+    it("decodes a rider's inventory button, which names its mount, into the mount's screen", () => {
+        const { view, logged } = decodeView({ tracked: [8n] });
+
+        expect(new InteractDecoder().decode(interact(InteractAction.OpenInventory, 8n), view)).toStrictEqual([
+            { kind: 'openMountInventory' }
+        ]);
+        expect(logged).toEqual([]);
+    });
+
+    it('drops an inventory open that names an actor the client has not been shown', () => {
         const { view, logged } = decodeView();
 
         expect(new InteractDecoder().decode(interact(InteractAction.OpenInventory, 8n), view)).toEqual([]);
-        expect(logged).toEqual(['Dropped an inventory open from tester: it names actor 8, not themselves']);
+        expect(logged).toEqual(['Dropped an inventory open from tester: actor 8 is not one they have been shown']);
     });
 
     it('ignores a mouse over without logging anything', () => {
@@ -65,6 +74,11 @@ describe('InteractDecoder', () => {
     });
 
     it('declares the kinds it returns, so its handler runs in the input lane', () => {
-        expect([...new InteractDecoder().intents].sort()).toEqual(['openInventory', 'openNpc', 'stopRiding']);
+        expect([...new InteractDecoder().intents].sort()).toEqual([
+            'openInventory',
+            'openMountInventory',
+            'openNpc',
+            'stopRiding'
+        ]);
     });
 });

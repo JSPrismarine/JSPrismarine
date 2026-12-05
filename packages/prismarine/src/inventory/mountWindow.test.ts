@@ -22,7 +22,8 @@ const donkey = () => {
     const open: OpenMount = {
         entity: 40n,
         slots: [0, undefined, ...Array.from({ length: 15 }, (_, index) => index + 1)],
-        columns: 5
+        columns: 5,
+        equippable: []
     };
     return { container, mount, open };
 };

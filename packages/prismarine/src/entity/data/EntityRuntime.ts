@@ -6764,6 +6764,7 @@ export class EntityRuntime implements EntityScene {
 
         // A wild horse grows angry at a saddle or armor, takes neither and lets nobody on, as Java's
         // `Horse.mobInteract` makes it mad at any item that is not its food. The player keeps it.
+        // @bdsSee ride-horse
         if (heldItem.count > 0 && !temperRose && rejectsMountItem(entity.instance, itemIdentifier)) {
             this.playEntitySound(entity.id, entity.position, 'mad');
             return { accepted: true, consumeItem: false };

@@ -14,6 +14,8 @@ import type { DamageSource } from '../entity/DamageSource';
 import { deathMessage } from '../entity/DeathMessages';
 import type { DataEntity } from '../entity/data/DataEntity';
 import { mobSlotHolder, mountScreenSlotsOf } from '../inventory/slotAddress';
+import { equippableSlotsOf } from '../entity/data/equippable';
+import type { EquippableSlot } from '../entity/data/equippable';
 import { mountSlotItemsOf } from '../inventory/mountWindow';
 import type { ExperienceHolder } from '../entity/Experience';
 import type { ViewableEquipment } from '../entity/predicateView';
@@ -277,6 +279,8 @@ export interface OpenMount {
     readonly slots: readonly (number | undefined)[];
     /** How many columns of chest slots the screen shows, three rows each. */
     readonly columns: number;
+    /** The mount's equippable slots, which a Bedrock client's screen draws its saddle and armor slots from. */
+    readonly equippable: readonly EquippableSlot[];
 }
 
 /** What a trade screen needs from the trader it is open on. */
@@ -1652,7 +1656,12 @@ export default class PlayerSession {
         if (this.blockContainer !== undefined) return undefined;
         const entity = BigInt(mount.id);
         const { saddle, body, chest } = mountScreenSlotsOf(mobSlotHolder(mount));
-        const screen: OpenMount = { entity, slots: [saddle, body, ...chest], columns: Math.floor(chest.length / 3) };
+        const screen: OpenMount = {
+            entity,
+            slots: [saddle, body, ...chest],
+            columns: Math.floor(chest.length / 3),
+            equippable: equippableSlotsOf(mount.instance)
+        };
         const at = mount.position;
         const windowId = this.nextWindowId();
         this.openWindows.set(windowId, WindowTypes.HORSE);

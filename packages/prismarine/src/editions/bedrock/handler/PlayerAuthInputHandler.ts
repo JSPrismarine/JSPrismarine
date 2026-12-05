@@ -120,6 +120,15 @@ const rowing = new WeakMap<object, number>();
 /** The movement keys each player last held, as bits: 1 forward, 2 back, 4 left, 8 right. */
 const steering = new WeakMap<object, number>();
 
+/** How many inputs in a row each player has held jump down for. */
+const jumpCharges = new WeakMap<object, number>();
+
+/**
+ * The strength of a riding jump held for `inputs` ticks, from 1 to 100: ten a tick, so the bar
+ * is full after ten, as a Java client's fills.
+ */
+const ridingJumpStrength = (inputs: number): number => Math.min(100, inputs * 10);
+
 /** The movement keys an input holds, as `steering` keeps them; a diagonal flag holds both of its keys. */
 const moveKeysOf = (flags: ReadonlySet<number>): number => {
     const held = (...any: readonly PlayerAuthInputData[]) => any.some((flag) => flags.has(flag));
@@ -207,11 +216,18 @@ export default class PlayerAuthInputHandler implements InputLaneHandler<PlayerAu
         });
 
         reportModeChange(context, input.inputMode);
-        run({
-            kind: 'holdButtons',
-            jump: input.inputData.has(PlayerAuthInputData.JUMP_DOWN),
-            sneak: input.inputData.has(PlayerAuthInputData.SNEAK_DOWN)
-        });
+        const jump = input.inputData.has(PlayerAuthInputData.JUMP_DOWN);
+        run({ kind: 'holdButtons', jump, sneak: input.inputData.has(PlayerAuthInputData.SNEAK_DOWN) });
+
+        // A rider charges its mount's leap while it holds jump and leaps as it lets go. A Bedrock
+        // client sends no packet of its own for it, only the jump its input holds. A player who
+        // rides nothing jumps as ever, and the intent changes nothing for it.
+        const charge = jumpCharges.get(session) ?? 0;
+        if (jump) jumpCharges.set(session, charge + 1);
+        else if (charge > 0) {
+            jumpCharges.delete(session);
+            run({ kind: 'startRidingJump', strength: ridingJumpStrength(charge) });
+        }
 
         // The paddles a rower holds down, each time they change.
         const left = input.inputData.has(PlayerAuthInputData.PADDLING_LEFT);

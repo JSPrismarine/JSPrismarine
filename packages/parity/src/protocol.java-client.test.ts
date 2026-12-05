@@ -2133,7 +2133,12 @@ const BEHAVIORS: readonly Behavior[] = [
                             screen: WindowTypes.HORSE,
                             inputs: [],
                             bookshelfPower: 0,
-                            mount: { entity: 9n, slots: Array.from({ length: 17 }, (_, slot) => slot), columns: 5 }
+                            mount: {
+                                entity: 9n,
+                                slots: Array.from({ length: 17 }, (_, slot) => slot),
+                                columns: 5,
+                                equippable: []
+                            }
                         },
                         Array.from({ length: 17 }, () => null),
                         { inventory: Array.from({ length: 36 }, () => null), armor: [], offhand: null, handSlot: 0 }
