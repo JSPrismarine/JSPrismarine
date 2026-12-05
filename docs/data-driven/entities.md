@@ -293,8 +293,12 @@ when one is known.
 Attacker exceptions are
 data in `minecraft:ignore_cannot_be_attacked`; the package supports that component for custom
 definitions too.
-The ground-input, dash, free-camera, and vertical-movement components currently only advertise
-controls to the client; the server does not apply those inputs to entity movement.
+The ground-input, free-camera, and vertical-movement components only advertise controls to the
+client, which moves the mount it steers. The host reads `minecraft:dash_action` to dash a saddled
+mount on its rider's jump and hold the next dash for its `cooldown_time`, as Java's camel does. A
+mount with `minecraft:horse.jump_strength` rears, as Java's horses do, when its rider jumps it, when
+it is hurt, when it throws off a rider that failed to tame it, and now and then while idle. Java
+clients see both; Bedrock clients do not yet ([TODO-ISSUE](TODO-ISSUE)).
 The entities package README lists each component and what it does.
 
 "Parses as data" is not the same as "ignored". The `minecraft:breedable` hook matches feed items,

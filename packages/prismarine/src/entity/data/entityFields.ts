@@ -89,6 +89,9 @@ const BODY_FIELDS: { readonly [K in keyof LoggedBodyState]: (value: PlainData) =
     inventorySize: numberField('inventorySize'),
     seat: (value) => (value === null ? undefined : riderSeatIn(value)),
     paddles: numberField('paddles'),
+    standTicks: numberField('standTicks'),
+    dashing: booleanField('dashing'),
+    dashCooldown: numberField('dashCooldown'),
     steeredBy: optionalNumberField('steeredBy')
 };
 

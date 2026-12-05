@@ -145,6 +145,8 @@ export interface EntityScene {
     ejectRiders(vehicle: MobBody): void;
     /** Tames a mount for the player whose ride won its temper roll. */
     tameMount(mount: MobBody, player: GoalMob): void;
+    /** Angers a mount that threw its rider off, which rears a horse. */
+    makeMad(mount: MobBody): void;
     /** What an entity rides, or undefined when it rides nothing. */
     vehicleOf(rider: MobBody): GoalMob | undefined;
     /** The entity holding this one's leash, or undefined when it is not leashed. */

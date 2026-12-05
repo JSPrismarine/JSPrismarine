@@ -226,6 +226,21 @@ export interface LoggedBodyState {
     seat: RiderSeat | undefined;
     /** Which paddles a boat's controller rows with, as `riding.ts`'s paddle bits. */
     paddles: number;
+    /**
+     * How many more ticks a horse stands on its hind legs; 0 while it does not.
+     * @javaSee AbstractHorse.standCounter
+     */
+    standTicks: number;
+    /**
+     * Whether a camel dashes.
+     * @javaSee Camel.DASH
+     */
+    dashing: boolean;
+    /**
+     * How many ticks until a camel can dash again.
+     * @javaSee Camel.dashCooldown
+     */
+    dashCooldown: number;
     /** The player steering this vehicle, whose client moves it, or undefined while none does. */
     steeredBy: number | undefined;
 }
@@ -484,6 +499,42 @@ export class MobBody {
 
     public set paddles(paddles: number) {
         this.write('paddles', paddles);
+    }
+
+    /**
+     * How many more ticks a horse stands on its hind legs; it stands while this is above 0.
+     * @javaSee AbstractHorse.isStanding
+     */
+    public get standTicks(): number {
+        return this.logged.standTicks;
+    }
+
+    public set standTicks(standTicks: number) {
+        this.write('standTicks', standTicks);
+    }
+
+    /**
+     * Whether a camel dashes.
+     * @javaSee Camel.isDashing
+     */
+    public get dashing(): boolean {
+        return this.logged.dashing;
+    }
+
+    public set dashing(dashing: boolean) {
+        this.write('dashing', dashing);
+    }
+
+    /**
+     * How many ticks until a camel can dash again.
+     * @javaSee Camel.getJumpCooldown
+     */
+    public get dashCooldown(): number {
+        return this.logged.dashCooldown;
+    }
+
+    public set dashCooldown(dashCooldown: number) {
+        this.write('dashCooldown', dashCooldown);
     }
 
     /** The player steering this vehicle, whose client moves it, or undefined while none does. */
@@ -900,6 +951,9 @@ export class MobBody {
             inventorySize: 0,
             seat: undefined,
             paddles: 0,
+            standTicks: 0,
+            dashing: false,
+            dashCooldown: 0,
             steeredBy: undefined
         };
         this.live = typeFacts;

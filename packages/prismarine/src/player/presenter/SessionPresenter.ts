@@ -517,6 +517,13 @@ export interface ShownEntityState {
      * entity's data. Left out while neither turns.
      */
     readonly paddles?: { readonly left: boolean; readonly right: boolean };
+    /**
+     * Whether a horse stands on its hind legs, for an edition whose clients draw it from the
+     * entity's data. Left out while it does not.
+     */
+    readonly standing?: boolean;
+    /** Whether a camel dashes, for an edition whose clients draw it from the entity's data. Left out while it does not. */
+    readonly dashing?: boolean;
 }
 
 /** A villager as a client draws it: the biome it dresses for, its profession and its level. */
