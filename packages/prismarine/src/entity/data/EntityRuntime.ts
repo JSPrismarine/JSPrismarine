@@ -1868,6 +1868,9 @@ export class EntityRuntime implements EntityScene {
         }
 
         entity.instance.spawn(options.cause ?? 'spawned', options.event);
+        // The spawn event may add the group a container comes with, as a horse's
+        // `minecraft:spawn_tame_adult` adds its tamed group and the inventory in it.
+        this.syncContainerCapacity(entity);
         if (options.admit !== undefined && !options.admit(entity)) {
             this.remove(entity.id, 'refused_spawn');
             return undefined;
@@ -7036,6 +7039,9 @@ export class EntityRuntime implements EntityScene {
      * @param item - What goes there, or null to empty it. What it held before is the caller's.
      */
     public writeInventorySlot(entity: DataEntity, index: number, item: Item | null): void {
+        // An event since the last tick may have added the group the container comes with, as
+        // taming a horse adds its `minecraft:inventory`, and a write to a slot it lacks is lost.
+        this.syncContainerCapacity(entity);
         const container = entity.body.inventory.container('inventory');
         const before = container.get(index);
         // An equipment slot that read this container slot stops reading it, even when it is empty,
