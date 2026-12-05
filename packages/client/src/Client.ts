@@ -43,6 +43,7 @@ import ClientSession from './net/ClientSession';
 import NetherNetTransport from './net/NetherNetTransport';
 import { netherNetIdentityOf } from './net/netherNetIdentityOf';
 import RakNetTransport from './net/RakNetTransport';
+import SubClient from './SubClient';
 
 import type { IAuthProvider } from '@jsprismarine/auth';
 import type { ShowCreditsPayload, StartGame } from '@jsprismarine/protocol';
@@ -330,5 +331,38 @@ export default class Client extends EventEmitter {
 
     public async getIdentity() {
         return this.auth.getIdentity();
+    }
+
+    /**
+     * A split screen player on this client's connection, which {@link SubClient.connect} logs in
+     * once this client has joined.
+     * @param options - The player's sub-client id, 1 to 3, and who it is: an offline identity
+     *   under `displayName` unless `auth` is given.
+     * @param options.subClientId - The id its packets are stamped with.
+     * @param options.displayName - The name of the offline identity it logs in with.
+     * @param options.auth - Signs its login, in place of an offline identity.
+     * @returns The player, not yet logged in.
+     */
+    public subClient({
+        subClientId,
+        displayName = 'Player',
+        auth
+    }: {
+        readonly subClientId: number;
+        readonly displayName?: string;
+        readonly auth?: IAuthProvider;
+    }): SubClient {
+        return new SubClient(this.session, {
+            subClientId,
+            auth:
+                auth ??
+                new OfflineAuthProvider({
+                    displayName,
+                    clientData: { gameVersion: PROTOCOLS.get(this.protocolVersion)!.minecraftVersion }
+                }),
+            protocolVersion: this.protocolVersion,
+            serverAddress: `${this.options.host}:${this.options.port ?? 19132}`,
+            ...(this.options.loginTimeoutMs === undefined ? {} : { timeoutMs: this.options.loginTimeoutMs })
+        });
     }
 }

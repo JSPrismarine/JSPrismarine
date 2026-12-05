@@ -248,6 +248,14 @@ export default class ClientSession extends EventEmitter {
 
             if (decoded === null) continue;
 
+            // A split screen player's packet carries its sub-client id in the sender bits. It is
+            // that player's, not this connection's own player's, so it reaches neither the
+            // handlers nor the `packet` listeners, which follow the connection's own player.
+            if (decoded.packet.senderSubClientId !== 0) {
+                this.emit('subClientPacket', decoded);
+                continue;
+            }
+
             this.logger.silly(`Received §b${decoded.name}§r`);
             this.emit('packet', decoded);
             for (const work of this.registry.dispatch(decoded, this.phase, this.context)) {

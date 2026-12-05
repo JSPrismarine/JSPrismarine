@@ -1,0 +1,30 @@
+{
+    "scenario": "sub-client-join",
+    "protocolVersion": 2259,
+    "server": "1.26.70.24",
+    "packets": [
+        {
+            "name": "PlayStatusPacket",
+            "fields": {
+                "status": 0,
+                "header.senderSubClientId": 1,
+                "header.targetSubClientId": 0
+            }
+        },
+        {
+            "name": "StartGamePacket",
+            "fields": {
+                "header.senderSubClientId": 1,
+                "header.targetSubClientId": 0
+            }
+        },
+        {
+            "name": "PlayStatusPacket",
+            "fields": {
+                "status": 3,
+                "header.senderSubClientId": 1,
+                "header.targetSubClientId": 0
+            }
+        }
+    ]
+}

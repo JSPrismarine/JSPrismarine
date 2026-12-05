@@ -52,8 +52,9 @@ export interface ExchangeScenario {
     readonly description: string;
     /**
      * The packets the scenario is about, by name, and for each the fields compared, as paths into
-     * its payload: `containerType`, `position.x` or `items.length`. A field a server fills with
-     * something only it decides, such as a runtime id or a tick, is left out.
+     * its payload: `containerType`, `position.x` or `items.length`, or into its header:
+     * `header.senderSubClientId`. A field a server fills with something only it decides, such as
+     * a runtime id or a tick, is left out.
      */
     readonly subjects: Readonly<Record<string, readonly string[]>>;
     /** The client's steps. It calls `driver.record()` before the step whose answer it is about. */
@@ -139,6 +140,16 @@ const valueAt = (payload: unknown, path: string): unknown => {
     return value;
 };
 
+/** What a field path starts with when it reads the packet's header rather than its payload. */
+const HEADER = 'header.';
+
+/** A field of the packet's header, by its name on the packet: one of the two sub-client ids. */
+const headerField = (packet: NetworkPacket, field: string): number | undefined => {
+    if (field === 'senderSubClientId') return packet.senderSubClientId;
+    if (field === 'targetSubClientId') return packet.targetSubClientId;
+    return undefined;
+};
+
 /**
  * The packet as a scenario compares it, or undefined for one the scenario is not about.
  * @param scenario - The scenario.
@@ -149,7 +160,17 @@ export const exchangedPacketOf = (scenario: ExchangeScenario, packet: NetworkPac
     const fields = scenario.subjects[name];
     if (fields === undefined) return undefined;
     const payload = payloadOf(packet);
-    return { name, fields: Object.fromEntries(fields.map((field) => [field, plain(valueAt(payload, field))])) };
+    return {
+        name,
+        fields: Object.fromEntries(
+            fields.map((field) => [
+                field,
+                field.startsWith(HEADER)
+                    ? headerField(packet, field.slice(HEADER.length))
+                    : plain(valueAt(payload, field))
+            ])
+        )
+    };
 };
 
 /**
@@ -174,6 +195,8 @@ export const runExchange = async (scenario: ExchangeScenario, driver: ExchangeDr
             recorded.push(exchanged);
     };
     driver.client.on('packet', listener);
+    // A split screen player's packets, which its own listeners read rather than the client's.
+    driver.client.getSession().on('subClientPacket', listener);
     try {
         // Each operation forwarded, so a driver whose methods live on a prototype keeps them.
         await scenario.run({
@@ -191,6 +214,7 @@ export const runExchange = async (scenario: ExchangeScenario, driver: ExchangeDr
         await driver.wait(scenario.settleTicks);
     } finally {
         driver.client.off('packet', listener);
+        driver.client.getSession().off('subClientPacket', listener);
     }
     return recorded;
 };

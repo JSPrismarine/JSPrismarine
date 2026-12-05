@@ -129,6 +129,11 @@ export const ClientErrors = defineErrors('client', {
      */
     SpawnedWithoutStartGame: 'The server spawned us without ever sending StartGame',
     /**
+     * A split screen player was given a sub-client id the packet header cannot carry. The header
+     * has two bits for it, and 0 is the connection's own player, so use 1, 2 or 3.
+     */
+    SubClientIdOutOfRange: 'A split screen player has sub-client id 1, 2 or 3, not {subClientId}',
+    /**
      * The client was asked to speak a protocol version it does not implement. The message lists the
      * ones it does.
      */
