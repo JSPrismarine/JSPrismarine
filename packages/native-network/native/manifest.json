@@ -1,78 +1,78 @@
 {
     "$comment": "Written by the publish job of the package's native library workflow (scripts/native/write-manifest.mts). `build` is the hash of the native sources the builds were made from (src/nativeHash.ts), and `baseUrl` the GitHub release that holds them.",
-    "build": "972ef0c84598663e",
-    "baseUrl": "https://github.com/JSPrismarine/JSPrismarine/releases/download/native-network-build-972ef0c84598663e",
+    "build": "ee3599cf5da7f183",
+    "baseUrl": "https://github.com/JSPrismarine/JSPrismarine/releases/download/native-network-build-ee3599cf5da7f183",
     "platforms": {
         "darwin-arm64": {
             "shared": {
                 "file": "darwin-arm64-libjsp_native_network.dylib",
-                "bytes": 2228136,
-                "sha256": "2c767bedfed82c703dee7001cd3b3caec4f86d67082fd3ce26449a53ba480a65"
+                "bytes": 2228376,
+                "sha256": "6cade888a5020445e0bdddc80bbe8940c9896eeb6697e4b0cf3e3f998999dc87"
             },
             "static": {
                 "file": "darwin-arm64-libjsp_native_network.a",
-                "bytes": 5050744,
-                "sha256": "b27d490ce9b5b36823f545ada67fb14cb0f494be10a17d086fd8eca35fd3cdbb"
+                "bytes": 5050840,
+                "sha256": "1d8befb0ff8b50f4f6008883d96687e17fe322a4eed87b20d584560d0aa37cae"
             }
         },
         "linux-arm64-gnu": {
             "shared": {
                 "file": "linux-arm64-gnu-libjsp_native_network.so",
                 "bytes": 2757024,
-                "sha256": "f6b903a56837c636c2e96944d3bbfd7b089e416948421165ccc70bd13a984b79"
+                "sha256": "62b9dc5d062f9d25f9e1bc8b74d031d52f2baed8f9c2b291d848bf2e3003ec23"
             },
             "static": {
                 "file": "linux-arm64-gnu-libjsp_native_network.a",
-                "bytes": 8812576,
-                "sha256": "acd31451bf5231d94a595d4b91664bd6ac4b4441660170adf04bfb7fd91497d9"
+                "bytes": 8812680,
+                "sha256": "639b74a0112df5689ffc548e89cef489ebfbc98ec37a282a359f8b906929841e"
             }
         },
         "linux-arm64-musl": {
             "shared": {
                 "file": "linux-arm64-musl-libjsp_native_network.so",
                 "bytes": 2953072,
-                "sha256": "1a36119f6cbcc9c2a0cc1252c40328bdf25471870c2c91faf58844b3328bd059"
+                "sha256": "369812b4618685ba81b176724bcc8804f84b505113d8e53bcf2826f41d5f75b6"
             },
             "static": {
                 "file": "linux-arm64-musl-libjsp_native_network.a",
-                "bytes": 9281912,
-                "sha256": "ebacda3223c6a50de5dbfcbc20153be49f44a865d0f9af2f2948611758b47683"
+                "bytes": 9282192,
+                "sha256": "224e3dde8907105480da041db0a410738150975bb027ef94ff43509c718af539"
             }
         },
         "linux-x64-gnu": {
             "shared": {
                 "file": "linux-x64-gnu-libjsp_native_network.so",
                 "bytes": 2888264,
-                "sha256": "118e782bf99324510c55d4466cb74f628036f4585c3a414ce6f54cb806f049f4"
+                "sha256": "35bd349578001b028bc14451fb04bfadd40ffde3639d5251d662d292a994cb47"
             },
             "static": {
                 "file": "linux-x64-gnu-libjsp_native_network.a",
-                "bytes": 8821050,
-                "sha256": "b499c642d4b8e47068eb9ddfa87c83b1176f4783ec6ebf6b9952457e920ff9cd"
+                "bytes": 8821170,
+                "sha256": "229f83170dd6a26ac7b9d9bea6a996c3969614a786270c8b2ab653dd05b281eb"
             }
         },
         "linux-x64-musl": {
             "shared": {
                 "file": "linux-x64-musl-libjsp_native_network.so",
                 "bytes": 3174480,
-                "sha256": "95fc7fc168af9f11b2dd2eded2652686b50291121082d5f90aa305c0c813aa9b"
+                "sha256": "83d089e6434e39d1d9fd0c27243ab597d30c5da310d91497cdc75759898ef31f"
             },
             "static": {
                 "file": "linux-x64-musl-libjsp_native_network.a",
-                "bytes": 9322644,
-                "sha256": "9deb98967f7c14c9088a2867ed76a0c1304bcdaa3b52fd4591a23ed10c514d9f"
+                "bytes": 9322820,
+                "sha256": "bae6c3a9c87749af23247f2f956363610cac89389f31b6e50f125043732bb561"
             }
         },
         "win32-x64": {
             "shared": {
                 "file": "win32-x64-libjsp_native_network.dll",
-                "bytes": 2213888,
-                "sha256": "60105ed566234cb75285387b86f015515de6b9c4100a447ce9122aee303bce52"
+                "bytes": 2214912,
+                "sha256": "6d15d5883d6b2c8f3d8d15efbf21ec748777d409fdfb6270e2d78a14d33ee5ce"
             },
             "static": {
                 "file": "win32-x64-libjsp_native_network.lib",
-                "bytes": 35454362,
-                "sha256": "040cd3f1a5c62b4a88f5d3808a58abcbf7846893d7088b490140cdcd6403b833"
+                "bytes": 35455728,
+                "sha256": "9b05674f742b1edb5ece0d22d871311b2161d795301dcdb14e47a9990ebacd3d"
             }
         }
     }
