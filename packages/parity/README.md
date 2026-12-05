@@ -95,6 +95,42 @@ reference by hand where the generated text is not the one to keep.
 Fix the difference when it is a defect. Record it only when the server cannot match Java yet, and
 say why in the row.
 
+## Playing the Java preview
+
+`JSP_JAVA_RELEASE` names the pinned Java release a run plays; unset, a run plays the default
+release `sources.json` names. [`src/javaRelease.ts`](src/javaRelease.ts) reads it, and every
+content stack, test world and world generation loader the suite builds takes its release from
+there, as a server takes it from `content-java-version`. The families in `PREVIEW_FAMILIES`
+([`src/families.ts`](src/families.ts)), the five behavior families and the world generation
+families, run on both releases. A preview run reports every other family as not measured.
+
+The merge group and the nightly run play those families on the preview, in the Bedrock Dedicated
+Server suites job of `.github/workflows/ci.yml`, over the files
+[`scripts/preview-files.ts`](scripts/preview-files.ts) lists. No pull request runs them. To run
+one locally, point the real-data variables at the preview's data and name the release:
+
+```sh
+JSP_JAVA_RELEASE=<preview> node scripts/real-data-env.mts   # prints the preview's paths
+JSP_JAVA_RELEASE=<preview> pnpm exec vitest run packages/parity/src/items.behavior.test.ts
+```
+
+A row that differs on the preview and not on the default is recorded under `<family>@preview` in
+`goldens/behavior-gaps.json`, as `deferred`, with `Java <preview>` as its reference, so a preview
+run passes while the gap is known. Record them by running the families with both variables:
+
+```sh
+JSP_JAVA_RELEASE=<preview> PARITY_UPDATE_BEHAVIOR_GAPS=1 pnpm exec vitest run \
+    $(node packages/parity/scripts/preview-files.ts)
+```
+
+A preview run checks the default's rows and its own, and holds only its own to closing; a default
+row the preview no longer shows is closed by a run on the default. A reference recorded from one
+release, such as the worldgen vectors, the generation corpus and the structure goldens, reports its
+rows not measured on the other, and the block vector scenarios compare nothing there. `java:track`
+renames the preview's rows when it re-pins the preview, and moves them into the default's rows
+when it promotes the preview. The dashboard gives each family's status on the preview in a column
+of its own when it is handed the preview run's inputs with `--preview <dir>`.
+
 ## Scripting scenarios
 
 The `scripting.*` families compare behavior pack scripts with the pinned Bedrock Dedicated Server

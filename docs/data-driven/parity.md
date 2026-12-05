@@ -202,6 +202,25 @@ sets how far back it looks. A run that finds none runs every file and needs no b
 requests, CI compares the current tracker with that commit's in one comment, naming the commit when
 it is not the base. Later runs update the comment.
 
+### Both pinned Java releases
+
+`JSP_JAVA_RELEASE` names the Java release a parity run plays, and an unset variable plays the
+default `sources.json` names. Every content stack, test world and world generation loader the
+suite builds reads it, the way a server reads `content-java-version`, so a run on the Java preview
+plays the preview's datapack and gates. The behavior families (`entities.behavior`,
+`blocks.behavior`, `gameplay.datapack`, `gameplay.mechanics`, `items.behavior`) and the world
+generation families run on both releases; a preview run reports every other family as not
+measured. The merge group and the nightly run play them on the preview in the Bedrock Dedicated
+Server suites job, and the dashboard gives the preview's status in a column of its own. No pull
+request runs them.
+
+A row that differs only on the preview is a `deferred` row under `<family>@preview` in
+`goldens/behavior-gaps.json`, with `Java <preview>` as its reference. A preview run checks the
+default's rows and its own, and only its own go stale. Reference data recorded from one release,
+such as the worldgen vectors and the structure goldens, reports its rows not measured on the
+other. `java:track` renames the preview's rows when it re-pins the preview, and moves them into the
+default's rows when it promotes it.
+
 ### Java transcriptions
 
 Code that copies a Java method or field out of the pinned server jar names it with a JSDoc tag:

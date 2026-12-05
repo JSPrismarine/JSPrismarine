@@ -27,7 +27,7 @@ Branch `docs/multi-version-gameplay-plan`, 2026-12-02.
 | 1. Tracker, regeneration command and workflow (the proof of concept) | Done in this branch. |
 | 2. Behavior gates for copied code | Done, stacked on slice 1 ([#4089](https://github.com/JSPrismarine/JSPrismarine/issues/4089)). |
 | 3. The 26.4 changes behind gates | Done for every row but the Java client protocol ([#4090](https://github.com/JSPrismarine/JSPrismarine/issues/4090)); see section 5. |
-| 4. Parity on the preview | Open. |
+| 4. Parity on the preview | Done ([#4091](https://github.com/JSPrismarine/JSPrismarine/issues/4091)): the merge group and the nightly run play the behavior and world generation families on the preview; see section 3. |
 | 5. The preview's Java client protocol | Done against 26.4 Release Candidate 1 ([#4092](https://github.com/JSPrismarine/JSPrismarine/issues/4092)); see section 5. |
 | 6. A flip with nothing typed by hand | Done in this branch ([#4093](https://github.com/JSPrismarine/JSPrismarine/issues/4093)). |
 | 7. Retiring the previous default | Open. |
@@ -134,7 +134,7 @@ the flip turns every remaining row into a failure.
 ## 3. Proving both releases
 
 The parity families that compare behavior (`entities.behavior`, `blocks.behavior`,
-`gameplay.datapack`, `gameplay.mechanics`, `items.behavior`, the worldgen families) run on the
+`gameplay.datapack`, `gameplay.mechanics`, `items.behavior`, the worldgen families) ran on the
 default only. Slice 4 runs them once more on the preview, in the merge group and the nightly run,
 never on a pull request:
 
@@ -147,8 +147,21 @@ never on a pull request:
   such as worldgen vectors for 26.3 only ([#3284](https://github.com/JSPrismarine/JSPrismarine/issues/3284)),
   reports "not measured" on the preview.
 
-This doubles the cost of those families in the merge group. The CI speed plan's counts move by one
-job; the job runs the same files with another environment variable.
+As built, the preview run is steps of the Bedrock Dedicated Server suites job, which the merge
+group and the nightly run always start and which already restores the prepared data. It fetches
+and generates the preview's data into a cache entry of its own, then runs the files
+`packages/parity/scripts/preview-files.ts` lists. No pull request runs them, and no count in the
+CI speed plan moves: the jobs a push starts and the jobs in a row before a check reports stay the
+same, and the dashboard job, which now also waits for that job, is still two jobs after the plan.
+
+The preview's own rows sit under `<family>@preview` in `behavior-gaps.json`. A preview run checks
+the default's rows and its own, and holds only its own to closing: a default row the preview no
+longer shows is closed on a default run. When `java:track` re-pins the preview it renames those
+rows' `Java <old preview>` reference to the new one, and the merge group's next preview run lists
+the ones the new preview closed. When it promotes the preview it moves them into the default's
+rows, as deferred rows of the new default; the promotion's pull request then runs the families
+on the new default, and a maintainer rewrites the baseline with `PARITY_UPDATE_BEHAVIOR_GAPS=1`
+and points each row at its issue. A promotion with no preview rows left needs none of that.
 
 ## 4. Following Mojang
 
@@ -235,9 +248,14 @@ Each slice merges on its own with CI green.
    thorns sound stay open there. The 14 left are Java client packets and sounds, which wait for slice 5. The golden gained
    per-release `moves` so a moved member can be stamped for the preview without breaking the
    default. [The review](../research/java-26.4-pre-1-transcription-review.md) lists every verdict.
-4. **Parity on the preview.** `JSP_JAVA_RELEASE` in the parity runner, a merge-group and nightly
-   job that runs the behavior families on the preview, deferred rows per release, a dashboard
-   column per release.
+4. **Parity on the preview.** Done. `JSP_JAVA_RELEASE` picks the release every content stack,
+   test world and worldgen loader in the parity suite plays, and `scripts/real-data-env.mts` names
+   that release's Java data. The merge group and the nightly run play the behavior and world
+   generation families on the preview in the Bedrock Dedicated Server suites job, rows that fail
+   only there are deferred under `<family>@preview`, and the dashboard has a column for the
+   preview. A reference recorded from the default alone, such as the worldgen vectors
+   ([#3284](https://github.com/JSPrismarine/JSPrismarine/issues/3284)), the generation corpus
+   and the structure goldens, reports its rows not measured on the preview.
 5. **The preview's Java client protocol.** Done against 26.4 Release Candidate 1.
    `dump:java-protocol` exports the pinned preview as `JAVA_PREVIEW_RELEASE` beside the releases,
    and gives each release a `tables.ts` with its block states, configuration and static
@@ -275,7 +293,7 @@ Each slice merges on its own with CI green.
 | --- | --- |
 | 2 | [#4089](https://github.com/JSPrismarine/JSPrismarine/issues/4089) |
 | 3 | [#4090](https://github.com/JSPrismarine/JSPrismarine/issues/4090) |
-| 4 | [#4091](https://github.com/JSPrismarine/JSPrismarine/issues/4091) |
+| 4 (done) | [#4091](https://github.com/JSPrismarine/JSPrismarine/issues/4091) |
 | 5 | [#4092](https://github.com/JSPrismarine/JSPrismarine/issues/4092) |
 | 6 (done) | [#4093](https://github.com/JSPrismarine/JSPrismarine/issues/4093) |
 | 7 | [#4094](https://github.com/JSPrismarine/JSPrismarine/issues/4094) |

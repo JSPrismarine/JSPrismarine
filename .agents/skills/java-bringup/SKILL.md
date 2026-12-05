@@ -218,6 +218,12 @@ each release's own reports. Both read their release from `sources.json`, so a ne
 family: run `packages/parity/src/datapack.preview.test.ts`, or the default's when R is a release,
 and record the rows R leaves open in its reviewed list.
 
+For a preview R, also play the behavior and world generation families on it, which the merge
+group does after the bring-up lands: `JSP_JAVA_RELEASE=R PARITY_UPDATE_BEHAVIOR_GAPS=1 pnpm exec
+vitest run $(node packages/parity/scripts/preview-files.ts)` records each row R alone shows under
+`<family>@preview` in `packages/parity/goldens/behavior-gaps.json`. Fix what you can and point
+each row you leave at its issue.
+
 Each Java packet definition names its vanilla codec with `@javaSource`, so with R's jar cached
 the `java.transcriptions` family lists each packet whose layout R changed. Read each against its
 definition. For a preview, gate the changed field on a gate in
