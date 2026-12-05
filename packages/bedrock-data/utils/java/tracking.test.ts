@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { JavaServerData, JavaVersion } from '../fetch/manifest.ts';
 import {
+    carriedGaps,
     type DataPackFormat,
     decideJavaTracking,
     javaReleaseCycle,
@@ -194,5 +195,42 @@ describe('nextJavaServer', () => {
         );
 
         expect(next.versions).toHaveProperty(['26.4'], entry);
+    });
+});
+
+describe('carriedGaps', () => {
+    const row = (reference: string) => ({ kind: 'deferred', reason: 'differs', reference });
+    const gaps = {
+        'entities.behavior': { 'pushed:minecraft:boat': row('issue #4188') },
+        'entities.behavior@preview': {
+            'panic:minecraft:cow': row('Java 26.4-rc-1'),
+            'pushed:minecraft:boat': row('Java 26.4-rc-1'),
+            'freeze:minecraft:stray': row('issue #4114')
+        },
+        'java.transcriptions': { 'AbstractArrow.tick': row('Java 26.4-rc-1'), 'Mth.sin': row('Java 26.3') }
+    };
+
+    it("drops a family's own rows for the retired preview, which the regeneration records again", () => {
+        expect(carriedGaps(gaps, '26.4-rc-1', '26.4-rc-2', false)['java.transcriptions']).toEqual({
+            'Mth.sin': row('Java 26.3')
+        });
+    });
+
+    it("keeps the preview's rows as the next preview's on a re-pin, renaming their reference", () => {
+        expect(carriedGaps(gaps, '26.4-rc-1', '26.4-rc-2', false)['entities.behavior@preview']).toEqual({
+            'panic:minecraft:cow': row('Java 26.4-rc-2'),
+            'pushed:minecraft:boat': row('Java 26.4-rc-2'),
+            'freeze:minecraft:stray': row('issue #4114')
+        });
+    });
+
+    it("moves the preview's rows into the default's on a promotion, over a row of the same id", () => {
+        const promoted = carriedGaps(gaps, '26.4-rc-1', '26.4', true);
+        expect(promoted['entities.behavior@preview']).toBeUndefined();
+        expect(promoted['entities.behavior']).toEqual({
+            'freeze:minecraft:stray': row('issue #4114'),
+            'panic:minecraft:cow': row('Java 26.4'),
+            'pushed:minecraft:boat': row('Java 26.4')
+        });
     });
 });
