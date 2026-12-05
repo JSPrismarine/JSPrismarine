@@ -667,8 +667,8 @@ const navigationScenario: BehaviorScenario<EntitySubject> = {
 
 /**
  * The rider-control components. The server sends each as the actor flag that lets the client
- * drive the mount (`WASDControlled`, `CanPowerJump`, `CanDash`, `VerticalMovement`) exactly while
- * the component is active.
+ * drive the mount (`WASDControlled`, `CanPowerJump`, `CanDash`, `VerticalMovement`) while the
+ * component is active, and `WASDControlled` only while a player also steers it.
  */
 const RIDER_CONTROLS: readonly string[] = [
     'minecraft:input_ground_controlled',

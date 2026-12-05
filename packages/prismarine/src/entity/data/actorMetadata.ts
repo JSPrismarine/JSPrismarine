@@ -282,6 +282,8 @@ export interface ActorMetadataState {
     readonly attachedTo?: number | undefined;
     /** The seat the entity last sat in, which a Bedrock client keeps once it gets off. */
     readonly seat?: RiderSeat | undefined;
+    /** Whether a player steers the entity, which a mount's `WASD_CONTROLLED` waits for. */
+    readonly steered: boolean;
 }
 
 /**
@@ -313,7 +315,8 @@ export const actorMetadataStateOf = (entity: DataEntity, leashHolderId?: number)
         peek: peekAmount(entity.instance),
         fireworks: rocketFireworksOf(entity.spawnData),
         attachedTo: rocketAttachedTo(entity),
-        seat: body.seat
+        seat: body.seat,
+        steered: body.steeredBy !== undefined
     };
 };
 
@@ -352,7 +355,9 @@ export const projectActorMetadata = (
         { flag: ActorFlags.CANWALK, value: facts.canWalk },
         { flag: ActorFlags.CAN_POWER_JUMP, value: facts.canPowerJump },
         { flag: ActorFlags.CAN_DASH, value: facts.canDash },
-        { flag: ActorFlags.WASD_CONTROLLED, value: facts.wasdControlled },
+        // Set only while a player steers it: a saddled horse with nobody on it has the flag clear.
+        // @bdsSee ride-horse
+        { flag: ActorFlags.WASD_CONTROLLED, value: facts.wasdControlled && state.steered },
         { flag: ActorFlags.WASD_FREE_CAMERA_CONTROLLED, value: facts.freeCameraControlled },
         { flag: ActorFlags.CAN_USE_VERTICAL_MOVEMENT_ACTION, value: facts.verticalMovement },
         { flag: ActorFlags.FIRE_IMMUNE, value: facts.fireImmune },

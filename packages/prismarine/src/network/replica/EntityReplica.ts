@@ -342,7 +342,8 @@ export class EntityReplica {
                 peek: peekAmountOf(value('component:minecraft:peek')),
                 fireworks: held.fireworks,
                 attachedTo: attachedEntityIn(value(`component:${rocketAttachment.component}`)),
-                seat: bodyFieldValue('seat', value('seat'))
+                seat: bodyFieldValue('seat', value('seat')),
+                steered: bodyFieldValue('steeredBy', value('steeredBy')) !== undefined
             }
         );
 

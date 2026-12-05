@@ -252,7 +252,8 @@ state into actor metadata; `minecraft:can_fly`, which enables airborne paths and
 Bedrock actor's `CANFLY` flag; `minecraft:can_power_jump`, which projects `CAN_POWER_JUMP`;
 `minecraft:dash_action`, `minecraft:input_ground_controlled`, `minecraft:free_camera_controlled`, and
 `minecraft:vertical_movement_action`, which project `CAN_DASH`, `WASD_CONTROLLED`,
-`WASD_FREE_CAMERA_CONTROLLED`, and `CAN_USE_VERTICAL_MOVEMENT_ACTION` to actor metadata;
+`WASD_FREE_CAMERA_CONTROLLED`, and `CAN_USE_VERTICAL_MOVEMENT_ACTION` to actor metadata, with
+`WASD_CONTROLLED` set only while a player steers the mount, as Bedrock Dedicated Server sets it;
 `minecraft:fire_immune`, which prevents fire damage and projects `FIRE_IMMUNE`;
 `minecraft:air_drag_modifier`, `minecraft:friction_modifier`, and
 `minecraft:bounciness`, which the shared body physics reads from the active component set; the ten

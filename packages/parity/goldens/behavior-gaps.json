@@ -3970,23 +3970,7 @@
             "reference": "Java 26.4-rc-1"
         }
     },
-    "protocol.bedrock-exchanges": {
-        "v2193:ride-horse": {
-            "kind": "defect",
-            "reason": "The pinned Bedrock Dedicated Server of the protocol answers the scenario with the captured packets. Observed: BDS's packet 12, SetActorDataPacket, is never sent.",
-            "reference": "packages/bedrock-data/src/jsp/v<protocol>/exchanges"
-        },
-        "v2225:ride-horse": {
-            "kind": "defect",
-            "reason": "The pinned Bedrock Dedicated Server of the protocol answers the scenario with the captured packets. Observed: BDS's packet 12, SetActorDataPacket, is never sent.",
-            "reference": "packages/bedrock-data/src/jsp/v<protocol>/exchanges"
-        },
-        "v2259:ride-horse": {
-            "kind": "defect",
-            "reason": "The pinned Bedrock Dedicated Server of the protocol answers the scenario with the captured packets. Observed: BDS's packet 12, SetActorDataPacket, is never sent.",
-            "reference": "packages/bedrock-data/src/jsp/v<protocol>/exchanges"
-        }
-    },
+    "protocol.bedrock-exchanges": {},
     "protocol.java-client": {
         "hud:tab-list-game-modes": {
             "kind": "deferred",

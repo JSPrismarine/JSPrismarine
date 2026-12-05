@@ -24,8 +24,8 @@ import InventoryTransactionPacket from '@jsprismarine/protocol/bedrock/packet/In
 import AnimatePacket from '@jsprismarine/protocol/bedrock/packet/AnimatePacket';
 import SetActorDataPacket from '@jsprismarine/protocol/bedrock/packet/SetActorDataPacket';
 import SetActorLinkPacket from '@jsprismarine/protocol/bedrock/packet/SetActorLinkPacket';
-import { PlayerAuthInputData } from '@jsprismarine/protocol/bedrock/wire/structures/PlayerAuthInput';
 import { ActorDataID } from '@jsprismarine/minecraft/ActorDataID';
+import { ActorFlags } from '@jsprismarine/minecraft/ActorFlags';
 import type { ActorLink } from '@jsprismarine/protocol/bedrock/wire/definitions/addActor';
 import { ActorLinkType } from '@jsprismarine/protocol/bedrock/wire/definitions/addActor';
 import { Vector3 } from '@jsprismarine/math';
@@ -245,6 +245,15 @@ describe('ride-horse', { tags: ['real-data'] }, () => {
             'the player never saw the horse'
         );
         const horse = player.world.actorsOfType('minecraft:horse')[0]!;
+        /**
+         * The horse's `WASD_CONTROLLED` flag as each `SetActorData` showed it.
+         * @bdsSee ride-horse
+         */
+        const wasd: boolean[] = [];
+        player.client.on('packet', ({ packet }: DecodedPacket) => {
+            if (packet instanceof SetActorDataPacket && packet.runtimeEntityId === horse.runtimeId)
+                wasd.push(packet.metadata.getGenericFlag(ActorFlags.WASD_CONTROLLED));
+        });
         const { runtime } = jsp.server.getWorldManager().getEntryWorld().dataEntities();
         const mount = runtime.byId(Number(horse.runtimeId));
         if (mount === undefined) throw new Error('the server holds no horse by that id');
@@ -268,6 +277,15 @@ describe('ride-horse', { tags: ['real-data'] }, () => {
         );
         const riderId = Number(player.client.getStartGame()?.runtimeEntityId ?? 0n);
         expect(runtime.controllingPlayerOf(mount)).toBe(riderId);
+        await jsp.until(() => wasd.at(-1) === true, 'the horse was never shown steered');
+
+        // Off again, the saddle still on: the pinned servers clear the flag with the rider gone.
+        const leave = new InteractPacket();
+        leave.action = InteractAction.StopRiding;
+        leave.target = horse.runtimeId;
+        await player.client.getSession().send(leave);
+        await jsp.until(() => wasd.at(-1) === false, 'the horse was still shown steered with nobody on it');
+        expect(mount.instance.hasComponent('minecraft:is_saddled')).toBe(true);
 
         await leaveAndWait(jsp, player);
     });

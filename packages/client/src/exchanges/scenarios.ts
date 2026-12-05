@@ -1982,11 +1982,14 @@ const rideHorse: ExchangeScenario = {
             driver.record();
             await clickActor(driver, wild, driver.world.inventory(0)[0]);
             await driver.wait(10);
+            // Without its leather, which the player would pick up into the slot the saddle goes to.
+            await driver.command('gamerule domobloot false');
             await driver.command('kill @e[type=horse]');
             await driver.until(
                 () => driver.world.actorsOfType('minecraft:horse').length === 0,
                 'the wild horse stayed'
             );
+            await driver.command('gamerule domobloot true');
             await driver.command(`summon minecraft:horse ${spot} 0 0 minecraft:spawn_tame_adult`);
             const horse = await shownActor(driver, 'minecraft:horse');
             ridden = { vehicle: horse, rider };
