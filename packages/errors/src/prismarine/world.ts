@@ -2249,8 +2249,212 @@ class LevelNotRegistered extends JSPrismarineError {
 }
 
 /**
+ * The level players join first, the one `level-name` names, cannot be deleted. Name another
+ * level in `level-name` and restart the server first.
+ */
+class EntryLevelCannotDelete extends JSPrismarineError {
+    public static get code(): 'PRISMARINE_ENTRY_LEVEL_CANNOT_DELETE' {
+        return 'PRISMARINE_ENTRY_LEVEL_CANNOT_DELETE';
+    }
+    public static get domain(): 'prismarine' {
+        return 'prismarine';
+    }
+    public static get module(): 'world' {
+        return 'world';
+    }
+    public static get template(): 'Level {name} is the level players join first, so it cannot be deleted' {
+        return 'Level {name} is the level players join first, so it cannot be deleted';
+    }
+    public static get docs(): 'https://jsprismarine.dev/errors/prismarine/world#prismarine-entry-level-cannot-delete' {
+        return 'https://jsprismarine.dev/errors/prismarine/world#prismarine-entry-level-cannot-delete';
+    }
+
+    public override readonly code = 'PRISMARINE_ENTRY_LEVEL_CANNOT_DELETE';
+    public override readonly docs =
+        'https://jsprismarine.dev/errors/prismarine/world#prismarine-entry-level-cannot-delete';
+    readonly #params: { readonly name: unknown } & Readonly<Record<string, unknown>>;
+
+    public constructor(params: { readonly name: unknown }, options?: ErrorOptions) {
+        super(`Level ${String(params?.name)} is the level players join first, so it cannot be deleted`, options);
+        this.#params = params ?? { name: undefined };
+    }
+
+    /** The placeholder values the message was built from. */
+    public override get params() {
+        return this.#params;
+    }
+}
+
+/**
+ * A level the config's `worlds` declares cannot be deleted while the server runs. Remove its
+ * entry from `config.json`, restart the server, and delete its folder under `worlds/` yourself.
+ */
+class ConfigLevelCannotDelete extends JSPrismarineError {
+    public static get code(): 'PRISMARINE_CONFIG_LEVEL_CANNOT_DELETE' {
+        return 'PRISMARINE_CONFIG_LEVEL_CANNOT_DELETE';
+    }
+    public static get domain(): 'prismarine' {
+        return 'prismarine';
+    }
+    public static get module(): 'world' {
+        return 'world';
+    }
+    public static get template(): 'Level {name} is declared in config.json; remove it from `worlds` and restart the server, then delete its folder' {
+        return 'Level {name} is declared in config.json; remove it from `worlds` and restart the server, then delete its folder';
+    }
+    public static get docs(): 'https://jsprismarine.dev/errors/prismarine/world#prismarine-config-level-cannot-delete' {
+        return 'https://jsprismarine.dev/errors/prismarine/world#prismarine-config-level-cannot-delete';
+    }
+
+    public override readonly code = 'PRISMARINE_CONFIG_LEVEL_CANNOT_DELETE';
+    public override readonly docs =
+        'https://jsprismarine.dev/errors/prismarine/world#prismarine-config-level-cannot-delete';
+    readonly #params: { readonly name: unknown } & Readonly<Record<string, unknown>>;
+
+    public constructor(params: { readonly name: unknown }, options?: ErrorOptions) {
+        super(
+            `Level ${String(params?.name)} is declared in config.json; remove it from \`worlds\` and restart the server, then delete its folder`,
+            options
+        );
+        this.#params = params ?? { name: undefined };
+    }
+
+    /** The placeholder values the message was built from. */
+    public override get params() {
+        return this.#params;
+    }
+}
+
+/**
+ * The folder `levels.json` records for the level is not a folder inside the server's `worlds/`
+ * folder, or reaches outside it through a link, so the server refuses to delete it. Correct
+ * the level's `folder` in `levels.json`, or delete the files yourself and remove its entry.
+ */
+class LevelFolderOutsideWorlds extends JSPrismarineError {
+    public static get code(): 'PRISMARINE_LEVEL_FOLDER_OUTSIDE_WORLDS' {
+        return 'PRISMARINE_LEVEL_FOLDER_OUTSIDE_WORLDS';
+    }
+    public static get domain(): 'prismarine' {
+        return 'prismarine';
+    }
+    public static get module(): 'world' {
+        return 'world';
+    }
+    public static get template(): 'Level {name} keeps its files in {folder}, outside the worlds folder, so it was not deleted' {
+        return 'Level {name} keeps its files in {folder}, outside the worlds folder, so it was not deleted';
+    }
+    public static get docs(): 'https://jsprismarine.dev/errors/prismarine/world#prismarine-level-folder-outside-worlds' {
+        return 'https://jsprismarine.dev/errors/prismarine/world#prismarine-level-folder-outside-worlds';
+    }
+
+    public override readonly code = 'PRISMARINE_LEVEL_FOLDER_OUTSIDE_WORLDS';
+    public override readonly docs =
+        'https://jsprismarine.dev/errors/prismarine/world#prismarine-level-folder-outside-worlds';
+    readonly #params: { readonly name: unknown; readonly folder: unknown } & Readonly<Record<string, unknown>>;
+
+    public constructor(params: { readonly name: unknown; readonly folder: unknown }, options?: ErrorOptions) {
+        super(
+            `Level ${String(params?.name)} keeps its files in ${String(params?.folder)}, outside the worlds folder, so it was not deleted`,
+            options
+        );
+        this.#params = params ?? { name: undefined, folder: undefined };
+    }
+
+    /** The placeholder values the message was built from. */
+    public override get params() {
+        return this.#params;
+    }
+}
+
+/**
+ * Another level keeps its files in the folder `levels.json` records for this one, so deleting
+ * it would delete the other level's save. Correct the `folder` of one of them in `levels.json`.
+ */
+class LevelFolderShared extends JSPrismarineError {
+    public static get code(): 'PRISMARINE_LEVEL_FOLDER_SHARED' {
+        return 'PRISMARINE_LEVEL_FOLDER_SHARED';
+    }
+    public static get domain(): 'prismarine' {
+        return 'prismarine';
+    }
+    public static get module(): 'world' {
+        return 'world';
+    }
+    public static get template(): 'Level {name} was not deleted: level {other} keeps its files there too, in {folder}' {
+        return 'Level {name} was not deleted: level {other} keeps its files there too, in {folder}';
+    }
+    public static get docs(): 'https://jsprismarine.dev/errors/prismarine/world#prismarine-level-folder-shared' {
+        return 'https://jsprismarine.dev/errors/prismarine/world#prismarine-level-folder-shared';
+    }
+
+    public override readonly code = 'PRISMARINE_LEVEL_FOLDER_SHARED';
+    public override readonly docs = 'https://jsprismarine.dev/errors/prismarine/world#prismarine-level-folder-shared';
+    readonly #params: { readonly name: unknown; readonly other: unknown; readonly folder: unknown } & Readonly<
+        Record<string, unknown>
+    >;
+
+    public constructor(
+        params: { readonly name: unknown; readonly other: unknown; readonly folder: unknown },
+        options?: ErrorOptions
+    ) {
+        super(
+            `Level ${String(params?.name)} was not deleted: level ${String(params?.other)} keeps its files there too, in ${String(params?.folder)}`,
+            options
+        );
+        this.#params = params ?? { name: undefined, other: undefined, folder: undefined };
+    }
+
+    /** The placeholder values the message was built from. */
+    public override get params() {
+        return this.#params;
+    }
+}
+
+/**
+ * The level was detached and saved, but its folder could not be deleted, such as when another
+ * program holds a file in it open or the server may not write to it. Some of its files may be
+ * gone. `levels.json` still records the level as detached, so delete it again once the cause is
+ * fixed; the cause says what failed.
+ */
+class LevelFilesNotDeleted extends JSPrismarineError {
+    public static get code(): 'PRISMARINE_LEVEL_FILES_NOT_DELETED' {
+        return 'PRISMARINE_LEVEL_FILES_NOT_DELETED';
+    }
+    public static get domain(): 'prismarine' {
+        return 'prismarine';
+    }
+    public static get module(): 'world' {
+        return 'world';
+    }
+    public static get template(): 'Level {name} is detached, but its folder {folder} was not deleted' {
+        return 'Level {name} is detached, but its folder {folder} was not deleted';
+    }
+    public static get docs(): 'https://jsprismarine.dev/errors/prismarine/world#prismarine-level-files-not-deleted' {
+        return 'https://jsprismarine.dev/errors/prismarine/world#prismarine-level-files-not-deleted';
+    }
+
+    public override readonly code = 'PRISMARINE_LEVEL_FILES_NOT_DELETED';
+    public override readonly docs =
+        'https://jsprismarine.dev/errors/prismarine/world#prismarine-level-files-not-deleted';
+    readonly #params: { readonly name: unknown; readonly folder: unknown } & Readonly<Record<string, unknown>>;
+
+    public constructor(params: { readonly name: unknown; readonly folder: unknown }, options?: ErrorOptions) {
+        super(
+            `Level ${String(params?.name)} is detached, but its folder ${String(params?.folder)} was not deleted`,
+            options
+        );
+        this.#params = params ?? { name: undefined, folder: undefined };
+    }
+
+    /** The placeholder values the message was built from. */
+    public override get params() {
+        return this.#params;
+    }
+}
+
+/**
  * More than one detached level has that name, which detached levels may share. Name the one
- * to attach by its UUID, which `/world list` shows.
+ * to attach or delete by its UUID, which `/world list` shows.
  */
 class AmbiguousLevelName extends JSPrismarineError {
     public static get code(): 'PRISMARINE_AMBIGUOUS_LEVEL_NAME' {
@@ -4224,6 +4428,11 @@ export const PrismarineWorldErrors = Object.freeze({
     InvalidNewLevelName,
     LevelNameTaken,
     LevelNotRegistered,
+    EntryLevelCannotDelete,
+    ConfigLevelCannotDelete,
+    LevelFolderOutsideWorlds,
+    LevelFolderShared,
+    LevelFilesNotDeleted,
     AmbiguousLevelName,
     LevelWithoutOverworld,
     LevelDatSizeMismatch,

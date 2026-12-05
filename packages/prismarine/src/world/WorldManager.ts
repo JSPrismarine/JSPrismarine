@@ -246,22 +246,8 @@ export default class WorldManager implements Service {
      */
     public attachLevel(nameOrId: string): Promise<Level> {
         return this.operations.run(async () => {
-            const byId = this.registry.get(nameOrId);
-            const wanted = nameOrId.toLowerCase();
-            const candidates =
-                byId?.state === 'detached'
-                    ? [byId]
-                    : this.registry
-                          .all()
-                          .filter((record) => record.state === 'detached' && record.name.toLowerCase() === wanted);
-            const [record, ...others] = candidates;
+            const record = this.detachedRecord(nameOrId);
             if (record === undefined) throw new PrismarineWorldErrors.LevelNotRegistered({ name: nameOrId });
-            if (others.length > 0) {
-                throw new PrismarineWorldErrors.AmbiguousLevelName({
-                    name: nameOrId,
-                    ids: candidates.map((candidate) => candidate.id).join(', ')
-                });
-            }
             const level = await this.attachRegistered(record);
             await this.registry.put({ ...record, state: 'attached' });
             return level;
@@ -655,16 +641,121 @@ export default class WorldManager implements Service {
                 throw new PrismarineWorldErrors.EntryLevelCannotDetach({ name: level.name });
             if (this.origins.get(level.id) === 'config')
                 throw new PrismarineWorldErrors.ConfigLevelCannotDetach({ name: level.name });
-
-            this.states.set(level.id, 'detaching');
-            const events = this.server.getKernel().events;
-            await events.emit('levelDetaching', new LevelDetachingEvent(level));
-            await this.evacuate(level);
-            await this.unloadWorld(level.name);
-            const record = this.registry.get(level.id);
-            if (record !== undefined) await this.registry.put({ ...record, state: 'detached' });
-            await events.emit('levelDetached', new LevelDetachedEvent(level));
+            await this.detachAttached(level);
         });
+    }
+
+    /**
+     * Deletes a level created while the server ran, and its files. An attached level detaches
+     * first, as {@link detachLevel} detaches it: its players move to the entry level and it saves
+     * and closes. Then its folder under `worlds/` goes, and then its entry in `levels.json`. Its
+     * UUID is never given to another level, and its name and folder are free for a new one.
+     *
+     * A name names the attached level that has it before the detached ones. A folder that resolves
+     * outside `worlds/`, through `..`, an absolute path or a link, or that another level keeps its
+     * files in, is refused before anything changes. When the folder fails to delete, the level
+     * stays detached in `levels.json`, so deleting it again finishes the job.
+     *
+     * @param nameOrId - The level's name or UUID.
+     * @returns The level as `levels.json` recorded it.
+     * @throws {Error} When no level has the name, it is the entry level or a level the config
+     *   declares, more than one detached level has the name, its folder is not its own inside
+     *   `worlds/`, or the folder fails to delete.
+     */
+    public deleteLevel(nameOrId: string): Promise<RegisteredLevel> {
+        return this.operations.run(async () => {
+            const level = this.getLevel(nameOrId) ?? this.getLevelById(nameOrId);
+            if (level !== undefined) {
+                if (level === this.getEntryLevel())
+                    throw new PrismarineWorldErrors.EntryLevelCannotDelete({ name: level.name });
+                if (this.origins.get(level.id) === 'config')
+                    throw new PrismarineWorldErrors.ConfigLevelCannotDelete({ name: level.name });
+            }
+            const record = level === undefined ? this.detachedRecord(nameOrId) : this.registry.get(level.id);
+            // A loaded level that is not the config's is the registry's, which records it.
+            if (record === undefined) throw new PrismarineWorldErrors.LevelNotRegistered({ name: nameOrId });
+            const folder = this.ownFolder(record);
+
+            if (level !== undefined) await this.detachAttached(level);
+            try {
+                await fs.promises.rm(folder, { recursive: true, force: true });
+            } catch (cause: unknown) {
+                throw new PrismarineWorldErrors.LevelFilesNotDeleted(
+                    { name: record.name, folder: record.folder },
+                    { cause }
+                );
+            }
+            await this.registry.remove(record.id);
+            return record;
+        });
+    }
+
+    /**
+     * The detached level `levels.json` records under a UUID, or the one it records under a name.
+     * @throws {Error} When more than one detached level has the name.
+     */
+    private detachedRecord(nameOrId: string): RegisteredLevel | undefined {
+        const byId = this.registry.get(nameOrId);
+        if (byId?.state === 'detached') return byId;
+        const wanted = nameOrId.toLowerCase();
+        const candidates = this.registry
+            .all()
+            .filter((record) => record.state === 'detached' && record.name.toLowerCase() === wanted);
+        const [record, ...others] = candidates;
+        if (others.length > 0) {
+            throw new PrismarineWorldErrors.AmbiguousLevelName({
+                name: nameOrId,
+                ids: candidates.map((candidate) => candidate.id).join(', ')
+            });
+        }
+        return record;
+    }
+
+    /**
+     * The path of a registered level's folder, checked to be one inside `worlds/` that no other
+     * level keeps its files in. `levels.json` is a file the owner can edit, so its folder is
+     * checked before a delete trusts it.
+     *
+     * @throws {Error} When the folder is `worlds/` itself, is outside it, or reaches outside it
+     *   through a link, or when another level, loaded or registered, uses it.
+     */
+    private ownFolder(record: RegisteredLevel): string {
+        const worlds = withCwd(WORLDS_FOLDER);
+        const folder = path.resolve(worlds, record.folder);
+        const inside = (root: string, at: string) => {
+            const relative = path.relative(root, at);
+            return relative !== '' && !relative.startsWith('..') && !path.isAbsolute(relative);
+        };
+        // The real path too, so a folder that is, or sits under, a link to elsewhere is refused.
+        // A folder that is gone has nothing to delete, and only its record goes.
+        const linkedOut = fs.existsSync(folder) && !inside(fs.realpathSync(worlds), fs.realpathSync(folder));
+        if (!inside(worlds, folder) || linkedOut)
+            throw new PrismarineWorldErrors.LevelFolderOutsideWorlds({ name: record.name, folder: record.folder });
+
+        // Case-insensitive, as names are, since the folders they name compare so on some file systems.
+        const same = (other: string) => path.resolve(worlds, other).toLowerCase() === folder.toLowerCase();
+        const other =
+            this.getLevels().find((level) => level.id !== record.id && same(level.getFolder()))?.name ??
+            this.registry.all().find((each) => each.id !== record.id && same(each.folder))?.name;
+        if (other !== undefined)
+            throw new PrismarineWorldErrors.LevelFolderShared({ name: record.name, folder: record.folder, other });
+        return folder;
+    }
+
+    /**
+     * Detaches an attached level: announces it detaching, which stops its scripts, moves its
+     * players to the entry level, saves and closes it, records it as detached and announces it
+     * detached.
+     */
+    private async detachAttached(level: Level): Promise<void> {
+        this.states.set(level.id, 'detaching');
+        const events = this.server.getKernel().events;
+        await events.emit('levelDetaching', new LevelDetachingEvent(level));
+        await this.evacuate(level);
+        await this.unloadWorld(level.name);
+        const record = this.registry.get(level.id);
+        if (record !== undefined) await this.registry.put({ ...record, state: 'detached' });
+        await events.emit('levelDetached', new LevelDetachedEvent(level));
     }
 
     /**
