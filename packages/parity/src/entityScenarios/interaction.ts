@@ -21,6 +21,7 @@ import { javaOperations, numericConstants, pinnedJavaClass } from '../javaClassF
 import { unpackVanillaDatapack } from '../javaDatapack.ts';
 import {
     evaluateJavaMethod,
+    javaCanBeBaby,
     javaConstantsPassedTo,
     javaEntityClasses,
     javaIsA,
@@ -309,14 +310,6 @@ const serverSeats = (bedrock: string): number => {
         most = Math.max(most, seated);
     }
     return most;
-};
-
-/** Whether a Java entity class can be made a baby, which is what a spawn egg used on it needs. */
-const javaCanBeBaby = (javaId: string): boolean => {
-    const className = javaClassOf(javaId);
-    if (javaResolveMethod(className, 'canBeABaby') !== undefined && !javaRule(javaId, 'canBeABaby')) return false;
-    const setter = javaResolveMethod(className, 'setBaby', '(Z)V');
-    return setter !== undefined && setter.owner !== `${ENTITY}/Mob` && setter.owner !== `${ENTITY}/LivingEntity`;
 };
 
 /** The spawn egg Java gives an entity type, as the server names it. */
@@ -1340,7 +1333,7 @@ export const interactionScenarios: readonly BehaviorScenario<EntitySubject>[] = 
         idOf: (subject) => subject.javaId,
         aspects: () => ['minecraft:spawn_egg_interaction'],
         run: (subject) => {
-            const javaBaby = javaCanBeBaby(subject.javaId);
+            const javaBaby = javaCanBeBaby(javaClassOf(subject.javaId), FRESH);
             const current = bench();
             const entity = spawnIn(current, subject.bedrock);
             const before = new Set([...current.runtime.entities()].map((spawned) => spawned.id));

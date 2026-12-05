@@ -169,6 +169,26 @@ type StackValue =
     | { readonly kind: 'opaque' };
 
 /**
+ * Whether a Java entity class can be a baby: its `canBeABaby` does not refuse, and its `setBaby`
+ * is its own rather than `Mob`'s, which ignores the call.
+ *
+ * @param state - What the entity's getters return to `canBeABaby`.
+ */
+export const javaCanBeBaby = (className: string, state: JavaEntityState): boolean => {
+    if (
+        javaResolveMethod(className, 'canBeABaby') !== undefined &&
+        evaluateJavaMethod(className, 'canBeABaby', state) === 0
+    )
+        return false;
+    const setter = javaResolveMethod(className, 'setBaby', '(Z)V');
+    return (
+        setter !== undefined &&
+        setter.owner !== 'net/minecraft/world/entity/Mob' &&
+        setter.owner !== 'net/minecraft/world/entity/LivingEntity'
+    );
+};
+
+/**
  * Evaluates a no-argument `boolean` or `int` method of an entity class against a state, by
  * interpreting its instructions: constants, the entity's getters, `instanceof`, comparisons and
  * branches. A method that does anything else throws, so a rule that grows past this subset fails
