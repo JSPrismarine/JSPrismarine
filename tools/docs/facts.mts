@@ -116,6 +116,11 @@ import { PLACEHOLDER_NAME } from '../../packages/script-host/src/host/placeholde
 import { CONDITION_JOINERS, CONDITION_OPERATORS } from '../../packages/script-host/src/host/templates.ts';
 import { DEFAULT_SETTLE_MS } from '../../packages/prismarine/src/scripting/addonConfig.ts';
 import {
+    PLAYER_STORE_ENTRY_BYTES,
+    PLAYER_STORE_PACK_BYTES
+} from '../../packages/prismarine/src/playerStore/PlayerStore.ts';
+import { PLAYER_STORE_DIRECTORY } from '../../packages/prismarine/src/playerStore/playerStoreFiles.ts';
+import {
     JSPRISMARINE_PLACEHOLDER_TYPES,
     JSPRISMARINE_PLACEHOLDERS,
     JSPRISMARINE_SERVER,
@@ -821,6 +826,9 @@ function scriptingFacts() {
         'scripting.conditionOperators': list(CONDITION_OPERATORS.map(inlineCode)),
         'scripting.conditionJoiners': list(CONDITION_JOINERS.map(inlineCode)),
         'scripting.configSettleMs': String(DEFAULT_SETTLE_MS),
+        'scripting.playerStore.entryLimit': `${PLAYER_STORE_ENTRY_BYTES / 1024} KiB`,
+        'scripting.playerStore.packLimit': `${PLAYER_STORE_PACK_BYTES / 1024} KiB`,
+        'scripting.playerStore.directory': inlineCode(`${PLAYER_STORE_DIRECTORY}/`),
         'scripting.eventPriorities': list(JSPRISMARINE_TYPES.EventPriority.values.map(inlineCode))
     };
 }
