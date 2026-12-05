@@ -28,7 +28,7 @@ Branch `docs/multi-version-gameplay-plan`, 2026-12-02.
 | 2. Behavior gates for copied code | Done, stacked on slice 1 ([#4089](https://github.com/JSPrismarine/JSPrismarine/issues/4089)). |
 | 3. The 26.4 changes behind gates | Done for every row but the Java client protocol ([#4090](https://github.com/JSPrismarine/JSPrismarine/issues/4090)); see section 5. |
 | 4. Parity on the preview | Open. |
-| 5. The preview's Java client protocol | Done against 26.4 Release Candidate 1 ([#4092](https://github.com/JSPrismarine/JSPrismarine/issues/4092)), but for the 26.4 command tree and the recipe book's item ids; see section 5. |
+| 5. The preview's Java client protocol | Done against 26.4 Release Candidate 1 ([#4092](https://github.com/JSPrismarine/JSPrismarine/issues/4092)); see section 5. |
 | 6. A flip with nothing typed by hand | Done in this branch ([#4093](https://github.com/JSPrismarine/JSPrismarine/issues/4093)). |
 | 7. Retiring the previous default | Open. |
 | 8. Snapshots by format | Done ([#4095](https://github.com/JSPrismarine/JSPrismarine/issues/4095)): `java:track --formats` reads the jars and re-pins on a new major. |
@@ -246,11 +246,11 @@ Each slice merges on its own with CI green.
    `packages/protocol/src/java/wire/javaGates.ts`. A server whose `content-java-version` names the
    preview speaks the preview alone, and shows each connection the world in its own release's
    ids. The 26.4 login, with its X25519 key exchange, is in
-   [the research note](../research/java-26.4-rc-1-delta.md#java-protocol). Left open: the 26.4
-   command tree, which a preview connection is not sent, and the recipe book's and advancement
-   icons' item ids, which still come from the default release; their two `java.transcriptions`
-   rows stay deferred. The `@javaSource` tags cannot name a member the default release's jar
-   lacks, so the copies of 26.4's login classes cite them in prose until 26.4 is the default.
+   [the research note](../research/java-26.4-rc-1-delta.md#java-protocol). A preview connection
+   is sent the command tree in 26.4's argument types, and its recipe book, advancement icons and
+   statistics name entries by the preview's ids. The `@javaSource` tags cannot name a member the
+   default release's jar lacks, so the copies of 26.4's login and command classes cite them in
+   prose until 26.4 is the default.
 6. **A flip with nothing typed by hand.** `dump:java-target` writes `DEFAULT_JAVA_DATA_TARGET` from
    the default's `version.json`, `java:regenerate` runs it for the default, and a test fails when
    it names another release than `sources.json`. The deprecated `DATA_PACK_FORMAT` and

@@ -85,22 +85,27 @@ adds and removes these packets, and its `java.transcriptions` rows name these co
 | `ClientboundTransferPacket.STREAM_CODEC` | A map of string properties, gated. The server sends none. Restamped. |
 | `Consumable.STREAM_CODEC`, `Equippable.STREAM_CODEC` | Their sounds became optional. The component codecs write the presence flag from 26.4 and the default sound before it. Restamped. |
 | `ServerboundChangeDifficultyPacket.STREAM_CODEC`, `ServerboundChangeGameModePacket.STREAM_CODEC`, `ServerboundCustomPayloadPacket.STREAM_CODEC` | Refactors that leave the wire as it was. Restamped. |
-| Configuration: clientbound `commands` added; `ClientboundCommandsPacket.STREAM_CODEC` and `readNode` changed | Not written. 26.4 names an argument by a new `minecraft:command_argument_type` id with a codec of its own and makes suggestion providers a registry of their own. The command node codec refuses 26.4, a preview connection is sent no command tree, and both rows stay deferred. |
+| Configuration: clientbound `commands` added; `ClientboundCommandsPacket.STREAM_CODEC` and `readNode` changed | 26.4 names an argument by its id in `minecraft:command_argument_type`, followed by that type's fields, and a suggestion provider by its id in the new `minecraft:command_suggestion_type`. Its argument types moved Brigadier's into the `minecraft` namespace, split the string parser into `word`, `quoted_string` and `greedy_string`, and gave positions an `auto_center` flag and loot and provider arguments a `minecraft:context_key_set` entry. The node codec writes both layouts, gated, and `javaCommandArgumentAt` turns the graph's 26.3 parsers into 26.4's. `minecraft:pattern`, which no vanilla command uses, is refused. `Commands (configuration)` is defined for the client package: vanilla sends the tree only in play, from `Commands.sendCommands`, and so does the server. Restamped. |
 | `ClientboundExplodePacket.STREAM_CODEC` | The player's push left the packet, and the particle and the sound became optional; `playSound` went with the sound. Gated: 26.4 writes neither the push nor `playSound`, and leaves out a null particle or sound, which 26.3 writes as a small explosion's, unplayed. The server sends the sound as its own, so it sends none here. Restamped. |
 | `ParticleTypes.STREAM_CODEC` | The registry gained `freezing` and lost `item_snowball`, which the preview's tables carry. `current_down` and `bubble_column_up` gained options, which the particle codec refuses on 26.4 as it does every other type with options; the server sends neither. Restamped. |
 | `ClientboundAddTransientBlockPacket.write`, `ByteBufCodecs.TRUSTED_COMPOUND_TAG`, `ByteBufCodecs.OPTIONAL_COMPOUND_TAG`, `PlayerChunkSender.onChunkBatchReceivedByClient` | Refactors that leave the wire as it was: a named block state codec, new key codecs in the same class initializer, and `Math.clamp`. Restamped. |
-| Play: `add_entity_motion` added | Not defined: the server sends no entity motion packet in either release. |
+| Play: `add_entity_motion` added | `Add Entity Velocity` is a new definition: an entity id and a low-precision impulse. 26.4's `ServerExplosion.hurtEntities` sends it to the player an explosion pushes, the push 26.3 sent in `Explosion`. The server pushes a player with `Set Entity Velocity` on both releases, explosions included, so it sends none. |
 | `ClientboundHelloPacket.STREAM_CODEC`, `ClientboundLoginCompressionPacket.STREAM_CODEC` | Gone from 26.4, replaced by the new definitions above rather than moved, so their rows stay deferred until 26.3 retires. |
 
 The static registries moved as well: 26.4 adds blocks, items, entity types, sounds, a mob effect,
 a menu, a data component type and a command argument type, most of them in the middle of their
 registries, and a biome. A connection on the preview is encoded with the preview's tables, which
-the server's translations, chunk sections and entity data read too.
+the server's translations, chunk sections, entity data, recipe book, advancement icons and
+statistics read too. A scoreboard criterion's statistics and the console's English come from the
+release the server's content runs. The dump also writes `minecraft:command_suggestion_type`, new
+in 26.4 and empty for 26.3, and `minecraft:context_key_set`, which the 26.4 command tree names
+entries of.
 
 `capture:java-configuration` logs in the 26.4 way, so the dump now finishes. The preview's
 `ClientboundKeyPacket`, `ClientboundApplyOptionsPacket`, `ServerboundOptionsAppliedPacket` and
-`ClientboundSetupCompressionPacket` have no `@javaSource` tag: the tags resolve in the default
-release's jar, which lacks them.
+`ClientboundSetupCompressionPacket` have no `@javaSource` tag, nor do `ClientboundAddEntityMotionPacket`
+and 26.4's argument and suggestion type classes: the tags resolve in the default release's jar,
+which lacks them.
 
 ## Bring-up
 

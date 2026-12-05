@@ -84,9 +84,10 @@ preview join and no others, since its world holds blocks, items and registry ent
 client lacks. The server list shows each client the release the server takes, and a client of
 another release is told whether it or the server is outdated.
 
-A client on the preview does not get the command tree yet, so it types commands without the
-client's completion. Its recipe book and advancement icons still name items by the default
-release's ids. [The plan](../plans/multi-version-gameplay.md#5-slices) tracks both.
+A client on the preview gets the command tree in its release's argument types, so it completes
+commands as it types them, and its recipe book, advancements and statistics name items, blocks
+and statistics by its own release's ids. The console prints chat in the English of the release
+the server runs.
 
 ## The data version record
 
