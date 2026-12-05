@@ -71,7 +71,7 @@ export const playerKeyOf = ({
 };
 
 /** Whether the login came from a Java Edition client, as its subject records. */
-const isJavaLogin = ({ subject }: PlayerIdentity): boolean =>
+export const isJavaLogin = ({ subject }: Pick<PlayerIdentity, 'subject'>): boolean =>
     subject.kind === 'java' || (subject.kind === 'offline' && subject.edition === 'java');
 
 /**

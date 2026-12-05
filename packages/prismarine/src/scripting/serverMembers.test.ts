@@ -9,6 +9,11 @@ import BossEventPacket, {
 } from '@jsprismarine/protocol/bedrock/packet/BossEventPacket';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { BuildPlatform } from '@jsprismarine/minecraft';
+import { InetAddress } from '@jsprismarine/raknet';
+import type { PlayerIdentity } from '../playerIdentity';
+import { UserCache } from '../identity/UserCache';
+import Device from '../utils/Device';
 import type ClientConnection from '../network/ClientConnection';
 import { ServerStatus } from '../network/ServerStatus';
 import type PlayerSession from '../player/PlayerSession';
@@ -28,6 +33,7 @@ import {
     ScriptBossBarScreens,
     scriptLevelMembers,
     scriptPermissionMembers,
+    scriptPlayerMembers,
     scriptServerMembers
 } from './serverMembers';
 
@@ -444,5 +450,151 @@ describe('scriptLevelMembers', () => {
         expect(made).toMatchObject({ name: 'skyblock', attached: true, entry: false });
         expect(created[0]?.world.preset).toBe(DEFAULT_CREATED_PRESET);
         expect(String(created[0]?.world.seed)).toMatch(/^-?\d+$/);
+    });
+});
+
+describe('scriptPlayerMembers', () => {
+    const XUID = '2535400000000001';
+    const xboxSteve: PlayerIdentity = {
+        name: 'Steve',
+        xuid: XUID,
+        uuid: 'uuid-xbox-steve',
+        subject: { kind: 'xbox', xuid: XUID }
+    };
+    const javaAlex: PlayerIdentity = {
+        name: 'Alex',
+        xuid: '',
+        uuid: 'uuid-java-alex',
+        subject: { kind: 'java', uuid: 'uuid-java-alex' }
+    };
+    /** A joined player's session on an edition, with the device its login named. */
+    const joined = (
+        identity: PlayerIdentity,
+        edition: 'bedrock' | 'java',
+        protocolVersion: number,
+        device: Device | null,
+        simulated = false
+    ) =>
+        stub<PlayerSession>({
+            identity,
+            presenter: stub<PlayerSession['presenter']>({ edition }),
+            isSimulated: () => simulated,
+            getPlayer: () => stub<ReturnType<PlayerSession['getPlayer']>>({ device }),
+            getConnection: () =>
+                stub<ClientConnection>({
+                    getAddress: () => new InetAddress('203.0.113.7', 50_123),
+                    getProtocolVersion: () => protocolVersion
+                })
+        });
+    const phone = new Device({
+        id: 'device',
+        model: 'Pixel',
+        os: BuildPlatform.GOOGLE,
+        inputMode: 2,
+        guiScale: 0,
+        gameVersion: '1.26.50'
+    });
+    /** Members over a user cache, with the linked account the test names playing as Steve. */
+    const setUp = (linked?: PlayerIdentity) => {
+        let now = Date.parse('2026-12-02T12:00:00Z');
+        const cache = new UserCache({ load: async () => [], save: async () => {} }, { now: () => now });
+        const sessions = new Map<string, PlayerSession>();
+        const members = scriptPlayerMembers(
+            (player) => sessions.get(player),
+            () => cache,
+            () => ({
+                resolve: (identity) =>
+                    linked !== undefined && identity.uuid === linked.uuid
+                        ? { ...identity, name: xboxSteve.name, xuid: XUID, subject: xboxSteve.subject }
+                        : identity
+            })
+        );
+        return { members, cache, sessions, later: () => (now += 1000) };
+    };
+
+    it("gives a Bedrock player's account, client and connection, keyed as /perms names the account", () => {
+        const { members, sessions } = setUp();
+        sessions.set('7', joined(xboxSteve, 'bedrock', 2225, phone));
+
+        expect(members.identity('7')).toEqual({
+            key: `xbox:${XUID}`,
+            name: 'Steve',
+            xuid: XUID,
+            uuid: 'uuid-xbox-steve',
+            edition: 'bedrock',
+            protocolVersion: 2225,
+            clientVersion: '1.26.50',
+            deviceOs: 'GOOGLE',
+            address: '203.0.113.7',
+            port: 50_123
+        });
+        expect(members.identity('8')).toBeUndefined();
+    });
+
+    it('leaves out what the server does not know of a Java player, a simulated one and an unknown device', () => {
+        const { members, sessions } = setUp();
+        sessions.set('1', joined(javaAlex, 'java', 775, null));
+        sessions.set('2', joined(xboxSteve, 'bedrock', 2225, phone, true));
+        const unknown = new Device({ id: '', model: '', os: BuildPlatform.UNKNOWN, inputMode: 1, guiScale: 0 });
+        sessions.set('3', joined(xboxSteve, 'bedrock', 2225, unknown));
+
+        const alex = members.identity('1');
+        expect(alex).toMatchObject({ key: 'java:uuid-java-alex', edition: 'java', protocolVersion: 775 });
+        expect(alex).not.toHaveProperty('xuid');
+        expect(alex).not.toHaveProperty('deviceOs');
+        expect(alex).not.toHaveProperty('clientVersion');
+        expect(members.identity('2')).not.toHaveProperty('deviceOs');
+        expect(members.identity('3')).not.toHaveProperty('deviceOs');
+        expect(members.identity('3')).not.toHaveProperty('clientVersion');
+    });
+
+    it('finds a player who joined by key, name in any case, XUID or UUID, and nobody else', () => {
+        const { members, cache } = setUp();
+        cache.remember(xboxSteve);
+        cache.remember(javaAlex);
+        const steve = { key: `xbox:${XUID}`, name: 'Steve', xuid: XUID, uuid: 'uuid-xbox-steve', edition: 'bedrock' };
+
+        for (const query of [`xbox:${XUID}`, 'sTEVE', XUID, 'uuid-xbox-steve'])
+            expect(members.find(query)).toEqual(steve);
+        expect(members.find('java:uuid-java-alex')).toEqual({
+            key: 'java:uuid-java-alex',
+            name: 'Alex',
+            uuid: 'uuid-java-alex',
+            edition: 'java'
+        });
+        expect(members.find('Herobrine')).toBeUndefined();
+        expect(members.find('xbox:0')).toBeUndefined();
+    });
+
+    it('answers the account that joined last under a name several accounts share', () => {
+        const { members, cache, later } = setUp();
+        const javaSteve: PlayerIdentity = { ...javaAlex, name: 'Steve' };
+        cache.remember(javaSteve);
+        later();
+        cache.remember(xboxSteve);
+
+        expect(members.find('Steve')?.key).toBe(`xbox:${XUID}`);
+        later();
+        cache.remember(javaSteve);
+        expect(members.find('Steve')?.key).toBe('java:uuid-java-alex');
+    });
+
+    it('answers a linked account as the account it plays as, keeping the edition it joined with', () => {
+        const linked: PlayerIdentity = {
+            name: 'Notch',
+            xuid: '',
+            uuid: 'uuid-java-notch',
+            subject: { kind: 'java', uuid: 'uuid-java-notch' }
+        };
+        const { members, cache } = setUp(linked);
+        cache.remember(linked);
+
+        expect(members.find('Notch')).toEqual({
+            key: `xbox:${XUID}`,
+            name: 'Steve',
+            xuid: XUID,
+            uuid: 'uuid-java-notch',
+            edition: 'java'
+        });
     });
 });

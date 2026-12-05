@@ -1,24 +1,34 @@
 /**
- * What `@jsprismarine/server`'s `performance`, `getPing`, `bossBars`, `playerList` and
- * `serverList` reach of the server: its ticker's figures, a player's round trip time from their
+ * What `@jsprismarine/server`'s `performance`, `getPing`, `bossBars`, `playerList`, `serverList`
+ * and `players` reach of the server: its ticker's figures, a player's round trip time from their
  * transport, boss bars on a player's own screen, the name a player's entry shows in every
- * client's player list, and the status every transport advertises in a server list.
+ * client's player list, the status every transport advertises in a server list, and who the
+ * players are.
  */
 import { getHeapStatistics } from 'node:v8';
 
 import { PrismarineServerErrors } from '@jsprismarine/errors/prismarine/server';
+import { BuildPlatform } from '@jsprismarine/minecraft';
 import { BossBarColor } from '@jsprismarine/protocol/bedrock/packet/BossEventPacket';
 import type {
     JsprismarineServerMembers,
     ScriptBossBarState,
+    ScriptKnownPlayer,
     ScriptLevelInfo,
     ScriptLevelMembers,
     ScriptPermissionMembers,
+    ScriptPlayerIdentity,
+    ScriptPlayerMembers,
     ScriptServerListMembers
 } from '@jsprismarine/script-host/host/jsprismarineMembers';
 import type { JsprismarineBossBarColor } from '@jsprismarine/script-host/host/jsprismarineServer';
 
-import { sameSubject } from '../identity/Subject';
+import { qualifiedSubject, splitQualified } from '../command/qualifiedSubject';
+import type { AccountLinks } from '../identity/AccountLinks';
+import { parseSubject, sameSubject } from '../identity/Subject';
+import type { CachedUser, UserCache } from '../identity/UserCache';
+import { accountLinksToken, userCacheToken } from '../modules/tokens';
+import { isJavaLogin } from '../playerIdentity';
 import { BossBar } from '../player/BossBar';
 import type PlayerSession from '../player/PlayerSession';
 import type { PermissionManager } from '../permission/PermissionManager';
@@ -322,6 +332,82 @@ export const scriptLevelMembers = (
 };
 
 /**
+ * What `players.identity` of `@jsprismarine/server` gives of an online player. A field the server
+ * does not know is left out: the game version a client did not report, and the operating system
+ * of a Java or simulated player, whose client sends none.
+ */
+export const scriptPlayerIdentity = (session: PlayerSession): ScriptPlayerIdentity => {
+    const { identity, presenter } = session;
+    const connection = session.getConnection();
+    const address = connection.getAddress();
+    const device = presenter.edition === 'bedrock' && !session.isSimulated() ? session.getPlayer().device : null;
+    const os = device === null || device.os === BuildPlatform.UNKNOWN ? undefined : BuildPlatform[device.os];
+    return {
+        key: qualifiedSubject(identity.subject),
+        name: identity.name,
+        ...(identity.xuid === '' ? {} : { xuid: identity.xuid }),
+        uuid: identity.uuid,
+        edition: presenter.edition,
+        protocolVersion: connection.getProtocolVersion(),
+        ...(device?.gameVersion === undefined ? {} : { clientVersion: device.gameVersion }),
+        ...(os === undefined ? {} : { deviceOs: os }),
+        address: address.getAddress(),
+        port: address.getPort()
+    };
+};
+
+/**
+ * `players` of `@jsprismarine/server`: an online player's identity, and the accounts the user
+ * cache keeps of every player who joined. A cached account linked to another is answered as the
+ * account it plays as, with that account's key, as its logins are.
+ * @param sessionOf - The session of a player, by the entity id the scripts know them by.
+ * @param users - The user cache.
+ * @param links - The account links.
+ */
+export const scriptPlayerMembers = (
+    sessionOf: (player: string) => PlayerSession | undefined,
+    users: () => Pick<UserCache, 'named' | 'of' | 'withId'>,
+    links: () => Pick<AccountLinks, 'resolve'>
+): ScriptPlayerMembers => {
+    /** The cached accounts a query names: a key first, as `/perms` reads one, then an id or a name. */
+    const cachedBy = (query: string): CachedUser[] => {
+        const cache = users();
+        const split = splitQualified(query);
+        const subject = split === undefined ? undefined : parseSubject(split.kind, split.name);
+        const keyed = subject === undefined ? undefined : cache.of(subject);
+        return keyed === undefined ? [...cache.withId(query), ...cache.named(query)] : [keyed];
+    };
+    return {
+        identity: (player) => {
+            const session = sessionOf(player);
+            return session === undefined ? undefined : scriptPlayerIdentity(session);
+        },
+        find: (query): ScriptKnownPlayer | undefined => {
+            // An entry lapses a fixed time after its account last joined, so the latest expiry joined last.
+            const user = cachedBy(query).reduce<CachedUser | undefined>(
+                (latest, each) => (latest === undefined || each.expiresAt > latest.expiresAt ? each : latest),
+                undefined
+            );
+            if (user === undefined) return undefined;
+            const login = {
+                name: user.name,
+                xuid: user.subject.kind === 'xbox' ? user.subject.xuid : '',
+                uuid: user.uuid,
+                subject: user.subject
+            };
+            const player = links().resolve(login);
+            return {
+                key: qualifiedSubject(player.subject),
+                name: player.name,
+                ...(player.subject.kind === 'xbox' ? { xuid: player.subject.xuid } : {}),
+                uuid: player.uuid,
+                edition: isJavaLogin(login) ? 'java' : 'bedrock'
+            };
+        }
+    };
+};
+
+/**
  * The members of `@jsprismarine/server` that reach a running server.
  * @param server - The server whose ticker, sessions and transports they read.
  * @param level - The level the runtime's packs run in.
@@ -338,6 +424,11 @@ export const scriptServerMembers = (server: Server, level: Level): JsprismarineS
             server.getSessionManager().getSessions()
         ),
         levels: scriptLevelMembers(server, level, sessionOf),
+        players: scriptPlayerMembers(
+            sessionOf,
+            () => server.getKernel().get(userCacheToken),
+            () => server.getKernel().get(accountLinksToken)
+        ),
         serverList: scriptServerListMembers(server.getServerStatus()),
         // Getters, since a script reads one property at a time and the heap's figures cost more to read.
         performance: () => ({

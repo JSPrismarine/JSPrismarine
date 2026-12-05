@@ -15,7 +15,7 @@
  */
 import type { PlayerIdentity } from '../playerIdentity';
 import type { Subject } from './Subject';
-import { sameSubject, subjectId } from './Subject';
+import { sameSubject, subjectId, subjectKey } from './Subject';
 
 /** One account the cache holds. */
 export interface CachedUser {
@@ -184,6 +184,20 @@ export class UserCache {
     public of(subject: Subject): CachedUser | undefined {
         const id = subjectId(subject);
         return this.use(([key]) => key === id)[0];
+    }
+
+    /**
+     * The accounts an id names: an Xbox Live account by its XUID, a Java Edition account by its
+     * profile UUID, or any account by the login UUID it last joined with. An offline player's name
+     * is not an id here; {@link UserCache.named} finds it. A lapsed entry is dropped and the file
+     * written without it.
+     * @param id - The XUID or UUID.
+     * @returns The accounts, each counted as used now.
+     */
+    public withId(id: string): CachedUser[] {
+        return this.use(
+            ([, { user }]) => user.uuid === id || (user.subject.kind !== 'offline' && subjectKey(user.subject) === id)
+        );
     }
 
     /** The live entries `matches` accepts, each counted as used; lapsed ones are dropped. */
