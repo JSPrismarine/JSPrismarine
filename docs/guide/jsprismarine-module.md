@@ -119,6 +119,7 @@ it, so a script that wants the numbers for the current tick reads them again.
 | `levels.create(name, options)`                   | function                 | Creates a level, records it in `levels.json` and attaches it. Rejects for a name that is taken or not 1 to 64 letters, digits, `_` or `-`.                                                                                                                                                                                                                                                                                                                                                                                                      |
 | `levels.attach(level)`                           | function                 | Attaches a detached level `levels.json` records, so players can go there again.                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | `levels.detach(level)`                           | function                 | Saves a level, moves its players to the entry level and detaches it. Its files stay. Rejects for the entry level and a level `config.json` names. Detaching the pack's own level stops its scripts there, so the promise never settles.                                                                                                                                                                                                                                                                                                         |
+| `levels.delete(level)`                           | function                 | Deletes a level `levels.json` records, and its folder under `worlds/`. An attached level first detaches as `detach` detaches it. Rejects for the entry level, a level `config.json` names, a folder outside `worlds/` or one another level keeps its files in, and a folder that fails to delete, which leaves the level detached so a second call finishes. Deleting the pack's own level stops its scripts there, so the promise never settles.                                                                                               |
 | `events`                                         | object                   | The order before-event callbacks run in across packs. Bedrock runs them in the order they subscribed; a callback given a priority runs with the others of its priority, lower priorities first, so a protection pack at `highest` decides after the packs at `normal`. Every callback sees the `cancel` and the values the ones before it set. A callback's priority ends when it is unsubscribed or the pack's scripts stop, as on `/reload`. After-events have no priority: they fire only for what happened, so their order changes nothing. |
 | `events.setPriority(signal, callback, priority)` | function                 | Gives a callback the pack subscribed to a before-event signal, such as `world.beforeEvents.playerBreakBlock`, a priority. Every subscription of that callback to that signal gets it. A `monitor` callback runs last and sees the outcome but cannot change it: the server puts back `cancel` and every value it set once it returns. Throws a `TypeError` for an after-event signal, a callback the pack has not subscribed to the signal, or a priority the module does not name.                                                             |
 | `players`                                        | object                   | Who a player is beyond the entity id of one login, which changes each time they join: the account, the client and the connection. `key` is the id that stays the same.                                                                                                                                                                                                                                                                                                                                                                          |
@@ -532,8 +533,9 @@ call; an unset prefix or suffix renders as empty text.
 
 `levels` lists the server's levels and moves players between them, and creates, attaches and
 detaches levels as `/world` does ([Managing worlds while the server
-runs](running.md#managing-worlds-while-the-server-runs)). A level is named by its name or its
-UUID. This pack sends a player who types `!arena` to a level, creating it the first time:
+runs](running.md#managing-worlds-while-the-server-runs)). It also deletes a level created while
+the server ran, with its files. A level is named by its name or its UUID. This pack sends a
+player who types `!arena` to a level, creating it the first time:
 
 ```js
 import { world } from '@minecraft/server';
@@ -553,12 +555,41 @@ world.beforeEvents.chatSend.subscribe((event) => {
 });
 ```
 
-`current`, `list` and `levelOf` answer at once. `transfer`, `create`, `attach` and `detach` take
-a while, so each answers a promise that settles on a script tick after the server finishes.
-A promise rejects with the server's message for a level that is not attached, a name that is
-taken, or a level that cannot be detached. Scripts run once in each level, so a pack every level
-loads sees each level's `current`. Detaching the pack's own level stops its scripts there, and
-that promise never settles.
+`current`, `list` and `levelOf` answer at once. `transfer`, `create`, `attach`, `detach` and
+`delete` take a while, so each answers a promise that settles on a script tick after the server
+finishes. A promise rejects with the server's message for a level that is not attached, a name
+that is taken, or a level that cannot be detached or deleted. Scripts run once in each level, so a
+pack every level loads sees each level's `current`. Detaching or deleting the pack's own level
+stops its scripts there, and that promise never settles.
+
+`delete` follows the rules of `detach`: it refuses the entry level and a level `config.json`
+names, and an attached level's players move to the entry level and the level saves and closes
+before anything is deleted. Then its folder under `worlds/` goes, and last its entry in
+`levels.json`. It refuses a folder that `levels.json` places outside `worlds/`, directly or
+through a link, and a folder another level keeps its files in. When the folder fails to delete,
+such as when another program holds a file in it open, some files may be gone but the level stays
+detached in `levels.json`, and deleting it again finishes the job. A deleted level's UUID is never
+given to another level; its name and folder are free for a new one. This pack gives each player a
+world of their own and deletes it when they leave:
+
+```js
+import { world } from '@minecraft/server';
+
+const personal = (name) => `home-${name.replace(/[^A-Za-z0-9_-]/g, '')}`;
+
+loadJsprismarine().then((jsp) => {
+    if (jsp === undefined || !('levels' in jsp)) return;
+    const { levels } = jsp;
+    world.afterEvents.playerSpawn.subscribe(async ({ player, initialSpawn }) => {
+        if (!initialSpawn) return;
+        await levels.create(personal(player.name), { preset: 'minecraft:flat' });
+        await levels.transfer(player, personal(player.name));
+    });
+    world.afterEvents.playerLeave.subscribe(({ playerName }) => {
+        void levels.delete(personal(playerName));
+    });
+});
+```
 
 ## Order before-event callbacks across packs
 

@@ -1712,6 +1712,9 @@ system.run(() => {
             public detach(level: string): Promise<void> {
                 return this.later(`detach ${level}`);
             }
+            public delete(level: string): Promise<void> {
+                return this.later(`delete ${level}`);
+            }
         }
 
         it('settles a level operation on the flush after the server finishes it, rejecting with its message', async () => {
@@ -1725,18 +1728,24 @@ system.run(() => {
                             console.warn('current', levels.current.name, Object.isFrozen(levels.current));
                             levels.create('skyblock', { preset: 'minecraft:flat' }).then((level) => console.warn('created', level.id, Object.isFrozen(level)));
                             levels.detach('lobby').catch((error) => console.warn('refused', error.message));
+                            levels.delete('archive').then((value) => console.warn('deleted', value));
                         });`)
                 ],
                 { members }
             );
             scripts.flush();
-            expect(levels.started).toEqual(['create skyblock minecraft:flat undefined', 'detach lobby']);
+            expect(levels.started).toEqual([
+                'create skyblock minecraft:flat undefined',
+                'detach lobby',
+                'delete archive'
+            ]);
             expect(log.printed()).toEqual(['current lobby true']);
 
             levels.finish[0]?.({
                 value: { id: 'sky-id', name: 'skyblock', attached: true, entry: false, players: [] }
             });
             levels.finish[1]?.({ error: new Error('Level lobby is the level players join first') });
+            levels.finish[2]?.({});
             await Promise.resolve();
             expect(log.printed()).toEqual(['current lobby true']);
 
@@ -1744,7 +1753,8 @@ system.run(() => {
             expect(log.printed()).toEqual([
                 'current lobby true',
                 'created sky-id true',
-                'refused Level lobby is the level players join first'
+                'refused Level lobby is the level players join first',
+                'deleted undefined'
             ]);
         });
 

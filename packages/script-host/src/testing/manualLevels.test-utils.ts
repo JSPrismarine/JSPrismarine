@@ -10,7 +10,7 @@ const createdId = (index: number): string => `00000000-0000-4000-8000-${String(i
 
 /** Levels the test lists, of which the first is the one the runtime runs in. */
 export class ManualLevels implements ScriptLevelMembers {
-    /** Every operation, as `transfer <player> <level> <toSpawn>`, `create <name> <preset> <seed>`, `attach <level>` or `detach <level>`. */
+    /** Every operation, as `transfer <player> <level> <toSpawn>`, `create <name> <preset> <seed>`, `attach <level>`, `detach <level>` or `delete <level>`. */
     public readonly calls: string[] = [];
     public levels: ScriptLevelInfo[];
 
@@ -59,6 +59,14 @@ export class ManualLevels implements ScriptLevelMembers {
         if (level === undefined || !level.attached) throw new RangeError(`No attached level is named ${name}`);
         if (level.entry) throw new RangeError(`Level ${level.name} is the level players join first`);
         this.replace(level, { ...level, attached: false, players: [] });
+    }
+
+    public async delete(name: string): Promise<void> {
+        this.calls.push(`delete ${name}`);
+        const level = this.find(name);
+        if (level === undefined) throw new RangeError(`No detached level is named ${name}`);
+        if (level.entry) throw new RangeError(`Level ${level.name} is the level players join first`);
+        this.levels = this.levels.filter((each) => each !== level);
     }
 
     private replace(level: ScriptLevelInfo, next: ScriptLevelInfo): ScriptLevelInfo {
