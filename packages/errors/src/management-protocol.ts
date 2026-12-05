@@ -40,6 +40,42 @@ class InvalidParams extends JSPrismarineTypeError {
 }
 
 /**
+ * The server refused an operation a management client asked for, such as installing an addon
+ * that is already installed or deleting the entry level. The client gets JSON-RPC error -32000
+ * with the reason as its data, which starts with the code of the error the server threw. Read
+ * that error's entry in this reference for what to change.
+ */
+class MethodFailed extends JSPrismarineError {
+    public static get code(): 'MANAGEMENT_PROTOCOL_METHOD_FAILED' {
+        return 'MANAGEMENT_PROTOCOL_METHOD_FAILED';
+    }
+    public static get domain(): 'management-protocol' {
+        return 'management-protocol';
+    }
+    public static get template(): '{method} failed: {reason}' {
+        return '{method} failed: {reason}';
+    }
+    public static get docs(): 'https://jsprismarine.dev/errors/management-protocol#management-protocol-method-failed' {
+        return 'https://jsprismarine.dev/errors/management-protocol#management-protocol-method-failed';
+    }
+
+    public override readonly code = 'MANAGEMENT_PROTOCOL_METHOD_FAILED';
+    public override readonly docs =
+        'https://jsprismarine.dev/errors/management-protocol#management-protocol-method-failed';
+    readonly #params: { readonly method: unknown; readonly reason: unknown } & Readonly<Record<string, unknown>>;
+
+    public constructor(params: { readonly method: unknown; readonly reason: unknown }, options?: ErrorOptions) {
+        super(`${String(params?.method)} failed: ${String(params?.reason)}`, options);
+        this.#params = params ?? { method: undefined, reason: undefined };
+    }
+
+    /** The placeholder values the message was built from. */
+    public override get params() {
+        return this.#params;
+    }
+}
+
+/**
  * `management-server-secret` is not 40 letters and digits. Management clients authenticate
  * with it, and Java Edition's server accepts no other form. Leave it empty to have the server
  * generate one, or set 40 characters from A-Z, a-z and 0-9.
@@ -113,4 +149,9 @@ class TlsKeystoreMissing extends JSPrismarineError {
 }
 
 /** The errors `@jsprismarine/management-protocol` throws. */
-export const ManagementProtocolErrors = Object.freeze({ InvalidParams, SecretInvalid, TlsKeystoreMissing });
+export const ManagementProtocolErrors = Object.freeze({
+    InvalidParams,
+    MethodFailed,
+    SecretInvalid,
+    TlsKeystoreMissing
+});

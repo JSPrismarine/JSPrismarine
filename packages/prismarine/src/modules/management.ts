@@ -2,9 +2,8 @@ import fs from 'node:fs';
 
 import { ManagementProtocolErrors } from '@jsprismarine/errors/management-protocol';
 import type { Module } from '@jsprismarine/kernel';
-import type { Handlers } from '@jsprismarine/management-protocol/ManagementServer';
+import type { Handlers, ServerNotifications } from '@jsprismarine/management-protocol/ManagementServer';
 import { ManagementServer } from '@jsprismarine/management-protocol/ManagementServer';
-import type { Notifications } from '@jsprismarine/management-protocol/mojangApi';
 import { generateSecret, isValidSecret } from '@jsprismarine/management-protocol/secret';
 
 import type { ManagementServerSlice, Notify } from '../management/managementHandlers';
@@ -32,7 +31,7 @@ const NOTIFICATIONS = [
     'minecraft:notification/bans/added',
     'minecraft:notification/bans/removed',
     'minecraft:notification/gamerules/updated'
-] as const satisfies readonly (keyof Notifications)[];
+] as const satisfies readonly (keyof ServerNotifications)[];
 
 /**
  * Serves Java Edition's Server Management Protocol when `management-server-enabled` is on: a

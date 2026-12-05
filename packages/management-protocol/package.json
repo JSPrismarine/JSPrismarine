@@ -11,6 +11,11 @@
                 "import": "./dist/ManagementServer.js",
                 "module": "./dist/ManagementServer.js"
             },
+            "./jsprismarineApi": {
+                "types": "./dist/jsprismarineApi.d.ts",
+                "import": "./dist/jsprismarineApi.js",
+                "module": "./dist/jsprismarineApi.js"
+            },
             "./jsonRpc": {
                 "types": "./dist/jsonRpc.d.ts",
                 "import": "./dist/jsonRpc.js",
@@ -44,6 +49,10 @@
         "./ManagementServer": {
             "jsprismarine:dist": "./dist/ManagementServer.js",
             "default": "./src/ManagementServer.ts"
+        },
+        "./jsprismarineApi": {
+            "jsprismarine:dist": "./dist/jsprismarineApi.js",
+            "default": "./src/jsprismarineApi.ts"
         },
         "./jsonRpc": {
             "jsprismarine:dist": "./dist/jsonRpc.js",
