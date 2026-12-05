@@ -320,7 +320,7 @@ for (const { source, page } of rootPages) {
 }
 if (staleFacts.length) {
     // The site is right either way; this only says the Markdown in the repository lags behind.
-    const message = `${staleFacts.length} docs fact(s) are newer than the Markdown; \`pnpm run docs:facts\` refreshes them: ${staleFacts.join('; ')}`;
+    const message = `${staleFacts.length} docs fact(s) are newer than the Markdown; the Regenerate workflow writes them on master: ${staleFacts.join('; ')}`;
     console.warn(process.env.GITHUB_ACTIONS ? `::warning::${message}` : message);
 }
 console.log(

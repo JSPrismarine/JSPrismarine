@@ -348,7 +348,8 @@ import. Pages staged from `docs/` render as plain Markdown, so use the component
 pages such as `tools/docs/site/index.md` and `tools/docs/site/brand-kit.md`.
 
 The table below is generated from `tools/docs/site/.vitepress/theme/brandCatalog.ts`. To add a
-component, give it a line there, register it in `theme/index.ts`, and run `pnpm run docs:facts`.
+component, give it a line there and register it in `theme/index.ts`. Master's Regenerate workflow
+writes the table.
 
 <!-- fact:brand.components -->
 | Component          | Purpose                                                                                                                                                                                               |
@@ -401,7 +402,7 @@ To add a claim to the page, add it to the loader rather than typing the value in
 Markdown pages follow the same rule through docs facts. A value the code owns is wrapped in a
 marker, such as `<!-- fact:protocol.newest -->2225<!-- /fact -->`, which GitHub hides. The docs build
 fills in the current value from `tools/docs/facts.mts`, so the site stays right when the code
-changes; `pnpm run docs:facts` refreshes the values in the Markdown.
+changes, and master's Regenerate workflow writes the values into the Markdown.
 
 ## Structured data
 

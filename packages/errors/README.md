@@ -95,7 +95,7 @@ starts with the domain alone, `PRISMARINE_`, but the reference gives each module
 changes to different modules edit different pages.
 
 The JSDoc on an entry is its description in the reference, and the generator copies it onto the
-class. After a change, run `pnpm run docs:facts` to rewrite the pages under `docs/errors/`. A package
+class. Master's Regenerate workflow rewrites the pages under `docs/errors/` after a change. A package
 with no catalog yet, or a new module in a package's folder, also needs a page there, which
 `pnpm run lint:docs-facts` asks for.
 
