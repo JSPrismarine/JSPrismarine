@@ -101,6 +101,29 @@ export const riderSeatOf = (
     };
 };
 
+/**
+ * How far below a vehicle's passenger point a player's feet sit, Java's vehicle attachment for a
+ * player, which has its legs bent over the seat.
+ * @javaSource Avatar.DEFAULT_VEHICLE_ATTACHMENT
+ */
+const PLAYER_VEHICLE_ATTACHMENT = 0.6;
+
+/**
+ * The seat a rider forced onto a vehicle with no `minecraft:rideable` sits in, as `/ride` seats
+ * one: Java's passenger point of a type that names none, the top of the vehicle's box, less the
+ * rider's own vehicle attachment, and shown as every seat is. It locks no turning and turns nobody.
+ *
+ * @param height - The vehicle's box height.
+ * @param player - Whether the rider is a player.
+ * @javaSee Entity.getPassengerAttachmentPoint
+ * @javaSee Entity.getVehicleAttachmentPoint
+ */
+export const forcedSeatOf = (height: number, player: boolean): RiderSeat => ({
+    offset: { x: 0, y: height + (player ? PLAYER_SEAT_HEIGHT - PLAYER_VEHICLE_ATTACHMENT : 0), z: 0 },
+    lockDegrees: 181,
+    rotationDegrees: null
+});
+
 /** Whether two seats are the same, so an unchanged seat is not written again. */
 export const sameSeat = (left: RiderSeat | undefined, right: RiderSeat | undefined): boolean =>
     left === right ||

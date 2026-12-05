@@ -3,9 +3,9 @@
 /**
  * Java Edition clients riding: a rider saddles a tamed horse, gets on, opens its inventory
  * screen and jumps it, which a watching client hears and sees rear, a rider dashes a camel, which
- * the watching client sees in the camel's dash data, and a rower paddles a boat, which the
- * watching client sees as the boat's paddle data. The horse, the camel and the boat are the
- * Bedrock pack's, so the file is tagged `real-data`.
+ * the watching client sees in the camel's dash data, a rower paddles a boat, which the watching
+ * client sees as the boat's paddle data, and `/ride` seats a player on an iron golem. The horse,
+ * the camel, the boat and the golem are the Bedrock pack's, so the file is tagged `real-data`.
  */
 import {
     AddEntity,
@@ -162,6 +162,17 @@ describe('java-riding', { tags: ['real-data'] }, () => {
             data: 80
         });
         await untilReceived(dashing, 'the watcher never saw the camel dash');
+    });
+
+    it('shows a watcher a player /ride seats on an iron golem, which has no seats', async () => {
+        const climber = await loopback.joinJava('Climber');
+        const golem = await summonBeside(climber, 'iron_golem', (type) => type === 'minecraft:iron_golem');
+        const seated = watcher.next(
+            SetPassengers,
+            (link) => link.vehicle === golem && link.passengers.includes(ownId(climber))
+        );
+        expect((await loopback.command('ride Climber mount @e[type=iron_golem,limit=1]')).ran).toBe(true);
+        await untilReceived(seated, 'the watcher never saw the player seated on the golem');
     });
 
     it("shows a watcher the paddle its rower rows a boat's with", async () => {
