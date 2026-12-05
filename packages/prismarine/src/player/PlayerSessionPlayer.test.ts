@@ -1004,7 +1004,9 @@ describe("PlayerSession's player", () => {
                 getSpawnPosition: async () => new Vector3(0, 64, 0),
                 getKnownSpawnPosition: () => new Vector3(0, 64, 0),
                 getDimension: () => Dimensions.Nether,
-                getSeaLevel: () => 32
+                getSeaLevel: () => 32,
+                // A level object of its own: the move counts as one between levels.
+                getLevel: () => stub<Level>({})
             });
 
         it.each([
@@ -1080,7 +1082,9 @@ describe("PlayerSession's player", () => {
                 getSpawnPosition: async () => new Vector3(8.5, 70, -3.5),
                 getKnownSpawnPosition: () => new Vector3(8.5, 70, -3.5),
                 getDimension: () => Dimensions.Nether,
-                getSeaLevel: () => 32
+                getSeaLevel: () => 32,
+                // A level object of its own: the move counts as one between levels.
+                getLevel: () => stub<Level>({})
             });
 
         it('takes the old world entities off the client before the dimension change', async () => {

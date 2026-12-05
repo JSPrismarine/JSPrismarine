@@ -28,10 +28,12 @@ import type { World } from './World';
 import { WorldgenCatalog } from './WorldgenCatalog';
 import { DEFAULT_CREATED_PRESET, LEVELS_FILE_NAME, LevelRegistry } from './LevelRegistry';
 import { LEVEL_NAME_FILE_NAME, readLevelDat } from './providers/leveldb/LevelDat';
+import type { LevelArrivalCause } from './levelTransfer';
 import { transferToLevel } from './levelTransfer';
 import { PLAYER_LEVELS_FILE_NAME, PlayerLevels } from './PlayerLevels';
 import type { RegisteredLevel } from './LevelRegistry';
 import type { WorldGenSettings } from './WorldPersistence';
+import type PlayerSession from '../player/PlayerSession';
 import LevelAttachedEvent from '../events/level/LevelAttachedEvent';
 import LevelDetachedEvent from '../events/level/LevelDetachedEvent';
 import LevelDetachingEvent from '../events/level/LevelDetachingEvent';
@@ -111,6 +113,8 @@ export default class WorldManager implements Service {
     private readonly registry: LevelRegistry;
     /** The level each player was last in, when not the entry level. */
     private readonly playerLevels: PlayerLevels;
+    /** The sessions whose player a transfer from another level brought into the level they are in. */
+    private readonly transferred = new WeakSet<PlayerSession>();
     /** Each dimension name asked for, resolved to the dimension type id it names; the table never changes. */
     private readonly dimensionIds = new Map<string, string>();
     /**
@@ -309,6 +313,22 @@ export default class WorldManager implements Service {
     /** The level each player was last in, which a transfer between levels records. */
     public getPlayerLevels(): PlayerLevels {
         return this.playerLevels;
+    }
+
+    /**
+     * Records that a move from another level brought a session's player into their level. A login starts a new
+     * session, so the record lasts until the player logs out.
+     */
+    public recordTransfer(session: PlayerSession): void {
+        this.transferred.add(session);
+    }
+
+    /**
+     * How a session's player came to be in their level: `join` when they logged in there, and
+     * `transfer` once a move from another level brought them, however many moves since.
+     */
+    public arrivalOf(session: PlayerSession): LevelArrivalCause {
+        return this.transferred.has(session) ? 'transfer' : 'join';
     }
 
     /**

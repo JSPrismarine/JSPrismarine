@@ -1693,6 +1693,11 @@ system.run(() => {
             public levelOf(): ScriptLevelInfo {
                 return this.lobby;
             }
+            /** The players a transfer brought here, by entity id; the rest logged in here. */
+            public readonly transferred = new Set<string>();
+            public arrivalOf(player: string): 'join' | 'transfer' {
+                return this.transferred.has(player) ? 'transfer' : 'join';
+            }
             private later<T>(call: string): Promise<T> {
                 this.started.push(call);
                 return new Promise<T>((resolve, reject) => {
@@ -1844,6 +1849,37 @@ system.run(() => {
             expect([...entries]).toEqual([
                 [at(shop, steve, 'coins'), '12'],
                 [at(quests, steve, 'coins'), '3']
+            ]);
+        });
+
+        it("tells a player's login from a transfer into the level, and refuses a player who is gone", () => {
+            const members = new RecordingMembers();
+            const levels = new RecordingLevels();
+            members.levels = levels;
+            const world = new MemoryWorld();
+            const { scripts, log } = start(
+                [
+                    writePack(`import { system, world } from '@minecraft/server';
+                        let jsp;
+                        import('@jsprismarine/server').then((module) => { jsp = module; });
+                        world.afterEvents.playerSpawn.subscribe(({ player, initialSpawn }) => {
+                            const arrival = jsp.levels.arrivalOf(player);
+                            console.warn(player.name, initialSpawn, arrival.cause, Object.isFrozen(arrival));
+                        });
+                        system.runTimeout(() => {
+                            try { jsp.levels.arrivalOf({ id: 'gone' }); } catch (error) { console.warn(String(error)); }
+                        }, 1);`)
+                ],
+                { world, members }
+            );
+            world.join('Steve');
+            levels.transferred.add(world.join('Alex'));
+            scripts.flush();
+            scripts.flush();
+            expect(log.printed()).toEqual([
+                'Steve true join true',
+                'Alex true transfer true',
+                'TypeError: levels.arrivalOf takes a Player as its player'
             ]);
         });
 

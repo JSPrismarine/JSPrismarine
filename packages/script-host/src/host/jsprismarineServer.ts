@@ -342,6 +342,12 @@ export const JSPRISMARINE_SERVER = {
                 parameters: 'player: Player',
                 returns: 'LevelInfo'
             },
+            arrivalOf: {
+                summary:
+                    "How the player came to be in the level they are in: by logging in there, or by a move from another level. A login and an arrival both reach the level's scripts as `playerSpawn` with `initialSpawn` set, so this tells them apart. Throws a `TypeError` for a player who left.",
+                parameters: 'player: Player',
+                returns: 'LevelArrival'
+            },
             transfer: {
                 summary:
                     "Moves the player to an attached level: to where they last were there, or to its spawn when they have never been in it or `toSpawn` is set. They leave their record behind and pick up the level's, except the parts a `player-data-groups` group shares. Resolves to whether the move landed. Rejects for a level that is not attached.",
@@ -508,6 +514,19 @@ export const JSPRISMARINE_TYPES = {
                 summary: 'The names of the players in the level, empty for a detached one.'
             }
         }
+    },
+    LevelArrival: {
+        kind: 'interface',
+        summary: 'How a player came to be in their level, as `levels.arrivalOf` answers it.',
+        properties: {
+            cause: { type: 'LevelArrivalCause', summary: 'What brought the player into the level.' }
+        }
+    },
+    LevelArrivalCause: {
+        kind: 'union',
+        summary:
+            'What brought a player into their level: `join` when they logged in there, `transfer` when `levels.transfer`, `/world tp`, a detach or a respawn in another level moved them there. It stays `transfer` until they log out, however many moves follow.',
+        values: ['join', 'transfer']
     },
     LevelTransferOptions: {
         kind: 'interface',
@@ -1005,6 +1024,9 @@ export const JSPRISMARINE_SERVICE_TYPES = {
 /** A boss bar color as a script names it. */
 export type JsprismarineBossBarColor = (typeof JSPRISMARINE_TYPES)['BossBarColor']['values'][number];
 
+/** What brought a player into their level, as a script names it. */
+export type JsprismarineLevelArrivalCause = (typeof JSPRISMARINE_TYPES)['LevelArrivalCause']['values'][number];
+
 /** The edition of Minecraft a player plays, as a script names it. */
 export type JsprismarinePlayerEdition = (typeof JSPRISMARINE_TYPES)['PlayerEdition']['values'][number];
 
@@ -1060,6 +1082,7 @@ export const JSPRISMARINE_HOST_FUNCTIONS = [
     'levels',
     'currentLevel',
     'levelOf',
+    'arrivalOf',
     'transferPlayer',
     'createLevel',
     'attachLevel',
@@ -1225,6 +1248,7 @@ const CALLABLE_SOURCES: Readonly<Record<Exclude<LiveMember, 'performance'>, stri
         '        get current() { return info(host.currentLevel()); },',
         '        list: () => info(host.levels()),',
         '        levelOf: (player) => info(host.levelOf(player)),',
+        '        arrivalOf: (player) => freeze({ cause: host.arrivalOf(player) }),',
         '        transfer: (player, level, options) =>',
         '            pending((settle) => host.transferPlayer(player, level, options === undefined ? undefined : options.toSpawn, settle)),',
         '        create: (name, options) =>',
@@ -1313,6 +1337,7 @@ export const LEVEL_HOST_FUNCTIONS = [
     'levels',
     'currentLevel',
     'levelOf',
+    'arrivalOf',
     'transferPlayer',
     'createLevel',
     'attachLevel',

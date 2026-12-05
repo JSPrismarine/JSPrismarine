@@ -8,7 +8,11 @@ import { ScriptHostErrors } from '@jsprismarine/errors/script-host';
 import type { ScriptEngine } from '../ScriptEngine';
 import type { ScriptValue } from '../values';
 import { ScriptHandle } from '../values';
-import type { JsprismarineBossBarColor, JsprismarinePlayerEdition } from './jsprismarineServer';
+import type {
+    JsprismarineBossBarColor,
+    JsprismarineLevelArrivalCause,
+    JsprismarinePlayerEdition
+} from './jsprismarineServer';
 import type { JSPRISMARINE_SERVER } from './jsprismarineServer';
 import { JSPRISMARINE_TYPES } from './jsprismarineServer';
 
@@ -110,6 +114,8 @@ export interface ScriptLevelMembers {
     list(): readonly ScriptLevelInfo[];
     /** The level a player is in, or undefined for a player who left. */
     levelOf(player: string): ScriptLevelInfo | undefined;
+    /** How a player came to be in their level, or undefined for a player who left. */
+    arrivalOf(player: string): JsprismarineLevelArrivalCause | undefined;
     /** Moves a player to an attached level. @returns Whether the move landed. */
     transfer(player: string, level: string, toSpawn: boolean): Promise<boolean>;
     create(name: string, preset: string | undefined, seed: string | undefined): Promise<ScriptLevelInfo>;

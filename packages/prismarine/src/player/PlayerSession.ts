@@ -2379,6 +2379,9 @@ export default class PlayerSession {
             return allSent([]);
         }
         const from = this.world;
+        // Every move between levels comes through here: a transfer, a detach and a respawn in the
+        // entry world. Recorded before the new level's scripts first see the player.
+        if (world.getLevel() !== from.getLevel()) this.server.getWorldManager().recordTransfer(this);
         const left = from.getDimension();
         const eyesBefore = player.getPosition();
         const feetBefore = new Vector3(eyesBefore.getX(), eyesBefore.getY() - EYE_HEIGHT, eyesBefore.getZ());
