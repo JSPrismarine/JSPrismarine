@@ -209,6 +209,9 @@ Out of scope for now:
        the workflow's inputs table reads `addons-release.yml`. The list says no addon is published
        until slice 5 adds the TPS bar; `pnpm run docs:facts` then writes it in.
 
+[Addon dependencies](addon-dependencies.md) extends the installer so an addon names the addons it
+needs and `addon install` installs them.
+
 Slices 2 and 3 do not depend on each other. Slice 4 needs 3's index; slice 5 needs 2 and 3; slice
 6 needs 3, 4 and 5.
 
