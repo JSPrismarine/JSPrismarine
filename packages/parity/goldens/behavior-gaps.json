@@ -3954,6 +3954,21 @@
             "reason": "BoatItem.use changed its bytecode in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/item-behaviors/src/behaviors/placement.ts then.",
             "reference": "Java 26.4-pre-1"
         },
+        "preview:ByteBufCodecs.OPTIONAL_COMPOUND_TAG": {
+            "kind": "deferred",
+            "reason": "ByteBufCodecs.OPTIONAL_COMPOUND_TAG changed its bytecode in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/protocol/src/java/wire/javaTypes.ts then.",
+            "reference": "Java 26.4-pre-1"
+        },
+        "preview:ByteBufCodecs.TRUSTED_COMPOUND_TAG": {
+            "kind": "deferred",
+            "reason": "ByteBufCodecs.TRUSTED_COMPOUND_TAG changed its bytecode in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/protocol/src/java/wire/javaTypes.ts then.",
+            "reference": "Java 26.4-pre-1"
+        },
+        "preview:ClientboundAddTransientBlockPacket.write": {
+            "kind": "deferred",
+            "reason": "ClientboundAddTransientBlockPacket.write changed its bytecode in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/protocol/src/java/packet/play.ts then.",
+            "reference": "Java 26.4-pre-1"
+        },
         "preview:ClientboundCommandsPacket.readNode": {
             "kind": "deferred",
             "reason": "ClientboundCommandsPacket.readNode resolves to net/minecraft/network/protocol/game/ClientboundCommandsPacket.readNode(Lnet/minecraft/network/RegistryFriendlyByteBuf;)Lnet/minecraft/network/protocol/game/ClientboundCommandsPacket$Entry;, the golden says net/minecraft/network/protocol/game/ClientboundCommandsPacket.readNode(Lnet/minecraft/network/FriendlyByteBuf;)Lnet/minecraft/network/protocol/game/ClientboundCommandsPacket$Entry; in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/protocol/src/java/packet/commandNodes.ts then.",
@@ -3962,6 +3977,11 @@
         "preview:ClientboundCommandsPacket.STREAM_CODEC": {
             "kind": "deferred",
             "reason": "ClientboundCommandsPacket.STREAM_CODEC changed its bytecode in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/protocol/src/java/packet/play.ts then.",
+            "reference": "Java 26.4-pre-1"
+        },
+        "preview:ClientboundExplodePacket.STREAM_CODEC": {
+            "kind": "deferred",
+            "reason": "ClientboundExplodePacket.STREAM_CODEC changed its bytecode in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/protocol/src/java/packet/play.ts then.",
             "reference": "Java 26.4-pre-1"
         },
         "preview:ClientboundHelloPacket.STREAM_CODEC": {
@@ -3989,6 +4009,11 @@
             "reason": "ClientIntentionPacket.STREAM_CODEC changed its bytecode in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/protocol/src/java/packet/handshake.ts then.",
             "reference": "Java 26.4-pre-1"
         },
+        "preview:CombatTracker.recordDamage": {
+            "kind": "deferred",
+            "reason": "CombatTracker.recordDamage changed its bytecode in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/prismarine/src/player/combatTracker.ts then.",
+            "reference": "Java 26.4-pre-1"
+        },
         "preview:Consumable.STREAM_CODEC": {
             "kind": "deferred",
             "reason": "Consumable.STREAM_CODEC changed its bytecode in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/protocol/src/java/packet/itemBehavior.ts then.",
@@ -4012,6 +4037,16 @@
         "preview:LivingEntity.playBlockFallSound": {
             "kind": "deferred",
             "reason": "LivingEntity.playBlockFallSound changed its bytecode in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/prismarine/src/editions/java/javaSounds.ts then.",
+            "reference": "Java 26.4-pre-1"
+        },
+        "preview:ParticleTypes.STREAM_CODEC": {
+            "kind": "deferred",
+            "reason": "ParticleTypes.STREAM_CODEC changed its bytecode in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/protocol/src/java/packet/play.ts then.",
+            "reference": "Java 26.4-pre-1"
+        },
+        "preview:PlayerChunkSender.onChunkBatchReceivedByClient": {
+            "kind": "deferred",
+            "reason": "PlayerChunkSender.onChunkBatchReceivedByClient changed its bytecode in 26.4-pre-1. The server runs the default release until 26.4-pre-1 replaces it; read the change against packages/prismarine/src/editions/java/javaChunkPace.ts then.",
             "reference": "Java 26.4-pre-1"
         },
         "preview:ServerboundChangeDifficultyPacket.STREAM_CODEC": {
