@@ -376,6 +376,25 @@ export const JSPRISMARINE_SERVER = {
                 returns: 'void'
             }
         }
+    },
+    players: {
+        kind: 'methods',
+        summary:
+            'Who a player is beyond the entity id of one login, which changes each time they join: the account, the client and the connection. `key` is the id that stays the same.',
+        methods: {
+            identity: {
+                summary:
+                    'The account, client and connection of an online player. Throws a `TypeError` for a player who left.',
+                parameters: 'player: Player',
+                returns: 'PlayerIdentity'
+            },
+            find: {
+                summary:
+                    "A player who joined the server, online or not, by their key, name, XUID or UUID. A name is matched without regard to case; when several accounts joined under it, the one that joined last answers. `undefined` for a player the server does not know, or one whose last join is older than the server's user cache keeps.",
+                parameters: 'player: string',
+                returns: 'KnownPlayer | undefined'
+            }
+        }
     }
 } as const satisfies Readonly<Record<string, MemberDefinition>>;
 
@@ -477,6 +496,72 @@ export const JSPRISMARINE_TYPES = {
                 optional: true,
                 summary: 'The world seed, read as `config.json` reads one. A random seed when left out.'
             }
+        }
+    },
+    PlayerEdition: {
+        kind: 'union',
+        summary: 'The edition of Minecraft a player plays.',
+        values: ['bedrock', 'java']
+    },
+    KnownPlayer: {
+        kind: 'interface',
+        summary: 'A player who joined the server, as the server last saw them.',
+        properties: {
+            key: {
+                type: 'string',
+                summary:
+                    "The id that stays the same from one login to the next, the one the server files a player's permissions, operator status and bans under: `xbox:` and the XUID of an Xbox Live account the server verified, `java:` and the profile UUID of a Java Edition account Mojang verified, or `offline:` and the name on an offline-mode server. `/perms`, `/op` and `/deop` take it as a target. Keep a player's own data, such as balances and stats, under it."
+            },
+            name: { type: 'string', summary: 'The name the player last joined with.' },
+            xuid: {
+                type: 'string',
+                optional: true,
+                summary: 'The Xbox Live id, for a Bedrock player the server verified. Absent for any other player.'
+            },
+            uuid: {
+                type: 'string',
+                summary:
+                    "The player's UUID. A Java Edition account's profile id; on an offline-mode Bedrock server the client draws one per install, so it can change."
+            },
+            edition: { type: 'PlayerEdition', summary: 'The edition the player joined with.' }
+        }
+    },
+    PlayerIdentity: {
+        kind: 'interface',
+        summary:
+            'An online player: their account, as `KnownPlayer` gives it, and the client and connection they joined with.',
+        properties: {
+            key: {
+                type: 'string',
+                summary: 'The id that stays the same from one login to the next, as `KnownPlayer.key`.'
+            },
+            name: { type: 'string', summary: 'The name the player joined with.' },
+            xuid: {
+                type: 'string',
+                optional: true,
+                summary:
+                    'The Xbox Live id the login carried. Absent for a Java player and a login without one. On an offline-mode server the client chooses it, so file data under `key` instead.'
+            },
+            uuid: { type: 'string', summary: "The player's UUID, as `KnownPlayer.uuid`." },
+            edition: { type: 'PlayerEdition', summary: "The edition of the player's client." },
+            protocolVersion: {
+                type: 'number',
+                summary: "The network protocol version the client speaks, of the player's edition."
+            },
+            clientVersion: {
+                type: 'string',
+                optional: true,
+                summary:
+                    'The game version the client reported, such as `1.26.50`. Absent when it reported none, as a Java client never does.'
+            },
+            deviceOs: {
+                type: 'string',
+                optional: true,
+                summary:
+                    "The client's operating system as the Bedrock login names it, such as `WIN32`, `GOOGLE` or `IOS`. Absent for a Java player and a simulated one. `ClientSystemInfo.platformType` of `@minecraft/server` gives the coarser platform."
+            },
+            address: { type: 'string', summary: 'The IP address the client connected from.' },
+            port: { type: 'number', summary: 'The port the client connected from.' }
         }
     },
     ServerListOptions: {
@@ -737,6 +822,9 @@ export const JSPRISMARINE_PLACEHOLDER_TYPES = {
 /** A boss bar color as a script names it. */
 export type JsprismarineBossBarColor = (typeof JSPRISMARINE_TYPES)['BossBarColor']['values'][number];
 
+/** The edition of Minecraft a player plays, as a script names it. */
+export type JsprismarinePlayerEdition = (typeof JSPRISMARINE_TYPES)['PlayerEdition']['values'][number];
+
 /** The properties the `jsprismarine` member of `@jsprismarine/server` declares. */
 export type ServerProperties = (typeof JSPRISMARINE_SERVER)['jsprismarine']['properties'];
 
@@ -793,7 +881,9 @@ export const JSPRISMARINE_HOST_FUNCTIONS = [
     'createLevel',
     'attachLevel',
     'detachLevel',
-    'setEventPriority'
+    'setEventPriority',
+    'playerIdentity',
+    'findPlayer'
 ] as const;
 
 /**
@@ -934,7 +1024,16 @@ const CALLABLE_SOURCES: Readonly<Record<Exclude<LiveMember, 'performance'>, stri
         '    });',
         '})()'
     ].join('\n'),
-    events: 'freeze({ setPriority: (signal, callback, priority) => host.setEventPriority(signal, callback, priority) })'
+    events: 'freeze({ setPriority: (signal, callback, priority) => host.setEventPriority(signal, callback, priority) })',
+    players: [
+        '(() => {',
+        '    const info = (json) => (json === undefined ? undefined : freeze(parse(json)));',
+        '    return freeze({',
+        '        identity: (player) => info(host.playerIdentity(player)),',
+        '        find: (player) => info(host.findPlayer(player))',
+        '    });',
+        '})()'
+    ].join('\n')
 };
 
 /** The host functions behind `permissions`, installed only on a server that has the permission files. */
@@ -963,6 +1062,12 @@ export const LEVEL_HOST_FUNCTIONS = [
     'detachLevel'
 ] as const satisfies readonly (typeof JSPRISMARINE_HOST_FUNCTIONS)[number][];
 
+/** The host functions behind `players`, installed only on a server that knows its players' accounts. */
+export const PLAYER_HOST_FUNCTIONS = [
+    'playerIdentity',
+    'findPlayer'
+] as const satisfies readonly (typeof JSPRISMARINE_HOST_FUNCTIONS)[number][];
+
 /** The host functions behind `serverList`, installed only on a server that advertises a status. */
 export const SERVER_LIST_HOST_FUNCTIONS = [
     'serverListStatus',
@@ -976,7 +1081,8 @@ const MEMBER_GUARDS: Readonly<Record<string, string>> = {
     config: `host.${JSPRISMARINE_CONFIG_FUNCTIONS[0]} !== undefined`,
     // Without the permission files a server installs none of these, and the module leaves `permissions` out.
     permissions: `host.${PERMISSION_HOST_FUNCTIONS[0]} !== undefined`,
-    levels: `host.${LEVEL_HOST_FUNCTIONS[0]} !== undefined`
+    levels: `host.${LEVEL_HOST_FUNCTIONS[0]} !== undefined`,
+    players: `host.${PLAYER_HOST_FUNCTIONS[0]} !== undefined`
 };
 
 /** The getters of a member whose properties read the server, each through `host.read`. */

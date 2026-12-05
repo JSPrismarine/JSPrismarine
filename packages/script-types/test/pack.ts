@@ -75,6 +75,21 @@ if (jsp !== undefined) {
         // @ts-expect-error A count is a number.
         jsp.serverList.update({ onlinePlayers: '7' });
     }
+
+    if ('players' in jsp) {
+        const player = { id: '-4294967295', name: 'Steve', isOp: () => false };
+        const identity = jsp.players.identity(player);
+        const edition: 'bedrock' | 'java' = identity.edition;
+        const connection: [string, number, number] = [identity.address, identity.port, identity.protocolVersion];
+        const optional: (string | undefined)[] = [identity.xuid, identity.clientVersion, identity.deviceOs];
+        const known = jsp.players.find(identity.key);
+        const key: string | undefined = known?.key;
+        // @ts-expect-error A known player has no connection.
+        void known?.address;
+        // @ts-expect-error The identity is read-only.
+        identity.name = 'Alex';
+        void [edition, connection, optional, key];
+    }
 }
 
 // The placeholders live in a module of their own, loaded the same way.

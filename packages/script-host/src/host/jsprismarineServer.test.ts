@@ -23,6 +23,8 @@ const arena = {
     players: ['Steve']
 };
 
+const steve = { key: 'xbox:2535', name: 'Steve', xuid: '2535', uuid: 'steve-uuid', edition: 'bedrock' };
+
 /** A host whose functions record each call and answer from fixed values. */
 const recordingHost = () => {
     const calls: unknown[][] = [];
@@ -73,7 +75,9 @@ const recordingHost = () => {
         createLevel: record('createLevel', () => undefined),
         attachLevel: record('attachLevel', () => undefined),
         detachLevel: record('detachLevel', () => undefined),
-        setEventPriority: record('setEventPriority', () => undefined)
+        setEventPriority: record('setEventPriority', () => undefined),
+        playerIdentity: record('playerIdentity', () => JSON.stringify(steve)),
+        findPlayer: record('findPlayer', (query) => (query === 'Steve' ? JSON.stringify(steve) : undefined))
     } satisfies Record<(typeof JSPRISMARINE_HOST_FUNCTIONS)[number], unknown>;
     const placeholdersHost = {
         register: record('register', () => 3),
@@ -253,6 +257,29 @@ describe('@jsprismarine/server', () => {
         await expect(moved).resolves.toBe(true);
         await expect(made).resolves.toEqual(arena);
         await expect(refused).rejects.toThrow('cannot be detached');
+    });
+
+    it('reads players through the host as frozen values', () => {
+        const { host, calls } = recordingHost();
+        const players = namespaceOf(host).players;
+        const player = { id: '7' };
+        const identity = at(players, 'identity');
+        const find = at(players, 'find');
+        if (typeof identity !== 'function' || typeof find !== 'function') throw new TypeError('players lacks a method');
+
+        const own: unknown = identity(player);
+        expect(own).toEqual(steve);
+        expect(Object.isFrozen(own)).toBe(true);
+        expect(find('Steve')).toEqual(steve);
+        expect(find('Alex')).toBeUndefined();
+        expect(calls).toContainEqual(['playerIdentity', player]);
+    });
+
+    it('leaves players out of a namespace whose host has no player functions', () => {
+        const { host } = recordingHost();
+        const { playerIdentity: _playerIdentity, ...without } = host;
+
+        expect('players' in namespaceOf(without)).toBe(false);
     });
 
     it('leaves levels out of a namespace whose host has no level functions', () => {

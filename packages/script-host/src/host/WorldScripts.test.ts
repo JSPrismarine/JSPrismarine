@@ -23,7 +23,9 @@ import type {
     ScriptServerListStatus,
     ScriptPerformance,
     ScriptPermissionMembers,
-    ScriptPermissionsChange
+    ScriptPermissionsChange,
+    ScriptPlayerIdentity,
+    ScriptPlayerMembers
 } from './jsprismarineMembers';
 import type { AddonConfigStore } from './addonConfig';
 
@@ -927,6 +929,7 @@ system.run(() => {
             public permissions?: RecordingPermissions;
             public levels?: ScriptLevelMembers;
             public serverList?: ScriptServerListMembers;
+            public players?: ScriptPlayerMembers;
             public performance(): ScriptPerformance {
                 return this.current;
             }
@@ -1743,6 +1746,73 @@ system.run(() => {
                 'created sky-id true',
                 'refused Level lobby is the level players join first'
             ]);
+        });
+
+        it("reads an online player's identity and finds a known player, leaving out what the server does not know", () => {
+            const members = new RecordingMembers();
+            const online = new Map<string, ScriptPlayerIdentity>();
+            const asked: string[] = [];
+            members.players = {
+                identity: (player) => online.get(player),
+                find: (query) => {
+                    asked.push(query);
+                    return query === 'alex'
+                        ? { key: 'offline:Alex', name: 'Alex', uuid: 'alex-uuid', edition: 'java' }
+                        : undefined;
+                }
+            };
+            const world = new MemoryWorld();
+            const { scripts, log } = start(
+                [
+                    writePack(`import { system, world } from '@minecraft/server';
+                        const show = (label, call) => {
+                            try { console.warn(label, JSON.stringify(call())); } catch (error) { console.warn(label, String(error)); }
+                        };
+                        let jsp;
+                        import('@jsprismarine/server').then((module) => { jsp = module; });
+                        system.runTimeout(() => {
+                            const steve = world.getAllPlayers()[0];
+                            const identity = jsp.players.identity(steve);
+                            show('identity', () => [identity, Object.isFrozen(identity)]);
+                            show('found', () => jsp.players.find('alex'));
+                            show('unknown', () => jsp.players.find('nobody'));
+                            show('empty', () => jsp.players.find(''));
+                            show('number', () => jsp.players.find(7));
+                            show('not a player', () => jsp.players.identity({ id: '1' }));
+                        }, 1);
+                        system.runTimeout(() => show('left', () => jsp.players.identity(world.getAllPlayers()[0] ?? { id: 'x' })), 2);`)
+                ],
+                { world, members }
+            );
+            const steve = world.join('Steve');
+            online.set(steve, {
+                key: 'xbox:2535',
+                name: 'Steve',
+                xuid: '2535',
+                uuid: 'steve-uuid',
+                edition: 'bedrock',
+                protocolVersion: 2225,
+                address: '127.0.0.1',
+                port: 19133
+            });
+            scripts.flush();
+            scripts.flush();
+
+            expect(log.printed()).toEqual([
+                'identity [{"key":"xbox:2535","name":"Steve","xuid":"2535","uuid":"steve-uuid","edition":"bedrock","protocolVersion":2225,"address":"127.0.0.1","port":19133},true]',
+                'found {"key":"offline:Alex","name":"Alex","uuid":"alex-uuid","edition":"java"}',
+                'unknown undefined',
+                'empty TypeError: players.find takes a non-empty string as its player',
+                'number TypeError: players.find takes a non-empty string as its player',
+                'not a player TypeError: players.identity takes a Player as its player'
+            ]);
+            expect(asked).toEqual(['alex', 'nobody']);
+
+            online.clear();
+            scripts.flush();
+            expect(log.printed().at(-1)).toBe(
+                'left TypeError: players.identity takes a Player who is online as its player'
+            );
         });
 
         it('reads and writes permissions through the server, naming the member in an argument error', () => {

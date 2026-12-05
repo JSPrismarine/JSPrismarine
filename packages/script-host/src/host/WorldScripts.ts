@@ -59,6 +59,7 @@ import {
     LEVEL_HOST_FUNCTIONS,
     PERMISSION_HOST_FUNCTIONS,
     placeholdersModuleSource,
+    PLAYER_HOST_FUNCTIONS,
     SERVER_LIST_HOST_FUNCTIONS
 } from './jsprismarineServer';
 import type { JsprismarineServerMembers, ScriptPermissionsChange } from './jsprismarineMembers';
@@ -1263,7 +1264,8 @@ export class WorldScripts {
                 setEventPriority: (signal, callback, priority) => {
                     this.setPriority(loaded, signal, callback, priority);
                     return undefined;
-                }
+                },
+                ...this.playerFunctions(members, playerOf)
             };
         const permissions = members.permissions;
         const configFunctions: readonly string[] = JSPRISMARINE_CONFIG_FUNCTIONS;
@@ -1274,6 +1276,8 @@ export class WorldScripts {
             if (permissions === undefined && (PERMISSION_HOST_FUNCTIONS as readonly string[]).includes(name)) continue;
             // Without level management, the module leaves `levels` out in the same way.
             if (members.levels === undefined && (LEVEL_HOST_FUNCTIONS as readonly string[]).includes(name)) continue;
+            // And `players` without a way to tell who they are.
+            if (members.players === undefined && (PLAYER_HOST_FUNCTIONS as readonly string[]).includes(name)) continue;
             // And `serverList` without a status to change.
             if (this.serverList === undefined && (SERVER_LIST_HOST_FUNCTIONS as readonly string[]).includes(name))
                 continue;
@@ -1730,6 +1734,41 @@ export class WorldScripts {
             detachLevel: (level, settle) => {
                 const name = text(level, 'levels.detach', 'level');
                 return start(settle, () => levels().detach(name));
+            }
+        };
+    }
+
+    /** The host functions behind `players` of `@jsprismarine/server`, which answer as JSON. */
+    private playerFunctions(
+        members: JsprismarineServerMembers,
+        playerOf: (value: ScriptValue, member: string) => FormPlayer
+    ): Record<(typeof PLAYER_HOST_FUNCTIONS)[number], (...args: ScriptValue[]) => ScriptValue> {
+        const players = () => {
+            if (members.players === undefined) throw new ScriptHostErrors.JspMemberUnavailable({ member: 'players' });
+            return members.players;
+        };
+        return {
+            playerIdentity: (value) => {
+                const member = 'players.identity';
+                const player = playerOf(value, member);
+                const identity = player.present ? players().identity(player.id) : undefined;
+                if (identity === undefined)
+                    throw new ScriptHostErrors.JspModuleArgument({
+                        member,
+                        expected: 'a Player who is online',
+                        argument: 'player'
+                    });
+                return JSON.stringify(identity);
+            },
+            findPlayer: (value) => {
+                if (typeof value !== 'string' || value === '')
+                    throw new ScriptHostErrors.JspModuleArgument({
+                        member: 'players.find',
+                        expected: 'a non-empty string',
+                        argument: 'player'
+                    });
+                const found = players().find(value);
+                return found === undefined ? undefined : JSON.stringify(found);
             }
         };
     }
