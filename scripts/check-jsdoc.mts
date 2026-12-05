@@ -120,21 +120,25 @@ for (const file of files) {
 
 // Symbols that predate this check live in the baseline and stay allowed until
 // someone documents them; anything new must ship with its JSDoc. `--update`
-// rewrites the baseline after documenting (or removing) old symbols.
+// drops the entries of symbols documented or removed since, and never adds one.
+// The Regenerate workflow runs it on master.
 const baselinePath = path.join(repoRoot, 'scripts', 'jsdoc-baseline.json');
 const keyOf = (finding: Finding): string => `${finding.file} ${finding.what}`;
-
-if (update) {
-    writeFileSync(baselinePath, `${JSON.stringify(findings.map(keyOf).sort(), null, 4)}\n`);
-    console.log(`Baseline updated with ${findings.length} known findings.`);
-    process.exit(0);
-}
 
 const parsedBaseline: unknown = JSON.parse(readFileSync(baselinePath, 'utf8'));
 if (!Array.isArray(parsedBaseline) || !parsedBaseline.every((entry): entry is string => typeof entry === 'string')) {
     throw new Error(`${baselinePath} must contain a JSON array of strings.`);
 }
 const baseline = new Set(parsedBaseline);
+
+if (update) {
+    const found = new Set(findings.map(keyOf));
+    const kept = [...baseline].filter((key) => found.has(key)).sort();
+    writeFileSync(baselinePath, `${JSON.stringify(kept, null, 4)}\n`);
+    console.log(`Baseline updated: ${baseline.size - kept.length} entries dropped, ${kept.length} left.`);
+    process.exit(0);
+}
+
 const fresh = findings.filter((finding) => !baseline.has(keyOf(finding)));
 
 if (fresh.length > 0) {
@@ -154,7 +158,7 @@ const inScope =
 const gone = inScope.size - findings.filter((finding) => baseline.has(keyOf(finding))).length;
 if (gone > 0) {
     console.log(
-        `${gone} baselined findings are documented now; run \`node scripts/check-jsdoc.mts --update\` to shrink the baseline.`
+        `${gone} baselined findings are documented now. The Regenerate workflow drops them from the baseline once this lands on master.`
     );
 }
 console.log(`No new exported declarations without JSDoc (${files.length} files checked).`);

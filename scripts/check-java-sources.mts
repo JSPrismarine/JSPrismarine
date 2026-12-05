@@ -7,11 +7,16 @@
  * Java release. The `java.transcriptions` parity family compares those fingerprints with the
  * pinned jar, and `pnpm --filter @jsprismarine/bedrock-data run java:sources --update` stamps them.
  *
- * This check fails on a malformed tag, on a tag whose spelling the golden does not name, and on a
- * golden entry no tag uses. `lint:java-sources` then runs `java:sources --check`, which resolves
- * every `@javaSource` and `@javaSee` tag in the pinned jar, as the parity family does in CI. It
- * lives beside the jar pin, outside this script's NodeNext project. This check also counts the ``Java's `X.y` `` citations in JSDoc comments without a tag, per file, against
- * `scripts/java-sources-baseline.json`, which only shrinks: `--update-baseline` lowers it.
+ * This check fails on a malformed tag and on a golden entry only a person can settle. A tag whose
+ * spelling the golden does not name yet, and a golden entry no tag uses, pass with a note: the
+ * Regenerate workflow (`.github/workflows/regenerate.yml`) stamps them on master.
+ * `lint:java-sources` then runs `java:sources --check`, which resolves every `@javaSource` and
+ * `@javaSee` tag in the pinned jar, as the parity family does in CI. It lives beside the jar pin,
+ * outside this script's NodeNext project.
+ *
+ * This check also counts the ``Java's `X.y` `` citations in JSDoc comments without a tag, per file,
+ * against `scripts/java-sources-baseline.json`, which only shrinks: `--update-baseline` lowers it,
+ * and the Regenerate workflow runs that on master.
  */
 
 import path from 'node:path';
@@ -36,17 +41,22 @@ const RULE = 'untaggedJavaCitation';
 if (import.meta.filename === process.argv[1]) {
     const scans = scanRepository(repoRoot);
     const tags = [...scans.values()].flatMap((scan) => scan.tags);
+    const golden = goldenProblems(tags, readJavaSourceGolden(goldenPath));
     const problems = [
         ...[...scans.values()].flatMap((scan) =>
             scan.problems.map((problem) => `${problem.file}:${problem.line}: ${problem.message}`)
         ),
-        ...goldenProblems(tags, readJavaSourceGolden(goldenPath))
+        ...golden.problems
     ];
+    if (golden.pending.length > 0) {
+        for (const entry of golden.pending) console.log(entry);
+        console.log(
+            `\n${golden.pending.length} ${JAVA_SOURCE_TAG} tags differ from the golden in ways the Regenerate workflow stamps on master; leave packages/parity/goldens/java-sources.json as it is.`
+        );
+    }
     if (problems.length > 0) {
         for (const problem of problems) console.error(problem);
-        console.error(
-            `\n${problems.length} Java tag problems. Run \`pnpm --filter @jsprismarine/bedrock-data run java:sources --update\` after adding or removing a ${JAVA_SOURCE_TAG} tag (docs/plans/java-transcriptions.md).`
-        );
+        console.error(`\n${problems.length} Java tag problems (docs/plans/java-transcriptions.md).`);
         process.exitCode = 1;
     }
     const found: Counts<typeof RULE> = {};
