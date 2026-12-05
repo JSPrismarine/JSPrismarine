@@ -48,6 +48,25 @@ if (jsp !== undefined) {
         jsp.playerList.setDisplayName(player, 7);
     }
 
+    if ('events' in jsp) {
+        // A before-event signal as @minecraft/server declares one, with its own event type.
+        interface BreakEvent {
+            cancel: boolean;
+            readonly player: { readonly id: string };
+        }
+        const playerBreakBlock = {
+            subscribe: (callback: (event: BreakEvent) => void) => callback,
+            unsubscribe: (_callback: (event: BreakEvent) => void): void => undefined
+        };
+        const guard = playerBreakBlock.subscribe((event) => {
+            event.cancel = true;
+        });
+        jsp.events.setPriority(playerBreakBlock, guard, 'highest');
+        jsp.events.setPriority(playerBreakBlock, guard, 'monitor');
+        // @ts-expect-error A priority the module does not name.
+        jsp.events.setPriority(playerBreakBlock, guard, 'urgent');
+    }
+
     if ('serverList' in jsp) {
         const { motd, onlinePlayers, maxPlayers } = jsp.serverList;
         jsp.serverList.update({ motd: `${motd} §7${onlinePlayers}/${maxPlayers}`, levelName: 'Lobby' });
