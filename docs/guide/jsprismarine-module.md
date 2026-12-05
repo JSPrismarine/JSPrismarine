@@ -271,40 +271,6 @@ Bedrock ping separates its fields with it, and so does a count that is not a who
 `max-players`. [The MOTD addon](../../addons/motd/README.md) renders the MOTD from
 templates with placeholders, colors and animations.
 
-## Manage levels
-
-`levels` lists the server's levels and moves players between them, and creates, attaches and
-detaches levels as `/world` does ([Managing worlds while the server
-runs](running.md#managing-worlds-while-the-server-runs)). A level is named by its name or its
-UUID. This pack sends a player who types `!arena` to a level, creating it the first time:
-
-```js
-import { world } from '@minecraft/server';
-
-world.beforeEvents.chatSend.subscribe((event) => {
-    if (event.message !== '!arena') return;
-    event.cancel = true;
-    void (async () => {
-        const jsp = await loadJsprismarine();
-        if (jsp === undefined || !('levels' in jsp)) return;
-        const { levels } = jsp;
-        if (!levels.list().some((level) => level.name === 'arena')) {
-            await levels.create('arena', { preset: 'minecraft:flat' });
-        }
-        await levels.transfer(event.sender, 'arena');
-    })();
-});
-```
-
-`current`, `list` and `levelOf` answer at once. `transfer`, `create`, `attach` and `detach` take
-a while, so each answers a promise that settles on a script tick after the server finishes.
-A promise rejects with the server's message for a level that is not attached, a name that is
-taken, or a level that cannot be detached. Scripts run once in each level, so a pack every level
-loads sees each level's `current`. Detaching the pack's own level stops its scripts there, and
-that promise never settles.
-
-Later JSPrismarine versions add members. To use one that an older server may lack, check for it
-before you call it, the same way you check for the module:
 ## The placeholders module
 
 JSPrismarine has a second module, `@jsprismarine/placeholders`, loaded the same way as
