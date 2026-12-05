@@ -18,7 +18,10 @@ dimensions stay what packs and datapacks extend a world with.
 - **Identity is a UUID**, written into the level's save on its first load. Names are labels that
   can change. Each custom dimension in a save also has a UUID, mapped to the Bedrock dimension
   number the wire protocol and the LevelDB chunk keys need. A number is given once and never reused,
-  whether the dimension comes from the config, a datapack, a script or a command.
+  whether the dimension comes from the config, a datapack, a script or a command. A deleted level's
+  UUID is never given to another level, since a new level gets a random one. Its dimension numbers
+  lived in its save and go with it; they never named anything in another save. Its name and its
+  folder are free for a new level.
 - **The config declares levels, and only those.** A level in `worlds` is attached at startup. To
   detach it, the owner removes it from the config and restarts the server. A level created while
   the server runs never goes into the config: it lives in `levels.json`, a registry file the server
@@ -29,6 +32,12 @@ dimensions stay what packs and datapacks extend a world with.
   Scripts, commands, the content runtime and the network follow the events. Detaching moves the
   level's players out, stops its scripts, saves it and closes it, and keeps its files so attaching
   it again loads the same save.
+- **Deleting is detaching, then removing the files.** Only a level `levels.json` records can be
+  deleted, never the entry level or one the config declares. An attached level detaches first, by
+  the same steps. Then its folder goes, and its entry in `levels.json` last, so a delete that fails
+  partway leaves a detached level that deleting again finishes. The server deletes only a folder
+  inside `worlds/` that no other level keeps its files in, since `levels.json` is a file the owner
+  can edit.
 - **Moving a player between levels is a server operation.** It carries the player's record from
   one level to the other and gives the client the new level's state: game rules, clock, weather and
   custom dimensions. The two levels' script runtimes see the player leave and arrive.
