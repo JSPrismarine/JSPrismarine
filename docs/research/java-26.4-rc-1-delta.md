@@ -64,6 +64,8 @@ Pre-Release 1, and of six members tagged on master after Pre-Release 1 was revie
 | `BoatItem.use` | reads the boat's entity type from the stack's entity data | restamped: every vanilla boat item names its own type there |
 | `AbstractBoat.getDismountLocationForPassenger` | `new ArrayList` in place of `Lists.newArrayList` | restamped |
 | `CombatTracker.recordDamage` | `FallLocation` is renamed `FellFromLocation` | restamped: the copy records the same fall location |
+| `AbstractHorse.tick` | drops the `sprintCounter` count | restamped: the copy counts only the stand, which did not change |
+| `Camel.tick` | plays the dash-ready sound as the camel's own sound, not the level's at its block | restamped: the copy counts the dash and its cooldown, which did not change |
 
 The Java protocol members are in [Java protocol](#java-protocol).
 
