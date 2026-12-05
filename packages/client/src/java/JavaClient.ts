@@ -2,6 +2,7 @@ import { constants, createHash, createPublicKey, publicEncrypt, randomBytes } fr
 import { EventEmitter } from 'node:events';
 
 import { ClientErrors } from '@jsprismarine/errors/client';
+import type { NBTTagCompound } from '@jsprismarine/nbt';
 import { LevelChunkWithLight } from '@jsprismarine/protocol/java/chunk/levelChunk';
 import type { JavaSessionKeys } from '@jsprismarine/protocol/java/javaIdentity';
 import {
@@ -83,13 +84,18 @@ import {
     SynchronizePlayerPosition,
     SystemChat,
     PlayerChat,
-    DisguisedChat
+    DisguisedChat,
+    ShowDialog,
+    ClearDialog,
+    CustomClickAction
 } from '@jsprismarine/protocol/java/packet/play';
 import { PingRequest, PongResponse, StatusRequest, StatusResponse } from '@jsprismarine/protocol/java/packet/status';
 import type { JavaProtocol } from '@jsprismarine/protocol/java/versions/javaRelease';
 import { NEWEST_JAVA_RELEASE } from '@jsprismarine/protocol/java/versions/javaReleases';
 import type { JavaText } from '@jsprismarine/protocol/java/wire/javaTypes';
 
+import type { JavaDialogClick, JavaDialogInputValue } from './javaDialogs';
+import { javaDialogButtonClick, javaDialogEscapeClick } from './javaDialogs';
 import { JavaSocket } from './JavaSocket';
 
 /** The port a Java Edition server listens on unless it says otherwise. */
@@ -268,6 +274,8 @@ export class JavaClient extends EventEmitter<JavaClientEvents> {
     private sessionKeys: JavaSessionKeys | undefined;
     /** The threshold a 26.4 `Setup Compression` named, which `Login Success` turns on. */
     private compressionThreshold: number | undefined;
+    /** The dialog the server showed, written out, until it is cleared or a button closes it. */
+    private dialog: NBTTagCompound | undefined;
 
     public constructor(private readonly options: JavaClientOptions) {
         super();
@@ -477,6 +485,44 @@ export class JavaClient extends EventEmitter<JavaClientEvents> {
         });
     }
 
+    /** The dialog on the client's screen, written out as the server sent it, or undefined for none. */
+    public getDialog(): NBTTagCompound | undefined {
+        return this.dialog;
+    }
+
+    /**
+     * Presses one of the open dialog's buttons, as a vanilla client does: it sends the button's
+     * `Custom Click Action`, with the inputs' values for a `minecraft:dynamic/custom` action, and
+     * closes the dialog.
+     * @param index - The button's place among the dialog's actions; a notice has one, 0.
+     * @param values - What the player set the inputs to, by key; the rest keep their initial values.
+     * @returns The click sent, or undefined when no dialog is open or the button sends none.
+     */
+    public pressDialogButton(
+        index: number,
+        values: Readonly<Record<string, JavaDialogInputValue>> = {}
+    ): JavaDialogClick | undefined {
+        if (this.dialog === undefined) return undefined;
+        return this.closeDialogWith(javaDialogButtonClick(this.dialog, index, values));
+    }
+
+    /**
+     * Presses Escape on the open dialog, which runs its exit button, or a notice's one button, and
+     * closes it.
+     * @returns The click sent, or undefined when no dialog is open or Escape sends none.
+     */
+    public escapeDialog(): JavaDialogClick | undefined {
+        if (this.dialog === undefined) return undefined;
+        return this.closeDialogWith(javaDialogEscapeClick(this.dialog));
+    }
+
+    /** Closes the dialog after a button, as a dialog's default `after_action` of `close` does. */
+    private closeDialogWith(click: JavaDialogClick | undefined): JavaDialogClick | undefined {
+        this.dialog = undefined;
+        if (click !== undefined) this.send(CustomClickAction, click);
+        return click;
+    }
+
     /** Hangs up. */
     public disconnect(): void {
         this.socket?.close();
@@ -681,6 +727,12 @@ export class JavaClient extends EventEmitter<JavaClientEvents> {
                 chunksPerTick: this.options.chunksPerTick ?? MAX_CHUNKS_PER_TICK
             });
             this.loadedIfReady();
+        } else if (isJavaPacket(received, ShowDialog)) {
+            // A registered dialog's contents come from the configuration's registries, which this client does not keep.
+            const { dialog } = received.payload;
+            this.dialog = 'inline' in dialog ? dialog.inline : undefined;
+        } else if (isJavaPacket(received, ClearDialog)) {
+            this.dialog = undefined;
         } else if (isJavaPacket(received, SetHealth)) {
             this.health = received.payload;
         } else if (isJavaPacket(received, SystemChat)) {

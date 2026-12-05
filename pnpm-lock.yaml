@@ -683,6 +683,9 @@ importers:
       '@jsprismarine/minecraft':
         specifier: workspace:*
         version: link:../minecraft
+      '@jsprismarine/nbt':
+        specifier: workspace:*
+        version: link:../nbt
       '@jsprismarine/nethernet':
         specifier: workspace:*
         version: link:../nethernet
