@@ -6,6 +6,13 @@ import { entityContentGroups } from '@jsprismarine/prismarine/entity/contentAdap
 import { EntityRuntime } from '@jsprismarine/prismarine/entity/data/EntityRuntime';
 import { TestEntityWorld } from '@jsprismarine/prismarine/entity/data/testing';
 
+import {
+    PARITY_JAVA_RELEASE,
+    PARITY_PACK_REQUEST,
+    PLAYS_DEFAULT_RELEASE,
+    playingParityRelease
+} from './javaRelease.ts';
+
 /** The fetched Bedrock and Java content with a live data-driven entity runtime attached. */
 export interface RealStack {
     readonly content: ServerContent;
@@ -39,6 +46,8 @@ export const realStack = (): RealStack => {
  * stack does not have, such as a random source that varies.
  */
 export const buildRealStack = (world: TestEntityWorld): RealStack => {
+    // Before anything reads the world's facts, which the runtime and the adapter copy below.
+    playingParityRelease(world);
     let content: ServerContent | undefined;
     const reports: EntityRuntimeReport[] = [];
     const reportContext: EntityReportContext = { identifier: undefined };
@@ -57,7 +66,14 @@ export const buildRealStack = (world: TestEntityWorld): RealStack => {
         ...entityContentGroups(runtime)
     };
 
-    content = buildServerContent({ world: singleDimension(adapter) });
+    content = buildServerContent({ world: singleDimension(adapter), packs: PARITY_PACK_REQUEST });
+    // A run on the preview that loaded another release's data would record that release's rows as
+    // the preview's, so it stops here instead.
+    if (!PLAYS_DEFAULT_RELEASE && content.javaTarget.release !== PARITY_JAVA_RELEASE) {
+        throw new Error(
+            `the run plays Java ${PARITY_JAVA_RELEASE}, but the content loaded ${content.javaTarget.release}`
+        );
+    }
     return { content, runtime, world, reports, reportContext };
 };
 

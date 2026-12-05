@@ -15,6 +15,7 @@ import { Dimensions } from '@jsprismarine/prismarine/world/DimensionType';
 import { MapColors, mapColorIdOf } from '@jsprismarine/prismarine/world/mapColors';
 import { mapTerrainOf } from '@jsprismarine/prismarine/world/mapTerrain';
 
+import { dimensionPlayingParityRelease } from '../javaRelease.ts';
 import type { BehaviorScenario } from '../behaviorScenarios.ts';
 import type { JavaBlockPropertyRow } from '../goldens.ts';
 import { loadJavaBlockProperties } from '../goldens.ts';
@@ -295,7 +296,7 @@ const FRONT = { x: 1, y: 5, z: 0 } as const;
 
 /** What the server's piston rule does to the block, with its shipped properties. */
 const serverPistonOutcome = (subject: BlockStateSubject): PistonOutcome => {
-    const world = createVoxelWorld().overworld;
+    const world = dimensionPlayingParityRelease(createVoxelWorld().overworld);
     const properties = serverContent()
         .blocks.types.get(subject.bedrock)
         ?.state(subject.states)

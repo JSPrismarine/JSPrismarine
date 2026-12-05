@@ -222,6 +222,24 @@ export const ALL_FAMILIES: readonly Family[] = Object.values(FAMILIES);
 export const isFamily = (value: string): value is Family => ALL_FAMILIES.some((family) => family === value);
 
 /**
+ * The families a run on the Java preview plays as well as the default release: the ones that
+ * compare the server's behavior with Java's, and the world generation families
+ * (`docs/plans/multi-version-gameplay.md`, section 3). A preview run reports every other family
+ * as not measured.
+ */
+export const PREVIEW_FAMILIES: readonly Family[] = [
+    FAMILIES.entitiesBehavior,
+    FAMILIES.blocksBehavior,
+    FAMILIES.gameplayDatapack,
+    FAMILIES.gameplayMechanics,
+    FAMILIES.itemsBehavior,
+    ...ALL_FAMILIES.filter((family) => family.startsWith('worldgen.'))
+];
+
+/** Whether a family is played on the Java preview as well as the default release. */
+export const playsOnPreview = (family: Family): boolean => PREVIEW_FAMILIES.includes(family);
+
+/**
  * The group each family id starts with, deduplicated and sorted. Derived from {@link FAMILIES}
  * rather than written out, so a new family extends the group list by existing.
  */

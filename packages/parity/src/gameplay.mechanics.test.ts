@@ -54,6 +54,7 @@ import { WindowTypes } from '@jsprismarine/minecraft';
 import { WORKSTATION_LAYOUTS } from '@jsprismarine/prismarine/inventory/workstationWindow';
 import { expect, it } from 'vitest';
 
+import { playingParityRelease } from './javaRelease.ts';
 import type { BehaviorScenario } from './behaviorScenarios.ts';
 import { measureScenarios, reportCoverage, scenarioGroup } from './behaviorScenarios.ts';
 import { FAMILIES } from './families.ts';
@@ -1995,9 +1996,11 @@ const crammingRuleScenario: BehaviorScenario<GameplaySubject> = {
         // The shared stack's random answers the same draw every time, and cramming rolls one in
         // four; a spread of draws lets the roll land as a live world's would.
         const { runtime, world } = buildRealStack(
-            new TestEntityWorld({
-                random: Array.from({ length: 200_000 }, (_, index) => (index * 0.618_033_988_7) % 1)
-            })
+            playingParityRelease(
+                new TestEntityWorld({
+                    random: Array.from({ length: 200_000 }, (_, index) => (index * 0.618_033_988_7) % 1)
+                })
+            )
         );
         const hurtIn = (pigs: number, rule: number | undefined, x: number) => {
             if (rule === undefined) world.gameRules.delete('minecraft:max_entity_cramming');

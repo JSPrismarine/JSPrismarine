@@ -4,7 +4,7 @@
 // sibling import only through the hook that script registers.
 import { existsSync, readFileSync } from 'node:fs';
 
-import { javaServerCacheFolder } from '@jsprismarine/bedrock-data/sources';
+import { JAVA_PREVIEW_KEY_SUFFIX, javaServerCacheFolder } from '@jsprismarine/bedrock-data/sources';
 import type { SharedStat } from '@jsprismarine/entities/javaStats';
 import { JAVA_STAT_EXCEPTIONS, statRuling } from '@jsprismarine/entities/javaStats';
 import {
@@ -20,6 +20,7 @@ import {
 } from '@jsprismarine/mapping/lossList';
 
 import type { Family } from './families.ts';
+import { PLAYS_DEFAULT_RELEASE } from './javaRelease.ts';
 
 /** Why a comparison is allowed to report a gap. */
 export type GapKind =
@@ -56,6 +57,12 @@ export interface AllowListEntry {
      * tracker lists the check and leaves the gap out of the counts instead of counting it twice.
      */
     trackedByCheck?: boolean;
+    /**
+     * Set on a row recorded for the Java preview alone: a difference the preview shows and the
+     * default release does not. Only a run on the preview checks it, and a default run, the
+     * dashboard's default columns and the tracker leave it out.
+     */
+    release?: 'preview';
 }
 
 /**
@@ -399,8 +406,11 @@ const behaviorGapEntries = (): readonly AllowListEntry[] => {
     const baseline: Record<string, Record<string, { kind: GapKind; reason: string; reference: string }>> = JSON.parse(
         readFileSync(path, 'utf8')
     );
-    return Object.entries(baseline).flatMap(([family, rows]) =>
-        Object.entries(rows).map(([id, row]) => ({
+    return Object.entries(baseline).flatMap(([key, rows]) => {
+        // A preview run writes its own rows under `<family>@preview`, beside the default's.
+        const preview = key.endsWith(JAVA_PREVIEW_KEY_SUFFIX);
+        const family = preview ? key.slice(0, -JAVA_PREVIEW_KEY_SUFFIX.length) : key;
+        return Object.entries(rows).map(([id, row]) => ({
             // The baseline is keyed by the family ids declared in families.ts, which the suites write.
             family: family as Family,
             id,
@@ -408,9 +418,10 @@ const behaviorGapEntries = (): readonly AllowListEntry[] => {
             reason: row.reason,
             reference: row.reference,
             // An intentional difference is not a failing row, so its gap stays the only record of it.
-            trackedByCheck: row.kind !== 'intentional'
-        }))
-    );
+            trackedByCheck: row.kind !== 'intentional',
+            ...(preview ? { release: 'preview' as const } : {})
+        }));
+    });
 };
 
 /**
@@ -516,9 +527,27 @@ export const allowList: readonly AllowListEntry[] = [
     ...behaviorGapEntries()
 ];
 
+/**
+ * The entries a run checks for one family: every default row, and on a run on the preview the
+ * preview's own rows beside them.
+ */
+const checkedEntries = (
+    family: Family,
+    entries: readonly AllowListEntry[],
+    playsDefault: boolean
+): readonly AllowListEntry[] =>
+    entries.filter((entry) => entry.family === family && (entry.release === undefined || !playsDefault));
+
+/** The entries the default release's dashboard columns and the tracker count. */
+export const defaultReleaseEntries = (entries: readonly AllowListEntry[]): readonly AllowListEntry[] =>
+    entries.filter((entry) => entry.release === undefined);
+
 /** The allow-listed gap ids for one family. */
-export const allowedIds = (family: Family, entries: readonly AllowListEntry[] = allowList): Set<string> =>
-    new Set(entries.filter((entry) => entry.family === family).map((entry) => entry.id));
+export const allowedIds = (
+    family: Family,
+    entries: readonly AllowListEntry[] = allowList,
+    playsDefault: boolean = PLAYS_DEFAULT_RELEASE
+): Set<string> => new Set(checkedEntries(family, entries, playsDefault).map((entry) => entry.id));
 
 /** What `checkAllowList` found: gaps the list does not cover, and entries that no longer gap. */
 export interface AllowListVerdict {
@@ -535,14 +564,21 @@ export interface AllowListVerdict {
 export const checkAllowList = (
     family: Family,
     gaps: readonly string[],
-    entries: readonly AllowListEntry[] = allowList
+    entries: readonly AllowListEntry[] = allowList,
+    playsDefault: boolean = PLAYS_DEFAULT_RELEASE
 ): AllowListVerdict => {
-    const allowed = allowedIds(family, entries);
+    const checked = checkedEntries(family, entries, playsDefault);
+    const allowed = new Set(checked.map((entry) => entry.id));
     const reported = new Set(gaps);
+    // A run on the preview holds only the preview's own rows to closing. A default row the
+    // preview no longer shows is the default's to close, on a run that plays it.
+    const closable = new Set(
+        checked.filter((entry) => playsDefault || entry.release === 'preview').map((entry) => entry.id)
+    );
 
     return {
         unexpected: gaps.filter((id) => !allowed.has(id)),
-        stale: [...allowed].filter((id) => !reported.has(id))
+        stale: [...closable].filter((id) => !reported.has(id))
     };
 };
 
@@ -566,14 +602,23 @@ export interface GapKindMismatch {
  * @param family - The family whose entries the gaps are checked against.
  * @param gaps - Each reported gap with the kind the comparison gave it.
  * @param entries - The allow list, for a test that supplies its own.
+ * @param playsDefault - Whether the run plays the default release; a preview run reads its own
+ *   rows in place of the default's.
  * @returns The gaps whose kind differs from their entry's, in the order given.
  */
 export const checkGapKinds = (
     family: Family,
     gaps: readonly { readonly id: string; readonly kind: GapKind }[],
-    entries: readonly AllowListEntry[] = allowList
+    entries: readonly AllowListEntry[] = allowList,
+    playsDefault: boolean = PLAYS_DEFAULT_RELEASE
 ): GapKindMismatch[] => {
-    const recorded = new Map(entries.filter((entry) => entry.family === family).map((entry) => [entry.id, entry.kind]));
+    const checked = checkedEntries(family, entries, playsDefault);
+    const recorded = new Map(
+        checked.filter((entry) => entry.release === undefined).map((entry) => [entry.id, entry.kind])
+    );
+    // A preview row is deferred whatever its scenario calls the difference: the server has not
+    // caught up with the preview yet. It stands in for the default's row of the same id.
+    for (const entry of checked) if (entry.release === 'preview') recorded.delete(entry.id);
     return gaps.flatMap(({ id, kind }) => {
         const entry = recorded.get(id);
         return entry === undefined || entry === kind ? [] : [{ id, recorded: entry, observed: kind }];

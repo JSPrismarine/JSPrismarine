@@ -149,3 +149,57 @@ describe('allow list', () => {
         ).toEqual([]);
     });
 });
+
+describe('allow list on the Java preview', () => {
+    const entries = [
+        {
+            family: FAMILIES.itemsBehavior,
+            id: 'shared',
+            kind: 'defect' as const,
+            reason: 'both',
+            reference: 'issue #1'
+        },
+        {
+            family: FAMILIES.itemsBehavior,
+            id: 'fixed-on-preview',
+            kind: 'defect' as const,
+            reason: 'default',
+            reference: 'issue #2'
+        },
+        {
+            family: FAMILIES.itemsBehavior,
+            id: 'preview-only',
+            kind: 'deferred' as const,
+            reason: 'preview',
+            reference: 'Java 26.4-rc-1',
+            release: 'preview' as const
+        }
+    ];
+
+    it("leaves the preview's rows out of a default run", () => {
+        expect(
+            checkAllowList(FAMILIES.itemsBehavior, ['shared', 'fixed-on-preview', 'preview-only'], entries, true)
+        ).toEqual({
+            unexpected: ['preview-only'],
+            stale: []
+        });
+    });
+
+    it("allows the default's rows and its own on a preview run, and holds only its own to closing", () => {
+        expect(checkAllowList(FAMILIES.itemsBehavior, ['shared', 'preview-only'], entries, false)).toEqual({
+            unexpected: [],
+            stale: []
+        });
+        expect(checkAllowList(FAMILIES.itemsBehavior, ['shared'], entries, false).stale).toEqual(['preview-only']);
+    });
+
+    it('takes a preview row as deferred whatever the scenario calls the difference', () => {
+        const overridden = [...entries, { ...entries[2]!, id: 'shared' }];
+        expect(
+            checkGapKinds(FAMILIES.itemsBehavior, [{ id: 'shared', kind: 'intentional' }], overridden, false)
+        ).toEqual([]);
+        expect(
+            checkGapKinds(FAMILIES.itemsBehavior, [{ id: 'shared', kind: 'intentional' }], overridden, true)
+        ).toEqual([{ id: 'shared', recorded: 'defect', observed: 'intentional' }]);
+    });
+});

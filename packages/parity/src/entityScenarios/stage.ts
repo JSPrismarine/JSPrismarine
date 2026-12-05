@@ -2,6 +2,7 @@ import type { EntityPosition } from '@jsprismarine/entities';
 import { EntityRuntime } from '@jsprismarine/prismarine/entity/data/EntityRuntime';
 import { TestEntityWorld } from '@jsprismarine/prismarine/entity/data/testing';
 
+import { playingParityRelease } from '../javaRelease.ts';
 import { serverContent } from '../serverStack.ts';
 
 /**
@@ -27,7 +28,7 @@ let built: Stage | undefined;
 /** The stage, built on first use. */
 export const stage = (): Stage => {
     if (built !== undefined) return built;
-    const world = new TestEntityWorld({ skyLight: true });
+    const world = playingParityRelease(new TestEntityWorld({ skyLight: true }));
     const runtime = new EntityRuntime({
         content: serverContent,
         world: world.world,

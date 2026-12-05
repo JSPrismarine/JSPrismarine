@@ -6,7 +6,13 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import type { AllowListEntry } from './allowlist.ts';
 import type { BehaviorAspect, BehaviorGap, BehaviorScenario } from './behaviorScenarios.ts';
-import { gapKindMismatches, reportCoverage, runScenarios, updatedBehaviorGaps } from './behaviorScenarios.ts';
+import {
+    gapKindMismatches,
+    reportCoverage,
+    runScenarios,
+    updatedBehaviorGaps,
+    updatedPreviewGaps
+} from './behaviorScenarios.ts';
 import { FAMILIES } from './families.ts';
 import type { ParityTrackerRecord } from './trackerCases.ts';
 
@@ -211,5 +217,50 @@ describe('updatedBehaviorGaps', () => {
         const next = updatedBehaviorGaps(recorded, runScenarios([breeding]), inBreeding);
 
         expect(Object.keys(next).sort()).toEqual(['breeding-food:minecraft:pig', 'other-scenario:minecraft:cow']);
+    });
+});
+
+describe('updatedPreviewGaps', () => {
+    const inBreeding = (id: string): boolean => id.startsWith('breeding-food:');
+
+    it('records a row the default does not as deferred, naming the preview', () => {
+        expect(updatedPreviewGaps({}, {}, runScenarios([breeding]), inBreeding, '26.4-rc-1')).toEqual({
+            'breeding-food:minecraft:pig': {
+                kind: 'deferred',
+                reason: 'An animal breeds with its food. Observed: the server breeds it with nothing.',
+                reference: 'Java 26.4-rc-1'
+            }
+        });
+    });
+
+    it('leaves out a row the default records as the same kind', () => {
+        const defaults = {
+            'breeding-food:minecraft:pig': { kind: 'defect' as const, reason: 'pigs', reference: 'issue #3' }
+        };
+        expect(updatedPreviewGaps(defaults, {}, runScenarios([breeding]), inBreeding, '26.4-rc-1')).toEqual({});
+    });
+
+    it('keeps a recorded preview row, drops one the run closed and keeps the rows out of scope', () => {
+        const recorded = {
+            'breeding-food:minecraft:pig': {
+                kind: 'deferred' as const,
+                reason: 'Hand-written.',
+                reference: 'issue #9'
+            },
+            'breeding-food:minecraft:cow': {
+                kind: 'deferred' as const,
+                reason: 'Closed.',
+                reference: 'Java 26.4-rc-1'
+            },
+            'other-scenario:minecraft:cow': {
+                kind: 'deferred' as const,
+                reason: 'Elsewhere.',
+                reference: 'Java 26.4-rc-1'
+            }
+        };
+        expect(updatedPreviewGaps({}, recorded, runScenarios([breeding]), inBreeding, '26.4-rc-1')).toEqual({
+            'breeding-food:minecraft:pig': recorded['breeding-food:minecraft:pig'],
+            'other-scenario:minecraft:cow': recorded['other-scenario:minecraft:cow']
+        });
     });
 });
