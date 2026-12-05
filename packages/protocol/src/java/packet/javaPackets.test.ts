@@ -241,7 +241,10 @@ import {
     PlayResourcePackResponse,
     UseItemOn,
     SetPlayerInventory,
-    ContainerSlotStateChanged
+    ContainerSlotStateChanged,
+    ShowDialog,
+    ClearDialog,
+    CustomClickAction
 } from './play';
 import { PingRequest, PongResponse, StatusRequest, StatusResponse } from './status';
 
@@ -345,6 +348,24 @@ const SIGN_DATA = (() => {
     const root = new NBTTagCompound('');
     root.addValue('front_text', front);
     root.addValue('is_waxed', new Types.ByteVal(1));
+    return root;
+})();
+
+/** A notice dialog, as a server writes one out in full. */
+const NOTICE_DIALOG = (() => {
+    const root = new NBTTagCompound('');
+    root.addValue('type', new Types.StringVal('minecraft:notice'));
+    root.addValue('title', new Types.StringVal('Hello'));
+    return root;
+})();
+
+/** The payload a dialog's `minecraft:dynamic/custom` action sends: its additions and each input. */
+const CLICK_PAYLOAD = (() => {
+    const root = new NBTTagCompound('');
+    root.addValue('form', new Types.NumberVal(3));
+    root.addValue('v0', new Types.StringVal('typed'));
+    root.addValue('v1', new Types.ByteVal(1));
+    root.addValue('v2', new Types.FloatVal(2.5));
     return root;
 })();
 
@@ -1288,6 +1309,13 @@ const SAMPLES: readonly Sample[] = [
         port: 25_565,
         properties: [{ key: 'party', value: 'blue' }]
     }),
+    sample(ShowDialog, { dialog: { inline: NOTICE_DIALOG } }, { dialog: { id: 'minecraft:server_links' } }),
+    sample(ClearDialog, {}),
+    sample(
+        CustomClickAction,
+        { id: 'jsprismarine:form', payload: CLICK_PAYLOAD },
+        { id: 'example:no_payload', payload: null }
+    ),
     sample(
         LevelChunkWithLight,
         {
