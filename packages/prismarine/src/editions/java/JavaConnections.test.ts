@@ -624,6 +624,8 @@ describe('JavaConnections', () => {
             'intent {"kind":"jump"}',
             'intent {"kind":"holdButtons","jump":true,"sneak":true}',
             'intent {"kind":"setSneaking","sneaking":true}',
+            // The movement keys the same input holds, which steer what the player rides.
+            'intent {"kind":"holdMoveKeys","forward":false,"backward":false,"left":false,"right":false}',
             'intent {"kind":"setSprinting","sprinting":true}',
             'intent {"kind":"setFlying","flying":true}',
             'intent {"kind":"pickBlock","position":{"x":1,"y":-60,"z":2},"withData":true}',
