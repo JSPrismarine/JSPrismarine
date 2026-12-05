@@ -475,6 +475,7 @@ export class ServerNetworking implements Networking {
             onlineMode: () => config.getOnlineMode(),
             compressionThreshold: () => config.getPacketCompressionThreshold(),
             keepAliveIntervalMs: () => config.getKeepAliveIntervalMs(),
+            keepAliveTimeoutMs: () => config.getKeepAliveTimeoutMs(),
             // Enforced only where every client signs, as vanilla's enforce-secure-profile is in online mode.
             enforcesSecureChat: () => config.getJavaSecureChat() && config.getOnlineMode(),
             secureChat: () => config.getJavaSecureChat(),

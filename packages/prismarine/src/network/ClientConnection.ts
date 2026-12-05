@@ -99,14 +99,16 @@ export default class ClientConnection extends MinecraftSession {
 
     /**
      * Starts the pings that check the client is still there, as a Java connection's do, and
-     * disconnects a client that leaves one unanswered until the next. A Bedrock client answers
+     * disconnects a client that leaves one unanswered for the timeout. A Bedrock client answers
      * `NetworkStackLatency` with the flag cleared, and its answer does not always carry the time
      * the ping did, so any answer counts.
      * @param intervalMs - The time between pings; 0 sends none.
+     * @param timeoutMs - How long a ping may go unanswered; one interval when 0.
      */
-    public startKeepAlive(intervalMs: number): void {
+    public startKeepAlive(intervalMs: number, timeoutMs = 0): void {
         this.keepAlive ??= new KeepAlive({
             intervalMs,
+            timeoutMs,
             ping: (id) => {
                 const ping = new NetworkStackLatencyPacket();
                 ping.creationTime = id;

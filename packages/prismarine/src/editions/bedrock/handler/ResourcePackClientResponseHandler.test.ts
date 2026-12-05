@@ -93,7 +93,7 @@ const harness = ({
     const record = (name: string) => async () => void sent.push(name);
     const kick = vi.fn(async (_reason: string, _code?: DisconnectReason) => {});
     /** The keep-alive intervals the connection was started with. */
-    const keepAlives: number[] = [];
+    const keepAlives: (readonly [number, number])[] = [];
     const debug = vi.fn((_message: string, _context?: string) => {});
 
     /** The store whose unit a test applies the response in; with no tick open, there is none. */
@@ -131,7 +131,7 @@ const harness = ({
         phase: 'resourcePacks',
         getAddress: () => new InetAddress('127.0.0.1', 19132),
         getTransport: () => TransportNames.raknet,
-        startKeepAlive: (intervalMs: number) => void keepAlives.push(intervalMs),
+        startKeepAlive: (intervalMs: number, timeoutMs = 0) => void keepAlives.push([intervalMs, timeoutMs]),
         sendDataPacket: async (packet: NetworkPacket) => {
             sent.push(packet.constructor.name);
             packets.push(packet);
@@ -189,6 +189,7 @@ const harness = ({
             getServerAuthoritativeBlockBreaking: () => serverAuthoritativeBreaking,
             getEducationFeatures: () => false,
             getKeepAliveIntervalMs: () => 15_000,
+            getBedrockKeepAliveTimeoutMs: () => 45_000,
             getTexturepackRequired: () => true,
             getXboxAchievements: () => true
         },
@@ -722,12 +723,12 @@ describe('ResourcePackClientResponseHandler', () => {
         expect(debug).toHaveBeenCalledOnce();
     });
 
-    it('starts the keep-alive with the configured interval once the client is in play', async () => {
+    it("starts the keep-alive with the configured interval and Bedrock's timeout once the client is in play", async () => {
         const { keepAlives, parts, session } = harness();
 
         await respond(new ResourcePackClientResponseHandler(), response(ResourcePackStatus.Completed), parts, session);
 
-        expect(keepAlives).toEqual([15_000]);
+        expect(keepAlives).toEqual([[15_000, 45_000]]);
     });
 
     it('starts the join once, however many times the client says it completed', async () => {

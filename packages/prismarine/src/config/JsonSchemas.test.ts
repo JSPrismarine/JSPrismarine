@@ -78,6 +78,8 @@ describe('JSON schemas', () => {
                 'entity-tracking-hysteresis': 2,
                 'entity-tracking-interval': 4,
                 'keep-alive-interval': 15,
+                'keep-alive-timeout': 15,
+                'bedrock-keep-alive-timeout': 60,
                 'online-mode': false,
                 'use-raknet-worker': true,
                 'packet-compression-level': 7,

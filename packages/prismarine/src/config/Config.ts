@@ -56,6 +56,20 @@ export const difficultyName = (difficulty: Difficulty): string =>
 const DEFAULT_PACKET_COMPRESSION_LEVEL = 7;
 /** Keep ZLib as the default until retail Bedrock clients are verified with other algorithms. */
 const DEFAULT_PACKET_COMPRESSION_ALGORITHM = 'zlib';
+
+/**
+ * The shortest time a Bedrock client may leave a keep-alive unanswered when the config does not set
+ * `bedrock-keep-alive-timeout`, in seconds. Longer than the thirty seconds NetherNet's transport
+ * waits for a quiet peer, so a phone that puts the game in the background is dropped by the
+ * transport, if it is gone, and not by the keep-alive first.
+ */
+export const BEDROCK_KEEP_ALIVE_TIMEOUT_SECONDS = 45;
+
+/** A setting in seconds as milliseconds, or 0 for one that is not a positive number. */
+const secondsToMs = (setting: unknown): number => {
+    const seconds = Number(setting);
+    return Number.isFinite(seconds) && seconds > 0 ? Math.round(seconds * 1000) : 0;
+};
 /** Skip compression for small batch bodies, where the prefix alone costs fewer bytes than zlib. */
 const DEFAULT_PACKET_COMPRESSION_THRESHOLD = 256;
 
@@ -119,7 +133,10 @@ const COMMENTS = {
     'entity-tracking-hysteresis': "Chunks past view distance before an entity leaves a player's screen.",
     'entity-tracking-interval': 'Ticks between entity visibility passes, at least 1.',
     'keep-alive-interval':
-        'Seconds between the pings that check a client is still there, for both editions. A client that leaves one unanswered until the next is disconnected. 0 sends none.',
+        'Seconds between the pings that check a client is still there, for both editions. 0 sends none.',
+    'keep-alive-timeout':
+        'Seconds a client may leave a ping unanswered before it is disconnected, for both editions unless bedrock-keep-alive-timeout says otherwise. It is checked as each ping falls due, so it rounds up to whole keep-alive-intervals.',
+    'bedrock-keep-alive-timeout': `Overrides keep-alive-timeout for Bedrock clients. Unset, it is keep-alive-timeout or ${BEDROCK_KEEP_ALIVE_TIMEOUT_SECONDS}, whichever is longer, since a phone stops a game it puts in the background, and a player who glances at a notification or another app should still be there when they come back.`,
     'allow-list': 'Whether only the players in allowlist.json may join, as on Bedrock Dedicated Server.',
     'online-mode':
         "Whether players must be signed in: Bedrock players to Xbox Live, Java Edition players to the account Mojang's session server vouches for.",
@@ -272,6 +289,7 @@ const BSTATS_COMMENT = [
  */
 export const OPTIONAL_SETTINGS = [
     'player-data-groups',
+    'bedrock-keep-alive-timeout',
     'server-public-ip',
     'query-port',
     'script-watchdog-enable-shutdown',
@@ -339,6 +357,10 @@ const DEFAULTS = {
     'entity-tracking-hysteresis': 2,
     'entity-tracking-interval': 4,
     'keep-alive-interval': 15,
+    // Vanilla Java's: a ping still unanswered when the next falls due.
+    'keep-alive-timeout': 15,
+    // A fresh config does not write it; unset, it is keep-alive-timeout or this, whichever is longer.
+    'bedrock-keep-alive-timeout': BEDROCK_KEEP_ALIVE_TIMEOUT_SECONDS,
     'allow-list': false,
     'online-mode': true,
     'xbox-achievements': true,
@@ -546,6 +568,9 @@ export class Config {
     private entityTrackingHysteresis: number = DEFAULTS['entity-tracking-hysteresis'];
     private entityTrackingInterval: number = DEFAULTS['entity-tracking-interval'];
     private keepAliveInterval: number = DEFAULTS['keep-alive-interval'];
+    private keepAliveTimeout: number = DEFAULTS['keep-alive-timeout'];
+    /** `bedrock-keep-alive-timeout` as the file sets it, or undefined when it is left out. */
+    private bedrockKeepAliveTimeout: number | undefined;
     private allowList: boolean = DEFAULTS['allow-list'];
     private onlineMode: boolean = DEFAULTS['online-mode'];
     private xboxAchievements: boolean = DEFAULTS['xbox-achievements'];
@@ -728,6 +753,8 @@ export class Config {
         this.entityTrackingHysteresis = read('entity-tracking-hysteresis', DEFAULTS['entity-tracking-hysteresis']);
         this.entityTrackingInterval = read('entity-tracking-interval', DEFAULTS['entity-tracking-interval']);
         this.keepAliveInterval = read('keep-alive-interval', DEFAULTS['keep-alive-interval']);
+        this.keepAliveTimeout = read('keep-alive-timeout', DEFAULTS['keep-alive-timeout']);
+        this.bedrockKeepAliveTimeout = readUnwritten<number | undefined>('bedrock-keep-alive-timeout', undefined);
         this.allowList = read('allow-list', DEFAULTS['allow-list']);
         this.onlineMode = read('online-mode', DEFAULTS['online-mode']);
         this.xboxAchievements = read('xbox-achievements', DEFAULTS['xbox-achievements']);
@@ -1291,14 +1318,38 @@ export class Config {
 
     /**
      * How long between the pings that check a client is still there, for both editions, as
-     * vanilla Java's fifteen seconds by default. A client that leaves one unanswered until the
-     * next is disconnected.
+     * vanilla Java's fifteen seconds by default.
      *
      * @returns The interval in milliseconds, or 0 for no pings
      */
     public getKeepAliveIntervalMs(): number {
-        const seconds = Number(this.keepAliveInterval);
-        return Number.isFinite(seconds) && seconds > 0 ? Math.round(seconds * 1000) : 0;
+        return secondsToMs(this.keepAliveInterval);
+    }
+
+    /**
+     * How long a Java client may leave a ping unanswered before it is disconnected, as vanilla
+     * Java's fifteen seconds by default: a ping still unanswered when the next falls due.
+     *
+     * @returns The timeout in milliseconds; 0 when unset or invalid, which the keep-alive reads as
+     *   one interval
+     */
+    public getKeepAliveTimeoutMs(): number {
+        return secondsToMs(this.keepAliveTimeout);
+    }
+
+    /**
+     * How long a Bedrock client may leave a ping unanswered before it is disconnected:
+     * `bedrock-keep-alive-timeout` when the file sets it, otherwise `keep-alive-timeout` or
+     * {@link BEDROCK_KEEP_ALIVE_TIMEOUT_SECONDS}, whichever is longer. iOS and Android stop a game
+     * they put in the background, and its pings go unanswered until the player returns, so the
+     * default outlasts the thirty seconds NetherNet's transport waits for a quiet peer, and the
+     * transport decides when such a player is gone.
+     *
+     * @returns The timeout in milliseconds
+     */
+    public getBedrockKeepAliveTimeoutMs(): number {
+        if (this.bedrockKeepAliveTimeout !== undefined) return secondsToMs(this.bedrockKeepAliveTimeout);
+        return Math.max(this.getKeepAliveTimeoutMs(), secondsToMs(DEFAULTS['bedrock-keep-alive-timeout']));
     }
 
     /**

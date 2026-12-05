@@ -36,9 +36,9 @@ export class NetworkStackLatencyPacket extends NetworkPacket<NetworkStackLatency
  *
  * A ping with Is From Server set asks for the same Creation Time back. The answer clears the
  * flag, so the server reads it as an answer and does not echo it again. JSPrismarine disconnects
- * a client that leaves one ping unanswered until the next, so a client that ignored them would be
- * dropped after two keep-alive intervals. A ping without the flag answers a ping of this client's
- * and is left alone.
+ * a client that leaves a ping unanswered for its `bedrock-keep-alive-timeout`, so a client that
+ * ignored them would be dropped. A ping without the flag answers a ping of this client's and is
+ * left alone.
  * @see https://mojang.github.io/bedrock-protocol-docs/1.26.51/packets/network-stack-latency-packet/
  */
 export default class LatencyPing {
