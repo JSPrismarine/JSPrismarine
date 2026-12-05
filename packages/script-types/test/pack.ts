@@ -90,6 +90,21 @@ if (jsp !== undefined) {
         identity.name = 'Alex';
         void [edition, connection, optional, key];
     }
+
+    if ('playerStore' in jsp) {
+        const player = { id: '-4294967295', name: 'Steve', isOp: () => false };
+        jsp.playerStore.set(player, 'character', { level: 3, items: ['sword', null], cosmetic: true });
+        const saved = jsp.playerStore.get(player, 'character');
+        const kept: readonly string[] = jsp.playerStore.keys(player);
+        const removed: boolean = jsp.playerStore.delete(player, 'character');
+        // @ts-expect-error A function is not JSON.
+        jsp.playerStore.set(player, 'bad', () => 1);
+        if (typeof saved === 'object' && saved !== null && !Array.isArray(saved)) {
+            // @ts-expect-error A value read back is frozen.
+            saved.level = 4;
+        }
+        void [kept, removed];
+    }
 }
 
 // The placeholders live in a module of their own, loaded the same way.

@@ -25,7 +25,8 @@ import type {
     ScriptPermissionMembers,
     ScriptPermissionsChange,
     ScriptPlayerIdentity,
-    ScriptPlayerMembers
+    ScriptPlayerMembers,
+    ScriptPlayerStoreMembers
 } from './jsprismarineMembers';
 import type { AddonConfigStore } from './addonConfig';
 
@@ -930,6 +931,7 @@ system.run(() => {
             public levels?: ScriptLevelMembers;
             public serverList?: ScriptServerListMembers;
             public players?: ScriptPlayerMembers;
+            public playerStore?: ScriptPlayerStoreMembers;
             public performance(): ScriptPerformance {
                 return this.current;
             }
@@ -1755,6 +1757,93 @@ system.run(() => {
                 'created sky-id true',
                 'refused Level lobby is the level players join first',
                 'deleted undefined'
+            ]);
+        });
+
+        it("keeps each pack's player entries apart, checking keys and values before they reach the server", () => {
+            const members = new RecordingMembers();
+            const entries = new Map<string, string>();
+            const at = (pack: { uuid: string }, player: string, key: string) => `${pack.uuid} ${player} ${key}`;
+            members.playerStore = {
+                get: (pack, player, key) => entries.get(at(pack, player, key)),
+                set: (pack, player, key, json) => {
+                    if (json.length > 20) throw new RangeError('too large');
+                    entries.set(at(pack, player, key), json);
+                },
+                delete: (pack, player, key) => entries.delete(at(pack, player, key)),
+                keys: (pack, player) =>
+                    [...entries.keys()]
+                        .filter((entry) => entry.startsWith(`${pack.uuid} ${player} `))
+                        .map((entry) => entry.split(' ')[2] ?? '')
+            };
+            const prelude = `import { system, world } from '@minecraft/server';
+                const show = (label, call) => {
+                    try { console.warn(label, JSON.stringify(call())); } catch (error) { console.warn(label, error.name, error.message.includes('value.a[1]')); }
+                };
+                let jsp;
+                import('@jsprismarine/server').then((module) => { jsp = module; });`;
+            const world = new MemoryWorld();
+            const shop = writePack(
+                `${prelude}
+                system.runTimeout(() => {
+                    const steve = world.getAllPlayers()[0];
+                    const store = jsp.playerStore;
+                    store.set(steve, 'coins', 12);
+                    store.set(steve, 'bag', { a: ['x', null] });
+                    show('get', () => [store.get(steve, 'bag'), Object.isFrozen(store.get(steve, 'bag').a), store.get(steve, 'none')]);
+                    show('nan', () => store.set(steve, 'bad', { a: [1, NaN] }));
+                    show('function', () => store.set(steve, 'bad', { a: [1, () => 1] }));
+                    show('date', () => store.set(steve, 'bad', { a: [1, new Date(0)] }));
+                    const cycle = { a: [] };
+                    cycle.a.push(1, cycle);
+                    show('cycle', () => store.set(steve, 'bad', cycle));
+                    show('undefined', () => store.set(steve, 'bad', undefined));
+                    show('limit', () => store.set(steve, 'bad', 'x'.repeat(30)));
+                    show('key', () => store.get(steve, ''));
+                    show('player', () => store.get({ id: '1' }, 'coins'));
+                    show('keys', () => store.keys(steve));
+                    show('delete', () => [store.delete(steve, 'bag'), store.delete(steve, 'bag')]);
+                    let reads = 0;
+                    store.set(steve, 'getter', { get amount() { return reads++ === 0 ? 1 : NaN; } });
+                    show('getter', () => [store.get(steve, 'getter'), reads, store.delete(steve, 'getter')]);
+                }, 1);`
+            );
+            const quests = {
+                // A pack of its own, whose header UUID the host files its entries by.
+                ...writePack(
+                    `${prelude}
+                system.runTimeout(() => {
+                    const steve = world.getAllPlayers()[0];
+                    show('other pack', () => [jsp.playerStore.get(steve, 'coins') === undefined, jsp.playerStore.keys(steve)]);
+                    jsp.playerStore.set(steve, 'coins', 3);
+                }, 2);`
+                ),
+                uuid: '5d0e6c2a-7f53-4d9a-9b1e-0c3c2b8f4a11'
+            };
+            const { scripts, log } = start([shop, quests], { world, members });
+            const steve = world.join('Steve');
+            scripts.flush();
+            scripts.flush();
+            scripts.flush();
+
+            expect(log.printed()).toEqual([
+                'get [{"a":["x",null]},true,null]',
+                'nan TypeError true',
+                'function TypeError true',
+                'date TypeError true',
+                'cycle TypeError true',
+                'undefined TypeError false',
+                'limit RangeError false',
+                'key TypeError false',
+                'player TypeError false',
+                'keys ["coins","bag"]',
+                'delete [true,false]',
+                'getter [{"amount":1},1,true]',
+                'other pack [true,[]]'
+            ]);
+            expect([...entries]).toEqual([
+                [at(shop, steve, 'coins'), '12'],
+                [at(quests, steve, 'coins'), '3']
             ]);
         });
 

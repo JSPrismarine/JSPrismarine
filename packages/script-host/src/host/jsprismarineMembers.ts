@@ -158,6 +158,30 @@ export interface ScriptPlayerMembers {
     find(query: string): ScriptKnownPlayer | undefined;
 }
 
+/** The pack whose scripts called `playerStore`, as the host knows it from the manifest it loaded. */
+export interface ScriptStorePack {
+    /** The header UUID, which files the pack's entries. */
+    readonly uuid: string;
+    /** The header name. */
+    readonly name: string;
+}
+
+/**
+ * What `playerStore` in `@jsprismarine/server` reads and writes: the JSON entries a pack keeps
+ * about an online player, the same in every level. Values travel as JSON text, which the module
+ * checked and wrote in the pack's context. The pack is always the caller, filled in by the host.
+ */
+export interface ScriptPlayerStoreMembers {
+    /** The JSON text of an entry, or undefined when there is none. */
+    get(pack: ScriptStorePack, player: string, key: string): string | undefined;
+    /** Keeps an entry. Throws when the server's limits refuse it, and then writes nothing. */
+    set(pack: ScriptStorePack, player: string, key: string, json: string): void;
+    /** Removes an entry. @returns Whether there was one. */
+    delete(pack: ScriptStorePack, player: string, key: string): boolean;
+    /** The keys of the pack's entries for the player. */
+    keys(pack: ScriptStorePack, player: string): readonly string[];
+}
+
 /**
  * What `@jsprismarine/server`'s members that reach the running server read and show. Players are
  * named by their entity ids, as `ScriptWorld.players` lists them. Boss bars are named by an id
@@ -170,6 +194,8 @@ export interface JsprismarineServerMembers {
     readonly levels?: ScriptLevelMembers;
     /** Who the players are. Without it the module leaves `players` out. */
     readonly players?: ScriptPlayerMembers;
+    /** The entries packs keep per player. Without it the module leaves `playerStore` out. */
+    readonly playerStore?: ScriptPlayerStoreMembers;
     /** What a server list shows. Without it the module leaves `serverList` out. */
     readonly serverList?: ScriptServerListMembers;
     /** How fast the server ticks right now. */
