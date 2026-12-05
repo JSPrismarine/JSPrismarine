@@ -305,6 +305,20 @@ written from the community protocol page and checked against the capture, as the
 are checked against a Bedrock Dedicated Server capture. No third-party data dump is a source, which
 is [ADR 0019](../adr/0019-bedrock-data-comes-from-bds.md)'s rule applied to Java.
 
+Each release's directory also holds `tables.ts`, its block states, configuration capture, English,
+entity data and static registries as one value, which `JavaProtocol.tables` carries. A release that
+adds a block or an item moves the id of every entry after it, so a codec that names a registry
+entry reads the tables of the release it encodes for, and the server's translations, chunk
+sections and entity data are made per release. A field whose layout changed between releases is
+gated in `java/wire/javaGates.ts`, whose gates bound a release number and a snapshot number apiece,
+since a snapshot's protocol number has bit 30 set.
+
+`javaReleases.ts` lists the releases every server speaks and, apart from them,
+`JAVA_PREVIEW_RELEASE`, the preview `sources.json` pins. A server whose `content-java-version`
+names the preview speaks the preview alone, as its world holds the preview's content. 26.4 Release
+Candidate 1 was the first preview served this way; its login replaced the RSA exchange with an
+X25519 one ([the research note](../research/java-26.4-rc-1-delta.md#java-protocol)).
+
 The [java-bringup skill](../../.agents/skills/java-bringup/SKILL.md) gains a protocol stage that
 diffs packet ids, re-captures and updates the layouts. The protocol-bringup skill stays Bedrock's,
 and its description says so.

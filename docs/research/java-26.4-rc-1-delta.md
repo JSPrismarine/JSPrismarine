@@ -68,6 +68,37 @@ Pre-Release 1, and of six members tagged on master after Pre-Release 1 was revie
 The Java protocol members are in [Java protocol](#java-protocol).
 
 
+## Java protocol
+
+`dump:java-protocol --java 26.4-rc-1` writes the preview's directory under
+`packages/protocol/src/java/versions/`, and `javaReleases.ts` exports it as
+`JAVA_PREVIEW_RELEASE`. Release Candidate 1 is protocol 1073742176. Against 26.3 its packet table
+adds and removes these packets, and its `java.transcriptions` rows name these codecs:
+
+| Change | Handled |
+| --- | --- |
+| Login: clientbound `hello` and serverbound `key`, the RSA exchange, replaced by clientbound `key` and a new serverbound `key` | `Key (login)` is a new definition. `Encryption Response` keeps its id and gates its fields: the shared secret and token until 26.4, the client's X25519 key and a 32-byte HMAC from 26.4. `deriveJavaSessionKeys` in `java/javaIdentity.ts` copies `SessionKeyExchange`, `SessionKeys`, `PublicPeerInfo` and `StreamCryptoUtils`, and its test matches what the rc-1 jar's classes compute for fixed keys. Each direction has its own AES/CFB8 key and IV. |
+| Login: `apply_options` and `options_applied` added | New definitions. The server sends `Apply Options` with encryption once Mojang's session server vouched for the player, and turns encryption on when the client answers. The session server is asked about a base32hex digest of both keys rather than 26.3's server hash. |
+| Login: `login_compression` replaced by `setup_compression` | `Setup Compression` is a new definition. It only names the threshold: `Login Success` gains a flags byte, and both sides compress from the client's uncompressed `Login Acknowledged` on. |
+| `ClientboundLoginFinishedPacket.STREAM_CODEC` | The flags byte, gated. Restamped. |
+| `ClientIntentionPacket.STREAM_CODEC` | The address may hold 1024 characters rather than 255, a versioned field. The server reads a handshake before it knows the release, so it reads every address with the newest release's bound. Restamped. |
+| `ClientboundTransferPacket.STREAM_CODEC` | A map of string properties, gated. The server sends none. Restamped. |
+| `Consumable.STREAM_CODEC`, `Equippable.STREAM_CODEC` | Their sounds became optional. The component codecs write the presence flag from 26.4 and the default sound before it. Restamped. |
+| `ServerboundChangeDifficultyPacket.STREAM_CODEC`, `ServerboundChangeGameModePacket.STREAM_CODEC`, `ServerboundCustomPayloadPacket.STREAM_CODEC` | Refactors that leave the wire as it was. Restamped. |
+| Configuration: clientbound `commands` added; `ClientboundCommandsPacket.STREAM_CODEC` and `readNode` changed | Not written. 26.4 names an argument by a new `minecraft:command_argument_type` id with a codec of its own and makes suggestion providers a registry of their own. The command node codec refuses 26.4, a preview connection is sent no command tree, and both rows stay deferred. |
+| Play: `add_entity_motion` added | Not defined: the server sends no entity motion packet in either release. |
+| `ClientboundHelloPacket.STREAM_CODEC`, `ClientboundLoginCompressionPacket.STREAM_CODEC` | Gone from 26.4, replaced by the new definitions above rather than moved, so their rows stay deferred until 26.3 retires. |
+
+The static registries moved as well: 26.4 adds blocks, items, entity types, sounds, a mob effect,
+a menu, a data component type and a command argument type, most of them in the middle of their
+registries, and a biome. A connection on the preview is encoded with the preview's tables, which
+the server's translations, chunk sections and entity data read too.
+
+`capture:java-configuration` logs in the 26.4 way, so the dump now finishes. The preview's
+`ClientboundKeyPacket`, `ClientboundApplyOptionsPacket`, `ServerboundOptionsAppliedPacket` and
+`ClientboundSetupCompressionPacket` have no `@javaSource` tag: the tags resolve in the default
+release's jar, which lacks them.
+
 ## Bring-up
 
 The re-pin is what `java-track` would have made. Its first scheduled run, on 2026-12-04, decided

@@ -76,6 +76,18 @@ the default, since that would generate a world for a release nobody asked for:
   the command that generates it,
   `pnpm --filter @jsprismarine/bedrock-data run datagen:java --java <release>`.
 
+## Java clients
+
+A Java Edition client joins with the release the server runs. A server running the default
+release lets clients of that release join. A server running the preview lets clients of the
+preview join and no others, since its world holds blocks, items and registry entries an older
+client lacks. The server list shows each client the release the server takes, and a client of
+another release is told whether it or the server is outdated.
+
+A client on the preview does not get the command tree yet, so it types commands without the
+client's completion. Its recipe book and advancement icons still name items by the default
+release's ids. [The plan](../plans/multi-version-gameplay.md#5-slices) tracks both.
+
 ## The data version record
 
 Each world records in its `level.dat` the Java data version it was last saved with, under
