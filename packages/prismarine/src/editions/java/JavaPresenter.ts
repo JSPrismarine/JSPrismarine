@@ -1711,7 +1711,10 @@ export class JavaPresenter implements SessionPresenter {
      */
     public async showTransientBlock({ x, y, z, runtimeId, waterlogged }: ShownBlockChange): Promise<void> {
         const main = this.blocks.toJava(runtimeId);
-        this.send(AddTransientBlock, { position: { x, y, z }, state: waterlogged ? javaWaterloggedOf(main) : main });
+        this.send(AddTransientBlock, {
+            position: { x, y, z },
+            state: waterlogged ? javaWaterloggedOf(main, this.tables) : main
+        });
     }
 
     /**
@@ -2004,7 +2007,8 @@ export class JavaPresenter implements SessionPresenter {
             blockCount,
             playerKnockback: null,
             explosionParticle: large ? LARGE_EXPLOSION_PARTICLE : SMALL_EXPLOSION_PARTICLE,
-            sound: { id: 'minecraft:entity.generic.explode' },
+            // The blast's own sound plays it, so the packet's is left out, or unplayed on 26.3.
+            sound: null,
             blockParticles: EXPLOSION_BLOCK_PARTICLES,
             playSound: false
         });

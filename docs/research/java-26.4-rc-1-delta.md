@@ -86,6 +86,9 @@ adds and removes these packets, and its `java.transcriptions` rows name these co
 | `Consumable.STREAM_CODEC`, `Equippable.STREAM_CODEC` | Their sounds became optional. The component codecs write the presence flag from 26.4 and the default sound before it. Restamped. |
 | `ServerboundChangeDifficultyPacket.STREAM_CODEC`, `ServerboundChangeGameModePacket.STREAM_CODEC`, `ServerboundCustomPayloadPacket.STREAM_CODEC` | Refactors that leave the wire as it was. Restamped. |
 | Configuration: clientbound `commands` added; `ClientboundCommandsPacket.STREAM_CODEC` and `readNode` changed | Not written. 26.4 names an argument by a new `minecraft:command_argument_type` id with a codec of its own and makes suggestion providers a registry of their own. The command node codec refuses 26.4, a preview connection is sent no command tree, and both rows stay deferred. |
+| `ClientboundExplodePacket.STREAM_CODEC` | The player's push left the packet, and the particle and the sound became optional; `playSound` went with the sound. Gated: 26.4 writes neither the push nor `playSound`, and leaves out a null particle or sound, which 26.3 writes as a small explosion's, unplayed. The server sends the sound as its own, so it sends none here. Restamped. |
+| `ParticleTypes.STREAM_CODEC` | The registry gained `freezing` and lost `item_snowball`, which the preview's tables carry. `current_down` and `bubble_column_up` gained options, which the particle codec refuses on 26.4 as it does every other type with options; the server sends neither. Restamped. |
+| `ClientboundAddTransientBlockPacket.write`, `ByteBufCodecs.TRUSTED_COMPOUND_TAG`, `ByteBufCodecs.OPTIONAL_COMPOUND_TAG`, `PlayerChunkSender.onChunkBatchReceivedByClient` | Refactors that leave the wire as it was: a named block state codec, new key codecs in the same class initializer, and `Math.clamp`. Restamped. |
 | Play: `add_entity_motion` added | Not defined: the server sends no entity motion packet in either release. |
 | `ClientboundHelloPacket.STREAM_CODEC`, `ClientboundLoginCompressionPacket.STREAM_CODEC` | Gone from 26.4, replaced by the new definitions above rather than moved, so their rows stay deferred until 26.3 retires. |
 
@@ -111,9 +114,14 @@ here found these problems, fixed in the same change:
   old id, so every member Pre-Release 1 had been read for was asked for again, and the 15 moved
   members failed to resolve. It now carries both to the new id, and `java:sources --update` reads
   a release's recorded moves as well as the ones `--moved` names.
-- `dump:java-protocol` stops at the configuration capture, which talks to Release Candidate 1's
-  server with the server's own Java login packets: 26.4 has no `login_compression` packet. That
-  is the [Java protocol](#java-protocol) work.
+- `dump:java-protocol` stopped at the configuration capture, which talked to Release Candidate
+  1's server with 26.3's login packets: 26.4 has no `login_compression` packet. The capture now
+  logs in the 26.4 way ([Java protocol](#java-protocol)), and `java:regenerate --java 26.4-rc-1`
+  runs to the end and leaves the tree unchanged.
+- `java:sources --update` exits non-zero whenever a member changed, which a new version always
+  has, so the job stopped before it opened a pull request. It now goes on, since those members
+  are the review the pull request asks for, and a generator that fails is listed in the pull
+  request instead of ending the run.
 
 ## Verified but not implemented
 

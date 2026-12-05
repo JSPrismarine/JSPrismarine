@@ -5,8 +5,9 @@
  */
 import { ProtocolWireErrors } from '@jsprismarine/errors/protocol/wire';
 
-import { gated } from '../../wire/define';
-import { SINCE_26_4 } from '../wire/javaGates';
+import { gated, versioned } from '../../wire/define';
+import { SINCE_26_4, UNTIL_26_4 } from '../wire/javaGates';
+import { javaWireVersion } from '../versions/javaTables';
 import { bool, byteArray, custom, int8, list, optional, record, uint8 } from '../../wire/fieldTypes';
 import {
     blockPosition,
@@ -36,6 +37,7 @@ import {
     RESOURCE_PACK_RESPONSE
 } from './configuration';
 import { commandNode } from './commandNodes';
+import type { JavaSoundEvent } from './itemBehavior';
 import { mobEffect, soundEvent } from './itemBehavior';
 import { configuredRegistry, itemCost, itemStack, itemStackTemplate, untrustedItemStack } from './itemStack';
 import type { JavaItemStack } from './itemStack';
@@ -2862,6 +2864,21 @@ const PARTICLES_WITH_OPTIONS: ReadonlySet<string> = new Set([
     'minecraft:sulfur_cube_goo'
 ]);
 
+/**
+ * The particle types 26.4 gave options to, which 26.3 writes with none.
+ * @javaSee ParticleTypes.CURRENT_DOWN
+ * @javaSee ParticleTypes.BUBBLE_COLUMN_UP
+ */
+const PARTICLES_WITH_OPTIONS_SINCE_26_4: ReadonlySet<string> = new Set([
+    'minecraft:current_down',
+    'minecraft:bubble_column_up'
+]);
+
+/** Whether a particle type carries options in the release being encoded or decoded. */
+const hasOptions = (type: string): boolean =>
+    PARTICLES_WITH_OPTIONS.has(type) ||
+    (PARTICLES_WITH_OPTIONS_SINCE_26_4.has(type) && SINCE_26_4.includedAt(javaWireVersion()));
+
 /** The particle type registry's entries, by network id. */
 const particleType = registryEntry((t) => t.PARTICLE_TYPES, 'minecraft:particle_type');
 
@@ -2873,12 +2890,12 @@ const particleType = registryEntry((t) => t.PARTICLE_TYPES, 'minecraft:particle_
 export const particle = custom<string>(
     'Particle',
     (s, type) => {
-        if (PARTICLES_WITH_OPTIONS.has(type)) throw new ProtocolWireErrors.JavaParticleHasOptions({ type });
+        if (hasOptions(type)) throw new ProtocolWireErrors.JavaParticleHasOptions({ type });
         particleType.write(s, type);
     },
     (s) => {
         const type = particleType.read(s);
-        if (PARTICLES_WITH_OPTIONS.has(type)) throw new ProtocolWireErrors.JavaParticleHasOptions({ type });
+        if (hasOptions(type)) throw new ProtocolWireErrors.JavaParticleHasOptions({ type });
         return type;
     }
 );
@@ -2929,19 +2946,50 @@ const vec3 = record({ x: double, y: double, z: double });
 const explosionParticle = record({ particle, scaling: float, speed: float, weight: varInt });
 
 /**
- * `Explosion` (clientbound): an explosion the client draws and hears, with the push it gave the
- * client's own player, or null for none. The sound is played only when `playSound` is set.
+ * What 26.3's `Explosion` writes for a part 26.4 lets the packet leave out: the particle and the
+ * sound a small explosion makes, which `playSound` then keeps quiet.
+ */
+const EXPLOSION_FALLBACK_PARTICLE = 'minecraft:explosion';
+const EXPLOSION_FALLBACK_SOUND = { id: 'minecraft:entity.generic.explode' };
+
+/**
+ * `Explosion` (clientbound): an explosion the client draws and hears.
+ *
+ * 26.3 sends the push it gave the client's own player, or null for none, and always a particle
+ * and a sound, which it plays only when `playSound` is set. 26.4 sends the push as its own
+ * packet, and an explosion with no particle or no sound leaves it out, so null here: 26.3 writes
+ * a small explosion's in its place, unplayed.
  * @javaSource ClientboundExplodePacket.STREAM_CODEC
  */
 export const Explode = defineJavaPacket('Explosion', 'play/clientbound/explode', {
     center: vec3,
     radius: float,
     blockCount: int,
-    playerKnockback: optional(vec3),
-    explosionParticle: particle,
-    sound: soundEvent,
+    playerKnockback: gated(UNTIL_26_4, optional(vec3), null),
+    explosionParticle: versioned<string | null>(
+        [
+            UNTIL_26_4,
+            custom(
+                'Particle',
+                (s, type) => particle.write(s, type ?? EXPLOSION_FALLBACK_PARTICLE),
+                (s) => particle.read(s)
+            )
+        ],
+        [SINCE_26_4, optional(particle)]
+    ),
+    sound: versioned<JavaSoundEvent | null>(
+        [
+            UNTIL_26_4,
+            custom(
+                'Holder<SoundEvent>',
+                (s, sound) => soundEvent.write(s, sound ?? EXPLOSION_FALLBACK_SOUND),
+                (s) => soundEvent.read(s)
+            )
+        ],
+        [SINCE_26_4, optional(soundEvent)]
+    ),
     blockParticles: list(explosionParticle),
-    playSound: bool
+    playSound: gated(UNTIL_26_4, bool, false)
 });
 
 /**
