@@ -1,5 +1,21 @@
 # @jsprismarine/bedrock-data
 
+## 0.28.1
+
+### Patch Changes
+
+- [#4194](https://github.com/JSPrismarine/JSPrismarine/pull/4194) [`6b54271`](https://github.com/JSPrismarine/JSPrismarine/commit/6b54271357d6ee006ad0a40cc60504475d39ce10) Thanks [@filiphsps](https://github.com/filiphsps)! - The Java preview is now 26.4-rc-1, in place of 26.4-pre-1. A server whose `content-java-version` names 26.4-pre-1 now stops at startup and needs 26.4-rc-1.
+
+- [#4194](https://github.com/JSPrismarine/JSPrismarine/pull/4194) [`e3e6012`](https://github.com/JSPrismarine/JSPrismarine/commit/e3e6012cfd80fe6e782946fab9267c77a98d6d44) Thanks [@filiphsps](https://github.com/filiphsps)! - `javaBedrockPair` and `javaBedrockPairs` pair the default Java release with the `bedrockProtocol` its `sources.json` entry names, when it names one, in place of `bds.defaultProtocolVersion`. A Java release promoted before the Bedrock default reaches its game drop keeps the Bedrock protocol it was paired with as the preview.
+
+- [#4151](https://github.com/JSPrismarine/JSPrismarine/pull/4151) [`ebab0a1`](https://github.com/JSPrismarine/JSPrismarine/commit/ebab0a1e995791645faebd62293bc5cb1c339727) Thanks [@filiphsps](https://github.com/filiphsps)! - Add `java_entity_tracking`: each Java entity type's `clientTrackingRange`, the period of its `updateInterval` (or null when it has none) and whether it tracks its velocity, dumped from the pinned server jar.
+
+- [#4218](https://github.com/JSPrismarine/JSPrismarine/pull/4218) [`b97f9b6`](https://github.com/JSPrismarine/JSPrismarine/commit/b97f9b69ee7571cc2fae30e6a083bb19f4270682) Thanks [@filiphsps](https://github.com/filiphsps)! - A Java Edition client on the preview release is sent the command tree, written in 26.4's argument types and suggestion providers, so it completes commands as it types them. `javaCommandArgumentAt` in `@jsprismarine/protocol/java/packet/commandNodes` turns a 26.3 parser into the release's, a node's `suggestions` is now an object with the provider's `type`, and `writesJavaCommandTree` is removed since every release's tree is written. The protocol package defines 26.4's `Commands (configuration)` and `Add Entity Velocity`, and each release's tables carry its command suggestion types and context key sets. A preview connection's recipe book, advancement icons and statistics use the preview's ids, and a server running the preview checks scoreboard criteria against the preview's registries and prints chat in its English.
+
+- [#4218](https://github.com/JSPrismarine/JSPrismarine/pull/4218) [`8c3b8eb`](https://github.com/JSPrismarine/JSPrismarine/commit/8c3b8ebd0c4a4d9d42b7883139979c8d2e57052c) Thanks [@filiphsps](https://github.com/filiphsps)! - `@jsprismarine/bedrock-data/sources` exports `JAVA_PREVIEW_KEY_SUFFIX`, the `@preview` that marks the Java preview's own rows in a record keyed by family, such as the parity suite's behavior gaps. `java:track` keeps those rows as the new preview's when it re-pins the preview, and moves them into the default release's rows when it promotes the preview.
+
+- [#4194](https://github.com/JSPrismarine/JSPrismarine/pull/4194) [`eac2cb6`](https://github.com/JSPrismarine/JSPrismarine/commit/eac2cb6416fc9cef76e5bef2b6216511981f9e05) Thanks [@filiphsps](https://github.com/filiphsps)! - A Java Edition client on the pinned preview release can join a server whose `content-java-version` names the preview. The protocol package exports the preview as `JAVA_PREVIEW_RELEASE`, gives every `JavaProtocol` its release's block states, configuration and registries as `tables`, and encodes each packet with the tables of the connection's release. It defines the 26.4 login, whose X25519 key exchange `deriveJavaSessionKeys` in `@jsprismarine/protocol/java/javaIdentity` derives, and gates the layouts 26.4 changed. A server running the preview speaks the preview alone and shows each connection the world in its own release's ids, and `JavaClient` joins it when given the preview as its `protocol`.
+
 ## 0.28.0
 
 ### Patch Changes

@@ -1,5 +1,16 @@
 # @jsprismarine/item-behaviors
 
+## 0.28.1
+
+### Patch Changes
+
+- [#4155](https://github.com/JSPrismarine/JSPrismarine/pull/4155) [`f1fd5c6`](https://github.com/JSPrismarine/JSPrismarine/commit/f1fd5c67f7f5a10875d75f20837484538feec9a3) Thanks [@filiphsps](https://github.com/filiphsps)! - Java Edition clients hear sounds that follow an entity, and `/playsound` and `/stopsound`. A goat horn and a trident's riptide play from the player, so a Java client that holds the player hears the sound move with it. `/playsound`, `/stopsound` and the scripts' `stopSound` now reach Java clients, which they skipped before. An item behavior's `play-sound` action can name the entity its sound `follows` and the player whose client plays it itself (`madeBy`). The protocol package defines `Stop Sound`.
+
+- [#4214](https://github.com/JSPrismarine/JSPrismarine/pull/4214) [`46fbdbd`](https://github.com/JSPrismarine/JSPrismarine/commit/46fbdbd78bb8321445c0516d51c6a3a8e0a34782) Thanks [@filiphsps](https://github.com/filiphsps)! - A wild horse refuses a saddle or horse armor. It grows angry, lets nobody on, and the player keeps the item; before, the saddle left the player's hand and was lost. `minecraft:tamemount` reads `auto_reject_items`, and `rejectsMountItem` says whether a mount refuses an item. `WorldActions` gains an optional `equipOnTarget`, which says whether the entity a use landed on took the item; `minecraft:equippable`'s `equip_on_interact` keeps the item when it did not.
+- Updated dependencies [[`febd73b`](https://github.com/JSPrismarine/JSPrismarine/commit/febd73b8d3305583da41c7305f8a45f4a939142d), [`6b54271`](https://github.com/JSPrismarine/JSPrismarine/commit/6b54271357d6ee006ad0a40cc60504475d39ce10)]:
+  - @jsprismarine/items@0.28.1
+  - @jsprismarine/content@0.28.1
+
 ## 0.28.0
 
 ### Minor Changes

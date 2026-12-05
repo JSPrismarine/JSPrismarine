@@ -1,5 +1,13 @@
 # @jsprismarine/script-types
 
+## 0.28.1
+
+### Patch Changes
+
+- [#4192](https://github.com/JSPrismarine/JSPrismarine/pull/4192) [`220f70c`](https://github.com/JSPrismarine/JSPrismarine/commit/220f70c03950e416124ead22b15ca457531e5610) Thanks [@filiphsps](https://github.com/filiphsps)! - `@jsprismarine/server` gains `events.setPriority(signal, callback, priority)`, which orders a pack's before-event callback among every pack's: `lowest`, `low`, `normal`, `high`, `highest` and `monitor`, lowest first, so a protection pack at `highest` has the final say. A `monitor` callback sees the outcome but cannot change it, since the server puts back `cancel` and every value it set. Callbacks start at `normal` and keep their subscription order within a priority, so a pack that sets none runs as on Bedrock Dedicated Server. The typings declare the member with the `EventPriority` and `BeforeEventSignal` types.
+
+- [#4192](https://github.com/JSPrismarine/JSPrismarine/pull/4192) [`dd11875`](https://github.com/JSPrismarine/JSPrismarine/commit/dd11875435054d2dede9349d31d494a058b18b6f) Thanks [@filiphsps](https://github.com/filiphsps)! - `@jsprismarine/server` gains `players`. `players.identity(player)` reads an online player's key, name, XUID, UUID, edition, protocol version, game version, device operating system, address and port, leaving out what the server does not know. `players.find(query)` looks up a player who has joined, online or not, by key, name, XUID or UUID, from the user cache. The key is the subject the server files permissions and bans under, in the form `/perms` takes, such as `xbox:2535428842768200`, so a pack can keep its own per-player data under the same id. A server without the member leaves it out, so a pack checks with `'players' in jsp`. `ClientConnection.getProtocolVersion` gives the protocol a client speaks, a Java player's included, and a Bedrock login's device keeps the game version its client reports.
+
 ## 0.28.0
 
 ### Patch Changes

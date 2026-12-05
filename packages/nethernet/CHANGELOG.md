@@ -1,5 +1,18 @@
 # @jsprismarine/nethernet
 
+## 0.28.1
+
+### Patch Changes
+
+- [#4183](https://github.com/JSPrismarine/JSPrismarine/pull/4183) [`31b2f4b`](https://github.com/JSPrismarine/JSPrismarine/commit/31b2f4b1c63bf12b8d290264e6e7e3f359b5a41f) Thanks [@filiphsps](https://github.com/filiphsps)! - A connection whose peer reports `disconnected` now ends at once, as it does on `failed`. The thirty seconds it used to wait for the peer to come back never helped: libdatachannel reports `disconnected` only after ICE, DTLS or SCTP has given up, and closes the data channels in the same step.
+
+- [#4142](https://github.com/JSPrismarine/JSPrismarine/pull/4142) [`a64f04c`](https://github.com/JSPrismarine/JSPrismarine/commit/a64f04c55ec862ff5b5f54a02f70fca8aabd46f6) Thanks [@filiphsps](https://github.com/filiphsps)! - Players can join an online-mode server from its LAN listing again. The server refused every LAN join with "the connection's identity does not prove the login's key": a client that joins through LAN discovery signs nothing with its login's key, so no LAN login could pass the check that a NetherNet client joining by address passes. `Connection.provesKey` now answers `undefined` for a connection whose offer came through LAN discovery, and the server takes the verified login there. LAN discovery now answers only private, loopback and link-local addresses, so a host on the internet cannot replay a recorded login through the LAN port.
+- Updated dependencies [[`3912f39`](https://github.com/JSPrismarine/JSPrismarine/commit/3912f399e55c4911e2f6d53a8cad47c8caeae608), [`88704c0`](https://github.com/JSPrismarine/JSPrismarine/commit/88704c05f1120d909f209f8c9885b07030f4d6ab), [`eac2cb6`](https://github.com/JSPrismarine/JSPrismarine/commit/eac2cb6416fc9cef76e5bef2b6216511981f9e05), [`26d9871`](https://github.com/JSPrismarine/JSPrismarine/commit/26d9871cf1085f43e148725391db9d97f3abcca1), [`a6adf9f`](https://github.com/JSPrismarine/JSPrismarine/commit/a6adf9f027de1dd93a5714c6d25edb1530dfcce0), [`6c1fce8`](https://github.com/JSPrismarine/JSPrismarine/commit/6c1fce8f8c695394c6ee1f7f89e0e48e566a9604), [`df93504`](https://github.com/JSPrismarine/JSPrismarine/commit/df93504b01b52ad4e8b0e4f9e8832651b569cec3)]:
+  - @jsprismarine/errors@0.28.1
+  - @jsprismarine/native-network@0.28.1
+  - @jsprismarine/binaryutils@0.28.1
+  - @jsprismarine/logger@0.28.1
+
 ## 0.28.0
 
 ### Patch Changes

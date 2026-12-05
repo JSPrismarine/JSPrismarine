@@ -1,5 +1,15 @@
 # @jsprismarine/engine-systems
 
+## 0.28.1
+
+### Patch Changes
+
+- [#4189](https://github.com/JSPrismarine/JSPrismarine/pull/4189) [`29adf8e`](https://github.com/JSPrismarine/JSPrismarine/commit/29adf8eea71366cb9390fb498b0ae41ac2958a01) Thanks [@filiphsps](https://github.com/filiphsps)! - A random tick draw costs less. A draw that lands on a block that takes no tick, which is most of them, now reads the block's palette slot and the cached answer for it, and no longer the palette. A section's palette is read once for all its draws. The engine and the world no longer build a new closure for each chunk every tick. The draws, their order and what they tick are unchanged.
+- Updated dependencies [[`3912f39`](https://github.com/JSPrismarine/JSPrismarine/commit/3912f399e55c4911e2f6d53a8cad47c8caeae608), [`6b54271`](https://github.com/JSPrismarine/JSPrismarine/commit/6b54271357d6ee006ad0a40cc60504475d39ce10), [`88704c0`](https://github.com/JSPrismarine/JSPrismarine/commit/88704c05f1120d909f209f8c9885b07030f4d6ab), [`eac2cb6`](https://github.com/JSPrismarine/JSPrismarine/commit/eac2cb6416fc9cef76e5bef2b6216511981f9e05), [`26d9871`](https://github.com/JSPrismarine/JSPrismarine/commit/26d9871cf1085f43e148725391db9d97f3abcca1), [`229e452`](https://github.com/JSPrismarine/JSPrismarine/commit/229e452fc66daf93069ca97078bf953dc3c3d637), [`6c1fce8`](https://github.com/JSPrismarine/JSPrismarine/commit/6c1fce8f8c695394c6ee1f7f89e0e48e566a9604), [`df93504`](https://github.com/JSPrismarine/JSPrismarine/commit/df93504b01b52ad4e8b0e4f9e8832651b569cec3)]:
+  - @jsprismarine/errors@0.28.1
+  - @jsprismarine/mapping@0.28.1
+  - @jsprismarine/blocks@0.28.1
+
 ## 0.28.0
 
 ### Patch Changes
