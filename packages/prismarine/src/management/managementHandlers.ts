@@ -29,6 +29,7 @@ import { ENGLISH } from '@jsprismarine/protocol/java/versions/newest';
 import type { AllowListEntry } from '../allowlist/AllowList';
 import { DIFFICULTIES, difficultyName } from '../config/Config';
 import type PlayerSession from '../player/PlayerSession';
+import { playerStoreToken } from '../modules/tokens';
 import type Server from '../Server';
 import type GameRuleManager from '../world/GameRuleManager';
 import { changeDifficulty } from '../world/difficultyChange';
@@ -39,6 +40,7 @@ export type ManagementServerSlice = Pick<
     | 'getAllowList'
     | 'getBanManager'
     | 'getConfig'
+    | 'getKernel'
     | 'getPermissionManager'
     | 'getSessionManager'
     | 'getWorldManager'
@@ -338,7 +340,7 @@ export const managementHandlers = (server: ManagementServerSlice, notify: Notify
         'minecraft:server/status': status,
         'minecraft:server/save': async () => {
             notify('minecraft:notification/server/saving', {});
-            await server.getWorldManager().save();
+            await Promise.all([server.getWorldManager().save(), server.getKernel().get(playerStoreToken).save()]);
             notify('minecraft:notification/server/saved', {});
             return true;
         },

@@ -22,7 +22,7 @@ import { scriptServerMembers } from '../scripting/serverMembers';
 import { LevelScripts } from '../scripting/LevelScripts';
 import { scriptRandomSeed } from '../scripting/scriptRandomSeed';
 import { withCwd } from '../utils/cwd';
-import { contentToken, worldsToken } from './tokens';
+import { contentToken, playerStoreToken, worldsToken } from './tokens';
 import { OVERWORLD_STEM_ID } from '@jsprismarine/worldgen';
 
 /**
@@ -69,7 +69,8 @@ export const scriptsModule = (server: Server): Module => {
     };
     return {
         id: 'prismarine:scripts',
-        dependencies: [contentToken, worldsToken],
+        // The player store stops after the scripts, so it saves what they wrote as they stopped.
+        dependencies: [contentToken, worldsToken, playerStoreToken],
         register: () => {},
         start: async () => {
             // One after another, in load order: each level's early execution and first run happen
