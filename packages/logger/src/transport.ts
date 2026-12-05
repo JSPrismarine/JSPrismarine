@@ -97,6 +97,63 @@ export class PrismarineTransport implements LogTransport {
     }
 }
 
+/** A record a {@link RecentLogTransport} kept, with when it was logged. */
+export interface RecentLogRecord {
+    readonly level: LogLevel;
+    readonly message: string;
+    readonly namespace: string;
+    /** When it was logged, as an ISO 8601 date and time. */
+    readonly time: string;
+}
+
+/** Options for {@link RecentLogTransport}. */
+export interface RecentLogTransportOptions {
+    /** The most records it keeps; the oldest goes first when a new one would pass it. */
+    readonly capacity: number;
+    /** The clock a record's time comes from; the system clock when absent. */
+    readonly now?: () => Date;
+}
+
+/**
+ * Keeps the newest records in a ring of fixed size, for a reader that asks what was logged
+ * lately, such as the management protocol's `jsprismarine:logs`. It keeps the plain message, not
+ * the console line, and costs nothing to read while nobody asks.
+ */
+export class RecentLogTransport implements LogTransport {
+    /** The most records it keeps. */
+    public readonly capacity: number;
+    private readonly now: () => Date;
+    private readonly ring: RecentLogRecord[] = [];
+    /** Where the oldest record is, once the ring is full. */
+    private start = 0;
+
+    public constructor(options: RecentLogTransportOptions) {
+        this.capacity = options.capacity;
+        this.now = options.now ?? (() => new Date());
+    }
+
+    /** Keeps the record, in place of the oldest once the ring is full. */
+    public log({ level, message, namespace }: LogRecord): void {
+        const kept: RecentLogRecord = { level, message, namespace, time: this.now().toISOString() };
+        if (this.ring.length < this.capacity) {
+            this.ring.push(kept);
+            return;
+        }
+        this.ring[this.start] = kept;
+        this.start = (this.start + 1) % this.capacity;
+    }
+
+    /**
+     * The newest records.
+     * @param count - How many to give at most.
+     * @returns Up to `count` records, the oldest first.
+     */
+    public recent(count: number): readonly RecentLogRecord[] {
+        const ordered = [...this.ring.slice(this.start), ...this.ring.slice(0, this.start)];
+        return count <= 0 ? [] : ordered.slice(-count);
+    }
+}
+
 // biome-ignore lint/suspicious/noControlCharactersInRegex: the escapes are what gets stripped
 const ANSI_PATTERN = /[\u001b\u009b][[()#;?]*(?:[0-9]{1,4}(?:;[0-9]{0,4})*)?[0-9A-ORZcf-nqry=><]/g;
 
