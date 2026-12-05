@@ -87,6 +87,38 @@ const reportSummon = (current: CommandSource, summoned: unknown): number => {
     return 0;
 };
 
+/**
+ * `/summon` without an NBT compound, built from how many arguments after the entity type the line
+ * carried: the position, then Bedrock's rotation, spawn event and name tag. Each later argument is
+ * present only when every earlier one is.
+ */
+const summon = (context: Context, given: number): number => {
+    const current = source(context);
+    const summoned = current.host.entities.summon(
+        value(context, 'entity'),
+        given >= 1 ? resolvePosition(value(context, 'position'), current) : current.position,
+        given >= 2 ? resolveRotation(value(context, 'yRot'), value(context, 'xRot'), current) : current.rotation,
+        {
+            dimension: current.dimension,
+            ...(given >= 3 ? { spawnEvent: value<string>(context, 'spawnEvent') } : {}),
+            ...(given >= 4 ? { name: value<string>(context, 'nameTag') } : {})
+        }
+    );
+    return reportSummon(current, summoned);
+};
+
+/** Java's `/summon <entity> <pos> <nbt>`. */
+const summonWithNbt = (context: Context): number => {
+    const current = source(context);
+    const summoned = current.host.entities.summon(
+        value(context, 'entity'),
+        resolvePosition(value(context, 'position'), current),
+        current.rotation,
+        { nbt: value(context, 'nbt'), dimension: current.dimension }
+    );
+    return reportSummon(current, summoned);
+};
+
 /** Registers the 13 entity commands. */
 export const registerEntityCommands = (registry: CommandRegistry<CommandSource>): void => {
     const content = registry.getContent();
@@ -94,44 +126,26 @@ export const registerEntityCommands = (registry: CommandRegistry<CommandSource>)
     registry.register(
         lit('summon').then(
             arg('entity', resourceArgument('minecraft:entity_type', content.entityTypes))
-                .executes(
-                    command((context) => {
-                        const current = source(context);
-                        const summoned = current.host.entities.summon(
-                            value(context, 'entity'),
-                            current.position,
-                            current.rotation,
-                            { dimension: current.dimension }
-                        );
-                        return reportSummon(current, summoned);
-                    })
-                )
+                .executes(command((context) => summon(context, 0)))
                 .then(
                     arg('position', positionArgument())
-                        .executes(
-                            command((context) => {
-                                const current = source(context);
-                                const summoned = current.host.entities.summon(
-                                    value(context, 'entity'),
-                                    resolvePosition(value(context, 'position'), current),
-                                    current.rotation,
-                                    { dimension: current.dimension }
-                                );
-                                return reportSummon(current, summoned);
-                            })
-                        )
+                        .executes(command((context) => summon(context, 1)))
+                        .then(arg('nbt', nbtCompoundArgument()).executes(command((context) => summonWithNbt(context))))
+                        // Bedrock's spawn-event overload, `<entityType> [spawnPos] [yRot] [xRot]
+                        // [spawnEvent] [nameTag]`, as `mojang-commands.json` lists it.
                         .then(
-                            arg('nbt', nbtCompoundArgument()).executes(
-                                command((context) => {
-                                    const current = source(context);
-                                    const summoned = current.host.entities.summon(
-                                        value(context, 'entity'),
-                                        resolvePosition(value(context, 'position'), current),
-                                        current.rotation,
-                                        { nbt: value(context, 'nbt'), dimension: current.dimension }
-                                    );
-                                    return reportSummon(current, summoned);
-                                })
+                            arg('yRot', relativeValueArgument()).then(
+                                arg('xRot', relativeValueArgument())
+                                    .executes(command((context) => summon(context, 2)))
+                                    .then(
+                                        arg('spawnEvent', stringArgument())
+                                            .executes(command((context) => summon(context, 3)))
+                                            .then(
+                                                arg('nameTag', stringArgument()).executes(
+                                                    command((context) => summon(context, 4))
+                                                )
+                                            )
+                                    )
                             )
                         )
                 )

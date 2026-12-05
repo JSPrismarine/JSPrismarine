@@ -172,8 +172,9 @@ const selectorFacts = (server: Server, scoreboard: () => Scoreboard): Partial<Se
  * is, and it is what `/summon villager` spawns.
  *
  * @param typed - The identifier as the command named it, namespaced.
+ * @param spawnEvent - The definition event to run in place of `minecraft:entity_spawned`.
  * @returns The summoned entity, or undefined when the loaded pack does not
- *   declare the identifier or does not allow summoning it.
+ *   declare the identifier, does not allow summoning it, or gives it no such spawn event.
  */
 const summonDataEntity = (
     world: World,
@@ -181,7 +182,8 @@ const summonDataEntity = (
     position: Vector3,
     rotation: Rotation,
     name: string | undefined,
-    nbt: NbtCompoundTag | undefined
+    nbt: NbtCompoundTag | undefined,
+    spawnEvent: string | undefined
 ): EntityRef | undefined => {
     const live = world.dataEntities();
     if (live === undefined) return undefined;
@@ -191,12 +193,17 @@ const summonDataEntity = (
     const identifier = spawnIdentifierOf(typed);
     const type = registry.get(identifier);
     if (type === undefined) return undefined;
+    if (spawnEvent !== undefined && !type.entity.events.has(spawnEvent)) return undefined;
 
     const baby = nbt === undefined ? undefined : summonedBabyOf(type, nbt);
     const spawned = live.runtime.spawn(
         identifier,
         { x: position.x, y: position.y, z: position.z },
-        { yaw: rotation.yaw, pitch: 0, ...(baby === undefined ? {} : { event: BORN_EVENT }) }
+        {
+            yaw: rotation.yaw,
+            pitch: 0,
+            ...(spawnEvent !== undefined ? { event: spawnEvent } : baby === undefined ? {} : { event: BORN_EVENT })
+        }
     );
     if (spawned === undefined) return undefined;
     // The born event starts the baby's growth at the pack's full duration; `Age` says how much is
@@ -306,7 +313,7 @@ export const entityCommandHost = (server: Server, scoreboard: () => Scoreboard):
             const typed = type.includes(':') ? type : `minecraft:${type}`;
             const world = worldOf(server, options.dimension ?? 'minecraft:overworld');
 
-            const summoned = summonDataEntity(world, typed, position, rotation, options.name, nbt);
+            const summoned = summonDataEntity(world, typed, position, rotation, options.name, nbt, options.spawnEvent);
             if (summoned === undefined || nbt === undefined) return summoned;
             // Java loads the tag onto the new entity, as `/data merge entity` would.
             const target = { kind: 'entity', entity: summoned } as const;

@@ -168,6 +168,11 @@ export interface EntityCommandHost {
         options: {
             nbt?: string;
             name?: string;
+            /**
+             * The definition event Bedrock's `/summon` runs in place of `minecraft:entity_spawned`,
+             * such as a horse's `minecraft:spawn_tame_adult`.
+             */
+            spawnEvent?: string;
             /** Dimension of the command source, including changes made by `/execute in`. */
             dimension?: string;
         }

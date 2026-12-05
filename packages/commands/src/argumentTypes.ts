@@ -593,9 +593,19 @@ export const nbtPathArgument = (): BedrockDescribedType<string> =>
 export const nbtTagArgument = (): BedrockDescribedType<string> =>
     unrepresentable('Bedrock has no nbt_tag parameter type', readGreedy, 'rest');
 
-/** `minecraft:nbt_compound_tag`, an SNBT compound. */
+/**
+ * `minecraft:nbt_compound_tag`, an SNBT compound. It has to open with `{`, so a sibling argument,
+ * such as the yaw of Bedrock's `/summon` overload, still parses where the compound does not.
+ */
 export const nbtCompoundArgument = (): BedrockDescribedType<string> =>
-    unrepresentable('Bedrock has no nbt_compound_tag parameter type', readGreedy, 'rest');
+    unrepresentable(
+        'Bedrock has no nbt_compound_tag parameter type',
+        (reader) => {
+            if (reader.peek() !== '{') fail(reader, "Expected '{'");
+            return readGreedy(reader);
+        },
+        'rest'
+    );
 
 /** `minecraft:loot_modifier`, a standalone item modifier file id. */
 export const itemModifierArgument = (): BedrockDescribedType<string> =>
