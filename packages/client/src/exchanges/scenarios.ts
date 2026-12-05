@@ -1849,6 +1849,36 @@ const placeBoatOnWater: ExchangeScenario = {
     }
 };
 
+/**
+ * A second local player joining through the connection, as a console's split screen adds one, and
+ * leaving again. The headers say whose each packet is: the server stamps the split screen
+ * player's in the sender bits. Its login gets no encryption handshake and no resource pack
+ * exchange; `PlayStatus(LoginSuccess)` is followed by `StartGame`, and the spawn by
+ * `PlayStatus(PlayerSpawn)` once it asked for a chunk radius.
+ */
+const subClientJoin: ExchangeScenario = {
+    id: 'sub-client-join',
+    description: 'A split screen player joins through the connection, spawns and leaves',
+    subjects: {
+        PlayStatusPacket: ['status', 'header.senderSubClientId', 'header.targetSubClientId'],
+        ServerToClientHandshakePacket: ['header.senderSubClientId'],
+        ResourcePacksInfoPacket: ['header.senderSubClientId'],
+        StartGamePacket: ['header.senderSubClientId', 'header.targetSubClientId']
+    },
+    settleTicks: 20,
+    async run(driver) {
+        const player = driver.client.subClient({ subClientId: 1, displayName: 'ExchangeSub' });
+        driver.record();
+        let spawned = false;
+        const joining = player.connect().then(() => {
+            spawned = true;
+        });
+        await driver.until(() => spawned, 'the split screen player spawned');
+        await joining;
+        await player.disconnect();
+    }
+};
+
 /** Every exchange, in the order a capture and a replay run them. */
 export const EXCHANGE_SCENARIOS: readonly ExchangeScenario[] = [
     openChest,
@@ -1889,5 +1919,6 @@ export const EXCHANGE_SCENARIOS: readonly ExchangeScenario[] = [
     rideMinecart,
     ridePig,
     placeBoatOnWater,
-    toTheNether
+    toTheNether,
+    subClientJoin
 ];

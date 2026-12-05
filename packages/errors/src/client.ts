@@ -1006,6 +1006,39 @@ class SpawnedWithoutStartGame extends JSPrismarineError {
 }
 
 /**
+ * A split screen player was given a sub-client id the packet header cannot carry. The header
+ * has two bits for it, and 0 is the connection's own player, so use 1, 2 or 3.
+ */
+class SubClientIdOutOfRange extends JSPrismarineError {
+    public static get code(): 'CLIENT_SUB_CLIENT_ID_OUT_OF_RANGE' {
+        return 'CLIENT_SUB_CLIENT_ID_OUT_OF_RANGE';
+    }
+    public static get domain(): 'client' {
+        return 'client';
+    }
+    public static get template(): 'A split screen player has sub-client id 1, 2 or 3, not {subClientId}' {
+        return 'A split screen player has sub-client id 1, 2 or 3, not {subClientId}';
+    }
+    public static get docs(): 'https://jsprismarine.dev/errors/client#client-sub-client-id-out-of-range' {
+        return 'https://jsprismarine.dev/errors/client#client-sub-client-id-out-of-range';
+    }
+
+    public override readonly code = 'CLIENT_SUB_CLIENT_ID_OUT_OF_RANGE';
+    public override readonly docs = 'https://jsprismarine.dev/errors/client#client-sub-client-id-out-of-range';
+    readonly #params: { readonly subClientId: unknown } & Readonly<Record<string, unknown>>;
+
+    public constructor(params: { readonly subClientId: unknown }, options?: ErrorOptions) {
+        super(`A split screen player has sub-client id 1, 2 or 3, not ${String(params?.subClientId)}`, options);
+        this.#params = params ?? { subClientId: undefined };
+    }
+
+    /** The placeholder values the message was built from. */
+    public override get params() {
+        return this.#params;
+    }
+}
+
+/**
  * The client was asked to speak a protocol version it does not implement. The message lists the
  * ones it does.
  */
@@ -1413,6 +1446,7 @@ export const ClientErrors = Object.freeze({
     ClientOutdated,
     LoginRefused,
     SpawnedWithoutStartGame,
+    SubClientIdOutOfRange,
     UnsupportedProtocol,
     LinkAlreadyConditioned,
     UnknownBehavior,

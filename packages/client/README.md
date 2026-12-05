@@ -42,3 +42,20 @@ screens.on('show', async (screen) => {
     await screens.close(screen.formId);
 });
 ```
+
+## Split screen
+
+`client.subClient()` adds a second, third or fourth local player to a client's connection, as a
+console's split screen does. Once the client has joined, `connect()` logs the player in with
+`SubClientLoginPacket` and resolves when the server has spawned it. The server's packets for the
+player reach its own `packet` event, and the client's `packet` event leaves them out. Every
+packet the player sends with `send()` carries its sub-client id, 1 to 3, in the header.
+
+```typescript
+await client.connect();
+
+const alex = client.subClient({ subClientId: 1, displayName: 'Alex' });
+alex.on('packet', ({ name }) => console.log(`Alex got ${name}`));
+await alex.connect();
+await alex.disconnect();
+```

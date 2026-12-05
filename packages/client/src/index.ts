@@ -18,6 +18,7 @@ import ClientPacketRegistry from './net/ClientPacketRegistry';
 import ClientSession from './net/ClientSession';
 import RakNetTransport from './net/RakNetTransport';
 import { SendPriority } from './net/ITransport';
+import SubClient from './SubClient';
 
 export {
     BEHAVIORS,
@@ -45,6 +46,7 @@ export {
     Random,
     Samples,
     SendPriority,
+    SubClient,
     TICK_INTERVAL_MS,
     WalkBehavior,
     createBehaviors,
@@ -54,6 +56,7 @@ export {
 export default Client;
 
 export type { ClientOptions } from './Client';
+export type { SubClientOptions } from './SubClient';
 export type {
     JavaClientEvents,
     JavaClientOptions,
