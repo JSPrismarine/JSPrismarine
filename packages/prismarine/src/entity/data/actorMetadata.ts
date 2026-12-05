@@ -284,6 +284,10 @@ export interface ActorMetadataState {
     readonly seat?: RiderSeat | undefined;
     /** Whether a player steers the entity, which a mount's `WASD_CONTROLLED` waits for. */
     readonly steered: boolean;
+    /** Whether a horse stands on its hind legs. */
+    readonly standing: boolean;
+    /** Whether a camel waits out the cooldown of its last dash. */
+    readonly dashCoolingDown: boolean;
 }
 
 /**
@@ -316,7 +320,9 @@ export const actorMetadataStateOf = (entity: DataEntity, leashHolderId?: number)
         fireworks: rocketFireworksOf(entity.spawnData),
         attachedTo: rocketAttachedTo(entity),
         seat: body.seat,
-        steered: body.steeredBy !== undefined
+        steered: body.steeredBy !== undefined,
+        standing: body.standTicks > 0,
+        dashCoolingDown: body.dashCooldown > 0
     };
 };
 
@@ -390,7 +396,13 @@ export const projectActorMetadata = (
         // Java's DATA_SHOW_BOTTOM defaults to true, so an unset record keeps the end
         // crystal's base plate; only the crystal's render controller reads the flag.
         { flag: ActorFlags.SHOW_BOTTOM, value: state.showBottom },
-        { flag: ActorFlags.SLEEPING, value: state.sleepingPos !== undefined }
+        { flag: ActorFlags.SLEEPING, value: state.sleepingPos !== undefined },
+        // A horse rears for as long as it stands, and a camel shows its dash's cooldown from the
+        // dash until it can dash again.
+        // @bdsSee rear-horse
+        // @bdsSee dash-camel
+        { flag: ActorFlags.STANDING, value: state.standing },
+        { flag: ActorFlags.HAS_DASH_COOLDOWN, value: state.dashCoolingDown }
     ];
     const properties: ActorPropertyProjection[] = [
         { kind: 'float', id: MetadataFlag.SCALE, value: facts.scale },

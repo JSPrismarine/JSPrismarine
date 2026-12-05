@@ -299,7 +299,11 @@ client, which moves the mount it steers. The host reads `minecraft:dash_action` 
 mount on its rider's jump and hold the next dash for its `cooldown_time`, as Java's camel does. A
 mount with `minecraft:horse.jump_strength` rears, as Java's horses do, when its rider jumps it, when
 it is hurt, when it throws off a rider that failed to tame it, and now and then while idle. Java
-clients see both; Bedrock clients do not yet ([TODO-ISSUE](TODO-ISSUE)).
+clients see both in the mount's entity data. Bedrock clients see the horse's `STANDING` flag while
+it stands, and the camel's `HAS_DASH_COOLDOWN` flag from a dash until it can dash again. That is
+what the pinned Bedrock Dedicated Servers send, and they send no flag for the dash itself. Those
+servers rear a horse on every riding jump but never when it is hurt; this server rears a hurt horse
+one blow in three, as Java does, and Bedrock clients see that stand too.
 The entities package README lists each component and what it does.
 
 "Parses as data" is not the same as "ignored". The `minecraft:breedable` hook matches feed items,

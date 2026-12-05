@@ -1,0 +1,57 @@
+{
+    "scenario": "dash-camel",
+    "protocolVersion": 2225,
+    "server": "1.26.60.6",
+    "packets": [
+        {
+            "name": "SetActorDataPacket",
+            "fields": {
+                "metadata.flag108": true
+            }
+        },
+        {
+            "name": "SetActorDataPacket",
+            "fields": {
+                "metadata.flag108": false
+            }
+        },
+        {
+            "name": "SetActorDataPacket",
+            "fields": {
+                "metadata.flag108": true
+            }
+        },
+        {
+            "name": "SetActorDataPacket",
+            "fields": {
+                "metadata.flag108": false
+            }
+        }
+    ],
+    "watched": [
+        {
+            "name": "SetActorDataPacket",
+            "fields": {
+                "metadata.flag108": true
+            }
+        },
+        {
+            "name": "SetActorDataPacket",
+            "fields": {
+                "metadata.flag108": false
+            }
+        },
+        {
+            "name": "SetActorDataPacket",
+            "fields": {
+                "metadata.flag108": true
+            }
+        },
+        {
+            "name": "SetActorDataPacket",
+            "fields": {
+                "metadata.flag108": false
+            }
+        }
+    ]
+}

@@ -1943,6 +1943,62 @@ const moveSaddle = async (driver: ExchangeDriver, window: number): Promise<void>
     }
 };
 
+/** Summons a `type` with `event` in front of the player, saddles it from the hand and mounts it. */
+const saddleAndMount = async (driver: ExchangeDriver, type: string, event: string): Promise<bigint> => {
+    const at = inFront(driver);
+    await support(driver, at);
+    await driver.command(`summon ${type} ${at.x + 0.5} ${at.y} ${at.z + 0.5} 0 0 ${event}`);
+    const mount = await shownActor(driver, type);
+    const { watcher } = driver;
+    if (watcher !== undefined) {
+        await driver.command(`tp ${watcher.name} ${at.x + 3.5} ${at.y} ${at.z + 0.5}`);
+        await driver.until(() => watcher.world.actorsOfType(type).length > 0, `the ${type} never reached the watcher`);
+    }
+    await driver.command(`replaceitem entity ${driver.name} slot.hotbar 0 minecraft:saddle 1`);
+    await driver.until(() => (driver.world.inventory(0)[0]?.stackSize ?? 0) > 0, 'the saddle was never given');
+    await driver.wait(5);
+    await clickActor(driver, mount, driver.world.inventory(0)[0]);
+    await driver.until(() => (driver.world.inventory(0)[0]?.stackSize ?? 0) === 0, `the ${type} was never saddled`);
+    await driver.wait(10);
+    // Watched apart from the recording, which starts only once the player sits.
+    let seated = false;
+    const watchLinks = ({ packet }: DecodedPacket): void => {
+        if (packet instanceof SetActorLinkPacket) seated = packet.link.type !== UNLINKED;
+    };
+    driver.client.on('packet', watchLinks);
+    try {
+        await clickActor(driver, mount);
+        await driver.until(() => seated, `the player never sat on the ${type}`);
+    } finally {
+        driver.client.off('packet', watchLinks);
+    }
+    linked = true;
+    await driver.wait(10);
+    return mount;
+};
+
+/** Holds jump for `ticks` and lets go, as a rider charging a jump does. */
+const chargeJump = async (driver: ExchangeDriver, ticks: number): Promise<void> => {
+    const { JUMP_DOWN, JUMPING, JUMP_CURRENT_RAW, JUMP_PRESSED_RAW, START_JUMPING, JUMP_RELEASED_RAW } =
+        PlayerAuthInputData;
+    driver.hold([JUMP_DOWN, JUMPING, JUMP_CURRENT_RAW, JUMP_PRESSED_RAW, START_JUMPING]);
+    await driver.wait(1);
+    driver.hold([JUMP_DOWN, JUMPING, JUMP_CURRENT_RAW]);
+    await driver.wait(ticks);
+    driver.hold([JUMP_RELEASED_RAW]);
+    await driver.wait(1);
+    driver.hold([]);
+};
+
+/** Takes away the mounts of `type` a riding scenario left, without the loot they would drop, and the player's items. */
+const clearMounts = async (driver: ExchangeDriver, type: string): Promise<void> => {
+    await driver.command('gamerule domobloot false');
+    await driver.command(`kill @e[type=${type}]`);
+    await driver.command('gamerule domobloot true');
+    await driver.command('kill @e[type=item]');
+    await driver.command(`clear ${driver.name}`);
+};
+
 /** How long a jump scenario holds jump before it lets go, in ticks. */
 const JUMP_TICKS = 10;
 
@@ -2000,15 +2056,7 @@ const rideHorse: ExchangeScenario = {
             await clickActor(driver, horse);
             await driver.until(() => linked, 'the player never sat on the horse');
             await driver.wait(10);
-            const { JUMP_DOWN, JUMPING, JUMP_CURRENT_RAW, JUMP_PRESSED_RAW, START_JUMPING, JUMP_RELEASED_RAW } =
-                PlayerAuthInputData;
-            driver.hold([JUMP_DOWN, JUMPING, JUMP_CURRENT_RAW, JUMP_PRESSED_RAW, START_JUMPING]);
-            await driver.wait(1);
-            driver.hold([JUMP_DOWN, JUMPING, JUMP_CURRENT_RAW]);
-            await driver.wait(JUMP_TICKS);
-            driver.hold([JUMP_RELEASED_RAW]);
-            await driver.wait(1);
-            driver.hold([]);
+            await chargeJump(driver, JUMP_TICKS);
             await driver.wait(20);
             const open = new InteractPacket();
             open.action = InteractAction.OpenInventory;
@@ -2029,9 +2077,112 @@ const rideHorse: ExchangeScenario = {
         } finally {
             driver.hold([]);
         }
-        await driver.command('kill @e[type=horse]');
-        await driver.command('kill @e[type=item]');
-        await driver.command(`clear ${driver.name}`);
+        await clearMounts(driver, 'horse');
+    }
+};
+
+/** What a mount last said of the flag a stance scenario is about, by viewer. */
+const stanceShown = new Map<string, unknown>();
+
+/**
+ * Keeps a `SetActorData` of the ridden mount that changes `flag` from what `viewer` was last
+ * shown of it, from a mount that has the flag clear.
+ */
+const keepsMountFlag =
+    (viewer: string, flag: number) =>
+    (exchanged: ExchangedPacket, payload: unknown): boolean => {
+        if (ridden === undefined || Reflect.get(Object(payload), 'runtimeEntityId') !== ridden.vehicle) return false;
+        const value = exchanged.fields[`metadata.flag${flag}`];
+        if (value === undefined || value === (stanceShown.get(viewer) ?? false)) return false;
+        stanceShown.set(viewer, value);
+        return true;
+    };
+
+/** How long a stance scenario waits after a jump, in ticks, past a horse's stand and a camel's dash. */
+const LANDING_TICKS = 40;
+
+/**
+ * A player rides a tamed, saddled horse while a second player watches, and jumps it twice, held
+ * for half a second and then for a tick. The pinned servers rear the horse for every jump, however
+ * long it was held: both players are sent its `STANDING` flag as the rider lets go and the flag
+ * cleared again a few ticks later. Hurting the horse, ridden or not, never rears it on those
+ * servers, which is why the scenario leaves it unhurt: this server rears a hurt horse one blow in
+ * three, as Java does.
+ * @bdsSee rear-horse
+ */
+const rearHorse: ExchangeScenario = {
+    id: 'rear-horse',
+    description: 'A player jumps a tamed, saddled horse twice while a second player watches.',
+    subjects: { SetActorDataPacket: [`metadata.flag${ActorFlags.STANDING}`] },
+    keeps: keepsMountFlag('player', ActorFlags.STANDING),
+    watcher: {
+        subjects: { SetActorDataPacket: [`metadata.flag${ActorFlags.STANDING}`] },
+        keeps: keepsMountFlag('watcher', ActorFlags.STANDING)
+    },
+    settleTicks: 10,
+    run: async (driver) => {
+        const rider = driver.client.getStartGame()?.runtimeEntityId ?? 0n;
+        stanceShown.clear();
+        try {
+            const horse = await saddleAndMount(driver, 'minecraft:horse', 'minecraft:spawn_tame_adult');
+            ridden = { vehicle: horse, rider };
+            driver.record();
+            for (const held of [JUMP_TICKS, 1]) {
+                await chargeJump(driver, held);
+                await driver.wait(LANDING_TICKS);
+            }
+            await leaveVehicle(driver, horse);
+            await driver.wait(10);
+        } finally {
+            driver.hold([]);
+            // The blow that clears the horse away is not what the scenario is about.
+            ridden = undefined;
+        }
+        await clearMounts(driver, 'horse');
+    }
+};
+
+/** How long a camel scenario waits for a dash's cooldown to run out, in ticks, Java's 55 and some. */
+const DASH_COOLDOWN_TICKS = 70;
+
+/**
+ * A player rides a saddled camel while a second player watches: it dashes, tries again while the
+ * dash cools down, and dashes once more after. The pinned servers show both players the camel's
+ * `HAS_DASH_COOLDOWN` flag from each dash until it can dash again, about 55 ticks, and nothing for
+ * the jump in between. They send no flag of the dash itself.
+ * @bdsSee dash-camel
+ */
+const dashCamel: ExchangeScenario = {
+    id: 'dash-camel',
+    description: 'A player dashes a saddled camel, tries again while it cools down, then dashes again.',
+    subjects: { SetActorDataPacket: [`metadata.flag${ActorFlags.HAS_DASH_COOLDOWN}`] },
+    keeps: keepsMountFlag('player', ActorFlags.HAS_DASH_COOLDOWN),
+    watcher: {
+        subjects: { SetActorDataPacket: [`metadata.flag${ActorFlags.HAS_DASH_COOLDOWN}`] },
+        keeps: keepsMountFlag('watcher', ActorFlags.HAS_DASH_COOLDOWN)
+    },
+    settleTicks: 10,
+    run: async (driver) => {
+        const rider = driver.client.getStartGame()?.runtimeEntityId ?? 0n;
+        stanceShown.clear();
+        try {
+            const camel = await saddleAndMount(driver, 'minecraft:camel', 'minecraft:spawn_adult');
+            ridden = { vehicle: camel, rider };
+            driver.record();
+            await chargeJump(driver, JUMP_TICKS);
+            await driver.wait(20);
+            await chargeJump(driver, 2);
+            await driver.wait(DASH_COOLDOWN_TICKS);
+            await chargeJump(driver, JUMP_TICKS);
+            await driver.wait(DASH_COOLDOWN_TICKS);
+            await leaveVehicle(driver, camel);
+            await driver.wait(10);
+        } finally {
+            driver.hold([]);
+            // The blow that clears the camel away is not what the scenario is about.
+            ridden = undefined;
+        }
+        await clearMounts(driver, 'camel');
     }
 };
 
@@ -2161,6 +2312,8 @@ export const EXCHANGE_SCENARIOS: readonly ExchangeScenario[] = [
     rideMinecart,
     ridePig,
     rideHorse,
+    rearHorse,
+    dashCamel,
     placeBoatOnWater,
     toTheNether,
     subClientJoin

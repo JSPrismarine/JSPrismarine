@@ -34,6 +34,7 @@ import {
     booleanField,
     equipmentInventorySlotsIn,
     identityIn,
+    optionalNumberField,
     propertyIn,
     statusEffectsIn,
     stringsIn
@@ -343,7 +344,10 @@ export class EntityReplica {
                 fireworks: held.fireworks,
                 attachedTo: attachedEntityIn(value(`component:${rocketAttachment.component}`)),
                 seat: bodyFieldValue('seat', value('seat')),
-                steered: bodyFieldValue('steeredBy', value('steeredBy')) !== undefined
+                steered: bodyFieldValue('steeredBy', value('steeredBy')) !== undefined,
+                // A log written before horses stood and camels dashed holds neither count.
+                standing: (optionalNumberField('standTicks')(value('standTicks')) ?? 0) > 0,
+                dashCoolingDown: (optionalNumberField('dashCooldown')(value('dashCooldown')) ?? 0) > 0
             }
         );
 

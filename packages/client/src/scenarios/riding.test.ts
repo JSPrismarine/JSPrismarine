@@ -352,6 +352,13 @@ describe('ride-horse', { tags: ['real-data'] }, () => {
             'the player never sat on the horse'
         );
 
+        /** The horse's `STANDING` flag as each `SetActorData` showed it. */
+        const standing: boolean[] = [];
+        player.client.on('packet', ({ packet }: DecodedPacket) => {
+            if (packet instanceof SetActorDataPacket && packet.runtimeEntityId === horse.runtimeId)
+                standing.push(packet.metadata.getGenericFlag(ActorFlags.STANDING));
+        });
+
         // Held three inputs, then let go.
         const jumps = vi.spyOn(runtime, 'startRidingJump');
         for (let tick = 0; tick < 3; tick++) {
@@ -364,6 +371,10 @@ describe('ride-horse', { tags: ['real-data'] }, () => {
         expect(jumps).toHaveBeenCalledTimes(1);
         expect(jumps.mock.results[0]?.value).toBe(true);
         jumps.mockRestore();
+        // The pinned servers rear the horse for the jump, and set it down again.
+        // @bdsSee rear-horse
+        await jsp.until(() => standing.at(-1) === true, 'the horse was never shown rearing');
+        await jsp.until(() => standing.at(-1) === false, 'the horse was never shown down again');
 
         const screens: UpdateEquipPacket[] = [];
         const registry = player.client.getRegistry();
@@ -413,6 +424,70 @@ describe('ride-horse', { tags: ['real-data'] }, () => {
         await jsp.until(() => !mount.instance.hasComponent('minecraft:is_saddled'), 'the saddle never came off');
         expect(player.session()?.getInventory().container('inventory').get(1)?.getName()).toBe('minecraft:saddle');
 
+        await leaveAndWait(jsp, player);
+    });
+});
+
+describe('dash-camel', { tags: ['real-data'] }, () => {
+    /**
+     * The pinned servers show a camel's `HAS_DASH_COOLDOWN` flag from its dash until it can dash
+     * again, to its rider and to a player watching it.
+     * @bdsSee dash-camel
+     */
+    it('shows the rider and a watcher the cooldown of a dash until the camel can dash again', async () => {
+        const { player, links } = await joinRecordingLinks('Cameleer');
+        const { player: watcher } = await joinRecordingLinks('Caravan');
+        const feet = player.world.getPosition();
+        if (feet === undefined) throw new Error('the player has no position');
+        await jsp.command(
+            `summon minecraft:camel ${feet.x} ${Math.floor(feet.y - 1.62)} ${feet.z + 1} 0 0 minecraft:spawn_adult`
+        );
+        await jsp.until(
+            () => player.world.actorsOfType('minecraft:camel').length > 0,
+            'the player never saw the camel'
+        );
+        await jsp.until(() => watcher.world.actorsOfType('minecraft:camel').length > 0, 'the watcher never saw it');
+        const camel = player.world.actorsOfType('minecraft:camel')[0]!;
+        const { runtime } = jsp.server.getWorldManager().getEntryWorld().dataEntities();
+        const mount = runtime.byId(Number(camel.runtimeId));
+        if (mount === undefined) throw new Error('the server holds no camel by that id');
+        /** The camel's `HAS_DASH_COOLDOWN` flag as each `SetActorData` showed it, by viewer. */
+        const cooling = new Map<LoopbackPlayer, boolean[]>([
+            [player, []],
+            [watcher, []]
+        ]);
+        for (const [viewer, shown] of cooling)
+            viewer.client.on('packet', ({ packet }: DecodedPacket) => {
+                if (packet instanceof SetActorDataPacket && packet.runtimeEntityId === camel.runtimeId)
+                    shown.push(packet.metadata.getGenericFlag(ActorFlags.HAS_DASH_COOLDOWN));
+            });
+
+        await jsp.command('replaceitem entity Cameleer slot.hotbar 0 minecraft:saddle 1');
+        await jsp.until(() => (player.world.inventory(0)[0]?.stackSize ?? 0) > 0, 'the saddle never reached the hand');
+        await interactWith(player, camel.runtimeId);
+        await jsp.until(() => mount.instance.hasComponent('minecraft:is_saddled'), 'the camel was never saddled');
+        await interactWith(player, camel.runtimeId);
+        await jsp.until(
+            () => links.some((link) => link.targetA === camel.runtimeId),
+            'the player never sat on the camel'
+        );
+
+        const ride = async (held: PlayerAuthInputData[]): Promise<void> => {
+            await player.input({ held });
+            await watcher.input();
+            await jsp.tick();
+        };
+        for (let tick = 0; tick < 3; tick++) await ride([PlayerAuthInputData.JUMP_DOWN]);
+        await ride([]);
+        for (const [viewer, shown] of cooling)
+            await jsp.until(() => shown.at(-1) === true, `${viewer.name} was never shown the dash cooling down`);
+        expect(mount.body.dashCooldown).toBeGreaterThan(0);
+
+        // About Java's 55 ticks later, the camel can dash again.
+        for (let tick = 0; tick < 60; tick++) await ride([]);
+        for (const [viewer, shown] of cooling) expect(shown.at(-1), viewer.name).toBe(false);
+
+        await leaveAndWait(jsp, watcher);
         await leaveAndWait(jsp, player);
     });
 });
