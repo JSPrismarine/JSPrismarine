@@ -10,8 +10,10 @@ import type Server from '../Server';
 import type SessionManager from '../SessionManager';
 import Timer from '../utils/Timer';
 import type ClientConnection from './ClientConnection';
+import SubClientConnection from './SubClientConnection';
+import type { SubClientClose } from './SubClientConnection';
 import type NetworkPacket from '@jsprismarine/protocol/NetworkPacket';
-import { readPacketId } from '@jsprismarine/protocol/NetworkPacket';
+import { readPacketHeader } from '@jsprismarine/protocol/NetworkPacket';
 import { takesConnection } from '../player/context/ConnectionContext';
 import { ConnectionContexts } from '../player/context/connectionContexts';
 import { HandlerContexts } from '../player/context/handlerContexts';
@@ -129,7 +131,7 @@ export interface NetworkDispatcherOptions<C extends TransportConnection> {
     /** Where connections and frames come from. */
     transport: Transport<C>;
     /** The registry of live connections, keyed by connection ID. */
-    sessionManager: Pick<SessionManager, 'has' | 'add' | 'get' | 'remove'>;
+    sessionManager: Pick<SessionManager, 'has' | 'add' | 'get' | 'remove' | 'addSubClient' | 'release'>;
     /** Resolves a packet class name to its handler; packets resolve through each connection's codec. */
     packetHandlerRegistry: Pick<PacketHandlerRegistry, 'getHandler'>;
     /** Where the legacy `raknetDisconnect` event still goes. */
@@ -384,7 +386,8 @@ export default class NetworkDispatcher<C extends TransportConnection> {
      * connection's codec does not know.
      */
     private buildPacket(buffer: Buffer, connection: ClientConnection): readonly NetworkPacket<unknown>[] {
-        const pid = readPacketId(buffer);
+        const header = readPacketHeader(buffer);
+        const pid = header.id;
 
         // Resolved through the codec this connection negotiated, so each session decodes
         // with the id layout of its own protocol version.
@@ -393,6 +396,10 @@ export default class NetworkDispatcher<C extends TransportConnection> {
             this.logger.warn(`Packet 0x${pid.toString(16)} isn't implemented`);
             return [];
         }
+        // Read now rather than when the body is decoded, since they choose the connection whose
+        // phase gate the packet meets. The decode reads the same ids again.
+        packet.senderSubClientId = header.senderSubClientId;
+        packet.targetSubClientId = header.targetSubClientId;
 
         // Keep the packet-local wire bytes only while the packet is in this pipeline. The
         // recorder copies them after the phase gate and immediately before handler dispatch.
@@ -443,11 +450,77 @@ export default class NetworkDispatcher<C extends TransportConnection> {
      * that runs now.
      */
     private async dispatch(gated: GatedPacket, connection: ClientConnection): Promise<readonly never[]> {
-        const routed = this.route(gated, connection);
+        const target = this.connectionFor(gated.packet, connection);
+        if (target === undefined) return [];
+        const routed = this.route(gated, target);
         if (routed.now) await routed.done;
         // A live handler's failure is logged where it runs, so this only keeps a stray one visible.
         else void routed.done.catch((error: unknown) => this.logger.error(error));
         return [];
+    }
+
+    /**
+     * The connection a packet is for: the one it arrived on, or the split screen player whose
+     * sub-client id its header carries.
+     *
+     * A client stamps a split screen player's packets with the player's id in the header's target
+     * bits, as protocols 2193, 2225 and 2259's pinned servers read them. A `SubClientLoginPacket`
+     * with an id no player holds adds that player, once the primary connection's own player is in
+     * play; its login then runs on the new connection.
+     * @bdsSee sub-client-join
+     * @returns The connection, or undefined for a packet from a split screen player there is not.
+     */
+    private connectionFor(packet: NetworkPacket<unknown>, connection: ClientConnection): ClientConnection | undefined {
+        const subClientId = packet.targetSubClientId;
+        if (subClientId === 0) return connection;
+
+        const subClient = connection.getSubClient(subClientId);
+        if (subClient !== undefined) return subClient;
+
+        if (
+            packet.getName() === 'SubClientLoginPacket' &&
+            connection.phase === 'play' &&
+            connection.getPlayerSession() !== null
+        ) {
+            const added = new SubClientConnection(connection, subClientId, this.logger, (closed, how) =>
+                this.subClientClosed(closed, how)
+            );
+            connection.attachSubClient(added);
+            this.sessionManager.addSubClient(added);
+            return added;
+        }
+
+        this.logger.debug(
+            `Dropped §b${packet.getName()}§r: connection ${connection.getConnectionId()} has no split screen player ${subClientId}`
+        );
+        this.packetPayloads?.delete(packet);
+        return undefined;
+    }
+
+    /**
+     * Takes out the player of a split screen connection that ended while the connection it shares
+     * stays open, as the next input of that player, as a transport disconnect takes out a primary
+     * player. One that ended along with the primary went in the primary's removal.
+     */
+    private subClientClosed(connection: SubClientConnection, how: SubClientClose): void {
+        this.sessionManager.release(connection);
+        if (how === 'withPrimary') return;
+
+        void this.inputs
+            .hold(connection, () => {
+                const session = connection.getPlayerSession();
+                const spawned = connection.hasSpawned();
+                try {
+                    connection.closePlayerSession();
+                } catch (error: unknown) {
+                    this.logger.error(error);
+                }
+                // A spawned player announces its own departure in chat.
+                if (!spawned && session !== null) {
+                    this.logger.info(`${session.identity.name} left a split screen join before it finished`);
+                }
+            })
+            .catch((error: unknown) => this.logger.error(error));
     }
 
     /**
@@ -762,7 +835,10 @@ export default class NetworkDispatcher<C extends TransportConnection> {
         this.packetPayloads?.delete(packet);
         if (payload === undefined || this.inboundPacketRecorder === undefined) return;
 
-        const order = this.connectionSequences?.get(connection);
+        // A split screen player's packets arrive on its primary's transport, in one sequence.
+        const order = this.connectionSequences?.get(
+            connection instanceof SubClientConnection ? connection.getPrimary() : connection
+        );
         if (order === undefined) return;
 
         const record = {
@@ -866,8 +942,17 @@ export default class NetworkDispatcher<C extends TransportConnection> {
             if (gated.length !== 1)
                 throw new PrismarineNetworkErrors.ReplayPacketHasNoHandler({ packetName: record.packetName });
 
+            const target = this.connectionFor(packet, connection);
+            if (target === undefined) {
+                throw new PrismarineNetworkErrors.ReplaySubClientNotOpen({
+                    connectionId: record.connectionId,
+                    packetName: record.packetName,
+                    subClientId: packet.targetSubClientId
+                });
+            }
+
             // This input is already in the source trace; playback must not append it a second time.
-            routed = this.route(gated[0]!, connection, false, record.tick + tickOffset);
+            routed = this.route(gated[0]!, target, false, record.tick + tickOffset);
             if (routed.now) await routed.done;
             // Settled below; handled here so a step that runs first does not leave it unhandled.
             else void routed.done.catch(() => {});

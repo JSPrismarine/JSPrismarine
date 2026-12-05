@@ -3,6 +3,7 @@ import { PlayStatus, PlayStatusPacket } from '@jsprismarine/protocol';
 import ServerToClientHandshakePacket from '@jsprismarine/protocol/bedrock/packet/ServerToClientHandshakePacket';
 import { sessionEncryption } from '../SessionEncryption';
 import type LoginPacket from '@jsprismarine/protocol/bedrock/packet/LoginPacket';
+import type { Login } from '@jsprismarine/protocol/bedrock/packet/LoginPacket';
 import ResourcePacksInfoPacket from '@jsprismarine/protocol/bedrock/packet/ResourcePacksInfoPacket';
 import { identityFromXUID, parseLoginIdentity } from '../LoginIdentity';
 import { verifyLogin } from '@jsprismarine/auth/server';
@@ -14,6 +15,7 @@ import { englishOf } from '../../../chat/ConsoleText';
 import type { HandlerLog } from '../../../player/context/HandlerContext';
 import { PrismarineNetworkErrors } from '@jsprismarine/errors/prismarine/network';
 import type { PlayerIdentity } from '../../../playerIdentity';
+import type PlayerSession from '../../../player/PlayerSession';
 import { replaceOtherLogins } from '../../../player/replaceOtherLogins';
 import { packIdVersionOf } from '../../../resourcePacks/ServedResourcePacks';
 
@@ -57,7 +59,7 @@ export default class LoginHandler implements ConnectionHandler<LoginPacket> {
      * transport already encrypts the wire.
      */
     public async handle(packet: LoginPacket, context: ConnectionContext): Promise<void> {
-        const { connection, log, config, login: services } = context;
+        const { connection, login: services } = context;
         const login = packet.getPacketData();
         if (login === null) throw new PrismarineNetworkErrors.LoginNotDecoded();
 
@@ -84,6 +86,34 @@ export default class LoginHandler implements ConnectionHandler<LoginPacket> {
             return;
         }
 
+        const identity = await LoginHandler.identify(login, context);
+        if (identity === undefined) return;
+
+        // Before the handshake, so a later login of the same account finds this one while it
+        // waits for the client's answer. A reservation replaces nobody; `admit` does that. A linked
+        // account reserves the primary's, which a login on the other edition holds.
+        services.sessions.reserveIdentity(connection, services.links.resolve(accountOf(identity)));
+
+        // A login that names an identity key is answered with the encryption handshake, and the rest
+        // of it waits for the client's reply. One that names none stays in plaintext.
+        if (identity.identityPublicKey && (await LoginHandler.beginEncryption(identity, login, context))) {
+            return;
+        }
+
+        await LoginHandler.admit(identity, context);
+    }
+
+    /**
+     * Who a login names, or undefined when it is refused, which disconnects its connection.
+     *
+     * With online mode on the account comes from the verified chain; a login that cannot be
+     * verified, or names no player, is refused with a `Disconnect` whose reason says why.
+     * @param login - The login's chain and client data, and the protocol it was sent under.
+     * @param context - The connection the login arrived on, and what it reads.
+     * @returns The identity, verified when online mode asks for it.
+     */
+    public static async identify(login: Login, context: ConnectionContext): Promise<LoginIdentity | undefined> {
+        const { connection, log, config } = context;
         let identity = parseLoginIdentity(login);
 
         // With online mode on, the account comes from the signed token and nowhere else. The claims
@@ -113,7 +143,7 @@ export default class LoginHandler implements ConnectionHandler<LoginPacket> {
                 if (!(error instanceof LoginRefused)) throw error;
                 LoginHandler.reportRefusal(login.protocolVersion, identity, log, error.detail);
                 await connection.disconnect(error.message, false, DisconnectReason.NOT_AUTHENTICATED);
-                return;
+                return undefined;
             }
         }
 
@@ -121,7 +151,7 @@ export default class LoginHandler implements ConnectionHandler<LoginPacket> {
         if (!identity.displayName) {
             LoginHandler.reportRefusal(login.protocolVersion, identity, log, 'no username');
             await connection.disconnect('Invalid username!', false, DisconnectReason.INVALID_PLAYER);
-            return;
+            return undefined;
         }
 
         // Rejected rather than replaced. A login carrying no identity used to be handed a
@@ -130,21 +160,10 @@ export default class LoginHandler implements ConnectionHandler<LoginPacket> {
         if (!identity.identity) {
             LoginHandler.reportRefusal(login.protocolVersion, identity, log, 'no identity');
             await connection.disconnect('Invalid identity!', false, DisconnectReason.INVALID_PLAYER);
-            return;
+            return undefined;
         }
 
-        // Before the handshake, so a later login of the same account finds this one while it
-        // waits for the client's answer. A reservation replaces nobody; `admit` does that. A linked
-        // account reserves the primary's, which a login on the other edition holds.
-        services.sessions.reserveIdentity(connection, services.links.resolve(accountOf(identity)));
-
-        // A login that names an identity key is answered with the encryption handshake, and the rest
-        // of it waits for the client's reply. One that names none stays in plaintext.
-        if (identity.identityPublicKey && (await LoginHandler.beginEncryption(identity, login, context))) {
-            return;
-        }
-
-        await LoginHandler.admit(identity, context);
+        return identity;
     }
 
     /**
@@ -193,8 +212,15 @@ export default class LoginHandler implements ConnectionHandler<LoginPacket> {
      * players who had finished joining, so a second login during the first one's join let both
      * in under one UUID. A connection still joining is replaced once its join settles, through
      * the same kick a joined player gets, so its record is saved before this login reads it.
+     * @param identity - Who the login names.
+     * @param context - The connection logging in, and what it reads.
+     * @param enter - What follows `PlayStatus(LoginSuccess)`: the resource pack exchange unless given.
      */
-    private static async admit(identity: LoginIdentity, context: ConnectionContext): Promise<void> {
+    public static async admit(
+        identity: LoginIdentity,
+        context: ConnectionContext,
+        enter: (session: PlayerSession, context: ConnectionContext) => Promise<void> = LoginHandler.offerResourcePacks
+    ): Promise<void> {
         const { connection, config, login } = context;
         const sessions = login.sessions;
         // A later login of the same account replaced this one while it waited for the handshake.
@@ -249,18 +275,20 @@ export default class LoginHandler implements ConnectionHandler<LoginPacket> {
         try {
             const resolved = login.links.resolve(account);
             await replaceOtherLogins(login, connection, resolved, joined);
-            await LoginHandler.join(identity, resolved, context);
+            await LoginHandler.join(identity, resolved, context, enter);
         } finally {
             settle();
         }
     }
 
-    /** Builds the player for a login that holds its account and lets it into the resource pack exchange. */
+    /** Builds the player for a login that holds its account, tells the client, and lets it in. */
     private static async join(
         identity: LoginIdentity,
         account: PlayerIdentity,
-        { connection, login, config, log }: ConnectionContext
+        context: ConnectionContext,
+        enter: (session: PlayerSession, context: ConnectionContext) => Promise<void>
     ): Promise<void> {
+        const { connection, login } = context;
         // Nothing but PlayStatus and ResourcePacksInfo leaves here; the rest waits for
         // `ResourcePackClientResponseHandler`.
         const session = await login.players.prepare(connection, account, {
@@ -279,7 +307,14 @@ export default class LoginHandler implements ConnectionHandler<LoginPacket> {
         connection.phase = 'resourcePacks';
 
         await connection.sendDataPacket(new PlayStatusPacket({ status: PlayStatus.LoginSuccess }), true);
+        await enter(session, context);
+    }
 
+    /** Offers the installed addons' resource packs, which the client answers before it joins a world. */
+    private static async offerResourcePacks(
+        session: PlayerSession,
+        { connection, login, config, log }: ConnectionContext
+    ): Promise<void> {
         // The installed addons' resource packs, which the client downloads now unless it has
         // them. A build that fails offers none, so the player still joins, unless the packs are
         // required: joining without them then is what `texturepack-required` forbids.

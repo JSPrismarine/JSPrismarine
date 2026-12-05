@@ -56,8 +56,8 @@ export class ManualTransport extends KeyedTransport<TransportConnection, string>
         return this.accept(key, (id) => manualConnection(id, this.refused))?.id;
     }
 
-    public frame(key: string, payload: string): void {
-        this.receive(key, Buffer.from(payload));
+    public frame(key: string, payload: string | Buffer): void {
+        this.receive(key, typeof payload === 'string' ? Buffer.from(payload) : payload);
     }
 
     public disconnect(key: string, reason: string): void {

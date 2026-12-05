@@ -19,6 +19,8 @@ import type ClientConnection from '../../network/ClientConnection';
 import { createConnectedPlayer } from '../createConnectedPlayer';
 import type { ConnectionContext, JoinOptions, JoinPreparation, LoginServices } from './ConnectionContext';
 import { InputQueue } from '../../input/InputQueue';
+import { HandlerContexts } from './handlerContexts';
+import type { InputLaneHandler } from './SessionHandler';
 import { accountLinksToken, userCacheToken } from '../../modules/tokens';
 
 /**
@@ -169,18 +171,47 @@ export class ConnectionContexts {
                 const held = inputs.hold(replaced, () => {
                     removed = remove();
                 });
-                // Waiting only for an input step, which a harness that steps the ticks has to
-                // run: parked, so its wait for quiet counts this login as waiting for the tick.
-                // A shutdown applies every held input, so the park is always released.
-                const tracker = currentTickWaitTracker();
-                tracker?.park();
-                try {
-                    await held;
-                } finally {
-                    tracker?.unpark();
-                }
+                await waitForInputStep(held);
                 await removed;
+            },
+            async applyAsInput(connection, apply) {
+                const handler: InputLaneHandler<undefined> = {
+                    phases: ['resourcePacks', 'play'],
+                    lane: 'input',
+                    handle: (_packet, context) => {
+                        apply(context);
+                    }
+                };
+                const report = (error: unknown): void => server.getLogger().error(error);
+                await waitForInputStep(
+                    inputs.hold(connection, () => {
+                        const session = connection.getPlayerSession();
+                        if (session === null) return;
+                        try {
+                            void HandlerContexts.of(server).runInput(handler, undefined, session, report);
+                        } catch (error: unknown) {
+                            report(error);
+                        }
+                    })
+                );
             }
         };
     }
 }
+
+/**
+ * Waits for an input held for the input step.
+ *
+ * Waiting only for an input step, which a harness that steps the ticks has to run: parked, so its
+ * wait for quiet counts this login as waiting for the tick. A shutdown applies every held input,
+ * so the park is always released.
+ */
+const waitForInputStep = async (held: Promise<void>): Promise<void> => {
+    const tracker = currentTickWaitTracker();
+    tracker?.park();
+    try {
+        await held;
+    } finally {
+        tracker?.unpark();
+    }
+};

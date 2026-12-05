@@ -206,29 +206,37 @@ export default class ResourcePackClientResponseHandler implements InputLaneHandl
                     return;
                 }
 
-                // Once the input commits. Neither is in the log, so set inside the input they
-                // outlived an undo: the client's next `Completed` was dropped as a repeat, and in
-                // the play phase it would not even reach this handler. Committing is still before
-                // the burst goes out, which matters for the phase: the client answers `StartGame`
-                // with play-phase packets - `RequestChunkRadius` first - while the burst is still
-                // being sent.
-                whenInputCommits(session, () => {
-                    this.joined.add(session);
-                    session.getConnection().phase = 'play';
-                    session
-                        .getConnection()
-                        .startKeepAlive(
-                            context.config.getKeepAliveIntervalMs(),
-                            context.config.getBedrockKeepAliveTimeoutMs()
-                        );
-                });
-
-                this.startJoin(context);
+                this.beginJoin(context);
                 return;
 
             default:
                 log.debug(`Dropped a resource pack response with unknown status ${response.status} from ${name}`);
         }
+    }
+
+    /**
+     * Starts a session's join once its client has agreed on resource packs, or for a split screen
+     * player, whose client is offered none, once its login is in: moves the connection to the play
+     * phase and sends the burst of registries and world state described at {@link startJoin}.
+     * @param context - The input that starts the join.
+     */
+    public beginJoin(context: InputContext): void {
+        const { session } = context;
+        // Once the input commits. Neither is in the log, so set inside the input they
+        // outlived an undo: the client's next `Completed` was dropped as a repeat, and in
+        // the play phase it would not even reach this handler. Committing is still before
+        // the burst goes out, which matters for the phase: the client answers `StartGame`
+        // with play-phase packets - `RequestChunkRadius` first - while the burst is still
+        // being sent.
+        whenInputCommits(session, () => {
+            this.joined.add(session);
+            session.getConnection().phase = 'play';
+            session
+                .getConnection()
+                .startKeepAlive(context.config.getKeepAliveIntervalMs(), context.config.getBedrockKeepAliveTimeoutMs());
+        });
+
+        this.startJoin(context);
     }
 
     /**

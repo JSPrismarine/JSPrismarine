@@ -22,6 +22,8 @@ export interface ReplacedLogin {
 
 export default class SessionManager {
     private readonly connections: Map<ConnectionId, ClientConnection> = new Map();
+    /** The split screen players sharing a live connection, which hold no transport of their own. */
+    private readonly subClients: Set<ClientConnection> = new Set();
     private readonly playerList: Map<string, ListedPlayer> = new Map();
 
     /**
@@ -53,10 +55,39 @@ export default class SessionManager {
     public remove(id: ConnectionId): boolean {
         const connection = this.connections.get(id);
         if (connection !== undefined) {
-            this.claims.delete(connection);
-            this.replacedJoins.delete(connection);
+            this.release(connection);
+            for (const subClient of this.subClients) {
+                if (subClient.getPrimary() === connection) this.release(subClient);
+            }
         }
         return this.connections.delete(id);
+    }
+
+    /**
+     * Adds a split screen player sharing a live connection, whose session counts as an online
+     * player and whose login claims an account as any other does.
+     * @param connection - The split screen player's connection.
+     */
+    public addSubClient(connection: ClientConnection): void {
+        this.subClients.add(connection);
+    }
+
+    /**
+     * Forgets a connection's account and, for a split screen player, the player: one that left a
+     * connection which stays open, or that went with it. {@link SessionManager.remove} does this
+     * for a connection that closed.
+     * @param connection - The connection that no longer plays.
+     */
+    public release(connection: ClientConnection): void {
+        this.claims.delete(connection);
+        this.replacedJoins.delete(connection);
+        this.subClients.delete(connection);
+    }
+
+    /** Every live connection, then the split screen players sharing them. */
+    private *everyConnection(): Generator<ClientConnection> {
+        yield* this.connections.values();
+        yield* this.subClients;
     }
 
     /**
@@ -110,7 +141,7 @@ export default class SessionManager {
             this.replacedJoins.set(other, claim.joined);
         }
 
-        for (const other of this.connections.values()) {
+        for (const other of this.everyConnection()) {
             if (other === connection || this.claims.has(other)) continue;
             if (replaced.some((entry) => entry.connection === other)) continue;
             const session = other.getPlayerSession();
@@ -148,7 +179,7 @@ export default class SessionManager {
      */
     public getSessions(): PlayerSession[] {
         const sessions: PlayerSession[] = [];
-        for (const connection of this.connections.values()) {
+        for (const connection of this.everyConnection()) {
             const session = connection.getPlayerSession();
             if (session?.isConnected()) sessions.push(session);
         }
@@ -163,7 +194,7 @@ export default class SessionManager {
     public sessionOf(id: bigint): PlayerSession | null {
         // Walks the connections in place rather than through `getSessions`: chat looks a
         // recipient up once per delivery, and a broadcast would build one array per recipient.
-        for (const connection of this.connections.values()) {
+        for (const connection of this.everyConnection()) {
             const session = connection.getPlayerSession();
             if (session?.runtimeId === id && session.isConnected()) return session;
         }

@@ -1,4 +1,5 @@
 import type PlayerSession from '../player/PlayerSession';
+import type SubClientConnection from './SubClientConnection';
 
 import type { Logger } from '@jsprismarine/logger';
 import type { InetAddress, RakNetSession } from '@jsprismarine/raknet';
@@ -25,6 +26,9 @@ import { ConnectionActivity, warnConnectionLoss } from './ConnectionLoss';
 export default class ClientConnection extends MinecraftSession {
     private playerSession: PlayerSession | null = null;
     public hasCompression = false;
+
+    /** The split screen players sharing this connection, by sub-client id. */
+    private readonly subClients = new Map<number, SubClientConnection>();
 
     /**
      * Where this connection stands in the join exchange. Advanced by the handler that
@@ -94,6 +98,8 @@ export default class ClientConnection extends MinecraftSession {
      */
     public closePlayerSession(): void {
         this.keepAlive?.stop();
+        // The split screen players go with the player whose connection they share.
+        for (const subClient of [...this.subClients.values()]) subClient.closeWithPrimary();
         const session = this.playerSession;
         if (session === null) return;
 
@@ -254,6 +260,65 @@ export default class ClientConnection extends MinecraftSession {
 
     public getPlayerSession(): PlayerSession | null {
         return this.playerSession;
+    }
+
+    /**
+     * The connection that owns the transport: this one, or for a split screen player the one
+     * whose player added it.
+     */
+    public getPrimary(): ClientConnection {
+        return this;
+    }
+
+    /**
+     * @internal
+     *
+     * Adds a split screen player sharing this connection, which packets stamped with its
+     * sub-client id are routed to.
+     * @param subClient - Its connection.
+     */
+    public attachSubClient(subClient: SubClientConnection): void {
+        assert(!this.subClients.has(subClient.subClientId), 'Sub client id is already in use');
+        this.subClients.set(subClient.subClientId, subClient);
+    }
+
+    /**
+     * @internal
+     *
+     * Forgets a split screen player that left, freeing its sub-client id.
+     * @param subClient - Its connection.
+     */
+    public detachSubClient(subClient: SubClientConnection): void {
+        if (this.subClients.get(subClient.subClientId) === subClient) this.subClients.delete(subClient.subClientId);
+    }
+
+    /** The split screen player with this sub-client id, or undefined when there is none. */
+    public getSubClient(subClientId: number): SubClientConnection | undefined {
+        return this.subClients.get(subClientId);
+    }
+
+    /** The split screen players sharing this connection. */
+    public getSubClients(): Iterable<SubClientConnection> {
+        return this.subClients.values();
+    }
+
+    /** Whether every packet sent so far has been framed, its split screen players' included. */
+    public override isOutboundSettled(): boolean {
+        for (const subClient of this.subClients.values()) if (subClient.hasWaitingBatches()) return false;
+        return super.isOutboundSettled();
+    }
+
+    /** Resolves once every packet sent so far has been framed, its split screen players' included. */
+    public override async settleOutbound(): Promise<void> {
+        do {
+            await Promise.all([...this.subClients.values()].map((subClient) => subClient.settleBatches()));
+            await super.settleOutbound();
+        } while (!this.isOutboundSettled());
+    }
+
+    /** @internal The transport under this connection, which its split screen players share. */
+    public getTransportConnection(): TransportConnection {
+        return this.transportConnection;
     }
 
     /** The server's ID for this connection, unique across every transport and never reused. */

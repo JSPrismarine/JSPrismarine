@@ -81,7 +81,11 @@ const KNOWN_WORLD_ACCESS: ReadonlyMap<string, string> = new Map([
         'LoginHandler',
         "admission builds the player in front of the join, through its context's `login.players`, and kicks a duplicate"
     ],
-    ['ClientToServerHandshakeHandler', 'resumes the login admission after encryption starts']
+    ['ClientToServerHandshakeHandler', 'resumes the login admission after encryption starts'],
+    [
+        'SubClientLoginHandler',
+        "runs a split screen player's login admission, and starts its join burst as an input through `login.applyAsInput`"
+    ]
 ]);
 
 /** Name of the member a property access reads, when it is a plain identifier. */
