@@ -1,7 +1,14 @@
 import { ContainerUiId, WindowTypes } from '@jsprismarine/minecraft';
 import { describe, expect, it } from 'vitest';
 
-import { blockSlotName, blockSlotOf, clientSlotOrder, screenStoresSlots } from './containerSlots';
+import {
+    blockSlotName,
+    blockSlotOf,
+    clientSlotOrder,
+    mountScreenSlotOf,
+    mountWindowOrder,
+    screenStoresSlots
+} from './containerSlots';
 
 describe('the slots a block screen owns', () => {
     it('numbers a chest from zero under one container', () => {
@@ -95,5 +102,49 @@ describe('the slots a block screen owns', () => {
         expect(screenStoresSlots(WindowTypes.ENCHANTMENT)).toBe(false);
         expect(screenStoresSlots(WindowTypes.ANVIL)).toBe(false);
         expect(screenStoresSlots(WindowTypes.WORKBENCH)).toBe(false);
+    });
+});
+
+/**
+ * A chested donkey's screen, saddle, no armor, then 15 chest slots, behind its container's 16, and
+ * a llama's, no saddle, its carpet, then 6 chest slots, behind its container's 7.
+ * @bdsSee chest-donkey
+ * @bdsSee chest-llama
+ */
+describe("the slots of a mount's screen", () => {
+    const donkey = [0, undefined, ...Array.from({ length: 15 }, (_unused, index) => index + 1)];
+    const llama = [undefined, 0, 1, 2, 3, 4, 5, 6];
+
+    it("finds the screen slot a request names under LEVEL_ENTITY_CONTAINER by the mount's container slot", () => {
+        expect(mountScreenSlotOf(donkey, ContainerUiId.LEVEL_ENTITY_CONTAINER, 0)).toBe(0);
+        expect(mountScreenSlotOf(donkey, ContainerUiId.LEVEL_ENTITY_CONTAINER, 1)).toBe(2);
+        expect(mountScreenSlotOf(donkey, ContainerUiId.LEVEL_ENTITY_CONTAINER, 15)).toBe(16);
+        expect(mountScreenSlotOf(llama, ContainerUiId.LEVEL_ENTITY_CONTAINER, 0)).toBe(1);
+        expect(mountScreenSlotOf(llama, ContainerUiId.LEVEL_ENTITY_CONTAINER, 1)).toBe(2);
+    });
+
+    it('names no slot past the container, and none under another container', () => {
+        expect(mountScreenSlotOf(donkey, ContainerUiId.LEVEL_ENTITY_CONTAINER, 16)).toBeNull();
+        expect(mountScreenSlotOf(donkey, ContainerUiId.LEVEL_ENTITY_CONTAINER, -1)).toBeNull();
+        expect(mountScreenSlotOf(donkey, ContainerUiId.HORSE_EQUIP_CONTAINER, 1)).toBeNull();
+    });
+
+    it("lays the screen's slots out in the container's order for the window, leaving out the slots it lacks", () => {
+        const items = donkey.map((slot) => (slot === undefined ? 'none' : `slot ${slot}`));
+        const window = mountWindowOrder(donkey, items, 'empty');
+        expect(window).toHaveLength(16);
+        expect(window[0]).toBe('slot 0');
+        expect(window[1]).toBe('slot 1');
+        expect(window[15]).toBe('slot 15');
+        expect(mountWindowOrder(llama, ['none', 'carpet', 'a', 'b', 'c', 'd', 'e', 'f'], 'empty')).toEqual([
+            'carpet',
+            'a',
+            'b',
+            'c',
+            'd',
+            'e',
+            'f'
+        ]);
+        expect(mountWindowOrder([0, 1], ['saddle', 'armor'], 'empty')).toEqual(['saddle', 'armor']);
     });
 });

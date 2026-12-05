@@ -1,0 +1,97 @@
+{
+    "scenario": "chest-donkey",
+    "protocolVersion": 2259,
+    "server": "1.26.70.24",
+    "packets": [
+        {
+            "name": "SetActorDataPacket",
+            "fields": {
+                "metadata.56": {
+                    "x": 0,
+                    "y": 2.145009994506836,
+                    "z": -0.20000000298023224
+                },
+                "metadata.58": 181
+            }
+        },
+        {
+            "name": "SetActorLinkPacket",
+            "fields": {
+                "link.type": 1,
+                "link.immediate": false,
+                "link.passengerInitiated": true,
+                "link.vehicleAngularVelocity": 0
+            }
+        },
+        {
+            "name": "UpdateEquipPacket",
+            "fields": {
+                "type": 12,
+                "size": 0
+            }
+        },
+        {
+            "name": "InventoryContentPacket",
+            "fields": {
+                "items.length": 16
+            }
+        },
+        {
+            "name": "ItemStackResponsePacket",
+            "fields": {
+                "responses.length": 1,
+                "responses.0.result": 0,
+                "responses.0.requestId": -1,
+                "responses.0.containers.length": 2,
+                "responses.0.containers.0.container.containerId": 28,
+                "responses.0.containers.0.slots.0.slot": 2,
+                "responses.0.containers.0.slots.0.count": 4,
+                "responses.0.containers.1.container.containerId": 7,
+                "responses.0.containers.1.slots.0.slot": 1,
+                "responses.0.containers.1.slots.0.count": 1
+            }
+        },
+        {
+            "name": "ItemStackResponsePacket",
+            "fields": {
+                "responses.length": 1,
+                "responses.0.result": 0,
+                "responses.0.requestId": -3,
+                "responses.0.containers.length": 2,
+                "responses.0.containers.0.container.containerId": 28,
+                "responses.0.containers.0.slots.0.slot": 2,
+                "responses.0.containers.0.slots.0.count": 3,
+                "responses.0.containers.1.container.containerId": 7,
+                "responses.0.containers.1.slots.0.slot": 15,
+                "responses.0.containers.1.slots.0.count": 1
+            }
+        },
+        {
+            "name": "ItemStackResponsePacket",
+            "fields": {
+                "responses.length": 1,
+                "responses.0.result": 55,
+                "responses.0.requestId": -5,
+                "responses.0.containers.length": 0
+            }
+        },
+        {
+            "name": "ItemStackResponsePacket",
+            "fields": {
+                "responses.length": 1,
+                "responses.0.result": 55,
+                "responses.0.requestId": -7,
+                "responses.0.containers.length": 0
+            }
+        },
+        {
+            "name": "SetActorLinkPacket",
+            "fields": {
+                "link.type": 0,
+                "link.immediate": false,
+                "link.passengerInitiated": true,
+                "link.vehicleAngularVelocity": 0
+            }
+        }
+    ]
+}

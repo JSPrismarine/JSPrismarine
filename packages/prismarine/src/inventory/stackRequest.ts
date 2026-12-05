@@ -82,7 +82,7 @@ export interface ShownResult {
  * - `beacon`: chooses an open beacon's effects, each by namespaced id or null for none.
  */
 export type StackStep =
-    | { readonly kind: 'refuse'; readonly reason: string }
+    | { readonly kind: 'refuse'; readonly reason: string; readonly refusal?: StackRefusal }
     | { readonly kind: 'create'; readonly item: PickedItem }
     | { readonly kind: 'placeCreated'; readonly to: StackSlot; readonly count?: number }
     | { readonly kind: 'move'; readonly from: StackSlot; readonly to: StackSlot; readonly count?: number }

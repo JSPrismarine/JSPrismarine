@@ -182,12 +182,23 @@ Recorded when slice 4 landed, on 2026-11-21.
 - `mainhand`, `offhand` and `body` are one-slot containers. `armor` is head, chest, legs, feet.
 - A mount's `inventory` container is the `minecraft:inventory` of its tamed group: the horse's
   2 slots (saddle 0, armor 1), the donkey's 16 (saddle 0, chest slots after it), the llama's
-  16 less 3 for each strength point it lacks (carpet in slot 1), and the camel's one saddle slot,
+  16 less 3 for each strength point it lacks (carpet in slot 0, chest slots after it), and the
+  camel's one saddle slot,
   sized from its `minecraft:equippable`. An untamed horse has no container.
 - Equipping horse armor or a carpet into its container slot aliases `body` to that slot, so
-  `equipment('body')` and `inventory` slot 1 are the same stack. The saddle has no equipment
+  `equipment('body')` and a horse's `inventory` slot 1, a llama's slot 0, are the same stack. The saddle has no equipment
   slot: it is `inventory` slot 0 and nothing else. A parser that writes `equipment('body')`
   writes the container slot whenever the alias is set.
+- A rider of either edition opens the screen of the tamed mount it rides. A Java client's
+  `player_command` inventory action and a Bedrock client's `Interact` naming the mount both open
+  it. Its saddle and armor slots take what the mount's `minecraft:equippable` accepts, and its
+  chest slots take any stack. A Bedrock client is sent `UpdateEquip`, then the mount's container
+  whole in its own order: the horse's 2, the donkey's 16 with the saddle at 0 and the chest after
+  it, the llama's carpet at 0 and its chest after it. Its requests name the saddle slot under
+  `HORSE_EQUIP_CONTAINER` and any container slot, the chest's among them, under
+  `LEVEL_ENTITY_CONTAINER` by that container slot. A slot past the container is refused as
+  one that takes nothing. The `ride-horse`, `chest-donkey` and `chest-llama` exchanges check
+  these against each pinned server.
 
 ## Slice 5: how commands reach slots
 
@@ -236,13 +247,6 @@ Recorded when slice 5 landed, on 2026-11-21.
 
 ## Open questions
 
-- A rider of either edition opens the screen of the tamed mount it rides. A Java client's
-  `player_command` inventory action and a Bedrock client's `Interact` naming the mount both open
-  it. Its saddle and armor slots take what the mount's `minecraft:equippable` accepts, and its
-  chest slots take any stack. A Bedrock client is sent `UpdateEquip` and names the saddle and
-  armor slots under `HORSE_EQUIP_CONTAINER` in its requests, which the `ride-horse` exchange
-  checks against each pinned server. Which container a Bedrock client names a donkey's or a
-  llama's chest slots under has no capture yet.
 - An `Item` has no keep-on-death flag, item lock or script dynamic properties, so a script that
   puts a stack carrying them into a mob's container gets it back without them, as a player's
   inventory already did. A `ContentItemDrop` carried them before slice 4.

@@ -12,7 +12,7 @@ import PlayerEnchantOptionsPacket from '@jsprismarine/protocol/bedrock/packet/Pl
 import PlayerHotbarPacket from '@jsprismarine/protocol/bedrock/packet/PlayerHotbarPacket';
 import UpdateTradePacket from '@jsprismarine/protocol/bedrock/packet/UpdateTradePacket';
 import { UpdateEquipPacket } from '@jsprismarine/protocol';
-import { blockSlotName, clientSlotOrder } from '../../../inventory/containerSlots';
+import { blockSlotName, clientSlotOrder, mountWindowOrder } from '../../../inventory/containerSlots';
 import type { OpenBlockContainer } from '../../../player/PlayerSession';
 import { deathAnimationPacket } from '../deathAnimation';
 import { tradeOffersPayload } from '../tradeOffers';
@@ -656,7 +656,12 @@ export class BedrockPresenter implements SessionPresenter {
         const context = this.inventoryState().codecContext();
         await Promise.all(
             slots.map(({ slot, item: held }) => {
-                const named = blockSlotName(window.screen, slot);
+                // A mount's window numbers its slots as the mount's container does.
+                const mountSlot = window.mount?.slots[slot];
+                const named =
+                    mountSlot === undefined
+                        ? blockSlotName(window.screen, slot)
+                        : { containerId: ContainerUiId.LEVEL_ENTITY_CONTAINER, slotId: mountSlot };
                 const item = wireStackOf(held);
                 const packet = new InventorySlotPacket();
                 packet.windowId = window.windowId;
@@ -975,7 +980,9 @@ export class BedrockPresenter implements SessionPresenter {
         shown.windowId = window.windowId;
         shown.containerId = NO_CONTAINER_NAME;
         const context = this.inventoryState().codecContext();
-        shown.items = contents.map((held) => {
+        // The mount's container whole, in its own order, as the pinned servers send it.
+        // @bdsSee chest-donkey
+        shown.items = mountWindowOrder(mount.slots, contents, null).map((held) => {
             const stack = wireStackOf(held);
             return stack.toStackDescriptor(context, this.stackIdFor(stack));
         });
