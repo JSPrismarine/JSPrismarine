@@ -11,6 +11,8 @@ import { reportProgress } from '../../../../.test/reportProgress';
 
 import type { EnchantmentRegistry } from '@jsprismarine/enchantments';
 import type { Definition } from '@jsprismarine/packs';
+import { DEFAULT_JAVA_DATA_TARGET } from '@jsprismarine/packs/javaDataTarget';
+import { JAVA_PREVIEW_RELEASE, NEWEST_JAVA_RELEASE } from '@jsprismarine/protocol/java/versions/javaReleases';
 import type { Registry } from '@jsprismarine/content';
 import type { EntityType } from '@jsprismarine/entities';
 import type { BlockType } from '@jsprismarine/blocks';
@@ -24,7 +26,7 @@ import type {
 } from '../content/ServerContent';
 import { stub } from '../testing/stub.test.helper';
 import { UNWIRED_COMMANDS, buildVanillaCommands, contentRegistryIds, summonableEntityTypes } from './vanillaCommands';
-import { JAVA_STATISTICS } from './javaStatistics';
+import { javaStatisticsIn } from './javaStatistics';
 
 /** Registry entries for entity types that carry only their `summonable` flag. */
 const entityEntries = (flags: Record<string, boolean>) =>
@@ -111,6 +113,7 @@ describe('the vanilla command set this server runs', () => {
 
     it('reads the validated registries off the content build', () => {
         const content = stub<ServerContent>({
+            javaTarget: DEFAULT_JAVA_DATA_TARGET,
             entities: stub<ServerContentEntities>({
                 registry: stub<Registry<EntityType>>({ entries: () => entityEntries({ 'mypack:dragon': true }) })
             }),
@@ -128,9 +131,28 @@ describe('the vanilla command set this server runs', () => {
             items: ['mypack:wrench'],
             enchantments: ['mypack:keen'],
             damageTypes: ['mypack:acid'],
-            statistics: JAVA_STATISTICS
+            statistics: javaStatisticsIn(NEWEST_JAVA_RELEASE.tables)
         });
     });
+
+    it.runIf(JAVA_PREVIEW_RELEASE !== undefined && JAVA_PREVIEW_RELEASE !== NEWEST_JAVA_RELEASE)(
+        "checks a criterion's statistics against the preview's registries when the content runs it",
+        () => {
+            const preview = JAVA_PREVIEW_RELEASE!;
+            const content = stub<ServerContent>({
+                javaTarget: { ...DEFAULT_JAVA_DATA_TARGET, release: preview.minecraftVersion },
+                entities: stub<ServerContentEntities>({
+                    registry: stub<Registry<EntityType>>({ entries: () => entityEntries({}) })
+                }),
+                blocks: stub<ServerContentBlocks>({ types: new Map() }),
+                items: stub<ServerContentItems>({ types: new Map() }),
+                enchantments: stub<EnchantmentRegistry>({ ids: [] }),
+                definitions: stub<ServerContent['definitions']>({ damageTypes: new Map() })
+            });
+
+            expect(contentRegistryIds(content).statistics).toEqual(javaStatisticsIn(preview.tables));
+        }
+    );
 
     it('offers /summon only the entity types their definitions mark summonable', () => {
         const registry = stub<Registry<EntityType>>({

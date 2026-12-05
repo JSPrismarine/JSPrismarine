@@ -1,14 +1,17 @@
 import { describe, expect, it } from 'vitest';
 
-import { STAT_TYPES } from '@jsprismarine/protocol/java/versions/newest';
+import { NEWEST_JAVA_RELEASE } from '@jsprismarine/protocol/java/versions/javaReleases';
 
-import { JAVA_STATISTICS } from './javaStatistics';
+import { javaStatisticsIn } from './javaStatistics';
 
-describe('JAVA_STATISTICS', () => {
+describe('javaStatisticsIn', () => {
     it('has an entry list for every statistic type Java registers, and for nothing else', () => {
-        expect(Object.keys(JAVA_STATISTICS).sort()).toEqual([...STAT_TYPES.entries].sort());
-        for (const entries of Object.values(JAVA_STATISTICS)) expect(entries.length).toBeGreaterThan(0);
-        expect(JAVA_STATISTICS['minecraft:custom']).toContain('minecraft:play_time');
-        expect(JAVA_STATISTICS['minecraft:mined']).toContain('minecraft:stone');
+        const { tables } = NEWEST_JAVA_RELEASE;
+        const statistics = javaStatisticsIn(tables);
+
+        expect(Object.keys(statistics).sort()).toEqual([...tables.STAT_TYPES.entries].sort());
+        for (const entries of Object.values(statistics)) expect(entries.length).toBeGreaterThan(0);
+        expect(statistics['minecraft:custom']).toContain('minecraft:play_time');
+        expect(statistics['minecraft:mined']).toContain('minecraft:stone');
     });
 });
