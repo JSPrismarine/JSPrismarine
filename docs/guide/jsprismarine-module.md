@@ -491,6 +491,46 @@ taken, or a level that cannot be detached. Scripts run once in each level, so a 
 loads sees each level's `current`. Detaching the pack's own level stops its scripts there, and
 that promise never settles.
 
+## Order before-event callbacks across packs
+
+Bedrock runs the callbacks of a before-event in the order they subscribed, whichever pack they
+come from. Every callback gets the same event, so one sees the `cancel` and the values the ones
+before it set, and the last one to write decides. `events.setPriority` lets a pack choose where
+its callback runs. This protection pack has the final say over block breaks near the world's
+center, whatever another pack's callback decided:
+
+```js
+import { world } from '@minecraft/server';
+
+const protect = (event) => {
+    const { x, z } = event.block.location;
+    if (Math.abs(x) < 64 && Math.abs(z) < 64 && !event.player.hasTag('builder')) event.cancel = true;
+};
+world.beforeEvents.playerBreakBlock.subscribe(protect);
+
+loadJsprismarine().then((jsp) => {
+    if (jsp !== undefined && 'events' in jsp) {
+        jsp.events.setPriority(world.beforeEvents.playerBreakBlock, protect, 'highest');
+    }
+});
+```
+
+Subscribe the callback as usual, then give it a priority. On Bedrock Dedicated Server the module
+is absent, the pack skips the call, and the callback runs in subscription order.
+
+The priorities, from first to last, are
+<!-- fact:scripting.eventPriorities -->`lowest`, `low`, `normal`, `high`, `highest` and `monitor`<!-- /fact -->.
+A callback starts at `normal`, so with no priority set the order is Bedrock's. Callbacks of one
+priority keep the order they subscribed in. A `monitor` callback runs last and sees the outcome
+but cannot change it: once it returns, the server puts back `cancel` and every value it set, such
+as a chat message, so the next callback and the server see the outcome the others left. Use it to
+log or count what happens.
+
+A priority belongs to the subscription. `unsubscribe` ends it, and subscribing the callback again
+starts at `normal`. After-events take no priority: they fire only for what happened, so their
+order changes nothing. `setPriority` throws a `TypeError` for an after-event signal, a callback the
+pack has not subscribed to the signal, and a priority not on the list.
+
 Later JSPrismarine versions add members. To use one that an older server may lack, check for it
 before you call it, the same way you check for the module:
 
