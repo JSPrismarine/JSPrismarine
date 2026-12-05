@@ -1,11 +1,12 @@
 // @module-tag integration
 
 /**
- * Vehicles taking riders on without a click: `/ride` seating a player and taking it off, a boat
- * seating a cow it touches, and a player in a minecart pushing it along its rail with the
- * forward key.
+ * Vehicles taking riders on without a click: `/ride` seating a player and taking it off, on a
+ * boat or on an iron golem that has no seats of its own, a boat seating a cow it touches, and a
+ * player in a minecart pushing it along its rail with the forward key.
  *
- * The boat, the cow and the minecart are the Bedrock pack's, so the file is tagged `real-data`.
+ * The boat, the golem, the cow and the minecart are the Bedrock pack's, so the file is tagged
+ * `real-data`.
  */
 import SetActorLinkPacket from '@jsprismarine/protocol/bedrock/packet/SetActorLinkPacket';
 import type { ActorLink } from '@jsprismarine/protocol/bedrock/wire/definitions/addActor';
@@ -83,6 +84,28 @@ describe('ride-command', { tags: ['real-data'] }, () => {
         expect(again.messages.join('\n')).toContain('Passenger is not riding any vehicle');
 
         await jsp.command('kill @e[type=boat]');
+        await leaveAndWait(jsp, player);
+    });
+});
+
+describe('ride-command-without-rideable', { tags: ['real-data'] }, () => {
+    it('seats a player on an iron golem, which has no seats, and keeps it there', async () => {
+        const { player, links } = await joinRecordingLinks('Climber');
+        const feet = feetOf(player);
+        const golem = await summonSeen(player, 'minecraft:iron_golem', { x: feet.x + 2.5, y: feet.y, z: feet.z + 0.5 });
+        const playerId = player.client.getStartGame()?.runtimeEntityId ?? 0n;
+
+        const mounted = await jsp.command('ride Climber mount @e[type=iron_golem,limit=1]');
+        expect(mounted.messages.join('\n')).toContain('Climber started riding');
+        await jsp.until(() => links.length > 0, 'the player was never shown on the golem');
+        expect(links.at(-1)).toMatchObject({ targetA: golem.runtimeId, targetB: playerId, type: ActorLinkType.Riding });
+
+        // A vehicle that lost its seats throws its riders off on its next tick; one that never had any keeps them.
+        await jsp.tick(20);
+        expect(links.at(-1)?.type).toBe(ActorLinkType.Riding);
+
+        await jsp.command('ride Climber dismount');
+        await jsp.command('kill @e[type=iron_golem]');
         await leaveAndWait(jsp, player);
     });
 });

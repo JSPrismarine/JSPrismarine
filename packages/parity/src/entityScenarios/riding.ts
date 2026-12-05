@@ -22,7 +22,7 @@ import {
 } from './javaEntityCode.ts';
 import { SANDBOX_ORIGIN, inSandbox } from './sandbox.ts';
 import type { EntitySubject } from './subjects.ts';
-import { javaEntityIds, mappedEntity } from './subjects.ts';
+import { componentValues, javaEntityIds, mappedEntity } from './subjects.ts';
 
 /**
  * Riding a vehicle: what a boat or a minecart takes on board by touch, a player pushing the
@@ -307,6 +307,32 @@ export const ridingScenarios: readonly BehaviorScenario<EntitySubject>[] = [
                 .filter(([server, java]) => server !== java)
                 .map(([server, java]) => `it answers "${server}", where Java answers "${java}"`);
             return differences.length === 0 ? undefined : differences.join('; ');
+        }
+    },
+    {
+        name: 'ride-command-without-rideable',
+        java: '/ride mounts a player on a mob that has no seats of its own, such as an iron golem or a villager, and the player stays on it.',
+        reference:
+            "Java RideCommand.mount, which calls Entity.startRiding with force, so canAddPassenger is never asked; Entity.getPassengerAttachmentPoint, whose default is the top of the vehicle's box",
+        subjects: () =>
+            subjectsOf(['minecraft:iron_golem', 'minecraft:villager', 'minecraft:creeper']).filter(
+                (subject) => componentValues(subject.bedrock, 'minecraft:rideable').length === 0
+            ),
+        idOf: (subject) => subject.javaId,
+        run: (subject) => {
+            const outcome = inSandbox(subject.bedrock, 'air', (sandbox) => {
+                const { runtime, world } = sandbox.stack;
+                const mob = sandbox.entity;
+                const player = runtime.spawnPlayer(RIDER, east(1));
+                if (player === undefined) return 'the sandbox could not set up a rider';
+                world.players = [{ id: player.id, identifier: player.identifier, position: player.position }];
+                const mounted = runtime.board(player.id, mob.id, true);
+                sandbox.tick(20);
+                return { mounted, stayed: runtime.vehicleIdOf(player.id) === mob.id };
+            });
+            if (typeof outcome === 'string') return outcome;
+            if (!outcome.mounted) return '/ride refuses to seat a player on it, where Java seats one';
+            return outcome.stayed ? undefined : 'the player is thrown off it, where Java keeps it seated';
         }
     },
     {

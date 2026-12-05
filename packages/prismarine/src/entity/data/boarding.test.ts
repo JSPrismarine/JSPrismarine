@@ -204,6 +204,36 @@ describe('boarding', () => {
         expect(ridersOf(fixture, pig)).toEqual([walker.id, PLAYER]);
     });
 
+    it('forces a rider onto an entity with no rideable, on top of its box, and keeps it there', () => {
+        const fixture = fixtureOf();
+        const vehicle = spawned(fixture, 'jsprismarine:walker');
+        const rider = spawned(fixture, 'jsprismarine:walker');
+        const player = fixture.runtime.spawnPlayer(9004, GROUND);
+        if (player === undefined) throw new Error('the fixture could not hold a player');
+
+        expect(fixture.runtime.board(rider.id, vehicle.id)).toBe(false);
+        expect(fixture.runtime.board(rider.id, vehicle.id, true)).toBe(true);
+        expect(fixture.runtime.board(player.id, vehicle.id, true)).toBe(true);
+        // Java's passenger point of a type that names none is the top of its box, and a player
+        // sits 0.6 below it, shown at its eyes as on every seat.
+        const { height } = vehicle.facts.box;
+        expect(rider.body.seat?.offset).toEqual({ x: 0, y: height, z: 0 });
+        expect(player.body.seat?.offset.y).toBeCloseTo(height - 0.6 + 1.22001);
+
+        fixture.runtime.tick(0);
+        fixture.runtime.tick(1);
+        expect(ridersOf(fixture, vehicle)).toEqual([rider.id, player.id]);
+    });
+
+    it('forces no rider onto a player, which Java cannot save as a vehicle', () => {
+        const fixture = fixtureOf();
+        const rider = spawned(fixture, 'jsprismarine:walker');
+        const player = fixture.runtime.spawnPlayer(9004, GROUND);
+        if (player === undefined) throw new Error('the fixture could not hold a player');
+
+        expect(fixture.runtime.board(rider.id, player.id, true)).toBe(false);
+    });
+
     it('raises the enter and exit events of the rideable on the vehicle', () => {
         const fixture = fixtureOf();
         const mount = spawned(fixture, 'jsprismarine:counted_mount');

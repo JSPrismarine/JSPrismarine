@@ -329,7 +329,7 @@ import { ItemSteering } from './itemSteering';
 import { changeVillagerProfession, villagerProfessionOf } from './villagerProfession';
 import { PADDLE_LEFT, PADDLE_RIGHT, RideIndex } from './riding';
 import { mobSlotHolder } from '../../inventory/slotAddress';
-import { clickRefusal, rideableOf, riderSeatOf, sameSeat, seatRefusal } from './boarding';
+import { clickRefusal, forcedSeatOf, rideableOf, riderSeatOf, sameSeat, seatRefusal } from './boarding';
 import { RandomStands, dashCooldownOf, rears, standIfPossible, startDash, tickDash, tickStand } from './mountStance';
 import { TouchBoarding } from './touchBoarding';
 import type { GroundVector, MoveKeys } from './riderInput';
@@ -5693,11 +5693,13 @@ export class EntityRuntime implements EntityScene {
      * Puts an entity or a player on a vehicle, as Java's `Entity.startRiding` does: off whatever it
      * rode first, never onto itself or onto anything riding it, and only onto a seat the vehicle's
      * `minecraft:rideable` has free for the rider's families unless `force` says otherwise, as
-     * `/ride` forces past `canAddPassenger`. The vehicle's `on_rider_enter_event` fires.
+     * `/ride` forces past `canAddPassenger`. Forced, it seats a rider on an entity with no
+     * rideable at all, though never on a player, which Java's `startRiding` refuses as a type it
+     * cannot save. The vehicle's `on_rider_enter_event` fires.
      *
      * @param riderId - The rider's runtime id, a store entity's or a player's.
      * @param vehicleId - The vehicle's runtime id.
-     * @param force - Seats the rider even where the rideable has no seat for it.
+     * @param force - Seats the rider even where the vehicle has no seat for it.
      * @returns Whether the rider got on.
      * @javaSee Entity.startRiding(Lnet/minecraft/world/entity/Entity;ZZ)Z
      */
@@ -5716,7 +5718,7 @@ export class EntityRuntime implements EntityScene {
                     : []
                 : this.componentFactsOf(rider).families;
         const refusal = seatRefusal(rideableOf(vehicle), this.rides.ridersOf(vehicleId).length, families);
-        if (refusal !== undefined && !(force && refusal !== 'not rideable')) return false;
+        if (refusal !== undefined && (!force || clientOwnsMovement(vehicle.identifier))) return false;
 
         this.leaveVehicle(riderId);
         this.rides.mount(riderId, vehicleId);
@@ -10213,33 +10215,48 @@ export class EntityRuntime implements EntityScene {
         } else if (start !== undefined) this.lavaRideStarts.delete(player.id);
     }
 
-    /** Writes the seat each rider of a vehicle sits in, which changes as riders get on and off. */
+    /**
+     * Writes the seat each rider of a vehicle sits in, which changes as riders get on and off. A
+     * vehicle with no rideable, which only `/ride` seats anyone on, gives each the seat
+     * {@link forcedSeatOf} places.
+     */
     private seatRiders(vehicleId: number): void {
         const vehicle = this.store.get(vehicleId);
-        const rideable = vehicle === undefined ? undefined : rideableOf(vehicle);
-        if (rideable === undefined) return;
+        if (vehicle === undefined) return;
+        const rideable = rideableOf(vehicle);
         const riders = this.rides.ridersOf(vehicleId);
         for (const [index, riderId] of riders.entries()) {
             const rider = this.store.get(riderId);
             if (rider === undefined) continue;
-            const seat = riderSeatOf(rideable, index, riders.length, clientOwnsMovement(rider.identifier), (source) => {
-                const value = rider.instance.evaluate(source);
-                return typeof value === 'number' ? value : undefined;
-            });
+            const player = clientOwnsMovement(rider.identifier);
+            const seat =
+                rideable === undefined
+                    ? forcedSeatOf(vehicle.facts.box.height, player)
+                    : riderSeatOf(rideable, index, riders.length, player, (source) => {
+                          const value = rider.instance.evaluate(source);
+                          return typeof value === 'number' ? value : undefined;
+                      });
             if (!sameSeat(rider.body.seat, seat)) rider.body.seat = seat;
         }
     }
 
     /** Keeps every rider where its vehicle is, which is what being carried means. */
     private carryRiders(vehicle: DataEntity): void {
+        if (this.rides.ridersOf(vehicle.id).length === 0) return;
+        // A vehicle that lost its seats, as a pig whose saddle came off, throws its riders off,
+        // but not one `/ride` forced on with no rideable, which sits in the seat that gives it.
+        if (rideableOf(vehicle) === undefined)
+            for (const rider of [...this.rides.ridersOf(vehicle.id)]) {
+                const carried = this.store.get(rider);
+                const forced =
+                    carried !== undefined &&
+                    sameSeat(
+                        carried.body.seat,
+                        forcedSeatOf(vehicle.facts.box.height, clientOwnsMovement(carried.identifier))
+                    );
+                if (!forced) this.leaveVehicle(rider);
+            }
         const riders = this.rides.ridersOf(vehicle.id);
-        if (riders.length === 0) return;
-        const rideable = rideableOf(vehicle);
-        // A vehicle that lost its seats, as a pig whose saddle came off, throws its riders off.
-        if (rideable === undefined) {
-            this.ejectRiders(vehicle.body);
-            return;
-        }
         // Where the vehicle is: a client draws each rider on its seat, and a rider that steers
         // finds its paths from the ground its vehicle stands on.
         for (const rider of riders) {

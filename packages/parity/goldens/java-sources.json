@@ -77,6 +77,7 @@
         "ArmadilloAi$ArmadilloBallUp.stop": "net/minecraft/world/entity/animal/armadillo/ArmadilloAi$ArmadilloBallUp.stop(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/animal/armadillo/Armadillo;J)V",
         "ArmadilloAi$ArmadilloBallUp.tick": "net/minecraft/world/entity/animal/armadillo/ArmadilloAi$ArmadilloBallUp.tick(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/animal/armadillo/Armadillo;J)V",
         "AssignProfessionFromJobSite.create": "net/minecraft/world/entity/ai/behavior/AssignProfessionFromJobSite.create()Lnet/minecraft/world/entity/ai/behavior/BehaviorControl;",
+        "Avatar.DEFAULT_VEHICLE_ATTACHMENT": "net/minecraft/world/entity/Avatar.DEFAULT_VEHICLE_ATTACHMENT",
         "Avatar.STANDING_DIMENSIONS": "net/minecraft/world/entity/Avatar.STANDING_DIMENSIONS",
         "AvoidEntityGoal.tick": "net/minecraft/world/entity/ai/goal/AvoidEntityGoal.tick()V",
         "AxolotlAi.canSetWalkTargetFromLookTarget": "net/minecraft/world/entity/animal/axolotl/AxolotlAi.canSetWalkTargetFromLookTarget(Lnet/minecraft/world/entity/LivingEntity;)Z",
@@ -3801,6 +3802,9 @@
         "net/minecraft/world/entity/AreaEffectCloud.serverTick(Lnet/minecraft/server/level/ServerLevel;)V": {
             "26.3": "sha256:fa88d6ac778cfc4c3259253705ebbd1afb220510f25ec12435a22c513da164be",
             "26.4-rc-1": "sha256:fa88d6ac778cfc4c3259253705ebbd1afb220510f25ec12435a22c513da164be"
+        },
+        "net/minecraft/world/entity/Avatar.DEFAULT_VEHICLE_ATTACHMENT": {
+            "26.3": "sha256:24b9ee3e293b2ad0b8983c7595c11e1a30784f93c14f228f828e14d6a6170ef4"
         },
         "net/minecraft/world/entity/Avatar.STANDING_DIMENSIONS": {
             "26.3": "sha256:baf7682092b515c58a295ea204c1c0b18608f337879f4ec9c3a2c314984642b8",
