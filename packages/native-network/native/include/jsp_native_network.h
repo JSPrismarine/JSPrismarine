@@ -66,7 +66,8 @@ JSP_EXPORT int32_t jsp_abi_version(void);
  * Opens an event queue for one runtime thread and returns its handle. The peer connections
  * created on it send their events there, and the queue wakes 127.0.0.1:wake_port with a datagram
  * when it goes from empty to not empty. log_level is an rtcLogLevel; 0 logs nothing. The first
- * call sets the level for the process, and the last queue to ask for logs receives them.
+ * call sets the level for the process, and the last queue to ask for logs receives them. It also
+ * raises how many times SCTP retransmits before giving a quiet peer up (src/rtc.cpp).
  */
 JSP_EXPORT int32_t jsp_events_open(int32_t wake_port, int32_t log_level);
 
