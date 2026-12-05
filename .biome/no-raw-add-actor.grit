@@ -1,0 +1,16 @@
+language js
+
+// A Bedrock client is shown an actor in one of two ways. An entity the world holds reaches it
+// through the entity replica's first sight, `network/replica/firstSight.ts`. An actor no world
+// holds, which a Bedrock feature needs where Java's does not, such as the actor a script's boss
+// bar is bound to, is a client-only actor, which
+// `editions/bedrock/presenter/clientOnlyActors.ts` adds, keeps beside the player, shows again
+// after a change of dimension and removes. An `AddActorPacket` built anywhere else skips all of
+// that, so build it in one of those two modules, and add a kind to `CLIENT_ONLY_KINDS` for a new
+// sort of client-only actor.
+`new AddActorPacket($...)` as $token where {
+    register_diagnostic(
+        span = $token,
+        message = "Show an entity the world holds through network/replica/firstSight.ts, and an actor no world holds through editions/bedrock/presenter/clientOnlyActors.ts, which gives it an id no entity shares, keeps it beside the player and shows it again after a change of dimension."
+    )
+}

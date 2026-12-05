@@ -137,6 +137,17 @@
         },
         {
             "includes": [
+                "packages/prismarine/src/**",
+                "!packages/prismarine/src/network/replica/firstSight.ts",
+                "!packages/prismarine/src/editions/bedrock/presenter/clientOnlyActors.ts",
+                "!**/*.test.*",
+                "!**/*.test-utils.*",
+                "!**/*.test.helper.*"
+            ],
+            "plugins": ["./.biome/no-raw-add-actor.grit"]
+        },
+        {
+            "includes": [
                 "scripts/**",
                 "packages/*/scripts/**",
                 "packages/mapping/utils/generate/**",

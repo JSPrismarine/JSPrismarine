@@ -18,6 +18,10 @@ _Avoid_: entity map
 One player's connection to the server, kept separate from that player's entity.
 _Avoid_: client
 
+**Client-only actor**:
+An actor one Bedrock client is shown that no world holds, such as the actor a script's boss bar is bound to. Its presenter adds it, keeps it beside the player and removes it; the server never spawns it.
+_Avoid_: fake entity, dummy entity, stand-in, phantom actor
+
 ### History and actions
 
 **Change log**:
