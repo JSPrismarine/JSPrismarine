@@ -61,7 +61,8 @@ something else, the only place to record it is another comment.
 1. **Exchange scenarios.** A scenario is one behavior: what the client does, step by step, and
    which of the server's packets in reply the scenario is about, with the fields to compare and the
    ones to ignore, such as runtime ids and ticks. Scenarios are written once and run against every
-   protocol.
+   protocol. A scenario about what other players see joins a second player, a watcher, and names
+   the watcher's packets the same way; the capture records them beside the player's.
 2. **Captured per protocol.** A dump pass, `dump:bedrock --pass exchanges --protocol <n>`, boots
    that protocol's pinned BDS, drives `@jsprismarine/client` at that protocol through each
    scenario, and writes `src/jsp/v<n>/exchanges/<scenario>.json`: the server's packets in order,

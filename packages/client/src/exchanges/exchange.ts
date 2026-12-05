@@ -18,6 +18,16 @@ import type Client from '../Client';
 import type ClientWorld from '../ClientWorld';
 import type { DecodedPacket } from '../net/ClientPacketRegistry';
 
+/** A second player, joined for a scenario about what a player watching another is sent. */
+export interface ExchangeWatcher {
+    /** The watcher's client, joined and spawned. */
+    readonly client: Client;
+    /** What the watcher's client knows from the packets it was sent. */
+    readonly world: ClientWorld;
+    /** The name the watcher joined with, which a command names it by. */
+    readonly name: string;
+}
+
 /** What a scenario's steps can do. A capture and a replay each implement it for their server. */
 export interface ExchangeDriver {
     /** The client, joined and spawned. */
@@ -42,6 +52,27 @@ export interface ExchangeDriver {
     until(condition: () => boolean, what: string): Promise<void>;
     /** Starts recording the packets the scenario is about. Each scenario calls it once. */
     record(): void;
+    /** The second player, joined for a scenario with a {@link ExchangeScenario.watcher}, and undefined otherwise. */
+    readonly watcher?: ExchangeWatcher;
+}
+
+/**
+ * A server's side of an exchange, which {@link runExchange} drives a scenario through. Its `wait`
+ * reports the watcher's input each tick too, while one is joined.
+ */
+export interface ExchangeHost extends Omit<ExchangeDriver, 'record' | 'watcher'> {
+    /** Joins a second player and waits until it has spawned. */
+    joinWatcher(): Promise<ExchangeWatcher>;
+    /** Takes the watcher out of the world again. */
+    leaveWatcher(): Promise<void>;
+}
+
+/** What a scenario's watcher records: the packets it is about, as {@link ExchangeScenario.subjects} names them for the player. */
+export interface ExchangeWatching {
+    /** The packets the watcher is sent that the scenario is about, with the fields compared. */
+    readonly subjects: Readonly<Record<string, readonly string[]>>;
+    /** Which of the watcher's subject packets to keep; every one without it. */
+    keeps?(packet: ExchangedPacket, payload: unknown): boolean;
 }
 
 /** One exchange the client drives a server through. */
@@ -67,6 +98,12 @@ export interface ExchangeScenario {
      * scenario without it keeps every subject packet.
      */
     keeps?(packet: ExchangedPacket, payload: unknown): boolean;
+    /**
+     * A second player, for a scenario about what a player watching another is sent. The driver
+     * joins it before the steps, which find it as `driver.watcher`, and takes it out after the
+     * settle ticks, so the scenarios after it run with the one player again.
+     */
+    readonly watcher?: ExchangeWatching;
 }
 
 /** One packet a server sent, as an exchange compares it. */
@@ -82,6 +119,14 @@ export interface ExchangeCapture {
     /** The server build that sent it, such as `1.26.60.6`. */
     readonly server: string;
     readonly packets: readonly ExchangedPacket[];
+    /** What the watcher was sent, for a scenario with one; a capture without a watcher has none. */
+    readonly watched?: readonly ExchangedPacket[];
+}
+
+/** What one run of a scenario recorded: the player's packets, and the watcher's for a scenario with one. */
+export interface ExchangeRecording {
+    readonly packets: ExchangedPacket[];
+    readonly watched?: ExchangedPacket[];
 }
 
 /** A value as a capture file holds it: JSON, with a bigint as its digits and an `n`. */
@@ -152,10 +197,13 @@ const headerField = (packet: NetworkPacket, field: string): number | undefined =
 
 /**
  * The packet as a scenario compares it, or undefined for one the scenario is not about.
- * @param scenario - The scenario.
+ * @param scenario - The scenario, or its watcher's part of it.
  * @param packet - A packet the server sent.
  */
-export const exchangedPacketOf = (scenario: ExchangeScenario, packet: NetworkPacket): ExchangedPacket | undefined => {
+export const exchangedPacketOf = (
+    scenario: Pick<ExchangeScenario, 'subjects'>,
+    packet: NetworkPacket
+): ExchangedPacket | undefined => {
     const name = packet.getName();
     const fields = scenario.subjects[name];
     if (fields === undefined) return undefined;
@@ -173,50 +221,104 @@ export const exchangedPacketOf = (scenario: ExchangeScenario, packet: NetworkPac
     };
 };
 
-/**
- * Runs a scenario and returns the packets it is about, from the step it records on to the end of
- * its settle ticks.
- * @param scenario - The scenario.
- * @param driver - The server's side of the steps; its `record` is replaced by one that starts this recording.
- */
-export const runExchange = async (scenario: ExchangeScenario, driver: ExchangeDriver): Promise<ExchangedPacket[]> => {
+/** Throws when `client` cannot decode one of the packets `subjects` names. */
+const checkDecoded = (scenario: string, client: Client, subjects: Readonly<Record<string, unknown>>): void => {
     // A packet the client cannot decode never reaches a listener, so it would be missing from the
     // capture and the replay alike and the two would agree that it was never sent.
-    const undecoded = Object.keys(scenario.subjects).filter((name) => !driver.client.getRegistry().decodesNamed(name));
+    const undecoded = Object.keys(subjects).filter((name) => !client.getRegistry().decodesNamed(name));
     if (undecoded.length > 0) {
-        throw new ClientErrors.ExchangeSubjectNotDecoded({ scenario: scenario.id, packets: undecoded.join(', ') });
+        throw new ClientErrors.ExchangeSubjectNotDecoded({ scenario, packets: undecoded.join(', ') });
     }
-    const recorded: ExchangedPacket[] = [];
-    let recording = false;
+};
+
+/**
+ * Records into `recorded` the packets `client` is sent that `watching` is about, while `recording`
+ * says so, and returns the listener's removal.
+ */
+const recordInto = (
+    client: Client,
+    watching: Pick<ExchangeScenario, 'subjects' | 'keeps'>,
+    recording: () => boolean,
+    recorded: ExchangedPacket[]
+): (() => void) => {
     const listener = ({ packet }: DecodedPacket): void => {
-        if (!recording) return;
-        const exchanged = exchangedPacketOf(scenario, packet);
-        if (exchanged !== undefined && (scenario.keeps?.(exchanged, payloadOf(packet)) ?? true))
+        if (!recording()) return;
+        const exchanged = exchangedPacketOf(watching, packet);
+        if (exchanged !== undefined && (watching.keeps?.(exchanged, payloadOf(packet)) ?? true))
             recorded.push(exchanged);
     };
-    driver.client.on('packet', listener);
+    client.on('packet', listener);
     // A split screen player's packets, which its own listeners read rather than the client's.
-    driver.client.getSession().on('subClientPacket', listener);
+    client.getSession().on('subClientPacket', listener);
+    return () => {
+        client.off('packet', listener);
+        client.getSession().off('subClientPacket', listener);
+    };
+};
+
+/**
+ * Runs a scenario and returns the packets it is about, from the step it records on to the end of
+ * its settle ticks: the player's, and the watcher's for a scenario with one.
+ * @param scenario - The scenario.
+ * @param host - The server's side of the steps.
+ */
+export const runExchange = async (scenario: ExchangeScenario, host: ExchangeHost): Promise<ExchangeRecording> => {
+    checkDecoded(scenario.id, host.client, scenario.subjects);
+    const packets: ExchangedPacket[] = [];
+    let recording = false;
+    const stops = [recordInto(host.client, scenario, () => recording, packets)];
+    let watcher: ExchangeWatcher | undefined;
+    let watched: ExchangedPacket[] | undefined;
     try {
-        // Each operation forwarded, so a driver whose methods live on a prototype keeps them.
+        if (scenario.watcher !== undefined) {
+            watcher = await host.joinWatcher();
+            checkDecoded(scenario.id, watcher.client, scenario.watcher.subjects);
+            watched = [];
+            stops.push(recordInto(watcher.client, scenario.watcher, () => recording, watched));
+        }
+        // Each operation forwarded, so a host whose methods live on a prototype keeps them.
         await scenario.run({
-            client: driver.client,
-            world: driver.world,
-            name: driver.name,
-            command: (line) => driver.command(line),
-            wait: (ticks) => driver.wait(ticks),
-            hold: (inputs) => driver.hold(inputs),
-            until: (condition, what) => driver.until(condition, what),
+            client: host.client,
+            world: host.world,
+            name: host.name,
+            command: (line) => host.command(line),
+            wait: (ticks) => host.wait(ticks),
+            hold: (inputs) => host.hold(inputs),
+            until: (condition, what) => host.until(condition, what),
             record: () => {
                 recording = true;
-            }
+            },
+            ...(watcher === undefined ? {} : { watcher })
         });
-        await driver.wait(scenario.settleTicks);
+        await host.wait(scenario.settleTicks);
     } finally {
-        driver.client.off('packet', listener);
-        driver.client.getSession().off('subClientPacket', listener);
+        for (const stop of stops) stop();
+        if (watcher !== undefined) await host.leaveWatcher();
     }
-    return recorded;
+    return watched === undefined ? { packets } : { packets, watched };
+};
+
+/**
+ * Every way a replay of a scenario differs from its capture: the player's packets, then the
+ * watcher's, each line of the watcher's starting `the watcher:`.
+ * @param scenario - The scenario both ran.
+ * @param capture - What the pinned server sent.
+ * @param replay - What JSPrismarine sent.
+ */
+export const recordingDifferences = (
+    scenario: ExchangeScenario,
+    capture: ExchangeCapture,
+    replay: ExchangeRecording
+): string[] => {
+    const differences = exchangeDifferences(capture.packets, replay.packets);
+    if (scenario.watcher === undefined) return differences;
+    if (capture.watched === undefined) {
+        return [...differences, 'the capture has no watcher; run dump:bedrock --pass exchanges'];
+    }
+    return [
+        ...differences,
+        ...exchangeDifferences(capture.watched, replay.watched ?? []).map((line) => `the watcher: ${line}`)
+    ];
 };
 
 /**

@@ -20,7 +20,7 @@ import { parseArgs } from 'node:util';
 
 import Client from '../src/Client.ts';
 import ClientWorld from '../src/ClientWorld.ts';
-import type { ExchangeCapture, ExchangeDriver } from '../src/exchanges/exchange.ts';
+import type { ExchangeCapture, ExchangeHost } from '../src/exchanges/exchange.ts';
 import { runExchange } from '../src/exchanges/exchange.ts';
 import { EXCHANGE_SCENARIOS, EXCHANGE_SETUP } from '../src/exchanges/scenarios.ts';
 import { waitForSignaling } from '../src/exchanges/waitForSignaling.ts';
@@ -81,45 +81,78 @@ const command = (() => {
         });
 })();
 
-const client = new Client({
-    host: values.host,
-    port: Number(values.port),
-    displayName: NAME,
-    loginTimeoutMs: 120_000,
-    network: values.network === 'nethernet' ? 'nethernet' : 'raknet',
-    protocolVersion
-});
-const world = new ClientWorld(client);
+/** The name the capture's second player joins under, for a scenario with a watcher. */
+const WATCHER_NAME = 'ExchangeWatcher';
 
-let inputTick = 0n;
-let teleportsHandled = 0;
+/** One client joined to the server, and the input it reports each tick. */
+interface Joined {
+    readonly client: Client;
+    readonly world: ClientWorld;
+    readonly name: string;
+    /** One `PlayerAuthInput` from where the client stands, saying it handled any teleport since the last. */
+    input(held: readonly PlayerAuthInputData[]): Promise<void>;
+}
+
+/** A client that joins as `name`, not yet connected. */
+const joined = (name: string): Joined => {
+    const client = new Client({
+        host: values.host,
+        port: Number(values.port),
+        displayName: name,
+        loginTimeoutMs: 120_000,
+        network: values.network === 'nethernet' ? 'nethernet' : 'raknet',
+        protocolVersion
+    });
+    const world = new ClientWorld(client);
+    let inputTick = 0n;
+    let teleportsHandled = 0;
+    return {
+        client,
+        world,
+        name,
+        input: async (held) => {
+            const at = world.getPosition();
+            if (at === undefined) return;
+            const handledTeleport = world.getTeleportCount() > teleportsHandled;
+            teleportsHandled = world.getTeleportCount();
+            inputTick += 1n;
+            await client
+                .getSession()
+                .send(
+                    playerAuthInput(
+                        { position: at, pitch: 0, yaw: 0, headYaw: 0 },
+                        { tick: inputTick, handledTeleport, held }
+                    )
+                );
+        }
+    };
+};
+
+const player = joined(NAME);
+const { client, world } = player;
+/** The second player, while a scenario with a watcher has one joined. */
+let watcher: Joined | undefined;
 /** The inputs the player holds down, which every input carries until a scenario lets go. */
 let held: readonly PlayerAuthInputData[] = [];
-
-/** One `PlayerAuthInput` from where the client stands, saying it handled any teleport since the last. */
-const input = async (): Promise<void> => {
-    const at = world.getPosition();
-    if (at === undefined) return;
-    const handledTeleport = world.getTeleportCount() > teleportsHandled;
-    teleportsHandled = world.getTeleportCount();
-    inputTick += 1n;
-    await client
-        .getSession()
-        .send(
-            playerAuthInput({ position: at, pitch: 0, yaw: 0, headYaw: 0 }, { tick: inputTick, handledTeleport, held })
-        );
-};
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const wait = async (ticks: number): Promise<void> => {
     for (let tick = 0; tick < ticks; tick++) {
-        await input();
+        await player.input(held);
+        await watcher?.input([]);
         await sleep(TICK_MS);
     }
 };
 
-const driver: ExchangeDriver = {
+const until = async (condition: () => boolean, what: string): Promise<void> => {
+    for (let tick = 0; !condition(); tick++) {
+        if (tick > UNTIL_TICKS) throw new ClientErrors.ExchangeNeverHappened({ what, ticks: String(UNTIL_TICKS) });
+        await wait(1);
+    }
+};
+
+const driver: ExchangeHost = {
     client,
     world,
     name: NAME,
@@ -128,13 +161,21 @@ const driver: ExchangeDriver = {
     hold: (inputs) => {
         held = inputs;
     },
-    until: async (condition, what) => {
-        for (let tick = 0; !condition(); tick++) {
-            if (tick > UNTIL_TICKS) throw new ClientErrors.ExchangeNeverHappened({ what, ticks: String(UNTIL_TICKS) });
-            await wait(1);
-        }
+    until,
+    joinWatcher: async () => {
+        const joining = joined(WATCHER_NAME);
+        await joining.client.connect();
+        watcher = joining;
+        await until(() => joining.world.getPosition() !== undefined, 'the watcher was never placed');
+        // Settled into the world, as the player was before the first scenario.
+        await wait(40);
+        return joining;
     },
-    record: () => {}
+    leaveWatcher: async () => {
+        watcher?.client.disconnect('the scenario is over');
+        watcher = undefined;
+        await wait(20);
+    }
 };
 
 const only = new Set(values.only.split(',').filter((name) => name !== ''));
@@ -171,10 +212,17 @@ await mkdir(out, { recursive: true });
 for (const scenario of EXCHANGE_SCENARIOS) {
     if (only.size > 0 && !only.has(scenario.id)) continue;
     console.log(`  exchange ${scenario.id}`);
-    const packets = await runExchange(scenario, driver);
-    const capture: ExchangeCapture = { scenario: scenario.id, protocolVersion, server: serverVersion, packets };
+    const { packets, watched } = await runExchange(scenario, driver);
+    const capture: ExchangeCapture = {
+        scenario: scenario.id,
+        protocolVersion,
+        server: serverVersion,
+        packets,
+        ...(watched === undefined ? {} : { watched })
+    };
     await writeFile(path.join(out, `${scenario.id}.json`), `${JSON.stringify(capture, null, 4)}\n`);
-    console.log(`  exchange ${scenario.id}: ${packets.length} packets`);
+    const watcherPackets = watched === undefined ? '' : `, ${watched.length} to the watcher`;
+    console.log(`  exchange ${scenario.id}: ${packets.length} packets${watcherPackets}`);
 }
 
 client.disconnect('capture finished');
