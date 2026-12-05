@@ -13,6 +13,8 @@ export interface ViewParts {
     readonly serverTimedBreaking?: boolean;
     /** The runtime ids the sender has been shown, beside its own. */
     readonly tracked?: readonly bigint[];
+    /** The boss bar the sender has on screen bound to each actor, by bar id. */
+    readonly bossBars?: ReadonlyMap<bigint, number>;
 }
 
 /**
@@ -35,7 +37,8 @@ export const decodeView = (parts: ViewParts = {}) => {
         name: parts.name ?? 'tester',
         gamemode: parts.gamemode ?? Gametype.SURVIVAL,
         serverTimedBreaking: parts.serverTimedBreaking ?? false,
-        tracks: (id) => tracked.has(id)
+        tracks: (id) => tracked.has(id),
+        bossBarShownFor: (actor) => parts.bossBars?.get(actor)
     };
     return { view, logged };
 };

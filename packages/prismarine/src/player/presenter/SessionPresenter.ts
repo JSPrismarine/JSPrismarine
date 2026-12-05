@@ -602,14 +602,24 @@ export type BossBarChange = 'add' | 'remove' | 'progress' | 'name';
 export interface ShownBossBar {
     /** The bar, the same number for as long as it exists, which tells one bar from another. */
     readonly id: number;
-    /** The actor a Bedrock client binds the bar to. */
-    readonly actorUniqueId: bigint;
+    /**
+     * The actor a Bedrock client binds the bar to, or absent for a bar that belongs to no entity,
+     * which a Bedrock presenter binds to a client-only actor of its own.
+     */
+    readonly actorUniqueId?: bigint;
     /** The title above the bar. */
     readonly title: string;
     /** How full the bar is, 0 to 1. */
     readonly progress: number;
     readonly color: ShownBossBarColor;
     readonly style: ShownBossBarStyle;
+}
+
+/** Where the player's own feet are, as the server took them from its client or set them. */
+export interface ShownOwnPosition {
+    readonly x: number;
+    readonly y: number;
+    readonly z: number;
 }
 
 /**
@@ -1377,6 +1387,15 @@ export interface SessionPresenter {
      * @param bar - The bar as it is after the change; a `remove` still names everything it showed.
      */
     showBossBar(change: BossBarChange, bar: ShownBossBar): Promise<void>;
+
+    /**
+     * Tells the presenter where the player now is, after the client moved it or the server
+     * placed it. The client knows where its own player is, so a presenter sends nothing about
+     * the player; a Bedrock one keeps its client-only actors beside the player.
+     *
+     * @param position - The player's feet.
+     */
+    showOwnPosition(position: ShownOwnPosition): Promise<void>;
 
     /**
      * Shows the client a title, a subtitle or action bar text, sets how long titles show, or

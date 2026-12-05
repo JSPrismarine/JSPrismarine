@@ -32,6 +32,9 @@ import BossEventPacket, {
 } from '@jsprismarine/protocol/bedrock/packet/BossEventPacket';
 import ContainerClosePacket from '@jsprismarine/protocol/bedrock/packet/ContainerClosePacket';
 import MovePlayerPacket from '@jsprismarine/protocol/bedrock/packet/MovePlayerPacket';
+import AddActorPacket from '@jsprismarine/protocol/bedrock/packet/AddActorPacket';
+import MoveActorAbsolutePacket from '@jsprismarine/protocol/bedrock/packet/MoveActorAbsolutePacket';
+import RemoveActorPacket from '@jsprismarine/protocol/bedrock/packet/RemoveActorPacket';
 import PlayerListPacket from '@jsprismarine/protocol/bedrock/packet/PlayerListPacket';
 import { PlayerListAction } from '@jsprismarine/protocol/bedrock/wire/structures/PlayerListEntry';
 import Skin from '@jsprismarine/protocol/bedrock/wire/structures/skin/Skin';
@@ -379,6 +382,115 @@ describe('BedrockPresenter', () => {
                 overlay: BossBarOverlay.Notched10
             });
         }
+    });
+
+    describe('a boss bar that belongs to no entity', () => {
+        const bar = (id: number, title: string) =>
+            ({ id, title, progress: 0.5, color: 'green', style: 'progress' }) as const;
+
+        it('binds each bar to a client-only actor of its own, added before the bar', async () => {
+            const { sent, presenter: bedrock } = presenter();
+
+            await bedrock.showBossBar('add', bar(1, 'TPS'));
+            await bedrock.showBossBar('add', bar(2, 'Compass'));
+
+            const [firstActor, firstBar, secondActor, secondBar] = sent;
+            if (!(firstActor instanceof AddActorPacket) || !(secondActor instanceof AddActorPacket)) {
+                throw new Error('expected an AddActor before each bar');
+            }
+            expect(firstBar).toMatchObject({
+                eventType: BossEventUpdateType.Add,
+                targetActorId: firstActor.runtimeEntityId,
+                name: 'TPS'
+            });
+            expect(secondBar).toMatchObject({
+                eventType: BossEventUpdateType.Add,
+                targetActorId: secondActor.runtimeEntityId,
+                name: 'Compass'
+            });
+            expect(firstActor.runtimeEntityId).not.toBe(secondActor.runtimeEntityId);
+            expect(bedrock.bossBarShownFor(firstActor.runtimeEntityId)).toBe(1);
+            expect(bedrock.bossBarShownFor(secondActor.runtimeEntityId)).toBe(2);
+        });
+
+        it('updates the bar on its actor, and removes the actor with the bar', async () => {
+            const { sent, presenter: bedrock } = presenter();
+            await bedrock.showBossBar('add', bar(1, 'TPS'));
+            const [actor] = sent;
+            if (!(actor instanceof AddActorPacket)) throw new Error('expected AddActor');
+            sent.length = 0;
+
+            await bedrock.showBossBar('progress', { ...bar(1, 'TPS'), progress: 0.25 });
+            await bedrock.showBossBar('remove', bar(1, 'TPS'));
+            await bedrock.showBossBar('progress', bar(1, 'TPS'));
+
+            const [update, remove, removeActor, ...rest] = sent;
+            expect(update).toMatchObject({
+                eventType: BossEventUpdateType.UpdatePercent,
+                targetActorId: actor.runtimeEntityId,
+                healthPercent: 0.25
+            });
+            expect(remove).toMatchObject({
+                eventType: BossEventUpdateType.Remove,
+                targetActorId: actor.runtimeEntityId
+            });
+            expect(removeActor).toBeInstanceOf(RemoveActorPacket);
+            expect(removeActor).toMatchObject({ uniqueEntityId: actor.runtimeEntityId });
+            expect(rest, 'a bar the client no longer has was updated').toEqual([]);
+            expect(bedrock.bossBarShownFor(actor.runtimeEntityId)).toBeUndefined();
+        });
+
+        it('shows each bar again with its actor after a change of dimension, as it last was', async () => {
+            const sent: NetworkPacket[] = [];
+            const bedrock = new BedrockPresenter(
+                { sendDataPacket: async (packet) => void sent.push(packet) },
+                undefined,
+                {
+                    runtimeId: 7n,
+                    lastInputTick: () => 0n,
+                    loadingScreens: { begin: () => 1 }
+                }
+            );
+            await bedrock.showBossBar('add', bar(1, 'TPS'));
+            await bedrock.showBossBar('name', bar(1, 'TPS: 19'));
+            const [actor] = sent;
+            if (!(actor instanceof AddActorPacket)) throw new Error('expected AddActor');
+            sent.length = 0;
+
+            await bedrock.showWorldChange({
+                gamemode: Gametype.SURVIVAL,
+                dimension: { id: 'minecraft:the_nether', seaLevel: 32, bedrockId: 1 },
+                from: { id: 'minecraft:overworld', seaLevel: 63, bedrockId: 0 },
+                feet: { x: 1, y: 70, z: 2 },
+                eyes: { x: 1, y: 71.62, z: 2 },
+                keepData: true,
+                replacesWorld: false
+            }).sent;
+
+            const again = sent.findIndex((packet) => packet instanceof AddActorPacket);
+            expect(sent[again]).toMatchObject({
+                runtimeEntityId: actor.runtimeEntityId,
+                position: { x: 1, y: 70, z: 2 }
+            });
+            expect(sent[again + 1]).toMatchObject({
+                eventType: BossEventUpdateType.Add,
+                targetActorId: actor.runtimeEntityId,
+                name: 'TPS: 19'
+            });
+        });
+
+        it('keeps the actors beside the player as it moves', async () => {
+            const { sent, presenter: bedrock } = presenter();
+            await bedrock.showOwnPosition({ x: 0, y: 64, z: 0 });
+            await bedrock.showBossBar('add', bar(1, 'TPS'));
+            sent.length = 0;
+
+            await bedrock.showOwnPosition({ x: 100, y: 64, z: 0 });
+
+            expect(sent).toHaveLength(1);
+            expect(sent[0]).toBeInstanceOf(MoveActorAbsolutePacket);
+            expect(sent[0]).toMatchObject({ position: { x: 100, y: 64, z: 0 } });
+        });
     });
 
     it('sends a title as SetTitle, picking the text object type for a rawtext title', async () => {

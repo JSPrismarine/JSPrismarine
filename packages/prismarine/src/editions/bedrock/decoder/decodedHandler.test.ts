@@ -20,7 +20,7 @@ const registryWith = (handled: string[], ...kinds: Array<'openInventory' | 'quer
             registry.register(kind, {
                 handle: async (intent) => {
                     await Promise.resolve();
-                    handled.push(`${intent.kind} ${intent.actor}`);
+                    handled.push(`${intent.kind} ${intent.bar}`);
                 }
             });
         } else {
@@ -41,7 +41,7 @@ describe('decodedHandler', () => {
         const decoder: PacketDecoder<string, 'openInventory' | 'queryBossBar'> = {
             phases: ['play'],
             intents: ['queryBossBar', 'openInventory'],
-            decode: () => [{ kind: 'openInventory' }, { kind: 'queryBossBar', actor: 42n }]
+            decode: () => [{ kind: 'openInventory' }, { kind: 'queryBossBar', bar: 42 }]
         };
         const handler = decodedHandler('TestPacket', decoder, registryWith(handled, 'openInventory', 'queryBossBar'));
         expect(handler.lane).toBe('input');
@@ -61,7 +61,7 @@ describe('decodedHandler', () => {
         const decoder: PacketDecoder<string, 'queryBossBar'> = {
             phases: ['play'],
             intents: ['queryBossBar'],
-            decode: () => [{ kind: 'queryBossBar', actor: 1n }]
+            decode: () => [{ kind: 'queryBossBar', bar: 1 }]
         };
         const handler = decodedHandler('TestPacket', decoder, registryWith(handled, 'queryBossBar'));
         expect(handler.lane).toBe('read');

@@ -18,11 +18,12 @@ let nextBarId = 1;
 /** What a new boss bar shows before anything updates it. The bar starts full. */
 export interface BossBarOptions {
     /**
-     * The actor the bar belongs to. The client binds the bar to this actor, so it must be one
-     * the client tracks. Swap it later through `setActorUniqueId` when the bar has to follow a
-     * re-spawned boss or a stand-in actor.
+     * The actor the bar belongs to. A Bedrock client binds the bar to this actor, so it must be
+     * one the client tracks. Swap it later through `setActorUniqueId` when the bar has to follow
+     * a re-spawned boss. Leave it out for a bar that belongs to no entity, such as a script's:
+     * the Bedrock presenter then binds the bar to a client-only actor of its own.
      */
-    readonly actorUniqueId: bigint;
+    readonly actorUniqueId?: bigint;
     /** The title shown above the bar. */
     readonly name: string;
     /** The bar's color. Defaults to pink, the wire default. */
@@ -40,9 +41,12 @@ export interface BossBarOptions {
  * player who disconnects is dropped from the bar on the next send or `players()` call.
  */
 export class BossBar {
-    /** The bar's number, which a Java client's UUID for it is made from. */
-    private readonly id = nextBarId++;
-    private actorUniqueId: bigint;
+    /**
+     * The bar's number, which tells it from every other bar: a Java client's UUID for it is made
+     * from it, and a client's query names it.
+     */
+    public readonly id = nextBarId++;
+    private actorUniqueId: bigint | undefined;
     private name: string;
     private percent = 1;
     private color: BossBarColor;
@@ -108,12 +112,13 @@ export class BossBar {
     }
 
     /**
-     * Moves the bar onto another actor, for a bar that outlives the actor it was created with:
-     * a boss that re-spawns under a new unique id, or a stand-in actor when the real one left
-     * the client's tracking range. The client keys the bar by actor, so every subscribed
-     * player gets a Remove for the old actor and an Add for the new one.
+     * Moves the bar onto another actor, for a bar that outlives the actor it was created with,
+     * such as a boss that re-spawns under a new unique id. The client keys the bar by actor, so
+     * every subscribed player gets a Remove for the old actor and an Add for the new one.
+     * `undefined` lets the Bedrock presenter bind the bar to a client-only actor
+     * (`editions/bedrock/presenter/clientOnlyActors.ts`).
      */
-    public setActorUniqueId(actorUniqueId: bigint): Promise<void> {
+    public setActorUniqueId(actorUniqueId: bigint | undefined): Promise<void> {
         if (actorUniqueId === this.actorUniqueId) return Promise.resolve();
 
         const removed = this.broadcast('remove');
@@ -128,12 +133,14 @@ export class BossBar {
     }
 
     /**
-     * Answers a serverbound `Query` by resending the Add for the queried actor's bar to the
-     * asking player. A query for an actor no bar of theirs is bound to goes unanswered.
+     * Answers a client's question about a bar by resending its Add to the asking player. A query
+     * about a bar the player is not subscribed to goes unanswered.
+     * @param session - The asking player's session.
+     * @param barId - The bar, by the {@link ShownBossBar.id} its presenter was handed.
      */
-    public static async answerQuery(session: PlayerSession, actorUniqueId: bigint): Promise<void> {
+    public static async answerQuery(session: PlayerSession, barId: number): Promise<void> {
         for (const bar of barsByPlayer.get(session.runtimeId) ?? []) {
-            if (bar.actorUniqueId === actorUniqueId) await bar.sendTo(session, 'add');
+            if (bar.id === barId) await bar.sendTo(session, 'add');
         }
     }
 

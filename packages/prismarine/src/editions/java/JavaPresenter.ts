@@ -2591,6 +2591,9 @@ export class JavaPresenter implements SessionPresenter {
      */
     private readonly withFallbacks = (text: JavaText): JavaText => withAddonFallbacks(text, this.addonTextOf);
 
+    /** Sends nothing: a Java client knows where its player is, and this shows nothing beside it. */
+    public async showOwnPosition(): Promise<void> {}
+
     /** Sends `Boss Event`; see {@link javaBossEventOf}. */
     public async showBossBar(change: BossBarChange, bar: ShownBossBar): Promise<void> {
         this.send(BossEvent, javaBossEventOf(change, bar, this.withFallbacks));

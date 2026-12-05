@@ -93,8 +93,11 @@ export interface IntentPayloads {
         readonly data: number;
         readonly swingSource: string | null;
     };
-    /** The player asked about a boss bar it has on screen, naming the bar's actor by unique id. */
-    readonly queryBossBar: { readonly actor: bigint };
+    /**
+     * The player asked about a boss bar it has on screen. A Bedrock client names the bar's actor,
+     * which its decoder turns into the bar's id (`ShownBossBar.id`).
+     */
+    readonly queryBossBar: { readonly bar: number };
     /** The player started eating. `item` is the item's network id, as the Bedrock client reports it. */
     readonly eat: { readonly item: number };
     /**

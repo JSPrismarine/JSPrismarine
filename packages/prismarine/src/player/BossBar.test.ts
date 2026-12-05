@@ -145,8 +145,8 @@ describe('BossBar', () => {
         sent.length = 0;
 
         session.disable();
-        await BossBar.answerQuery(session, 42n);
-        await BossBar.answerQuery(session, 7n);
+        await BossBar.answerQuery(session, dragon.id);
+        await BossBar.answerQuery(session, wither.id);
 
         expect(dragon.players()).toEqual([]);
         expect(wither.players()).toEqual([]);
@@ -160,8 +160,8 @@ describe('BossBar', () => {
         await bar.addPlayer(watching.session);
         watching.sent.length = 0;
 
-        await BossBar.answerQuery(other.session, 42n);
-        await BossBar.answerQuery(watching.session, 42n);
+        await BossBar.answerQuery(other.session, bar.id);
+        await BossBar.answerQuery(watching.session, bar.id);
 
         expect(bossEvents(other.sent)).toHaveLength(0);
         expect(bossEvents(watching.sent).map((event) => event.eventType)).toEqual([BossEventUpdateType.Add]);
@@ -174,7 +174,7 @@ describe('BossBar', () => {
         await bar.removePlayer(session);
         sent.length = 0;
 
-        await BossBar.answerQuery(session, 42n);
+        await BossBar.answerQuery(session, bar.id);
 
         expect(bossEvents(sent)).toHaveLength(0);
     });
