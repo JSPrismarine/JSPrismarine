@@ -56,9 +56,19 @@ const errorText = (error: unknown, home: string): string => {
     return home.length > 1 ? text.replaceAll(home, '~') : text;
 };
 
-/** The client's version as the report names it, such as `1.21.130 (protocol 898)`. */
-const clientVersion = ({ minecraftVersions, protocolVersion }: JoinFailure): string =>
+/** The client's version as a report names it, such as `1.21.130 (protocol 898)`. */
+export const clientVersion = ({
+    minecraftVersions,
+    protocolVersion
+}: Pick<JoinFailure, 'minecraftVersions' | 'protocolVersion'>): string =>
     `${minecraftVersions.join(', ') || 'unknown'} (protocol ${protocolVersion})`;
+
+/** The lines of a report's Server section. */
+export const serverLines = (environment: ServerEnvironment): string[] => [
+    `- JSPrismarine: ${environment.version} (${environment.build})`,
+    `- OS: ${environment.os}`,
+    `- Runtime: ${environment.runtime}`
+];
 
 /**
  * The issue a failed join files.
@@ -78,11 +88,7 @@ export const joinFailureReport = (
         ...(failure.platform === undefined ? [] : [`- Platform: ${failure.platform}`]),
         `- Join phase: ${failure.phase}`
     ];
-    const server = [
-        `- JSPrismarine: ${environment.version} (${environment.build})`,
-        `- OS: ${environment.os}`,
-        `- Runtime: ${environment.runtime}`
-    ];
+    const server = serverLines(environment);
     const sections: IssueSection[] = [
         { heading: 'What happened', text: failure.cause },
         { heading: 'Client', text: client.join('\n') },

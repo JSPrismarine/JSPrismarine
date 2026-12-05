@@ -64,6 +64,7 @@ export default class DisconnectHandler implements ConnectionLaneHandler<Disconne
         if (SERVER_FAULTS.has(disconnect.reason))
             session.getConnection().reportJoinFailure(log, `The client left with reason ${reason}${message}.`);
 
+        session.getConnection().clientLeft();
         session.getConnection().forceDisconnect();
     }
 }

@@ -218,6 +218,10 @@ const makeDispatcher = (options?: {
     const built: ClientConnection[] = [];
     /** The causes of the failed joins the connections reported. */
     const reports: string[] = [];
+    /** The transport reasons of the lost connections the connections were asked to explain. */
+    const losses: string[] = [];
+    /** How many frames each connection was told it heard, by connection ID. */
+    const heard = new Map<ConnectionId, number>();
     const outboundRecorderSetup: {
         recorder: OutboundPacketRecorder;
         connectionId: number;
@@ -247,6 +251,8 @@ const makeDispatcher = (options?: {
                     return session !== undefined && session.getWorld().viewerOf(session.runtimeId) === session;
                 },
                 reportJoinFailure: (_log, cause) => reports.push(cause) > 0,
+                reportConnectionLoss: (_log, reason) => losses.push(reason) > 0,
+                heard: () => void heard.set(transportConnection.id, (heard.get(transportConnection.id) ?? 0) + 1),
                 closePlayerSession: async () => options?.onClosePlayerSession?.(),
                 setOutboundPacketRecorder: (recorder, connectionId, getTick) =>
                     void outboundRecorderSetup.push({ recorder, connectionId, getTick })
@@ -256,7 +262,19 @@ const makeDispatcher = (options?: {
         }
     });
 
-    return { transport, sessionManager, lines, server, built, dispatcher, outboundRecorderSetup, logFilter, reports };
+    return {
+        transport,
+        sessionManager,
+        lines,
+        server,
+        built,
+        dispatcher,
+        outboundRecorderSetup,
+        logFilter,
+        reports,
+        losses,
+        heard
+    };
 };
 
 describe('network', () => {
@@ -334,6 +352,20 @@ describe('network', () => {
                 true
             );
             expect(lines.some(({ message: m }) => m.includes("isn't implemented"))).toBe(false);
+        });
+
+        it('tells a connection about each frame it sends, even one that fails to decode', async () => {
+            const { transport, built, heard } = makeDispatcher();
+            await transport.emitConnect(fakeConnection(1).connection);
+            built[0]!.disconnect = async () => {};
+            built[0]!.decryptFrame = () => {
+                throw new Error('Checksum mismatch on batch 0');
+            };
+
+            await transport.emitFrame(frameOf(message('one')), 1);
+            await transport.emitFrame(frameOf(message('two')), 1);
+
+            expect(heard.get(1)).toBe(2);
         });
 
         it('rejects a frame from a connection the registry no longer holds', async () => {
@@ -945,6 +977,33 @@ describe('network', () => {
                 'The client stopped answering during the join, which is how a client crash looks to the server.'
             ]);
             expect(left.reports).toEqual([]);
+        });
+
+        it("asks a spawned player's connection to explain its loss with the transport's reason, and not a joining one", async () => {
+            const withWorld = (spawned: boolean) => {
+                const session: PlayerSession = stub<PlayerSession>({
+                    identity: STEVE,
+                    runtimeId: 1n,
+                    getWorld: () => stub<World>({ viewerOf: () => (spawned ? session : undefined) })
+                });
+                return makeDispatcher({ session: { session, phase: 'play' } });
+            };
+            const playing = withWorld(true);
+            await playing.transport.emitConnect(fakeConnection(1).connection);
+            const joining = withWorld(false);
+            await joining.transport.emitConnect(fakeConnection(1).connection);
+
+            const closes = [
+                playing.transport.emitDisconnect(1, 'disconnected'),
+                joining.transport.emitDisconnect(1, 'disconnected')
+            ];
+            await new Promise<void>((resolve) => setImmediate(resolve));
+            playing.dispatcher.admitInputs();
+            joining.dispatcher.admitInputs();
+            await Promise.all(closes);
+
+            expect(playing.losses).toEqual(['disconnected']);
+            expect(joining.losses).toEqual([]);
         });
     });
 

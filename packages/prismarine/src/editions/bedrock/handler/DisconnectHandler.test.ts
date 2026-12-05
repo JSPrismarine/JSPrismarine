@@ -21,6 +21,7 @@ import DisconnectHandler from './DisconnectHandler';
 const harness = () => {
     const info = vi.fn();
     const forceDisconnect = vi.fn();
+    const clientLeft = vi.fn();
     /** The causes of the failed joins the connection reported. */
     const reported: string[] = [];
 
@@ -29,6 +30,7 @@ const harness = () => {
         getConnection: () =>
             stub<ClientConnection>({
                 forceDisconnect,
+                clientLeft,
                 reportJoinFailure: (_log, cause) => reported.push(cause) > 0,
                 getAddress: () => stub<InetAddress>({ toToken: () => '127.0.0.1:19133' })
             })
@@ -37,6 +39,7 @@ const harness = () => {
     return {
         info,
         forceDisconnect,
+        clientLeft,
         reported,
         context: sessionContext(session, { log: stub<Logger>({ info }) })
     };
@@ -96,10 +99,12 @@ describe('DisconnectHandler', () => {
     it('hangs up on RakNet after logging', () => {
         // The goodbye, not the teardown: the RakNet close that follows is what releases the
         // player, and it does so once, through the same path a timeout takes.
-        const { forceDisconnect, context } = harness();
+        const { forceDisconnect, clientLeft, context } = harness();
 
         new DisconnectHandler().handle(goodbye(DisconnectReason.UNRECOVERABLE_ERROR, 'Disconnected'), context);
 
         expect(forceDisconnect).toHaveBeenCalledOnce();
+        // Noted first, so the close that follows is not taken for a lost connection.
+        expect(clientLeft).toHaveBeenCalledBefore(forceDisconnect);
     });
 });
