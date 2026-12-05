@@ -377,6 +377,75 @@ export const ScriptHostErrors = defineErrors('script-host', {
      */
     TemplateCondition: { message: 'The condition {condition} {problem}', base: TypeError },
     /**
+     * A pack named a service with an id that is not `namespace:name`, each part lowercase letters,
+     * digits and underscores starting with a letter. The script sees a `TypeError`. Use an id such
+     * as `economy:bank`, its namespace the pack's own.
+     */
+    ServiceId: {
+        message:
+            '{id} is not a service id: use namespace:name, each part lowercase letters, digits and underscores starting with a letter',
+        base: TypeError
+    },
+    /**
+     * A pack provided a service whose version is not three whole numbers, `MAJOR.MINOR.PATCH`,
+     * such as `1.4.0`. Prerelease and build parts are not accepted. The script sees a `TypeError`.
+     */
+    ServiceVersion: { message: 'The service version {version} is not MAJOR.MINOR.PATCH', base: TypeError },
+    /**
+     * A pack passed a version range that does not parse: a version or a partial one such as `1.2`
+     * or `1.x`, `*`, a caret or tilde range such as `^1.2`, the comparisons `>=`, `>`, `<=`, `<` and
+     * `=`, comparators joined by spaces, and `||` between alternatives. The script sees a
+     * `TypeError`. Fix the range where the message says.
+     */
+    ServiceRange: { message: 'The version range {range} does not parse: {problem}', base: TypeError },
+    /**
+     * A pack provided a service without methods, or patched one without methods or data, so the
+     * registration would do nothing. The script sees a `TypeError`.
+     */
+    ServiceEmpty: { message: 'The service {what} for {id} has no {missing}', base: TypeError },
+    /**
+     * A pack provided or patched a service id it already provides or patches. The script sees an
+     * `Error`. Call `unregister` on the first registration, or change it instead of adding another.
+     */
+    ServiceTaken: 'The pack already {what} the service {id}',
+    /**
+     * A pack asked for a service that no pack provides now: none provided it, its provider
+     * unregistered it, or its pack's scripts stopped. The script sees an `Error`. Install the
+     * addon that provides it, or catch the error when the pack can run without it;
+     * `services.list` lists the services provided.
+     */
+    ServiceMissing: 'No pack provides the service {id}',
+    /**
+     * A pack asked for a service in a version range that the provided version does not match. The
+     * script sees an `Error`. Install a version of the providing addon the range matches, or widen
+     * the range when the pack works with the version found.
+     */
+    ServiceIncompatible: 'The service {id} is at version {version}, outside the range {range}',
+    /**
+     * A pack called a method a service does not have. The script sees an `Error`. `services.list`
+     * lists each service's methods.
+     */
+    ServiceNoMethod: 'The service {id} has no method {method}',
+    /**
+     * A service's method threw. `name` and `message` are the error the providing pack's code threw.
+     * The script that called sees an `Error`. Read the providing addon's documentation for the
+     * arguments the method takes.
+     */
+    ServiceMethodThrew: 'The method {method} of the service {id} threw {name}: {message}',
+    /**
+     * A callback that a pack passed in the arguments of a service call threw when the providing
+     * pack called it. `name` and `message` are the error the callback threw. The providing pack's
+     * code sees an `Error`, which it catches or lets reach the caller.
+     */
+    ServiceCallbackThrew: 'A callback of {pack} threw {name}: {message}',
+    /**
+     * A value that crosses between two packs through a service is not plain data: strings, finite
+     * numbers, booleans, `null`, arrays and plain objects, with functions only in a call's
+     * arguments. `where` is the path to the value. The script sees a `TypeError`. Pass the data a
+     * class instance, a `Map` or a `Date` holds as a plain object or array.
+     */
+    ServiceValue: { message: '{where} is not plain data: {problem}', base: TypeError },
+    /**
      * A script closed the forms of a player who has left. The script sees Bedrock Dedicated
      * Server's `Error`.
      */

@@ -1940,6 +1940,417 @@ class TemplateCondition extends JSPrismarineTypeError {
 }
 
 /**
+ * A pack named a service with an id that is not `namespace:name`, each part lowercase letters,
+ * digits and underscores starting with a letter. The script sees a `TypeError`. Use an id such
+ * as `economy:bank`, its namespace the pack's own.
+ */
+class ServiceId extends JSPrismarineTypeError {
+    public static get code(): 'SCRIPT_HOST_SERVICE_ID' {
+        return 'SCRIPT_HOST_SERVICE_ID';
+    }
+    public static get domain(): 'script-host' {
+        return 'script-host';
+    }
+    public static get template(): '{id} is not a service id: use namespace:name, each part lowercase letters, digits and underscores starting with a letter' {
+        return '{id} is not a service id: use namespace:name, each part lowercase letters, digits and underscores starting with a letter';
+    }
+    public static get docs(): 'https://jsprismarine.dev/errors/script-host#script-host-service-id' {
+        return 'https://jsprismarine.dev/errors/script-host#script-host-service-id';
+    }
+
+    public override readonly code = 'SCRIPT_HOST_SERVICE_ID';
+    public override readonly docs = 'https://jsprismarine.dev/errors/script-host#script-host-service-id';
+    readonly #params: { readonly id: unknown } & Readonly<Record<string, unknown>>;
+
+    public constructor(params: { readonly id: unknown }, options?: ErrorOptions) {
+        super(
+            `${String(params?.id)} is not a service id: use namespace:name, each part lowercase letters, digits and underscores starting with a letter`,
+            options
+        );
+        this.#params = params ?? { id: undefined };
+    }
+
+    /** The placeholder values the message was built from. */
+    public override get params() {
+        return this.#params;
+    }
+}
+
+/**
+ * A pack provided a service whose version is not three whole numbers, `MAJOR.MINOR.PATCH`,
+ * such as `1.4.0`. Prerelease and build parts are not accepted. The script sees a `TypeError`.
+ */
+class ServiceVersion extends JSPrismarineTypeError {
+    public static get code(): 'SCRIPT_HOST_SERVICE_VERSION' {
+        return 'SCRIPT_HOST_SERVICE_VERSION';
+    }
+    public static get domain(): 'script-host' {
+        return 'script-host';
+    }
+    public static get template(): 'The service version {version} is not MAJOR.MINOR.PATCH' {
+        return 'The service version {version} is not MAJOR.MINOR.PATCH';
+    }
+    public static get docs(): 'https://jsprismarine.dev/errors/script-host#script-host-service-version' {
+        return 'https://jsprismarine.dev/errors/script-host#script-host-service-version';
+    }
+
+    public override readonly code = 'SCRIPT_HOST_SERVICE_VERSION';
+    public override readonly docs = 'https://jsprismarine.dev/errors/script-host#script-host-service-version';
+    readonly #params: { readonly version: unknown } & Readonly<Record<string, unknown>>;
+
+    public constructor(params: { readonly version: unknown }, options?: ErrorOptions) {
+        super(`The service version ${String(params?.version)} is not MAJOR.MINOR.PATCH`, options);
+        this.#params = params ?? { version: undefined };
+    }
+
+    /** The placeholder values the message was built from. */
+    public override get params() {
+        return this.#params;
+    }
+}
+
+/**
+ * A pack passed a version range that does not parse: a version or a partial one such as `1.2`
+ * or `1.x`, `*`, a caret or tilde range such as `^1.2`, the comparisons `>=`, `>`, `<=`, `<` and
+ * `=`, comparators joined by spaces, and `||` between alternatives. The script sees a
+ * `TypeError`. Fix the range where the message says.
+ */
+class ServiceRange extends JSPrismarineTypeError {
+    public static get code(): 'SCRIPT_HOST_SERVICE_RANGE' {
+        return 'SCRIPT_HOST_SERVICE_RANGE';
+    }
+    public static get domain(): 'script-host' {
+        return 'script-host';
+    }
+    public static get template(): 'The version range {range} does not parse: {problem}' {
+        return 'The version range {range} does not parse: {problem}';
+    }
+    public static get docs(): 'https://jsprismarine.dev/errors/script-host#script-host-service-range' {
+        return 'https://jsprismarine.dev/errors/script-host#script-host-service-range';
+    }
+
+    public override readonly code = 'SCRIPT_HOST_SERVICE_RANGE';
+    public override readonly docs = 'https://jsprismarine.dev/errors/script-host#script-host-service-range';
+    readonly #params: { readonly range: unknown; readonly problem: unknown } & Readonly<Record<string, unknown>>;
+
+    public constructor(params: { readonly range: unknown; readonly problem: unknown }, options?: ErrorOptions) {
+        super(`The version range ${String(params?.range)} does not parse: ${String(params?.problem)}`, options);
+        this.#params = params ?? { range: undefined, problem: undefined };
+    }
+
+    /** The placeholder values the message was built from. */
+    public override get params() {
+        return this.#params;
+    }
+}
+
+/**
+ * A pack provided a service without methods, or patched one without methods or data, so the
+ * registration would do nothing. The script sees a `TypeError`.
+ */
+class ServiceEmpty extends JSPrismarineTypeError {
+    public static get code(): 'SCRIPT_HOST_SERVICE_EMPTY' {
+        return 'SCRIPT_HOST_SERVICE_EMPTY';
+    }
+    public static get domain(): 'script-host' {
+        return 'script-host';
+    }
+    public static get template(): 'The service {what} for {id} has no {missing}' {
+        return 'The service {what} for {id} has no {missing}';
+    }
+    public static get docs(): 'https://jsprismarine.dev/errors/script-host#script-host-service-empty' {
+        return 'https://jsprismarine.dev/errors/script-host#script-host-service-empty';
+    }
+
+    public override readonly code = 'SCRIPT_HOST_SERVICE_EMPTY';
+    public override readonly docs = 'https://jsprismarine.dev/errors/script-host#script-host-service-empty';
+    readonly #params: { readonly what: unknown; readonly id: unknown; readonly missing: unknown } & Readonly<
+        Record<string, unknown>
+    >;
+
+    public constructor(
+        params: { readonly what: unknown; readonly id: unknown; readonly missing: unknown },
+        options?: ErrorOptions
+    ) {
+        super(
+            `The service ${String(params?.what)} for ${String(params?.id)} has no ${String(params?.missing)}`,
+            options
+        );
+        this.#params = params ?? { what: undefined, id: undefined, missing: undefined };
+    }
+
+    /** The placeholder values the message was built from. */
+    public override get params() {
+        return this.#params;
+    }
+}
+
+/**
+ * A pack provided or patched a service id it already provides or patches. The script sees an
+ * `Error`. Call `unregister` on the first registration, or change it instead of adding another.
+ */
+class ServiceTaken extends JSPrismarineError {
+    public static get code(): 'SCRIPT_HOST_SERVICE_TAKEN' {
+        return 'SCRIPT_HOST_SERVICE_TAKEN';
+    }
+    public static get domain(): 'script-host' {
+        return 'script-host';
+    }
+    public static get template(): 'The pack already {what} the service {id}' {
+        return 'The pack already {what} the service {id}';
+    }
+    public static get docs(): 'https://jsprismarine.dev/errors/script-host#script-host-service-taken' {
+        return 'https://jsprismarine.dev/errors/script-host#script-host-service-taken';
+    }
+
+    public override readonly code = 'SCRIPT_HOST_SERVICE_TAKEN';
+    public override readonly docs = 'https://jsprismarine.dev/errors/script-host#script-host-service-taken';
+    readonly #params: { readonly what: unknown; readonly id: unknown } & Readonly<Record<string, unknown>>;
+
+    public constructor(params: { readonly what: unknown; readonly id: unknown }, options?: ErrorOptions) {
+        super(`The pack already ${String(params?.what)} the service ${String(params?.id)}`, options);
+        this.#params = params ?? { what: undefined, id: undefined };
+    }
+
+    /** The placeholder values the message was built from. */
+    public override get params() {
+        return this.#params;
+    }
+}
+
+/**
+ * A pack asked for a service that no pack provides now: none provided it, its provider
+ * unregistered it, or its pack's scripts stopped. The script sees an `Error`. Install the
+ * addon that provides it, or catch the error when the pack can run without it;
+ * `services.list` lists the services provided.
+ */
+class ServiceMissing extends JSPrismarineError {
+    public static get code(): 'SCRIPT_HOST_SERVICE_MISSING' {
+        return 'SCRIPT_HOST_SERVICE_MISSING';
+    }
+    public static get domain(): 'script-host' {
+        return 'script-host';
+    }
+    public static get template(): 'No pack provides the service {id}' {
+        return 'No pack provides the service {id}';
+    }
+    public static get docs(): 'https://jsprismarine.dev/errors/script-host#script-host-service-missing' {
+        return 'https://jsprismarine.dev/errors/script-host#script-host-service-missing';
+    }
+
+    public override readonly code = 'SCRIPT_HOST_SERVICE_MISSING';
+    public override readonly docs = 'https://jsprismarine.dev/errors/script-host#script-host-service-missing';
+    readonly #params: { readonly id: unknown } & Readonly<Record<string, unknown>>;
+
+    public constructor(params: { readonly id: unknown }, options?: ErrorOptions) {
+        super(`No pack provides the service ${String(params?.id)}`, options);
+        this.#params = params ?? { id: undefined };
+    }
+
+    /** The placeholder values the message was built from. */
+    public override get params() {
+        return this.#params;
+    }
+}
+
+/**
+ * A pack asked for a service in a version range that the provided version does not match. The
+ * script sees an `Error`. Install a version of the providing addon the range matches, or widen
+ * the range when the pack works with the version found.
+ */
+class ServiceIncompatible extends JSPrismarineError {
+    public static get code(): 'SCRIPT_HOST_SERVICE_INCOMPATIBLE' {
+        return 'SCRIPT_HOST_SERVICE_INCOMPATIBLE';
+    }
+    public static get domain(): 'script-host' {
+        return 'script-host';
+    }
+    public static get template(): 'The service {id} is at version {version}, outside the range {range}' {
+        return 'The service {id} is at version {version}, outside the range {range}';
+    }
+    public static get docs(): 'https://jsprismarine.dev/errors/script-host#script-host-service-incompatible' {
+        return 'https://jsprismarine.dev/errors/script-host#script-host-service-incompatible';
+    }
+
+    public override readonly code = 'SCRIPT_HOST_SERVICE_INCOMPATIBLE';
+    public override readonly docs = 'https://jsprismarine.dev/errors/script-host#script-host-service-incompatible';
+    readonly #params: { readonly id: unknown; readonly version: unknown; readonly range: unknown } & Readonly<
+        Record<string, unknown>
+    >;
+
+    public constructor(
+        params: { readonly id: unknown; readonly version: unknown; readonly range: unknown },
+        options?: ErrorOptions
+    ) {
+        super(
+            `The service ${String(params?.id)} is at version ${String(params?.version)}, outside the range ${String(params?.range)}`,
+            options
+        );
+        this.#params = params ?? { id: undefined, version: undefined, range: undefined };
+    }
+
+    /** The placeholder values the message was built from. */
+    public override get params() {
+        return this.#params;
+    }
+}
+
+/**
+ * A pack called a method a service does not have. The script sees an `Error`. `services.list`
+ * lists each service's methods.
+ */
+class ServiceNoMethod extends JSPrismarineError {
+    public static get code(): 'SCRIPT_HOST_SERVICE_NO_METHOD' {
+        return 'SCRIPT_HOST_SERVICE_NO_METHOD';
+    }
+    public static get domain(): 'script-host' {
+        return 'script-host';
+    }
+    public static get template(): 'The service {id} has no method {method}' {
+        return 'The service {id} has no method {method}';
+    }
+    public static get docs(): 'https://jsprismarine.dev/errors/script-host#script-host-service-no-method' {
+        return 'https://jsprismarine.dev/errors/script-host#script-host-service-no-method';
+    }
+
+    public override readonly code = 'SCRIPT_HOST_SERVICE_NO_METHOD';
+    public override readonly docs = 'https://jsprismarine.dev/errors/script-host#script-host-service-no-method';
+    readonly #params: { readonly id: unknown; readonly method: unknown } & Readonly<Record<string, unknown>>;
+
+    public constructor(params: { readonly id: unknown; readonly method: unknown }, options?: ErrorOptions) {
+        super(`The service ${String(params?.id)} has no method ${String(params?.method)}`, options);
+        this.#params = params ?? { id: undefined, method: undefined };
+    }
+
+    /** The placeholder values the message was built from. */
+    public override get params() {
+        return this.#params;
+    }
+}
+
+/**
+ * A service's method threw. `name` and `message` are the error the providing pack's code threw.
+ * The script that called sees an `Error`. Read the providing addon's documentation for the
+ * arguments the method takes.
+ */
+class ServiceMethodThrew extends JSPrismarineError {
+    public static get code(): 'SCRIPT_HOST_SERVICE_METHOD_THREW' {
+        return 'SCRIPT_HOST_SERVICE_METHOD_THREW';
+    }
+    public static get domain(): 'script-host' {
+        return 'script-host';
+    }
+    public static get template(): 'The method {method} of the service {id} threw {name}: {message}' {
+        return 'The method {method} of the service {id} threw {name}: {message}';
+    }
+    public static get docs(): 'https://jsprismarine.dev/errors/script-host#script-host-service-method-threw' {
+        return 'https://jsprismarine.dev/errors/script-host#script-host-service-method-threw';
+    }
+
+    public override readonly code = 'SCRIPT_HOST_SERVICE_METHOD_THREW';
+    public override readonly docs = 'https://jsprismarine.dev/errors/script-host#script-host-service-method-threw';
+    readonly #params: {
+        readonly method: unknown;
+        readonly id: unknown;
+        readonly name: unknown;
+        readonly message: unknown;
+    } & Readonly<Record<string, unknown>>;
+
+    public constructor(
+        params: { readonly method: unknown; readonly id: unknown; readonly name: unknown; readonly message: unknown },
+        options?: ErrorOptions
+    ) {
+        super(
+            `The method ${String(params?.method)} of the service ${String(params?.id)} threw ${String(params?.name)}: ${String(params?.message)}`,
+            options
+        );
+        this.#params = params ?? { method: undefined, id: undefined, name: undefined, message: undefined };
+    }
+
+    /** The placeholder values the message was built from. */
+    public override get params() {
+        return this.#params;
+    }
+}
+
+/**
+ * A callback that a pack passed in the arguments of a service call threw when the providing
+ * pack called it. `name` and `message` are the error the callback threw. The providing pack's
+ * code sees an `Error`, which it catches or lets reach the caller.
+ */
+class ServiceCallbackThrew extends JSPrismarineError {
+    public static get code(): 'SCRIPT_HOST_SERVICE_CALLBACK_THREW' {
+        return 'SCRIPT_HOST_SERVICE_CALLBACK_THREW';
+    }
+    public static get domain(): 'script-host' {
+        return 'script-host';
+    }
+    public static get template(): 'A callback of {pack} threw {name}: {message}' {
+        return 'A callback of {pack} threw {name}: {message}';
+    }
+    public static get docs(): 'https://jsprismarine.dev/errors/script-host#script-host-service-callback-threw' {
+        return 'https://jsprismarine.dev/errors/script-host#script-host-service-callback-threw';
+    }
+
+    public override readonly code = 'SCRIPT_HOST_SERVICE_CALLBACK_THREW';
+    public override readonly docs = 'https://jsprismarine.dev/errors/script-host#script-host-service-callback-threw';
+    readonly #params: { readonly pack: unknown; readonly name: unknown; readonly message: unknown } & Readonly<
+        Record<string, unknown>
+    >;
+
+    public constructor(
+        params: { readonly pack: unknown; readonly name: unknown; readonly message: unknown },
+        options?: ErrorOptions
+    ) {
+        super(
+            `A callback of ${String(params?.pack)} threw ${String(params?.name)}: ${String(params?.message)}`,
+            options
+        );
+        this.#params = params ?? { pack: undefined, name: undefined, message: undefined };
+    }
+
+    /** The placeholder values the message was built from. */
+    public override get params() {
+        return this.#params;
+    }
+}
+
+/**
+ * A value that crosses between two packs through a service is not plain data: strings, finite
+ * numbers, booleans, `null`, arrays and plain objects, with functions only in a call's
+ * arguments. `where` is the path to the value. The script sees a `TypeError`. Pass the data a
+ * class instance, a `Map` or a `Date` holds as a plain object or array.
+ */
+class ServiceValue extends JSPrismarineTypeError {
+    public static get code(): 'SCRIPT_HOST_SERVICE_VALUE' {
+        return 'SCRIPT_HOST_SERVICE_VALUE';
+    }
+    public static get domain(): 'script-host' {
+        return 'script-host';
+    }
+    public static get template(): '{where} is not plain data: {problem}' {
+        return '{where} is not plain data: {problem}';
+    }
+    public static get docs(): 'https://jsprismarine.dev/errors/script-host#script-host-service-value' {
+        return 'https://jsprismarine.dev/errors/script-host#script-host-service-value';
+    }
+
+    public override readonly code = 'SCRIPT_HOST_SERVICE_VALUE';
+    public override readonly docs = 'https://jsprismarine.dev/errors/script-host#script-host-service-value';
+    readonly #params: { readonly where: unknown; readonly problem: unknown } & Readonly<Record<string, unknown>>;
+
+    public constructor(params: { readonly where: unknown; readonly problem: unknown }, options?: ErrorOptions) {
+        super(`${String(params?.where)} is not plain data: ${String(params?.problem)}`, options);
+        this.#params = params ?? { where: undefined, problem: undefined };
+    }
+
+    /** The placeholder values the message was built from. */
+    public override get params() {
+        return this.#params;
+    }
+}
+
+/**
  * A script closed the forms of a player who has left. The script sees Bedrock Dedicated
  * Server's `Error`.
  */
@@ -3128,6 +3539,17 @@ export const ScriptHostErrors = Object.freeze({
     PlaceholderNamespaceTaken,
     TemplateInvalid,
     TemplateCondition,
+    ServiceId,
+    ServiceVersion,
+    ServiceRange,
+    ServiceEmpty,
+    ServiceTaken,
+    ServiceMissing,
+    ServiceIncompatible,
+    ServiceNoMethod,
+    ServiceMethodThrew,
+    ServiceCallbackThrew,
+    ServiceValue,
     InvalidPlayerHandle,
     TestNoLongerBound,
     NotAFormBuilderMember,
