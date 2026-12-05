@@ -1,0 +1,210 @@
+name: Regenerate
+
+env:
+    GIT_CONFIG_COUNT: '1'
+    GIT_CONFIG_KEY_0: init.defaultBranch
+    GIT_CONFIG_VALUE_0: master
+    HUSKY: 0
+
+# Writes the files that follow from the code, straight to master: the docs facts, the shrink-only
+# lint baselines, the Java fingerprint golden and the VS Code launch configurations. Pull requests
+# leave them alone, and their checks pass while the files lag behind; scripts/regenerate-plan.mts
+# lists the generators and what each reads.
+#
+# A run compares master with the commit its last successful run planned, and the plan job decides
+# from that diff alone, with no install, which generators it reaches. Most pushes end there. Only a
+# run with something to write installs, runs those generators, and pushes one commit.
+#
+# The commit says `[skip ci]`, so it starts no CI run that would take the place of the run waiting
+# for the merged pull request, and no run of this workflow. It never lands while the merge queue
+# holds a pull request: a run that would push then cancels itself, and the next push or the hourly
+# run writes the same files, since a cancelled run is never the base of the next comparison.
+on:
+    push:
+        branches:
+            - master
+    schedule:
+        - cron: '17 * * * *'
+    workflow_dispatch:
+        inputs:
+            all:
+                description: Run every generator, whatever changed
+                type: boolean
+                default: false
+
+# Only the newest master matters: what the generators write depends on it alone, and a cancelled
+# run's changes are compared again by the next.
+concurrency:
+    group: ${{ github.workflow }}
+    cancel-in-progress: true
+
+permissions:
+    contents: read
+
+jobs:
+    plan:
+        name: 🧭 Plan
+        if: ${{ github.repository == 'JSPrismarine/JSPrismarine' && github.ref == 'refs/heads/master' }}
+        runs-on: ubuntu-latest
+        timeout-minutes: 10
+        permissions:
+            # Finding the last successful run, and cancelling this one while the queue is busy.
+            actions: write
+            contents: read
+        outputs:
+            generators: ${{ steps.plan.outputs.generators }}
+        steps:
+            # The plan reads its own script, the baselines and the recorded facts inputs; GitHub's
+            # API answers everything else.
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+              with:
+                  sparse-checkout: |
+                      scripts
+                      tools/docs/facts-inputs.json
+                      .nvmrc
+                  sparse-checkout-cone-mode: false
+
+            - name: 🏎️ Setup Node
+              uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+              with:
+                  node-version-file: '.nvmrc'
+
+            # The base is the commit the last successful run planned. Without one, or when master
+            # no longer contains it, every generator runs.
+            - name: 🧭 Plan the generators
+              id: plan
+              env:
+                  GH_TOKEN: ${{ github.token }}
+                  ALL: ${{ github.event_name == 'workflow_dispatch' && inputs.all }}
+                  REGENERATE_HEAD: ${{ github.sha }}
+              run: |
+                  set -euo pipefail
+                  base=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow regenerate.yml --branch master \
+                      --status success --limit 1 --json headSha --jq '.[0].headSha // empty')
+                  if [ "$ALL" = true ] || [ -z "$base" ]; then
+                      generators=$(node scripts/regenerate-plan.mts --all)
+                  else
+                      gh api "repos/$GITHUB_REPOSITORY/compare/$base...$REGENERATE_HEAD" > "$RUNNER_TEMP/comparison.json"
+                      status=$(jq -r .status "$RUNNER_TEMP/comparison.json")
+                      if [ "$status" = identical ]; then
+                          generators='[]'
+                      elif [ "$status" = ahead ]; then
+                          generators=$(REGENERATE_BASE="$base" node scripts/regenerate-plan.mts --plan "$RUNNER_TEMP/comparison.json")
+                      else
+                          generators=$(node scripts/regenerate-plan.mts --all)
+                      fi
+                  fi
+                  echo "generators=$generators" >> "$GITHUB_OUTPUT"
+                  echo "Generators to run since ${base:-the start}: $generators" >> "$GITHUB_STEP_SUMMARY"
+
+    generate:
+        name: ✍️ Generate
+        needs: plan
+        if: ${{ needs.plan.outputs.generators != '[]' }}
+        runs-on: ubuntu-latest
+        timeout-minutes: 45
+        permissions:
+            # Cancelling this run while the merge queue is busy; the push uses the machine user's token.
+            actions: write
+            contents: read
+        steps:
+            # The machine user's token: it may push to master past the merge queue, which
+            # GITHUB_TOKEN may not. The commit the plan compared, so the generators read what it
+            # read; the push rebases onto whatever master holds by then.
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+              with:
+                  ref: ${{ github.sha }}
+                  token: ${{ secrets.MACHINE_USER }}
+                  fetch-depth: 0
+                  # No old file contents, which are nearly all of the repository's 2 GB.
+                  filter: blob:none
+
+            - name: 📦 Install
+              uses: ./.github/common/install
+              with:
+                  native-network: false
+                  script-host: false
+                  native-worldgen: false
+
+            # The docs facts count the generated game data. On a miss they keep the values the
+            # Markdown has rather than guess, and a later run with the entry writes them.
+            - name: Resolve the real-data cache key
+              id: real_data_key
+              if: ${{ contains(fromJSON(needs.plan.outputs.generators), 'facts') }}
+              uses: ./.github/common/real-data-key
+
+            - name: Restore the real data
+              if: ${{ contains(fromJSON(needs.plan.outputs.generators), 'facts') }}
+              uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+              with:
+                  path: node_modules/.cache/jsprismarine
+                  key: ${{ steps.real_data_key.outputs.key }}
+
+            # The pinned Java server jar the fingerprints are read from, as CI caches it.
+            - name: Restore the Java server jar
+              if: ${{ contains(fromJSON(needs.plan.outputs.generators), 'java-sources') }}
+              uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+              with:
+                  path: node_modules/.cache/jsprismarine/java-server
+                  key: ${{ runner.os }}-jsp-java-server-${{ hashFiles('packages/bedrock-data/sources.json') }}
+
+            - name: Fetch the Java server jar
+              if: ${{ contains(fromJSON(needs.plan.outputs.generators), 'java-sources') }}
+              run: pnpm --filter @jsprismarine/bedrock-data run ensure:java-server
+
+            # Every generator runs even after one fails, so the others still land.
+            - name: ✍️ Run the generators
+              id: run
+              continue-on-error: true
+              env:
+                  GENERATORS: ${{ needs.plan.outputs.generators }}
+              run: node scripts/regenerate-plan.mts --run "$GENERATORS"
+
+            - name: 🔎 Check that only generated files changed
+              run: node scripts/regenerate-plan.mts --verify
+
+            # The queue is checked again here, since generating took minutes.
+            - name: 📝 Commit to master
+              env:
+                  GH_TOKEN: ${{ github.token }}
+                  GENERATORS: ${{ needs.plan.outputs.generators }}
+                  RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+              run: |
+                  set -euo pipefail
+                  git add -A
+                  if git diff --cached --quiet; then
+                      echo 'Nothing to regenerate.' >> "$GITHUB_STEP_SUMMARY"
+                      exit 0
+                  fi
+                  queued() {
+                      gh api graphql -F owner="${GITHUB_REPOSITORY%/*}" -F name="${GITHUB_REPOSITORY#*/}" -f query='
+                          query($owner: String!, $name: String!) {
+                              repository(owner: $owner, name: $name) {
+                                  mergeQueue(branch: "master") { entries { totalCount } }
+                              }
+                          }' --jq '.data.repository.mergeQueue.entries.totalCount // 0'
+                  }
+                  if [ "$(queued)" -gt 0 ]; then
+                      echo 'The merge queue holds a pull request, so this run leaves the files to the next.' >> "$GITHUB_STEP_SUMMARY"
+                      gh run cancel "$GITHUB_RUN_ID"
+                      sleep 60
+                      exit 1
+                  fi
+                  git config user.name 'github-actions[bot]'
+                  git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+                  git commit -m 'chore(regenerate): write the generated files [skip ci]' \
+                      -m "The Regenerate workflow ran ${GENERATORS} in ${RUN_URL}."
+                  git diff --stat HEAD~1 >> "$GITHUB_STEP_SUMMARY"
+                  for attempt in 1 2 3 4 5; do
+                      git pull --rebase origin master
+                      if git push origin HEAD:master; then exit 0; fi
+                      sleep $((attempt * 5))
+                  done
+                  echo 'Master kept moving; the generated files were not pushed.'
+                  exit 1
+
+            - name: Report a failed generator
+              if: ${{ steps.run.outcome == 'failure' }}
+              run: |
+                  echo '::error::A generator failed; the others were committed. Its log is in the run step above.'
+                  exit 1
