@@ -1,5 +1,14 @@
 # @jsprismarine/native-network
 
+## 0.28.1
+
+### Patch Changes
+
+- [#4183](https://github.com/JSPrismarine/JSPrismarine/pull/4183) [`a6adf9f`](https://github.com/JSPrismarine/JSPrismarine/commit/a6adf9f027de1dd93a5714c6d25edb1530dfcce0) Thanks [@filiphsps](https://github.com/filiphsps)! - SCTP now retransmits up to 8 times before it gives a quiet peer up, where libdatachannel's default was 5. A data channel to a peer that stops answering used to close after about 12.6 seconds on a LAN; it now lasts about 42.6 seconds, past ICE's 30-second consent timeout, so ICE decides when a quiet peer is gone. iOS stops a game it puts in the background, and a NetherNet player who opened Notification Center for a moment was dropped before they came back.
+- Updated dependencies [[`3912f39`](https://github.com/JSPrismarine/JSPrismarine/commit/3912f399e55c4911e2f6d53a8cad47c8caeae608), [`88704c0`](https://github.com/JSPrismarine/JSPrismarine/commit/88704c05f1120d909f209f8c9885b07030f4d6ab), [`eac2cb6`](https://github.com/JSPrismarine/JSPrismarine/commit/eac2cb6416fc9cef76e5bef2b6216511981f9e05), [`26d9871`](https://github.com/JSPrismarine/JSPrismarine/commit/26d9871cf1085f43e148725391db9d97f3abcca1), [`6c1fce8`](https://github.com/JSPrismarine/JSPrismarine/commit/6c1fce8f8c695394c6ee1f7f89e0e48e566a9604), [`df93504`](https://github.com/JSPrismarine/JSPrismarine/commit/df93504b01b52ad4e8b0e4f9e8832651b569cec3)]:
+  - @jsprismarine/errors@0.28.1
+  - @jsprismarine/native-library@0.28.1
+
 ## 0.28.0
 
 ### Patch Changes

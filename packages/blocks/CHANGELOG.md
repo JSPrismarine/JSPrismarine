@@ -1,5 +1,18 @@
 # @jsprismarine/blocks
 
+## 0.28.1
+
+### Patch Changes
+
+- [#4184](https://github.com/JSPrismarine/JSPrismarine/pull/4184) [`229e452`](https://github.com/JSPrismarine/JSPrismarine/commit/229e452fc66daf93069ca97078bf953dc3c3d637) Thanks [@filiphsps](https://github.com/filiphsps)! - `collisionShapeOf` now reads a `minecraft:collision_box` with its x axis mirrored, as Bedrock draws it, so a pack block's step lies on the half of the cell the client shows. A box with `origin: [0, 8, -8]` and `size: [8, 8, 8]` spans x 0 to 0.5, not 0.5 to 1. `cornersOfBox` and `boxOfCorners`, new exports, hold that conversion, and the protocol's block properties and the vanilla overlay generator use them too. The vanilla overlay's asymmetric collision boxes, such as stairs, are regenerated with the same mirrored x origin, so the shapes `collisionShapeOf` returns for vanilla blocks do not change.
+- Updated dependencies [[`3912f39`](https://github.com/JSPrismarine/JSPrismarine/commit/3912f399e55c4911e2f6d53a8cad47c8caeae608), [`6b54271`](https://github.com/JSPrismarine/JSPrismarine/commit/6b54271357d6ee006ad0a40cc60504475d39ce10), [`88704c0`](https://github.com/JSPrismarine/JSPrismarine/commit/88704c05f1120d909f209f8c9885b07030f4d6ab), [`eac2cb6`](https://github.com/JSPrismarine/JSPrismarine/commit/eac2cb6416fc9cef76e5bef2b6216511981f9e05), [`26d9871`](https://github.com/JSPrismarine/JSPrismarine/commit/26d9871cf1085f43e148725391db9d97f3abcca1), [`6c1fce8`](https://github.com/JSPrismarine/JSPrismarine/commit/6c1fce8f8c695394c6ee1f7f89e0e48e566a9604), [`df93504`](https://github.com/JSPrismarine/JSPrismarine/commit/df93504b01b52ad4e8b0e4f9e8832651b569cec3)]:
+  - @jsprismarine/errors@0.28.1
+  - @jsprismarine/mapping@0.28.1
+  - @jsprismarine/content@0.28.1
+  - @jsprismarine/minecraft@0.28.1
+  - @jsprismarine/molang@0.28.1
+  - @jsprismarine/packs@0.28.1
+
 ## 0.28.0
 
 ### Patch Changes

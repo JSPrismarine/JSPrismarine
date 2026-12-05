@@ -1,5 +1,16 @@
 # @jsprismarine/server-benchmark
 
+## 0.28.1
+
+### Patch Changes
+
+- Updated dependencies [[`1169b3a`](https://github.com/JSPrismarine/JSPrismarine/commit/1169b3a57e52d45666f3efa8260fdfa4c046a6c1), [`b68d988`](https://github.com/JSPrismarine/JSPrismarine/commit/b68d988f19a15eb9cb9c375ca3b8b5c2af09e82e), [`c41f0f3`](https://github.com/JSPrismarine/JSPrismarine/commit/c41f0f3e6b8af5746bf49a979ecfa46316f7f3a3), [`0baf0e9`](https://github.com/JSPrismarine/JSPrismarine/commit/0baf0e9730628cffea23ad29c0e92787762234b1), [`99976f7`](https://github.com/JSPrismarine/JSPrismarine/commit/99976f784314ae416c2582a2f70877af112c7330), [`4cb8840`](https://github.com/JSPrismarine/JSPrismarine/commit/4cb8840d7ec6fc557af63bfad6dc38fe887e8380), [`91aa116`](https://github.com/JSPrismarine/JSPrismarine/commit/91aa116a7476e16e147455179c2e4608b4528048), [`9aeeed7`](https://github.com/JSPrismarine/JSPrismarine/commit/9aeeed781dbd88d04bbeaf5848673d37e923b632), [`88704c0`](https://github.com/JSPrismarine/JSPrismarine/commit/88704c05f1120d909f209f8c9885b07030f4d6ab), [`e5b0ba5`](https://github.com/JSPrismarine/JSPrismarine/commit/e5b0ba5d0f343a34a55ebc57082ed5079c72119e), [`f1fd5c6`](https://github.com/JSPrismarine/JSPrismarine/commit/f1fd5c67f7f5a10875d75f20837484538feec9a3), [`ebb0706`](https://github.com/JSPrismarine/JSPrismarine/commit/ebb0706119e8f705d611d5e1c60d4d2244246d65), [`6c758f9`](https://github.com/JSPrismarine/JSPrismarine/commit/6c758f9c82bb57e485b66e8a1f094d3a55465ec4), [`bf3615f`](https://github.com/JSPrismarine/JSPrismarine/commit/bf3615f891d86ffc7ddcb40d6afe4fadc455d23c), [`b97f9b6`](https://github.com/JSPrismarine/JSPrismarine/commit/b97f9b69ee7571cc2fae30e6a083bb19f4270682), [`eac2cb6`](https://github.com/JSPrismarine/JSPrismarine/commit/eac2cb6416fc9cef76e5bef2b6216511981f9e05), [`f27ff8b`](https://github.com/JSPrismarine/JSPrismarine/commit/f27ff8b9c7a886dda0b025942cba8396b1b9f851), [`9e135ab`](https://github.com/JSPrismarine/JSPrismarine/commit/9e135abf2b8cd956f7038fbb55a081cdddb1f885), [`229e452`](https://github.com/JSPrismarine/JSPrismarine/commit/229e452fc66daf93069ca97078bf953dc3c3d637), [`b257cd3`](https://github.com/JSPrismarine/JSPrismarine/commit/b257cd358d5982e4c16b019c5aab6afd085af385), [`6c1fce8`](https://github.com/JSPrismarine/JSPrismarine/commit/6c1fce8f8c695394c6ee1f7f89e0e48e566a9604), [`6a1b72b`](https://github.com/JSPrismarine/JSPrismarine/commit/6a1b72b36a1641e60adbd1eb9248bf000043a0f9)]:
+  - @jsprismarine/client@0.28.1
+  - @jsprismarine/protocol@0.28.1
+  - @jsprismarine/binaryutils@0.28.1
+  - @jsprismarine/logger@0.28.1
+  - @jsprismarine/nbt@0.28.1
+
 ## 0.28.0
 
 ### Patch Changes

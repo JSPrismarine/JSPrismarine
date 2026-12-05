@@ -1,5 +1,52 @@
 # @jsprismarine/protocol
 
+## 0.28.1
+
+### Patch Changes
+
+- [#4133](https://github.com/JSPrismarine/JSPrismarine/pull/4133) [`0baf0e9`](https://github.com/JSPrismarine/JSPrismarine/commit/0baf0e9730628cffea23ad29c0e92787762234b1) Thanks [@filiphsps](https://github.com/filiphsps)! - Handle `ServerboundCursorItemDragPacket`, which a protocol 2225 client sends when it starts or stops
+  splitting a stack across slots by dragging. The server had no handler for it and logged a
+  `prismarine-no-handler` error on every drag. The packet only marks the drag's ends, since the item
+  moves arrive as item stack requests, so the handler logs it at debug level. The protocol package
+  now exports the packet's module.
+
+- [#4148](https://github.com/JSPrismarine/JSPrismarine/pull/4148) [`88704c0`](https://github.com/JSPrismarine/JSPrismarine/commit/88704c05f1120d909f209f8c9885b07030f4d6ab) Thanks [@filiphsps](https://github.com/filiphsps)! - Java Edition clients now see combat and the world's events. A blow flashes the entity it hit and plays its hurt sound, tilts a hurt player's camera toward it and pushes the player back. Java clients also see other players' arm swings, critical and magic critical hits, animals falling in love, and entering and leaving combat. In the world, a Java client sees block events such as a chest's lid, other players' block breaking, a zombie at a door, a villager's sparkles, explosions, sign text in chunks and when it changes, and the light a block change moves. The light engine reports the sections whose light changed through `takeChangedSections`, and the protocol package defines the Java packets these need. A Java chunk now carries its block entities, so the `JavaChunkHasBlockEntities` error is gone.
+
+- [#4209](https://github.com/JSPrismarine/JSPrismarine/pull/4209) [`e5b0ba5`](https://github.com/JSPrismarine/JSPrismarine/commit/e5b0ba5d0f343a34a55ebc57082ed5079c72119e) Thanks [@filiphsps](https://github.com/filiphsps)! - Add the Java Edition dialog packets: `ShowDialog`, which carries a dialog by its registry id or written out as NBT, `ClearDialog` and the serverbound `CustomClickAction`, whose payload is read as an NBT compound.
+
+- [#4155](https://github.com/JSPrismarine/JSPrismarine/pull/4155) [`f1fd5c6`](https://github.com/JSPrismarine/JSPrismarine/commit/f1fd5c67f7f5a10875d75f20837484538feec9a3) Thanks [@filiphsps](https://github.com/filiphsps)! - Java Edition clients hear sounds that follow an entity, and `/playsound` and `/stopsound`. A goat horn and a trident's riptide play from the player, so a Java client that holds the player hears the sound move with it. `/playsound`, `/stopsound` and the scripts' `stopSound` now reach Java clients, which they skipped before. An item behavior's `play-sound` action can name the entity its sound `follows` and the player whose client plays it itself (`madeBy`). The protocol package defines `Stop Sound`.
+
+- [#4158](https://github.com/JSPrismarine/JSPrismarine/pull/4158) [`ebb0706`](https://github.com/JSPrismarine/JSPrismarine/commit/ebb0706119e8f705d611d5e1c60d4d2244246d65) Thanks [@filiphsps](https://github.com/filiphsps)! - Java Edition clients are told the game events vanilla sends them: a lost respawn point, which the client now words itself, the ding when the player's arrow hits another player, a pufferfish's sting, an elder guardian's curse, and changes to the `doImmediateRespawn` and `doLimitedCrafting` rules. A Bedrock client is still told its home bed was missing or obstructed as before.
+
+- [#4163](https://github.com/JSPrismarine/JSPrismarine/pull/4163) [`6c758f9`](https://github.com/JSPrismarine/JSPrismarine/commit/6c758f9c82bb57e485b66e8a1f094d3a55465ec4) Thanks [@filiphsps](https://github.com/filiphsps)! - Java Edition clients see the maps they carry. A filled map's stack carries its `minecraft:map_id`, and the pixels and markers a carried map fills in reach a Java client as `Map Data`. The protocol package defines `Map Data` and the map decoration type registry, and an item stack reads and writes `minecraft:map_id`.
+
+- [#4159](https://github.com/JSPrismarine/JSPrismarine/pull/4159) [`bf3615f`](https://github.com/JSPrismarine/JSPrismarine/commit/bf3615f891d86ffc7ddcb40d6afe4fadc455d23c) Thanks [@filiphsps](https://github.com/filiphsps)! - Adds Java's `Open Horse Screen` packet, which opens a mount's inventory screen.
+
+- [#4218](https://github.com/JSPrismarine/JSPrismarine/pull/4218) [`b97f9b6`](https://github.com/JSPrismarine/JSPrismarine/commit/b97f9b69ee7571cc2fae30e6a083bb19f4270682) Thanks [@filiphsps](https://github.com/filiphsps)! - A Java Edition client on the preview release is sent the command tree, written in 26.4's argument types and suggestion providers, so it completes commands as it types them. `javaCommandArgumentAt` in `@jsprismarine/protocol/java/packet/commandNodes` turns a 26.3 parser into the release's, a node's `suggestions` is now an object with the provider's `type`, and `writesJavaCommandTree` is removed since every release's tree is written. The protocol package defines 26.4's `Commands (configuration)` and `Add Entity Velocity`, and each release's tables carry its command suggestion types and context key sets. A preview connection's recipe book, advancement icons and statistics use the preview's ids, and a server running the preview checks scoreboard criteria against the preview's registries and prints chat in its English.
+
+- [#4194](https://github.com/JSPrismarine/JSPrismarine/pull/4194) [`eac2cb6`](https://github.com/JSPrismarine/JSPrismarine/commit/eac2cb6416fc9cef76e5bef2b6216511981f9e05) Thanks [@filiphsps](https://github.com/filiphsps)! - A Java Edition client on the pinned preview release can join a server whose `content-java-version` names the preview. The protocol package exports the preview as `JAVA_PREVIEW_RELEASE`, gives every `JavaProtocol` its release's block states, configuration and registries as `tables`, and encodes each packet with the tables of the connection's release. It defines the 26.4 login, whose X25519 key exchange `deriveJavaSessionKeys` in `@jsprismarine/protocol/java/javaIdentity` derives, and gates the layouts 26.4 changed. A server running the preview speaks the preview alone and shows each connection the world in its own release's ids, and `JavaClient` joins it when given the preview as its `protocol`.
+
+- [#4159](https://github.com/JSPrismarine/JSPrismarine/pull/4159) [`f27ff8b`](https://github.com/JSPrismarine/JSPrismarine/commit/f27ff8b9c7a886dda0b025942cba8396b1b9f851) Thanks [@filiphsps](https://github.com/filiphsps)! - Defines Java Edition's `Link Entities` (`set_entity_link`) and `Look At` (`player_look_at`) packets, with `JavaEntityAnchor` for the point of an entity a look starts from or aims at.
+
+- [#4160](https://github.com/JSPrismarine/JSPrismarine/pull/4160) [`9e135ab`](https://github.com/JSPrismarine/JSPrismarine/commit/9e135abf2b8cd956f7038fbb55a081cdddb1f885) Thanks [@filiphsps](https://github.com/filiphsps)! - A Java Edition client that watched a falling block land is sent the block it became as `Add Transient Block`, as vanilla does, so the block shows with no gap between the falling entity going and the block update arriving.
+
+- [#4184](https://github.com/JSPrismarine/JSPrismarine/pull/4184) [`229e452`](https://github.com/JSPrismarine/JSPrismarine/commit/229e452fc66daf93069ca97078bf953dc3c3d637) Thanks [@filiphsps](https://github.com/filiphsps)! - `collisionShapeOf` now reads a `minecraft:collision_box` with its x axis mirrored, as Bedrock draws it, so a pack block's step lies on the half of the cell the client shows. A box with `origin: [0, 8, -8]` and `size: [8, 8, 8]` spans x 0 to 0.5, not 0.5 to 1. `cornersOfBox` and `boxOfCorners`, new exports, hold that conversion, and the protocol's block properties and the vanilla overlay generator use them too. The vanilla overlay's asymmetric collision boxes, such as stairs, are regenerated with the same mirrored x origin, so the shapes `collisionShapeOf` returns for vanilla blocks do not change.
+
+- [#4151](https://github.com/JSPrismarine/JSPrismarine/pull/4151) [`b257cd3`](https://github.com/JSPrismarine/JSPrismarine/commit/b257cd358d5982e4c16b019c5aab6afd085af385) Thanks [@filiphsps](https://github.com/filiphsps)! - Export `rotationByteOf` from `bedrock/wire/definitions/movement`: the byte an angle in degrees goes on the wire as in the movement packets, so a caller can tell whether two angles reach a client as the same one.
+
+- [#4208](https://github.com/JSPrismarine/JSPrismarine/pull/4208) [`6a1b72b`](https://github.com/JSPrismarine/JSPrismarine/commit/6a1b72b36a1641e60adbd1eb9248bf000043a0f9) Thanks [@filiphsps](https://github.com/filiphsps)! - `readPacketHeader` reads a Bedrock packet's id and both sub-client ids without decoding its body, and `withSubClientIds` gives an encoded packet other sub-client ids, for a server that encodes a packet once and sends it to several split screen players.
+- Updated dependencies [[`3912f39`](https://github.com/JSPrismarine/JSPrismarine/commit/3912f399e55c4911e2f6d53a8cad47c8caeae608), [`febd73b`](https://github.com/JSPrismarine/JSPrismarine/commit/febd73b8d3305583da41c7305f8a45f4a939142d), [`6b54271`](https://github.com/JSPrismarine/JSPrismarine/commit/6b54271357d6ee006ad0a40cc60504475d39ce10), [`88704c0`](https://github.com/JSPrismarine/JSPrismarine/commit/88704c05f1120d909f209f8c9885b07030f4d6ab), [`eac2cb6`](https://github.com/JSPrismarine/JSPrismarine/commit/eac2cb6416fc9cef76e5bef2b6216511981f9e05), [`26d9871`](https://github.com/JSPrismarine/JSPrismarine/commit/26d9871cf1085f43e148725391db9d97f3abcca1), [`229e452`](https://github.com/JSPrismarine/JSPrismarine/commit/229e452fc66daf93069ca97078bf953dc3c3d637), [`6c1fce8`](https://github.com/JSPrismarine/JSPrismarine/commit/6c1fce8f8c695394c6ee1f7f89e0e48e566a9604), [`df93504`](https://github.com/JSPrismarine/JSPrismarine/commit/df93504b01b52ad4e8b0e4f9e8832651b569cec3)]:
+  - @jsprismarine/errors@0.28.1
+  - @jsprismarine/items@0.28.1
+  - @jsprismarine/blocks@0.28.1
+  - @jsprismarine/binaryutils@0.28.1
+  - @jsprismarine/content@0.28.1
+  - @jsprismarine/minecraft@0.28.1
+  - @jsprismarine/nbt@0.28.1
+  - @jsprismarine/packs@0.28.1
+  - @jsprismarine/recipes@0.28.1
+  - @jsprismarine/math@0.28.1
+
 ## 0.28.0
 
 ### Minor Changes

@@ -1,5 +1,13 @@
 # @jsprismarine/lighting
 
+## 0.28.1
+
+### Patch Changes
+
+- [#4148](https://github.com/JSPrismarine/JSPrismarine/pull/4148) [`88704c0`](https://github.com/JSPrismarine/JSPrismarine/commit/88704c05f1120d909f209f8c9885b07030f4d6ab) Thanks [@filiphsps](https://github.com/filiphsps)! - Java Edition clients now see combat and the world's events. A blow flashes the entity it hit and plays its hurt sound, tilts a hurt player's camera toward it and pushes the player back. Java clients also see other players' arm swings, critical and magic critical hits, animals falling in love, and entering and leaving combat. In the world, a Java client sees block events such as a chest's lid, other players' block breaking, a zombie at a door, a villager's sparkles, explosions, sign text in chunks and when it changes, and the light a block change moves. The light engine reports the sections whose light changed through `takeChangedSections`, and the protocol package defines the Java packets these need. A Java chunk now carries its block entities, so the `JavaChunkHasBlockEntities` error is gone.
+- Updated dependencies [[`3912f39`](https://github.com/JSPrismarine/JSPrismarine/commit/3912f399e55c4911e2f6d53a8cad47c8caeae608), [`88704c0`](https://github.com/JSPrismarine/JSPrismarine/commit/88704c05f1120d909f209f8c9885b07030f4d6ab), [`eac2cb6`](https://github.com/JSPrismarine/JSPrismarine/commit/eac2cb6416fc9cef76e5bef2b6216511981f9e05), [`26d9871`](https://github.com/JSPrismarine/JSPrismarine/commit/26d9871cf1085f43e148725391db9d97f3abcca1), [`6c1fce8`](https://github.com/JSPrismarine/JSPrismarine/commit/6c1fce8f8c695394c6ee1f7f89e0e48e566a9604), [`df93504`](https://github.com/JSPrismarine/JSPrismarine/commit/df93504b01b52ad4e8b0e4f9e8832651b569cec3)]:
+  - @jsprismarine/errors@0.28.1
+
 ## 0.28.0
 
 ### Patch Changes

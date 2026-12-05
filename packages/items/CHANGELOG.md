@@ -1,5 +1,16 @@
 # @jsprismarine/items
 
+## 0.28.1
+
+### Patch Changes
+
+- [#4145](https://github.com/JSPrismarine/JSPrismarine/pull/4145) [`febd73b`](https://github.com/JSPrismarine/JSPrismarine/commit/febd73b8d3305583da41c7305f8a45f4a939142d) Thanks [@renovate](https://github.com/apps/renovate)! - chore(deps): update all non-major dependencies
+
+- [#4194](https://github.com/JSPrismarine/JSPrismarine/pull/4194) [`6b54271`](https://github.com/JSPrismarine/JSPrismarine/commit/6b54271357d6ee006ad0a40cc60504475d39ce10) Thanks [@filiphsps](https://github.com/filiphsps)! - The Java preview is now 26.4-rc-1, in place of 26.4-pre-1. A server whose `content-java-version` names 26.4-pre-1 now stops at startup and needs 26.4-rc-1.
+- Updated dependencies [[`3912f39`](https://github.com/JSPrismarine/JSPrismarine/commit/3912f399e55c4911e2f6d53a8cad47c8caeae608), [`88704c0`](https://github.com/JSPrismarine/JSPrismarine/commit/88704c05f1120d909f209f8c9885b07030f4d6ab), [`eac2cb6`](https://github.com/JSPrismarine/JSPrismarine/commit/eac2cb6416fc9cef76e5bef2b6216511981f9e05), [`26d9871`](https://github.com/JSPrismarine/JSPrismarine/commit/26d9871cf1085f43e148725391db9d97f3abcca1), [`6c1fce8`](https://github.com/JSPrismarine/JSPrismarine/commit/6c1fce8f8c695394c6ee1f7f89e0e48e566a9604), [`df93504`](https://github.com/JSPrismarine/JSPrismarine/commit/df93504b01b52ad4e8b0e4f9e8832651b569cec3)]:
+  - @jsprismarine/errors@0.28.1
+  - @jsprismarine/content@0.28.1
+
 ## 0.28.0
 
 ### Patch Changes

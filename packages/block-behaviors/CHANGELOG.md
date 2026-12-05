@@ -1,5 +1,23 @@
 # @jsprismarine/block-behaviors
 
+## 0.28.1
+
+### Patch Changes
+
+- [#4159](https://github.com/JSPrismarine/JSPrismarine/pull/4159) [`c39516c`](https://github.com/JSPrismarine/JSPrismarine/commit/c39516cf41226fb8507440098e35dfd0e6a8d502) Thanks [@filiphsps](https://github.com/filiphsps)! - A comparator behind a powered detector rail reads the minecart on it, as Java's `DetectorRailBlock` does: a command block minecart's success count, or how full a chest or hopper minecart is. A plain minecart still reads 0. The rail tells its comparators to read again each time it checks for a minecart, so a minecart filling while it stands on the rail shows on the comparator within a second. `WorldActions` gains two optional members for this, `minecartContents` and `updateNeighborForOutputSignal`, and a world without them behaves as before.
+
+- [#4152](https://github.com/JSPrismarine/JSPrismarine/pull/4152) [`e2c92ef`](https://github.com/JSPrismarine/JSPrismarine/commit/e2c92ef25fdd5c1945fb49bde53ba728412e6807) Thanks [@filiphsps](https://github.com/filiphsps)! - A grass or mycelium block's random tick reads the block above each block it checks once instead of twice, and reads no liquid layer under an opaque block. On a flat world's lawn a tick now makes 7 block reads and 1 liquid read where it made 10 and 3. Where grass lives, dies and spreads is unchanged.
+
+- [#4190](https://github.com/JSPrismarine/JSPrismarine/pull/4190) [`8fa3444`](https://github.com/JSPrismarine/JSPrismarine/commit/8fa3444dfe4e43e7955d82213a3498662f715fc8) Thanks [@filiphsps](https://github.com/filiphsps)! - A shulker box a player places now faces the face they clicked, as Java does, so one placed against a wall opens away from it instead of upward. The container family writes the facing into the block entity's `facing` byte, which the block entity record keeps as Bedrock's own tag, so it survives a save and a Bedrock client draws it. A Java client is sent the same facing as the block state's `facing`, in chunks and in block updates.
+- Updated dependencies [[`3912f39`](https://github.com/JSPrismarine/JSPrismarine/commit/3912f399e55c4911e2f6d53a8cad47c8caeae608), [`febd73b`](https://github.com/JSPrismarine/JSPrismarine/commit/febd73b8d3305583da41c7305f8a45f4a939142d), [`6b54271`](https://github.com/JSPrismarine/JSPrismarine/commit/6b54271357d6ee006ad0a40cc60504475d39ce10), [`88704c0`](https://github.com/JSPrismarine/JSPrismarine/commit/88704c05f1120d909f209f8c9885b07030f4d6ab), [`eac2cb6`](https://github.com/JSPrismarine/JSPrismarine/commit/eac2cb6416fc9cef76e5bef2b6216511981f9e05), [`26d9871`](https://github.com/JSPrismarine/JSPrismarine/commit/26d9871cf1085f43e148725391db9d97f3abcca1), [`229e452`](https://github.com/JSPrismarine/JSPrismarine/commit/229e452fc66daf93069ca97078bf953dc3c3d637), [`6c1fce8`](https://github.com/JSPrismarine/JSPrismarine/commit/6c1fce8f8c695394c6ee1f7f89e0e48e566a9604), [`df93504`](https://github.com/JSPrismarine/JSPrismarine/commit/df93504b01b52ad4e8b0e4f9e8832651b569cec3)]:
+  - @jsprismarine/errors@0.28.1
+  - @jsprismarine/items@0.28.1
+  - @jsprismarine/mapping@0.28.1
+  - @jsprismarine/blocks@0.28.1
+  - @jsprismarine/content@0.28.1
+  - @jsprismarine/packs@0.28.1
+  - @jsprismarine/math@0.28.1
+
 ## 0.28.0
 
 ### Minor Changes

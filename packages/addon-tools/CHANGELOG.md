@@ -1,5 +1,14 @@
 # @jsprismarine/addon-tools
 
+## 0.28.1
+
+### Patch Changes
+
+- [#4146](https://github.com/JSPrismarine/JSPrismarine/pull/4146) [`fdaa89c`](https://github.com/JSPrismarine/JSPrismarine/commit/fdaa89c1b1cc3c5490e9b1c293ba357c9a15a272) Thanks [@filiphsps](https://github.com/filiphsps)! - `jsp-addon build` now records the commands each addon's scripts register in its listing, so an addon's marketplace page lists each command with its description, permission node and level. The build reads them by running the scripts in a worker thread against a stand-in for the `@minecraft/` modules and firing `system.beforeEvents.startup` once. A script that throws there builds without its commands, and the build prints why. `readAddonCommands`, from the new `@jsprismarine/addon-tools/scriptCommands` entry point, reads one addon's commands the same way, and `parseAddonIndex` reads a listing's `commands`.
+- Updated dependencies [[`3912f39`](https://github.com/JSPrismarine/JSPrismarine/commit/3912f399e55c4911e2f6d53a8cad47c8caeae608), [`88704c0`](https://github.com/JSPrismarine/JSPrismarine/commit/88704c05f1120d909f209f8c9885b07030f4d6ab), [`eac2cb6`](https://github.com/JSPrismarine/JSPrismarine/commit/eac2cb6416fc9cef76e5bef2b6216511981f9e05), [`26d9871`](https://github.com/JSPrismarine/JSPrismarine/commit/26d9871cf1085f43e148725391db9d97f3abcca1), [`6c1fce8`](https://github.com/JSPrismarine/JSPrismarine/commit/6c1fce8f8c695394c6ee1f7f89e0e48e566a9604), [`df93504`](https://github.com/JSPrismarine/JSPrismarine/commit/df93504b01b52ad4e8b0e4f9e8832651b569cec3)]:
+  - @jsprismarine/errors@0.28.1
+  - @jsprismarine/packs@0.28.1
+
 ## 0.28.0
 
 ### Patch Changes

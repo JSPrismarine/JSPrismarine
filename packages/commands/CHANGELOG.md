@@ -1,5 +1,24 @@
 # @jsprismarine/commands
 
+## 0.28.1
+
+### Patch Changes
+
+- [#4187](https://github.com/JSPrismarine/JSPrismarine/pull/4187) [`4ff72cc`](https://github.com/JSPrismarine/JSPrismarine/commit/4ff72cc701f760d648b4103a2f8b62c137f4f4a7) Thanks [@filiphsps](https://github.com/filiphsps)! - `/clone … filtered` now takes its filter block and copies only the blocks that match it, with the states the filter lists. It reads Bedrock's `filtered <cloneMode> <tileName> [blockStates]` and Java's `filtered <filter> [mode]`, and refuses `filtered` with no block as a syntax error instead of copying nothing. A Java block predicate now refuses an id no block has, as Java's `Unknown block type` does.
+
+- [#4145](https://github.com/JSPrismarine/JSPrismarine/pull/4145) [`febd73b`](https://github.com/JSPrismarine/JSPrismarine/commit/febd73b8d3305583da41c7305f8a45f4a939142d) Thanks [@renovate](https://github.com/apps/renovate)! - chore(deps): update all non-major dependencies
+
+- [#4159](https://github.com/JSPrismarine/JSPrismarine/pull/4159) [`3ded331`](https://github.com/JSPrismarine/JSPrismarine/commit/3ded331888c0d3d5251b35589db3f3367a91a42a) Thanks [@filiphsps](https://github.com/filiphsps)! - `/ride <target> mount <vehicle>` and `/ride <target> dismount` work. The server registers the command again, and it refuses with Java's messages, in Java's order: a target that already rides, a player as the vehicle, a vehicle that is the target or rides on it, and a vehicle in another dimension. `EntityCommandHost` gains `vehicleOf`, which the command reads to find what a target rides.
+
+- [#4214](https://github.com/JSPrismarine/JSPrismarine/pull/4214) [`009b543`](https://github.com/JSPrismarine/JSPrismarine/commit/009b54378688b823941640ad40401279859f9b46) Thanks [@filiphsps](https://github.com/filiphsps)! - `/summon` takes Bedrock's spawn event overload, `/summon <entityType> <spawnPos> <yRot> <xRot> [spawnEvent] [nameTag]`, so `/summon minecraft:horse ~ ~ ~ 0 0 minecraft:spawn_tame_adult` summons a grown, tamed horse. The event runs in place of `minecraft:entity_spawned`, and a type that has no such event summons nothing. `EntityCommandHost.summon` takes the event as its `spawnEvent` option. An SNBT compound argument now has to open with `{`, so the overload's yaw parses where Java's `<nbt>` would have taken the rest of the line.
+
+- [#4159](https://github.com/JSPrismarine/JSPrismarine/pull/4159) [`55d0861`](https://github.com/JSPrismarine/JSPrismarine/commit/55d08617373a1f6b4a18f8ecf0ac8836be28fe03) Thanks [@filiphsps](https://github.com/filiphsps)! - `/teleport <targets> <location> facing ...` passes what the targets face to the host as a new optional `LookTarget` argument of `EntityCommandHost.teleport`, so a host can turn a client to face it. `facing entity <entity>` without an anchor now runs and aims at the entity's feet, and the rotation is measured from the command's anchor.
+- Updated dependencies [[`3912f39`](https://github.com/JSPrismarine/JSPrismarine/commit/3912f399e55c4911e2f6d53a8cad47c8caeae608), [`6b54271`](https://github.com/JSPrismarine/JSPrismarine/commit/6b54271357d6ee006ad0a40cc60504475d39ce10), [`88704c0`](https://github.com/JSPrismarine/JSPrismarine/commit/88704c05f1120d909f209f8c9885b07030f4d6ab), [`eac2cb6`](https://github.com/JSPrismarine/JSPrismarine/commit/eac2cb6416fc9cef76e5bef2b6216511981f9e05), [`26d9871`](https://github.com/JSPrismarine/JSPrismarine/commit/26d9871cf1085f43e148725391db9d97f3abcca1), [`6c1fce8`](https://github.com/JSPrismarine/JSPrismarine/commit/6c1fce8f8c695394c6ee1f7f89e0e48e566a9604), [`df93504`](https://github.com/JSPrismarine/JSPrismarine/commit/df93504b01b52ad4e8b0e4f9e8832651b569cec3)]:
+  - @jsprismarine/errors@0.28.1
+  - @jsprismarine/mapping@0.28.1
+  - @jsprismarine/brigadier@0.28.1
+  - @jsprismarine/minecraft@0.28.1
+
 ## 0.28.0
 
 ### Minor Changes

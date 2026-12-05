@@ -1,5 +1,17 @@
 # @jsprismarine/entities
 
+## 0.28.1
+
+### Patch Changes
+
+- [#4214](https://github.com/JSPrismarine/JSPrismarine/pull/4214) [`46fbdbd`](https://github.com/JSPrismarine/JSPrismarine/commit/46fbdbd78bb8321445c0516d51c6a3a8e0a34782) Thanks [@filiphsps](https://github.com/filiphsps)! - A wild horse refuses a saddle or horse armor. It grows angry, lets nobody on, and the player keeps the item; before, the saddle left the player's hand and was lost. `minecraft:tamemount` reads `auto_reject_items`, and `rejectsMountItem` says whether a mount refuses an item. `WorldActions` gains an optional `equipOnTarget`, which says whether the entity a use landed on took the item; `minecraft:equippable`'s `equip_on_interact` keeps the item when it did not.
+- Updated dependencies [[`3912f39`](https://github.com/JSPrismarine/JSPrismarine/commit/3912f399e55c4911e2f6d53a8cad47c8caeae608), [`6b54271`](https://github.com/JSPrismarine/JSPrismarine/commit/6b54271357d6ee006ad0a40cc60504475d39ce10), [`88704c0`](https://github.com/JSPrismarine/JSPrismarine/commit/88704c05f1120d909f209f8c9885b07030f4d6ab), [`eac2cb6`](https://github.com/JSPrismarine/JSPrismarine/commit/eac2cb6416fc9cef76e5bef2b6216511981f9e05), [`26d9871`](https://github.com/JSPrismarine/JSPrismarine/commit/26d9871cf1085f43e148725391db9d97f3abcca1), [`6c1fce8`](https://github.com/JSPrismarine/JSPrismarine/commit/6c1fce8f8c695394c6ee1f7f89e0e48e566a9604), [`df93504`](https://github.com/JSPrismarine/JSPrismarine/commit/df93504b01b52ad4e8b0e4f9e8832651b569cec3)]:
+  - @jsprismarine/errors@0.28.1
+  - @jsprismarine/mapping@0.28.1
+  - @jsprismarine/content@0.28.1
+  - @jsprismarine/molang@0.28.1
+  - @jsprismarine/packs@0.28.1
+
 ## 0.28.0
 
 ### Patch Changes
