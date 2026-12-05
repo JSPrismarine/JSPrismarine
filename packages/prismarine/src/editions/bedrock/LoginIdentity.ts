@@ -24,6 +24,8 @@ interface ClientData extends SkinData {
     ClientRandomId: number;
     ServerAddress: string;
     LanguageCode: string;
+    /** The game version the client runs, such as `1.26.50`. */
+    GameVersion?: unknown;
 }
 
 /** The claims in one link of the certificate chain. Only the last link carries `extraData`. */
@@ -145,7 +147,11 @@ export const parseLoginIdentity = (login: Login) => {
             os: clientData.DeviceOS,
             model: clientData.DeviceModel,
             inputMode: clientData.CurrentInputMode,
-            guiScale: clientData.GuiScale
+            guiScale: clientData.GuiScale,
+            // Nothing checks the claims' shape, and a client may leave the version out.
+            ...(typeof clientData.GameVersion === 'string' && clientData.GameVersion !== ''
+                ? { gameVersion: clientData.GameVersion }
+                : {})
         }),
         clientRandomId: clientData.ClientRandomId,
         serverAddress: clientData.ServerAddress,

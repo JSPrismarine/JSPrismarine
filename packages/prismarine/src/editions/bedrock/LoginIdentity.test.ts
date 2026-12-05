@@ -161,4 +161,14 @@ describe('Login identity parsing', () => {
         expect(identity.device.id).toBe('00000000-0000-0000-0000-000000000000');
         expect(identity.skin.getId()).toBe('test');
     });
+
+    it('keeps the game version the client reports, and leaves out one that is missing or not a string', () => {
+        expect(
+            parseLoginIdentity(login({ chain: [] }, clientData({ GameVersion: '1.26.50' }))).device.gameVersion
+        ).toBe('1.26.50');
+        expect(parseLoginIdentity(login({ chain: [] }, clientData())).device.gameVersion).toBeUndefined();
+        expect(
+            parseLoginIdentity(login({ chain: [] }, clientData({ GameVersion: 7 }))).device.gameVersion
+        ).toBeUndefined();
+    });
 });

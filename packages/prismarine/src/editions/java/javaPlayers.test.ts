@@ -1,6 +1,7 @@
 import type { Logger } from '@jsprismarine/logger';
 import { DisconnectReason } from '@jsprismarine/minecraft';
 import { InetAddress } from '@jsprismarine/raknet';
+import { NEWEST_JAVA_RELEASE } from '@jsprismarine/protocol/java/versions/javaReleases';
 import type { Vector3 } from '@jsprismarine/math';
 import { describe, expect, it } from 'vitest';
 
@@ -80,7 +81,8 @@ describe('network', () => {
                     undefined,
                     undefined,
                     () => {},
-                    async () => {}
+                    async () => {},
+                    NEWEST_JAVA_RELEASE.protocolVersion
                 );
                 await settle();
 
@@ -109,12 +111,15 @@ describe('network', () => {
                     undefined,
                     () => {},
                     async () => {},
+                    NEWEST_JAVA_RELEASE.protocolVersion,
                     undefined,
                     () => measured
                 );
                 await settle();
 
                 const connection = sessions.get(2);
+                // The Java protocol the handshake named, not the Bedrock codec the world encodes with.
+                expect(connection?.getProtocolVersion()).toBe(NEWEST_JAVA_RELEASE.protocolVersion);
                 expect(connection?.getRoundTripTime()).toBeUndefined();
                 measured = 42.5;
                 expect(connection?.getRoundTripTime()).toBe(42.5);
