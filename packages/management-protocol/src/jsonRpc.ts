@@ -39,13 +39,18 @@ export interface RpcNotification {
     readonly params?: readonly unknown[];
 }
 
-/** The five errors JSON-RPC 2.0 defines, by the name its specification gives them. */
+/**
+ * The five errors JSON-RPC 2.0 defines, by the name its specification gives them, and the one
+ * server error JSPrismarine's own methods answer a refused operation with, from the range the
+ * specification leaves to the implementation. Java's methods never answer it.
+ */
 export const RPC_ERRORS = {
     parseError: { code: -32700, message: 'Parse error' },
     invalidRequest: { code: -32600, message: 'Invalid Request' },
     methodNotFound: { code: -32601, message: 'Method not found' },
     invalidParams: { code: -32602, message: 'Invalid params' },
-    internalError: { code: -32603, message: 'Internal error' }
+    internalError: { code: -32603, message: 'Internal error' },
+    serverError: { code: -32000, message: 'Server error' }
 } as const satisfies Record<string, RpcError>;
 
 /** One parameter a method declares, as Mojang's document lists it. */
@@ -65,7 +70,9 @@ export interface RpcMethod {
      * @param params - The parameter by name, checked against its schema, or nothing.
      * @returns The result, sent as the response's `result`.
      * @throws {ManagementProtocolErrors.InvalidParams} When the parameter is well-formed but names
-     *   something the method cannot act on. Any other error becomes an internal error.
+     *   something the method cannot act on.
+     * @throws {ManagementProtocolErrors.MethodFailed} When the server refuses the operation; the
+     *   client gets a server error with the reason. Any other error becomes an internal error.
      */
     readonly call: (params: Readonly<Record<string, unknown>>) => unknown;
 }
@@ -76,7 +83,10 @@ export interface RpcTable {
     readonly components: Components;
     /** Whether the server has started; before it has, only `beforeStart` methods are dispatched. */
     readonly started: () => boolean;
-    /** Told about an error a method threw that is not an `InvalidParams`, which the client sees no detail of. */
+    /**
+     * Told about an error a method threw that is neither an `InvalidParams` nor a `MethodFailed`,
+     * which the client sees no detail of.
+     */
     readonly onInternalError?: (method: string, error: unknown) => void;
 }
 
@@ -169,6 +179,9 @@ const answerOne = async (request: Record<string, unknown>, table: RpcTable): Pro
     } catch (error: unknown) {
         if (error instanceof ManagementProtocolErrors.InvalidParams) {
             return reply(errorResponse(echoed, RPC_ERRORS.invalidParams, String(error.params.reason)));
+        }
+        if (error instanceof ManagementProtocolErrors.MethodFailed) {
+            return reply(errorResponse(echoed, RPC_ERRORS.serverError, String(error.params.reason)));
         }
         table.onInternalError?.(resolved, error);
         return reply(errorResponse(echoed, RPC_ERRORS.internalError));

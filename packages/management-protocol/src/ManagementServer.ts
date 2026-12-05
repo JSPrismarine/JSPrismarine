@@ -12,22 +12,38 @@ import type { Duplex } from 'node:stream';
 import type { WebSocket } from 'ws';
 import { WebSocketServer } from 'ws';
 
+import type { JsprismarineMethods, JsprismarineNotifications } from './jsprismarineApi';
+import { JSPRISMARINE_API } from './jsprismarineApi';
 import type { RpcMethod, RpcParam, RpcTable } from './jsonRpc';
 import { answerFrame, notificationFrame } from './jsonRpc';
 import type { Methods, Notifications } from './mojangApi';
 import { API_VERSION, MOJANG_API } from './mojangApi';
 import { secretMatches } from './secret';
 
-/** What one method's handler takes and returns, as Mojang's document types it. */
-export type Handler<K extends keyof Methods> = (
-    params: Methods[K]['params']
-) => Methods[K]['result'] | Promise<Methods[K]['result']>;
+/** Every method a server can implement: Java's, and JSPrismarine's own in the `jsprismarine:` namespace. */
+export type ServerMethods = Methods & JsprismarineMethods;
+
+/** Every notification a server can send: Java's, and JSPrismarine's own. */
+export type ServerNotifications = Notifications & JsprismarineNotifications;
+
+/** What one method's handler takes and returns, as its document types it. */
+export type Handler<K extends keyof ServerMethods> = (
+    params: ServerMethods[K]['params']
+) => ServerMethods[K]['result'] | Promise<ServerMethods[K]['result']>;
 
 /** The methods a server implements, by name. A method left out is not found, and not discovered. */
-export type Handlers = { readonly [K in keyof Methods]?: Handler<K> };
+export type Handlers = { readonly [K in keyof ServerMethods]?: Handler<K> };
 
-/** One method or notification of Mojang's document. */
-type ApiEntry = (typeof MOJANG_API.methods)[number];
+/** One method or notification of either document, as `rpc.discover` lists it. */
+type ApiEntry = (typeof MOJANG_API.methods)[number] | (typeof JSPRISMARINE_API.methods)[number];
+
+/** What `rpc.discover` answers: an OpenRPC document in the shape of Mojang's. */
+export interface DiscoverDocument {
+    readonly openrpc: string;
+    readonly info: { readonly title: string; readonly version: string };
+    readonly methods: readonly ApiEntry[];
+    readonly components: { readonly schemas: Readonly<Record<string, unknown>> };
+}
 
 /** The subprotocol a browser offers, with the secret after it, since it cannot set a header. */
 export const SUBPROTOCOL = 'minecraft-v1';
@@ -61,13 +77,21 @@ export interface ManagementServerOptions {
     readonly tls?: { readonly pfx: Buffer; readonly passphrase?: string };
     readonly handlers: Handlers;
     /** The notifications the server sends, which `rpc.discover` lists. */
-    readonly notifications: readonly (keyof Notifications)[];
+    readonly notifications: readonly (keyof ServerNotifications)[];
     readonly logger?: ManagementLogger;
 }
 
-const entries: ReadonlyMap<string, ApiEntry> = new Map(MOJANG_API.methods.map((entry) => [entry.name, entry]));
+const API_ENTRIES: readonly ApiEntry[] = [...MOJANG_API.methods, ...JSPRISMARINE_API.methods];
 
-/** The parameter of a method, as the document declares it. No method of the protocol takes more than one. */
+const entries: ReadonlyMap<string, ApiEntry> = new Map(API_ENTRIES.map((entry) => [entry.name, entry]));
+
+/** The component schemas of both documents. JSPrismarine's names are ones Mojang's document does not use. */
+const COMPONENTS: Readonly<Record<string, unknown>> = {
+    ...MOJANG_API.components.schemas,
+    ...JSPRISMARINE_API.components.schemas
+};
+
+/** The parameter of a method, as its document declares it. No method of the protocol takes more than one. */
 const paramOf = (name: string): RpcParam | undefined => entries.get(name)?.params[0];
 
 /** The notifications Java sends before the server has started. */
@@ -77,18 +101,20 @@ const BEFORE_START: ReadonlySet<string> = new Set(['minecraft:notification/serve
 const MAX_PAYLOAD = 65_536;
 
 /**
- * The `rpc.discover` result: Mojang's document cut down to the methods this server handles and the
- * notifications it sends, with every component, so a client sees what it can use here.
+ * The `rpc.discover` result: Mojang's document and JSPrismarine's, cut down to the methods this
+ * server handles and the notifications it sends, with every component of both, so a client sees
+ * what it can use here. Java's entries come first, in Mojang's order.
  */
 export const discoverDocument = (
     handlers: Handlers,
-    notifications: readonly (keyof Notifications)[]
-): typeof MOJANG_API => ({
-    ...MOJANG_API,
+    notifications: readonly (keyof ServerNotifications)[]
+): DiscoverDocument => ({
+    openrpc: MOJANG_API.openrpc,
     info: { ...MOJANG_API.info, version: API_VERSION },
-    methods: MOJANG_API.methods.filter(
+    methods: API_ENTRIES.filter(
         (entry) => Object.hasOwn(handlers, entry.name) || notifications.some((name) => name === entry.name)
-    )
+    ),
+    components: { schemas: COMPONENTS }
 });
 
 /**
@@ -99,7 +125,7 @@ export const discoverDocument = (
  */
 export const rpcTable = (
     handlers: Handlers,
-    notifications: readonly (keyof Notifications)[],
+    notifications: readonly (keyof ServerNotifications)[],
     started: () => boolean,
     onInternalError?: RpcTable['onInternalError']
 ): RpcTable => {
@@ -116,7 +142,7 @@ export const rpcTable = (
     methods.set('rpc.discover', { beforeStart: true, call: () => discovered });
     return {
         methods,
-        components: MOJANG_API.components.schemas,
+        components: COMPONENTS,
         started,
         ...(onInternalError === undefined ? {} : { onInternalError })
     };
@@ -254,9 +280,9 @@ export class ManagementServer {
      * Sends a notification to every connected client. Before the server has started, only
      * `server/status` is sent.
      * @param name - The notification.
-     * @param params - Its parameters by name, as Mojang's document declares them.
+     * @param params - Its parameters by name, as its document declares them.
      */
-    public notify<K extends keyof Notifications>(name: K, params: Notifications[K]): void {
+    public notify<K extends keyof ServerNotifications>(name: K, params: ServerNotifications[K]): void {
         if (!this.started() && !BEFORE_START.has(name)) return;
         const param = paramOf(name);
         const values: Readonly<Record<string, unknown>> = params;
