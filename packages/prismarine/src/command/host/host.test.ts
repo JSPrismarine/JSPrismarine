@@ -858,6 +858,57 @@ describe('the server command host', () => {
             expect(player.getInventory().container('inventory').get(0)?.getAmount()).toBe(2);
         });
 
+        describe('/clear beyond the main inventory', () => {
+            const dressed = async () => {
+                const player = playerAt(fixture, 1n, 'Steve', new Vector3(0, 64, 0));
+                await fixture.run('replaceitem entity @a slot.armor.head 0 minecraft:stone 1');
+                await fixture.run('replaceitem entity @a slot.weapon.offhand 0 minecraft:stone 1');
+                await fixture.run('give @a minecraft:stone 3');
+                const held = player.getInventory().container('inventory').get(0);
+                if (held === null) throw new Error('the give put nothing in the hotbar');
+                player.getInventory().container('cursor').set(0, held.withCount(2));
+                return player;
+            };
+
+            it('empties the armor, the off hand and the cursor as well as the inventory', async () => {
+                const player = await dressed();
+
+                await expect(fixture.run('clear @a')).resolves.toBe(7);
+                expect(player.getInventory().container('armor').stacks()).toEqual([]);
+                expect(player.getInventory().container('offhand').stacks()).toEqual([]);
+                expect(player.getInventory().container('cursor').stacks()).toEqual([]);
+                expect(player.getInventory().container('inventory').stacks()).toEqual([]);
+            });
+
+            it('filters by item across every container', async () => {
+                const player = await dressed();
+
+                await expect(fixture.run('clear @a minecraft:dirt')).resolves.toBe(0);
+                expect(player.getInventory().container('armor').stacks()).toHaveLength(1);
+
+                await expect(fixture.run('clear @a minecraft:stone')).resolves.toBe(7);
+                expect(player.getInventory().container('armor').stacks()).toEqual([]);
+            });
+
+            it('stops at the count after the inventory and into the armor', async () => {
+                const player = await dressed();
+
+                // Three from the inventory, then the helmet; the off hand and cursor keep theirs.
+                await expect(fixture.run('clear @a minecraft:stone 4')).resolves.toBe(4);
+                expect(player.getInventory().container('inventory').stacks()).toEqual([]);
+                expect(player.getInventory().container('armor').stacks()).toEqual([]);
+                expect(player.getInventory().container('offhand').stacks()).toHaveLength(1);
+                expect(player.getInventory().container('cursor').stacks()).toHaveLength(1);
+            });
+
+            it('counts what it would clear without removing it', async () => {
+                const player = await dressed();
+
+                await expect(fixture.run('clear @a minecraft:stone 0')).resolves.toBe(7);
+                expect(player.getInventory().container('armor').stacks()).toHaveLength(1);
+            });
+        });
+
         it('mounts and dismounts through the entity runtime, forced as Java forces /ride', async () => {
             // A real runtime holding a pig and a boat with seats. The command resolves the store
             // actors below by these ids and the host forwards to this runtime.
