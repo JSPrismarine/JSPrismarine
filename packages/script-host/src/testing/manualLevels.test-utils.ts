@@ -35,6 +35,10 @@ export class ManualLevels implements ScriptLevelMembers {
     public levelOf(): ScriptLevelInfo {
         return this.current();
     }
+    /** Every player logged in where they are, as one who never changed levels did. */
+    public arrivalOf(): 'join' {
+        return 'join';
+    }
     public async transfer(player: string, level: string, toSpawn: boolean): Promise<boolean> {
         this.calls.push(`transfer ${player} ${level} ${toSpawn}`);
         if (this.find(level)?.attached !== true) throw new RangeError(`No attached level is named ${level}`);

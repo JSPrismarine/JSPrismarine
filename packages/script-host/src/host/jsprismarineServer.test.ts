@@ -79,6 +79,7 @@ const recordingHost = () => {
         levels: record('levels', () => JSON.stringify([lobby, { ...arena, attached: false }])),
         currentLevel: record('currentLevel', () => JSON.stringify(lobby)),
         levelOf: record('levelOf', () => JSON.stringify(arena)),
+        arrivalOf: record('arrivalOf', () => 'transfer'),
         transferPlayer: record('transferPlayer', () => undefined),
         createLevel: record('createLevel', () => undefined),
         attachLevel: record('attachLevel', () => undefined),
@@ -258,12 +259,14 @@ describe('@jsprismarine/server', () => {
         expect(Object.isFrozen(at(levels, 'current'))).toBe(true);
         const list = at(levels, 'list');
         const levelOf = at(levels, 'levelOf');
+        const arrivalOf = at(levels, 'arrivalOf');
         const transfer = at(levels, 'transfer');
         const create = at(levels, 'create');
         const detach = at(levels, 'detach');
         if (
             typeof list !== 'function' ||
             typeof levelOf !== 'function' ||
+            typeof arrivalOf !== 'function' ||
             typeof transfer !== 'function' ||
             typeof create !== 'function' ||
             typeof detach !== 'function'
@@ -273,6 +276,9 @@ describe('@jsprismarine/server', () => {
         expect(listed).toEqual([lobby, { ...arena, attached: false }]);
         expect(Object.isFrozen(at(listed, '0'))).toBe(true);
         expect(levelOf(player)).toEqual(arena);
+        const arrival: unknown = arrivalOf(player);
+        expect(arrival).toEqual({ cause: 'transfer' });
+        expect(Object.isFrozen(arrival)).toBe(true);
 
         const moved: unknown = transfer(player, 'arena', { toSpawn: true });
         const made: unknown = create('skyblock', { preset: 'minecraft:flat' });

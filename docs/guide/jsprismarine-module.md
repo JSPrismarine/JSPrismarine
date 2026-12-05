@@ -715,7 +715,11 @@ world.beforeEvents.chatSend.subscribe((event) => {
 });
 ```
 
-`current`, `list` and `levelOf` answer at once. `transfer`, `create`, `attach` and `detach` take
+A player who logs in and a player another level sends over both reach a level's scripts as
+`playerSpawn` with `initialSpawn` set. `levels.arrivalOf(player).cause` tells them apart: `join`
+for a login in this level, `transfer` once a move from another level brought the player here.
+
+`current`, `list`, `levelOf` and `arrivalOf` answer at once. `transfer`, `create`, `attach` and `detach` take
 a while, so each answers a promise that settles on a script tick after the server finishes.
 A promise rejects with the server's message for a level that is not attached, a name that is
 taken, or a level that cannot be detached. Scripts run once in each level, so a pack every level
