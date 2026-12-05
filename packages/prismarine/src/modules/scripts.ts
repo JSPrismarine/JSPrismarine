@@ -22,6 +22,7 @@ import { AddonConfigFiles } from '../scripting/addonConfig';
 import { scriptAdminServer } from '../scripting/adminServer';
 import { scriptServerMembers } from '../scripting/serverMembers';
 import { LevelScripts } from '../scripting/LevelScripts';
+import { scriptRandomSeed } from '../scripting/scriptRandomSeed';
 import { withCwd } from '../utils/cwd';
 import { contentToken, worldsToken } from './tokens';
 import { OVERWORLD_STEM_ID } from '@jsprismarine/worldgen';
@@ -196,7 +197,12 @@ export const startLevelScripts = async (
         admin: scriptAdminServer(server),
         addonConfig: new AddonConfigFiles({ log: { warn: (message) => server.getLogger().warn(message) } }),
         maxPlayers: server.getConfig().getMaxPlayers(),
-        seed: overworld.getSeed(),
+        randomSeed: scriptRandomSeed(
+            level.getScriptRandomSeed() ?? server.getConfig().getScriptRandomSeed(),
+            overworld.getSeed(),
+            // Read at each draw, so a source a test or a replay put in place is the one drawn from.
+            () => server.getRandom()()
+        ),
         watchdog: server.getConfig().getScriptWatchdog(),
         experiments: level.getExperiments(),
         log: {

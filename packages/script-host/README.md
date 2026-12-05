@@ -421,7 +421,7 @@ const scripts = new WorldScripts({
     config: readScriptConfig('config'), // BDS's config/ folder
     log: console,
     server: { version, minecraftVersion, protocolVersion }, // what @jsprismarine/server reports
-    seed: worldSeed,
+    randomSeed: () => drawSeed(), // asked once each time the packs load
     watchdog: watchdogSettings({ 'script-watchdog-hang-threshold': '10000' }),
     onShutdown: (reason) => server.stop()
 });
@@ -451,8 +451,9 @@ record it:
 - **Privileges.** Top levels of version 2 packs, their first promise jobs and `startup` run in
   early execution, before-events in restricted execution, and the rest with the default
   privilege. A member whose metadata does not list the privilege throws BDS's error.
-- **Inputs.** `Math.random` in each context draws from a generator seeded from the world's seed
-  and the pack's place, and `Date` reads `ScriptWorld.clock()`, so a replay runs the same.
+- **Inputs.** `Math.random` in each context draws from a generator seeded from the load's seed,
+  which `randomSeed` gives at the start and at each reload, and the pack's place. `Date` reads
+  `ScriptWorld.clock()`. A replay that gives the same seeds and clock runs the same.
 - **The watchdog.** A callback that takes more than its step budget stops with an error no script
   catches. `watchdogSettings` converts BDS's millisecond threshold at `STEPS_PER_MILLISECOND`. A
   hang, a stack overflow, even a caught one, and an allocation past the memory limit are critical:

@@ -5,7 +5,7 @@ import { JAVA_PACK_CACHE_DIRECTORY } from '../resourcePacks/javaPackCache';
 import type { JavaPackMerge } from '../resourcePacks/javaPackMerges';
 import { javaPackMergesOf } from '../resourcePacks/javaPackMerges';
 import { isRecord } from '../utils/isRecord';
-import { SeedGenerator } from '../utils/Seed';
+import { SeedGenerator, seedSetting } from '../utils/Seed';
 import { withCwd } from '../utils/cwd';
 import { readPlayerDataGroups } from '../world/playerDataGroups';
 import type { PlayerDataGroup } from '../world/playerDataGroups';
@@ -204,6 +204,8 @@ const COMMENTS = {
         'How long the behavior pack scripts of one tick may run before they are stopped, in milliseconds, as the Bedrock Dedicated Server setting of the same name. JSPrismarine counts work rather than time, so the same script stops at the same point on every machine.',
     'script-watchdog-memory-limit':
         'How many megabytes the behavior pack scripts of one world may allocate together. Going over saves and shuts the server down. 0 sets no limit.',
+    'script-random-seed':
+        "Where behavior pack scripts' Math.random starts. Unset, it starts somewhere new each time the scripts load, at startup and on /reload. world starts it from each level's seed, and any other value is a fixed seed, read as a world seed is, so the scripts draw the same numbers every time they load.",
     'allow-inbound-script-debugging':
         "Whether /script debugger listen and script-debugger-auto-attach's listen mode may open a port for the VS Code script debugger to connect to, as Bedrock Dedicated Server's setting of the same name. Off by default.",
     'allow-outbound-script-debugging':
@@ -295,6 +297,7 @@ export const OPTIONAL_SETTINGS = [
     'script-watchdog-enable-shutdown',
     'script-watchdog-hang-threshold',
     'script-watchdog-memory-limit',
+    'script-random-seed',
     'allow-inbound-script-debugging',
     'allow-outbound-script-debugging',
     'force-inbound-debug-port',
@@ -414,6 +417,8 @@ const DEFAULTS = {
     'script-watchdog-enable-shutdown': true,
     'script-watchdog-hang-threshold': 10_000,
     'script-watchdog-memory-limit': 250,
+    // Unset, each load draws a seed from the server's source of chance.
+    'script-random-seed': undefined,
     'allow-inbound-script-debugging': false,
     'allow-outbound-script-debugging': false,
     // Unset, the port is not forced; this is the port auto-attach then listens on.
@@ -617,6 +622,9 @@ export class Config {
         hangThreshold: DEFAULTS['script-watchdog-hang-threshold'],
         memoryLimit: DEFAULTS['script-watchdog-memory-limit']
     };
+
+    /** `script-random-seed` as the file sets it, or undefined when it is left out or empty. */
+    private scriptRandomSeed: string | number | undefined = DEFAULTS['script-random-seed'];
 
     /** The `script-debugger-*` and `*-script-debugging` settings, under Bedrock Dedicated Server's names and meanings. */
     private scriptDebugger: ScriptDebuggerConfig = {
@@ -831,6 +839,7 @@ export class Config {
             hangThreshold: readUnwritten('script-watchdog-hang-threshold', DEFAULTS['script-watchdog-hang-threshold']),
             memoryLimit: readUnwritten('script-watchdog-memory-limit', DEFAULTS['script-watchdog-memory-limit'])
         };
+        this.scriptRandomSeed = seedSetting(config.get('script-random-seed'));
         const forcedPort = readUnwritten<number | undefined>('force-inbound-debug-port', undefined, 'number');
         const autoAttach = readUnwritten<string>(
             'script-debugger-auto-attach',
@@ -1550,6 +1559,14 @@ export class Config {
     /** The script watchdog's settings; see `script-watchdog-*` in the config file. */
     public getScriptWatchdog(): ScriptWatchdogConfig {
         return this.scriptWatchdog;
+    }
+
+    /**
+     * `script-random-seed`: undefined for a new seed each time the scripts load, `"world"` for
+     * each level's seed, or a fixed seed as a world's `seed` is written.
+     */
+    public getScriptRandomSeed(): string | number | undefined {
+        return this.scriptRandomSeed;
     }
 
     /** The script debugger's settings; see `script-debugger-*` and `*-script-debugging` in the config file. */

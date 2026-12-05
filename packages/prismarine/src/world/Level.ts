@@ -26,6 +26,7 @@ import type { DimensionTypeDefinition, LevelStem } from '@jsprismarine/worldgen'
 import { OVERWORLD_STEM_ID } from '@jsprismarine/worldgen';
 
 import type Server from '../Server';
+import { seedSetting } from '../utils/Seed';
 import { replayInputFingerprint, serializeReplayInitialStateManifest } from '../network/ReplayManifest';
 import type { ReplayInitialStateManifest } from '../network/ReplayManifest';
 import type { WorldConfig, WorldPlayerData } from '../config/JsonConfigTypes';
@@ -572,6 +573,14 @@ export class Level {
      */
     public getExperiments(): readonly WorldExperiment[] {
         return this.experiments;
+    }
+
+    /**
+     * The `script-random-seed` the level's `worlds.<name>` entry sets for its scripts, or
+     * undefined when the entry leaves it to the server-wide setting.
+     */
+    public getScriptRandomSeed(): string | number | undefined {
+        return seedSetting(this.config['script-random-seed']);
     }
 
     /** The resolved level stems by dimension id, in the order the level was given them. */

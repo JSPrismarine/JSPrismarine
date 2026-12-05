@@ -77,7 +77,7 @@ describe.skipIf(!scriptHostAvailable())('WorldScripts custom content', () => {
             packs: [writePack(source, version)],
             config: readScriptConfig(undefined),
             log,
-            seed: 1n
+            randomSeed: () => 1n
         });
         runtimes.push(scripts);
         scripts.startEarly();

@@ -3,9 +3,9 @@ import { engineFunctionSource } from '../engineSource';
 /**
  * What a script could otherwise read from the host machine, made an input
  * ([ADR 0021](../../../../docs/adr/0021-the-script-watchdog-counts-steps.md)): `Math.random`
- * draws from a generator seeded from the world's seed, and `Date` reads the clock value the
- * world admitted for the tick, so a replay of a scripted session runs the same scripts the same
- * way.
+ * draws from a generator seeded from the seed the host draws for each load, and `Date` reads the
+ * clock value the world admitted for the tick, so a replay of a scripted session runs the same
+ * scripts the same way.
  */
 
 /** The four 32-bit words of a xoshiro128** state. */
@@ -23,9 +23,9 @@ const splitmix64 = (state: bigint): [bigint, bigint] => {
 };
 
 /**
- * The generator state of one context: the world's seed and the context's place in the runtime,
- * so two packs draw different numbers and the same world draws the same ones every run.
- * @param seed - The world's seed.
+ * The generator state of one context: the load's seed and the context's place in the runtime,
+ * so two packs draw different numbers and the same seed draws the same ones every time.
+ * @param seed - The seed of the load.
  * @param index - The pack's place among the runtime's packs.
  */
 export const randomState = (seed: bigint, index: number): RandomState => {

@@ -153,7 +153,7 @@ describe.skipIf(!scriptHostAvailable())("WorldScripts's data-driven @minecraft/s
                 warn: (line: string) => lines.push(line),
                 error: (line: string) => lines.push(line)
             },
-            seed: 1n
+            randomSeed: () => 1n
         });
         running.push(scripts);
         scripts.startEarly();

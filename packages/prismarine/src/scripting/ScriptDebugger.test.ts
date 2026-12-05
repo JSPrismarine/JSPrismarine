@@ -136,7 +136,7 @@ const load = async (
             clock: () => 0
         },
         maxPlayers: 10,
-        seed: 1n,
+        randomSeed: () => 1n,
         watchdog: { enableShutdown: false, hangThreshold: 10_000, memoryLimit: 0 },
         log: {
             info: (message) => lines.push(`info ${message}`),

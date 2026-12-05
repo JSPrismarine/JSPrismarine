@@ -71,7 +71,7 @@ describe.skipIf(!scriptHostAvailable())('WorldScripts', () => {
         packs: readonly ScriptPack[],
         options: {
             world?: MemoryWorld;
-            seed?: bigint;
+            randomSeed?: () => bigint;
             watchdog?: WatchdogSettings;
             critical?: CriticalException[];
             betaApis?: boolean;
@@ -88,7 +88,7 @@ describe.skipIf(!scriptHostAvailable())('WorldScripts', () => {
             packs,
             config: readScriptConfig(undefined),
             log,
-            seed: options.seed ?? 1n,
+            randomSeed: options.randomSeed ?? (() => 1n),
             ...(options.watchdog === undefined ? {} : { watchdog: options.watchdog }),
             ...(options.betaApis === undefined ? {} : { betaApis: options.betaApis }),
             ...(options.members === undefined ? {} : { members: options.members }),
@@ -315,7 +315,7 @@ describe.skipIf(!scriptHostAvailable())('WorldScripts', () => {
         expect(critical).toEqual(['StackOverflow']);
     });
 
-    it('draws Math.random from the world seed, the same numbers for the same seed', () => {
+    it('draws Math.random from the seed of the load, the same numbers for the same seed', () => {
         const draws = (seed: bigint): string[] => {
             const { scripts, log } = start(
                 [
@@ -323,7 +323,7 @@ describe.skipIf(!scriptHostAvailable())('WorldScripts', () => {
                         `import { system } from '@minecraft/server'; system.run(() => console.warn([Math.random(), Math.random()].join()));`
                     )
                 ],
-                { seed }
+                { randomSeed: () => seed }
             );
             scripts.flush();
             return log.printed();
@@ -335,6 +335,29 @@ describe.skipIf(!scriptHostAvailable())('WorldScripts', () => {
             expect(value).toBeGreaterThanOrEqual(0);
             expect(value).toBeLessThan(1);
         }
+    });
+
+    it('draws a new seed at each reload, and repeats the numbers only when the seed repeats', () => {
+        const reloaded = (seeds: readonly bigint[]): string[] => {
+            const drawn = [...seeds];
+            const { scripts, log } = start(
+                [
+                    writePack(
+                        `import { system } from '@minecraft/server'; system.run(() => console.warn(String(Math.random())));`
+                    )
+                ],
+                { randomSeed: () => drawn.shift() ?? 0n }
+            );
+            scripts.flush();
+            scripts.reload();
+            scripts.flush();
+            return log.printed();
+        };
+        const [first, second] = reloaded([7n, 8n]);
+        expect(second).not.toEqual(first);
+        const [fixed, again] = reloaded([7n, 7n]);
+        expect(fixed).toEqual(first);
+        expect(again).toEqual(fixed);
     });
 
     it('gives Date the clock the world admitted for the tick, not the host’s', () => {
@@ -710,7 +733,7 @@ system.run(() => {
             packs: [pack],
             config: readScriptConfig(undefined),
             log,
-            seed: 1n,
+            randomSeed: () => 1n,
             onPackLoaded: (moduleUuid, target) => {
                 expect(moduleUuid).toBe(uuid);
                 const debug = target.engine.attachDebugger(
@@ -750,7 +773,7 @@ system.run(() => {
             ],
             config: readScriptConfig(undefined),
             log,
-            seed: 1n
+            randomSeed: () => 1n
         });
         runtimes.push(scripts);
         scripts.startEarly();

@@ -493,6 +493,31 @@ describe('config', () => {
             });
         });
 
+        it('leaves script-random-seed unset in a fresh file, and reads a number, text or world from it', async () => {
+            expect(config.getScriptRandomSeed()).toBeUndefined();
+            expect(readFileSync(path.join(configDirectory, 'config.json'), 'utf8')).not.toContain('script-random-seed');
+
+            for (const value of [42, '8475011743740320021', 'world']) {
+                writeFileSync(
+                    path.join(configDirectory, 'config.json'),
+                    JSON.stringify({ 'script-random-seed': value })
+                );
+                const reread = new Config();
+                await reread.enable();
+                expect(reread.getScriptRandomSeed()).toBe(value);
+            }
+
+            for (const value of ['  ', true]) {
+                writeFileSync(
+                    path.join(configDirectory, 'config.json'),
+                    JSON.stringify({ 'script-random-seed': value })
+                );
+                const reread = new Config();
+                await reread.enable();
+                expect(reread.getScriptRandomSeed()).toBeUndefined();
+            }
+        });
+
         it('leaves auto-attach disabled for a mode BDS does not have', async () => {
             writeFileSync(
                 path.join(configDirectory, 'config.json'),

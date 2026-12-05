@@ -432,7 +432,8 @@ const runLoadedPacks = async (
         addonConfig: { read: () => undefined, write: () => {}, watch: () => () => {} },
         // BDS's `max-players` default, which `jsprismarine.maxPlayers` tells the packs.
         maxPlayers: 10,
-        seed: 0n,
+        // A fixed seed, so a scenario's scripts draw the same numbers on every run.
+        randomSeed: () => 0n,
         watchdog: watchdogOf(scenario.properties),
         experiments: scenario.experiments ?? [],
         log: { info: (line) => lines.push(line), warn: (line) => lines.push(line), error: (line) => lines.push(line) },

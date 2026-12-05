@@ -59,7 +59,7 @@ const options = (packDirectories: string[], lines: string[], onShutdown = () => 
         clock: () => 0
     },
     maxPlayers: 10,
-    seed: 1n,
+    randomSeed: () => 1n,
     watchdog: { enableShutdown: true, hangThreshold: 4, memoryLimit: 0 },
     log: {
         info: (message) => lines.push(`info ${message}`),
