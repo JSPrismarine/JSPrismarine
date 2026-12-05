@@ -23,6 +23,27 @@ const table: RpcTable = {
         ['test:none', { call: () => true }],
         ['rpc.discover', { beforeStart: true, call: () => 'discovered' }],
         [
+            'test:refused',
+            {
+                call: () => {
+                    throw new ManagementProtocolErrors.MethodFailed({
+                        method: 'test:refused',
+                        reason: 'TEST_NOT_THERE: nothing is there'
+                    });
+                }
+            }
+        ],
+        [
+            'test:named',
+            {
+                param: {
+                    name: 'entry',
+                    schema: { type: 'object', required: ['name'], properties: { name: { type: 'string' } } }
+                },
+                call: ({ entry }) => entry
+            }
+        ],
+        [
             'test:fail',
             {
                 call: () => {
@@ -82,6 +103,25 @@ describe('answerFrame', () => {
         );
         expect(await answer({ jsonrpc: '2.0', id: 1, method: 'test:none', params: [] })).toMatchObject({
             result: true
+        });
+    });
+
+    it('answers a refused operation with a server error that says why', async () => {
+        expect(await answer({ jsonrpc: '2.0', id: 1, method: 'test:refused' })).toEqual({
+            jsonrpc: '2.0',
+            id: 1,
+            error: { code: -32000, message: 'Server error', data: 'TEST_NOT_THERE: nothing is there' }
+        });
+    });
+
+    it('refuses an object that lacks a property its schema requires', async () => {
+        expect((await answer({ id: 1, method: 'test:named', params: [{}] })).error).toEqual({
+            code: -32602,
+            message: 'Invalid params',
+            data: 'entry.name is required'
+        });
+        expect(await answer({ id: 1, method: 'test:named', params: [{ name: 'a' }] })).toMatchObject({
+            result: { name: 'a' }
         });
     });
 
