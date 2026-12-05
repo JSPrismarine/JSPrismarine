@@ -2884,6 +2884,31 @@ const blockScenarios: readonly BehaviorScenario<BlockSubject>[] = [
         }
     },
     {
+        name: 'shulker-box-placement',
+        java: "A shulker box a player places faces the face clicked, so one against a wall opens away from it; Bedrock keeps the facing in the block entity's facing byte, in Java's own down, up, north, south, west, east order.",
+        reference: 'Java ShulkerBoxBlock.getStateForPlacement; issue #3730',
+        subjects: () =>
+            Object.keys(blocksTable.blocks)
+                .filter((javaId) => javaBlockIsA(javaId, 'ShulkerBoxBlock'))
+                .flatMap((javaId) => subjectOf(javaId) ?? []),
+        idOf: (subject) => subject.javaId,
+        run: (subject) => {
+            // Java's `Direction` ordinals, which are the numbers Bedrock's byte holds.
+            const faces = ['down', 'up', 'north', 'south', 'west', 'east'] as const;
+            for (const [facing, face] of faces.entries()) {
+                const harness = bind(subject);
+                harness.dimension.set(ORIGIN, subject.bedrock, subject.states);
+                harness.place(ORIGIN, {
+                    face,
+                    placedBy: { identifier: 'minecraft:player', position: ORIGIN, yaw: 0 }
+                });
+                const placed = harness.dimension.getBlockData(ORIGIN)?.['facing'];
+                if (placed !== facing) return `clicking ${face}, its facing is ${String(placed)}, Java's is ${facing}`;
+            }
+            return undefined;
+        }
+    },
+    {
         name: 'pops-without-support',
         classify: () => ({
             kind: 'defect',
@@ -3225,6 +3250,7 @@ const SCENARIO_ASPECTS: Readonly<Record<string, readonly string[]>> = {
     'placement-rule-matches-java-class': ['placement'],
     'stalactite-falls': ['support', 'falling', 'scheduled-tick'],
     'lantern-placement': ['placement'],
+    'shulker-box-placement': ['placement', 'block-entity'],
     'slab-placement': ['placement']
 };
 

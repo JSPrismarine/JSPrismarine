@@ -226,6 +226,34 @@ describe('block entity records', () => {
         expect(DYE_INDEX_FIELD in blockEntityRecord(nbt)).toBe(false);
     });
 
+    it("writes a shulker box's facing under Bedrock's byte and reads it back through a save", () => {
+        const nbt = blockEntityCompound(null, { x: 0, y: 64, z: 0 }, 'minecraft:undyed_shulker_box');
+        applyBlockEntityRecord(nbt, { capacity: 27, facing: 3 });
+
+        const restored = throughDisk(nbt);
+        expect(restored.children.get('facing')).toBeInstanceOf(Types.ByteVal);
+        expect(restored.getByte('facing', -1)).toBe(3);
+        expect(blockEntityRecord(restored)['facing']).toBe(3);
+        // The byte is the only copy, not also JSON under the record's own tag.
+        expect(restored.getString(CONTENT_DATA_TAG, '')).not.toContain('facing');
+    });
+
+    it("keeps a shulker box's facing when a record written without one replaces it", () => {
+        const nbt = blockEntityCompound(null, { x: 0, y: 64, z: 0 }, 'minecraft:undyed_shulker_box');
+        nbt.addValue('facing', new Types.ByteVal(5));
+        applyBlockEntityRecord(nbt, { capacity: 27 });
+
+        expect(blockEntityRecord(throughDisk(nbt))['facing']).toBe(5);
+    });
+
+    it('reads no facing out of a compound that is not a shulker box', () => {
+        const nbt = new NBTTagCompound('');
+        nbt.addValue('id', new Types.StringVal('Chest'));
+        nbt.addValue('facing', new Types.ByteVal(2));
+
+        expect('facing' in blockEntityRecord(nbt)).toBe(false);
+    });
+
     it('reads a container a vanilla world wrote, which lists only its filled slots', () => {
         const nbt = new NBTTagCompound('');
         nbt.addValue('id', new Types.StringVal('Chest'));

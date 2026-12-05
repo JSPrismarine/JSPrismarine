@@ -13,6 +13,7 @@ import {
     axisOfFace,
     bottomCenterOf,
     compassDirectionOf,
+    facingDirectionOf,
     HORIZONTAL_FACES,
     offset,
     opposite,
@@ -65,6 +66,16 @@ export const chestOpeningBlocked = (world: WorldActions, block: HookBlock): bool
 
 /** The blocks that keep their contents when they are broken. */
 const KEEPS_CONTENTS = (identifier: string): boolean => bareName(identifier).endsWith('shulker_box');
+
+/**
+ * The field a shulker box's block entity keeps its facing in, as Bedrock's `facing` byte: the
+ * index of the face in `BLOCK_FACES`, which is Bedrock's own numbering (down 0, up 1, north 2,
+ * south 3, west 4, east 5). Java keeps it in the block state's `facing`, which the mapping drops
+ * for every shulker box, so the block entity is the only place a placement can record it.
+ *
+ * @javaSee ShulkerBoxBlock.getStateForPlacement
+ */
+export const SHULKER_FACING_FIELD = 'facing';
 
 /** The inventory family whose lit variant keeps the same block entity. */
 const furnaceVariant = (identifier: string): string | undefined => {
@@ -208,7 +219,7 @@ const chestPartnerOf = (
  */
 export const containerFamily = defineFamily(
     'jsprismarine:container',
-    'Gives a container its block entity, pairs a chest with a same-facing chest to its side or, for a sneaking placer, only with the chest clicked, spills its contents on break unless it is a shulker box, marks a barrel open while a player uses it, and waxes, scrapes and oxidizes a copper chest with its partner.',
+    'Gives a container its block entity, faces a shulker box toward the face it was placed against, pairs a chest with a same-facing chest to its side or, for a sneaking placer, only with the chest clicked, spills its contents on break unless it is a shulker box, marks a barrel open while a player uses it, and waxes, scrapes and oxidizes a copper chest with its partner.',
     {
         onPlace: (event, world) => {
             // A copper chest waxed, scraped or oxidized into another is the same chest to Java,
@@ -242,7 +253,17 @@ export const containerFamily = defineFamily(
                     setStates(world, event.block, { direction: compassDirectionOf(facing) });
                 }
             }
-            world.setBlockData(event.block.position, emptyContainer(event.block.identifier));
+            // Java's `ShulkerBoxBlock.getStateForPlacement` faces the box toward the clicked face,
+            // so one placed against a wall opens away from it. Without a face the box keeps
+            // the block entity's default, which is up, as Java's default state is.
+            const shulkerFacing =
+                KEEPS_CONTENTS(event.block.identifier) && event.face !== undefined
+                    ? { [SHULKER_FACING_FIELD]: facingDirectionOf(event.face) }
+                    : {};
+            world.setBlockData(event.block.position, {
+                ...emptyContainer(event.block.identifier),
+                ...shulkerFacing
+            });
             if (!bareName(event.block.identifier).endsWith('chest')) return;
 
             const placed = world.getBlock(event.block.position) ?? event.block;

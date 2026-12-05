@@ -202,6 +202,21 @@ const dyeIndexFromNbt = (nbt: NBTTagCompound): number | undefined => {
     return native.width === 'byte' ? nbt.getByte(native.tag, 0) : nbt.getNumber(native.tag, 0);
 };
 
+/**
+ * The block entity id of a shulker box, the record field its facing is kept in, and Bedrock's
+ * tag for it. The byte is the face's index in Bedrock's own order, down 0, up 1, then north,
+ * south, west and east, which is how the record holds it too; the field is written by the
+ * container family in `@jsprismarine/block-behaviors`.
+ */
+const SHULKER_BOX_ID = 'ShulkerBox';
+const SHULKER_FACING_FIELD = 'facing';
+
+/** The facing a shulker box compound holds, or undefined for any other compound or a box without one. */
+export const shulkerFacingFromNbt = (nbt: NBTTagCompound): number | undefined => {
+    if (nbt.getString('id', '') !== SHULKER_BOX_ID || !nbt.has(SHULKER_FACING_FIELD)) return undefined;
+    return nbt.getByte(SHULKER_FACING_FIELD, 1);
+};
+
 /** The block entity id of a crafter, and Bedrock's tag for the slots it has turned off. */
 const CRAFTER_ID = 'Crafter';
 const DISABLED_SLOTS_TAG = 'disabled_slots';
@@ -286,7 +301,10 @@ export const blockEntityRecord = (nbt: NBTTagCompound): BlockEntityData => {
     const disabledSlots = disabledSlotsFromNbt(nbt);
     const withCrafter = disabledSlots === undefined ? withSign : { ...withSign, [DISABLED_SLOTS_FIELD]: disabledSlots };
 
-    return items === undefined ? withCrafter : { ...withCrafter, items };
+    const facing = shulkerFacingFromNbt(nbt);
+    const withFacing = facing === undefined ? withCrafter : { ...withCrafter, [SHULKER_FACING_FIELD]: facing };
+
+    return items === undefined ? withFacing : { ...withFacing, items };
 };
 
 /**
@@ -338,7 +356,17 @@ export const applyBlockEntityRecord = (nbt: NBTTagCompound, data: BlockEntityDat
         nbt.addValue(DISABLED_SLOTS_TAG, new Types.ShortVal(disabledSlotBits(disabledSlotsOf(afterSign))));
     }
     const { [DISABLED_SLOTS_FIELD]: _disabledSlots, ...withoutCrafter } = afterSign;
-    const recordFields = isCrafter ? withoutCrafter : afterSign;
+    const afterCrafter = isCrafter ? withoutCrafter : afterSign;
+
+    // A shulker box's facing is the byte Bedrock draws the lid's direction from. A record without
+    // one leaves the tag alone, as a bed's color does.
+    const isShulkerBox = nbt.getString('id', '') === SHULKER_BOX_ID;
+    const shulkerFacing = afterCrafter[SHULKER_FACING_FIELD];
+    if (isShulkerBox && typeof shulkerFacing === 'number') {
+        nbt.addValue(SHULKER_FACING_FIELD, new Types.ByteVal(shulkerFacing));
+    }
+    const { [SHULKER_FACING_FIELD]: _facing, ...withoutFacing } = afterCrafter;
+    const recordFields = isShulkerBox ? withoutFacing : afterCrafter;
 
     const encoded = JSON.stringify(recordFields);
     if (encoded === undefined || encoded === '{}') {
