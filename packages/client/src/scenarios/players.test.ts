@@ -4,12 +4,14 @@
  * What joined players see of the server's handling of logins, a frozen world, a script's player
  * record and permissions: the client e2e scenarios `duplicate-login`, `frozen-world`,
  * `player-properties` and `permissions-reload`, played over a loopback pipe against a server
- * stepped by hand, and `offline-operator`, which has no cinnabar counterpart.
+ * stepped by hand, and `offline-operator` and `script-player-identity`, which have no cinnabar
+ * counterpart.
  *
  * The server loads the cinnabar suite's visit counter, the one handler of its script pack these
- * scenarios use. A machine without the script host library runs no scripts, so
- * `player-properties` skips there unless `JSP_SCRIPT_HOST_REQUIRE=1` asks for a failure instead,
- * as CI does on Linux x64.
+ * scenarios use, and a handler that tells players what `players` of `@jsprismarine/server` reads.
+ * A machine without the script host library runs no scripts, so `player-properties` and
+ * `script-player-identity` skip there unless `JSP_SCRIPT_HOST_REQUIRE=1` asks for a failure
+ * instead, as CI does on Linux x64.
  */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -17,6 +19,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import type { TestContext } from 'vitest';
 
+import { PROTOCOL_VERSION } from '../Client';
 import type { LoopbackPlayer, LoopbackServer } from '../testing/loopbackServer.test-utils';
 import { startLoopbackServer } from '../testing/loopbackServer.test-utils';
 import { isRecord, leaveAndWait, shownCount, wasShown } from './scenarioSupport.test-utils';
@@ -25,6 +28,14 @@ import { isRecord, leaveAndWait, shownCount, wasShown } from './scenarioSupport.
 const VISITS_MESSAGE = 'client-e2e script: visit ';
 /** The player dynamic property the script counts logins in. */
 const VISITS_PROPERTY = 'e2e:visits';
+/** The `/scriptevent` id that makes the script tell every player their `players.identity`. */
+const IDENTITY_EVENT = 'e2e:identity';
+/** What the script tells a player for {@link IDENTITY_EVENT}, followed by the identity as JSON. */
+const IDENTITY_MESSAGE = 'client-e2e identity: ';
+/** The `/scriptevent` id that makes the script tell everyone what `players.find` answers for the event's message. */
+const FIND_EVENT = 'e2e:find';
+/** What the script says for {@link FIND_EVENT}, followed by the answer as JSON. */
+const FIND_MESSAGE = 'client-e2e found: ';
 
 const MANIFEST = {
     format_version: 2,
@@ -47,15 +58,25 @@ const MANIFEST = {
     dependencies: [{ module_name: '@minecraft/server', version: '2.0.0' }]
 };
 
-/** The cinnabar suite's visit counter, as its script pack writes it. */
+/** The cinnabar suite's visit counter, as its script pack writes it, and the `players` handler. */
 const SCRIPT = [
-    "import { world } from '@minecraft/server';",
+    "import { system, world } from '@minecraft/server';",
     '',
     'world.afterEvents.playerSpawn.subscribe(({ player, initialSpawn }) => {',
     '    if (!initialSpawn) return;',
     `    const visits = (player.getDynamicProperty('${VISITS_PROPERTY}') ?? 0) + 1;`,
     `    player.setDynamicProperty('${VISITS_PROPERTY}', visits);`,
     `    player.sendMessage(\`${VISITS_MESSAGE}\${visits} \${player.name}\`);`,
+    '});',
+    '',
+    'let jsp;',
+    "import('@jsprismarine/server').then((module) => { jsp = module; });",
+    'system.afterEvents.scriptEventReceive.subscribe((event) => {',
+    `    if (event.id === '${IDENTITY_EVENT}') {`,
+    '        for (const player of world.getAllPlayers())',
+    `            player.sendMessage('${IDENTITY_MESSAGE}' + JSON.stringify(jsp.players.identity(player)));`,
+    '    }',
+    `    if (event.id === '${FIND_EVENT}') world.sendMessage('${FIND_MESSAGE}' + JSON.stringify(jsp.players.find(event.message) ?? null));`,
     '});',
     ''
 ].join('\n');
@@ -82,6 +103,13 @@ const commandAnswering = async (line: string, answer: RegExp): Promise<string> =
     const { messages } = await jsp.command(line);
     await jsp.until(() => messages.some((message) => answer.test(message)), `"${line}" never answered ${answer}`);
     return messages.find((message) => answer.test(message))!;
+};
+
+/** Skips on a machine whose server runs no scripts, unless CI asks for a failure. */
+const requireScripts = (context: TestContext): void => {
+    const scripted = jsp.server.getScripts() !== undefined;
+    if (!scripted && process.env.JSP_SCRIPT_HOST_REQUIRE !== '1') context.skip();
+    expect(scripted, 'the server runs no scripts').toBe(true);
 };
 
 /** How many players the server counts as online, from the `list` command. */
@@ -183,13 +211,6 @@ describe('player-properties', () => {
     const RETURNING = 'Visitor';
     const visit = (player: LoopbackPlayer, count: number): boolean =>
         player.world.chat().some((text) => text.message.includes(`${VISITS_MESSAGE}${count} ${RETURNING}`));
-
-    /** Skips on a machine whose server runs no scripts, unless CI asks for a failure. */
-    const requireScripts = (context: TestContext): void => {
-        const scripted = jsp.server.getScripts() !== undefined;
-        if (!scripted && process.env.JSP_SCRIPT_HOST_REQUIRE !== '1') context.skip();
-        expect(scripted, 'the server runs no scripts').toBe(true);
-    };
 
     // Two tests, one a login, so each join gets the default timeout; the second reads the record
     // the first left.
@@ -331,5 +352,50 @@ describe('offline-operator', () => {
         await joinAndTry(REFUSED);
 
         expect((await jsp.command('op Stranger')).ran).toBe(false);
+    });
+});
+
+describe('script-player-identity', () => {
+    /** The JSON after the first chat line the player was shown that starts with `prefix`, parsed. */
+    const shownJson = (player: LoopbackPlayer, prefix: string): unknown => {
+        const line = player.world
+            .chat()
+            .map((text) => text.message)
+            .find((message) => message.startsWith(prefix));
+        return line === undefined ? undefined : JSON.parse(line.slice(prefix.length));
+    };
+
+    it("gives a script a player's key, client and connection, and finds the player by name after they leave", async (context) => {
+        requireScripts(context);
+        const player = await jsp.join('Ident');
+        await jsp.command(`scriptevent ${IDENTITY_EVENT}`);
+        await jsp.until(() => shownJson(player, IDENTITY_MESSAGE) !== undefined, 'the script never named the player');
+        const identity = shownJson(player, IDENTITY_MESSAGE);
+
+        // The loopback server runs offline, so the key is the name the client typed.
+        expect(identity).toMatchObject({
+            key: 'offline:Ident',
+            name: 'Ident',
+            edition: 'bedrock',
+            protocolVersion: PROTOCOL_VERSION,
+            clientVersion: expect.any(String),
+            address: expect.any(String),
+            port: expect.any(Number)
+        });
+        expect(isRecord(identity) && typeof identity.uuid).toBe('string');
+
+        const watcher = await jsp.join('Watcher');
+        await leaveAndWait(jsp, player);
+        await jsp.command(`scriptevent ${FIND_EVENT} ident`);
+        await jsp.until(() => shownJson(watcher, FIND_MESSAGE) !== undefined, 'the script never answered the lookup');
+
+        expect(shownJson(watcher, FIND_MESSAGE)).toEqual({
+            key: 'offline:Ident',
+            name: 'Ident',
+            uuid: isRecord(identity) ? identity.uuid : undefined,
+            edition: 'bedrock'
+        });
+        watcher.leave();
+        await jsp.tick();
     });
 });
