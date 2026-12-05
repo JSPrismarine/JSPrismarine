@@ -4,6 +4,7 @@ import PrimitiveShapesPacket from '@jsprismarine/protocol/bedrock/packet/Primiti
 import type { ScriptComponentSink } from '@jsprismarine/script-host/host/world';
 
 import { customDimensionData } from '../editions/bedrock/customDimensionData';
+import ScriptErrorEvent from '../events/other/ScriptErrorEvent';
 import type Server from '../Server';
 import type { Level } from '../world/Level';
 import { dataDrivenScreensOf } from '../scripting/DataDrivenScreens';
@@ -205,7 +206,10 @@ export const startLevelScripts = async (
         log: {
             info: (message) => server.getLogger().info(message),
             warn: (message) => server.getLogger().warn(message),
-            error: (message) => server.getLogger().error(message)
+            error: (message) => {
+                server.getLogger().error(message);
+                server.getKernel().events.post('scriptError', new ScriptErrorEvent(level, message));
+            }
         },
         onShutdown: () => void server.shutdown(),
         debugger: { settings: server.getConfig().getScriptDebugger(), replay: server.isReplay() }
