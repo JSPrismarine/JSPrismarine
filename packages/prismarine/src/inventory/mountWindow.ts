@@ -9,6 +9,7 @@ import { itemMatchesName } from '@jsprismarine/entities/itemNames';
 import type { DataEntity } from '../entity/data/DataEntity';
 import { equippableSlotsOf } from '../entity/data/equippable';
 import type { Item } from '../item/Item';
+import type PlayerSession from '../player/PlayerSession';
 import type { OpenMount } from '../player/PlayerSession';
 import type { ClickWindow, QuickMoveRange } from './containerClicks';
 import type { OpenContainerSlots } from './containerStore';
@@ -126,4 +127,22 @@ export const mountWindow = (
         },
         gathersFrom: (index) => index >= EQUIPMENT_SLOTS
     };
+};
+
+/**
+ * The open mount screen's own slots and the window they are laid out as, read from the mount the
+ * screen is open on, or undefined once that mount is gone. What the window commits goes through
+ * the entity runtime's `writeInventorySlot`.
+ * @param session - The player with the screen open.
+ * @param open - The open screen's slots.
+ */
+export const openMountWindow = (
+    session: PlayerSession,
+    open: OpenMount
+): { readonly slots: OpenContainerSlots; readonly window: ClickWindow<StorageSlot> } | undefined => {
+    const { runtime } = session.getWorld().dataEntities();
+    const mount = runtime.byId(Number(open.entity));
+    if (mount === undefined) return undefined;
+    const slots = mountContainerSlots(mount, open, (slot, item) => runtime.writeInventorySlot(mount, slot, item));
+    return { slots, window: mountWindow(slots, session.getPlayer().getInventory(), mountSlotTakes(mount, open)) };
 };

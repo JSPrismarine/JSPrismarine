@@ -175,7 +175,7 @@ describe('JavaPresenter', () => {
                 screen: WindowTypes.HORSE,
                 inputs: [],
                 bookshelfPower: 0,
-                mount: { entity: 40n, slots: Array.from({ length: 17 }, (_, slot) => slot), columns: 5 }
+                mount: { entity: 40n, slots: Array.from({ length: 17 }, (_, slot) => slot), columns: 5, equippable: [] }
             };
 
             await java.openMountInventory(

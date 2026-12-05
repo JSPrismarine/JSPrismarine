@@ -236,11 +236,13 @@ Recorded when slice 5 landed, on 2026-11-21.
 
 ## Open questions
 
-- Bedrock sends a mob's inventory screen (`ContainerOpen` with `WindowTypes.HORSE`) and has an
-  `ItemStackRequest` container for it. The server sends neither, so a Bedrock player cannot open a
-  horse. A Java player can: `player_command`'s inventory action opens the screen of the tamed mount
-  it rides, whose saddle and armor slots take what its `minecraft:equippable` accepts and whose
-  chest slots take any stack.
+- A rider of either edition opens the screen of the tamed mount it rides. A Java client's
+  `player_command` inventory action and a Bedrock client's `Interact` naming the mount both open
+  it. Its saddle and armor slots take what the mount's `minecraft:equippable` accepts, and its
+  chest slots take any stack. A Bedrock client is sent `UpdateEquip` and names the saddle and
+  armor slots under `HORSE_EQUIP_CONTAINER` in its requests, which the `ride-horse` exchange
+  checks against each pinned server. Which container a Bedrock client names a donkey's or a
+  llama's chest slots under has no capture yet.
 - An `Item` has no keep-on-death flag, item lock or script dynamic properties, so a script that
   puts a stack carrying them into a mob's container gets it back without them, as a player's
   inventory already did. A `ContentItemDrop` carried them before slice 4.

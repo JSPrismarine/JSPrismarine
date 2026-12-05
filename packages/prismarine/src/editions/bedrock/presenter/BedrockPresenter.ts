@@ -11,10 +11,12 @@ import PlayerStartItemCooldownPacket from '@jsprismarine/protocol/bedrock/packet
 import PlayerEnchantOptionsPacket from '@jsprismarine/protocol/bedrock/packet/PlayerEnchantOptionsPacket';
 import PlayerHotbarPacket from '@jsprismarine/protocol/bedrock/packet/PlayerHotbarPacket';
 import UpdateTradePacket from '@jsprismarine/protocol/bedrock/packet/UpdateTradePacket';
+import { UpdateEquipPacket } from '@jsprismarine/protocol';
 import { blockSlotName, clientSlotOrder } from '../../../inventory/containerSlots';
 import type { OpenBlockContainer } from '../../../player/PlayerSession';
 import { deathAnimationPacket } from '../deathAnimation';
 import { tradeOffersPayload } from '../tradeOffers';
+import { mountEquipPayload } from '../mountEquip';
 import type { ProtocolContext } from '@jsprismarine/protocol';
 import { ContainerUiId } from '@jsprismarine/minecraft';
 import { PrismarineNetworkErrors } from '@jsprismarine/errors/prismarine/network';
@@ -316,6 +318,8 @@ export class BedrockPresenter implements SessionPresenter {
      * and the bar as it was last shown, which goes again when the actor is shown again.
      */
     private readonly standInBossBars = new Map<number, { readonly actor: bigint; bar: ShownBossBar }>();
+    /** The window a mount's screen is open as, which closes with a type of its own. */
+    private mountWindow: number | undefined;
 
     /**
      * @param connection - The connection the session's client is on.
@@ -951,10 +955,32 @@ export class BedrockPresenter implements SessionPresenter {
     public async showEntityState(): Promise<void> {}
 
     /**
-     * Sends nothing: a Bedrock client asks for its mount's screen with an `Interact` no decoder
-     * reads yet, so no Bedrock session opens one.
+     * Sends `UpdateEquip`, which opens the mount's screen with its equippable slots, then the
+     * window's slots in the screen's order: the saddle, then the armor. No `ContainerOpen` comes
+     * first and none of the player's own windows follow, as the pinned servers open it.
+     * @bdsSee ride-horse
      */
-    public async openMountInventory(): Promise<void> {}
+    public async openMountInventory(window: OpenBlockContainer, contents: readonly (Item | null)[]): Promise<void> {
+        const mount = window.mount;
+        if (mount === undefined) return;
+        this.mountWindow = window.windowId;
+        const equip = new UpdateEquipPacket();
+        equip.containerId = window.windowId;
+        equip.type = WindowTypes.HORSE;
+        equip.size = 0;
+        equip.entityUniqueId = mount.entity;
+        equip.data = mountEquipPayload(mount.equippable);
+        await this.connection.sendDataPacket(equip);
+        const shown = new InventoryContentPacket();
+        shown.windowId = window.windowId;
+        shown.containerId = NO_CONTAINER_NAME;
+        const context = this.inventoryState().codecContext();
+        shown.items = contents.map((held) => {
+            const stack = wireStackOf(held);
+            return stack.toStackDescriptor(context, this.stackIdFor(stack));
+        });
+        await this.connection.sendDataPacket(shown);
+    }
 
     /** Sends nothing: a Bedrock client draws every part a skin has, and has no setting that hides one. */
     public async showSkinParts(): Promise<void> {}
@@ -1254,12 +1280,16 @@ export class BedrockPresenter implements SessionPresenter {
     /**
      * Sends `ContainerClose` back with the id and type the client sent, and `Server Initiated
      * Close` false, since the player closed this one. A Bedrock client takes its screen down
-     * first and waits for this answer before it opens the next container.
+     * first and waits for this answer before it opens the next container. A mount's screen, which
+     * opened with no `ContainerOpen`, closes with the type `NONE`, as the pinned servers close it.
+     * @bdsSee ride-horse
      */
     public async containerClosed(window: number, clientContainerType: number): Promise<void> {
         const pk = new ContainerClosePacket();
         pk.containerId = window;
-        pk.containerType = clientContainerType;
+        const mountScreen = window === this.mountWindow;
+        if (mountScreen) this.mountWindow = undefined;
+        pk.containerType = mountScreen ? WindowTypes.NONE : clientContainerType;
         pk.serverInitiatedClose = false;
         await this.connection.sendDataPacket(pk);
     }

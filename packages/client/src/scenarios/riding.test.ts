@@ -5,16 +5,27 @@
  * the link that seats it, a second player sees the same link, and the client's leave button takes
  * it off again.
  *
- * The boat is the Bedrock pack's, so the file is tagged `real-data`.
+ * The vehicles are the Bedrock pack's, so the file is tagged `real-data`.
  */
-import { emptyItemStackDescriptor, HandSlot, ItemUseOnActorActionType, TransactionType } from '@jsprismarine/protocol';
+import {
+    ContainerUiId,
+    emptyItemStackDescriptor,
+    HandSlot,
+    ItemStackRequestActionType,
+    ItemUseOnActorActionType,
+    TransactionType,
+    UpdateEquipPacket
+} from '@jsprismarine/protocol';
+import { WindowTypes } from '@jsprismarine/minecraft';
+import ItemStackRequestPacket from '@jsprismarine/protocol/bedrock/packet/ItemStackRequestPacket';
+import { PlayerAuthInputData } from '@jsprismarine/protocol/bedrock/wire/structures/PlayerAuthInput';
 import InteractPacket, { InteractAction } from '@jsprismarine/protocol/bedrock/packet/InteractPacket';
 import InventoryTransactionPacket from '@jsprismarine/protocol/bedrock/packet/InventoryTransactionPacket';
 import SetActorLinkPacket from '@jsprismarine/protocol/bedrock/packet/SetActorLinkPacket';
 import type { ActorLink } from '@jsprismarine/protocol/bedrock/wire/definitions/addActor';
 import { ActorLinkType } from '@jsprismarine/protocol/bedrock/wire/definitions/addActor';
 import { Vector3 } from '@jsprismarine/math';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import type { DecodedPacket } from '../net/ClientPacketRegistry';
 import type { LoopbackPlayer, LoopbackServer } from '../testing/loopbackServer.test-utils';
@@ -234,6 +245,99 @@ describe('ride-horse', { tags: ['real-data'] }, () => {
         expect(mount.body.inventory.container('inventory').isEmpty(0)).toBe(true);
         // Java's `Horse.mobInteract` makes the horse mad instead of letting the player on.
         expect(links.some((link) => link.targetA === horse.runtimeId)).toBe(false);
+
+        await leaveAndWait(jsp, player);
+    });
+
+    it("leaps a Bedrock rider's saddled horse as it lets go of jump, and opens its screen for the saddle", async () => {
+        const { player, links } = await joinRecordingLinks('Jockey');
+        const feet = player.world.getPosition();
+        if (feet === undefined) throw new Error('the player has no position');
+        const world = jsp.server.getWorldManager().getEntryWorld();
+        const earlier = new Set(world.getActors().map((actor) => actor.getRuntimeId()));
+        // Bedrock's spawn event overload, which makes the horse grown and tamed.
+        await jsp.command(
+            `summon minecraft:horse ${feet.x} ${Math.floor(feet.y - 1.62)} ${feet.z + 1} 0 0 minecraft:spawn_tame_adult`
+        );
+        const tame = () =>
+            player.world.actorsOfType('minecraft:horse').find(({ runtimeId }) => !earlier.has(runtimeId));
+        await jsp.until(() => tame() !== undefined, 'the player never saw the horse');
+        const horse = tame()!;
+        const { runtime } = world.dataEntities();
+        const mount = runtime.byId(Number(horse.runtimeId));
+        if (mount === undefined) throw new Error('the server holds no horse by that id');
+        expect(mount.instance.hasComponent('minecraft:is_tamed')).toBe(true);
+
+        await jsp.command('replaceitem entity Jockey slot.hotbar 0 minecraft:saddle 1');
+        await jsp.until(() => (player.world.inventory(0)[0]?.stackSize ?? 0) > 0, 'the saddle never reached the hand');
+        await interactWith(player, horse.runtimeId);
+        await jsp.until(() => mount.instance.hasComponent('minecraft:is_saddled'), 'the horse was never saddled');
+        await interactWith(player, horse.runtimeId);
+        await jsp.until(
+            () => links.some((link) => link.targetA === horse.runtimeId),
+            'the player never sat on the horse'
+        );
+
+        // Held three inputs, then let go.
+        const jumps = vi.spyOn(runtime, 'startRidingJump');
+        for (let tick = 0; tick < 3; tick++) {
+            await player.input({ held: [PlayerAuthInputData.JUMP_DOWN] });
+            await jsp.tick();
+        }
+        expect(jumps).not.toHaveBeenCalled();
+        await player.input();
+        await jsp.tick();
+        expect(jumps).toHaveBeenCalledTimes(1);
+        expect(jumps.mock.results[0]?.value).toBe(true);
+        jumps.mockRestore();
+
+        const screens: UpdateEquipPacket[] = [];
+        const registry = player.client.getRegistry();
+        if (!registry.has(new UpdateEquipPacket().getId())) registry.register(UpdateEquipPacket);
+        player.client.on('packet', ({ packet }: DecodedPacket) => {
+            if (packet instanceof UpdateEquipPacket) screens.push(packet);
+        });
+        const open = new InteractPacket();
+        open.action = InteractAction.OpenInventory;
+        open.target = horse.runtimeId;
+        open.position = new Vector3(0, 0, 0);
+        await player.client.getSession().send(open);
+        await jsp.until(() => screens.length > 0, "the horse's screen never opened");
+        const [screen] = screens;
+        expect(screen).toMatchObject({ type: WindowTypes.HORSE, entityUniqueId: horse.runtimeId });
+        const windowId = screen!.containerId;
+        await jsp.until(() => player.world.inventory(windowId).length === 2, "the screen's slots never came");
+        expect(player.world.inventory(windowId)[0]?.stackSize).toBe(1);
+
+        // The saddle out of its slot, which leaves the horse unsaddled.
+        const saddle = player.world.inventory(windowId)[0]?.stackNetId ?? 0;
+        const take = new ItemStackRequestPacket();
+        take.requests = [
+            {
+                requestId: -1,
+                actions: [
+                    {
+                        type: ItemStackRequestActionType.TAKE,
+                        count: 1,
+                        source: {
+                            container: { containerId: ContainerUiId.HORSE_EQUIP_CONTAINER, dynamicId: null },
+                            slotId: 0,
+                            stackNetId: saddle
+                        },
+                        destination: {
+                            container: { containerId: ContainerUiId.HOTBAR, dynamicId: null },
+                            slotId: 1,
+                            stackNetId: 0
+                        }
+                    }
+                ],
+                filterStrings: [],
+                filterStringCause: 0
+            }
+        ];
+        await player.client.getSession().send(take);
+        await jsp.until(() => !mount.instance.hasComponent('minecraft:is_saddled'), 'the saddle never came off');
+        expect(player.session()?.getInventory().container('inventory').get(1)?.getName()).toBe('minecraft:saddle');
 
         await leaveAndWait(jsp, player);
     });

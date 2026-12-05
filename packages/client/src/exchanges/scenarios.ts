@@ -9,7 +9,7 @@
  */
 import { ClientErrors } from '@jsprismarine/errors/client';
 import { Vector3 } from '@jsprismarine/math';
-import { LevelSoundEvent, PlayerRespawnState } from '@jsprismarine/minecraft';
+import { LevelSoundEvent, PlayerRespawnState, WindowTypes } from '@jsprismarine/minecraft';
 import { ActorDataID } from '@jsprismarine/minecraft/ActorDataID';
 import { ActorFlags } from '@jsprismarine/minecraft/ActorFlags';
 import { Attribute, AttributeIds } from '@jsprismarine/protocol/bedrock/wire/structures/Attribute';
@@ -1794,6 +1794,183 @@ const ridePig: ExchangeScenario = {
     }
 };
 
+/** The window a mount's inventory screen opened as, by its `UpdateEquip`, while it is open. */
+let mountWindow: number | undefined;
+
+/**
+ * Keeps what a riding scenario keeps, the mount's screen, the contents of that screen's window,
+ * and its close. The player's own windows, which a server resends after an interaction, stay out.
+ */
+const keepsHorse = (exchanged: ExchangedPacket, payload: unknown): boolean => {
+    if (exchanged.name === 'UpdateEquipPacket') {
+        mountWindow = Number(Reflect.get(Object(payload), 'containerId'));
+        return true;
+    }
+    if (exchanged.name === 'InventoryContentPacket')
+        return Number(Reflect.get(Object(payload), 'windowId')) === mountWindow;
+    if (exchanged.name === 'ContainerClosePacket' || exchanged.name === 'ItemStackResponsePacket') return true;
+    return keepsRide(exchanged, payload);
+};
+
+/** Waits for a `type` actor the client was shown, and returns its runtime id. */
+const shownActor = async (driver: ExchangeDriver, type: string): Promise<bigint> => {
+    await driver.until(() => driver.world.actorsOfType(type).length > 0, `the ${type} never reached the client`);
+    return driver.world.actorsOfType(type)[0]?.runtimeId ?? 0n;
+};
+
+/** The hotbar slot the saddle goes to when it comes off the horse in its screen. */
+const SADDLE_HOTBAR_SLOT = 1;
+
+/**
+ * Takes the saddle out of an open horse screen's saddle slot into the hotbar, then puts it back,
+ * each as the item stack request a retail client sends.
+ */
+const moveSaddle = async (driver: ExchangeDriver, window: number): Promise<void> => {
+    const saddleSlot = (stackNetId: number) => ({
+        container: { containerId: ContainerUiId.HORSE_EQUIP_CONTAINER, dynamicId: null },
+        slotId: 0,
+        stackNetId
+    });
+    const hotbarSlot = (stackNetId: number) => ({
+        container: { containerId: HOTBAR_CONTAINER, dynamicId: null },
+        slotId: SADDLE_HOTBAR_SLOT,
+        stackNetId
+    });
+    // The id the server gave the saddle in the hotbar, which the request that puts it back names.
+    let taken = 0;
+    const listen = ({ packet }: DecodedPacket): void => {
+        if (!(packet instanceof ItemStackResponsePacket)) return;
+        const slot = packet.responses
+            .flatMap(({ containers }) => containers)
+            .find(({ container }) => container.containerId === HOTBAR_CONTAINER)?.slots[0];
+        if (slot !== undefined) taken = slot.itemStackId;
+    };
+    driver.client.on('packet', listen);
+    try {
+        const saddle = driver.world.inventory(window)[0]?.stackNetId ?? 0;
+        await stackRequest(driver, {
+            requestId: -1,
+            actions: [
+                {
+                    type: ItemStackRequestActionType.TAKE,
+                    count: 1,
+                    source: saddleSlot(saddle),
+                    destination: hotbarSlot(0)
+                }
+            ],
+            filterStrings: [],
+            filterStringCause: 0
+        });
+        await driver.until(() => taken !== 0, 'the saddle never came off');
+        await driver.wait(5);
+        await stackRequest(driver, {
+            requestId: -3,
+            actions: [
+                {
+                    type: ItemStackRequestActionType.PLACE,
+                    count: 1,
+                    source: hotbarSlot(taken),
+                    destination: saddleSlot(0)
+                }
+            ],
+            filterStrings: [],
+            filterStringCause: 0
+        });
+        await driver.wait(5);
+    } finally {
+        driver.client.off('packet', listen);
+    }
+};
+
+/** How long a jump scenario holds jump before it lets go, in ticks. */
+const JUMP_TICKS = 10;
+
+/**
+ * A player uses a saddle on a wild horse, which refuses it and leaves it in the hand, then
+ * saddles a tamed adult horse with that saddle, climbs on, holds jump and lets go, opens the
+ * horse's inventory, closes it and gets off.
+ * @bdsSee ride-horse
+ */
+const rideHorse: ExchangeScenario = {
+    id: 'ride-horse',
+    description: 'A player saddles a tame horse with the saddle a wild one refused, jumps it and opens its screen.',
+    subjects: {
+        ...RIDE_SUBJECTS,
+        // Without the window id, which counts the screens every scenario before this one opened.
+        UpdateEquipPacket: ['type', 'size'],
+        InventoryContentPacket: ['items.length', 'items.0.stackSize', 'items.1.stackSize'],
+        ContainerClosePacket: ['containerType', 'serverInitiatedClose'],
+        ...MOVE_ANSWER
+    },
+    keeps: keepsHorse,
+    settleTicks: 10,
+    run: async (driver) => {
+        const at = inFront(driver);
+        await support(driver, at);
+        const spot = `${at.x + 0.5} ${at.y} ${at.z + 0.5}`;
+        try {
+            const rider = driver.client.getStartGame()?.runtimeEntityId ?? 0n;
+            rideState = new Map();
+            linked = false;
+            mountWindow = undefined;
+            await driver.command(`summon minecraft:horse ${spot} 0 0 minecraft:spawn_adult`);
+            const wild = await shownActor(driver, 'minecraft:horse');
+            await driver.command(`replaceitem entity ${driver.name} slot.hotbar 0 minecraft:saddle 1`);
+            await driver.until(() => (driver.world.inventory(0)[0]?.stackSize ?? 0) > 0, 'the saddle was never given');
+            await driver.wait(5);
+            driver.record();
+            await clickActor(driver, wild, driver.world.inventory(0)[0]);
+            await driver.wait(10);
+            await driver.command('kill @e[type=horse]');
+            await driver.until(
+                () => driver.world.actorsOfType('minecraft:horse').length === 0,
+                'the wild horse stayed'
+            );
+            await driver.command(`summon minecraft:horse ${spot} 0 0 minecraft:spawn_tame_adult`);
+            const horse = await shownActor(driver, 'minecraft:horse');
+            ridden = { vehicle: horse, rider };
+            await driver.wait(5);
+            // The saddle the wild horse refused, which is still in the hand.
+            await clickActor(driver, horse, driver.world.inventory(0)[0]);
+            await driver.wait(10);
+            await clickActor(driver, horse);
+            await driver.until(() => linked, 'the player never sat on the horse');
+            await driver.wait(10);
+            const { JUMP_DOWN, JUMPING, JUMP_CURRENT_RAW, JUMP_PRESSED_RAW, START_JUMPING, JUMP_RELEASED_RAW } =
+                PlayerAuthInputData;
+            driver.hold([JUMP_DOWN, JUMPING, JUMP_CURRENT_RAW, JUMP_PRESSED_RAW, START_JUMPING]);
+            await driver.wait(1);
+            driver.hold([JUMP_DOWN, JUMPING, JUMP_CURRENT_RAW]);
+            await driver.wait(JUMP_TICKS);
+            driver.hold([JUMP_RELEASED_RAW]);
+            await driver.wait(1);
+            driver.hold([]);
+            await driver.wait(20);
+            const open = new InteractPacket();
+            open.action = InteractAction.OpenInventory;
+            open.target = horse;
+            open.position = new Vector3(0, 0, 0);
+            await driver.client.getSession().send(open);
+            await driver.until(() => mountWindow !== undefined, "the horse's screen never opened");
+            await driver.wait(5);
+            await moveSaddle(driver, mountWindow ?? 0);
+            const close = new ContainerClosePacket();
+            close.containerId = mountWindow ?? 0;
+            close.containerType = WindowTypes.HORSE;
+            close.serverInitiatedClose = false;
+            await driver.client.getSession().send(close);
+            await driver.wait(5);
+            await leaveVehicle(driver, horse);
+            await driver.until(() => !linked, 'the player never got off');
+        } finally {
+            driver.hold([]);
+        }
+        await driver.command('kill @e[type=horse]');
+        await driver.command('kill @e[type=item]');
+        await driver.command(`clear ${driver.name}`);
+    }
+};
+
 /** The boat the water scenario put down, so its own actor is the one compared. */
 const BOAT = 'minecraft:boat';
 
@@ -1918,6 +2095,7 @@ export const EXCHANGE_SCENARIOS: readonly ExchangeScenario[] = [
     rowBoat,
     rideMinecart,
     ridePig,
+    rideHorse,
     placeBoatOnWater,
     toTheNether,
     subClientJoin

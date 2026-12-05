@@ -15,6 +15,8 @@ export interface EquippableSlot {
     readonly slot: number;
     /** The item names the slot takes, as the pack spells them, such as `carpet` or `minecraft:saddle`. */
     readonly acceptedItems: readonly string[];
+    /** The item a Bedrock client draws in the empty slot, as the pack spells it, such as `horsearmoriron`. */
+    readonly item?: string;
     /** The event raised as an item goes into the empty slot, such as the horse's `minecraft:horse_saddled`. */
     readonly onEquip?: EquippableTrigger;
     /** The event raised as the slot's item comes out and leaves it empty. */
@@ -53,6 +55,7 @@ export const equippableSlotsOf = (instance: EntityInstance): readonly Equippable
             {
                 slot,
                 acceptedItems: names,
+                ...(typeof item === 'string' ? { item } : {}),
                 ...(onEquip === undefined ? {} : { onEquip }),
                 ...(onUnequip === undefined ? {} : { onUnequip })
             }

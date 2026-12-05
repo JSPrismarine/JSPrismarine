@@ -13,6 +13,7 @@ import { refreshEnchantOptions } from '../../enchantment/enchantingTable';
 import PlayerCraftEvent from '../../events/player/PlayerCraftEvent';
 import { BEACON_PAYMENT_SLOT } from '../../inventory/beaconWindow';
 import { openContainerSlots } from '../../inventory/containerStore';
+import { openMountWindow } from '../../inventory/mountWindow';
 import { slotCapacity } from '../../inventory/screenWindows';
 import type { OpenContainerSlots } from '../../inventory/containerStore';
 import { otherViewersOf, windowBlockOf } from '../../inventory/containerViewers';
@@ -249,7 +250,9 @@ export default class MoveStacksHandler implements IntentHandler<'moveStacks'> {
             (store ??=
                 open === undefined
                     ? null
-                    : (openContainerSlots(session, blockPositionOf(open), open.identifier) ?? null));
+                    : open.mount !== undefined
+                      ? (openMountWindow(session, open.mount)?.slots ?? null)
+                      : (openContainerSlots(session, blockPositionOf(open), open.identifier) ?? null));
 
         // Everything this request may change, as it stands before it runs.
         //

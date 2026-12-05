@@ -65,6 +65,9 @@ const SEGMENTS: Partial<Record<WindowTypes, readonly SlotSegment[]>> = {
     // A crafter's screen names its grid as a storage block's, not under a crafter's own name.
     // @bdsSee crafter-disabled-slot
     [WindowTypes.CRAFTER]: [{ containers: [ContainerUiId.LEVEL_ENTITY_CONTAINER], first: 0 }],
+    // A mount's screen names its saddle as slot 0 and its armor as 1, the screen's own order.
+    // @bdsSee ride-horse
+    [WindowTypes.HORSE]: [{ containers: [ContainerUiId.HORSE_EQUIP_CONTAINER], first: 0 }],
     [WindowTypes.FURNACE]: furnace(ContainerUiId.FURNACE_INGREDIENT_CONTAINER),
     [WindowTypes.BLAST_FURNACE]: furnace(ContainerUiId.BLAST_FURNACE_INGREDIENT_CONTAINER),
     [WindowTypes.SMOKER]: furnace(ContainerUiId.SMOKER_INGREDIENT_CONTAINER),

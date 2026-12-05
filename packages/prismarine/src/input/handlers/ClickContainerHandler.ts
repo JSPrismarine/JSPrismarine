@@ -18,7 +18,7 @@ import type {
 import { sameItem } from '../../inventory/stackMoves';
 import { openContainerContents, openContainerSlots } from '../../inventory/containerStore';
 import { blockWindowOf, inputsOf } from '../../inventory/screenWindows';
-import { mountContainerSlots, mountSlotItemsOf, mountSlotTakes, mountWindow } from '../../inventory/mountWindow';
+import { mountSlotItemsOf, openMountWindow } from '../../inventory/mountWindow';
 import { payCookingExperienceTo } from '../../inventory/furnaceResult';
 import { MERCHANT_OWN_SLOTS_FROM_END, MERCHANT_RESULT_SLOT, merchantWindow } from '../../inventory/merchantWindow';
 import { merchantOfferFor, merchantSlotsOf, takeMerchantOffer } from '../../inventory/merchantTrade';
@@ -913,13 +913,9 @@ export default class ClickContainerHandler implements IntentHandler<'clickContai
         click: ContainerClick,
         creative: boolean
     ): readonly Item[] {
-        const opened = open.mount;
-        const mount =
-            opened === undefined ? undefined : session.getWorld().dataEntities().runtime.byId(Number(opened.entity));
-        if (opened === undefined || mount === undefined) return [];
-        const { runtime } = session.getWorld().dataEntities();
-        const slots = mountContainerSlots(mount, opened, (slot, item) => runtime.writeInventorySlot(mount, slot, item));
-        const window = mountWindow(slots, session.getPlayer().getInventory(), mountSlotTakes(mount, opened));
+        const opened = open.mount === undefined ? undefined : openMountWindow(session, open.mount);
+        if (opened === undefined) return [];
+        const { slots, window } = opened;
         const outcome = this.carryOut(session, window, click, creative, dragFor(session, open.windowId));
         if (!outcome.applied) return [];
         slots.commit();

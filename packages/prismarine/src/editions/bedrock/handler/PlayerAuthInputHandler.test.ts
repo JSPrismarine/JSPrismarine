@@ -88,7 +88,11 @@ const fake = ({ serverAuthoritativeBreaking = false, changingDimension = false, 
     const inputs = stub<EntityRuntime>({
         setPlayerMining: () => {},
         playerJumped: () => void calls.push('jump'),
-        setPlayerSneaking: (_player, sneaking) => void calls.push(`sneak ${sneaking}`)
+        setPlayerSneaking: (_player, sneaking) => void calls.push(`sneak ${sneaking}`),
+        startRidingJump: (_player, strength) => {
+            calls.push(`riding jump ${strength}`);
+            return true;
+        }
     });
     Object.assign(world, { dataEntities: () => stub<LiveEntityRuntime>({ runtime: inputs }) });
     const session = stub<PlayerSession>({
@@ -379,6 +383,17 @@ describe('PlayerAuthInputHandler', () => {
         expect(calls).toContain('sprint true');
         expect(calls).toContain('sneak false');
         expect(calls).toContain('glide true');
+    });
+
+    it('leaps the mount as a rider lets go of jump, as strong as it was held long', async () => {
+        const scene = fake();
+        const holding = input((packet) => packet.inputData.add(PlayerAuthInputData.JUMP_DOWN));
+        for (let tick = 0; tick < 3; tick++) await handle(scene, holding);
+        expect(scene.calls.filter((call) => call.startsWith('riding jump'))).toEqual([]);
+
+        await handle(scene, input());
+        await handle(scene, input());
+        expect(scene.calls.filter((call) => call.startsWith('riding jump'))).toEqual(['riding jump 30']);
     });
 
     it('hands each block action to the action handler, block and face intact', async () => {
