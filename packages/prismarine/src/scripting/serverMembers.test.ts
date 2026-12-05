@@ -417,6 +417,10 @@ describe('scriptLevelMembers', () => {
                         createLevel: async (name: string, world: WorldData) => {
                             created.push({ name, world });
                             return stub<Level>({ id: '44444444-4444-4444-8444-444444444444', name });
+                        },
+                        deleteLevel: async (name: string) => {
+                            if (name === 'lobby') throw new RangeError('Level lobby cannot be deleted');
+                            return archive;
                         }
                     })
             }),
@@ -441,6 +445,11 @@ describe('scriptLevelMembers', () => {
     it('refuses to move a player to a level that is not attached, by name or UUID', async () => {
         await expect(members().transfer('7', 'archive', false)).rejects.toThrow('archive');
         await expect(members().transfer('7', archive.id, false)).rejects.toThrow(archive.id);
+    });
+
+    it("deletes a level through the server, answering nothing and passing on the server's refusal", async () => {
+        await expect(members().delete('archive')).resolves.toBeUndefined();
+        await expect(members().delete('lobby')).rejects.toThrow('cannot be deleted');
     });
 
     it('creates a level with the default preset and a seed of its own when the pack names neither', async () => {

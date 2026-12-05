@@ -327,7 +327,10 @@ export const scriptLevelMembers = (
                 })
             ),
         attach: async (name) => infoOf(await manager().attachLevel(name)),
-        detach: (name) => manager().detachLevel(name)
+        detach: (name) => manager().detachLevel(name),
+        delete: async (name) => {
+            await manager().deleteLevel(name);
+        }
     };
 };
 

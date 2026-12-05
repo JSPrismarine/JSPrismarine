@@ -75,6 +75,7 @@ const recordingHost = () => {
         createLevel: record('createLevel', () => undefined),
         attachLevel: record('attachLevel', () => undefined),
         detachLevel: record('detachLevel', () => undefined),
+        deleteLevel: record('deleteLevel', () => undefined),
         setEventPriority: record('setEventPriority', () => undefined),
         playerIdentity: record('playerIdentity', () => JSON.stringify(steve)),
         findPlayer: record('findPlayer', (query) => (query === 'Steve' ? JSON.stringify(steve) : undefined))
@@ -223,12 +224,14 @@ describe('@jsprismarine/server', () => {
         const transfer = at(levels, 'transfer');
         const create = at(levels, 'create');
         const detach = at(levels, 'detach');
+        const remove = at(levels, 'delete');
         if (
             typeof list !== 'function' ||
             typeof levelOf !== 'function' ||
             typeof transfer !== 'function' ||
             typeof create !== 'function' ||
-            typeof detach !== 'function'
+            typeof detach !== 'function' ||
+            typeof remove !== 'function'
         )
             throw new TypeError('levels lacks a method');
         const listed: unknown = list();
@@ -239,6 +242,7 @@ describe('@jsprismarine/server', () => {
         const moved: unknown = transfer(player, 'arena', { toSpawn: true });
         const made: unknown = create('skyblock', { preset: 'minecraft:flat' });
         const refused: unknown = detach('lobby');
+        const deleted: unknown = remove('arena');
         const settle = (name: string, ...outcome: unknown[]) => {
             const call = calls.find(([called]) => called === name);
             const callback = call?.at(-1);
@@ -253,10 +257,12 @@ describe('@jsprismarine/server', () => {
             undefined
         ]);
         settle('detachLevel', 'Level lobby is the level players join first, so it cannot be detached');
+        expect(settle('deleteLevel', undefined, undefined)).toEqual(['arena']);
 
         await expect(moved).resolves.toBe(true);
         await expect(made).resolves.toEqual(arena);
         await expect(refused).rejects.toThrow('cannot be detached');
+        await expect(deleted).resolves.toBeUndefined();
     });
 
     it('reads players through the host as frozen values', () => {

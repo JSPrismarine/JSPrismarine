@@ -1734,6 +1734,10 @@ export class WorldScripts {
             detachLevel: (level, settle) => {
                 const name = text(level, 'levels.detach', 'level');
                 return start(settle, () => levels().detach(name));
+            },
+            deleteLevel: (level, settle) => {
+                const name = text(level, 'levels.delete', 'level');
+                return start(settle, () => levels().delete(name));
             }
         };
     }

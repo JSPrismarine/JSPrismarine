@@ -821,6 +821,10 @@ the bare `jsprismarine.command.world` and an operator's status cover; the consol
 one. A world in the config's `worlds` stays attached as long as the config names it: to detach
 it, remove it from the config and restart.
 
+No command deletes a world yet. A script deletes one created while the server ran, with its
+files, through `levels.delete` ([the `@jsprismarine/server`
+module](jsprismarine-module.md#manage-levels)).
+
 Each world keeps its own player records, so a player moving between worlds leaves their
 inventory, health, experience and game mode behind and picks up what they had in the other
 world, or starts fresh there. `player-data-groups` lets a group of worlds share parts of the

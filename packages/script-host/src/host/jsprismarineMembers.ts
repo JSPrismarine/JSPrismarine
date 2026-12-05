@@ -115,6 +115,8 @@ export interface ScriptLevelMembers {
     create(name: string, preset: string | undefined, seed: string | undefined): Promise<ScriptLevelInfo>;
     attach(level: string): Promise<ScriptLevelInfo>;
     detach(level: string): Promise<void>;
+    /** Deletes a level `levels.json` records, and its files, detaching it first when it is attached. */
+    delete(level: string): Promise<void>;
 }
 
 /** A player who joined the server, as `players.find` in `@jsprismarine/server` gives them. */

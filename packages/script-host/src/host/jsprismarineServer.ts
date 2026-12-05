@@ -361,6 +361,12 @@ export const JSPRISMARINE_SERVER = {
                     "Saves a level, moves its players to the entry level and detaches it. Its files stay. Rejects for the entry level and a level `config.json` names. Detaching the pack's own level stops its scripts there, so the promise never settles.",
                 parameters: 'level: string',
                 returns: 'Promise<void>'
+            },
+            delete: {
+                summary:
+                    "Deletes a level `levels.json` records, and its folder under `worlds/`. An attached level first detaches as `detach` detaches it. Rejects for the entry level, a level `config.json` names, a folder outside `worlds/` or one another level keeps its files in, and a folder that fails to delete, which leaves the level detached so a second call finishes. Deleting the pack's own level stops its scripts there, so the promise never settles.",
+                parameters: 'level: string',
+                returns: 'Promise<void>'
             }
         }
     },
@@ -881,6 +887,7 @@ export const JSPRISMARINE_HOST_FUNCTIONS = [
     'createLevel',
     'attachLevel',
     'detachLevel',
+    'deleteLevel',
     'setEventPriority',
     'playerIdentity',
     'findPlayer'
@@ -1020,7 +1027,8 @@ const CALLABLE_SOURCES: Readonly<Record<Exclude<LiveMember, 'performance'>, stri
         '                host.createLevel(name, options === undefined ? undefined : options.preset, options === undefined ? undefined : options.seed, settle)',
         '            ),',
         '        attach: (level) => pending((settle) => host.attachLevel(level, settle)),',
-        '        detach: (level) => pending((settle) => host.detachLevel(level, settle))',
+        '        detach: (level) => pending((settle) => host.detachLevel(level, settle)),',
+        '        delete: (level) => pending((settle) => host.deleteLevel(level, settle))',
         '    });',
         '})()'
     ].join('\n'),
@@ -1059,7 +1067,8 @@ export const LEVEL_HOST_FUNCTIONS = [
     'transferPlayer',
     'createLevel',
     'attachLevel',
-    'detachLevel'
+    'detachLevel',
+    'deleteLevel'
 ] as const satisfies readonly (typeof JSPRISMARINE_HOST_FUNCTIONS)[number][];
 
 /** The host functions behind `players`, installed only on a server that knows its players' accounts. */
