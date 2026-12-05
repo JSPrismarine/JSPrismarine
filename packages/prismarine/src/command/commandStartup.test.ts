@@ -150,7 +150,24 @@ describe('the command layer on a booted server', () => {
 
     beforeAll(async () => {
         root = mkdtempSync(path.join(tmpdir(), 'jsprismarine-command-startup-'));
-        writeBehaviorPack(path.join(root, 'behaviorpack'), ['minecraft:pig', 'minecraft:cow', 'minecraft:sheep']);
+        writeBehaviorPack(
+            path.join(root, 'behaviorpack'),
+            ['minecraft:pig', 'minecraft:cow', 'minecraft:sheep', 'minecraft:zombie'],
+            [],
+            {
+                // A pig's baby grows up and a zombie's never does, as in the vanilla pack.
+                'minecraft:pig': {
+                    component_groups: {
+                        'minecraft:pig_baby': { 'minecraft:is_baby': {}, 'minecraft:ageable': { duration: 1200 } }
+                    },
+                    events: { 'minecraft:entity_born': { add: { component_groups: ['minecraft:pig_baby'] } } }
+                },
+                'minecraft:zombie': {
+                    component_groups: { 'minecraft:zombie_baby': { 'minecraft:is_baby': {} } },
+                    events: { 'minecraft:entity_born': { add: { component_groups: ['minecraft:zombie_baby'] } } }
+                }
+            }
+        );
         writeFileSync(
             path.join(root, 'config.json'),
             `${JSON.stringify(
@@ -245,6 +262,33 @@ describe('the command layer on a booted server', () => {
 
         expect(world.getActors().length).toBe(before + 1);
         expect(world.getActors().at(-1)?.getType()).toBe('minecraft:pig');
+    });
+
+    it('summons a baby when the tag says so, reading the tag the type reads', async () => {
+        /** The store entity standing at a column. */
+        const entityAt = (x: number) =>
+            world
+                .dataEntities()
+                ?.runtime.entities()
+                .toArray()
+                .find((entity) => entity.position.x === x);
+        const isBaby = (x: number) => entityAt(x)?.instance.hasComponent('minecraft:is_baby');
+
+        await expect(run('/summon minecraft:zombie 20 70 20 {IsBaby:1b}')).resolves.toBe(true);
+        await expect(run('/summon minecraft:pig 21 70 21 {Age:-6000}')).resolves.toBe(true);
+        await expect(run('/summon minecraft:pig 22 70 22 {Age:0}')).resolves.toBe(true);
+        await expect(run('/summon minecraft:pig 23 70 23 {IsBaby:1b}')).resolves.toBe(true);
+        await expect(run('/summon minecraft:zombie 24 70 24 {Age:-24000}')).resolves.toBe(true);
+
+        expect(isBaby(20)).toBe(true);
+        expect(isBaby(21)).toBe(true);
+        expect(entityAt(21)?.instance.componentState.snapshot()['minecraft:ageable']).toMatchObject({
+            remaining: 6000
+        });
+        // An adult's age, and the tag the other kind of mob reads, make no baby.
+        expect(isBaby(22)).toBe(false);
+        expect(isBaby(23)).toBe(false);
+        expect(isBaby(24)).toBe(false);
     });
 
     it('uses a player’s feet when /summon has no coordinates', async () => {

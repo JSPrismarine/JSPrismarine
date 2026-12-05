@@ -2,14 +2,18 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { evaluateFilter } from '@jsprismarine/entities';
+import { byteTag, compoundTag, intTag } from '@jsprismarine/nbt/tag';
 import { evaluateSpawnCondition } from '@jsprismarine/spawning';
 import type { SpawnCondition, SpawnRule } from '@jsprismarine/spawning/rules';
 import { javaEntityTypeToBedrock, javaIdentifierToBedrock } from '@jsprismarine/mapping';
+import { BORN_EVENT, summonedBabyOf } from '@jsprismarine/prismarine/command/host/summonedBaby';
 import { parseBiomeTags } from '@jsprismarine/prismarine/content/biomeTags';
 import { FLOOR_Y, TestEntityWorld } from '@jsprismarine/prismarine/entity/data/testing';
 
 import type { BehaviorScenario } from '../behaviorScenarios.ts';
 import { isRecord } from '../isRecord.ts';
+import { pinnedJavaClassFile } from '../javaClassFile.ts';
+import { javaAncestry, javaCanBeBaby, javaEntityClasses, javaIsA } from '../javaEntityClasses.ts';
 import { unpackVanillaDatapack } from '../javaDatapack.ts';
 import { buildRealStack, serverContent } from '../serverStack.ts';
 
@@ -242,6 +246,31 @@ const GROWN_ALONE = ['minecraft:fox', 'minecraft:rabbit', 'minecraft:strider', '
 /** How many evenly spaced rolls a lone spawn is drawn with, so every branch of a `randomize` is taken. */
 const LONE_SPAWN_ROLLS = 100;
 
+/** Java's `AgeableMob`, which grows up and reads its age from `Age`. */
+const AGEABLE_MOB = 'net/minecraft/world/entity/AgeableMob';
+
+/** Whether a class, or one it extends, reads `IsBaby` as it loads, as the zombies, piglin and zoglin do. */
+const readsIsBaby = (className: string): boolean =>
+    javaAncestry(className).some(
+        (name) =>
+            pinnedJavaClassFile(name)?.methods.some(
+                (method) =>
+                    method.name === 'readAdditionalSaveData' &&
+                    method.instructions.some((instruction) => instruction.constant === 'IsBaby')
+            ) === true
+    );
+
+/** The tag a Java mob reads its age from, or undefined for one that is never a baby. */
+const javaAgeTagOf = (javaId: string): 'Age' | 'IsBaby' | undefined => {
+    const className = javaEntityClasses().get(javaId);
+    if (className === undefined || !javaCanBeBaby(className, { getters: { isBaby: false } })) return undefined;
+    if (javaIsA(className, AGEABLE_MOB)) return 'Age';
+    return readsIsBaby(className) ? 'IsBaby' : undefined;
+};
+
+/** A summon tag that makes a Java mob a baby through one of the two tags. */
+const babyTag = (tag: 'Age' | 'IsBaby') => compoundTag([[tag, tag === 'Age' ? intTag(-6000) : byteTag(1)]]);
+
 /** Mobs spawned on their own, as a spawn egg, `/summon` or a spawn group's first member places them. */
 export const spawnAgeScenarios: readonly BehaviorScenario<string>[] = [
     {
@@ -266,6 +295,48 @@ export const spawnAgeScenarios: readonly BehaviorScenario<string>[] = [
             return babies.length === 0
                 ? undefined
                 : `${babies.length} of ${LONE_SPAWN_ROLLS} lone spawns of ${entity.bedrock} are babies`;
+        }
+    },
+    {
+        name: 'summoned-baby',
+        java: 'A mob summoned with the tag its class reads its age from, `Age` below zero or `IsBaby`, is a baby; the other tag makes none.',
+        reference: 'Java AgeableMob.readAdditionalSaveData and Zombie.readAdditionalSaveData; issue #4065',
+        covers: (javaId) => javaId,
+        subjects: () => [...javaEntityClasses().keys()].filter((javaId) => javaAgeTagOf(javaId) !== undefined).sort(),
+        idOf: (javaId) => javaId,
+        run: (javaId) => {
+            const tag = javaAgeTagOf(javaId);
+            const entity = javaEntityTypeToBedrock(javaId);
+            if (tag === undefined || entity.kind !== 'mapped') return `${javaId} maps to no Bedrock entity`;
+            const { registry, types } = serverContent().entities;
+            const type = registry.get(entity.bedrock);
+            if (type === undefined) return `the pack declares no ${entity.bedrock}`;
+
+            const other = tag === 'Age' ? 'IsBaby' : 'Age';
+            if (summonedBabyOf(type, babyTag(other)) !== undefined)
+                return `${other} makes ${entity.bedrock} a baby, where Java's reads only ${tag}`;
+            const age = summonedBabyOf(type, babyTag(tag));
+            if (age === undefined) return `${tag} makes no baby of ${entity.bedrock}`;
+            if (tag === 'Age' && age !== 6000)
+                return `Age:-6000 leaves ${entity.bedrock} ${age} ticks to grow, not 6000`;
+
+            const summoned = types.spawn(entity.bedrock, { event: BORN_EVENT });
+            summoned.applyQueuedEvents();
+            // Bedrock writes a baby as is_baby, or as a growing ageable such as the small sulfur cube.
+            return summoned.hasComponent('minecraft:is_baby') || summoned.hasComponent('minecraft:ageable')
+                ? undefined
+                : `${entity.bedrock} runs ${BORN_EVENT} and is no baby`;
+        },
+        classify: (javaId) => {
+            const entity = javaEntityTypeToBedrock(javaId);
+            const type = entity.kind === 'mapped' ? serverContent().entities.registry.get(entity.bedrock) : undefined;
+            return type === undefined || type.entity.events.has(BORN_EVENT)
+                ? undefined
+                : {
+                      kind: 'deferred',
+                      reason: `Java's ${javaId} can be a baby, but Bedrock's ${type.entity.identifier} has no ${BORN_EVENT} event and no baby group to give it.`,
+                      reference: 'https://github.com/JSPrismarine/JSPrismarine/issues/4169'
+                  };
         }
     }
 ];

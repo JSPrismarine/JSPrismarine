@@ -2196,6 +2196,11 @@
             "reason": "Bedrock spawns an ocelot with two kittens one time in seven, where Java's ocelot spawns alone. The litter is part of how Bedrock composes a natural spawn, and docs/data-driven/parity.md category 7 keeps Bedrock's spawn model.",
             "reference": "Java Chicken.aiStep and gameplay/chicken_lay, Armadillo.pickNextScuteDropTime and gameplay/armadillo_shed, CopperGolem.shear, Drowned.finalizeSpawn, Sniffer.spawnChildFromBreeding and WanderingTraderSpawner.spawn"
         },
+        "summoned-baby:minecraft:wandering_trader": {
+            "kind": "deferred",
+            "reason": "Java's minecraft:wandering_trader can be a baby, but Bedrock's minecraft:wandering_trader has no minecraft:entity_born event and no baby group to give it.",
+            "reference": "https://github.com/JSPrismarine/JSPrismarine/issues/4169"
+        },
         "warden-heartbeat:minecraft:warden": {
             "kind": "intentional",
             "reason": "The heartbeat is the client's sound and animation, which Java times on the client from the synced anger level: rendered presentation, category 1 of docs/data-driven/parity.md.",
