@@ -381,6 +381,8 @@ export interface PackSummary {
     readonly version: string;
     /** What `addon.json` says the addon needs, when the pack has one. */
     readonly minServer?: string;
+    /** The addons `addon.json` says the addon needs, by install id and range, when it lists any. */
+    readonly addonDependencies?: Readonly<Record<string, string>>;
     /** The pack's top-level entries that only load at startup, such as `entities`, in name order. */
     readonly needsRestart: readonly string[];
     /** The other packs it needs. */
@@ -455,7 +457,8 @@ const summarize = (
     if (!isAddonVersion(version)) throw fail(`${name}'s header version, ${version}, is not three whole numbers`);
 
     // A resource pack's files all reach a client, which reads them when it joins.
-    const metadata = kind === 'behavior' ? file('addon.json') : undefined;
+    const metadataBytes = kind === 'behavior' ? file('addon.json') : undefined;
+    const metadata = metadataBytes === undefined ? undefined : parseAddonMetadata(key, metadataBytes);
     const needsRestart =
         kind === 'behavior' ? topLevel.filter((entry) => !LOADS_WITHOUT_RESTART.test(entry)).sort() : [];
     return {
@@ -463,7 +466,8 @@ const summarize = (
         name,
         uuid: manifest.header.uuid.toLowerCase(),
         version,
-        ...(metadata === undefined ? {} : { minServer: parseAddonMetadata(key, metadata).minServer }),
+        ...(metadata === undefined ? {} : { minServer: metadata.minServer }),
+        ...(metadata?.dependencies === undefined ? {} : { addonDependencies: metadata.dependencies }),
         needsRestart,
         dependencies: manifest.dependencies.map((dependency) => ({
             uuid: dependency.uuid.toLowerCase(),

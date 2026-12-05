@@ -21,6 +21,7 @@ import {
     isAddonRepository,
     isAddonVersion
 } from '@jsprismarine/addon-tools/addonIndex';
+import { parseAddonDependencies } from '@jsprismarine/addon-tools/addon';
 import { PrismarineAddonErrors } from '@jsprismarine/errors/prismarine/addon';
 
 import { isRecord } from '../utils/isRecord';
@@ -89,8 +90,17 @@ export interface ArchiveContents {
     readonly worlds?: readonly LockedWorld[];
 }
 
+/**
+ * The addons an installed addon needs, as its `addon.json` declared them when it installed: each
+ * install id with its range. A lock entry that `addons.json` does not name stays while an addon it
+ * names needs it, directly or through another one.
+ */
+export interface LockedDependencies {
+    readonly dependencies?: Readonly<Record<string, string>>;
+}
+
 /** What one key resolved to and was installed from. */
-export type LockedAddon =
+export type LockedAddon = (
     | ({
           readonly source: string;
           readonly name: string;
@@ -110,7 +120,9 @@ export type LockedAddon =
           readonly name: string;
           readonly version: string;
           readonly sha256?: string;
-      } & ArchiveContents);
+      } & ArchiveContents)
+) &
+    LockedDependencies;
 
 /** `addons.json`. */
 export interface AddonsFile {
@@ -196,6 +208,16 @@ const parseContents = (where: string, value: Record<string, unknown>): ArchiveCo
     return { ...(packs === undefined ? {} : { packs }), ...(worlds === undefined ? {} : { worlds }) };
 };
 
+/** A lock's `dependencies`, when it has them. */
+const parseDependencies = (where: string, value: Record<string, unknown>): LockedDependencies => {
+    const dependencies = parseAddonDependencies(
+        value.dependencies,
+        (problem) =>
+            new PrismarineAddonErrors.InvalidAddonsFile({ file: ADDONS_LOCK_FILE, problem: `${where}.${problem}` })
+    );
+    return dependencies === undefined ? {} : { dependencies };
+};
+
 const parseLocked = (key: string, value: unknown): LockedAddon => {
     const where = `addons.${key}`;
     if (!isRecord(value))
@@ -203,6 +225,11 @@ const parseLocked = (key: string, value: unknown): LockedAddon => {
             file: ADDONS_LOCK_FILE,
             problem: `${where} is not an object`
         });
+    return { ...parseLockedAddon(where, value), ...parseDependencies(where, value) };
+};
+
+/** A lock entry without its `dependencies`. */
+const parseLockedAddon = (where: string, value: Record<string, unknown>): LockedAddon => {
     const { fail, text, optional } = reader(ADDONS_LOCK_FILE, where, value);
     const name = text('name', isAddonName, 'an addon name');
     const version = text('version', isAddonVersion, 'a major.minor.patch version');

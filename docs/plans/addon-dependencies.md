@@ -115,9 +115,9 @@ do:
 ## Slices
 
 1. [x] **The plan.** This document.
-2. [ ] **`addon.json` reads `dependencies`.** `parseAddonMetadata` in `@jsprismarine/addon-tools`
+2. [x] **`addon.json` reads `dependencies`.** `parseAddonMetadata` in `@jsprismarine/addon-tools`
        checks the key, and the writing guide documents it.
-3. [ ] **The installer.** The lock's `dependencies`, the errors in `@jsprismarine/errors`, and
+3. [x] **The installer.** The lock's `dependencies`, the errors in `@jsprismarine/errors`, and
        `install`, `remove`, `update`, `sync` and `list` as above, with the installing guide.
 
 ## Risks

@@ -5,7 +5,25 @@ import { addonVersionsInRange, isAddonName, satisfiesAddonRange } from '@jsprism
 import { fetchPublishedIndex, releaseDownloadUrl } from '@jsprismarine/addon-tools/build';
 import { PrismarineAddonErrors } from '@jsprismarine/errors/prismarine/addon';
 
-import type { AddonRequest, AddonsFile, AddonsLockFile, LockedAddon, LockedWorld } from './addonFiles';
+import type { AddonGraph, AddonRange } from './addonDependencies';
+import {
+    addonIdOf,
+    dependentsOf,
+    describeCycle,
+    describeRanges,
+    edgesOf,
+    findCycle,
+    neededKeys,
+    rangesOn
+} from './addonDependencies';
+import type {
+    AddonRequest,
+    AddonsFile,
+    AddonsLockFile,
+    LockedAddon,
+    LockedDependencies,
+    LockedWorld
+} from './addonFiles';
 import {
     ADDONS_DIRECTORY,
     ADDONS_FILE,
@@ -95,6 +113,11 @@ export interface InstalledAddon {
     readonly locked?: LockedAddon;
     /** The packs its folder holds now. */
     readonly packs: readonly InstalledPack[];
+    /**
+     * The keys of the installed addons that need it, by their `addon.json` or because a pack of
+     * theirs names a pack only it holds, in key order. An addon a sync is about to remove is not one.
+     */
+    readonly neededBy: readonly string[];
 }
 
 /** An installed addon's name and version, as its lock records them. */
@@ -251,6 +274,10 @@ export class AddonManager {
         return this.queue.run(async () => {
             const { requested, lock } = await readAddonFiles(this.options.directory);
             const keys = [...new Set([...Object.keys(requested.addons), ...Object.keys(lock.addons)])].sort();
+            const locks = new Map(Object.entries(lock.addons));
+            const graph: AddonGraph = { requested: requested.addons, locks };
+            // A dependent a sync is about to remove keeps nothing installed.
+            const going = new Set(this.unneededKeys(requested.addons, locks));
             const listed: InstalledAddon[] = [];
             for (const key of keys) {
                 const request = own(requested.addons, key);
@@ -259,7 +286,10 @@ export class AddonManager {
                     key,
                     ...(request === undefined ? {} : { request }),
                     ...(locked === undefined ? {} : { locked }),
-                    packs: await this.packsOf(key)
+                    packs: await this.packsOf(key),
+                    neededBy: [...new Set([...dependentsOf(graph, key), ...this.packDependentsOf(key, locks)])]
+                        .filter((dependent) => !going.has(dependent))
+                        .sort()
                 });
             }
             return listed;
@@ -270,10 +300,23 @@ export class AddonManager {
      * `addon install`: resolves the newest version the spec allows, downloads it, checks its hash
      * and its `minServer`, unpacks it into `addons/<key>/`, records it in both files and loads it.
      *
+     * The addons its `addon.json` needs install with it, into `addons.lock.json` only, each the
+     * newest version in every range on it. An addon that is already installed counts when its
+     * version falls in the range, and is never moved: one outside the range fails the install. So
+     * does a dependency that loops back, and nothing is written then. An addon installed only as a
+     * dependency joins `addons.json` without downloading it again, when its version is in the range
+     * and its folder holds it.
+     *
      * @param spec - What to install; see `parseAddonSpec`.
      * @param as - The local name, which a spec that names no addon needs and a second addon of
      *   the same name takes to install beside the first.
      * @returns What was locked.
+     * @throws {PrismarineAddonErrors.AddonDependencyCycle} When dependencies loop back.
+     * @throws {PrismarineAddonErrors.AddonDependencyConflict} When no version of a dependency falls
+     *   in every range on it.
+     * @throws {PrismarineAddonErrors.AddonDependencyOutOfRange} When an installed addon's version is
+     *   outside a range the new addons declare.
+     * @throws {PrismarineAddonErrors.AddonDependencyKeyTaken} When another addon has a dependency's name.
      */
     public install(spec: string, as?: string): Promise<LockedAddon> {
         return this.queue.run(async () => {
@@ -286,18 +329,57 @@ export class AddonManager {
             const { requested, lock } = await readAddonFiles(this.options.directory);
             if (own(requested.addons, key) !== undefined)
                 throw new PrismarineAddonErrors.AddonAlreadyInstalled({ key });
+            const locks = new Map(Object.entries(lock.addons));
+            const asked = { ...requested.addons, [key]: parsed.request };
+            const graph: AddonGraph = { requested: asked, locks };
 
-            const resolved = await this.resolve(key, parsed.request);
+            // A key only the lock names is an addon another one needs, unless a sync is about to
+            // remove it. Asking for that same addon keeps it.
+            const dependency = neededKeys({ requested: requested.addons, locks }).has(key) ? locks.get(key) : undefined;
+            if (dependency !== undefined) {
+                if (!isSameSourceAddon(key, parsed.request, dependency))
+                    throw new PrismarineAddonErrors.AddonAlreadyInstalled({ key });
+                // One whose folder is gone installs again below, as it would on a sync.
+                if (inRanges(dependency.version, rangesOn(graph, key)) && (await this.isPresent(key, dependency))) {
+                    const request = this.requestFor(key, parsed.request, parsed.range, dependency);
+                    await this.write({ addons: { ...requested.addons, [key]: request } }, lock);
+                    this.options.log.info(
+                        `${key} ${dependency.version} was installed for ${dependentsOf(graph, key).join(', ')}, and ${ADDONS_FILE} names it now`
+                    );
+                    return dependency;
+                }
+            }
+
+            const resolved = await this.resolve(key, parsed.request, rangesOn(graph, key));
+            // A new local name of an addon can become the key another addon's dependency resolves
+            // to, so the addons whose dependencies would resolve elsewhere are checked again too.
+            const before: AddonGraph = { requested: requested.addons, locks };
+            const after: AddonGraph = { requested: asked, locks: new Map([...locks, [key, resolved.locked]]) };
+            const rebound = [...locks.keys()].filter(
+                (each) =>
+                    each !== key &&
+                    edgesOf(before, each).some((edge, index) => edge.key !== edgesOf(after, each)[index]?.key)
+            );
+            const placing = await this.resolveDependencies(
+                asked,
+                locks,
+                new Map([[key, resolved]]),
+                [key, ...rebound],
+                false
+            );
+            const placed: AddonGraph = { requested: asked, locks: lockedWith(locks, placing) };
+            for (const [each, item] of placeOrder(placing, placed))
+                locks.set(each, await this.place(each, item, own(lock.addons, each)));
             const request = this.requestFor(key, parsed.request, parsed.range, resolved.locked);
-            const locked = await this.place(key, resolved);
             await this.write(
                 { addons: { ...requested.addons, [key]: request } },
-                { ...lock, addons: { ...lock.addons, [key]: locked } }
+                { ...lock, addons: Object.fromEntries(locks) }
             );
-            this.report('Installed', key, resolved);
-            this.warnMissingDependencies([key]);
+            this.report(dependency === undefined ? 'Installed' : `Updated ${dependency.version} to`, key, resolved);
+            this.reportDependencies(placing, lock.addons, graph, key);
+            this.warnMissingDependencies([...placing.keys()]);
             await this.reload();
-            return locked;
+            return locks.get(key)!;
         });
     }
 
@@ -307,48 +389,85 @@ export class AddonManager {
      * moves a locked version. An addon that fails stops the update, after the ones before it are
      * locked and loaded.
      *
+     * Each addon resolves within every range on it, its own and those its dependents declare, and an
+     * addon installed as a dependency updates too. The addons a new version needs install, or move
+     * to a version in their new ranges, before it replaces the old one, and those nothing needs any
+     * more are removed.
+     *
      * @param key - One addon to update, or every addon when absent.
      * @returns The keys whose lock changed.
      */
     public update(key?: string): Promise<readonly string[]> {
         return this.queue.run(async () => {
             const { requested, lock } = await readAddonFiles(this.options.directory);
-            if (key !== undefined && own(requested.addons, key) === undefined)
+            const locks = new Map(Object.entries(lock.addons));
+            const graph: AddonGraph = { requested: requested.addons, locks };
+            const needed = neededKeys(graph);
+            const dependencies = [...locks.keys()].filter(
+                (each) => own(requested.addons, each) === undefined && needed.has(each)
+            );
+            if (key !== undefined && own(requested.addons, key) === undefined && !dependencies.includes(key))
                 throw new PrismarineAddonErrors.AddonNotInstalled({ key });
-            const keys = key === undefined ? Object.keys(requested.addons).sort() : [key];
-            const locks = { ...lock.addons };
+            const keys = key === undefined ? [...Object.keys(requested.addons), ...dependencies].sort() : [key];
             const changed: string[] = [];
             let relocked = false;
+            // Set as each folder is replaced, before `changed` takes the operation's keys, so a
+            // placement that fails still locks the ones before it.
+            let moved = false;
             try {
                 for (const each of keys) {
-                    const resolved = await this.resolve(each, requested.addons[each]!);
-                    const before = own(locks, each);
-                    if (
+                    const before = locks.get(each);
+                    const request = own(requested.addons, each) ?? requestOf(before!);
+                    const resolved = await this.resolve(each, request, this.rangesKeptOn(graph, each));
+                    const current =
                         before !== undefined &&
                         sameLock(before, resolved.locked) &&
-                        (await this.isPresent(each, before))
-                    ) {
+                        (await this.isPresent(each, before));
+                    if (current) {
                         this.options.log.info(`${each} ${before.version} is up to date`);
                         this.warnDeprecated(each, resolved.locked);
                         // A lock an older server wrote lacks the deprecation the index now gives.
                         if (JSON.stringify(before) !== JSON.stringify(resolved.locked)) {
-                            locks[each] = resolved.locked;
+                            locks.set(each, resolved.locked);
                             relocked = true;
                         }
-                        continue;
                     }
-                    const outgoing = await this.packsOf(each);
-                    locks[each] = await this.place(each, resolved, before);
-                    changed.push(each);
-                    this.report(before === undefined ? 'Installed' : `Updated ${before.version} to`, each, resolved);
-                    this.reportOutgoing(each, outgoing);
+                    // What a new version needs resolves before it replaces the old one, so one whose
+                    // dependencies cannot install leaves the old one in place. An addon that is up to
+                    // date has its dependencies checked too, which repairs what a failed operation left.
+                    const placing = await this.resolveDependencies(
+                        requested.addons,
+                        locks,
+                        current ? new Map() : new Map([[each, resolved]]),
+                        [each],
+                        true
+                    );
+                    const after: AddonGraph = { requested: requested.addons, locks: lockedWith(locks, placing) };
+                    for (const [placed, item] of placeOrder(placing, after)) {
+                        const outgoing = await this.packsOf(placed);
+                        locks.set(placed, await this.place(placed, item, locks.get(placed)));
+                        moved = true;
+                        this.reportOutgoing(placed, outgoing);
+                    }
+                    for (const placed of placing.keys()) if (!changed.includes(placed)) changed.push(placed);
+                    if (!current)
+                        this.report(
+                            before === undefined ? 'Installed' : `Updated ${before.version} to`,
+                            each,
+                            resolved
+                        );
+                    this.reportDependencies(placing, lock.addons, graph, each);
                 }
+                await this.prune(requested.addons, locks);
             } finally {
                 // What was replaced is locked and loaded even when a later addon fails, so the
-                // lock always names what the folders hold.
-                if (changed.length > 0 || relocked) await this.write(requested, { ...lock, addons: locks });
+                // lock always names what the folders hold. Pruning updates the locks as each
+                // folder goes, so one deletion that fails keeps the ones before it.
+                const pruned = Object.keys(lock.addons).some((each) => !locks.has(each));
+                if (moved || relocked || pruned)
+                    await this.write(requested, { ...lock, addons: Object.fromEntries(locks) });
                 this.warnMissingDependencies(changed);
-                if (changed.length > 0) await this.reload();
+                if (moved || pruned) await this.reload();
             }
             return changed;
         });
@@ -358,6 +477,12 @@ export class AddonManager {
      * `addon remove`: deletes the addon's folder, and its file when it was a pack dropped into
      * `addons/`, takes it out of both files and unloads it. The folder goes first, so a deletion
      * that fails leaves both files naming the addon, and the removal can run again.
+     *
+     * It refuses an addon another installed addon needs, by its `addon.json` or because the other
+     * addon's manifest names a pack only this one holds. The addons this one needed that
+     * `addons.json` does not name and nothing else needs go with it.
+     *
+     * @throws {PrismarineAddonErrors.AddonDependencyInUse} When another installed addon needs it.
      */
     public remove(key: string): Promise<void> {
         return this.queue.run(async () => {
@@ -365,6 +490,15 @@ export class AddonManager {
             const locked = own(lock.addons, key);
             if (own(requested.addons, key) === undefined && locked === undefined)
                 throw new PrismarineAddonErrors.AddonNotInstalled({ key });
+            const locks = new Map(Object.entries(lock.addons));
+            const dependents = [
+                ...new Set([
+                    ...dependentsOf({ requested: requested.addons, locks }, key),
+                    ...this.packDependentsOf(key, locks)
+                ])
+            ].sort();
+            if (dependents.length > 0)
+                throw new PrismarineAddonErrors.AddonDependencyInUse({ key, dependents: dependents.join(', ') });
             const outgoing = needsRestartOf(await this.packsOf(key));
             await this.removeFolder(key);
             // A pack dropped into addons/ would install again on the next sync while its file stays.
@@ -374,17 +508,22 @@ export class AddonManager {
                 await rm(dropped, { force: true });
                 await rm(contentKeyFileOf(dropped), { force: true });
             }
-            await this.write(
-                { addons: without(requested.addons, key) },
-                { ...lock, addons: without(lock.addons, key) }
-            );
+            const remaining = { addons: without(requested.addons, key) };
+            locks.delete(key);
             this.options.log.info(`Removed ${key}${locked === undefined ? '' : ` ${locked.version}`}`);
             if (outgoing.length > 0)
                 this.options.log.info(
                     `${key} also had ${outgoing.join(', ')}, which stay loaded until the server restarts`
                 );
             this.reportWorldsKept(key, locked);
-            await this.reload();
+            // A dependency whose folder could not be deleted keeps its lock, so a sync tries again,
+            // and the addon removed already unloads all the same.
+            try {
+                await this.prune(remaining.addons, locks);
+            } finally {
+                await this.write(remaining, { ...lock, addons: Object.fromEntries(locks) });
+                await this.reload();
+            }
         });
     }
 
@@ -399,12 +538,15 @@ export class AddonManager {
      * A locked addon whose folder is missing, or holds another version, installs again from its
      * locked URL, and one whose download no longer matches its hash is refused. An entry of
      * `addons.json` with no lock, or whose lock it no longer allows, resolves and locks. A locked
-     * addon `addons.json` no longer names is removed.
+     * addon `addons.json` no longer names is removed, unless an addon it names needs it.
+     *
+     * Then each addon's dependencies install, and one whose lock is outside a range on it resolves
+     * again within all of them. A dependency nothing needs any more is removed.
      *
      * One addon that cannot install or be removed does not stop the others, or the startup: it is
-     * logged and listed, and left out of the pack list. One that could not be removed keeps its
-     * lock, so the next sync tries again. A reload that failed, here or in another operation, runs
-     * again on the next sync that reloads.
+     * logged and listed, and left out of the pack list, as is each addon that needs it. One that
+     * could not be removed keeps its lock, so the next sync tries again. A reload that failed, here
+     * or in another operation, runs again on the next sync that reloads.
      *
      * @param options - `reload: false` at startup, where the content build loads the packs, and
      *   `'always'` on `/reload`, which reloads the scripts whether or not an addon changed.
@@ -426,24 +568,42 @@ export class AddonManager {
             const placed: string[] = [];
             // A startup sync runs before the content build, which loads what it installs.
             const startup = options.reload === false;
+            // Pruning keeps an addon whose pack another addon's manifest names, which it reads
+            // from the packs on disk: at startup nothing is tracked yet.
+            this.installedPacks = await this.packsHeldBy(await this.presentKeys(lock.addons, []));
 
-            for (const key of [...locks.keys()]) {
-                if (own(requested.addons, key) !== undefined) continue;
-                try {
-                    await this.removeFolder(key);
-                } catch (error: unknown) {
-                    failed.push(key);
-                    this.options.log.error(`Could not remove ${key}: ${messageOf(error)}`);
-                    continue;
+            /** Removes each locked addon `addons.json` does not name and no addon it names needs. */
+            const removeUnneeded = async (): Promise<void> => {
+                const graph: AddonGraph = { requested: requested.addons, locks };
+                const depended = new Set([...locks.keys()].filter((key) => dependentsOf(graph, key).length > 0));
+                for (const key of this.unneededKeys(requested.addons, locks)) {
+                    if (failed.includes(key)) continue;
+                    try {
+                        await this.removeFolder(key);
+                    } catch (error: unknown) {
+                        failed.push(key);
+                        this.options.log.error(`Could not remove ${key}: ${messageOf(error)}`);
+                        continue;
+                    }
+                    locks.delete(key);
+                    changed = true;
+                    this.options.log.info(
+                        depended.has(key)
+                            ? `Removed ${key}, which no installed addon needs any more`
+                            : `Removed ${key}, which ${ADDONS_FILE} no longer names`
+                    );
                 }
-                locks.delete(key);
-                changed = true;
-                this.options.log.info(`Removed ${key}, which ${ADDONS_FILE} no longer names`);
-            }
+            };
+            await removeUnneeded();
 
-            for (const key of Object.keys(requested.addons).sort()) {
-                const request = requested.addons[key]!;
+            // An addon installed as a dependency restores from its lock as a requested one does.
+            const needed = neededKeys({ requested: requested.addons, locks });
+            const dependencies = [...locks.keys()].filter(
+                (key) => own(requested.addons, key) === undefined && needed.has(key)
+            );
+            for (const key of [...Object.keys(requested.addons), ...dependencies].sort()) {
                 const locked = locks.get(key);
+                const request = own(requested.addons, key) ?? requestOf(locked!);
                 try {
                     if (
                         locked !== undefined &&
@@ -477,6 +637,48 @@ export class AddonManager {
                 }
             }
 
+            for (const key of [...locks.keys()].sort()) {
+                if (failed.includes(key)) continue;
+                try {
+                    const placing = await this.resolveDependencies(requested.addons, locks, new Map(), [key], true);
+                    const graph: AddonGraph = { requested: requested.addons, locks: lockedWith(locks, placing) };
+                    for (const [each, resolved] of placeOrder(placing, graph)) {
+                        const outgoing = await this.packsOf(each);
+                        locks.set(each, await this.place(each, resolved, locks.get(each)));
+                        this.reportOutgoing(each, outgoing);
+                        changed = true;
+                        placed.push(each);
+                    }
+                    this.reportDependencies(
+                        placing,
+                        lock.addons,
+                        { requested: requested.addons, locks },
+                        undefined,
+                        startup
+                    );
+                } catch (error: unknown) {
+                    failed.push(key);
+                    this.options.log.error(`Could not install what ${key} needs: ${messageOf(error)}`);
+                }
+            }
+            // An addon whose dependency could not install stays out of the pack list with it, and
+            // so does one that needs that addon in turn.
+            const graph: AddonGraph = { requested: requested.addons, locks };
+            for (let grew = true; grew;) {
+                grew = false;
+                for (const key of [...locks.keys()].sort()) {
+                    if (failed.includes(key)) continue;
+                    const missing = edgesOf(graph, key).find((edge) => !edge.taken && failed.includes(edge.key));
+                    if (missing === undefined) continue;
+                    failed.push(key);
+                    grew = true;
+                    this.options.log.error(
+                        `Could not load ${key}: it needs ${missing.key}, which could not be installed`
+                    );
+                }
+            }
+            await removeUnneeded();
+
             const addons = Object.fromEntries(locks);
             // A dropped pack that failed to install stays in addons.json, so the next sync tries again.
             if (changed || requested !== files.requested) await this.write(requested, { ...lock, addons }, failed);
@@ -503,10 +705,16 @@ export class AddonManager {
     private async track(locks: Readonly<Record<string, LockedAddon>>, failed: readonly string[]): Promise<void> {
         this.installed = await this.presentKeys(locks, failed);
         this.loaded = this.installed.map((key) => ({ name: locks[key]!.name, version: locks[key]!.version }));
-        const packs: AddonResourcePack[] = [];
-        for (const key of this.installed) packs.push(...(await this.packsOf(key)).map((pack) => ({ key, ...pack })));
+        const packs = await this.packsHeldBy(this.installed);
         this.installedPacks = packs;
         this.installedResourcePacks = packs.filter(({ summary }) => summary.kind === 'resource');
+    }
+
+    /** The packs the addons under the given keys hold, each with its key. */
+    private async packsHeldBy(keys: readonly string[]): Promise<AddonResourcePack[]> {
+        const packs: AddonResourcePack[] = [];
+        for (const key of keys) packs.push(...(await this.packsOf(key)).map((pack) => ({ key, ...pack })));
+        return packs;
     }
 
     private async presentKeys(
@@ -636,6 +844,195 @@ export class AddonManager {
         }
     }
 
+    /**
+     * Resolves what the given addons need: each dependency that is not installed, and each whose
+     * locked version is outside a range on it, as the newest version in every range on it. Writes
+     * nothing, so an install that fails here leaves the server as it was.
+     *
+     * @param requested - What `addons.json` asks for, with what this operation adds to it.
+     * @param locks - What is locked now.
+     * @param incoming - What this operation resolved already and is about to place.
+     * @param keys - The addons whose dependencies to check; each dependency resolved is checked too.
+     * @param mayMove - Whether an installed addon may move to another version, as an update and a
+     *   sync may and an install may not.
+     * @returns What to place, by key, `incoming` first.
+     */
+    private async resolveDependencies(
+        requested: Readonly<Record<string, AddonRequest>>,
+        locks: ReadonlyMap<string, LockedAddon>,
+        incoming: ReadonlyMap<string, Resolved>,
+        keys: readonly string[],
+        mayMove: boolean
+    ): Promise<Map<string, Resolved>> {
+        const placing = new Map(incoming);
+        const working = new Map(locks);
+        for (const [key, { locked }] of placing) working.set(key, locked);
+        const graph: AddonGraph = { requested, locks: working };
+        const refuseCycle = (): void => {
+            const cycle = findCycle(graph, [...keys, ...placing.keys()]);
+            if (cycle !== undefined)
+                throw new PrismarineAddonErrors.AddonDependencyCycle({ cycle: describeCycle(cycle) });
+        };
+        refuseCycle();
+        const queue = [...keys];
+        for (let key = queue.shift(); key !== undefined; key = queue.shift()) {
+            for (const edge of edgesOf(graph, key)) {
+                if (edge.taken)
+                    throw new PrismarineAddonErrors.AddonDependencyKeyTaken({
+                        dependent: key,
+                        dependency: edge.id,
+                        key: edge.key
+                    });
+                const current = working.get(edge.key);
+                const { source, name } = addonIdOf(edge.id);
+                // Edges are read before this loop places anything, so two of one name from
+                // different sources both take that name, and the second finds the first there.
+                if (
+                    current !== undefined &&
+                    isSourceLock(current) &&
+                    (current.source !== source || current.name !== name)
+                )
+                    throw new PrismarineAddonErrors.AddonDependencyKeyTaken({
+                        dependent: key,
+                        dependency: edge.id,
+                        key: edge.key
+                    });
+                const ranges = this.rangesKeptOn(graph, edge.key);
+                if (current !== undefined && inRanges(current.version, ranges)) continue;
+                // What this operation resolved is not installed yet, so it may move whatever the operation.
+                const movable = mayMove || placing.has(edge.key);
+                if (current !== undefined && (!movable || !isSourceLock(current))) {
+                    const unmet = ranges.find(({ range }) => !satisfiesAddonRange(current.version, range))!;
+                    throw new PrismarineAddonErrors.AddonDependencyOutOfRange({
+                        dependent: unmet.by ?? ADDONS_FILE,
+                        key: edge.key,
+                        range: unmet.range,
+                        version: current.version
+                    });
+                }
+                const resolved = await this.resolve(edge.key, { source, name, version: '*' }, ranges);
+                placing.set(edge.key, resolved);
+                working.set(edge.key, resolved.locked);
+                queue.push(edge.key);
+                refuseCycle();
+            }
+        }
+        return placing;
+    }
+
+    /**
+     * Removes each locked addon `addons.json` does not name and no addon it names needs, as the
+     * dependents that needed it go.
+     *
+     * @param locks - The locks, which lose each addon removed.
+     * @returns The keys removed.
+     */
+    private async prune(
+        requested: Readonly<Record<string, AddonRequest>>,
+        locks: Map<string, LockedAddon>
+    ): Promise<string[]> {
+        const removed: string[] = [];
+        for (const key of this.unneededKeys(requested, locks)) {
+            await this.removeFolder(key);
+            locks.delete(key);
+            removed.push(key);
+            this.options.log.info(`Removed ${key}, which no installed addon needs any more`);
+        }
+        return removed;
+    }
+
+    /**
+     * The ranges on the addon under a key from `addons.json` and the addons that stay installed. A
+     * dependent that pruning removes, as one an update's new version no longer needs, holds nothing back.
+     */
+    private rangesKeptOn(graph: AddonGraph, key: string): AddonRange[] {
+        const going = this.unneededKeys(graph.requested, graph.locks);
+        return rangesOn(graph, key).filter(({ by }) => by === undefined || !going.includes(by));
+    }
+
+    /**
+     * The locked addons a sync removes, in key order: those `addons.json` does not name and no
+     * addon it names needs by its `addon.json`. One that holds the only copy of a pack an addon
+     * that stays names in its manifest is kept, as `remove` refuses to take it, with the addons it
+     * needs.
+     */
+    private unneededKeys(
+        requested: Readonly<Record<string, AddonRequest>>,
+        locks: ReadonlyMap<string, LockedAddon>
+    ): string[] {
+        const graph: AddonGraph = { requested, locks };
+        const needed = neededKeys(graph);
+        const going = new Set([...locks.keys()].filter((key) => !needed.has(key)));
+        /** Keeps an addon and the addons it needs, as `neededKeys` keeps a requested one's. */
+        const keep = (key: string): void => {
+            if (!going.delete(key)) return;
+            for (const edge of edgesOf(graph, key)) if (!edge.taken) keep(edge.key);
+        };
+        for (let kept = true; kept;) {
+            kept = false;
+            for (const key of [...going])
+                if (going.has(key) && this.packDependentsOf(key, locks).some((dependent) => !going.has(dependent))) {
+                    keep(key);
+                    kept = true;
+                }
+        }
+        return [...going].sort();
+    }
+
+    /**
+     * The keys of the locked addons with a pack whose manifest names a pack that only the addon
+     * under a key holds. The packs of an addon no longer locked, as one being removed, count for
+     * neither side.
+     */
+    private packDependentsOf(key: string, locks: ReadonlyMap<string, LockedAddon>): string[] {
+        const packs = this.installedPacks.filter((pack) => locks.has(pack.key));
+        const holders = new Map<string, Set<string>>();
+        for (const { key: holder, summary } of packs) {
+            const keys = holders.get(summary.uuid) ?? new Set<string>();
+            keys.add(holder);
+            holders.set(summary.uuid, keys);
+        }
+        const onlyHere = (uuid: string): boolean => {
+            const keys = holders.get(uuid);
+            return keys !== undefined && keys.size === 1 && keys.has(key);
+        };
+        return [
+            ...new Set(
+                packs
+                    .filter((pack) => pack.key !== key && pack.summary.dependencies.some(({ uuid }) => onlyHere(uuid)))
+                    .map((pack) => pack.key)
+            )
+        ];
+    }
+
+    /**
+     * Logs each addon an operation installed or moved for the addons that need it, and the range
+     * each of them asks for.
+     * @param before - The locks before the operation.
+     * @param graph - The addons after it.
+     * @param skip - The addon the operation was asked for, which it reports itself.
+     */
+    private reportDependencies(
+        placing: ReadonlyMap<string, Resolved>,
+        before: Readonly<Record<string, LockedAddon>>,
+        graph: AddonGraph,
+        skip?: string,
+        beforeContent = false
+    ): void {
+        for (const [key, resolved] of placing) {
+            if (key === skip) continue;
+            const previous = own(before, key);
+            this.report(
+                previous === undefined ? 'Installed' : `Updated ${previous.version} to`,
+                key,
+                resolved,
+                beforeContent
+            );
+            for (const { range, by } of rangesOn(graph, key))
+                if (by !== undefined) this.options.log.info(`${by} needs ${key} ${range}`);
+        }
+    }
+
     /** Says that an addon's old version had content that stays loaded until a restart. */
     private reportOutgoing(key: string, outgoing: readonly InstalledPack[]): void {
         const needsRestart = needsRestartOf(outgoing);
@@ -673,21 +1070,33 @@ export class AddonManager {
     /**
      * Resolves a request to what installs now: the newest version in range that this server runs,
      * downloaded and checked.
+     *
+     * @param ranges - The ranges an addon from a source has to fall in besides its request's: those
+     *   the addons that need it declare.
+     * @throws {PrismarineAddonErrors.AddonDependencyConflict} When no version in the request's range
+     *   falls in all of them.
      */
-    private async resolve(key: string, request: AddonRequest): Promise<Resolved> {
+    private async resolve(key: string, request: AddonRequest, ranges: readonly AddonRange[] = []): Promise<Resolved> {
         if ('source' in request) {
             const name = request.name ?? key;
             const baseUrl = releaseDownloadUrl(request.source);
             const index = await fetchPublishedIndex(baseUrl, this.fetcher);
             if (index === undefined)
                 throw new PrismarineAddonErrors.NoAddonIndex({ source: request.source, url: baseUrl });
-            const candidates = addonVersionsInRange(index, name, request.version);
-            const newest = candidates[0];
-            if (newest === undefined)
+            const inRange = addonVersionsInRange(index, name, request.version);
+            if (inRange.length === 0)
                 throw new PrismarineAddonErrors.AddonVersionNotFound({
                     source: request.source,
                     name,
                     range: request.version
+                });
+            const candidates = inRange.filter(({ version }) => inRanges(version, ranges));
+            const newest = candidates[0];
+            if (newest === undefined)
+                throw new PrismarineAddonErrors.AddonDependencyConflict({
+                    source: request.source,
+                    name,
+                    needs: describeRanges(ranges)
                 });
             const entry = candidates.find(({ minServer }) => serverMeets(this.options.serverVersion, minServer));
             if (entry === undefined)
@@ -756,9 +1165,7 @@ export class AddonManager {
                 expected: locked.version,
                 recordedBy
             });
-        // An index's addon is one behavior pack, which its lock needs no list of packs for.
-        if (isSourceLock(locked)) return resolved;
-        return { ...resolved, locked: { ...locked, packs: lockedPacksOf(resolved.packs) } };
+        return resolved;
     }
 
     /** A folder, which installs as a link to it, or an `.mcpack` on disk. */
@@ -772,7 +1179,12 @@ export class AddonManager {
             const summary = this.checked(key, await summarizeFolder(key, absolute));
             const packKey = await readFileIfPresent(contentKeyFileOf(absolute));
             return {
-                locked: { path: stored, name: key, version: summary.version },
+                locked: {
+                    path: stored,
+                    name: key,
+                    version: summary.version,
+                    ...lockedDependenciesOf(key, [{ summary }])
+                },
                 packs: [{ folder: '.', summary }],
                 folder: absolute,
                 ...(packKey === undefined ? {} : { key: packKey })
@@ -813,9 +1225,14 @@ export class AddonManager {
             // client downloads.
             if (packKey !== undefined && folder !== '.') files.set(contentKeyFileOf(folder), packKey);
         }
-        const locked = lockOf(versionOf(resolvedPacks));
+        // The packs' addon.json files say what the addon needs now, whatever an older lock said.
+        const { dependencies: _dependencies, ...locked } = lockOf(versionOf(resolvedPacks));
+        const dependencies = lockedDependenciesOf(key, resolvedPacks);
         return {
-            locked: isSourceLock(locked) ? locked : { ...locked, packs: lockedPacksOf(resolvedPacks) },
+            // An index's addon is one behavior pack, which its lock needs no list of packs for.
+            locked: isSourceLock(locked)
+                ? { ...locked, ...dependencies }
+                : { ...locked, packs: lockedPacksOf(resolvedPacks), ...dependencies },
             packs: resolvedPacks,
             files,
             worlds,
@@ -976,6 +1393,34 @@ const lockedPacksOf = (packs: readonly ResolvedPack[]) =>
 const predatesContents = (locked: LockedAddon): boolean =>
     !isSourceLock(locked) && locked.sha256 !== undefined && locked.packs === undefined;
 
+/**
+ * What an operation resolved, in the order it places them: each addon after every addon it needs,
+ * so a placement that fails leaves no addon in place without what it needs. The addon asked for,
+ * which comes first in `placing`, goes last, and an archive's worlds import only once everything
+ * it needs is in place.
+ *
+ * @param graph - The addons with what the operation resolved locked.
+ */
+const placeOrder = (placing: ReadonlyMap<string, Resolved>, graph: AddonGraph): [string, Resolved][] => {
+    const order: [string, Resolved][] = [];
+    const seen = new Set<string>();
+    const visit = (key: string): void => {
+        const item = placing.get(key);
+        if (item === undefined || seen.has(key)) return;
+        seen.add(key);
+        for (const edge of edgesOf(graph, key)) if (!edge.taken) visit(edge.key);
+        order.push([key, item]);
+    };
+    for (const key of [...placing.keys()].reverse()) visit(key);
+    return order;
+};
+
+/** The locks with what an operation resolved in place of what they held. */
+const lockedWith = (
+    locks: ReadonlyMap<string, LockedAddon>,
+    placing: ReadonlyMap<string, Resolved>
+): Map<string, LockedAddon> => new Map([...locks, ...[...placing].map(([key, { locked }]) => [key, locked] as const)]);
+
 /** Whether two key lists are the same, in the same order. */
 const sameKeys = (a: readonly string[], b: readonly string[]): boolean =>
     a.length === b.length && a.every((key, index) => key === b[index]);
@@ -1005,4 +1450,46 @@ const allows = (key: string, request: AddonRequest, locked: LockedAddon): boolea
         );
     if ('url' in request) return !isSourceLock(locked) && !isPathLock(locked) && locked.url === request.url;
     return isPathLock(locked) && locked.path === request.path;
+};
+
+/** Whether a version falls in every range. */
+const inRanges = (version: string, ranges: readonly AddonRange[]): boolean =>
+    ranges.every(({ range }) => satisfiesAddonRange(version, range));
+
+/** What `addons.json` would ask for to install a lock again: its source and name in any version, or where it came from. */
+const requestOf = (locked: LockedAddon): AddonRequest => {
+    if (isSourceLock(locked)) return { source: locked.source, name: locked.name, version: '*' };
+    if (isPathLock(locked)) return { path: locked.path };
+    return { url: locked.url };
+};
+
+/** Whether a request asks for the addon a lock installed from a source, under the same key. */
+const isSameSourceAddon = (key: string, request: AddonRequest, locked: LockedAddon): boolean =>
+    'source' in request &&
+    isSourceLock(locked) &&
+    locked.source === request.source &&
+    locked.name === (request.name ?? key);
+
+/**
+ * The `dependencies` a lock records for an addon's packs: what each behavior pack's `addon.json`
+ * lists, by install id in id order.
+ *
+ * @throws {PrismarineAddonErrors.AddonDependencyRangesDiffer} When two packs list one addon with
+ *   different ranges, since the lock records one.
+ */
+const lockedDependenciesOf = (key: string, packs: readonly { readonly summary: PackSummary }[]): LockedDependencies => {
+    const declared = new Map<string, string>();
+    for (const { summary } of packs)
+        for (const [id, range] of Object.entries(summary.addonDependencies ?? {})) {
+            const other = declared.get(id);
+            if (other !== undefined && other !== range)
+                throw new PrismarineAddonErrors.AddonDependencyRangesDiffer({
+                    key,
+                    dependency: id,
+                    ranges: `${other}, ${range}`
+                });
+            declared.set(id, range);
+        }
+    if (declared.size === 0) return {};
+    return { dependencies: Object.fromEntries([...declared].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) };
 };

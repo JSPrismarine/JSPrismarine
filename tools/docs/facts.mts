@@ -1369,6 +1369,7 @@ async function addonFacts() {
     const requested = {
         addons: {
             'tps-bar': { source: DEFAULT_ADDON_SOURCE, version: '^1.0.0' },
+            scoreboard: { source: otherSource, version: '^1.0.0' },
             'their-tps-bar': { source: otherSource, name: 'tps-bar', version: '^2.1.0' },
             'my-addon': { path: '../my-addon' },
             furniture: { path: 'addons/furniture.mcaddon' }
@@ -1376,6 +1377,8 @@ async function addonFacts() {
     } satisfies AddonsFile;
     const tpsBar = sampleIndexEntry(DEFAULT_ADDON_SOURCE, 'tps-bar', '1.0.0', serverVersion);
     const theirs = sampleIndexEntry(otherSource, 'tps-bar', '2.1.3', serverVersion);
+    const scoreboard = sampleIndexEntry(otherSource, 'scoreboard', '1.0.0', serverVersion);
+    const placeholders = sampleIndexEntry(DEFAULT_ADDON_SOURCE, 'standard-placeholders', '1.0.0', serverVersion);
     const lock = {
         lockfileVersion: ADDONS_LOCKFILE_VERSION,
         addons: {
@@ -1385,6 +1388,22 @@ async function addonFacts() {
                 version: '1.0.0',
                 url: tpsBar.url,
                 sha256: tpsBar.sha256
+            },
+            scoreboard: {
+                source: otherSource,
+                name: 'scoreboard',
+                version: '1.0.0',
+                url: scoreboard.url,
+                sha256: scoreboard.sha256,
+                dependencies: { 'standard-placeholders': '^1.0.0' }
+            },
+            // Installed for scoreboard, so addons.json does not name it.
+            'standard-placeholders': {
+                source: DEFAULT_ADDON_SOURCE,
+                name: 'standard-placeholders',
+                version: '1.0.0',
+                url: placeholders.url,
+                sha256: placeholders.sha256
             },
             'their-tps-bar': {
                 source: otherSource,
