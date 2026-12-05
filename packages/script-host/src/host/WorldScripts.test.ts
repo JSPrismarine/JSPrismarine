@@ -1642,7 +1642,7 @@ system.run(() => {
 
             // A module namespace lists its exports in name order.
             expect(log.printed()).toEqual([
-                'config [false,["bossBars","getPing","jsprismarine","performance","playerList"]]'
+                'config [false,["bossBars","events","getPing","jsprismarine","performance","playerList"]]'
             ]);
         });
 

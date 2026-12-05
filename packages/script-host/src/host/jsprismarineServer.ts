@@ -363,6 +363,19 @@ export const JSPRISMARINE_SERVER = {
                 returns: 'Promise<void>'
             }
         }
+    },
+    events: {
+        kind: 'methods',
+        summary:
+            "The order before-event callbacks run in across packs. Bedrock runs them in the order they subscribed; a callback given a priority runs with the others of its priority, lower priorities first, so a protection pack at `highest` decides after the packs at `normal`. Every callback sees the `cancel` and the values the ones before it set. A callback's priority ends when it is unsubscribed or the pack's scripts stop, as on `/reload`. After-events have no priority: they fire only for what happened, so their order changes nothing.",
+        methods: {
+            setPriority: {
+                summary:
+                    'Gives a callback the pack subscribed to a before-event signal, such as `world.beforeEvents.playerBreakBlock`, a priority. Every subscription of that callback to that signal gets it. A `monitor` callback runs last and sees the outcome but cannot change it: the server puts back `cancel` and every value it set once it returns. Throws a `TypeError` for an after-event signal, a callback the pack has not subscribed to the signal, or a priority the module does not name.',
+                parameters: 'signal: BeforeEventSignal, callback: (event: never) => void, priority: EventPriority',
+                returns: 'void'
+            }
+        }
     }
 } as const satisfies Readonly<Record<string, MemberDefinition>>;
 
@@ -570,6 +583,26 @@ export const JSPRISMARINE_TYPES = {
         summary:
             'The group a group write touched, by name, or the user a user write touched, by the name their record shows, with their `Player` while they are online.',
         type: '{ readonly group: string } | { readonly name: string; readonly player?: Player }'
+    },
+    EventPriority: {
+        kind: 'union',
+        summary:
+            'When a before-event callback runs among the others of its signal, earliest first. `normal` until a pack sets another.',
+        values: ['lowest', 'low', 'normal', 'high', 'highest', 'monitor']
+    },
+    BeforeEventSignal: {
+        kind: 'interface',
+        summary:
+            "A before-event signal of `@minecraft/server`, such as `world.beforeEvents.chatSend`. This names what the module reads, so the pack's own signal types fit.",
+        properties: {},
+        methods: {
+            subscribe: {
+                summary:
+                    "Adds a callback, as the signal of `@minecraft/server` does. Typed to take any signal's callback.",
+                parameters: 'callback: never',
+                returns: 'unknown'
+            }
+        }
     }
 } as const satisfies Readonly<Record<string, TypeDefinition>>;
 
@@ -759,7 +792,8 @@ export const JSPRISMARINE_HOST_FUNCTIONS = [
     'transferPlayer',
     'createLevel',
     'attachLevel',
-    'detachLevel'
+    'detachLevel',
+    'setEventPriority'
 ] as const;
 
 /**
@@ -899,7 +933,8 @@ const CALLABLE_SOURCES: Readonly<Record<Exclude<LiveMember, 'performance'>, stri
         '        detach: (level) => pending((settle) => host.detachLevel(level, settle))',
         '    });',
         '})()'
-    ].join('\n')
+    ].join('\n'),
+    events: 'freeze({ setPriority: (signal, callback, priority) => host.setEventPriority(signal, callback, priority) })'
 };
 
 /** The host functions behind `permissions`, installed only on a server that has the permission files. */

@@ -54,6 +54,7 @@ import {
     JSPRISMARINE_MODULE,
     JSPRISMARINE_PLACEHOLDERS_HOST_FUNCTIONS,
     JSPRISMARINE_PLACEHOLDERS_MODULE,
+    JSPRISMARINE_TYPES,
     jsprismarineServerSource,
     LEVEL_HOST_FUNCTIONS,
     PERMISSION_HOST_FUNCTIONS,
@@ -73,7 +74,9 @@ import { ScriptPlaceholders } from './placeholders';
 import type { TemplateHost } from './templates';
 import { parseShorthand, renderTemplate, templateOf } from './templates';
 import type { EntityFilter, EventData, PackHost, SignalName, WatchdogTerminateReason } from './minecraftServer';
-import { passesFilter, serverImplementations } from './minecraftServer';
+import { passesFilter, serverImplementations, SIGNALS } from './minecraftServer';
+import type { EventPriority } from './eventPriority';
+import { byPriority, DEFAULT_EVENT_PRIORITY, isEventPriority, recordEventData } from './eventPriority';
 import type { FormPlayer } from './minecraftServerUi';
 import { serverUiImplementations } from './minecraftServerUi';
 import type { DebugPackHost } from './debugUtilities';
@@ -343,6 +346,8 @@ interface Subscription {
     readonly callback: ScriptHandle;
     /** The entities an entity event's callback gets, from its `EntityEventOptions`. */
     readonly filter?: EntityFilter;
+    /** When the callback runs among the signal's others, which `events.setPriority` sets. */
+    priority: EventPriority;
 }
 
 /** A system task's callback and the pack that queued it. */
@@ -904,7 +909,8 @@ export class WorldScripts {
                     signal,
                     loaded: self(),
                     callback: engine.duplicate(callback),
-                    ...(filter === undefined ? {} : { filter })
+                    ...(filter === undefined ? {} : { filter }),
+                    priority: DEFAULT_EVENT_PRIORITY
                 }),
             unsubscribe: (signal, callback) => this.unsubscribe(signal, self(), callback),
             world: this.options.world,
@@ -1253,7 +1259,11 @@ export class WorldScripts {
                     return undefined;
                 },
                 ...this.permissionFunctions(loaded, (value, member) => this.playerArgument(loaded, value, member)),
-                ...this.levelFunctions(loaded, members, (value, member) => this.playerArgument(loaded, value, member))
+                ...this.levelFunctions(loaded, members, (value, member) => this.playerArgument(loaded, value, member)),
+                setEventPriority: (signal, callback, priority) => {
+                    this.setPriority(loaded, signal, callback, priority);
+                    return undefined;
+                }
             };
         const permissions = members.permissions;
         const configFunctions: readonly string[] = JSPRISMARINE_CONFIG_FUNCTIONS;
@@ -1272,6 +1282,62 @@ export class WorldScripts {
             engine.free(fn);
         }
         return host;
+    }
+
+    /**
+     * Gives every subscription of a pack's callback to a before-event signal a priority.
+     * @throws JspModuleArgument for a signal that is not a before-event's, a callback the pack has
+     *   not subscribed to it, or a priority the module does not name.
+     */
+    private setPriority(
+        loaded: LoadedPack,
+        signalValue: ScriptValue,
+        callback: ScriptValue,
+        priority: ScriptValue
+    ): void {
+        const member = 'events.setPriority';
+        const made = loaded.api.identify(signalValue);
+        const signal = made === undefined ? undefined : SIGNALS[made.tag - TAG.signal];
+        if (signal === undefined || !signal.endsWith('BeforeEventSignal')) {
+            throw new ScriptHostErrors.JspModuleArgument({
+                member,
+                expected: 'a before-event signal',
+                argument: 'signal'
+            });
+        }
+        if (!isEventPriority(priority)) {
+            throw new ScriptHostErrors.JspModuleArgument({
+                member,
+                expected: `one of ${JSPRISMARINE_TYPES.EventPriority.values.join(', ')}`,
+                argument: 'priority'
+            });
+        }
+        const subscribed =
+            callback instanceof ScriptHandle
+                ? this.subscriptions.filter(
+                      (each) =>
+                          each.signal === signal && each.loaded === loaded && this.sameValue(each.callback, callback)
+                  )
+                : [];
+        if (subscribed.length === 0) {
+            throw new ScriptHostErrors.JspModuleArgument({
+                member,
+                expected: 'a function the pack subscribed to the signal',
+                argument: 'callback'
+            });
+        }
+        for (const subscription of subscribed) subscription.priority = priority;
+    }
+
+    /** Whether two of the scripts' values are the same, by `===`. */
+    private sameValue(a: ScriptHandle, b: ScriptHandle): boolean {
+        const same = this.engine.evaluate('(a, b) => a === b');
+        if (!(same instanceof ScriptHandle)) return false;
+        try {
+            return this.engine.call(same, undefined, a, b) === true;
+        } finally {
+            this.engine.free(same);
+        }
     }
 
     /** The player a pack passed, or a `TypeError` naming the member it called. */
@@ -1907,24 +1973,36 @@ export class WorldScripts {
     }
 
     /**
-     * Calls every callback subscribed to a signal, in the order they subscribed, each with an
-     * event object made in its own pack. One that an earlier callback unsubscribed is skipped, as
-     * its handle is already freed.
+     * Calls every callback subscribed to a signal, each with an event object made in its own
+     * pack: by the priority `events.setPriority` gave it, lowest first, and within a priority in
+     * the order they subscribed, which with no priority set is Bedrock's order. One that an
+     * earlier callback unsubscribed is skipped, as its handle is already freed.
+     * @param data - The data the event objects read and write. A `monitor` callback's writes to it
+     *   are taken back once the callback returns, so it sees the outcome without changing it.
      */
     private dispatch(
         signal: SignalName,
         privilege: Privilege,
         event: (loaded: LoadedPack) => ScriptHandle,
         entity?: EntityKey,
-        accepts?: (filter: EntityFilter | undefined) => boolean
+        accepts?: (filter: EntityFilter | undefined) => boolean,
+        data?: EventData
     ): void {
-        for (const subscription of this.subscriptions.filter((each) => each.signal === signal)) {
+        let restore: (() => void) | undefined;
+        for (const subscription of byPriority(this.subscriptions.filter((each) => each.signal === signal))) {
             if (!this.subscriptions.includes(subscription)) continue;
             if (entity !== undefined && !passesFilter(subscription.filter, entity)) continue;
             if (accepts !== undefined && !accepts(subscription.filter)) continue;
+            const monitor = subscription.priority === 'monitor';
+            // Recorded when the first monitor runs, after every callback that may change the outcome.
+            if (monitor && data !== undefined) restore ??= recordEventData(data);
             const made = event(subscription.loaded);
-            this.invoke(subscription.loaded, subscription.callback, privilege, [made]);
-            this.engine.free(made);
+            try {
+                this.invoke(subscription.loaded, subscription.callback, privilege, [made]);
+            } finally {
+                this.engine.free(made);
+                if (monitor) restore?.();
+            }
         }
     }
 
@@ -2074,7 +2152,8 @@ export class WorldScripts {
             privilege,
             (loaded) => this.create(loaded, event.event, tag),
             undefined,
-            (filter) => passesWorldEventOptions(this.options.world, event, filter?.options)
+            (filter) => passesWorldEventOptions(this.options.world, event, filter?.options),
+            data
         );
         this.events.delete(tag);
         return data;
@@ -2119,8 +2198,13 @@ export class WorldScripts {
             previousWeather: intent.previousWeather
         };
         const tag = this.addEvent(data);
-        this.dispatch('WeatherChangeBeforeEventSignal', 'restricted_execution', (loaded) =>
-            this.create(loaded, 'WeatherChangeBeforeEvent', tag)
+        this.dispatch(
+            'WeatherChangeBeforeEventSignal',
+            'restricted_execution',
+            (loaded) => this.create(loaded, 'WeatherChangeBeforeEvent', tag),
+            undefined,
+            undefined,
+            data
         );
         this.events.delete(tag);
         if (data.cancel) return { veto: true } as const;
@@ -2140,8 +2224,13 @@ export class WorldScripts {
         this.refreshClock();
         const data: EventData = { kind: 'chatBefore', cancel: false, message: intent.message, sender };
         const tag = this.addEvent(data);
-        this.dispatch('ChatSendBeforeEventSignal', 'restricted_execution', (loaded) =>
-            this.create(loaded, 'ChatSendBeforeEvent', tag)
+        this.dispatch(
+            'ChatSendBeforeEventSignal',
+            'restricted_execution',
+            (loaded) => this.create(loaded, 'ChatSendBeforeEvent', tag),
+            undefined,
+            undefined,
+            data
         );
         this.events.delete(tag);
         return { veto: data.cancel };
@@ -2225,7 +2314,14 @@ export class WorldScripts {
         data: EventData & { readonly cancel: boolean }
     ): boolean {
         const tag = this.addEvent(data);
-        this.dispatch(signal, 'restricted_execution', (loaded) => this.create(loaded, className, tag));
+        this.dispatch(
+            signal,
+            'restricted_execution',
+            (loaded) => this.create(loaded, className, tag),
+            undefined,
+            undefined,
+            data
+        );
         this.events.delete(tag);
         return data.cancel;
     }
@@ -2242,8 +2338,13 @@ export class WorldScripts {
         const tag = this.addEvent(data);
         this.deliveringWatchdogTerminate = true;
         try {
-            this.dispatch('WatchdogTerminateBeforeEventSignal', 'restricted_execution', (loaded) =>
-                this.create(loaded, 'WatchdogTerminateBeforeEvent', tag)
+            this.dispatch(
+                'WatchdogTerminateBeforeEventSignal',
+                'restricted_execution',
+                (loaded) => this.create(loaded, 'WatchdogTerminateBeforeEvent', tag),
+                undefined,
+                undefined,
+                data
             );
         } finally {
             this.deliveringWatchdogTerminate = false;

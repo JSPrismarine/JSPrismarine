@@ -72,7 +72,8 @@ const recordingHost = () => {
         transferPlayer: record('transferPlayer', () => undefined),
         createLevel: record('createLevel', () => undefined),
         attachLevel: record('attachLevel', () => undefined),
-        detachLevel: record('detachLevel', () => undefined)
+        detachLevel: record('detachLevel', () => undefined),
+        setEventPriority: record('setEventPriority', () => undefined)
     } satisfies Record<(typeof JSPRISMARINE_HOST_FUNCTIONS)[number], unknown>;
     const placeholdersHost = {
         register: record('register', () => 3),
@@ -345,6 +346,22 @@ describe('@jsprismarine/server', () => {
             ['setConfigEventMaker', expect.any(Function)],
             ['setListName', player, '§aSteve'],
             ['resetListName', player]
+        ]);
+    });
+
+    it('forwards a priority to the host with the signal and the callback the pack passed', () => {
+        const { host, calls } = recordingHost();
+        const { events } = namespaceOf(host);
+        const signal = { subscribe: (callback: unknown) => callback };
+        const callback = () => undefined;
+
+        expect(Object.keys(events ?? {})).toEqual(Object.keys(JSPRISMARINE_SERVER.events.methods));
+        const setPriority = at(events, 'setPriority');
+        if (typeof setPriority !== 'function') throw new TypeError('events has no setPriority');
+        setPriority(signal, callback, 'highest');
+
+        expect(calls.filter(([name]) => name === 'setEventPriority')).toEqual([
+            ['setEventPriority', signal, callback, 'highest']
         ]);
     });
 
