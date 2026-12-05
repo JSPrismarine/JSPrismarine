@@ -27,6 +27,16 @@ void *pointerFor(int32_t queue) { return reinterpret_cast<void *>(static_cast<in
 std::mutex &liveMutex = *new std::mutex;
 std::map<int, int32_t> &livePeers = *new std::map<int, int32_t>; // peer connection -> queue
 
+// How many times SCTP retransmits unacknowledged data before it gives the association up.
+// libdatachannel's default is 5, which with its 200 ms floor and 10 s ceiling on the retransmission
+// timeout gives up on a quiet LAN peer after about 12.6 s: 0.2 + 0.4 + 0.8 + 1.6 + 3.2 + 6.4. iOS
+// stops a game it puts in the background, so a player who opened Notification Center for a moment
+// was dropped before they came back. 8 adds three 10 s waits, about 42.6 s on a LAN and longer
+// over the internet, which outlasts ICE's 30 s consent timeout (RFC 7675). So ICE, not SCTP,
+// decides when a quiet peer is gone. Every value zero in rtcSctpSettings keeps libdatachannel's
+// default.
+constexpr int SCTP_MAX_RETRANSMIT_ATTEMPTS = 8;
+
 size_t length(const char *text) { return text == nullptr ? 0 : std::strlen(text); }
 
 void RTC_API onLog(rtcLogLevel level, const char *message) {
@@ -116,6 +126,9 @@ JSP_EXPORT int32_t jsp_events_open(int32_t wake_port, int32_t log_level) {
 	static std::once_flag logger;
 	std::call_once(logger, [log_level] {
 		rtcInitLogger(static_cast<rtcLogLevel>(log_level), log_level > 0 ? onLog : nullptr);
+		rtcSctpSettings sctp = {};
+		sctp.maxRetransmitAttempts = SCTP_MAX_RETRANSMIT_ATTEMPTS;
+		rtcSetSctpSettings(&sctp);
 	});
 	rtcPreload();
 	const int32_t queue = jsp::openQueue(static_cast<uint16_t>(wake_port), log_level > 0);
