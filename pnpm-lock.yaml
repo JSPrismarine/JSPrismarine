@@ -644,8 +644,8 @@ importers:
         specifier: workspace:*
         version: link:../packs
       piscina:
-        specifier: 5.3.2
-        version: 5.3.2
+        specifier: 5.4.0
+        version: 5.4.0
     devDependencies:
       '@types/node':
         specifier: 26.6.11
@@ -5601,8 +5601,8 @@ packages:
     resolution: {integrity: sha512-qcJu88Q2IWqJsDD529JKMdwGm/dvInW4HvQnRwiH9JtihJvzGOscDtHE3x1pBKeUOTysQ8kVmLnJ2kJu7yhcGA==}
     engines: {node: '>=12'}
 
-  piscina@5.3.2:
-    resolution: {integrity: sha512-vv7l/mM7B9WgrhDaudIqv1x6v4LOBRYYmpWGdWushhpbCmVHp11sUB2v4hj1CAeTGXVxuZFz6xOU1RalAiPKfQ==}
+  piscina@5.4.0:
+    resolution: {integrity: sha512-1CVhhataj2SN7dZ+PNzZg1ywuv+Rg36OIBdoXj3egXOaV88w761lP5XCJkRhGkSoSRh4CMajYNqPIVyOcPFDhA==}
     engines: {node: '>=20.x'}
 
   pkce-challenge@5.0.2:
@@ -9008,7 +9008,7 @@ snapshots:
 
   picomatch@4.0.7: {}
 
-  piscina@5.3.2:
+  piscina@5.4.0:
     optionalDependencies:
       '@napi-rs/nice': 1.1.1
 
