@@ -678,6 +678,10 @@ export class WorldSystems {
         };
     }
 
+    /** The next random tick position inside a section, which precipitation draws from too. */
+    private readonly nextRandomPosition = (x: number, y: number, z: number): BlockPosition =>
+        this.randomPositions.next(x, y, z);
+
     /**
      * Hands the sections a random tick may land in to the engine's driver.
      *
@@ -702,11 +706,10 @@ export class WorldSystems {
         if (speed <= 0) return 0;
 
         let ticked = 0;
-        const nextPosition = (x: number, y: number, z: number) => this.randomPositions.next(x, y, z);
         for (const chunk of this.randomTickChunks()) {
             // Ahead of the chunk's block ticks, because its rolls that come up step the counter
             // the block ticks draw their positions from.
-            this.view.tickPrecipitation?.(chunk.x, chunk.z, speed, nextPosition);
+            this.view.tickPrecipitation?.(chunk.x, chunk.z, speed, this.nextRandomPosition);
             const sections = this.sectionOriginsOf(chunk);
             if (sections.length === 0) continue;
 

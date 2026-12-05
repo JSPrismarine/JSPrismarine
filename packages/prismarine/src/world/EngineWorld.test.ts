@@ -317,6 +317,30 @@ describe('world', () => {
             expect(again(3, GROUND, 3)).toBe(idOf(named('minecraft:oak_sapling')));
         });
 
+        it("reads a section's palette once however many draws land in it", async () => {
+            const world = await flatWorld();
+            const engine = createEngineWorld(world);
+            const wheat = named('minecraft:wheat', { growth: 3 });
+            place(world, 1, GROUND, 1, wheat);
+            const section = world.getLoadedChunk(0, 0)!.getSubChunk(GROUND >> 4);
+            const storage = section?.getBlockStorage(0);
+            if (section === null || storage === undefined) throw new Error('the flat world has no ground section');
+            const origin: RandomTickSectionOrigin = { x: 0, y: (GROUND >> 4) * 16, z: 0, section };
+            // Warm: each palette slot is asked about once, which reads the palette.
+            const warm = engine.sectionRandomTickIds!(origin)!;
+            for (let x = 0; x < 16; x++) warm(x, GROUND, x);
+            const palette = vi.spyOn(storage, 'getPalette');
+            const slots = vi.spyOn(storage, 'getPaletteIndexAt');
+
+            const read = engine.sectionRandomTickIds!(origin)!;
+            for (let draw = 0; draw < 100; draw++) read(draw & 15, GROUND, (draw >> 4) & 15);
+
+            // One palette read for the section, and one slot read for each draw.
+            expect(palette).toHaveBeenCalledTimes(1);
+            expect(slots).toHaveBeenCalledTimes(100);
+            expect(read(1, GROUND, 1)).toBe(idOf(wheat));
+        });
+
         it('checks the content build once a tick, however many sections it draws from', async () => {
             const world = await flatWorld();
             const engine = createEngineWorld(world);
