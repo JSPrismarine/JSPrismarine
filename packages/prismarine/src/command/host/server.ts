@@ -15,7 +15,7 @@ import CameraShakePacket, {
     CameraShakeType
 } from '@jsprismarine/protocol/bedrock/packet/CameraShakePacket';
 import PlayerFogPacket from '@jsprismarine/protocol/bedrock/packet/PlayerFogPacket';
-import { messageOf } from '../../addons/addonPack';
+import { reloadPacks } from '../../addons/reloadPacks';
 import type { MessageKind } from '../../player/presenter/SessionPresenter';
 import { changeRecipes } from './recipes';
 import { carryOut, entityRefOf, playerSessionOf, resolveEntity, sessionsOf } from './support';
@@ -177,24 +177,8 @@ export const serverSideCommandHost = (
             onStopRequested(shutdown);
             return carryOut(shutdown, undefined);
         },
-        // Bedrock's `/reload`: the behavior pack functions compile again from their files, the
-        // scripts start over, and the server keeps running. The permission files are read again with them.
-        // The addons sync first, so a pack dropped into or taken out of `addons/` counts, and the
-        // sync reloads the scripts. One that fails to read its files still leaves the scripts reloaded.
-        reload: () => {
-            server.getCommandManager().reloadFunctions();
-            const scripts = server
-                .getAddons()
-                .sync({ reload: 'always' })
-                .then(
-                    () => undefined,
-                    (error: unknown) => {
-                        server.getLogger().error(`Could not sync the addons: ${messageOf(error)}`);
-                        return server.reloadScripts();
-                    }
-                );
-            return carryOut(Promise.all([scripts, server.getPermissionManager().reload()]), undefined);
-        },
+        // Bedrock's `/reload`, which `reloadPacks` describes.
+        reload: () => carryOut(reloadPacks(server), undefined),
 
         ticking: {
             rate: () => server.getTickControl().getTickRate(),

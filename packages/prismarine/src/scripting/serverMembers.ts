@@ -37,9 +37,9 @@ import type { PermissionManager } from '../permission/PermissionManager';
 import { checkExpiry, checkNode } from '../permission/model';
 import type { ServerStatus } from '../network/ServerStatus';
 import type Server from '../Server';
-import { SeedGenerator } from '../utils/Seed';
 import type { Level } from '../world/Level';
-import { DEFAULT_CREATED_PRESET } from '../world/LevelRegistry';
+import type { LevelSummary } from '../world/levelSummaries';
+import { attachedSummary, createLevelWithDefaults, levelSummaries } from '../world/levelSummaries';
 import { transferToLevel } from '../world/levelTransfer';
 import { PrismarineWorldErrors } from '@jsprismarine/errors/prismarine/world';
 
@@ -287,33 +287,17 @@ export const scriptLevelMembers = (
     sessionOf: (player: string) => PlayerSession | undefined
 ): ScriptLevelMembers => {
     const manager = () => server.getWorldManager();
-    const infoOf = (attached: Level): ScriptLevelInfo => ({
-        id: attached.id,
-        name: attached.name,
-        attached: true,
-        entry: attached === manager().getEntryLevel(),
-        players: server
-            .getSessionManager()
-            .getSessions()
-            .filter((session) => session.getWorld().getLevel() === attached)
-            .map((session) => session.identity.name)
+    const infoOf = ({ sessions, ...summary }: LevelSummary): ScriptLevelInfo => ({
+        ...summary,
+        players: sessions.map((session) => session.identity.name)
     });
+    const attachedInfo = (attached: Level) => infoOf(attachedSummary(server, attached));
     return {
-        current: () => infoOf(level),
-        list: () => {
-            const attached = manager().getLevels();
-            const ids = new Set(attached.map((each) => each.id));
-            return [
-                ...attached.map(infoOf),
-                ...manager()
-                    .getRegisteredLevels()
-                    .filter((record) => !ids.has(record.id))
-                    .map((record) => ({ id: record.id, name: record.name, attached: false, entry: false, players: [] }))
-            ];
-        },
+        current: () => attachedInfo(level),
+        list: () => levelSummaries(server).map(infoOf),
         levelOf: (player) => {
             const session = sessionOf(player);
-            return session === undefined ? undefined : infoOf(session.getWorld().getLevel());
+            return session === undefined ? undefined : attachedInfo(session.getWorld().getLevel());
         },
         transfer: async (player, name, toSpawn) => {
             const target = manager().getLevel(name) ?? manager().getLevelById(name);
@@ -321,14 +305,8 @@ export const scriptLevelMembers = (
             const session = sessionOf(player);
             return session === undefined ? false : transferToLevel(server, session, target, { toSpawn });
         },
-        create: async (name, preset, seed) =>
-            infoOf(
-                await manager().createLevel(name, {
-                    preset: preset ?? DEFAULT_CREATED_PRESET,
-                    seed: seed ?? SeedGenerator().toString()
-                })
-            ),
-        attach: async (name) => infoOf(await manager().attachLevel(name)),
+        create: async (name, preset, seed) => attachedInfo(await createLevelWithDefaults(server, name, preset, seed)),
+        attach: async (name) => attachedInfo(await manager().attachLevel(name)),
         detach: (name) => manager().detachLevel(name),
         delete: async (name) => {
             await manager().deleteLevel(name);
