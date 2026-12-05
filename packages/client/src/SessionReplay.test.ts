@@ -173,10 +173,25 @@ const positionOf = (position: { x: number; y: number; z: number }): Position => 
     z: position.z
 });
 
+/**
+ * A replay's outbound packets: a digest of each tick's packets, and the players' moves apart.
+ *
+ * A player's moves go out on its own sync interval, counted from the tick it joined, as Java's
+ * `ServerEntity.tickCount` counts from the tick tracking started. Two replays whose joins took a
+ * different number of ticks send the same moves on ticks a constant shift apart, so the moves are
+ * compared in order by {@link playerMovesDivergence} instead of on their exact ticks.
+ */
+interface ReplayPackets {
+    readonly digests: ReadonlyMap<number, string>;
+    /** Each player's move as `[tick, digest]`, in the order sent. */
+    readonly playerMoves: readonly (readonly [number, string])[];
+}
+
 const replayPacketDigestsByTick = (
     trace: OutboundPacketTrace,
     stableRuntimeIds: ReadonlyMap<bigint, bigint>
-): ReadonlyMap<number, string> => {
+): ReplayPackets => {
+    const playerIds = new Set(stableRuntimeIds.values());
     const normalizedRuntimeIds = new Map(stableRuntimeIds);
     let nextStableRuntimeId = Math.max(...[...normalizedRuntimeIds.values()].map(Number)) + 1;
     const stableRuntimeIdFor = (runtimeId: bigint): bigint => {
@@ -190,60 +205,59 @@ const replayPacketDigestsByTick = (
         return stableRuntimeId;
     };
     const recordsByTick = new Map<number, OutboundPacketRecord[]>();
-    const firstSequenceByConnection = new Map<number, number>();
+    const playerMoves: (readonly [number, string])[] = [];
     for (const record of trace.records()) {
         if (CHUNK_STREAM_PACKETS.has(record.packetName)) continue;
         const atTick = recordsByTick.get(record.tick) ?? [];
         atTick.push(record);
         recordsByTick.set(record.tick, atTick);
-        const firstSequence = firstSequenceByConnection.get(record.connectionId);
-        if (firstSequence === undefined || record.sequence < firstSequence) {
-            firstSequenceByConnection.set(record.connectionId, record.sequence);
-        }
     }
 
-    return new Map(
-        [...recordsByTick].map(([tick, packets]) => {
-            const stablePackets = packets
-                .sort((left, right) =>
-                    left.connectionId === right.connectionId
-                        ? left.sequence - right.sequence
-                        : left.connectionId - right.connectionId
-                )
-                .map((record) => {
-                    const firstSequence = firstSequenceByConnection.get(record.connectionId);
-                    if (firstSequence === undefined) throw new Error('Packet trace has no connection sequence start');
-                    let payload: Uint8Array = Buffer.from(record.payload);
-                    if (record.packetName === 'MoveActorAbsolutePacket') {
-                        // New servers in one process allocate different runtime ids. Keep the
-                        // packet bytes in the digest while mapping ids by the logged-in player.
-                        const packet = new MoveActorAbsolutePacket(Buffer.from(payload));
-                        packet.codecProtocol = record.protocolVersion;
-                        packet.decode();
-                        packet.runtimeEntityId = stableRuntimeIdFor(packet.runtimeEntityId);
-                        payload = packet.encodeTransient();
-                    } else if (record.packetName === 'UpdateAttributesPacket') {
-                        const packet = new UpdateAttributesPacket(Buffer.from(payload));
-                        packet.codecProtocol = record.protocolVersion;
-                        packet.decode();
-                        packet.runtimeEntityId = stableRuntimeIdFor(packet.runtimeEntityId);
-                        payload = packet.encodeTransient();
-                    }
-
-                    return {
-                        connectionId: record.connectionId,
-                        // Absolute output sequence includes packets sent before this post-login
-                        // capture window, so hash the order within the captured segment.
-                        sequence: record.sequence - firstSequence,
-                        protocolVersion: record.protocolVersion,
-                        packetName: record.packetName,
-                        payload: Buffer.from(payload).toString('base64')
-                    };
-                });
-
-            return [tick, createHash('sha256').update(JSON.stringify(stablePackets)).digest('hex')];
-        })
-    );
+    const digests = new Map<number, string>();
+    for (const [tick, packets] of recordsByTick) {
+        // Hashed in each connection's send order. A tick's packets are hashed without their
+        // absolute sequence numbers, which a player's move sent on another tick would shift.
+        const ordered = packets.sort((left, right) =>
+            left.connectionId === right.connectionId
+                ? left.sequence - right.sequence
+                : left.connectionId - right.connectionId
+        );
+        const stablePackets: { connectionId: number; protocolVersion: number; packetName: string; payload: string }[] =
+            [];
+        for (const record of ordered) {
+            let payload: Uint8Array = Buffer.from(record.payload);
+            if (record.packetName === 'MoveActorAbsolutePacket') {
+                // New servers in one process allocate different runtime ids. Keep the
+                // packet bytes in the digest while mapping ids by the logged-in player.
+                const packet = new MoveActorAbsolutePacket(Buffer.from(payload));
+                packet.codecProtocol = record.protocolVersion;
+                packet.decode();
+                packet.runtimeEntityId = stableRuntimeIdFor(packet.runtimeEntityId);
+                payload = packet.encodeTransient();
+                if (playerIds.has(packet.runtimeEntityId)) {
+                    const move = `${record.connectionId} ${Buffer.from(payload).toString('base64')}`;
+                    playerMoves.push([tick, createHash('sha256').update(move).digest('hex')]);
+                    continue;
+                }
+            } else if (record.packetName === 'UpdateAttributesPacket') {
+                const packet = new UpdateAttributesPacket(Buffer.from(payload));
+                packet.codecProtocol = record.protocolVersion;
+                packet.decode();
+                packet.runtimeEntityId = stableRuntimeIdFor(packet.runtimeEntityId);
+                payload = packet.encodeTransient();
+            }
+            stablePackets.push({
+                connectionId: record.connectionId,
+                protocolVersion: record.protocolVersion,
+                packetName: record.packetName,
+                payload: Buffer.from(payload).toString('base64')
+            });
+        }
+        if (stablePackets.length > 0) {
+            digests.set(tick, createHash('sha256').update(JSON.stringify(stablePackets)).digest('hex'));
+        }
+    }
+    return { digests, playerMoves };
 };
 
 /** Estimates serialized outbound trace size; OutboundPacketTrace does not define a storage format. */
@@ -866,23 +880,27 @@ const replayOn = async (
             : [];
         let outboundDigestWallMs = 0;
         let outboundDigestCpuMs = 0;
-        let packetDigests: ReadonlyMap<number, string> = new Map();
+        let outbound: ReplayPackets = { digests: new Map(), playerMoves: [] };
         if (instrumented && measureCosts) {
             const outboundDigestWallStarted = performance.now();
             const outboundDigestCpuStarted = process.cpuUsage();
-            packetDigests = replayPacketDigestsByTick(live.outbound.trace, stableRuntimeIds);
+            outbound = replayPacketDigestsByTick(live.outbound.trace, stableRuntimeIds);
             const outboundDigestCpu = process.cpuUsage(outboundDigestCpuStarted);
             outboundDigestWallMs = performance.now() - outboundDigestWallStarted;
             outboundDigestCpuMs = (outboundDigestCpu.user + outboundDigestCpu.system) / 1000;
         } else if (instrumented) {
-            packetDigests = replayPacketDigestsByTick(live.outbound.trace, stableRuntimeIds);
+            outbound = replayPacketDigestsByTick(live.outbound.trace, stableRuntimeIds);
         }
         const packetSeries = instrumented
             ? Array.from({ length: sampleEnd - sampleStart + 1 }, (_unused, index) => {
                   const tick = sampleStart + index;
-                  return [tick - REPLAY_START_TICK, packetDigests.get(tick) ?? null] as const;
+                  return [tick - REPLAY_START_TICK, outbound.digests.get(tick) ?? null] as const;
               })
             : [];
+        const sampled = (tick: number): boolean => tick >= sampleStart && tick <= sampleEnd;
+        const playerMoves = outbound.playerMoves
+            .filter(([tick]) => sampled(tick))
+            .map(([tick, digest]) => [tick - REPLAY_START_TICK, digest] as const);
         const finalPosition = mover.getPosition();
         const finalWorldDigest = measureCosts ? live.world.replayStateDigest() : undefined;
         const outboundRecords = live.outbound.trace.records();
@@ -900,6 +918,7 @@ const replayOn = async (
         return {
             worldSeries,
             packetSeries,
+            playerMoves,
             changeLogCosts,
             // What replication keeps of the world's block entities, read from the log (ADR 0016).
             blockReplica: live.server.getWorldReplicators().for(live.world).blockReplicaCounts(),
@@ -938,7 +957,7 @@ const replayOn = async (
                           worldDigestCalls: worldSeries.length,
                           worldDigestWallMs,
                           worldDigestCpuMs,
-                          outboundDigestTicks: packetDigests.size,
+                          outboundDigestTicks: outbound.digests.size,
                           outboundDigestWallMs,
                           outboundDigestCpuMs,
                           checkpoint,
@@ -1085,7 +1104,41 @@ const admissionsIn = (
 interface ReplaySeries {
     readonly worldSeries: readonly (readonly [number, string])[];
     readonly packetSeries: readonly (readonly [number, string | null])[];
+    /** The players' moves as `[tick, digest]`, in the order sent; see {@link ReplayPackets}. */
+    readonly playerMoves: readonly (readonly [number, string])[];
 }
+
+/**
+ * Where two replays' player moves disagree; undefined when they agree.
+ *
+ * Each player's moves go out on its sync interval counted from its join, so a replay that took
+ * longer to join sends them a constant number of ticks later or earlier. They agree when they are
+ * the same moves in the same order, every one shifted by the same number of ticks, and that shift
+ * is smaller than the gap between two of a player's syncs, which is never less than the interval:
+ * a move one sync late is a divergence, not a phase.
+ */
+const playerMovesDivergence = (
+    first: ReplaySeries['playerMoves'],
+    second: ReplaySeries['playerMoves']
+): string | undefined => {
+    if (first.length !== second.length) return `player moves: ${first.length} then ${second.length}`;
+    const shift = first.length === 0 ? 0 : second[0]![0] - first[0]![0];
+    const gaps = [first, second].flatMap((moves) =>
+        moves
+            .slice(1)
+            .map(([tick], index) => tick - moves[index]![0])
+            .filter((gap) => gap > 0)
+    );
+    const smallestGap = Math.min(...gaps);
+    if (Math.abs(shift) >= smallestGap) return `player moves shifted ${shift} ticks, a whole sync or more`;
+    for (const [index, [tick, digest]] of first.entries()) {
+        const [otherTick, otherDigest] = second[index]!;
+        if (digest !== otherDigest) return `player move ${index} at tick ${tick}: ${digest} then ${otherDigest}`;
+        if (otherTick - tick !== shift)
+            return `player move ${index}: tick ${tick} then ${otherTick}, not shifted ${shift}`;
+    }
+    return undefined;
+};
 
 /**
  * The first tick at which two replays disagree, and on what; undefined when they agree on
@@ -1103,7 +1156,7 @@ const firstDivergence = (first: ReplaySeries, second: ReplaySeries): string | un
         const packets = [at(first.packetSeries, tick), at(second.packetSeries, tick)];
         if (packets[0] !== packets[1]) return `tick ${tick}: outbound digest ${packets[0]} then ${packets[1]}`;
     }
-    return undefined;
+    return playerMovesDivergence(first.playerMoves, second.playerMoves);
 };
 
 afterEach(async () => {
@@ -1162,6 +1215,7 @@ describe('live session replay', () => {
                     SAMPLE_LEAD_TICKS + (MOVEMENT_COUNT - 1) * MOVEMENT_INTERVAL_TICKS + SAMPLE_TRAIL_TICKS + 1
                 );
                 expect(first.packetSeries.filter(([, digest]) => digest !== null).length).toBeGreaterThan(0);
+                expect(first.playerMoves.length).toBeGreaterThan(0);
                 // The water flows: block updates and scheduled fluid ticks change the world on
                 // most sampled ticks after it lands.
                 const afterWater = first.worldSeries.filter(([tick]) => tick >= WATER_TICK).map(([, digest]) => digest);
